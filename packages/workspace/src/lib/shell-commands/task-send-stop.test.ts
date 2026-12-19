@@ -463,7 +463,7 @@ describe("task stop", () => {
       <instrument-system-note>
       A task you created has finished:
       - t1 ("Write the story") was stopped by you.
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what it made in the files fence, or nothing when they have since moved on or said they do not want it.
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
       </instrument-system-note>",
       ]
     `);

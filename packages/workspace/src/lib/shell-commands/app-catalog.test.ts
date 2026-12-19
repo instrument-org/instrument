@@ -142,6 +142,14 @@ describe("app catalog", () => {
     `);
   });
 
+  // A command line beside the way it is set up is not that way: what its
+  // limits say about the command is no help connecting the server.
+  it("leaves a command line's limits off an entry set up another way", async () => {
+    const text = await catalog("github");
+    expect(text).toContain("--mcp ");
+    expect(text).not.toContain("gh auth login");
+  });
+
   // The snapshots keep the exact lines the agent reads in review.
   it("sets an app up on the server it ships inside itself, and lists its steps", async () => {
     const text = await catalogOnMac("fantastical");

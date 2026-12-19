@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-// oxlint-disable-next-line typescript/no-empty-object-type
+// oxlint-disable-next-line typescript/no-empty-object-type -- the interface exists to take the env schema's augmentation
 interface ImportMetaEnv extends ImportMetaEnvAugmented {
   // Now import.meta.env is totally type-safe and based on your `env.ts` schema definition
   // You can also add custom variables that are not defined in your schema
@@ -39,6 +39,7 @@ declare namespace NodeJS {
       /** `true` keeps no spare page guest in any window (`spare-guests.ts`). */
       DISABLE_SPARE_PAGE_GUEST: string | undefined;
       ELECTRON_BUILDER_OUTPUT_DIR: string | undefined;
+      ELECTRON_BUILDER_UPDATE_SIGN_KEY: string | undefined;
       ELECTRON_DEV_USER_FOLDER_SUFFIX: string | undefined;
       ELECTRON_ENABLE_CONSOLE_LOGGING: string | undefined;
       ELECTRON_RENDERER_URL: string | undefined;
@@ -51,7 +52,7 @@ declare namespace NodeJS {
       IDLE_RESTART_FAST: string | undefined;
       /** Dev only: stage a made-up update and install it by restarting the same build. */
       IDLE_RESTART_SIMULATE: string | undefined;
-      /** Set on the login shell that reads the person's PATH; a launch with it exits. See packages/workspace/src/lib/shell-path-probe.ts. */
+      /** Set on the login shell that reads the person's PATH, to when the read began; a launch carrying it during the read exits. See packages/workspace/src/lib/shell-path-probe.ts. */
       INSTRUMENT_SHELL_PATH_PROBE: string | undefined;
       /** A copy started for testing: an absolute path for its own folder, or `1` to keep this computer's data. See packages/workspace/src/lib/test-copy.ts. */
       INSTRUMENT_TEST_COPY: string | undefined;
@@ -95,6 +96,12 @@ declare namespace NodeJS {
        * electron-main/lib/startup-stages.ts.
        */
       INSTRUMENT_CRASH_AT_STAGE: string | undefined;
+      /**
+       * Development builds only: `1` opens the recovery window after two
+       * launches in a row that died while starting, as a packaged build does.
+       * See electron-main/lib/startup-stages.ts.
+       */
+      INSTRUMENT_RECOVERY_WINDOW: string | undefined;
       /**
        * Development builds only: `true` when studio-drive copied the
        * developer's sign-in in, so signing out forgets it without ending the

@@ -21,6 +21,7 @@ import {
   describeWhen,
   freeAllowancePause,
   type HostedFeature,
+  includedFeatures,
   offersTrial,
   scheduledPlanChange,
   subscribedPlan,
@@ -37,7 +38,7 @@ import { useQuery } from "@tanstack/react-query";
 type Status = RPCOutput["billing"]["status"];
 
 /**
- * Settings > Account: who is logged in, then one card with the plan's name
+ * Settings > Account: who is signed in, then one card with the plan's name
  * over how much of its limits is used, as percentages and reset times. It
  * shows no price, and a date only when the plan is about to end or change.
  * Choosing, changing, keeping and paying for the plan all happen on the
@@ -45,6 +46,9 @@ type Status = RPCOutput["billing"]["status"];
  * with a subscription. A ChatGPT, Claude or Grok account is a provider, so it
  * lives in Providers, not here.
  */
+// copy: neil
+const PLAN_HEADING = "Your plan";
+
 export function AccountSection() {
   const { isSignedIn } = useBillingStatus();
   return (
@@ -61,7 +65,7 @@ function PlanAndLimits() {
 
   if (isLoading) {
     return (
-      <SettingsSection title="Plan">
+      <SettingsSection title={PLAN_HEADING}>
         <SettingsCard>
           <SettingsRow
             description={<Skeleton className="mt-1 h-3.5 w-64" />}
@@ -74,7 +78,7 @@ function PlanAndLimits() {
 
   if (!status) {
     return (
-      <SettingsSection title="Plan">
+      <SettingsSection title={PLAN_HEADING}>
         <SettingsCard>
           <SettingsRow
             {...settingAnchor("plan")}
@@ -116,7 +120,7 @@ function PlanGroup({ status }: { status: Status }) {
 
   if (account.state === "access-revoked") {
     return (
-      <SettingsSection title="Plan">
+      <SettingsSection title={PLAN_HEADING}>
         <StateArrival state={arrival}>
           <SettingsCard>
             <SettingsRow
@@ -159,7 +163,7 @@ function PlanGroup({ status }: { status: Status }) {
     const paymentFailed = account.state === "payment-failed";
     const paymentDue = paymentFailed || account.paymentDue === true;
     return (
-      <SettingsSection title="Plan">
+      <SettingsSection title={PLAN_HEADING}>
         <StateArrival state={arrival}>
           <SettingsCard>
             {paymentDue && (
@@ -215,20 +219,20 @@ function PlanGroup({ status }: { status: Status }) {
     : undefined;
   const isTrial = account.tier === "trial" && status.trial.state !== "ended";
   const offerTrial = offersTrial(status);
-  const trial = offer?.trial;
   const freePause = freeAllowancePause(status, now);
   const actions = (
     <Button
       onClick={() => {
-        openPlans();
+        openPlans(undefined, { isTrial: offerTrial });
       }}
       size="sm"
+      variant={offerTrial ? "brand" : "default"}
     >
       {offerTrial ? "Start free trial" : "Choose a plan"}
     </Button>
   );
   return (
-    <SettingsSection title="Plan">
+    <SettingsSection title={PLAN_HEADING}>
       <StateArrival state={arrival}>
         <SettingsCard>
           {freePause && (
@@ -257,18 +261,18 @@ function PlanGroup({ status }: { status: Status }) {
                 ? trialEndsAt
                   ? `Ends ${describeDay(trialEndsAt)}`
                   : undefined
-                : [
-                    offerTrial &&
-                      trial &&
-                      (trial.cardRequired
-                        ? `Your free trial gives you ${trial.days} days of ${APP_NAME}’s models.`
-                        : `Your free trial gives you ${trial.days} days of ${APP_NAME}’s models, with no card needed.`),
-                    `${APP_NAME}’s models need a plan. Your ChatGPT, Claude or Grok account, or your own key, works without one.`,
-                  ]
-                    .filter(Boolean)
-                    .join(" ")
+                : freeAccountLine(status, offer?.trial)
             }
-            title={isTrial ? "Free trial" : "No plan"}
+            title={
+              isTrial
+                ? "Free trial"
+                : offerTrial
+                  ? // copy: neil
+                    `Start a free trial of ${APP_NAME} AI`
+                  : account.tier === "free"
+                    ? "Free account"
+                    : "No plan"
+            }
           >
             {isTrial ? (
               <Button
@@ -301,6 +305,34 @@ const FEATURE_WORDS = {
   models: `${APP_NAME}’s models`,
   search: "web search",
 } satisfies Record<HostedFeature, string>;
+
+/**
+ * What starting the trial adds while it can be started; otherwise what an
+ * account with no plan includes, as the platform answers for it, and that a
+ * plan adds Instrument's models.
+ */
+function freeAccountLine(
+  status: Status,
+  trial: RPCOutput["billing"]["offer"]["trial"] | undefined,
+) {
+  const included = includedFeatures(status);
+  if (offersTrial(status)) {
+    // Under a title that offers the trial, so it says what the trial adds.
+    return (
+      trial &&
+      `Get access to ${APP_NAME}’s AI models with a ${trial.days}-day free trial${trial.cardRequired ? "" : ", no card required"}.`
+    );
+  }
+  const adds = `A plan adds ${APP_NAME}’s AI models.`;
+  return [
+    included.length > 0 &&
+      // British English lists take no comma before "and", as app copy does.
+      `Includes ${new Intl.ListFormat("en-GB").format(included.map((feature) => FEATURE_WORDS[feature]))}.`,
+    adds,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 /** "web search, images and suggestions" */
 function listFeatures(features: HostedFeature[]) {

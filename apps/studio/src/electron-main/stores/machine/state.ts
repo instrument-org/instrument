@@ -41,6 +41,12 @@ const MachineStateSchema = z.object({
     .optional()
     .catch(undefined),
   /**
+   * The browsers whose data folder the person picked in the Open panel to
+   * import from, by id: on macOS 27 the pick lets the app read the folder
+   * from then on, so Import skips the panel for these.
+   */
+  browserFoldersPicked: z.array(z.string()).optional().catch(undefined),
+  /**
    * This install's device id, which every chat record it writes is filed
    * under, and the SHA-256 of the machine's own id it was made on. Read as
    * plain strings and checked by `chooseDeviceId`, so a value this build
@@ -136,6 +142,20 @@ export const getMachineState = (): Store<MachineState> => {
   return STORE;
 };
 
+/** The browsers whose data folder the person picked to import from. */
+export function readBrowserFoldersPicked(): string[] {
+  return getMachineState().get("browserFoldersPicked") ?? [];
+}
+
+/** Notes, or forgets once a read of it fails, that a browser's folder was picked. */
+export function setBrowserFolderPicked(browser: string, picked: boolean): void {
+  const was = readBrowserFoldersPicked().filter((id) => id !== browser);
+  getMachineState().set(
+    "browserFoldersPicked",
+    picked ? [...was, browser] : was,
+  );
+}
+
 export function setLastUpdateCheck(): void {
   getMachineState().set("lastUpdateCheck", Date.now());
 }
@@ -177,6 +197,23 @@ export function recordAutomaticInstall({
     }),
     lastAt: now,
     relaunch: { at: now, inView, view },
+  });
+}
+
+/**
+ * Counts an install of `to` the app starts with no window to bring back, as
+ * setup's folder step does, among the automatic restart's attempts.
+ */
+export function recordInstallAttempt(to: string): void {
+  const store = getMachineState();
+  const record = store.get("automaticRestart");
+  store.set("automaticRestart", {
+    ...record,
+    attempts: nextAttempts({
+      attempts: record?.attempts,
+      current: app.getVersion(),
+      to,
+    }),
   });
 }
 

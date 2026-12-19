@@ -32,6 +32,7 @@ const activity = (steps: TurnStep[], title?: string): ActivityRow => ({
   apps: [],
   counts: [{ count: 2, label: "files" }],
   id: StoreId.newPartId(),
+  imageModels: [],
   kind: "activity",
   said: [],
   sites: [],

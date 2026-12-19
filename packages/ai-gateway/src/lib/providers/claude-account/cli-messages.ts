@@ -7,6 +7,7 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 
 import { OLDEST_CLAUDE_CODE, runsClaudeCode } from "./release";
+import { isUsageLimitText, usageLimitTextResetsAt } from "./usage-limit-text";
 
 /** What reading Claude Code's output takes from the process it comes from. */
 export interface MessageSource {
@@ -42,10 +43,22 @@ export async function nextMessage(source: MessageSource): Promise<SDKMessage> {
           ? message.result
           : message.errors.join("\n") || message.subtype,
         source.rateLimit,
+        apiErrorOf(message),
       );
     }
     return message;
   }
+}
+
+/**
+ * The API's own name for a failure, which Claude Code puts on the assistant
+ * message and the result it reports one with (`usage_limit_reached`), though
+ * its types do not declare it.
+ */
+export function apiErrorOf(message: object) {
+  return "api_error" in message && typeof message.api_error === "string"
+    ? message.api_error
+    : undefined;
 }
 
 /**
@@ -175,18 +188,52 @@ type PlanErrorKind =
   | "prompt_too_long"
   | "unknown";
 
+/** Claude Code's words for a refusal for want of usage credits. */
+const NEEDS_CREDITS_TEXT =
+  // oxlint-disable-next-line studio/no-word-matching -- Claude Code's own failure text; the rate-limit info's `errorCode` is read first, and a billing_error from an older CLI carries only these words
+  /out of (?:extra )?usage credits|requires usage credits/i;
+
 /**
  * A failure in the shape our error classification reads: a status and an
  * Anthropic `error.type`, plus our own codes for a spent plan allowance, which
- * waiting a moment does not fix, and for a prompt too long or an image the
+ * waiting a moment does not fix, for usage credits the account needs and
+ * does not have, and for a prompt too long or an image the
  * API would not take, which Claude Code names only in its result.
  */
 export function planError(
   kind: PlanErrorKind,
   message: string,
   rateLimit?: SDKRateLimitInfo,
+  apiError?: string,
 ) {
+  // A spent plan, said by the usage report, or by the failure itself where
+  // Claude Code sent no report saying so or sent it late
+  // (anthropics/claude-code#103820, #103253).
+  const isRejected = rateLimit?.status === "rejected";
+  const isUsageLimit =
+    apiError === "usage_limit_reached" ||
+    (kind === "rate_limit" && isRejected) ||
+    ((kind === "rate_limit" || kind === "unknown") &&
+      isUsageLimitText(message));
+  // A refusal extra usage could have taken, had the account credits for it:
+  // the plan is spent and its credits too, or the model asked for needs them.
+  const needsCredits =
+    (isUsageLimit || kind === "rate_limit" || kind === "billing_error") &&
+    (rateLimit?.errorCode === "credits_required" ||
+      (isRejected && rateLimit.overageDisabledReason === "out_of_credits") ||
+      NEEDS_CREDITS_TEXT.test(message));
+  // The failure's own words name the window that ran out; a report can be
+  // one turn old.
+  const resetsAt =
+    usageLimitTextResetsAt(message, new Date()) ??
+    (isRejected ? rateLimit.resetsAt : undefined);
   const [statusCode, type, isRetryable] = ((): [number, string, boolean] => {
+    if (needsCredits) {
+      return [402, "claude_account_credits_required", false];
+    }
+    if (isUsageLimit) {
+      return [429, "claude_account_usage_limit_exceeded", false];
+    }
     switch (kind) {
       case "authentication_failed":
       case "oauth_org_not_allowed":
@@ -197,9 +244,7 @@ export function planError(
         return [401, "authentication_error", false];
       }
       case "rate_limit": {
-        return rateLimit?.status === "rejected"
-          ? [429, "claude_account_usage_limit_exceeded", false]
-          : [429, "rate_limit_error", true];
+        return [429, "rate_limit_error", true];
       }
       case "overloaded": {
         return [529, "overloaded_error", true];
@@ -227,15 +272,15 @@ export function planError(
     message: message || kind,
     requestBodyValues: {},
     // A spent plan carries when it comes back (seconds since the epoch), so
-    // the caller can say until when.
+    // the caller can say until when. A refusal for credits carries it too
+    // when the plan is also spent.
     responseBody: JSON.stringify({
       error: {
         message,
         type,
-        ...(type === "claude_account_usage_limit_exceeded" &&
-          typeof rateLimit?.resetsAt === "number" && {
-            resets_at: rateLimit.resetsAt,
-          }),
+        ...((type === "claude_account_usage_limit_exceeded" ||
+          type === "claude_account_credits_required") &&
+          typeof resetsAt === "number" && { resets_at: resetsAt }),
       },
     }),
     statusCode,

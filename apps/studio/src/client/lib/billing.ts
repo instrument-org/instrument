@@ -1,5 +1,6 @@
 import { displayLocale } from "@/client/lib/display-locale";
 import { type RPCOutput } from "@/client/rpc/client";
+import { holdsBackModels } from "@/shared/billing-account";
 import { APP_NAME, type BillingNextStep } from "@instrument-org/shared";
 
 type Offer = RPCOutput["billing"]["offer"];
@@ -236,8 +237,21 @@ export function refusalNotice({
   const availability = current?.features[blocked];
   const resetsAt = refusal.resetsAt ? new Date(refusal.resetsAt) : undefined;
   const isLimit = refusal.code === "usage-limit-exceeded";
+  // A feature can read available while the window that refused it is still
+  // open, when what is left fits a smaller request than the refused one
+  // (a short dictation upload, not a long take).
+  const refusingWindowOpen =
+    isLimit &&
+    resetsAt !== undefined &&
+    current?.windows.some(
+      (window) =>
+        (refusal.window === undefined || window.key === refusal.window) &&
+        window.resetsAt !== undefined &&
+        new Date(window.resetsAt).getTime() === resetsAt.getTime(),
+    ) === true;
   const lifted =
     (availability?.available === true &&
+      !refusingWindowOpen &&
       (refusal.outcome !== "trial-ended" ||
         current?.account.tier === "paid")) ||
     (isLimit && resetsAt !== undefined && resetsAt <= now);
@@ -488,7 +502,8 @@ export function nextStep(
         ...(blocked === "images"
           ? {
               line: "It works in any chat, whatever AI you use.",
-              title: `Make images with a free ${APP_NAME} account.`,
+              // copy: neil
+              title: `Get access to image generation with a free ${APP_NAME} account.`,
             }
           : { title: `Sign in to ${purpose}.` }),
       };
@@ -514,7 +529,7 @@ const RESUMED = {
 /**
  * A spent usage window, said for what it held back and whose usage it was.
  * An image stops on its own while the chat goes on with the person's own AI,
- * so its note names what paused, not the chat. A search's is said on the
+ * so its card names what paused, not the chat. A search's is said on the
  * search that failed, so it names the search limit.
  */
 function limitWords(
@@ -736,6 +751,44 @@ export function usageWarningText(warning: UsageWarning, now: Date) {
   return `You’ve used ${warning.percent}% of ${of} for ${warning.period}.${resets}`;
 }
 
+/**
+ * The note for the trial's last day, by the person's own calendar: `isToday`,
+ * or it ends tomorrow. `key` names the trial, so dismissing the note holds for
+ * it, and `changesAt` is when the note stops being true. None for someone with
+ * a subscription, who already chose a plan.
+ */
+export function trialEnding(status: Status | undefined, now: Date) {
+  if (
+    !status?.trial.endsAt ||
+    !isActive(status) ||
+    status.account.tier !== "trial" ||
+    status.trial.state !== "active" ||
+    status.subscription
+  ) {
+    return undefined;
+  }
+  const endsAt = new Date(status.trial.endsAt);
+  const days = calendarDaysBetween(now, endsAt);
+  if (endsAt <= now || days > 1) {
+    return undefined;
+  }
+  const isToday = days === 0;
+  return {
+    changesAt: isToday
+      ? endsAt
+      : new Date(endsAt.getFullYear(), endsAt.getMonth(), endsAt.getDate()),
+    isToday,
+    key: status.trial.endsAt,
+  };
+}
+
+export function trialEndingText({ isToday }: { isToday: boolean }) {
+  return {
+    line: `Choose a plan to keep using ${APP_NAME}’s AI models.`,
+    title: `Your free trial ends ${isToday ? "today" : "tomorrow"}`,
+  };
+}
+
 /** A hosted feature `billing.status` reports on. */
 export type HostedFeature = keyof Status["features"];
 
@@ -793,6 +846,28 @@ export function freeAllowancePause(status: Status | undefined, now: Date) {
   };
 }
 
+/**
+ * The features an account with no plan has, in the order Settings names them:
+ * those the platform runs now or has only paused until a spent allowance
+ * resets, and none it keeps for a plan.
+ */
+export function includedFeatures(status: Status) {
+  return ACCOUNT_FEATURES.filter((feature) => {
+    const availability = status.features[feature];
+    return (
+      availability?.available === true ||
+      availability?.code === "usage-limit-exceeded"
+    );
+  });
+}
+
+/** What a free account is offered for, as setup's free account step lists it. */
+const ACCOUNT_FEATURES = [
+  "search",
+  "dictation",
+  "images",
+] as const satisfies HostedFeature[];
+
 /** The features a free allowance can spend, in the order Settings names them. */
 const FREE_FEATURES = [
   "search",
@@ -817,7 +892,11 @@ export function offersTrial(status: Status | undefined) {
  */
 export function modelsHeldBack(status: Status | undefined, now: Date) {
   const notice = accountNotice(status);
-  if (notice?.kind !== "blocked" || notice.outcome === "limit-reached") {
+  if (
+    !status ||
+    !holdsBackModels(status.account) ||
+    notice?.kind !== "blocked"
+  ) {
     return undefined;
   }
   return nextStep(
@@ -825,7 +904,7 @@ export function modelsHeldBack(status: Status | undefined, now: Date) {
       blocked: "models",
       notice,
       otherModelCan: false,
-      tier: status?.account.tier,
+      tier: status.account.tier,
     },
     now,
   );
@@ -843,38 +922,4 @@ export function autoIncludedLine(status: Status | undefined) {
   return status?.account.tier === "trial"
     ? "Included with your free trial"
     : "Included with your plan";
-}
-
-/** How long a dismissed note about something Instrument offers stays away. */
-export const NOTE_DISMISSED_FOR_MS = 7 * 86_400_000;
-
-/**
- * What a dismissal is kept under: what was held back and why, so dismissing
- * the image note for a spent allowance says nothing of the search note, or of
- * the image note for a sign-in.
- */
-export function noteDismissalKey(blocked: BlockedThing, why: string) {
-  return `${blocked}:${why}`;
-}
-
-/**
- * Whether a note stays hidden now: dismissed less than a week ago, and not
- * a block of the person's own message, which a dismissal never hides. Once
- * the week is out, the next refusal for the same reason shows it again.
- */
-export function isNoteDismissed({
-  blocksOwnSend,
-  dismissedAt,
-  now,
-}: {
-  blocksOwnSend: boolean;
-  dismissedAt: number | undefined;
-  now: number;
-}) {
-  return (
-    !blocksOwnSend &&
-    dismissedAt !== undefined &&
-    now >= dismissedAt &&
-    now - dismissedAt < NOTE_DISMISSED_FOR_MS
-  );
 }

@@ -13,18 +13,32 @@ const calls = vi.hoisted(() => ({
   visitHref: vi.fn<(id: string, href: string) => void>(),
 }));
 
-// The row's field, as a press that names the Downloads folder.
+// The row's field, as a press that names the Downloads folder, and its
+// Chat button.
 vi.mock("./tab-location-row", () => ({
-  ChatBesideButton: () => null,
-  TabLocationRow: ({ onVisit }: { onVisit?: (href: string) => void }) => (
-    <button
-      onClick={() => {
-        onVisit?.(DOWNLOADS);
-      }}
-      type="button"
-    >
-      Open Downloads
+  ChatBesideButton: ({ onClick }: { onClick: () => void }) => (
+    <button onClick={onClick} type="button">
+      New Chat in Split
     </button>
+  ),
+  TabLocationRow: ({
+    chat,
+    onVisit,
+  }: {
+    chat?: React.ReactNode;
+    onVisit?: (href: string) => void;
+  }) => (
+    <>
+      <button
+        onClick={() => {
+          onVisit?.(DOWNLOADS);
+        }}
+        type="button"
+      >
+        Open Downloads
+      </button>
+      {chat}
+    </>
   ),
 }));
 
@@ -32,6 +46,7 @@ vi.mock("./window-tabs", () => ({
   useWindowTabs: () => ({
     allTabs: [],
     chatUpIn: () => undefined,
+    startedOver: () => undefined,
     visitHref: calls.visitHref,
   }),
 }));
@@ -116,4 +131,44 @@ it("draws the bookmarks bar as part of its tab, so its opens are asked from it",
   expect(screen.getByRole("toolbar", { name: "Bookmarks" }).textContent).toBe(
     id,
   );
+});
+
+describe("Chat on the web's start", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function renderStart(onChatBeside?: () => void) {
+    const id = StoreId.newTabId();
+    renderWithProviders(
+      <WindowContext value={appWindow}>
+        <GroupItem
+          closeTab={() => undefined}
+          group="site-1"
+          {...(onChatBeside ? { onChatBeside } : {})}
+          onPageChrome={() => undefined}
+          onPageHost={() => undefined}
+          up={{ group: "site-1", href: "/browser", id, kind: "screen" }}
+        />
+      </WindowContext>,
+    );
+    return id;
+  }
+
+  it("opens a new chat in a split beside it in a group of one side", () => {
+    const onChatBeside = vi.fn();
+    renderStart(onChatBeside);
+    fireEvent.click(screen.getByRole("button", { name: "New Chat in Split" }));
+
+    expect(onChatBeside).toHaveBeenCalledOnce();
+    expect(calls.visitHref).not.toHaveBeenCalled();
+  });
+
+  it("offers no Chat where the group is split already, as a page does", () => {
+    renderStart();
+
+    expect(
+      screen.queryByRole("button", { name: "New Chat in Split" }),
+    ).toBeNull();
+  });
 });

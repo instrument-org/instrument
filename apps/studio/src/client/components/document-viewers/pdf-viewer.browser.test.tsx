@@ -1,7 +1,7 @@
 import pdfiumWasmUrl from "@embedpdf/pdfium/pdfium.wasm?url";
 import { renderInBrowser } from "@/tests/render-browser";
 import { expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { PdfViewer } from "./pdf-viewer";
 
@@ -77,5 +77,42 @@ it("scrolls a page down on Space once a page is clicked", async () => {
   await userEvent.keyboard("{Shift>} {/Shift}");
   await vi.waitFor(() => {
     expect(viewport.scrollTop).toBeLessThan(screen);
+  });
+});
+
+// The search plugin marks which match is current but never scrolls to it, so
+// a match on a page out of view was found and highlighted where no one saw it.
+it("scrolls to the current search match", async () => {
+  await renderInBrowser(
+    <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
+      <PdfViewer filename="long.pdf" url={pdfOf(6)} />
+    </div>,
+  );
+  const viewport = await vi.waitFor(
+    () => {
+      const found = document.querySelector<HTMLElement>("[data-file-scroller]");
+      if (!found || found.scrollHeight <= found.clientHeight) {
+        throw new Error("the document has not laid out yet");
+      }
+      return found;
+    },
+    { timeout: 10_000 },
+  );
+  const field = page.getByRole("textbox", { name: "Search" });
+  const pageHeight = viewport.scrollHeight / 6;
+
+  await field.fill("Page 6");
+  await vi.waitFor(() => {
+    expect(viewport.scrollTop).toBeGreaterThan(pageHeight * 4);
+  });
+
+  await field.fill("Page");
+  await vi.waitFor(() => {
+    expect(viewport.scrollTop).toBeLessThan(pageHeight);
+  });
+
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => {
+    expect(viewport.scrollTop).toBeGreaterThan(pageHeight / 2);
   });
 });

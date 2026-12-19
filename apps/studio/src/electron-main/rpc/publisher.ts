@@ -1,6 +1,8 @@
 import { type GettingStartedGroups } from "@/shared/getting-started";
+import { type ImageModelReset } from "@/shared/image-model";
 import { type MenuActionId } from "@/shared/menu-actions";
 import { type ChatId } from "@instrument-org/workspace/electron";
+import { type BillingStatus } from "@/electron-main/lib/billing-status";
 import { type AppUpdaterStatus } from "@/electron-main/lib/update-status";
 import { type AppWindowAsk } from "@/electron-main/windows/app-window-asks";
 import { type AppCommand } from "@/shared/app-command";
@@ -83,11 +85,6 @@ interface PublisherEvents {
   };
   // A window answered the ask, so every other window's dialog closes.
   "browser.extension-install-answered": { askId: string };
-  // Ask the renderer to put keyboard focus on a guest before agent keyboard
-  // input is dispatched to it. Only renderer-side DOM focus on the `<webview>`
-  // element moves Chromium's keyboard focus across the process boundary;
-  // `webContents.focus()` on the guest does not.
-  "browser.focus-guest": { targetId: BrowserTargetId };
   // The person pressed the pointer in a guest, which the host document
   // never sees, so the renderer can give the side showing it the keyboard.
   "browser.page-pressed": { targetId: BrowserTargetId };
@@ -204,12 +201,20 @@ interface PublisherEvents {
     provider: Exclude<ConnectProvider, "instrument">;
     url: string;
   };
+  // A billing status read that found the account's plan, trial or state changed.
+  "billing.status-changed": BillingStatus;
+  // What a window waits on the browser for changed; see `website-wait.ts`.
+  "website-wait.changed": null;
   "exceptions.updated": null;
   // The network status the window's corner shows changed.
   "network.status.updated": null;
   // This computer settled on a connection for a model another computer chose.
   "model-choices.updated": null;
   "model-routes.updated": null;
+  // The image model Settings names was set or cleared.
+  "image-model.updated": null;
+  // The image model was cleared with the connection it was on.
+  "image-model.reset": ImageModelReset;
   "preferences.updated": null;
   "provider-config.updated": null;
   "session.apiBearerToken.updated": null;
@@ -294,6 +299,8 @@ export type WindowCommand =
   | "newTabInSplit"
   | "closeSplit"
   | "closeGroup"
+  /** Close Tab's chord held down past its first press: the next tab in the group that press closed one in, never that group's last. */
+  | { type: "closeTabHeld" }
   | AppWindowAsk
   /** A menu bar row that runs the command menu's action for what is in front, by its id there. */
   | { id: MenuActionId; type: "menuAction" }

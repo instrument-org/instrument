@@ -13,9 +13,9 @@ export function isElectronPlatform(value: string): value is ElectronPlatform {
 /**
  * The packaged ffmpeg folder within the unpacked tree, vendored into
  * `resources/ffmpeg/` by scripts/download-ffmpeg.ts: `bin/` with both
- * programs, and `lib/` with FFmpeg's libraries on Linux. They are spawned as
- * subprocesses, so they have to be on the real filesystem rather than inside
- * the asar.
+ * programs, and `lib/` with FFmpeg's libraries on macOS and Linux. They are
+ * spawned as subprocesses, so they have to be on the real filesystem rather
+ * than inside the asar.
  */
 export function resolvePackagedFfmpegDir(
   appOutDir: string,

@@ -1,4 +1,4 @@
-import { isInside } from "./host-path";
+import { isInside } from "@/shared/window/host-path";
 
 /** How long a drag rests on a folder before the folder opens under it. */
 export const SPRING_DELAY_MS = 700;

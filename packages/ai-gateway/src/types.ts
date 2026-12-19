@@ -19,6 +19,15 @@ export interface AIGatewayEnv {
      * fires carries a credential the provider accepts.
      */
     refreshExpiredCredentials?: (providerConfigId: string) => Promise<void>;
+    /**
+     * Replace the named config's credential after the provider refused
+     * `refusedKey` with a 401, resolving whether the config now holds a
+     * different one, which the request is sent once more with.
+     */
+    replaceRefusedCredential?: (
+      providerConfigId: string,
+      refusedKey: string,
+    ) => Promise<boolean>;
   };
 }
 

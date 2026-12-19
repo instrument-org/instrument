@@ -1,8 +1,8 @@
-import { visitIdOf } from "../window/tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import {
   browserTargetOf,
   type BrowserTargetId,

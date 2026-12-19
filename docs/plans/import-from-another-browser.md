@@ -1,17 +1,28 @@
 # Plan: import bookmarks and extensions from another browser
 
-Status: open. The Chromium reader and its bookmark ops are built (`electron-main/browser-import/`), with a developer-mode probe (`debug.browserImportProbe`); the HTML parser and the setup step wait on a go.
+Status: open. The Chromium reader and its bookmark ops are built (`electron-main/browser-import/`), with a developer-mode probe (`debug.browserImportProbe`) that reads each browser's folder on the system the app runs on, and are checked end to end on Windows and, in a production build, on macOS 26, where Chrome's folder reads with no pick, and on macOS 27, where it reads after one pick in the Open panel. The start page's Import row is built on them; the HTML parser and the setup step wait on a go.
 
 Someone arriving with years of bookmarks in Chrome should find them in Instrument's browser on the first launch. They pick their browser, then one of two ways in:
 
-- **Directly:** Instrument reads the browser's own files: bookmarks, and the list of its extensions. On a Mac this takes one pick of the browser's folder in the Open panel.
+- **Directly:** Instrument reads the browser's own files: bookmarks, and the list of its extensions. On macOS 27 this takes one pick of the browser's folder in the Open panel.
 - **From a file:** the person exports bookmarks from their browser and chooses the file. It works for every browser and needs no permission at all.
 
 History, passwords, cards and addresses, open tabs, sign-ins (cookies) and the search engine stay out. History is more than the person needs on day one; the rest needs something Instrument doesn't have (a password store, autofill, a cookie Chrome's session binding would accept) or isn't worth a screen.
 
-Setup is the one place import appears. A later import from the Bookmarks page or Settings, and keeping up with Chrome after setup, are not planned.
+Import appears in two places: the browser start page's Import row and the setup step. Import from the Bookmarks page or Settings, and keeping up with Chrome after an import, are not planned.
 
 ## What ships
+
+### The start page's Import row
+
+The browser's start page (`web-start.tsx`, `BrowserImportRow`) ends with one row naming one browser: "Import from Microsoft Edge", with the installed app's own icon (the "Open in" lookups in `file-open-target/`, a globe where there is none), an Import button and ×.
+
+- **Which browser.** The default browser where it is an installed browser in the table, else Chrome, else the first installed one in the table's order. No row where none is installed (`discover.ts`).
+- **Profiles.** Import imports a browser's one profile with bookmarks. Where it has several, Import opens a menu of them, each with its name, its account's email and a ✓ once imported.
+- **macOS 27.** The first Import opens the Open panel on the browser's folder, then goes on as above. The pick is kept in this computer's machine state, so later imports skip the panel; a read that fails forgets it.
+- **When it goes.** The row stays, as the page fills in, until every profile with bookmarks is imported (kept per workspace on this computer) or the person closes it with ×, a dismissal that holds on every computer. A toast says how many bookmarks came over.
+
+### The setup step
 
 A setup step before the apps step, so the apps step can suggest services found in the bookmarks.
 
@@ -20,7 +31,6 @@ A setup step before the apps step, so the apps step can suggest services found i
 - **Choose what to import.** Once the folder is readable, the step lists what is there: the bookmarks with their count, then each extension with a checkbox. An extension that can't work in Instrument (one that needs `webRequest` blocking or `declarativeNetRequest`, which Electron doesn't run, so every ad blocker) shows unchecked and disabled with "Doesn't work in Instrument".
 - **Extensions** install fresh from the Chrome Web Store through the pieces `browser-view/extensions.ts` already has, with no prompt per extension. Their data doesn't come over, so a password manager asks the person to sign in again.
 - **A different browser.** Browsers that can't be read directly (Safari, Firefox) get their export steps in their own menu names, then Choose File, which opens at Downloads. Chrome 157 names them **Bookmarks and lists › Open Bookmark Manager**, then **⋮ › Export bookmarks**. Brave matches Chrome. Edge has **Export favorites**, Firefox **Export Bookmarks to HTML**, and Safari **File › Export Browsing Data to File…**.
-- **Where bookmarks go.** They land in a folder named for the browser ("From Chrome"), so nothing mixes into what the person already has.
 - **Apps still to set up.** Apps picked in the apps step that still need a macOS prompt or a sign-in show as one row under the side panel's Apps grid ("4 apps to set up", Set Up), which opens their list, until the last one is set up or removed.
 
 ## Sources
@@ -38,18 +48,19 @@ A setup step before the apps step, so the apps step can suggest services found i
 
 ## Where it lands
 
-- **Bookmarks.** Bookmarks already have folders at any depth, under the bar's root and All Bookmarks (`shared/bookmarks.ts`). An import is a batch of `add` and `addFolder` ops through `applyBookmarkOpsFromMain` (`bookmarks/serve-bookmarks.ts`), with ids drawn from the source's own ids so importing the same browser twice writes the same bookmarks.
+- **Where bookmarks go**, from the start page and setup alike. While Instrument's bookmarks bar is empty, the profile's bar goes onto it as it was. The rest, and everything once the bar has something on it, lands in a folder in All Bookmarks named for the browser ("From Chrome", "From Chrome (Work)" where the browser has more than one profile with bookmarks), so nothing mixes into what the person already has.
+- **Bookmarks.** Bookmarks already have folders at any depth, under the bar's root and All Bookmarks (`shared/bookmarks.ts`). An import is a batch of `add` and `addFolder` ops through `applyBookmarkOpsFromMain` (`bookmarks/serve-bookmarks.ts`), with ids drawn from the source's own ids, so importing the same profile again adds only what is new, wherever the first import put it.
 
 ## Code
 
 A module `electron-main/browser-import/`:
 
 - `browsers.ts`: the browsers we know. For each one: its name, family, the app that is it on each system, and its data folder on each system. That's about a dozen rows, and one release channel per browser.
-- `discover.ts`: the rows whose app is installed and whose data folder has a profile. The app check tells a browser apart from its leftovers. Profile names come from Chromium's `Local State` and Firefox's `profiles.ini` once the person picks the browser. On a Mac this only uses `stat`: macOS 27 refuses to list Chrome's folder, but it answers a `stat` of `Google/Chrome/Local State` with no prompt.
+- `discover.ts`: the rows that are installed. On Windows, Linux and macOS 26 that is a data folder with a profile (`Default` or `Profile N`) holding a `Bookmarks` file, which leaves out folders holding only `NativeMessagingHosts`. On macOS 27, told by the system's version, it is the app found by its bundle identifier and a `stat` of `Local State` in its folder, which macOS answers with no prompt; nothing in the folder is listed or read before the pick. Profile names come from Chromium's `Local State` and Firefox's `profiles.ini`.
 - **Not done: finding Chromium browsers by scanning for `Local State`.** Every Electron app writes one (about 35 matched on one developer's Mac, Slack, VS Code and 1Password among them). Requiring a profile's `Bookmarks` and `History` still let through an Electron app with a `History` file and a backup copy of Chrome's folder. And browsers that were uninstalled leave folders behind. A browser that isn't in the table still has the file way.
 - `chromium.ts`, `netscape-html.ts`, `safari-export.ts`: one reader each, returning the same shape (a tree of folders and bookmarks, plus a Chromium profile's extensions), each tested against small fixture files written by the tests themselves.
 - `apply.ts`: writes a result into the bookmarks store as ops and installs the chosen extensions.
-- An RPC under `browserImport.*` (`list`, `read`, `readFile`, `apply`), and the setup step's screens.
+- An RPC under `browserImport.*`: `offer`, `open` and `import` for the start page's row; the setup step's screens add reading extensions and an export file.
 
 ## Order
 
@@ -61,11 +72,17 @@ A module `electron-main/browser-import/`:
 
    Checked again in a Developer ID preview build through Electron's `dialog.showOpenDialog`, with Chrome 158 holding a profile with bookmarks and two Web Store extensions: reading the folder before the pick fails with `EPERM` and macOS posts a "Data Access Blocked" notification naming the app, so the setup step reads nothing there before the pick. After picking `Google/Chrome`, the whole profile reads, and it still reads after the app relaunches. Given Chrome's folder as `defaultPath`, the panel opened on `Application Support` with `Google` selected, so the pick took two clicks before Import; opening it on `Google` instead is untried.
 
+   The signed production build (3.1.4, Developer ID, notarized, installed from its DMG and run as a test copy) behaves the same on macOS 27.3, on a fresh clone with no earlier answers and Chrome 159 holding one profile with 3 bookmarks on the bar and 2 in Other bookmarks. The direct read fails with `EPERM`, with no dialog, only the "Data Access Blocked" notification. With `pick`, the panel shows `Application Support` with `Google` highlighted, but its location menu reads `Chrome`, and Import alone picks `Google/Chrome`: one click. The folder then reads in full (one profile, its name from `Local State`, 3 bar and 2 other bookmarks, one extension), reads again with no pick, and still reads with no pick after the app quits and relaunches. Applying the profile filed the 5 bookmarks under "From Chrome" in All Bookmarks, the Other bookmarks in a folder of their own inside it (7 ops). Files & Folders then lists the app with a "Google Chrome" switch that reads off, as with the probe app.
+
+   On macOS 26.6 the browsers' folders are not protected. The signed production build (3.1.4, run as a test copy) read Chrome's folder with no pick and no prompt, while Chrome was running: four profiles with their names from `Local State`, bookmark counts and extensions with their skip reasons. Applying the first profile filed its 7 bookmarks and 5 folders under "From Chrome" in All Bookmarks. Dia's folder read the same way, as one profile with no `Bookmarks` file. Brave's, Edge's, Arc's, Vivaldi's and Chromium's folders held only `NativeMessagingHosts`, which apps such as password managers write there for their extensions whether or not the browser is installed, and read as no profiles. So on macOS 26 and earlier the folder is read directly, with no panel. On macOS 27 the panel comes first and nothing is read before it, since a refused read posts the "Data Access Blocked" notification; the app tells the two apart by the system's version, never by trying a read. The pick itself is unchecked on macOS 26.
+
    Chrome's AppleScript also reads bookmarks: `bookmarks bar` and `other bookmarks`, their `bookmark folder`s and `bookmark item`s (title and URL). One Automation prompt covers it; 444 bookmarks took 15 seconds read item by item. Right after Chrome launches it answers "Could not load bookmark model" until its bookmarks load, so a read retries. Creating a bookmark through it (`make new bookmark item`) crashes Chrome 158, which the import never needs.
 2. The readers, the HTML parser and apply, with fixture tests. Done for Chromium (`chromium.ts`, `bookmark-ops.ts`); the HTML parser is not built.
 3. The setup step's screens, then the apps step's bookmark suggestions and the side panel's set-up row.
-4. Windows and Linux. Their folders have no prompt. Check on the Windows test host whether a running Chrome holds its files locked.
+4. Windows and Linux. Their folders have no prompt. `browsers.ts` names each browser's folder under `%LOCALAPPDATA%` on Windows and `~/.config` (`$XDG_CONFIG_HOME`) on Linux, for Chrome, Brave, Edge, Vivaldi and Chromium; Arc, Dia and Helium have none there until their layouts are checked.
+
+   Checked on the Windows test host in a development build with Chrome, Edge and Brave installed and none running: each folder under `%LOCALAPPDATA%` reads with no pick, and so does every profile in it, with names from `Local State`, bookmark counts and extensions with their skip reasons (uBlock Origin as `manifestV2`, uBlock Origin Lite as `blocksRequests`). A fresh Edge profile reads as one profile with no bookmarks. With `pick`, Electron's `defaultPath` opens the Select Folder dialog inside `User Data`, so Import alone picks it, one click. Applying Chrome's first profile filed its 82 bookmarks under "From Chrome" in All Bookmarks. Linux is untested, and so is whether a running Chrome holds its files locked.
 
 ## Decided
 
-- On a Mac, the direct way is the open-panel pick of the browser's folder: one dialog, bookmarks and extensions alike, and access that lasts. Chrome's AppleScript reads bookmarks alone and needs Chrome running, so it isn't used.
+- On macOS 27, the direct way is the open-panel pick of the browser's folder: one dialog, bookmarks and extensions alike, and access that lasts. Chrome's AppleScript reads bookmarks alone and needs Chrome running, so it isn't used.

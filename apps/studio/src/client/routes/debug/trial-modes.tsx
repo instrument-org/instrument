@@ -1,13 +1,19 @@
 import { useChatNote } from "@/client/components/billing/chat-note";
+import { UnmadeImageCard } from "@/client/components/message-part/unmade-image-card";
 import { PlanNeeded } from "@/client/components/model-picker";
 import { AccountSection } from "@/client/components/settings/account-section";
-import { SetupFooter } from "@/client/components/setup/kit/setup-page";
 import { FreeAccountPage } from "@/client/components/setup/steps/free-account";
 import { ChooseAI } from "@/client/components/setup/steps/choose-ai";
 import { AddProviderSheet } from "@/client/components/studio-modals/add-provider-sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import { modelsHeldBack } from "@/client/lib/billing";
 import { rpcClient } from "@/client/rpc/client";
+import {
+  ChatIdSchema,
+  imageCardOf,
+  transcriptMessage,
+  turnsOf,
+} from "@instrument-org/workspace/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
@@ -17,16 +23,14 @@ import { getDebugPage } from "./-debug-routes";
 import { DebugPageScroller } from "./-page-scroller";
 import { DebugHeaderEnd, DebugState } from "./-shell";
 import { trialStates } from "./-states/trial-offers";
-import {
-  CLAUDE_ACCOUNT_MODEL,
-  OUR_MODEL,
-  platformFailure,
-} from "./-transcript/parts";
+import { OUR_MODEL, platformFailure } from "./-transcript/parts";
 import { buildFrames } from "./-transcript/frames";
 import { fail, prose, user } from "./-transcript/script";
 import { imageRefused, imageUnavailable } from "./-transcript/tools";
 import {
+  freeAccountStatus,
   getTrialMode,
+  trialEndingStatus,
   type TrialModeId,
   trialModeOffer,
   trialModes,
@@ -35,6 +39,8 @@ import {
 } from "./-trial-modes";
 
 const noop = () => {};
+
+const SAMPLE_CHAT = ChatIdSchema.parse("debug-trial-modes");
 
 /**
  * Every surface whose words or buttons follow how the trial starts, each
@@ -67,6 +73,7 @@ const surfaces = [
       </div>
     ),
     signedIn: true,
+    status: freeAccountStatus,
   },
   {
     id: "model-picker",
@@ -93,18 +100,26 @@ const surfaces = [
     signedIn: true,
   },
   {
+    id: "chat-note-trial-ending",
+    render: (mode: TrialModeId) => (
+      <ChatNoteSample mode={mode} refused={false} />
+    ),
+    signedIn: true,
+    status: trialEndingStatus,
+  },
+  {
     id: "chat-note-refused",
     render: (mode: TrialModeId) => <ChatNoteSample mode={mode} refused />,
     signedIn: true,
   },
   {
-    id: "chat-note-image",
-    render: (mode: TrialModeId) => <ImageNoteSample mode={mode} />,
+    id: "image-card",
+    render: (mode: TrialModeId) => <ImageCardSample mode={mode} />,
     signedIn: true,
   },
   {
-    id: "chat-note-image-signed-out",
-    render: (mode: TrialModeId) => <ImageNoteSample mode={mode} signedOut />,
+    id: "image-card-signed-out",
+    render: (mode: TrialModeId) => <ImageCardSample mode={mode} signedOut />,
     signedIn: false,
   },
   {
@@ -125,14 +140,9 @@ const surfaces = [
     render: () => (
       <div className="flex w-190 flex-col rounded-2xl border border-border bg-background">
         <FreeAccountPage
-          calledOut="Dictation"
+          purpose="dictation"
           fit="dialog"
-          footer={
-            <SetupFooter
-              next="none"
-              skip={{ label: "Not now", onClick: noop }}
-            />
-          }
+          notNow={noop}
           onSignedIn={noop}
         />
       </div>
@@ -143,6 +153,8 @@ const surfaces = [
   id: (typeof trialStates)[number]["id"];
   render: (mode: TrialModeId) => ReactNode;
   signedIn: boolean;
+  /** The account's status, where it is not the mode's own (`trialModeStatus`). */
+  status?: (mode: TrialModeId) => ReturnType<typeof trialModeStatus>;
 }[];
 
 const searchSchema = z.object({
@@ -224,6 +236,9 @@ function RouteComponent() {
                 key={modeId}
                 mode={modeId}
                 signedIn={surface.signedIn}
+                status={("status" in surface
+                  ? surface.status
+                  : trialModeStatus)(modeId)}
               >
                 {surface.render(modeId)}
               </FixtureQueries>
@@ -245,10 +260,12 @@ function FixtureQueries({
   children,
   mode,
   signedIn,
+  status,
 }: {
   children: ReactNode;
   mode: TrialModeId;
   signedIn: boolean;
+  status: ReturnType<typeof trialModeStatus>;
 }) {
   const [client] = useState(() => {
     const queryClient = new QueryClient({
@@ -275,7 +292,7 @@ function FixtureQueries({
     if (signedIn) {
       queryClient.setQueryData(
         rpcClient.billing.status.queryOptions().queryKey,
-        trialModeStatus(mode),
+        status,
         { updatedAt },
       );
       // The account card reads who is signed in again each time it mounts,
@@ -346,11 +363,11 @@ function ChatNoteSample({
 }
 
 /**
- * The note over a Claude chat's reply box after its image ran into the free
- * account: spent for now, which offers the mode's trial, or nothing to make
- * images with while signed out.
+ * The card under a reply whose image ran into the free account: spent for
+ * now, which offers the mode's trial, or nothing to make images with while
+ * signed out.
  */
-function ImageNoteSample({
+function ImageCardSample({
   mode,
   signedOut = false,
 }: {
@@ -382,15 +399,21 @@ function ImageNoteSample({
         Date.now() - 60_000,
       ).at(-1)?.messages ?? [],
   );
-  const note = useChatNote({
-    isAgentRunning: false,
-    messages,
-    modelURI: CLAUDE_ACCOUNT_MODEL.uri,
-  });
+  const card = imageCardOf(
+    turnsOf(
+      messages.flatMap((message) => transcriptMessage(message) ?? []),
+      { isRunning: false },
+    ),
+  );
   return (
     <div className="w-160 p-3">
-      {note?.render({ nudge: 0, openModelPicker: noop }) ?? (
-        <p className="text-sm text-muted-foreground">No note.</p>
+      {card && (
+        <UnmadeImageCard
+          chatId={SAMPLE_CHAT}
+          isLast
+          isMadeSince={card.isMadeSince}
+          part={card.part}
+        />
       )}
     </div>
   );

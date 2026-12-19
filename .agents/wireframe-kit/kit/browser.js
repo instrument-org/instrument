@@ -1,11 +1,12 @@
 // ---- pages in a tab group -----------------------------------------------------------
 // A side of a tab group that shows web pages (tab-strip.tsx, pane-tabs.tsx,
 // app-tab-strip.tsx, browser-panel.tsx, bookmarks-bar.tsx, web-start.tsx,
-// visited-page-rows.tsx, bookmark-star.tsx, browser-page-menu.tsx,
+// visited-page-rows.tsx, page-section.tsx, no-bookmarks-panel.tsx,
+// bookmarks-page.tsx, bookmark-star.tsx, browser-page-menu.tsx,
 // bookmarks-submenu.tsx, ad-blocking-panel.tsx, browser-page-hang.tsx,
 // browser-page-dialog.tsx, page-agent-overlay.tsx), measured off tg-page-alone,
-// tg-page-beside-chat, tg-page-bar, tg-page-bar-all-menu, tg-page-more-menu,
-// tg-page-star-card, tg-two-pages and tg-web-start (2026-12-08).
+// tg-page-alone-panel, tg-pages-strip-no-sidebar, tg-page-bar, tg-page-more-menu,
+// tg-page-star-card, tg-two-pages, tg-web-start and tg-bookmarks-page (2026-12-17).
 // One page alone has no tab strip: its toolbar row is the side's top, with the sidebar
 // toggle before it and New Tab and the side's end after. Two or more pages put a
 // 40px strip over the toolbar: the tabs (32px, growing to 240px, the one up raised
@@ -15,14 +16,15 @@
 
 /**
  * One page tab in the strip: its mark and its title fading at its end, raised white with
- * its × when `on`; a tab with `sound` wears its speaker before the ×. `rule` draws
- * the hairline after it that parts two tabs at rest. `t` is a tab (see tabMark), or
- * finished HTML.
+ * its × when `on`; a tab with `sound` wears its speaker before the ×. A chat's tab at
+ * work (`working`) has the spinner in its mark's place, and its title, like that of a
+ * page a task drives (`agent`), shimmers gray. `rule` draws the hairline after it that
+ * parts two tabs at rest. `t` is a tab (see tabMark), or finished HTML.
  */
 const pageTab = (t, { on = false, rule = false } = {}) =>
   typeof t === "string"
     ? t
-    : `<div class="relative flex h-8 max-w-60 min-w-20 flex-1 items-center gap-2 rounded-lg px-2.5 ${rule ? "after:absolute after:top-1/4 after:-right-0.5 after:h-1/2 after:w-px after:bg-gray-300 after:content-['']" : ""} text-sm font-medium ${on ? "bg-card text-foreground shadow-xs" : "text-foreground/55"}"><span class="flex size-4 shrink-0 items-center justify-center">${tabMark(t, "size-3.5 text-[7px]")}</span><span class="min-w-0 flex-1 overflow-hidden whitespace-nowrap ${fadeEnd}">${t.title ?? tabTitle(t)}</span>${t.sound ? `<i class="ph ph-speaker-high shrink-0 text-[14px] text-foreground/60 ${on ? "mr-5" : ""}"></i>` : ""}${on ? `<span class="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded-md"><i class="ph ph-x text-[12px]"></i></span>` : ""}</div>`;
+    : `<div class="relative flex h-8 max-w-60 min-w-20 flex-1 items-center gap-2 rounded-lg px-2.5 ${rule ? "after:absolute after:top-1/4 after:-right-0.5 after:h-1/2 after:w-px after:bg-gray-300 after:content-['']" : ""} text-sm font-medium ${on ? "bg-card text-foreground shadow-xs" : "text-foreground/55"}"><span class="flex size-4 shrink-0 items-center justify-center">${t.chats && t.working ? groupSpinner : tabMark(t, "size-3.5 text-[7px]")}</span><span class="min-w-0 flex-1 overflow-hidden whitespace-nowrap ${fadeEnd}">${(t.chats && t.working) || t.agent ? groupWorkLine(t.title ?? tabTitle(t)) : (t.title ?? tabTitle(t))}</span>${t.sound ? `<i class="ph ph-speaker-high shrink-0 text-[14px] text-foreground/60 ${on ? "mr-5" : ""}"></i>` : ""}${on ? `<span class="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded-md"><i class="ph ph-x text-[12px]"></i></span>` : ""}</div>`;
 
 /** The group's name as a small gray chip leading the strip (group-name-chip.tsx; a group named from its row's Name Tab Group). */
 const groupNameChip = (name) =>
@@ -98,35 +100,75 @@ const pageSide = ({ tabs = [{ site: "zendesk" }], active = 0, url, body, over = 
   </div>`;
 };
 
+/** A start page's shelf (PageSection): its quiet name on a hairline running to the column's edge (a caret after a name that `opens` its own page), and `inner` 16px under it. */
+const pageSection = (title, inner, { opens = false } = {}) =>
+  `<section><div class="-my-2 flex h-10 items-center gap-3"><h2 class="flex shrink-0 items-center gap-0.5 text-[13px] font-medium text-muted-foreground">${title}${opens ? `<i class="ph ph-caret-right text-[12px] opacity-60"></i>` : ""}</h2><span class="h-px flex-1 bg-border"></span></div><div class="mt-4">${inner}</div></section>`;
+
 /**
- * The web's start, a tab with no page (web-start.tsx): Recent pages (`recent`: SITES
- * keys) under a ruled label, as gray cards at least 320px wide. Drawn inside pageSide
- * as its `body`, with `tabs` holding `{ browser: true }`.
+ * The panel the web's start shows while there are no bookmarks (NoBookmarksPanel): a
+ * bookmark's plate with the brand's ribbon and two fanned behind it, No bookmarks yet,
+ * and how the star at the address's end keeps one.
  */
-const webStart = ({ recent = ["zendesk"] } = {}) => `
-  <div class="mx-auto h-full w-full max-w-5xl px-10 pt-20">
-    <div class="flex h-10 items-center gap-3 text-[13px] font-medium text-muted-foreground">Recent pages<span class="h-px flex-1 bg-border"></span></div>
-    <div class="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-2">${recent
-      .map((k) => `<div class="flex min-h-16 items-center gap-2.5 rounded-lg bg-accent/60 px-3 py-2.5">${SITES[k].mark("size-4 text-[8px]")}<div class="min-w-0"><div class="truncate text-[13px] font-medium">${SITES[k].title}</div><div class="mt-1 text-xs text-muted-foreground">${SITES[k].host} · 6 minutes ago</div></div></div>`)
+const noBookmarksPanel = () =>
+  `<div class="flex flex-col items-center rounded-2xl bg-black/2 px-6 pt-10 pb-11"><div class="relative mb-5 grid size-16 place-items-center"><span class="absolute size-13 -translate-x-4.5 -rotate-12 rounded-xl bg-card/80 shadow-xs ring-1 ring-border/70"></span><span class="absolute size-13 translate-x-4.5 rotate-12 rounded-xl bg-card/80 shadow-xs ring-1 ring-border/70"></span><span class="relative grid size-16 place-items-center overflow-hidden rounded-2xl bg-card shadow-md ring-1 ring-border"><i class="ph ph-globe text-[28px] text-muted-foreground/45"></i><svg class="absolute top-0 right-3 h-4.5 w-3.5 fill-brand-400" viewBox="0 0 14 18"><path d="M0 0h14v18l-7-4.5L0 18z"/></svg></span></div><p class="text-sm font-medium text-foreground/80">No bookmarks yet</p><p class="mt-1.5 text-center text-[13px] leading-6 text-balance text-muted-foreground">Press<span class="mx-1 inline-grid size-5 place-items-center rounded-md bg-card align-middle shadow-xs ring-1 ring-border"><i class="ph ph-star text-[14px] text-foreground/70"></i></span>at the end of an address to bookmark a website</p></div>`;
+
+/**
+ * The web's start, a tab with no page (web-start.tsx), in the Apps page's 1024px
+ * column under the bookmarks bar: the person's `apps` (mark HTML and name pairs) on a
+ * line under Apps, the no-bookmarks panel while there are none (`noBookmarks`), the
+ * sites visited most (`frequent`: SITES keys) as white cards, then Recent pages
+ * (`recent`: SITES keys) as gray cards at least 320px wide. With none of them it says
+ * No websites yet. Drawn inside pageSide as its `body`, with `tabs` holding
+ * `{ browser: true }`.
+ */
+const webStart = ({ recent = ["zendesk"], frequent = [], apps = [], noBookmarks = false } = {}) => {
+  const shelves = [
+    apps.length
+      ? pageSection(
+          "Apps",
+          `<div class="-mt-1 -ml-3 flex flex-wrap gap-1">${apps.map(([mark, name]) => `<span class="flex w-16.5 shrink-0 flex-col items-center gap-1.5 rounded-xl py-1.5"><span class="grid size-10 place-items-center rounded-xl bg-white shadow-xs ring-1 ring-black/5">${mark}</span><span class="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">${name}</span></span>`).join("")}</div>`,
+          { opens: true },
+        )
+      : "",
+    noBookmarks ? noBookmarksPanel() : "",
+    !noBookmarks && !frequent.length && !recent.length
+      ? `<div class="flex flex-col items-center gap-1 pt-10 text-center"><p class="text-sm font-medium">No websites yet</p><p class="text-[13px] text-muted-foreground">Websites you visit show up here.</p></div>`
+      : "",
+    frequent.length
+      ? pageSection(
+          "Frequently visited",
+          `<div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3">${frequent.map((k) => `<div class="flex min-w-0 flex-col items-start gap-3 rounded-xl border border-border bg-card p-4">${SITES[k].mark("size-7 text-[11px]")}<span class="w-full min-w-0"><span class="block truncate text-[13px] font-medium">${SITES[k].title.split(" · ").at(-1)}</span><span class="mt-1 block truncate text-xs text-muted-foreground">${SITES[k].host}</span></span></div>`).join("")}</div>`,
+        )
+      : "",
+    recent.length
+      ? pageSection(
+          "Recent pages",
+          `<div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-2">${recent.map((k) => `<div class="flex min-h-16 items-center gap-2.5 rounded-lg bg-accent/60 px-3 py-2.5">${SITES[k].mark("size-4 text-[8px]")}<div class="min-w-0"><div class="truncate text-[13px] font-medium">${SITES[k].title}</div><div class="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">${SITES[k].host}<span>·</span>6 minutes ago</div></div></div>`).join("")}</div>`,
+        )
+      : "",
+  ].filter(Boolean);
+  return `<div class="h-full overflow-hidden"><div class="mx-auto w-full max-w-5xl space-y-10 px-10 pt-20 pb-14">${shelves.join("")}</div></div>`;
+};
+
+/**
+ * The Bookmarks page's body (bookmarks-page.tsx): the bookmarks as an outline in one
+ * white card, 24px in: the bar's folders and bookmarks, then All Bookmarks (its own
+ * mark) opened. `rows` are [depth, kind, name, detail, open] (kind folder, or a mark's
+ * HTML). Its name, ⋯ and Search bookmarks are on the tab's row: pass pageSide
+ * `field: BOOKMARKS_FIELD` and `controls: barSearchField("Search bookmarks")`.
+ */
+const bookmarksPage = ({ rows = BOOKMARK_ROWS } = {}) => `
+  <div class="h-full overflow-hidden bg-background px-6 py-4">
+    <div class="rounded-xl border border-border bg-card p-2">${rows
+      .map(
+        ([depth, kind, name, detail, open]) =>
+          `<div class="flex min-h-10 items-center gap-3 rounded-lg px-2.5 ${depth ? "ml-7.5" : ""}">${kind === "folder" ? `<span class="-mr-1.5 grid size-4 shrink-0 place-items-center text-foreground/50"><i class="ph ph-caret-right text-[14px] ${open ? "rotate-90" : ""}"></i></span>` : ""}<span class="grid size-5 shrink-0 place-items-center">${kind === "folder" ? `<i class="ph ph-${name === "All Bookmarks" ? "bookmarks" : "folder-simple"} text-[16px] text-foreground/60"></i>` : kind}</span><span class="flex min-w-0 flex-1 items-center gap-3"><span class="min-w-0 shrink truncate text-sm">${name}</span><span class="min-w-0 truncate text-[13px] text-muted-foreground">${detail}</span></span></div>`,
+      )
       .join("")}</div>
   </div>`;
 
-/**
- * The Bookmarks page (bookmark-manager.tsx): its title, Search bookmarks ⌘F and ⋯ in a
- * head, then the bookmarks as an outline in one white card: the bar's folders and
- * bookmarks, then All Bookmarks opened. `rows` are [depth, kind, name, detail, open]
- * (kind folder, or a mark's HTML).
- */
-const bookmarksPage = ({ rows = BOOKMARK_ROWS } = {}) => `
-  <div class="h-full bg-background">
-    <div class="flex h-14 items-center gap-4 border-b border-border px-6"><span class="text-[15px] font-semibold">Bookmarks</span><span class="flex h-9 w-64 items-center gap-2 rounded-lg bg-foreground/5 px-3 text-sm text-muted-foreground"><i class="ph ph-magnifying-glass text-[14px]"></i><span class="flex-1">Search bookmarks</span>${kbd("⌘F")}</span><span class="flex-1"></span><i class="ph ph-dots-three text-[18px] text-foreground/60"></i></div>
-    <div class="p-6"><div class="rounded-xl bg-card py-2 shadow-xs ring-1 ring-border">${rows
-      .map(
-        ([depth, kind, name, detail, open]) =>
-          `<div class="flex h-10 items-center gap-2.5 px-5 text-sm" style="padding-left:${20 + depth * 30}px">${kind === "folder" ? `<i class="ph ph-caret-${open ? "down" : "right"} text-[12px] text-muted-foreground"></i><i class="ph ph-folder text-[16px] text-foreground/60"></i>` : kind}<span>${name}</span><span class="truncate text-[13px] text-muted-foreground">${detail}</span></div>`,
-      )
-      .join("")}</div></div>
-  </div>`;
+/** The Bookmarks page's words on the tab's row: its mark and name, then ⋯. */
+const BOOKMARKS_FIELD = { chip: `<i class="ph ph-bookmarks-simple text-[14px]"></i>Bookmarks`, menu: "dots-three" };
 
 /**
  * The star's card (bookmark-star.tsx), 320px, 8px under the star with its right edge
@@ -184,8 +226,9 @@ const pageGlow = ({ waiting = false, chip = true } = {}) =>
 
 /**
  * The toolbar's ⋮ menu (browser-page-menu.tsx): Open in Browser Tab (`chatPage`, a
- * chat's page), History and Bookmarks, Clear Browsing Data…, then the page's own
- * commands, Extensions, View As, Hard Reload and Developer Tools. `bookmarks` hangs
+ * chat's page), History and Bookmarks, Clear Browsing Data…, Zoom with − 100% +, then
+ * the page's own commands and Open in the default browser, Extensions, View As, Hard
+ * Reload and Developer Tools. `bookmarks` hangs
  * the Bookmarks submenu (bookmarks-submenu.tsx) out to its left. Placed by its `left`
  * and `top` in the window's pixels.
  */
@@ -197,11 +240,14 @@ const pageMenu = ({ left = 1042, top = 88, bookmarks = false, chatPage = true } 
       { icon: "bookmark-simple", label: "Bookmarks", sub: true, on: bookmarks },
       { icon: "broom", label: "Clear Browsing Data…" },
       "rule",
+      { icon: "magnifying-glass-plus", label: `Zoom<span class="float-right flex items-center gap-3 text-foreground/70"><i class="ph ph-minus text-[14px]"></i>100%<i class="ph ph-plus text-[14px]"></i></span>` },
+      "rule",
       { icon: "printer", label: "Print…", keys: "⌘P" },
       { icon: "magnifying-glass", label: "Find in Page", keys: "⌘F" },
       { icon: "arrow-line-down", label: "Save Page As…", keys: "⌘S" },
       { icon: "copy", label: "Copy Link" },
       { icon: "export", label: "Share…" },
+      { icon: brand("safari", "size-4"), label: "Open in Safari" },
       "rule",
       { icon: "puzzle-piece", label: "Extensions", sub: true },
       "rule",
@@ -214,8 +260,8 @@ const pageMenu = ({ left = 1042, top = 88, bookmarks = false, chatPage = true } 
   (bookmarks
     ? menu(
         [
-          { icon: "star", label: "Bookmark This Tab…", keys: "⌘D", muted: true },
-          { label: "Bookmark All Tabs…", keys: "⇧⌘D" },
+          { icon: "star", label: "Bookmark This Tab…", keys: "⌘D" },
+          { icon: `<span class="w-4"></span>`, label: "Bookmark All Tabs…", keys: "⇧⌘D" },
           { label: "Show Bookmarks Bar" },
           { icon: "bookmarks", label: "Bookmark Manager", keys: "⌥⌘B" },
           "rule",

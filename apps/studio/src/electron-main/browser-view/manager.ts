@@ -41,6 +41,7 @@ import {
   type BrowserWindowConstructorOptions,
   type InputEvent,
   type NavigationEntry,
+  net,
   type WebContents,
   WebContentsView,
   type WindowOpenHandlerResponse,
@@ -92,6 +93,7 @@ import { adBlockingChanged, isBlocking } from "./content-blocking";
 import { attachGuestInteractions } from "./guest-interactions";
 import { forgetRasterBudget } from "./guest-surface";
 import {
+  agentUsedPageLast,
   isPersonUse,
   forgetWindowInput,
   noteUserInput,
@@ -142,10 +144,17 @@ import {
   restoreWithSessionStorage,
   TAB_SESSION_STORAGE_FILE,
 } from "./tab-session-storage";
-import { noteFrameSession, enableFrameNetwork } from "./keyboard-without-focus";
+import { isAgentInput, isAgentKey } from "./agent-input";
+import { enableFrameNetwork, noteFrameSession } from "./keyboard-without-focus";
 import { createKeysForWindow, windowKeyTarget } from "./keys-for-window";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
+import {
+  isConnectionFailure,
+  logConnectionFailureDetail,
+} from "./load-failure-detail";
+import { createFailedLoadRetry } from "./failed-load-retry";
+import { askBeforeSendingFormAgain, notePageForm } from "./form-resubmit";
 import { log } from "./log";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
@@ -374,6 +383,9 @@ export interface BrowserViewManager {
   // Record whether a slot in the window shows a guest or the pool parks it,
   // as the renderer pool reports each change.
   setGuestShown: (targetId: BrowserTargetId, shown: boolean) => void;
+  // Record whether a window shows a tab's notice of a failed load, the tab
+  // being up, as the notice reports.
+  setFailureShown: (targetId: BrowserTargetId, shown: boolean) => void;
   // A window took its spare guest for a tab it is opening, as its pool
   // reports: the spare is closed unless that tab's open reaches main soon.
   spareTaken: (targetId: BrowserTargetId) => void;
@@ -474,6 +486,18 @@ function hasLivePage(guest: WebContents) {
 
 /** How each tab's last main-frame load ended, until its next one starts. */
 const lastLoads = new WeakMap<BrowserEntry, GuestLastLoad>();
+
+/** When each tab's current main-frame load started, for its failure's log line. */
+const loadStarts = new WeakMap<BrowserEntry, number>();
+
+/** The tabs whose notice of a failed load a window shows now. */
+const failuresShown = new WeakSet<BrowserEntry>();
+
+/** Each tab's reloads of a page that failed to load (`failed-load-retry.ts`). */
+const failedLoadRetries = new WeakMap<
+  BrowserEntry,
+  ReturnType<typeof createFailedLoadRetry>
+>();
 
 /** The sign-ins the window's tabs are waiting on, which the window draws. */
 export const guestSignIns = createSignInRequests(() => {
@@ -757,15 +781,6 @@ function createBrowserViewManager(): BrowserViewManager {
     });
   }
 
-  // Ask the renderer to put keyboard focus on a guest. Only renderer-side DOM
-  // focus on the `<webview>` element crosses the process boundary, so this is
-  // the one way the main process can make agent keyboard input land in the
-  // page it was addressed to.
-  function requestGuestFocus(targetId: BrowserTargetId) {
-    focusGuard.allowGuestFocus(targetId);
-    publisher.publish("browser.focus-guest", { targetId });
-  }
-
   function ensureDebuggerAttached(entry: BrowserEntry) {
     const wc = entry.webContents;
     if (!wc || wc.isDestroyed()) {
@@ -913,12 +928,10 @@ function createBrowserViewManager(): BrowserViewManager {
       }
     });
 
-    // Allow only genuine sign-in popups, and only when the user -- not agent CDP
-    // activity -- is driving this guest. A popup the agent triggers would be a
-    // separate window it can neither see nor control (no CDP debugger, not in
-    // the entry map) and that the user never asked for, so while the guest is
-    // agent-guarded it opens as a tab of the chat behind whatever is up, which
-    // the agent's result names. When the user drives it, the child window
+    // Allow only genuine sign-in popups, and in front only when the user -- not
+    // an agent -- is driving this guest. A popup the agent triggers is one the
+    // user never asked for, so it opens as a tab of the chat behind whatever is
+    // up, which the agent's result names. When the user drives it, the child window
     // inherits the guest's locked-down, same-partition session (see
     // guestWindowOpenHandler), so the opener/postMessage channel that
     // "Continue with Google" and similar flows complete through stays intact
@@ -927,13 +940,17 @@ function createBrowserViewManager(): BrowserViewManager {
       // A link to a file in the app's own scheme opens as the page's link to
       // that file would, rather than going to the system.
       const details = { ...asked, url: pageAddressOfLink(asked.url) };
+      const byAgent = agentUsedPageLast({
+        guarded: focusGuard.isGuarded(targetId),
+        lastAgentCommandAt: entry.lastAgentCommandAt,
+        userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
+      });
       // A popup is a tab of the page's group, its page drawn in a view of the
       // window rather than a window of its own (`adoptPopup`).
       if (
         guestWindowOpenHandler(details).action === "allow" &&
         (isBlankPopup(details) || mayOpenFromPage(details.url))
       ) {
-        const byAgent = focusGuard.isGuarded(targetId);
         return {
           action: "allow",
           createWindow: (options) =>
@@ -954,9 +971,7 @@ function createBrowserViewManager(): BrowserViewManager {
       };
       // A tab-open gets a tab of its own, as a browser does, while a person
       // rather than an agent is driving the page.
-      const newTab = focusGuard.isGuarded(targetId)
-        ? null
-        : newTabOpenOf(details, pageDocument());
+      const newTab = byAgent ? null : newTabOpenOf(details, pageDocument());
       if (newTab && mayOpenFromPage(newTab.url)) {
         publisher.publish("browser.open-in-new-tab", {
           ...newTab,
@@ -965,7 +980,7 @@ function createBrowserViewManager(): BrowserViewManager {
         });
         return response;
       }
-      const newWindow = focusGuard.isGuarded(targetId)
+      const newWindow = byAgent
         ? null
         : newWindowOpenOf(details, pageDocument());
       if (newWindow && mayOpenFromPage(newWindow.url)) {
@@ -980,8 +995,8 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       // A denied open leaves the click with nowhere to go, so send the ones
       // that mean "show me this page" to the page it came from. This runs
-      // even while the guest is agent-guarded, where it is the only way a
-      // `target=_blank` link is reachable at all: the guard withholds a
+      // even while an agent drives the guest, where it is the only way a
+      // `target=_blank` link is reachable at all: what is withheld is a
       // window, not a navigation, and the agent's CDP connection is pinned to
       // this one page. Deferred because the handler runs inside Chromium's
       // decision for this navigation, and starting another from underneath it
@@ -1010,6 +1025,7 @@ function createBrowserViewManager(): BrowserViewManager {
       ...pageDialogsOf,
       mayPageGoTo: mayOpenFromPage,
     });
+    askBeforeSendingFormAgain(guest, entry, pageDialogsOf);
     // Muted until a person uses the page or an agent unmutes it on purpose
     // (`tab-sound.ts`).
     startMuted(guest);
@@ -1081,9 +1097,28 @@ function createBrowserViewManager(): BrowserViewManager {
         closeIfPlaying(targetId);
       }
     });
+    const failedLoadRetry = createFailedLoadRetry({
+      clearTimer: clearTimeout,
+      isOnline: () => net.isOnline(),
+      isShown: () => failuresShown.has(entry),
+      // Deferred out of the timer's turn, as the fallback's load above.
+      reload: () => {
+        setImmediate(() => {
+          if (!guest.isDestroyed()) {
+            guest.reload();
+          }
+        });
+      },
+      setTimer: setTimeout,
+    });
+    failedLoadRetries.set(entry, failedLoadRetry);
     guest.on("did-start-navigation", (details) => {
       if (details.isMainFrame && !details.isSameDocument) {
-        lastLoads.delete(entry);
+        // A retry's load leaves the failure shown until it answers.
+        if (!failedLoadRetry.started()) {
+          lastLoads.delete(entry);
+        }
+        loadStarts.set(entry, Date.now());
         focusGuard.onNavigationStart(targetId);
         markNavigated(entry, details.url);
         history.start(details.url);
@@ -1123,6 +1158,8 @@ function createBrowserViewManager(): BrowserViewManager {
     ) => {
       httpsFallback.answered();
       pageHangs.forget(guest.id);
+      failedLoadRetry.committed();
+      notePageForm(guest.id);
       if (!lastLoads.get(entry)?.errorCode) {
         lastLoads.set(entry, { httpResponseCode, url });
       }
@@ -1188,19 +1225,15 @@ function createBrowserViewManager(): BrowserViewManager {
         record.wasScrolled = true;
       }
       const countedBefore = record?.userInputAt ?? 0;
-      const byPerson = noteUserInput(
-        record,
-        type,
-        focusGuard.isGuarded(targetId),
-      );
+      const byAgent = isAgentInput(guest, type, focusGuard.isGuarded(targetId));
+      const byPerson = noteUserInput(record, type, byAgent);
       const usedEntry = byPerson ? entries.get(targetId) : undefined;
       if (usedEntry) {
         releasePickersToPerson(usedEntry);
       }
       // What started each run of input counted as the person's, which an
-      // agent is told of as the user using its tab: a key or click that
-      // reached the guest while no agent command held it, as a test harness
-      // driving the app window can send, counts too.
+      // agent is told of as the user using its tab: a key or click no agent
+      // sent, as a test harness driving the app window can send, counts too.
       if (byPerson && Date.now() - countedBefore > USER_INPUT_WINDOW_MS) {
         const host = hostOf(targetId);
         const window =
@@ -1211,7 +1244,7 @@ function createBrowserViewManager(): BrowserViewManager {
           `person input targetId=${targetId} type=${type} windowFocused=${String(window?.isFocused() ?? false)}`,
         );
       }
-      if (isPersonUse(type, focusGuard.isGuarded(targetId))) {
+      if (isPersonUse(type, byAgent)) {
         notePersonUsedTab(targetId, () => keptOpenerOfTab(targetId));
       }
       if (byPerson && type === "mouseDown") {
@@ -1232,14 +1265,12 @@ function createBrowserViewManager(): BrowserViewManager {
     // Heard before the key is dispatched, since a frame in a process of its
     // own raises no `input-event` here.
     guest.on("before-input-event", (event, input) => {
+      if (isAgentKey(guest)) {
+        return;
+      }
       notePersonInput(input.type === "keyDown" ? "keyDown" : "keyUp");
       const record = guests.get(guest.id);
-      if (
-        record &&
-        isTypedCharacter(input) &&
-        !focusGuard.isGuarded(targetId) &&
-        typedIntoFrame(guest)
-      ) {
+      if (record && isTypedCharacter(input) && typedIntoFrame(guest)) {
         notePersonEdit(record, "frame");
       }
       const host = hostOf(targetId);
@@ -1247,7 +1278,7 @@ function createBrowserViewManager(): BrowserViewManager {
         host && !host.isDestroyed()
           ? BrowserWindow.fromWebContents(host)
           : null;
-      if (!window || focusGuard.isGuarded(targetId)) {
+      if (!window) {
         return;
       }
       if (pressMenuBarKey(window, guest.id, input)) {
@@ -1361,7 +1392,11 @@ function createBrowserViewManager(): BrowserViewManager {
           }
         }
       }
-      const byPerson = !focusGuard.isGuarded(targetId);
+      const byPerson = !isAgentInput(
+        guest,
+        input.type,
+        focusGuard.isGuarded(targetId),
+      );
       // A page on screen an agent drove that the person did not put the
       // keyboard in, which an agent's command kept it in: the person took
       // any page they meant to type into, which moves where they hold it.
@@ -1384,7 +1419,7 @@ function createBrowserViewManager(): BrowserViewManager {
       // renderer, as Chrome's own Exit page does: a renderer stuck in its
       // main thread takes no reload, and every page sharing the process is
       // stuck on that same thread.
-      if (isWatchedInput(input.type) && !focusGuard.isGuarded(targetId)) {
+      if (isWatchedInput(input.type) && byPerson) {
         pageHangs.pressed(guest.id, targetId, {
           counts: () =>
             entry.shown &&
@@ -1425,6 +1460,16 @@ function createBrowserViewManager(): BrowserViewManager {
       (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
         if (isMainFrame) {
           httpsFallback.failed(validatedURL, errorCode);
+          if (errorCode === -3) {
+            failedLoadRetry.stopped();
+          } else {
+            notePageForm(guest.id);
+            failedLoadRetry.failed({
+              errorCode,
+              method: guests.get(guest.id)?.mainFrameRequest?.method ?? "GET",
+              url: validatedURL,
+            });
+          }
         }
         if (isMainFrame && errorCode !== -3) {
           history.failed(validatedURL);
@@ -1441,6 +1486,15 @@ function createBrowserViewManager(): BrowserViewManager {
           log.error(
             `did-fail-load targetId=${entry.targetId} host=${url?.host || url?.protocol || "unknown"} errorCode=${errorCode} errorDescription=${errorDescription}`,
           );
+          if (isMainFrame && isConnectionFailure(errorCode)) {
+            void logConnectionFailureDetail({
+              errorCode,
+              session: guest.session,
+              startedAt: loadStarts.get(entry),
+              targetId: entry.targetId,
+              url: validatedURL,
+            });
+          }
         }
         // ERR_ABORTED (-3) is a normal interrupted navigation. Any other failure
         // of the initial load would leave `attach` pending until the 15s timeout;
@@ -1471,6 +1525,7 @@ function createBrowserViewManager(): BrowserViewManager {
     });
     guest.on("destroyed", () => {
       httpsFallback.forget();
+      failedLoadRetry.forget();
       pageHangs.forget(guest.id);
       if (entries.get(targetId) !== entry) {
         return;
@@ -2298,7 +2353,6 @@ function createBrowserViewManager(): BrowserViewManager {
         frameSession,
         method,
         params,
-        requestGuestFocus,
         targetId,
       });
     if (!isAgentDrivenCommand(method)) {
@@ -2897,6 +2951,19 @@ function createBrowserViewManager(): BrowserViewManager {
         if (changed) {
           notifyEntriesChanged();
         }
+      }
+    },
+    setFailureShown: (targetId, shown) => {
+      const entry = entries.get(targetId);
+      if (!entry || failuresShown.has(entry) === shown) {
+        return;
+      }
+      if (shown) {
+        failuresShown.add(entry);
+        failedLoadRetries.get(entry)?.shown();
+      } else {
+        failuresShown.delete(entry);
+        failedLoadRetries.get(entry)?.hidden();
       }
     },
     spareTaken: (targetId) => {

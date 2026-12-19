@@ -47,7 +47,7 @@ const shown = (events: ReturnType<typeof electronKeyEvents>) =>
             `${event.type}:${JSON.stringify(event.keyCode)}${event.modifiers?.length ? `+${event.modifiers.join("+")}` : ""}`,
         )
         .join(" ")
-    : "focus-taking path";
+    : "not sent";
 
 describe("electronKeyEvents", () => {
   it("carries the keys agent-browser presses, as Electron events", () => {
@@ -77,6 +77,7 @@ describe("electronKeyEvents", () => {
       Space: press(" ", "Space", " "),
       Tab: press("Tab", "Tab", "\t"),
       a: press("a", "KeyA", "a"),
+      é: press("é", "é"),
     };
     expect(
       Object.fromEntries(
@@ -103,6 +104,7 @@ describe("electronKeyEvents", () => {
         "Space": "keyDown:"Space" char:" " | keyUp:"Space"",
         "Tab": "keyDown:"Tab" char:"\\t" | keyUp:"Tab"",
         "a": "keyDown:"a" char:"a" | keyUp:"a"",
+        "é": "char:"é" | ",
       }
     `);
   });
@@ -114,9 +116,10 @@ describe("electronKeyEvents", () => {
       "an event with editing commands",
       { ...press("a", "KeyA", "a")[0], commands: ["selectAll"] },
     ],
-    ["darwin", "a key outside US layout", press("é", "KeyE", "é")[0]],
+    ["darwin", "a chord of a key outside US layout", press("é", "é", "", 4)[0]],
+    ["darwin", "a key with no name here", press("MediaPlay", "MediaPlay")[0]],
     ["darwin", "text the key would not type", press("a", "KeyA", "b")[0]],
-  ])("on %s leaves %s to the focus-taking path", (platform, _, params) => {
+  ])("on %s sends nothing for %s", (platform, _, params) => {
     setPlatform(platform);
     expect(electronKeyEvents(params)).toBeUndefined();
   });

@@ -123,6 +123,7 @@
     "moveEntrySync",
     "namedByOtherDrafts",
     "newDeviceId",
+    "newestActionIn",
     "nextRunTimes",
     "offersAnotherAccount",
     "oneDriveDirsHere",
@@ -152,6 +153,7 @@
     "removeDraft",
     "removeEntrySync",
     "removeIfEmptySync",
+    "removePartialCopiesSync",
     "removeSentFromDraft",
     "renderDraftFile",
     "rewriteStoredPaths",
@@ -229,7 +231,7 @@
     "chatForAgentText": ["rpc/routes/chat-location.ts"],
     "chatIds": ["lib/problem-reports.ts"],
     "chatIsWorking": ["schedules/start-schedules.ts"],
-    "chatModelURI": ["lib/start-workspace.ts"],
+    "chatModelURI": ["lib/problem-reports.ts", "lib/start-workspace.ts"],
     "chatPlaces": ["rpc/routes/chat-location.ts"],
     "chatRecords": ["lib/create-workspace-actor.ts"],
     "chatSchedule": ["schedules/start-schedules.ts"],
@@ -280,6 +282,7 @@
       "browser-view/extension-open-tabs.ts",
       "browser-view/page-dialogs.ts"
     ],
+    "isOurProgram": ["rpc/routes/files.ts"],
     "isPendingAppUpdate": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "killAllBackgroundProcesses": ["lib/create-workspace-actor.ts"],
     "lastBrowserAgentActivity": [

@@ -1,10 +1,10 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { renderWithProviders } from "@/tests/render";
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { sidePanelRoomAtomOf, useSidePanel } from "./side-panel-state";
-import { type GroupOwn, groupLayoutOf } from "./tab-model";
+import { type GroupOwn, groupLayoutOf } from "@/shared/window/tab-model";
 
 const TABS: WindowTab[] = [
   { group: "one", href: "/apps", id: "a", kind: "screen" },

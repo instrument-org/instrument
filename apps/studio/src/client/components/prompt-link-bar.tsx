@@ -1,14 +1,14 @@
+import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { SiteIcon } from "@/client/components/inline-link";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
-import { isWebPage } from "@/client/lib/open-target";
+import { isWebPage } from "@/shared/open-target";
 import { tidyLink, titleLabel } from "@/client/lib/tidy-link";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { LinkBreakIcon } from "@phosphor-icons/react/LinkBreak";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
@@ -107,7 +107,7 @@ export function PromptLinkBar({
       </BarButton>
       <span className="mx-1.5 h-5 w-px shrink-0 bg-border" />
       <BarButton label="Open" onPress={onOpen}>
-        <ArrowSquareOutIcon className="size-4 text-muted-foreground" />
+        <ArrowSquareInIcon className="size-4 text-muted-foreground" />
         <span>Open</span>
       </BarButton>
       {(link.labeled || link.folded) && (

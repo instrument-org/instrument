@@ -2,7 +2,7 @@ import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { Button } from "@/client/components/ui/button";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { type ChatId, WAIT_CARD_WORDS } from "@instrument-org/workspace/client";
 import { useMutation } from "@tanstack/react-query";
 

@@ -42,7 +42,28 @@ func contactName(_ contact: CNContact) -> String {
   return name.isEmpty ? contact.organizationName : name
 }
 
-func contactAnswer(_ contact: CNContact) -> [String: Any] {
+/// A linked person's single fields, each from the first of its cards that
+/// has it: the framework takes each one from a single card even when that
+/// card has it empty. Its lists already come from every card.
+func withFieldsFromCards(_ contact: CNContact) -> CNContact {
+  let fields: [ReferenceWritableKeyPath<CNMutableContact, String>] = [
+    \.givenName, \.familyName, \.nickname, \.organizationName, \.jobTitle,
+  ]
+  guard let filled = contact.mutableCopy() as? CNMutableContact,
+    fields.contains(where: { filled[keyPath: $0].isEmpty }) || filled.birthday == nil
+  else { return contact }
+  let cards = cardsOf([contact.identifier], keys: contactKeys)
+    .compactMap { $0.mutableCopy() as? CNMutableContact }
+  guard cards.count > 1 else { return contact }
+  for field in fields where filled[keyPath: field].isEmpty {
+    filled[keyPath: field] = cards.map { $0[keyPath: field] }.first { !$0.isEmpty } ?? ""
+  }
+  if filled.birthday == nil { filled.birthday = cards.compactMap(\.birthday).first }
+  return filled
+}
+
+func contactAnswer(_ found: CNContact) -> [String: Any] {
+  let contact = withFieldsFromCards(found)
   let addresses = CNPostalAddressFormatter()
   return [
     "addresses": labeled(contact.postalAddresses) {
@@ -60,9 +81,51 @@ func contactAnswer(_ contact: CNContact) -> [String: Any] {
   ]
 }
 
-func contactWithId(_ id: String, keys: [CNKeyDescriptor] = contactKeys) -> CNContact {
-  do { return try contactStore.unifiedContact(withIdentifier: id, keysToFetch: keys) } catch {
-    fail("No contact has the id \(id); search for it again.")
+/// The contact an id names: one card by its own id (the id add-contact
+/// answers, which a change then reaches alone), or a linked person by the
+/// id a search answers, every card in it at once.
+func contactWithId(_ id: String) -> CNContact {
+  let cards = cardsOf([id], keys: contactKeys)
+  if cards.count == 1 { return cards[0] }
+  do { return try contactStore.unifiedContact(withIdentifier: id, keysToFetch: contactKeys) }
+  catch { fail("No contact has the id \(id); search for it again.") }
+}
+
+/// The cards one person is made of: their own, or each card in another
+/// account that Contacts linked into it, which is where a save has to go.
+func cardsOf(
+  _ ids: [String], keys: [CNKeyDescriptor] = [CNContactIdentifierKey as CNKeyDescriptor]
+) -> [CNContact] {
+  let request = CNContactFetchRequest(keysToFetch: keys)
+  request.unifyResults = false
+  request.predicate = CNContact.predicateForContacts(withIdentifiers: ids)
+  var found: [CNContact] = []
+  do { try contactStore.enumerateContacts(with: request) { contact, _ in found.append(contact) } }
+  catch { fail("Could not read the contact: \(error.localizedDescription)") }
+  return found
+}
+
+/// The account a card or a group is in, by the predicate that finds it.
+func accountMatching(_ predicate: NSPredicate) -> CNContainer? {
+  (try? contactStore.containers(matching: predicate))?.first
+}
+
+func accountOf(card: CNContact) -> CNContainer? {
+  accountMatching(CNContainer.predicateForContainerOfContact(withIdentifier: card.identifier))
+}
+
+/// Whether a card holds every word of the search, a word written as a phone
+/// number (5551234567, 555-123-4567) matching a phone by its digits alone.
+func contactMatches(_ search: String?, _ texts: [String?], phones: [String]) -> Bool {
+  guard let search, !search.isEmpty else { return true }
+  let haystack = texts.compactMap { $0 }.joined(separator: " ").lowercased()
+  let digitsOf = { (text: String) in text.filter(\.isASCII).filter(\.isNumber) }
+  let phoneDigits = phones.map(digitsOf)
+  return search.lowercased().split(separator: " ").allSatisfy { word in
+    if haystack.contains(word) { return true }
+    let digits = digitsOf(String(word))
+    return digits.count >= 3 && word.allSatisfy { $0.isNumber || "+-().".contains($0) }
+      && phoneDigits.contains { $0.contains(digits) }
   }
 }
 
@@ -74,17 +137,24 @@ func idsGiven(_ name: String = "ids") -> [String] {
 }
 
 /// Core Data's own store errors. Contacts saves through Core Data in this
-/// process, so one of these is its database on this Mac failing (a card with
-/// a row it can't load throws 134092 on every change), not the request.
+/// process, so one of these comes from its database, with no description.
 let coreDataStoreErrors = 134_000..<135_000
+
+/// What Core Data throws, on macOS 26 and later, when a process without
+/// Apple's notes entitlement changes a card that has a note (an empty one
+/// included), or puts it in a group. Deleting the card still works.
+let cardHasNoteError = 134_092
 
 func execute(_ request: CNSaveRequest, _ what: String) {
   do { try contactStore.execute(request) } catch {
     let error = error as NSError
-    if error.domain == NSCocoaErrorDomain, coreDataStoreErrors.contains(error.code) {
+    if error.domain == NSCocoaErrorDomain, error.code == cardHasNoteError {
       fail(
-        "Could not \(what): Contacts' database on this Mac couldn't save it (Core Data error \(error.code)). Editing the card once in the Contacts app can repair it, so ask the person to, then try again."
+        "Could not \(what): macOS lets only the Contacts app change a card that has a note. Ask the person to make the change in Contacts, or to delete the card's note there, then try again."
       )
+    }
+    if error.domain == NSCocoaErrorDomain, coreDataStoreErrors.contains(error.code) {
+      fail("Could not \(what): Contacts couldn't save it (Core Data error \(error.code)).")
     }
     fail("Could not \(what): \(error.localizedDescription)")
   }
@@ -104,20 +174,26 @@ func labeledInput(_ name: String) -> [LabeledInput]? {
   return values
 }
 
-/// The framework's own label for the words a person uses, so Contacts shows
-/// it in their language; any other word stays as written.
+/// The framework's labels for emails and phones, by their English names.
+let contactLabels: [String: String] = [
+  "home": CNLabelHome, "work": CNLabelWork, "school": CNLabelSchool, "other": CNLabelOther,
+  "icloud": CNLabelEmailiCloud, "mobile": CNLabelPhoneNumberMobile,
+  "cell": CNLabelPhoneNumberMobile, "iphone": CNLabelPhoneNumberiPhone,
+  "main": CNLabelPhoneNumberMain, "home fax": CNLabelPhoneNumberHomeFax,
+  "work fax": CNLabelPhoneNumberWorkFax, "other fax": CNLabelPhoneNumberOtherFax,
+  "pager": CNLabelPhoneNumberPager, "apple watch": CNLabelPhoneNumberAppleWatch,
+]
+
+/// The framework's own label for a word, in English or as this Mac names it
+/// (the answers give labels as this Mac names them), so Contacts shows it in
+/// the person's language; any other word stays as written.
 func contactLabel(_ label: String?) -> String? {
   guard let label, !label.isEmpty else { return nil }
-  switch label.lowercased() {
-  case "home": return CNLabelHome
-  case "work": return CNLabelWork
-  case "school": return CNLabelSchool
-  case "other": return CNLabelOther
-  case "mobile", "cell": return CNLabelPhoneNumberMobile
-  case "iphone": return CNLabelPhoneNumberiPhone
-  case "main": return CNLabelPhoneNumberMain
-  default: return label
-  }
+  let word = label.lowercased()
+  return contactLabels[word]
+    ?? contactLabels.values.first {
+      CNLabeledValue<NSString>.localizedString(forLabel: $0).lowercased() == word
+    } ?? label
 }
 
 /// Sets each field given; an empty value clears it, and a list given
@@ -148,8 +224,12 @@ func addContactAnswer() -> [String: Any] {
     fail("add-contact needs a name or an organization.")
   }
   let request = CNSaveRequest()
-  request.add(contact, toContainerWithIdentifier: nil)
-  execute(request, "add the contact")
+  let account = contactStore.defaultContainerIdentifier()
+  request.add(contact, toContainerWithIdentifier: account)
+  let accountName =
+    accountMatching(CNContainer.predicateForContainers(withIdentifiers: [account]))?.name
+    ?? "the default account"
+  execute(request, "add the contact to \(accountName), the default account in Contacts")
   return contactAnswer(contactWithId(contact.identifier))
 }
 
@@ -168,12 +248,25 @@ func updateContactAnswer() -> [String: Any] {
 func deleteContactAnswer() -> [String: Any] {
   guard let id = given["id"] else { fail("delete-contact needs --id.") }
   let found = contactWithId(id)
-  guard let contact = found.mutableCopy() as? CNMutableContact else {
-    fail("Could not delete the contact.")
-  }
+  // Deleting the linked card the framework answers deletes nothing and
+  // throws nothing, so each card in it is deleted.
+  let cards = cardsOf([id])
   let request = CNSaveRequest()
-  request.delete(contact)
+  for card in cards {
+    guard let card = card.mutableCopy() as? CNMutableContact else {
+      fail("Could not delete the contact.")
+    }
+    request.delete(card)
+  }
   execute(request, "delete the contact")
+  let left = cardsOf(cards.map(\.identifier))
+  if !left.isEmpty {
+    let accounts = Set(left.compactMap { accountOf(card: $0)?.name }).sorted()
+      .joined(separator: ", ")
+    fail(
+      "Could not delete \(contactName(found)): \(left.count) of its \(cards.count) linked cards are still in Contacts\(accounts.isEmpty ? "" : ", in \(accounts)")."
+    )
+  }
   return ["deleted": contactName(found), "id": id]
 }
 
@@ -194,37 +287,93 @@ func allGroups() -> [CNGroup] {
   }
 }
 
+/// The group `--group` names, by its id or its name; a name two groups
+/// share is refused with their ids.
 func groupNamed(_ name: String) -> CNGroup? {
-  allGroups().first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+  let groups = allGroups()
+  if let group = groups.first(where: { $0.identifier == name }) { return group }
+  let named = groups.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+  if named.count > 1 {
+    let ids = named.map { group in
+      "\(group.identifier) (\(accountOf(group: group)?.name ?? "unknown account"))"
+    }
+    fail("More than one group is named \(name); pass its id instead: \(ids.joined(separator: ", ")).")
+  }
+  return named.first
+}
+
+func accountOf(group: CNGroup) -> CNContainer? {
+  accountMatching(CNContainer.predicateForContainerOfGroup(withIdentifier: group.identifier))
 }
 
 /// Adds or removes the people `--ids` names in the group `--group`; adding
-/// makes the group, in the default account, when there is none by that name.
+/// makes the group, in the account their cards are in, when there is none
+/// by that name. A group has only cards from its own account, so each
+/// person's card in that account is the one that joins or leaves.
 func groupMembersAnswer(adding: Bool) -> [String: Any] {
   guard let name = given["group"], !name.isEmpty else { fail("This needs --group <name>.") }
-  let ids = idsGiven()
+  let people = idsGiven().map { id in
+    let cards = cardsOf([id])
+    return (
+      name: contactName(contactWithId(id)),
+      cards: cards.map { (card: $0, account: accountOf(card: $0)) }
+    )
+  }
   var group = groupNamed(name)
   if group == nil {
     guard adding else {
       let names = allGroups().map(\.name).joined(separator: ", ")
       fail("There is no group named \(name). There are: \(names.isEmpty ? "none" : names).")
     }
+    // The account every one of them has a card in, the default one first.
+    var shared = Set(people[0].cards.compactMap { $0.account?.identifier })
+    for person in people.dropFirst() {
+      shared.formIntersection(person.cards.compactMap { $0.account?.identifier })
+    }
+    let defaultAccount = contactStore.defaultContainerIdentifier()
+    guard let accountId = shared.contains(defaultAccount) ? defaultAccount : shared.sorted().first
+    else {
+      let accounts = people.map { person in
+        "\(person.name) (\(person.cards.compactMap { $0.account?.name }.joined(separator: ", ")))"
+      }
+      fail(
+        "A group has only cards from its own account, and these people have no account in common: \(accounts.joined(separator: "; ")). Make a group for each account."
+      )
+    }
+    let accountName =
+      accountMatching(CNContainer.predicateForContainers(withIdentifiers: [accountId]))?.name
+      ?? "their account"
     let made = CNMutableGroup()
     made.name = name
     let request = CNSaveRequest()
-    request.add(made, toContainerWithIdentifier: nil)
-    execute(request, "make the group \(name)")
-    group = groupNamed(name) ?? made
+    request.add(made, toContainerWithIdentifier: accountId)
+    execute(request, "make the group \(name) in \(accountName)")
+    group = made
   }
   guard let group else { fail("Could not find the group \(name).") }
+  let account = accountOf(group: group)
   let request = CNSaveRequest()
-  for id in ids {
-    let contact = contactWithId(id, keys: [CNContactIdentifierKey as CNKeyDescriptor])
-    if adding {
-      request.addMember(contact, to: group)
-    } else {
-      request.removeMember(contact, from: group)
+  var outside: [String] = []
+  for person in people {
+    guard let card = person.cards.first(where: { $0.account?.identifier == account?.identifier })
+    else {
+      let accounts = person.cards.compactMap { $0.account?.name }.joined(separator: ", ")
+      outside.append("\(person.name) (\(accounts))")
+      continue
     }
+    if adding {
+      request.addMember(card.card, to: group)
+    } else {
+      request.removeMember(card.card, from: group)
+    }
+  }
+  if !outside.isEmpty {
+    let groupAccount = account?.name ?? "another account"
+    fail(
+      adding
+        ? "\(name) is a group in \(groupAccount), and a group has only cards from its own account. These people have no card there: \(outside.joined(separator: "; "))."
+        : "\(name) is a group in \(groupAccount), and these people have no card there, so they are not in it: \(outside.joined(separator: "; "))."
+    )
   }
   execute(request, adding ? "add to the group \(name)" : "remove from the group \(name)")
   return groupAnswer(group)

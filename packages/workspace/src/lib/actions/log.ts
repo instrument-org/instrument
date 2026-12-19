@@ -519,6 +519,43 @@ function actionOf(line: string): LoggedAction | undefined {
   }
 }
 
+/**
+ * The newest action `which` picks from the log in `machineDir`, read from the
+ * newest day back until one has it. Takes the folder rather than the running
+ * workspace's log, so any process can ask. Rejects on a day it can't read,
+ * since an older day's answer could then be out of date.
+ */
+export async function newestActionIn(
+  machineDir: string,
+  which: (action: LoggedAction) => boolean,
+): Promise<LoggedAction | undefined> {
+  for (const { file } of dayFiles(actionsDir(machineDir)).toReversed()) {
+    let text: string;
+    try {
+      text = await fs.promises.readFile(file, "utf8");
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        continue;
+      }
+      throw error;
+    }
+    const picked = text.split("\n").flatMap((line) => {
+      const action = actionOf(line);
+      return action && which(action) ? [action] : [];
+    });
+    if (picked.length > 0) {
+      return picked
+        .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at))
+        .at(-1);
+    }
+  }
+  return undefined;
+}
+
 let shared: ActionLog | undefined;
 
 /** The running workspace's log, in its machine folder. */

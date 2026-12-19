@@ -13,10 +13,12 @@ The app sends no analytics. Its last install id went out with the client analyti
 
 ## Choice
 
-No id. The first notices check of each UTC day adds `daily=1`, plus `weekly=1`, `monthly=1` or `new=1` when it is also the first of its week, its month or ever, and `installed=YYYY-MM`, the month the app's data folder was made. Later checks that day add nothing.
+No id. The first notices check of each UTC day adds `daily=1`, plus `weekly=1`, `monthly=1` or `new=1` when it is also the first of its week, its month or ever, and when the app's data folder was made: `installed=YYYY-MM`, the month, and `installed_week=YYYY-MM-DD`, the Monday of that week (Brave's `woi`), every day, plus `installed_day=YYYY-MM-DD`, the day itself, during the copy's first 30 days only (Brave's `dtoi`). Later checks that day add nothing.
 
 ## Why
 
 Each copy sets each flag at most once a period, so counting checks with a flag set counts copies in use, for a day, a week and a month. Nothing in a check tells one copy from another, so nothing can follow a copy from one day to the next. The privacy policy says this in one sentence, and the request is the notices check the app already makes. The app stores one date, in the notices store (`apps/studio/src/electron-main/stores/machine/notices.ts`), and `apps/studio/src/electron-main/lib/notices.ts` sets the flags.
 
-The count can't show whether a given copy came back, so retention is by install month only. Anyone can send a check by hand, so the count is reliable only as long as nobody bothers to fake it, which is true of any count we could build.
+The count can't show whether a given copy came back, so retention is by group, the way Brave computes it: day-N retention, up to day 14, is the checks on day N naming an install day, over the `new=1` checks on that day; after the first 30 days, retention is by install week. At a few dozen copies a week, an install day and a platform can be a single copy, which is why the day stops after 30 days. The count also says where copies are, by area: `US`, or the continent Cloudflare puts a check on anywhere else. The API names it from Cloudflare's own fields and hands only that to the reports Worker, so no country is stored. Brave keeps a country only where it has 1,000 users or more, a bar no country but the US meets for us, so continents keep every group large until one country has a crowd of its own.
+
+Anyone can send a check by hand, so the count is reliable only as long as nobody bothers to fake it, which is true of any count we could build.

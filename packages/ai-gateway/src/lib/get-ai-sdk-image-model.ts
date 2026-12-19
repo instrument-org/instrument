@@ -1,8 +1,15 @@
 import { type ImageModelV4 } from "@ai-sdk/provider";
-import { OUR_MODELS, type WorkspaceServerURL } from "@instrument-org/shared";
+import {
+  type AIProviderType,
+  type CaptureExceptionFunction,
+  isExpectedNetworkError,
+  OUR_MODELS,
+  type WorkspaceServerURL,
+} from "@instrument-org/shared";
 import { Result } from "typescript-result";
 
-import { type AIGatewayModel } from "../schemas/model";
+import { type AIGatewayImageModel } from "../schemas/image-model";
+import { AIGatewayModelURI } from "../schemas/model-uri";
 import {
   type AIGatewayProviderConfig,
   TEST_IMAGE_MODEL_OVERRIDE_KEY,
@@ -16,22 +23,26 @@ import {
   createVercelSDK,
   createXAISDK,
 } from "./ai-sdk-for-provider-config";
-import { TypedError } from "./errors";
+import { fetchOpenRouterImageModels } from "./fetch-models/openrouter-images";
 import {
-  describeImageParameters,
-  imageCapabilitiesForProvider,
+  defaultImageModel,
+  type KnownImageModel,
+  knownImageModels,
 } from "./image-capabilities";
+import { type ImageModelCache } from "./model-cache";
 import {
   filterImageGenerationConfigs,
+  getProviderMetadata,
   type ImageGenerationProviderType,
+  makesImages,
 } from "./providers/metadata";
 
 /**
- * The person's own image providers, in the order a chat falls back on them
- * when its own provider makes no images: ordered by quality as of
- * 2026-01-30. Instrument's comes after every one of them.
+ * The order the app picks an image model in before the person has chosen
+ * one: the person's own connections that make images, ordered by quality as
+ * of 2026-01-30, then Instrument's.
  */
-const OWN_PROVIDER_TYPE_PRIORITY: ImageGenerationProviderType[] = [
+const FIRST_IMAGE_MODEL_ORDER: ImageGenerationProviderType[] = [
   "openrouter",
   "google",
   "openai",
@@ -40,168 +51,324 @@ const OWN_PROVIDER_TYPE_PRIORITY: ImageGenerationProviderType[] = [
   "vercel",
   "fireworks",
   "deepinfra",
+  OUR_MODELS.providerType,
 ];
-
-const GEMINI_IMAGE_MODEL_ID = "gemini-3.1-flash-lite-image";
-const FLARE_IMAGE_MODEL_ID = "gpt-image-2.5-flare";
-const QUALIFIED_FLARE_IMAGE_MODEL_ID = `openai/${FLARE_IMAGE_MODEL_ID}`;
 
 export type AISDKImageModelResult = { model: ImageModelV4; type: "image" };
 
-type ImageProviderConfig = AIGatewayProviderConfig.Type & {
+export type ImageProviderConfig = AIGatewayProviderConfig.Type & {
   type: ImageGenerationProviderType;
 };
 
-/** The image model one provider config makes images with, ready to call. */
-export async function getImageModelFor({
-  config,
-  workspaceServerURL,
-}: {
-  config: ImageProviderConfig;
-  workspaceServerURL: WorkspaceServerURL;
-}) {
-  const result = await getAISDKImageModel({ config, workspaceServerURL });
-  return result.map((model) => ({ ...model, config }));
+/** A connection as the person knows it: its own name, else its provider's. */
+export function connectionName(
+  config: Pick<AIGatewayProviderConfig.Type, "displayName" | "type">,
+): string {
+  return config.displayName || getProviderMetadata(config.type).name;
 }
 
-// Human-readable description of the parameters the selected image model
-// supports, for the agent's system information. Falls back to "no
-// parameters" when no image provider resolves, or before the chat has a
-// model to pick one for. A model URI is enough to ask.
-export function imageParametersDescription({
-  callingModel,
-  configs,
-}: {
-  callingModel: CallingModel;
-  configs: AIGatewayProviderConfig.Type[];
-}): string {
-  const [selected] = callingModel.params.providerConfigId
-    ? selectImageProviderConfigs({ callingModel, configs })
-    : [];
-  return describeImageParameters(
-    selected
-      ? imageCapabilitiesForProvider(selected.type)
-      : { params: {}, supportsStreaming: false },
+/** A known model on one connection, with the URI that stores it there. */
+function onConnection(
+  known: KnownImageModel,
+  config: ImageProviderConfig,
+): AIGatewayImageModel.Type {
+  const { canonicalId, ...model } = known;
+  return {
+    ...model,
+    uri: AIGatewayModelURI.fromModel({
+      author: known.maker,
+      canonicalId: AIGatewayModelURI.CanonicalIdSchema.parse(canonicalId),
+      params: { provider: config.type, providerConfigId: config.id },
+    }),
+  };
+}
+
+/**
+ * The image models a connection runs: OpenRouter's from its images catalog
+ * (the last list read when the catalog can't be, else an error), every other
+ * kind's from the list kept here. Empty for a connection that makes none.
+ */
+export async function listImageModels(
+  config: AIGatewayProviderConfig.Type,
+  {
+    captureException,
+    imageModelCache,
+  }: {
+    captureException?: CaptureExceptionFunction;
+    imageModelCache?: ImageModelCache;
+  } = {},
+): Promise<Result<AIGatewayImageModel.Type[], Error>> {
+  const [imageConfig] = filterImageGenerationConfigs([config]);
+  if (!imageConfig) {
+    return Result.ok([]);
+  }
+  if (imageConfig.type !== "openrouter") {
+    return Result.ok(
+      knownImageModels(imageConfig.type).map((known) =>
+        onConnection(known, imageConfig),
+      ),
+    );
+  }
+  const fetched = await fetchOpenRouterImageModels(imageConfig);
+  if (fetched.ok && fetched.value.length > 0) {
+    const models = fetched.value.map((known) =>
+      onConnection(known, imageConfig),
+    );
+    imageModelCache?.write(imageConfig.cacheIdentifier, models);
+    return Result.ok(models);
+  }
+  if (!fetched.ok && !isExpectedNetworkError(fetched.error)) {
+    captureException?.(fetched.error);
+  }
+  const cached = imageModelCache?.read(imageConfig.cacheIdentifier);
+  if (cached) {
+    return Result.ok(cached);
+  }
+  return Result.error(
+    fetched.ok
+      ? new Error(`${connectionName(imageConfig)} lists no image models`)
+      : fetched.error,
   );
 }
 
 /**
- * The image providers a chat's image request tries, in order: the chat's own
- * provider when it makes images, then
- * the person's own image providers, then Instrument's. So a free account's
- * images are only ever what a chat falls back on, and someone with their own
- * OpenRouter or Google key keeps making images with it.
- *
- * Never a second ChatGPT or Grok account: falling over from one plan to
- * another is the account rotation OpenAI's Sign in with ChatGPT Terms forbid,
- * and a subscription's limits are no less its own on xAI.
- *
- * Builds no SDK, so the tool description and the request agree on the
- * provider without a network call. Empty when nothing connected makes images.
+ * The image model the app picks when nobody has chosen one: the first
+ * connection that makes images in `FIRST_IMAGE_MODEL_ORDER`, at the model
+ * its kind made images with before the setting existed. Undefined when
+ * nothing connected makes images.
  */
-export function selectImageProviderConfigs({
-  callingModel,
-  configs,
-}: {
-  callingModel: CallingModel;
-  configs: AIGatewayProviderConfig.Type[];
-}): ImageProviderConfig[] {
+export function firstImageModelURI(
+  configs: AIGatewayProviderConfig.Type[],
+): AIGatewayModelURI.Type | undefined {
   const imageConfigs = filterImageGenerationConfigs(configs);
-  const chats = imageConfigs.find(
-    (c) => c.id === callingModel.params.providerConfigId,
-  );
-  const ordered: ImageProviderConfig[] = chats ? [chats] : [];
-  for (const type of OWN_PROVIDER_TYPE_PRIORITY) {
-    const config = imageConfigs.find((c) => c.type === type);
-    // One of each kind, so never a second plan of the chat's own kind.
-    if (config && !ordered.some((c) => c.type === type)) {
-      ordered.push(config);
+  for (const type of FIRST_IMAGE_MODEL_ORDER) {
+    const config = imageConfigs.find((candidate) => candidate.type === type);
+    if (config) {
+      return onConnection(defaultImageModel(config.type), config).uri;
     }
   }
-  const ours = imageConfigs.find((c) => c.type === OUR_MODELS.providerType);
-  if (ours && !ordered.includes(ours)) {
-    ordered.push(ours);
-  }
-  return ordered;
+  return undefined;
 }
 
 /**
- * What of the calling model picks its image provider: its provider config,
- * where there is a model to ask about.
+ * What the person would call a stored image model and its connection, from
+ * the URI alone where nothing listed it: the name a known list gives it,
+ * else its id, and the connection's name, else its provider's.
  */
-type CallingModel = {
-  params: {
-    providerConfigId:
-      | AIGatewayModel.Type["params"]["providerConfigId"]
-      | undefined;
+export function imageModelWords(
+  uri: AIGatewayModelURI.Type,
+  configs: AIGatewayProviderConfig.Type[],
+): {
+  connection: string;
+  model: string;
+  provider: AIProviderType | undefined;
+} {
+  const parsed = AIGatewayModelURI.parse(uri);
+  if (!parsed.ok) {
+    return {
+      connection: "",
+      model: uri.split("?")[0] ?? uri,
+      provider: undefined,
+    };
+  }
+  const { author, canonicalId, params } = parsed.value;
+  const config = configs.find(({ id }) => id === params.providerConfigId);
+  const known = makesImages(params.provider)
+    ? knownImageModels(params.provider).find(
+        (model) => model.maker === author && model.canonicalId === canonicalId,
+      )
+    : undefined;
+  return {
+    connection: config
+      ? connectionName(config)
+      : getProviderMetadata(params.provider).name,
+    model: known?.name ?? canonicalId,
+    provider: params.provider,
   };
-};
+}
 
-async function getAISDKImageModel({
+/**
+ * The stored image model can't make images now. `connection`: the connection
+ * it names is not among those on (signed out, turned off, or removed).
+ * `not-listed`: the connection no longer lists the model.
+ */
+export class ImageModelUnavailable extends Error {
+  readonly connection: string;
+  readonly model: string;
+  readonly provider: AIProviderType | undefined;
+  readonly reason: "connection" | "not-listed";
+  readonly type = "gateway-image-model-unavailable-error";
+
+  constructor({
+    connection,
+    model,
+    provider,
+    reason,
+  }: {
+    connection: string;
+    model: string;
+    provider: AIProviderType | undefined;
+    reason: "connection" | "not-listed";
+  }) {
+    super(
+      reason === "connection"
+        ? `${model} on ${connection} can't be reached: ${connection} isn't connected`
+        : `${connection} no longer lists ${model}`,
+    );
+    this.connection = connection;
+    this.model = model;
+    this.provider = provider;
+    this.reason = reason;
+  }
+}
+
+/**
+ * The stored image model on its own connection, exactly: never another
+ * connection's, and never another model. A model OpenRouter's catalog can't
+ * be read for is still tried, with no settings, since the request may well
+ * work where the listing did not.
+ */
+export async function findImageModel({
+  captureException,
+  configs,
+  imageModelCache,
+  uri,
+}: {
+  captureException?: CaptureExceptionFunction;
+  configs: AIGatewayProviderConfig.Type[];
+  imageModelCache?: ImageModelCache;
+  uri: AIGatewayModelURI.Type;
+}): Promise<
+  Result<
+    { config: ImageProviderConfig; model: AIGatewayImageModel.Type },
+    ImageModelUnavailable
+  >
+> {
+  const words = imageModelWords(uri, configs);
+  const parsed = AIGatewayModelURI.parse(uri);
+  const [config] = filterImageGenerationConfigs(
+    configs.filter(
+      ({ id }) => parsed.ok && id === parsed.value.params.providerConfigId,
+    ),
+  );
+  if (!parsed.ok || !config) {
+    return Result.error(
+      new ImageModelUnavailable({ ...words, reason: "connection" }),
+    );
+  }
+  const { author, canonicalId } = parsed.value;
+  const listed = await listImageModels(config, {
+    captureException,
+    imageModelCache,
+  });
+  const model = listed.ok
+    ? listed.value.find((candidate) => {
+        const each = AIGatewayModelURI.parse(candidate.uri);
+        return (
+          each.ok &&
+          each.value.author === author &&
+          each.value.canonicalId === canonicalId
+        );
+      })
+    : {
+        id: `${author}/${canonicalId}`,
+        maker: author,
+        name: words.model,
+        params: {},
+        uri,
+      };
+  if (!model) {
+    return Result.error(
+      new ImageModelUnavailable({ ...words, reason: "not-listed" }),
+    );
+  }
+  return Result.ok({ config, model });
+}
+
+/** The image model ready to call on its connection. */
+export async function getImageModelFor({
   config,
+  model,
   workspaceServerURL,
 }: {
   config: ImageProviderConfig;
+  model: AIGatewayImageModel.Type;
   workspaceServerURL: WorkspaceServerURL;
-}) {
+}): Promise<
+  AISDKImageModelResult & {
+    config: ImageProviderConfig;
+    entry: AIGatewayImageModel.Type;
+  }
+> {
   const testOverride = (
     config as { [TEST_IMAGE_MODEL_OVERRIDE_KEY]?: AISDKImageModelResult }
   )[TEST_IMAGE_MODEL_OVERRIDE_KEY];
-  if (testOverride) {
-    return Result.ok(testOverride);
-  }
+  const built =
+    testOverride ??
+    (await sdkImageModel({ config, model, workspaceServerURL }));
+  return { ...built, config, entry: model };
+}
 
+async function sdkImageModel({
+  config,
+  model,
+  workspaceServerURL,
+}: {
+  config: ImageProviderConfig;
+  model: AIGatewayImageModel.Type;
+  workspaceServerURL: WorkspaceServerURL;
+}): Promise<AISDKImageModelResult> {
+  const image = (built: ImageModelV4) => ({
+    model: built,
+    type: "image" as const,
+  });
   switch (config.type) {
     case "deepinfra": {
-      const sdk = await createDeepInfraSDK(config, workspaceServerURL);
-      const model = sdk.image("black-forest-labs/FLUX-1-schnell");
-      return Result.ok({ model, type: "image" as const });
+      return image(
+        (await createDeepInfraSDK(config, workspaceServerURL)).image(model.id),
+      );
     }
     case "fireworks": {
-      const sdk = await createFireworksSDK(config, workspaceServerURL);
-      const model = sdk.imageModel(
-        "accounts/fireworks/models/flux-1-schnell-fp8",
+      return image(
+        (await createFireworksSDK(config, workspaceServerURL)).imageModel(
+          model.id,
+        ),
       );
-      return Result.ok({ model, type: "image" as const });
     }
     case "google": {
-      const sdk = await createGoogleSDK(config, workspaceServerURL);
-      const model = sdk.imageModel(GEMINI_IMAGE_MODEL_ID);
-      return Result.ok({ model, type: "image" as const });
+      return image(
+        (await createGoogleSDK(config, workspaceServerURL)).imageModel(
+          model.id,
+        ),
+      );
     }
     case "openai": {
-      const sdk = await createOpenAISDK(config, workspaceServerURL);
-      const model = sdk.image(FLARE_IMAGE_MODEL_ID);
-      return Result.ok({ model, type: "image" as const });
+      return image(
+        (await createOpenAISDK(config, workspaceServerURL)).image(model.id),
+      );
     }
-    case "openrouter": {
-      const sdk = await createOpenRouterSDK(config, workspaceServerURL);
-      const model = sdk.imageModel(QUALIFIED_FLARE_IMAGE_MODEL_ID);
-      return Result.ok({ model, type: "image" as const });
-    }
+    case "openrouter":
     case OUR_MODELS.providerType: {
-      const sdk = await createOpenRouterSDK(config, workspaceServerURL);
-      const model = sdk.imageModel(OUR_MODELS.image.id);
-      return Result.ok({ model, type: "image" as const });
+      return image(
+        (await createOpenRouterSDK(config, workspaceServerURL)).imageModel(
+          model.id,
+        ),
+      );
     }
     case "vercel": {
-      const sdk = createVercelSDK(config, workspaceServerURL);
-      const model = sdk.imageModel(QUALIFIED_FLARE_IMAGE_MODEL_ID);
-      return Result.ok({ model, type: "image" as const });
+      return image(
+        createVercelSDK(config, workspaceServerURL).imageModel(model.id),
+      );
     }
     case "grok-account":
     case "x-ai": {
-      const sdk = await createXAISDK(config, workspaceServerURL);
-      const model = sdk.imageModel("grok-imagine-image-2.0");
-      return Result.ok({ model, type: "image" as const });
+      return image(
+        (await createXAISDK(config, workspaceServerURL)).imageModel(model.id),
+      );
     }
     default: {
-      const _exhaustiveCheck: never = config.type;
-      return Result.error(
-        new TypedError.NotFound(
-          `Unhandled provider type: ${JSON.stringify(_exhaustiveCheck)}`,
-        ),
-      );
+      const exhaustive: never = config.type;
+      throw new Error(`Unhandled provider type: ${JSON.stringify(exhaustive)}`);
     }
   }
 }

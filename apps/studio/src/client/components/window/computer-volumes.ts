@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
-import { isInside, joinHostPath, segmentsOf } from "./host-path";
+import { isInside, joinHostPath, segmentsOf } from "@/shared/window/host-path";
 import { type ICloudApp, type Volume } from "./tab-location";
 
 /**

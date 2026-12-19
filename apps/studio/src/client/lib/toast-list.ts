@@ -60,8 +60,14 @@ export type Toast = ToastOptions & {
   title: ToastText;
 };
 
-/** How long a toast on its way out stays in the list: its exit's length. */
-const TOAST_EXIT_MS = 200;
+/** How long a toast's exit plays, which the toaster hands its stylesheet. */
+export const TOAST_EXIT_MS = 220;
+
+/**
+ * How long a toast on its way out stays in the list: its exit, and a few
+ * frames more, since the exit starts on the frame after it is dismissed.
+ */
+const TOAST_LEAVES_MS = TOAST_EXIT_MS + 50;
 
 let toasts: readonly Toast[] = [];
 let lastKey = 0;
@@ -126,7 +132,7 @@ function remove(
   // oxlint-disable-next-line studio/no-loose-timers -- it takes out only this showing, by its key, whatever came since
   setTimeout(() => {
     publish(toasts.filter((shown) => shown.key !== left.key));
-  }, TOAST_EXIT_MS);
+  }, TOAST_LEAVES_MS);
   if (notify) {
     going[notify]?.(going);
   }

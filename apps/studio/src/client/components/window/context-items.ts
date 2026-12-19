@@ -1,10 +1,15 @@
 import { type ChosenItem } from "@/shared/drafts";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 import { includedItemsOf, isIncludable } from "./draft-context";
-import { chatOfTab, isFreshTab, isHomeTab, isNewChatTab } from "./tab-model";
-import { chatOfHref } from "./window-href";
+import {
+  chatOfTab,
+  isFreshTab,
+  isHomeTab,
+  isNewChatTab,
+} from "@/shared/window/tab-model";
+import { chatOfHref } from "@/shared/window/window-href";
 
 /**
  * One thing a message carries about what the user was looking at, which the

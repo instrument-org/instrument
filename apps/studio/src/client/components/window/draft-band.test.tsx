@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { type Draft } from "@/shared/drafts";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { describe, expect, it, vi } from "vitest";

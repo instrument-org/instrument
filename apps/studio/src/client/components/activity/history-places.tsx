@@ -1,6 +1,6 @@
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { PAGE_SIDEBAR_CLASS } from "@/client/components/page-sidebar";
-import { SHOW_LABELS } from "@/client/components/activity/activity-timeline";
+import { SHOW_LABELS } from "@/shared/activity-timeline";
 import { cn } from "@/client/lib/utils";
 import { type Show } from "@/shared/history-show";
 import { ChartBarIcon } from "@phosphor-icons/react/ChartBar";

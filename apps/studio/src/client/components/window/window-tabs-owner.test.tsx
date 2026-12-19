@@ -8,8 +8,8 @@ import { createStore, Provider, useAtomValue } from "jotai";
 import { type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { splitTabGroups } from "./tab-members";
-import { type WindowTabs } from "./tab-model";
+import { splitTabGroups } from "@/shared/window/tab-members";
+import { type WindowTabs } from "@/shared/window/tab-model";
 
 const GROUP = "group:a";
 const KEY = `${WINDOW_TABS_KEY}/${GROUP}`;

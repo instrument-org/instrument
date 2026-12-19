@@ -9,8 +9,8 @@ import { getDefaultStore } from "jotai";
 import { expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { type BesideAsk } from "./beside-chat";
-import { groupLayoutOf } from "./tab-model";
+import { type BesideAsk } from "@/shared/window/beside-chat";
+import { groupLayoutOf } from "@/shared/window/tab-model";
 import { runWindowCommand } from "./use-window-commands";
 import { pagePlacementAtom } from "./page-placement";
 import { tabsChangeAtom, windowTabsAtom } from "./window-tabs";

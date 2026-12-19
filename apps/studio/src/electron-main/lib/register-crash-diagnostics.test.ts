@@ -148,6 +148,7 @@ describe("registerCrashDiagnostics", () => {
     // The handlers attach to the shared process object, so leaving one on
     // would let this test's registration answer the next test's throw.
     return () => {
+      vi.unstubAllEnvs();
       for (const listener of addedMonitorListeners()) {
         process.off("uncaughtExceptionMonitor", listener);
       }
@@ -688,6 +689,41 @@ describe("registerCrashDiagnostics", () => {
     expect(fs.existsSync(sessionMarkerPath())).toBe(false);
   });
 
+  it.each([
+    { opened: false, unclean: false },
+    { opened: true, unclean: true },
+  ])(
+    "leaves a session that never opened the app to the stage log (opened: $opened)",
+    async ({ opened, unclean }) => {
+      vi.stubEnv("INSTRUMENT_RECOVERY_WINDOW", "1");
+      const pid = 2 ** 30;
+      const startedAt = new Date().toISOString();
+      const at = `${startedAt} ${pid.toString()}@${startedAt} +5ms`;
+      fs.writeFileSync(
+        path.join(crashDir, "startup-stages.log"),
+        `${at} version 2.0.0\n${at} stage open-workspace\n${opened ? `${at} started\n` : ""}`,
+      );
+      fs.writeFileSync(
+        sessionMarkerPath(),
+        JSON.stringify({ pid, startedAt, version: "2.0.0" }),
+      );
+
+      const { app, ready } = createFakeApp();
+      registerCrashDiagnostics(app);
+      ready();
+      await vi.waitFor(
+        () => {
+          expect(recordEndedSession).toHaveBeenCalled();
+        },
+        { interval: 1 },
+      );
+
+      expect(recordEndedSession).toHaveBeenCalledWith(
+        expect.objectContaining({ unclean }),
+      );
+    },
+  );
+
   it("counts the bare marker an older build left as an unclean exit", () => {
     fs.writeFileSync(sessionMarkerPath(), "running");
 
@@ -838,7 +874,7 @@ describe("registerCrashDiagnostics", () => {
     expect(recordEndedSession).toHaveBeenCalledWith(
       expect.objectContaining({
         crashRecord: event,
-        dumps: 0,
+        dumps: [],
         previousVersion: "2.0.4",
         unclean: true,
       }),

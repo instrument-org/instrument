@@ -1,7 +1,7 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { atom } from "jotai";
 
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 
 /**
  * The screens a window keeps drawn while another tab, or another tab group,

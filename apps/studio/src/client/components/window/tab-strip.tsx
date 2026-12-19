@@ -15,21 +15,21 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
-import { zoomAtom } from "@/client/atoms/zoom";
-import { layoutMoveInZoom } from "@/client/lib/motion";
 import { cn } from "@/client/lib/utils";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
-import { useAtomValue } from "jotai";
 import { clamp } from "radashi";
 import {
   animate,
   cancelFrame,
   frame,
   motion,
+  type MotionValue,
+  type Transition,
   useMotionValue,
   useReducedMotion,
+  useTransform,
 } from "motion/react";
 import {
   type ComponentProps,
@@ -47,6 +47,12 @@ import { ChordHint } from "./chord-hint";
 import { dragPoint } from "./drag/session";
 import { FadeTitle } from "./fade-title";
 import { EDGE_FADE, EDGE_FADE_WIDTH, useEdgeFade } from "./use-edge-fade";
+import {
+  leftInList,
+  TAB_GAP,
+  type TabDensity,
+  tabStripLayout,
+} from "./tab-strip-layout";
 
 /** A tab on the strip: what it is called and what stands for it. */
 export interface StripTab {
@@ -66,8 +72,6 @@ export interface StripTab {
   chord?: string;
   /** What stands for it before its name;a tab with none shows its name alone, narrowed or not. */
   icon: ReactNode;
-  /** Drawn first and held there: not dragged, not closed. */
-  isFixed?: boolean;
   /**
    * A second drawing of a one-color icon, which takes the amber glint while
    * the tab waits on the person. Left out for a picture, which stays as it is.
@@ -92,58 +96,25 @@ export interface StripTab {
   };
 }
 
-// The strip's measurements, in layout px. `GAP` is the `gap-1` between tabs.
-const GAP = 4;
-// A tab with nothing in it but its icon: a square at the strip's tab height.
-const MIN_TAB = 32;
-// An icon at the head of the tab, two or three characters of name after it,
-// and a close over the name's end, clear of the icon.
-const CLOSE_FITS = 60;
-// An icon at the head of the tab and a few characters of name clear of its
-// close.
-const NAME_FITS = 80;
 // The control that adds a tab, and the gap it holds: room the tabs cannot use.
-const NEW_TAB_ROOM = 32 + GAP;
-// The `mr-3` holding a fixed tab off the rest, on top of the gap.
-const FIXED_MARGIN = 12;
-// The row's own `px-2` on each side, which its tabs cannot use.
-const ROW_PADDING = 16;
-
-// Lands a tab at its new place rather than moving it there; the projection
-// stays on so something held can still open room around it.
-const LAND_IN_PLACE = { layout: { duration: 0 } };
+const NEW_TAB_ROOM = 32 + TAB_GAP;
 
 // How a tab let go settles into its place, however fast it was moving: critically
 // damped, so it arrives at once and does not hang short of its place or pass it.
 const SETTLE = { type: "spring", damping: 63, stiffness: 1000 } as const;
 
-// How the tabs beside one held make way for it.
-const MAKE_WAY = { layout: { duration: 0.2, ease: [0.4, 0, 0.1, 1] } } as const;
-
-// A tab gives its place in the row up and takes it back with a motion, the tabs
-// beside it following: a transition on real layout, and the one thing about a tab
-// being dragged that does not follow the pointer.
-const GIVES_PLACE_UP =
-  "transition-[flex-grow,margin-right,min-width,opacity,padding] duration-(--tab-motion) ease-out motion-reduce:transition-none";
-
-// A closing tab gives its share of the row up rather than being taken out of
-// it, so the tabs beside it widen as it narrows: a transition on real layout
-// rather than an exit animation.
-const COLLAPSED = {
-  flexGrow: 0,
-  marginRight: -GAP,
-  minWidth: 0,
-  opacity: 0,
-  paddingLeft: 0,
-  paddingRight: 0,
-} satisfies React.CSSProperties;
-
-// How long a tab takes to leave the row or to arrive in it; the `pane-tab-in`
-// keyframe in `globals.css` reads the same number off `--tab-motion`.
+// How long a tab takes to leave the row, to arrive in it or to take a new place
+// or width.
 const TAB_MOTION_MS = 150;
 const TAB_MOTION = {
-  "--tab-motion": `${TAB_MOTION_MS}ms`,
-} as React.CSSProperties;
+  duration: TAB_MOTION_MS / 1000,
+  ease: "easeOut",
+} satisfies Transition;
+// How the tabs beside one held make way for it.
+const MAKE_WAY = {
+  duration: 0.2,
+  ease: [0.4, 0, 0.1, 1],
+} satisfies Transition;
 
 // What the tab being read stands on: the page's own surface, lifted off the
 // bar as a card, the way a browser draws its selected tab. A tint of
@@ -158,35 +129,22 @@ const CARRIED = {
   backgroundColor: "var(--card)",
 } satisfies React.CSSProperties;
 
-// Cuts off tabs past the row's end, with room left around them for the selected
-// tab's shadow, which a row exactly as tall as its tabs would slice flat.
-const TAB_ROW =
-  "flex min-w-0 flex-1 items-center gap-1 overflow-clip [overflow-clip-margin:4px]";
-
 // The room around the tabs inside a scrolling row, the `p-1` it draws, in layout
 // px. A scroller clips at its padding edge whatever `overflow-clip-margin` says,
 // so a row exactly as tall as its tabs would slice the selected tab's shadow flat.
 const SCROLL_ROOM = 4;
 
-interface StripLayout {
-  density: TabDensity;
-  fixedIsNamed: boolean;
-  selectedDensity: TabDensity;
-  visibleCount: number;
-}
-
-type TabDensity = "compact" | "full" | "icon";
-
 /**
- * A row of tabs: an even share of
- * the row each, compressing together to icons rather than scrolling, the one
+ * A row of tabs: an even share of the row each, compressing together to
+ * icons and then scrolling its icons with the one up still named, the one
  * being read held wide enough for its name and close, closed by the middle
- * button or the cross, and arriving and leaving with a motion rather than a
- * jump. A press on a tab is the owner's to make a drag of (`onTabPress`); a
- * tab held over the row stands at the pointer (`heldAt`), the others making
- * room, and one carried off gives its place up (`carriedKey`). With
- * `overflow="scroll"` each tab keeps the width its name needs and the row
- * scrolls sideways instead, keeping the tab up in view.
+ * button or the cross. Every tab stands where one layout of the row puts it
+ * (`tabStripLayout`) and moves there from wherever it is, so arriving,
+ * leaving, the row closing up and a held tab's neighbors making way are all
+ * one motion. A press on a tab is the owner's to make a drag of
+ * (`onTabPress`); a tab held over the row stands at the pointer (`heldAt`),
+ * the others making room, and one carried off gives its place up
+ * (`carriedKey`).
  */
 export function TabStrip({
   carriedKey,
@@ -201,7 +159,6 @@ export function TabStrip({
   onNew,
   onSelect,
   onTabPress,
-  overflow = "compress",
   selectedKey,
   tabs,
 }: {
@@ -228,21 +185,11 @@ export function TabStrip({
   /** Drawn as a plus at the end of the row when given. */
   onNew?: () => void;
   onSelect: (key: string) => void;
-  /** A primary press on a tab that is not fixed, which may become a drag. */
+  /** A primary press on a tab, which may become a drag. */
   onTabPress?: (key: string, event: React.PointerEvent<HTMLElement>) => void;
-  /**
-   * Past the row's room, tabs compress toward icons; or keep their width and
-   * the row scrolls; or compress, and once even icons do not fit, the row
-   * scrolls its icons with the one up still named (`squeeze`).
-   */
-  overflow?: "compress" | "scroll" | "squeeze";
   selectedKey: string | undefined;
   tabs: StripTab[];
 }) {
-  const squeezes = overflow === "squeeze";
-  // Whether a squeezing row has room for every tab as at least an icon.
-  const [iconsFit, setIconsFit] = useState(true);
-  const scrolls = overflow === "scroll" || (squeezes && !iconsFit);
   const plus = onNew ? (
     <ContextMenu>
       <ToolbarTooltip chord="newTab">
@@ -254,47 +201,41 @@ export function TabStrip({
     </ContextMenu>
   ) : null;
   const hasNew = plus !== null;
-  const fixedTabs = tabs.filter((tab) => tab.isFixed);
-  const movableTabs = tabs.filter((tab) => !tab.isFixed);
-  const movableKeys = movableTabs.map((tab) => tab.key);
-  const orderedKeys = tabs.map((tab) => tab.key);
-  const prefersReducedMotion = useReducedMotion();
+  const keys = tabs.map((tab) => tab.key);
+  const prefersReducedMotion = useReducedMotion() === true;
 
   const rowRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const heldKey = heldAt?.key;
-  let lifted: string | undefined;
-  if (heldKey !== undefined) {
-    lifted = scrolls ? `[data-tab-key="${heldKey}"]` : '[role="tab"]';
-  }
-  useEdgeFade(scrolls ? scrollerRef : areaRef, { lifted, scrolls });
   const [closing, setClosing] = useState<{ index: number; tab: StripTab }[]>(
     [],
   );
+  // The tabs that opened since the list last changed, which start at no width.
   const [arriving, setArriving] = useState<string[]>([]);
   // The tabs as last drawn, so a tab gone from the list since is drawn on its
   // way out from wherever it went: its own cross, the middle button, a chord,
   // a menu, or anything else that closed it.
-  const [seen, setSeen] = useState(movableTabs);
+  const [seen, setSeen] = useState(tabs);
   const [group, setGroup] = useState(groupKey);
-  // Each tab's width when one was closed from under the pointer, held until
-  // the pointer leaves the row or a tab opens, so the next tab's close lands
-  // where the last one was, as Chromium's strip does.
-  const [keptWidths, setKeptWidths] = useState<ReadonlyMap<string, number>>();
-  const [measuredLayout, setLayout] = useState(() =>
-    stripLayout(0, movableTabs.length, fixedTabs.length),
-  );
+  // The room the tabs share while a close from under the pointer holds them
+  // where they were, until the pointer leaves the row or a tab opens, so the
+  // next tab's close lands where the last one was, as Chromium's strip does.
+  const [heldRoom, setHeldRoom] = useState<number>();
+  // The room the tabs have, once the row has been measured.
+  const [room, setRoom] = useState<number>();
+  // Where each drawn tab's right edge is this frame, so a tab opening beside
+  // one still narrowing starts at its edge rather than on top of it.
+  const rightEdges = useRef(new Map<string, () => number>());
 
   const isListChanged =
-    movableKeys.length !== seen.length ||
-    movableKeys.some((key, index) => key !== seen[index]?.key);
+    keys.length !== seen.length ||
+    keys.some((key, index) => key !== seen[index]?.key);
   if (
     group !== groupKey ||
     (seen.length > 0 &&
-      !seen.some((tab) => movableKeys.includes(tab.key)) &&
-      movableKeys.length > 0) ||
+      !seen.some((tab) => keys.includes(tab.key)) &&
+      keys.length > 0) ||
     (isStill && (isListChanged || arriving.length + closing.length > 0))
   ) {
     // The whole strip was swapped for another set (another window), so
@@ -302,20 +243,20 @@ export function TabStrip({
     // user was not looking, and animating them in makes a switch feel like
     // five tabs opening at once.
     setGroup(groupKey);
-    setSeen(movableTabs);
+    setSeen(tabs);
     setArriving([]);
     setClosing([]);
-    setKeptWidths(undefined);
+    setHeldRoom(undefined);
   } else if (isListChanged) {
     const seenKeys = seen.map((tab) => tab.key);
-    const opened = movableKeys.filter((key) => !seenKeys.includes(key));
+    const opened = keys.filter((key) => !seenKeys.includes(key));
     const closed = seen.flatMap((tab, index) =>
-      movableKeys.includes(tab.key) ? [] : [{ index, tab }],
+      keys.includes(tab.key) ? [] : [{ index, tab }],
     );
-    setSeen(movableTabs);
+    setSeen(tabs);
+    setArriving(opened);
     if (opened.length > 0) {
-      setArriving((current) => [...current, ...opened]);
-      setKeptWidths(undefined);
+      setHeldRoom(undefined);
     }
     if (closed.length > 0 && !prefersReducedMotion) {
       setClosing((current) => [
@@ -327,309 +268,210 @@ export function TabStrip({
     }
   }
 
-  useEffect(() => {
-    if (arriving.length === 0) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setArriving([]);
-    }, TAB_MOTION_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [arriving]);
-
-  useEffect(() => {
-    if (closing.length === 0) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setClosing([]);
-    }, TAB_MOTION_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [closing]);
-
   // Collapsing is not the same as closed: a tab reopened on its way out is in
   // the list again and is drawn whole.
-  const collapsing = closing.filter(
-    ({ tab }) => !movableKeys.includes(tab.key),
-  );
-  const drawnCount = movableTabs.length + collapsing.length;
-  // What the row fits is worked out for the tabs staying, so they take the
-  // widths a close leaves them as its tab starts to collapse, while it gives
-  // its room up.
-  const openCount = movableTabs.length;
-  const fixedCount = fixedTabs.length;
-  // A row that scrolls has room for every tab at its full width, or, squeezed
-  // past its icons, for every tab as an icon and the one up named.
-  let layout = measuredLayout;
-  if (scrolls) {
-    layout = squeezes
-      ? {
-          density: "icon",
-          fixedIsNamed: false,
-          selectedDensity: "full",
-          visibleCount: drawnCount,
-        }
-      : stripLayout(0, drawnCount, fixedCount);
+  const collapsing = closing.filter(({ tab }) => !keys.includes(tab.key));
+  // A closing tab collapses where it stood in the row, ahead of anything
+  // since closed beside it.
+  const drawn = tabs.map((tab) => ({
+    isClosing: false,
+    tab,
+  }));
+  for (const { index, tab } of collapsing.toSorted(
+    (a, b) => a.index - b.index,
+  )) {
+    drawn.splice(Math.min(index, drawn.length), 0, { isClosing: true, tab });
   }
-  const { density, fixedIsNamed, selectedDensity, visibleCount } = layout;
+  const layout = tabStripLayout({
+    heldRoom,
+    room: room ?? 0,
+    selectedKey,
+    slots: drawn.map(({ isClosing, tab }) => ({
+      key: tab.key,
+      state: isClosing
+        ? "closing"
+        : tab.key === carriedKey
+          ? "carried"
+          : "open",
+    })),
+  });
+  const { scrolls } = layout;
+  const placeOf = (key: string | undefined) =>
+    layout.tabs.find((place) => place.key === key);
 
-  // A squeezing row measures itself whichever way it is drawn, since the
-  // strip inside it is as wide as its tabs once it scrolls.
-  useLayoutEffect(() => {
-    const row = rowRef.current;
-    if (!squeezes || !row) {
-      return;
-    }
-    const apply = () => {
-      const room = row.clientWidth - ROW_PADDING - (hasNew ? NEW_TAB_ROOM : 0);
-      setIconsFit(
-        stripLayout(room, openCount, fixedCount).visibleCount >= openCount,
-      );
-    };
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(row);
-    return () => {
-      observer.disconnect();
-    };
-  }, [openCount, fixedCount, hasNew, squeezes]);
-
+  // The row's room, measured before anything is drawn in it, and again as
+  // the window or a side is resized, which moves the tabs at once.
   useLayoutEffect(() => {
     const strip = stripRef.current;
-    const area = areaRef.current;
-    if (scrolls || !strip || !area) {
+    if (!strip) {
       return;
     }
     const apply = () => {
-      const row = stripLayout(
-        strip.clientWidth - (fixedCount > 0 ? FIXED_MARGIN : 0),
-        openCount,
-        fixedCount,
-      );
-      const files = stripLayout(
-        area.clientWidth - (hasNew ? NEW_TAB_ROOM : 0),
-        openCount,
-        0,
-      );
-      const next = { ...files, fixedIsNamed: row.density === "full" };
-      setLayout((current) =>
-        current.density === next.density &&
-        current.fixedIsNamed === next.fixedIsNamed &&
-        current.selectedDensity === next.selectedDensity &&
-        current.visibleCount === next.visibleCount
-          ? current
-          : next,
-      );
+      setRoom(Math.max(0, strip.clientWidth - (hasNew ? NEW_TAB_ROOM : 0)));
     };
     apply();
     const observer = new ResizeObserver(apply);
     observer.observe(strip);
-    observer.observe(area);
     return () => {
       observer.disconnect();
     };
-  }, [openCount, fixedCount, hasNew, scrolls]);
+  }, [hasNew]);
 
-  // A scrolling row keeps the tab up in view, gliding to it as it changes or a
-  // tab opens, and again once an opening tab has grown to its width.
+  const heldKey = heldAt?.key;
+  let lifted: string | undefined;
+  if (heldKey !== undefined) {
+    lifted = scrolls ? `[data-tab-key="${heldKey}"]` : '[role="tab"]';
+  }
+  useEdgeFade(scrolls ? scrollerRef : areaRef, { lifted, scrolls });
+
+  // A scrolling row keeps the tab up in view, gliding to where the layout
+  // puts it as it changes or a tab opens, and again once the row has grown
+  // to take it.
+  const showSelected = useEffectEvent((behavior: ScrollBehavior) => {
+    showTab(scrollerRef.current, placeOf(selectedKey), behavior);
+  });
   useEffect(() => {
     if (!scrolls) {
       return;
     }
-    showTab(scrollerRef.current, selectedKey, "smooth");
+    showSelected("smooth");
     const timer = setTimeout(() => {
-      showTab(scrollerRef.current, selectedKey, "smooth");
+      showSelected("smooth");
     }, TAB_MOTION_MS);
     return () => {
       clearTimeout(timer);
     };
   }, [scrolls, selectedKey, tabs.length]);
-  const showSelectedAtOnce = useEffectEvent(() => {
-    showTab(scrollerRef.current, selectedKey, "instant");
-  });
   // A narrower row would otherwise slide its end over the selected tab's far
-  // side. This watches the row rather than the scroller, whose width also
-  // follows the tabs, so that a tab opening still glides into view.
+  // side.
   useEffect(() => {
-    const row = rowRef.current;
-    if (!scrolls || !row) {
+    if (!scrolls) {
       return;
     }
-    const observer = new ResizeObserver(() => {
-      showSelectedAtOnce();
-    });
-    observer.observe(row);
-    return () => {
-      observer.disconnect();
-    };
-  }, [scrolls]);
-
-  // The run of tabs there is room for, kept over the selection.
-  const selectedIndex = movableKeys.indexOf(selectedKey ?? "");
-  // Counted for the tabs staying, as the layout is, since a scrolling row's
-  // count also has the ones collapsing.
-  const liveCount = Math.min(movableTabs.length, visibleCount);
-  const start = Math.max(
-    0,
-    Math.min(selectedIndex - liveCount + 1, movableTabs.length - liveCount),
-  );
-  const visibleTabs = movableTabs.slice(start, start + liveCount);
-  const visibleKeys = movableKeys.slice(start, start + liveCount);
-
-  // A closing tab collapses where it stood among the tabs in view, by its
-  // place in the whole row, ahead of anything since closed beside it.
-  const drawnTabs = visibleTabs.map((tab) => ({ isClosing: false, tab }));
-  for (const { index, tab } of collapsing.toSorted(
-    (a, b) => a.index - b.index,
-  )) {
-    drawnTabs.splice(
-      Math.min(Math.max(index - start, 0), drawnTabs.length),
-      0,
-      { isClosing: true, tab },
-    );
-  }
-  const drawnKeys = drawnTabs.map(({ tab }) => tab.key);
+    showSelected("instant");
+  }, [room, scrolls]);
 
   const isReordering = heldAt !== undefined;
+  const jumps = prefersReducedMotion || isStill === true;
+  const easing = {
+    jumps,
+    room,
+    transition: isReordering ? MAKE_WAY : TAB_MOTION,
+  };
+  const end = useEased(layout.end, easing);
+  const plusLeft = useTransform(() => end.get() + TAB_GAP);
 
   const selectRelative = (from: string, direction: -1 | 1) => {
-    const index = orderedKeys.indexOf(from);
+    const index = keys.indexOf(from);
     if (index === -1) {
       return;
     }
-    const next =
-      orderedKeys[
-        (index + direction + orderedKeys.length) % orderedKeys.length
-      ];
+    const next = keys[(index + direction + keys.length) % keys.length];
     if (next !== undefined) {
       onSelect(next);
     }
   };
 
-  const movableRow = (
-    <div
-      className={
-        scrolls ? "flex shrink-0 items-center gap-1" : cn(TAB_ROW, EDGE_FADE)
-      }
-      ref={areaRef}
-      role="none"
-    >
-      {drawnTabs.map(({ isClosing, tab }, index) => (
-        <Tab
-          density={tab.key === selectedKey ? selectedDensity : density}
-          easesWidth={collapsing.length > 0}
-          isArriving={arriving.includes(tab.key)}
-          isCarried={carriedKey === tab.key}
-          isClosing={isClosing}
-          isMovable
-          isScrolled={scrolls}
-          isStill={isStill}
-          isReordering={isReordering}
-          {...(heldAt?.key === tab.key ? { heldGrab: heldAt.grabX } : {})}
-          isSelected={tab.key === selectedKey}
-          key={tab.key}
-          keptWidth={keptWidths?.get(tab.key)}
-          nextIsSelected={drawnKeys[index + 1] === selectedKey}
-          onClose={() => {
-            // A tab already on its way out is not closed twice: the
-            // second close would keep it collapsing rather than gone.
-            if (isClosing) {
-              return;
-            }
-            // Its own cross or a middle press, so the pointer is over the
-            // row unless a key pressed the cross.
-            if (!scrolls && !isStill && rowRef.current?.matches(":hover")) {
-              setKeptWidths(tabWidths(areaRef.current));
-            }
-            onClose(tab.key);
-          }}
-          onContextMenu={(event) => {
-            onContextMenu?.(tab.key, event);
-          }}
-          {...(onTabPress
-            ? {
-                onPress: (event: React.PointerEvent<HTMLElement>) => {
-                  onTabPress(tab.key, event);
-                },
-              }
-            : {})}
-          onSelect={() => {
-            onSelect(tab.key);
-          }}
-          onSelectRelative={(direction) => {
-            selectRelative(tab.key, direction);
-          }}
-          // The last tab keeps its hairline against the new-tab control,
-          // so the control reads as part of the row rather than adrift.
-          showSeparator={index < drawnTabs.length - 1 || hasNew}
-          tab={tab}
-        />
-      ))}
-      {/* Inside the row rather than after it, so it sits against the last
-          tab while the tabs are short of the row and is pushed to the end
-          once they fill it. It has no tab key, so a drag's measure never
-          counts it. A scrolling row has it after the scroller, where it
-          stays in view. */}
-      {scrolls ? null : plus}
-    </div>
-  );
+  const drawnTabs =
+    room === undefined
+      ? null
+      : drawn.map(({ isClosing, tab }, index) => {
+          const place = placeOf(tab.key);
+          return (
+            <Tab
+              arrives={arriving.includes(tab.key)}
+              arrivesAt={() => {
+                const before = drawn[index - 1]?.tab.key;
+                return (
+                  (before === undefined
+                    ? undefined
+                    : rightEdges.current.get(before)?.()) ?? 0
+                );
+              }}
+              density={place?.density ?? "icon"}
+              isCarried={carriedKey === tab.key}
+              isClosing={isClosing}
+              isReordering={isReordering}
+              {...(heldAt?.key === tab.key ? { heldGrab: heldAt.grabX } : {})}
+              isSelected={tab.key === selectedKey}
+              isStill={isStill}
+              key={tab.key}
+              left={place?.left ?? 0}
+              easing={easing}
+              nextIsSelected={drawn[index + 1]?.tab.key === selectedKey}
+              onClose={() => {
+                // A tab already on its way out is not closed twice: the
+                // second close would keep it collapsing rather than gone.
+                if (isClosing) {
+                  return;
+                }
+                // Its own cross or a middle press, so the pointer is over the
+                // row unless a key pressed the cross.
+                if (!scrolls && !isStill && rowRef.current?.matches(":hover")) {
+                  setHeldRoom(layout.end - (place?.width ?? 0) - TAB_GAP);
+                }
+                onClose(tab.key);
+              }}
+              onContextMenu={(event) => {
+                onContextMenu?.(tab.key, event);
+              }}
+              onDrawn={(rightEdge) => {
+                rightEdges.current.set(tab.key, rightEdge);
+                return () => {
+                  if (rightEdges.current.get(tab.key) === rightEdge) {
+                    rightEdges.current.delete(tab.key);
+                  }
+                };
+              }}
+              onGone={() => {
+                setClosing((current) =>
+                  current.filter((each) => each.tab.key !== tab.key),
+                );
+              }}
+              {...(onTabPress
+                ? {
+                    onPress: (event: React.PointerEvent<HTMLElement>) => {
+                      onTabPress(tab.key, event);
+                    },
+                  }
+                : {})}
+              onSelect={() => {
+                onSelect(tab.key);
+              }}
+              onSelectRelative={(direction) => {
+                selectRelative(tab.key, direction);
+              }}
+              // The last tab keeps its hairline against the new-tab control,
+              // so the control reads as part of the row rather than adrift.
+              showSeparator={index < drawn.length - 1 || hasNew}
+              tab={tab}
+              width={place?.width ?? 0}
+            />
+          );
+        });
 
   return (
     <div
       className={cn("flex h-10 shrink-0 items-center gap-1 px-2", className)}
       onPointerLeave={() => {
-        setKeptWidths(undefined);
+        setHeldRoom(undefined);
       }}
       ref={rowRef}
-      style={TAB_MOTION}
     >
       <div
         aria-label={label}
-        className={scrolls ? "flex min-w-0 flex-1 items-center gap-1" : TAB_ROW}
-        data-density={density}
+        className="flex h-8 min-w-0 flex-1 items-center gap-1"
         data-tab-count={tabs.length}
         ref={stripRef}
         role="tablist"
       >
-        {fixedTabs.map((tab, index) => (
-          <Tab
-            density={selectedKey === tab.key || fixedIsNamed ? "full" : "icon"}
-            isFixed
-            isSelected={selectedKey === tab.key}
-            key={tab.key}
-            nextIsSelected={
-              (fixedTabs[index + 1]?.key ?? visibleKeys[0]) === selectedKey
-            }
-            onContextMenu={(event) => {
-              onContextMenu?.(tab.key, event);
-            }}
-            onSelect={() => {
-              onSelect(tab.key);
-            }}
-            onSelectRelative={(direction) => {
-              selectRelative(tab.key, direction);
-            }}
-            showSeparator={index < fixedTabs.length - 1 || drawnCount > 0}
-            tab={tab}
-          />
-        ))}
         {scrolls ? (
           <>
-            <motion.div
+            <div
               className={cn(
-                // The `strip` container: a tab here is never wider than what
-                // the row shows of it. A container takes no width from what
-                // it holds, so it takes the row's, which its tabs overfill.
-                // `relative` makes it the tabs' offset parent, which
-                // `showTab` measures against.
-                "@container/strip relative -m-1 flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto p-1 scroll-fade-none",
+                "relative -m-1 flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto p-1 scroll-fade-none",
                 EDGE_FADE,
               )}
-              layoutScroll
               // Refusing a middle press takes its mousedown with it, which is
               // what would start the system's autoscroll in a row that scrolls.
               onPointerDown={(event) => {
@@ -650,16 +492,95 @@ export function TabStrip({
               data-strip-scroller=""
               ref={scrollerRef}
             >
-              {movableRow}
-            </motion.div>
+              <motion.div
+                className="relative h-8 shrink-0"
+                role="none"
+                style={{ width: end }}
+              >
+                {drawnTabs}
+              </motion.div>
+            </div>
             {plus}
           </>
         ) : (
-          movableRow
+          // Cuts off anything past the row's ends, with room left around the
+          // tabs for the selected tab's shadow, which a row exactly as tall
+          // as its tabs would slice flat.
+          <div
+            className={cn(
+              "relative h-8 min-w-0 flex-1 overflow-clip [overflow-clip-margin:4px]",
+              EDGE_FADE,
+            )}
+            ref={areaRef}
+            role="none"
+          >
+            {drawnTabs}
+            {plus && (
+              // Against the last tab while the tabs are short of the row, and
+              // at its end once they fill it. It has no tab key, so a drag's
+              // measure never counts it.
+              <motion.div className="absolute top-0" style={{ left: plusLeft }}>
+                {plus}
+              </motion.div>
+            )}
+          </div>
         )}
       </div>
     </div>
   );
+}
+
+/**
+ * A length that moves to `target` from wherever it is, as Chromium's
+ * `BoundsAnimator` does: a new target takes over from the current value, an
+ * unchanged one leaves it alone, and a change of the row's `room` (the
+ * window or a side resized) or `jumps` puts it there at once. `onDone` runs
+ * once it has arrived.
+ */
+function useEased(
+  target: number,
+  {
+    from,
+    jumps,
+    onDone,
+    room,
+    transition,
+  }: {
+    /** Where it starts, read as it is first drawn. */
+    from?: (() => number) | number;
+    jumps: boolean;
+    onDone?: () => void;
+    room: number | undefined;
+    transition: Transition;
+  },
+): MotionValue<number> {
+  const value = useMotionValue(typeof from === "number" ? from : target);
+  const aimedAt = useRef(from === undefined ? target : undefined);
+  const roomAt = useRef(room);
+  useLayoutEffect(() => {
+    const isResized = roomAt.current !== room;
+    roomAt.current = room;
+    if (aimedAt.current === undefined && typeof from === "function") {
+      value.jump(from());
+    }
+    if (aimedAt.current === target) {
+      if (onDone && !value.isAnimating() && value.get() === target) {
+        onDone();
+      }
+      return;
+    }
+    aimedAt.current = target;
+    if (jumps || isResized) {
+      value.jump(target);
+      onDone?.();
+      return;
+    }
+    void animate(value, target, {
+      ...transition,
+      ...(onDone ? { onComplete: onDone } : {}),
+    });
+  });
+  return value;
 }
 
 /** The strip's plus, whose right click lists what was closed when the strip is given `newMenu`. */
@@ -761,31 +682,29 @@ export function flashTabOnceDrawn(tab: { id: string }) {
 }
 
 /**
- * Scrolls a tab clear of its row's ends and of their fades, which are there only
- * where the row goes on: at its very end the scroll stops short, with the
- * padding's room left. Offsets are layout px, which is what scrollLeft is in
- * under the window's zoom.
+ * Scrolls a tab's place in the row (from `tabStripLayout`) clear of its ends
+ * and of their fades, which are there only where the row goes on: at its very
+ * end the scroll stops short, with the padding's room left. Offsets are layout
+ * px, which is what scrollLeft is in under the window's zoom.
  */
 function showTab(
   list: HTMLElement | null,
-  key: string | undefined,
+  place: { left: number; width: number } | undefined,
   behavior: ScrollBehavior,
 ) {
-  const tab = [
-    ...(list?.querySelectorAll<HTMLElement>("[data-tab-key]") ?? []),
-  ].find((element) => element.dataset.tabKey === key);
-  if (!list || !tab) {
+  if (!list || !place) {
     return;
   }
+  const start = SCROLL_ROOM + place.left;
   const room = SCROLL_ROOM + EDGE_FADE_WIDTH;
-  const left = tab.offsetLeft - room;
-  const right = tab.offsetLeft + tab.offsetWidth + room;
+  const left = start - room;
+  const right = start + place.width + room;
   // A row too narrow for the tab and its room on both sides centers it, so
   // its start and its close both stay in view.
   if (right - left > list.clientWidth) {
     list.scrollTo({
       behavior,
-      left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2,
+      left: start - (list.clientWidth - place.width) / 2,
     });
   } else if (left < list.scrollLeft) {
     list.scrollTo({ behavior, left });
@@ -811,135 +730,67 @@ function focusSiblingTab(from: Element, direction: -1 | 1) {
   }
 }
 
-/** What the strip can draw, from the room it has and the tabs sharing it. */
-function stripLayout(
-  available: number,
-  count: number,
-  fixedCount: number,
-): StripLayout {
-  const total = count + fixedCount;
-  if (available <= 0 || total === 0) {
-    return {
-      density: "full",
-      fixedIsNamed: true,
-      selectedDensity: "full",
-      visibleCount: count,
-    };
-  }
-
-  const visibleCount = Math.min(
-    count,
-    Math.max(1, Math.floor((available + GAP) / (MIN_TAB + GAP)) - fixedCount),
-  );
-  const content = available - GAP * (visibleCount + fixedCount - 1);
-  const equalShare = content / Math.max(1, visibleCount + fixedCount);
-
-  if (equalShare >= NAME_FITS) {
-    return {
-      density: "full",
-      fixedIsNamed: true,
-      selectedDensity: "full",
-      visibleCount,
-    };
-  }
-
-  const reserved = Math.min(
-    NAME_FITS,
-    content - MIN_TAB * (visibleCount + fixedCount - 1),
-  );
-  if (visibleCount <= 1 || reserved < CLOSE_FITS) {
-    const density = tabDensity(equalShare);
-    return {
-      density,
-      fixedIsNamed: false,
-      selectedDensity: density,
-      visibleCount,
-    };
-  }
-
-  return {
-    density: tabDensity((content - reserved) / (visibleCount - 1)),
-    fixedIsNamed: false,
-    selectedDensity: tabDensity(reserved),
-    visibleCount,
-  };
-}
-
-/** The width of each tab in a row, in the layout px a style is in, by its key. */
-function tabWidths(area: HTMLElement | null): Map<string, number> {
-  const widths = new Map<string, number>();
-  if (!area) {
-    return widths;
-  }
-  // On-screen px over layout px, which differ by the window's zoom. A tab's
-  // drawn width has fractions of a px that `offsetWidth` rounds away.
-  const zoom = area.getBoundingClientRect().width / (area.offsetWidth || 1);
-  for (const tab of area.querySelectorAll<HTMLElement>("[data-tab-key]")) {
-    const key = tab.dataset.tabKey;
-    if (key !== undefined) {
-      widths.set(key, tab.getBoundingClientRect().width / zoom);
-    }
-  }
-  return widths;
-}
-
 function Tab({
+  arrives,
+  arrivesAt,
   density,
-  easesWidth,
+  easing,
   heldGrab,
-  isArriving,
   isCarried,
   isClosing,
-  isFixed,
-  isMovable = false,
   isReordering,
-  isScrolled,
   isSelected,
   isStill,
-  keptWidth,
+  left,
   nextIsSelected,
   onClose,
   onContextMenu,
+  onDrawn,
+  onGone,
   onPress,
   onSelect,
   onSelectRelative,
   showSeparator,
   tab,
+  width,
 }: {
+  /** It opened since the strip last changed, so it starts at no width. */
+  arrives: boolean;
+  /** Where its left edge starts when it arrives: the right edge of the tab before it, wherever that is now. */
+  arrivesAt: () => number;
   density: TabDensity;
-  /** A tab beside it is collapsing, so a change to its own width, as when it is the tab up next, keeps that tab's pace. */
-  easesWidth?: boolean;
+  /** How it moves to its place and width (`useEased`). */
+  easing: Omit<Parameters<typeof useEased>[1], "from" | "onDone">;
   /** In the pointer's hand: how far left of the pointer its left edge stands, on screen. */
   heldGrab?: number;
-  isArriving?: boolean;
   isCarried?: boolean;
   /** Its strip is changing with nobody to see it, so nothing is on its way anywhere. */
   isStill?: boolean | undefined;
   isClosing?: boolean;
-  isFixed?: boolean;
-  /** One of the tabs that open room for each other and move with a motion, as fixed tabs do not. */
-  isMovable?: boolean;
   /** Something is held over its row, so the tabs make way with a motion. */
   isReordering?: boolean;
-  /** In a row that scrolls: as wide as its name wants, whatever the row's room. */
-  isScrolled?: boolean;
   isSelected: boolean;
-  /** The width it had when a tab beside it was closed from under the pointer, which it keeps rather than taking that tab's share. */
-  keptWidth?: number | undefined;
+  /** Where it stands in the row, in layout px. */
+  left: number;
   nextIsSelected: boolean;
   onClose?: () => void;
   onContextMenu?: (event: React.MouseEvent) => void;
+  /** It is drawn, with how to read its right edge this frame; the cleanup it returns runs when it goes. */
+  onDrawn: (rightEdge: () => number) => () => void;
+  /** Its collapse after a close has ended. */
+  onGone: () => void;
   /** A primary press, which the strip's owner may make a drag of. */
   onPress?: (event: React.PointerEvent<HTMLElement>) => void;
   onSelect: () => void;
   onSelectRelative: (direction: -1 | 1) => void;
   showSeparator: boolean;
   tab: StripTab;
+  /** How wide the row's layout makes it, nothing once it is closing or carried off. */
+  width: number;
 }) {
-  const isClosable = !isFixed && onClose !== undefined;
+  const isClosable = onClose !== undefined;
   const prefersReducedMotion = useReducedMotion();
   const isHeld = heldGrab !== undefined;
-  const zoom = useAtomValue(zoomAtom);
   // A tab on its way out or being carried has nothing to say.
   const sharedTooltips = useSharedTooltips();
   const tooltipTrigger = useSharedTooltipTrigger(
@@ -953,6 +804,29 @@ function Tab({
         }
       : null,
   );
+  // What it shows, kept as it was while it narrows to nothing on its way out.
+  const [shown, setShown] = useState(density);
+  if (!isClosing && !isCarried && density !== shown) {
+    setShown(density);
+  }
+  const placed = useEased(left, {
+    ...easing,
+    ...(arrives ? { from: arrivesAt } : {}),
+  });
+  const sized = useEased(width, {
+    ...easing,
+    ...(arrives ? { from: 0 } : {}),
+    ...(isClosing ? { onDone: onGone } : {}),
+  });
+  useLayoutEffect(
+    () => onDrawn(() => placed.get() + sized.get()),
+    [onDrawn, placed, sized],
+  );
+  const opacity = useEased(isClosing || isCarried ? 0 : 1, {
+    ...easing,
+    ...(arrives ? { from: 0 } : {}),
+  });
+
   // What the tab is drawn moved by from its place in the row.
   const dragX = useMotionValue(0);
   // In the hand it stands at the pointer, wherever its place in the row has got to,
@@ -966,14 +840,19 @@ function Tab({
       return;
     }
     const stand = () => {
-      dragX.set(offsetToStandAt(element, dragPoint.x - heldGrab));
+      dragX.set(
+        offsetToStandAt(element, dragPoint.x - heldGrab, {
+          left: placed.get(),
+          width: sized.get(),
+        }),
+      );
     };
     stand();
     frame.preRender(stand, true);
     return () => {
       cancelFrame(stand);
     };
-  }, [dragX, heldGrab]);
+  }, [dragX, heldGrab, placed, sized]);
   const wasHeld = useRef(false);
   useLayoutEffect(() => {
     if (wasHeld.current && !isHeld) {
@@ -991,30 +870,13 @@ function Tab({
     }
   }, [dragX, isHeld, isStill]);
 
-  const sizing = cn(
-    isFixed
-      ? cn("shrink-0", density !== "full" && "w-8")
-      : isScrolled
-        ? // A cap and floor to match the width, which the arriving motion
-          // opens from nothing. A named tab is cut to the row's own width in
-          // a narrow pane, so the one up shows its start and its close.
-          cn(
-            density === "icon"
-              ? "w-8 max-w-8 min-w-0 shrink-0"
-              : "w-40 max-w-[min(10rem,100cqw)] min-w-0 shrink-0",
-            easesWidth &&
-              "transition-[width,max-width] duration-(--tab-motion) ease-out motion-reduce:transition-none",
-          )
-        : cn(
-            "max-w-60 flex-1 transition-[max-width] duration-(--tab-motion) ease-out motion-reduce:transition-none",
-            easesWidth && "transition-[max-width,min-width]",
-            { compact: "min-w-15", full: "min-w-20", icon: "min-w-8" }[density],
-            keptWidth !== undefined &&
-              (isClosing
-                ? "pane-tab-leaving-kept"
-                : "max-w-(--tab-kept-width)"),
-          ),
-    density === "icon" ? "justify-center px-1" : "gap-2 px-2.5",
+  // What it shows is cut to its width, which narrows past its padding on the
+  // way in and out, so the padding is inside what is cut; the hairline after
+  // it is in the margin.
+  const sizing = "absolute top-0 overflow-clip [overflow-clip-margin:2px]";
+  const inside = cn(
+    "flex size-full shrink-0 items-center",
+    shown === "icon" ? "justify-center px-1" : "gap-2 px-2.5",
   );
 
   const className = cn(
@@ -1032,19 +894,9 @@ function Tab({
         ),
     // Over the tabs it passes.
     isHeld && "z-10 shadow-xs-soft",
-    // Takes its place back as it left it, the tabs beside it making room.
-    isHeld && GIVES_PLACE_UP,
     // Gone from the row while it is held elsewhere, the tabs beside it taking
-    // its place. Classes rather than `style`: a motion element keeps a style
-    // value it was once given, which a tab that closes never finds out and a
-    // tab that comes back would be drawn with.
-    isCarried &&
-      cn(
-        "pointer-events-none -mr-1! min-w-0! grow-0! px-0! opacity-0!",
-        GIVES_PLACE_UP,
-      ),
-    isArriving && "pane-tab-arriving",
-    isFixed && showSeparator && "mr-3",
+    // its place.
+    isCarried && "pointer-events-none",
     showSeparator &&
       !isSelected &&
       !nextIsSelected &&
@@ -1053,17 +905,9 @@ function Tab({
         // or the new-tab control's, which is the one button a tab is ever
         // next to.
         "after:pointer-events-none after:absolute after:top-1/4 after:h-1/2 after:w-px after:bg-gray-300 after:content-[''] hover:after:hidden has-[+button:hover]:after:hidden dark:after:bg-border/50",
-        isFixed ? "after:-right-2" : "after:-right-0.5",
+        "after:-right-0.5",
       ),
-    isClosing &&
-      cn(
-        "pointer-events-none transition-all duration-(--tab-motion) ease-out",
-        // A tab of its own width has no share to give up, so it gives the
-        // width. A class, since a motion element keeps a style value. What it
-        // shows is cut to that width, since a scroller counts anything past it
-        // as room to scroll and would jump once the tab is gone.
-        isScrolled && "w-0! overflow-clip",
-      ),
+    isClosing && "pointer-events-none",
   );
 
   const onPointerDown = (event: React.PointerEvent<HTMLElement>) => {
@@ -1105,18 +949,8 @@ function Tab({
         >
           {tab.field}
         </span>
-      ) : density === "icon" && hasIcon ? (
+      ) : shown === "icon" && hasIcon ? (
         <span className="sr-only">{tab.title}</span>
-      ) : isFixed ? (
-        <span
-          className={cn(
-            "min-w-0 whitespace-nowrap",
-            tab.isWorking && "shiny-text",
-          )}
-        >
-          {tab.title}
-          {tab.isWorking && <ShimmerSweep text={tab.title} />}
-        </span>
       ) : (
         // A name that does not fit fades out at its end, selected or not:
         // an ellipsis reads as a different name. It runs to the tab's end
@@ -1129,7 +963,7 @@ function Tab({
               (tab.chord !== undefined
                 ? "title-fade-under-close"
                 : isClosable &&
-                  density !== "icon" &&
+                  shown !== "icon" &&
                   (isSelected
                     ? "title-fade-under-close"
                     : "group-hover/pane-tab:title-fade-under-close")),
@@ -1146,11 +980,11 @@ function Tab({
         <span
           className={cn(
             "flex shrink-0",
-            density !== "icon" && tab.chord !== undefined
+            shown !== "icon" && tab.chord !== undefined
               ? "mr-4.5"
               : isClosable &&
                   !tab.field &&
-                  density !== "icon" &&
+                  shown !== "icon" &&
                   tab.chord === undefined &&
                   (isSelected ? "mr-4.5" : "group-hover/pane-tab:mr-4.5"),
           )}
@@ -1164,7 +998,7 @@ function Tab({
         <ChordHint
           className={cn(
             "shrink-0",
-            density !== "icon"
+            shown !== "icon"
               ? "absolute top-1/2 right-1.5 -translate-y-1/2"
               : "ml-1",
           )}
@@ -1174,7 +1008,7 @@ function Tab({
       )}
       {isClosable &&
         !tab.field &&
-        density !== "icon" &&
+        shown !== "icon" &&
         tab.chord === undefined && (
           <button
             aria-label={`Close ${tab.title}`}
@@ -1205,16 +1039,8 @@ function Tab({
   let surface: React.CSSProperties | undefined = isSelected
     ? SELECTED
     : undefined;
-  if (isClosing) {
-    surface = { ...surface, ...COLLAPSED };
-  } else if (isHeld) {
+  if (isHeld) {
     surface = isSelected ? SELECTED : CARRIED;
-  }
-  if (keptWidth !== undefined) {
-    surface = {
-      ...surface,
-      "--tab-kept-width": `${keptWidth}px`,
-    } as React.CSSProperties;
   }
 
   const handlers = {
@@ -1223,7 +1049,8 @@ function Tab({
     ...(tab.field ? {} : { "aria-label": tab.title }),
     "aria-selected": isSelected,
     className,
-    "data-density": density,
+    "data-arriving": arrives || undefined,
+    "data-density": shown,
     "data-tab-key": tab.key,
     onContextMenu,
     onKeyDown: (event: React.KeyboardEvent) => {
@@ -1253,24 +1080,18 @@ function Tab({
     ...(tab.tooltip ? {} : { title: tab.title }),
   };
 
-  const element = isMovable ? (
+  const element = (
     <motion.div
       {...handlers}
-      layout="position"
       ref={tabRef}
-      style={{ ...surface, x: dragX }}
-      transition={isReordering ? MAKE_WAY : LAND_IN_PLACE}
+      style={{ ...surface, left: placed, opacity, width: sized, x: dragX }}
       {...(isHeld
         ? // Where the pointer says, and nowhere its place in the row is on its way to.
           { transformTemplate: () => `translateX(${dragX.get()}px)` }
-        : zoom === 1
-          ? {}
-          : { transformTemplate: layoutMoveInZoom(zoom) })}
+        : {})}
     >
-      {contents}
+      <div className={inside}>{contents}</div>
     </motion.div>
-  ) : (
-    <div {...handlers}>{contents}</div>
   );
 
   if (!tab.tooltip) {
@@ -1349,9 +1170,14 @@ function TabTooltipCard({
 /**
  * How far a tab moves, in the layout px a transform is in, for its left edge to
  * stand at an on-screen point, or as near as the row, which cuts off anything past
- * its ends, lets it.
+ * its ends, lets it. `place` is where the row has it this frame, which its
+ * offset, drawn the frame before, would trail while it moves.
  */
-function offsetToStandAt(element: HTMLElement, left: number) {
+function offsetToStandAt(
+  element: HTMLElement,
+  left: number,
+  place: { left: number; width: number },
+) {
   const list = element.closest<HTMLElement>("[role=tablist]");
   if (!list) {
     return 0;
@@ -1364,16 +1190,8 @@ function offsetToStandAt(element: HTMLElement, left: number) {
   const scroller = element.closest<HTMLElement>("[data-strip-scroller]");
   const scrolled =
     scroller && list.contains(scroller) ? scroller.scrollLeft : 0;
-  const standsAt =
-    listLeft + (element.offsetLeft - list.offsetLeft - scrolled) * zoom;
-  // Its drawn width, which a tab sized to its name has in fractions of a px.
-  const farthest = listLeft + width - element.getBoundingClientRect().width;
+  const box = leftInList(element, list) - element.offsetLeft;
+  const standsAt = listLeft + (box + place.left - scrolled) * zoom;
+  const farthest = listLeft + width - place.width * zoom;
   return (clamp(left, listLeft, farthest) - standsAt) / zoom;
-}
-
-function tabDensity(width: number): TabDensity {
-  if (width >= NAME_FITS) {
-    return "full";
-  }
-  return width >= CLOSE_FITS ? "compact" : "icon";
 }

@@ -23,13 +23,14 @@ How Instrument looks, notifications, suggested messages, and dictation: its micr
 - **Dictation language** (`dictation-language`): Pick the language you speak, or let dictation detect it. You can change it.
 - **Dictation sounds** (`dictation-sounds`): A sound when dictation starts and stops. You can change it.
 - **Microphone access** (`microphone-access`): Whether your computer lets Instrument use the microphone.
+- **Instructions** (`instructions`): What every chat follows: a tone, a format, anything you’d say each time.
 - **Suggest a next message** (`suggest-next-message`): After a reply, show a few things you might say next. You can change it.
 
 ### Account (`account`)
 
-Who you’re logged in to Instrument as, your plan and its usage limits, and billing.
+Who you’re signed in to Instrument as, your plan and its usage limits, and billing.
 
-- **Instrument account** (`account`): Who you’re logged in to Instrument as. On it: Log out (`log-out`).
+- **Instrument account** (`account`): Who you’re signed in to Instrument as. On it: Sign out (`log-out`).
 - **Plan** (`plan`): Your free trial or subscription, and changing your plan. On it: Manage plan (`change-plan`), Payment method and invoices (`billing-portal`), Manage billing (`manage-billing`).
 - **Manage plan** (`change-plan`): Switch to another plan, or change your card or find invoices.
 - **Payment method and invoices** (`billing-portal`): Your card and invoices, and canceling your subscription, in Stripe.
@@ -40,6 +41,7 @@ Who you’re logged in to Instrument as, your plan and its usage limits, and bil
 The AI models Instrument can use: your ChatGPT, Claude or Grok plan, or a provider you add with your own key.
 
 - **Default model** (`default-model`): New chats start with this model.
+- **Image model** (`image-model`): Chats make images with this model.
 - **Add an AI provider** (`add-provider`): Use a model with your own key.
 - **ChatGPT account** (`chatgpt-account`): Use your ChatGPT Plus or Pro plan.
 - **Claude account** (`claude-account`): Use your Claude plan.

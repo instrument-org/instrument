@@ -1,5 +1,5 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
-import { nameOf } from "@/client/components/window/host-path";
+import { nameOf } from "@/shared/window/host-path";
 import { rpcClient } from "@/client/rpc/client";
 import {
   skipToken,

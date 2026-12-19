@@ -5,9 +5,12 @@ import path from "node:path";
 import { ulid } from "ulid";
 import { z } from "zod";
 
-import { CLAUDE_FILE_NAME } from "../../constants";
 import { type AbsolutePath, AbsolutePathSchema } from "../../schemas/paths";
-import { readInstructionsFile } from "../instructions-file";
+import {
+  createInstructionsFile,
+  instructionsFileIn,
+  readInstructionsFile,
+} from "../instructions-file";
 import { pathIsWithin } from "../path-is-within";
 import { validateFolderName } from "../project-folder-name";
 import { type SyncedStore } from "../synced-store/synced-store";
@@ -579,21 +582,7 @@ export async function createProjectInstructions(
       `“${project.name}” has no folder on this computer`,
     );
   }
-  if (project.instructionsPath !== undefined) {
-    return project.instructionsPath;
-  }
-  const file = path.join(project.folder, PROJECT_FILE_NAME);
-  // Never over a file made since the look above.
-  await fs.promises
-    .writeFile(file, "", { flag: "wx" })
-    .catch((error: unknown) => {
-      if (
-        !(error instanceof Error && "code" in error && error.code === "EEXIST")
-      ) {
-        throw error;
-      }
-    });
-  return file;
+  return project.instructionsPath ?? createInstructionsFile(project.folder);
 }
 
 /** A name the person typed, or a `ProjectNameError` saying why a folder cannot take it. */
@@ -787,25 +776,6 @@ async function refuseOverInstructions(
       `${shown} already has instructions in its ${path.basename(file)}`,
     );
   }
-}
-
-/**
- * The instructions file in a folder: its `AGENTS.md`, or its `CLAUDE.md`
- * where it has none, by its path; nothing where it has neither.
- */
-async function instructionsFileIn(folder: string): Promise<string | undefined> {
-  for (const name of [PROJECT_FILE_NAME, CLAUDE_FILE_NAME]) {
-    const file = path.join(folder, name);
-    if (
-      await fs.promises.stat(file).then(
-        () => true,
-        () => false,
-      )
-    ) {
-      return file;
-    }
-  }
-  return undefined;
 }
 
 /**
@@ -1082,14 +1052,15 @@ async function moveDefaultFolder(
   const source = path.join(dir, from);
   const target = path.join(dir, to);
   const [was, taken] = await Promise.all([
-    fs.promises.stat(source).catch(() => undefined),
-    fs.promises.stat(target).catch(() => undefined),
+    fs.promises.stat(source, { bigint: true }).catch(() => undefined),
+    fs.promises.stat(target, { bigint: true }).catch(() => undefined),
   ]);
   if (was === undefined) {
     return undefined;
   }
   // A name that differs only in case is the same folder on a disk that does
-  // not tell the two apart.
+  // not tell the two apart. The ids are whole, since a number rounds an
+  // NTFS one.
   if (taken !== undefined && taken.ino !== was.ino) {
     throw new ProjectNameError(
       `${PROJECTS_FOLDER_NAME} already has a folder called “${to}”`,

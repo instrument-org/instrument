@@ -1,0 +1,147 @@
+{
+  "report-first": {
+    "builtInTools": [],
+    "messages": [
+      {
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+          "status": "rejected",
+          "resetsAt": 1792494000,
+          "rateLimitType": "seven_day",
+          "overageStatus": "rejected",
+          "overageDisabledReason": "org_level_disabled",
+          "isUsingOverage": false
+        }
+      },
+      {
+        "type": "assistant",
+        "error": "rate_limit",
+        "api_error": "usage_limit_reached",
+        "message": {
+          "content": [
+            {
+              "type": "text",
+              "text": "You've hit your weekly limit · resets 11am (UTC)"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": true,
+        "api_error": "usage_limit_reached",
+        "api_error_status": 429,
+        "result": "You've hit your weekly limit · resets 11am (UTC)",
+        "terminal_reason": "api_error",
+        "modelUsage": {}
+      }
+    ],
+    "tools": []
+  },
+  "no-rejected-report": {
+    "builtInTools": [],
+    "messages": [
+      {
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+          "status": "allowed_warning",
+          "resetsAt": 1792494000,
+          "rateLimitType": "seven_day",
+          "utilization": 0.97
+        }
+      },
+      {
+        "type": "assistant",
+        "error": "rate_limit",
+        "api_error": "usage_limit_reached",
+        "message": {
+          "content": [
+            {
+              "type": "text",
+              "text": "You've hit your weekly limit · resets 11am (UTC)"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": true,
+        "api_error": "usage_limit_reached",
+        "api_error_status": 429,
+        "result": "You've hit your weekly limit · resets 11am (UTC)",
+        "terminal_reason": "api_error",
+        "modelUsage": {}
+      }
+    ],
+    "tools": []
+  },
+  "report-after-result": {
+    "builtInTools": [],
+    "messages": [
+      {
+        "type": "assistant",
+        "error": "rate_limit",
+        "api_error": "usage_limit_reached",
+        "message": {
+          "content": [
+            {
+              "type": "text",
+              "text": "You've hit your weekly limit · resets 11am (UTC)"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": true,
+        "api_error": "usage_limit_reached",
+        "api_error_status": 429,
+        "result": "You've hit your weekly limit · resets 11am (UTC)",
+        "terminal_reason": "api_error",
+        "modelUsage": {}
+      },
+      {
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+          "status": "rejected",
+          "resetsAt": 1792494000,
+          "rateLimitType": "seven_day",
+          "overageStatus": "rejected",
+          "overageDisabledReason": "org_level_disabled",
+          "isUsingOverage": false
+        }
+      }
+    ],
+    "tools": []
+  },
+  "result-only": {
+    "builtInTools": [],
+    "messages": [
+      {
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+          "status": "allowed_warning",
+          "resetsAt": 1792494000,
+          "rateLimitType": "seven_day",
+          "utilization": 0.97
+        }
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": true,
+        "api_error": "usage_limit_reached",
+        "result": "You've hit your weekly limit · resets 11am (UTC)",
+        "terminal_reason": "api_error",
+        "modelUsage": {}
+      }
+    ],
+    "tools": []
+  }
+}

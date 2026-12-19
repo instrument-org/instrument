@@ -1,11 +1,8 @@
 import { TabIdSchema } from "@/shared/tabs";
 import { describe, expect, it } from "vitest";
 
-import {
-  appTabCommand,
-  applyAppTabCommand,
-} from "@/client/components/window/app-tab-ops";
-import { newestFirst } from "@/client/components/window/closed-entry";
+import { appTabCommand, applyAppTabCommand } from "@/shared/window/app-tab-ops";
+import { newestFirst } from "@/shared/window/closed-entry";
 
 import { closedListOf } from "./closed-list";
 

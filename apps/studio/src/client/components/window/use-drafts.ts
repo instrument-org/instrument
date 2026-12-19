@@ -7,7 +7,7 @@ import {
   releaseDraftAtom,
   removeDraftAtom,
 } from "@/client/drafts/store";
-import { type Draft } from "@/shared/drafts";
+import { claimTook, type Draft, isOnItsWay } from "@/shared/drafts";
 import { type useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { holdSendsUntilOpened } from "@/client/lib/message-sends";
 import { rpcClient } from "@/client/rpc/client";
@@ -35,14 +35,14 @@ import { ulid } from "ulid";
 import { type Project } from "./chats";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { pageToChat, pagesForChat } from "./draft-band";
-import { draftLinksOf, withDraftLinks } from "./draft-links";
-import { asksPart } from "./asks-part";
+import { draftLinksOf, withDraftLinks } from "@/shared/window/draft-links";
+import { asksPart } from "@/shared/window/asks-part";
 import { paintChatRow } from "./chat-list-query";
 import { stagedAsksAtom, useStagedAskActions } from "./staged-asks";
-import { projectPageOf } from "./tab-model";
+import { projectPageOf } from "@/shared/window/tab-model";
 import { type useWindowTabs } from "./window-tabs";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
-import { chatHref, newChatHref } from "./window-href";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 import { writeInWordsFromLink } from "./words-from-link";
 
 /** How long a chat just started from a draft is marked as arriving in the inbox; the row's own motion is shorter. */
@@ -295,6 +295,8 @@ export function useDrafts({
     const draft = store.get(draftsAtom).find((entry) => entry.id === id);
     if (
       !draft ||
+      // Sent already, from another device or this computer's phone ask.
+      isOnItsWay(draft) ||
       !isOpen ||
       startingIds.has(id) ||
       startingFrom.current.has(sentFrom)
@@ -372,9 +374,24 @@ export function useDrafts({
       // file cannot be written is still sent; what is lost is the chance to
       // finish the send later. The words go with the claim, and the composer
       // sending them dropped what it had waiting to be written.
-      await claimDraft({ chatId, id, words: send.prompt }).catch(
+      const claimedAt = Date.now();
+      await claimDraft({ at: claimedAt, chatId, id, words: send.prompt }).catch(
         () => undefined,
       );
+      // Claimed elsewhere first (another computer, a phone's ask sent here):
+      // that send is the draft's message, and the chat made for this one goes.
+      const claimed = store.get(draftsAtom).find((entry) => entry.id === id);
+      if (
+        claimed !== undefined &&
+        isOnItsWay(claimed) &&
+        !claimTook(claimed, { at: claimedAt, chatId })
+      ) {
+        opened();
+        startingFrom.current.delete(sentFrom);
+        setStartingIds((current) => withoutId(current, id));
+        void trashIfEmpty(chatId, sessionId);
+        return;
+      }
       setSent((current) =>
         new Map(current).set(chatId, {
           isAnswered: false,

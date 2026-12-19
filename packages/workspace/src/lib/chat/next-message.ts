@@ -62,9 +62,9 @@ Answer with exactly NONE only when:
 
 Otherwise suggest the follow-up they would most likely ask for next. When the work is clearly done and nothing plainly follows, answer NONE.
 
-Reply with only the lines or NONE: no numbering, bullets, quotes or explanation.`;
+Reply with only the lines or NONE: no numbering, bullets, quotes or explanation. Start each line with "> ".`;
 
-/** Room for a low-effort model's thinking and the lines after it. */
+/** Room for a low-effort model's thinking and the suggestions after it. */
 const SUGGESTION_MAX_OUTPUT_TOKENS = 1024;
 
 /** The longest suggestion kept: past this it is not a line a row shows. */
@@ -316,7 +316,7 @@ async function suggestOnSettle(
       chatId,
       result.text.trim() === "NONE"
         ? "the model answered NONE"
-        : "every line the model wrote was left out",
+        : "the model's answer had no suggestion to keep",
     );
     return;
   }
@@ -329,98 +329,28 @@ async function suggestOnSettle(
 }
 
 /**
- * Whether a line talks about the suggestions rather than being one: a model
- * explaining why it has none ("The conversation just ended on a thanks, so
- * there's no next message to suggest"), or giving its reason on a line after
- * one ("because they asked for three").
- */
-function looksLikeCommentary(line: string): boolean {
-  return (
-    /\b(?:next message|to suggest|suggestion|the person|the user|the conversation)\b/i.test(
-      line,
-    ) || /^(?:because|since|reason|note)\b/i.test(line)
-  );
-}
-
-/** Words that make up thanks and praise, and nothing else a line asks for. */
-const PRAISE_WORDS = new Set([
-  "all",
-  "amazing",
-  "awesome",
-  "beautiful",
-  "cool",
-  "excellent",
-  "good",
-  "great",
-  "it",
-  "looks",
-  "love",
-  "makes",
-  "much",
-  "nice",
-  "perfect",
-  "sense",
-  "so",
-  "sounds",
-  "thank",
-  "thanks",
-  "that",
-  "this",
-  "wonderful",
-  "works",
-  "you",
-]);
-
-/**
- * Whether a line is not something the person would send: punctuation with no
- * word in it ("????"), thanks or praise alone ("Looks great, thanks"), the
- * agent's voice ("Let me…"), or Markdown. "Sure, save
- * it" and "Yes. Save it" are the person answering an offer, so neither a
- * "sure" nor a second sentence rules one out.
- */
-function looksUnsendable(line: string): boolean {
-  const words = line.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
-  return (
-    // Also true of no words at all ("????").
-    words.every((word) => PRAISE_WORDS.has(word)) ||
-    /^(?:let me|i'll|i will|i've|i'm|here's|here is|you should)\b/i.test(
-      line,
-    ) ||
-    /[*#]/.test(line)
-  );
-}
-
-/**
- * The lines a model's answer suggests, likeliest first, or none: an empty
- * answer or one that says it has none suggests nothing, and a line too long
- * for a row to show, one the person would not send, or one already given is
- * left out. Numbering, a bullet, a label or tags around a line are taken off.
+ * The messages a model's answer suggests, likeliest first: the lines it
+ * marked with `>`, so a remark beside them is never one, in any language.
+ * One too long for a row to show, one with no word in it, one already given
+ * and a marked NONE are left out, and quotes around one are taken off.
  */
 export function suggestionsFrom(answer: string): string[] {
-  const lines: string[] = [];
-  for (const raw of withoutInlineThinking(answer)
-    .replaceAll(/<\/?suggestions?>/gi, "")
-    .split("\n")) {
-    const line = raw
+  const said: string[] = [];
+  for (const [, line = ""] of withoutInlineThinking(answer).matchAll(
+    /^[ \t]*>(.*)$/gm,
+  )) {
+    const suggestion = line
       .trim()
-      .replace(/^(?:[-•]|\d+[.)])\s+/, "")
-      .replace(
-        /^(?:suggestion|suggested message|next message|reply)\s*:\s*/i,
-        "",
-      )
-      .replace(/^["'“”‘’`]+|["'“”‘’`]+$/g, "")
+      .replaceAll(/^["'“”‘’`]+|["'“”‘’`]+$/g, "")
       .trim();
     if (
-      !line ||
-      line.length > SUGGESTION_MAX_CHARS ||
-      /^\(?(?:none|nothing|empty)\)?\.?$/i.test(line) ||
-      looksLikeCommentary(line) ||
-      looksUnsendable(line) ||
-      lines.some((kept) => kept.toLowerCase() === line.toLowerCase())
+      suggestion.length <= SUGGESTION_MAX_CHARS &&
+      /[\p{L}\p{N}]/u.test(suggestion) &&
+      suggestion !== "NONE" &&
+      !said.some((kept) => kept.toLowerCase() === suggestion.toLowerCase())
     ) {
-      continue;
+      said.push(suggestion);
     }
-    lines.push(line);
   }
-  return lines.slice(0, SUGGESTIONS_MAX);
+  return said.slice(0, SUGGESTIONS_MAX);
 }

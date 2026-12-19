@@ -175,7 +175,7 @@ export type DraftOp =
   /**
    * Pointed at the chat it is about to be sent into, with the words it is
    * sent with: `sending`. `device` is the computer sending it, which main
-   * fills in.
+   * fills in. Ignored for a draft already on its way ({@link claimTook}).
    */
   | {
       at: number;
@@ -236,6 +236,13 @@ export interface DraftsSnapshot extends AckedSnapshot {
    * first read is under way.
    */
   loading?: true;
+  /**
+   * The drafts another device asked this computer to send that it let go of
+   * unsent (too old, something it couldn't send, a send that failed) since
+   * the app started, while they are still waiting: what a window says was
+   * not sent from the phone. Kept in main's memory only.
+   */
+  unsentAsks?: string[];
 }
 
 /** A batch of draft ops from one window (`OpBatch`). */
@@ -319,16 +326,22 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
         : [...drafts, op.draft];
     }
     case "claim": {
-      return changeDraft(drafts, op.id, (draft) => ({
-        ...draft,
-        send: {
-          chatId: op.chatId,
-          ...(op.device === undefined ? {} : { device: op.device }),
-          stage: "sending",
-        },
-        updatedAt: op.at,
-        words: op.words,
-      }));
+      // A draft already on its way, here or from another device, keeps the
+      // send it has: one draft is one message.
+      return changeDraft(drafts, op.id, (draft) =>
+        isOnItsWay(draft)
+          ? draft
+          : {
+              ...draft,
+              send: {
+                chatId: op.chatId,
+                ...(op.device === undefined ? {} : { device: op.device }),
+                stage: "sending",
+              },
+              updatedAt: op.at,
+              words: op.words,
+            },
+      );
     }
     case "sent": {
       return changeDraft(drafts, op.id, (draft) =>
@@ -488,6 +501,22 @@ export function isLeftEmpty(
 /** Whether a draft is on its way: claimed for a chat, or its message already there. */
 export function isOnItsWay(draft: Draft): boolean {
   return draft.send?.stage === "sending" || draft.send?.stage === "sent";
+}
+
+/**
+ * Whether a claim stamped `at` for `chatId` is the one a draft is on its way
+ * with: a claim of a draft already on its way elsewhere leaves it as it was,
+ * so the sender reads this once the claim is applied before writing anything.
+ */
+export function claimTook(
+  draft: Draft | undefined,
+  { at, chatId }: { at: number; chatId: ChatId },
+): boolean {
+  return (
+    draft?.send?.stage === "sending" &&
+    draft.send.chatId === chatId &&
+    draft.updatedAt === at
+  );
 }
 
 /** A chat's replies waiting, the ones on their way left out. */

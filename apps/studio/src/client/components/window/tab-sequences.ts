@@ -1,5 +1,5 @@
-import { type WindowTab } from "@/client/atoms/window";
-import { emptyTabsModel, forgetClosed } from "@/client/lib/tabs-model";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { emptyTabsModel, forgetClosed } from "@/shared/tabs-model";
 import { TabIdSchema, type TabsModel } from "@/shared/tabs";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import fc from "fast-check";
@@ -11,8 +11,8 @@ import {
   withGroupClosed,
   withSideClosed,
   withTabClosed,
-} from "./closed-tabs";
-import { historyOf, visitIdOf } from "./tab-history";
+} from "@/shared/window/closed-tabs";
+import { historyOf, visitIdOf } from "@/shared/window/tab-history";
 import {
   backToOpenerOf,
   groupLayoutOf,
@@ -23,16 +23,16 @@ import {
   upTabsIn,
   type WindowTabs,
   reopenedTab,
-} from "./tab-model";
-import { joinTabGroups, splitTabGroups } from "./tab-members";
+} from "@/shared/window/tab-model";
+import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
 import { NO_GROUP_MEMBER, noGroupMemberAtLaunch } from "@/shared/kept-state";
-import { prunedOpeners } from "./tab-openers";
+import { prunedOpeners } from "@/shared/window/tab-openers";
 import {
   applyTabCommand,
   type TabOp,
   type TabOpArgs,
   type TabOpValue,
-} from "./tab-ops";
+} from "@/shared/window/tab-ops";
 
 /**
  * Random sequences of what a person and an agent do to tabs, run through the

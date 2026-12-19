@@ -1,4 +1,4 @@
-import { visitIdOf } from "./tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import {
   browserTargetOf,
   type BrowserTargetId,
@@ -6,8 +6,8 @@ import {
 } from "@instrument-org/workspace/client";
 
 import { type Chat } from "./chats";
-import { type WindowTab } from "@/client/atoms/window";
-import { chatOfTab } from "./tab-model";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { chatOfTab } from "@/shared/window/tab-model";
 
 /**
  * Whether closing a chat's tab stops it: something of the chat's at work,

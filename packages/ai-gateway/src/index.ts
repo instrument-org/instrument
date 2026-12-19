@@ -45,6 +45,7 @@ export {
   modelChoicesFor,
   takenChoice,
 } from "./lib/model-choices";
+export { modelDetailsFor } from "./lib/model-details";
 export { onReportedFastMode } from "./lib/reported-fast-mode";
 export { modelDisplayName } from "./lib/model-display-name";
 export { withClaudeAutoCompactLimit } from "./lib/claude-auto-compact-limit";
@@ -62,6 +63,7 @@ export {
 export {
   getAllProviderMetadata,
   getProviderMetadata,
+  makesImages,
 } from "./lib/providers/metadata";
 export type { ImageGenerationProviderType } from "./lib/providers/metadata";
 export {
@@ -76,6 +78,7 @@ export {
   CHAT_CONTEXT_LENGTH_FLOOR,
   fetchLocalContextLength,
 } from "./lib/fetch-models/local-context-length";
+export * from "./schemas/image-model";
 export * from "./schemas/model";
 export * from "./schemas/model-choice";
 export * from "./schemas/model-uri";

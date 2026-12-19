@@ -1,7 +1,7 @@
-import { type ChatGesture } from "./beside-chat";
+import { type ChatGesture } from "@/shared/window/beside-chat";
 import { gestureAsksOf, type OpenAsk } from "./open-ask";
 import { isGroupScreenHref } from "./group-screen";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 
 /**
  * Where an open lands, decided from the ask and the window as it stands,

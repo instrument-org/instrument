@@ -4,6 +4,7 @@ import { workedLine } from "@/client/lib/worked-line";
 import {
   type ChatId,
   FOLD_WAIT_MS,
+  type ImageCard,
   isTurnFolded,
   type ReplyEnd,
   workCardOf,
@@ -37,10 +38,12 @@ import { ChatSeparatorRow } from "../chat-separator";
 import { ModelChangeNote } from "../model-change-note";
 import { InstructionsChangesNote } from "../instructions-changes-note";
 import { WorkingMark } from "../icons/working-mark";
+import { WarningMark } from "../warning-mark";
 import { MessageError } from "../message-error";
 import { RatingCard } from "../message-part/rating-card";
 import { ScheduleStoppedLine } from "../schedule-stopped-line";
 import { ToolOfferFeedback } from "../message-part/tool-offer-feedback";
+import { UnmadeImageCard } from "../message-part/unmade-image-card";
 import { ToolCallBody } from "../message-part/tool-call";
 import { SentFolderChips } from "../sent-folder-chips";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
@@ -72,6 +75,7 @@ import { BranchedFromLine } from "./branched-from-line";
 import { FoldsOpenedByFind } from "./folds-opened-by-find";
 import { KeptOpenTurn, useKeptOpen } from "./kept-open";
 import { NextStepRows, useHasNextSteps } from "./next-steps";
+import { RUNNING_LINE_ROOM } from "./running-line";
 import { StoppedLine } from "./stopped-line";
 import { useStage } from "./stage/stage-context";
 import { renderDataPart } from "./note-part";
@@ -170,7 +174,9 @@ export const TurnView = memo(function TurnView({
   chatId,
   changes,
   hasCard,
+  imageCard,
   isCardAway,
+  isAboveRunningLine,
   isFaded,
   isLast,
   replyEnd,
@@ -187,8 +193,12 @@ export const TurnView = memo(function TurnView({
   hasCard: boolean;
   /** That card is out of sight (`useIsCardAway`). */
   isCardAway: boolean;
+  /** The line at the chat's end is drawn under it (`RunningLine`). */
+  isAboveRunningLine: boolean;
   /** It would go if the message being edited were sent: all of it, or only its work under that message. */
   isFaded: "all" | "work" | undefined;
+  /** The session's card for an image it could not make, when that is under this turn (`imageCardOf`). */
+  imageCard: ImageCard | undefined;
   isLast: boolean;
   /** Its footer and card, when it is the last turn of its reply (`repliesOf`). */
   replyEnd: ReplyEnd | undefined;
@@ -196,7 +206,15 @@ export const TurnView = memo(function TurnView({
   sessionId: StoreId.Session;
   turn: Turn;
 }) {
-  const floorRef = useWorkingFloor(turn.phase === "working", isCardAway);
+  const isFolded = useIsFolded(turn);
+  const heldFrom = useHeldFrom(turn, isFolded);
+  // Held until the turn's end is drawn as well, its last words and footer, so
+  // the room it gives up closes onto the height it ends at.
+  const floorRef = useWorkingFloor(
+    turn.phase === "working" || heldFrom !== Number.POSITIVE_INFINITY,
+    isCardAway,
+    isAboveRunningLine ? RUNNING_LINE_ROOM : 0,
+  );
   // The last turn is where a reply streams and following the end reads, and
   // the card's is where the live work shows.
   const keepDrawn = isLast || hasCard;
@@ -260,7 +278,10 @@ export const TurnView = memo(function TurnView({
         <TurnBody
           chatId={chatId}
           hasCard={hasCard}
+          heldFrom={heldFrom}
+          imageCard={imageCard}
           isCardAway={isCardAway}
+          isFolded={isFolded}
           isLast={isLast}
           replyEnd={replyEnd}
           sessionId={sessionId}
@@ -377,6 +398,7 @@ function AssignmentBubble({
   return (
     <div className="group flex w-full flex-col items-end gap-1">
       <span className="pr-1 text-xs text-muted-foreground select-none">
+        {/* copy: neil */}
         {fromChat.kind === "assignment"
           ? "Assignment from the chat"
           : "From the chat"}
@@ -426,7 +448,10 @@ function personStopOf(part: SessionMessagePart.DataPart) {
 function TurnBody({
   chatId,
   hasCard,
+  heldFrom,
+  imageCard,
   isCardAway,
+  isFolded,
   isLast,
   replyEnd,
   sessionId,
@@ -434,13 +459,16 @@ function TurnBody({
 }: {
   chatId: ChatId;
   hasCard: boolean;
+  /** Where its rows stop for now (`useHeldFrom`). */
+  heldFrom: number;
+  imageCard: ImageCard | undefined;
   isCardAway: boolean;
+  isFolded: boolean;
   isLast: boolean;
   replyEnd: ReplyEnd | undefined;
   sessionId: StoreId.Session;
   turn: Turn;
 }) {
-  const isFolded = useIsFolded(turn);
   const [isOpened = false, setIsOpened] = useKeptOpen("worked");
   const isOpenedForFind = use(FoldsOpenedByFind).has(turn.id);
   const releaseAutoScroll = useReleaseAutoScroll();
@@ -452,7 +480,6 @@ function TurnBody({
   // end it (`workCardOf`). While the next activity is held back, the card
   // stays under the last one showing, and moves down as the next opens; held
   // behind words still coming out, it waits to open with its own row.
-  const heldFrom = useHeldFrom(turn, isFolded);
   const isHolding = heldFrom !== Number.POSITIVE_INFINITY;
   // The person's Stop Scheduling stands under the reply's footer, where the
   // waiting bubble it took away was.
@@ -555,6 +582,16 @@ function TurnBody({
         />
       )}
       {isLast && turn.phase !== "working" && !isHolding && <StoppedLine />}
+      {/* Over the footer, so it stays where it is when the image it was for
+        goes on in a turn below. */}
+      {imageCard && turn.phase !== "working" && !isHolding && (
+        <UnmadeImageCard
+          chatId={chatId}
+          isLast={isLast}
+          isMadeSince={imageCard.isMadeSince}
+          part={imageCard.part}
+        />
+      )}
       {replyEnd?.hasFooter && !isHolding && (
         <ReplyFoot
           chatId={chatId}
@@ -863,12 +900,22 @@ function WorkedRow({
         isOpen={isOpened}
         label={workedLine(turn)}
         mark={
-          <span className="flex size-5 items-center justify-center rounded-lg bg-black/5 dark:bg-white/5">
-            <CheckIcon className="size-3 text-foreground/70" />
-          </span>
+          turn.workFailed ? (
+            <WarningMark />
+          ) : (
+            <span className="flex size-5 items-center justify-center rounded-lg bg-black/5 dark:bg-white/5">
+              <CheckIcon className="size-3 text-foreground/70" />
+            </span>
+          )
         }
         onClick={onToggle}
-        places={<Badges apps={turn.apps} sites={turn.sites} />}
+        places={
+          <Badges
+            apps={turn.apps}
+            imageModels={turn.imageModels}
+            sites={turn.sites}
+          />
+        }
         sweepsIn
       >
         <AnimatePresence initial={false}>

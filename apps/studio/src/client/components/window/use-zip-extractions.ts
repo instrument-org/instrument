@@ -16,7 +16,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { siblingPath } from "./computer-folder-paths";
 import { fileTabOf, hostPathOfItem } from "./finder-actions";
-import { nameOf } from "./host-path";
+import { nameOf } from "@/shared/window/host-path";
 
 /** How long an extraction runs before its row shows a ring, so a small zip that is done at once shows none. */
 const RING_AFTER_MS = 300;

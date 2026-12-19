@@ -4,7 +4,7 @@ vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
 }));
 
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 
 import { type Chat } from "./chats";
@@ -19,15 +19,15 @@ import {
   isWorthKeeping,
   upkeptList,
 } from "./tab-groups";
-import { listedWith, listedWithout } from "./tab-group-list-ops";
+import { listedWith, listedWithout } from "@/shared/window/tab-group-list-ops";
 import {
   groupLayoutOf,
   raiseTab,
   restoreGroup,
   selectTab,
   type WindowTabs,
-} from "./tab-model";
-import { chatHref, groupHref, newChatHref } from "./window-href";
+} from "@/shared/window/tab-model";
+import { chatHref, groupHref, newChatHref } from "@/shared/window/window-href";
 
 describe("asksForDraft", () => {
   it.each([
@@ -92,6 +92,7 @@ describe("the tab groups another window has open", () => {
     holds: { apps: [], files: [], sites: [] },
     id,
     lastUserMessageAt: 1,
+    messageCount: 0,
     sessionId: StoreId.newSessionId(),
     starred: false,
     status: "idle",

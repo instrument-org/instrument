@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { REST_MS, type Span, type Steady, steadyPick } from "./drag/landing";
-import { type DropCarry, PINNED_SLOT, sidebarDropAt } from "./sidebar-drop";
+import { type DropCarry, sidebarDropAt } from "./sidebar-drop";
 
 /** Where the list starts down the window: the sidebar's top row stands above it. */
 const LIST_TOP = 40;
@@ -275,36 +275,29 @@ describe("a whole group over the sidebar", () => {
   );
 
   it.each([
-    ["its bottom edge, past it", 45, "pinned"],
-    ["the line's bottom, nearer the first loose row", 60, "loose"],
-  ])(
-    "with nothing pinned and the empty pinned place shown, over %s, lands %s",
-    (_, y, where) => {
-      // The empty place 0-40, the line 42-55, New 57-93, b 95-147.
-      const pinned = document.querySelector("[data-drop-item='row:chat-a']");
-      const slot = document.createElement("div");
-      slot.dataset.dropItem = PINNED_SLOT;
-      slot.style.cssText = "height: 40px; flex-shrink: 0;";
-      pinned?.replaceWith(slot);
-      expect(sidebarDropAt(...at(y), GROUP).drop).toEqual(
-        where === "pinned"
-          ? {
-              before: PINNED_SLOT,
-              gap: 0,
-              kind: "between",
-              place: { pinned: true, project: null },
-              top: 0,
-            }
-          : {
-              before: "row:draft:b",
-              gap: 54,
-              kind: "between",
-              place: { before: "draft:b", pinned: false, project: null },
-              top: 95,
-            },
-      );
-    },
-  );
+    ["the line, nearer New's top", 8, "pinned"],
+    ["New's bottom, nearer the first loose row", 48, "loose"],
+  ])("with nothing pinned, over %s, lands %s", (_, y, where) => {
+    // The line 0-13, New 15-51, b 53-105.
+    document.querySelector("[data-drop-item='row:chat-a']")?.remove();
+    expect(sidebarDropAt(...at(y), GROUP).drop).toEqual(
+      where === "pinned"
+        ? {
+            before: ":divider",
+            gap: 54,
+            kind: "between",
+            place: { pinned: true, project: null },
+            top: 0,
+          }
+        : {
+            before: "row:draft:b",
+            gap: 54,
+            kind: "between",
+            place: { before: "draft:b", pinned: false, project: null },
+            top: 53,
+          },
+    );
+  });
 
   it("takes no measure of a lifted row", () => {
     document

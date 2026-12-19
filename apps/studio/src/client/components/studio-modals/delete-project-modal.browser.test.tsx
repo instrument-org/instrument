@@ -56,6 +56,7 @@ function chat(
     holds: { apps: [], files: [], sites: [] },
     id: ChatIdSchema.parse(`2026-12-03-${id}`),
     lastUserMessageAt: 1,
+    messageCount: 0,
     project,
     sessionId: StoreId.newSessionId(),
     starred: false,

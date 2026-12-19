@@ -216,16 +216,18 @@ describe("a window chord that is also a code editor's key", () => {
 });
 
 describe("Close Tab held down", () => {
-  // A pane tab closes first, then the window's tab, then the window: a key
-  // held down must not run on from one into the next.
+  // The window decides how far a held key goes (`useWindowCommands`).
   it.each([
     ["darwin", press("w", "KeyW", "meta")],
     ["win32", press("w", "KeyW", "control")],
     ["linux", press("w", "KeyW", "control")],
-  ] as const)("closes once on %s", async (platform, chord) => {
+  ] as const)("says it is held on %s", async (platform, chord) => {
     const window = await windowOn(platform);
     expect(window.press(chord)).toBe("closeTab");
-    expect(window.repeat(chord)).toEqual({ isKeptFromPage: true, ran: null });
+    expect(window.repeat(chord)).toEqual({
+      isKeptFromPage: true,
+      ran: { type: "closeTabHeld" },
+    });
     // Other chords still repeat as the system repeats them.
     expect(window.repeat(press("Tab", "Tab", "control")).ran).toBe("nextTab");
   });
@@ -624,7 +626,7 @@ describe("a tab chord sent to a page", () => {
     expect(taken !== undefined).toBe(ran !== null);
   });
 
-  it("closes once for a held Cmd+W", async () => {
+  it("says a Cmd+W is held", async () => {
     Object.defineProperty(process, "platform", { value: "darwin" });
     vi.resetModules();
     const { runGuestChordAheadOfPage } = await import("./app-window");
@@ -643,7 +645,9 @@ describe("a tab chord sent to a page", () => {
       { pageFullScreen: false },
     );
     expect(taken?.label).toBe("Close Tab");
-    expect(publish).not.toHaveBeenCalled();
+    expect(commandOf(publish.mock.calls[0]?.[1])).toEqual({
+      type: "closeTabHeld",
+    });
   });
 
   it.each([

@@ -65,4 +65,15 @@ describe("WhenDoneCluster", () => {
     expect(given.onSendNow.mock.calls).toEqual([["b"]]);
     expect(given.onStopAndSend).not.toHaveBeenCalled();
   });
+  it("opens a bubble's menu on a right-click of its words", () => {
+    const given = actions();
+    renderWithProviders(
+      <WhenDoneCluster actions={given} messages={MESSAGES} />,
+    );
+
+    fireEvent.contextMenu(screen.getByText("And draft an email"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Send Now" }));
+
+    expect(given.onSendNow.mock.calls).toEqual([["b"]]);
+  });
 });

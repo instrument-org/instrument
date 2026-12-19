@@ -395,6 +395,47 @@ describe("updateBodies", () => {
     `);
   });
 
+  it("shows how far the release has rolled out under its summary, and keeps it on a later redraw", () => {
+    const [rolling] = updateBodies(
+      { channel: "C1", release, ts: "1.0" },
+      {
+        published: true,
+        rollout: "Rollout: growing, every copy by Sat 16:00 UTC",
+      },
+    );
+    const [published] = updateBodies(
+      {
+        channel: "C1",
+        release: { ...release, rollout: "Rollout: every copy" },
+        ts: "1.0",
+      },
+      { published: true },
+    );
+    expect([rolling?.blocks?.at(-1), published?.blocks?.at(-1)])
+      .toMatchInlineSnapshot(`
+        [
+          {
+            "elements": [
+              {
+                "text": "Rollout: growing, every copy by Sat 16:00 UTC",
+                "type": "mrkdwn",
+              },
+            ],
+            "type": "context",
+          },
+          {
+            "elements": [
+              {
+                "text": "Rollout: every copy",
+                "type": "mrkdwn",
+              },
+            ],
+            "type": "context",
+          },
+        ]
+      `);
+  });
+
   it("keeps the stored address when the update names none", () => {
     const [body] = updateBodies(
       { channel: "C1", release, ts: "1.0" },

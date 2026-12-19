@@ -12,12 +12,12 @@ const KCV = process.env.WIN_GCP_KMS_KEY_VERSION;
 const CERTFILE = process.env.WIN_CERT_PATH;
 
 export default function (cfg) {
-  // oxlint-disable-next-line typescript/no-unsafe-member-access
+  // oxlint-disable-next-line typescript/no-unsafe-member-access -- electron-builder passes an untyped config
   if (!cfg?.path) {
     return;
   }
 
-  // oxlint-disable-next-line typescript/no-unsafe-member-access
+  // oxlint-disable-next-line typescript/no-unsafe-member-access -- electron-builder passes an untyped config
   const file = String(cfg.path);
 
   const args = [

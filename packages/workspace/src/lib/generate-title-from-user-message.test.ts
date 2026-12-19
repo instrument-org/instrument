@@ -591,11 +591,10 @@ describe("looksLikeCommentary", () => {
   it.each([
     ['DST dates" is still accurate for the subject', true],
     ['The message is "summarize this for the board', true],
-    ["Weather today in the Sunday, October 25 chat", true],
     ["Weather today in the user's location", true],
     ["Daylight saving time dates", false],
     ['Notes on "Dune" for book club', false],
-    ["Chat app prototype", false],
+    ["Fix the live chat", false],
   ])("%s", (title, expected) => {
     expect(looksLikeCommentary(title)).toBe(expected);
   });

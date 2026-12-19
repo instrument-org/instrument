@@ -135,12 +135,14 @@ export function createWords(app, config = {}) {
     ]);
     isDone = true;
     const now = outcome?.load;
-    if (now && load && now.id !== load.id && !config.allowReload) {
+    const isReloaded = now && load && now.id !== load.id;
+    // Taken as seen, so the steps after this one report only a reload of their own.
+    load = now ?? load;
+    if (isReloaded && !config.allowReload) {
       throw new WordError(
         "The app reloaded during this step, so what was open or typed is gone. Run again, or pass --allow-reload when the run expects one.",
       );
     }
-    load = now ?? load;
     return outcome?.settled;
   };
 

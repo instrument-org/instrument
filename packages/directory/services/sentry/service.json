@@ -32,8 +32,9 @@
     },
     {
       "format": "cli",
-      "name": "sentry-cli",
-      "auth": "token"
+      "name": "sentry",
+      "auth": "oauth",
+      "limits": "Sentry's CLI from cli.sentry.dev. Uses the user's own `sentry auth login` sign-in, made in the browser; `sentry auth status` checks it. `sentry issue list <org>/<project>`, `sentry issue view <ID>`; every command takes `--json`."
     }
   ],
   "docsUrl": "https://docs.sentry.io",

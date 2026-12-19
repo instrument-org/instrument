@@ -174,6 +174,24 @@ export const RELEASES_BUCKET_URL = `https://releases.${APP_DOMAIN}`;
  */
 export const MAC_UPDATE_FEED_URL = `${RELEASES_BUCKET_URL}/mac`;
 /**
+ * The Ed25519 public keys the Linux app trusts to have signed an update feed,
+ * each in base64 SPKI form. An update is installed when any one of them signed
+ * its feed, so a spare listed here can take over later.
+ *
+ * Installed builds keep the list they shipped with, and refuse every update
+ * once no key on it signs the feeds. Add a key and release with it well before
+ * signing with it alone (docs/architecture/releasing.md#the-linux-feed-key).
+ *
+ * The release fails while this is empty, and a build made without it installs
+ * a Linux update whose feed nobody signed.
+ */
+export const UPDATE_FEED_PUBLIC_KEYS: readonly string[] = [
+  // Signs the feeds.
+  "MCowBQYDK2VwAyEAUHCdnM53/yG+7EharHIhoSlKV9eKNZGAP8ETv2FMlrA=",
+  // The spare, whose private half is only in the password manager.
+  "MCowBQYDK2VwAyEAUXbxN1hBptRyr2kWg+1psn/CDUahYTmqyDkFsprh2nA=",
+];
+/**
  * The release bucket's folder of What's new pictures and videos, on both
  * domains: release notes name the earlier one, which every build reads.
  */
@@ -367,6 +385,12 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * workspace had before never hands this one that one's data.
    */
   owner: "owner.json",
+  /**
+   * The image model Settings › Image model names, as a model URI on its
+   * connection. A file of its own: a build that predates it rewrites
+   * `preferences.json` whole with only the keys it knows.
+   */
+  imageModel: "image-model.json",
   /** Settings › Permissions, whose folder rules name this computer's paths. */
   permissions: "permissions.json",
   /**
@@ -490,6 +514,27 @@ export const OUR_MODELS = {
   text: {
     // Should technically be a ProviderId, but that's defined in the ai-gateway package
     id: `${OUR_MODELS_GROUP_ID}/auto`,
+  },
+} as const;
+
+/**
+ * Instrument's image models, as Settings › Image model lists them: Auto,
+ * which the API routes and which is Instrument's default, then the models it
+ * pins. Named without versions: the API moves a pinned model to its newer
+ * version under the same id. `maker` is the author slug whose mark the
+ * picker shows.
+ */
+export const OUR_IMAGE_MODELS = {
+  auto: { id: OUR_MODELS.image.id, maker: OUR_MODELS.author, name: "Auto" },
+  chatgpt: {
+    id: `${OUR_MODELS_GROUP_ID}/chatgpt-image`,
+    maker: "openai",
+    name: "ChatGPT images",
+  },
+  nanoBanana: {
+    id: `${OUR_MODELS_GROUP_ID}/nano-banana`,
+    maker: "google",
+    name: "Nano Banana",
   },
 } as const;
 

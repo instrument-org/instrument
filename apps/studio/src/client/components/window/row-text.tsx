@@ -1,7 +1,7 @@
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { type ReactNode } from "react";
 
-import { folderNameOf, siteOf } from "./omnibar-match";
+import { folderNameOf, siteOf } from "@/shared/window/omnibar-match";
 
 /**
  * A command menu row's words: the name, cut short first, then one smaller

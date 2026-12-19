@@ -116,6 +116,15 @@ export function rewriteChatGPTAccountResponsesBody(
 }
 
 /**
+ * The codes for a spent plan allowance: the plan's own, and the cap a ChatGPT
+ * Business workspace admin set, which only they can raise.
+ */
+const SPENT_LIMIT_CODES = [
+  "subscription_sharing_usage_limit_exceeded",
+  "subscription_sharing_workplace_individual_usage_limit_exceeded",
+];
+
+/**
  * A spent plan allowance refused before the stream opens comes back as a
  * 429, which the SDK retries on its own. Waiting does not end it, so it is
  * passed on as the refusal it is, body untouched: the code in it is what
@@ -130,9 +139,7 @@ export async function withoutRetryOnSpentLimit(
   const text = await upstream.text();
   return new Response(text, {
     headers: upstream.headers,
-    status: text.includes("subscription_sharing_usage_limit_exceeded")
-      ? 403
-      : 429,
+    status: SPENT_LIMIT_CODES.some((code) => text.includes(code)) ? 403 : 429,
   });
 }
 
@@ -182,7 +189,8 @@ function statusForError(error: unknown): number {
     }
     // 403 rather than 429, as before the stream: the SDK retries a 429, and
     // a spent plan stays spent however soon it is asked again.
-    case "subscription_sharing_usage_limit_exceeded": {
+    case "subscription_sharing_usage_limit_exceeded":
+    case "subscription_sharing_workplace_individual_usage_limit_exceeded": {
       return 403;
     }
     case STREAM_ENDED_EARLY_CODE: {

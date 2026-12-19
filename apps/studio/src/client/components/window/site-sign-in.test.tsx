@@ -14,7 +14,7 @@ import {
   useSiteSignIn,
   useSiteSignInsEnd,
 } from "./site-sign-in";
-import { groupHref } from "./window-href";
+import { groupHref } from "@/shared/window/window-href";
 import { seedWindowTabsAtom, windowTabsAtom } from "./window-tabs";
 
 const WINDOW_TAB = TabIdSchema.parse("window");

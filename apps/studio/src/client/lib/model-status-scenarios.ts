@@ -253,7 +253,7 @@ export const modelStatusScenarios = {
     modelURI: claudeAccountURI,
     providerNames: new Map([["claude-account", "Claude"]]),
   },
-  "Instrument logged out": {
+  "Instrument signed out": {
     dismissedOffers: none,
     models: [sonnet55],
     modelURI: auto.uri,

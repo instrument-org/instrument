@@ -55,10 +55,11 @@ export function settleKeyFolderCase(rootDir: string): string[] {
   return done;
 }
 
+/** Whether two paths reach one folder. The ids are read whole, since a number rounds an NTFS one. */
 function isSameFolder(a: string, b: string) {
   try {
-    const first = fs.statSync(a);
-    const second = fs.statSync(b);
+    const first = fs.statSync(a, { bigint: true });
+    const second = fs.statSync(b, { bigint: true });
     return (
       first.isDirectory() &&
       first.ino === second.ino &&

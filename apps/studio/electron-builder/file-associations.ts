@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { fileKindLabel, type FileType } from "../src/client/lib/get-file-type";
+import { fileKindLabel, type FileType } from "../src/shared/get-file-type";
 import {
   VIEWED_EXTENSIONS,
   WINDOWS_EXTENSIONS,

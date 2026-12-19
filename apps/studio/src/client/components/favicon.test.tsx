@@ -41,9 +41,11 @@ describe("Favicon", () => {
   // The proxy answers a site it has no icon for with a 16px globe of its own,
   // under a 404 an <img> draws anyway; asked for 64, so small an answer is the
   // stand-in, and the site itself is asked next.
-  it("asks the app's own icon store, by host", () => {
+  it("asks the app's own icon store, by host and the page", () => {
     const image = renderFavicon("https://example.com/some/page?q=1");
-    expect(image.src).toMatch(/:\/\/site-icon\/example\.com\?theme=light$/);
+    expect(image.src).toMatch(
+      /:\/\/site-icon\/example\.com\?theme=light&page=https%3A%2F%2Fexample\.com%2Fsome%2Fpage%3Fq%3D1$/,
+    );
   });
 
   it("draws a globe of its own when the icon does not load, and at once on the next render", () => {
@@ -66,7 +68,7 @@ describe("Favicon", () => {
   it("retries mounted icons for the same host at a fresh address when a page supplies one", () => {
     const host = "recovered-icon.example.com";
     const first = renderFavicon(`https://${host}/first`);
-    renderFavicon(`https://${host}/second`);
+    const second = renderFavicon(`https://${host}/second`);
     fireEvent.error(first);
 
     expect(
@@ -85,7 +87,7 @@ describe("Favicon", () => {
     expect(recovered.map((icon) => icon.tagName)).toEqual(["IMG", "IMG"]);
     expect(recovered.map((icon) => icon.getAttribute("src"))).toEqual([
       `${first.src}&retry=1`,
-      `${first.src}&retry=1`,
+      `${second.src}&retry=1`,
     ]);
   });
 });

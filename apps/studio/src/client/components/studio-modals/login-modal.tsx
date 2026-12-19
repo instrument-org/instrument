@@ -2,7 +2,7 @@ import {
   loginModalAtom,
   type LoginModalProps,
 } from "@/client/atoms/login-modal";
-import { SetupFooter } from "@/client/components/setup/kit/setup-page";
+import { behindWebsiteWaitAtom } from "@/client/atoms/website-wait";
 import { FreeAccountPage } from "@/client/components/setup/steps/free-account";
 import { AddProviderSheet } from "@/client/components/studio-modals/add-provider-sheet";
 import {
@@ -25,8 +25,10 @@ import {
   checkInstrumentSignIn,
   type SignInTaker,
 } from "@/client/lib/connect-answers";
+import { cn } from "@/client/lib/utils";
+import { type SignInPurpose } from "@/shared/website-wait";
 import { XIcon } from "@phosphor-icons/react/X";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useRef, useState } from "react";
 
 /**
@@ -46,7 +48,8 @@ export function LoginModal() {
   // Deferred so `DialogContent` stays mounted (and its close animation can
   // play) for a moment after `state` clears to null, instead of unmounting
   // the instant the dialog starts closing.
-  const { content, onExitComplete, openKey } = useDeferredModalState(state);
+  const { content, onExitComplete } = useDeferredModalState(state);
+  const behindWait = useAtomValue(behindWebsiteWaitAtom);
 
   // The opening a sign-in went through in, so closing that opening counts as
   // finishing. Every opening is a new state, so one left any other way
@@ -78,8 +81,9 @@ export function LoginModal() {
     >
       {content !== null && (
         <LoginModalContent
+          isBehindWait={content === behindWait}
           isOpen={isOpen}
-          key={openKey}
+          key={content.id}
           onComplete={complete}
           onDismiss={() => {
             setState(null);
@@ -96,6 +100,7 @@ export function LoginModal() {
 }
 
 function LoginModalContent({
+  isBehindWait,
   isOpen,
   onComplete,
   onDismiss,
@@ -103,6 +108,8 @@ function LoginModalContent({
   onSignedIn,
   props,
 }: {
+  /** The wait on the browser shows in this dialog's place. */
+  isBehindWait: boolean;
   isOpen: boolean;
   onComplete: () => void;
   onDismiss: () => void;
@@ -130,7 +137,10 @@ function LoginModalContent({
   return (
     <DialogContent
       aria-describedby={undefined}
-      className="flex w-full flex-col gap-0 overflow-hidden bg-background p-0 outline-none focus:outline-none focus-visible:outline-none"
+      className={cn(
+        "flex w-full flex-col gap-0 overflow-hidden bg-background p-0 outline-none focus:outline-none focus-visible:outline-none",
+        isBehindWait && "invisible",
+      )}
       maxWidth={isSheet ? "560px" : "760px"}
       onExitComplete={onExitComplete}
       // Radix auto-focuses the first focusable element on open, painting a
@@ -139,10 +149,11 @@ function LoginModalContent({
       onOpenAutoFocus={(event) => {
         event.preventDefault();
       }}
+      overlayClassName={isBehindWait ? "invisible" : undefined}
       showCloseButton={false}
     >
       <DialogTitle className="sr-only">
-        {instrumentOnly ? "Log in" : "Add an AI provider"}
+        {instrumentOnly ? "Sign in" : "Add an AI provider"}
       </DialogTitle>
       <div className="absolute top-3 right-3 z-10">
         <DialogClose asChild>
@@ -171,11 +182,17 @@ function LoginModalContent({
         <div className="contents" inert={signedIn !== undefined}>
           <SignInFromPage
             freeAccount={freeAccount}
+            imagesOnly={props?.imagesOnly === true}
             instrumentOnly={instrumentOnly}
             onBack={props?.onBack}
             onComplete={onComplete}
             onDismiss={onDismiss}
+            purpose={props?.reason ?? "models"}
             onSignedIn={(from, result) => {
+              if (result.isSaid) {
+                onComplete();
+                return;
+              }
               onSignedIn();
               setSignedIn({ from, result });
               checkInstrumentSignIn(result, taker);
@@ -223,41 +240,43 @@ function useSignInTaker(
 /** The page a dialog opens on, where a Google sign-in starts. */
 function SignInFromPage({
   freeAccount,
+  imagesOnly,
   instrumentOnly,
   onBack,
   onComplete,
   onDismiss,
   onSignedIn,
+  purpose,
 }: {
   freeAccount: boolean;
+  imagesOnly: boolean;
   instrumentOnly: boolean;
   onBack?: () => void;
   onComplete: () => void;
   onDismiss: () => void;
   onSignedIn: (from: "log-in" | "sheet", result: ConnectResult) => void;
+  purpose: SignInPurpose;
 }) {
   return freeAccount ? (
     <FreeAccountPage
-      calledOut="Dictation"
       fit="dialog"
-      footer={
-        <SetupFooter
-          next="none"
-          skip={{ label: "Not now", onClick: onDismiss }}
-        />
-      }
+      notNow={onDismiss}
       onSignedIn={(result) => {
         onSignedIn("log-in", result);
       }}
+      purpose={purpose}
     />
   ) : instrumentOnly ? (
     <InstrumentLogInPage
+      onDismiss={onDismiss}
       onSignedIn={(result) => {
         onSignedIn("log-in", result);
       }}
+      purpose={purpose}
     />
   ) : (
     <AddProviderSheet
+      imagesOnly={imagesOnly}
       onBack={onBack}
       onComplete={onComplete}
       onDone={onDismiss}

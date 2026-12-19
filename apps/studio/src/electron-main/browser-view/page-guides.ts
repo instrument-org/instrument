@@ -18,7 +18,7 @@ import {
 import { log } from "./log";
 import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
 import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
-import { quotesOf } from "@/client/lib/message-quotes";
+import { quotesOf } from "@/shared/message-quotes";
 import {
   type Draft,
   type DraftsSnapshot,

@@ -56,3 +56,22 @@ it("hands the keyboard to the other side when one of its tabs is clicked", async
   await settled();
   expect(keyboardSide()).toBe("Left side");
 });
+
+it("puts the caret in the other side's composer only once a press there lets go", async () => {
+  await splitWithKeyboardOnRight();
+  const left = page.getByRole("region", { name: "Left side" }).element();
+  const isCaretInLeft = () =>
+    left.contains(document.activeElement) &&
+    document.activeElement?.closest(".prompt-editor") !== null;
+  left.dispatchEvent(
+    new PointerEvent("pointerdown", { bubbles: true, isPrimary: true }),
+  );
+  await settled();
+  expect(keyboardSide()).toBe("Left side");
+  // A caret taken now would unfold the box and move what was pressed.
+  expect(isCaretInLeft()).toBe(false);
+  left.dispatchEvent(
+    new PointerEvent("pointerup", { bubbles: true, isPrimary: true }),
+  );
+  await expect.poll(isCaretInLeft).toBe(true);
+});

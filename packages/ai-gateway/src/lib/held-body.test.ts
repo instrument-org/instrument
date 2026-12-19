@@ -29,6 +29,7 @@ describe("fetchReleasingBodies", () => {
     expect(upstream.received).toEqual({
       bytes: BODY_CHARACTERS + 1,
       contentLength: String(BODY_CHARACTERS + 1),
+      sentBytes: BODY_CHARACTERS + 1,
     });
     expect(held).toBeLessThan(BODY_CHARACTERS / 4);
   });

@@ -25,10 +25,14 @@ import { page, userEvent } from "vitest/browser";
 import { chatListOptions } from "./chat-list-query";
 import { type Chat, type Project } from "./chats";
 import { projectWellsAtom, seedProjectWellsAtom } from "./project-wells";
-import { chatOfTab, projectPageOf, selectedTabIn } from "./tab-model";
+import {
+  chatOfTab,
+  projectPageOf,
+  selectedTabIn,
+} from "@/shared/window/tab-model";
 import { runWindowCommand } from "./use-window-commands";
 import { appTabsAtom } from "./app-tabs";
-import { closedGroupTabOf } from "./closed-entry";
+import { closedGroupTabOf } from "@/shared/window/closed-entry";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
 // Deleting a project and its Undo answer at once, as main would, the list
@@ -122,6 +126,7 @@ function chat(id: string, title: string, project: string, at: number): Chat {
     holds: { apps: [], files: [], sites: [] },
     id: ChatIdSchema.parse(`2026-12-02-${id}`),
     lastUserMessageAt: at,
+    messageCount: 0,
     project,
     sessionId: StoreId.newSessionId(),
     starred: false,
@@ -500,7 +505,7 @@ it("turns a project's page into a new tab as its own Delete deletes the project,
   expect(boxWords()).toBe("Hotels in Lisbon");
 });
 
-it("turns a project's page into a new tab as another window deletes the project, and Undo there leaves it one", async () => {
+it("turns a project's page into a new tab as another window deletes the project, says so with Undo, and Undo leaves it one", async () => {
   await withProjects();
   await userEvent.click(
     page.getByRole("button", { name: "New chat in “Travel”" }),
@@ -513,6 +518,17 @@ it("turns a project's page into a new tab as another window deletes the project,
   expect(filedProject()).toBeUndefined();
   expect(boxWords()).toBe("Hotels in Lisbon");
   expect(document.title).toBe("New Tab");
+  await expect.element(page.getByText("“Travel” was deleted")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Undo" }));
+  await expect
+    .poll(
+      () =>
+        sharedQueryClient
+          .getQueryData<Project[]>(rpcClient.workspace.projects.list.queryKey())
+          ?.find((project) => project.id === "travel")?.retired,
+    )
+    .toBeUndefined();
+  expect(pageProject()).toBeUndefined();
 
   await projectsListed([TRAVEL, GARDEN]);
   expect(pageProject()).toBeUndefined();

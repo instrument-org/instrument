@@ -20,7 +20,11 @@ import {
 } from "@/client/components/ui/tooltip";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { useOpenInApp } from "@/client/hooks/use-open-in-app";
-import { useGesturesFor } from "@/client/hooks/use-open-target";
+import {
+  useGesturesFor,
+  useOpenGestures,
+} from "@/client/hooks/use-open-target";
+import { SiteIcon } from "@/client/components/inline-link";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { toast } from "@/client/lib/toast";
 import { useTimedFlag } from "@/client/hooks/use-timed-flag";
@@ -89,7 +93,7 @@ import { useListedChat } from "./window/chat-tab-menu";
 import { projectColor } from "./window/project-colors";
 import { projectTint } from "./window/project-tint";
 import { useProjectsById } from "./window/projects-by-id";
-import { chatHref } from "./window/window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 const ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
@@ -98,12 +102,10 @@ const GMAIL_HOME = "https://mail.google.com/";
 
 /**
  * The ways out of a message: Copy takes the whole, and Send opens an email
- * filled in, in the mail app or in Gmail, or shares anything else. A message
- * the agent sends itself has Copy alone, since the user only reads it.
+ * filled in, in the mail app or in Gmail, or shares anything else.
  *
- * An email, text, chat message, post or comment card in a chat's own reply has
- * a Send that asks the chat's agent to send it, with a caret for the ways out
- * where there are any. The card says it is being sent while that turn runs,
+ * Any card but a prompt in a chat's own reply has a Send that asks the chat's
+ * agent to send it, with a caret for the ways out where there are any. The card says it is being sent while that turn runs,
  * and once the agent marks it sent, when, with the sent message a click away
  * where it has an address; a turn that ends without the mark leaves Send to
  * press again.
@@ -113,7 +115,6 @@ function MessageActions({
   fence,
   getMessage,
   kind,
-  sender,
 }: {
   /** Edit, where the card can be edited, set after any status line. */
   editButton?: ReactNode;
@@ -121,7 +122,6 @@ function MessageActions({
   fence: number | undefined;
   getMessage: () => MessageDraft;
   kind: MessageKind;
-  sender?: MessageDraft["sender"];
 }) {
   const openExternal = useOpenExternalLink();
   const share = useMutation(rpcClient.utils.shareText.mutationOptions());
@@ -138,15 +138,10 @@ function MessageActions({
   const part = useContext(ReplyPartContext);
   const sends = useContext(MessageCardSendsContext);
   const canShare = isMacOS();
-  const userSends = sender !== "agent";
 
   const shareIt = () => {
     share.mutate({ text: getMessage().body });
   };
-
-  if (!userSends) {
-    return <CopyWholeButton getMessage={getMessage} />;
-  }
 
   const message = getMessage();
   if (kind !== "email" && fence === undefined) {
@@ -234,18 +229,7 @@ function MessageActions({
         </span>
         <CardButtons>
           <CopyWholeButton getMessage={getMessage} />
-          {link && (
-            <Button
-              onClick={() => {
-                openExternal(link, { addReferral: false });
-              }}
-              size="xs"
-              variant="default"
-            >
-              <ArrowSquareOutIcon />
-              {openSentLabel(kind, link)}
-            </Button>
-          )}
+          {link && <SentLinkButton kind={kind} link={link} />}
         </CardButtons>
       </>
     );
@@ -324,6 +308,29 @@ function MessageActions({
 }
 
 /**
+ * Where a sent message went, opened as any link in a reply opens: in the app's
+ * browser on a plain click, with the default browser a right click away.
+ */
+function SentLinkButton({ kind, link }: { kind: MessageKind; link: string }) {
+  const gestures = useOpenGestures(
+    { kind: "page", url: link },
+    { addReferral: false, isLink: true },
+  );
+  return (
+    <Button
+      onAuxClick={gestures.onAuxClick}
+      onClick={gestures.onClick}
+      onContextMenu={gestures.onContextMenu}
+      size="xs"
+      variant="default"
+    >
+      <SiteIcon className="size-3" href={link} />
+      {openSentLabel(kind, link)}
+    </Button>
+  );
+}
+
+/**
  * What the button opening a sent message says: the app its address is in,
  * for Gmail and Slack, and otherwise what was sent.
  */
@@ -358,7 +365,7 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * An email opens filled in, in the mail app or in Gmail in the browser, each
  * named with its icon, and on macOS anything shares to Messages or wherever
  * the user picks; in a chat's own reply, Send asks the chat's agent to send
- * it. One the agent sends itself only shows the words and copies.
+ * it.
  *
  * In a chat's own reply, until it is sent, Edit turns the card into a form
  * (who it goes to, an email's copies and subject, the body), and Done keeps
@@ -774,7 +781,6 @@ export function MessageCard({
                   fence={fence}
                   getMessage={() => message}
                   kind={message.kind}
-                  sender={message.sender}
                 />
               )}
             </>

@@ -200,6 +200,15 @@ export async function runHelper<T extends z.ZodType>(
   return schema.parse(JSON.parse(result.stdout));
 }
 
+/**
+ * What to say for the error numbers a script raises, by number: a sentence,
+ * or one made from the error's own message.
+ */
+export type ScriptErrors = Record<
+  number,
+  string | ((message: string) => string)
+>;
+
 /** osascript's report of a script that failed: the message and its number. */
 const EXECUTION_ERROR =
   /execution error: (?<message>[\s\S]*?) \((?<code>-?\d+)\)\s*$/;
@@ -220,7 +229,7 @@ export async function runScript(
   { app, backend, signal }: ToolContext,
   script: string,
   values: string[],
-  errors: Record<number, string> = {},
+  errors: ScriptErrors = {},
   language?: ScriptLanguage,
 ): Promise<string> {
   const result = await backend.script(script, values, signal, language);
@@ -234,9 +243,13 @@ export async function runScript(
     );
   }
   const code = Number(reported.code);
+  const message = (reported.message ?? "")
+    .replace(THROWN, "")
+    .replace(APP_GOT_AN_ERROR, "")
+    .trim();
   const own = errors[code];
   if (own !== undefined) {
-    throw new ToolRefusal(own);
+    throw new ToolRefusal(typeof own === "string" ? own : own(message));
   }
   switch (code) {
     case -1743: {
@@ -263,12 +276,7 @@ export async function runScript(
       );
     }
     default: {
-      throw new ToolRefusal(
-        (reported.message ?? "")
-          .replace(THROWN, "")
-          .replace(APP_GOT_AN_ERROR, "")
-          .trim(),
-      );
+      throw new ToolRefusal(message);
     }
   }
 }

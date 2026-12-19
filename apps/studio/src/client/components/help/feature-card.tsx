@@ -2,7 +2,7 @@ import { Markdown } from "@/client/components/markdown";
 import { Prose } from "@/client/components/prose";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { type Feature, type FeatureLink } from "@/client/lib/release-notes";
-import { openTargetOfHref } from "@/client/lib/open-target";
+import { openTargetOfHref } from "@/shared/open-target";
 import { cn } from "@/client/lib/utils";
 
 /** A feature a release leads with: its video or picture once there is one, its name, and its line. */

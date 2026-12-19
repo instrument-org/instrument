@@ -4,7 +4,7 @@ vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
 }));
 
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import {
   browserTargetOf,
   ChatIdSchema,
@@ -17,7 +17,7 @@ import {
   chatsStoppedByPages,
   stopQuestionCopy,
 } from "./close-stops";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 const LISBON = ChatIdSchema.parse("2026-11-10-lisbon");
 const PARIS = ChatIdSchema.parse("2026-11-10-paris");
@@ -29,6 +29,7 @@ const chat = (id: Chat["id"], marks: Partial<Chat> = {}): Chat => ({
   holds: { apps: [], files: [], sites: [] },
   id,
   lastUserMessageAt: 1,
+  messageCount: 0,
   sessionId: StoreId.newSessionId(),
   starred: false,
   status: "idle",

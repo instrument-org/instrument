@@ -10,7 +10,12 @@ export function noteSlowFrames(slow: SlowFrames) {
     ({ forcedLayoutMs, ms, name, runs }) =>
       `${name} ${ms}ms/${runs}${forcedLayoutMs > 0 ? ` forced=${forcedLayoutMs}ms` : ""}`,
   );
+  // Present only while the window profiles; "none" for no samples in the frames.
+  const sampled =
+    slow.sampled &&
+    (slow.sampled.map(({ ms, name }) => `${name} ${ms}ms`).join(", ") ||
+      "none");
   log.info(
-    `Slow frames: n=${slow.frames} over100=${slow.over100} total=${slow.totalMs}ms max=${slow.maxMs}ms blocking=${slow.blockingMs}ms script=${slow.scriptMs}ms layout=${slow.layoutMs}ms${top.length > 0 ? `; most: ${top.join(", ")}` : ""}`,
+    `Slow frames: n=${slow.frames} over100=${slow.over100} total=${slow.totalMs}ms max=${slow.maxMs}ms blocking=${slow.blockingMs}ms script=${slow.namesScripts ? `${slow.scriptMs}ms` : "unnamed"} layout=${slow.layoutMs}ms other=${slow.otherMs}ms${top.length > 0 ? `; most: ${top.join(", ")}` : ""}${sampled === undefined ? "" : `; sampled: ${sampled}`}`,
   );
 }

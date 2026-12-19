@@ -11,6 +11,7 @@ import { userEvent } from "vitest/browser";
 
 import { AssistantMessage } from "./assistant-message";
 import { MessageCardSendsContext } from "./message-card-sends";
+import { PageOpenContext } from "./page-open-context";
 import { type EditSource } from "./reply-blocks/message-edits";
 import { MessageEditSourcesContext } from "./transcript/message-edit-sources";
 
@@ -119,38 +120,6 @@ test("a reply's message fence stands in its words as a card", async () => {
   `);
 });
 
-test("a message the agent sends itself keeps Copy and drops Share", async () => {
-  const screen = await renderInBrowser(
-    <div style={{ width: 560 }}>
-      <AssistantMessage
-        chatId={chatId}
-        part={textPart(
-          [
-            "```message",
-            "---",
-            "message: chat",
-            "to: Amazon Customer Service",
-            "sender: agent",
-            "---",
-            "I'd like to return the motion sickness tablets I bought by mistake.",
-            "```",
-          ].join("\n"),
-        )}
-      />
-    </div>,
-  );
-
-  await expect
-    .element(screen.getByText("Amazon Customer Service"))
-    .toBeVisible();
-  await expect(ariaSnapshot(screen.locator)).resolves.toMatchInlineSnapshot(`
-    "- text: Message to Amazon Customer Service
-    - paragraph: I'd like to return the motion sickness tablets I bought by mistake.
-    - button "Copy body"
-    - button "Copy""
-  `);
-});
-
 const PROMPT = [
   "What their AI costs.",
   "",
@@ -246,6 +215,51 @@ test("a prompt for another app's agent only copies", async () => {
   `);
 });
 
+test("a draft for a profile has Edit, and its Send asks the chat to put it there", async () => {
+  const part = textPart(
+    [
+      "```message",
+      "---",
+      "message: other",
+      "to: People who visit the profile",
+      "via: LinkedIn",
+      "---",
+      "Sam and I build furniture people keep for decades.",
+      "```",
+    ].join("\n"),
+  );
+  const value = {
+    isSending: vi.fn(() => false),
+    lastSend: vi.fn(() => undefined),
+    send: vi.fn(),
+  };
+  const screen = await renderInBrowser(
+    <div style={{ width: 560 }}>
+      <MessageCardSendsContext value={value}>
+        <AssistantMessage part={part} chatId={chatId} />
+      </MessageCardSendsContext>
+    </div>,
+  );
+
+  await expect
+    .element(screen.getByRole("button", { exact: true, name: "Edit" }))
+    .toBeVisible();
+  await userEvent.click(
+    screen.getByRole("button", { exact: true, name: "Send" }),
+  );
+  expect(value.send).toHaveBeenCalledWith({
+    body: "Sam and I build furniture people keep for decades.",
+    card: {
+      fence: 0,
+      messageId: part.metadata.messageId,
+      partId: part.metadata.id,
+    },
+    kind: "other",
+    to: "People who visit the profile",
+    via: "LinkedIn",
+  });
+});
+
 describe("a Slack message card in a chat's own reply", () => {
   const SLACK = [
     "```message",
@@ -289,42 +303,48 @@ describe("a Slack message card in a chat's own reply", () => {
     });
   });
 
-  test("once marked sent, it opens the message in Slack", async () => {
+  test("once marked sent, it opens the message in Slack in the app", async () => {
     const part = textPart(SLACK);
+    const openPage = vi.fn();
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>
-        <MessageCardSendsContext
-          value={{
-            isSending: vi.fn(() => false),
-            lastSend: vi.fn(() => undefined),
-            send: vi.fn(),
-          }}
-        >
-          <AssistantMessage
-            chatId={chatId}
-            part={{
-              ...part,
-              metadata: {
-                ...part.metadata,
-                messagesSent: [
-                  {
-                    asked: StoreId.newMessageId(),
-                    at: "2024-03-05T11:31:00.000Z",
-                    fence: 0,
-                    link: "https://acme.slack.com/archives/C01/p1709638260",
-                  },
-                ],
-              },
+        <PageOpenContext value={openPage}>
+          <MessageCardSendsContext
+            value={{
+              isSending: vi.fn(() => false),
+              lastSend: vi.fn(() => undefined),
+              send: vi.fn(),
             }}
-          />
-        </MessageCardSendsContext>
+          >
+            <AssistantMessage
+              chatId={chatId}
+              part={{
+                ...part,
+                metadata: {
+                  ...part.metadata,
+                  messagesSent: [
+                    {
+                      asked: StoreId.newMessageId(),
+                      at: "2024-03-05T11:31:00.000Z",
+                      fence: 0,
+                      link: "https://acme.slack.com/archives/C01/p1709638260",
+                    },
+                  ],
+                },
+              }}
+            />
+          </MessageCardSendsContext>
+        </PageOpenContext>
       </div>,
     );
 
     await expect.element(screen.getByText("Sent Mar 5, 2024")).toBeVisible();
-    await expect
-      .element(screen.getByRole("button", { name: "Open in Slack" }))
-      .toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open in Slack" }),
+    );
+    expect(openPage).toHaveBeenCalledWith(
+      "https://acme.slack.com/archives/C01/p1709638260",
+    );
   });
 });
 

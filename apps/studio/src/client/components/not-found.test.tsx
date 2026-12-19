@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { appTabsAtom, seedAppTabsAtom } from "./window/app-tabs";
 import { GroupTabContext } from "./window/group-tab";
-import { missingHref } from "./window/missing-page";
+import { missingHref } from "@/shared/window/missing-page";
 
 // Sending a report is the report button's own business, tested with it;
 // here it shows the message it would send.

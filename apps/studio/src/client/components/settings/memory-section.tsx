@@ -25,7 +25,7 @@ import { Textarea } from "@/client/components/ui/textarea";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
-import { chatHref } from "@/client/components/window/window-href";
+import { chatHref } from "@/shared/window/window-href";
 import { useCheckboxRange } from "@/client/hooks/use-checkbox-range";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import {
@@ -51,7 +51,7 @@ import {
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCInput } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
-import { copyableOfAddress, fileAddressOf } from "@/client/bookmarks/address";
+import { copyableOfAddress, fileAddressOf } from "@/shared/bookmark-address";
 import { APP_NAME } from "@instrument-org/shared";
 import claudeCode from "@lobehub/icons-static-svg/icons/claudecode-color.svg?raw";
 import claude from "@lobehub/icons-static-svg/icons/claude-color.svg?raw";

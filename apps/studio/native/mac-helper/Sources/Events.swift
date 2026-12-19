@@ -43,7 +43,7 @@ func eventAnswer(_ event: EKEvent) -> [String: Any] {
         "name": attendee.name ?? NSNull(),
       ]
     },
-    "calendar": event.calendar.title, "end": iso(event.endDate), "id": eventId(event),
+    "calendar": event.calendar?.title ?? "", "end": iso(event.endDate), "id": eventId(event),
     "link": eventLink(event), "location": event.location ?? NSNull(),
     "notes": event.notes ?? NSNull(), "repeats": repeats(event), "start": iso(event.startDate),
     "title": event.title ?? "", "url": event.url?.absoluteString ?? NSNull(),
@@ -67,7 +67,7 @@ func eventWithId(_ id: String) -> EKEvent {
   let at = Date(timeIntervalSince1970: TimeInterval(occurrence))
   let month: TimeInterval = 31 * 24 * 3600
   let predicate = store.predicateForEvents(
-    withStart: at - month, end: at + month, calendars: [first.calendar])
+    withStart: at - month, end: at + month, calendars: first.calendar.map { [$0] })
   let match = store.events(matching: predicate).first {
     guard let identifier = $0.eventIdentifier, let scheduled = $0.occurrenceDate else {
       return false
@@ -96,8 +96,13 @@ func addEventAnswer() -> [String: Any] {
   }
   let event = EKEvent(eventStore: store)
   event.title = title
+  // A start with no time is a day: an all-day event, which EventKit ends on
+  // the day its end falls on, included.
+  event.isAllDay = !start.contains(":")
   event.startDate = parseDate(start)
-  event.endDate = given["end"].map { parseDate($0) } ?? event.startDate.addingTimeInterval(3600)
+  event.endDate =
+    given["end"].map { parseDate($0) }
+    ?? (event.isAllDay ? event.startDate : event.startDate.addingTimeInterval(3600))
   guard
     let calendar = calendarNamed(
       given["calendar"], account: given["account"], for: .event, writing: true)
@@ -115,22 +120,24 @@ func addEventAnswer() -> [String: Any] {
 func updateEventAnswer() -> [String: Any] {
   guard let id = given["id"] else { fail("update-event needs --id.") }
   let event = eventWithId(id)
-  if !event.calendar.allowsContentModifications {
-    fail("\(event.title ?? "The event") is on \(event.calendar.title), which is read-only.")
+  if let calendar = event.calendar, !calendar.allowsContentModifications {
+    fail("\(event.title ?? "The event") is on \(calendar.title), which is read-only.")
   }
   if let title = given["title"] { event.title = title }
-  if let start = given["start"] {
-    let length = event.endDate.timeIntervalSince(event.startDate)
-    event.startDate = parseDate(start)
-    event.endDate = event.startDate.addingTimeInterval(length)
-  }
-  if let end = given["end"] { event.endDate = parseDate(end) }
+  // Set ahead of the dates: EventKit reads an all-day event's end as its
+  // last day, included, only once the event is all-day.
   switch given["all-day"] {
   case nil: break
   case "true": event.isAllDay = true
   case "false": event.isAllDay = false
   case let other?: fail("--all-day takes true or false, not \(other).")
   }
+  if let start = given["start"] {
+    let length = event.endDate.timeIntervalSince(event.startDate)
+    event.startDate = parseDate(start)
+    event.endDate = event.startDate.addingTimeInterval(length)
+  }
+  if let end = given["end"] { event.endDate = parseDate(end) }
   if event.endDate < event.startDate { fail("The event would end before it starts.") }
   if let location = given["location"] { event.location = location.isEmpty ? nil : location }
   if let notes = given["notes"] { event.notes = notes.isEmpty ? nil : notes }
@@ -167,10 +174,10 @@ func priorityName(_ priority: Int) -> Any {
 func reminderAnswer(_ reminder: EKReminder) -> [String: Any] {
   [
     "completed": reminder.isCompleted,
-    "due": iso(reminder.dueDateComponents.flatMap { Calendar.current.date(from: $0) }),
+    "due": dueText(reminder.dueDateComponents),
     "id": reminder.calendarItemIdentifier,
     "link": "x-apple-reminderkit://REMCDReminder/\(reminder.calendarItemIdentifier)",
-    "list": reminder.calendar.title, "notes": reminder.notes ?? NSNull(),
+    "list": reminder.calendar?.title ?? "", "notes": reminder.notes ?? NSNull(),
     "priority": priorityName(reminder.priority), "title": reminder.title ?? "",
   ]
 }
@@ -182,8 +189,42 @@ func reminderWithId(_ id: String) -> EKReminder {
   return reminder
 }
 
+/// EventKit reads due components that name no calendar as Gregorian, whatever
+/// calendar the person's Mac shows.
+let gregorian: Calendar = {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = .current
+  return calendar
+}()
+
+/// A due given without a time (today, 2026-10-06) is a day with no time, as
+/// Reminders makes one; every form with a time has a colon.
 func dueComponents(_ text: String) -> DateComponents {
-  Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: parseDate(text))
+  let fields: Set<Calendar.Component> =
+    text.contains(":") ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
+  return gregorian.dateComponents(fields, from: parseDate(text))
+}
+
+/// A day with no time answers as 2026-10-06, a timed due as its moment.
+func dueText(_ due: DateComponents?) -> Any {
+  guard let due, let date = gregorian.date(from: due) else { return NSNull() }
+  guard due.hour == nil else { return iso(date) }
+  return String(format: "%04d-%02d-%02d", due.year ?? 0, due.month ?? 0, due.day ?? 0)
+}
+
+/// The moment a timed due falls at; a day with no time has none.
+func dueMoment(_ due: DateComponents?) -> Date? {
+  guard let due, due.hour != nil else { return nil }
+  return gregorian.date(from: due)
+}
+
+/// Reminders notifies at a timed due through an absolute alarm at that
+/// moment, which it adds itself; EventKit adds none.
+func addDueAlarm(_ reminder: EKReminder) {
+  guard let at = dueMoment(reminder.dueDateComponents),
+    !(reminder.alarms ?? []).contains(where: { $0.absoluteDate == at })
+  else { return }
+  reminder.addAlarm(EKAlarm(absoluteDate: at))
 }
 
 func saveReminder(_ reminder: EKReminder, _ what: String) {
@@ -203,6 +244,7 @@ func addReminderAnswer() -> [String: Any] {
   else { fail("There is no reminder list to add to; name one with --list.") }
   reminder.calendar = list
   if let due = given["due"] { reminder.dueDateComponents = dueComponents(due) }
+  addDueAlarm(reminder)
   reminder.notes = given["notes"]
   saveReminder(reminder, "add the reminder")
   return reminderAnswer(reminder)
@@ -221,7 +263,19 @@ func updateReminderAnswer() -> [String: Any] {
   let reminder = reminderWithId(id)
   if let title = given["title"] { reminder.title = title }
   if let notes = given["notes"] { reminder.notes = notes.isEmpty ? nil : notes }
-  if let due = given["due"] { reminder.dueDateComponents = due.isEmpty ? nil : dueComponents(due) }
+  if let due = given["due"] {
+    // The alarm at the old due moves with it, or goes with its time; one at
+    // another moment, before the due or at a place, stays. A due given a
+    // time it had none of gets the alarm Reminders would add.
+    let old = dueMoment(reminder.dueDateComponents)
+    reminder.dueDateComponents = due.isEmpty ? nil : dueComponents(due)
+    let atOld = (reminder.alarms ?? []).filter { alarm in
+      guard let old, let at = alarm.absoluteDate else { return false }
+      return abs(at.timeIntervalSince(old)) < 1
+    }
+    atOld.forEach(reminder.removeAlarm)
+    if old == nil || !atOld.isEmpty { addDueAlarm(reminder) }
+  }
   switch given["priority"] {
   case nil: break
   case "none": reminder.priority = 0
@@ -230,12 +284,25 @@ func updateReminderAnswer() -> [String: Any] {
   case "low": reminder.priority = 9
   case let other?: fail("--priority takes none, low, medium or high, not \(other).")
   }
+  let from = reminder.calendar
   if let list = calendarNamed(
     given["list"], account: given["account"], for: .reminder, writing: true)
   {
     reminder.calendar = list
   }
-  saveReminder(reminder, "change the reminder")
+  let to = reminder.calendar
+  do { try store.save(reminder, commit: true) } catch {
+    let failure = error as NSError
+    // Reminders refuses some moves through EventKit with this code alone;
+    // reported cases are a shared list on either end and a reminder with
+    // subtasks. Nothing in the save is kept.
+    if let to, to != from && failure.domain == "com.apple.reminderkit" && failure.code == -3002 {
+      fail(
+        "Could not move the reminder to \(to.title) (com.apple.reminderkit error -3002). Reminders refuses some moves made outside the app, such as into or out of a shared list or of a reminder with subtasks. It is still in \(from?.title ?? "its list"), unchanged; move it in the Reminders app."
+      )
+    }
+    fail("Could not change the reminder: \(error.localizedDescription)")
+  }
   return reminderAnswer(reminder)
 }
 

@@ -120,6 +120,7 @@ export function useFolderListings({
     if (goneFolder === undefined) {
       return;
     }
+    // oxlint-disable-next-line react/set-state-in-effect -- the folder's listing query reports it gone, and letting go of it ends that query
     setLoaded((previous) => ({
       ...previous,
       prefixes: previous.prefixes.filter(

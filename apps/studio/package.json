@@ -1,6 +1,6 @@
 {
   "name": "@instrument-org/studio",
-  "version": "3.1.4",
+  "version": "3.1.8-beta.1",
   "description": "AI workspace for everyday work",
   "repository": {
     "type": "git",
@@ -204,10 +204,10 @@
     "@types/react-dom": "catalog:",
     "@types/semver": "^7.7.0",
     "@types/ws": "^8.18.1",
-    "@videojs/core": "10.2.0",
-    "@videojs/react": "10.2.0",
+    "@videojs/core": "10.9.0",
+    "@videojs/react": "10.9.0",
     "@vitejs/plugin-react": "catalog:",
-    "@vitest/browser-playwright": "^5.0.5",
+    "@vitest/browser-playwright": "^5.1.2",
     "@xmldom/xmldom": "0.9.12",
     "@zip.js/zip.js": "^2.25.0",
     "babel-plugin-react-compiler": "^1.0.0",

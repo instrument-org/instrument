@@ -11,7 +11,7 @@ import { useAtom } from "jotai";
 import { useState } from "react";
 
 import { folderViewKey } from "./computer-folder-paths";
-import { joinHostPath } from "./host-path";
+import { joinHostPath } from "@/shared/window/host-path";
 
 /**
  * How many folders' layouts are kept. Past it the one left alone longest goes

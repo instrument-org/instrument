@@ -5,7 +5,7 @@ import { formatTimestamp } from "@/client/components/extend/file-system-format";
 import { FileViewer } from "@/client/components/file-viewer";
 import { Button } from "@/client/components/ui/button";
 import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
-import { getFileType } from "@/client/lib/get-file-type";
+import { getFileType } from "@/shared/get-file-type";
 import { type DrawnIn } from "@/shared/kept-state";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { cn } from "@/client/lib/utils";

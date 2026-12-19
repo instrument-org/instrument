@@ -188,6 +188,70 @@ describe("history store", () => {
     expect(history.summary()).toEqual({ count: 0, hosts: [] });
   });
 
+  it("knows the icon a page named, and keeps its picture only while a page names it", () => {
+    const history = store();
+    const icon = { bytes: Buffer.from("png"), type: "image/png" };
+    expect(history.keepIcon("https://a.test/i.png", icon, 1)).toBe(false);
+    history.addVisit({
+      actor: "user",
+      at: 1,
+      transition: "link",
+      url: "https://a.test/doc",
+    });
+    history.setFavicon("https://a.test/doc", "https://a.test/i.png");
+    expect(history.pageIcon("https://a.test/doc/")).toEqual({
+      iconUrl: "https://a.test/i.png",
+    });
+    expect(history.keepIcon("https://a.test/i.png", icon, 2)).toBe(true);
+    expect(history.keepIcon("https://a.test/i.png", icon, 3)).toBe(false);
+    expect(history.pageIcon("https://a.test/doc")).toEqual({
+      icon,
+      iconUrl: "https://a.test/i.png",
+    });
+    expect(history.pageIcon("https://a.test/other")).toBeUndefined();
+    history.clear();
+    expect(history.pageIcon("https://a.test/doc")).toBeUndefined();
+    history.addVisit({
+      actor: "user",
+      at: 4,
+      transition: "link",
+      url: "https://a.test/doc",
+    });
+    history.setFavicon("https://a.test/doc", "https://a.test/i.png");
+    expect(history.pageIcon("https://a.test/doc")).toEqual({
+      iconUrl: "https://a.test/i.png",
+    });
+  });
+
+  it("keeps a bookmarked page's icon through a clear and a removal, off every history surface", () => {
+    const history = createHistoryStore(":memory:", {
+      pinnedUrls: () => ["https://a.test/doc"],
+    });
+    const icon = { bytes: Buffer.from("png"), type: "image/png" };
+    for (const url of ["https://a.test/doc", "https://a.test/other"]) {
+      history.addVisit({ actor: "user", at: 1, transition: "typed", url });
+      history.setFavicon(url, `${url}.png`);
+      history.keepIcon(`${url}.png`, icon, 1);
+    }
+    history.clear();
+    expect(history.pageIcon("https://a.test/doc")).toEqual({
+      icon,
+      iconUrl: "https://a.test/doc.png",
+    });
+    expect(history.pageIcon("https://a.test/other")).toBeUndefined();
+    expect(history.recent(10)).toEqual([]);
+    expect(history.significant(10, 1)).toEqual([]);
+    history.addVisit({
+      actor: "user",
+      at: 2,
+      transition: "link",
+      url: "https://a.test/doc",
+    });
+    history.remove("https://a.test/doc");
+    expect(history.pageIcon("https://a.test/doc")?.icon).toEqual(icon);
+    expect(history.recent(10)).toEqual([]);
+  });
+
   it("lists the pages visited by who visited them, read again once a visit is added or hidden", () => {
     const history = store();
     const visit = (actor: "agent" | "user", at: number) =>
@@ -212,6 +276,33 @@ describe("history store", () => {
     expect(pages()).toEqual(["agent 3 x1", "user 2 x2"]);
     history.hideVisit(agent, "redirect");
     expect(pages()).toEqual(["user 2 x2"]);
+  });
+
+  it("lists the person's visits to a page once per day since a time, leaving out agents', hidden ones and ones opened from an app's page", () => {
+    const history = store();
+    // Local times, as the days are this computer's.
+    const day = (date: number, hour: number) =>
+      new Date(2026, 11, date, hour).getTime();
+    const visit = (
+      at: number,
+      {
+        actor = "user",
+        transition = "link",
+      }: { actor?: "agent" | "user"; transition?: "app_home" | "link" } = {},
+    ) => history.addVisit({ actor, at, transition, url: "https://a.test/" });
+    visit(day(1, 9));
+    visit(day(3, 9));
+    visit(day(5, 9));
+    visit(day(5, 18));
+    visit(day(6, 9), { actor: "agent" });
+    visit(day(7, 9), { transition: "app_home" });
+    history.hideVisit(visit(day(8, 9)), "redirect");
+    expect(
+      history.personVisitDays(day(2, 0)).toSorted((a, b) => a.at - b.at),
+    ).toEqual([
+      { at: day(3, 9), url: "https://a.test/" },
+      { at: day(5, 18), url: "https://a.test/" },
+    ]);
   });
 
   it("completes only to significant pages: typed, visited often, or lately", () => {

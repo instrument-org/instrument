@@ -1,7 +1,7 @@
-import { INBOX_HREF } from "@/client/components/window/app-tab-ops";
+import { INBOX_HREF } from "@/shared/window/app-tab-ops";
 import { GroupView } from "@/client/components/window/group-view";
 import { useGroupTab } from "@/client/components/window/group-tab";
-import { chatHref, matchScreen } from "@/client/components/window/window-href";
+import { chatHref, matchScreen } from "@/shared/window/window-href";
 import { rpcClient } from "@/client/rpc/client";
 import { StoreId } from "@instrument-org/workspace/client";
 import {

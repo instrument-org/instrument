@@ -51,6 +51,7 @@ const CARD_KIND: Record<
   chat: "message",
   comment: "comment",
   email: "email",
+  other: "draft",
   post: "post",
   prompt: "prompt",
   text: "text",

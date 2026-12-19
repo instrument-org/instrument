@@ -4,7 +4,7 @@ import {
 } from "@/client/components/extend/file-system-icons";
 import { type ChatId } from "@instrument-org/workspace/client";
 
-import { computerTabOf } from "./file-tabs";
+import { computerTabOf } from "@/shared/window/file-tabs";
 import { isInVersionsFolder, VersionTabMark } from "./file-versions";
 import { useProjectsById } from "./projects-by-id";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";

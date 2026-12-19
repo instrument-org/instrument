@@ -300,11 +300,11 @@ async function groupOfTabs(
  * folder takes no file, the window saying so and opening nothing.
  */
 async function askOfPage(
-  { id, token }: { id: string; token?: string },
+  { id, token }: { id: string; token: string },
   { fetchPage = fetchHostedPage, keepPage = keepHostedPage }: PathChecks,
 ): Promise<AppWindowAsk> {
   const host = `${id}.${PAGES_DOMAIN}`;
-  const fetched = await fetchPage(id, token === undefined ? {} : { token });
+  const fetched = await fetchPage(id, { token });
   if ("failed" in fetched) {
     logger.scope("outside-link").info(`${host} ${fetched.failed}`);
     return { host, type: "pageNotOpened", why: "noAnswer" };

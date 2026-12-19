@@ -7,7 +7,7 @@ import {
 } from "@/client/hooks/use-open-target";
 // The one place TanStack Router's Link belongs: this is the tab-aware wrapper
 // every other call site is pointed at.
-// oxlint-disable-next-line studio/no-router-link
+// oxlint-disable-next-line studio/no-router-link -- the tab-aware wrapper the rule points everyone else at
 import { Link, type LinkProps, useRouter } from "@tanstack/react-router";
 import { type MouseEvent, useContext } from "react";
 

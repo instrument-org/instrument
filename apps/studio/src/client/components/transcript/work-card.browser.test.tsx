@@ -115,6 +115,27 @@ describe("a live card's file as it is written", () => {
     expect(card?.querySelector("[inert] a")).not.toBeNull();
   });
 
+  it("keeps a table inside the card in a wide transcript", async () => {
+    const screen = await renderInBrowser(
+      <div className="[--transcript-room:880px]" style={{ width: 880 }}>
+        {cardOf("files", [
+          writing(
+            "/work/report.md",
+            "| Region | Revenue | Margin | Headcount | Lead | Notes |\n| --- | --- | --- | --- | --- | --- |\n| North | 1200 | 18% | 42 | Dana Reyes | Strong quarter after the coastal stores reopened |\n| South | 800 | 12% | 30 | Sam Ortiz | Slower while the warehouse moved across town |\n\nMore to come.\n",
+          ),
+        ])}
+      </div>,
+    );
+    await expect.element(screen.getByText("North")).toBeVisible();
+    const card = screen.container.querySelector("[data-work-card]");
+    // The frame is what shows the table; a table wider than it scrolls inside.
+    const frame = card?.querySelector(".markdown-table-frame");
+    const cardBox = card?.getBoundingClientRect();
+    const frameBox = frame?.getBoundingClientRect();
+    expect(frameBox?.left).toBeGreaterThanOrEqual(cardBox?.left ?? Infinity);
+    expect(frameBox?.right).toBeLessThanOrEqual(cardBox?.right ?? -Infinity);
+  });
+
   it("is a picture with nothing to press, its caption one line however long its name", async () => {
     const screen = await renderStep(
       step(

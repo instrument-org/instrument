@@ -1,6 +1,7 @@
 import { captureException } from "@/client/lib/capture-exception";
+import { toast } from "@/client/lib/toast";
 import { keepListening } from "@/client/lib/keep-listening";
-import { returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
+import { focusPage, returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
 import { onKeyboardLentToPage } from "@/client/lib/keyboard-loan";
 import {
   isPageOnSideWithoutKeyboard,
@@ -9,7 +10,6 @@ import {
 import {
   askAfterKeyboard,
   callOffKeyboardSends,
-  focusGuest,
   forgetPageKeyboard,
   handKeyboardBackFromParked,
   keepKeyboardOnItsSide,
@@ -192,7 +192,6 @@ interface WebviewElement extends HTMLElement {
   isLoading(): boolean;
   loadURL(url: string): Promise<void>;
   openDevTools(): void;
-  print(): Promise<void>;
   reload(): void;
   reloadIgnoringCache(): void;
   /** A message to the guest's preload, on a channel it listens on. */
@@ -628,29 +627,6 @@ export function initBrowserPool(): () => void {
     }
   }
 
-  async function runGuestFocusRequests() {
-    while (true) {
-      if (signal.aborted) {
-        return;
-      }
-      try {
-        const subscription = await rpcClient.browser.events.focusGuest.call(
-          undefined,
-          { signal },
-        );
-        for await (const { targetId } of subscription) {
-          focusGuest(targetId);
-        }
-      } catch (error) {
-        if (controller.signal.aborted) {
-          return;
-        }
-        captureException(error);
-      }
-      await sleep(RECONNECT_DELAY_MS);
-    }
-  }
-
   async function runPageSteps() {
     while (true) {
       if (signal.aborted) {
@@ -726,7 +702,6 @@ export function initBrowserPool(): () => void {
 
   void run();
   void runFocusRestores();
-  void runGuestFocusRequests();
   void runPagePresses();
   window.addEventListener("blur", onHostBlur, { signal });
   const stopAskingAfterKeyboard = onKeyboardLentToPage(askAfterKeyboard);
@@ -1211,6 +1186,11 @@ function applyPaintHost(pooled: PooledWebview) {
     willChange: "transform",
     zIndex: String(WINDOW_LAYERS.parked),
   } satisfies Partial<CSSStyleDeclaration>);
+  // Out of the window's Tab order, which would otherwise carry the keyboard
+  // into a page no one can see: a parked page that is awake still draws, so
+  // the browser counts it among what can take focus. `inert` would do it too,
+  // but reaches into the page, where an agent may be at work.
+  webview.setAttribute("tabindex", "-1");
 
   Object.assign(webview.style, {
     borderRadius: "",
@@ -1543,10 +1523,13 @@ function guestHandle(
       }, undefined);
     },
     print: () => {
-      // Settles once the dialog closes; one dismissed rejects, which says nothing.
-      guard(() => {
-        void webview.print().catch(() => null);
-      }, undefined);
+      // Main runs the dialog, on the Mac outside the app's process, since
+      // Chromium's own stops every window until it closes.
+      void rpcClient.browser.page.print
+        .call({ webContentsId })
+        .catch((error: unknown) => {
+          toast.error("Couldn’t print the page", { cause: error });
+        });
     },
     reload: ({ ignoreCache = false } = {}) => {
       guard(() => {
@@ -1723,7 +1706,7 @@ function onFullScreenChange() {
       paintOwners.has(pooled.targetId) &&
       !isPageOnSideWithoutKeyboard(pooled.targetId)
     ) {
-      pooled.webview.focus({ preventScroll: true });
+      focusPage(pooled.webview);
     }
   }
 }
@@ -1787,6 +1770,7 @@ function placeGuest(targetId: BrowserTargetId) {
   const corners = `0 0 ${bottomRight} ${bottomLeft}`;
   paintOwners.set(targetId, owner);
   pooled.webview.setAttribute(PAGE_ON_SCREEN, "");
+  pooled.webview.removeAttribute("tabindex");
   pooled.lastVisibleBounds = bounds;
   pooled.shownAbovePane = layer > WINDOW_LAYERS.page;
   if (layer === WINDOW_LAYERS.page) {

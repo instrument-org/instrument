@@ -6,6 +6,8 @@ import {
   waitInChat,
 } from "@instrument-org/workspace/electron";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
+import { getAllAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
+import { forgetImageModelOf } from "@/electron-main/lib/image-model";
 import {
   cancelGrokSignIn,
   checkGrokSubscriptions,
@@ -93,11 +95,18 @@ const signIn = base
 const signOut = base
   .input(z.object({ accountId: z.string() }))
   .handler(async ({ input }) => {
+    const account = getAllAIProviderConfigs().find(
+      (config) => config.id === input.accountId,
+    );
     await signOutOfGrok(input);
     setProviderConfigEnabled(
       AIProviderConfigIdSchema.parse(input.accountId),
       true,
     );
+    // Signing out forgets the account, and a sign-in again is a new one.
+    if (account) {
+      forgetImageModelOf(account);
+    }
   });
 
 const cancelSignIn = base.handler(() => {

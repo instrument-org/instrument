@@ -31,14 +31,16 @@ const log = createScopedLogger("VideoStoryboard");
  *
  * Kept on disk by the file's path and mtime, like the thumbnails, so a video
  * is done once; a video written since is a new name. One that gets none (too
- * short, no picture, no length, or ffmpeg failed) is remembered the same way.
+ * short, no picture or no length, as ffprobe reads it) is remembered the same
+ * way. A run that could not say (a binary missing, a failure, the timeout) is
+ * remembered by nothing, so the next ask tries again.
  * One at a time; two players asking for one video share the run, and the run
  * stops when every player that asked for it has gone.
  */
 
 /** Part of the key, so sheets made before a change to how they are made are made again. */
 const MAKING = "2";
-/** Longer than this, a run is stopped and the video gets none. */
+/** Longer than this, a run is stopped and the video gets none until it is asked again. */
 const TIMEOUT_MS = 90_000;
 const KEEP = {
   bytes: 128 * 1024 * 1024,
@@ -206,7 +208,11 @@ async function make(
   if (signal.aborted) {
     return null;
   }
-  const plan = probe.ok ? planStoryboard(probeShape(probe.stdout)) : null;
+  if (!probe.ok) {
+    log.warn(`Could not probe a video: ${probe.stderr.slice(0, 300)}`);
+    return null;
+  }
+  const plan = planStoryboard(probeShape(probe.stdout));
   if (!plan) {
     await fs.writeFile(marker, "");
     return null;
@@ -227,7 +233,6 @@ async function make(
   if (!result.ok) {
     log.warn(`No storyboard for a video: ${result.stderr.slice(0, 300)}`);
     await fs.rm(partial, { force: true });
-    await fs.writeFile(marker, "");
     return null;
   }
   await fs.rename(partial, sheet);

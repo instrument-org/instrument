@@ -1,6 +1,6 @@
-import { visitIdOf } from "./tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { PageFavicon } from "@/client/components/favicon";
 import { dropdownMenuComponents } from "@/client/components/ui/menu-components";
 import { draftsAtom } from "@/client/drafts/store";
@@ -47,7 +47,7 @@ import { tabTitle } from "./tab-title";
 import { siteTabTitles } from "./site-tab-titles";
 import { tasksOfHref } from "./tab-location";
 import { useTabActionsFor } from "./tab-actions";
-import { chatOfTab, draftOfTab } from "./tab-model";
+import { chatOfTab, draftOfTab } from "@/shared/window/tab-model";
 import { askChatHead } from "./chat-head-requests";
 import { TabMenuAtPoint, TabMenuItems, TabPlaceItems } from "./tab-menu-items";
 import { ScreenMark } from "./screen-mark";
@@ -403,7 +403,6 @@ export function PaneTabs({
             onSelect(tab.id);
           }
         }}
-        overflow="squeeze"
         selectedKey={chosen ? chosen.id : undefined}
         tabs={presented}
       />

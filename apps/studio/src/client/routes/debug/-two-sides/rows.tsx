@@ -1,12 +1,9 @@
-import { NEW_TAB_HREF } from "@/client/atoms/window";
+import { NEW_TAB_HREF } from "@/shared/window/window-tab";
 import { GroupRow } from "@/client/components/window/group-sidebar";
 import { type PageLoad } from "@/client/components/window/row-lines";
 import { type TabGroup } from "@/client/components/window/tab-groups";
-import {
-  chatOfTab,
-  type WindowTabs,
-} from "@/client/components/window/tab-model";
-import { newChatHref } from "@/client/components/window/window-href";
+import { chatOfTab, type WindowTabs } from "@/shared/window/tab-model";
+import { newChatHref } from "@/shared/window/window-href";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { type Draft } from "@/shared/drafts";
 import { noop } from "radashi";

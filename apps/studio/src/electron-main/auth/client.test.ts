@@ -1,6 +1,13 @@
+import {
+  accountSignedIn,
+  ChatIdSchema,
+  StoreId,
+} from "@instrument-org/workspace/electron";
 import { describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ base: "https://api.instrument.work" }));
+const browser = vi.hoisted(() => ({ opened: [] as string[] }));
+const wait = vi.hoisted(() => ({ answered: [] as unknown[] }));
 const machine = vi.hoisted(() => ({
   revoked: [] as string[],
   token: undefined as string | undefined,
@@ -12,12 +19,26 @@ vi.mock("@/electron-main/platform-api/base-url", () => ({
   platformApiBaseUrl: () => api.base,
   platformApiOrigin: () => new URL(api.base).origin,
 }));
-vi.mock("@/electron-main/platform-api/client", () => ({
-  platformApiRpcClient: {},
+vi.mock("@/electron-main/auth/website-wait", () => ({
+  closeWebsiteWait: vi.fn(),
+  googleAnswered: (id: number, answer: unknown) =>
+    wait.answered.push([id, answer]),
+  waitOnGoogle: () => ({ id: 7 }),
 }));
-vi.mock("@/electron-main/lib/open-external", () => ({ openExternal: vi.fn() }));
-vi.mock("@/electron-main/windows/foreground", () => ({
-  focusAppWindow: vi.fn(),
+vi.mock("@/electron-main/auth/state", () => ({
+  getAuthServerPort: () => 51_234,
+}));
+vi.mock("@/electron-main/platform-api/headers", () => ({
+  getAnonymousPlatformApiHeaders: () => ({}),
+}));
+vi.mock("@/electron-main/lib/sign-in-links", () => ({
+  rememberSignInLink: vi.fn(),
+}));
+vi.mock("@/electron-main/lib/open-external", () => ({
+  openExternal: (url: string) => {
+    browser.opened.push(url);
+    return Promise.resolve(true);
+  },
 }));
 vi.mock("@/electron-main/lib/set-default-model", () => ({
   setDefaultModel: vi.fn(),
@@ -58,14 +79,66 @@ vi.mock("better-auth/client", () => ({
     },
   }),
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
+vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   accountSignedIn: vi.fn(),
 }));
 vi.mock("../lib/capture-server-exception", () => ({
   captureServerException: vi.fn(),
 }));
 
-import { continueOnWebsite, signOut } from "./client";
+import {
+  continueOnWebsite,
+  receiveInstrumentCallback,
+  signInSocial,
+  signOut,
+} from "./client";
+
+describe("signInSocial", () => {
+  it.each([
+    ["models", "on-web", "https://instrument.work/welcome?port=51234"],
+    ["images", "signed-in", undefined],
+  ] as const)(
+    "pressed for %s, ends %s for an account the API sends to the plans",
+    async (purpose, outcome, next) => {
+      browser.opened = [];
+      wait.answered = [];
+      vi.stubGlobal("fetch", () =>
+        Promise.resolve(
+          Response.json({
+            next: "https://instrument.work/welcome",
+            token: "session",
+            user: { email: "sam@example.com" },
+          }),
+        ),
+      );
+      const forImage = {
+        chatId: ChatIdSchema.parse("header-chat"),
+        sessionId: StoreId.newSessionId(),
+      };
+      const signIn = signInSocial({
+        forImage,
+        place: "dialog",
+        purpose,
+        windowId: 1,
+      });
+      const state = new URL(browser.opened[0] ?? "").searchParams.get("state");
+      const page = await receiveInstrumentCallback(
+        new URLSearchParams({ state: state ?? "", token: "once" }),
+      );
+      vi.unstubAllGlobals();
+      expect(await signIn).toBe(outcome);
+      // What wakes the session whose card for an image was pressed.
+      expect(accountSignedIn).toHaveBeenLastCalledWith(forImage);
+      expect(page).toEqual({
+        email: "sam@example.com",
+        ...(next && { next }),
+        outcome: "signed-in",
+      });
+      expect(wait.answered).toEqual([[7, { on: next !== undefined }]]);
+    },
+  );
+});
 
 describe("continueOnWebsite", () => {
   it.each([

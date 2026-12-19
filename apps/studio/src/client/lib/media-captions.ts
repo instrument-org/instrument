@@ -1,8 +1,4 @@
-import {
-  folderOf,
-  joinHostPath,
-  nameOf,
-} from "@/client/components/window/host-path";
+import { folderOf, joinHostPath, nameOf } from "@/shared/window/host-path";
 
 /** A caption file found beside a video, as WebVTT text, and its own name. */
 export interface SiblingCaptions {

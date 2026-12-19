@@ -21,7 +21,7 @@
       "format": "mac-app",
       "name": "Reminders",
       "bundleId": "com.apple.reminders",
-      "limits": "It lists reminders and reminder lists and adds reminders; it can't complete, change, or delete one."
+      "limits": "It lists reminders and reminder lists, and adds, completes, changes, moves and deletes reminders. It can't move one into or out of a shared list."
     }
   ],
   "macBundleIds": ["com.apple.reminders"],

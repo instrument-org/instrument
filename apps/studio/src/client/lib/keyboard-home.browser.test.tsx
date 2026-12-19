@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import {
+  focusPage,
   focusScreenHome,
   installKeyboardHome,
   isKeyboardNowhere,
@@ -446,6 +447,27 @@ describe("the keyboard given back from a page", () => {
     page.focus();
     agents.focus();
     returnKeyboardFromAgent();
+    expect(at()).toBe("Page");
+  });
+
+  // Chromium leaves the keyboard in the page that has it when another page's
+  // element is focused over it, which a stand-in element here cannot show: what
+  // it can is that the first page let go before the second was focused.
+  it("takes the keyboard from one page before it gives it to another", () => {
+    const { agents, page } = windowWithPages();
+    const heldAsFocused: string[] = [];
+    for (const each of [page, agents]) {
+      const focus = each.focus.bind(each);
+      each.focus = (options) => {
+        heldAsFocused.push(at());
+        focus(options);
+      };
+    }
+    notePersonInPage(page);
+    focusPage(page);
+    focusPage(agents);
+    returnKeyboardFromAgent();
+    expect(heldAsFocused).toEqual(["nothing", "nothing", "nothing"]);
     expect(at()).toBe("Page");
   });
 

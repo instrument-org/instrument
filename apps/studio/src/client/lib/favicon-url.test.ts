@@ -17,10 +17,9 @@ describe("getFaviconUrl", () => {
     ).toBe("example.com");
   });
 
-  it("collapses two links to one host onto one request", () => {
-    expect(getFaviconUrl("https://example.com/one")).toBe(
-      getFaviconUrl("http://example.com:8080/two"),
-    );
+  it("names the page to main, which draws the icon it named on a visit", () => {
+    const page = "https://example.com/browse/SEC-4412?token=abc";
+    expect(new URL(getFaviconUrl(page)).searchParams.get("page")).toBe(page);
   });
 
   it("asks for the icon of the theme on screen", () => {

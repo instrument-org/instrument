@@ -1,13 +1,14 @@
 import { type Draft } from "@/shared/drafts";
-import { CHATS_HREF, type WindowTab } from "@/client/atoms/window";
-import { fileUrlOf } from "@/client/lib/file-url";
+import { CHATS_HREF } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { fileUrlOf } from "@/shared/file-url";
 import { folderHref } from "@/shared/computer-href";
 import { MountedFolder, ChatIdSchema } from "@instrument-org/workspace/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contextReaders, type SendContextWindow } from "./send-context";
-import { besideOf } from "./tab-model";
-import { newChatHref } from "./window-href";
+import { besideOf } from "@/shared/window/tab-model";
+import { newChatHref } from "@/shared/window/window-href";
 
 const CHAT = ChatIdSchema.parse("2026-10-01-lisbon");
 const HOME = MountedFolder.Schema.parse({

@@ -7,6 +7,7 @@ import {
   type MacAppDefinition,
   runHelper,
   runScript,
+  type ScriptErrors,
   type ToolContext,
   ToolRefusal,
 } from "./tool";
@@ -54,9 +55,12 @@ const NowPlayingSchema = {
 
 /**
  * The handlers Music's scripts share: the separator, text from a value that
- * may be missing, and what is playing, as `nowPlaying` writes it (the
- * player's state, then the track's persistent ID, name, artist, album and
- * length in seconds, and the seconds played so far).
+ * may be missing, what is playing, as `nowPlaying` writes it (the player's
+ * state, then the track's persistent ID, name, artist, album and length in
+ * seconds, and the seconds played so far), and the playlist a call names,
+ * by its persistent ID or else its name, never a folder (a folder playlist
+ * is a user playlist too). Two playlists of one name are refused with
+ * their ids, error 9034.
  */
 const MUSIC_HELPERS = `property US : character id 31
 
@@ -77,6 +81,26 @@ on nowPlaying()
 		end try
 	end tell
 end nowPlaying
+
+on playlistNamed(wanted)
+	tell application id "com.apple.Music"
+		set found to (every user playlist whose persistent ID is wanted and special kind is not folder)
+		if (count of found) is 0 then set found to (every user playlist whose name is wanted and special kind is not folder)
+		if (count of found) is 0 then error number 9032
+		if (count of found) is greater than 1 then
+			set ids to {}
+			repeat with each in found
+				set end of ids to persistent ID of each
+			end repeat
+			set saved to AppleScript's text item delimiters
+			set AppleScript's text item delimiters to ", "
+			set idsText to ids as text
+			set AppleScript's text item delimiters to saved
+			error idsText number 9034
+		end if
+		return item 1 of found
+	end tell
+end playlistNamed
 `;
 
 /**
@@ -90,10 +114,9 @@ on run argv
 	set missing to {}
 	set added to 0
 	tell application id "com.apple.Music"
-		set found to (every user playlist whose name is wanted)
-		if (count of found) is 0 then error number 9032
-		set thePlaylist to item 1 of found
+		set thePlaylist to my playlistNamed(wanted)
 		if smart of thePlaylist then error number 9033
+		if genius of thePlaylist then error number 9035
 		repeat with i from 2 to count of argv
 			set theId to item i of argv
 			set matches to (every track of library playlist 1 whose persistent ID is theId)
@@ -115,6 +138,8 @@ end run
 `,
   control: `${MUSIC_HELPERS}
 on run argv
+	-- Outside any tell, so asking doesn't open Music.
+	if not (application id "com.apple.Music" is running) then return "not running"
 	tell application id "com.apple.Music"
 		if (item 1 of argv) is "pause" then
 			pause
@@ -174,7 +199,7 @@ async function playing(
   context: ToolContext,
   script: string,
   values: string[],
-  errors: Record<number, string> = {},
+  errors: ScriptErrors = {},
 ) {
   const structured = nowPlayingOf(
     await runScript(context, script, values, errors),
@@ -188,9 +213,12 @@ async function playing(
   };
 }
 
-const PLAYLIST_ERRORS = (name: string): Record<number, string> => ({
-  9032: `Music has no playlist of the person's own named "${name}". list_playlists lists them.`,
+const PLAYLIST_ERRORS = (name: string): ScriptErrors => ({
+  9032: `Music has no playlist of the person's own with the id or name "${name}". list_playlists lists them.`,
   9033: `"${name}" is a smart playlist, which Music fills in itself.`,
+  9034: (ids) =>
+    `More than one playlist is named ${name}; name one by its id: ${ids}.`,
+  9035: `"${name}" is a Genius playlist, which Music fills in itself.`,
 });
 
 export const MUSIC_APP: MacAppDefinition = {
@@ -248,7 +276,7 @@ export const MUSIC_APP: MacAppDefinition = {
           .string()
           .min(1)
           .optional()
-          .meta({ description: "Only this playlist's, by its name." }),
+          .meta({ description: "Only this playlist's, by its id or name." }),
         search: z.string().min(1).optional(),
         sort: z.enum(["added", "played", "plays"]).optional().meta({
           description:
@@ -287,7 +315,7 @@ export const MUSIC_APP: MacAppDefinition = {
     defineTool({
       automation: true,
       description:
-        "Play a song by the id find_songs printed, or a playlist by its name; with neither, carry on with what was playing.",
+        "Play a song by the id find_songs printed, or a playlist by its id or name; with neither, carry on with what was playing.",
       input: {
         playlist: z.string().min(1).optional(),
         song: z.string().min(1).optional(),
@@ -347,7 +375,7 @@ export const MUSIC_APP: MacAppDefinition = {
     defineTool({
       automation: true,
       description:
-        "Add songs, by the ids find_songs printed, to the end of one of the person's own playlists, by its name.",
+        "Add songs, by the ids find_songs printed, to the end of one of the person's own playlists, by its id or name.",
       input: {
         playlist: z.string().min(1),
         songs: z.array(z.string().min(1)).min(1),
@@ -364,7 +392,10 @@ export const MUSIC_APP: MacAppDefinition = {
           context,
           MUSIC_SCRIPTS.addToPlaylist,
           [playlist, ...songs],
-          PLAYLIST_ERRORS(playlist),
+          {
+            ...PLAYLIST_ERRORS(playlist),
+            [-54]: `Music won't let songs be added to "${playlist}"; only the person's own playlists take them.`,
+          },
         );
         const [name = playlist, added = "0", missing = ""] =
           parseRecords(output)[0] ?? [];

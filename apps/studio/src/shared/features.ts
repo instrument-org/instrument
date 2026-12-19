@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const FeatureNameSchema = z.enum([
   "context_ring",
+  "frame_profiler",
   "guides",
   "other_computers",
   "workspace_process",
@@ -35,6 +36,11 @@ export const FEATURE_METADATA: Record<
       title: "Context ring",
     },
     title: "Context Ring",
+  },
+  frame_profiler: {
+    description:
+      "Sample the window's JavaScript so each slow frames line in the log names the components and hooks behind it. Uses a little more CPU while on.",
+    title: "Frame Profiler",
   },
   guides: {
     description:

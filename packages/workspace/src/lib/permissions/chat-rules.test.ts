@@ -18,6 +18,7 @@ import {
   WorkDirSchema,
   WorkspaceDirSchema,
 } from "../../schemas/paths";
+import { FFMPEG_DIR } from "../ffmpeg";
 import {
   bwrapArgs,
   launchNative,
@@ -132,6 +133,29 @@ describe.runIf(seatbeltAvailable())("a chat's command on this Mac", () => {
     const launch = launchNative(spawned, { env: {} });
     const result = await execa(launch.file, launch.args, { reject: false });
     expect(result.exitCode === 0 ? 0 : 1).toBe(exitCode);
+  });
+
+  // As from a checkout on another drive, a place closed until the person
+  // allows it.
+  it("loads ffmpeg's libraries from a closed folder", async () => {
+    const closed = nativeReachFor(
+      {
+        dangerouslyAllowEveryFolder: false,
+        home: os.homedir(),
+        rules: [
+          { level: "ask", path: path.dirname(FFMPEG_DIR), source: "place" },
+        ],
+      },
+      buildWorkspaceFsLayout({ chatHostRoot: chatRoot }),
+    );
+    const spawned = wrapNativeCommand(
+      "/bin/cat",
+      [path.join(FFMPEG_DIR, "BUILDINFO.txt")],
+      closed,
+    );
+    const launch = launchNative(spawned, { env: {} });
+    const result = await execa(launch.file, launch.args, { reject: false });
+    expect(result.exitCode).toBe(0);
   });
 });
 

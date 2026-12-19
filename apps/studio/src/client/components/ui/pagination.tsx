@@ -63,7 +63,7 @@ function PaginationLink({
   ...props
 }: PaginationLinkProps) {
   return (
-    // oxlint-disable-next-line studio/no-raw-anchor
+    // oxlint-disable-next-line studio/no-raw-anchor -- shadcn's pagination link, given an href only by its caller
     <a
       aria-current={isActive ? "page" : undefined}
       className={cn(

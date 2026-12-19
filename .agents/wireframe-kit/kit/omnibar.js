@@ -2,8 +2,10 @@
 // The 40px row over a page, a file or a folder in a tab group (tab-location-row.tsx,
 // toolbar-control.ts, app-chip.tsx, site-info.tsx, bookmark-star.tsx,
 // browser-extension-buttons.tsx, ad-blocking.tsx, ad-blocking-shield.tsx,
-// omnibar-list.tsx), measured off tg-page-alone, tg-page-beside-chat, tg-two-pages,
-// tg-web-start, apps, file-in-tab and tg-files-wide (2026-12-08).
+// folding-trail.tsx, bar-search-field.tsx, omnibar-list.tsx), measured off
+// tg-page-alone, tg-page-alone-panel, tg-page-bar, tg-two-pages, tg-web-start,
+// tg-omni-typed, tg-bookmarks-page, file-in-tab, tg-files-wide and tg-files-opened
+// (2026-12-17).
 // Every control on the row is a plain 28px glyph with no frame until hover. Back and
 // forward, then a page's reload. A page or the web's start has the address
 // field, the row's one filled box (28px, a shade darker than the card, white with a
@@ -11,9 +13,9 @@
 // the chip of the app whose site it is) and ends with the tab's sound and the star;
 // the extensions (ad blocking's shield, the pinned ones, the puzzle piece) and ⋮
 // follow it. Files, a file and the app's own pages say where the tab is in words
-// instead, with no box at rest, the star and the place's ⋯ or ⋮ after them. Chat, the
-// row's one outlined word button, comes last before the side's corner. The row is
-// ruled at its foot.
+// instead, with no box at rest, a path led by Files' blue folder, the star and the
+// place's ⋯ or ⋮ after them. Chat, the row's one outlined word button, comes last
+// before the side's corner, on the web's start too. The row is ruled at its foot.
 
 /** A plain 28px glyph on a tab's bar (TOOLBAR_ICON_BUTTON_CLASSNAME): back, the sidebar toggle, +, ×, ⋮. `dim` for one that can't be pressed. */
 const bareGlyph = (icon, { cls = "", dim = false } = {}) =>
@@ -32,8 +34,12 @@ const shieldMark = (on = true, cls = "size-4.5") =>
 const extensionButtons = (marks = [], { shield = true } = {}) =>
   `<span class="flex shrink-0 items-center gap-0.5">${shield ? `<span class="grid size-7 shrink-0 place-items-center rounded-md">${shieldMark(shield !== "off")}</span>` : ""}${marks.map((m) => `<span class="grid size-7 shrink-0 place-items-center rounded-md">${m}</span>`).join("")}${bareGlyph("puzzle-piece")}</span>`;
 
-/** Chat at the row's end (ChatBesideButton), its one outlined word button: a new chat beside the tab. */
-const chatButton = `<span class="mr-1 flex h-7 shrink-0 items-center gap-1.5 rounded-lg pr-2.5 pl-2 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset"><i class="ph ph-chat-circle text-[14px] text-foreground/50"></i>Chat</span>`;
+/** Chat at the row's end (ChatBesideButton), its one outlined word button with a filled bubble: a new chat beside the tab. */
+const chatButton = `<span class="mr-1 flex h-7 shrink-0 items-center gap-1.5 rounded-lg pr-2.5 pl-2 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset"><svg viewBox="0 0 256 256" class="size-3.5 shrink-0 text-foreground/50" fill="currentColor"><path d="M232,128A104,104,0,0,1,79.12,219.82L45.07,231.17a16,16,0,0,1-20.24-20.24l11.35-34.05A104,104,0,1,1,232,128Z"/></svg>Chat</span>`;
+
+/** A search field on the row (BarSearchField), 224px: the glass, then `ph` and ⌘F, as the Bookmarks page and Files' wide row have it. */
+const barSearchField = (ph = "Search", { w = "w-56" } = {}) =>
+  `<span class="flex h-7 ${w} min-w-24 shrink items-center gap-1.5 rounded-lg pr-2 pl-2 text-[13px] ring-1 ring-inset bg-[color-mix(in_oklab,var(--color-foreground)_4.5%,var(--color-background))] ring-foreground/[0.07]"><i class="ph ph-magnifying-glass text-[14px] text-muted-foreground"></i><span class="min-w-0 flex-1 truncate text-muted-foreground">${ph}</span><span class="text-[11px] text-muted-foreground/70">⌘F</span></span>`;
 
 /**
  * The bookmark star (bookmark-star.tsx), amber once the tab is kept: inside the address
@@ -56,14 +62,15 @@ const soundGlyph = `<span class="grid size-6 shrink-0 place-items-center text-fo
  * Where the tab is, set in words (tab-location-row.tsx's `Field` for Files, a file and
  * the app's own pages): no box at rest, the place's parts parted by "/", the place
  * last and heavier, then the star (`star`: true kept, false not, null none) and the
- * place's `menu` glyph, and `note` after it (a file's "4 versions"). The words are Files
- * and its `crumbs` (the place last) after Files' blue folder (`inFiles` false for a
- * file on its own address, which reads from its folder), `fold` of them after Files
- * folded into "···" (as many as there are folds Files too, as a narrow side does), a
- * file's mark before its name; a long name gives way in
- * its middle as the row narrows; `chip` (a mark and a word, HTML) is an app page's, with `crumbs` the
- * page inside it (Help / What’s new). A built-in page has no star unless `star` is
- * given (Apps has none, being on the bookmarks bar already; Help has one).
+ * place's `menu` glyph, and `note` after it (a file's "4 versions"). A path is Files'
+ * blue folder (13px, the press to Files' index), then `crumbs` from the place it is in
+ * (the Instrument folder by default) to the folder or file, `fold` of them folded into
+ * "···" from the one after the first (all but the last fold as a narrow side does), a
+ * file's mark before its name; a long name gives way in its middle as the row narrows.
+ * `inFiles` is kept for parts that pass it; a file on its own address reads the same.
+ * `chip` (a mark and a word, HTML) is an app page's, with `crumbs` the page inside it
+ * (Help / What’s new). A built-in page has no star unless `star` is given (Apps has
+ * none, being on the bookmarks bar already; Help has one).
  */
 const placeWords = (t, { chip, crumbs, fold = 0, inFiles = true, star = false, menu, note = "" } = {}) => {
   const sep = (i) => `<span class="mx-0.5 shrink-0 text-foreground/30" ${i === undefined ? `data-dots-sep style="display:none"` : `data-sep="${i}"`}>/</span>`;
@@ -77,13 +84,13 @@ const placeWords = (t, { chip, crumbs, fold = 0, inFiles = true, star = false, m
   };
   const word = (w, last, mark = "", at) =>
     `<span ${at === undefined ? "" : `data-part="${at}"`} class="flex min-w-0 items-center gap-1.5 px-1 ${w.length > 7 && !w.startsWith("<") ? (last ? "min-w-14 [flex-shrink:0.001]" : "min-w-14 shrink") : "shrink-0"} ${last ? "font-medium text-foreground" : "text-muted-foreground"}">${mark}<span class="flex min-w-0">${name(w)}</span></span>`;
-  const path = crumbs ?? (t?.file ? ["mac-user", "Instrument", FILES[t.file].title] : ["mac-user", t?.folder ?? "Instrument"]);
-  const names = chip ? [] : inFiles ? ["Files", ...path] : path;
-  const shown = fold >= names.length - 1 ? ["···", ...names.slice(-1)] : fold > 0 ? [names[0], "···", ...names.slice(fold + 1)] : names;
+  const path = crumbs ?? (t?.file ? ["Instrument", FILES[t.file].title] : [t?.folder ?? "Instrument"]);
+  const names = chip ? [] : path;
+  const shown = fold > 0 && fold >= names.length - 1 ? ["···", ...names.slice(-1)] : fold > 0 ? [names[0], "···", ...names.slice(fold + 1)] : names;
   const dots = `<span data-dots style="display:none" class="shrink-0 px-1 text-muted-foreground">···</span>`;
   const words = chip
     ? [`<span class="flex shrink-0 items-center gap-1.5 px-1 ${crumbs?.length ? "text-muted-foreground" : "font-medium text-foreground"}">${chip}</span>`, ...(crumbs ?? []).map((c, i) => word(c, i === crumbs.length - 1))].join(sep(-1))
-    : (inFiles ? fileMark("folder", "mr-0.5 text-[15px]") : "") +
+    : fileMark("folder", "mr-0.5 text-[13px]") +
       dots +
       sep() +
       shown.map((n, i) => `${i ? sep(i) : ""}${word(n, i === shown.length - 1, i === shown.length - 1 && t?.file ? fileMark(FILES[t.file].kind, "text-[13px]") : "", i)}`).join("");
@@ -147,13 +154,16 @@ if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") 
  * address, `typed` draws words being typed with the caret after them (its menu is
  * omniMenu), and an empty field with `focus` takes the caret before `ph`. `end`
  * replaces everything at the field's end. Files, a file and an app page (`chip`) are
- * set in words instead (placeWords).
+ * set in words instead (placeWords), except the browser's own Extensions page
+ * (`boxed`), whose chip leads the field with the star at its end.
  */
-const addressField = (t, { url, chip, app, crumbs, fold = 0, inFiles, focus = false, typed = "", ph = "Search or enter address", sound = false, star, menu, note, end } = {}) => {
-  if (chip || t?.folder || t?.file) return placeWords(t, { chip, crumbs, fold, inFiles, star: star ?? (chip ? null : false), menu, note });
+const addressField = (t, { url, chip, boxed = false, app, crumbs, fold = 0, inFiles, focus = false, typed = "", ph = "Search or enter address", sound = false, star, menu, note, end } = {}) => {
+  if ((chip && !boxed) || t?.folder || t?.file) return placeWords(t, { chip, crumbs, fold, inFiles, star: star === undefined ? (chip ? null : false) : star, menu, note });
   const box = `flex h-7 min-w-26 flex-1 items-center gap-2 rounded-lg px-3 text-[13px] ring-1 ring-inset ${focus || typed ? "bg-card ring-foreground/25" : "bg-[color-mix(in_oklab,var(--color-foreground)_4.5%,var(--color-background))] ring-foreground/[0.07]"}`;
   const isPage = Boolean(t?.site || url);
-  const tail = end ?? `${sound ? soundGlyph : ""}${isPage && star !== null ? starButton(star ?? false) : ""}`;
+  const tail = end ?? `${sound ? soundGlyph : ""}${(isPage || boxed) && star !== null ? starButton(star ?? false) : ""}`;
+  // The browser's own page (Extensions) keeps the field, its chip leading and the star at its end.
+  if (boxed) return `<div class="${box} pr-2">${fieldChip(chip)}<span class="flex-1"></span>${tail}</div>`;
   const caret = `<span class="h-3.5 w-px shrink-0 bg-foreground"></span>`;
   if (typed) return `<div class="${box} pr-2"><span class="min-w-0 truncate text-foreground">${typed}</span><span class="-ml-2">${caret}</span><span class="flex-1"></span>${tail}</div>`;
   if (!isPage) return `<div class="${box}">${focus ? `<span class="-mr-2">${caret}</span>` : ""}<span class="min-w-0 flex-1 truncate text-muted-foreground">${ph}</span></div>`;
@@ -165,17 +175,18 @@ const addressField = (t, { url, chip, app, crumbs, fold = 0, inFiles, focus = fa
 /**
  * What the field offers under it as you type (omnibar-list.tsx): a panel as wide as
  * the field, 6px under it, 36px rows, the first ("Search the web for …") lit with ↵
- * at its end. `rows` are [mark, words, hint] (a mark is HTML: `searchMark`, a site's
- * mark, the chat bubble); `on` lights another row as the pointer does. Place it with
- * `left`, `top` and `w` in the window's pixels.
+ * at its end. `rows` are [mark, words, hint, when] (a mark is HTML: `searchMark`, a
+ * site's mark, the chat bubble; `when` a visit's time at the row's end, as "< 1 minute
+ * ago"); `on` lights another row as the pointer does. Place it with `left`, `top` and
+ * `w` in the window's pixels, its left and width the field's.
  */
 const searchMark = `<i class="ph ph-magnifying-glass text-[15px] text-muted-foreground"></i>`;
 const omniMenu = (rows, { left, top, w = 620, on = -1 } = {}) => `
   <div class="absolute z-30 overflow-hidden rounded-xl bg-popover p-1 ${FLOAT_MD}" style="left:${left}px;top:${top}px;width:${w}px">
     ${rows
       .map(
-        ([m, words, hint = ""], i) =>
-          `<div class="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm ${i === 0 ? "bg-foreground/8" : i === on ? "bg-foreground/5" : ""}"><span class="grid w-4 shrink-0 place-items-center">${m}</span><span class="min-w-0 truncate">${words}</span>${hint ? `<span class="min-w-0 truncate text-[12px] text-muted-foreground">${hint}</span>` : ""}<span class="flex-1"></span>${i === 0 ? `<span class="rounded bg-foreground/6 px-1 text-[11px] text-muted-foreground">↵</span>` : ""}</div>`,
+        ([m, words, hint = "", when = ""], i) =>
+          `<div class="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm ${i === 0 ? "bg-foreground/8" : i === on ? "bg-foreground/5" : ""}"><span class="grid w-4 shrink-0 place-items-center">${m}</span><span class="min-w-0 truncate">${words}</span>${hint ? `<span class="min-w-0 truncate text-[12px] text-muted-foreground">${hint}</span>` : ""}<span class="flex-1"></span>${when ? `<span class="shrink-0 text-[12px] text-muted-foreground">${when}</span>` : ""}${i === 0 ? `<span class="rounded bg-foreground/6 px-1 text-[11px] text-muted-foreground">↵</span>` : ""}</div>`,
       )
       .join("")}
   </div>`;
@@ -188,18 +199,18 @@ const omniMenu = (rows, { left, top, w = 620, on = -1 } = {}) => `
  * the words (`field` passes addressField's options), then `controls` (a screen's own,
  * such as Files' view, sort and search), a page's extensions (`extensions`: their
  * marks, null where a narrow row folds them all; `shield` as extensionButtons') and ⋮, Chat (`chat`, also read from
- * `field.chat`; false for a side beside a chat or a tab with nothing to chat about,
- * such as the web's start), and `trail` last (+ and the side panel toggle or ×
+ * `field.chat`; on a page, the web's start, Files and a file; false for a side beside a
+ * chat), and `trail` last (+ and the side panel toggle or ×
  * when the row is the side's top).
  */
 const toolbarRow = (t, { lead = "", trail = "", field = {}, controls = "", extensions = [], shield = true, chat = field.chat ?? true, arrows = true, forward = true, reload = Boolean(t?.site), border = true } = {}) => {
   const isPage = Boolean(t?.site);
   const isEmpty = !t || t.browser || t.newtab;
-  const isWords = Boolean(field.chip || t?.folder || t?.file);
+  const isWords = Boolean((field.chip && !field.boxed) || t?.folder || t?.file);
   return `
   <div class="flex h-10 shrink-0 items-center gap-1.5 bg-background px-1.5 ${border ? "border-b border-border" : ""}">
     ${lead}${arrows ? `<span class="flex shrink-0 items-center gap-0.5">${bareGlyph("arrow-left", { dim: isEmpty })}${forward ? bareGlyph("arrow-right", { dim: true }) : ""}${reload ? bareGlyph("arrow-clockwise") : ""}</span>` : ""}
     ${addressField(t, field)}
-    ${controls}${isPage || (isEmpty && !isWords) ? (extensions === null ? "" : extensionButtons(extensions, { shield })) + bareGlyph("dots-three-vertical") : ""}${chat && (isPage || (isWords && !field.chip)) ? chatButton : ""}${trail}
+    ${controls}${isPage || field.boxed || (isEmpty && !isWords) ? (extensions === null ? "" : extensionButtons(extensions, { shield })) + bareGlyph("dots-three-vertical") : ""}${chat && (isPage || t?.browser || (isWords && !field.chip)) ? chatButton : ""}${trail}
   </div>`;
 };

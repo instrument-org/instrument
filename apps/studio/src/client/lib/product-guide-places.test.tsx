@@ -65,7 +65,7 @@ import {
   TabMenuItems,
 } from "@/client/components/window/tab-menu-items";
 import { type TabGroup } from "@/client/components/window/tab-groups";
-import { type WindowTabs } from "@/client/components/window/tab-model";
+import { type WindowTabs } from "@/shared/window/tab-model";
 import { WindowSpaceMenu } from "@/client/components/window/window-space-menu";
 import { HeldTabsContext } from "@/client/components/window/window-tabs";
 import type { FileSystemItem } from "@/client/components/extend/file-system-types";
@@ -175,6 +175,7 @@ const CHAT: Chat = {
   holds: { apps: [], files: [], sites: [] },
   id: ChatIdSchema.parse("2026-11-14-chat"),
   lastUserMessageAt: 0,
+  messageCount: 0,
   project: PROJECT.id,
   sessionId: StoreId.newSessionId(),
   starred: false,
@@ -466,7 +467,6 @@ function standIn<T extends object>(known: Partial<T>): T {
 const shell = standIn<WindowShell>({
   chatTitles: new Map([[CHAT.id, CHAT.title]]),
   childTitles: new Map(),
-  drafts: [],
   projects: [PROJECT],
 });
 const appWindow = standIn<WindowContextValue>({

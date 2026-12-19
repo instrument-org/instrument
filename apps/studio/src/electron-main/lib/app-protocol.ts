@@ -18,6 +18,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { handleLivePageRequest } from "./live-page-frame";
+import { keepPageIcon, recordedPageIcon } from "./page-icons";
 import { getResourcePath } from "./resource-path";
 import {
   type Deps as SiteIconDeps,
@@ -292,9 +293,10 @@ async function handlePageIconRequest({
     request.method === "GET" && iconUrl && pageUrl
       ? await pageIconFor({ iconUrl, pageUrl }, siteIconDeps())
       : undefined;
-  if (!icon) {
+  if (!icon || !iconUrl) {
     return new Response(null, { status: 404 });
   }
+  keepPageIcon(iconUrl, icon, Date.now());
   return new Response(new Uint8Array(icon.bytes), {
     headers: {
       // The renderer compares an icon's pixels with another copy of it
@@ -314,6 +316,8 @@ async function handlePageIconRequest({
  * A site's icon by host, from the copy kept on disk (see `site-icons.ts`). A
  * 404 is the site having none; a 503 is a request that could not
  * be made, which the renderer must not take as an answer about the site.
+ * With `?page=`, the icon that page of the site named on its last visit here
+ * comes first (`page-icons.ts`).
  */
 async function handleSiteIconRequest({
   request,
@@ -329,12 +333,15 @@ async function handleSiteIconRequest({
   const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
   try {
     const variant = url.searchParams.get("variant");
+    const pageUrl = url.searchParams.get("page");
     const icon =
       variant === "mark"
         ? await siteMarkFor(host, theme, siteIconDeps())
         : variant === "served"
           ? await siteServedIconFor(host, theme, siteIconDeps())
-          : await siteIconFor(host, theme, siteIconDeps());
+          : ((pageUrl
+              ? await recordedPageIcon({ host, pageUrl }, siteIconDeps())
+              : undefined) ?? (await siteIconFor(host, theme, siteIconDeps())));
     if (!icon) {
       return new Response(null, { status: 404 });
     }

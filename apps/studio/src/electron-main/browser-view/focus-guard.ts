@@ -20,9 +20,8 @@ const COMMAND_TAIL_MS = 500;
 // open for the snapshot after it, and the clicked field keeps its caret for
 // focus-free typing (`keyboard-without-focus.ts`).
 //
-// Keyboard `Input.*` is absent: the typing that cannot go focus-free (a chord,
-// IME) has to hold the guest's focus for the keys to reach it, and that focus
-// is handed back once the agent goes quiet (see `armCommand`).
+// Keyboard `Input.*` is absent: typing goes to the guest without moving focus
+// (`keyboard-without-focus.ts`), so there is none to refuse.
 export function bouncesGuestFocus(method: string): boolean {
   return (
     method === "DOM.focus" ||
@@ -58,17 +57,36 @@ export function createFocusGuard({
   function personHoldsElsewhere(targetId: BrowserTargetId) {
     return personHolds !== undefined && personHolds !== targetId;
   }
-  // Generation per target while any agent CDP command is active. A short tail
-  // covers focus changes delivered just after the command acknowledgement.
-  const commandGuards = new Map<BrowserTargetId, number>();
-  // Generation per target while a command whose focus transfer we reject is
-  // active. A subset of `commandGuards`, tracked separately so an ordinary
-  // input command does not start rejecting focus the agent needs.
-  const bounceGuards = new Map<BrowserTargetId, number>();
+  // The agent CDP commands holding each target, each from when it is sent until
+  // a short tail after it acknowledges, which covers focus changes delivered
+  // just after. Commands overlap, so a target is let go only once every one of
+  // them is done.
+  const commandGuards = new Map<BrowserTargetId, Set<symbol>>();
+  // The same for commands whose focus transfer we reject. A subset of
+  // `commandGuards`, tracked separately so an ordinary input command does not
+  // start rejecting focus.
+  const bounceGuards = new Map<BrowserTargetId, Set<symbol>>();
   // A load started by guarded automation can transfer guest focus after the
   // initiating CDP command has acknowledged, so retain host ownership until
   // that load settles.
   const navigationGuards = new Set<BrowserTargetId>();
+
+  /** Holds the target for one command; the answer lets go of it. */
+  function holdTarget(
+    guards: Map<BrowserTargetId, Set<symbol>>,
+    targetId: BrowserTargetId,
+  ) {
+    const command = Symbol(targetId);
+    const holding = guards.get(targetId) ?? new Set();
+    holding.add(command);
+    guards.set(targetId, holding);
+    return () => {
+      holding.delete(command);
+      if (holding.size === 0 && guards.get(targetId) === holding) {
+        guards.delete(targetId);
+      }
+    };
+  }
 
   function isGuarded(targetId: BrowserTargetId) {
     return commandGuards.has(targetId) || navigationGuards.has(targetId);
@@ -98,27 +116,17 @@ export function createFocusGuard({
       if (hostFocused && personHolds === undefined) {
         personHolds = "host";
       }
-      const generation = (commandGuards.get(targetId) ?? 0) + 1;
-      commandGuards.set(targetId, generation);
-      let bounceGeneration: number | undefined;
-      if (bounces) {
-        bounceGeneration = (bounceGuards.get(targetId) ?? 0) + 1;
-        bounceGuards.set(targetId, bounceGeneration);
-      }
+      const letGo = holdTarget(commandGuards, targetId);
+      const letGoOfBounce = bounces
+        ? holdTarget(bounceGuards, targetId)
+        : undefined;
       return () => {
         if (bounces && personHoldsElsewhere(targetId)) {
           restoreHostFocus(targetId);
         }
         setTimeout(() => {
-          if (commandGuards.get(targetId) === generation) {
-            commandGuards.delete(targetId);
-          }
-          if (
-            bounceGeneration !== undefined &&
-            bounceGuards.get(targetId) === bounceGeneration
-          ) {
-            bounceGuards.delete(targetId);
-          }
+          letGo();
+          letGoOfBounce?.();
           if (!isGuarded(targetId) && personHoldsElsewhere(targetId)) {
             restoreHostFocus(targetId);
           }
@@ -134,11 +142,6 @@ export function createFocusGuard({
         return true;
       }
       return false;
-    },
-    // Typing that cannot go focus-free hands the guest focus on purpose; a
-    // click's tail just before it must not bounce that focus straight back.
-    allowGuestFocus(targetId: BrowserTargetId) {
-      bounceGuards.delete(targetId);
     },
     claimHost() {
       personHolds = "host";

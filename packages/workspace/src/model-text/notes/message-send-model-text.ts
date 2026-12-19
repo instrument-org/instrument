@@ -10,6 +10,7 @@ const WHAT: Record<Kind, string> = {
   chat: "message",
   comment: "comment",
   email: "email",
+  other: "draft",
   post: "post",
   text: "text",
 };
@@ -47,6 +48,14 @@ function whereFrom(data: SessionMessageDataPart.MessageSendDataPart): {
           ? `on ${via}, where the card says it goes`
           : "where the card says it goes",
         link: `the ${WHAT[data.kind]}'s address`,
+      };
+    }
+    case "other": {
+      return {
+        from: via
+          ? `into ${via}, where the card says it goes`
+          : "where the card says it goes",
+        link: "the address of the page it went on",
       };
     }
   }

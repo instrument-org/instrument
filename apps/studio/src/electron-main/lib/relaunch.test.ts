@@ -11,7 +11,12 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { relaunchApp, restartNow, setRestartUpdater } from "./relaunch";
+import {
+  installStagedUpdateAtFolderStep,
+  relaunchApp,
+  restartNow,
+  setRestartUpdater,
+} from "./relaunch";
 import { restartCommand } from "./restart-shell";
 
 const app = vi.hoisted(() => ({
@@ -25,6 +30,17 @@ vi.mock("./quit", () => ({
   approveQuitQuietly: vi.fn(() => false),
   isQuitApproved: vi.fn(() => true),
   requestQuitApproval: vi.fn(async () => true),
+}));
+// The attempts the machine's state file has counted for the staged version.
+const installAttempts = vi.hoisted(() => ({ count: 0 }));
+vi.mock("../stores/machine/state", () => ({
+  readAutomaticRestart: () => ({
+    attempts: installAttempts.count,
+    lastAt: undefined,
+  }),
+  recordInstallAttempt: () => {
+    installAttempts.count += 1;
+  },
 }));
 const deferInstallOnQuit = vi.hoisted(() => vi.fn());
 vi.mock("./update", () => ({ deferInstallOnQuit }));
@@ -112,6 +128,17 @@ describe("a restart with an update staged", () => {
       expect(app.exit).not.toHaveBeenCalled();
     },
   );
+
+  it("stops installing at setup's folder step once a version has had its tries", async () => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    installAttempts.count = 0;
+    setRestartUpdater(updater("installing"));
+    // Each a launch whose install brought the same version back.
+    await expect(installStagedUpdateAtFolderStep()).resolves.toBe(true);
+    await expect(installStagedUpdateAtFolderStep()).resolves.toBe(true);
+    await expect(installStagedUpdateAtFolderStep()).resolves.toBe(false);
+    expect(installAttempts.count).toBe(2);
+  });
 
   it("restarts as usual when the install does not start", async () => {
     Object.defineProperty(process, "platform", { value: "darwin" });

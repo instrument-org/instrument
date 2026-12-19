@@ -1,4 +1,7 @@
-import { AIGatewayProviderConfig } from "@instrument-org/ai-gateway/schemas";
+import {
+  AIGatewayModelURI,
+  AIGatewayProviderConfig,
+} from "@instrument-org/ai-gateway/schemas";
 import { describe, expect, it } from "vitest";
 
 import { ChatReads } from "./chat-reads";
@@ -7,7 +10,6 @@ import { type Environment } from "../schemas/environment";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
-import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { ChatWrites } from "./chat-writes";
 import {
@@ -16,7 +18,10 @@ import {
   environmentChange,
   lastToldEnvironment,
 } from "./environment";
-import { environmentChangeModelNote } from "../model-text/context/environment-model-text";
+import {
+  environmentChangeModelNote,
+  NO_IMAGE_MODEL_TEXT,
+} from "../model-text/context/environment-model-text";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
 const MAC: Environment = {
@@ -127,18 +132,17 @@ describe("lastToldEnvironment", () => {
 });
 
 describe("currentEnvironment", () => {
-  // What the image model takes is per computer and per chat model, so it is
-  // told here rather than in the tool's definition.
-  it("names the image options for the chat's model among the connected providers", async () => {
-    const model = createMockAIGatewayModel({
-      providerConfigId: "image-capable",
+  // What the image model takes depends on the setting on this computer, so it
+  // is told here rather than in the tool's definition.
+  it("names the image model Settings picks and what it takes", async () => {
+    const chatId = createMockChatConfig(ChatIdSchema.parse("env-image"));
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      getAIProviderConfigs: () => [],
+      imageModelURI: undefined,
     });
-    const chatId = createMockChatConfig(ChatIdSchema.parse("env-image"), {
-      model,
-    });
-    const none = (await currentEnvironment(chatId)).imageOptions;
-    expect(none).toMatchInlineSnapshot(
-      `"The selected image model takes no settings."`,
+    expect((await currentEnvironment(chatId)).imageOptions).toBe(
+      NO_IMAGE_MODEL_TEXT,
     );
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
@@ -150,16 +154,22 @@ describe("currentEnvironment", () => {
           type: "openai",
         }),
       ],
+      imageModelURI: () =>
+        Promise.resolve(
+          AIGatewayModelURI.Schema.parse(
+            "openai/gpt-image-2.6-sunburst?provider=openai&providerConfigId=image-capable",
+          ),
+        ),
     });
-    expect((await currentEnvironment(chatId, model.uri)).imageOptions)
+    expect((await currentEnvironment(chatId)).imageOptions)
       .toMatchInlineSnapshot(`
-        "The selected image model takes:
-        - aspectRatio: one of 1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9, 1:2, 2:1, 1:3, 3:1
-        - background: one of auto, opaque, transparent
-        - quality: one of auto, low, medium, high, xhigh, max
-        Other values are ignored."
-      `);
-    expect((await currentEnvironment(chatId)).imageOptions).toBe(none);
+      "The image model is GPT Image 2.6 Sunburst on OpenAI, which the user picks at [Image model](instrument://settings/image-model).
+      The selected image model takes:
+      - aspectRatio: one of 1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9, 1:2, 2:1, 1:3, 3:1
+      - background: one of auto, opaque, transparent
+      - quality: one of auto, low, medium, high, xhigh, max
+      Other values are ignored."
+    `);
   });
 });
 
@@ -263,7 +273,6 @@ describe("detectEnvironmentChange", () => {
       history: (await ChatReads.history({ chatId, sessionId }))._unsafeUnwrap(),
       chatId,
       messageId: StoreId.newMessageId(),
-      runsOn: undefined,
       sessionId,
     });
     return { here, part: result };

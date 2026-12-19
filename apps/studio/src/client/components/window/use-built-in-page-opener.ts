@@ -1,10 +1,10 @@
 import { SCREENS } from "@/shared/instrument-screens";
 import { useEffectEvent, useLayoutEffect } from "react";
-import { isBlankNewTab, isSplit } from "./tab-model";
+import { isBlankNewTab, isSplit } from "@/shared/window/tab-model";
 import { setBuiltInPageGroupOpener } from "./built-in-pages";
 import { type useOpeners } from "./use-openers";
 import { type useTabGroupActions } from "./tab-groups";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import { type useWindowTabs } from "./window-tabs";
 import { lightTab } from "./use-app-window-commands";
 

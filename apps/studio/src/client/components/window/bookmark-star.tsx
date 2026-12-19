@@ -1,6 +1,6 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { useBookmarkActions } from "@/client/bookmarks/actions";
-import { sameAddress } from "@/client/bookmarks/address";
+import { sameAddress } from "@/shared/bookmark-address";
 import { useBookmarkFolders } from "@/client/bookmarks/folders";
 import {
   bookmarksLoadedAtom,

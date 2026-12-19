@@ -6,7 +6,8 @@
 // ships. Downloads the archive for the build's target, checks it and what it
 // unpacks to against the hashes in electron-builder/ffmpeg-release.ts, and
 // keeps the archive's tree:
-// `bin/` (with FFmpeg's DLLs on Windows), `lib/` on Linux, and `licenses/`.
+// `bin/` (with FFmpeg's DLLs on Windows), `lib/` on macOS and Linux, and
+// `licenses/`.
 // Run from dev setup and before every package build (see
 // apps/studio/package.json `ffmpeg:download`).
 

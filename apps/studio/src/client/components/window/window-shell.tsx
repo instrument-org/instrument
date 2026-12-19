@@ -44,14 +44,14 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { appTabsAtom, groupOfHref, placeOfHref, useAppTabs } from "./app-tabs";
-import { addressOfTab } from "@/client/bookmarks/address";
+import { addressOfTab } from "@/shared/bookmark-address";
 import { useMoveChatStarsToBookmarks } from "@/client/bookmarks/chat-stars";
 import { BookmarkAllTabs } from "./bookmark-all-tabs";
 import { tabTitle, useTabNames } from "./tab-title";
 import { BrowserTabs, type BrowserTabsHandle } from "./browser-tabs";
 import { type WindowContextValue as Screens } from "./context";
-import { tabNamed } from "./tab-model";
-import { closedTabsOf } from "./closed-entry";
+import { tabNamed } from "@/shared/window/tab-model";
+import { closedTabsOf } from "@/shared/window/closed-entry";
 import { MenuBarActions } from "./menu-bar-actions";
 import { pickAskOf } from "./open-ask";
 import { sidebarPeekAtom, useHeldChordHints } from "./held-chord-hints";
@@ -60,7 +60,11 @@ import { useSiteSignInsEnd } from "./site-sign-in";
 import { useSignInLanding } from "./use-sign-in-landing";
 import { WindowFileInfo } from "./file-info";
 import { WindowLook } from "./look-panel";
-import { type WindowShell as Shell, ShellContext } from "./shell-context";
+import {
+  ListedDraftsContext,
+  type WindowShell as Shell,
+  ShellContext,
+} from "./shell-context";
 import { tabSurfaceAtom } from "./tab-surface";
 import { pagePlacementAtom } from "./page-placement";
 import { useDrafts } from "./use-drafts";
@@ -91,7 +95,11 @@ import {
 } from "./tab-groups";
 import { useOpenRecentChats } from "./recent-chat-groups";
 import { sidebarOpenAtom, sidebarWidthAtom } from "@/client/atoms/tab-groups";
-import { chatOfHref, matchScreen, newChatHref } from "./window-href";
+import {
+  chatOfHref,
+  matchScreen,
+  newChatHref,
+} from "@/shared/window/window-href";
 import { useWindowTabs } from "./window-tabs";
 import { SidePanelFloat, SidePanelRail } from "./side-panel";
 import {
@@ -474,7 +482,6 @@ export function WindowShell({
     askToCloseSide,
     askToCloseTab,
     discardDraft,
-    drafts,
     groups,
     place,
     reopenClosed,
@@ -532,7 +539,6 @@ export function WindowShell({
     defaultModelChoice,
     defaultModelURI,
     chatTitles,
-    drafts: listedDrafts,
     layoutContext: contexts.layoutContext,
     sendContext: contexts.sendContext,
     sentWords: (chatId) => sent.get(chatId)?.words,
@@ -540,162 +546,164 @@ export function WindowShell({
   };
 
   return (
-    <PlanSignInsWindow value={screens}>
-      <FileOpenContext value={ways.openPath}>
-        <PageOpenContext value={ways.openPage}>
-          <WindowFrame
-            aside={
-              <>
-                <SidePanelRail
-                  group={groupUp}
-                  isOpen={sidePanel.isOpen}
-                  onCollapse={() => {
-                    sidePanel.setOpen(false);
-                  }}
-                />
-                <AnimatePresence custom={sidePanel.isOpen} initial={false}>
-                  {sidePanel.isFloating && (
-                    <SidePanelFloat
-                      group={groupUp}
-                      onClose={() => {
-                        sidePanel.setOpen(false);
-                      }}
-                      onDismiss={sidePanel.dismissFloat}
-                    />
-                  )}
-                </AnimatePresence>
-              </>
-            }
-            corner={<WindowCorner />}
-            hasBar={false}
-            rail={
-              <SidebarRail
-                isOpen={isSidebarOpen || isPeekHeld}
-                isPeeking={isPeekHeld && !isSidebarOpen}
-                label="Resize the sidebar"
-                onCollapse={() => {
-                  setSidebarOpen(false);
-                }}
-                // Over the content for a look, it needs the window's ground
-                // under it.
-                panelClassName="border-r-0 bg-transparent data-peek:bg-ground"
-                widthAtom={sidebarWidthAtom}
-              >
-                {/* The sidebar's History lists the window's closed tabs and
-                  restores them, which it reads from the shell. */}
-                <ShellContext value={shell}>
-                  <GroupSidebar
-                    chatTitles={chatTitles}
-                    groupUp={groupUp}
-                    onClose={sidebarWays.onClose}
-                    onCloseAll={sidebarWays.onCloseAll}
-                    onDuplicate={sidebarWays.onDuplicate}
-                    onNew={sidebarWays.onNew}
-                    onNewProject={sidebarWays.onNewProject}
-                    onPin={sidebarWays.onPin}
-                    onPlace={sidebarWays.onPlace}
-                    onReopenLast={shellWays.reopenTab}
-                    onShow={sidebarWays.onShow}
-                    open={groupList.open}
-                    projects={projects}
+    <ListedDraftsContext value={listedDrafts}>
+      <PlanSignInsWindow value={screens}>
+        <FileOpenContext value={ways.openPath}>
+          <PageOpenContext value={ways.openPage}>
+            <WindowFrame
+              aside={
+                <>
+                  <SidePanelRail
+                    group={groupUp}
+                    isOpen={sidePanel.isOpen}
+                    onCollapse={() => {
+                      sidePanel.setOpen(false);
+                    }}
                   />
-                </ShellContext>
-              </SidebarRail>
-            }
-            rowRef={setRowElement}
-          >
-            <ShellContext value={shell}>
-              <div className="relative min-h-0 min-w-0 flex-1">
-                {tabs.map((tab) => {
-                  const router = routers.get(tab.id);
-                  return router && !waitingTabs.has(tab.id) ? (
-                    <AppTabView
-                      isActive={tab.id === appTabs.model.selectedId}
-                      key={tab.id}
-                      router={router}
-                      tab={tab}
+                  <AnimatePresence custom={sidePanel.isOpen} initial={false}>
+                    {sidePanel.isFloating && (
+                      <SidePanelFloat
+                        group={groupUp}
+                        onClose={() => {
+                          sidePanel.setOpen(false);
+                        }}
+                        onDismiss={sidePanel.dismissFloat}
+                      />
+                    )}
+                  </AnimatePresence>
+                </>
+              }
+              corner={<WindowCorner />}
+              hasBar={false}
+              rail={
+                <SidebarRail
+                  isOpen={isSidebarOpen || isPeekHeld}
+                  isPeeking={isPeekHeld && !isSidebarOpen}
+                  label="Resize the sidebar"
+                  onCollapse={() => {
+                    setSidebarOpen(false);
+                  }}
+                  // Over the content for a look, it needs the window's ground
+                  // under it.
+                  panelClassName="border-r-0 bg-transparent data-peek:bg-ground"
+                  widthAtom={sidebarWidthAtom}
+                >
+                  {/* The sidebar's History lists the window's closed tabs and
+                  restores them, which it reads from the shell. */}
+                  <ShellContext value={shell}>
+                    <GroupSidebar
+                      chatTitles={chatTitles}
+                      groupUp={groupUp}
+                      onClose={sidebarWays.onClose}
+                      onCloseAll={sidebarWays.onCloseAll}
+                      onDuplicate={sidebarWays.onDuplicate}
+                      onNew={sidebarWays.onNew}
+                      onNewProject={sidebarWays.onNewProject}
+                      onPin={sidebarWays.onPin}
+                      onPlace={sidebarWays.onPlace}
+                      onReopenLast={shellWays.reopenTab}
+                      onShow={sidebarWays.onShow}
+                      open={groupList.open}
+                      projects={projects}
                     />
-                  ) : null;
-                })}
-              </div>
-              {/* A pick goes where the person is, in place of the tab up, or
+                  </ShellContext>
+                </SidebarRail>
+              }
+              rowRef={setRowElement}
+            >
+              <ShellContext value={shell}>
+                <div className="relative min-h-0 min-w-0 flex-1">
+                  {tabs.map((tab) => {
+                    const router = routers.get(tab.id);
+                    return router && !waitingTabs.has(tab.id) ? (
+                      <AppTabView
+                        isActive={tab.id === appTabs.model.selectedId}
+                        key={tab.id}
+                        router={router}
+                        tab={tab}
+                      />
+                    ) : null;
+                  })}
+                </div>
+                {/* A pick goes where the person is, in place of the tab up, or
                 beside it when that is a chat (`pickAskOf`), and a screen
                 asked for as a tab group of its own opens as one. */}
-              <CommandMenu
-                closeGroups={askToCloseGroups}
-                openPage={(url, picked) => {
-                  openPage(url, pickAskOf(picked));
-                }}
-                openScreen={(href, picked) => {
-                  openScreen(
-                    href,
-                    picked === "newGroup"
-                      ? { gesture: "newGroup" }
-                      : pickAskOf(picked),
-                  );
-                }}
-                showTab={(tab) => {
-                  ways.showTab?.(tab.id);
-                }}
+                <CommandMenu
+                  closeGroups={askToCloseGroups}
+                  openPage={(url, picked) => {
+                    openPage(url, pickAskOf(picked));
+                  }}
+                  openScreen={(href, picked) => {
+                    openScreen(
+                      href,
+                      picked === "newGroup"
+                        ? { gesture: "newGroup" }
+                        : pickAskOf(picked),
+                    );
+                  }}
+                  showTab={(tab) => {
+                    ways.showTab?.(tab.id);
+                  }}
+                />
+                <MenuBarActions
+                  closeGroups={askToCloseGroups}
+                  openPage={(url) => {
+                    openPage(url, pickAskOf("here"));
+                  }}
+                />
+              </ShellContext>
+              <DragLayer
+                chatTitles={chatTitles}
+                entries={[...groupList.open, ...groupList.elsewhere]}
+                projects={projects}
               />
-              <MenuBarActions
-                closeGroups={askToCloseGroups}
-                openPage={(url) => {
-                  openPage(url, pickAskOf("here"));
-                }}
-              />
-            </ShellContext>
-            <DragLayer
-              chatTitles={chatTitles}
-              entries={[...groupList.open, ...groupList.elsewhere]}
-              projects={projects}
-            />
-            {/* A page's ⋮ menu over a side of one tab lists the window's
+              {/* A page's ⋮ menu over a side of one tab lists the window's
               groups to move the tab to, which it reads from the shell
               (`useFoldedRowItems`). */}
-            <ShellContext value={shell}>
-              <WindowPage ref={setBrowser} />
-            </ShellContext>
-            <KeptComposerReads />
-            <SeedProjectWells projects={projectsQuery.data} />
-            <KeepUnpinnedWells
-              open={groupList.open}
-              projects={projectsQuery.data}
-            />
-            <UpgradeIntro groupUp={groupUp} />
-            <SidebarHiddenHint />
-            <UpdateCheckToast />
-            <BookmarkAllTabs
-              pages={() =>
-                tabsLeftToRight().flatMap((tab) => {
-                  const url = addressOfTab(tab);
-                  return url === undefined
-                    ? []
-                    : [{ title: tabTitle(tab, names), url }];
-                })
-              }
-            />
-            {/* Asked for from a chat's head or a draft's, so the project it
+              <ShellContext value={shell}>
+                <WindowPage ref={setBrowser} />
+              </ShellContext>
+              <KeptComposerReads />
+              <SeedProjectWells projects={projectsQuery.data} />
+              <KeepUnpinnedWells
+                open={groupList.open}
+                projects={projectsQuery.data}
+              />
+              <UpgradeIntro groupUp={groupUp} />
+              <SidebarHiddenHint />
+              <UpdateCheckToast />
+              <BookmarkAllTabs
+                pages={() =>
+                  tabsLeftToRight().flatMap((tab) => {
+                    const url = addressOfTab(tab);
+                    return url === undefined
+                      ? []
+                      : [{ title: tabTitle(tab, names), url }];
+                  })
+                }
+              />
+              {/* Asked for from a chat's head or a draft's, so the project it
               makes is filed on that chat or draft as it lands, or from the
               sidebar, which pins it there. */}
-            <NewProjectDialog
-              chatTitles={chatTitles}
-              chatUp={chatUp}
-              newProject={newProject}
-              projects={projects}
-              refetchProjects={projectsQuery.refetch}
-              setChatProject={setChatProject}
-              setNewProject={setNewProject}
-            />
-          </WindowFrame>
-          {/* Quick Look for what a message or the reply box asks to see large. */}
-          <WindowLook />
-          {/* Info for a file or folder a menu outside Files asks about. */}
-          <WindowFileInfo />
-          {stopping.dialog}
-        </PageOpenContext>
-      </FileOpenContext>
-    </PlanSignInsWindow>
+              <NewProjectDialog
+                chatTitles={chatTitles}
+                chatUp={chatUp}
+                newProject={newProject}
+                projects={projects}
+                refetchProjects={projectsQuery.refetch}
+                setChatProject={setChatProject}
+                setNewProject={setNewProject}
+              />
+            </WindowFrame>
+            {/* Quick Look for what a message or the reply box asks to see large. */}
+            <WindowLook />
+            {/* Info for a file or folder a menu outside Files asks about. */}
+            <WindowFileInfo />
+            {stopping.dialog}
+          </PageOpenContext>
+        </FileOpenContext>
+      </PlanSignInsWindow>
+    </ListedDraftsContext>
   );
 }
 

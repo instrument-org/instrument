@@ -42,8 +42,14 @@ import {
   keepsHistory,
 } from "@/electron-main/stores/workspace/preferences";
 import { tablessPages } from "@/electron-main/stores/workspace/tabless-pages";
-import { refreshExpiredTokens } from "@/electron-main/lib/chatgpt-account";
-import { refreshExpiredGrokTokens } from "@/electron-main/lib/grok-account";
+import {
+  refreshExpiredTokens,
+  replaceRefusedToken,
+} from "@/electron-main/lib/chatgpt-account";
+import {
+  refreshExpiredGrokTokens,
+  replaceRefusedGrokToken,
+} from "@/electron-main/lib/grok-account";
 import {
   getAIProviderConfigs,
   unavailableProviderConfigIds,
@@ -69,6 +75,8 @@ import {
   startQuit,
 } from "@/electron-main/lib/quit";
 import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
+import { diskImageModelCache } from "@/electron-main/stores/machine/image-model-cache";
+import { imageModelURIForUse } from "@/electron-main/lib/image-model";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
 import {
@@ -267,6 +275,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         "runProgramsWithoutSandbox",
       ),
       getAIProviderConfigs,
+      imageModelCache: diskImageModelCache,
+      imageModelURI: imageModelURIForUse,
       getUser: getSignedInUser,
       lookUpSentLinkTitles,
       draftSent: ({ carried, draftId, messageId }) => {
@@ -338,6 +348,13 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           refreshExpiredTokens(providerConfigId),
           refreshExpiredGrokTokens(providerConfigId),
         ]);
+      },
+      replaceRefusedCredential: async (providerConfigId, refusedKey) => {
+        const replaced = await Promise.all([
+          replaceRefusedToken(providerConfigId, refusedKey),
+          replaceRefusedGrokToken(providerConfigId, refusedKey),
+        ]);
+        return replaced.some(Boolean);
       },
       registryDir: getRegistryDir(),
       rootDir,

@@ -10,7 +10,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { type Project } from "./chats";
 import { seedProjectWellsAtom } from "./project-wells";
-import { tabsIn } from "./tab-model";
+import { tabsIn } from "@/shared/window/tab-model";
 import { runWindowCommand } from "./use-window-commands";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 

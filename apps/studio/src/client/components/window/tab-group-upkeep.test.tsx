@@ -18,13 +18,13 @@ import {
   useTabGroupActions,
   useTabGroupUpkeep,
 } from "./tab-groups";
-import { groupHref, matchScreen } from "./window-href";
+import { groupHref, matchScreen } from "@/shared/window/window-href";
 import {
   groupLayoutOf,
   projectPageOf,
   selectedTabIn,
   tabsIn,
-} from "./tab-model";
+} from "@/shared/window/tab-model";
 import { seedWindowTabsAtom, windowTabsAtom } from "./window-tabs";
 
 vi.mock("@/client/lib/kept-state", async (importOriginal) => ({

@@ -274,7 +274,7 @@ export namespace SessionMessageDataPart {
     // What changed in skills and apps since the session last heard, for the
     // agent: the person was told by the chat that made each change.
     setupNews: { author: "any", cadence: "diff", shown: "dev" },
-    // The note over the reply box that asked for it is gone once it lands.
+    // The card that asked for it says who signed in.
     signedIn: { author: "app", cadence: "event", shown: "hidden" },
     skillMentions: { author: "person", cadence: "event", shown: "dev" },
     projectMentions: { author: "person", cadence: "event", shown: "dev" },
@@ -995,7 +995,7 @@ export namespace SessionMessageDataPart {
       partId: StoreId.PartSchema,
     }),
     cc: z.string().optional(),
-    kind: z.enum(["email", "text", "chat", "post", "comment"]),
+    kind: z.enum(["email", "text", "chat", "post", "comment", "other"]),
     subject: z.string().optional(),
     to: z.string().optional(),
     via: z.string().optional(),
@@ -1098,10 +1098,19 @@ export namespace SessionMessageDataPart {
 
   export type OutputLimitDataPart = z.output<typeof OutputLimitDataPartSchema>;
 
+  /** How many images one image model made. */
+  export const ImageModelCountSchema = z.object({
+    count: z.number(),
+    /** The model's id, as the image tool's output names it. */
+    model: z.string(),
+  });
+
+  export type ImageModelCount = z.output<typeof ImageModelCountSchema>;
+
   /**
    * What a shell call did, measured rather than asked of the agent: the apps
    * it called, the sites its tabs reached, what its `counts` label comes to,
-   * and the files it touched. Recorded for the person's view and never sent to
+   * the files it touched and the images it made. Recorded for the person's view and never sent to
    * the model. While the call runs it stays unsettled, held by the turn in
    * memory so its counts rise on screen, and it is written once, when the call
    * ends. `step` is the call's part.
@@ -1139,6 +1148,12 @@ export namespace SessionMessageDataPart {
     /** How many more files it touched than `files` lists. */
     moreFiles: z.number().optional(),
     hosts: z.array(z.string()),
+    /**
+     * The images its script made (`instrument.images.generate`), by the model
+     * that made them: the one served where an alias named another. Absent
+     * where it made none, and on facts an earlier build wrote.
+     */
+    imageModels: z.array(ImageModelCountSchema).optional(),
     settled: z.boolean(),
     step: StoreId.PartSchema,
   });

@@ -1,11 +1,12 @@
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
+import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { useChatNote } from "@/client/components/billing/chat-note";
 import {
   noteHttpsByDefault,
   noteTypedPage,
 } from "@/client/hooks/use-browser-history";
 import { AnimatedOutlineBrandIconGlyph } from "@/client/components/brand-icon";
-import { APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
+import { APPS_HREF, BROWSER_HREF } from "@/shared/window/window-tab";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import {
   itemsOf,
@@ -31,7 +32,8 @@ import {
 import { cancelWords } from "@/client/drafts/settle-words";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { rpcClient } from "@/client/rpc/client";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import {
   applyDraftOpsAtom,
   draftsAtom,
@@ -46,11 +48,11 @@ import {
   missedPathNotice,
   typedPathHere,
 } from "@/client/lib/locate-typed-path";
-import { type TypedPath } from "@/client/lib/typed-path";
+import { type TypedPath } from "@/shared/typed-path";
 import { projectCommand } from "@/client/lib/app-commands";
-import { webSearchUrl } from "@/client/lib/resolve-url-or-search";
+import { webSearchUrl } from "@/shared/resolve-url-or-search";
 import { toast } from "@/client/lib/toast";
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { hrefOfTarget } from "@/client/bookmarks/open-address";
 import { APP_NAME } from "@instrument-org/shared";
 import { useRouter } from "@tanstack/react-router";
@@ -69,15 +71,16 @@ import {
 
 import { AskPills } from "./ask-pills";
 import { type Project } from "./chats";
+import { deletedHere } from "./use-delete-project";
 import { NewChatProjectButton } from "./new-chat-project-button";
 import { projectColor } from "./project-colors";
 import { ProjectPageHead, ProjectPageParts } from "./project-page";
 import { liveProject } from "./project-wells";
-import { newChatHref } from "./window-href";
+import { newChatHref } from "@/shared/window/window-href";
 import { projectTint } from "./project-tint";
 import { includedItemsOf } from "./draft-context";
 import { DraftLinkChips } from "./draft-link-chips";
-import { draftLinksOf, withChatAttached } from "./draft-links";
+import { draftLinksOf, withChatAttached } from "@/shared/window/draft-links";
 import { useShell } from "./shell-context";
 import { useGroupTab } from "./group-tab";
 import { useFieldPages } from "./known-pages";
@@ -171,8 +174,8 @@ export function NewChatView({
   const inputRef = useRef<PromptInputRef>(null);
   const draft = draftInNewChatBox(drafts, boxes, tabId);
   // What stops a chat on the account its model runs on, said before the
-  // first message rather than after it. Only a stop: the quieter notes
-  // belong to a chat under way.
+  // first message rather than after it, and the trial's last day. The other
+  // quiet notes belong to a chat under way.
   const chatNote = useChatNote({
     isAgentRunning: false,
     messages: [],
@@ -292,6 +295,39 @@ export function NewChatView({
     },
     [bindBox, store, tabId],
   );
+  /** The draft this screen last sent, whose being on its way is its own send's. */
+  const sentHere = useRef<string | undefined>(undefined);
+  // The draft the box writes into, gone from under it: thrown away
+  // elsewhere (another device, a file manager), or sent from another
+  // device. The box follows the folder, which is the record: it empties and
+  // writes into nothing, and the tab's address names no draft, so the words
+  // never come back as a second draft or a second chat.
+  const followElsewhere = useEffectEvent(() => {
+    if (!draftsLoaded || boundId === null) {
+      return;
+    }
+    const bound = drafts.find((entry) => entry.id === boundId);
+    const isSentElsewhere =
+      bound !== undefined && isOnItsWay(bound) && sentHere.current !== bound.id;
+    if (bound !== undefined && !isSentElsewhere) {
+      return;
+    }
+    cancelWords(newChatWordsKey(tabId));
+    inputRef.current?.swapIn({ items: [], prompt: "" });
+    bindBox({ draftId: null, tabId });
+    unnamed.current = null;
+    if (draftId === boundId) {
+      getGroupTabRouter(tabId)?.history.replace(
+        newChatHref(undefined, { project: projectPage }),
+      );
+    }
+    if (isSentElsewhere) {
+      toast("Draft sent from another device");
+    }
+  });
+  useEffect(() => {
+    followElsewhere();
+  }, [drafts, boundId, draftsLoaded]);
   // As the screen goes (its group switched away from, its tab closed), words
   // typed a moment before are written now, ahead of the composer's own
   // write as it goes: a draft they make is named in the tab's address as it
@@ -363,6 +399,30 @@ export function NewChatView({
   const projectsRead = useQuery(
     rpcClient.workspace.projects.list.queryOptions(),
   ).isSuccess;
+  const queryClient = useQueryClient();
+  const restoreProject = useMutation(
+    rpcClient.workspace.projects.restore.mutationOptions({
+      onError: (error: Error) => {
+        toast.error("Couldn’t put the project back", { cause: error });
+      },
+      onSuccess: () => void refreshProjects(queryClient),
+    }),
+  );
+  /**
+   * A project deleted elsewhere (another window, another computer) while its
+   * page is up, said as a delete here says it, with an Undo that puts the
+   * project back: what went to the Trash with it is in that computer's.
+   */
+  const sayDeletedElsewhere = (project: Project) => {
+    toast(`“${project.name}” was deleted`, {
+      action: {
+        label: UNDO_LABEL,
+        onClick: () => {
+          restoreProject.mutate({ projectId: project.id });
+        },
+      },
+    });
+  };
   const followProjects = useEffectEvent(() => {
     // A project not listed yet (one just made, the list not read again) is
     // left as it is.
@@ -377,6 +437,11 @@ export function NewChatView({
       pageOf?.id !== projectPage
     ) {
       const next = pageOf?.id;
+      const deleted = shell.projects.find((entry) => entry.id === projectPage);
+      // A delete made in this window says so itself, read here once.
+      if (next === undefined && deleted && !deletedHere.delete(deleted.id)) {
+        sayDeletedElsewhere(deleted);
+      }
       if (draft) {
         updateDraft({
           id: draft.id,
@@ -1060,7 +1125,11 @@ export function NewChatView({
           besidePlus={projectButton}
           modelChoice={shell.defaultModelChoice}
           modelURI={shell.defaultModelURI}
-          note={chatNote?.rank === "stop" ? chatNote : undefined}
+          note={
+            chatNote?.rank === "stop" || chatNote?.showsInNewChat
+              ? chatNote
+              : undefined
+          }
           // Send does what the lit row does, and with no list what Return
           // does from the box.
           goSearches={litRow?.kind === "search"}
@@ -1135,6 +1204,7 @@ export function NewChatView({
             const send = staging.asStaged(sending);
             cancelWords(newChatWordsKey(tabId));
             const id = draft?.id ?? makeDraft({ tabId, words: send.prompt });
+            sentHere.current = id;
             // The screen stays as it was sent, the words and the project
             // with it, until the tab moves to the chat, which has them in
             // its place from its first frame.

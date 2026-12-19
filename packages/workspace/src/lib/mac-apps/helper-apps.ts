@@ -24,6 +24,7 @@ const Account = z.string().min(1).optional().meta({
 
 const CalendarSchema = z.object({
   account: z.string(),
+  id: z.string(),
   name: z.string(),
   writable: z.boolean(),
 });
@@ -169,7 +170,9 @@ async function changeGroup(
 }
 
 const GroupMembers = {
-  group: z.string().min(1).meta({ description: "The group's name." }),
+  group: z.string().min(1).meta({
+    description: "The group's name, or its id when two share the name.",
+  }),
   ids: z.array(z.string().min(1)).min(1),
 };
 
@@ -183,7 +186,7 @@ export const CALENDAR_APP: MacAppDefinition = {
   tools: [
     defineTool({
       description:
-        "Every calendar, with its account and whether it takes new events.",
+        "Every calendar, with its account, whether it takes new events, and its id, which any calendar input takes in place of the name to tell apart two with one name.",
       input: {},
       name: "list_calendars",
       output: { calendars: z.array(CalendarSchema) },
@@ -233,7 +236,7 @@ export const CALENDAR_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Add an event. It lasts an hour unless end says otherwise, and goes in the default calendar unless calendar names another. It can't invite people. A date is ${DATE_WORDS}.`,
+      description: `Add an event. It lasts an hour unless end says otherwise, and goes in the default calendar unless calendar names another. A start with no time makes an all-day event, whose end is its last day, included. It can't invite people. A date is ${DATE_WORDS}.`,
       input: {
         account: Account,
         calendar: z.string().min(1).optional(),
@@ -257,7 +260,7 @@ export const CALENDAR_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Change an event: each field given is set, and the rest stay as they are. Moving start keeps its length unless end is given too. It can't invite people. A date is ${DATE_WORDS}.`,
+      description: `Change an event: each field given is set, and the rest stay as they are. Moving start keeps its length unless end is given too. An all-day event's end is its last day, included. It can't invite people. A date is ${DATE_WORDS}.`,
       input: {
         account: Account,
         all_day: z.boolean().optional(),
@@ -316,7 +319,7 @@ export const REMINDERS_APP: MacAppDefinition = {
   tools: [
     defineTool({
       description:
-        "Every reminder list, with its account and whether it takes new reminders.",
+        "Every reminder list, with its account, whether it takes new reminders, and its id, which any list input takes in place of the name to tell apart two with one name.",
       input: {},
       name: "list_lists",
       output: { lists: z.array(CalendarSchema) },
@@ -328,7 +331,7 @@ export const REMINDERS_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Reminders not yet done, or every one with all. A date is ${DATE_WORDS}.`,
+      description: `Reminders not yet done, or every one with all, soonest due first and undated last. A date is ${DATE_WORDS}.`,
       input: {
         account: Account,
         all: z
@@ -528,7 +531,7 @@ export const CONTACTS_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "Add people to a group by their ids, making the group in the default account when there is none by that name. A group's link shows the person its cards together, to look over or delete at once.",
+        "Add people to a group by their ids, making the group in their account when there is none by that name; a group has only cards from its own account. A group's link shows the person its cards together, to look over or delete at once.",
       input: GroupMembers,
       name: "add_to_group",
       output: { group: GroupSchema },

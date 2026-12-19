@@ -1,3 +1,5 @@
+import { imageOfferKey } from "@instrument-org/workspace/client";
+
 /**
  * Every kind of dismissal, by the key its feature writes. A new thing that
  * shows until the person deals with it adds its kind here.
@@ -5,14 +7,20 @@
 export const dismissalKey = {
   /** An account stop announced, by `AccountStop.key`: announced once. */
   accountStop: (stop: string) => `account-stop/${stop}`,
-  /** A note about something Instrument offers, by `noteDismissalKey`: hidden for a week. */
-  billingNote: (note: string) => `billing-note/${note}`,
+  /** The start page's row offering to import bookmarks from another browser, closed: never offered again. */
+  browserImport: "browser-import",
+  /** Not now on the card for an image the agent could not make, by its call: settles that card alone. */
+  imageOffer: imageOfferKey,
+  /** The note that a Claude plan runs on extra usage, with the run (`extraUsageRun`) as `about`: hidden until the next run. */
+  extraUsage: "extra-usage",
   /** A newer-model offer set aside, by `offerKeyOf`. */
   modelOffer: (offer: string) => `model-offer/${offer}`,
   /** A project offer turned down in a chat, with the project as `about`, so another project's is still made. */
   projectOffer: (chat: string) => `project-offer/${chat}`,
   /** The starter note closed in a project's well, so a computer that lists Getting started later never shows it. */
   starterNote: (project: string) => `starter-note/${project}`,
+  /** The note for the trial's last day, with the trial's end as `about`, so it holds for that trial alone. */
+  trialEnding: "trial-ending",
   /** The 80% usage warning, with its period as `about`: hidden until the next period reaches 80% again. */
   usageWarning: "usage-warning",
 } as const;

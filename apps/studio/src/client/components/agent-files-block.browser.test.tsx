@@ -66,9 +66,8 @@ vi.mock("@/client/lib/computer-file-url", () => ({
  * number.
  *
  * Two things are measured. The grid's height as the fence arrives, because the
- * last line is held back until the message stops streaming -- the same frame
- * the session goes idle in -- so any height that lands there is height the
- * reader has to go and find. And the tiles' widths at three column widths,
+ * last line is held back until its closing fence arrives, so any height that
+ * lands there is height the reader has to go and find. And the tiles' widths at column widths,
  * because both of the rules that set them are container queries and the same
  * grid is drawn in a message column, a pane, and a card.
  *
@@ -77,22 +76,20 @@ vi.mock("@/client/lib/computer-file-url", () => ({
  * driving the app.
  */
 
-// Either side of the breakpoint the media rule turns on, @xl at 36rem. The
-// message column sits at the widest of the three.
+// Either side of the breakpoint the media rule turns on, @xl at 36rem.
 const NARROW = 380;
-const MEDIUM = 500;
 const WIDE = 640;
 
 function drawFence(
   content: string,
   {
     chatColumn = false,
-    isStreaming = false,
+    isArriving = false,
     layout = "grid",
     width = WIDE,
   }: {
     chatColumn?: boolean;
-    isStreaming?: boolean;
+    isArriving?: boolean;
     layout?: "grid" | "list";
     width?: number;
   } = {},
@@ -102,12 +99,15 @@ function drawFence(
       <div style={{ width }}>
         <MarkdownChatContext
           value={{
-            isStreaming,
             chatId: ChatIdSchema.parse("quarterly-numbers"),
           }}
         >
           <FilesLayoutContext.Provider value={layout}>
-            <AgentFilesBlock chatColumn={chatColumn} content={content} />
+            <AgentFilesBlock
+              chatColumn={chatColumn}
+              content={content}
+              isArriving={isArriving}
+            />
           </FilesLayoutContext.Provider>
         </MarkdownChatContext>
       </div>
@@ -131,23 +131,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function fenceHeight(content: string, isStreaming: boolean) {
-  const { container } = await drawFence(content, { isStreaming });
+async function fenceHeight(content: string, isArriving: boolean) {
+  const { container } = await drawFence(content, { isArriving });
 
   return Math.round(container.getBoundingClientRect().height);
-}
-
-// Every media tile in the grid, drawn or reserved, by the box the width rule
-// is written on -- not by the card inside it, whose own shape is one of the
-// things that rule decides.
-async function tileWidths(content: string, width: number) {
-  const { container } = await drawFence(content, { width });
-
-  return [
-    ...container.querySelectorAll<HTMLElement>(
-      "[data-slot='files-grid-media']",
-    ),
-  ].map((tile) => Math.round(tile.getBoundingClientRect().width));
 }
 
 test("names every file it draws, in the tree and not just on screen", async () => {
@@ -173,6 +160,7 @@ test("names every file it draws, in the tree and not just on screen", async () =
     "- button "Open revenue.png"
     - text: revenue.png
     - button "Open clip.mp4"
+    - text: clip.mp4
     - button "Open notes.md"
     - text: notes.md Markdown
     - button "Actions for notes.md""
@@ -263,7 +251,7 @@ test("lands a lone tile's edge on the column its file cards are laid out on", as
   // its own: the picture ends where a card below it ends, instead of at a
   // measurement nothing else in the grid shares.
   const { container } = await drawFence(
-    "output/clip.mp4\noutput/report.md\noutput/data.csv\noutput/notes.txt",
+    "output/plan.excalidraw\noutput/report.md\noutput/data.csv\noutput/notes.txt",
     { width: WIDE },
   );
 
@@ -299,53 +287,50 @@ test.each(["output/chart.png", "output/clip.mp4"])(
   },
 );
 
-test("gives one video the column and a set of them a grid", async () => {
-  const alone = "output/clip.mp4";
-  const several = "output/one.mp4\noutput/two.mp4\noutput/three.mp4";
+test.each([
+  // The row card alone in its set, the section the line being typed starts,
+  // and a row card that starts a new row of the grid.
+  "output/notes.md",
+  "output/chart.png\noutput/notes.md",
+  "output/a.md\noutput/b.pdf\noutput/c.csv\noutput/notes.md",
+])(
+  "keeps a fence the same height as its last row card lands: %s",
+  async (fence) => {
+    const streaming = await fenceHeight(fence, true);
+    const settled = await fenceHeight(fence, false);
 
-  expect({
-    alone: {
-      medium: await tileWidths(alone, MEDIUM),
-      narrow: await tileWidths(alone, NARROW),
-      wide: await tileWidths(alone, WIDE),
-    },
-    several: {
-      medium: await tileWidths(several, MEDIUM),
-      narrow: await tileWidths(several, NARROW),
-      wide: await tileWidths(several, WIDE),
-    },
-  }).toMatchInlineSnapshot(`
-    {
-      "alone": {
-        "medium": [
-          500,
-        ],
-        "narrow": [
-          380,
-        ],
-        "wide": [
-          424,
-        ],
-      },
-      "several": {
-        "medium": [
-          246,
-          246,
-          246,
-        ],
-        "narrow": [
-          186,
-          186,
-          186,
-        ],
-        "wide": [
-          208,
-          208,
-          208,
-        ],
-      },
-    }
-  `);
+    expect(streaming).toBe(settled);
+  },
+);
+
+test("stands videos in the pictures' rows, in the order the fence named them", async () => {
+  const { container } = await drawFence(
+    "output/harbor.png\noutput/clip.mp4\noutput/notes.md\noutput/desk.png",
+  );
+
+  const rows = container.querySelectorAll("[data-slot='picture-rows']");
+  expect(rows).toHaveLength(1);
+  expect(
+    [
+      ...(rows[0]?.querySelectorAll<HTMLElement>(
+        "[data-slot='picture-card'], [data-slot='video-card']",
+      ) ?? []),
+    ].map((card) => card.textContent),
+  ).toEqual(["harbor.png", "clip.mp4", "desk.png"]);
+  expect(
+    container.querySelectorAll("[data-slot='files-grid-media']"),
+  ).toHaveLength(0);
+});
+
+test("holds a lone video at 16:9 until its own shape is known", async () => {
+  const { container } = await drawFence("output/clip.mp4", { width: WIDE });
+
+  const frame = container.querySelector<HTMLElement>(
+    "[data-slot='video-card'] > span",
+  );
+  const box = frame?.getBoundingClientRect();
+  expect(Math.round(box?.width ?? 0)).toBe(WIDE);
+  expect(Math.round(box?.height ?? 0)).toBe(Math.round((WIDE * 9) / 16));
 });
 
 test("draws a drawing a reply names as a picture of it, in a media tile", async () => {

@@ -480,3 +480,11 @@ describe("a drag that opened folders under itself", () => {
     expect(springEnded(moved, false).writes).toEqual([]);
   });
 });
+
+it("takes a tab showing a video to the moment a later open names", () => {
+  const video: SettledStep = { ...FILE, file: "/Users/sam/Movies/walk.mp4" };
+  const shown = routedStep(shownStepOf(video), { ...video, time: 19.8 });
+
+  expect(shown.step.time).toBe(19.8);
+  expect(shown.arrivals).toBe(1);
+});

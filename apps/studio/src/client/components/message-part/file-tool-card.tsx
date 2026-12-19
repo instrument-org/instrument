@@ -1,4 +1,4 @@
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
+import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 
 import { useShowChatFile } from "../../hooks/use-show-chat-file";
 import { getLanguageFromFilePath } from "../../lib/file-extension-to-language";
@@ -73,7 +73,7 @@ export function FileToolCard({
           <ToolCardActions>
             <IconButton
               className="size-5 shrink-0 p-0.5 text-foreground/50 hover:text-foreground/80"
-              icon={ArrowSquareOutIcon}
+              icon={ArrowSquareInIcon}
               onClick={handleExpand}
               tooltip="Open"
               variant="ghost"

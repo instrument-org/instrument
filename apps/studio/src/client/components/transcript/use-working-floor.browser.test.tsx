@@ -1,19 +1,32 @@
 import { renderInBrowser } from "@/tests/render-browser";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { expect, it } from "vitest";
 
 import { useWorkingFloor } from "./use-working-floor";
 
 /** A working turn in a column that is watched, as the transcript's content is. */
 function WatchedTurn({
+  handedOn,
   height,
   isCardAway = false,
+  isWorking = true,
+  onCommit,
 }: {
+  handedOn?: number;
   height: string;
   isCardAway?: boolean;
+  isWorking?: boolean;
+  /** Called with the turn's height as the commit lands, before a frame paints. */
+  onCommit?: (height: number) => void;
 }) {
   const columnRef = useRef<HTMLDivElement>(null);
-  const floorRef = useWorkingFloor(true, isCardAway);
+  const floorRef = useWorkingFloor(isWorking, isCardAway, handedOn);
+  useLayoutEffect(() => {
+    const turn = floorRef.current;
+    if (turn && onCommit) {
+      onCommit(turn.getBoundingClientRect().height);
+    }
+  });
   useEffect(() => {
     const column = columnRef.current;
     if (!column) {
@@ -100,4 +113,35 @@ it("gives up the room it held as the card goes out of sight, then holds again", 
   await rerender(<WatchedTurn height="40px" isCardAway />);
   await frames(3);
   expect(turnHeight()).toBe(80);
+});
+
+it("gives the room at its end to what follows it as it stops working", async () => {
+  // The browser setup cuts CSS transitions to nothing, and the curve the floor
+  // closes on is what this is about.
+  const cut = [...document.styleSheets].find((sheet) =>
+    sheet.ownerNode?.textContent?.includes("transition-duration: 0s"),
+  );
+  if (cut) {
+    cut.disabled = true;
+  }
+  try {
+    const { rerender } = await renderInBrowser(<WatchedTurn height="240px" />);
+    await frames(3);
+    // Thinking goes as the turn ends, and the line under the turn takes its
+    // room in the same frame, so the turn draws that frame without it.
+    const committed: number[] = [];
+    await rerender(
+      <WatchedTurn
+        handedOn={36}
+        height="204px"
+        isWorking={false}
+        onCommit={(height) => committed.push(height)}
+      />,
+    );
+    expect(committed).toEqual([204]);
+  } finally {
+    if (cut) {
+      cut.disabled = false;
+    }
+  }
 });

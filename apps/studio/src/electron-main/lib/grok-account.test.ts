@@ -58,6 +58,7 @@ vi.mock("electron-store", () => ({
 
 const DEVICE_URL = "https://auth.x.ai/oauth2/device/code";
 const TOKEN_URL = "https://auth.x.ai/oauth2/token";
+const REVOKE_URL = "https://auth.x.ai/oauth2/revoke";
 const USER_URL = "https://cli-chat-proxy.grok.com/v1/user?include=subscription";
 const SETTINGS_URL = "https://cli-chat-proxy.grok.com/v1/settings";
 const API_BASE_URL = "https://api.test";
@@ -131,6 +132,9 @@ beforeEach(async () => {
         const answer =
           tokenAnswers.length > 1 ? tokenAnswers.shift() : tokenAnswers[0];
         return Promise.resolve(answer?.clone() ?? json({}, 500));
+      }
+      if (url === REVOKE_URL) {
+        return Promise.resolve(new Response(null, { status: 200 }));
       }
       if (url === SETTINGS_URL) {
         return Promise.resolve(
@@ -297,6 +301,20 @@ describe("Grok sign-in", () => {
     ).toEqual(["second@example.com"]);
   });
 
+  it("revokes the refresh token on sign-out", async () => {
+    tokenAnswers = [tokensFor("user-1")];
+    const { account } = await signIn();
+    await grok.signOutOfGrok({ accountId: account?.id ?? "" });
+
+    const revoke = requests.find((request) => request.url === REVOKE_URL);
+    expect(Object.fromEntries(revoke?.body ?? [])).toEqual({
+      client_id: "b1a00492-073a-47ea-816f-4c329264a828",
+      token: "refresh-user-1",
+      token_type_hint: "refresh_token",
+    });
+    expect(grok.grokAccountsStatus().accounts).toEqual([]);
+  });
+
   it("answers declined when the person says no on xAI's page", async () => {
     tokenAnswers = [json({ error: "access_denied" }, 400)];
     expect(await signIn()).toEqual({ outcome: "declined" });
@@ -388,6 +406,34 @@ describe("Grok account refresh", () => {
     seed();
     await grok.refreshExpiredGrokTokens("some-other-config");
     expect(requests).toEqual([]);
+  });
+
+  it("replaces a token xAI refused before it expired", async () => {
+    seed({ expiresAt: Date.now() + 60 * 60 * 1000 });
+    tokenAnswers = [
+      json({
+        access_token: "new",
+        expires_in: 3600,
+        refresh_token: "refresh-2",
+      }),
+    ];
+    expect(await grok.replaceRefusedGrokToken("account-1", "old")).toBe(true);
+    expect(account()).toMatchObject({
+      accessToken: "new",
+      refreshToken: "refresh-2",
+    });
+  });
+
+  it("refreshes nothing when another request already replaced the refused token", async () => {
+    seed({ expiresAt: Date.now() + 60 * 60 * 1000 });
+    expect(await grok.replaceRefusedGrokToken("account-1", "older")).toBe(true);
+    expect(requests).toEqual([]);
+  });
+
+  it("answers false when xAI refuses the refresh token too", async () => {
+    seed({ expiresAt: Date.now() + 60 * 60 * 1000 });
+    tokenAnswers = [json({ error: "invalid_grant" }, 400)];
+    expect(await grok.replaceRefusedGrokToken("account-1", "old")).toBe(false);
   });
 });
 

@@ -1,7 +1,7 @@
-import { isWebPage } from "@/client/lib/open-target";
+import { isWebPage } from "@/shared/open-target";
 import { findPaths } from "@/client/lib/path-text";
 import { tidyLink } from "@/client/lib/tidy-link";
-import { typedFileName } from "@/client/lib/typed-path";
+import { typedFileName } from "@/shared/typed-path";
 import { splitLinks } from "@/shared/link-text";
 
 import { TOKEN_MIN_LENGTH } from "./prompt-editor-addresses";

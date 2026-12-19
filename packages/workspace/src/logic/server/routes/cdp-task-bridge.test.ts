@@ -5,6 +5,7 @@ import { cdpMethodsHandled } from "../../../lib/cdp-methods";
 import {
   announceChatTab,
   closeChatTab,
+  forgetSessions,
   noteTabCommand,
   tabsActedInBy,
   takeTabNews,
@@ -440,6 +441,7 @@ beforeEach(() => {
     }
   }
   destroyedListeners.clear();
+  forgetSessions([SESSION_ID, OTHER_SESSION]);
   record.openedTabs = [];
   windowList = [];
   asked.length = 0;
@@ -1144,6 +1146,11 @@ describe("a session's browser", () => {
       targetId: shared.tabId,
     });
     await other.command(
+      "Page.bringToFront",
+      {},
+      theirs.result?.sessionId as string,
+    );
+    await other.command(
       "Runtime.evaluate",
       { expression: "document.title" },
       theirs.result?.sessionId as string,
@@ -1152,6 +1159,11 @@ describe("a session's browser", () => {
       flatten: true,
       targetId: shared.tabId,
     });
+    await mine.command(
+      "Page.bringToFront",
+      {},
+      attached.result?.sessionId as string,
+    );
 
     await mine.command(
       "Runtime.evaluate",
@@ -1422,12 +1434,10 @@ describe("a session's start tab", () => {
       flatten: true,
       targetId: theirs.tabId,
     });
+    const session = attached.result?.sessionId as string;
 
-    await command(
-      "Accessibility.getFullAXTree",
-      {},
-      attached.result?.sessionId as string,
-    );
+    await command("Page.bringToFront", {}, session);
+    await command("Accessibility.getFullAXTree", {}, session);
 
     expect(closedPages).toEqual([start]);
     expect(asked).toEqual([]);
@@ -1546,5 +1556,108 @@ describe("a session reconnecting", () => {
 
     expect(first).not.toBe(mine.tabId);
     expect(asked).toEqual([]);
+  });
+});
+
+// agent-browser moves to a neighbor when its tab closes, with no word to its
+// agent, whose next keys then go wherever that is.
+describe("a session whose tab closed under it", () => {
+  const keys = { key: "a", text: "a", type: "keyDown" };
+
+  /** A session that looked at one tab, went to work in one an agent opened, and had that one closed. */
+  async function left({ opened }: { opened: boolean }) {
+    const neighbor = tab({ opened });
+    const own = tab({ opened: true });
+    const connection = connect();
+    const { closeByUser, command } = connection;
+    const attach = async (tabId: string) => {
+      const attached = await command("Target.attachToTarget", {
+        flatten: true,
+        targetId: tabId,
+      });
+      return attached.result?.sessionId as string;
+    };
+    const there = await attach(neighbor.tabId);
+    await command("Page.bringToFront", {}, there);
+    await command("Accessibility.getFullAXTree", {}, there);
+    const here = await attach(own.tabId);
+    await command("Page.bringToFront", {}, here);
+    await command("Input.dispatchKeyEvent", keys, here);
+    closeByUser(own.targetId);
+    windowList = windowList.filter((entry) => entry.id !== own.tabId);
+    await flush();
+    connection.sendCommand.mockClear();
+    return { ...connection, neighbor, there };
+  }
+
+  it("does nothing in the person's tab it looked at before, until its agent names that tab", async () => {
+    const { command, neighbor, sendCommand, there } = await left({
+      opened: false,
+    });
+
+    const typed = await command("Input.dispatchKeyEvent", keys, there);
+    const cleared = await command(
+      "Runtime.evaluate",
+      { expression: "document.activeElement.value = ''" },
+      there,
+    );
+
+    expect(typed.error?.message).toContain("the tab you were in is gone");
+    expect(cleared.error?.message).toContain(`agent-browser tab <id>`);
+    expect(sendCommand).not.toHaveBeenCalled();
+
+    await command("Page.bringToFront", {}, there);
+    const named = await command("Input.dispatchKeyEvent", keys, there);
+
+    expect(named.error).toBeUndefined();
+    expect(sendCommand).toHaveBeenCalledWith(
+      neighbor.targetId,
+      "Input.dispatchKeyEvent",
+      keys,
+    );
+  });
+
+  it("goes on in a tab an agent opened, as when a sign-in popup closes itself", async () => {
+    const { command, there } = await left({ opened: true });
+
+    const typed = await command("Input.dispatchKeyEvent", keys, there);
+
+    expect(typed.error).toBeUndefined();
+  });
+
+  it("does nothing in a tab an agent opened that another session has used since", async () => {
+    const { command, neighbor, there } = await left({ opened: true });
+    noteTabCommand(
+      { tabId: neighbor.tabId, targetId: neighbor.targetId },
+      { chatId: TASK_ID, sessionId: OTHER_SESSION },
+      Date.now() + 1,
+    );
+
+    const typed = await command("Input.dispatchKeyEvent", keys, there);
+
+    expect(typed.error?.message).toContain("the tab you were in is gone");
+  });
+
+  it("does nothing in the person's tab once it has connected again", async () => {
+    const { disconnects, neighbor } = await left({ opened: false });
+    await disconnects();
+    const { command, sendCommand } = connect();
+    const attached = await command("Target.attachToTarget", {
+      flatten: true,
+      targetId: neighbor.tabId,
+    });
+
+    const typed = await command(
+      "Input.dispatchKeyEvent",
+      keys,
+      attached.result?.sessionId as string,
+    );
+
+    expect(typed.error?.message).toContain("the tab you were in is gone");
+    expect(sendCommand).not.toHaveBeenCalledWith(
+      neighbor.targetId,
+      "Input.dispatchKeyEvent",
+      expect.anything(),
+    );
   });
 });

@@ -9,7 +9,7 @@ import { chatBoxesAtom, replyInBox } from "@/client/drafts/chat-box";
 import { newChatBoxesAtom } from "@/client/drafts/new-chat-box";
 import { flushWords } from "@/client/drafts/settle-words";
 import { draftsAtom, updateDraftAtom } from "@/client/drafts/store";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { logger } from "@/client/lib/logger";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
@@ -25,7 +25,11 @@ import { whenPutBack, writeRequest } from "./guide-request-box";
 import { composerBeside } from "./staged-asks";
 import { toastWithUndo, withdrawUndoOffer } from "./undo-offers";
 import { type useOpeners } from "./use-openers";
-import { chatHref, matchScreen, newChatHref } from "./window-href";
+import {
+  chatHref,
+  matchScreen,
+  newChatHref,
+} from "@/shared/window/window-href";
 import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 /** How long a chat's box has to be drawn before the guide hears its request was not written. */

@@ -13,7 +13,7 @@ import { AbsolutePathSchema } from "../../schemas/paths";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { runtimeLayout } from "../runtime-dir";
 import { venvPython } from "../uv";
-import { getWorkspaceConfig } from "../workspace-config";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
 import {
   createPythonCommand,
@@ -88,6 +88,33 @@ describe("python", () => {
       ["-c", "print(1)"],
       expect.objectContaining({
         env: expect.objectContaining({ PYTHONNOUSERSITE: "1" }),
+      }),
+    );
+  });
+
+  it("starts Python with what has the app's `node` run as Node", async () => {
+    const { execa } = await import("execa");
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...config,
+      nodeExecEnv: { ELECTRON_RUN_AS_NODE: "1" },
+    });
+    vi.mocked(execa).mockResolvedValueOnce({
+      all: "",
+      exitCode: 0,
+    } as never);
+
+    try {
+      await command.execute(["-c", "print(1)"], mockCtx);
+    } finally {
+      setWorkspaceConfig(config);
+    }
+
+    expect(vi.mocked(execa)).toHaveBeenLastCalledWith(
+      expect.anything(),
+      ["-c", "print(1)"],
+      expect.objectContaining({
+        env: expect.objectContaining({ ELECTRON_RUN_AS_NODE: "1" }),
       }),
     );
   });

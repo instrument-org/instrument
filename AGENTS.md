@@ -38,45 +38,75 @@ Before changing any of these, read the doc that owns it: the layout in [`system-
 
 Words a person reads in the app (subheads, descriptions, empty states, toasts, dialogs, errors) read like a well-made app printed them, not like the app narrating itself. Take the phrase people already know first, and plain spoken English where there isn't one. Short is what that usually comes to and not the aim: a line no one would say or print is wrong however short it is.
 
-In this order:
+Before writing a line, in this order:
 
-- **Cut what the screen already says.** A title or button that explains itself needs no description, and a true clause that changes nothing ("then comes right back here") goes.
-- **Use the familiar phrase**: what macOS, Chrome or ChatGPT say for the same thing, or what the app's own sibling message says.
-- **State what happened or what the person can do.** A status or an error can be a fragment or passive: "Thanks! Feedback sent.", "Couldn't send feedback", "Icon updated". A description is a full sentence.
+1. **Ask whether the line is needed.** A title or button that explains itself gets no description, a line that repeats the button beside it goes ("Update your card to keep going." beside Update card), an empty section can be hidden instead of described, and a true clause that changes nothing ("then comes right back here") goes. Deleting the line is the most common fix to copy in this app.
+2. **Check that it is true.** Read the code behind the line: what is stored, sent, included or shown, in every state the line appears in. A heading is true of everything under it: "All topics" left out chats with no topic, so the row is "All chats". When the code doesn't settle it, ask before promising ("your chats are safe").
+3. **Use the familiar phrase, word for word**: what macOS, Chrome or ChatGPT say for the same thing, or what the app's own sibling message says. "No bookmarks yet", "Choose a default model", "Check for updates", "Actual Size". A line you invented where a stock one exists is wrong.
+4. **Use the name the product has for the thing**, from Terms below. One thing has one name on every screen.
+5. **Make the person the subject.** Say what they get or can do, starting with the verb: "Get access to web search, dictation and image generation with a 7-day free trial", "Choose a plan to use…", "Import memories from other providers into Instrument." A line that opens with the app or the feature ("Every plan includes…", "A daily count shows…", "History is the…") is usually describing the software: "Waiting for your plan" is "Choosing a plan in your browser". A status or an error says what happened and can be a fragment or passive: "Thanks! Feedback sent.", "Couldn't send feedback", "Icon updated".
+6. **Let the kind of line set its length.**
+   - A button, label, menu item or placeholder is a word or a few: "Close", over "Close it" or "Close tab".
+   - A title, headline, toast or empty state is a short phrase or one sentence, and a line that stands alone has no period: "Your Instrument folder is missing", "No bookmarks yet", "You're all caught up".
+   - A description or dialog body is one or two whole sentences with their periods. The fuller plain sentence beats the clipped one: "The pages, files and chats you open are saved to your history. Your history is private and is stored only on this computer."
+   - A switch description says what turning it on does, as an instruction, so it reads true on or off: "Once a day, send an anonymous check-in to help the Instrument team track how many people are using the app."
+
+Then, for the words themselves:
+
 - **Trust the reader with the ordinary word**: "Scale the app" over "Make the app larger or smaller". Data is stored, and a folder the app won't open is protected.
-- **Keep the app a tool.** It has no "we" or "us" and doesn't keep, want or hear, and a thing has no possessions ("model limits" over "the model's limit"). The people behind it are "the Instrument team".
-- **Echo the button.** A line beside Send again says "try sending again", and a link to Send feedback says "send feedback".
+- **Keep the app a tool.** It has no "we" or "us" and doesn't keep, want or hear, and a thing in it has no possessions ("model limits" over "the model's limit"). The product's own name takes one: "Instrument's AI models". The people behind it are "the Instrument team".
+- **Echo the button.** A line beside Send again says "try sending again", and a link to Send feedback says "send feedback". Strings that belong together change together: retitling "Save history" also changes "Stop saving history?" and "Couldn't stop saving history".
 - **Name a concept as familiar software does**: tab, window, tab group, chat, folder, page, with that convention's shortcut (⌘T a tab, ⌘N a window). Never coin a noun people haven't met in software.
 - **Put warmth in a word**: "Thanks!", "Please check your edits", "enjoy".
 
-A ChatGPT, Claude or Grok subscription someone uses in Instrument is their own paid AI subscription, which they bring: “Bring your own paid AI subscription”, “your own paid ChatGPT, Claude or Grok subscription”. Never “a plan you already pay for”, in app copy, agent text, wireframes or comments.
+### Terms
+
+- **Instrument's AI**, **Instrument's AI models**: what a plan or trial includes. Never "Instrument's models" or "our models". The automatic choice is **Instrument Auto** wherever it is named outside the model picker.
+- **Plan** is Instrument's; **subscription** is the person's own with ChatGPT, Claude or Grok. A person **upgrades** or **downgrades** a plan (never "a bigger plan", "a smaller one").
+- **Their own paid AI subscription**, which they bring: “Bring your own paid AI subscription”, “your own paid ChatGPT, Claude or Grok subscription”. Never “a plan you already pay for”, in app copy, agent text, wireframes or comments.
+- **Web search**, **dictation**, **image generation**: the features by name. Never "images" or "make images" for the last.
+- **Sign in**, **sign out**, **signed in**: to an Instrument account and to an app or site. Never "log in", "log out" or "login". Logging in to the computer itself keeps the system's words ("runs every time you log in").
+- **Your Instrument folder**, in full every time. Never "your folder" or "a folder you own" where the Instrument folder is meant.
+- **Instrument** does things in a chat. Never "the agent".
+- **Chat**, **task**, **project**, **tab group**, **default model**, **history** ("Save history", "History is turned off."). Never "prompt", "main model" or "background task".
+
+When a person corrects a name, add it here in the same change.
+
+### Words a person gives you
+
+When the person you work for dictates or pastes a line, use it as given and fix only typos, even where it breaks a rule here; say so when a fact in it is wrong. Never tidy a line they chose into a plainer or shorter one ("wield AI" stays). Mark it, as below.
+
+When asked for options, give two to four that differ in kind (the stock phrase, a fuller plain sentence, no line at all), with the fullest plain one first. Don't steer toward the shortest.
+
+Before writing a new line, read the marked lines of the same kind: `rg -n -A3 'copy: \w+' apps/studio/src` lists every line a person chose.
+
+### The rest
 
 App copy writes curly apostrophes and quotes: Couldn’t, “Notes”. The `studio/curly-apostrophes` lint rule fixes a straight apostrophe in `src/client`.
 
-An email from a person on the team is the other voice: "Hi Sam", "we", contractions, whole sentences the way you'd talk.
+An email or a letter from the team is the other voice: "Hi Sam", "we", contractions, whole sentences the way you'd talk, and a subject line that is a whole sentence or a question. The website's voice is in the website repo's instructions.
 
-These rules cover prose a person reads in the app and nothing else. Buttons, labels and placeholders are a word or a few ("Send", not "Stop and send what you said"). Text written for the agent (system prompts, tool descriptions, skill and environment notes) is terse and direct, written the way an agent reads best. When a full sentence and a shorter matter-of-fact one both work, take the shorter.
+These rules cover prose a person reads in the app and nothing else. Text written for the agent (system prompts, tool descriptions, skill and environment notes) is terse and direct, written the way an agent reads best. Notes on a wireframe and a write-up for a teammate are prose a person reads: plain words, whole sentences, no kit or code vocabulary. When a full sentence and a shorter matter-of-fact one both work, take the shorter.
 
 Menu items are title case (menu bar, right-click, ⋮ and ⋯ menus, command menu rows), as macOS menus are; everything else, buttons and headings included, is sentence case.
 
 A person who misread or missed something is not helped by a longer line, since people skim: change what is shown, where it lives, or a control's label or state, and keep any copy to a small part of that.
 
-What to avoid:
+### What to avoid
 
-- **Telegraphic descriptions** that drop the subject or the small words to sound punchy: "Saves what you open." Say what does it: "The pages, files and chats you open are saved to your history."
+- **Telegraphic descriptions** that drop the subject or the small words to sound punchy: "Saves what you open." Say it whole: "The pages, files and chats you open are saved to your history."
 - **Negative contrast**, "X, never Y" or "not X but Y", which adds emphasis by denying something nobody claimed: "Adds to your memories, never replaces them."
 - **Clipped commands with a vague "it"**: "Repeat it for each AI you use."
 - **Narrating the mechanism** instead of saying what the person gets: "Instrument reads it in a new chat and keeps what is worth keeping."
 - **Spelling out the obvious**: a clause describing what the person can already see or would assume anyway, which makes a short line long and a little condescending. "Drag a file here to add it to this folder you're looking at" is "Drag a file here to add it."
-- **Inventories** in a label, button or placeholder that list every kind of thing it covers: "Find tasks, files, people, and settings…" The results show the range; the label names the act in a few plain words. Labels, buttons and placeholders are the one place copy is not a full sentence.
-- **Odd verbs** in place of everyday ones: a chat "can hold" so much, a folder "holds" your keys, a task "carries on", an app "sends back" an answer. Say has, fits, continues, or shows. Agents reach for "hold" far more often than people do, so when it turns up in your own draft, rewrite the line.
-
+- **Inventories** in a label, button or placeholder that list every kind of thing it covers: "Find tasks, files, people, and settings…" The results show the range; the label names the act in a few plain words.
+- **Odd verbs** in place of everyday ones: a chat "can hold" so much, a folder "holds" your keys, a task "carries on", an app "sends back" an answer, a bookmark "waits here", an extension "comes along". Say has, fits, continues, shows or works. Agents reach for "hold" far more often than people do, so when it turns up in your own draft, rewrite the line.
+- **Filler that sounds friendly**: "real" as an intensifier ("real work"), "now and then" for occasionally, "here" tacked on ("Pin a project to keep it here"), "a few extras" for the three things it means.
 - **Software that hears, knows or is told things**: "Before each message, a chat hears what you just did." Say what goes where: "Each message you send includes a short list of what you just did here."
 - **Vague nouns** standing in for the real one: "what kind of thing you did", "something like". Name it, or cut the clause.
 - **A switch row's description that changes with the switch**: it reads true on or off, and the switch alone shows the state.
 - **A clause another screen already says**: a caveat the send dialog or the report already covers makes this line longer and no clearer.
-
-A line that works: "The pages, files and chats you open are saved to your history. Your history is private and is stored only on this computer."
+- **A failure of something the person never saw start.** Show nothing, or the plain result ("Nothing matches").
 
 Warm words are welcome. "Create an account to enjoy free AI usage" says "enjoy" on purpose, so a cleanup pass leaves a word like that alone.
 
@@ -165,7 +195,7 @@ It does not cover type errors, tests in another package that import what you edi
 
 - After a manual `git worktree add`, run `.claude/hooks/worktree-setup.sh <path>` (env files Studio needs, `registry/`, deps). Hooks do it only for sessions started inside a worktree or via EnterWorktree.
 - An agent isolated in a worktree starts inside it. Run commands there with relative paths, git ones plain and one per call; keep scratch files in its gitignored `.tmp/`. Claude Code refuses a command it can't prove stays in the worktree: a `cd` to the worktree's absolute path chained to more, a path held in a shell variable, `git -C`, a heredoc writing outside it, or the word `eval`.
-- A worktree Claude Code makes starts from the local `HEAD`, main's unpushed commits included. Land it with `scripts/land.sh` from inside it; its header covers the checks, how landings waiting together go in as one batch, and `--onto`. It prints what is failing in CI on the target and never waits on it: fix a failure your branch touches, land past the rest and name them in your report. After its push it prints a command to start in the background, which reports what CI on the push turned red, yours to fix; after pushing main any other way, start `scripts/land-checks.sh after-push main <sha>` the same way. Never push a worktree's commits straight to a shared branch on origin, which leaves the local one behind, and never discard or stash another session's uncommitted edits to get a landing through.
+- A worktree Claude Code makes starts from the local `HEAD`, main's unpushed commits included. Land it with `scripts/land.sh` from inside it; its header covers the checks, how landings waiting together go in as one batch, and `--onto`. Before it queues it runs CI (Linux, Windows, browser tests) on your change merged onto main and waits for it, usually 8 to 15 minutes, so start it in the background. A failure main's own recent runs also have doesn't stop it: fix a failure your branch touches, land past the rest and name them in your report. After its push it prints a command to start in the background, which reports what CI on the push turned red, yours to fix; after pushing main any other way, start `scripts/land-checks.sh after-push main <sha>` the same way. Never push a worktree's commits straight to a shared branch on origin, which leaves the local one behind, and never discard or stash another session's uncommitted edits to get a landing through.
 - A branch pushed for a pull request carries those unpushed commits too, and the repo is public: check `git rev-list --count origin/main..main` before its first push, and when main is ahead, push main first or base the branch on `origin/main`.
 - After a worktree rebases (`land.sh` included), run `pnpm install` there before trusting a test or type failure: a dependency main gained shows up as `Failed to resolve import` or TS2307, not as an install error. When pnpm says "Already up to date" over a broken tree, delete `node_modules/.pnpm-workspace-state-v1.json` (and `node_modules/.package-map.json`, where there is one) and install again.
 - In a checkout other sessions commit in (the primary one above all), commit by path with `scripts/commit.sh -F <message-file> <path>...` and amend your own commit with `scripts/commit.sh --amend <sha>`, never `git commit --amend`. Usage in its header.

@@ -350,42 +350,39 @@ describe("outsideLinkOf", () => {
       ["sixty-three characters", "a".repeat(63)],
       ["a hyphen inside", "a-b"],
     ])("reads an id of %s", (_case, id) => {
-      expect(outsideLinkOf(`instrument://page/${id}`)).toEqual({
-        id,
-        kind: "page",
-      });
-    });
-
-    it("reads a page's link token after its id", () => {
-      expect(
-        outsideLinkOf(
-          "instrument://page/weekly-plan-g6hgcknla553/abcdefghijklmnop",
-        ),
-      ).toEqual({
-        id: "weekly-plan-g6hgcknla553",
-        kind: "page",
-        token: "abcdefghijklmnop",
-      });
+      expect(outsideLinkOf(`instrument://page/${id}/abcdefghijklmnop`)).toEqual(
+        { id, kind: "page", token: "abcdefghijklmnop" },
+      );
     });
 
     it("reads the noun in any case", () => {
-      expect(outsideLinkOf("instrument://PAGE/weekly-plan")).toEqual({
+      expect(
+        outsideLinkOf("instrument://PAGE/weekly-plan/abcdefghijklmnop"),
+      ).toEqual({
         id: "weekly-plan",
         kind: "page",
+        token: "abcdefghijklmnop",
       });
     });
 
     it.each([
       ["no id", "instrument://page"],
       ["no id but a slash", "instrument://page/"],
-      ["a leading hyphen", "instrument://page/-weekly"],
-      ["a trailing hyphen", "instrument://page/weekly-"],
-      ["a capital letter", "instrument://page/Weekly"],
-      ["a dot, which would name another host", "instrument://page/a.b"],
-      ["an underscore", "instrument://page/a_b"],
-      ["a space", "instrument://page/a%20b"],
-      ["a percent sign", "instrument://page/a%25b"],
-      ["sixty-four characters", `instrument://page/${"a".repeat(64)}`],
+      ["a leading hyphen", "instrument://page/-weekly/abcdefghijklmnop"],
+      ["a trailing hyphen", "instrument://page/weekly-/abcdefghijklmnop"],
+      ["a capital letter", "instrument://page/Weekly/abcdefghijklmnop"],
+      [
+        "a dot, which would name another host",
+        "instrument://page/a.b/abcdefghijklmnop",
+      ],
+      ["an underscore", "instrument://page/a_b/abcdefghijklmnop"],
+      ["a space", "instrument://page/a%20b/abcdefghijklmnop"],
+      ["a percent sign", "instrument://page/a%25b/abcdefghijklmnop"],
+      [
+        "sixty-four characters",
+        `instrument://page/${"a".repeat(64)}/abcdefghijklmnop`,
+      ],
+      ["no token", "instrument://page/weekly"],
       ["a segment under the id", "instrument://page/weekly/index.html"],
       ["a token too short", "instrument://page/weekly/abcdefghijklmno"],
       ["a token outside base32", "instrument://page/weekly/abcdefghijklmn01"],
@@ -394,8 +391,8 @@ describe("outsideLinkOf", () => {
         "a segment under the token",
         "instrument://page/weekly/abcdefghijklmnop/index.html",
       ],
-      ["a query", "instrument://page/weekly?x=1"],
-      ["a fragment", "instrument://page/weekly#top"],
+      ["a query", "instrument://page/weekly/abcdefghijklmnop?x=1"],
+      ["a fragment", "instrument://page/weekly/abcdefghijklmnop#top"],
       ["a web address", "https://weekly.instrument.page/"],
     ])("opens nothing for %s", (_case, url) => {
       expect(outsideLinkOf(url)).toBeUndefined();

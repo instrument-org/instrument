@@ -4,7 +4,7 @@ import { type QueryClient, useQueries } from "@tanstack/react-query";
 import { safe } from "@orpc/client";
 
 import { TITLED_NAME } from "./file-info";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 
 type Hrefs = readonly (string | undefined)[];
 

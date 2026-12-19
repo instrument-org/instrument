@@ -9,7 +9,7 @@ import { useEffect } from "react";
 import {
   applyTabGroupListCommand,
   type TabGroupListCommand,
-} from "./tab-group-list-ops";
+} from "@/shared/window/tab-group-list-ops";
 
 /**
  * The tab groups this window has open, in its own order, by their keys. Null

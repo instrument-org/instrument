@@ -1,6 +1,10 @@
 import { createLoopbackSignIn } from "@/electron-main/auth/loopback-sign-in";
 import { getAuthServerPort } from "@/electron-main/auth/state";
-import { platformApiRpcClient } from "@/electron-main/platform-api/client";
+import {
+  closeWebsiteWait,
+  googleAnswered,
+  waitOnGoogle,
+} from "@/electron-main/auth/website-wait";
 import { getUserDataDir } from "@/electron-main/lib/get-workspace-folder";
 import { openExternal } from "@/electron-main/lib/open-external";
 import { rememberSignInLink } from "@/electron-main/lib/sign-in-links";
@@ -11,7 +15,6 @@ import {
 } from "@/electron-main/lib/workspace-management";
 import { getResolvedWorkspace } from "@/electron-main/lib/workspace-run";
 import { getAnonymousPlatformApiHeaders } from "@/electron-main/platform-api/headers";
-import { focusAppWindow } from "@/electron-main/windows/foreground";
 import {
   platformApiBaseUrl,
   platformApiOrigin,
@@ -24,8 +27,15 @@ import {
 } from "@/electron-main/stores/workspace/session";
 import { type ClaimedInvite } from "@/shared/connect-outcome";
 import { type SignInOutcome } from "@/shared/sign-in-outcome";
+import {
+  type SignInPurpose,
+  type WebsiteWaitPlace,
+} from "@/shared/website-wait";
 import { APP_DOMAIN, LEGACY_APP_DOMAIN } from "@instrument-org/shared";
-import { accountSignedIn } from "@instrument-org/workspace/electron";
+import {
+  accountSignedIn,
+  type ImageSession,
+} from "@instrument-org/workspace/electron";
 import { createAuthClient } from "better-auth/client";
 import { app } from "electron";
 import { createHash, randomBytes } from "node:crypto";
@@ -134,10 +144,24 @@ export function receiveInstrumentCallback(
  * back to the loopback server.
  * Starting again while one waits cancels that one, so only the newest tab can
  * land. Resolves "canceled" when the user gives up from the app.
+ *
+ * The API sends every account with no plan on to the website's plans, which
+ * is followed only for `models`, Instrument's own AI: everything else that
+ * asks for a sign-in comes with a free account, so it ends on the app's page.
+ * The window `windowId` shows the wait at `place`.
  */
-export async function signInSocial(): Promise<
-  "on-web" | InstrumentSignInResult["outcome"]
-> {
+export async function signInSocial({
+  forImage,
+  place,
+  purpose,
+  windowId,
+}: {
+  /** The session whose card for an image was pressed, which the sign-in wakes to make it. */
+  forImage?: ImageSession;
+  place: WebsiteWaitPlace;
+  purpose: SignInPurpose;
+  windowId: number;
+}): Promise<"on-web" | InstrumentSignInResult["outcome"]> {
   const authServerPort = getAuthServerPort();
   if (authServerPort === null) {
     signIns.supersede();
@@ -145,7 +169,8 @@ export async function signInSocial(): Promise<
   }
 
   const codeVerifier = randomBytes(32).toString("base64url");
-  const result = await signIns.start(async ({ received, state }) => {
+  let wait: number | undefined;
+  const signIn = signIns.start(async ({ received, state }) => {
     const url = new URL(`${platformApiBaseUrl()}/auth-desktop/start`);
     url.searchParams.set("callback_version", "2");
     url.searchParams.set("port", String(authServerPort));
@@ -155,7 +180,9 @@ export async function signInSocial(): Promise<
       createHash("sha256").update(codeVerifier).digest("base64url"),
     );
     rememberSignInLink("instrument", url.toString());
-    await openExternal(url.toString());
+    const openPage = () => openExternal(url.toString());
+    wait = waitOnGoogle({ openAgain: openPage, place, purpose, windowId }).id;
+    await openPage();
 
     const params = await received;
     if (!params) {
@@ -185,7 +212,10 @@ export async function signInSocial(): Promise<
         ...(name && { name }),
       };
       email = signedIn.user.email;
-      next = continueOnWebsite(signedIn.next, authServerPort);
+      next =
+        purpose === "models"
+          ? continueOnWebsite(signedIn.next, authServerPort)
+          : undefined;
     } catch (error) {
       throw new Error("Login failed", { cause: error });
     }
@@ -193,14 +223,19 @@ export async function signInSocial(): Promise<
     // someone who came in on a plan or a key keeps the model they picked.
     void setDefaultModel({ replacing: "nothing" });
     // A chat that asked for an image nothing else could make goes on with it.
-    accountSignedIn();
+    accountSignedIn(forImage);
     return { email, ...(next && { next }), outcome: "signed-in" };
   });
-  if (result.outcome === "signed-in" && result.next) {
-    webWait = startWebWait();
-    return "on-web";
+  let isOnWeb = false;
+  try {
+    const result = await signIn;
+    isOnWeb = result.outcome === "signed-in" && result.next !== undefined;
+    return isOnWeb ? "on-web" : result.outcome;
+  } finally {
+    if (wait !== undefined) {
+      googleAnswered(wait, { on: isOnWeb });
+    }
   }
-  return result.outcome;
 }
 
 /**
@@ -232,105 +267,14 @@ export function continueOnWebsite(next: string | undefined, port: number) {
   return url.toString();
 }
 
-/** How long the app waits on the website before it moves on by itself. */
-const WEB_WAIT_MS = 30 * 60 * 1000;
-/** How often it reads the account while it waits, within the API's limit. */
-const WEB_POLL_MS = 10_000;
-
 /**
- * How a sign-up that went on to the website came back: `gave-up` when the
- * wait ran out with no plan or trial on the account.
+ * The person gave up, in the window `windowId`, on what it waits on the
+ * browser for. A sign-in already made is kept.
  */
-export type WebOutcome = "gave-up" | "signed-in" | "use-subscription";
-
-let webWait:
-  | { finish: (outcome: WebOutcome) => void; finished: Promise<WebOutcome> }
-  | undefined;
-
-/**
- * Waits on the website after a sign-in it took over, or after the app sent
- * the person to its plans: ends once the account has a plan or a running trial (read every few seconds), once the website
- * sends the browser back for a subscription the person already pays for,
- * when the person gives up in the app, or after half an hour. Half an hour
- * with no plan is `gave-up`; every other ending but the subscription is
- * "signed-in": the account is signed in either way.
- */
-function startWebWait() {
-  webWait?.finish("signed-in");
-  let finish: (outcome: WebOutcome) => void = () => {};
-  const finished = new Promise<WebOutcome>((resolve) => {
-    finish = resolve;
-  });
-  const poll = setInterval(() => {
-    void platformApiRpcClient.billing.status
-      .call()
-      .then((status) => {
-        if (status.subscription || status.trial.state === "active") {
-          wait.finish("signed-in");
-          focusAppWindow();
-        }
-      })
-      .catch(() => {});
-  }, WEB_POLL_MS);
-  const timeout = setTimeout(() => {
-    clearInterval(poll);
-    void platformApiRpcClient.billing.status
-      .call()
-      .then(
-        (status) =>
-          status.subscription || status.trial.state === "active"
-            ? "signed-in"
-            : "gave-up",
-        () => "gave-up" as const,
-      )
-      .then((outcome) => {
-        wait.finish(outcome);
-      });
-  }, WEB_WAIT_MS);
-  const wait = {
-    finish: (outcome: WebOutcome) => {
-      clearInterval(poll);
-      clearTimeout(timeout);
-      if (webWait === wait) {
-        webWait = undefined;
-      }
-      finish(outcome);
-    },
-    finished,
-  };
-  return wait;
-}
-
-/**
- * Waits on the website the way a sign-in it took over does, for a plan the
- * person chooses there after signing in from the app.
- */
-export function waitOnWebsite() {
-  webWait = startWebWait();
-}
-
-/**
- * Resolves how the sign-up the website took over ended; "signed-in" at once
- * when none is waiting.
- */
-export function finishOnWeb(): Promise<WebOutcome> {
-  return webWait?.finished ?? Promise.resolve("signed-in");
-}
-
-/**
- * The website's Open Instrument button reached the loopback: `subscriptions`
- * ends the wait so setup can offer the person's own subscription.
- */
-export function receiveAppOpen(step: string | undefined) {
-  if (step === "subscriptions") {
-    webWait?.finish("use-subscription");
+export function cancelSignInSocial(windowId: number) {
+  if (closeWebsiteWait(windowId) === "google") {
+    signIns.supersede();
   }
-}
-
-/** Cancel the Google sign-in waiting on the browser, if there is one. */
-export function cancelSignInSocial() {
-  signIns.supersede();
-  webWait?.finish("signed-in");
 }
 
 /**

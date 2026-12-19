@@ -1,3 +1,4 @@
+import { useReducedMotion } from "motion/react";
 import {
   type ReactNode,
   useEffect,
@@ -113,6 +114,45 @@ function DockFold({
   }, [cardId, isLeaving]);
 
   const isOpen = isOpened && !isLeaving;
+  // The height drawn last, so a card taking another's place eases from it to
+  // its own on the fold's curve: the rows stay at one fraction, which leaves
+  // the height to the card in them.
+  const drawnHeight = useRef<number>(undefined);
+  const resizing = useRef<Animation>(undefined);
+  const isReduced = useReducedMotion();
+  useLayoutEffect(() => {
+    const dock = dockRef.current;
+    if (!dock) {
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      drawnHeight.current = entry?.borderBoxSize[0]?.blockSize;
+    });
+    observer.observe(dock);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const dock = dockRef.current;
+    const from = drawnHeight.current;
+    resizing.current?.cancel();
+    if (!dock || from === undefined || !isOpen || isReduced === true) {
+      return;
+    }
+    const to = dock.getBoundingClientRect().height;
+    if (Math.abs(to - from) < 0.5) {
+      return;
+    }
+    resizing.current = dock.animate(
+      [
+        { height: `${String(from)}px`, overflow: "hidden" },
+        { height: `${String(to)}px`, overflow: "hidden" },
+      ],
+      { duration: FOLD_MS, easing: FOLD_EASE },
+    );
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only a card taking another's place eases here, not the dock opening or folding
+  }, [cardId]);
   return (
     <div
       className={cn(

@@ -61,11 +61,16 @@ function entryAboveFinder(
  * many services share (`google.com`) answers none of them, a service reached
  * only through a Mac app or a Chrome extension has no site to be used on, and the directory's
  * hidden entries (documentation servers and the like) are left out, as its
- * listing leaves them.
+ * listing leaves them. A service counts once it was used on `minDays`
+ * different days on this computer's clock, an address with no time counting
+ * as one day.
  */
 export function catalogEntriesFromBrowser(
   used: readonly UsedAddress[],
-  catalog: readonly AppCatalogEntry[] = getAppCatalog(),
+  {
+    catalog = getAppCatalog(),
+    minDays = 1,
+  }: { catalog?: readonly AppCatalogEntry[]; minDays?: number } = {},
 ): { host: string; slug: string }[] {
   const entries = catalog.filter(
     (entry) =>
@@ -76,19 +81,37 @@ export function catalogEntriesFromBrowser(
   // The directory is read once, so a page costs a lookup by its host.
   const entryAt = catalogEntryFinder(entries);
   const entryAbove = entryAboveFinder(entries);
-  const found = new Map<string, { at: number; host: string }>();
-  for (const { address, at = 0 } of used) {
+  const found = new Map<
+    string,
+    { at: number; days: Set<string>; host: string }
+  >();
+  for (const { address, at } of used) {
     const url = URL.parse(address);
     if (!url?.hostname) {
       continue;
     }
     const entry = entryAt(url) ?? entryAbove(url.hostname);
-    const seen = entry === undefined ? undefined : found.get(entry.slug);
-    if (entry !== undefined && (seen === undefined || at > seen.at)) {
-      found.set(entry.slug, { at, host: url.hostname });
+    if (entry === undefined) {
+      continue;
+    }
+    const day = at === undefined ? "" : new Date(at).toDateString();
+    const seen = found.get(entry.slug);
+    if (seen === undefined) {
+      found.set(entry.slug, {
+        at: at ?? 0,
+        days: new Set([day]),
+        host: url.hostname,
+      });
+      continue;
+    }
+    seen.days.add(day);
+    if ((at ?? 0) > seen.at) {
+      seen.at = at ?? 0;
+      seen.host = url.hostname;
     }
   }
   return [...found]
+    .filter(([, { days }]) => days.size >= minDays)
     .toSorted(([, a], [, b]) => b.at - a.at)
     .map(([slug, { host }]) => ({ host, slug }));
 }

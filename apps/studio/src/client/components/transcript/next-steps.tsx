@@ -81,7 +81,7 @@ function Rows({ isBoxEmpty, isChordHere, lines, onSend }: NextSteps) {
       scrollToEnd();
     }
     // Once, as the rows arrive.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, as the rows arrive
   }, []);
 
   return (

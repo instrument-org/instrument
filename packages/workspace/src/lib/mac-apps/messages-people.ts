@@ -11,7 +11,7 @@ import { type ToolContext, ToolRefusal } from "./tool";
  */
 
 /** A tag Messages puts after some numbers, as `+15551234567(smsft)`. */
-const HANDLE_TAG = /\([a-z_]+\)$/;
+export const HANDLE_TAG = /\([a-z_]+\)$/;
 
 /** Spelled as a phone number: digits, with `+`, spaces, dashes, dots or parentheses. */
 const isPhoneSpelling = (text: string) =>
@@ -49,7 +49,7 @@ export function sameHandle(a: string, b: string): boolean {
 }
 
 /** Whether what the agent wrote is a phone number, short code or email rather than a name. */
-function isHandleSpelling(text: string): boolean {
+export function isHandleSpelling(text: string): boolean {
   return text.includes("@") || isPhoneSpelling(text.trim());
 }
 

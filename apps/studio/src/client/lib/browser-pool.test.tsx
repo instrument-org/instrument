@@ -67,7 +67,6 @@ const asks = vi.hoisted(() => {
     };
   };
   return {
-    focus: feed<{ targetId: string }>(),
     hostFocus: { synced: 0 },
     // Each page focus the window reported to main.
     pageFocus: { synced: [] as unknown[] },
@@ -117,7 +116,6 @@ vi.mock("@/client/rpc/client", async () => {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       browser: {
         events: {
-          focusGuest: { call: asks.focus.stream },
           pagePressed: { call: asks.pressed.stream },
           restoreHostFocus: { call: asks.restore.stream },
           setGuestSurface: stream,
@@ -253,6 +251,15 @@ it("marks the page's guest while a slot shows it", () => {
   expect(element()?.hasAttribute("data-page-on-screen")).toBe(false);
 });
 
+// Tab would otherwise carry the keyboard into a page no one can see. jsdom has
+// no Tab order, so this reads what puts a guest out of the browser's.
+it("leaves a page in the window's Tab order only while a slot shows it", () => {
+  showOverSlot(target, inlineBounds, inline);
+  expect(element()?.getAttribute("tabindex")).toBeNull();
+  setPaintHost(target, inline);
+  expect(element()?.getAttribute("tabindex")).toBe("-1");
+});
+
 describe("the keyboard after an agent's command", () => {
   const guestOf = (id: string) => {
     const guest = [...document.querySelectorAll<HTMLElement>("webview")].find(
@@ -261,8 +268,8 @@ describe("the keyboard after an agent's command", () => {
     if (!guest) {
       throw new Error("no guest");
     }
-    // jsdom focuses only what has a tab index; Electron's guest takes focus itself.
-    guest.tabIndex = -1;
+    // jsdom focuses only what is editable or has a tab index; Electron's guest takes focus itself.
+    guest.setAttribute("contenteditable", "true");
     return guest;
   };
   const settled = () =>
@@ -302,8 +309,8 @@ describe("a page found holding a keyboard it took from a field", () => {
     if (!found) {
       throw new Error("no guest");
     }
-    // jsdom focuses only what has a tab index; Electron's guest takes focus itself.
-    found.tabIndex = -1;
+    // jsdom focuses only what is editable or has a tab index; Electron's guest takes focus itself.
+    found.setAttribute("contenteditable", "true");
     return found;
   };
   const taken = async () => {
@@ -681,8 +688,8 @@ describe("a page parked while it has the keyboard", () => {
     if (!webview) {
       throw new Error("no guest");
     }
-    // jsdom focuses only what has a tab index; Electron's guest takes focus itself.
-    webview.tabIndex = -1;
+    // jsdom focuses only what is editable or has a tab index; Electron's guest takes focus itself.
+    webview.setAttribute("contenteditable", "true");
     return webview;
   };
   // The side with the keyboard, still naming the page as its tab group
@@ -750,8 +757,8 @@ describe("the keyboard between the window and a page", () => {
     if (!found) {
       throw new Error("no guest");
     }
-    // jsdom focuses only what has a tab index; Electron's guest takes focus itself.
-    found.tabIndex = -1;
+    // jsdom focuses only what is editable or has a tab index; Electron's guest takes focus itself.
+    found.setAttribute("contenteditable", "true");
     return found;
   };
   const slot = Symbol("slot");
@@ -868,13 +875,6 @@ describe("the keyboard between the window and a page", () => {
     expect(document.activeElement).toBe(guest());
   });
 
-  it("goes to a page main asks to focus for an agent", async () => {
-    showOverSlot(target, inlineBounds, slot);
-    asks.focus.send({ targetId: target });
-    await wait(0);
-    expect(document.activeElement).toBe(guest());
-  });
-
   it("is not in a parked page as far as a chord can tell", () => {
     guest(behind).focus();
     expect(pageHoldingKeyboard()).toBeNull();
@@ -908,7 +908,6 @@ describe("the keyboard between the window and a page", () => {
       giveKeyboardTo(target);
       takeKeyboardOnArrival(target);
       await Promise.resolve();
-      asks.focus.send({ targetId: target });
       await wait(0);
       expect(document.activeElement).toBe(document.body);
     });

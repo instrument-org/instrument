@@ -411,6 +411,14 @@ const cases: {
     name: "a streamed overflow whose status is not decisive",
   },
   {
+    error: {
+      code: "subscription_sharing_route_not_supported",
+      message: "Route not supported",
+    },
+    expected: { evidence: "structured", kind: "unsendable-content" },
+    name: "a route the ChatGPT account does not serve",
+  },
+  {
     // Our own code throwing mid-stream is not a provider verdict, and must not
     // be matched against provider prose.
     error: new Error("prompt is too long"),
@@ -468,6 +476,20 @@ const cases: {
     }),
     expected: { evidence: "structured", kind: "unsendable-content" },
     name: "a Claude account turn that ended on an image",
+  },
+  {
+    error: apiCallError({
+      message: "You're out of usage credits.",
+      responseBody: JSON.stringify({
+        error: {
+          message: "You're out of usage credits.",
+          type: "claude_account_credits_required",
+        },
+      }),
+      statusCode: 402,
+    }),
+    expected: { evidence: "structured", kind: "usage-limit" },
+    name: "a Claude account turn refused for usage credits",
   },
   // From opencode's provider-error suite, which records each one from the
   // provider named.

@@ -1,5 +1,5 @@
 import type { VisitId } from "@instrument-org/workspace/electron";
-import { visitIdOf } from "@/client/components/window/visit-id";
+import { visitIdOf } from "@/shared/window/visit-id";
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
@@ -9,14 +9,14 @@ import {
   freshAppTabs,
   isAppTabOp,
   keptTabsOf as appTabsOf,
-} from "@/client/components/window/app-tab-ops";
+} from "@/shared/window/app-tab-ops";
 import {
   applyTabGroupListCommand,
   isTabGroupListOp,
   type TabGroupListCommand,
   tabGroupListCommand,
-} from "@/client/components/window/tab-group-list-ops";
-import { freshTabId } from "@/client/lib/tab-actions";
+} from "@/shared/window/tab-group-list-ops";
+import { freshTabId } from "@/shared/tab-actions";
 import {
   appWindowIdOf,
   isSpareAppWindow,

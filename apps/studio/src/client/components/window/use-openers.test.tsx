@@ -14,7 +14,7 @@ import { createStore, Provider, useSetAtom } from "jotai";
 import { type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { closeTabGroup } from "@/client/lib/tabs-model";
+import { closeTabGroup } from "@/shared/tabs-model";
 
 import { appTabsAtom, seedAppTabsAtom, useAppTabs } from "./app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
@@ -23,8 +23,8 @@ import { type OpenAsk, pickAskOf } from "./open-ask";
 import { openLinkAddress } from "./open-link-address";
 import { useOpeners } from "./use-openers";
 import { taskHref } from "./tab-location";
-import { groupLayoutOf } from "./tab-model";
-import { chatHref, groupHref, newChatHref } from "./window-href";
+import { groupLayoutOf } from "@/shared/window/tab-model";
+import { chatHref, groupHref, newChatHref } from "@/shared/window/window-href";
 import {
   useWindowTabs,
   useWindowTabsChange,

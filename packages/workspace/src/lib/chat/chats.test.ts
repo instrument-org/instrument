@@ -497,6 +497,46 @@ describe("listChats", () => {
     expect((await listChats())[0]?.lastUserMessageAt).toBe(at(6).getTime());
   });
 
+  it("counts each typed message and one reply per answer, however many steps it took", async () => {
+    const chatId = await freshChat();
+    const sessionId = await session(chatId, "Groceries");
+    await userSays(chatId, sessionId, "make a list", 1);
+    await agentSays(chatId, sessionId, "Checking the pantry", { minute: 2 });
+    await agentSays(chatId, sessionId, "Here is the list", { minute: 3 });
+
+    const messageId = StoreId.newMessageId();
+    const woke = await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        role: "user",
+        metadata: { createdAt: at(4), sessionId },
+        parts: [
+          {
+            type: "data-taskEvent",
+            data: {
+              events: [
+                {
+                  sessionId: StoreId.newSessionId(),
+                  status: "done",
+                  title: "Check the pantry",
+                },
+              ],
+            },
+            metadata: partMetadata({ messageId, sessionId }),
+          },
+        ],
+      },
+      await chatFor(sessionId),
+    );
+    expect(woke.isOk()).toBe(true);
+    await agentSays(chatId, sessionId, "The pantry check is done", {
+      minute: 5,
+    });
+    await userSays(chatId, sessionId, "include milk", 6);
+
+    expect((await listChats())[0]?.messageCount).toBe(4);
+  });
+
   // What the person did on a card or a page reaches the agent as a note the
   // app wrote, so none of it is a message they sent.
   it.each<{
@@ -2506,6 +2546,25 @@ describe("startChatListFile", () => {
     );
   };
 
+  /**
+   * The file's writes, waited on rather than a clock: under load the reads
+   * before a write can take longer than any wait sized for an idle machine.
+   */
+  const fileWrites = () => {
+    let wake: (() => void) | undefined;
+    return {
+      onWrite: () => wake?.(),
+      /** Answers once a write leaves `done` true. */
+      until: async (done: () => boolean) => {
+        while (!done()) {
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+        }
+      },
+    };
+  };
+
   it("writes nothing until a phone has used the workspace, then writes at once", async () => {
     const chatId = await freshChat();
     const groceries = await session(chatId, "Groceries", 1);
@@ -2517,29 +2576,29 @@ describe("startChatListFile", () => {
       CHAT_LIST_FILE_NAME,
     );
     const controller = new AbortController();
+    let phoneFound: (found: boolean) => void = () => undefined;
+    const phone = new Promise<boolean>((resolve) => {
+      phoneFound = resolve;
+    });
+    const writes = fileWrites();
     startChatListFile({
+      onWrite: writes.onWrite,
       signal: controller.signal,
       turnEndWriteMs: 10,
-      writeAfterMs: 10,
+      whenPhone: () => phone,
+      writeAfterMs: 60_000,
     });
     try {
       await listChats();
       await new Promise((resolve) => setTimeout(resolve, 200));
       expect(fs.existsSync(file)).toBe(false);
 
-      phoneArrives();
-      // The phone is heard through a folder watch, whose events come late
-      // when the whole suite runs at once.
-      await vi.waitFor(
-        () => {
-          expect(fs.existsSync(file)).toBe(true);
-        },
-        { timeout: 15_000 },
-      );
+      phoneFound(true);
+      await writes.until(() => fs.existsSync(file));
     } finally {
       controller.abort();
     }
-  }, 20_000);
+  });
 
   it("writes this device's chat list once it is read, and again once a row changes", async () => {
     const chatId = await freshChat();
@@ -2559,11 +2618,14 @@ describe("startChatListFile", () => {
         format: number;
       };
     const controller = new AbortController();
-    startChatListFile({ signal: controller.signal, writeAfterMs: 10 });
+    const writes = fileWrites();
+    startChatListFile({
+      onWrite: writes.onWrite,
+      signal: controller.signal,
+      writeAfterMs: 10,
+    });
     try {
-      await vi.waitFor(() => {
-        expect(fs.existsSync(file)).toBe(true);
-      });
+      await writes.until(() => fs.existsSync(file));
       const written = read();
       expect(written.format).toBe(1);
       expect(written.device).toBe(config.deviceId);
@@ -2577,9 +2639,7 @@ describe("startChatListFile", () => {
         throw new Error("The chat is not listed");
       }
       await setChatStarred(chat.id, true);
-      await vi.waitFor(() => {
-        expect(read().chats[0]?.starred).toBe(true);
-      });
+      await writes.until(() => read().chats[0]?.starred === true);
     } finally {
       controller.abort();
     }
@@ -2603,15 +2663,15 @@ describe("startChatListFile", () => {
         }
       ).chats[0]?.starred;
     const controller = new AbortController();
+    const writes = fileWrites();
     startChatListFile({
+      onWrite: writes.onWrite,
       signal: controller.signal,
       turnEndWriteMs: 10,
       writeAfterMs: 60_000,
     });
     try {
-      await vi.waitFor(() => {
-        expect(fs.existsSync(file)).toBe(true);
-      });
+      await writes.until(() => fs.existsSync(file));
       const [chat] = await listChats();
       if (!chat) {
         throw new Error("The chat is not listed");
@@ -2621,9 +2681,7 @@ describe("startChatListFile", () => {
       expect(starred()).toBe(false);
 
       publisher.publish("session.done", { id: chat.id, sessionId: groceries });
-      await vi.waitFor(() => {
-        expect(starred()).toBe(true);
-      });
+      await writes.until(() => starred() === true);
     } finally {
       controller.abort();
     }

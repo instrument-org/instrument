@@ -5,7 +5,7 @@ import {
   FILE_MISSING_LABEL,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
-import { getFileType } from "@/client/lib/get-file-type";
+import { getFileType } from "@/shared/get-file-type";
 import { cn } from "@/client/lib/utils";
 import { useState } from "react";
 

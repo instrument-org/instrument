@@ -30,11 +30,19 @@ const CONNECT_PROVIDER = {
 /**
  * Why a turn on the person's ChatGPT, Claude or Grok plan stopped, when it is
  * the plan rather than the request: its usage ran out (with when it comes
- * back, where the provider says), or the account cannot be used here: no paid
- * plan, a plan that lapsed, a workspace that does not allow other apps, or a
- * Grok account without an eligible paid plan.
+ * back, where the provider says), the Claude account needs usage credits it
+ * does not have (with when the plan resets, when it is spent too), or the
+ * account cannot be used here: no paid plan, a plan that lapsed, a workspace
+ * that does not allow other apps, or a Grok account without an eligible paid
+ * plan.
  */
 export type PlanAccountStop =
+  | {
+      kind: "credits-required";
+      provider: PlanAccountProvider;
+      resetsAt?: Date;
+      stoppedAt: Date;
+    }
   | { kind: "not-eligible"; provider: PlanAccountProvider }
   | {
       kind: "usage-limit";
@@ -42,6 +50,12 @@ export type PlanAccountStop =
       resetsAt?: Date;
       stoppedAt: Date;
     };
+
+/** The AI gateway's code for a Claude turn refused for want of usage credits. */
+const CREDITS_REQUIRED_CODE = "claude_account_credits_required";
+
+/** Where a Claude account's usage is seen and usage credits are bought. */
+export const CLAUDE_USAGE_URL = "https://claude.ai/settings/usage";
 
 /**
  * How long a usage limit with no reset time is shown as a stop, before the
@@ -89,6 +103,19 @@ export function planAccountStop(
   if (code && PLAN_NOT_ELIGIBLE_CODES.has(code)) {
     return { kind: "not-eligible", provider };
   }
+  const stoppedAt = new Date(message.metadata.createdAt);
+  const resetsAt =
+    error.kind === "api-call"
+      ? usageLimitResetsAt(error.responseBody, stoppedAt)
+      : undefined;
+  if (code === CREDITS_REQUIRED_CODE) {
+    return {
+      kind: "credits-required",
+      provider,
+      ...(resetsAt && { resetsAt }),
+      stoppedAt,
+    };
+  }
   const classification =
     "classification" in error ? error.classification : undefined;
   // xAI refuses a Grok account with no plan behind it as a 429 the
@@ -104,11 +131,6 @@ export function planAccountStop(
   if (classification !== "usage-limit") {
     return undefined;
   }
-  const stoppedAt = new Date(message.metadata.createdAt);
-  const resetsAt =
-    error.kind === "api-call"
-      ? usageLimitResetsAt(error.responseBody, stoppedAt)
-      : undefined;
   return {
     kind: "usage-limit",
     provider,
@@ -128,7 +150,14 @@ export function lastPlanAccountStop({
 }: {
   isAgentRunning: boolean;
   messages: readonly (SessionMessage.WithParts | TranscriptMessage)[];
-}): undefined | { messageId: string; stop: PlanAccountStop } {
+}):
+  | undefined
+  | {
+      /** The connection the stopped turn ran on: which of the person's accounts. */
+      providerConfigId: string | undefined;
+      messageId: string;
+      stop: PlanAccountStop;
+    } {
   if (isAgentRunning) {
     return undefined;
   }
@@ -139,17 +168,26 @@ export function lastPlanAccountStop({
     return undefined;
   }
   const stop = planAccountStop(last);
-  return stop && { messageId: last.id, stop };
+  return (
+    stop && {
+      messageId: last.id,
+      providerConfigId: last.metadata.aiGatewayModel?.params.providerConfigId,
+      stop,
+    }
+  );
 }
 
 function planAccountName(provider: PlanAccountProvider) {
   return CONNECT_NAMES[CONNECT_PROVIDER[provider]];
 }
 
-/** Has the usage the stop was about come back by now. */
+/**
+ * Has the usage the stop was about come back by now: a spent plan's, with or
+ * without the credits that could have carried on past it.
+ */
 export function hasUsageReturned(stop: PlanAccountStop, now: Date) {
   return (
-    stop.kind === "usage-limit" &&
+    stop.kind !== "not-eligible" &&
     stop.resetsAt !== undefined &&
     stop.resetsAt.getTime() <= now.getTime()
   );
@@ -211,6 +249,14 @@ export function planAccountNoteText(
   if (usageBack || hasUsageReturned(stop, now)) {
     return { title: `Your ${name} usage limit has reset.` };
   }
+  if (stop.kind === "credits-required") {
+    return {
+      ...(stop.resetsAt && {
+        line: `Your plan resets ${resetsWhen(stop.resetsAt, now)}.`,
+      }),
+      title: `You’re out of ${name} usage credits.`,
+    };
+  }
   if (stop.kind === "usage-limit" && untimedStopAge(stop, now) === "stale") {
     return {
       title: `${name} stopped this chat at your usage limit ${describeStoppedAt(stop.stoppedAt, now)}.`,
@@ -240,6 +286,9 @@ export function planAccountNoteText(
  */
 export function planAccountStopLine(stop: PlanAccountStop) {
   const name = planAccountName(stop.provider);
+  if (stop.kind === "credits-required") {
+    return `Stopped: out of ${name} usage credits.`;
+  }
   if (stop.kind === "not-eligible") {
     return stop.provider === "grok-account"
       ? "Stopped: this Grok account needs a plan with Grok API access."

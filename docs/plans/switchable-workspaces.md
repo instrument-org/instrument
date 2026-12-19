@@ -189,4 +189,4 @@ It gives a fresh `Instrument (<timestamp>)` userData via `ELECTRON_USE_NEW_USER_
 - A per-workspace output folder in place of the shared `~/Documents/Instrument` (`packages/workspace/src/lib/chat/output-folder.ts`).
 - Replacing electron-store (see Decisions).
 - `<userData>/Partitions/browser-*`, left by an older per-task browser layout. Nothing in the current code opens them.
-- Closing the window when the last tab closes. `closeTab` in `apps/studio/src/client/lib/tabs-model.ts` seeds a fresh tab today; changing that is independent of this plan.
+- Closing the window when the last tab closes. `closeTab` in `apps/studio/src/shared/tabs-model.ts` seeds a fresh tab today; changing that is independent of this plan.

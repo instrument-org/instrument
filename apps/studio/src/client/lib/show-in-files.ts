@@ -1,5 +1,5 @@
 import { WindowContext } from "@/client/components/window/context";
-import { folderOf, segmentsOf } from "@/client/components/window/host-path";
+import { folderOf, segmentsOf } from "@/shared/window/host-path";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";

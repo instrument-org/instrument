@@ -802,6 +802,55 @@ describe("finishPendingMove", () => {
     expect(readRegistry(userDataDir).workspaces[0]?.path).toBe(workspace.path);
   });
 
+  it("leaves the person's files where they are while another process holds the workspace, once the records are at the target", () => {
+    requestWorkspaceMove({ target: picked, userDataDir, workspace });
+    const downloads = path.join(workspace.path, "downloads");
+    failWhen("renameSync", (from) => from === downloads);
+    finish();
+    vi.restoreAllMocks();
+    holdOpen();
+
+    const { workspace: opened } = finish();
+
+    expect(opened.path).toBe(picked);
+    expect(fs.existsSync(downloads)).toBe(true);
+    expect(readRegistry(userDataDir).workspaces[0]?.pendingMove).toBeDefined();
+  });
+
+  it("writes the stored path of what moved when something after it could not", () => {
+    const later = path.join(workspace.path, "later.txt");
+    write(later, "later");
+    requestWorkspaceMove({ target: picked, userDataDir, workspace });
+    failWhen("renameSync", (from) => from === later);
+
+    const { workspace: opened } = finish();
+    vi.restoreAllMocks();
+
+    expect(opened.path).toBe(picked);
+    expect(
+      JSON.parse(
+        fs.readFileSync(path.join(machineDir(), "permissions.json"), "utf8"),
+      ),
+    ).toMatchObject({ folders: [{ path: path.join(picked, "downloads") }] });
+  });
+
+  it("deletes an aside of the person's files that an earlier try left, and never moves it", () => {
+    write(
+      path.join(workspace.path, "downloads.moved-4242-1700000000000", "a.txt"),
+      "copied already",
+    );
+    requestWorkspaceMove({ target: picked, userDataDir, workspace });
+
+    finish();
+
+    expect(fs.readdirSync(picked).toSorted()).toEqual([
+      ".instrument",
+      "downloads",
+      "report.pdf",
+    ]);
+    expect(fs.existsSync(workspace.path)).toBe(false);
+  });
+
   describe("two launches at once", () => {
     const lockFile = () =>
       path.join(machineDir(), WORKSPACE_MACHINE_ENTRIES.moveLock);
@@ -819,6 +868,31 @@ describe("finishPendingMove", () => {
 
       expect(done).toEqual([]);
       expect(opened.path).toBe(picked);
+    });
+
+    it("makes the move without a lock that is there and can't be read", () => {
+      requestWorkspaceMove({ target: picked, userDataDir, workspace });
+      // A folder where the lock goes: there, never a live launch's, and
+      // nothing a launch can read or take over.
+      fs.mkdirSync(lockFile(), { recursive: true });
+      const link = fs.linkSync.bind(fs);
+      let tries = 0;
+      const linked = vi.spyOn(fs, "linkSync").mockImplementation((from, to) => {
+        // Lets a loop that never stops out, so it fails here and not by
+        // holding the run.
+        if (++tries === 5000) {
+          fs.rmSync(lockFile(), { force: true, recursive: true });
+        }
+        link(from, to);
+      });
+
+      try {
+        const { workspace: opened } = finish();
+        expect(opened.path).toBe(picked);
+        expect(tries).toBeLessThan(10);
+      } finally {
+        linked.mockRestore();
+      }
     });
 
     it("waits for the launch making the move, then opens where it went", () => {
@@ -1137,12 +1211,14 @@ describe("finishPendingMove", () => {
       expect(
         readRegistry(userDataDir).workspaces[0]?.pendingMove,
       ).toBeUndefined();
-      expect(fs.existsSync(workspaceLayout(picked).dataDir)).toBe(false);
+      expect(
+        fs.readdirSync(picked).filter((name) => name.startsWith(".instrument")),
+      ).toEqual([]);
     });
 
     it("takes the move up again after a copy error the launch lived through", () => {
       requestWorkspaceMove({ target: picked, userDataDir, workspace });
-      for (const n of [1, 2, 3]) {
+      for (const n of [1, 2]) {
         crossVolumes();
         failWhen("copy", (from) => from === original());
         launch(n);
@@ -1150,7 +1226,59 @@ describe("finishPendingMove", () => {
       }
       crossVolumes();
 
-      expect(launch(4).opened).toBe(picked);
+      expect(launch(3).opened).toBe(picked);
+    });
+
+    it("gives the move up after three launches whose copy failed, and leaves no partial copy", () => {
+      requestWorkspaceMove({ target: picked, userDataDir, workspace });
+      for (const n of [1, 2, 3]) {
+        crossVolumes();
+        failWhen("copy", (from) => from === original(), "part-way");
+        launch(n);
+        vi.restoreAllMocks();
+      }
+      crossVolumes();
+
+      const { done, opened } = launch(4);
+
+      expect(opened).toBe(workspace.path);
+      expect(done.join("\n")).toContain("gave up the move");
+      expect(
+        readRegistry(userDataDir).workspaces[0]?.pendingMove,
+      ).toBeUndefined();
+      expect(
+        fs.readdirSync(picked).filter((name) => name.startsWith(".instrument")),
+      ).toEqual([]);
+      expect(fs.readdirSync(workspace.path)).toEqual(
+        expect.arrayContaining([".instrument", "downloads"]),
+      );
+    });
+
+    it("gives up moving the person's files after three launches that could not, with the records at the target", () => {
+      requestWorkspaceMove({ target: picked, userDataDir, workspace });
+      const downloads = path.join(workspace.path, "downloads");
+      for (const n of [1, 2, 3]) {
+        crossVolumes();
+        failWhen("renameSync", (from) => from === downloads);
+        launch(n);
+        vi.restoreAllMocks();
+      }
+      expect(fs.readdirSync(workspace.path).filter(isAside)).toHaveLength(1);
+      crossVolumes();
+      failWhen("renameSync", (from) => from === downloads);
+
+      const { done, opened } = launch(4);
+
+      expect(opened).toBe(picked);
+      expect(done.join("\n")).toContain("gave up moving the rest");
+      const [entry] = readRegistry(userDataDir).workspaces;
+      expect(entry?.path).toBe(picked);
+      expect(entry?.pendingMove).toBeUndefined();
+      expect(fs.existsSync(downloads)).toBe(true);
+      expect(fs.existsSync(workspaceLayout(picked).dataDir)).toBe(true);
+      // The original's records, set aside once the copy was whole, are gone.
+      expect(fs.readdirSync(workspace.path).filter(isAside)).toEqual([]);
+      vi.restoreAllMocks();
     });
 
     it("keeps the move pending while the original's aside cannot be deleted, and never reads it", () => {

@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { type FileGroup } from "@/shared/tab-groups-file";
 
 import { type RowSides } from "./group-leads";

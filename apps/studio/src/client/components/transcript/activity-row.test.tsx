@@ -9,7 +9,12 @@ import {
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { ActivityRowView, FoldedActivityView, RowLine } from "./activity-row";
+import {
+  ActivityRowView,
+  Badges,
+  FoldedActivityView,
+  RowLine,
+} from "./activity-row";
 
 /** Finds a line by its whole text, however many elements its words are in. */
 const wholeLine = (text: string) => (_: string, element: Element | null) =>
@@ -43,6 +48,29 @@ describe("RowLine", () => {
   });
 });
 
+describe("Badges", () => {
+  it("names each image model the work made images with", () => {
+    renderWithProviders(
+      <Badges
+        apps={[]}
+        imageModels={[
+          { count: 2, model: "openai/gpt-image-2.6-flare" },
+          { count: 1, model: "grok-imagine-image-2.0" },
+          { count: 1, model: "instrument/auto-image" },
+        ]}
+        sites={[]}
+      />,
+    );
+    expect(
+      screen.getAllByRole("img").map((mark) => mark.getAttribute("aria-label")),
+    ).toEqual([
+      "GPT Image 2.6 Flare",
+      "Grok Imagine Image 2.0",
+      "ChatGPT images",
+    ]);
+  });
+});
+
 const chatId = ChatIdSchema.parse("2026-11-10-help-desk-pricing");
 
 const call = (explanation: string): TurnStep => ({
@@ -62,6 +90,7 @@ const activity = (steps: TurnStep[], title?: string): ActivityRow => ({
   apps: [],
   counts: [{ count: 3, label: "pages" }],
   id: StoreId.newPartId(),
+  imageModels: [],
   kind: "activity",
   said: [],
   sites: [],

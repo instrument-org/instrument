@@ -4,7 +4,7 @@ import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 import { readJsonRecordSync, updateJsonRecord } from "./json-record-file";
-import { SHELL_PATH_PROBE_ENV } from "./shell-path-probe";
+import { shellPathProbeEnv } from "./shell-path-probe";
 
 // An app started from the Dock, Finder or a desktop entry gets the session's
 // bare PATH (`/usr/bin:/bin:/usr/sbin:/sbin` on macOS), not the one the
@@ -125,7 +125,7 @@ export function readLoginShellPath({
       // whatever the rc files started along with it.
       detached: true,
       // Keeps Oh My Zsh from stopping to ask about an update.
-      env: { ...env, DISABLE_AUTO_UPDATE: "true", [SHELL_PATH_PROBE_ENV]: "1" },
+      env: { ...env, DISABLE_AUTO_UPDATE: "true", ...shellPathProbeEnv() },
       stdio: ["ignore", "pipe", "ignore"],
     });
     const killGroup = () => {

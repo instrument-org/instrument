@@ -5,6 +5,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { filterShellOutput } from "../filter-shell-output";
 import { gitBinaryPath } from "../git";
 import { ruleRefusal } from "../permissions/rules-fs";
+import { getWorkspaceConfig } from "../workspace-config";
 import {
   hostPathOf,
   otherFolders,
@@ -262,10 +263,15 @@ export function createGitCommand({
         // which resolveCommandContext applies to every hatch. A clone also
         // skips the user's global config, whose `url.<base>.insteadOf` can
         // rewrite a public https address to an ssh one that is not allowed.
-        env:
-          findSubcommand(args)?.name === "clone"
-            ? { ...env, GIT_CONFIG_GLOBAL: "" }
-            : env,
+        // A hook that runs `node` finds the app on the PATH, which runs as
+        // Node only with `nodeExecEnv`.
+        env: {
+          ...getWorkspaceConfig().nodeExecEnv,
+          ...env,
+          ...(findSubcommand(args)?.name === "clone" && {
+            GIT_CONFIG_GLOBAL: "",
+          }),
+        },
         ...stdinFor(ctx.stdin),
       },
       (result) => ({

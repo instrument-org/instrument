@@ -1,4 +1,4 @@
-import { windowApi } from "@/client/lib/window-api";
+import { windowApi } from "@/shared/window-api";
 
 const region = windowApi()?.systemRegion;
 

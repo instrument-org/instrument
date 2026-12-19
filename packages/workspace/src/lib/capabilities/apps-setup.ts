@@ -195,7 +195,9 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
   const limits = entry.interfaces.find(
     (surface) =>
       surface.format === "mac-app" ||
-      surface.format === "cli" ||
+      (way.kind === "cli" &&
+        surface.format === "cli" &&
+        surface.name === way.command) ||
       (way.kind === "app-scripts" && surface.format === APP_SCRIPTS_FORMAT) ||
       (way.kind === "app-program" && surface.program === way.program) ||
       (way.kind === "local" && surface.package === way.package) ||

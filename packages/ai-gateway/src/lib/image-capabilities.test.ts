@@ -2,21 +2,32 @@ import { OUR_MODELS } from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 
 import {
+  defaultImageModel,
   describeImageParameters,
-  imageCapabilitiesForProvider,
+  knownImageModels,
   resolveImageParameters,
   sizeForAspectRatio,
 } from "./image-capabilities";
+import { type ImageGenerationProviderType } from "./providers/metadata";
 
 const INSTRUMENT = OUR_MODELS.providerType;
+
+/** What a kind of connection's own model, the one picked for it first, resolves a call's settings to. */
+function resolveFor(
+  providerType: ImageGenerationProviderType,
+  parameters?: Record<string, boolean | number | string>,
+) {
+  return resolveImageParameters({
+    model: defaultImageModel(providerType),
+    parameters,
+    providerType,
+  });
+}
 
 describe("resolveImageParameters", () => {
   it("routes quality/background to the provider-option bag for the default model", () => {
     expect(
-      resolveImageParameters({
-        parameters: { background: "opaque", quality: "high" },
-        providerType: INSTRUMENT,
-      }),
+      resolveFor(INSTRUMENT, { background: "opaque", quality: "high" }),
     ).toEqual({
       aspectRatio: undefined,
       namespace: "openrouter",
@@ -25,19 +36,27 @@ describe("resolveImageParameters", () => {
   });
 
   it("passes aspectRatio as a standard param where supported", () => {
-    const result = resolveImageParameters({
-      parameters: { aspectRatio: "16:9" },
-      providerType: "openrouter",
-    });
+    const result = resolveFor("openrouter", { aspectRatio: "16:9" });
 
     expect(result.aspectRatio).toBe("16:9");
-    expect(result.providerParams).toEqual({});
+    expect(result.providerParams).toEqual({ quality: "medium" });
   });
+
+  it.each([
+    { providerType: INSTRUMENT, quality: "medium" },
+    { providerType: "x-ai", quality: "medium" },
+    { providerType: "google", quality: undefined },
+  ] as const)(
+    "asks $providerType for $quality when no quality is named",
+    ({ providerType, quality }) => {
+      expect(resolveFor(providerType, {}).providerParams.quality).toBe(quality);
+    },
+  );
 
   const droppedCases: {
     note: string;
     parameters: Record<string, string>;
-    providerType: Parameters<typeof resolveImageParameters>[0]["providerType"];
+    providerType: ImageGenerationProviderType;
   }[] = [
     {
       note: "default model has no aspect ratio",
@@ -69,47 +88,36 @@ describe("resolveImageParameters", () => {
   it.each(droppedCases)(
     "drops unsupported params ($note)",
     ({ parameters, providerType }) => {
-      const result = resolveImageParameters({ parameters, providerType });
+      const result = resolveFor(providerType, parameters);
 
       expect(result.aspectRatio).toBeUndefined();
-      expect(result.providerParams).toEqual({});
+      for (const [name, value] of Object.entries(parameters)) {
+        expect(result.providerParams[name]).not.toBe(value);
+      }
     },
   );
 
   it("ignores prototype keys without throwing", () => {
     expect(() =>
-      resolveImageParameters({
-        parameters: { constructor: "x", hasOwnProperty: "y" },
-        providerType: INSTRUMENT,
-      }),
+      resolveFor(INSTRUMENT, { constructor: "x", hasOwnProperty: "y" }),
     ).not.toThrow();
 
-    const result = resolveImageParameters({
-      parameters: { constructor: "x", quality: "high" },
-      providerType: INSTRUMENT,
+    const result = resolveFor(INSTRUMENT, {
+      constructor: "x",
+      quality: "high",
     });
     expect(result.providerParams).toEqual({ quality: "high" });
   });
 
   it("uses each provider's own option namespace", () => {
-    expect(
-      resolveImageParameters({
-        parameters: { quality: "high" },
-        providerType: "openai",
-      }).namespace,
-    ).toBe("openai");
-    expect(
-      resolveImageParameters({
-        parameters: { quality: "high" },
-        providerType: "x-ai",
-      }).namespace,
-    ).toBe("xai");
+    expect(resolveFor("openai", { quality: "high" }).namespace).toBe("openai");
+    expect(resolveFor("x-ai", { quality: "high" }).namespace).toBe("xai");
   });
 });
 
 describe("describeImageParameters", () => {
   it("lists the default model's knobs and shape guidance", () => {
-    expect(describeImageParameters(imageCapabilitiesForProvider(INSTRUMENT)))
+    expect(describeImageParameters(defaultImageModel(INSTRUMENT)))
       .toMatchInlineSnapshot(`
         "The selected image model takes:
         - background: one of auto, opaque
@@ -120,9 +128,11 @@ describe("describeImageParameters", () => {
   });
 
   it("notes when a model takes no parameters", () => {
-    expect(
-      describeImageParameters(imageCapabilitiesForProvider("fireworks")),
-    ).toMatchInlineSnapshot(`"The selected image model takes no settings."`);
+    expect(describeImageParameters(defaultImageModel("fireworks")))
+      .toMatchInlineSnapshot(`
+      "The selected image model takes no settings.
+      This model has no aspect ratio; describe the desired dimensions, orientation, or framing in the prompt."
+    `);
   });
 });
 
@@ -144,4 +154,27 @@ describe("sizeForAspectRatio", () => {
       expect(width * height).toBeGreaterThanOrEqual(655_360);
     },
   );
+});
+
+describe("the catalog keyed by model", () => {
+  it("reads a call's settings off the model it names, not its connection's first", () => {
+    const nanoBanana = knownImageModels(INSTRUMENT).find(
+      (model) => model.name === "Nano Banana",
+    );
+    if (!nanoBanana) {
+      throw new Error("Instrument lists no Nano Banana");
+    }
+    expect(
+      resolveImageParameters({
+        model: nanoBanana,
+        parameters: { aspectRatio: "16:9", quality: "high" },
+        providerType: INSTRUMENT,
+      }),
+    ).toEqual({
+      aspectRatio: "16:9",
+      namespace: "openrouter",
+      providerParams: {},
+      size: undefined,
+    });
+  });
 });

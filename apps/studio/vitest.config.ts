@@ -158,6 +158,14 @@ export default defineConfig({
             },
             enabled: true,
             headless: true,
+            // Module mocks come from an import map in the tester page. The
+            // request interception they otherwise go through checks itself
+            // once per file and, on a busy CI runner, gives up after 5 s and
+            // loads the file's real modules, failing every test that needed a
+            // mock (vitest-dev/vitest#11780). `true` fails outright in a
+            // browser with no import maps rather than falling back to that.
+            // It ignores a mock of a module imported with `?import` (JSON, SVG).
+            importMapMocks: true,
             instances: [{ browser: "chromium" }],
             provider: playwright(),
             // A trace carries a DOM snapshot per action, plus console and

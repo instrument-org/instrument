@@ -7,13 +7,10 @@ import {
   isWebPage,
   type OpenTarget,
   openTargetOfHref,
-} from "@/client/lib/open-target";
+} from "@/shared/open-target";
 import { commandKeyHeld } from "@/client/lib/utils";
 import { openClickGestures } from "@/client/hooks/use-open-target";
-import {
-  clickOpensOfTarget,
-  clickPlaceOf,
-} from "@/client/components/window/beside-chat";
+import { clickOpensOfTarget, clickPlaceOf } from "@/shared/window/beside-chat";
 import { type InstrumentLink, instrumentLinkOf } from "@instrument-org/shared";
 import { type Mark, type Node as PMNode } from "@milkdown/kit/prose/model";
 import { Plugin, PluginKey } from "@milkdown/kit/prose/state";

@@ -1,6 +1,6 @@
 # Which work makes the app's own window drop frames
 
-**Status:** open · **Check after:** 2027-01-06, after two weeks on a beta that logs the line · **Last checked:** never
+**Status:** open · **Check after:** 2026-12-23 for the `sampled:` names from a developer's few days with Frame Profiler on, and 2027-01-06 for the rest after two weeks on a beta that logs the line · **Last checked:** never
 
 ## What we're waiting to learn
 
@@ -8,11 +8,12 @@ Whether the app's window drops frames in real use, and which work is behind them
 
 ## The signal
 
-`Slow frames: n=… over100=… total=…ms max=…ms blocking=…ms script=…ms layout=…ms; most: <script> <N>ms/<runs> forced=…ms, …`, scope `frames`, from `apps/studio/src/client/lib/slow-frames.ts` and `apps/studio/src/electron-main/lib/slow-frames.ts`. One line per app window five minutes after its first slow frame, and none for a window that has had no slow frame.
+`Slow frames: n=… over100=… total=…ms max=…ms blocking=…ms script=…ms layout=…ms other=…ms; most: <script> <N>ms/<runs> forced=…ms, …`, scope `frames`, from `apps/studio/src/client/lib/slow-frames.ts` and `apps/studio/src/electron-main/lib/slow-frames.ts`. One line per app window five minutes after its first slow frame, and none for a window that has had no slow frame.
 
 - `n` is the frames that took 50 ms or longer, the least Chromium's Long Animation Frames API reports, and `over100` the ones a person is likely to notice.
 - `blocking` is how much of their time kept a click or key waiting.
-- `script` and `layout` split the time between JavaScript and the style, layout and paint after it.
+- `script` and `layout` split the time between JavaScript and the style, layout and paint after it, and `other` is what neither accounts for.
+- Chromium names a page's scripts only when the page is http(s): the dev server's, never the packaged app's own scheme, where even an inline script goes unnamed. There `script` reads `unnamed`, `most` is left out, and the frames' JavaScript is in `other`. With the developer flag Frame Profiler on, the window samples its JavaScript every 10 ms (`client/lib/frame-profiler.ts`) and the line ends `; sampled: <name> <N>ms, …`: the three components or hooks the samples taken in the stretch's slow frames fell under, counted under the nearest of the app's own in each stack, or `none`. In a production build the profiler cost about 20 ms of first paint and 0.19 s of CPU per idle minute, and no measurable scroll or typing frames.
 - `most` is the three scripts that took the most time, by what ran them, their function and their file, with the number of runs. `forced` is layout a script made the window work out mid-run. React's own work shows as `MessagePort.onmessage performWorkUntilDeadline`, whichever component it was for.
 
 A frame between 16 and 50 ms is dropped too and is not counted. Pages in the in-app browser are processes of their own and are not measured. The delay lines of the same minutes, at about 7,500 samples a minute, say how long the app was in front.
@@ -28,5 +29,6 @@ The installed app's main log on the primary Mac, the laptop and the test hosts, 
 - **A few `over100` frames an hour or fewer:** the window keeps up. Close this and keep the line for reports.
 - **Many, mostly `script` under React's entry:** renders are the cost. Profile the screen that was up at those times, the laptop first, before choosing a fix.
 - **Many, mostly `layout`, or a `forced` that is a large part of a script's time:** something on screen is costly to lay out, or a script reads layout after writing it. The script's name says where to start.
+- **`sampled:` names the same component or hook across many lines:** that render is the cost to cut. `ChatConversation`, `Transcript`, `CommandMenu` or `WindowShell` leading is the window re-rendering when a draft is written; cut what still reads drafts high in the tree.
 - **A script that is not React's leads:** it is one of the app's own timers or listeners, named by the line. Fix it directly.
 - **Slow only in the minutes whose delay line is late too:** the whole computer was short of CPU or memory. Read the load line before blaming the window.

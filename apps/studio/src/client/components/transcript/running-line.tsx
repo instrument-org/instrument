@@ -9,9 +9,16 @@ import { useRef, useState } from "react";
 
 import { WorkingMark } from "../icons/working-mark";
 import { MidDot, RowLine } from "./activity-row";
+import { ROW_GAP } from "./card-motion";
 import { type RunningItem, runningWorkLabel } from "./running-work";
 import { RunningWorkList } from "./running-work-list";
 import { useTicking } from "./time";
+
+/**
+ * The room the line takes under the chat's last turn: its row (`RowLine`'s
+ * `h-7`) and the row gap above it, where that turn's Thinking stood.
+ */
+export const RUNNING_LINE_ROOM = 28 + ROW_GAP;
 
 /** How long the oldest of what still runs has been going. */
 function longestRun(items: readonly RunningItem[], now: number): number {

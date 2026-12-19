@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { renderWithProviders } from "@/tests/render";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { describe, expect, it, vi } from "vitest";
@@ -7,9 +7,9 @@ import { type Chat } from "./chats";
 import { groupsPastTheirDraft } from "./draft-names";
 import { GroupRowLines } from "./group-row-lines";
 import { RowSourcesContext } from "./row-half";
-import { joinTabGroups, splitTabGroups } from "./tab-members";
-import { type WindowTabs, withGroupOwn } from "./tab-model";
-import { chatHref, newChatHref } from "./window-href";
+import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
+import { type WindowTabs, withGroupOwn } from "@/shared/window/tab-model";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 // Every query stays pending, and nothing is called.
 vi.mock("@/client/rpc/client", async () => ({

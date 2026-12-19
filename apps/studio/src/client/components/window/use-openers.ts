@@ -2,7 +2,7 @@ import { markPutInViewByAgent } from "./agent-in-view";
 import { ownerOfDrawnPage } from "@/shared/kept-state";
 import { openAddressBy } from "@/client/bookmarks/open-address";
 import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
-import { fileUrlOf } from "@/client/lib/file-url";
+import { fileUrlOf } from "@/shared/file-url";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import {
   takeKeyboardOnArrival,
@@ -56,7 +56,7 @@ import {
   pageTypeOf,
   pickGoesAcross,
   sideAcrossFromChat,
-} from "./beside-chat";
+} from "@/shared/window/beside-chat";
 import { bringForwardShowing } from "./built-in-pages";
 import { isInVersionsFolder, versionHref } from "./file-versions";
 import { isGroupScreenHref } from "./group-screen";
@@ -72,7 +72,11 @@ import {
   type PlacementContext,
   placementOf,
 } from "./placement";
-import { firstVisitOf, visitIdOf, visitInTab } from "./tab-history";
+import {
+  firstVisitOf,
+  visitIdOf,
+  visitInTab,
+} from "@/shared/window/tab-history";
 import { stepTabNow } from "./use-tab-steps";
 import { taskHref, tasksOfHref } from "./tab-location";
 import { readTasksOf } from "./child-tasks-query";
@@ -86,7 +90,7 @@ import {
   pagesDrawnIn,
   pagesOfTab,
   sideIndexOf,
-} from "./tab-model";
+} from "@/shared/window/tab-model";
 import {
   chatHref,
   chatOfHref,
@@ -94,39 +98,42 @@ import {
   chatOfSessionPrefix,
   chatSessionOfHref,
   matchScreen,
-} from "./window-href";
+} from "@/shared/window/window-href";
 import { flashTabOnceDrawn } from "./tab-strip";
 import { newScreenId, type useWindowTabs, windowTabsAtom } from "./window-tabs";
 import {
   agentChatTabOf,
-  noTabAt,
   notAPageToRead,
   pageOpenPlaceOf,
-  tabHrefOfAppAddress,
-} from "./agent-opens";
-import { type WindowTab } from "@/client/atoms/window";
+} from "@/shared/window/agent-opens";
+import { noTabAt, tabHrefOfAppAddress } from "./app-address-tabs";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { osConventions } from "@/client/lib/utils";
 import { draftsAtom } from "@/client/drafts/store";
 import { appTabsAtom } from "./app-tabs";
 import { draftTitle } from "./chats";
 import { type ScreenNames } from "./screen-presentation";
 import { closedText } from "./closed-groups";
-import { draftOfTab } from "./tab-model";
+import { draftOfTab } from "@/shared/window/tab-model";
 import {
   closedGroupTabOf,
   closedSideOf,
   closedTabGroupOf,
   closedTabsOf,
-} from "./closed-entry";
-import { describedTab, groupLayoutFor, groupReadOf } from "./group-awareness";
+} from "@/shared/window/closed-entry";
+import {
+  describedTab,
+  groupLayoutFor,
+  groupReadOf,
+} from "@/shared/window/group-awareness";
 import { groupTitleOf, leadTabOf, rowSidesOf } from "./group-leads";
 import { readFileTabTitles } from "./file-tab-titles";
-import { historyVisits } from "./history-visits";
+import { historyVisits } from "@/shared/window/history-visits";
 import { tabTitle } from "./tab-title";
-import { computerTabOf } from "./file-tabs";
+import { computerTabOf } from "@/shared/window/file-tabs";
 import { readWindowLook, windowDraws } from "./window-look";
 import { windowTabGroupsAtom } from "./open-groups";
-import { tabGroupListCommand } from "./tab-group-list-ops";
+import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
 import { openLinkAddress, setLinkedShower } from "./open-link-address";
 import { agentPageOfTab, pageFileOfTab } from "./hosted-page";
 
@@ -856,7 +863,7 @@ export function useOpeners({
   const hrefOfNamedPath = async (
     path: string,
     chat: ChatId | undefined,
-    { page, place }: FileAt = {},
+    { page, place, time }: FileAt = {},
   ): Promise<string | undefined> => {
     if (!isOpen) {
       return;
@@ -902,6 +909,7 @@ export function useOpeners({
     return fileHref(hostPath, {
       ...(page === undefined ? {} : { page }),
       ...(place === undefined ? {} : { place }),
+      ...(time === undefined ? {} : { time }),
     });
   };
   /**

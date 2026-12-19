@@ -9,14 +9,14 @@ import {
   describeWhen,
   featurePause,
   freeAllowancePause,
-  isNoteDismissed,
   nextStep,
   type NextStepInput,
   nextStepFor,
-  NOTE_DISMISSED_FOR_MS,
   offersTrial,
   refusalNotice,
   stopLineText,
+  trialEnding,
+  trialEndingText,
   usageWarning,
   usageWarningText,
 } from "./billing";
@@ -338,6 +338,44 @@ describe("refusalNotice", () => {
     ).toEqual({ after: "limit-reset", kind: "resumed" });
   });
 
+  it("keeps a limit while the window that refused it is still open", () => {
+    const refusal = {
+      code: "usage-limit-exceeded",
+      next: START_TRIAL,
+      outcome: "limit-reached",
+      resetsAt: RESET.toISOString(),
+      window: "free",
+    };
+    const openWindow = onFree();
+    const freeWindow = openWindow.windows[0];
+    if (!freeWindow) throw new Error("onFree has a free window");
+    const stillOpen: Status = {
+      ...openWindow,
+      windows: [{ ...freeWindow, resetsAt: RESET.toISOString() }],
+    };
+    expect(
+      refusalNotice({
+        blocked: "dictation",
+        now: NOW,
+        refusal,
+        refusedAt: NOW,
+        status: stillOpen,
+        statusReadAt: LATER,
+      })?.kind,
+    ).toBe("blocked");
+    // A plan bought since has other windows, so the limit is lifted.
+    expect(
+      refusalNotice({
+        blocked: "dictation",
+        now: NOW,
+        refusal,
+        refusedAt: NOW,
+        status: onPlan(),
+        statusReadAt: LATER,
+      }),
+    ).toEqual({ after: "limit-reset", kind: "resumed" });
+  });
+
   it("has nothing to say about a refusal that named no outcome", () => {
     expect(notice({ code: "concurrency-limit" }, undefined)).toBeUndefined();
     expect(
@@ -594,7 +632,7 @@ describe("nextStep", () => {
     });
     expect(table).toMatchInlineSnapshot(`
       [
-        "signed out, an image: Make images with a free Instrument account. It works in any chat, whatever AI you use. [Continue with Google→sign-in]",
+        "signed out, an image: Get access to image generation with a free Instrument account. It works in any chat, whatever AI you use. [Continue with Google→sign-in]",
         "signed out, dictation: Sign in to use dictation. [Continue with Google→sign-in]",
         "free, spent, trial to start: Images are paused until tomorrow at 9:12 AM. Your free Instrument usage ran out. [Start free trial→start-trial]",
         "free, spent, a plan: Images are paused for now. Your free Instrument usage ran out. [Choose a plan→choose-plan]",
@@ -737,6 +775,73 @@ describe("usageWarning", () => {
   });
 });
 
+describe("trialEnding", () => {
+  const endingAt = (endsAt: Date, more: Partial<Status> = {}): Status => ({
+    ...trialActive,
+    trial: { ...trialActive.trial, endsAt: endsAt.toISOString() },
+    ...more,
+  });
+
+  // Each row either side of a midnight, where hours and days disagree.
+  it.each([
+    {
+      endsAt: new Date(2026, 9, 6, 23, 0),
+      now: new Date(2026, 9, 5, 0, 30),
+      title: "Your free trial ends tomorrow",
+      turnsAt: new Date(2026, 9, 6),
+    },
+    {
+      endsAt: new Date(2026, 9, 6, 0, 30),
+      now: new Date(2026, 9, 5, 23, 0),
+      title: "Your free trial ends tomorrow",
+      turnsAt: new Date(2026, 9, 6),
+    },
+    {
+      endsAt: new Date(2026, 9, 5, 23, 0),
+      now: new Date(2026, 9, 5, 0, 30),
+      title: "Your free trial ends today",
+      turnsAt: new Date(2026, 9, 5, 23, 0),
+    },
+    {
+      endsAt: new Date(2026, 9, 7, 0, 30),
+      now: new Date(2026, 9, 5, 23, 0),
+      title: undefined,
+      turnsAt: undefined,
+    },
+    {
+      endsAt: new Date(2026, 9, 5, 11, 0),
+      now: NOW,
+      title: undefined,
+      turnsAt: undefined,
+    },
+  ])("says $title at $now for $endsAt", ({ endsAt, now, title, turnsAt }) => {
+    const ending = trialEnding(endingAt(endsAt), now);
+    expect(ending && trialEndingText(ending).title).toBe(title);
+    expect(ending?.changesAt).toEqual(turnsAt);
+  });
+
+  it("says nothing to someone who chose a plan or whose models are stopped", () => {
+    const endsAt = new Date(2026, 9, 6, 9, 0);
+    expect(trialEnding(endingAt(endsAt), NOW)).toBeDefined();
+    expect(
+      trialEnding(
+        endingAt(endsAt, {
+          subscription: { cancelAtPeriodEnd: false, status: "incomplete" },
+        }),
+        NOW,
+      ),
+    ).toBeUndefined();
+    expect(
+      trialEnding(
+        endingAt(endsAt, {
+          account: { state: "limit-reached", tier: "trial" },
+        }),
+        NOW,
+      ),
+    ).toBeUndefined();
+  });
+});
+
 describe("the free allowance", () => {
   it.each([
     { expected: undefined, feature: "decisions", status: onFree() },
@@ -810,56 +915,5 @@ describe("autoIncludedLine", () => {
         undefined,
       ]
     `);
-  });
-});
-
-describe("isNoteDismissed", () => {
-  const now = NOW.getTime();
-  const day = 86_400_000;
-  it.each([
-    {
-      blocksOwnSend: false,
-      dismissedAt: undefined,
-      expected: false,
-      name: "never dismissed",
-    },
-    {
-      blocksOwnSend: false,
-      dismissedAt: now - day,
-      expected: true,
-      name: "dismissed yesterday",
-    },
-    {
-      blocksOwnSend: false,
-      dismissedAt: now - 6 * day,
-      expected: true,
-      name: "dismissed six days ago",
-    },
-    {
-      blocksOwnSend: false,
-      dismissedAt: now - NOTE_DISMISSED_FOR_MS,
-      expected: false,
-      name: "the week out",
-    },
-    {
-      blocksOwnSend: false,
-      dismissedAt: now - 30 * day,
-      expected: false,
-      name: "dismissed a month ago",
-    },
-    {
-      blocksOwnSend: true,
-      dismissedAt: now - day,
-      expected: false,
-      name: "a block of the person’s own send",
-    },
-    {
-      blocksOwnSend: false,
-      dismissedAt: now + day,
-      expected: false,
-      name: "a clock that moved back",
-    },
-  ])("$name: $expected", ({ expected, ...input }) => {
-    expect(isNoteDismissed({ ...input, now })).toBe(expected);
   });
 });

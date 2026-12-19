@@ -6,6 +6,8 @@ import { type RunAgain } from "../message-error";
 
 /** What a row calls back with, and what it reads of the session's state. */
 export interface TranscriptActions {
+  /** The note over the reply box gives the way past what Instrument's account stopped (`ChatNote.isAboutInstrument`). */
+  isAccountNoted?: boolean;
   isRunning: boolean;
   /** Starts a new chat with the conversation up to `upTo`, a reply's last message; only a chat's own transcript can. */
   onBranch?: (upTo: StoreId.Message) => Promise<void>;

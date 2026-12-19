@@ -1,6 +1,7 @@
 import { type Draft } from "@/shared/drafts";
-import { type ScreenView, type WindowTab } from "@/client/atoms/window";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { type ScreenView } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { type RPCOutput } from "@/client/rpc/client";
 import { type TabId } from "@/shared/tabs";
 import {
@@ -13,13 +14,22 @@ import { type BrowserTabsHandle } from "./browser-tabs";
 import { heldChipOf } from "./context-chip";
 import { chatContextItems, type ContextItem } from "./context-items";
 import { tabInView } from "./draft-context";
-import { computerTabOf, filesLocationOf, reachablePath } from "./file-tabs";
-import { segmentsOf } from "./host-path";
+import {
+  computerTabOf,
+  filesLocationOf,
+  reachablePath,
+} from "@/shared/window/file-tabs";
+import { segmentsOf } from "@/shared/window/host-path";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
 import { tabTitle } from "./tab-title";
-import { chatOfTab, draftOfTab, isFreshTab, isNewChatTab } from "./tab-model";
+import {
+  chatOfTab,
+  draftOfTab,
+  isFreshTab,
+  isNewChatTab,
+} from "@/shared/window/tab-model";
 import { type TabSurface } from "./tab-surface";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import { type useWindowTabs } from "./window-tabs";
 
 /** The longest a send waits on a page's words: a guest that never answers (mid-navigation, parked, hung) costs the conversation the page's text, not the send. */

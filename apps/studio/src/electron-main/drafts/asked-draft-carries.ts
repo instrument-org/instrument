@@ -1,7 +1,7 @@
-import { asksPart } from "@/client/components/window/asks-part";
-import { sentLinkOf } from "@/client/components/window/draft-links";
-import { reachablePath } from "@/client/components/window/file-tabs";
-import { nameOf } from "@/client/components/window/host-path";
+import { asksPart } from "@/shared/window/asks-part";
+import { sentLinkOf } from "@/shared/window/draft-links";
+import { reachablePath } from "@/shared/window/file-tabs";
+import { nameOf } from "@/shared/window/host-path";
 import { type Draft, type DraftContextItem } from "@/shared/drafts";
 import {
   type ChatId,

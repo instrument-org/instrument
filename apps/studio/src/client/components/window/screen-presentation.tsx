@@ -1,4 +1,4 @@
-import { SHOW_LABELS } from "@/client/components/activity/activity-timeline";
+import { SHOW_LABELS } from "@/shared/activity-timeline";
 import { type Show, SHOWS } from "@/shared/history-show";
 import { PlaceIcon } from "@/client/components/window/place-icons";
 import { LineBrandIconGlyph } from "@/client/components/brand-icon";
@@ -22,15 +22,15 @@ import { type ReactNode } from "react";
 
 import { ScreenMark } from "./app-chip";
 import { AppIcon } from "./app-icon";
-import { appsPartLabel } from "./apps-parts";
+import { appsPartLabel } from "@/shared/window/apps-parts";
 import { ChatGlyph } from "./chat-glyph";
 import { osConventions } from "@/client/lib/utils";
 import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
 import { debugAddressOf } from "./debug-address";
 import { FileMark } from "./file-mark";
 import { FolderMark } from "./folder-mark";
-import { joinHostPath, segmentsOf } from "./host-path";
-import { askedAddressOf } from "./missing-page";
+import { joinHostPath, segmentsOf } from "@/shared/window/host-path";
+import { askedAddressOf } from "@/shared/window/missing-page";
 import { type Project } from "./chats";
 import { ProjectMark } from "./project-mark";
 import {
@@ -39,7 +39,11 @@ import {
   type TabLocation,
   type Volume,
 } from "./tab-location";
-import { type ComputerTab, matchScreen, type Screen } from "./window-href";
+import {
+  type ComputerTab,
+  matchScreen,
+  type Screen,
+} from "@/shared/window/window-href";
 
 /**
  * What an address alone cannot say about a screen: the names of the things

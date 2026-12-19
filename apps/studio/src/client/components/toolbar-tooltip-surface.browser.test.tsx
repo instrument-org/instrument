@@ -253,7 +253,6 @@ describe("ToolbarTooltipProvider", () => {
     });
 
     it("keeps the next row quick while the pointer moves over ground with nothing to show", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
       await renderInBrowser(
         <ToolbarTooltipProvider>
           <List />
@@ -266,8 +265,11 @@ describe("ToolbarTooltipProvider", () => {
       await expect.element(tooltip).toMatchTextContent("Two picture");
       await userEvent.hover(heading, { position: { x: 10, y: 10 } });
       await expect.element(tooltip).not.toBeInTheDocument();
+      // Only now: `expect.element` moves a fake clock on with every poll.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      await userEvent.hover(heading, { position: { x: 10, y: 30 } });
       // Longer than the warm spell in all, but never that long between moves.
-      for (const y of [30, 50, 70]) {
+      for (const y of [50, 70, 90]) {
         vi.advanceTimersByTime(200);
         await userEvent.hover(heading, { position: { x: 10, y } });
       }

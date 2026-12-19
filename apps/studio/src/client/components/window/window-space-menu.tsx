@@ -1,7 +1,7 @@
 import { JoinSidesIcon } from "@/client/components/icons/join-sides-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { toast } from "@/client/lib/toast";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { NewTabIcon } from "@/client/components/icons/new-tab-icon";
 import { dropdownMenuComponents } from "@/client/components/ui/menu-components";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
@@ -20,7 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
 import { appTabsAtom } from "./app-tabs";
-import { closedTabsOf } from "./closed-entry";
+import { closedTabsOf } from "@/shared/window/closed-entry";
 
 /** One thing on the window's closed list: a tab, or a whole tab group by its first tab. */
 interface ClosedEntry {

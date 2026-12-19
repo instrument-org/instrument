@@ -1,5 +1,5 @@
-import { visitIdOf } from "@/client/components/window/tab-history";
-import { joinTabGroups } from "@/client/components/window/tab-members";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { joinTabGroups } from "@/shared/window/tab-members";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";

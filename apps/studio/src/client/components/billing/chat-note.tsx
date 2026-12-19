@@ -6,15 +6,14 @@ import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import {
   accountNotice,
   type BillingNotice,
-  type BillingRefusal,
-  isNoteDismissed,
-  noteDismissalKey,
   noticeName,
   type NextStep,
   nextStepFor,
   type NoticeAction,
   refusalNotice,
   stopLineText,
+  trialEnding,
+  trialEndingText,
   usageWarning,
   usageWarningText,
 } from "@/client/lib/billing";
@@ -27,7 +26,8 @@ import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
 import { feedbackReport } from "@/client/lib/problem-reports";
-import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
+import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
+import { extraUsageNoteText, extraUsageRun } from "@/client/lib/extra-usage";
 import {
   hasUsageReturned,
   lastPlanAccountStop,
@@ -43,23 +43,19 @@ import { OUR_MODELS } from "@instrument-org/shared";
 import {
   type ChatId,
   type SessionMessage,
-  type SessionMessagePart,
   type TranscriptMessage,
-  type TranscriptPart,
 } from "@instrument-org/workspace/client";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { GaugeIcon } from "@phosphor-icons/react/Gauge";
-import { ImageIcon } from "@phosphor-icons/react/Image";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { FcGoogle } from "react-icons/fc";
-import { useInstrumentConnect } from "@/client/hooks/use-connect";
 import { useEffect, useRef, useState } from "react";
 
 /** The least time between the billing reads a finished turn makes. */
 const TURN_END_READ_GAP_MS = 15_000;
 
-/** The longest a note waits to redraw itself at a reset it names. */
+/** The longest a note waits to redraw itself at a moment it names. */
 const MAX_RESET_WAIT_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -82,14 +78,44 @@ type ChatNoteContext = {
  */
 export type ChatNote = {
   holdsSend: boolean;
+  /**
+   * It gives the way past what Instrument's account stopped, so a card for
+   * an image the same account refused leaves that to it.
+   */
+  isAboutInstrument?: true;
   rank: "quiet" | "ready" | "stop";
   render: (context: ChatNoteContext) => React.ReactNode;
+  /** A quiet one that a new chat's box shows too, as it does every stop. */
+  showsInNewChat?: true;
 };
 
 /** The provider a model's address names, without needing the rest of it to parse. */
 function providerOf(modelURI: AIGatewayModelURI.Type | undefined) {
   const query = modelURI?.split("?")[1];
   return query ? new URLSearchParams(query).get("provider") : null;
+}
+
+/**
+ * Whether a model runs on the account a plan stop came from: the same
+ * provider and, where both name one, the same connection, since a person can
+ * connect two Claude accounts and each has its own plan.
+ */
+function isOnStoppedAccount(
+  modelURI: AIGatewayModelURI.Type | undefined,
+  stopped: { providerConfigId: string | undefined; stop: PlanAccountStop },
+) {
+  if (providerOf(modelURI) !== stopped.stop.provider) {
+    return false;
+  }
+  const query = modelURI?.split("?")[1];
+  const providerConfigId = query
+    ? new URLSearchParams(query).get("providerConfigId")
+    : null;
+  return (
+    providerConfigId === null ||
+    stopped.providerConfigId === undefined ||
+    providerConfigId === stopped.providerConfigId
+  );
 }
 
 /**
@@ -121,7 +147,6 @@ export function useChatNote({
     data: status,
     dataUpdatedAt,
     isSignedIn,
-    isSignedOut,
     refetch,
   } = useBillingStatus();
   // Whether a model on another connection could take a refused turn instead.
@@ -132,7 +157,6 @@ export function useChatNote({
     modelsData?.models.some(
       (model) => model.params.provider !== OUR_MODELS.providerType,
     ) ?? false;
-  const signIn = useInstrumentConnect();
   const { data: defaultModelURI } = useQuery(
     rpcClient.preferences.live.defaultModelURI.experimental_liveOptions(),
   );
@@ -144,17 +168,7 @@ export function useChatNote({
   const [trialStartedAt, setTrialStartedAt] = useState<number>();
   const [dismissed, setDismissed] = useState<null | string>(null);
   const { dismiss, dismissals } = useDismissals();
-  // Until the dismissals are read, every note they could hide waits.
-  const isOfferDismissed = (key: string) =>
-    dismissals === undefined ||
-    isNoteDismissed({
-      blocksOwnSend: false,
-      dismissedAt: dismissals[dismissalKey.billingNote(key)]?.at,
-      now: Date.now(),
-    });
-  const dismissOffer = (key: string) => {
-    dismiss(dismissalKey.billingNote(key));
-  };
+  const openClaudeUsage = useOpenUsagePage("claude");
 
   // The turn the conversation ended on: its last reply, unless something has
   // been said since. Context the session records after a turn is neither.
@@ -216,7 +230,7 @@ export function useChatNote({
     : undefined;
   const planStop = lastPlanAccountStop({ isAgentRunning, messages });
   const plan =
-    planStop && planStop.stop.provider === provider ? planStop : undefined;
+    planStop && isOnStoppedAccount(modelURI, planStop) ? planStop : undefined;
   // A later answer on the same connection, in any chat, shows the usage
   // came back, whether or not the provider said when it would.
   const { data: usageBack = false } = useQuery({
@@ -228,13 +242,23 @@ export function useChatNote({
 
   // A note that names a reset redraws itself once it passes, so "until 3:40
   // PM" turns into Continue without waiting on anything else to change, and
-  // one with no reset redraws as it ages (`untimedStopAge`).
+  // one with no reset redraws as it ages (`untimedStopAge`). The trial's last
+  // day turns from tomorrow into today at midnight, and is over at its end.
+  // Claude's extra usage is said until the plan resets, when the redraw takes
+  // it away.
+  const extraUsage =
+    provider === "claude-account" ? extraUsageRun(messages, now) : undefined;
+  const ending = isOurs
+    ? trialEnding(isSignedIn ? status : undefined, now)
+    : undefined;
   const resetsAt =
     billing?.kind === "blocked"
       ? billing.resetsAt
       : plan?.stop.kind === "usage-limit"
         ? (plan.stop.resetsAt ?? untimedStopAgesAt(plan.stop, now))
-        : undefined;
+        : plan?.stop.kind === "credits-required"
+          ? plan.stop.resetsAt
+          : (ending?.changesAt ?? extraUsage?.planResetsAt);
   const [, redraw] = useState(0);
   useEffect(() => {
     const wait = resetsAt ? resetsAt.getTime() - Date.now() : 0;
@@ -250,11 +274,43 @@ export function useChatNote({
     };
   }, [resetsAt, refetch]);
 
-  const act = (action: NoticeAction) => {
+  // What the website's dialog goes on with once a plan lands: the turn that
+  // stopped for want of it, while this chat is open and still ends on it. The
+  // note that says the plan landed goes too, since the dialog said it.
+  const stopped = useRef<{
+    id: string | undefined;
+    run: (readyKey: string) => void;
+  }>(undefined);
+  useEffect(() => {
+    stopped.current = {
+      id: refused?.id,
+      run: (readyKey) => {
+        setDismissed(readyKey);
+        setTrialStartedAt(undefined);
+        onContinue?.();
+      },
+    };
+    return () => {
+      stopped.current = undefined;
+    };
+  });
+  const continueStopped = (about: string) => {
+    const id = refused?.id;
+    return () => {
+      if (id !== undefined && stopped.current?.id === id) {
+        stopped.current.run(`${about}:resumed`);
+      } else {
+        setTrialStartedAt(undefined);
+      }
+    };
+  };
+
+  /** `about` is what the note's keys start with, whatever it comes to say. */
+  const act = (action: NoticeAction, about: string) => {
     switch (action.kind) {
       case "choose-plan":
       case "upgrade": {
-        openPlans(action.plan);
+        openPlans(action.plan, { onContinue: continueStopped(about) });
         break;
       }
       case "contact": {
@@ -268,12 +324,15 @@ export function useChatNote({
         break;
       }
       case "sign-in": {
-        void signIn.start(undefined);
+        // Every note here is about an account already signed in.
         break;
       }
       case "start-trial": {
         setTrialStartedAt(Date.now());
-        openPlans(action.plan);
+        openPlans(action.plan, {
+          isTrial: true,
+          onContinue: continueStopped(about),
+        });
         break;
       }
       case "update-card": {
@@ -293,7 +352,10 @@ export function useChatNote({
   };
 
   if (billing) {
-    const key = `${refused?.id ?? (billing === startedTrial ? `trial:${trialStartedAt ?? 0}` : "account")}:${noticeName(billing)}`;
+    const about =
+      refused?.id ??
+      (billing === startedTrial ? `trial:${trialStartedAt ?? 0}` : "account");
+    const key = `${about}:${noticeName(billing)}`;
     const isReady = billing.kind === "resumed";
     const step = nextStepFor(
       {
@@ -309,6 +371,7 @@ export function useChatNote({
       return {
         holdsSend:
           !isReady && isSignedIn && accountNotice(status) !== undefined,
+        isAboutInstrument: true,
         rank: isReady ? "ready" : "stop",
         render: (context) => (
           <BillingNote
@@ -328,14 +391,20 @@ export function useChatNote({
                       setDismissed(key);
                       onContinue?.(picked);
                       // A new chat on our models would stop the same way
-                      // until the account changes, so it opens on the pick.
+                      // until the account changes, so it opens on the pick,
+                      // after a trial only until a plan starts.
                       if (
                         billing.kind === "blocked" &&
                         (billing.outcome === "trial-ended" ||
                           billing.outcome === "access-revoked") &&
                         providerOf(defaultModelURI) === OUR_MODELS.providerType
                       ) {
-                        saveDefaultModel({ modelURI: picked });
+                        saveDefaultModel({
+                          modelURI: picked,
+                          ...(billing.outcome === "trial-ended" && {
+                            standsInFor: defaultModelURI,
+                          }),
+                        });
                       }
                     }
                   }
@@ -346,7 +415,7 @@ export function useChatNote({
                 setDismissed(key);
                 setTrialStartedAt(undefined);
               }
-              act(action);
+              act(action, about);
             }}
             onDismiss={
               isReady
@@ -385,8 +454,8 @@ export function useChatNote({
             isStale={age === "stale"}
             now={now}
             onContinue={(picked) => {
-              // A model on the same plan meets the same stop.
-              if (picked && providerOf(picked) === plan.stop.provider) {
+              // A model on the same account meets the same stop.
+              if (picked && isOnStoppedAccount(picked, plan)) {
                 return;
               }
               setDismissed(key);
@@ -408,7 +477,7 @@ export function useChatNote({
   const stoppedOn =
     refused && refusal && !isOurs && stopLineText(refusal) !== undefined
       ? refused.id
-      : planStop && planStop.stop.provider !== provider
+      : planStop && !isOnStoppedAccount(modelURI, planStop)
         ? planStop.messageId
         : undefined;
   if (stoppedOn && modelURI && dismissed !== `${stoppedOn}:switched`) {
@@ -447,76 +516,76 @@ export function useChatNote({
     };
   }
 
-  // An image nothing connected could make, or that Instrument refused, in
-  // any chat whatever its model: the free account, or what the account can
-  // do about its plan. The image never stopped the chat, so the note holds
-  // nothing back and can be set aside.
-  const image = refused ? imageBlock(messages) : undefined;
-  const imageNotice: BillingNotice | undefined =
-    image?.kind === "sign-in"
-      ? isSignedOut
-        ? { kind: "sign-in" }
-        : undefined
-      : image && refused
-        ? refusalNotice({
-            blocked: "images",
-            now,
-            refusal: image.refusal,
-            refusedAt: new Date(refused.metadata.createdAt),
-            status,
-            statusReadAt: dataUpdatedAt,
-          })
-        : undefined;
-  const imageKey =
-    imageNotice && refused && `${refused.id}:image:${noticeName(imageNotice)}`;
-  // Dismissing an offer holds a week for the reason, across chats; a ready
-  // note goes for this turn alone.
-  const imageOffer =
-    imageNotice && imageNotice.kind !== "resumed"
-      ? noteDismissalKey("images", noticeName(imageNotice))
-      : undefined;
+  // A Claude plan past its own limit, which goes on from extra usage the
+  // person pays for.
   if (
-    imageNotice &&
-    imageKey &&
-    dismissed !== imageKey &&
-    !(imageOffer && isOfferDismissed(imageOffer))
+    extraUsage &&
+    dismissals !== undefined &&
+    extraUsage.about !== dismissals[dismissalKey.extraUsage]?.about
   ) {
-    const isReady = imageNotice.kind === "resumed";
+    const { line, title } = extraUsageNoteText(extraUsage, now);
     return {
       holdsSend: false,
-      rank: isReady ? "ready" : "quiet",
-      render: (context) => (
-        <BillingNote
-          context={context}
-          icon={isReady ? undefined : ImageIcon}
-          isBusy={signIn.waiting}
-          isReady={isReady}
-          quiet
-          name={noticeName(imageNotice)}
-          onAct={(action) => {
-            if (action.kind === "continue") {
-              setDismissed(imageKey);
-            }
-            act(action);
-          }}
+      rank: "quiet",
+      render: () => (
+        <ReplyNote
+          action={
+            <ReplyNoteButton
+              onClick={() => {
+                openClaudeUsage();
+              }}
+            >
+              Manage usage
+            </ReplyNoteButton>
+          }
+          data-plan-account-note="extra-usage"
+          icon={GaugeIcon}
+          line={line}
           onDismiss={() => {
-            if (imageOffer) {
-              dismissOffer(imageOffer);
-            } else {
-              setDismissed(imageKey);
-            }
+            dismiss(dismissalKey.extraUsage, extraUsage.about);
           }}
-          step={nextStepFor(
-            {
-              blocked: "images",
-              notice: imageNotice,
-              otherModelCan: false,
-              status,
-            },
-            now,
-          )}
-        />
+          tone="neutral"
+        >
+          <span className="font-medium">{title}</span>
+        </ReplyNote>
       ),
+    };
+  }
+
+  // Ahead of the usage warning: a plan is all that keeps the models running
+  // past the trial's end.
+  if (
+    ending &&
+    dismissals !== undefined &&
+    ending.key !== dismissals[dismissalKey.trialEnding]?.about
+  ) {
+    const { line, title } = trialEndingText(ending);
+    return {
+      holdsSend: false,
+      rank: "quiet",
+      render: () => (
+        <ReplyNote
+          action={
+            <ReplyNoteButton
+              onClick={() => {
+                openPlans();
+              }}
+            >
+              See plans
+            </ReplyNoteButton>
+          }
+          data-billing-notice="trial-ending"
+          icon={ClockIcon}
+          line={line}
+          onDismiss={() => {
+            dismiss(dismissalKey.trialEnding, ending.key);
+          }}
+          tone="neutral"
+        >
+          <span className="font-medium">{title}</span>
+        </ReplyNote>
+      ),
+      showsInNewChat: true,
     };
   }
 
@@ -564,20 +633,17 @@ export function useChatNote({
 /**
  * A note about Instrument's account: what `nextStep` says and the way
  * forward it offers, and Change model beside it where another model could do
- * the job, or Add a provider where none could. A ready one, or one that asks nothing of the chat (signing in),
- * is neutral; the rest are a warning.
+ * the job, or Add a provider where none could. A ready one is neutral; the
+ * rest are a warning.
  */
 function BillingNote({
   addsProvider = false,
   context,
-  icon,
-  isBusy = false,
   isReady,
   name,
   onAct,
   onDismiss,
   onModelPicked,
-  quiet = false,
   step,
 }: {
   /**
@@ -586,9 +652,6 @@ function BillingNote({
    */
   addsProvider?: boolean;
   context: ChatNoteContext;
-  icon?: typeof WarningIcon;
-  /** A sign-in under way, which holds its button. */
-  isBusy?: boolean;
   isReady: boolean;
   /** What the note is about (`noticeName`), for tests and the debug pages to find it by. */
   name: string;
@@ -596,11 +659,6 @@ function BillingNote({
   onDismiss?: () => void;
   /** Runs the stopped turn on a model picked from the note's Change model. */
   onModelPicked?: (modelURI: AIGatewayModelURI.Type) => void;
-  /**
-   * Something that stopped on its own while the chat goes on (an image, a
-   * search): neutral, never the warning a stopped chat gets.
-   */
-  quiet?: boolean;
   step: NextStep;
 }) {
   const { action } = step;
@@ -630,11 +688,9 @@ function BillingNote({
           )}
           {action && (
             <ReplyNoteButton
-              disabled={action.kind === "sign-in" && isBusy}
               emphasis={
                 action.kind === "continue" ||
                 action.kind === "choose-plan" ||
-                action.kind === "sign-in" ||
                 action.kind === "start-trial" ||
                 action.kind === "update-card" ||
                 action.kind === "upgrade" ||
@@ -644,20 +700,17 @@ function BillingNote({
                 onAct(action);
               }}
             >
-              {action.kind === "sign-in" && (
-                <FcGoogle className="size-3.5 rounded-full bg-white p-px" />
-              )}
               {action.label}
             </ReplyNoteButton>
           )}
         </>
       }
       data-billing-notice={name}
-      icon={icon ?? (isReady ? CheckCircleIcon : WarningIcon)}
+      icon={isReady ? CheckCircleIcon : WarningIcon}
       line={step.line}
       nudge={context.nudge}
       onDismiss={onDismiss}
-      tone={isReady || quiet ? "neutral" : "warn"}
+      tone={isReady ? "neutral" : "warn"}
     >
       <span className="font-medium">{step.title}</span>
     </ReplyNote>
@@ -667,7 +720,8 @@ function BillingNote({
 /**
  * A stop the person's own ChatGPT, Claude or Grok plan made: when its usage
  * comes back, with Change model and where to see its usage beside it
- * (ChatGPT's own page, or the plan's row in Settings), and Try again, since
+ * (ChatGPT's own page, or the plan's row in Settings), or Add credits on
+ * Claude's page when it needs usage credits, and Try again, since
  * usage bought on the provider's site comes back before any reset it named.
  * Continue once the reset has passed or the connection has answered since.
  * A limit with no reset time, once stale, says only that it stopped the chat,
@@ -695,7 +749,8 @@ function PlanAccountNote({
   usageBack: boolean;
 }) {
   const openSettings = useOpenSettings();
-  const openUsage = useOpenChatGPTUsage();
+  const openUsage = useOpenUsagePage("chatgpt");
+  const openClaudeUsage = useOpenUsagePage("claude");
   const { line, title } = planAccountNoteText(stop, now, usageBack);
   if (isStale) {
     return (
@@ -761,7 +816,16 @@ function PlanAccountNote({
           >
             Change model
           </ReplyNoteButton>
-          {stop.kind === "not-eligible" ? (
+          {stop.kind === "credits-required" ? (
+            // Claude's own page, where usage credits are bought.
+            <ReplyNoteButton
+              onClick={() => {
+                openClaudeUsage();
+              }}
+            >
+              Add credits
+            </ReplyNoteButton>
+          ) : stop.kind === "not-eligible" ? (
             // Its row in Settings is where another account is signed in to.
             <ReplyNoteButton
               onClick={() => {
@@ -795,7 +859,7 @@ function PlanAccountNote({
               See usage
             </ReplyNoteButton>
           )}
-          {stop.kind === "usage-limit" && (
+          {stop.kind !== "not-eligible" && (
             <ReplyNoteButton
               emphasis
               onClick={() => {
@@ -816,45 +880,4 @@ function PlanAccountNote({
       <span className="font-medium">{title}</span>
     </ReplyNote>
   );
-}
-
-/**
- * What the last turn's last image call ran into: nothing connected that
- * makes images (`sign-in`, since an account would), or Instrument's refusal
- * for the plan. The turn is every reply since the last thing the person said.
- */
-function imageBlock(
-  messages: readonly (SessionMessage.WithParts | TranscriptMessage)[],
-):
-  | { kind: "refused"; refusal: BillingRefusal }
-  | { kind: "sign-in" }
-  | undefined {
-  const part = lastTurnParts(messages).findLast(
-    (candidate) => candidate.type === "tool-generate_image",
-  );
-  if (
-    part?.type !== "tool-generate_image" ||
-    part.state !== "output-available" ||
-    part.output.state !== "failure"
-  ) {
-    return undefined;
-  }
-  if (part.output.errorType === "no-image-model") {
-    return { kind: "sign-in" };
-  }
-  return part.output.errorType === "refused" && part.output.refusal
-    ? { kind: "refused", refusal: part.output.refusal }
-    : undefined;
-}
-
-/** The parts of the replies since the last thing the person said, in order. */
-function lastTurnParts(
-  messages: readonly (SessionMessage.WithParts | TranscriptMessage)[],
-): (SessionMessagePart.Type | TranscriptPart)[] {
-  const start = messages.findLastIndex((message) => message.role === "user");
-  return messages
-    .slice(start + 1)
-    .flatMap(
-      (message): (SessionMessagePart.Type | TranscriptPart)[] => message.parts,
-    );
 }

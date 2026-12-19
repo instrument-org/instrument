@@ -309,24 +309,13 @@ function DictationWave({
 
 /**
  * What stands in for the words when there are none to show: that it waits
- * on the system's microphone prompt, that it is listening, that the words
- * will come at Stop when live text isn't working, or that they are on their
- * way. A live stream that is gone loses no words, since the whole take is
- * transcribed at Stop, so it is mentioned only while recording, where the
- * words would otherwise be expected to show. After Stop, a stream that closed
- * on the way out or lost the race with Stop changes nothing the person sees.
+ * on the system's microphone prompt, that it is listening, or that they are
+ * on their way. A live stream that is gone loses no words, since the whole
+ * take is transcribed at Stop, so it changes nothing the person sees.
  */
-function quietLine({ live, phase }: Dictation) {
+function quietLine({ phase }: Dictation) {
   if (phase.kind === "starting" && phase.asking) {
     return "Waiting for microphone access…";
-  }
-  if (
-    phase.kind === "recording" &&
-    (live?.status === "lost" || live?.status === "unavailable")
-  ) {
-    return live.settled
-      ? "The rest will appear when you stop"
-      : "Your words will appear when you stop";
   }
   return phase.kind === "transcribing" && !phase.live
     ? "Transcribing…"
@@ -335,29 +324,28 @@ function quietLine({ live, phase }: Dictation) {
 
 /**
  * The words to show where they will land, for a box that shows them in its
- * text: what has been heard, or the line about live text not working, after
- * what was heard before the stream went away.
+ * text: what has been heard. Once the live stream is gone, the words it
+ * settled stay and the stretch it was still hearing goes, since it would
+ * never change again.
  */
 export function landingWords(dictation: Dictation): {
   interim: string;
   settled: string;
 } {
+  const { live } = dictation;
   const quiet = quietLine(dictation);
-  const settled = dictation.live?.settled ?? "";
+  const settled = live?.settled ?? "";
+  const gone = live?.status === "lost" || live?.status === "unavailable";
   return quiet === "Listening…"
-    ? { interim: dictation.live?.interim ?? "", settled }
-    : {
-        interim: quiet,
-        settled: dictation.live?.status === "lost" ? settled : "",
-      };
+    ? { interim: gone ? "" : (live?.interim ?? ""), settled }
+    : { interim: quiet, settled: live?.status === "lost" ? settled : "" };
 }
 
 /**
  * The words being heard, on one line: settled words in full, the stretch
  * still being heard fainter after them. Once the line is full it keeps the
  * newest words in view and fades the start out, so it never grows and nothing
- * around it moves. Before any words it says it is listening; when live text
- * is unavailable it says the words will come at Stop instead.
+ * around it moves. Before any words it says it is listening.
  */
 export function DictationReadout({
   className,

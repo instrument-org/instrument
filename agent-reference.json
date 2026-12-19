@@ -181,6 +181,55 @@
     "sandbox-runtime": {
       "source": "github:anthropic-experimental/sandbox-runtime",
       "description": "Anthropic's sandbox runtime (srt) behind Claude Code: Seatbelt profiles on macOS, bubblewrap with a network namespace on Linux, a proxy enforcing a host allowlist. A peer of the agent's own Seatbelt and bubblewrap sandbox (docs/architecture/agent-sandbox.md), for comparing how each closes the same holes."
+    },
+    "mac-app-connectors": {
+      "description": "Open-source tools that drive the same Apple frameworks and apps as the Mac apps' MCP server (lib/mac-apps, native/mac-helper). Their issue trackers record what EventKit, Contacts, PhotoKit, Music and the AppleScript of Mail, Notes and Messages refuse or get wrong, often before our tools meet it; search them before adding or changing a write tool on one of those apps (docs/architecture/mac-native-bridge.md, Adding a capability).",
+      "references": {
+        "remindctl": {
+          "source": "github:openclaw/remindctl",
+          "description": "Reminders CLI over EventKit (Swift). Its issues cover moves refused across shared lists (ReminderKit -3002), alarms, non-Gregorian calendars and date parsing."
+        },
+        "remctl": {
+          "source": "github:viticci/remctl",
+          "description": "Reminders CLI over Reminders' database, private ReminderKit and EventKit. Issues on subtasks, shared lists, alarms on due changes, and same-named lists across accounts."
+        },
+        "mcp-server-apple-events": {
+          "source": "github:FradSer/mcp-server-apple-events",
+          "description": "MCP server for Reminders and Calendar; its bundled EventKit CLI is FradSer/event. Issues on list moves, reminders that never notify, due windows, and empty first reads."
+        },
+        "reminders-cli": {
+          "source": "github:keith/reminders-cli",
+          "description": "The longest-lived Reminders CLI over EventKit (Swift): how Reminders.app's alarm on a due time is matched, and duplicate source names."
+        },
+        "imcp": {
+          "source": "github:mattt/iMCP",
+          "description": "Mac app serving Contacts, Calendar, Reminders and Messages over MCP (Swift). Its issues cover Contacts saves refused for cards with a note on macOS 26 and later, and phone-number matching."
+        },
+        "imsg": {
+          "source": "github:openclaw/imsg",
+          "description": "Messages CLI over chat.db and AppleScript (Swift): send status from error, is_sent and is_delivered, attributedBody, unsent and edited messages."
+        },
+        "imessage-exporter": {
+          "source": "github:ReagentX/imessage-exporter",
+          "description": "Exporter for Messages' chat.db (Rust), the deepest record of its schema across macOS versions: recoverable (deleted) messages, message_summary_info, split chats across services."
+        },
+        "apple-notes-mcp": {
+          "source": "github:sweetrb/apple-notes-mcp",
+          "description": "Notes over AppleScript: checklists that can't be written back, Recently Deleted and smart folders, shared notes, body HTML round-trips."
+        },
+        "apple-mail-mcp": {
+          "source": "github:sweetrb/apple-mail-mcp",
+          "description": "Mail over AppleScript, with its limits written up in the README: drafts that can't be moved, quoted bodies on Mail 16, huge-mailbox timeouts, localized and nested mailbox names."
+        },
+        "osxphotos": {
+          "source": "github:RhetTbull/osxphotos",
+          "description": "Photos library tool (Python) with deep PhotoKit knowledge: iCloud downloads that never return, original vs edited file names, RAW+JPEG pairs, Live Photos, shared albums."
+        },
+        "raycast-extensions": {
+          "source": "github:raycast/extensions",
+          "description": "Raycast's extensions monorepo; extensions/music, extensions/apple-photos, extensions/apple-notes and extensions/mail script the same apps and their issues and PRs name the errors (Music -54, another Photos library open)."
+        }
+      }
     }
   }
 }

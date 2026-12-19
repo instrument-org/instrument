@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { bringForwardShowing } from "./built-in-pages";
-import { showsSame } from "./window-href";
+import { showsSame } from "@/shared/window/window-href";
 
 type Handle = Parameters<typeof bringForwardShowing>[0];
 

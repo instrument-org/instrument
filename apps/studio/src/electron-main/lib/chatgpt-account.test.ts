@@ -237,6 +237,21 @@ describe("ChatGPT account refresh", () => {
     expect(plan.chatGPTAccountProviderConfigs()[0]?.apiKey).toBe("access-2");
   });
 
+  it("replaces a token the API refused before it expired", async () => {
+    seedAccount({ expiresAt: Date.now() + 3_600_000 });
+    const replaced = plan.replaceRefusedToken(ACCOUNT_ID, "access-1");
+    tokenResponse.resolve(
+      json({
+        access_token: "access-2",
+        expires_in: 3600,
+        refresh_token: "refresh-2",
+      }),
+    );
+
+    await expect(replaced).resolves.toBe(true);
+    expect(plan.chatGPTAccountProviderConfigs()[0]?.apiKey).toBe("access-2");
+  });
+
   it("waits on nothing for a config that is not a ChatGPT account", async () => {
     seedAccount({ expiresAt: Date.now() - 1000 });
     // The token endpoint never answers, so waiting on the account would hang.

@@ -175,6 +175,19 @@ describe.skipIf(process.platform === "win32")("videoStoryboard", () => {
     expect(await storyboardSheet(short, deps)).toBeNull();
   });
 
+  it.each([
+    ["ffprobe is missing", "no-ffprobe", { ffprobe: "/nowhere/ffprobe" }],
+    ["ffmpeg is missing", "no-ffmpeg", { ffmpeg: "/nowhere/ffmpeg" }],
+    ["ffmpeg fails", "ffmpeg-fails", { ffmpeg: "/usr/bin/false" }],
+  ])(
+    "remembers nothing when %s, so the next ask makes one",
+    async (_, name, broken) => {
+      const deps = await freshDeps(name);
+      expect(await videoStoryboard(video, { ...deps, ...broken })).toBeNull();
+      expect(await videoStoryboard(video, deps)).not.toBeNull();
+    },
+  );
+
   it("stops when its only asker goes, and keeps nothing", async () => {
     const deps = await freshDeps("canceled");
     const controller = new AbortController();
@@ -215,6 +228,42 @@ describe.skipIf(process.platform === "win32")("videoStoryboard", () => {
     expect(await asked).toBeNull();
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(await fs.readdir(deps.dir)).toEqual([]);
+  });
+
+  it("never runs ffmpeg for an ask given up while it waits its turn", async () => {
+    const deps = await freshDeps("dropped-from-queue");
+    // An ffmpeg that takes its time, so the first run holds the queue.
+    const slow = path.join(root, "slow-ffmpeg.sh");
+    await fs.writeFile(
+      slow,
+      `#!/bin/sh\necho run >> "${path.join(root, "runs.log")}"\nexec sleep 30\n`,
+      { mode: 0o755 },
+    );
+    const waiting = path.join(root, "waiting.mp4");
+    await fs.copyFile(video, waiting);
+    const running = new AbortController();
+    const queued = new AbortController();
+    const first = videoStoryboard(
+      video,
+      { ...deps, ffmpeg: slow },
+      running.signal,
+    );
+    await vi.waitFor(
+      async () => {
+        expect(await runCount()).toBe(1);
+      },
+      { interval: 1 },
+    );
+    const second = videoStoryboard(
+      waiting,
+      { ...deps, ffmpeg: slow },
+      queued.signal,
+    );
+    queued.abort();
+    running.abort();
+    expect(await first).toBeNull();
+    expect(await second).toBeNull();
+    expect(await runCount()).toBe(1);
   });
 
   it("goes on for an asker who stays when another goes", async () => {

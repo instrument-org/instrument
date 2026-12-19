@@ -1,11 +1,12 @@
 import { toast } from "@/client/lib/toast";
+import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { safe } from "@orpc/client";
 import { PROJECT_FILE_NAME } from "@instrument-org/workspace/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { joinHostPath } from "./host-path";
+import { joinHostPath } from "@/shared/window/host-path";
 
 export type ProjectDetails = NonNullable<ReturnType<typeof useProjectDetails>>;
 
@@ -48,9 +49,7 @@ export function useEditInstructions(
       toast.error("Couldn’t create the instructions", { cause: error });
       return;
     }
-    void queryClient.invalidateQueries({
-      queryKey: rpcClient.workspace.projects.key(),
-    });
+    void refreshProjects(queryClient);
     open(fileHref(made.path));
   };
 }

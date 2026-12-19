@@ -5,7 +5,7 @@ import {
   filesListWidthAtom,
 } from "@/client/atoms/window";
 import { atom } from "jotai";
-import { fileUrlOf } from "@/client/lib/file-url";
+import { fileUrlOf } from "@/shared/file-url";
 import { type DrawnIn } from "@/shared/kept-state";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import {

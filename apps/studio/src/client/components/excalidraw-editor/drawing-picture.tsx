@@ -39,7 +39,17 @@ export function DrawingPicture({
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
   const box = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<"drawn" | "failed" | "loading">("loading");
+  // How the latest draw ended, and what it drew; loading until the one for
+  // this file and theme ends.
+  const [settled, setSettled] = useState<{
+    isDark: boolean;
+    state: "drawn" | "failed";
+    url: string;
+  }>();
+  const state =
+    settled?.url === url && settled.isDark === isDark
+      ? settled.state
+      : "loading";
 
   useEffect(() => {
     let canceled = false;
@@ -82,12 +92,11 @@ export function DrawingPicture({
       svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
       svg.classList.add("size-full");
       box.current.replaceChildren(svg);
-      setState("drawn");
+      setSettled({ isDark, state: "drawn", url });
     };
-    setState("loading");
     draw().catch(() => {
       if (!canceled) {
-        setState("failed");
+        setSettled({ isDark, state: "failed", url });
       }
     });
     return () => {

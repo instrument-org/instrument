@@ -121,7 +121,8 @@
         // still its text) or plain text when it is open, either alone or
         // wrapped with its chevron. Everything before the workspace's own
         // crumb goes, climbing from it until the row that holds the others.
-        const crumbs = "button[data-slot=context-menu-trigger]";
+        // The open crumb is a context-menu trigger of its own too, a span.
+        const crumbs = "button[data-slot=context-menu-trigger], [data-folding-trail] span[data-slot=context-menu-trigger]";
         for (const trigger of document.querySelectorAll(crumbs)) {
           // The side panel's rows are context-menu triggers too, and the one for the
           // workspace's folder has the crumb's name, with the panel's sections before it.
@@ -137,7 +138,9 @@
               before.setAttribute("data-walkthrough-gone", "");
             }
             const parent = node.parentElement;
-            if (!parent || [...parent.querySelectorAll(crumbs)].some((other) => !node.contains(other))) break;
+            // It climbs no higher than the trail: folders folded into its ··· are not
+            // crumbs, so a workspace crumb with only those before it finds no other.
+            if (!parent || parent.hasAttribute("data-folding-trail") || [...parent.querySelectorAll(crumbs)].some((other) => !node.contains(other))) break;
             node = parent;
           }
           // The bar fits its crumbs to its width from a copy drawn out of

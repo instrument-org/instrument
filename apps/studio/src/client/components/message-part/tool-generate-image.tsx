@@ -1,13 +1,17 @@
+import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import {
   isRouterModel,
   modelDisplayName,
 } from "@instrument-org/ai-gateway/client";
-import { type AIProviderType, OUR_MODELS } from "@instrument-org/shared";
+import {
+  type AIProviderType,
+  OUR_IMAGE_MODELS,
+  OUR_MODELS,
+} from "@instrument-org/shared";
 import {
   type SessionMessagePart,
   type ChatId,
 } from "@instrument-org/workspace/client";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ImagesIcon } from "@phosphor-icons/react/Images";
 import { QuotesIcon } from "@phosphor-icons/react/Quotes";
@@ -99,14 +103,24 @@ export function ToolGenerateImage({
   const parameterTags = extractParameterTags(
     successOutput?.appliedParameters ?? requestedSettings(part.input),
   );
-  // Instrument's image model goes by the name and mark people know it by.
+  // Instrument's image models go by the names and marks people know them by:
+  // a pinned one by its own, Auto by the one it has always shown.
   const isOurs = successOutput?.provider.type === OUR_MODELS.providerType;
+  const madeWith = successOutput?.modelId;
+  const ourPinnedModel = isOurs
+    ? [OUR_IMAGE_MODELS.chatgpt, OUR_IMAGE_MODELS.nanoBanana].find(
+        (model) => model.id === madeWith,
+      )
+    : undefined;
   const modelName = isOurs
-    ? OUR_MODELS.image.name
+    ? (ourPinnedModel?.name ?? OUR_MODELS.image.name)
     : resolveImageModelName(successOutput?.modelId);
-  const modelProviderType = isOurs ? "openai" : successOutput?.provider.type;
+  const modelProviderType = isOurs
+    ? (ourPinnedModel?.maker ?? "openai")
+    : successOutput?.provider.type;
   const isRouter =
-    isOurs || isRouterModel({ providerId: successOutput?.modelId ?? "" });
+    (isOurs && !ourPinnedModel) ||
+    isRouterModel({ providerId: successOutput?.modelId ?? "" });
   // Our image model is an alias like the text one, so the pill names a setting
   // and the card behind it names what that setting picked.
   const servedModelName = resolveImageModelName(successOutput?.modelIdServed);
@@ -383,7 +397,7 @@ function ImageActions({ filePath, id }: { filePath: string; id: ChatId }) {
     <ToolCardActions>
       <IconButton
         className="size-5 shrink-0 p-0.5 text-foreground/50 hover:text-foreground/80"
-        icon={ArrowSquareOutIcon}
+        icon={ArrowSquareInIcon}
         onClick={handleExpand}
         tooltip="Open"
         variant="ghost"

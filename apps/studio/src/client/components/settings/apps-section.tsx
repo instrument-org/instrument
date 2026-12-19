@@ -1,4 +1,4 @@
-import { APPS_HREF } from "@/client/atoms/window";
+import { APPS_HREF } from "@/shared/window/window-tab";
 import {
   SettingsCard,
   SettingsEmpty,

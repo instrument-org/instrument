@@ -5,7 +5,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
-import { appTabCommand } from "@/client/components/window/app-tab-ops";
+import { appTabCommand } from "@/shared/window/app-tab-ops";
 import { appTabsAtom } from "@/client/components/window/app-tabs";
 import {
   type ClosedGroup,

@@ -1,0 +1,170 @@
+import { dedent } from "radashi";
+
+import {
+  AGENT_CHART_LANGUAGE,
+  AGENT_FILES_LANGUAGE,
+  AGENT_MESSAGE_LANGUAGE,
+  AGENT_NUMBERS_LANGUAGE,
+  AGENT_OPTIONS_LANGUAGE,
+  AGENT_PALETTE_LANGUAGE,
+  AGENT_TIMELINE_LANGUAGE,
+  FOLDER_VARIABLES as V,
+} from "../constants";
+import {
+  REPLY_BLOCKS,
+  type ReplyBlockName,
+  type ReplyBlockSetting,
+} from "../lib/reply-blocks";
+
+/**
+ * What the system prompt tells the agent about each reply block: when to
+ * write it and how (`lead`), an example body (`example`), and anything more
+ * after the example (`more`). The settings it names and the values they take
+ * are read from the catalog the app reads blocks by (`lib/reply-blocks.ts`).
+ */
+interface ReplyBlockGuide {
+  example: string;
+  lead: string;
+  more?: string;
+}
+
+/** A setting's values as a list said in a sentence: `bar or line`. */
+const oneOf = (values: readonly string[]) =>
+  values.length < 3
+    ? values.join(" or ")
+    : `${values.slice(0, -1).join(", ")}, or ${values.at(-1) ?? ""}`;
+
+/** The values a setting takes; throws for a setting that takes any text, or none the block reads. */
+const settingValues = (name: ReplyBlockName, key: string) => {
+  const settings: readonly ReplyBlockSetting[] = REPLY_BLOCKS[name].settings;
+  const values = settings.find((setting) => setting.key === key)?.values;
+  if (!values) {
+    throw new Error(`${name} reads no setting ${key} with set values`);
+  }
+  return values;
+};
+
+/**
+ * The sentence naming the settings a guide tells the agent about, in the
+ * catalog's order: each with the note given for it, or else its values. A
+ * setting named here that the catalog lacks throws, so the prompt can't name
+ * a setting the app doesn't read.
+ */
+const settingsSentence = (
+  name: ReplyBlockName,
+  told: Partial<Record<string, string | true>>,
+) => {
+  const settings: readonly ReplyBlockSetting[] = REPLY_BLOCKS[name].settings;
+  const unknown = Object.keys(told).filter(
+    (key) => !settings.some((setting) => setting.key === key),
+  );
+  if (unknown.length > 0) {
+    throw new Error(`${name} reads no setting ${unknown.join(", ")}`);
+  }
+  const named = settings.flatMap((setting) => {
+    const note = told[setting.key];
+    if (note === undefined) {
+      return [];
+    }
+    const said = note === true ? setting.values && oneOf(setting.values) : note;
+    return [said ? `\`${setting.key}\` (${said})` : `\`${setting.key}\``];
+  });
+  return `Settings: ${named.join(", ")}.`;
+};
+
+const GUIDES: Record<ReplyBlockName, ReplyBlockGuide> = {
+  [AGENT_FILES_LANGUAGE]: {
+    lead: `A \`\`\`${AGENT_FILES_LANGUAGE} fence, one path per line and nothing else on the line, draws each file as a card the user opens here, and opens the first page, spreadsheet or multi-page document beside the chat unless a tab the user opened is up there. Its cards are what the user takes from the reply: each file they asked for or will open, found, made new or changed in place, a script they asked for included. The parts, sources, intermediate files and helper scripts that only built it are nothing they open, and cards for them bury the result:`,
+    example: dedent`
+      sales/report.pdf
+      /Users/sam/Desktop/test.txt
+    `,
+    more: `A card shows the file as it is on disk, so a path goes in once the file exists, written out with no variable: a relative path opens from your work folder, whichever folder a command \`cd\`ed into, so a file anywhere else (\`$${V.files}\` included) is its full path as your context gives it. A path inside your work folder is scratch the user can open now and never find again, so what they keep is handed over from where it was placed. A folder takes a trailing slash and opens as that folder, for when the folder itself is the result (a site, a set too long to list); otherwise each file is its own line, even when they share a folder. Results for different people or uses (the printer's, the web's) are one fence per set, each under a short line saying who or what it is for. A path typed in plain text opens nothing, so every other file or folder the reply names (a source it rests on, one you only moved or renamed) is linked by its full path, in a sentence, a table or under a quote: \`[the lease](</Users/sam/House/Lease 2026.pdf>)\`.`,
+  },
+  [AGENT_MESSAGE_LANGUAGE]: {
+    lead: `Words the user will send as their own (an email, a text, a chat message, a post, a comment) go in a \`\`\`${AGENT_MESSAGE_LANGUAGE} fence, which draws as a card they copy or send from: front matter saying what it is and who it is for, then exactly the body they would send. Text the user gave you to edit or rewrite, and your own draft when they ask for another pass, comes back whole in one holding only the new version: the app finds the text it replaces and shows what changed. Never repeat the original. Anything else is \`message: other\`: text for a document or a bio, or words pasted into a site's form or support box, with \`to:\` naming who reads them.`,
+    example: dedent`
+      ---
+      message: email
+      to: Dana Whitfield <dana@whitfield.studio>
+      subject: Moving Thursday's walkthrough to Friday
+      ---
+      Hi Dana,
+
+      Could we move the walkthrough to Friday at 10? Same room, same agenda.
+
+      Thanks,
+      Sam
+    `,
+    more: `\`message\` is ${oneOf(settingValues(AGENT_MESSAGE_LANGUAGE, "message"))}; \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` says where it goes when the kind leaves that open (Slack, LinkedIn, Figma). \`prompt\` only when the user asks for work set up as its own chat, or for a prompt for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; \`to\` names another app's agent (Claude Code), whose card only copies. One fence per message. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.`,
+  },
+  [AGENT_TIMELINE_LANGUAGE]: {
+    lead: `Dated things told in order (what happened, what is coming, a day's plan), three or more and in the reply itself, go in a \`\`\`${AGENT_TIMELINE_LANGUAGE} fence in place of a list: each line the date or time, a colon, and what happened; a line starting with \`# \` heads a group, such as a day of a trip. Dates that are one detail of something else stay in its sentence or table.`,
+    example: dedent`
+      # Saturday
+      8:30: Fushimi Inari before the crowds
+      13:00: Lunch at Nishiki Market
+      # Sunday
+      9:00: Bamboo grove at Arashiyama
+    `,
+  },
+  [AGENT_OPTIONS_LANGUAGE]: {
+    lead: `Two to six options the user is choosing between, compared on the same attributes (quotes, plans, listings, products, photos): an \`\`\`${AGENT_OPTIONS_LANGUAGE} fence. A table whose first column names each option (a name, a link, or a picture \`![](</full/path.jpg>)\`), then the attribute the choice turns on, then the rest; \`pick\` names the one you recommend, said in the sentence before it too.`,
+    example: dedent`
+      pick: Ridge 14
+      | Laptop | Price | Weight | Battery |
+      |---|---|---|---|
+      | Ridge 14 | $1,299 | 1.3 kg | 14 h |
+      | Arc Pro 16 | $1,849 | 2.1 kg | 9 h |
+    `,
+  },
+  [AGENT_CHART_LANGUAGE]: {
+    lead: `Four or more numbers over time, or the parts of a total: a \`\`\`${AGENT_CHART_LANGUAGE} fence, never a table and never a picture drawn with code. A table, first column the labels, then one column per series. ${settingsSentence(AGENT_CHART_LANGUAGE, { type: true, unit: true, highlight: "the label to notice" })}`,
+    example: dedent`
+      type: line
+      unit: mm
+      highlight: Nov
+      | Month | Rainfall |
+      |---|---|
+      | Sep | 41 |
+      | Oct | 88 |
+      | Nov | 132 |
+      | Dec | 97 |
+    `,
+  },
+  [AGENT_NUMBERS_LANGUAGE]: {
+    lead: `The one to four figures the user came for (a monthly payment, a total, a rate, a change): a \`\`\`${AGENT_NUMBERS_LANGUAGE} fence, one per line as \`Label: figure\`, the figure alone (\`$2,377\`, \`6.1%\`, \`31 months\`), with what it is of or a short note in parentheses after it. The sentence before it says what the figures mean, never the figures again. Not for figures already in a table or chart.`,
+    example: dedent`
+      Monthly payment: $2,377 (principal and interest)
+      Total interest: $475,700 (over 30 years)
+    `,
+  },
+  [AGENT_PALETTE_LANGUAGE]: {
+    lead: `Two or more colors the user will reuse (a brand, a theme, a chart's colors): a \`\`\`${AGENT_PALETTE_LANGUAGE} fence, one per line as \`Name: color\` in any CSS notation, with what it is for in parentheses. \`Name: text color on background\` shows the pair with its contrast ratio, which the app works out, so leave the ratio to it.`,
+    example: dedent`
+      Primary: #2563EB (buttons and links)
+      Ink: #0F172A (body text)
+      Button text: #FFFFFF on #2563EB
+    `,
+  },
+};
+
+const indented = (text: string) => text.replaceAll(/^(?=.)/gm, "  ");
+
+/**
+ * One block's guide as a list item of the system prompt: the lead, then the
+ * example in its fence, then anything more, each under the item.
+ */
+export const replyBlockGuide = (name: ReplyBlockName): string => {
+  const { example, lead, more } = GUIDES[name];
+  const fence = "```";
+  return [
+    `- ${lead}`,
+    indented(`${fence}${name}\n${example}\n${fence}`),
+    ...(more === undefined ? [] : [indented(more)]),
+  ].join("\n\n");
+};
+
+/** A block's example body, which a test reads through the app's own parser. */
+export const replyBlockExample = (name: ReplyBlockName): string =>
+  GUIDES[name].example;

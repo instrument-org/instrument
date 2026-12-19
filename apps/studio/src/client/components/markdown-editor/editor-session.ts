@@ -14,7 +14,7 @@ import {
   flushOnLeave,
   type SaveStatus,
 } from "@/client/lib/live-file";
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import { rpcClient } from "@/client/rpc/client";
 import { splitFrontMatter } from "@instrument-org/shared";
 import { Crepe } from "@milkdown/crepe";
@@ -395,7 +395,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
       }),
   );
 
-  const images = imageView(options.findImageSrc);
+  const images = imageView(options.findImageSrc, options.onOpenLink);
 
   /** The folder a file given to the file is put in and linked from: the file's own. */
   const folder = options.hostPath.replace(/[^/\\]*$/, "");

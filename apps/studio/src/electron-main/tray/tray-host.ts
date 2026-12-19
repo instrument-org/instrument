@@ -64,6 +64,7 @@ export async function trayHostPresent({
       `string:${WATCHER}`,
       `string:${HOST_REGISTERED}`,
     ]);
+    // oxlint-disable-next-line studio/no-word-matching -- dbus-send's --print-reply output, a fixed D-Bus value format with no exit code for the answer
     return said.includes("boolean true");
   } catch {
     return false;

@@ -1,9 +1,13 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useLayoutEffect, useRef } from "react";
 
 import { type ScreenNames } from "./screen-presentation";
-import { chatOfTab, type GroupLayout, isNewChatTab } from "./tab-model";
+import {
+  chatOfTab,
+  type GroupLayout,
+  isNewChatTab,
+} from "@/shared/window/tab-model";
 import { tabTitle } from "./tab-title";
 import { useWindowTabs } from "./window-tabs";
 

@@ -31,6 +31,109 @@ const noRawAnchor = defineRule({
   },
 });
 
+const disableDirective = /^\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?\b/;
+const disableReason = /\s--\s+\S/;
+
+const disableWithReason = defineRule({
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          if (
+            disableDirective.test(comment.value) &&
+            !disableReason.test(comment.value)
+          ) {
+            context.report({ loc: comment.loc, messageId: "noReason" });
+          }
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      noReason:
+        "A disable says why after ` -- `: `// oxlint-disable-next-line <rule> -- <why this line is the exception>`. Fix what the rule reports instead when there is no reason the rule is wrong here.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+/** Every call in `node`, those in functions defined inside it included. */
+function callsIn(node: ESTree.Node, found: ESTree.CallExpression[] = []) {
+  if (node.type === "CallExpression") {
+    found.push(node);
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "parent") {
+      continue;
+    }
+    for (const child of Array.isArray(value) ? value : [value]) {
+      if (
+        child !== null &&
+        typeof child === "object" &&
+        typeof (child as { type?: unknown }).type === "string"
+      ) {
+        callsIn(child as ESTree.Node, found);
+      }
+    }
+  }
+  return found;
+}
+
+const noInlineStateRef = defineRule({
+  create(context) {
+    const imported = new Set<string>();
+    return {
+      ImportDeclaration(node) {
+        for (const specifier of node.specifiers) {
+          imported.add(specifier.local.name);
+        }
+      },
+      JSXAttribute(node) {
+        if (
+          node.name.type !== "JSXIdentifier" ||
+          node.name.name !== "ref" ||
+          node.value?.type !== "JSXExpressionContainer"
+        ) {
+          return;
+        }
+        const ref = node.value.expression;
+        if (
+          ref.type !== "ArrowFunctionExpression" &&
+          ref.type !== "FunctionExpression"
+        ) {
+          return;
+        }
+        if (!ref.body) {
+          return;
+        }
+        const setter = callsIn(ref.body).find(
+          (call) =>
+            call.callee.type === "Identifier" &&
+            /^set[A-Z]/.test(call.callee.name) &&
+            !imported.has(call.callee.name),
+        );
+        if (setter?.callee.type === "Identifier") {
+          context.report({
+            data: { setter: setter.callee.name },
+            messageId: "inlineStateRef",
+            node: ref,
+          });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      inlineStateRef:
+        "This ref calls {{setter}} and is written inline, so the React Compiler rebuilds it with the JSX around it. Each new ref is called with null and then the element, two state updates in every commit, and enough of them in a row end in React error #185. Make it a const before the return (`const fooRef = (element) => { …; {{setter}}(element); };`), which the compiler memoizes on the setter alone, and pass that.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
 const oneTooltipProvider = defineRule({
   create(context) {
     return {
@@ -2549,17 +2652,88 @@ const noRealWait = defineRule({
   },
 });
 
+/** The string methods that ask whether a text has some words in it. */
+const TEXT_TESTS = new Set(["endsWith", "includes", "indexOf", "startsWith"]);
+
+/** Two English words in a row, which prose has and a path, key or code rarely does. */
+const PHRASE = /(?<![\w./\\<-])[a-z']{2,}\??,? \(?[a-z']{2,}/i;
+
+/**
+ * Three or more whole words to find somewhere in a text:
+ * `\b(?:found|listed|read)\b`. One anchored at both ends tests a value that
+ * is one of them, such as a CSS keyword.
+ */
+const WORD_LIST = /\\b(?:\(\?:|\()[a-z]{3,}(?:\|[a-z]{3,}){2,}\)(?:\\b|\$)/i;
+
+/** A pattern's own text, with what stands between words as a space and no groups or classes. */
+const proseOf = (pattern: string) =>
+  pattern
+    .replaceAll(/\\s[+*?]?/g, " ")
+    .replaceAll(/\[(?:\\.|[^\]\\])*\][+*?]?/g, "|")
+    .replaceAll(/\\[bBdDwWSnrtu]/g, "|")
+    .replaceAll(/\(\?<?[=!:]/g, "(");
+
+/**
+ * Code that decides something by finding English words in a text. A person
+ * writes in any language and any wording, a model words an answer as it likes,
+ * and a program translates its messages or rewords them in its next version,
+ * so each such test is wrong for someone, silently. SQL is no test: only the
+ * methods that search a text count. The places from before the rule are a
+ * ratchet.
+ */
+const noWordMatching = defineRule({
+  create(context) {
+    const sites = ratchet(context, "no-word-matching");
+    return {
+      Literal(node) {
+        if ("regex" in node) {
+          const { pattern } = node.regex;
+          if (PHRASE.test(proseOf(pattern)) || WORD_LIST.test(pattern)) {
+            sites.add("words", node);
+          }
+          return;
+        }
+        const call = node.parent;
+        if (
+          typeof node.value === "string" &&
+          call.type === "CallExpression" &&
+          call.arguments[0] === node &&
+          call.callee.type === "MemberExpression" &&
+          call.callee.property.type === "Identifier" &&
+          TEXT_TESTS.has(call.callee.property.name) &&
+          PHRASE.test(node.value)
+        ) {
+          sites.add("words", node);
+        }
+      },
+      "Program:exit": sites.report,
+    };
+  },
+  meta: {
+    messages: {
+      fewer:
+        "This file matches words in {{count}} places where {{allowed}} are recorded. Lower its count under studio/no-word-matching in this package's .oxlintrc.json, or drop the entry at none.",
+      words:
+        "This decides something by finding English words in a text ({{count}} places here, {{allowed}} recorded), which fails silently when the text is reworded or in another language. For what a person or model means, have the model say it in a field of its own; for a program, read its exit status, error code or machine-readable output. Where none exists, `// oxlint-disable-next-line studio/no-word-matching -- <whose text this is, and what it has instead of a code>`.",
+    },
+    schema: RATCHET_SCHEMA,
+    type: "problem",
+  },
+});
+
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
     "bold-icons": boldIcons,
     "curly-apostrophes": curlyApostrophes,
+    "disable-with-reason": disableWithReason,
     "float-outside-tab": floatOutsideTab,
     "no-bare-windows-program": noBareWindowsProgram,
     "no-chmod-denial-on-windows": noChmodDenialOnWindows,
     "no-doubled-edge": noDoubledEdge,
     "no-either-command-key": noEitherCommandKey,
     "no-import-meta-url-pathname": noImportMetaUrlPathname,
+    "no-inline-state-ref": noInlineStateRef,
     "no-junction-following-fs": noJunctionFollowingFs,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,
@@ -2580,6 +2754,7 @@ export default definePlugin({
     "no-transition-colors": noTransitionColors,
     "no-webview-pointer-events": noWebviewPointerEvents,
     "no-whole-query-result": noWholeQueryResult,
+    "no-word-matching": noWordMatching,
     "one-tooltip-provider": oneTooltipProvider,
     "scroll-fade": scrollFade,
     "stage-reader-opts-out": stageReaderOptsOut,

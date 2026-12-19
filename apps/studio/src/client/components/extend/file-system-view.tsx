@@ -6,7 +6,6 @@ import type { SelectionMode } from "./file-system-selection";
 
 import type {
   FileSystemEntry,
-  FileSystemFileItem,
   FileSystemIndex,
   FileSystemItem,
   FileSystemListColumn,
@@ -108,7 +107,7 @@ export type FileSystemViewProps = {
   onSortColumnClick: (key: FileSystemSortKey) => void;
   /** The row whose name is being typed over, which draws `renderNameField` in place of its name. */
   renamingPath: null | string;
-  renderFileStage?: (file: FileSystemFileItem) => React.ReactNode;
+  renderFileStage?: FileSystemProps["renderFileStage"];
   /** The name field for the row being renamed, with the view's own spacing. */
   renderNameField: RenderNameField;
   renderUnreadable?: FileSystemProps["renderUnreadable"];

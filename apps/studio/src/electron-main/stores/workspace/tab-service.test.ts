@@ -1,9 +1,6 @@
-import {
-  joinTabGroups,
-  splitTabGroups,
-} from "@/client/components/window/tab-members";
+import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
 import { VisitIdSchema } from "@instrument-org/workspace/electron";
-import { type WindowTabs } from "@/client/components/window/tab-model";
+import { type WindowTabs } from "@/shared/window/tab-model";
 import {
   type TabsAsk,
   type TabsChanged,

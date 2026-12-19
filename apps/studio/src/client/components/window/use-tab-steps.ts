@@ -1,6 +1,6 @@
-import { visitIdOf } from "./tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { isDrawnInTab } from "@/shared/kept-state";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { useIsAttached } from "@/client/hooks/use-browser-targets";
 import { useGuestNavigation } from "@/client/hooks/use-guest-navigation";
 import { getGuest, goGuest } from "@/client/lib/browser-pool";

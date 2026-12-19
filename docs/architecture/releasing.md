@@ -14,6 +14,8 @@ Where a build comes from and where it goes. [auto-updater.md](auto-updater.md) i
 
 To S3 first, which is what ships. The publish job syncs the installers and the electron-updater manifests (`latest.yml`, `latest-linux*.yml`, `mac/latest-mac.yml`, and the channel variants) into the `instrument-releases` bucket named in [`electron-builder.ts`](../../apps/studio/electron-builder.ts), at the endpoint held in the `BUILDER_PUBLISH_S3_ENDPOINT` repository variable. The bucket answers at `releases.instrument.work` and at `releases.tryinstrument.com`, the host builds from before 3.0 read.
 
+Before anything is uploaded the job signs the Linux feeds, and fails if it can't ([the Linux feed key](#the-linux-feed-key)).
+
 ### The Mac feeds
 
 Squirrel.Mac installs an update only when it satisfies the running app's designated requirement, which names the bundle identifier. 3.0 changed it from `com.finalpoint.instrument` to `com.oldhabit.instrument` (`APP_BUNDLE_ID`), so a build from before 3.0 would download every later build and fail to install it, every time. The Mac feeds are kept apart by where they are:
@@ -41,13 +43,53 @@ There is no Windows arm64 build. Windows on ARM runs the x64 app under emulation
 
 ## The draft, and why the build is already live
 
-That sync is the release. Once the manifests land, every running app can see the new version and will offer it.
+That sync is the release. Once the manifests land, every running app can see the new version and will offer it, except that a stable release reaches the `latest` channel's copies a share at a time ([Gradual rollout](#gradual-rollout)).
 
 Builds that overlap can finish in either order, so a build behind a higher version of its own channel (stable, beta or alpha) skips publishing and leaves the feeds alone, and its commits roll into the next release's notes. A stable release counts only stable tags, since one is often cut from a commit behind the betas. A higher tag whose run failed or was canceled does not count. Re-running the workflow publishes the tag anyway.
 
 A stable release is created as a draft anyway, because the GitHub release exists for the notes rather than the bits. A draft is invisible to the unauthenticated GitHub API, and the app reads release bodies back through it to show the changelog for the build someone is running, so the notes reach users only once the draft is published. Publishing is not what ships the build, and leaving it drafted holds nothing back except the notes.
 
 Prereleases are published immediately for the same reason read the other way: beta users need the notes, and `prerelease: true` keeps them off the "Latest" badge and lets stable clients filter them out.
+
+## Gradual rollout
+
+A stable release reaches the copies on the `latest` channel over a set time rather than all at once, so a bad build reaches a few copies before someone notices. Copies on the `beta` and `alpha` channels, the team's among them, get every stable release at once, since their feeds are not gated.
+
+A Cloudflare Worker in the internal repo, its rollout app, whose README covers it, sits in front of the five `latest` feeds. Every update check names its copy by the id its updater keeps (electron-updater's `x-user-staging-id` header, Velopack's `stagingId` query parameter), and the Worker serves a copy outside the share the feed the release replaced, the one the publish job keeps under `feeds/before-<version>/` for withdrawing. Mac, Linux and Windows copies go through one decision, and the app needs nothing of its own.
+
+What this repo does is write the record the Worker reads, `rollout/latest.json` in the bucket, in the publish job's "Start the rollout" step, just before the feeds go up: the version, when its rollout started and how many hours it takes to reach every copy, from the `ROLLOUT_HOURS` repository variable, 24 when unset. A record that already names the version is left alone, which is how a release set to reach every copy before tagging stays that way. The Worker can hold a copy back only with the feed the release replaced, so unless the record sends the release to every copy, the step fails, before any feed goes up, when one of the five `latest` feeds the release writes has no kept copy under `feeds/before-<version>/`, or when the record does not go up. Fix the cause and run the job again, or set `ROLLOUT_HOURS` to 0 to send the release to every copy.
+
+The internal repo's rollout CLI changes a rollout (every copy now, stop, pause, resume, a new length) and runs `release-card.yml` with a `rollout` line, so the release's Slack card says where it stands. Copies see a change at their next update check, at most an hour away. Stopping keeps the release from any copy that has not taken it; [withdrawing](#withdrawing-a-release) also takes it off the feeds of the copies inside the share.
+
+The Worker passes the feed through unchanged whenever it can't decide, a check with no id included (the release jobs' own reads, a browser, the feed check in the `monitored-release` skill), so it can only hold a release back, never stop updates. What it leaves:
+
+- **Downloads.** The website and GitHub hand every new download the newest version whatever the share.
+- **Check for Updates.** A copy outside the share is told it is up to date.
+- **The next release.** A copy outside the share when the next release ships gets the feed that release replaced, which offers the release before it.
+- **Signed feeds.** A Linux feed carries its signature inside the file, so a kept feed goes out signed as it was published, as long as the Worker serves it unchanged.
+
+## Withdrawing a release
+
+A release that turns out to be bad is taken off the update feeds first, and fixed with a higher version after. Withdrawing stops every copy that has not downloaded the build; it reaches nothing that has. A copy that has downloaded it installs it a minute after its screen locks, fifteen minutes after the person's last input, or on its next quit ([auto-updater.md](auto-updater.md#restarting-while-the-app-is-not-in-use)), and a copy already running it stays on it, since the updater never installs a lower version. So every minute before the withdrawal counts, and the fix can take the time it takes.
+
+The publish job keeps what each release replaces in the bucket's `feeds/before-<version>/`: every feed it is about to write, as it is served at that moment ([`release-channels.ts keep`](../../apps/studio/scripts/release-channels.ts)), and the Windows Setup of each channel it packs, which has one name per channel and is otherwise written over. [`withdraw-release.yml`](../../.github/workflows/withdraw-release.yml) puts them back:
+
+```sh
+gh workflow run withdraw-release.yml -f version=<version>                # lists what would go back
+gh workflow run withdraw-release.yml -f version=<version> -f apply=true  # puts it back
+gh run watch "$(gh run list --workflow=withdraw-release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+```
+
+It leaves a feed alone when a later release has written it since, and changes nothing at all when a file a kept feed names is no longer in the bucket, which pruning old builds since the release can cause. The step that keeps the feeds holds up only a stable release that rolls out (above), so a beta, or a release sent to every copy, whose step failed has nothing to go back to. In either case the fix is the only way out. The feeds are served uncached: a running app sees the change at its next check, at most an hour away, and the download page within about a minute. The `monitored-release` skill's feed check then shows each channel back at its earlier version.
+
+Never delete a release's installers in place of this: the feeds go on naming files that are gone, and every update fails to download.
+
+What withdrawing leaves, each handled by hand:
+
+- **The GitHub release.** A beta or alpha is published there with its installers: say at the top of its notes that it was withdrawn (`gh release edit v<version> --notes-file <path>`). A stable release is a draft unless someone published it, and stays one, which also keeps it out of winget.
+- **Winget**, for a stable release that was published: close its pull request in microsoft/winget-pkgs while it is open. Once merged, winget hands that version out until the fix's pull request is.
+- **The version number**, which is used. The fix is the next version, cut as any release is, and its Windows packages take their delta from the version the feeds went back to.
+- **Copies already on the build.** They take the fix through the updater as they would any release, and a build whose updater broke is told so by the reports service a week after the fix ([auto-updater.md](auto-updater.md#a-build-that-stopped-updating)).
 
 ## Winget
 
@@ -62,6 +104,35 @@ Komac only adds versions to a package winget-pkgs already has, so the package's 
 3. Optionally, on a Windows machine, `winget validate --manifest <folder>`, then `winget install --manifest <folder>` after `winget settings --enable LocalManifestFiles` from an administrator shell.
 4. `GITHUB_TOKEN=<token> komac submit <folder>`, or on Windows `wingetcreate submit --token <token> <folder>`. On a first pull request from that account, the Microsoft CLA bot asks for the CLA to be accepted on it.
 5. Once it is merged, the token goes in the repository's `WINGET_TOKEN` secret. The workflow pushes to the token account's own fork; when the fork is somewhere else, the repository variable `WINGET_FORK_OWNER` names its owner.
+
+## The Linux feed key
+
+The Linux app installs an update only when its feed is signed with a key the app trusts ([auto-updater.md](auto-updater.md#who-signed-a-linux-update)). The private half is the repository's `ELECTRON_BUILDER_UPDATE_SIGN_KEY` secret, which only the publish job's signing step reads: the PEM file, base64-encoded on one line. The public half is in `UPDATE_FEED_PUBLIC_KEYS` (`packages/shared/src/constants.ts`). Both `tag-release.ts` and the publish job refuse a release without a usable public key, and the publish job refuses one whose secret is missing or matches none of them, with nothing uploaded. Fixing the secret and re-running the failed job publishes the same tag; fixing the public key takes a new one.
+
+To create a key, outside any checkout:
+
+```bash
+node -e '
+const { privateKey, publicKey } = crypto.generateKeyPairSync("ed25519");
+fs.writeFileSync("update-feed-key.pem", privateKey.export({ format: "pem", type: "pkcs8" }), { flag: "wx", mode: 0o600 });
+console.log(publicKey.export({ format: "der", type: "spki" }).toString("base64"));
+'
+```
+
+It prints the line for `UPDATE_FEED_PUBLIC_KEYS`. Keep `update-feed-key.pem` in the password manager, then delete the file. For the key that signs, set the secret first:
+
+```bash
+base64 < update-feed-key.pem | tr -d '\n' | gh secret set ELECTRON_BUILDER_UPDATE_SIGN_KEY --repo instrument-org/instrument
+```
+
+List two keys from the start, the one that signs and a spare whose private half is only in the password manager.
+
+Every installed build keeps the list it shipped with, and one that trusts none of a feed's signers can't update again except by a new download from the website. So:
+
+- **Never replace the list and the secret together.** The release check passes, because the new app trusts the new key, and every copy already installed is left behind.
+- **To change keys,** add the new public key to the list and release with it. Until few people run a build from before that release, sign with both: the secret can hold several PEM files one after the other, encoded once (`cat old.pem new.pem | base64 | tr -d '\n'`). Then drop the old one.
+- **If the signing key leaks or is lost,** put the spare in the secret; every build that shipped with the spare listed takes it. Take the leaked key off the list in the same release, and add a new spare.
+- **A Linux feed changed by hand in the bucket has to be signed again,** in anything but its release date. Put the feeds in a folder and run `sign-linux-feeds.ts` over it, with the old `signature` and `signatures` lines removed. It needs `yq`.
 
 ## The notes
 

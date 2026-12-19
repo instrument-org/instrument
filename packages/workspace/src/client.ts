@@ -24,6 +24,13 @@ export {
 } from "./constants";
 export { adminOutcome, type AdminOutcome } from "./lib/admin-outcome";
 export { appEventModelNote } from "./model-text/notes/app-event-model-text";
+export { replyBlockExample } from "./model-text/reply-block-guides";
+export {
+  REPLY_BLOCK_NAMES,
+  REPLY_BLOCKS,
+  replyBlockSettingKeys,
+  type ReplyBlockName,
+} from "./lib/reply-blocks";
 export {
   askedOnCard,
   type CardRow,
@@ -157,6 +164,8 @@ export {
 export {
   type ActivityRow,
   FOLD_WAIT_MS,
+  type ImageCard,
+  imageCardOf,
   isTurnFolded,
   type Turn,
   type TurnLive,
@@ -168,8 +177,10 @@ export {
   type TurnStep,
   turnsOf,
 } from "./lib/transcript/turns-of";
+export { imageModelName } from "./lib/transcript/image-models";
 export { latestStepIn } from "./lib/chat/step-label";
 export { SUMMARIZING_LINE } from "./lib/summarizing";
+export { imageOfferKey, type UnmadeImagePart } from "./lib/unmade-image";
 export { taskSlices } from "./lib/chat/task-slices";
 export type { Memory } from "./lib/memory/store";
 export { FILES_FENCE, parseFilesBlock } from "./lib/parse-files-block";

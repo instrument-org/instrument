@@ -1,13 +1,21 @@
 // ---- the window -----------------------------------------------------------------
-// The Studio window at 1280x800 in the light theme, measured 2026-12-08 off the snapshot
-// library's tab-group states (tg-three-groups, tg-pinned-group, tg-chat-alone-panel,
-// tg-panel-all-bookmarks). There is no bar and no rail: the sidebar (320) runs the
-// window's height on the gray ground with the lights over its top, the tab group that is
-// up fills one rounded card (or one card per side when the group is split), and the side
-// panel (264) can stand at the right, or float over the card where it has no room. Every
-// card is inset 8px from the window's edges. Drawn after app-window.tsx, window-shell.tsx,
-// group-sidebar.tsx, sidebar-search.tsx, group-row-lines.tsx, project-well-head.tsx,
-// project-wells.tsx, side-panel.tsx, chats-mark.tsx and studio-sidebar-rail.tsx.
+// The Studio window at 1280x800 in the light theme, measured 2026-12-17 off the snapshot
+// library's tab-group states (tg-three-groups, tg-project-sidebar, tg-pinned-group,
+// tg-chat-alone-panel, tg-page-alone-panel, tg-new-tab, tg-panel-all-bookmarks). There is
+// no bar and no rail: the sidebar (320) runs the window's height on the gray ground with
+// the lights and Search in its top band, the tab group that is up fills one rounded card
+// (or one card per side when the group is split), and the side panel (264) can stand at
+// the right, or float over the card where it has no room. Every card is inset 8px from
+// the window's edges and from the side panel. Drawn after app-window.tsx,
+// window-shell.tsx, window-frame.tsx, group-sidebar.tsx, sidebar-search.tsx,
+// group-row-lines.tsx, project-well-head.tsx, project-wells.tsx, side-panel.tsx,
+// side-panel-fit.ts, chats-mark.tsx, inbox-toggle.tsx and studio-sidebar-rail.tsx.
+//
+// Off the Mac (`pc`, for Windows and Linux alike) the window keeps a 32px band of ground
+// over its card, with the app's menu bar at its left and the system's minimize, maximize
+// and close at its right, and Search is the sidebar's first row under that band. Read off
+// the code 2026-12-17 (window-frame.tsx, inbox-toggle.tsx, app-menu-bar.tsx, menubar.tsx,
+// group-sidebar.tsx, caption-buttons.ts), not measured against a running app.
 
 // The ground a step lighter than gray-200, and the card (`--pane`) a hair below the
 // background, so a row in the card's own white stands out (globals.css).
@@ -16,8 +24,21 @@ const PANE = "[--color-background:light-dark(#f7f7f6,#1b1917)]";
 /** The window's lights as macOS draws them over the sidebar's top left. */
 const trafficLights = `<div class="flex w-20 shrink-0 items-center gap-2 pl-3"><span class="size-3 rounded-full bg-[#ff5f57]"></span><span class="size-3 rounded-full bg-[#febc2e]"></span><span class="size-3 rounded-full bg-[#28c840]"></span></div>`;
 
+/** The app's menus in the order its window menu lists them (menus/app-window.ts). */
+const APP_MENUS = ["File", "Edit", "View", "Chat", "History", "Bookmarks", "Tab", "Window", "Help"];
+/** The app's menu bar off the Mac (AppMenuBar, ui/menubar.tsx), closed: each menu's name on a 24px label, 2px apart, 4px down and 6px in from the window's top left. */
+const appMenuBar = () =>
+  `<div class="absolute top-1 left-[6px] z-30 flex items-center gap-0.5">${APP_MENUS.map((m) => `<span class="flex h-6 items-center rounded-md px-2.5 text-[13px] text-foreground/80">${m}</span>`).join("")}</div>`;
+/** The system's minimize, maximize and close at the window's top right off the Mac: 46px each, the 32px band's height, in the stone the app asks for (caption-buttons.ts). */
+const captionButtons = ({ dark = false } = {}) =>
+  `<div class="absolute top-0 right-0 z-30 flex h-8" style="color:${dark ? "#d6d3d1" : "#44403c"}">${["minus", "square", "x"].map((i) => `<span class="grid w-[46px] place-items-center"><i class="ph ph-${i} text-[13px]"></i></span>`).join("")}</div>`;
+
 /** A title fading out at its end rather than ending in an ellipsis (`title-fade`), the way a group row or a page tab cuts a long name. */
 const fadeEnd = `[mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent_calc(100%-0.75rem))]`;
+
+/** Phosphor's filled push pin (the icon font is regular only), as a pinned row and a pinned well wear it; `cls` sizes it. */
+const filledPin = (cls = "size-3.75") =>
+  `<svg viewBox="0 0 256 256" class="${cls} shrink-0" fill="currentColor"><path d="M235.33,104l-53.47,53.65c4.56,12.67,6.45,33.89-13.19,60A15.93,15.93,0,0,1,157,224c-.38,0-.75,0-1.13,0a16,16,0,0,1-11.32-4.69L96.29,171,53.66,213.66a8,8,0,0,1-11.32-11.32L85,159.71l-48.3-48.3A16,16,0,0,1,38,87.63c25.42-20.51,49.75-16.48,60.4-13.14L152,20.7a16,16,0,0,1,22.63,0l60.69,60.68A16,16,0,0,1,235.33,104Z"/></svg>`;
 
 /** A key in the app's soft-key look (⌘K, ⌘N). */
 const softKey = (k) =>
@@ -29,7 +50,7 @@ const avatar = (name = "Sam Rivera", { size = "size-6", tint = "#5b8a72" } = {})
 
 /** A still of the shimmer on a lead chat's latest step. */
 const groupWorkLine = (line) =>
-  `<span class="bg-[linear-gradient(105deg,var(--muted-foreground)_20%,var(--foreground)_45%,var(--muted-foreground)_70%)] bg-clip-text text-transparent">${line || "Working"}</span>`;
+  `<span class="bg-[linear-gradient(105deg,var(--color-muted-foreground)_20%,var(--color-foreground)_45%,var(--color-muted-foreground)_70%)] bg-clip-text text-transparent">${line || "Working"}</span>`;
 
 /** The app's spinner (ui/spinner.tsx) as a working group's lead mark draws it: thin, at the bubble's size, in the mark's ink. */
 const groupSpinner = `<span class="grid size-4 shrink-0 place-items-center" data-chat-working><span class="relative flex size-3.5"><span class="absolute inset-0 rounded-full border-[1.5px] border-current opacity-15"></span><span class="absolute inset-0 animate-spin rounded-full border-[1.5px] border-transparent border-t-current border-r-current"></span></span></span>`;
@@ -53,9 +74,10 @@ const groupChatMark = (icon, { ask, unread }, { spin = false, visible }) => {
  * the marks of the other tabs in it at the second line's end. The group up is a white
  * card. Under the pointer (`hover`) the row shows Pin and the × that closes the group at
  * the first line's end; a pinned row shows its pin there instead, at rest too, and no ×.
+ * A group whose page plays (`sound`) wears the speaker there, which mutes it under the pointer.
  * A chat filed under a project wears the project's mark in its mark's corner
  * (projectBadge), except in that project's well (`well`), which already says it.
- * `g` is `{ title, line, name, tab, more, working, unread, ask, pinned, project }`: `tab` a
+ * `g` is `{ title, line, name, tab, more, working, unread, ask, pinned, sound, project }`: `tab` a
  * tab object for the mark (a chat when left out), `more` tab objects for the trailing
  * marks, `project` the badge (by default the project of the ROWS chat of that title, ""
  * for none).
@@ -77,8 +99,8 @@ const groupRow = (g, { up = false, hover = false, well = false } = {}) => {
   const line = named
     ? `<span class="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">${g.name}</span>`
     : `<span class="min-w-0 flex-1 overflow-hidden whitespace-nowrap ${fadeEnd} ${g.ask ? "text-foreground" : "text-muted-foreground"}">${g.working && !g.ask ? groupWorkLine(g.line) : (g.line || (g.ask ? "Needs you" : ""))}</span>`;
-  const action = (icon) => `<span class="-my-0.5 grid size-6 shrink-0 place-items-center text-foreground/45"><i class="ph ph-${icon} text-[15px]"></i></span>`;
-  const actions = g.pinned ? action("push-pin") : hover ? action("push-pin") + action("x") : "";
+  const action = (icon) => `<span class="-my-0.5 grid size-6 shrink-0 place-items-center text-foreground/45">${icon === "pinned" ? filledPin("size-4") : `<i class="ph ph-${icon} text-[15px]"></i>`}</span>`;
+  const actions = (g.sound ? action("speaker-high") : "") + (g.pinned ? action("pinned") : hover ? action("push-pin") + action("x") : "");
   // In a well, the card up and the row under the pointer take the well's hue.
   const raised = "bg-[color-mix(in_oklab,var(--project-tint-surface)_35%,var(--color-card))]";
   const tone = up
@@ -102,16 +124,15 @@ const groupRow = (g, { up = false, hover = false, well = false } = {}) => {
 };
 
 /**
- * An empty place in the sidebar outlined in short round dashes (EmptySlot): "No pinned
- * projects" under Projects while none is pinned, and "Drop here to pin" under Pinned
- * while a group is held with none pinned.
+ * An empty place in the sidebar outlined in short round dashes (EmptySlot): "Drop here
+ * to pin" under Pinned while a group is held with none pinned.
  */
 const sidebarSlot = (label, { cls = "" } = {}) =>
   `<div class="relative flex h-10 items-center gap-2 rounded-lg px-2.5 text-xs text-foreground/25 ${cls}"><svg class="pointer-events-none absolute inset-0 size-full overflow-visible"><rect class="fill-none stroke-foreground/12" rx="8" stroke-dasharray="3 4" stroke-linecap="round" style="height:calc(100% - 1px);width:calc(100% - 1px)" x="0.5" y="0.5"></rect></svg><i class="ph ph-push-pin text-[15px]"></i>${label}</div>`;
 
-/** The Projects row heading the wells (ProjectsHeading), lit as a card while `up` (the Projects page up); with no well, the empty slot under it. */
-const projectsHeading = ({ up = false, empty = true } = {}) =>
-  `<section class="pt-1"><div class="flex h-9 items-center rounded-lg pr-1.5 ${up ? "bg-card text-foreground shadow-xs ring-1 ring-black/[0.04]" : "text-foreground/70"}"><span class="flex flex-1 items-center gap-2 pl-2.5 text-[13px] font-medium"><i class="ph ph-cards-three text-[16px]"></i>Projects</span></div>${empty ? sidebarSlot("No pinned projects", { cls: "mb-1" }) : ""}</section>`;
+/** The Projects row heading the wells (ProjectsHeading), lit as a card while `up` (the Projects page up). With no well pinned nothing stands under it. */
+const projectsHeading = ({ up = false } = {}) =>
+  `<section class="pt-1"><div class="flex h-9 items-center rounded-lg pr-1.5 ${up ? "bg-card text-foreground shadow-xs ring-1 ring-black/[0.04]" : "text-foreground/70"}"><span class="flex flex-1 items-center gap-2 pl-2.5 text-[13px] font-medium"><i class="ph ph-cards-three text-[16px]"></i>Projects</span></div></section>`;
 
 /**
  * A project's well in the sidebar (project-wells.tsx, WellHead): the project's tint
@@ -132,29 +153,31 @@ const projectWell = ({ project, groups = [], up = -1, hover = -1, folded = false
     ? ""
     : `<svg class="pointer-events-none absolute inset-0 size-full overflow-visible"><rect class="fill-none stroke-(--project-tint-edge)" rx="12" stroke-dasharray="4 3" stroke-linecap="round" style="height:calc(100% - 1px);width:calc(100% - 1px)" x="0.5" y="0.5"></rect></svg>`;
   const face = `<span class="inline-grid size-4 place-items-center text-[13px] leading-none">${t.emoji || `<span class="font-semibold uppercase">${t.name[0]}</span>`}</span>`;
-  const button = (icon, dim) => `<span class="grid size-6 place-items-center rounded-md text-(--project-tint-ink) ${dim}"><i class="ph ph-${icon} text-[14px]"></i></span>`;
+  const button = (icon, dim) => `<span class="grid size-6 place-items-center rounded-md text-(--project-tint-ink) ${dim}">${icon === "pinned" ? filledPin("size-3.5") : `<i class="ph ph-${icon} text-[14px]"></i>`}</span>`;
   return `<div class="relative flex flex-col gap-0.5 rounded-xl p-1" style="${projectTint(t.color)}">
     <div class="absolute inset-0 rounded-xl ${ground}">${dashes}</div>
     <div class="relative flex h-8 items-center rounded-lg pr-1.5">
       <span class="flex h-full min-w-0 flex-1 items-center gap-2 pl-1 text-[13px] font-semibold text-(--project-tint-ink)"><span class="grid size-6 shrink-0 place-items-center rounded-md bg-[color-mix(in_oklab,var(--project-tint-edge)_60%,transparent)]">${face}</span><span class="truncate">${t.name}</span>${groups.length ? `<i class="ph ph-caret-down -ml-1 shrink-0 text-[12px] opacity-45 ${folded ? "-rotate-90" : ""}"></i>` : ""}${folded && groups.length ? `<span class="shrink-0 text-xs font-medium tabular-nums opacity-55">${groups.length}</span>` : ""}</span>
-      <span class="flex shrink-0 items-center">${head ? button("plus", "opacity-80") : ""}${button("push-pin", pinned ? "opacity-80" : "opacity-50")}</span>
+      <span class="flex shrink-0 items-center">${head ? button("plus", "opacity-80") : ""}${pinned ? button("pinned", "opacity-80") : button("push-pin", "opacity-50")}</span>
     </div>
     ${folded ? "" : groups.map((g, i) => `<div class="relative">${groupRow(g, { up: i === up, hover: i === hover, well: true })}</div>`).join("")}
   </div>`;
 };
 
 /**
- * The 320px sidebar (group-sidebar.tsx): Search ⌘K held at its top, then in the list
- * the Projects row with the pinned `wells` under it (projectWell objects; with none, the
- * dashed "No pinned projects"), the Pinned heading over the first `pinned` of `groups`,
+ * The 320px sidebar (group-sidebar.tsx): its top band (MacSidebarTop) with room for the
+ * lights, then Search ⌘K (28px) to the band's end; then in the list the Projects row
+ * with the pinned `wells` under it (projectWell objects; nothing with none), the Pinned
+ * heading over the first `pinned` of `groups`,
  * a line, New ⌘N, then the rest of the window's groups. At its foot the person's name
  * (Settings with a gear when `user` is "", signed out), then History and Help, with
  * Help's dot when `help` is `{ dot }` (`"problem"` red for something to act on, else the
- * brand's for something new); the window's notices toast over Help. `groups` are
+ * brand's for something new). `groups` are
  * groupRow objects, `up` the index of the group up, `hover` the one under the pointer,
  * `projectsUp` lights the Projects row. `before` and `after` put a proposal's own rows
  * (or an unpinned projectWell) around the groups under New; `foot` replaces the foot's
- * name.
+ * name. `pc` draws it off the Mac: the 32px band the menu bar stands in, then Search,
+ * 28px tall with 4px under it, and Ctrl+ in place of ⌘.
  */
 const sidebar = ({
   groups = GROUPS,
@@ -168,20 +191,26 @@ const sidebar = ({
   user = "Sam Rivera",
   help = {},
   foot = "",
+  pc = false,
 } = {}) => {
   const rows = groups.map((g, i) => groupRow(i < pinned ? { ...g, pinned: true } : g, { up: i === up, hover: i === hover }));
+  const top = pc
+    ? `<div class="h-8 shrink-0"></div>
+    <div class="flex shrink-0 items-center pr-1 pb-1 pl-2">
+      <div class="relative flex h-7 flex-1 items-center gap-2 rounded-lg bg-foreground/4 pr-2 pl-8 text-[13px] text-muted-foreground"><i class="ph ph-magnifying-glass absolute left-3 text-[14px]"></i><span class="flex-1">Search</span>${softKey("Ctrl+K")}</div>
+    </div>`
+    : `<div class="relative flex h-12 shrink-0 items-center gap-1.5 pt-2 pr-1 pl-20">
+      <div class="relative flex h-7 min-w-7 flex-1 items-center gap-2 rounded-lg bg-foreground/4 pr-2 pl-8 text-[13px] text-muted-foreground"><i class="ph ph-magnifying-glass absolute left-3 text-[14px]"></i><span class="min-w-0 flex-1 truncate">Search</span>${softKey("⌘K")}</div>
+    </div>`;
   return `
   <nav class="relative flex h-full w-80 shrink-0 flex-col">
-    <div class="h-12 shrink-0"></div>
-    <div class="relative shrink-0 pr-1 pb-1.5 pl-2">
-      <div class="relative flex h-9 items-center gap-2 rounded-lg bg-foreground/4 pr-2 pl-8 text-[13px] text-muted-foreground"><i class="ph ph-magnifying-glass absolute left-3 text-[14px]"></i><span class="flex-1">Search</span>${softKey("⌘K")}</div>
-    </div>
+    ${top}
     <div class="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden pr-1 pb-2 pl-2">
-      ${projectsHeading({ up: projectsUp, empty: wells.length === 0 })}
+      ${projectsHeading({ up: projectsUp })}
       ${wells.map(projectWell).join("")}
-      ${pinned ? `<h2 class="flex h-7 shrink-0 items-center pt-1 pl-2.5 text-xs font-medium text-muted-foreground">Pinned</h2>${rows.slice(0, pinned).join("")}` : ""}
-      <div class="mx-2.5 my-1.5 h-px shrink-0 bg-border"></div>
-      <div class="flex h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium text-foreground/70"><i class="ph ph-plus text-[16px]"></i><span class="flex-1">New</span>${softKey("⌘N")}</div>
+      ${pinned ? `<h2 class="flex h-7 shrink-0 items-end pl-2.5 text-xs font-medium text-muted-foreground">Pinned</h2>${rows.slice(0, pinned).join("")}` : ""}
+      <div class="shrink-0 py-1.5"><div class="mx-2.5 h-px bg-border"></div></div>
+      <div class="flex h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium text-foreground/70"><i class="ph ph-plus text-[16px]"></i><span class="flex-1">New</span>${softKey(pc ? "Ctrl+N" : "⌘N")}</div>
       ${before}
       ${rows.slice(pinned).join("")}
       ${after}
@@ -207,9 +236,9 @@ const groupPicture = ({ top = 96, inner = "" } = {}) =>
 const sideCard = (inner, { w, ring = false } = {}) =>
   `<div class="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] bg-background shadow-xs ring-1 ${ring ? "ring-foreground/25" : "ring-black/[0.06]"} ${w ? "shrink-0" : "flex-1"}" ${w ? `style="width:${w}px"` : ""}>${inner}</div>`;
 
-/** A side panel section's heading: its word and a caret that drills in. */
-const panelHeading = (word) =>
-  `<div class="mt-2 flex h-6 shrink-0 items-center gap-0.5 px-2 text-xs font-medium text-muted-foreground first:mt-0">${word}<i class="ph ph-caret-right text-[12px] opacity-60"></i></div>`;
+/** A side panel section's heading (Heading): its word and a caret that drills in, and `count`, how many it has in all, at its end while the section shows only some. */
+const panelHeading = (word, { count } = {}) =>
+  `<div class="mt-2 flex h-6 shrink-0 items-center text-xs font-medium text-muted-foreground first:mt-0"><span class="flex items-center gap-0.5 px-2">${word}<i class="ph ph-caret-right text-[12px] opacity-60"></i></span>${count === undefined ? "" : `<span class="ml-auto pr-2 text-[11px] font-normal tabular-nums">${count}</span>`}</div>`;
 
 /**
  * A side panel row that adds something (`AddAppRow`, and `EMPTY_SLOT` standing in for an
@@ -231,13 +260,41 @@ const panelPlaceRow = (mark, name, { on = false, end = "", depth = 0 } = {}) =>
 const panelHead = (back = "") =>
   `<div class="flex h-10 shrink-0 items-center gap-0.5 pl-0.5">${back ? `<span class="grid size-7 place-items-center text-foreground/60"><i class="ph ph-caret-left text-[14px]"></i></span><span class="min-w-0 flex-1 truncate text-[13px] font-medium">${back}</span>` : `<span class="flex-1"></span>`}<span class="grid size-7 place-items-center rounded-lg text-foreground/60"><i class="ph ph-x text-[16px]"></i></span></div>`;
 
-/** The side panel's Files after Browse files: files opened, newest first, with how long ago, then the folders filling the rows they leave, as [mark HTML, name, end]. */
+/** The side panel's Files after Browse files: the files opened lately, newest first, with how long ago, then the home folder's places, as [mark HTML, name, end]. */
 const PANEL_FILE_ROWS = [
-  [fileMark("img", "text-[14px]"), "harbor-desk-pricing.png", "18m"],
-  [fileMark("html", "text-[14px]"), "pricing-comparison.html", "19m"],
+  [fileMark("html", "text-[14px]"), "pricing-comparison.html", "3m"],
+  [fileMark("md", "text-[14px]"), "q3-board-update.md", "5m"],
+  [fileMark("img", "text-[14px]"), "harbor-desk-pricing.png", "6m"],
   [fileMark("folder", "text-[14px]"), "Downloads"],
   [fileMark("folder", "text-[14px]"), "Documents"],
+  [fileMark("folder", "text-[14px]"), "Desktop"],
 ];
+
+/** A row of the side panel's Web after Browse the web: a site visited often, its name and its host muted after it. `key` is a SITES key. */
+const panelSiteRow = (key) => {
+  const s = SITES[key];
+  return `<div class="flex h-7 shrink-0 items-center gap-2 rounded-lg px-2 text-[13px] text-foreground/85"><span class="flex size-4 shrink-0 items-center justify-center">${s.mark("size-4 text-[7px]")}</span><span class="min-w-0 shrink-0 truncate">${s.title.split(" · ").at(-1)}</span><span class="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">${s.host}</span></div>`;
+};
+
+/** A section's way in (Files' Browse files, Web's Browse the web): its glyph, its words, and a caret. */
+const panelBrowseRow = (icon, label) =>
+  `<div class="flex h-7 shrink-0 items-center gap-2 rounded-lg px-2 text-[13px] font-medium text-foreground/85"><span class="flex size-4 shrink-0 items-center justify-center"><i class="ph ph-${icon} text-[16px] text-muted-foreground"></i></span><span class="min-w-0 flex-1 truncate">${label}</span><i class="ph ph-caret-right shrink-0 text-[12px] text-muted-foreground"></i></div>`;
+
+/**
+ * The rows past its first each panel section gets (side-panel-fit.ts, dealRows): one at a
+ * time to each section in turn while one still fits in `room` px, 28px a row.
+ */
+const panelDeal = (room, wants) => {
+  const dealt = wants.map(() => 0);
+  let rows = Math.max(0, Math.floor(room / 28));
+  while (rows > 0 && dealt.some((n, i) => n < wants[i]))
+    for (const i of dealt.keys())
+      if (rows > 0 && dealt[i] < wants[i]) {
+        dealt[i] += 1;
+        rows -= 1;
+      }
+  return dealt;
+};
 
 /** The bookmarks kept off the bar, as the side panel lists them under the bar's folder: [mark HTML, name]. */
 const PANEL_BOOKMARKS = BOOKMARK_ROWS.filter(([depth]) => depth === 1).map(([, mark, name]) => [mark, name]);
@@ -248,23 +305,42 @@ const panelBarRow = (count = BAR_BOOKMARKS.length) =>
 
 /**
  * The side panel (side-panel.tsx), 264px at the window's right: Apps ("Add an app" with
- * none, else `apps`, mark HTML, as a row of icons), Chats (the first four of `chats`, then
- * All chats when there are more), Files (Browse files, then `files`: four rows of files
- * opened and folders), and Bookmarks (the bar's folder, then `bookmarks`, the ones kept
- * off it; `false` drops the section, as the app does with none), each heading drilling
- * into the whole list. `body` replaces the sections for a drill-in or a proposal's own;
- * `back` names a drill-in in the head. `rest` draws it gray and a little faint, as it
- * stands until the pointer or the keyboard comes onto it. `float` draws it floating over
- * the card's far edge, as a window with no room beside the group shows it: pass that as
- * appWindow's `over`, not its `panel`.
+ * none, else `apps`, mark HTML, as a row of icons), Chats (`chats`, "No chats yet" with
+ * none), Files (Browse files, then `files`: the files opened lately and the home folder's
+ * places), Web (Browse the web, then `web`, SITES keys of the sites visited most), and
+ * Bookmarks (the bar's folder, then `bookmarks`, the ones kept off it; `false` or [] for
+ * "No bookmarks yet"), each heading drilling into the whole list. Every section shows its
+ * heading and first row, and the room left (`h`, the panel's height under its head) is
+ * dealt a row at a time to each section in turn; a section cut short says how many it
+ * has on its heading. `body` replaces the sections for a drill-in or a proposal's own;
+ * `back` names a drill-in in the head. `rest` (the default) draws it gray and a little
+ * faint, as it stands until the pointer or the keyboard comes onto it; `rest: false`
+ * draws it in color, as with the pointer on it. `float` draws it floating over the card's
+ * far edge, as a window with no room beside the group shows it: pass that as appWindow's
+ * `over`, not its `panel`.
  */
-const sidePanel = ({ body, back = "", apps = [], chats = ROWS.slice(0, 4), files = PANEL_FILE_ROWS, bookmarks = PANEL_BOOKMARKS, rest = false, float = false } = {}) => {
+const sidePanel = ({ body, back = "", apps = [], chats = ROWS.slice(0, 4), files = PANEL_FILE_ROWS, web = [], bookmarks = PANEL_BOOKMARKS, rest = true, float = false, h = float ? 652 : 744 } = {}) => {
+  const marks = bookmarks || [];
+  const barRows = bookmarks !== false && BAR_BOOKMARKS.length ? 1 : 0;
+  const appsH = 24 + (apps.length ? 32 * Math.ceil(apps.length / 7) : 28);
+  // The scroll's foot (16) and every section's heading and first row (32 + 28) come first.
+  const [chatsMore, filesMore, webMore, marksMore] = panelDeal(h - 16 - appsH - 4 * 60, [
+    Math.max(0, chats.length - 1),
+    files.length,
+    web.length,
+    Math.max(0, barRows + marks.length - 1),
+  ]);
+  const chatsShown = 1 + chatsMore;
+  const marksShown = 1 + marksMore - barRows;
+  const empty = (icon, label) =>
+    `<div class="flex min-h-7 shrink-0 items-center gap-2 rounded-lg px-2 py-1 text-[13px] text-muted-foreground"><i class="ph ph-${icon} text-[16px]"></i>${label}</div>`;
   const sections =
     body ??
     `${panelHeading("Apps")}${apps.length ? `<div class="flex flex-wrap gap-0.5 px-0.5">${apps.map((m) => `<span class="grid size-8 place-items-center rounded-lg">${m}</span>`).join("")}</div>` : panelAddRow("Add an app")}
-      ${panelHeading("Chats")}${chats.slice(0, 4).map(panelChatRow).join("")}${chats.length > 4 ? `<div class="flex h-7 shrink-0 items-center gap-2 rounded-lg px-2 text-[13px] text-muted-foreground"><span class="grid size-4 shrink-0 place-items-center"><i class="ph ph-arrow-right text-[14px]"></i></span>All chats</div>` : ""}
-      ${panelHeading("Files")}<div class="flex h-7 shrink-0 items-center gap-2 rounded-lg px-2 text-[13px] font-medium text-foreground/85"><span class="flex size-4 shrink-0 items-center justify-center"><i class="ph ph-folder-open text-[16px] text-muted-foreground"></i></span><span class="min-w-0 flex-1 truncate">Browse files</span><i class="ph ph-caret-right shrink-0 text-[12px] text-muted-foreground"></i></div>${files.slice(0, 4).map(([mark, name, end]) => panelPlaceRow(mark, name, { end })).join("")}
-      ${bookmarks ? `${panelHeading("Bookmarks")}${panelBarRow()}${bookmarks.slice(0, 5).map(([mark, name]) => panelPlaceRow(mark, name)).join("")}` : ""}`;
+      ${panelHeading("Chats", { count: chats.length > chatsShown ? chats.length : undefined })}${chats.length ? chats.slice(0, chatsShown).map(panelChatRow).join("") : empty("chats-circle", "No chats yet")}
+      ${panelHeading("Files")}${panelBrowseRow("folder-open", "Browse files")}${files.slice(0, filesMore).map(([mark, name, end]) => panelPlaceRow(mark, name, { end })).join("")}
+      ${panelHeading("Web")}${panelBrowseRow("globe", "Browse the web")}${web.slice(0, webMore).map(panelSiteRow).join("")}
+      ${panelHeading("Bookmarks", { count: marks.length > marksShown ? barRows ? BAR_BOOKMARKS.length + marks.length : marks.length : undefined })}${barRows || marks.length ? `${barRows ? panelBarRow() : ""}${marks.slice(0, marksShown).map(([mark, name]) => panelPlaceRow(mark, name)).join("")}` : empty("bookmarks", "No bookmarks yet")}`;
   const inner = `<div class="flex min-h-0 flex-1 flex-col ${rest ? "opacity-85 grayscale" : ""}">${panelHead(back)}<div class="flex min-h-0 flex-1 flex-col overflow-hidden pb-2">${sections}</div></div>`;
   return float
     ? `<aside class="absolute top-3 right-3 bottom-3 z-30 flex w-[264px] flex-col rounded-xl bg-background pr-1 pb-1 pl-1 shadow-xl">${inner}</aside>`
@@ -301,19 +377,26 @@ const panelBookmarks = ({ bar = BAR_BOOKMARKS, rows = PANEL_BOOKMARKS, float = f
  * `panel` (sidePanel(), or "" for none), `over` (a layer over everything: menus,
  * popovers, dialogs, Settings, ⌘K, a floating side panel), `peek` (the sidebar laid
  * over the card with a shadow, as it slides out over a closed sidebar while the group
- * modifier is held), `dark`.
+ * modifier is held), `dark`. `pc` draws the window on Windows and Linux: the menu bar and
+ * the system's buttons in a 32px band over the card and the side panel, and the sidebar
+ * from sidebar({ pc: true }) unless one is passed.
  */
-const appWindow = ({ sidebar: side = sidebar(), body = chatSide(), sides, panel = "", over = "", peek = false, dark = false } = {}) => {
+const appWindow = ({ pc = false, sidebar: side = sidebar({ pc }), body = chatSide(), sides, panel = "", over = "", peek = false, dark = false } = {}) => {
   const cards = sides
     ? sides.map((s) => (Array.isArray(s) ? sideCard(s[0], s[1]) : sideCard(s))).join("")
     : sideCard(body);
+  const main = `<div class="${PANE} flex min-w-0 flex-1 gap-2 p-2">${cards}</div>
+    ${panel}`;
+  // Off the Mac the card's top is the band's 32px (windowCardTop): 24 here, then the card's own 8.
+  const corner = pc
+    ? `${appMenuBar()}${captionButtons({ dark })}`
+    : `<div class="pointer-events-none absolute top-2 left-0 z-20 flex h-10 items-center">${side ? trafficLights : ""}</div>`;
   return `
   <div class="relative flex h-full overflow-hidden ${GROUND} text-foreground ${dark ? "[color-scheme:dark]" : "[color-scheme:light]"}">
     ${peek && side ? "" : side || ""}
-    <div class="${PANE} flex min-w-0 flex-1 gap-2 py-2 pl-2 ${panel ? "" : "pr-2"}">${cards}</div>
-    ${panel}
+    ${pc ? `<div class="flex min-w-0 flex-1 pt-6">${main}</div>` : main}
     ${peek && side ? `<div class="absolute inset-y-0 left-0 z-20 flex border-r border-border ${GROUND} shadow-xl">${side}</div>` : ""}
-    <div class="pointer-events-none absolute top-2 left-0 z-20 flex h-10 items-center">${side ? trafficLights : ""}</div>
+    ${corner}
     ${over}
   </div>`;
 };

@@ -1,6 +1,6 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { makeNewChatDraftAtom } from "@/client/drafts/new-chat-box";
-import { updateDraftAtom } from "@/client/drafts/store";
+import { applyDraftOpsAtom, updateDraftAtom } from "@/client/drafts/store";
 import { renderWithProviders } from "@/tests/render";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/client";
@@ -8,11 +8,12 @@ import { act, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { useDrafts } from "./use-drafts";
-import { chatHref, newChatHref } from "./window-href";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 const calls = vi.hoisted(() => ({
   chat: "2026-11-13-sent-at-once",
   create: vi.fn((_message: unknown) => Promise.resolve({})),
+  ensure: vi.fn((): Promise<void> => Promise.resolve()),
   listed: vi.fn((_input: unknown) => Promise.resolve([] as unknown[])),
   router: true,
   trash: vi.fn((_input: unknown) => Promise.resolve({})),
@@ -24,7 +25,12 @@ vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       chats: {
-        ensure: { call: () => Promise.resolve({ id: calls.chat }) },
+        ensure: {
+          call: async () => {
+            await calls.ensure();
+            return { id: calls.chat };
+          },
+        },
         session: { queryKey: () => ["session"] },
         trash: { call: calls.trash },
       },
@@ -282,5 +288,75 @@ describe("a tab that can't be turned into its chat", () => {
       );
     });
     calls.router = true;
+  });
+});
+
+describe("a draft sent from another device", () => {
+  /** The claim another computer's send writes into the draft's file. */
+  const claimedElsewhere = (id: string) =>
+    ({
+      at: 1,
+      chatId: ChatIdSchema.parse("2026-11-13-sent-elsewhere"),
+      device: "dev_laptop",
+      id,
+      type: "claim",
+      words: "Plan the trip",
+    }) as const;
+
+  function render() {
+    let drafts: ReturnType<typeof useDrafts> | undefined;
+    const { store } = renderWithProviders(
+      <Drafts
+        onDrafts={(current) => {
+          drafts = current;
+        }}
+      />,
+    );
+    const id = store.set(makeNewChatDraftAtom, {
+      tabId: TAB.id,
+      words: "Plan the trip",
+    });
+    return { drafts: () => drafts, id, store };
+  }
+
+  it("starts no chat once it is on its way", async () => {
+    const { drafts, id, store } = render();
+    await store.set(applyDraftOpsAtom, [claimedElsewhere(id)]);
+    calls.ensure.mockClear();
+    calls.create.mockClear();
+
+    drafts()?.startChat(
+      id,
+      { modelURI: MODEL, prompt: "Plan the trip" },
+      TAB.id,
+    );
+    await act(() => Promise.resolve());
+
+    expect(calls.ensure).not.toHaveBeenCalled();
+    expect(calls.create).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing when claimed while its chat was made, and takes that chat away", async () => {
+    const { drafts, id, store } = render();
+    calls.create.mockClear();
+    calls.trash.mockClear();
+    calls.listed.mockResolvedValueOnce([]);
+    calls.ensure.mockImplementationOnce(() =>
+      store.set(applyDraftOpsAtom, [claimedElsewhere(id)]),
+    );
+
+    drafts()?.startChat(
+      id,
+      { modelURI: MODEL, prompt: "Plan the trip" },
+      TAB.id,
+    );
+
+    await waitFor(() => {
+      expect(calls.trash).toHaveBeenCalledWith({
+        id: calls.chat,
+        unsent: true,
+      });
+    });
+    expect(calls.create).not.toHaveBeenCalled();
   });
 });

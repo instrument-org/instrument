@@ -18,7 +18,7 @@ const DOWNLOADED_FILE_IMAGE_NOT_LOADED =
 const INSECURE_IMAGE_NOT_LOADED =
   "Images from sites that aren’t secure don’t load.";
 
-export const OPEN_IMAGE_IN_BROWSER = "Click to view the image in your browser.";
+export const OPEN_IMAGE = "Click to open the image.";
 
 export const IMAGE_NOT_SHOWN = "This image can’t be shown here.";
 

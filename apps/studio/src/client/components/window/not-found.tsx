@@ -4,7 +4,7 @@ import { COMPUTER_ROOT } from "@/shared/computer-href";
 import { FileDashedIcon } from "@phosphor-icons/react/FileDashed";
 import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 
-import { parentFolderOf, segmentsOf } from "./host-path";
+import { parentFolderOf, segmentsOf } from "@/shared/window/host-path";
 
 /**
  * A file or folder a tab shows that is not where the tab says, drawn where it

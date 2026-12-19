@@ -7,7 +7,17 @@ import {
   notificationSettingsTarget,
   openNotificationSettings as openSystemNotificationSettings,
 } from "@/electron-main/lib/notification-settings";
-import { effectiveDefaultModelURI } from "@/electron-main/lib/set-default-model";
+import {
+  effectiveDefaultModelURI,
+  saveDefaultModelAsPerson,
+  storedDefaultModelURI,
+} from "@/electron-main/lib/set-default-model";
+import {
+  effectiveImageModelURI,
+  saveImageModelAsPerson,
+} from "@/electron-main/lib/image-model";
+import { getImageModelURI } from "@/electron-main/stores/workspace/image-model";
+import { ImageModelResetSchema } from "@/shared/image-model";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps";
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
@@ -375,25 +385,57 @@ const setDefaultModelURI = base
       /** What was chosen for it, for the next new chat to open with. */
       choice: ModelChoiceSchema.optional(),
       modelURI: AIGatewayModelURI.Schema,
+      /** The Instrument model this one stands in for until a plan starts. */
+      standsInFor: AIGatewayModelURI.Schema.optional(),
     }),
   )
-  .handler(({ input }) => {
+  .handler(async ({ input }) => {
+    const changed = await saveDefaultModelAsPerson(input.modelURI, {
+      standsInFor: input.standsInFor,
+    });
     const preferencesStore = getWorkspacePreferences();
-    const changed = preferencesStore.get("defaultModelURI") !== input.modelURI;
-    preferencesStore.set("defaultModelURI", input.modelURI);
     if (input.choice) {
       preferencesStore.set("defaultModelChoice", input.choice);
     } else {
       preferencesStore.delete("defaultModelChoice");
     }
-    // Every message sent from a new chat saves its model here; the action
-    // log keeps only a save that changed it.
+    // Every message sent from a new chat, and every pick in a chat's model
+    // picker, saves its model here; the action log keeps only a save that
+    // changed it.
     return { changed };
   });
+
+/**
+ * Saves the image model the person picked in Settings, the one every chat
+ * makes images with, and answers whether that changed it.
+ */
+const setImageModelURI = base
+  .input(z.object({ modelURI: AIGatewayModelURI.Schema }))
+  .handler(({ input }) => ({
+    changed: saveImageModelAsPerson(input.modelURI),
+  }));
+
+/** What moves the image model: the choice itself, and the connections it may be on. */
+function imageModelChanges(signal: AbortSignal | undefined) {
+  return [
+    publisher.subscribe("image-model.updated", { signal }),
+    publisher.subscribe("provider-config.updated", { signal }),
+    publisher.subscribe("session.apiBearerToken.updated", { signal }),
+  ];
+}
 
 const get = base.output(PreferencesSchema).handler(() => {
   return getPreferencesData();
 });
+
+/** What moves the default model: the choice itself, and the connections and the sign-in it runs on. */
+function defaultModelChanges(signal: AbortSignal | undefined) {
+  return [
+    publisher.subscribe("preferences.updated", { signal }),
+    publisher.subscribe("provider-config.updated", { signal }),
+    publisher.subscribe("session.apiBearerToken.updated", { signal }),
+  ];
+}
 
 const live = {
   defaultModelChoice: base
@@ -409,12 +451,45 @@ const live = {
     .output(eventIterator(AIGatewayModelURI.Schema.optional()))
     .handler(async function* ({ signal }) {
       yield* liveRead({
-        changes: [
-          publisher.subscribe("preferences.updated", { signal }),
-          publisher.subscribe("provider-config.updated", { signal }),
-        ],
+        changes: defaultModelChanges(signal),
         read: effectiveDefaultModelURI,
       });
+    }),
+  /** The same with nothing standing in for a default not stored. */
+  storedDefaultModelURI: base
+    .output(eventIterator(AIGatewayModelURI.Schema.optional()))
+    .handler(async function* ({ signal }) {
+      yield* liveRead({
+        changes: defaultModelChanges(signal),
+        read: storedDefaultModelURI,
+      });
+    }),
+  /**
+   * The image model images are made with: the stored one, or with none
+   * stored, the one the next image would store.
+   */
+  imageModelURI: base
+    .output(eventIterator(AIGatewayModelURI.Schema.optional()))
+    .handler(async function* ({ signal }) {
+      yield* liveRead({
+        changes: imageModelChanges(signal),
+        read: () => Promise.resolve(effectiveImageModelURI()),
+      });
+    }),
+  /** The same with nothing standing in for one not stored. */
+  storedImageModelURI: base
+    .output(eventIterator(AIGatewayModelURI.Schema.optional()))
+    .handler(async function* ({ signal }) {
+      yield* liveRead({
+        changes: [publisher.subscribe("image-model.updated", { signal })],
+        read: () => Promise.resolve(getImageModelURI()),
+      });
+    }),
+  /** Each time the image model is cleared with the connection it was on. */
+  imageModelReset: base
+    .output(eventIterator(ImageModelResetSchema))
+    .handler(async function* ({ signal }) {
+      yield* publisher.subscribe("image-model.reset", { signal });
     }),
   get: base.handler(async function* ({ context, signal }) {
     yield* liveRead({
@@ -446,6 +521,7 @@ export const preferences = {
   setRunProgramsWithoutSandbox,
   setDefaultModelURI,
   setDeveloperMode,
+  setImageModelURI,
   setDownloadUpdatesAutomatically,
   setKeepRunning,
   setOpenAtLogin,

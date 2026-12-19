@@ -441,14 +441,19 @@ function helperAnswer(args: string[]): string {
     }
     case "calendars": {
       return JSON.stringify([
-        { account: "iCloud", name: "Home", writable: true },
-        { account: "iCloud", name: "Family", writable: true },
-        { account: "iCloud", name: "Work", writable: true },
+        { account: "iCloud", id: "CAL-HOME", name: "Home", writable: true },
+        { account: "iCloud", id: "CAL-FAMILY", name: "Family", writable: true },
+        { account: "iCloud", id: "CAL-WORK", name: "Work", writable: true },
       ]);
     }
     case "lists": {
       return JSON.stringify([
-        { account: "iCloud", name: "Reminders", writable: true },
+        {
+          account: "iCloud",
+          id: "LIST-REMINDERS",
+          name: "Reminders",
+          writable: true,
+        },
       ]);
     }
     case "events": {

@@ -46,6 +46,7 @@ Each entry is the plan's title and the opening of its status.
 - [Context compaction](context-compaction.md): Phases 0 through 2 built, plus the reactive trigger from phase 4.
 - [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): Three passes landed;
 - [Dependency work behind the PR queue](dependency-work-behind-the-pr-queue.md): Items 1 and 2 done, 3 to 5 partly.
+- [Diagnostics that work in the packaged app as they do in development](diagnostics-in-the-packaged-app.md): The first audit pass is done and its findings fixed (below), except a renderer hang's stack, which waits on a packaged build to hang on purpose;
 - [Drive Studio a sequence at a time, not a command at a time](driving-studio-in-batches.md): The session runner landed (`studio-drive.mjs run` over `.agents/skills/studio-chrome-devtools/scripts/studio-app.mjs`), with saved recipes beside it (`sweep-...
 - [Extracting zips in the app](extracting-zips-in-the-app.md): Accepted: extraction runs in the app with a bundled 7-Zip, the one extractor on all three platforms, and the agent's shell has it as `7z`.
 - [Files searches everything under the folder you're in](files-folder-search.md): Built: flat results, Folder column, name and kind matching in the main process, a spinner and a count, folders left out named when nothing is found.
@@ -53,7 +54,8 @@ Each entry is the plan's title and the opening of its status.
 - [Move electron-chrome-extensions into the repo](fork-electron-chrome-extensions.md): Steps 1 to 5 are done: the app runs both libraries from `packages/`, and the npm releases and their patches are gone.
 - [Run the transcript scrollbar the full height of the pane](full-height-transcript-scrollbar.md): Proposed, not started: the composer is still a flex sibling below the `MessageScroller` in `task/chat.tsx`.
 - [Grouping a run of tool calls under what it is for](grouped-activities.md): In progress -- the `activity` field, the heading, and collapsing groups are built;
-- [Import bookmarks and extensions from another browser](import-from-another-browser.md): The Chromium reader and its bookmark ops are built (`electron-main/browser-import/`), with a developer-mode probe (`debug.browserImportProbe`);
+- [The image model is a setting](image-model-setting.md): Steps 1 to 5 are built: the catalog, the setting and its runtime, the Settings row and picker, and which model made it, and the API serves Instrument's lineup.
+- [Import bookmarks and extensions from another browser](import-from-another-browser.md): The Chromium reader and its bookmark ops are built (`electron-main/browser-import/`), with a developer-mode probe (`debug.browserImportProbe`) that reads eac...
 - [Incremental live transcript updates](incremental-live-transcript-updates.md): Partly overtaken.
 - [Everything visible in the Instrument folder](instrument-folder.md): Built and landed, apart from what is listed below.
 - [Bringing 1.x tasks and projects into chats](legacy-data-migration.md): Migration built (`packages/workspace/src/lib/migrate-legacy-tasks.ts`, first in `3d7504b0f`) and shipped in the 2.0 betas, then reshaped so the 1.x task's fo...
@@ -76,6 +78,7 @@ Each entry is the plan's title and the opening of its status.
 - [Seeded, disposable workspaces for driving and testing Studio](seeded-test-workspaces.md): Corpus (`fixtures/workspaces/`), seeder (`pnpm workspace:seed`), recorder and `studio-drive --workspace` wiring landed, on the 2.0 chat layout.
 - [Seeded workspaces on the Windows test host](seeded-workspaces-on-windows.md): The helper side has landed;
 - [Semantic prompt composer](semantic-prompt-composer.md): Landed for skills and apps, deferred for the rest.
+- [Sends to other computers as chat records](sends-to-other-computers-as-chat-records.md): Approved direction, not started.
 - [Sign in through the API, and run without one](sign-in-through-the-api.md): Sign-in through the API is built on both sides (`922527fee`), and the production build no longer requires any variable.
 - [Sign in with Apple](sign-in-with-apple.md): Planned, not started.
 - [Structure after the chat rework](structure-after-the-chat-rework.md): In progress.
@@ -83,7 +86,7 @@ Each entry is the plan's title and the opening of its status.
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
 - [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only;
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
-- [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.2 (bumped in place from 3.0.4), with the contributor agreement...
+- [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.5 (bumped in place from 3.0.4 by way of 3.1.2), with the contr...
 - [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed.
 - [Run the workspace in its host process](workspace-in-its-host-process.md): Planned.
 - [The workspace is a folder you pick; this machine keeps the rest](workspace-layout.md): Built and landed on main (through 17a6cf898).
@@ -169,6 +172,7 @@ Each entry is the plan's title and the opening of its status.
 - [Tab groups prototype](tab-groups-prototype.md): done
 - [A tab has an id of its own](tab-identity.md): done
 - [One owner for every tab](tab-service.md): The back history of a discarded page, the table of where opens land, and keeping a page a person entered something into are done.
+- [The tab strip places its tabs from one computed layout](tab-strip-computed-layout.md): done
 - [Rename threads to chats](threads-to-chats-rename.md): Landed.
 - [Bound tool results before they consume the context window](tool-result-context-budgets.md): Complete, two phases of three.
 - [Rename topics to projects](topics-to-projects-rename.md): Landed in one change.
@@ -199,6 +203,7 @@ Each entry is the plan's title and the opening of its status.
 
 ### Dropped
 
+- [Block a bad release](blocking-a-bad-release.md): Not built.
 - [Browser popups as agent-drivable tabs](browser-popups-as-agent-drivable-tabs.md): Not built.
 - [External browsers behind a feature flag](external-browser-behind-a-flag.md): Abandoned.
 - [Stars and changed-since-you-looked marks in Files](files-stars-and-changes.md): Abandoned, nothing built.

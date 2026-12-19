@@ -9,8 +9,8 @@ import {
   type StagedAsk,
   stagedAsksAtom,
 } from "./staged-asks";
-import { draftUpIn, type WindowTabs } from "./tab-model";
-import { chatHref, newChatHref } from "./window-href";
+import { draftUpIn, type WindowTabs } from "@/shared/window/tab-model";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 afterEach(() => {
   resetDrafts();

@@ -1,6 +1,6 @@
-import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
-import { type WindowTabs } from "@/client/components/window/tab-model";
-import { chatHref } from "@/client/components/window/window-href";
+import { NEW_TAB_HREF, type WindowTab } from "@/shared/window/window-tab";
+import { type WindowTabs } from "@/shared/window/tab-model";
+import { chatHref } from "@/shared/window/window-href";
 import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/client";
 
 /**

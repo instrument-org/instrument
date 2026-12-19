@@ -429,6 +429,13 @@ export function setArchived(
 }
 
 /**
+ * The chats this window put in the trash, by id: one gone for any other
+ * reason (deleted on another computer, in another window) is what its tab
+ * says went.
+ */
+export const trashedHere = new Set<ChatId>();
+
+/**
  * Puts a chat in the trash with every task it started, as Delete does: the
  * row leaves the list at once and stays out until the list has it gone, and
  * the chat's session is no longer read. Answers what puts it back
@@ -436,6 +443,7 @@ export function setArchived(
  * trash refused it, the row back in the list.
  */
 export async function trashChat(queryClient: QueryClient, id: ChatId) {
+  trashedHere.add(id);
   const painting = paintChatRow(queryClient, id, "gone");
   let trashed: RPCOutput["workspace"]["chats"]["trash"];
   try {

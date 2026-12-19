@@ -1,5 +1,5 @@
-import { fileUrlOf, hostPathOfFileUrl } from "@/client/lib/file-url";
-import { withoutTrailingSeparators } from "@/client/lib/typed-path";
+import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
+import { withoutTrailingSeparators } from "@/shared/typed-path";
 import { instrumentLinkOf } from "@instrument-org/shared";
 
 /**

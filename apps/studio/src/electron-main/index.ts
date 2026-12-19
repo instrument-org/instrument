@@ -18,7 +18,9 @@ import {
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { drawCornerDot } from "@/electron-main/lib/dev-dock-icon";
 import { logger } from "@/electron-main/lib/electron-logger";
+import { storeFirstImageModel } from "@/electron-main/lib/image-model";
 import {
+  isDefaultModelChosen,
   setClaudeAccountDefaultModel,
   setDefaultModel,
 } from "@/electron-main/lib/set-default-model";
@@ -47,7 +49,7 @@ import {
 } from "@/electron-main/lib/idle-restart-policy";
 import {
   canRelaunch,
-  installStagedUpdateNow,
+  installStagedUpdateAtFolderStep,
   setRestartUpdater,
   startAgainAfterQuit,
 } from "@/electron-main/lib/relaunch";
@@ -132,7 +134,7 @@ import { takeHandOvers } from "./lib/launch-hand-overs";
 import { asksForNewWindow } from "./lib/new-window-task";
 import { logGpuStatus } from "./lib/gpu-status";
 import { asksToMoveToApplications } from "./lib/move-to-applications";
-import { handleBootFailure } from "./lib/handle-boot-failure";
+import { waitForAnswer } from "./lib/startup-stages";
 import { startAppCatalog } from "./lib/app-catalog";
 import { startModelSettings } from "./lib/model-settings";
 import { startNotices } from "./lib/notices";
@@ -270,7 +272,11 @@ takeHandOvers((handOver) => {
   }
 });
 
-void app.whenReady().then(bootstrapPrimaryInstance).catch(handleBootFailure);
+/**
+ * Settles once the launch has put up its windows, or whatever it shows in
+ * their place. `boot.ts` waits for it, and answers for a launch that throws.
+ */
+export const opened = app.whenReady().then(bootstrapPrimaryInstance);
 
 async function bootstrapPrimaryInstance() {
   logBootMark("main entry", mainEnteredAt);
@@ -325,31 +331,35 @@ async function bootstrapPrimaryInstance() {
   }
 
   if (asksToMoveToApplications()) {
-    const choice = dialog.showMessageBoxSync({
-      buttons: ["Move to Applications Folder", "Not Now"],
-      cancelId: 1,
-      defaultId: 0,
-      message: `${APP_NAME} works best when run from the Applications folder. Would you like to move it now?`,
-      title: "Move to Applications Folder?",
-      type: "question",
-    });
+    const choice = await waitForAnswer(() =>
+      dialog.showMessageBoxSync({
+        buttons: ["Move to Applications Folder", "Not Now"],
+        cancelId: 1,
+        defaultId: 0,
+        message: `${APP_NAME} works best when run from the Applications folder. Would you like to move it now?`,
+        title: "Move to Applications Folder?",
+        type: "question",
+      }),
+    );
 
     if (choice === 0) {
-      const moved = app.moveToApplicationsFolder({
-        conflictHandler: () => {
-          return (
-            dialog.showMessageBoxSync({
-              buttons: ["Replace", "Cancel"],
-              cancelId: 1,
-              defaultId: 0,
-              message:
-                "An app with the same name already exists in the Applications folder. Do you want to replace it?",
-              title: "Replace Existing App?",
-              type: "question",
-            }) === 0
-          );
-        },
-      });
+      const moved = await waitForAnswer(() =>
+        app.moveToApplicationsFolder({
+          conflictHandler: () => {
+            return (
+              dialog.showMessageBoxSync({
+                buttons: ["Replace", "Cancel"],
+                cancelId: 1,
+                defaultId: 0,
+                message:
+                  "An app with the same name already exists in the Applications folder. Do you want to replace it?",
+                title: "Replace Existing App?",
+                type: "question",
+              }) === 0
+            );
+          },
+        }),
+      );
 
       if (moved) {
         app.quit();
@@ -466,17 +476,28 @@ async function bootstrapPrimaryInstance() {
     // in from a terminal, then comes back to the app.
     // A workspace with no model chosen yet runs on the subscription it found,
     // else on what its sign-ins list, picked as signing in picks. Setup
-    // chooses as each account connects, so this waits until it can no
-    // longer ask.
+    // chooses as each account connects, so with none set this waits until it
+    // can no longer ask. One set that doesn't count as chosen gives way
+    // either way.
     void (async () => {
       const found = await refreshClaudeAccountStatus();
-      if (found.kind === "signed-in" && !getDefaultModelURI()) {
+      if (
+        found.kind === "signed-in" &&
+        !(await isDefaultModelChosen("launch"))
+      ) {
         await setClaudeAccountDefaultModel();
       }
-      if (!setupStillAsks()) {
-        await setDefaultModel({ replacing: "nothing" });
+      if (!setupStillAsks() || getDefaultModelURI() !== undefined) {
+        await setDefaultModel({ atLaunch: true, replacing: "nothing" });
       }
     })().catch(captureServerException);
+    // A workspace with no image model yet takes the first that something
+    // connected makes, so Settings names the one images are made with.
+    try {
+      storeFirstImageModel();
+    } catch (error) {
+      captureServerException(error);
+    }
     void keepClaudeCodeCurrent();
     app.on("browser-window-focus", () => {
       void refreshClaudeAccountStatus();
@@ -513,7 +534,8 @@ async function bootstrapPrimaryInstance() {
   // is up installs at once: there is nothing to lose, and a long-stale
   // download would otherwise wait for the person to step away. Read on a
   // timer, since a staged update's status is held back from the window for a
-  // day where it installs by itself. One try.
+  // day where it installs by itself. One try a launch, and as many across
+  // launches as an automatic restart gets.
   const installAtFolderStep = setInterval(() => {
     if (isSetupSettled()) {
       clearInterval(installAtFolderStep);
@@ -522,7 +544,7 @@ async function bootstrapPrimaryInstance() {
       readSetupState().step === "folder"
     ) {
       clearInterval(installAtFolderStep);
-      void installStagedUpdateNow();
+      void installStagedUpdateAtFolderStep();
     }
   }, 30_000);
   installAtFolderStep.unref();

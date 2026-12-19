@@ -6,6 +6,7 @@ import {
   describeProblem,
   FeedbackImageRefusedError,
   FeedbackTooLargeError,
+  feedbackReplyAddress,
   feedbackReportInput,
   listPendingProblems,
   pendingProblemsAsShown,
@@ -171,6 +172,11 @@ const describeFeedbackRoute = base
   )
   .handler(({ input }) => describeFeedback(input.chatId, input.onScreen));
 
+/** The address feedback offers for a reply while signed out, or null when signed in. */
+const replyAddress = base
+  .input(z.object({ chatId: ChatIdSchema.optional() }))
+  .handler(({ input }) => feedbackReplyAddress(input.chatId));
+
 /**
  * Sends feedback: the note and the items the dialog showed, as the
  * dialog was given them, trimmed to the service's cap, and the images they
@@ -196,6 +202,7 @@ const sendFeedback = base
         .optional(),
       items: z.array(FeedbackItemSchema),
       note: z.string().max(5000).optional(),
+      replyTo: ReportInputSchema.shape.reply_to,
       surface: ReportInputSchema.shape.surface,
       tag: ReportInputSchema.shape.tag,
       title: ReportInputSchema.shape.title,
@@ -259,6 +266,7 @@ export const problems = {
   describeFeedback: describeFeedbackRoute,
   dismiss,
   live,
+  replyAddress,
   send,
   sendFeedback,
   setOfferFeedback,

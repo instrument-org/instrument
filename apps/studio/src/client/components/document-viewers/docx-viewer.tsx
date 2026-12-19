@@ -162,6 +162,10 @@ export function DocxViewer({
   }
 
   const isLoading = !file || editor.isImporting;
+  const scrollElementRef = (element: HTMLDivElement | null) => {
+    scrollRef.current = element;
+    setScrollElement(element);
+  };
 
   return (
     <>
@@ -236,10 +240,7 @@ export function DocxViewer({
           <div
             className="absolute inset-0 overflow-auto bg-muted/40 scroll-fade-none"
             data-docx-find-root
-            ref={(element) => {
-              scrollRef.current = element;
-              setScrollElement(element);
-            }}
+            ref={scrollElementRef}
           >
             <DocxEditorViewer
               className="mx-auto"

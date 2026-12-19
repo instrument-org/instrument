@@ -1,4 +1,4 @@
-import { joinQuotes, quotesOf, splitQuotes } from "@/client/lib/message-quotes";
+import { joinQuotes, quotesOf, splitQuotes } from "@/shared/message-quotes";
 import { type Draft, isOnItsWay } from "@/shared/drafts";
 import {
   type GuideKept,

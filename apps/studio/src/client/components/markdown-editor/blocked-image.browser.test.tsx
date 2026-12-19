@@ -5,16 +5,11 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
-const { openExternalLink } = vi.hoisted(() => ({
-  openExternalLink: vi.fn(() => Promise.resolve()),
-}));
-
 // See openMarkdownEditor; the links plugin also asks which linked files are
-// missing, and a chip hands its URL to the system browser.
+// missing.
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: { missing: { call: () => Promise.resolve({ missing: [] }) } },
-    utils: { openExternalLink: { call: openExternalLink } },
   }),
 }));
 
@@ -27,8 +22,10 @@ const WEB = "https://images.example.test/shot.png";
 const refuseWeb = (src: string) => (src.startsWith("http") ? "" : src);
 
 describe("a web image the file does not draw", () => {
-  it("stands as a chip naming it, which opens it in the browser", async () => {
+  it("stands as a chip naming it, which opens it as a link opens a page", async () => {
+    const onOpenLink = vi.fn();
     const view = await openMarkdownEditor(`Before\n\n![a shot](${WEB})\n`, {
+      onOpenLink,
       resolveSrc: refuseWeb,
     });
 
@@ -44,7 +41,7 @@ describe("a web image the file does not draw", () => {
     ).toBe(0);
 
     await userEvent.click(chip);
-    expect(openExternalLink).toHaveBeenCalledWith({ url: WEB });
+    expect(onOpenLink).toHaveBeenCalledWith({ kind: "page", url: WEB }, "open");
   });
 
   it("names plain http as not secure", async () => {

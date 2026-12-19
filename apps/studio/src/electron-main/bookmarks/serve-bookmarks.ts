@@ -235,6 +235,13 @@ export async function applyBookmarkOpsFromMain(
   await store.apply({ client: "main", ops, seq: mainSeq });
 }
 
+/** Every bookmarked address as this computer opens it; none until the workspace's bookmarks are read. */
+export function bookmarkedUrls(): string[] {
+  return store
+    ? onThisComputer(store.snapshot()).bookmarks.map(({ url }) => url)
+    : [];
+}
+
 /**
  * Hears every change to the bookmarks, from anywhere, as the windows do,
  * with when each bookmark or folder last changed; returns the stop.

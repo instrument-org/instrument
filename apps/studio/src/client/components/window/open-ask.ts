@@ -76,10 +76,15 @@ export function pickAskOf(place: PickPlace, tab?: string): OpenAsk {
   return { from: { kind: "pick", ...(tab === undefined ? {} : { tab }) } };
 }
 
-/** Where in a file its page opens, as a link named it: a PDF's page (`#page=4`), or a query and fragment (`?frame=2`). */
+/**
+ * Where in a file its page opens, as a link named it: a PDF's page
+ * (`#page=4`), or a query and fragment (`?frame=2`); or the moment a video
+ * starts at, in seconds, as a reply's card was pressed on.
+ */
 export interface FileAt {
   page?: number;
   place?: string;
+  time?: number;
 }
 
 /** One open as it was asked: what the person did, and where. */

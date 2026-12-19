@@ -40,7 +40,12 @@ function sandboxHomeDir(): string {
   return (
     process.env.INSTRUMENT_EVAL_HOME ??
     homeOfReportedRun() ??
-    fs.mkdtempSync(path.join(systemTmpdir(), "instrument-eval-home-"))
+    // Where it really is, as a person's home has no link in its path: on a
+    // Mac the temp folder's `/var/...` is `/private/var/...`, and an agent
+    // handed one name and printed the other spells its links two ways.
+    fs.realpathSync(
+      fs.mkdtempSync(path.join(systemTmpdir(), "instrument-eval-home-")),
+    )
   );
 }
 

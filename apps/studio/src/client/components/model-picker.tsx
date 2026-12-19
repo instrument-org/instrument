@@ -20,6 +20,7 @@ import {
   isFoldedAway,
   isOurOwnModel,
   type PickerRow,
+  type RailGroup,
   railGroups,
   rowsForConnection,
   rowsForSearch,
@@ -43,7 +44,7 @@ import { type ModelAction, type ModelNotice } from "@/client/lib/model-status";
 import { readChoice } from "@/client/lib/model-choice";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
+import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import {
   type AIGatewayModel,
   type AIGatewayModelURI,
@@ -58,7 +59,6 @@ import {
   CLAUDE_ACCOUNT_PROVIDER_CONFIG,
   OUR_MODELS,
 } from "@instrument-org/shared";
-import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretUpDownIcon } from "@phosphor-icons/react/CaretUpDown";
 import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
@@ -86,6 +86,7 @@ import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { AIProviderIcon } from "./ai-provider-icon";
 import { FuzzyHighlight } from "./fuzzy-highlight";
 import { ModelChoiceMenu } from "./model-choice-menu";
+import { ModelDetailsCard } from "./model-details-card";
 import { ModelMakerIcon } from "./model-maker-icon";
 import { ShortcutKeys } from "./shortcut-keys";
 import {
@@ -96,6 +97,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 /**
@@ -113,7 +115,7 @@ const PANEL_HEIGHT = `${String(PANEL_HEIGHT_REM)}rem`;
 const EMPTY_PANEL_WIDTH = "23.75rem";
 
 /** The chosen model's row, the same pressed state the inbox's filters use. */
-const CHOSEN = "bg-accent text-accent-foreground";
+export const CHOSEN = "bg-accent text-accent-foreground";
 
 /** How a model's choices are set after its name in the button. */
 const WORDS = "flex shrink-0 items-center gap-1 text-xs leading-4 font-medium";
@@ -123,7 +125,7 @@ type ListError = NonNullable<
 >[number];
 
 /** A connection as the rail shows it: one that listed models, one whose list failed, or the chosen model's while it is not connected. */
-type RailEntry = Connection & {
+export type RailEntry = Connection & {
   failed?: ListError;
   /** The chosen model's connection, not connected: what the composer's notice says of it. */
   missing?: ModelNotice;
@@ -360,26 +362,7 @@ export function ModelPicker({
           </ModelChoiceMenu>
         )}
       </span>
-      <PopoverContent
-        align={align}
-        // The composer's corner, which its menus wear too. What sits inside
-        // is 8px in, so it rounds at 12px and curves alongside it.
-        className="flex flex-col rounded-[20px] p-0"
-        maxHeight={PANEL_HEIGHT}
-        ref={panelRef}
-        style={
-          isEmpty
-            ? {
-                maxWidth: "var(--radix-popover-content-available-width)",
-                width: EMPTY_PANEL_WIDTH,
-              }
-            : {
-                height: PANEL_HEIGHT,
-                maxWidth: "var(--radix-popover-content-available-width)",
-                width: PANEL_WIDTH,
-              }
-        }
-      >
+      <PickerPanelFrame align={align} isEmpty={isEmpty} ref={panelRef}>
         {isOpen && isEmpty && (
           <NoModelsYet
             onAddProvider={() => {
@@ -426,8 +409,49 @@ export function ModelPicker({
             selectedModel={selectedModel}
           />
         )}
-      </PopoverContent>
+      </PickerPanelFrame>
     </Popover>
+  );
+}
+
+/**
+ * The panel the picker opens, at the size it asks for, or narrower while
+ * there is nothing to pick.
+ */
+export function PickerPanelFrame({
+  align,
+  children,
+  isEmpty,
+  ref,
+}: {
+  align: "end" | "start";
+  children: React.ReactNode;
+  isEmpty: boolean;
+  ref?: RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    <PopoverContent
+      align={align}
+      // The composer's corner, which its menus wear too. What sits inside
+      // is 8px in, so it rounds at 12px and curves alongside it.
+      className="flex flex-col rounded-[20px] p-0"
+      maxHeight={PANEL_HEIGHT}
+      ref={ref}
+      style={
+        isEmpty
+          ? {
+              maxWidth: "var(--radix-popover-content-available-width)",
+              width: EMPTY_PANEL_WIDTH,
+            }
+          : {
+              height: PANEL_HEIGHT,
+              maxWidth: "var(--radix-popover-content-available-width)",
+              width: PANEL_WIDTH,
+            }
+      }
+    >
+      {children}
+    </PopoverContent>
   );
 }
 
@@ -533,23 +557,7 @@ function PickerPanel({
       isFoldedAway(models, selectedModel),
   );
   const scrollRef = useRef<HTMLDivElement>(null);
-  // The list always lights an item, the first if nothing else, so a panel that
-  // had not been touched opened with one row looking pointed at. The light is
-  // not drawn until a key is pressed or the pointer reaches a row, which the
-  // list lights as it passes; a pointer crossing the provider rail would
-  // otherwise light the first row while another is chosen.
-  const [engaged, setEngaged] = useState(false);
-  const engage = () => {
-    setEngaged(true);
-  };
-  const engageOnRow = (event: PointerEvent) => {
-    if (
-      event.target instanceof Element &&
-      event.target.closest('[data-slot="command-item"]')
-    ) {
-      setEngaged(true);
-    }
-  };
+  const engaged = usePanelEngaged();
 
   const { data: billingStatus } = useBillingStatus();
   const heldBack = modelsHeldBack(billingStatus, new Date());
@@ -595,8 +603,7 @@ function PickerPanel({
 
   return (
     <Command
-      className="flex min-h-0 flex-1 flex-col [&:not([data-engaged])_[data-levels]:not([data-chosen])]:hidden [&:not([data-engaged])_[data-selected=true]:not([data-chosen]):not([data-solid])]:bg-transparent"
-      data-engaged={engaged || undefined}
+      {...engaged}
       label="Search models"
       onKeyDown={(event) => {
         if (event.key !== "ArrowRight" || !rowChoices) {
@@ -619,102 +626,27 @@ function PickerPanel({
           setLevelsFor(uri ?? undefined);
         }
       }}
-      onKeyDownCapture={engage}
-      onPointerMoveCapture={engageOnRow}
       shouldFilter={false}
     >
-      <div className="shrink-0 border-b p-2" ref={searchRef}>
-        <CommandInput
-          autoFocus
-          className="h-8 py-0"
-          containerClassName="h-8 rounded-xl bg-black/[0.04] px-2.5 dark:bg-white/[0.06]"
-          onValueChange={setQuery}
-          placeholder="Search models"
-          value={query}
-        />
-      </div>
+      <PickerSearch
+        onValueChange={setQuery}
+        placeholder="Search models"
+        ref={searchRef}
+        value={query}
+      />
       <div className="flex min-h-0 flex-1">
-        <div className="flex w-50 shrink-0 flex-col border-r bg-muted/40">
-          <nav
-            aria-label="AI providers"
-            className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto scroll-fade-y p-2"
-          >
-            {groups.map((group) => {
-              const isOpen = !searching && group === openedGroup;
-              const held = group.members.find(
-                (entry) => entry.id === chosenConnection,
-              );
-              const troubled = group.members.find(
-                (entry) => entry.failed ?? entry.missing,
-              );
-              return (
-                <button
-                  aria-current={isOpen ? "true" : undefined}
-                  className={cn(
-                    "flex min-h-8 items-center gap-2.5 rounded-xl px-2 py-1 text-left text-sm hover:bg-black/[0.04] dark:hover:bg-white/[0.06]",
-                    isOpen && "bg-black/[0.06] font-medium dark:bg-white/10",
-                  )}
-                  key={group.id}
-                  onClick={() => {
-                    // A plan's accounts open on the one with the chosen model.
-                    setOpenId((held ?? group.members[0])?.id);
-                    setQuery("");
-                    setShowAll(false);
-                  }}
-                  type="button"
-                >
-                  <AIProviderIcon
-                    className="size-4 shrink-0"
-                    colored
-                    type={group.provider}
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate">
-                      {group.name}
-                      {/* Named for what pressing it shows, so the accessibility
-                          tree says where the rest of the models are while the
-                          list holds one connection's. */}
-                      <span className="sr-only"> models</span>
-                    </span>
-                    {/* Where the chosen model lives, named under its
-                        connection, so browsing another connection does not
-                        lose it and the connection's own name keeps its room. */}
-                    {held && !held.failed && !held.missing && (
-                      <>
-                        {chosenName && (
-                          <span
-                            aria-hidden
-                            className="truncate text-xs font-normal text-muted-foreground"
-                          >
-                            {chosenName}
-                          </span>
-                        )}
-                        <span className="sr-only">(has the chosen model)</span>
-                      </>
-                    )}
-                  </span>
-                  {troubled && (
-                    <>
-                      <WarningCircleIcon className="size-4 shrink-0 text-yellow-700 dark:text-yellow-300" />
-                      {troubled.missing && (
-                        <span className="sr-only">(has the chosen model)</span>
-                      )}
-                    </>
-                  )}
-                </button>
-              );
-            })}
-            <span className="flex-1" />
-            <button
-              className="flex min-h-8 items-center gap-2.5 rounded-xl px-2 text-left text-sm text-muted-foreground hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06]"
-              onClick={onAddProvider}
-              type="button"
-            >
-              <PlusIcon className="size-4 shrink-0" />
-              Add a provider
-            </button>
-          </nav>
-        </div>
+        <ProviderRail
+          chosenConnection={chosenConnection}
+          chosenName={chosenName}
+          groups={groups}
+          onAddProvider={onAddProvider}
+          onOpen={(id) => {
+            setOpenId(id);
+            setQuery("");
+            setShowAll(false);
+          }}
+          openedGroup={searching ? undefined : openedGroup}
+        />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {!searching && openedGroup && openedGroup.members.length > 1 && (
             <AccountMenu
@@ -789,6 +721,7 @@ function PickerPanel({
                 <VirtualRows
                   offer={offer}
                   onAction={onAction}
+                  onOpenLink={onOpenLink}
                   onPick={onPick}
                   onShowAll={setShowAll}
                   rowLevels={
@@ -827,6 +760,164 @@ function PickerPanel({
   );
 }
 
+/**
+ * The panel's rail: each connection, a plan's accounts as one entry, with
+ * the chosen model named under the one that has it, then Add a provider.
+ */
+export function ProviderRail({
+  chosenConnection,
+  chosenName,
+  groups,
+  onAddProvider,
+  onOpen,
+  openedGroup,
+}: {
+  chosenConnection: string | undefined;
+  chosenName: null | string | undefined;
+  groups: RailGroup<RailEntry>[];
+  onAddProvider: () => void;
+  /** Opens a connection's list, by its id. */
+  onOpen: (id: string | undefined) => void;
+  /** The entry whose list shows, none while a search does. */
+  openedGroup: RailGroup<RailEntry> | undefined;
+}) {
+  return (
+    <div className="flex w-50 shrink-0 flex-col border-r bg-muted/40">
+      <nav
+        aria-label="AI providers"
+        className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto scroll-fade-y p-2"
+      >
+        {groups.map((group) => {
+          const isOpen = group === openedGroup;
+          const held = group.members.find(
+            (entry) => entry.id === chosenConnection,
+          );
+          const troubled = group.members.find(
+            (entry) => entry.failed ?? entry.missing,
+          );
+          return (
+            <button
+              aria-current={isOpen ? "true" : undefined}
+              className={cn(
+                "flex min-h-8 items-center gap-2.5 rounded-xl px-2 py-1 text-left text-sm hover:bg-black/[0.04] dark:hover:bg-white/[0.06]",
+                isOpen && "bg-black/[0.06] font-medium dark:bg-white/10",
+              )}
+              key={group.id}
+              onClick={() => {
+                // A plan's accounts open on the one with the chosen model.
+                onOpen((held ?? group.members[0])?.id);
+              }}
+              type="button"
+            >
+              <AIProviderIcon
+                className="size-4 shrink-0"
+                colored
+                type={group.provider}
+              />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate">
+                  {group.name}
+                  {/* Named for what pressing it shows, so the accessibility
+                      tree says where the rest of the models are while the
+                      list holds one connection's. */}
+                  <span className="sr-only"> models</span>
+                </span>
+                {/* Where the chosen model lives, named under its
+                    connection, so browsing another connection does not
+                    lose it and the connection's own name keeps its room. */}
+                {held && !held.failed && !held.missing && (
+                  <>
+                    {chosenName && (
+                      <span
+                        aria-hidden
+                        className="truncate text-xs font-normal text-muted-foreground"
+                      >
+                        {chosenName}
+                      </span>
+                    )}
+                    <span className="sr-only">(has the chosen model)</span>
+                  </>
+                )}
+              </span>
+              {troubled && (
+                <>
+                  <WarningCircleIcon className="size-4 shrink-0 text-yellow-700 dark:text-yellow-300" />
+                  {troubled.missing && (
+                    <span className="sr-only">(has the chosen model)</span>
+                  )}
+                </>
+              )}
+            </button>
+          );
+        })}
+        <span className="flex-1" />
+        <button
+          className="flex min-h-8 items-center gap-2.5 rounded-xl px-2 text-left text-sm text-muted-foreground hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06]"
+          onClick={onAddProvider}
+          type="button"
+        >
+          <PlusIcon className="size-4 shrink-0" />
+          Add a provider
+        </button>
+      </nav>
+    </div>
+  );
+}
+
+/**
+ * What the panel's list takes so it lights no row before it is used: the
+ * list always lights an item, the first if nothing else, so a panel that had
+ * not been touched opened with one row looking pointed at. The light is not
+ * drawn until a key is pressed or the pointer reaches a row, which the list
+ * lights as it passes; a pointer crossing the provider rail would otherwise
+ * light the first row while another is chosen.
+ */
+export function usePanelEngaged() {
+  const [engaged, setEngaged] = useState(false);
+  return {
+    className:
+      "flex min-h-0 flex-1 flex-col [&:not([data-engaged])_[data-levels]:not([data-chosen])]:hidden [&:not([data-engaged])_[data-selected=true]:not([data-chosen]):not([data-solid])]:bg-transparent",
+    "data-engaged": engaged || undefined,
+    onKeyDownCapture: () => {
+      setEngaged(true);
+    },
+    onPointerMoveCapture: (event: PointerEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-slot="command-item"]')
+      ) {
+        setEngaged(true);
+      }
+    },
+  };
+}
+
+/** The search over the panel's rail and list. */
+export function PickerSearch({
+  onValueChange,
+  placeholder,
+  ref,
+  value,
+}: {
+  onValueChange: (value: string) => void;
+  placeholder: string;
+  ref?: RefObject<HTMLDivElement | null>;
+  value: string;
+}) {
+  return (
+    <div className="shrink-0 border-b p-2" ref={ref}>
+      <CommandInput
+        autoFocus
+        className="h-8 py-0"
+        containerClassName="h-8 rounded-xl bg-black/[0.04] px-2.5 dark:bg-white/[0.06]"
+        onValueChange={onValueChange}
+        placeholder={placeholder}
+        value={value}
+      />
+    </div>
+  );
+}
+
 /** A limit this full is drawn amber, as Settings draws it. */
 const RUNNING_LOW_PERCENT = 80;
 
@@ -847,7 +938,7 @@ const CLAUDE_LIMITS = [
  * Which of a plan's accounts the list shows, when the plan has several: their
  * one rail entry opens on one of them, and this changes it.
  */
-function AccountMenu({
+export function AccountMenu({
   accounts,
   onChoose,
   onOpenLink,
@@ -991,7 +1082,7 @@ function ClaudeUsage({ accountId }: { accountId: string }) {
 
 /** ChatGPT reports no usage to other apps, so its list ends on ChatGPT’s own page for it. */
 function ChatGPTUsage({ onOpenLink }: { onOpenLink: () => void }) {
-  const openUsage = useOpenChatGPTUsage();
+  const openUsage = useOpenUsagePage("chatgpt");
   return (
     <div className="mx-3 mb-2 flex shrink-0 items-center border-t px-1.5 pt-2 pb-0.5">
       <Button
@@ -1003,7 +1094,6 @@ function ChatGPTUsage({ onOpenLink }: { onOpenLink: () => void }) {
         variant="ghost"
       >
         View your ChatGPT usage
-        <ArrowUpRightIcon />
       </Button>
     </div>
   );
@@ -1033,6 +1123,7 @@ function OurModelsPrivacy({ onOpenLink }: { onOpenLink: () => void }) {
 function VirtualRows({
   offer,
   onAction,
+  onOpenLink,
   onPick,
   onShowAll,
   rowLevels,
@@ -1042,6 +1133,7 @@ function VirtualRows({
 }: {
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
+  onOpenLink: () => void;
   onPick: (model: AIGatewayModel.Type) => void;
   onShowAll: (showAll: boolean) => void;
   rowLevels?: RowLevels;
@@ -1057,7 +1149,7 @@ function VirtualRows({
   // moves them is the notice above them coming and going, and
   // each of those is already a render of this component. The equality guard
   // keeps a position that has not moved from writing anything.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs after every render on purpose; the equality guard stops a write
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list) {
@@ -1185,6 +1277,7 @@ function VirtualRows({
                 chosen={selectedModel?.uri === row.model.uri}
                 offer={selectedModel?.uri === row.model.uri ? offer : undefined}
                 onAction={onAction}
+                onOpenLink={onOpenLink}
                 onPick={onPick}
                 row={row}
                 rowLevels={rowLevels}
@@ -1334,6 +1427,7 @@ function ModelRow({
   chosen,
   offer,
   onAction,
+  onOpenLink,
   onPick,
   row,
   rowLevels,
@@ -1342,6 +1436,7 @@ function ModelRow({
   /** On the chosen row, the newer release to switch to, beside what replaced it. */
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
+  onOpenLink: () => void;
   onPick: (model: AIGatewayModel.Type) => void;
   row: Extract<PickerRow, { type: "model" }>;
   rowLevels?: RowLevels;
@@ -1353,119 +1448,138 @@ function ModelRow({
   const recommended =
     isOurOwnModel(model) && model.tags.includes("recommended");
   return (
-    <CommandItem
-      data-chosen={chosen || undefined}
-      className={cn(
-        "group/row flex items-center gap-2.5 rounded-xl px-2.5",
-        row.sub ? "py-1.5" : "min-h-9",
-        chosen && CHOSEN,
-      )}
-      disabled={Boolean(model.restricted)}
-      onSelect={() => {
-        onPick(model);
-      }}
-      value={model.uri}
-    >
-      <ModelMakerIcon author={model.maker ?? model.author} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span className={cn("truncate text-sm", chosen && "font-medium")}>
-            <FuzzyHighlight
-              ranges={row.nameRanges ?? null}
-              text={model.name.trim()}
-            />
-          </span>
-          {recommended && (
-            <span className="shrink-0 text-xs font-medium text-brand-700 dark:text-brand-300">
-              Recommended
-            </span>
+    <HoverCard closeDelay={100} openDelay={500}>
+      <HoverCardTrigger asChild>
+        <CommandItem
+          data-chosen={chosen || undefined}
+          className={cn(
+            "group/row flex items-center gap-2.5 rounded-xl px-2.5",
+            row.sub ? "py-1.5" : "min-h-9",
+            chosen && CHOSEN,
           )}
-          {model.note && (
-            <span
-              className={cn(
-                "truncate text-xs",
-                chosen ? "opacity-80" : "text-muted-foreground",
+          disabled={Boolean(model.restricted)}
+          onSelect={() => {
+            onPick(model);
+          }}
+          value={model.uri}
+        >
+          <ModelMakerIcon author={model.maker ?? model.author} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className={cn("truncate text-sm", chosen && "font-medium")}>
+                <FuzzyHighlight
+                  ranges={row.nameRanges ?? null}
+                  text={model.name.trim()}
+                />
+              </span>
+              {recommended && (
+                <span className="shrink-0 text-xs font-medium text-brand-700 dark:text-brand-300">
+                  Recommended
+                </span>
               )}
-            >
-              {model.note}
-            </span>
-          )}
-        </span>
-        {row.sub && (
-          <span className="flex min-w-0 items-center gap-2 text-xs">
-            <span
-              className={cn(
-                "truncate",
-                chosen ? "opacity-80" : "text-muted-foreground",
+              {model.note && (
+                <span
+                  className={cn(
+                    "truncate text-xs",
+                    chosen ? "opacity-80" : "text-muted-foreground",
+                  )}
+                >
+                  {model.note}
+                </span>
               )}
-            >
-              {row.sub}
             </span>
-            {offer && (
-              <button
-                className="shrink-0 font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
-                onClick={(event) => {
-                  // The row picks the model it names; this picks its successor.
-                  event.stopPropagation();
-                  onAction(offer);
-                }}
-                onPointerDown={(event) => {
-                  event.stopPropagation();
-                }}
-                type="button"
-              >
-                {offer.label}
-              </button>
+            {row.sub && (
+              <span className="flex min-w-0 items-center gap-2 text-xs">
+                <span
+                  className={cn(
+                    "truncate",
+                    chosen ? "opacity-80" : "text-muted-foreground",
+                  )}
+                >
+                  {row.sub}
+                </span>
+                {offer && (
+                  <button
+                    className="shrink-0 font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
+                    onClick={(event) => {
+                      // The row picks the model it names; this picks its successor.
+                      event.stopPropagation();
+                      onAction(offer);
+                    }}
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                    }}
+                    type="button"
+                  >
+                    {offer.label}
+                  </button>
+                )}
+              </span>
             )}
           </span>
-        )}
-      </span>
-      {rowLevels && model.choices && (
-        <>
-          <span
-            aria-hidden
-            className="hidden shrink-0 text-muted-foreground group-data-[selected=true]/row:flex"
-            data-levels
-          >
-            <ShortcutKeys accelerator="Right" />
-          </span>
-          <ModelChoiceMenu
-            choice={chosen ? rowLevels.choice : undefined}
-            model={model}
-            onChange={(next) => {
-              rowLevels.onChoose(model, next);
-            }}
-            onClosed={rowLevels.onClosed}
-            onLevelChosen={rowLevels.onLevelChosen}
-            onOpenChange={(open) => {
-              rowLevels.setOpenFor(open ? model.uri : undefined);
-            }}
-            open={rowLevels.openFor === model.uri}
-            side="bottom"
-            tooltip="Change effort and speed"
-          >
-            <button
-              aria-label={`Change effort and speed for ${model.name.trim()}`}
-              className={cn(
-                "size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-black/5 hover:text-foreground data-[state=open]:grid data-[state=open]:text-foreground dark:hover:bg-white/10",
-                chosen ? "grid" : "hidden group-data-[selected=true]/row:grid",
-              )}
-              data-chosen={chosen || undefined}
-              data-levels
-              type="button"
-            >
-              <SlidersHorizontalIcon className="size-4" />
-            </button>
-          </ModelChoiceMenu>
-        </>
-      )}
-      {chosen && (
-        <>
-          <CheckIcon aria-hidden className="size-4 shrink-0 text-foreground" />
-          <span className="sr-only">(chosen)</span>
-        </>
-      )}
-    </CommandItem>
+          {rowLevels && model.choices && (
+            <>
+              <span
+                aria-hidden
+                className="hidden shrink-0 text-muted-foreground group-data-[selected=true]/row:flex"
+                data-levels
+              >
+                <ShortcutKeys accelerator="Right" />
+              </span>
+              <ModelChoiceMenu
+                choice={chosen ? rowLevels.choice : undefined}
+                model={model}
+                onChange={(next) => {
+                  rowLevels.onChoose(model, next);
+                }}
+                onClosed={rowLevels.onClosed}
+                onLevelChosen={rowLevels.onLevelChosen}
+                onOpenChange={(open) => {
+                  rowLevels.setOpenFor(open ? model.uri : undefined);
+                }}
+                open={rowLevels.openFor === model.uri}
+                side="bottom"
+                tooltip="Change effort and speed"
+              >
+                <button
+                  aria-label={`Change effort and speed for ${model.name.trim()}`}
+                  className={cn(
+                    "size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-black/5 hover:text-foreground data-[state=open]:grid data-[state=open]:text-foreground dark:hover:bg-white/10",
+                    chosen
+                      ? "grid"
+                      : "hidden group-data-[selected=true]/row:grid",
+                  )}
+                  data-chosen={chosen || undefined}
+                  data-levels
+                  type="button"
+                >
+                  <SlidersHorizontalIcon className="size-4" />
+                </button>
+              </ModelChoiceMenu>
+            </>
+          )}
+          {chosen && (
+            <>
+              <CheckIcon
+                aria-hidden
+                className="size-4 shrink-0 text-foreground"
+              />
+              <span className="sr-only">(chosen)</span>
+            </>
+          )}
+        </CommandItem>
+      </HoverCardTrigger>
+      {/* Off the picker's right edge, level with the row. */}
+      <HoverCardContent
+        align="start"
+        alignOffset={-12}
+        className="w-68 rounded-2xl p-3"
+        side="right"
+        sideOffset={20}
+      >
+        <ModelDetailsCard model={model} onOpenLink={onOpenLink} />
+      </HoverCardContent>
+    </HoverCard>
   );
 }
 
@@ -1496,7 +1610,7 @@ function MissingConnection({
   );
 }
 
-function FailedConnection({
+export function FailedConnection({
   error,
   isOurs,
   onRetry,
@@ -1605,7 +1719,7 @@ function actOnPlan(action: NoticeAction) {
     case "choose-plan":
     case "start-trial":
     case "upgrade": {
-      openPlans(action.plan);
+      openPlans(action.plan, { isTrial: action.kind === "start-trial" });
       break;
     }
     case "contact": {
@@ -1655,7 +1769,7 @@ function NoModelsYet({ onAddProvider }: { onAddProvider: () => void }) {
       <p className="text-base font-medium">No AI provider yet</p>
       <p className="text-sm text-muted-foreground">
         {/* copy: neil */}
-        Log in to {APP_NAME} for a free trial, or bring your own paid ChatGPT,
+        Sign in to {APP_NAME} for a free trial, or bring your own paid ChatGPT,
         Claude or Grok subscription.
       </p>
       <Button autoFocus onClick={onAddProvider} variant="brand">
@@ -1666,7 +1780,7 @@ function NoModelsYet({ onAddProvider }: { onAddProvider: () => void }) {
   );
 }
 
-function EmptyMessage({
+export function EmptyMessage({
   children,
   detail,
   text,

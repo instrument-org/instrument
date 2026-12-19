@@ -1,7 +1,15 @@
+import { BrandMark } from "@/client/components/brand-mark";
 import { ConnectButton } from "@/client/components/connect-button";
+import { Button } from "@/client/components/ui/button";
+import { useInstrumentConnect } from "@/client/hooks/use-connect";
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { CONNECT_NAMES } from "@/client/lib/connect-copy";
 import { cn } from "@/client/lib/utils";
+import { websiteWaitCopy } from "@/client/lib/website-wait-copy";
+import {
+  type SignInPurpose,
+  type WebsiteWaitPlace,
+} from "@/shared/website-wait";
 import { APP_NAME } from "@instrument-org/shared";
 import { GlobeSimpleIcon } from "@phosphor-icons/react/GlobeSimple";
 import { ImageIcon } from "@phosphor-icons/react/Image";
@@ -9,6 +17,7 @@ import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
 import { type ReactNode, useState } from "react";
 
 import { SetupFooter, SetupPage } from "../kit/setup-page";
+import { SetupWebsiteWait } from "../kit/setup-website-wait";
 import { lastConnection, planOf } from "../last-connection";
 import { type SetupStepProps } from "../step-props";
 
@@ -34,7 +43,8 @@ const PERKS: {
   },
   {
     icon: <ImageIcon />,
-    line: "Make images in any chat with ChatGPT’s image generation",
+    // copy: neil
+    line: "ChatGPT’s image generation, in any chat",
     tint: "bg-setup-perk-images text-setup-perk-images-ink",
     title: "Images",
   },
@@ -46,13 +56,26 @@ const PERKS: {
  */
 export function FreeAccountStep({ hold, onBack, onContinue }: SetupStepProps) {
   const [plan] = useState(() => planOf(lastConnection()));
+  const google = useInstrumentConnect();
   return (
     <FreeAccountPage
       footer={
         <SetupFooter
           next="none"
-          onBack={onBack}
-          skip={{ label: "Not now", onClick: onContinue }}
+          onBack={
+            onBack &&
+            (() => {
+              google.cancel();
+              onBack();
+            })
+          }
+          skip={{
+            label: "Not now",
+            onClick: () => {
+              google.cancel();
+              onContinue();
+            },
+          }}
         />
       }
       onSignedIn={onContinue}
@@ -61,57 +84,71 @@ export function FreeAccountStep({ hold, onBack, onContinue }: SetupStepProps) {
           hold();
         }
       }}
+      place="setup"
       planName={plan && CONNECT_NAMES[plan]}
+      purpose="account"
     />
   );
 }
 
 /**
  * What a free account adds, and Google to make one: setup's step, and the
- * page a feature that needs the account opens. `calledOut` marks the perk
- * that feature is, so the person sees why they were asked. `planName` is the
+ * page a feature that needs the account opens. `planName` is the
  * subscription setup just signed in to, which the line under the title names.
+ * While the browser has Google, setup's page says so in place of the perks;
+ * in the dialog the app-wide one waits over it.
  */
 export function FreeAccountPage({
-  calledOut,
   fit,
   footer,
+  notNow,
   onSignedIn,
   onWaitingChange,
+  place = "dialog",
   planName,
+  purpose,
 }: {
-  calledOut?: PerkTitle;
   fit?: "dialog" | "window";
-  footer: ReactNode;
+  footer?: ReactNode;
+  /** Not now as a quiet link under Google's button, for a page with no footer. */
+  notNow?: () => void;
   onSignedIn: (result: ConnectResult) => void;
   onWaitingChange?: (waiting: boolean) => void;
+  place?: WebsiteWaitPlace;
   planName?: string;
+  purpose: SignInPurpose;
 }) {
+  const google = useInstrumentConnect();
+  const wait =
+    place === "setup" && google.waiting
+      ? websiteWaitCopy({ purpose, stage: "google" })
+      : undefined;
   return (
     <SetupPage
       align="center"
       fit={fit}
       footer={footer}
-      subtitle={`Sign in with Google for a few extras that work with any AI. It’s free, and ${planName ? `it doesn’t count against your ${planName} plan` : "it doesn’t use your plan or your key"}.`}
-      title={`Add a free ${APP_NAME} account`}
+      hero={wait && <BrandMark className="size-16" />}
+      subtitle={
+        wait?.line ??
+        `Sign in with Google for a few extras that work with any AI. It’s free, and ${planName ? `it doesn’t count against your ${planName} plan` : "it doesn’t use your plan or your key"}.`
+      }
+      title={wait?.title ?? `Add a free ${APP_NAME} account`}
     >
-      <div className="mt-7 flex max-w-full flex-wrap justify-center gap-1">
+      {wait && <SetupWebsiteWait onCancel={google.cancel} wait={wait} />}
+      <div
+        className="mt-7 flex max-w-full flex-wrap justify-center gap-3"
+        hidden={wait !== undefined}
+      >
         {PERKS.map((perk) => (
           <div
             className={cn(
-              "relative flex min-h-35 flex-col gap-3 rounded-[20px] border bg-setup-tile p-4 dark:border-white/8",
+              "flex min-h-35 flex-col gap-3 rounded-[20px] border bg-setup-tile p-4 dark:border-white/8",
               // Narrower in a dialog, so the three still share a row.
               fit === "dialog" ? "w-52" : "w-58",
             )}
-            data-called-out={perk.title === calledOut || undefined}
             key={perk.title}
           >
-            {perk.title === calledOut && (
-              <span
-                aria-hidden
-                className="pointer-events-none absolute -inset-px animate-[pulse_1.4s_ease-in-out_3] rounded-[20px] ring-2 ring-brand-500 motion-reduce:animate-none dark:ring-brand-400"
-              />
-            )}
             <span
               className={cn(
                 "flex size-9 items-center justify-center rounded-[11px] [&_svg]:size-5",
@@ -129,18 +166,33 @@ export function FreeAccountPage({
           </div>
         ))}
       </div>
-      <div className="mt-8">
+      {/* Kept while it waits, since the answer is its to take. */}
+      <div
+        className="mt-8 flex flex-col items-center"
+        hidden={wait !== undefined}
+      >
         <ConnectButton
-          className="h-10 px-5 text-base"
+          className="h-10 px-5 text-base [&_svg]:size-4.5"
           onResult={(result) => {
             if (result.outcome.kind === "ready") {
               onSignedIn(result);
             }
           }}
           onWaitingChange={onWaitingChange}
+          place={place}
           provider="instrument"
+          purpose={purpose}
           variant="default"
         />
+        {notNow && (
+          <Button
+            className="mt-1.5 h-9 px-5"
+            onClick={notNow}
+            variant="ghost-muted"
+          >
+            Not now
+          </Button>
+        )}
       </div>
     </SetupPage>
   );

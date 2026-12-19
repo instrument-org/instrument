@@ -16,15 +16,20 @@ interface OpenRouterShapedModel {
   };
   context_length?: null | number;
   created: number;
+  description?: null | string;
   id: string;
   instrument?: {
+    aboutUrl?: string;
     autoCompactTokenLimit?: number;
+    description?: string;
     efforts?: string[];
     family?: string;
     maker?: string;
     name?: string;
     note?: string;
     recommended?: boolean;
+    /** The day the model behind one of ours was released, as `YYYY-MM-DD`. */
+    releasedAt?: string;
     restricted?: AIGatewayModel.Restriction;
     sourceModelId?: string;
   };
@@ -87,10 +92,13 @@ export function mapOpenRouterShapedModel({
 
   const tagged = addHeuristicTags(
     {
+      aboutUrl: model.instrument?.aboutUrl,
       author,
       autoCompactTokenLimit: model.instrument?.autoCompactTokenLimit,
       canonicalId,
       contextLength: model.context_length ?? undefined,
+      description:
+        model.instrument?.description ?? firstSentence(model.description),
       family: model.instrument?.family,
       features,
       maker: model.instrument?.maker,
@@ -109,7 +117,11 @@ export function mapOpenRouterShapedModel({
             mandatory: model.reasoning.mandatory ?? false,
           }
         : undefined,
-      releasedAt: modelReleaseDate(model.created),
+      // Our gateway fixes `created` for all of its models, so one of ours is
+      // dated only by the day it names.
+      releasedAt: model.instrument
+        ? model.instrument.releasedAt
+        : modelReleaseDate(model.created),
       restricted: model.instrument?.restricted,
       sourceModelId: model.instrument?.sourceModelId,
       tags,
@@ -132,4 +144,17 @@ export function mapOpenRouterShapedModel({
     ...tagged,
     tags: recommended ? [...unranked, "recommended"] : unranked,
   };
+}
+
+/**
+ * The first sentence of a list's description, which runs to a paragraph of
+ * marketing on OpenRouter. A sentence ends at a stop followed by a space and
+ * a capital, so "GPT-6.1" and "e.g. code" stay whole.
+ */
+export function firstSentence(description: null | string | undefined) {
+  const text = description?.trim().replaceAll(/\s+/g, " ");
+  if (!text) {
+    return undefined;
+  }
+  return /^.+?[.!?](?= [A-Z])/.exec(text)?.[0] ?? text;
 }

@@ -664,11 +664,20 @@ const catalogByMeaning = base
 /**
  * The directory's services the person uses in the in-app browser, most
  * recently used first, each by its slug and the host it was used on: read
- * from the history when the Apps page asks, never as pages load.
+ * from the history when the Apps page asks, never as pages load. A service
+ * counts once it was used on three days in the last thirty, so a site looked
+ * at once is left to the banner over its page.
  */
 const fromBrowser = base
   .output(z.array(z.object({ host: z.string(), slug: z.string() })))
-  .handler(() => catalogEntriesFromBrowser(usedInBrowser()));
+  .handler(() =>
+    catalogEntriesFromBrowser(
+      usedInBrowser(Date.now() - 30 * 24 * 60 * 60 * 1000),
+      {
+        minDays: 3,
+      },
+    ),
+  );
 
 /** How each app icon known before any is drawn sits on its plate (`icon-looks.ts`). */
 const iconLooks = base.output(IconLooksSchema).handler(() => allIconLooks());

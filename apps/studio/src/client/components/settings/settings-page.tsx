@@ -260,6 +260,10 @@ export function SettingsPage({
       query={q}
     />
   );
+  const frameElementRef = (element: HTMLDivElement | null) => {
+    frameRef.current = element;
+    setFrame(element);
+  };
 
   return (
     <div
@@ -268,10 +272,7 @@ export function SettingsPage({
         PAGE_TOP_RULE_CLASS,
       )}
       data-find-surface
-      ref={(element) => {
-        frameRef.current = element;
-        setFrame(element);
-      }}
+      ref={frameElementRef}
     >
       {/* The sidebar and its rail are different things, so the box around
           them carries the change: its width moves from one to the other, and

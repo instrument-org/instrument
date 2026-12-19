@@ -52,6 +52,7 @@ const MAX_REFRESH_BACKOFF_MS = 5 * 60 * 1000;
 const EXPIRED_REFRESH_WAIT_MS = 10 * 1000;
 /** A refresh still unanswered after this is a failed one, tried again later. */
 const REFRESH_TIMEOUT_MS = 15 * 1000;
+const REVOKE_TIMEOUT_MS = 5 * 1000;
 const SUBSCRIPTION_CHECK_EVERY_MS = 30 * 1000;
 
 const TokenResponseSchema = z.object({
@@ -189,10 +190,20 @@ export function grokAccountProviderConfigs(): AIGatewayProviderConfig.Type[] {
 }
 
 /** Everyone a Grok account kept here names, signed in or not. */
-export function grokAccountPeople(): { email: string; name?: string }[] {
+export function grokAccountPeople(): {
+  email: string;
+  name?: string;
+  providerConfigId: string;
+}[] {
   return registrations().flatMap((registration) =>
     registration.email
-      ? [{ email: registration.email, name: registration.name }]
+      ? [
+          {
+            email: registration.email,
+            name: registration.name,
+            providerConfigId: registration.id,
+          },
+        ]
       : [],
   );
 }
@@ -775,14 +786,8 @@ function grantOf(id: string): Actor<typeof grantMachine> {
         refresh: fromPromise<RefreshOutcome, { id: string }>(({ input }) =>
           refreshTokens(input.id),
         ),
-        revoke: fromPromise<{ revoked: boolean }, { id: string }>(
-          ({ input }) => {
-            // xAI publishes no revocation endpoint for the shared client, so
-            // signing out forgets the tokens here.
-            saveUnlessReplaced(registrationById(input.id), null);
-            lastSubscriptionCheck.delete(input.id);
-            return Promise.resolve({ revoked: false });
-          },
+        revoke: fromPromise<{ revoked: boolean }, { id: string }>(({ input }) =>
+          forgetAndRevoke(input.id),
         ),
       },
       delays: {
@@ -879,6 +884,44 @@ async function refreshTokens(id: string): Promise<RefreshOutcome> {
 }
 
 /**
+ * Forget an account's tokens, then ask xAI to revoke its refresh token.
+ * Sign-out waits on the answer, so it gives up after a few seconds and goes
+ * on either way.
+ */
+async function forgetAndRevoke(id: string): Promise<{ revoked: boolean }> {
+  const registration = registrationById(id);
+  lastSubscriptionCheck.delete(id);
+  if (!registration) {
+    return { revoked: true };
+  }
+  saveUnlessReplaced(registration, null);
+  if (!registration.refreshToken) {
+    return { revoked: true };
+  }
+  // The refresh token is bound to the client the account signed in through.
+  const setup = currentSetup();
+  try {
+    const response = await fetch(
+      `${registration.issuer ?? setup.issuer}/revoke`,
+      {
+        body: new URLSearchParams({
+          client_id: registration.clientId ?? setup.clientId,
+          token: registration.refreshToken,
+          token_type_hint: "refresh_token",
+        }),
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        method: "POST",
+        signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
+      },
+    );
+    return { revoked: response.ok };
+  } catch (error) {
+    log.warn("Grok token revocation failed", error);
+    return { revoked: false };
+  }
+}
+
+/**
  * Replace the access token of `accountId`, or of every account, if it has
  * already expired, and wait for it, so a request right after a long sleep or
  * a cold launch carries a good one. An id that names another provider's
@@ -907,6 +950,39 @@ export async function refreshExpiredGrokTokens(
         });
       }),
   );
+}
+
+/**
+ * Replace an access token the API refused with a 401, answering whether the
+ * account now holds a different one to send again with. Another request may
+ * have replaced it already; otherwise its grant refreshes it now, early or
+ * not, one refresh at a time as ever. xAI rotates tokens, and a rotation
+ * can leave a token refused before it expires.
+ */
+export async function replaceRefusedGrokToken(
+  accountId: string,
+  refusedAccessToken: string,
+): Promise<boolean> {
+  const holdsAnother = () => {
+    const accessToken = registrationById(accountId)?.accessToken;
+    return accessToken !== undefined && accessToken !== refusedAccessToken;
+  };
+  if (holdsAnother()) {
+    return true;
+  }
+  if (!registrationById(accountId)?.refreshToken) {
+    return false;
+  }
+  const grant = grantOf(accountId);
+  grant.send({ type: "refreshDue" });
+  await waitFor(
+    grant,
+    (snapshot) => !snapshot.matches({ active: "refreshing" }),
+    { timeout: EXPIRED_REFRESH_WAIT_MS },
+  ).catch(() => {
+    // A refresh still running past its wait is left to finish on its own.
+  });
+  return holdsAnother();
 }
 
 /** Keep every account's token fresh; call once at startup. */

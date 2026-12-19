@@ -16,7 +16,7 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import { Progress } from "@/client/components/ui/progress";
-import { nameOf } from "@/client/components/window/host-path";
+import { nameOf } from "@/shared/window/host-path";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useOpenFile } from "@/client/hooks/use-open-file";

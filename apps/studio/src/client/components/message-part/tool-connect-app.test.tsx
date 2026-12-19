@@ -7,7 +7,7 @@ import {
 import { renderWithProviders } from "@/tests/render";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { seedAppTabsAtom } from "@/client/components/window/app-tabs";
-import { groupHref } from "@/client/components/window/window-href";
+import { groupHref } from "@/shared/window/window-href";
 import {
   seedWindowTabsAtom,
   windowTabsAtom,

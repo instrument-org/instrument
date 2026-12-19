@@ -238,6 +238,7 @@ function usePlanSignIn(
   });
   useEffect(() => {
     if (dropped) {
+      // oxlint-disable-next-line react/set-state-in-effect -- the sign-in's tab closes in the window's tab list, outside this component, and the flow is canceled with it
       onDropped();
     }
   }, [dropped]);

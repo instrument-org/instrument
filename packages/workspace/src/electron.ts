@@ -1,7 +1,7 @@
 // What the desktop app's main process loads from the workspace once its first
 // window is up, with what it loads before that (`./launch`).
 export * from "./launch";
-export { actionLog, recordAction } from "./lib/actions/log";
+export { actionLog, newestActionIn, recordAction } from "./lib/actions/log";
 export { modelWords } from "./lib/actions/model-words";
 export {
   readActions,
@@ -58,7 +58,7 @@ export { registerInstalledApps } from "./lib/apps/step-probes";
 export { type AppSetting, type AppSettings } from "./lib/app-settings";
 export { type AppEvent, appChanged } from "./lib/apps/changed";
 export { parseRecordFileName } from "./lib/records/file-names";
-export { accountSignedIn } from "./lib/chat/sign-in-wake";
+export { accountSignedIn, type ImageSession } from "./lib/chat/sign-in-wake";
 export { chatWorkingIn, isDrivenByWorkingAgent } from "./lib/chat/driven-tabs";
 export { isPageWork } from "./logic/server/routes/cdp-task-bridge";
 export {
@@ -229,6 +229,7 @@ export { appBundleId } from "./lib/permissions/apps";
 export {
   allowThroughProtection,
   confirmedBlock,
+  isOurProgram,
 } from "./lib/permissions/windows-protection";
 export { settleWorkspaceDb } from "./lib/settle-workspace-db";
 export {

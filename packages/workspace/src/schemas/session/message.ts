@@ -295,6 +295,15 @@ export namespace SessionMessage {
     endedAt: z.date().optional(),
     error: ErrorSchema.optional(),
     /**
+     * Set on a reply the person's Claude plan served from extra usage, paid
+     * past the plan's own limit, with when the plan resets (seconds since the
+     * epoch) where Claude Code said. Absent on every other reply.
+     */
+    extraUsage: z
+      .object({ planResetsAt: z.number().optional() })
+      .optional()
+      .catch(undefined),
+    /**
      * Digests of the media this reply's refused request newly carried, which
      * the next request leaves out, and every later one once that request is
      * accepted (`lib/refused-media.ts`). Only on a reply whose error refused

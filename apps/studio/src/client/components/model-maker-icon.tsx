@@ -1,6 +1,10 @@
 import { VendorMark } from "@/client/components/vendor-mark";
 import { cn } from "@/client/lib/utils";
 import arcee from "@lobehub/icons-static-svg/icons/arcee-color.svg?raw";
+import bfl from "@lobehub/icons-static-svg/icons/bfl.svg?raw";
+import krea from "@lobehub/icons-static-svg/icons/krea.svg?raw";
+import microsoft from "@lobehub/icons-static-svg/icons/microsoft-color.svg?raw";
+import recraft from "@lobehub/icons-static-svg/icons/recraft.svg?raw";
 import aws from "@lobehub/icons-static-svg/icons/aws-color.svg?raw";
 import bytedance from "@lobehub/icons-static-svg/icons/bytedance-color.svg?raw";
 import claude from "@lobehub/icons-static-svg/icons/claude-color.svg?raw";
@@ -38,15 +42,18 @@ const MAKERS: Record<string, { src: string }> = {
   amazon: { src: aws },
   anthropic: { src: claude },
   "arcee-ai": { src: arcee },
+  "black-forest-labs": { src: bfl },
   "bytedance-seed": { src: bytedance },
   cohere: { src: cohere },
   deepseek: { src: deepseek },
   "deepseek-ai": { src: deepseek },
   google: { src: gemini },
   "ibm-granite": { src: ibm },
+  krea: { src: krea },
   kwaipilot: { src: kwaipilot },
   meta: { src: meta },
   "meta-llama": { src: meta },
+  microsoft: { src: microsoft },
   minimax: { src: minimax },
   mistralai: { src: mistral },
   moonshotai: { src: kimi },
@@ -55,6 +62,7 @@ const MAKERS: Record<string, { src: string }> = {
   perplexity: { src: perplexity },
   poolside: { src: poolside },
   qwen: { src: qwen },
+  recraft: { src: recraft },
   sakana: { src: sakana },
   stepfun: { src: stepfun },
   tencent: { src: hunyuan },

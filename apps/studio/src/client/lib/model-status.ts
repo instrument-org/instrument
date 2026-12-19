@@ -366,7 +366,7 @@ export type ModelAction =
   | { id: AIProviderConfigId; kind: "enable"; label: string }
   /** Instrument's plans, on the website, for a model the plan leaves out. */
   | { kind: "see-plans"; label: string }
-  /** Log in to Instrument. */
+  /** Sign in to Instrument. */
   | { kind: "log-in"; label: string }
   | { kind: "retry"; label: string }
   /** Sign in to the account again, the one `accountId` names when known. */
@@ -473,7 +473,7 @@ export function noticeFor(status: ModelStatus): ModelNotice | null {
 
 /**
  * The ways forward from a model that is gone, the one that gets the person's
- * own model back first where a press can do it: sign in to its account, log in
+ * own model back first where a press can do it: sign in to its account, sign in
  * to Instrument, or enable its connection. Moving to another model is then
  * offered beside it. A key that was removed can't be put back by a press, so
  * moving leads there, with adding a provider beside it.
@@ -513,7 +513,7 @@ function goneActions(
   }
   if (status.isOurs) {
     return {
-      action: { kind: "log-in", label: `Log in to ${APP_NAME}` },
+      action: { kind: "log-in", label: `Sign in to ${APP_NAME}` },
       connection,
       secondary: move,
     };

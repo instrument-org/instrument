@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   claudeStatusKnown: vi.fn(),
   refreshChatGPT: vi.fn(),
   fetchModels: vi.fn(),
+  listImageModels: vi.fn(),
 }));
 
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
@@ -25,6 +26,7 @@ vi.mock("@/electron-main/lib/grok-account", () => ({
 vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@instrument-org/ai-gateway")>()),
   fetchModelResultsForProviders: mocks.fetchModels,
+  listImageModels: mocks.listImageModels,
 }));
 
 const cachedModel = AIGatewayModel.Schema.parse({
@@ -88,7 +90,7 @@ it.each(["cached", "fresh"])(
         value: {
           connections: [{ id: "claude-account", type: "claude-account" }],
           errors: [],
-          models: [cachedModel],
+          models: [{ ...cachedModel, details: { inputs: [] } }],
           routes: {},
         },
       });
@@ -102,3 +104,52 @@ it.each(["cached", "fresh"])(
     }
   },
 );
+
+it("lists the image models of only the connections that make images, with each failure and each one's first pick", async () => {
+  const configs = [
+    CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+    { apiKey: "key", cacheIdentifier: "o", id: "o", type: "openrouter" },
+    { apiKey: "key", cacheIdentifier: "g", id: "g", type: "google" },
+  ];
+  const banana = {
+    id: "gemini-3.1-flash-image",
+    maker: "google",
+    name: "Nano Banana 2",
+    params: {},
+    uri: "google/gemini-3.1-flash-image?provider=google&providerConfigId=g",
+  };
+  mocks.listImageModels.mockImplementation(({ type }: { type: string }) =>
+    Promise.resolve(
+      type === "google"
+        ? { ok: true, value: [banana] }
+        : { error: new Error("offline"), ok: false },
+    ),
+  );
+  const context = {
+    workspaceConfig: {
+      captureException: vi.fn(),
+      getAIProviderConfigs: () => configs,
+    },
+  } as unknown as InitialRPCContext;
+
+  const listed = await call(gateway.imageModels.list, {}, { context });
+
+  expect(listed).toEqual({
+    connections: [
+      {
+        firstModelURI:
+          "openai/gpt-image-2.6-flare?provider=openrouter&providerConfigId=o",
+        id: "o",
+        type: "openrouter",
+      },
+      {
+        firstModelURI:
+          "google/gemini-3.1-flash-lite-image?provider=google&providerConfigId=g",
+        id: "g",
+        type: "google",
+      },
+    ],
+    errors: [{ config: { id: "o", type: "openrouter" }, message: "offline" }],
+    models: [banana],
+  });
+});

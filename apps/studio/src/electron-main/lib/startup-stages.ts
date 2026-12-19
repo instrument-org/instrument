@@ -13,10 +13,19 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { diagnosticsDirOf } from "./diagnostics-dir";
+import {
+  type LaunchContext,
+  type PastLaunch,
+  PREVIOUS_STARTUP_STAGES_FILE,
+  readPastLaunches,
+  STARTUP_NOTES,
+  STARTUP_STAGES_FILE,
+} from "./startup-history";
 
 /** Each stage is noted as it begins. */
 export type StartupStage =
   | "start-crash-reporter"
+  | "open-recovery-window"
   | "check-keychain"
   | "load-startup-modules"
   | "set-up-environment"
@@ -38,9 +47,6 @@ export type StartupStage =
   | "show-first-window"
   | "load-rest-of-main";
 
-const STARTUP_STAGES_FILE = "startup-stages.log";
-const PREVIOUS_STARTUP_STAGES_FILE = "startup-stages.old.log";
-
 /** Past this, the file becomes the previous one and a new one starts. */
 const MAX_STARTUP_STAGES_BYTES = 64 * 1024;
 
@@ -49,6 +55,8 @@ const MAX_STARTUP_STAGES_BYTES = 64 * 1024;
 const launchId = `${process.pid.toString()}@${new Date(performance.timeOrigin).toISOString()}`;
 
 let file: number | undefined;
+/** The folder the log is in, which the recovery window moves its own userData away from. */
+let logDir: string | undefined;
 let reporterStarted = false;
 
 /**
@@ -81,7 +89,10 @@ export function crashDumpsDirectory(
  * either, and the log says which failed.
  */
 export function startCrashCapture(
-  app: Pick<Electron.App, "commandLine" | "getPath" | "isPackaged" | "setPath">,
+  app: Pick<
+    Electron.App,
+    "commandLine" | "getPath" | "getVersion" | "isPackaged" | "setPath"
+  >,
 ) {
   let diagnosticsDir: string;
   try {
@@ -90,6 +101,12 @@ export function startCrashCapture(
     diagnosticsDir = app.getPath("userData");
   }
   openStartupStages(diagnosticsDir);
+  noteStartupLine(`${STARTUP_NOTES.version}${app.getVersion()}`);
+  // How an orderly ending is told from a crash, which never reaches it.
+  // Nothing is written once the launch has opened the app.
+  process.on("exit", (code) => {
+    noteStartupLine(`${STARTUP_NOTES.exited}${code.toString()}`);
+  });
   const dumps = crashDumpsDirectory(
     diagnosticsDir,
     app.commandLine.getSwitchValue("crash-reporter-directory"),
@@ -111,12 +128,34 @@ export function startCrashCapture(
   }
   try {
     app.setPath("crashDumps", dir);
-    crashReporter.start({ uploadToServer: false });
+    crashReporter.start({
+      // A crash made on purpose puts no "quit unexpectedly" dialog of the
+      // Mac's over whatever the person at this computer is doing.
+      ...(crashStage() && { ignoreSystemCrashHandler: true }),
+      uploadToServer: false,
+    });
     reporterStarted = true;
     noteStartupLine("crash reporter started");
   } catch (error) {
     noteStartupLine(`crash reporter failed to start: ${errorText(error)}`);
   }
+}
+
+/**
+ * The launches before this one, to tell whether the app has been opening. None
+ * in a development run, which is stopped and started over partway through all
+ * the time, unless `INSTRUMENT_RECOVERY_WINDOW=1` asks for the recovery window
+ * there.
+ */
+export function pastLaunches(
+  app: Pick<Electron.App, "getPath" | "getVersion" | "isPackaged">,
+): { context: LaunchContext; launches: PastLaunch[] } {
+  const watched =
+    app.isPackaged || process.env.INSTRUMENT_RECOVERY_WINDOW === "1";
+  return {
+    context: { launchId, version: app.getVersion() },
+    launches: watched ? readPastLaunches(logDir ?? diagnosticsDirOf(app)) : [],
+  };
 }
 
 function errorText(error: unknown): string {
@@ -137,7 +176,7 @@ export function noteStage(stage: StartupStage, detail?: string) {
       // The dump goes without it.
     }
   }
-  if (process.env.INSTRUMENT_CRASH_AT_STAGE === stage && inTestCopy()) {
+  if (crashStage() === stage) {
     process.crash();
   }
 }
@@ -156,9 +195,22 @@ export function noteStartupLine(text: string) {
   }
 }
 
+/**
+ * Asks the person something the launch waits on. A launch that ends before the
+ * answer, force-quit included, is not one that failed to open.
+ */
+export async function waitForAnswer<T>(ask: () => Promise<T> | T): Promise<T> {
+  noteStartupLine(STARTUP_NOTES.asking);
+  try {
+    return await ask();
+  } finally {
+    noteStartupLine("answered");
+  }
+}
+
 /** Closes the stage log once the launch is through, and takes the stage off later dumps; later notes do nothing. */
 export function closeStartupStages() {
-  noteStartupLine("started");
+  noteStartupLine(STARTUP_NOTES.started);
   // A crash from here on is not a startup crash, so its dump names no stage.
   if (reporterStarted) {
     try {
@@ -179,6 +231,7 @@ export function closeStartupStages() {
 }
 
 function openStartupStages(dir: string) {
+  logDir = dir;
   const current = path.join(dir, STARTUP_STAGES_FILE);
   try {
     fs.mkdirSync(dir, { recursive: true });
@@ -195,10 +248,13 @@ function openStartupStages(dir: string) {
   }
 }
 
-function inTestCopy(): boolean {
+/** The stage a test copy is asked to crash at, if any. */
+function crashStage(): string | undefined {
   try {
-    return testCopy() !== undefined;
+    return testCopy()
+      ? process.env.INSTRUMENT_CRASH_AT_STAGE || undefined
+      : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }

@@ -32,7 +32,7 @@ import {
   turnParts,
   untilAfterLive,
   withDayHeads,
-} from "@/client/components/activity/activity-timeline";
+} from "@/shared/activity-timeline";
 import { type Show } from "@/shared/history-show";
 import { ClearActivityDialog } from "@/client/components/activity/clear-activity-dialog";
 import { HistoryPlaces } from "@/client/components/activity/history-places";
@@ -94,15 +94,15 @@ import { fileRowWords } from "@/client/lib/show-in-files";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { PAGE_FOLD_PX, useIsNarrower } from "@/client/hooks/use-is-narrower";
 import { displayLocale } from "@/client/lib/display-locale";
-import { type OpenTarget } from "@/client/lib/open-target";
-import { addressOfTab } from "@/client/bookmarks/address";
+import { type OpenTarget } from "@/shared/open-target";
+import { addressOfTab } from "@/shared/bookmark-address";
 import {
   type Content,
   contentOfAddress,
   useContentDrag,
 } from "@/client/components/window/drag/content-drag";
 import { pressPlace } from "@/client/components/window/drag/press-bookmark";
-import { nameOf } from "@/client/components/window/host-path";
+import { nameOf } from "@/shared/window/host-path";
 import { toast } from "@/client/lib/toast";
 import {
   cn,
@@ -487,6 +487,10 @@ export function ActivityPage({
   const today = new Date(
     Math.max(until, newerActions.dataUpdatedAt, newerRequests.dataUpdatedAt),
   ).setHours(0, 0, 0, 0);
+  const pageElementRef = (element: HTMLDivElement | null) => {
+    pageRef.current = element;
+    setFrame(element);
+  };
 
   return (
     <div
@@ -496,10 +500,7 @@ export function ActivityPage({
       )}
       data-find-surface
       onKeyDown={boxes.onKeyDown}
-      ref={(element) => {
-        pageRef.current = element;
-        setFrame(element);
-      }}
+      ref={pageElementRef}
     >
       {/* The search and the page's menu are on the tab's bar. */}
       <InRow slot="menu">
@@ -966,7 +967,7 @@ function ActivityList({
 
   // Measured in layout px: inside the window's CSS `zoom` the default reads
   // the on-screen rect.
-  // oxlint-disable-next-line react/incompatible-library
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual's functions can't be memoized; the compiler skips this component
   const virtualizer = useVirtualizer({
     count: items.length,
     estimateSize: (index) => ESTIMATED_HEIGHT[items[index]?.kind ?? "action"],

@@ -107,12 +107,18 @@ function chatListFile(
  * for a file that is never written. Stops with `signal`.
  */
 export function startChatListFile({
+  onWrite,
   signal,
   turnEndWriteMs = TURN_END_WRITE_MS,
+  whenPhone = whenWorkspaceHasPhone,
   writeAfterMs = WRITE_AFTER_MS,
 }: {
+  /** Passed by a test, so it can wait for a write rather than a clock. */
+  onWrite?: () => void;
   signal?: AbortSignal;
   turnEndWriteMs?: number;
+  /** Passed by a test, so it can say a phone arrived without a folder watch. */
+  whenPhone?: typeof whenWorkspaceHasPhone;
   writeAfterMs?: number;
 } = {}): void {
   const config = getWorkspaceConfig();
@@ -150,6 +156,7 @@ export function startChatListFile({
     try {
       await updateJsonRecord(file, () => contents);
       written = contents.chats;
+      onWrite?.();
     } catch (error) {
       config.captureException(error);
     }
@@ -174,7 +181,7 @@ export function startChatListFile({
     }
   };
 
-  void whenWorkspaceHasPhone({ devicesDir, signal }).then((found) => {
+  void whenPhone({ devicesDir, signal }).then((found) => {
     if (found) {
       void follow();
     }

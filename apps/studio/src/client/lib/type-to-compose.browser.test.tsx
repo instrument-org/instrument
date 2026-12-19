@@ -40,7 +40,7 @@ async function draw({
   words?: string;
 } = {}) {
   const ref = createRef<PromptEditorRef>();
-  await render(
+  const { unmount } = await render(
     <div data-app-tab-active="">
       <div data-group-side="" data-keyboard={chatHasKeyboard ? "" : undefined}>
         <button data-testid="plain" type="button">
@@ -81,7 +81,7 @@ async function draw({
   );
   const focus = (id: string) =>
     document.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.focus();
-  return { focus, value: () => ref.current?.getValue() };
+  return { focus, unmount, value: () => ref.current?.getValue() };
 }
 
 it("types every letter into the composer when the keyboard is on nothing", async () => {
@@ -203,4 +203,62 @@ it("pastes nothing into a chat on the side without the keyboard", async () => {
   const { value } = await draw({ chatHasKeyboard: false });
   paste(document.body, "x");
   expect(value()).toBe("");
+});
+
+const restingCaret = () => document.querySelector(".resting-caret");
+
+it("rests a caret where the next letter goes in, until the box has the keyboard", async () => {
+  const { focus, value } = await draw({ words: "hello" });
+  focus("plain");
+  await vi.waitFor(() => {
+    expect(restingCaret()?.previousSibling?.textContent).toBe("hello");
+  });
+  await userEvent.keyboard("x");
+  expect([value(), restingCaret()]).toEqual(["hellox", null]);
+});
+
+it("rests no caret while a field has the keyboard, and takes it back after", async () => {
+  const { focus } = await draw();
+  focus("plain");
+  await vi.waitFor(() => {
+    expect(restingCaret()).not.toBeNull();
+  });
+  focus("field");
+  await vi.waitFor(() => {
+    expect(restingCaret()).toBeNull();
+  });
+  focus("plain");
+  await vi.waitFor(() => {
+    expect(restingCaret()).not.toBeNull();
+  });
+});
+
+it("moves the resting caret out as the other side takes the keyboard, or something holds the window", async () => {
+  const { focus } = await draw();
+  focus("plain");
+  await vi.waitFor(() => {
+    expect(restingCaret()).not.toBeNull();
+  });
+  getDefaultStore().set(windowHoldsAtom, [{}]);
+  expect(restingCaret()).toBeNull();
+  getDefaultStore().set(windowHoldsAtom, []);
+  expect(restingCaret()).not.toBeNull();
+  const [chat, other] = document.querySelectorAll("[data-group-side]");
+  chat?.removeAttribute("data-keyboard");
+  other?.setAttribute("data-keyboard", "");
+  await vi.waitFor(() => {
+    expect(restingCaret()).toBeNull();
+  });
+});
+
+it("lets go of a box that closes with its caret resting", async () => {
+  const { focus, unmount } = await draw();
+  focus("plain");
+  await vi.waitFor(() => {
+    expect(restingCaret()).not.toBeNull();
+  });
+  await unmount();
+  expect(() => {
+    getDefaultStore().set(windowHoldsAtom, [{}]);
+  }).not.toThrow();
 });

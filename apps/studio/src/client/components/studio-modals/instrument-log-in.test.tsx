@@ -145,6 +145,13 @@ describe("nextAfterInstrumentSignIn", () => {
       status: undefined,
     },
     {
+      hasOwnAI: false,
+      name: "no plan, signed in for images",
+      next: "finish",
+      purpose: "images" as const,
+      status: noPlan,
+    },
+    {
       hasOwnAI: true,
       name: "a failed payment",
       next: "notice",
@@ -165,20 +172,24 @@ describe("nextAfterInstrumentSignIn", () => {
         plan: "none",
       },
     },
-  ])("$name goes to $next", ({ hasOwnAI, next, status }) => {
-    expect(nextAfterInstrumentSignIn({ hasOwnAI, status }).kind).toBe(next);
+  ])("$name goes to $next", ({ hasOwnAI, next, purpose, status }) => {
+    expect(nextAfterInstrumentSignIn({ hasOwnAI, purpose, status }).kind).toBe(
+      next,
+    );
   });
 });
 
 describe("InstrumentLogInPage", () => {
   it("is a plain log-in with Google", () => {
-    renderWithProviders(<InstrumentLogInPage onSignedIn={vi.fn()} />);
+    renderWithProviders(
+      <InstrumentLogInPage onDismiss={() => {}} onSignedIn={vi.fn()} />,
+    );
     expect(screen.getByRole("heading").textContent).toBe(
-      "Log in to Instrument",
+      "Sign in to Instrument",
     );
     expect(
       screen.getByText(
-        "Continue with Google to log in, or to make an account if you don’t have one yet.",
+        "Continue with Google to sign in, or to make an account if you don’t have one yet.",
       ),
     ).toBeTruthy();
     expect(

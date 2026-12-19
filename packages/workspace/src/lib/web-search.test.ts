@@ -1,6 +1,6 @@
 import { type LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
-import { APICallError, simulateReadableStream } from "ai";
+import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 
@@ -332,41 +332,6 @@ describe("webSearch", () => {
       expect(results.at(-1)?._unsafeUnwrap().kind).toBe("excerpts");
     });
 
-    it("falls back to the provider when our endpoint stays unavailable", async () => {
-      const model = createMockAIGatewayModel();
-      const searchWeb = vi.fn<WebSearchClient>(() =>
-        Promise.resolve(unavailable),
-      );
-
-      createMockChatConfig(ChatIdSchema.parse("2026-07-27-web-search-down"), {
-        model,
-        webSearch: searchWeb,
-        webSearchModel: {
-          model: new MockLanguageModelV4({
-            doStream: () =>
-              Promise.resolve({
-                stream: simulateReadableStream({
-                  chunks: [
-                    ...textDelta("What the provider found."),
-                    finishPart,
-                  ],
-                }),
-              }),
-          }),
-        },
-      });
-
-      const results = await collect(model);
-      const last = results.at(-1)?._unsafeUnwrap();
-
-      // Retried once, then ran the provider's own search rather than erroring.
-      expect(searchWeb).toHaveBeenCalledTimes(2);
-      expect(last?.kind).toBe("summary");
-      expect(last?.kind === "summary" && last.text).toBe(
-        "What the provider found.",
-      );
-    });
-
     it("waits for our endpoint when the user has too many requests running", async () => {
       const model = createMockAIGatewayModel();
       const searchWeb = vi
@@ -387,36 +352,42 @@ describe("webSearch", () => {
       expect(results.at(-1)?._unsafeUnwrap().kind).toBe("excerpts");
     });
 
-    it("falls back once, without the SDK's retries, when the user stays busy", async () => {
+    it("falls back to the keyless search when our endpoint stays busy", async () => {
       const model = createMockAIGatewayModel();
       const searchWeb = vi.fn<WebSearchClient>(() => Promise.resolve(busy));
-      const providerSearch = new MockLanguageModelV4({
-        doStream: () =>
-          Promise.reject(
-            new APICallError({
-              isRetryable: true,
-              message: "Too many requests are running at once.",
-              requestBodyValues: {},
-              statusCode: 429,
-              url: "https://api.example.com/v1/chat/completions",
-            }),
-          ),
-      });
 
       createMockChatConfig(
         ChatIdSchema.parse("2026-11-17-web-search-stays-busy"),
         {
           model,
           webSearch: searchWeb,
-          webSearchModel: { model: providerSearch },
+          // Our provider's model has no search the gateway forwards.
+          webSearchModel: { model: neverCalledSearchModel() },
         },
       );
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        Response.json({
+          id: 1,
+          jsonrpc: "2.0",
+          result: {
+            content: [
+              {
+                text: "Title: One\nURL: https://one.test\nPublished: 2026-10-08T09:00:00.000Z\nAuthor: N/A\nHighlights:\nThe passage that matched.",
+                type: "text",
+              },
+            ],
+          },
+        }),
+      );
 
-      const last = (await collect(model)).at(-1);
+      const results = await collect(model);
+      fetchSpy.mockRestore();
 
       expect(searchWeb).toHaveBeenCalledTimes(4);
-      expect(providerSearch.doStreamCalls).toHaveLength(1);
-      expect(last?.isErr()).toBe(true);
+      expect(results.at(-1)?._unsafeUnwrap()).toMatchObject({
+        kind: "excerpts",
+        sources: [{ url: "https://one.test" }],
+      });
     });
 
     it("surfaces being out of credits without retrying or falling back", async () => {

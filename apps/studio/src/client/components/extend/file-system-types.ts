@@ -285,8 +285,11 @@ export type FileSystemProps = {
    * is selected. Drawn in the List alone.
    */
   listBeside?: React.ReactNode;
-  /** What the columns view shows in its preview pane for a selected file, when something other than its icon. */
-  renderFileStage?: (file: FileSystemFileItem) => React.ReactNode;
+  /** What the columns view shows in its preview pane for a selected file, when something other than its icon; `playable` in the pane of one file, where a video can play. */
+  renderFileStage?: (
+    file: FileSystemFileItem,
+    options?: { playable?: boolean },
+  ) => React.ReactNode;
   /** The host's primary action, drawn after the folder's name and before the view switcher. */
   renderHeaderPrimary?: () => React.ReactNode;
   /**

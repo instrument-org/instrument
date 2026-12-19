@@ -13,6 +13,7 @@ import {
 } from "./transcript-message";
 import {
   FOLD_WAIT_MS,
+  imageCardOf,
   isTurnFolded,
   type Turn,
   repliesOf,
@@ -2660,5 +2661,94 @@ describe("a summary being written", () => {
       { isRunning: true },
     );
     expect(turn?.live).not.toHaveProperty("summarizing");
+  });
+});
+
+describe("a folded turn's failed work", () => {
+  const imageCalls = (...outputs: object[]) =>
+    message("assistant", (id) => [
+      ...outputs.map((output) =>
+        call(id, "generate_image", { activity: "Drawing" }, output),
+      ),
+      said(id, "About that image."),
+    ]);
+  const failed = {
+    errorMessage: "No credits",
+    errorType: "api-call",
+    state: "failure",
+  };
+  const made = { images: [{ filePath: "/w/cat.png" }], state: "success" };
+  const workFailed = (...messages: TranscriptMessage[]) => {
+    const [turn] = turnsOf(messages, { isRunning: false, sessionId });
+    expect(turn?.foldedRowIds.size).toBeGreaterThan(0);
+    return turn?.workFailed ?? false;
+  };
+
+  it("is marked when its one call failed", () => {
+    expect(workFailed(typed("Draw a cat"), imageCalls(failed))).toBe(true);
+  });
+
+  it("is not marked once a call worked", () => {
+    expect(workFailed(typed("Draw a cat"), imageCalls(failed, made))).toBe(
+      false,
+    );
+  });
+});
+
+describe("imageCardOf", () => {
+  const image = (output: object) =>
+    message("assistant", (id) => [
+      call(id, "generate_image", { activity: "Drawing" }, output),
+      said(id, "About that image."),
+    ]);
+  const noAccount = () =>
+    image({ errorType: "no-image-model", state: "failure" });
+  const refused = () =>
+    image({
+      errorType: "refused",
+      refusal: { code: "trial-ended" },
+      state: "failure",
+    });
+  const made = () =>
+    image({ images: [{ filePath: "/w/cat.png" }], state: "success" });
+  const talk = () => message("assistant", (id) => [said(id, "Sure.")]);
+
+  /** Which message's turn the card is under, by its place in the list. */
+  const cardIn = (...messages: TranscriptMessage[]) => {
+    const card = imageCardOf(
+      turnsOf(messages, { isRunning: false, sessionId }),
+    );
+    return (
+      card && {
+        isMadeSince: card.isMadeSince,
+        under: messages.findIndex(({ id }) => id === card.turnId),
+        why: card.part.output.errorType,
+      }
+    );
+  };
+
+  it("stays under its turn through what is said after it", () => {
+    expect(
+      cardIn(typed("Draw a cat"), noAccount(), typed("Never mind"), talk()),
+    ).toEqual({ isMadeSince: false, under: 0, why: "no-image-model" });
+  });
+
+  it("goes to the newest turn that ended without its image", () => {
+    expect(
+      cardIn(typed("Draw a cat"), noAccount(), typed("Try again"), refused()),
+    ).toEqual({ isMadeSince: false, under: 2, why: "refused" });
+  });
+
+  it("is none once the same turn got its image", () => {
+    expect(cardIn(typed("Draw a cat"), noAccount(), made())).toBeUndefined();
+  });
+
+  it("stays above the image an account made, and goes once a plan did", () => {
+    expect(
+      cardIn(typed("Draw a cat"), noAccount(), typed("Now?"), made()),
+    ).toEqual({ isMadeSince: true, under: 0, why: "no-image-model" });
+    expect(
+      cardIn(typed("Draw a cat"), refused(), typed("Now?"), made()),
+    ).toBeUndefined();
   });
 });

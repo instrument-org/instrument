@@ -20,7 +20,7 @@ import { useAtomValue, useStore } from "jotai";
 import { type ComponentProps, useState } from "react";
 import { appTabsAtom } from "./app-tabs";
 import { startTabGroupsFromZero } from "./tab-groups";
-import { SCREEN_ROUTES } from "./window-href";
+import { SCREEN_ROUTES } from "@/shared/window/window-href";
 import { useBootMarks } from "./boot-marks";
 import { WindowShell } from "./window-shell";
 
@@ -66,7 +66,7 @@ function SetupWindow() {
   return (
     <QueryClientProvider client={sharedQueryClient}>
       <ThemeProvider>
-        {/* oxlint-disable-next-line studio/one-tooltip-provider */}
+        {/* oxlint-disable-next-line studio/one-tooltip-provider -- the window's own provider, outside every tab's router */}
         <TooltipProvider>
           <IconContext.Provider value={ICON_CONTEXT_VALUE}>
             <WindowZoomRoot>
@@ -101,7 +101,7 @@ function WorkspaceWindow() {
       <ThemeProvider>
         {/* The window's one TooltipProvider for its own chrome; each tab's
           root route keeps its own for what the tab draws. */}
-        {/* oxlint-disable-next-line studio/one-tooltip-provider */}
+        {/* oxlint-disable-next-line studio/one-tooltip-provider -- the window's own provider, outside every tab's router */}
         <TooltipProvider>
           <CatchBoundary
             errorComponent={AppErrorFallback}

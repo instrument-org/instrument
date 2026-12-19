@@ -6,14 +6,22 @@ import path from "node:path";
 import { dedent } from "radashi";
 import { z } from "zod";
 
-import { type AIGatewayModel } from "@instrument-org/ai-gateway";
-import { APP_NAME, PlanRefusalSchema } from "@instrument-org/shared";
+import {
+  APP_NAME,
+  OUR_PROVIDER_CONFIG,
+  PlanRefusalSchema,
+} from "@instrument-org/shared";
 
 import { TOOL_EXPLANATION_PARAM_NAME } from "../constants";
 import { waitForSignIn } from "../lib/chat/sign-in-wake";
 import { executeError } from "../lib/execute-error";
 import { formatBytes } from "../lib/format-bytes";
-import { generateImageStream } from "../lib/generate-images";
+import {
+  generateImageStream,
+  selectedImageModelWords,
+  selectImageModel,
+} from "../lib/generate-images";
+import { IMAGE_MODEL_SETTING_LINK } from "../model-text/context/environment-model-text";
 import { normalizePath } from "../lib/normalize-path";
 import { prepareSourceImage } from "../lib/prepare-source-image";
 import { isMissing, sessionToolFs } from "../lib/tool-fs";
@@ -27,7 +35,6 @@ import {
   defineCapability,
 } from "../lib/capabilities/define";
 import { modelTool, recordedResult } from "../lib/capabilities/tool";
-import { ABOVE_REPLY_BOX } from "../lib/screen-words";
 
 const INPUT_PARAMS = {
   aspectRatio: "aspectRatio",
@@ -128,7 +135,6 @@ export const generateImageCapability = defineCapability({
       imageFrames({
         chatId: ctx.chatId,
         input,
-        model: await ctx.callingModel(),
         sessionId: ctx.sessionId,
         signal: ctx.signal ?? new AbortController().signal,
       }),
@@ -141,7 +147,7 @@ export const generateImageCapability = defineCapability({
     }
     const output = last.value;
     if (output.state === "failure") {
-      throw new CapabilityFailure(failureForModel(output));
+      throw new CapabilityFailure(failureForModel(output, "script"));
     }
     return {
       images: output.images.map(({ filePath, height, sizeBytes, width }) => ({
@@ -150,7 +156,8 @@ export const generateImageCapability = defineCapability({
         size_bytes: sizeBytes,
         ...(width === undefined ? {} : { width }),
       })),
-      model: output.modelId,
+      // The model that made it, where an alias named another.
+      model: output.modelIdServed ?? output.modelId,
     };
   },
   summary: "Makes an image with an AI image model and saves it.",
@@ -172,8 +179,8 @@ export const generateImageCapability = defineCapability({
 
     The ${INPUT_PARAMS.aspectRatio}, ${INPUT_PARAMS.quality} and ${INPUT_PARAMS.background} values the selected image model takes are in your system information, or in the latest note that changed them.
   `,
-      execute: ({ chatId, input, model, partId, sessionId, signal }) =>
-        imageFrames({ chatId, input, model, partId, sessionId, signal }),
+      execute: ({ chatId, input, partId, sessionId, signal }) =>
+        imageFrames({ chatId, input, partId, sessionId, signal }),
       readOnly: false,
       // Image generation (esp. high-quality gpt-image-2.5) can run for several
       // minutes; streaming previews keep the user informed while it works.
@@ -182,7 +189,7 @@ export const generateImageCapability = defineCapability({
         if (output.state === "failure") {
           return {
             type: "error-text",
-            value: failureForModel(output),
+            value: failureForModel(output, "tool"),
           };
         }
 
@@ -249,14 +256,20 @@ export const generateImageCapability = defineCapability({
         z.object({
           errorMessage: z.string(),
           // `no-image-model`: nothing connected makes images, and no Instrument
-          // account is signed in. `refused`: Instrument's platform turned the
-          // image away for the account's plan, as `refusal` says.
+          // account is signed in, or the image model is Instrument's and
+          // nobody is signed in to it. `refused`: Instrument's platform turned
+          // the image away for the account's plan, as `refusal` says.
           errorType: z.enum([
             "api-call",
             "no-image-model",
             "provider-limitation",
             "refused",
           ]),
+          // The image model Settings names and its connection, as the person
+          // knows them. Absent where none is set, and on an earlier build's.
+          imageModel: z
+            .object({ connection: z.string(), name: z.string() })
+            .optional(),
           refusal: PlanRefusalSchema.optional(),
           responseBody: z.string().optional(),
           state: z.literal("failure"),
@@ -277,7 +290,6 @@ export const GenerateImage = modelTool(generateImageCapability);
 async function* imageFrames({
   chatId,
   input,
-  model,
   partId,
   sessionId,
   signal,
@@ -288,7 +300,6 @@ async function* imageFrames({
     prompt: string;
     sourceImages?: string[];
   };
-  model: AIGatewayModel.Type;
   /** The tool call, where a call made it; a script's call has none. */
   partId?: StoreId.Part;
   sessionId: StoreId.Session;
@@ -401,14 +412,51 @@ async function* imageFrames({
       }),
     );
 
+  // Exactly the model Settings names, on its connection, with nothing to
+  // fall back on.
+  const selected = await selectImageModel(getWorkspaceConfig());
+  if (selected.isErr()) {
+    const unmade = selected.error;
+    if (unmade.type === "workspace-no-image-provider-error") {
+      waitForSignIn(chatId, sessionId);
+      yield ok({
+        errorMessage: `Making images needs a free ${APP_NAME} account.`,
+        errorType: "no-image-model" as const,
+        state: "failure" as const,
+      });
+      return;
+    }
+    // Instrument's own model waits on a sign-in, as having none does.
+    if (
+      unmade.reason === "connection" &&
+      unmade.provider === OUR_PROVIDER_CONFIG.type
+    ) {
+      waitForSignIn(chatId, sessionId);
+      yield ok({
+        errorMessage: `Sign in to ${APP_NAME} to make images with ${unmade.imageModel.name}.`,
+        errorType: "no-image-model" as const,
+        imageModel: unmade.imageModel,
+        state: "failure" as const,
+      });
+      return;
+    }
+    yield ok({
+      errorMessage: unmade.message,
+      errorType: "provider-limitation" as const,
+      imageModel: unmade.imageModel,
+      state: "failure" as const,
+    });
+    return;
+  }
+  const imageModel = selectedImageModelWords(selected.value);
+
   let lastPartialWriteMs = 0;
 
   for await (const chunk of generateImageStream({
-    callingModel: model,
-    configs: getWorkspaceConfig().getAIProviderConfigs(),
     count: 1,
     parameters: requestedSettings(input),
     prompt: input.prompt,
+    selected: selected.value,
     sessionId,
     signal,
     sourceImages: sourceImageBuffers,
@@ -420,15 +468,6 @@ async function* imageFrames({
       const generateError = chunk.error;
 
       switch (generateError.type) {
-        case "workspace-no-image-provider-error": {
-          waitForSignIn(chatId, sessionId);
-          yield ok({
-            errorMessage: `Making images needs a free ${APP_NAME} account.`,
-            errorType: "no-image-model" as const,
-            state: "failure" as const,
-          });
-          return;
-        }
         case "workspace-image-refused-error": {
           const { refusal } = generateError;
           yield ok({
@@ -437,6 +476,7 @@ async function* imageFrames({
                 ? `Your ${APP_NAME} usage has run out for now.`
                 : `Your ${APP_NAME} account needs a plan to make images.`,
             errorType: "refused" as const,
+            imageModel,
             refusal,
             state: "failure" as const,
           });
@@ -446,6 +486,7 @@ async function* imageFrames({
           yield ok({
             errorMessage: generateError.message,
             errorType: "api-call" as const,
+            imageModel,
             responseBody: generateError.responseBody,
             state: "failure" as const,
           });
@@ -455,6 +496,7 @@ async function* imageFrames({
           yield ok({
             errorMessage: generateError.message,
             errorType: "provider-limitation" as const,
+            imageModel,
             state: "failure" as const,
           });
           return;
@@ -512,27 +554,51 @@ async function* imageFrames({
 
 /**
  * What the agent is told of a failure. Where the person has something to do
- * (sign in, or deal with their plan), a note above their message box shows
- * them, so the agent says one line and leaves the image for now.
+ * (sign in, or deal with their plan), a card under the reply the tool was
+ * called in shows them (`imageCardOf`), so the agent says one line and
+ * leaves the image for now. It reads true whatever they did on the card
+ * since: Not now leaves its button there. A script's call gets no card.
+ * Every failure names the image model and links the setting that picks it,
+ * since there is no other model to fall back on.
  */
-function failureForModel(output: {
-  errorMessage: string;
-  errorType: "api-call" | "no-image-model" | "provider-limitation" | "refused";
-  refusal?: { code: string };
-}) {
+function failureForModel(
+  output: {
+    errorMessage: string;
+    errorType:
+      | "api-call"
+      | "no-image-model"
+      | "provider-limitation"
+      | "refused";
+    imageModel?: { connection: string; name: string };
+    refusal?: { code: string };
+  },
+  surface: "script" | "tool",
+) {
+  const model = output.imageModel;
+  const named = model
+    ? `The image model is ${model.name} on ${model.connection}.`
+    : "No image model is set.";
+  const setting = `The user picks the image model at ${IMAGE_MODEL_SETTING_LINK}.`;
   switch (output.errorType) {
     case "no-image-model": {
-      return `Nothing connected here makes images. The person sees a note ${ABOVE_REPLY_BOX} offering a free ${APP_NAME} account, which makes images in any chat. Say so in one plain sentence and leave the image for now: when they sign in, you are woken to make it.`;
+      const what = model
+        ? `The image model, ${model.name} on ${model.connection}, needs the user signed in to ${APP_NAME}.`
+        : "Nothing connected here makes images.";
+      return surface === "tool"
+        ? `${what} A card under your reply offers the person a free ${APP_NAME} account, which makes images in any chat, and stays there until they sign in. Say so in one plain sentence and leave the image for now: when they sign in from the card, you are woken to make it. ${model ? "They can also pick another image model" : "They can also add a provider that makes images"} at ${IMAGE_MODEL_SETTING_LINK}.`
+        : `${what} A free ${APP_NAME} account does. Call the generate_image tool itself for one of them: that shows the person a card to sign in from. ${setting}`;
     }
     case "refused": {
       const why =
         output.refusal?.code === "usage-limit-exceeded"
           ? `their ${APP_NAME} usage has run out for now`
           : `their ${APP_NAME} account has no plan that covers it`;
-      return `${APP_NAME} turned the image away: ${why}. The person sees a note ${ABOVE_REPLY_BOX} with what they can do. Say so in one plain sentence and leave the image for now.`;
+      return surface === "tool"
+        ? `${APP_NAME} turned the image away: ${why}. While that lasts, a card under your reply shows them what they can do. Say so in one plain sentence and leave the image for now. ${named} ${setting}`
+        : `${APP_NAME} turned the image away: ${why}. Tell the person in one plain sentence and leave the images for now. ${named} ${setting}`;
     }
     default: {
-      return output.errorMessage;
+      return `${output.errorMessage}\n${named} ${setting} When another model might make it, say so and link that setting.`;
     }
   }
 }

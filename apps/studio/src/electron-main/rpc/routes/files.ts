@@ -82,6 +82,7 @@ import { base } from "@/electron-main/rpc/base";
 import {
   allowThroughProtection as allowProgramsThroughProtection,
   confirmedBlock,
+  isOurProgram,
 } from "@instrument-org/workspace/electron";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getMachineState } from "@/electron-main/stores/machine/state";
@@ -1653,6 +1654,7 @@ const live = {
 /**
  * Lets the programs Windows' ransomware protection blocked, and the app
  * itself, through it, behind Windows' own prompt for an administrator's yes.
+ * Of the programs the window names, only the app's own are let through.
  */
 const allowThroughProtection = base
   .input(z.object({ programs: z.array(z.string()) }))
@@ -1661,7 +1663,10 @@ const allowThroughProtection = base
     outcome:
       process.platform === "win32"
         ? await allowProgramsThroughProtection([
-            ...new Set([...input.programs, process.execPath]),
+            ...new Set([
+              ...input.programs.filter((program) => isOurProgram(program)),
+              process.execPath,
+            ]),
           ])
         : "failed",
   }));

@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { type Chat } from "./chats";
 import { PaneTabs } from "./pane-tabs";
 import { taskHref } from "./tab-location";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 const CHAT = ChatIdSchema.parse("2026-11-17-compare-plans");
 // The chat list as a test sets it, read by the list's mock at each render.
@@ -336,7 +336,7 @@ describe("PaneTabs", () => {
     const view = renderWithProviders(panes([tab("a"), tab("b")]));
 
     view.rerender(panes([tab("a"), tab("b"), tab("c")]));
-    expect(view.container.querySelector(".pane-tab-arriving")).not.toBeNull();
+    expect(view.container.querySelector("[data-arriving]")).not.toBeNull();
 
     view.rerender(panes([tab("a"), tab("c")]));
     expect(
@@ -353,6 +353,7 @@ function listedChat(state: Partial<Chat>): Chat {
     holds: { apps: [], files: [], sites: [] },
     id: CHAT,
     lastUserMessageAt: 0,
+    messageCount: 0,
     sessionId: StoreId.newSessionId(),
     starred: false,
     status: "idle",

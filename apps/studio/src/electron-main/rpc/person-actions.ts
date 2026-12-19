@@ -1,3 +1,4 @@
+import { DEFAULT_MODEL_SETTING, IMAGE_MODEL_SETTING } from "@/shared/actions";
 import { DICTATION_LANGUAGES } from "@/shared/dictation";
 import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
 import { osConventionsFor } from "@/shared/os-conventions";
@@ -256,7 +257,23 @@ const ROUTES = {
     z.object({ modelURI: z.string() }),
     z.object({ changed: z.literal(true) }),
     ({ modelURI }) => [
-      { kind: "setting", name: "Default model", value: modelWords(modelURI) },
+      {
+        kind: "setting",
+        name: DEFAULT_MODEL_SETTING,
+        value: modelWords(modelURI),
+      },
+    ],
+  ),
+  // A pick of the model already set changes nothing, so isn't kept.
+  "preferences.setImageModelURI": mapper(
+    z.object({ modelURI: z.string() }),
+    z.object({ changed: z.literal(true) }),
+    ({ modelURI }) => [
+      {
+        kind: "setting",
+        name: IMAGE_MODEL_SETTING,
+        value: modelWords(modelURI),
+      },
     ],
   ),
   "preferences.setDeveloperMode": setting(

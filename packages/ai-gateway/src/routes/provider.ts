@@ -2,7 +2,9 @@ import {
   AI_GATEWAY_API_PATH,
   OUR_PROVIDER_CONFIG,
 } from "@instrument-org/shared";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
+import { promisify } from "node:util";
+import zlib from "node:zlib";
 import { proxy } from "hono/proxy";
 
 import { CLIENT_SESSION_ID_HEADER, PROVIDERS_PATH } from "../constants";
@@ -36,10 +38,13 @@ import {
 import { setProviderAuthHeaders } from "../lib/providers/set-auth-headers";
 import { setAttributionHeaders } from "../lib/set-attribution-headers";
 import { setClientHeaders } from "../lib/set-client-headers";
+import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import { SlashPrefixedPathSchema } from "../schemas/slash-prefixed-path";
 import { type AIGatewayEnv } from "../types";
 
 export const providerApp = new Hono<AIGatewayEnv>();
+
+const zstdCompress = promisify(zlib.zstdCompress);
 
 providerApp.all("/:providerConfigId/*", async (context) => {
   const { providerConfigId } = context.req.param();
@@ -111,10 +116,13 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     context.req.raw.method === "POST" &&
     pathResult.data === "/responses"
   ) {
-    const { body, streamed } = await chatGPTAccountBody(
+    const { body, compressed, streamed } = await chatGPTAccountBody(
       context.req.raw,
       sessionId,
     );
+    if (compressed) {
+      headers.set("content-encoding", "zstd");
+    }
     // The plan keeps a session's steps on one cache only by this header; it
     // ignores `prompt_cache_key`.
     if (sessionId) {
@@ -122,11 +130,14 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     }
     const upstream = await guardResponsesStream({
       onEndedEarly: reportEndedEarly,
-      send: sendHeldBody(targetUrl, {
-        body,
-        headers,
-        signal: context.req.raw.signal,
-      }),
+      send: sendingAgainOnRefusedKey(
+        sendHeldBody(targetUrl, {
+          body,
+          headers,
+          signal: context.req.raw.signal,
+        }),
+        { config, context, headers },
+      ),
       signal: context.req.raw.signal,
     });
     const answered = await withoutRetryOnSpentLimit(upstream);
@@ -158,11 +169,14 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     response = isResponsesRequest
       ? await guardResponsesStream({
           onEndedEarly: reportEndedEarly,
-          send: sendHeldBody(targetUrl, {
-            body: await holdBody(context.req.raw.body),
-            headers,
-            signal: context.req.raw.signal,
-          }),
+          send: sendingAgainOnRefusedKey(
+            sendHeldBody(targetUrl, {
+              body: await holdBody(context.req.raw.body),
+              headers,
+              signal: context.req.raw.signal,
+            }),
+            { config, context, headers },
+          ),
           signal: context.req.raw.signal,
         })
       : config.type === "anthropic" &&
@@ -202,20 +216,33 @@ providerApp.all("/:providerConfigId/*", async (context) => {
 });
 
 /**
- * The request a ChatGPT account is sent, encoded once. Read and rewritten in
- * a function of its own so the parsed request is let go before it is sent,
- * rather than kept by the route until the reply ends.
+ * The request a ChatGPT account is sent, encoded once and compressed with
+ * zstd: the plan's route refuses an uncompressed body past about 1 MiB with a
+ * 503, as Codex and OpenCode found, and decodes zstd. Plain JSON goes when
+ * compressing fails. Read and rewritten in a function of its own so the
+ * parsed request is let go before it is sent, rather than kept by the route
+ * until the reply ends.
  */
 async function chatGPTAccountBody(
   request: Request,
   sessionId: null | string,
-): Promise<{ body: HeldBody; streamed: boolean }> {
+): Promise<{ body: HeldBody; compressed: boolean; streamed: boolean }> {
   // A Responses request is a JSON object; the rewrite reads only its fields.
   const parsed = (await request.json()) as Record<string, unknown>;
   const { body, streamed } = rewriteChatGPTAccountResponsesBody(parsed, {
     sessionId,
   });
-  return { body: bodyOfText(JSON.stringify(body)), streamed };
+  const text = JSON.stringify(body);
+  try {
+    const bytes = await zstdCompress(text);
+    return {
+      body: { chunks: [bytes], length: bytes.byteLength },
+      compressed: true,
+      streamed,
+    };
+  } catch {
+    return { body: bodyOfText(text), compressed: false, streamed };
+  }
 }
 
 /**
@@ -243,6 +270,50 @@ function sendHeldBody(
       redirect: "error",
       signal,
     });
+}
+
+/**
+ * A send that, once the provider refuses the config's key with a 401, has the
+ * host replace it (`replaceRefusedCredential`) and sends once more with the
+ * replacement. An account's token can be refused before it expires: xAI
+ * stops honoring the old one the moment it rotates, and a sign-in on another
+ * computer can end a ChatGPT session. Without this the turn fails on a token
+ * the app could have replaced. Codex recovers the same way
+ * (`unauthorized_recovery`).
+ */
+function sendingAgainOnRefusedKey(
+  send: () => Promise<Response>,
+  {
+    config,
+    context,
+    headers,
+  }: {
+    config: AIGatewayProviderConfig.Type;
+    context: Context<AIGatewayEnv>;
+    headers: Headers;
+  },
+): () => Promise<Response> {
+  let replaced = false;
+  return async () => {
+    const response = await send();
+    const replace = context.var.replaceRefusedCredential;
+    if (response.status !== 401 || replaced || !replace) {
+      return response;
+    }
+    replaced = true;
+    if (!(await replace(config.id, config.apiKey))) {
+      return response;
+    }
+    const next = context.var
+      .getAIProviderConfigs()
+      .find((candidate) => candidate.id === config.id);
+    if (!next || next.apiKey === config.apiKey) {
+      return response;
+    }
+    await response.body?.cancel();
+    setProviderAuthHeaders(headers, next);
+    return send();
+  };
 }
 
 /**

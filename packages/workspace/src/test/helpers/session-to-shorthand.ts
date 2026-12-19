@@ -55,7 +55,7 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
       }
       case "output-available": {
         // Tool outputs are intentionally generic in this snapshot serializer.
-        // oxlint-disable-next-line typescript/no-unsafe-assignment
+        // oxlint-disable-next-line typescript/no-unsafe-assignment -- tool outputs are generic in this snapshot serializer
         const output =
           part.type === "tool-generate_image" && part.output.state === "success"
             ? {
@@ -67,7 +67,7 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
         content += `\n${indent("<output>")}\n${indent(
           JSON.stringify(
             output,
-            // oxlint-disable-next-line typescript/no-unsafe-return
+            // oxlint-disable-next-line typescript/no-unsafe-return -- a JSON.stringify replacer passes values through
             (key, value) => (key === "modifiedAt" ? undefined : value),
             2,
           ),

@@ -15,7 +15,7 @@ import {
 } from "./project-wells";
 import { useShell } from "./shell-context";
 import { useOpenGroups, useTabGroupActions } from "./tab-groups";
-import { projectsGroupIn } from "./tab-model";
+import { projectsGroupIn } from "@/shared/window/tab-model";
 import { useWindowTabs } from "./window-tabs";
 
 /** A group a tab can move to, drawn as its row in the sidebar. */

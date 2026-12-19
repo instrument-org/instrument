@@ -1,5 +1,10 @@
 import { rpcClient } from "@/client/rpc/client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  hashKey,
+  type QueryClient,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect } from "react";
 
 /**
@@ -22,8 +27,22 @@ export function useRefreshProjectsOnChange() {
     if (revision === undefined) {
       return;
     }
-    void queryClient.invalidateQueries({
-      queryKey: rpcClient.workspace.projects.key(),
-    });
+    void refreshProjects(queryClient);
   }, [revision, queryClient]);
+}
+
+/**
+ * Reads every project read again, but for `events.changed` itself, as
+ * `refreshSkills` does: reading that again restarts its stream, and the main
+ * process closes and reopens a watcher on every project's folder each time,
+ * which on macOS holds its thread for up to seconds.
+ */
+export function refreshProjects(queryClient: QueryClient) {
+  const changes = hashKey(
+    rpcClient.workspace.projects.events.changed.experimental_liveKey(),
+  );
+  return queryClient.invalidateQueries({
+    predicate: (query) => query.queryHash !== changes,
+    queryKey: rpcClient.workspace.projects.key(),
+  });
 }

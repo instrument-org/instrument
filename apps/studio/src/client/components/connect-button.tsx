@@ -18,6 +18,10 @@ import {
 import { CONNECT_NAMES, connectLine } from "@/client/lib/connect-copy";
 import { cn } from "@/client/lib/utils";
 import { type ConnectProvider } from "@/shared/connect-outcome";
+import {
+  type SignInPurpose,
+  type WebsiteWaitPlace,
+} from "@/shared/website-wait";
 import { type ComponentProps, type ReactNode, useEffect } from "react";
 import { FcGoogle } from "react-icons/fc";
 
@@ -33,6 +37,10 @@ type Props = {
   onResult?: (result: ConnectResult) => void;
   /** Told when the button starts and stops holding. */
   onWaitingChange?: (waiting: boolean) => void;
+  /** Where an Instrument sign-in waits on the browser; the app-wide dialog unless said. */
+  place?: WebsiteWaitPlace;
+  /** What an Instrument sign-in is for; its own AI unless said. */
+  purpose?: SignInPurpose;
   variant?: ComponentProps<typeof BrowserHandoffButton>["variant"];
 };
 
@@ -68,7 +76,10 @@ function InstrumentConnectButton(props: Props) {
   return (
     <ConnectButtonView
       {...props}
-      flow={flow}
+      flow={{
+        ...flow,
+        start: () => flow.start({ place: props.place, purpose: props.purpose }),
+      }}
       icon={<FcGoogle />}
       label="Continue with Google"
       provider="instrument"

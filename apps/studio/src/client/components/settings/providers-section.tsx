@@ -7,6 +7,7 @@ import { ProviderConfigListItem } from "@/client/components/provider-config-list
 import { ChatGPTAccountCard } from "@/client/components/settings/chatgpt-account-card";
 import { ClaudeAccountCard } from "@/client/components/settings/claude-account-card";
 import { GrokAccountCard } from "@/client/components/settings/grok-account-card";
+import { ImageModelRow } from "@/client/components/settings/image-model-row";
 import { InstrumentAccountCard } from "@/client/components/settings/instrument-account-card";
 import { useProviderSwitch } from "@/client/components/settings/provider-switch";
 import {
@@ -53,6 +54,7 @@ export function ProvidersSection() {
             setShowAddProvider(true);
           }}
         />
+        <ImageModelRow />
       </SettingsCard>
       <SettingsSection
         // copy: neil
@@ -79,12 +81,14 @@ export function ProvidersSection() {
             Add provider
           </Button>
         }
-        title="API keys"
+        // copy: jeremy
+        title="Keys and local models"
       >
         {providerConfigs === undefined ? null : providerConfigs.length === 0 ? (
           <SettingsEmpty
-            description="Add a provider to use its models with your own key."
-            title="No API keys"
+            // copy: jeremy
+            description="Add a provider to use its models with your own key or on your computer."
+            title="No keys or local models"
           />
         ) : (
           <SettingsCard>

@@ -32,6 +32,7 @@ export const GETTING_STARTED = {
     {
       name: "Set up my apps",
       when: "toSetUp",
+      // copy: neil
       words:
         "Set up my apps, then show me one thing you can do with each that I’d never think to ask.",
     },

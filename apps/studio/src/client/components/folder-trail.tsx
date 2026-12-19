@@ -1,6 +1,6 @@
 import { FoldingTrail } from "@/client/components/window/folding-trail";
 import { useICloudApp } from "@/client/components/window/computer-volumes";
-import { isInside } from "@/client/components/window/host-path";
+import { isInside } from "@/shared/window/host-path";
 import { locationCrumbs } from "@/client/components/window/tab-location";
 import {
   ContextMenu,

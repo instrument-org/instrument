@@ -36,6 +36,7 @@ import {
   unfinishedReply,
 } from "../lib/unfinished-reply";
 import { describeErrorCause } from "../lib/describe-error-cause";
+import { extraUsageOf } from "../lib/extra-usage";
 import { getCurrentDate } from "../lib/get-current-date";
 import { isStorageFullError } from "../lib/is-storage-full-error";
 import { writingChatRecords } from "../lib/records/chat-records";
@@ -630,7 +631,9 @@ export const llmRequestLogic = fromPromise<
       // A search Claude Code ran itself is recorded as one of ours, so it
       // shows and replays as the search it was.
       if (
-        (part.type === "tool-call" || part.type === "tool-result") &&
+        (part.type === "tool-input-start" ||
+          part.type === "tool-call" ||
+          part.type === "tool-result") &&
         part.providerExecuted === true &&
         part.toolName === CLAUDE_WEB_SEARCH_TOOL_NAME
       ) {
@@ -717,6 +720,11 @@ export const llmRequestLogic = fromPromise<
                 providerConfigId: input.model.params.providerConfigId,
                 providerId: part.response.modelId,
               });
+          }
+          // Saved with the rest at "finish".
+          const extraUsage = extraUsageOf(part.providerMetadata);
+          if (extraUsage) {
+            assistantMessage.metadata.extraUsage = extraUsage;
           }
           break;
         }

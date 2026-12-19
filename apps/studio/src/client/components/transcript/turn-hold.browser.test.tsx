@@ -287,3 +287,55 @@ it.each([
     expect(moves).toEqual([]);
   },
 );
+
+it("closes the room a working turn held onto the height it ends at", async () => {
+  const frames = framesOf("card-between-activities");
+  const stage = new Stage();
+  stage.setRate(0);
+  const screen = await renderInBrowser(
+    <Harness frames={frames} stage={stage} />,
+  );
+  const next = screen.getByRole("button", { name: "next" });
+  const tick = async () => {
+    stage.step(50);
+    await new Promise(requestAnimationFrame);
+  };
+  const turn = () =>
+    [
+      ...document.querySelectorAll<HTMLElement>('[data-message-stop="reply"]'),
+    ].at(-1);
+  // The turn runs with its clock moving, so its card shows and its room is
+  // held, up to its last words.
+  const last = frames.findIndex((frame) =>
+    frame.messages.some((message) =>
+      message.parts.some(
+        (part) => part.type === "text" && part.text.startsWith("It’s"),
+      ),
+    ),
+  );
+  for (let index = 1; index < last; index += 1) {
+    await next.click();
+    for (let step = 0; step < 6; step += 1) {
+      await tick();
+    }
+  }
+  // The agent stops with those words still to come out, and the clock moves
+  // again once it has.
+  const heights: number[] = [];
+  for (let index = last; index < frames.length; index += 1) {
+    await next.click();
+    heights.push(Math.round(turn()?.getBoundingClientRect().height ?? 0));
+  }
+  for (let step = 0; step < 60; step += 1) {
+    await tick();
+    heights.push(Math.round(turn()?.getBoundingClientRect().height ?? 0));
+  }
+  const growths = heights.flatMap((height, index) => {
+    const before = heights[index - 1];
+    return before !== undefined && height > before + 1
+      ? [`${before.toString()} -> ${height.toString()}`]
+      : [];
+  });
+  expect(turn()?.querySelector("[data-transcript-row^=worked]")).not.toBeNull();
+  expect(growths).toEqual([]);
+});

@@ -189,11 +189,10 @@ export async function getAISDKWebSearchModel({
           : config.type === "openrouter"
             ? sdk("openrouter/auto")
             : sdk(OUR_MODELS.text.id),
-        providerOptions: {
-          openrouter: {
-            // Let OpenRouter decide native vs Exa-powered
-            plugins: [{ id: "web" }],
-          },
+        tools: {
+          // OpenRouter's own search: the model's native search where it has
+          // one, Exa otherwise.
+          web_search: sdk.tools.webSearch({}),
         },
       };
       break;

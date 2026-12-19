@@ -22,7 +22,7 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { useQuery } from "@tanstack/react-query";
 import { atom, useAtom, useSetAtom } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 
 import { pageIdOfTab } from "./hosted-page";
 import { OverPage } from "./over-page";
@@ -35,6 +35,7 @@ import { useWindowTabs } from "./window-tabs";
  */
 const OVER_PAGE = "pointer-events-none absolute inset-0 rounded-[inherit]";
 
+// copy: neil
 const USING_WORDS = "Instrument is using this page";
 /** The chip's X: what pressing it lets the person do. */
 const DISMISS_WORDS = "Use this page";

@@ -22,6 +22,7 @@ const CHAT: Chat = {
   holds: { apps: [], files: [], sites: [] },
   id: ChatIdSchema.parse("2026-11-14-roofer-quotes"),
   lastUserMessageAt: 0,
+  messageCount: 0,
   sessionId: StoreId.newSessionId(),
   starred: false,
   status: "idle",
@@ -109,6 +110,17 @@ it("renames the chat on a click of its title, which drags nothing while renaming
   const field = page.getByRole("textbox");
   await expect.element(field).toHaveValue("Roofer quotes");
   expect(document.querySelector("[draggable=true]")).toBeNull();
+});
+
+it("opens the chat's menu on a right-click of its title", async () => {
+  const { title } = await renderHeader();
+
+  await userEvent.click(title, { button: "right" });
+
+  await expect
+    .element(page.getByRole("menuitem", { name: "Rename" }))
+    .toBeVisible();
+  expect(document.querySelector("input")).toBeNull();
 });
 
 it("bookmarks the chat on ⌘D, and opens its bookmark's editor on a second ⌘D", async () => {

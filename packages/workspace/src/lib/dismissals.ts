@@ -9,7 +9,7 @@ import { getWorkspaceConfig } from "./workspace-config";
  * store (`docs/architecture/synced-stores.md`), so an offer, note or notice
  * set aside on one computer stays set aside on every computer that shares
  * the workspace. A key per thing, named `<kind>/<id>` by whoever shows it
- * (`project-offer/<chat id>`, `billing-note/<note>`), newest winning per key.
+ * (`project-offer/<chat id>`, `image-offer/<part id>`), newest winning per key.
  *
  * Anything the app shows until the person deals with it keeps that here,
  * never in a computer's own state, unless it is about that computer alone

@@ -49,7 +49,6 @@ vi.mock("@/client/rpc/client", async () => {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       browser: {
         events: {
-          focusGuest: quiet,
           pagePressed: quiet,
           restoreHostFocus: quiet,
           setGuestSurface: quiet,

@@ -95,14 +95,29 @@ vi.mock("@/electron-main/lib/refused-files", () => ({
 // What Defender's log says kept the app out of a folder, which a test sets.
 const protection = vi.hoisted(() => ({
   block: undefined as undefined | { folder: string; programs: string[] },
+  // Each list of programs Windows was asked to let through.
+  letThrough: [] as string[][],
 }));
 vi.mock(
   import("@instrument-org/workspace/electron"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    confirmedBlock: () => Promise.resolve(protection.block),
-    listProjects: () => Promise.resolve(listed.projects),
-  }),
+  async (importOriginal) => {
+    const real = await importOriginal();
+    return {
+      ...real,
+      allowThroughProtection: (programs: readonly string[]) => {
+        protection.letThrough.push([...programs]);
+        return Promise.resolve("allowed" as const);
+      },
+      confirmedBlock: () => Promise.resolve(protection.block),
+      // The app's install and runtime folders, as a Windows install has them.
+      isOurProgram: (program: string) =>
+        real.isOurProgram(program, {
+          installDir: String.raw`C:\Users\windows-user\AppData\Local\Instrument\current`,
+          runtimeDir: String.raw`C:\Users\windows-user\.instrument\runtime`,
+        }),
+      listProjects: () => Promise.resolve(listed.projects),
+    };
+  },
 );
 
 // The home folder, a folder of the test's own, so a refusal that failed
@@ -133,6 +148,7 @@ afterEach(async () => {
   workspace.folder = "/nowhere/workspace";
   fakeHome.path = "/nowhere/home";
   protection.block = undefined;
+  protection.letThrough.length = 0;
   listed.projects = [];
   await fs.rm(dir, { force: true, recursive: true });
 });
@@ -787,4 +803,25 @@ it("moves a project's folder to the Trash only where Delete Project may, judged 
   expect(trashed).toEqual([garden]);
   expect(await fs.stat(garden).catch(() => null)).toBeNull();
   expect(await fs.stat(shared).then((stats) => stats.isDirectory())).toBe(true);
+});
+
+it("lets only the app's own programs through Windows' ransomware protection", async () => {
+  const real = process.platform;
+  Object.defineProperty(process, "platform", { value: "win32" });
+  try {
+    const python = String.raw`C:\Users\windows-user\.instrument\runtime\python\python.exe`;
+    await call(
+      files.allowThroughProtection,
+      {
+        programs: [
+          python,
+          String.raw`C:\Users\windows-user\Downloads\other.exe`,
+        ],
+      },
+      options,
+    );
+    expect(protection.letThrough).toEqual([[python, process.execPath]]);
+  } finally {
+    Object.defineProperty(process, "platform", { value: real });
+  }
 });

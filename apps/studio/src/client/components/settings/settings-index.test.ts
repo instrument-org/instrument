@@ -116,6 +116,7 @@ describe("matchSettings", () => {
         "dark": [],
         "pro": [
           "Add an AI provider",
+          "Image model",
           "Grok account",
           "Default model",
           "Claude account",

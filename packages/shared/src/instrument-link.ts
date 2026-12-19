@@ -211,9 +211,9 @@ export type OutsideLink =
   | { kind: "new"; project?: string; words: string }
   /**
    * A hosted page by its id, the label of its `<id>.instrument.page` host,
-   * and the link token that leads its path, where the page has one.
+   * and the link token that leads its path.
    */
-  | { id: string; kind: "page"; token?: string };
+  | { id: string; kind: "page"; token: string };
 
 /**
  * One tab a `files` link names: a path (spelled as the link has it, which
@@ -343,10 +343,9 @@ export function outsideLinkOf(url: string): OutsideLink | undefined {
 
 /**
  * The hosted page a `page` link names: its id as the first path segment, and
- * its link token as the second where the page has one (a page published
- * before link tokens has none), with no query and no fragment, since the link
+ * its link token as the second, with no query and no fragment, since the link
  * says which page and nothing about it. An id that is not a label of a host,
- * or a second segment that is not a token, is no page.
+ * or a second segment that is missing or not a token, is no page.
  */
 function pageOf(
   parsed: URL,
@@ -358,15 +357,14 @@ function pageOf(
     segments.length > 2 ||
     id === undefined ||
     !PAGE_ID.test(id) ||
-    (token !== undefined && !LINK_TOKEN.test(token)) ||
+    token === undefined ||
+    !LINK_TOKEN.test(token) ||
     parsed.search !== "" ||
     parsed.hash !== ""
   ) {
     return undefined;
   }
-  return token === undefined
-    ? { id, kind: "page" }
-    : { id, kind: "page", token };
+  return { id, kind: "page", token };
 }
 
 /**

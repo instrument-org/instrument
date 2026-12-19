@@ -2,8 +2,8 @@ import { type Bookmark, OTHER_ROOT_TITLE } from "@/shared/bookmarks";
 import { toast } from "@/client/lib/toast";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 
-import { sameAddress } from "./address";
-import { allBookmarksAdd } from "./agent-changes";
+import { sameAddress } from "@/shared/bookmark-address";
+import { allBookmarksAdd } from "@/shared/bookmark-agent-changes";
 import { newBookmarkPlace } from "./edit";
 import {
   applyBookmarkOpsAtom,
@@ -13,7 +13,7 @@ import {
   lastBookmarkFolderAtom,
 } from "./store";
 
-export { addressOfTab } from "./address";
+export { addressOfTab } from "@/shared/bookmark-address";
 
 /**
  * The bookmarks as the address field's star and ⌘D keep and show them: an

@@ -879,3 +879,88 @@ new RuleTester({
     `await sleep(50);`,
   ],
 });
+
+const wordMatchingRule = plugin.rules["no-word-matching"];
+if (!wordMatchingRule) {
+  throw new Error("The plugin has no studio/no-word-matching rule");
+}
+
+const words = (code: string) => ({ code, errors: [{ messageId: "words" }] });
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-word-matching", wordMatchingRule, {
+  invalid: [
+    words(String.raw`const REPORT = /\bfor report\s+([a-z2-7]{12})\b/gi;`),
+    words(`if (/permission denied/i.test(stderr)) {}`),
+    words(String.raw`if (/no\s+space\s+left/i.test(stderr)) {}`),
+    words(String.raw`const READ = /\b(?:found|listed|read)$/i;`),
+    words(`if (said.startsWith("This action was ")) {}`),
+    words(`if (output.includes("No such xattr")) {}`),
+  ],
+  valid: [
+    `if (/EACCES|EPERM/.test(message)) {}`,
+    String.raw`const IMAGE = /\.(?:gif|jpeg|png)$/i;`,
+    String.raw`const HOST = /^(?:api|www)\./;`,
+    `const SCROLLS = /^(?:auto|overlay|scroll)$/;`,
+    `const label = "Copy the link";`,
+    `db.exec("DROP TABLE IF EXISTS visits");`,
+    `if (name.includes("report.md")) {}`,
+    {
+      code: `if (/permission denied/i.test(a) || /timed out/i.test(b)) {}`,
+      filename: "/repo/src/said.ts",
+      options: [{ "src/said.ts": 2 }],
+    },
+  ],
+});
+
+const inlineStateRefRule = plugin.rules["no-inline-state-ref"];
+if (!inlineStateRefRule) {
+  throw new Error("The plugin has no studio/no-inline-state-ref rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("no-inline-state-ref", inlineStateRefRule, {
+  invalid: [
+    {
+      code: `const a = <div ref={(element) => { boxRef.current = element; setBox(element); }} />;`,
+      errors: [{ data: { setter: "setBox" }, messageId: "inlineStateRef" }],
+    },
+    {
+      code: `const a = <aside ref={(node) => () => { setSlot(null); }} />;`,
+      errors: [{ data: { setter: "setSlot" }, messageId: "inlineStateRef" }],
+    },
+  ],
+  valid: [
+    `const a = <div ref={boxRef} />;`,
+    `const a = <div ref={(element) => { rowRefs.current.set(key, element); }} />;`,
+    // An imported set* is a plain function, not a state setter.
+    `import { setViewerZoomKeys } from "./keys"; const a = <div ref={(element) => element ? setViewerZoomKeys(element) : undefined} />;`,
+  ],
+});
+
+const disableReasonRule = plugin.rules["disable-with-reason"];
+if (!disableReasonRule) {
+  throw new Error("The plugin has no studio/disable-with-reason rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("disable-with-reason", disableReasonRule, {
+  invalid: [
+    {
+      code: `// oxlint-disable-next-line no-console\nconsole.log(1);`,
+      errors: [{ messageId: "noReason" }],
+    },
+    {
+      code: `const a = (\n  <div>\n    {/* eslint-disable-next-line studio/no-raw-anchor */}\n    <a />\n  </div>\n);`,
+      errors: [{ messageId: "noReason" }],
+    },
+  ],
+  valid: [
+    `// oxlint-disable-next-line no-console -- the CLI's output\nconsole.log(1);`,
+    `const a = <div>{/* oxlint-disable-next-line studio/no-raw-anchor -- an in-page anchor */}</div>;`,
+    `// What a disable comment is for.\nconst b = 1;`,
+  ],
+});

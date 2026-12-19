@@ -191,6 +191,15 @@ async function seed(file) {
       runScript(room, CHAT_TURN, { model: chatModel.uri ?? chatModel.id, prompt }),
     ),
   );
+  // A turn the account could not run (an ended trial, a used-up plan) leaves the chat
+  // stopped with no answer, which is no seed to keep.
+  const unanswered = turns.filter((t) => !t.steps?.some((s) => typeof s.assistant === "string" && s.assistant.trim()));
+  if (unanswered.length) {
+    await stop(room);
+    throw new Error(
+      `${unanswered.length} of ${turns.length} chats got no answer from ${chatModel.name}, so the seed is not kept: check that the signed-in account can run it, then seed again.`,
+    );
+  }
   if (spec.newChatModel) {
     await runScript(room, path.join(HERE, "set-new-chat-model.mjs"), { model: spec.newChatModel });
   }

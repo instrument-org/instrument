@@ -4,6 +4,7 @@ import {
   OUR_PROVIDER_CONFIG,
 } from "@instrument-org/shared";
 import { Hono } from "hono";
+import { zstdDecompressSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CLIENT_SESSION_ID_HEADER, PROVIDERS_PATH } from "../constants";
@@ -56,6 +57,14 @@ function gatewayWith(
 /** The headers the proxied request left with. */
 async function forwardedHeaders(
   config: AIGatewayProviderConfig.Type,
+  request: Parameters<typeof forwardedRequest>[1] = {},
+) {
+  return (await forwardedRequest(config, request)).headers;
+}
+
+/** The request the gateway sent the provider. */
+async function forwardedRequest(
+  config: AIGatewayProviderConfig.Type,
   request: {
     body?: string;
     headers?: Record<string, string>;
@@ -83,7 +92,7 @@ async function forwardedHeaders(
   if (input === undefined) {
     throw new Error("the gateway never reached the provider");
   }
-  return new Request(input, init).headers;
+  return new Request(input, init);
 }
 
 afterEach(() => {
@@ -134,6 +143,124 @@ describe("ChatGPT account responses", () => {
     );
     expect(headers.get("session-id")).toBe("ses_1");
     expect(headers.get(CLIENT_SESSION_ID_HEADER)).toBeNull();
+  });
+
+  it("sends the request compressed with zstd", async () => {
+    const request = await forwardedRequest(
+      {
+        apiKey: "plan-token",
+        cacheIdentifier: "chatgpt-account",
+        id: AIProviderConfigId("chatgpt-account"),
+        type: "chatgpt-account",
+      },
+      {
+        body: JSON.stringify({ input: [], model: "gpt-5.6-sol", stream: true }),
+        path: "/responses",
+      },
+    );
+    const sent = Buffer.from(await request.arrayBuffer());
+    expect(request.headers.get("content-encoding")).toBe("zstd");
+    expect(request.headers.get("content-length")).toBe(String(sent.length));
+    expect(JSON.parse(zstdDecompressSync(sent).toString())).toMatchObject({
+      input: [],
+      model: "gpt-5.6-sol",
+      store: false,
+    });
+  });
+
+  it("sends an API key's Responses request uncompressed", async () => {
+    const body = JSON.stringify({ input: [], model: "gpt-5.6-sol" });
+    const request = await forwardedRequest(
+      {
+        apiKey: "key",
+        cacheIdentifier: "openai",
+        id: AIProviderConfigId("openai"),
+        type: "openai",
+      },
+      { body, path: "/responses" },
+    );
+    expect(request.headers.get("content-encoding")).toBeNull();
+    expect(await request.text()).toBe(body);
+  });
+});
+
+describe("a subscription account's refused token", () => {
+  /** A gateway whose one account holds `plan-token` until the host replaces it. */
+  function gatewayReplacing(
+    type: "chatgpt-account" | "grok-account",
+    replaces: boolean,
+  ) {
+    let config: AIGatewayProviderConfig.Type = {
+      apiKey: "plan-token",
+      cacheIdentifier: type,
+      id: AIProviderConfigId(type),
+      type,
+    };
+    const replaceRefusedCredential = vi.fn(() => {
+      if (replaces) {
+        config = { ...config, apiKey: "new-token" };
+      }
+      return Promise.resolve(replaces);
+    });
+    const gateway = new Hono<AIGatewayEnv>()
+      .basePath(AI_GATEWAY_API_PATH)
+      .use("*", async (context, next) => {
+        context.set("getAIProviderConfigs", () => [config]);
+        context.set("captureException", vi.fn());
+        context.set("replaceRefusedCredential", replaceRefusedCredential);
+        await next();
+      })
+      .route(PROVIDERS_PATH, providerApp);
+    return { gateway, replaceRefusedCredential };
+  }
+
+  function sendTo(gateway: Hono<AIGatewayEnv>, type: string) {
+    return gateway.request(
+      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${type}/responses`,
+      {
+        body: JSON.stringify({ input: [], model: "m", stream: true }),
+        headers: { authorization: "Bearer internal-gateway-key" },
+        method: "POST",
+      },
+    );
+  }
+
+  it.each(["chatgpt-account", "grok-account"] as const)(
+    "sends a %s request once more with the token that replaced it",
+    async (type) => {
+      const upstream = vi.fn<typeof fetch>((input, init) =>
+        Promise.resolve(
+          new Request(input, init).headers.get("authorization") ===
+            "Bearer new-token"
+            ? new Response("data: {}\n\n")
+            : new Response("{}", { status: 401 }),
+        ),
+      );
+      vi.stubGlobal("fetch", upstream);
+      const { gateway, replaceRefusedCredential } = gatewayReplacing(
+        type,
+        true,
+      );
+
+      const response = await sendTo(gateway, type);
+
+      expect(response.status).toBe(200);
+      expect(replaceRefusedCredential).toHaveBeenCalledWith(type, "plan-token");
+      expect(upstream).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("passes the 401 on when no token replaces the refused one", async () => {
+    const upstream = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response("{}", { status: 401 })),
+    );
+    vi.stubGlobal("fetch", upstream);
+    const { gateway } = gatewayReplacing("grok-account", false);
+
+    const response = await sendTo(gateway, "grok-account");
+
+    expect(response.status).toBe(401);
+    expect(upstream).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -321,7 +448,7 @@ describe("Responses request bodies", () => {
 
       expect(upstream.received.bytes).toBeGreaterThan(BODY_BYTES);
       expect(upstream.received.contentLength).toBe(
-        String(upstream.received.bytes),
+        String(upstream.received.sentBytes),
       );
       expect(held).toBeLessThan(BODY_BYTES / 4);
     },

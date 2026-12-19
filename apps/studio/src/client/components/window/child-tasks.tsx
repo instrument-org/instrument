@@ -149,10 +149,10 @@ function useOpenFileNamedByTask(chatId: ChatId) {
       openScreen(
         isFolder
           ? folderHref(hostPath)
-          : fileHref(
-              hostPath,
-              options?.place === undefined ? {} : { place: options.place },
-            ),
+          : fileHref(hostPath, {
+              ...(options?.place === undefined ? {} : { place: options.place }),
+              ...(options?.time === undefined ? {} : { time: options.time }),
+            }),
         options,
       );
     })();

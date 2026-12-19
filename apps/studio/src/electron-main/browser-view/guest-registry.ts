@@ -12,6 +12,7 @@ import {
 } from "electron";
 
 import type { BrowserEntry } from "./entry";
+import type { SentForm } from "./form-resubmit";
 
 /**
  * What a web contents in one of the app's browser sessions is: a tab's guest
@@ -68,6 +69,20 @@ export interface GuestRecord {
    * loaded (`page-edits.ts`), which unloading the page would lose.
    */
   edited: boolean;
+  /**
+   * The main frame's latest request, from the session's `onBeforeRequest`
+   * (`form-resubmit.ts`): its method, which a failed load's event leaves out,
+   * and what a form sent.
+   */
+  mainFrameRequest?: { form: SentForm | undefined; method: string };
+  /** The form that made the page the main frame shows, as of its last commit or failed load. */
+  pageForm?: SentForm;
+  /**
+   * A form being sent again, until its request goes: the origin of the page
+   * the form was on, which a load main starts would otherwise send as `null`,
+   * and a site's forgery check refuses.
+   */
+  formResending?: { origin: string; url: string };
   /** Whether the contents' page is in HTML full screen, from Electron's `enter-` and `leave-html-full-screen`. */
   htmlFullScreen: boolean;
   /**

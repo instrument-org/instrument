@@ -21,8 +21,8 @@ const strip = (tabs: StripTab[]) => (
 );
 
 describe("TabStrip", () => {
-  // The collapse is a CSS transition, which runs only on the element that
-  // was drawn whole a frame before.
+  // The collapse eases the width the tab was drawn at, which only the
+  // element it was drawn as has.
   it("collapses a closed tab with a tooltip on the element it was drawn as", () => {
     const view = renderWithProviders(strip([tab("a"), tab("b"), tab("c")]));
     const before = screen.getByRole("tab", { name: "b" });
@@ -43,7 +43,7 @@ describe("TabStrip", () => {
     expect(
       view.container.querySelector('[role="tab"][aria-hidden]'),
     ).toBeNull();
-    expect(view.container.querySelector(".pane-tab-arriving")).toBeNull();
+    expect(view.container.querySelector("[data-arriving]")).toBeNull();
     expect(screen.getAllByRole("tab")).toHaveLength(3);
   });
 
@@ -52,6 +52,6 @@ describe("TabStrip", () => {
 
     view.rerender(strip([tab("a"), tab("b"), tab("c")]));
 
-    expect(view.container.querySelector(".pane-tab-arriving")).not.toBeNull();
+    expect(view.container.querySelector("[data-arriving]")).not.toBeNull();
   });
 });

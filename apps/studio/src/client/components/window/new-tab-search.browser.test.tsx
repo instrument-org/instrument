@@ -1,7 +1,7 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
-import { setSearchEngine } from "@/client/lib/resolve-url-or-search";
+import { setSearchEngine } from "@/shared/resolve-url-or-search";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
 import { afterEach, expect, it } from "vitest";
@@ -11,7 +11,7 @@ import { applyDraftOpsAtom } from "@/client/drafts/store";
 import { getDefaultStore } from "jotai";
 
 import { runWindowCommand } from "./use-window-commands";
-import { newChatHref } from "./window-href";
+import { newChatHref } from "@/shared/window/window-href";
 
 /** A new tab up in a group, with its box holding the words typed. */
 async function newTabWith(words: string, { directory = false } = {}) {

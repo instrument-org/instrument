@@ -304,6 +304,17 @@ describe("the helper apps' arguments", () => {
     expect(result.structuredContent).toEqual({ events: [EVENT] });
   });
 
+  it("answers a list's id, which tells apart two lists with one name", async () => {
+    const lists = [
+      { account: "iCloud", id: "L1", name: "Errands", writable: true },
+      { account: "iCloud", id: "L2", name: "Errands", writable: true },
+    ];
+    const { backend } = recording(ok(JSON.stringify(lists)));
+    const client = await connect("apple-reminders", backend);
+    const result = await client.callTool({ arguments: {}, name: "list_lists" });
+    expect(result.structuredContent).toEqual({ lists });
+  });
+
   it("says what a delete removed", async () => {
     const { backend } = recording(ok('{"deleted":"Q4 review","id":"E1"}'));
     const client = await connect("apple-calendar", backend);
@@ -607,6 +618,26 @@ describe("Music", () => {
       missing: ["00000000000000FF"],
       playlist: "Running",
     });
+  });
+
+  it("names the ids of playlists that share a name", async () => {
+    const { backend } = recording({
+      exitCode: 1,
+      stderr:
+        "execution error: Music got an error: 1A2B3C4D5E6F7081, 00000000000000FF (9034)",
+      stdout: "",
+    });
+    const client = await connect("apple-music", backend);
+    const result = await client.callTool({
+      arguments: { playlist: "Running", songs: ["1A2B3C4D5E6F7081"] },
+      name: "add_to_playlist",
+    });
+    expect(result.content).toEqual([
+      {
+        text: "More than one playlist is named Running; name one by its id: 1A2B3C4D5E6F7081, 00000000000000FF.",
+        type: "text",
+      },
+    ]);
   });
 
   it("refuses a song and a playlist together, before anything runs", async () => {
@@ -942,6 +973,44 @@ describe("the scripted apps' values", () => {
     ]);
   });
 
+  it("gives a message Gmail shows in several mailboxes once, by its Message-ID", async () => {
+    const line = (number: string, mailbox: string, messageId: string) =>
+      [
+        number,
+        "Gmail",
+        mailbox,
+        "2026-10-01T09:00:00",
+        "sam@example.com",
+        "Invoice",
+        "true",
+        "false",
+        messageId,
+      ].join(US);
+    const { backend } = recording(
+      ok(
+        [
+          line("1", "INBOX", "<a@mail.example.com>"),
+          line("9", "[Gmail]/Important", "<a@mail.example.com>"),
+          line("5", "INBOX", ""),
+          line("5", "Receipts", ""),
+        ].join(RS),
+      ),
+    );
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { query: "invoice" },
+      name: "search_messages",
+    });
+    const { messages } = result.structuredContent as {
+      messages: { id: string; mailbox: string }[];
+    };
+    expect(messages.map(({ id, mailbox }) => `${id} ${mailbox}`)).toEqual([
+      "a@mail.example.com INBOX",
+      "5 INBOX",
+      "5 Receipts",
+    ]);
+  });
+
   it("refuses to send a reply with no body, before anything runs", async () => {
     const { backend, scripts } = recording(ok(""));
     const client = await connect("apple-mail", backend);
@@ -995,6 +1064,40 @@ describe("the scripted apps' values", () => {
     expect(JSON.stringify(result.content)).toContain(words);
   });
 
+  it("names each mailbox a shared name could mean", async () => {
+    const { backend } = recording({
+      exitCode: 1,
+      stderr: `execution error: Clients/Acme${US}Archive/Acme (9007)`,
+      stdout: "",
+    });
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { account: "Work", mailbox: "Acme" },
+      name: "list_messages",
+    });
+    expect(result.content).toEqual([
+      {
+        text: "more than one mailbox has that name: Clients/Acme, Archive/Acme. Pass the one you mean by its path.",
+        type: "text",
+      },
+    ]);
+  });
+
+  it("says why Notes won't add to a note with a list", async () => {
+    const { backend } = recording({
+      exitCode: 1,
+      stderr: "execution error: An error of type 9019 has occurred. (9019)",
+      stdout: "",
+    });
+    const client = await connect("apple-notes", backend);
+    const result = await client.callTool({
+      arguments: { id: "x-coredata://1/ICNote/p7", text: "limes" },
+      name: "append_to_note",
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("checklist");
+  });
+
   it("says what the script's own error means", async () => {
     const { backend } = recording({
       exitCode: 1,
@@ -1013,6 +1116,89 @@ describe("the scripted apps' values", () => {
         type: "text",
       },
     ]);
+  });
+
+  it.each([
+    [
+      "apple-mail",
+      [
+        "7",
+        "iCloud",
+        "INBOX",
+        "2026-10-01T09:00:00",
+        "sam@example.com",
+        "Invoice",
+        "true",
+        "false",
+        "",
+      ].join(US),
+      "Work › Archive",
+      "messages",
+    ],
+    [
+      "apple-notes",
+      [
+        "x-coredata://1/ICNote/p7",
+        "Invoice",
+        "Notes",
+        "iCloud",
+        "2026-10-01T09:00:00",
+        "false",
+      ].join(US),
+      "iCloud › Work",
+      "notes",
+    ],
+  ])(
+    "%s says which places a search couldn't read",
+    async (server, found, failed, key) => {
+      const { backend } = recording(ok(`${found}\u001c${failed}`));
+      const client = await connect(server, backend);
+      const result = await client.callTool({
+        arguments: { query: "invoice" },
+        name: server === "apple-mail" ? "search_messages" : "search_notes",
+      });
+      const structured = result.structuredContent as Record<
+        string,
+        { id: string }[] | string[]
+      >;
+      expect(structured.unsearched).toEqual([failed]);
+      expect(structured[key]).toHaveLength(1);
+      expect(JSON.stringify(result.content)).toContain(
+        "may be missing results",
+      );
+    },
+  );
+
+  it("keeps an attachment name that has a comma whole", async () => {
+    const { backend } = recording(
+      ok(
+        [
+          "7",
+          "iCloud",
+          "INBOX",
+          "2026-10-01T09:00:00",
+          "sam@example.com",
+          "Files",
+          "true",
+          "false",
+          "",
+          "me@example.com",
+          "",
+          "Smith, Jane.pdf\u001dnotes.txt",
+          "See attached.",
+        ].join(US),
+      ),
+    );
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { id: "7" },
+      name: "read_message",
+    });
+    const { message } = result.structuredContent as {
+      message: { attachments: string[]; text: string };
+    };
+    expect(message.attachments).toEqual(["Smith, Jane.pdf", "notes.txt"]);
+    expect(message.text).toBe("See attached.");
   });
 
   it("escapes a note's text and keeps each line, a blank one as a gap", () => {

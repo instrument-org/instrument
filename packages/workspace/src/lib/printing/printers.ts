@@ -36,8 +36,20 @@ const onWindows = () => process.platform === "win32";
 
 const TIMEOUT_MS = 15_000;
 
+/**
+ * Has CUPS's commands answer in English, which `cups.ts` reads, whatever
+ * language the computer is in. On macOS they take their language from the
+ * person's settings and read `LANG` only where `SOFTWARE` is set, to anything.
+ */
+const IN_ENGLISH = {
+  LANG: "en_US.UTF-8",
+  LC_ALL: "en_US.UTF-8",
+  SOFTWARE: "CUPS",
+};
+
 async function run(file: string, args: string[]): Promise<string> {
   const result = await execa(file, args, {
+    env: IN_ENGLISH,
     reject: false,
     stdin: "ignore",
     timeout: TIMEOUT_MS,

@@ -13,8 +13,8 @@ import {
   ffmpegTreeSha256,
 } from "./ffmpeg-release";
 
-// A Linux or Windows build keeps FFmpeg's libraries beside the programs, so
-// the programs themselves are small.
+// FFmpeg's libraries are files of their own, which the programs share, so the
+// programs themselves are small.
 const MIN_BINARY_BYTES = 100_000;
 
 /**

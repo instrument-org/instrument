@@ -20,7 +20,7 @@ import { useContext, useEffect, useRef } from "react";
 import { groupOnScreenAtom, useTabsAtom } from "./window-tabs";
 
 import { WindowContext } from "./context";
-import { segmentsOf } from "./host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import {
   besideOf,
   chatOfTab,
@@ -28,7 +28,7 @@ import {
   draftUpIn,
   isNewChatTab,
   type WindowTabs,
-} from "./tab-model";
+} from "@/shared/window/tab-model";
 
 /** The composer a staged ask was moved into: a chat's, or a draft's. */
 export type AskDestination =

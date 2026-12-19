@@ -12,7 +12,7 @@ import { renderHook } from "@testing-library/react";
 import { type MouseEvent, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { fileAddressOf } from "./address";
+import { fileAddressOf } from "@/shared/bookmark-address";
 import {
   bookmarksToOpen,
   openAddressBy,

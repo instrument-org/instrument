@@ -300,6 +300,143 @@ describe("recorded Claude Code steps", () => {
     expect(unbalancedBlocks(parts)).toEqual([]);
   });
 
+  it("shows a search Claude Code runs as running from its start", async () => {
+    const [step] = fixture("native-web-search");
+    if (!step) {
+      throw new Error("The fixture has no step.");
+    }
+    const { parts } = await replayStep(step);
+    const kinds = parts.flatMap((part) =>
+      part.type === "tool-input-start" ||
+      part.type === "tool-call" ||
+      part.type === "tool-result" ||
+      part.type === "reasoning-start"
+        ? [part.type]
+        : [],
+    );
+    expect(kinds).toEqual([
+      "tool-input-start",
+      "tool-call",
+      "tool-result",
+      "reasoning-start",
+    ]);
+    const ids = new Set(
+      parts.flatMap((part) =>
+        part.type === "tool-input-start"
+          ? [part.id]
+          : part.type === "tool-call" || part.type === "tool-result"
+            ? [part.toolCallId]
+            : [],
+      ),
+    );
+    expect(ids.size).toBe(1);
+  });
+
+  describe("a search alongside one of our calls", () => {
+    const searchId = "toolu_search";
+    const ourId = "toolu_ours";
+    const stream = (event: object) => ({
+      event,
+      parent_tool_use_id: null,
+      type: "stream_event",
+    });
+    const call = (index: number, id: string, name: string, input: object) => [
+      stream({
+        content_block: { id, input: {}, name, type: "tool_use" },
+        index,
+        type: "content_block_start",
+      }),
+      stream({
+        delta: {
+          partial_json: JSON.stringify(input),
+          type: "input_json_delta",
+        },
+        index,
+        type: "content_block_delta",
+      }),
+      stream({ index, type: "content_block_stop" }),
+    ];
+    const step = (calls: unknown[], answer: object): RecordedStep => ({
+      builtInTools: ["WebSearch"],
+      messages: [
+        stream({
+          message: { id: "msg_1", model: "claude-haiku-5-5", usage: {} },
+          type: "message_start",
+        }),
+        ...calls,
+        stream({
+          delta: { stop_reason: "tool_use" },
+          type: "message_delta",
+          usage: {},
+        }),
+        stream({ type: "message_stop" }),
+        answer,
+      ],
+      tools: ["add"],
+    });
+    const search = call(0, searchId, "WebSearch", { query: "tide tables" });
+    const ours = call(1, ourId, "mcp__instrument__add", { a: 1, b: 2 });
+    const found = {
+      message: { content: [{ tool_use_id: searchId, type: "tool_result" }] },
+      tool_use_result: {
+        query: "tide tables",
+        results: [{ content: [{ title: "Tides", url: "https://tides.test" }] }],
+      },
+      type: "user",
+    };
+
+    it("holds our calls until a search before them reports", async () => {
+      const { awaitingToolCallIds, parts } = await replayStep(
+        step([...search, ...ours], found),
+      );
+      expect(
+        parts.flatMap((part) =>
+          part.type === "tool-result" || part.type === "finish"
+            ? [part.type]
+            : [],
+        ),
+      ).toEqual(["tool-result", "finish"]);
+      expect(awaitingToolCallIds).toEqual([ourId]);
+      expect(unbalancedBlocks(parts)).toEqual([]);
+    });
+
+    it("shows a search after our calls only once it reports", async () => {
+      const after = [
+        ...call(0, ourId, "mcp__instrument__add", { a: 1, b: 2 }),
+        ...call(1, searchId, "WebSearch", { query: "tide tables" }),
+      ];
+      const { parts } = await replayStep(step(after, found));
+      expect(parts.map((part) => part.type)).not.toContain("tool-result");
+      expect(
+        parts.filter((part) => part.type === "tool-input-start"),
+      ).toHaveLength(1);
+    });
+
+    it("ends a search that failed as a failed call", async () => {
+      const failed = {
+        message: {
+          content: [
+            {
+              content: "Search is unavailable",
+              is_error: true,
+              tool_use_id: searchId,
+              type: "tool_result",
+            },
+          ],
+        },
+        type: "user",
+      };
+      const { parts } = await replayStep(step([...search, ...ours], failed));
+      const result = parts.find((part) => part.type === "tool-result");
+      expect(result).toMatchObject({
+        isError: true,
+        result: "Search is unavailable",
+        toolCallId: searchId,
+      });
+      expect(unbalancedBlocks(parts)).toEqual([]);
+    });
+  });
+
   it("reads the window Claude Code ran the step's model in", async () => {
     const [step] = fixture("text-and-thinking");
     if (!step) {

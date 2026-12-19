@@ -8,7 +8,9 @@ import { MID_TURN_NOTE } from "../chat/mid-turn";
 import { dataPartVisibility } from "../data-part-visibility";
 import { isModelSwitch } from "../model-change";
 import { isSummarizing } from "../summarizing";
+import { isUnmadeImage, type UnmadeImagePart } from "../unmade-image";
 import { type ErrorOutcome, errorOutcomeOf } from "./error-outcome";
+import { addImageModels } from "./image-models";
 import {
   isStepPart,
   type StepPart,
@@ -35,6 +37,8 @@ export interface ActivityRow {
   /** The turn ended in words straight after a blocked step: a dead end, which opens by itself. */
   endsBlocked?: true;
   id: StoreId.Part;
+  /** The images its calls made, by the model that made them. */
+  imageModels: SessionMessageDataPart.ImageModelCount[];
   kind: "activity";
   sites: string[];
   startedAt: Date;
@@ -171,6 +175,10 @@ export interface Turn {
   /** The folded row the Worked row draws at: where the work starts, under what was said before it. */
   foldLineAt?: string;
   id: StoreId.Message;
+  /** What came of the last image it asked for, for the session's card (`imageCardOf`). */
+  image?: "made" | UnmadeImagePart;
+  /** The images its work made, by the model that made them. */
+  imageModels: SessionMessageDataPart.ImageModelCount[];
   /** Taken over from the chat a task forked from, ahead of the task's own work. */
   inherited: boolean;
   live?: TurnLive;
@@ -195,6 +203,8 @@ export interface Turn {
   startedAt: Date;
   /** The line a side call wrote for the Worked row, once it has. */
   summary?: string;
+  /** Every call the Worked row stands for failed, so it wears the warning mark. */
+  workFailed?: true;
   /** How long its work took, up to the words it ended on; a turn of only words and thinking, up to its end. */
   workedMs: number;
 }
@@ -390,6 +400,39 @@ function replyEndOf(chain: Turn[]): ReplyEnd {
   };
   replyEndCache.set(last, { chain, end });
   return end;
+}
+
+/** The card a session shows for an image its agent could not make. */
+export interface ImageCard {
+  /** A later turn made an image, so nothing is left to offer. */
+  isMadeSince: boolean;
+  part: UnmadeImagePart;
+  /** The turn it is drawn under. */
+  turnId: StoreId.Message;
+}
+
+/**
+ * The session's one card for an image its agent could not make, under the
+ * newest turn that ended without one, so asking again moves the offer down
+ * rather than making a second. A plan's refusal that a later image got past
+ * has none; one that wanted an account keeps its card, which says who signed
+ * in above the image that came of it.
+ */
+export function imageCardOf(turns: readonly Turn[]): ImageCard | undefined {
+  let isMadeSince = false;
+  for (const turn of turns.toReversed()) {
+    if (turn.inherited) {
+      return undefined;
+    }
+    if (turn.image === "made") {
+      isMadeSince = true;
+    } else if (turn.image) {
+      return isMadeSince && turn.image.output.errorType === "refused"
+        ? undefined
+        : { isMadeSince, part: turn.image, turnId: turn.id };
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -619,6 +662,7 @@ function buildTurn(
   const ratingCard = body
     .flatMap((message) => message.parts)
     .find(isShownRatingCard);
+  const image = lastImageOf(body);
   const branchedFrom = body
     .flatMap((message) => message.parts)
     .find(
@@ -633,6 +677,11 @@ function buildTurn(
     foldedRowIds: folded.ids,
     ...(folded.lineAt !== undefined && { foldLineAt: folded.lineAt }),
     id: first.id,
+    ...(image && { image }),
+    imageModels: activities.reduce<SessionMessageDataPart.ImageModelCount[]>(
+      (counts, row) => addImageModels(counts, row.imageModels),
+      [],
+    ),
     inherited:
       sessionId !== undefined && first.metadata.sessionId !== sessionId,
     ...(live && { live }),
@@ -646,8 +695,42 @@ function buildTurn(
     sources,
     startedAt,
     ...(summary !== undefined && { summary }),
+    ...(isFailedWork(rows, folded.ids) && { workFailed: true as const }),
     workedMs: workedMs(rows, startedAt, endedAt),
   };
+}
+
+/** Whether the folded work made at least one call and every call failed. */
+function isFailedWork(
+  rows: readonly TurnRow[],
+  foldedIds: ReadonlySet<string>,
+): boolean {
+  const calls = rows
+    .filter(
+      (row): row is ActivityRow =>
+        row.kind === "activity" && foldedIds.has(row.id),
+    )
+    .flatMap((row) => row.steps)
+    .filter((step) => step.tool !== "reasoning");
+  return calls.length > 0 && calls.every((step) => step.status === "failed");
+}
+
+function lastImageOf(body: readonly TranscriptMessage[]): Turn["image"] {
+  for (const message of body.toReversed()) {
+    for (const part of message.parts.toReversed()) {
+      if (!isStepPart(part)) {
+        if (isUnmadeImage(part)) {
+          return part;
+        }
+      } else if (
+        part.shows?.kind === "generated" &&
+        part.shows.path !== undefined
+      ) {
+        return "made";
+      }
+    }
+  }
+  return undefined;
 }
 
 function openerOf(message: TranscriptMessage): TurnOpener {
@@ -977,6 +1060,7 @@ function newActivity(step: StepPart): ActivityRow {
     apps: [],
     counts: [],
     id: step.metadata.id,
+    imageModels: [],
     kind: "activity",
     said: [],
     sites: [],
@@ -999,8 +1083,14 @@ function addStep(
   if (step.sites) {
     row.sites = unique([...row.sites, ...step.sites]);
   }
+  if (step.imageModels) {
+    row.imageModels = addImageModels(row.imageModels, step.imageModels);
+  }
   if (!facts) {
     return;
+  }
+  if (facts.imageModels) {
+    row.imageModels = addImageModels(row.imageModels, facts.imageModels);
   }
   row.apps = unique([...row.apps, ...facts.apps.map((call) => call.app)]);
   row.sites = unique([...row.sites, ...facts.hosts]);

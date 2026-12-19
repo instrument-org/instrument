@@ -1,6 +1,6 @@
 import { useAppTabs } from "@/client/components/window/app-tabs";
 import { useGroupTab } from "@/client/components/window/group-tab";
-import { askedAddressOf } from "@/client/components/window/missing-page";
+import { askedAddressOf } from "@/shared/window/missing-page";
 import { useTabId } from "@/client/hooks/use-active-tab";
 import { useCanGoBack, useRouter } from "@tanstack/react-router";
 import { APP_NAME } from "@instrument-org/shared";

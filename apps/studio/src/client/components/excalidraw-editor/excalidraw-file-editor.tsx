@@ -134,6 +134,7 @@ function LiveCanvas({
   });
   // The session is the file's for the component's life; the caller keys the
   // component on the path.
+  // oxlint-disable-next-line react/set-state-in-effect -- starts the save session once Excalidraw hands over its API, and keeps it in state for the disk-change pull
   useEffect(() => startSession(), [api]);
 
   if (!scene) {

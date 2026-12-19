@@ -66,15 +66,13 @@ const KEEP_ANSWER = /^keep\.?$/i;
 
 /**
  * Whether `title` has a shape seen in remarks about the message: talk of
- * "the message", "the user" or the current title, a title called a chat, or
- * a quote opened and never closed, left by a sentence that quoted the title
- * it meant.
+ * "the message", "the user" or the current title, or a quote opened and
+ * never closed, left by a sentence that quoted the title it meant.
  */
 export function looksLikeCommentary(title: string): boolean {
   return (
-    /^(?:the message|the user|current title)\b|\bthe user's\b|\schat$/i.test(
-      title,
-    ) || (title.match(/"/g)?.length ?? 0) % 2 === 1
+    /^(?:the message|the user|current title)\b|\bthe user's\b/i.test(title) ||
+    (title.match(/"/g)?.length ?? 0) % 2 === 1
   );
 }
 

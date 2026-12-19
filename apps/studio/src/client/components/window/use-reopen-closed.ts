@@ -1,14 +1,18 @@
 import { type TabId } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
-import { reopeningOf } from "./closed-tabs";
+import { reopeningOf } from "@/shared/window/closed-tabs";
 import { useStore } from "jotai";
-import { appTabCommand } from "./app-tab-ops";
+import { appTabCommand } from "@/shared/window/app-tab-ops";
 import { appTabsAtom } from "./app-tabs";
-import { comesUpOverWorkedIn } from "./beside-chat";
-import { groupLayoutOf, isHomeTab, reopenedTab } from "./tab-model";
-import { closedTabsOf } from "./closed-entry";
+import { comesUpOverWorkedIn } from "@/shared/window/beside-chat";
+import {
+  groupLayoutOf,
+  isHomeTab,
+  reopenedTab,
+} from "@/shared/window/tab-model";
+import { closedTabsOf } from "@/shared/window/closed-entry";
 import { type useOpenGroups, type useTabGroupActions } from "./tab-groups";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import { type useWindowTabs, newScreenId, windowTabsAtom } from "./window-tabs";
 import { type useWindowCloses } from "./use-window-closes";
 

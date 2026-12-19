@@ -1,6 +1,10 @@
 import { chatsAskAtom } from "@/client/components/window/chats-ask";
 import { pageRequestAtom } from "@/client/atoms/page-requests";
-import { renderWithProviders } from "@/tests/render";
+import {
+  commandMenuOpenAtom,
+  openCommandMenuOverPage,
+} from "@/client/atoms/command-menu";
+import { renderWithDefaultStore, renderWithProviders } from "@/tests/render";
 import { getDefaultStore } from "jotai";
 import { installWindowStubs } from "@/tests/window-stubs";
 import { fireEvent, screen } from "@testing-library/react";
@@ -24,10 +28,16 @@ vi.mock("@/client/hooks/use-developer-mode", async (importOriginal) => ({
 
 // What a query answers, by its path; every other query stays pending.
 const answers = new Map<string, unknown>();
+// The plain calls made, by path, in order.
+const calls: { input: unknown; route: string }[] = [];
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
+      call: (route, input) => {
+        calls.push({ input, route });
+        return undefined;
+      },
       query: (route) => answers.get(route),
     },
   ),
@@ -114,6 +124,8 @@ const listed = () =>
 afterEach(() => {
   installWindowStubs();
   answers.clear();
+  calls.length = 0;
+  getDefaultStore().set(commandMenuOpenAtom, false);
 });
 
 // The tabs the menu finds are the ones the Settings sidebar lists, so none
@@ -253,7 +265,7 @@ describe("folders and bookmarks in the command menu", () => {
         [
           "Top result",
           "Weather Radar",
-          "Pages",
+          "Web",
           "Weather Today",
           "Search the web for “weather”",
         ]
@@ -331,5 +343,69 @@ describe("built-in pages in the command menu", () => {
     expect(getDefaultStore().get(pageRequestAtom)).toEqual({ href });
     expect(openScreen).not.toHaveBeenCalled();
     getDefaultStore().set(pageRequestAtom, null);
+  });
+});
+
+/** The menu's rows with nothing typed, each a button, the one Return runs marked. */
+function PickedRows() {
+  const { rows, selection } = useCommandMenuRows({
+    active: true,
+    closeGroups: () => undefined,
+    done: (run) => run,
+    openPage: () => undefined,
+    openScreen: () => undefined,
+    showTab: () => undefined,
+    words: "",
+  });
+  return (
+    <ul>
+      {rows.flatMap((row) =>
+        row.type === "item" ? (
+          <li key={row.id}>
+            <button
+              aria-current={row.id === selection.id}
+              onClick={() => {
+                row.run();
+              }}
+              type="button"
+            >
+              {row.label}
+            </button>
+          </li>
+        ) : (
+          []
+        ),
+      )}
+    </ul>
+  );
+}
+
+describe("the command menu called up over a page", () => {
+  it("leads with the page's own shortcut, which Return passes over and a click hands to the page", async () => {
+    openCommandMenuOverPage({ host: "notion.so", pageId: 7 });
+    renderWithDefaultStore(<PickedRows />);
+
+    const buttons = screen.getAllByRole("button");
+    expect(buttons[0]?.textContent).toBe("Use notion.so’s Shortcut");
+    expect(buttons[0]?.getAttribute("aria-current")).toBe("false");
+    expect(screen.getByRole("button", { current: true })).not.toBe(buttons[0]);
+
+    fireEvent.click(screen.getByText("Use notion.so’s Shortcut"));
+    await vi.waitFor(() => {
+      expect(
+        calls.filter(
+          ({ route }) => route === "browser.page.passCommandMenuChord",
+        ),
+      ).toEqual([
+        { input: { pageId: 7 }, route: "browser.page.passCommandMenuChord" },
+      ]);
+    });
+  });
+
+  it("has no such row when called up in the window", () => {
+    getDefaultStore().set(commandMenuOpenAtom, true);
+    renderWithDefaultStore(<PickedRows />);
+
+    expect(screen.queryByText(/Shortcut$/)).toBeNull();
   });
 });

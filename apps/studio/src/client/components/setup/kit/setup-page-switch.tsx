@@ -121,32 +121,32 @@ export function SetupPageSwitch({
     page,
   });
   const heroes = useRef<HTMLElement | null>(null);
-  if (shown.page !== page) {
-    setShown({
-      ...shown,
-      depth,
-      direction: depth < shown.depth ? "back" : "forward",
-      moved: true,
-      morph:
-        (sharedHero?.includes(shown.page) ?? false) &&
-        (sharedHero?.includes(page) ?? false) &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      page,
-    });
-  }
   // The page mounted, and when the page before it began to leave. A page
   // arriving with the picture before mounts at once: its picture flies from
   // where the picture before is drawn.
   const [mounted, setMounted] = useState<{ leftAt?: number; page: string }>({
     page,
   });
+  if (shown.page !== page) {
+    const morph =
+      (sharedHero?.includes(shown.page) ?? false) &&
+      (sharedHero?.includes(page) ?? false) &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setShown({
+      ...shown,
+      depth,
+      direction: depth < shown.depth ? "back" : "forward",
+      moved: true,
+      morph,
+      page,
+    });
+    if (morph) {
+      setMounted({ page });
+    }
+  }
   const isMounted = mounted.page === page || shown.morph;
   useLayoutEffect(() => {
-    if (mounted.page === page) {
-      return;
-    }
-    if (shown.morph) {
-      setMounted({ page });
+    if (mounted.page === page || shown.morph) {
       return;
     }
     const leftAt = performance.now();

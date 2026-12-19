@@ -1,4 +1,4 @@
-import { visitIdOf } from "@/client/components/window/tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { noteAppWindowClosed } from "@/electron-main/windows/tab-groups-file";
 import { forgetCommandsAnswered } from "@/electron-main/menus/surface-answers";
 import {
@@ -45,7 +45,7 @@ import {
   tellWindowKeptState,
   windowKeptKeys,
 } from "@/electron-main/stores/workspace/kept-state";
-import { tabGroupListCommand } from "@/client/components/window/tab-group-list-ops";
+import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
 import {
   APP_TABS_KEY,
   isHostedPageKey,
@@ -53,7 +53,7 @@ import {
   TAB_GROUPS_KEY,
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
-import { closedTabsOf } from "@/client/components/window/closed-entry";
+import { closedTabsOf } from "@/shared/window/closed-entry";
 import { chatOfAddress, tabGroupOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
 import {
@@ -899,9 +899,13 @@ export function restoreAppWindows({
     window.once("ready-to-show", () => {
       logBootMark(`window ${id} ready-to-show`);
     });
-    // Then the page's own: its first render, and the chat list read.
+    // Then the page's own: its first render, and the chat list read. Once
+    // each, since a page loaded again sends them again, and its time since
+    // the process started is not a launch's.
+    const marked = new Set<unknown>();
     window.webContents.ipc.on(BOOT_MARK_CHANNEL, (_event, mark: unknown) => {
-      if (BOOT_MARKS.some((known) => known === mark)) {
+      if (BOOT_MARKS.some((known) => known === mark) && !marked.has(mark)) {
+        marked.add(mark);
         logBootMark(`window ${id} ${String(mark)}`);
       }
     });

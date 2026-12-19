@@ -9,7 +9,9 @@ import { MarkdownChatContext } from "./markdown-chat-context";
 
 // The grid is a router-bound tree of preview cards; what this component decides
 // is which files reach it and in what order, so it stands in for the real one.
-vi.mock("./files-grid", () => ({
+vi.mock("./files-grid", async (importOriginal) => ({
+  reservesRoom: (await importOriginal<typeof import("./files-grid")>())
+    .reservesRoom,
   FilesGrid: ({
     files,
     pendingFilePath,
@@ -80,11 +82,11 @@ function renderBlock(
   {
     assetVersion,
     inTask = true,
-    isStreaming = false,
+    isArriving = false,
   }: {
     assetVersion?: string;
     inTask?: boolean;
-    isStreaming?: boolean;
+    isArriving?: boolean;
   } = {},
 ) {
   return renderWithProviders(
@@ -93,13 +95,12 @@ function renderBlock(
         inTask
           ? {
               assetVersion,
-              isStreaming,
               chatId: TASK_ID,
             }
-          : { isStreaming }
+          : {}
       }
     >
-      <AgentFilesBlock content={content} />
+      <AgentFilesBlock content={content} isArriving={isArriving} />
     </MarkdownChatContext>,
   );
 }
@@ -212,7 +213,7 @@ describe("AgentFilesBlock", () => {
   // Mid-stream the last line is a path the model is still typing, and drawing
   // it would put up a card for `output/ch` and replace it on every keystroke.
   it("draws only the lines a streaming fence has finished", () => {
-    renderBlock("output/chart.png\noutput/gon", { isStreaming: true });
+    renderBlock("output/chart.png\noutput/gon", { isArriving: true });
 
     expect(shownFiles()).toMatchInlineSnapshot(`
       [
@@ -224,25 +225,29 @@ describe("AgentFilesBlock", () => {
   // Not drawn, but not ignored either: the grid holds the room the card will
   // need, so the finished line lands into space that is already there rather
   // than pushing the reply down as the turn ends.
-  it("hands over the line being typed once it names something to reserve", () => {
-    renderBlock("output/chart.png\noutput/second.png", { isStreaming: true });
-
-    expect(screen.getByRole("list").dataset.pending).toBe("output/second.png");
-  });
-
-  // A tile is reserved by its shape, and until an extension arrives there is no
-  // shape to reserve -- nor any way to tell a path from a sentence.
-  it.each(["output/ch", "output/notes.md"])(
-    "reserves nothing for %s, which names no tile",
+  it.each(["output/second.png", "output/notes.md"])(
+    "hands over the line being typed once it names something to reserve: %s",
     (line) => {
-      renderBlock(`output/chart.png\n${line}`, { isStreaming: true });
+      renderBlock(`output/chart.png\n${line}`, { isArriving: true });
+
+      expect(screen.getByRole("list").dataset.pending).toBe(line);
+    },
+  );
+
+  // A card is reserved by its kind, and until an extension arrives there is no
+  // kind to reserve -- nor any way to tell a path from a sentence. A folder
+  // takes a grid of its own, which holds no room.
+  it.each(["output/ch", "output/drafts/"])(
+    "reserves nothing for %s, which names no card",
+    (line) => {
+      renderBlock(`output/chart.png\n${line}`, { isArriving: true });
 
       expect(screen.getByRole("list").dataset.pending).toBe("");
     },
   );
 
   it("renders nothing while a fence with no finished line streams in", () => {
-    const { container } = renderBlock("output/ch", { isStreaming: true });
+    const { container } = renderBlock("output/ch", { isArriving: true });
 
     expect(container.innerHTML).toBe("");
   });
@@ -250,7 +255,7 @@ describe("AgentFilesBlock", () => {
   // The first line of a fence is the whole of it for a moment, and a fence
   // that opens with an image should hold its room from that moment.
   it("reserves for the first line of a fence that has finished none", () => {
-    renderBlock("output/chart.png", { isStreaming: true });
+    renderBlock("output/chart.png", { isArriving: true });
 
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(screen.getByRole("list").dataset.pending).toBe("output/chart.png");

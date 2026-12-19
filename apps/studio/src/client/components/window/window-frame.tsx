@@ -3,12 +3,14 @@ import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { StudioModals } from "@/client/components/studio-modals/studio-modals";
 import { TOAST_WIDTH, Toaster } from "@/client/components/ui/toaster";
 import { PageOpenContext } from "@/client/components/page-open-context";
+import { useBillingStatusUpdates } from "@/client/hooks/use-billing-status";
 import { ChromeInsetProvider } from "@/client/hooks/use-chrome-inset";
 import { TOOLBAR_HEIGHT, windowCardTop } from "@/shared/constants";
 import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
 
 import { cn, isMacOS } from "@/client/lib/utils";
 import { ChatsDownloadingToast } from "./chats-downloading-toast";
+import { ImageModelResetToast } from "./image-model-reset-toast";
 import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
 import { RightClickMenu } from "./right-click-menu";
@@ -55,6 +57,7 @@ export function WindowFrame({
   // the app would put up over itself (a dialog, a toast)
   // waits rather than landing over setup.
   const isSetupUp = useIsSetupUp();
+  useBillingStatusUpdates();
   const cardTop = windowCardTop(isMacOS());
   const [windowWidth, setWindowWidth] = useState(0);
   // Toasts stand at the window's top right, just under the tab row at the
@@ -73,6 +76,18 @@ export function WindowFrame({
   // React's style type has no custom properties; the toaster sizes every
   // toast from this one.
   const toastStyle = { "--width": `${toastWidth}px` } as CSSProperties;
+  const frameRef = (frame: HTMLDivElement | null) => {
+    if (!frame) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      setWindowWidth(frame.offsetWidth);
+    });
+    observer.observe(frame);
+    return () => {
+      observer.disconnect();
+    };
+  };
   return (
     // The band across the top is the window's, so every menu, popover and
     // tooltip is held below it: on macOS the traffic lights are drawn over that
@@ -87,18 +102,7 @@ export function WindowFrame({
         className="relative flex h-full flex-col bg-ground"
         data-testid={bar || !hasBar ? "app-page" : undefined}
         inert={isSetupUp}
-        ref={(frame) => {
-          if (!frame) {
-            return;
-          }
-          const observer = new ResizeObserver(() => {
-            setWindowWidth(frame.offsetWidth);
-          });
-          observer.observe(frame);
-          return () => {
-            observer.disconnect();
-          };
-        }}
+        ref={frameRef}
       >
         {/* The bar is the window's own row and reserves the band the traffic
           lights are drawn in, so no column below has to leave a gap for them. */}
@@ -153,6 +157,8 @@ export function WindowFrame({
             <FeedbackBar />
             {/* Chats on their way to this computer, said in the corner. */}
             <ChatsDownloadingToast />
+            {/* A removed connection took the image model with it. */}
+            <ImageModelResetToast />
             {/* Settings, the report and the other dialogs belong to no
               chat, so a page they link to opens in the default browser
               rather than beside whatever chat is on screen behind them. */}

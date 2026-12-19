@@ -1,5 +1,6 @@
+import { replyBlockSettingKeys } from "@instrument-org/workspace/client";
+
 import {
-  HEADER_KEYS,
   REPLY_BLOCK_WORDS,
   replyBlockNameOf,
   type ReplyBlockName,
@@ -332,7 +333,7 @@ const headerLinesOf = (
   attributes: Attribute[],
   body: string[],
 ) => {
-  const keys = HEADER_KEYS[name];
+  const keys = replyBlockSettingKeys(name);
   // A key the body already sets is the body's to say.
   const written = new Set(
     body

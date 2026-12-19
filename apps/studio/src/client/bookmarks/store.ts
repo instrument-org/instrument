@@ -12,9 +12,9 @@ import {
 import { instrumentLinkOf } from "@instrument-org/shared";
 import { atom } from "jotai";
 
-import { keptPaths } from "./address";
+import { keptPaths } from "@/shared/bookmark-address";
 import { loggedBookmarkChanges } from "./logged-changes";
-import { windowApi } from "@/client/lib/window-api";
+import { windowApi } from "@/shared/window-api";
 
 /**
  * The bookmarks as this window shows them: main's (`shared/bookmarks.ts`),

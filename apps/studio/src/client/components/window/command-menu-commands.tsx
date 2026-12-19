@@ -1,8 +1,8 @@
-import { visitIdOf } from "./tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { DuplicateIcon } from "@/client/components/icons/duplicate-icon";
 import { JoinSidesIcon } from "@/client/components/icons/join-sides-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { commandMenuMovingTabAtom } from "@/client/atoms/command-menu";
 import { getGuest } from "@/client/lib/browser-pool";
@@ -55,7 +55,11 @@ import {
   unpinnedWellsAtom,
 } from "./project-wells";
 import { useOpenGroups, useTabGroupActions } from "./tab-groups";
-import { chatOfTab, projectsGroupIn, sideIndexOf } from "./tab-model";
+import {
+  chatOfTab,
+  projectsGroupIn,
+  sideIndexOf,
+} from "@/shared/window/tab-model";
 import { runWindowCommand } from "./use-window-commands";
 import { useWindowTabs } from "./window-tabs";
 

@@ -5,7 +5,6 @@ import {
   indexedDbOrigin,
   keepsAnythingFor,
   localStorageOrigin,
-  usedByUser,
 } from "./group-sites";
 
 const at = (hour: number) => Date.UTC(2026, 10, 27, hour);
@@ -35,35 +34,30 @@ describe("groupSites", () => {
         visits: [
           {
             actor: "user",
-            appHomeOnly: false,
             at: at(10),
             count: 10,
             url: "https://app.tasky.example/today",
           },
           {
             actor: "agent",
-            appHomeOnly: false,
             at: at(14),
             count: 2,
             url: "https://tasky.example/",
           },
           {
             actor: "agent",
-            appHomeOnly: false,
             at: at(15),
             count: 1,
             url: "https://research.example/paper",
           },
           {
             actor: "user",
-            appHomeOnly: false,
             at: at(7),
             count: 1,
             url: "https://news.shop.co.uk/a",
           },
           {
             actor: "user",
-            appHomeOnly: false,
             at: at(13),
             count: 1,
             url: "file:///Users/me/a.html",
@@ -162,38 +156,6 @@ describe("groupSites", () => {
   });
 });
 
-describe("usedByUser", () => {
-  it("takes the user's pages, leaving out agents' and ones opened only from their app", () => {
-    expect(
-      usedByUser({
-        visits: [
-          {
-            actor: "user",
-            appHomeOnly: false,
-            at: at(10),
-            count: 1,
-            url: "https://app.tasky.example/today",
-          },
-          {
-            actor: "agent",
-            appHomeOnly: false,
-            at: at(11),
-            count: 3,
-            url: "https://research.example/paper",
-          },
-          {
-            actor: "user",
-            appHomeOnly: true,
-            at: at(12),
-            count: 1,
-            url: "https://video.example/app/",
-          },
-        ],
-      }),
-    ).toEqual([{ address: "https://app.tasky.example/today", at: at(10) }]);
-  });
-});
-
 describe("indexedDbOrigin", () => {
   it.each([
     ["https_www.example.com_0.indexeddb.leveldb", "https://www.example.com"],
@@ -246,7 +208,6 @@ describe("keepsAnythingFor", () => {
         visits: [
           {
             actor: "agent" as const,
-            appHomeOnly: false,
             at: at(9),
             count: 1,
             url: "https://www.google.com/",

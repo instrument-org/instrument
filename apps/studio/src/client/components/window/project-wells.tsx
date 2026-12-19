@@ -17,7 +17,7 @@ import { useEffect, useRef } from "react";
 import { chatListOptions } from "./chat-list-query";
 import { byNewestChat, type Project } from "./chats";
 import { windowTabGroupsAtom } from "./open-groups";
-import { tabGroupListCommand } from "./tab-group-list-ops";
+import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
 import { isPinnedGroup, type TabGroup } from "./tab-groups";
 
 const projectWells = mainKeptAtom<

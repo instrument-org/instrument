@@ -606,6 +606,41 @@ describe("layout marks", () => {
   });
 });
 
+// A folder's mode keeps nothing from root, and means nothing on Windows.
+describe.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "the registry lock",
+  () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      fs.chmodSync(userDataDir, 0o755);
+    });
+
+    it("stops trying for a lock it can't make once the wait is over", () => {
+      fs.chmodSync(userDataDir, 0o555);
+      let clock = Date.now();
+      vi.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
+      const write = fs.writeFileSync.bind(fs);
+      let tries = 0;
+      vi.spyOn(fs, "writeFileSync").mockImplementation((file, ...rest) => {
+        // Lets a loop that never stops out, so it fails here and not by
+        // holding the run.
+        if (String(file).endsWith(".lock") && ++tries === 5000) {
+          fs.chmodSync(userDataDir, 0o755);
+        }
+        write(file, ...rest);
+      });
+
+      try {
+        updateRegistry(userDataDir, (registry) => registry);
+      } catch {
+        // The registry can't be written there either.
+      }
+
+      expect(tries).toBeLessThan(10);
+    });
+  },
+);
+
 describe("open marks", () => {
   // The machine folder a workspace is marked open in.
   const markDir = () => workspaceMachineDirOf(userDataDir, "default");

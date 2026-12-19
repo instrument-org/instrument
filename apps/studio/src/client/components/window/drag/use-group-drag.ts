@@ -1,9 +1,13 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { useAtomValue } from "jotai";
 import { clamp } from "radashi";
 
 import { stripIndexAt } from "../tab-carry-view";
-import { type GroupLayout, isHomeTab, sideIndexOf } from "../tab-model";
+import {
+  type GroupLayout,
+  isHomeTab,
+  sideIndexOf,
+} from "@/shared/window/tab-model";
 import { useWindowTabs } from "../window-tabs";
 import { pageLandingOf, type SideShows, type UnderPoint } from "./accepts";
 import { heldKeysOf, heldTabsOf } from "./held-tabs";

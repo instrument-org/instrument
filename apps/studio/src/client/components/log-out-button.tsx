@@ -15,7 +15,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import { type ComponentProps } from "react";
 
 /**
- * Log out of the Instrument account, asking first: it ends the plan's models
+ * Sign out of the Instrument account, asking first: it ends the plan's models
  * for every chat on them, and the button sits where a pass through Settings
  * can catch it.
  */
@@ -25,14 +25,14 @@ export function LogOutButton(
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button {...props}>Log out</Button>
+        <Button {...props}>Sign out</Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Log out of {APP_NAME}?</AlertDialogTitle>
+          <AlertDialogTitle>Sign out of {APP_NAME}?</AlertDialogTitle>
           <AlertDialogDescription>
             Chats on {APP_NAME}&apos;s models will need another model until you
-            log in again.
+            sign in again.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -42,7 +42,7 @@ export function LogOutButton(
               void logOut();
             }}
           >
-            Log out
+            Sign out
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

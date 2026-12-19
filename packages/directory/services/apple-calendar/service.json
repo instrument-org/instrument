@@ -16,7 +16,7 @@
       "format": "mac-app",
       "name": "Calendar",
       "bundleId": "com.apple.iCal",
-      "limits": "It lists calendars and events and adds events; it can't change or delete an event."
+      "limits": "It lists calendars and events, and adds, changes and deletes events. It can't invite people."
     }
   ],
   "macBundleIds": ["com.apple.iCal"],

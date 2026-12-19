@@ -1,5 +1,5 @@
-import { type WindowTabs } from "@/client/components/window/tab-model";
-import { groupHref } from "@/client/components/window/window-href";
+import { type WindowTabs } from "@/shared/window/tab-model";
+import { groupHref } from "@/shared/window/window-href";
 import { type TabId } from "@/shared/tabs";
 import {
   type ChatId,

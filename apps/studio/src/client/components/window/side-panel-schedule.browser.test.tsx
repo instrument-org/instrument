@@ -10,17 +10,13 @@ import { page } from "vitest/browser";
 import { chatListOptions } from "./chat-list-query";
 import { runWindowCommand } from "./use-window-commands";
 
-const FEATURES = {
-  context_ring: false,
-  guides: false,
-  other_computers: false,
-  workspace_process: false,
-};
-
 /** The side panel with no chat scheduled, scheduled chats on or off. */
 async function panelWithNothingScheduled(isOn: boolean) {
   await renderAppWindow();
-  getDefaultStore().set(featuresAtom, { ...FEATURES, scheduled_chats: isOn });
+  getDefaultStore().set(featuresAtom, (features) => ({
+    ...features,
+    scheduled_chats: isOn,
+  }));
   sharedQueryClient.setQueryData(chatListOptions().queryKey, []);
   // Two sides leave no room beside them, so the panel floats over them.
   runWindowCommand("newTabInSplit");

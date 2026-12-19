@@ -1,6 +1,6 @@
 # Whether page links without a link token can stop opening
 
-**Status:** open · **Check after:** 2026-12-13, 30 days after the pages worker began giving every new page a link token, plus a day for its bucket's lifecycle rule · **Last checked:** never
+**Status:** closed 2026-12-17: no page without a link token is left, and the app opens only links that carry one · **Last checked:** 2026-12-17
 
 ## What we're waiting to learn
 
@@ -24,4 +24,4 @@ The main-process logs of beta machines that opened pages from links. The pages w
 
 ## Result
 
-Not yet checked.
+On 2026-12-17 the pages worker's bucket had 288 pages, every one with a link token, the oldest published on 2026-11-17. The app's reading of a link without one went in the change that closed this. Such a link names an expired page, and the app says it can't open it.

@@ -61,9 +61,11 @@ export function StarterNoteCard({
             <XIcon className="size-3" />
           </button>
           <p className="pr-5 text-[13px]/[18px] font-semibold text-pretty">
+            {/* copy: neil */}
             This is a starter project to teach you how Instrument works.
           </p>
           <p className="mt-1 text-xs/[17px] text-pretty text-foreground/70">
+            {/* copy: neil */}
             Submit any of these chats to begin. You can{" "}
             <button
               className="underline decoration-foreground/30 underline-offset-2 hover:text-foreground hover:decoration-foreground/60"

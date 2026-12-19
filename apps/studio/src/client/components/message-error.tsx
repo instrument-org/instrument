@@ -1,6 +1,7 @@
 import {
   type AIGatewayModel,
   type AIGatewayModelURI,
+  isLocalConnection,
 } from "@instrument-org/ai-gateway/client";
 import {
   APP_NAME,
@@ -141,6 +142,13 @@ export function MessageError({
     ...chatListOptions(),
     select: (chats) => chats.find((chat) => chat.id === chatId)?.status,
   });
+  const failedConnectionId =
+    message.metadata.aiGatewayModel?.params.providerConfigId;
+  const { data: failedConnection } = useQuery({
+    ...rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    select: (configs) =>
+      configs.find((config) => config.id === failedConnectionId),
+  });
   const onlineRetry = useRetryWhenOnline({
     failedAt: message.metadata.createdAt,
     isConnectionFailure:
@@ -154,6 +162,8 @@ export function MessageError({
       "classification" in error &&
       error.classification === "transient",
     isRunning: isAgentRunning,
+    needsInternet:
+      failedConnection === undefined || !isLocalConnection(failedConnection),
     // Every view of this chat hears the computer come back at once.
     run:
       onRunAgain &&
@@ -732,7 +742,7 @@ function errorActions({
   chooseModel: (() => void) | undefined;
   /** Whether the account's own sign-in can be started again. */
   canSignIn: boolean;
-  /** Logs in to Instrument, when its model was refused for being logged out. */
+  /** Signs in to Instrument, when its model was refused for being signed out. */
   logIn: (() => void) | undefined;
   switchTo: AIGatewayModel.Type | undefined;
   classification: string | undefined;
@@ -783,7 +793,7 @@ function errorActions({
   if (classification === "auth" || kind === "api-key") {
     if (provider === OUR_MODELS.providerType) {
       return [
-        ...(logIn ? [{ label: "Log in", onClick: logIn }] : []),
+        ...(logIn ? [{ label: "Sign in", onClick: logIn }] : []),
         ...tryAgain,
         ...changeModel,
       ];

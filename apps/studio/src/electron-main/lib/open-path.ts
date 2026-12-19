@@ -4,6 +4,7 @@ import os from "node:os";
 import { promisify } from "node:util";
 
 import { opensHeld } from "./held-opens";
+import { openedAppEnv } from "./opened-app-env";
 
 const execFileAsync = promisify(execFile);
 
@@ -30,7 +31,9 @@ export async function openPathOnComputer(
     return shell.openPath(target);
   }
   try {
-    await execFileAsync("open", appPath ? ["-a", appPath, target] : [target]);
+    await execFileAsync("open", appPath ? ["-a", appPath, target] : [target], {
+      env: openedAppEnv(),
+    });
     return "";
   } catch (error) {
     return error instanceof Error ? error.message : "Couldn't open the path";

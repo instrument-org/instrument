@@ -1,9 +1,10 @@
+import { continueAfterWebsite } from "@/client/lib/billing-website";
 import { type RPCInput, type RPCOutput } from "@/client/rpc/client";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { renderWithProviders } from "@/tests/render";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { type SessionMessage } from "@instrument-org/workspace/client";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountSection } from "../settings/account-section";
@@ -90,8 +91,10 @@ const {
         ...options,
       }),
     openLink: vi.fn((_input: { url: string }) => Promise.resolve()),
-    openWebsite: vi.fn((_input: RPCInput["billing"]["openWebsite"]) =>
-      Promise.resolve(),
+    openWebsite: vi.fn(
+      (
+        _input: RPCInput["billing"]["openWebsite"],
+      ): Promise<RPCOutput["billing"]["openWebsite"]> => Promise.resolve(null),
     ),
     platform: answers,
     query: (key: string, read: () => unknown) => (options?: object) => ({
@@ -444,7 +447,7 @@ beforeEach(() => {
 describe("Settings > Account", () => {
   it.each([
     {
-      expected: ["Dana Ortiz", "Log out", "Basic", "Manage plan", "30%"],
+      expected: ["Dana Ortiz", "Sign out", "Basic", "Manage plan", "30%"],
       name: "on a plan",
       status: onBasic(),
     },
@@ -459,8 +462,12 @@ describe("Settings > Account", () => {
       status: paymentFailed(),
     },
     {
-      expected: ["No plan", "Choose a plan"],
-      name: "no plan",
+      expected: [
+        "Free account",
+        "^Includes web search, dictation and images. A plan adds Instrument’s AI models.$",
+        "Choose a plan",
+      ],
+      name: "the free account once the trial is used up",
       status: onFree(undefined, { next: CHOOSE_PLAN, outcome: "trial-ended" }),
     },
     {
@@ -478,11 +485,7 @@ describe("Settings > Account", () => {
     renderWithProviders(<AccountSection />);
 
     for (const text of expected) {
-      expect(
-        await screen.findAllByText(
-          new RegExp(text.replace("$", String.raw`\$`)),
-        ),
-      ).not.toHaveLength(0);
+      expect(await screen.findAllByText(new RegExp(text))).not.toHaveLength(0);
     }
   });
 
@@ -523,8 +526,8 @@ describe("Settings > Account", () => {
     });
     renderWithProviders(<AccountSection />);
 
-    expect(await screen.findByText("No plan")).toBeDefined();
-    expect(screen.queryByText(/Free trials/)).toBeNull();
+    expect(await screen.findByText("Free account")).toBeDefined();
+    expect(screen.queryByText(/free trial/i)).toBeNull();
     expect(screen.getByRole("button", { name: "Choose a plan" })).toBeDefined();
   });
 
@@ -534,13 +537,18 @@ describe("Settings > Account", () => {
     renderWithProviders(<AccountSection />);
 
     expect(
-      await screen.findByText(/Your free trial gives you 7 days/),
+      await screen.findByText("Start a free trial of Instrument AI"),
+    ).toBeDefined();
+    expect(
+      await screen.findByText(
+        "Get access to Instrument’s AI models with a 7-day free trial, no card required.",
+      ),
     ).toBeDefined();
     expect(screen.queryByText(/free web search/)).toBeNull();
     // The free window is not a plan's limit, so it gets no meter.
     expect(screen.queryByRole("meter")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
-    expect(openWebsite).toHaveBeenCalledWith({ page: "plans" });
+    expect(openWebsite).toHaveBeenCalledWith({ page: "plans", trial: true });
   });
 
   it("says when free search and suggestions come back once the allowance is spent", async () => {
@@ -558,11 +566,48 @@ describe("Settings > Account", () => {
     ).toBeDefined();
   });
 
-  it("offers only a way to log in while logged out", async () => {
+  it("names only what the platform gives the free account", async () => {
+    const used = onFree(
+      { resetsAt: NEXT_MONTH },
+      { next: CHOOSE_PLAN, outcome: "trial-ended" },
+    );
+    platform.status = {
+      ...used,
+      features: {
+        ...used.features,
+        dictation: {
+          available: false,
+          code: "subscription-required",
+          next: START_TRIAL,
+          outcome: "plan-required",
+        },
+      },
+    };
+    renderWithProviders(<AccountSection />);
+
+    // Search and images are only paused, and dictation is kept for a plan.
+    expect(
+      await screen.findByText(/^Includes web search and images\./),
+    ).toBeDefined();
+  });
+
+  it("calls an account with no access at all no plan", async () => {
+    platform.status = {
+      ...onFree(),
+      account: { next: CHOOSE_PLAN, state: "trial-ended", tier: "none" },
+      features: everyFeatureRefused("trial-ended", CHOOSE_PLAN),
+    };
+    renderWithProviders(<AccountSection />);
+
+    expect(await screen.findByText("No plan")).toBeDefined();
+    expect(screen.queryByText(/Includes/)).toBeNull();
+  });
+
+  it("offers only a way to sign in while signed out", async () => {
     platform.signedIn = false;
     renderWithProviders(<AccountSection />);
 
-    expect(await screen.findByText("Log in to Instrument")).toBeDefined();
+    expect(await screen.findByText("Sign in to Instrument")).toBeDefined();
     expect(
       screen.getByRole("button", { name: "Continue with Google" }),
     ).toBeDefined();
@@ -644,9 +689,9 @@ describe("Settings > Account", () => {
     renderWithProviders(<AccountSection />);
 
     expect(
-      await screen.findByText(/Your free trial gives you 14 days/),
+      await screen.findByText(/with a 14-day free trial\.$/),
     ).toBeDefined();
-    expect(screen.queryByText(/no card needed/)).toBeNull();
+    expect(screen.queryByText(/no card required/)).toBeNull();
   });
 });
 
@@ -747,6 +792,75 @@ describe("the chat's billing notice", () => {
     ).toBeDefined();
   });
 
+  /** The trial with a moment of it left, which is today wherever the test runs. */
+  const onTrialsLastDay = (percentUsed = 0): Status => ({
+    ...onTrial(percentUsed),
+    trial: {
+      endsAt: new Date(Date.now() + 60_000).toISOString(),
+      percentUsed,
+      state: "active",
+    },
+  });
+  const trialEndingNote = () =>
+    document.querySelector('[data-billing-notice="trial-ending"]');
+
+  it("says the trial is ending ahead of its usage, until it is dismissed for that trial", async () => {
+    platform.status = onTrialsLastDay(86);
+    const { unmount } = renderWithProviders(
+      <ChatNoteHarness isAgentRunning={false} messages={[]} />,
+    );
+
+    expect(
+      await screen.findByText(
+        "Choose a plan to keep using Instrument’s AI models.",
+      ),
+    ).toBeDefined();
+    expect(screen.queryByText(/86% of your free trial/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "See plans" }));
+    expect(openWebsite).toHaveBeenCalledWith({ page: "plans" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(await screen.findByText(/86% of your free trial/)).toBeDefined();
+    unmount();
+    const again = renderWithProviders(
+      <ChatNoteHarness isAgentRunning={false} messages={[]} />,
+    );
+    expect(await screen.findByText(/86% of your free trial/)).toBeDefined();
+    expect(trialEndingNote()).toBeNull();
+    again.unmount();
+
+    platform.status = onTrialsLastDay();
+    renderWithProviders(
+      <ChatNoteHarness isAgentRunning={false} messages={[]} />,
+    );
+    await vi.waitFor(() => {
+      expect(trialEndingNote()).not.toBeNull();
+    });
+  });
+
+  it("leaves the trial's end out of a chat on the person's own AI", async () => {
+    platform.status = onTrialsLastDay();
+    renderWithProviders(
+      <>
+        <ChatNoteHarness isAgentRunning={false} messages={[]} />
+        <div data-testid="own-ai">
+          <ChatNoteHarness
+            isAgentRunning={false}
+            messages={[]}
+            modelURI={CLAUDE}
+          />
+        </div>
+      </>,
+    );
+
+    // Both chats read the same answers, so once one has its note the other
+    // would too.
+    await vi.waitFor(() => {
+      expect(trialEndingNote()).not.toBeNull();
+    });
+    expect(screen.getByTestId("own-ai").innerHTML).toBe("");
+  });
+
   it("offers Change model beside the fix while the chat can't run", async () => {
     platform.status = onBasic({}, 100);
     platform.models = [{ params: { provider: "claude-account" } }];
@@ -817,36 +931,6 @@ describe("the chat's billing notice", () => {
       });
     },
   );
-
-  /** A turn in a Claude chat whose image call ran into `output`. */
-  const imageTurn = (output: object) =>
-    [
-      {
-        id: "msg_user",
-        metadata: { createdAt: new Date(Date.now() - 5000), sessionId: "s" },
-        parts: [],
-        role: "user",
-      },
-      {
-        id: "msg_image",
-        metadata: { createdAt: new Date(Date.now() - 4000), sessionId: "s" },
-        parts: [
-          {
-            input: { filePath: "header", prompt: "A help desk team" },
-            output: { errorMessage: "", state: "failure", ...output },
-            state: "output-available",
-            type: "tool-generate_image",
-          },
-        ],
-        role: "assistant",
-      },
-      {
-        id: "msg_reply",
-        metadata: { createdAt: new Date(Date.now() - 3000), sessionId: "s" },
-        parts: [{ text: "I couldn’t make it.", type: "text" }],
-        role: "assistant",
-      },
-    ] as unknown as SessionMessage.WithParts[];
 
   const chatgptStop = () =>
     [
@@ -953,6 +1037,118 @@ describe("the chat's billing notice", () => {
     expect(onContinue).toHaveBeenCalledOnce();
   });
 
+  it("offers Claude's usage page to add credits for a Claude turn refused for them", async () => {
+    const onContinue = vi.fn();
+    renderWithProviders(
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={
+          [
+            {
+              id: "msg_refused",
+              metadata: {
+                aiGatewayModel: {
+                  name: "Claude",
+                  params: { provider: "claude-account" },
+                },
+                createdAt: new Date(),
+                error: {
+                  classification: "usage-limit",
+                  kind: "api-call",
+                  message: "You're out of usage credits.",
+                  name: "AI_APICallError",
+                  responseBody: JSON.stringify({
+                    error: { type: "claude_account_credits_required" },
+                  }),
+                  statusCode: 402,
+                  url: "claude-account://",
+                },
+                sessionId: "s",
+              },
+              parts: [],
+              role: "assistant",
+            },
+          ] as unknown as SessionMessage.WithParts[]
+        }
+        modelURI={CLAUDE}
+        onContinue={onContinue}
+      />,
+    );
+
+    expect(
+      await screen.findByText("You’re out of Claude usage credits."),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
+    await vi.waitFor(() => {
+      expect(openLink.mock.calls[0]?.[0]).toEqual({
+        url: "https://claude.ai/settings/usage",
+      });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onContinue).toHaveBeenCalledOnce();
+  });
+
+  const claudeReply = (id: string, extraUsage?: object) => ({
+    id,
+    metadata: {
+      aiGatewayModel: {
+        name: "Claude",
+        params: { provider: "claude-account" },
+      },
+      createdAt: new Date(),
+      ...(extraUsage && { extraUsage }),
+      sessionId: "s",
+    },
+    parts: [],
+    role: "assistant",
+  });
+
+  it("says a Claude chat went on to extra usage, until it is dismissed for that run", async () => {
+    const resetsAt = Math.floor(Date.now() / 1000) + 3600;
+    const messages = [
+      claudeReply("msg_within"),
+      claudeReply("msg_over", { planResetsAt: resetsAt }),
+    ] as unknown as SessionMessage.WithParts[];
+    const harness = (more: object[] = []) => (
+      <ChatNoteHarness
+        isAgentRunning
+        messages={[
+          ...messages,
+          ...(more as unknown as SessionMessage.WithParts[]),
+        ]}
+        modelURI={CLAUDE}
+      />
+    );
+    const { rerender } = renderWithProviders(harness());
+
+    expect(
+      await screen.findByText("You’re using Claude extra usage."),
+    ).toBeDefined();
+    expect(screen.getByText(/^Your plan resets at /)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Manage usage" }));
+    await vi.waitFor(() => {
+      expect(openLink.mock.calls[0]?.[0]).toEqual({
+        url: "https://claude.ai/settings/usage",
+      });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    // Another reply in the same run stays dismissed.
+    rerender(
+      harness([claudeReply("msg_over_again", { planResetsAt: resetsAt })]),
+    );
+    expect(screen.queryByText("You’re using Claude extra usage.")).toBeNull();
+    // A later run, past the plan's next reset, is said again.
+    rerender(
+      harness([
+        claudeReply("msg_within_again"),
+        claudeReply("msg_next_run", { planResetsAt: resetsAt + 86_400 }),
+      ]),
+    );
+    expect(
+      await screen.findByText("You’re using Claude extra usage."),
+    ).toBeDefined();
+  });
+
   const untimedChatGPTStop = (hoursAgo: number) =>
     [
       {
@@ -1015,100 +1211,6 @@ describe("the chat's billing notice", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
-  it("offers the free account in a Claude chat that couldn't make an image", async () => {
-    platform.signedIn = false;
-    platform.models = [{ params: { provider: "claude-account" } }];
-    renderWithProviders(
-      <ChatNoteHarness
-        isAgentRunning={false}
-        messages={imageTurn({ errorType: "no-image-model" })}
-        modelURI={CLAUDE}
-      />,
-    );
-
-    expect(
-      await screen.findByText("Make images with a free Instrument account."),
-    ).toBeDefined();
-    expect(
-      screen.getByRole("button", { name: "Continue with Google" }),
-    ).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
-    expect(
-      document
-        .querySelector("[data-holds-send]")
-        ?.getAttribute("data-holds-send"),
-    ).toBe("false");
-  });
-
-  it("keeps a dismissed image offer away in other chats until the week is out", async () => {
-    platform.signedIn = false;
-    const turn = imageTurn({ errorType: "no-image-model" });
-    const first = renderWithProviders(
-      <ChatNoteHarness
-        isAgentRunning={false}
-        messages={turn}
-        modelURI={CLAUDE}
-      />,
-    );
-    await screen.findByText("Make images with a free Instrument account.");
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    // The dismissal is written before the next chat opens.
-    await waitFor(() => {
-      expect(Object.keys(dismissed)).toHaveLength(1);
-    });
-    first.unmount();
-
-    renderWithProviders(
-      <ChatNoteHarness
-        isAgentRunning={false}
-        messages={turn}
-        modelURI={CLAUDE}
-      />,
-    );
-    // Long enough for the sign-in answer that drew it the first time.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
-    expect(
-      screen.queryByText("Make images with a free Instrument account."),
-    ).toBeNull();
-  });
-
-  it("shows a spent free account's limit in a Claude chat, with its trial and no Change model", async () => {
-    platform.offer = OFFER_WITH_TRIAL;
-    platform.status = onFree({ resetsAt: SOON });
-    platform.models = [{ params: { provider: "claude-account" } }];
-    renderWithProviders(
-      <ChatNoteHarness
-        isAgentRunning={false}
-        messages={imageTurn({
-          errorType: "refused",
-          refusal: {
-            code: "usage-limit-exceeded",
-            next: START_TRIAL,
-            outcome: "limit-reached",
-            resetsAt: SOON,
-          },
-        })}
-        modelURI={CLAUDE}
-      />,
-    );
-
-    expect(await screen.findByText(/^Images are paused until /)).toBeDefined();
-    await vi.waitFor(
-      () => {
-        expect(
-          document.querySelector("[data-slot=reply-note]")?.textContent,
-        ).toContain("Your free Instrument usage ran out.");
-      },
-      { interval: 1 },
-    );
-    // The chat goes on with the person's own AI, so nothing reads as stopped.
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(
-      await screen.findByRole("button", { name: "Start free trial" }),
-    ).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
-  });
-
   it("offers Start free trial for a model refused with trial-available, then Continue", async () => {
     platform.offer = OFFER_WITH_TRIAL;
     platform.status = onFree();
@@ -1133,7 +1235,7 @@ describe("the chat's billing notice", () => {
       ),
     ).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
-    expect(openWebsite).toHaveBeenCalledWith({ page: "plans" });
+    expect(openWebsite).toHaveBeenCalledWith({ page: "plans", trial: true });
 
     // The trial starts on the website, and coming back to the window reads
     // it running.
@@ -1153,6 +1255,93 @@ describe("the chat's billing notice", () => {
       { interval: 1 },
     );
   });
+
+  it.each([
+    ["sends the stopped turn again from the website’s dialog", false, 1],
+    ["sends nothing once the chat has moved on", true, 0],
+  ])("%s", async (_name, movesOn, times) => {
+    platform.offer = OFFER_WITH_TRIAL;
+    platform.status = onFree();
+    openWebsite.mockResolvedValueOnce({ id: 7 });
+    const onContinue = vi.fn();
+    const messages = refusedTurn(
+      {
+        code: "subscription-required",
+        next: START_TRIAL,
+        outcome: "plan-required",
+        reason: "trial-available",
+      },
+      402,
+    );
+    const { rerender } = renderWithProviders(
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={messages}
+        onContinue={onContinue}
+      />,
+    );
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Start free trial" }),
+      );
+    });
+    if (movesOn) {
+      rerender(
+        <ChatNoteHarness
+          isAgentRunning
+          messages={messages}
+          onContinue={onContinue}
+        />,
+      );
+    }
+    act(() => {
+      continueAfterWebsite(7);
+    });
+    expect(onContinue).toHaveBeenCalledTimes(times);
+  });
+
+  it.each([
+    ["the trial started", onTrial, "Your free trial has started."],
+    ["a plan was bought", onBasic, "You’re subscribed."],
+  ])(
+    "takes its note away on the website’s dialog’s Continue once %s",
+    async (_name, landed, said) => {
+      platform.offer = OFFER_WITH_TRIAL;
+      platform.status = onFree();
+      openWebsite.mockResolvedValueOnce({ id: 8 });
+      const { queryClient } = renderWithProviders(
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={refusedTurn(
+            {
+              code: "subscription-required",
+              next: START_TRIAL,
+              outcome: "plan-required",
+              reason: "trial-available",
+            },
+            402,
+          )}
+          onContinue={vi.fn()}
+        />,
+      );
+      await act(async () => {
+        fireEvent.click(
+          await screen.findByRole("button", { name: "Start free trial" }),
+        );
+      });
+      platform.status = landed();
+      act(() => {
+        queryClient.setQueryData(["focus"], 1);
+      });
+      expect(await screen.findByText(said)).toBeDefined();
+
+      act(() => {
+        continueAfterWebsite(8);
+      });
+      expect(screen.queryByText(said)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    },
+  );
 
   it("says a trial started before any refusal has started, with no Continue", async () => {
     platform.offer = OFFER_WITH_TRIAL;
@@ -1340,6 +1529,62 @@ describe("the chat's billing notice", () => {
   );
 
   it.each([
+    { picks: CLAUDE, runs: false },
+    {
+      picks:
+        "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=claude-2" as AIGatewayModelURI.Type,
+      runs: true,
+    },
+  ])(
+    "continues a Claude plan's stopped turn on a model picked from Change model only on another account ($runs)",
+    async ({ picks, runs }) => {
+      platform.models = [{ params: { provider: "claude-account" } }];
+      const onContinue = vi.fn();
+      renderWithProviders(
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={
+            [
+              {
+                id: "msg_refused",
+                metadata: {
+                  aiGatewayModel: {
+                    name: "Claude",
+                    params: {
+                      provider: "claude-account",
+                      providerConfigId: "claude",
+                    },
+                  },
+                  createdAt: new Date(),
+                  error: {
+                    classification: "usage-limit",
+                    kind: "api-call",
+                    message: "Refused",
+                    name: "AI_APICallError",
+                    statusCode: 429,
+                    url: "https://api.anthropic.com",
+                  },
+                  sessionId: "s",
+                },
+                parts: [],
+                role: "assistant",
+              },
+            ] as unknown as SessionMessage.WithParts[]
+          }
+          modelURI={CLAUDE}
+          onContinue={onContinue}
+          picks={picks}
+        />,
+      );
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Change model" }),
+      );
+      expect(onContinue.mock.calls).toEqual(runs ? [[picks]] : []);
+    },
+  );
+
+  it.each([
     {
       defaultModel: OURS,
       name: "an ended trial",
@@ -1412,7 +1657,7 @@ describe("the chat's billing notice", () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
       expect(saveDefaultModel.mock.calls.map(([input]) => input)).toEqual(
-        saves ? [{ modelURI: CLAUDE }] : [],
+        saves ? [{ modelURI: CLAUDE, standsInFor: OURS }] : [],
       );
     },
   );

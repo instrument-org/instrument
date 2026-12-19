@@ -61,7 +61,7 @@ At launch, a `bookmarks.json` an earlier build kept in `.instrument/` is taken i
 
 The workspace package owns the `dismissals` store (`lib/dismissals.ts`, routes `dismissals.live.list` and `dismissals.set`): a key per thing the person dismissed, declined or was already shown, whose value is when (`at`) and what it was about where the key alone does not say (`about`: the project offered, the billing period warned of). So an offer, note or announcement set aside on one computer stays set aside on every computer sharing the workspace. Studio names every kind in one place, `dismissalKey` (`client/lib/dismissal-keys.ts`), and reads and writes through `useDismissals` (`client/lib/dismissals.ts`), which is undefined until the store is read, so nothing it could hide shows for a moment first. Something shown until the person deals with it keeps that here, not in a kept atom or `localStorage`, unless it is about one computer alone (its disk, its browser, what was found on it).
 
-Builds before the store kept these on each computer (four kept atoms and one `localStorage` key); each window moves what is there into the store once it is read, keeping a key the store already has, and clears them (`client/lib/dismissals-from-this-computer.ts`).
+Builds before the store kept these on each computer (three kept atoms and one `localStorage` key); each window moves what is there into the store once it is read, keeping a key the store already has, and clears them (`client/lib/dismissals-from-this-computer.ts`).
 
 ## Guides
 

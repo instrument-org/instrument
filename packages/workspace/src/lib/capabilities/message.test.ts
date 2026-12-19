@@ -237,6 +237,29 @@ describe("the note on a pressed Send", () => {
     `);
   });
 
+  it("puts a draft where the card says it goes", () => {
+    expect(
+      messageSendModelNote({
+        body: "Sam and I build furniture people keep for decades.",
+        card,
+        kind: "other",
+        to: "People who visit the profile",
+        via: "LinkedIn",
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      The user pressed Send on your draft card. Send it for them exactly as written, into LinkedIn, where the card says it goes:
+      To: People who visit the profile
+      Via: LinkedIn
+
+      Sam and I build furniture people keep for decades.
+
+      Once it has gone, run \`instrument message sent --card prt_01M0000000000000000000000R:0 --link <the address of the page it went on>\` (leave out --link when it has none). If you can't send it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` before sending.
+      </instrument-system-note>"
+    `);
+  });
+
   it("sends a text from Messages and marks it with no link", () => {
     expect(
       messageSendModelNote({

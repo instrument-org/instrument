@@ -3,8 +3,8 @@ import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
 import { onScreenOf, screenKindOf } from "./on-screen";
-import { type WindowTabs } from "./tab-model";
-import { chatHref, matchScreen } from "./window-href";
+import { type WindowTabs } from "@/shared/window/tab-model";
+import { chatHref, matchScreen } from "@/shared/window/window-href";
 
 const ROOFER = ChatIdSchema.parse("2026-10-01-roofer");
 

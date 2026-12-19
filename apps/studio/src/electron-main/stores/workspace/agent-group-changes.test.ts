@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { type WindowTabs } from "@/client/components/window/tab-model";
-import { applyTabCommand } from "@/client/components/window/tab-ops";
+import { type WindowTabs } from "@/shared/window/tab-model";
+import { applyTabCommand } from "@/shared/window/tab-ops";
 import { applyProjectWellCommand } from "@/shared/project-wells";
 
 import { agentGroupChange } from "./agent-group-changes";

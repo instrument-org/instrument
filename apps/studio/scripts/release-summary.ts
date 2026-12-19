@@ -6,9 +6,9 @@
  * GitHub release is still a draft, and a button to review the draft until it
  * is published; the thread reply opens by asking `--mention` to publish it.
  *
- *   node release-summary.ts post --tag <tag> --release-url <url> --notes <file> --commits <file> [--skills-commits <file>] [--mention <mrkdwn>] [--channel <id> --ts <ts>] [--save <file>]
+ *   node release-summary.ts post --tag <tag> --release-url <url> --notes <file> --commits <file> [--skills-commits <file>] [--mention <mrkdwn>] [--rollout <line>] [--channel <id> --ts <ts>] [--save <file>]
  *   node release-summary.ts preview ...   (same flags; prints the JSON it would post)
- *   node release-summary.ts update --card <file> --published true|false [--release-url <url>]
+ *   node release-summary.ts update --card <file> --published true|false [--release-url <url>] [--rollout <line>]
  *
  * `--notes` holds the tag's message (empty for a tag cut without notes);
  * `--commits` and `--skills-commits` hold `git log --pretty="%h %s"` output.
@@ -19,7 +19,10 @@
  * started, rather than posting a new one, and adds the thread reply to it. `update` reads that
  * file and rebuilds the card and the thread reply for the GitHub release's
  * state, which `release-card.yml` runs
- * whenever the release is published or unpublished. Dependency-free so a
+ * whenever the release is published or unpublished, and after rollout.yml
+ * changes how far a stable release has rolled out. `--rollout`, on `post` or
+ * `update`, is that state's line (scripts/release-rollout/record.ts
+ * describe), shown small under the card's summary. Dependency-free so a
  * release job can run it with Node alone. The internal repository's
  * scripts/release-summary.ts grew from this file.
  */
@@ -147,6 +150,8 @@ type Release = {
   /** Whether the GitHub release is published; a stable one starts as a draft. */
   published?: boolean;
   releaseUrl: string;
+  /** How far a stable release has rolled out, as one line. */
+  rollout?: string;
   skillsCommits: string;
   tag: string;
 };
@@ -206,6 +211,14 @@ export function buildPost(release: Release) {
           ]),
     ]),
     richText(lead(release, commits)),
+    ...(release.rollout
+      ? [
+          {
+            elements: [{ text: mrkdwn(release.rollout), type: "mrkdwn" }],
+            type: "context",
+          },
+        ]
+      : []),
     ...(draft
       ? [
           {
@@ -380,12 +393,17 @@ export async function post(
  */
 export function updateBodies(
   posted: PostedCard,
-  { published, releaseUrl }: { published: boolean; releaseUrl?: string },
+  {
+    published,
+    releaseUrl,
+    rollout,
+  }: { published: boolean; releaseUrl?: string; rollout?: string },
 ) {
   const release = {
     ...posted.release,
     published,
     releaseUrl: releaseUrl || posted.release.releaseUrl,
+    rollout: rollout || posted.release.rollout,
   };
   const { card, thread } = buildPost(release);
   return [
@@ -466,6 +484,7 @@ if (
     const bodies = updateBodies(posted, {
       published: readFlag(args, "--published") === "true",
       releaseUrl: readFlag(args, "--release-url"),
+      rollout: readFlag(args, "--rollout"),
     });
     for (const body of bodies) {
       await slackApi(token, "chat.update", body);
@@ -476,6 +495,7 @@ if (
       mention: readFlag(args, "--mention") || "<!channel>",
       notes: readArg(args, "--notes"),
       releaseUrl: readFlag(args, "--release-url"),
+      rollout: readFlag(args, "--rollout") || undefined,
       skillsCommits: readArg(args, "--skills-commits"),
       tag: readFlag(args, "--tag"),
     };

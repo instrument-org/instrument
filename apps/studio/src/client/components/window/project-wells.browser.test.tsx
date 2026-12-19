@@ -519,6 +519,7 @@ it("seeds a computer's wells on their first read from the projects whose chats m
     holds: { apps: [], files: [], sites: [] },
     id: ChatIdSchema.parse(`2026-12-02-${id}`),
     lastUserMessageAt: at,
+    messageCount: 0,
     project,
     sessionId: StoreId.newSessionId(),
     starred: false,
@@ -688,7 +689,7 @@ it("pins an unpinned well dragged by its head up among the wells, in front of th
   expect(document.querySelector("[data-unpinned-well]")).toBeNull();
 });
 
-it("shows where a group held would be pinned while none is, and pins one let go there", async () => {
+it("shows where a group held would be pinned only once it is held there, and pins one let go there", async () => {
   await withProjects([]);
   runWindowCommand("newChat");
   await settled();
@@ -697,21 +698,22 @@ it("shows where a group held would be pinned while none is, and pins one let go 
   if (!row) {
     throw new Error("the new group has no row");
   }
-  expect(document.querySelector('[data-drop-item=":pinned"]')).toBeNull();
+  const pinPlace = () =>
+    [...document.querySelectorAll("[data-drop-into]")].find(
+      (each) => each.textContent === "Drop here to pin",
+    );
 
   await carry(
     row,
     () => {
-      // At the slot's far end: it opens just over the press, and a drag let
-      // go that close is the click it slipped from (`isSlip`).
-      const { right, top } = itemOf(":pinned-slot").getBoundingClientRect();
-      return { x: right - 20, y: top + 10 };
+      // Picked up and held where it was: nothing has opened over the list.
+      expect(pinPlace()).toBeUndefined();
+      expect(document.querySelector('[data-drop-item=":pinned"]')).toBeNull();
+      const { left, top } = itemOf(":divider").getBoundingClientRect();
+      return { x: left + 40, y: top - 30 };
     },
     () => {
-      expect(itemOf(":pinned").textContent).toBe("Pinned");
-      expect(
-        itemOf(":pinned-slot").querySelector("[data-drop-into]"),
-      ).not.toBeNull();
+      expect(pinPlace()).not.toBeUndefined();
     },
   );
 
@@ -720,7 +722,8 @@ it("shows where a group held would be pinned while none is, and pins one let go 
       `[data-drop-section="pinned"][data-drop-group="${loose}"]`,
     ),
   ).not.toBeNull();
-  expect(document.querySelector('[data-drop-item=":pinned-slot"]')).toBeNull();
+  expect(itemOf(":pinned").textContent).toBe("Pinned");
+  expect(pinPlace()).toBeUndefined();
 });
 
 it("moves a group into another well the sidebar shows, and out of its well, from its menu", async () => {

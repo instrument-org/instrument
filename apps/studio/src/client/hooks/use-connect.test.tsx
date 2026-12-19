@@ -21,9 +21,9 @@ import { useInstrumentConnect } from "./use-connect";
 
 describe("useInstrumentConnect", () => {
   it.each([
-    ["signed-in", { kind: "ready" }],
-    ["use-subscription", { kind: "ready", next: "subscriptions" }],
-    ["gave-up", { kind: "canceled" }],
+    ["landed", { kind: "ready" }],
+    ["no-plan", { kind: "canceled", signedIn: true }],
+    ["closed", { kind: "canceled", signedIn: true }],
   ])("waits on the website, then answers %s as %o", async (back, expected) => {
     auth.signInSocial.call.mockResolvedValue("on-web");
     let finish!: (value: string) => void;
@@ -60,6 +60,18 @@ describe("useInstrumentConnect", () => {
     expect(auth.finishOnWeb.call).not.toHaveBeenCalled();
   });
 
+  it("tells main what the sign-in is for and where it waits", async () => {
+    auth.signInSocial.call.mockResolvedValue("signed-in");
+    const hook = renderHook(() => useInstrumentConnect());
+    await act(async () => {
+      await hook.result.current.start({ purpose: "images" });
+    });
+    expect(auth.signInSocial.call).toHaveBeenLastCalledWith({
+      place: "dialog",
+      purpose: "images",
+    });
+  });
+
   it("answers a sign-in that claimed an invite as ready with the invite", async () => {
     const invite = { endsAt: 1_799_366_400_000, from: "Jeremy", name: "Sam" };
     auth.signInSocial.call.mockResolvedValue("signed-in");
@@ -74,12 +86,15 @@ describe("useInstrumentConnect", () => {
   it("sends an account already signed in to the website's plans, and waits there", async () => {
     auth.signInSocial.call.mockClear();
     openWebsite.mockResolvedValue(undefined);
-    auth.finishOnWeb.call.mockResolvedValue("signed-in");
+    auth.finishOnWeb.call.mockResolvedValue("landed");
     const hook = renderHook(() => useInstrumentConnect());
     await act(async () => {
       await hook.result.current.start({ plans: true });
     });
-    expect(openWebsite).toHaveBeenCalledWith({ page: "plans", wait: true });
+    expect(openWebsite).toHaveBeenCalledWith({
+      page: "plans",
+      place: "dialog",
+    });
     expect(auth.signInSocial.call).not.toHaveBeenCalled();
     expect(hook.result.current.outcome).toEqual({ kind: "ready" });
   });

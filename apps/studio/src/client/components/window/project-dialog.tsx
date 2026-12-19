@@ -12,7 +12,7 @@ import {
 } from "@/client/components/ui/dialog";
 import { Input } from "@/client/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/client/components/ui/radio-group";
-import { joinHostPath } from "@/client/components/window/host-path";
+import { joinHostPath } from "@/shared/window/host-path";
 import {
   projectColor,
   starterColor,
@@ -55,7 +55,7 @@ export interface ProjectChoice {
 /** How long a project's name may run: a row's worth, since that is where it is read. */
 const PROJECT_NAME_MAX = 24;
 
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- control characters are what the pattern rejects
 const NOT_IN_A_FOLDER_NAME = /[<>:"/\\|?*\u0000-\u001F]/;
 
 interface ProjectFolder {

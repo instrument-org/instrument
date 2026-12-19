@@ -14,7 +14,11 @@ import {
   tabPictureKey,
   tabShows,
 } from "./hover-pictures";
-import { type GroupLayout, groupLayoutOf, type WindowTabs } from "./tab-model";
+import {
+  type GroupLayout,
+  groupLayoutOf,
+  type WindowTabs,
+} from "@/shared/window/tab-model";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
 /** What the pointer comes to when it may be about to hover a tab or a group. */

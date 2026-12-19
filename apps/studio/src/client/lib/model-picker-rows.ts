@@ -6,7 +6,7 @@ import {
   GROK_ACCOUNT_PROVIDER_CONFIG,
   OUR_MODELS,
 } from "@instrument-org/shared";
-import { boundedFuzzy } from "@/client/lib/bounded-fuzzy";
+import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 
 import { joinFuzzyFields } from "./join-fuzzy-fields";
 

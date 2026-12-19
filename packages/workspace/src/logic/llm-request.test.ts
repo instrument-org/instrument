@@ -2,6 +2,7 @@ import {
   APICallError,
   type LanguageModelV4Prompt,
   type LanguageModelV4StreamPart,
+  type SharedV4ProviderMetadata,
 } from "@ai-sdk/provider";
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import {
@@ -167,6 +168,7 @@ describe("llmRequestLogic", () => {
     modelProvider,
     onChunkReceived,
     provider = OUR_PROVIDER_CONFIG.type,
+    providerMetadata,
     reportedInputTokens = 3,
   }: {
     beforeStream?: (prompt: LanguageModelV4Prompt) => Promise<void>;
@@ -180,6 +182,8 @@ describe("llmRequestLogic", () => {
     modelProvider?: AIProviderType;
     onChunkReceived?: () => void;
     provider?: AIProviderType;
+    /** What the step's finish carries from the provider. */
+    providerMetadata?: SharedV4ProviderMetadata;
     reportedInputTokens?: number;
   }) {
     const mockLanguageModel = new MockLanguageModelV4({
@@ -195,6 +199,7 @@ describe("llmRequestLogic", () => {
               {
                 finishReason: { raw: finishReason, unified: finishReason },
                 logprobs: undefined,
+                providerMetadata,
                 type: "finish",
                 usage: {
                   inputTokens: {
@@ -1279,6 +1284,45 @@ describe("llmRequestLogic", () => {
     );
   });
 
+  describe("extra usage on a Claude plan", () => {
+    /** The reply's extra usage, when its step finished with `isUsingOverage`. */
+    async function extraUsage(isUsingOverage: boolean | null) {
+      const { messages } = await createAndRunTestMachine({
+        chunks: [
+          { id: "1", type: "text-start" },
+          { delta: "Hello", id: "1", type: "text-delta" },
+          { id: "1", type: "text-end" },
+        ],
+        providerMetadata: {
+          "claude-account": {
+            rateLimit: {
+              isUsingOverage,
+              rateLimitType: "five_hour",
+              resetsAt: 1_800_000_000,
+              status: "allowed",
+              utilization: null,
+            },
+          },
+        },
+      });
+      const reply = messages.at(-1);
+      return reply?.role === "assistant"
+        ? reply.metadata.extraUsage
+        : "no reply";
+    }
+
+    it("records a reply served from extra usage, with the plan's reset", async () => {
+      expect(await extraUsage(true)).toEqual({ planResetsAt: 1_800_000_000 });
+    });
+
+    it.each([false, null])(
+      "records nothing for a reply within the plan (%s)",
+      async (isUsingOverage) => {
+        expect(await extraUsage(isUsingOverage)).toBeUndefined();
+      },
+    );
+  });
+
   // The AI SDK seeds its response metadata with the id we sent and overwrites it
   // only when the provider reports one, so an id equal to the request is not
   // evidence that anything named it. Only a difference can have come from the
@@ -2267,6 +2311,83 @@ describe("llmRequestLogic", () => {
         "text",
       ]
     `);
+  });
+
+  it.each([
+    {
+      result: {
+        query: "tide tables",
+        sources: [{ title: "Tides", url: "https://tides.test" }],
+        summary: "High tide at noon.",
+      },
+      state: "output-available",
+    },
+    { isError: true, result: "Search is unavailable", state: "output-error" },
+  ])(
+    "records a search Claude Code ran as a web search from its start ($state)",
+    async ({ state, ...answer }) => {
+      const searchStart = {
+        dynamic: true,
+        id: "toolu_1",
+        providerExecuted: true,
+        toolName: "WebSearch",
+        type: "tool-input-start",
+      } as const;
+      const { messages } = await createAndRunTestMachine({
+        chunks: [
+          searchStart,
+          { id: "toolu_1", type: "tool-input-end" },
+          {
+            dynamic: true,
+            input: JSON.stringify({ query: "tide tables" }),
+            providerExecuted: true,
+            toolCallId: "toolu_1",
+            toolName: "WebSearch",
+            type: "tool-call",
+          },
+          {
+            dynamic: true,
+            ...answer,
+            toolCallId: "toolu_1",
+            toolName: "WebSearch",
+            type: "tool-result",
+          },
+          { id: "t", type: "text-start" },
+          { delta: "Noon.", id: "t", type: "text-delta" },
+          { id: "t", type: "text-end" },
+        ],
+      });
+      expect(
+        messages
+          .at(-1)
+          ?.parts.flatMap((part) =>
+            part.type.startsWith("tool-") && "state" in part
+              ? [`${part.type} ${part.state}`]
+              : [],
+          ),
+      ).toEqual([`tool-web_search ${state}`]);
+    },
+  );
+
+  it("shows a search Claude Code is running as a web search", async () => {
+    const { messages } = await createAndRunTestMachine({
+      chunks: [
+        {
+          dynamic: true,
+          id: "toolu_1",
+          providerExecuted: true,
+          toolName: "WebSearch",
+          type: "tool-input-start",
+        },
+      ],
+    });
+    expect(
+      messages
+        .at(-1)
+        ?.parts.flatMap((part) =>
+          part.type.startsWith("tool-") ? [part.type] : [],
+        ),
+    ).toEqual(["tool-web_search"]);
   });
 
   it("starts a new text part after a search xAI runs inside one text block", async () => {

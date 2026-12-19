@@ -1,4 +1,4 @@
-import { type TabCommand } from "@/client/components/window/tab-ops";
+import { type TabCommand } from "@/shared/window/tab-ops";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

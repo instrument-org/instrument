@@ -49,6 +49,7 @@ function chat(): Chat {
     holds: { apps: [], files: [], sites: [] },
     id: CHAT_ID,
     lastUserMessageAt: at.getTime(),
+    messageCount: 0,
     firstAsk: "make me a grocery list",
     sessionId,
     starred: false,

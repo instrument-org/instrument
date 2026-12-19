@@ -3,11 +3,11 @@ import { type ChildTask } from "@instrument-org/workspace/client";
 
 import { type ScreenName } from "@/shared/instrument-screens";
 
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 
 import { type Chat, draftTitle } from "./chats";
-import { isNewChatTab } from "./tab-model";
-import { matchScreen } from "./window-href";
+import { isNewChatTab } from "@/shared/window/tab-model";
+import { matchScreen } from "@/shared/window/window-href";
 import { withoutWww } from "@instrument-org/shared";
 
 /**
@@ -33,8 +33,11 @@ export interface RowLines {
   trail?: readonly string[];
 }
 
-/** How a page's last load stands, where it is not simply shown. */
-export type PageLoad = "failed" | "loading";
+/**
+ * How a page's last load stands, where it is not simply shown: `resend` is a
+ * page a form made that loads only by sending the form again (ERR_CACHE_MISS).
+ */
+export type PageLoad = "failed" | "loading" | "resend";
 
 /**
  * A chat's two lines: its title over its latest line, the step it is on
@@ -108,7 +111,8 @@ export function isTaskStopped(
 
 /**
  * A web page's two lines: its title over its site, or "Can't connect" when
- * it could not be reached. A load is too brief to name.
+ * it could not be reached, or "Reload to resend" when a form made it. A load
+ * is too brief to name.
  */
 export function pageLines(
   title: string,
@@ -116,6 +120,10 @@ export function pageLines(
   load: PageLoad | undefined,
 ): RowLines {
   const site = siteOf(url);
+  if (load === "resend") {
+    // copy: jeremy
+    return quiet(title, "Reload to resend", "fail");
+  }
   return load === "failed"
     ? quiet(title, "Can’t connect", "fail")
     : quiet(title, site);

@@ -8,6 +8,7 @@ import {
 
 import { attributedBodyText } from "./attributed-body";
 import {
+  HANDLE_TAG,
   handleKey,
   handleKeysFor,
   nameOf,
@@ -71,6 +72,24 @@ const LINK = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/gi;
 const ATTACHMENT_MARK = "\uFFFC";
 
 type Row = Record<string, SQLOutputValue>;
+
+/** "rp" as a binary plist writes a two-letter ASCII string. */
+const RETRACTED_PARTS_KEY = Buffer.from([0x52, 0x72, 0x70]);
+
+/**
+ * Whether a message's `message_summary_info`, a binary plist, has the `rp`
+ * key macOS 15 on records an unsend under, leaving `date_retracted` 0.
+ */
+function hasRetractedParts(summary: SQLOutputValue | undefined): boolean {
+  if (!(summary instanceof Uint8Array)) {
+    return false;
+  }
+  const bytes = Buffer.from(summary);
+  return (
+    bytes.subarray(0, 8).toString("latin1") === "bplist00" &&
+    bytes.includes(RETRACTED_PARTS_KEY)
+  );
+}
 
 /** The path with a leading `~` made the home folder. */
 function expandHome(file: string): string {
@@ -223,6 +242,22 @@ function columnsOf(database: DatabaseSync): Set<string> {
   );
 }
 
+/**
+ * SQL true of a message not in Recently Deleted, which Messages keeps in
+ * `chat_recoverable_message_join` (macOS 13 on) until it is recovered or
+ * gone; true of every message where the table isn't there.
+ */
+function notDeleted(database: DatabaseSync): string {
+  const has = database
+    .prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'chat_recoverable_message_join'",
+    )
+    .get();
+  return has === undefined
+    ? "1"
+    : "NOT EXISTS (SELECT 1 FROM chat_recoverable_message_join r WHERE r.message_id = m.ROWID)";
+}
+
 /** The handle rows the agent's `with` names, a person by name or a handle in any spelling. */
 function handleRowsFor({ database, people }: History, named: string): number[] {
   const keys = handleKeysFor(people, named);
@@ -347,6 +382,7 @@ export function listConversations(
     ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY (SELECT max(message_date) FROM chat_message_join WHERE chat_id = c.ROWID) DESC`,
   );
+  const live = notDeleted(database);
   const participants = database.prepare(
     "SELECT h.id AS handle FROM chat_handle_join j JOIN handle h ON h.ROWID = j.handle_id WHERE j.chat_id = ? ORDER BY h.ROWID",
   );
@@ -354,13 +390,13 @@ export function listConversations(
     `SELECT m.text, m.attributedBody AS body, ${millisOf("m.date")} AS date, m.is_from_me AS mine, h.id AS sender
     FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id
     LEFT JOIN handle h ON h.ROWID = m.handle_id
-    WHERE j.chat_id = ? AND NOT (${REACTION}) AND m.item_type = 0
+    WHERE j.chat_id = ? AND NOT (${REACTION}) AND m.item_type = 0 AND ${live}
     ORDER BY j.message_date DESC LIMIT 1`,
   );
   const counts = database.prepare(
     `SELECT count(*) AS messages, sum(m.is_read = 0 AND m.is_from_me = 0) AS unread
     FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id
-    WHERE j.chat_id = ? AND NOT (${REACTION}) AND m.item_type = 0`,
+    WHERE j.chat_id = ? AND NOT (${REACTION}) AND m.item_type = 0 AND ${live}`,
   );
   const found: Conversation[] = [];
   for (const row of rows.iterate(...values)) {
@@ -455,7 +491,8 @@ function messageReader(history: History) {
       ${millisOf("m.date")} AS date, m.is_from_me AS mine, h.id AS sender, cmj.chat_id AS chat,
       ${dateColumn("date_read")} AS read, ${dateColumn("date_delivered")} AS delivered,
       ${dateColumn("date_edited")} AS edited, ${dateColumn("date_retracted")} AS unsent,
-      ${column("is_audio_message", "0")} AS audio, ${column("thread_originator_guid")} AS origin
+      ${column("is_audio_message", "0")} AS audio, ${column("thread_originator_guid")} AS origin,
+      ${column("message_summary_info")} AS summary
     FROM message m
     LEFT JOIN handle h ON h.ROWID = m.handle_id
     LEFT JOIN chat_message_join cmj ON cmj.message_id = m.ROWID`;
@@ -551,12 +588,13 @@ function messageReader(history: History) {
         read: appleDate(row.read),
         replyTo: origin === undefined ? null : Number(origin.id),
         text,
-        unsent: appleDate(row.unsent) !== null,
+        unsent:
+          appleDate(row.unsent) !== null || hasRetractedParts(row.summary),
       };
     });
   }
 
-  return { messagesOf, select };
+  return { live: notDeleted(database), messagesOf, select };
 }
 
 export interface MessageSearch {
@@ -578,7 +616,8 @@ export function searchMessages(
   search: MessageSearch,
 ): HistoryMessage[] {
   const { database } = history;
-  const where = [`NOT (${REACTION})`, "m.item_type = 0"];
+  const reader = messageReader(history);
+  const where = [`NOT (${REACTION})`, "m.item_type = 0", reader.live];
   const values: SQLInputValue[] = [];
   if (search.with !== undefined) {
     const handles = handleRowsFor(history, search.with);
@@ -617,7 +656,6 @@ export function searchMessages(
       values.push(...compared.values);
     }
   }
-  const reader = messageReader(history);
   const statement = database.prepare(
     `${reader.select} WHERE ${where.join(" AND ")} ORDER BY m.date DESC`,
   );
@@ -681,7 +719,7 @@ export function readConversation(
     );
   }
   const reader = messageReader(history);
-  const inChats = `NOT (${REACTION}) AND m.item_type = 0 AND cmj.chat_id IN (${marks(chats)})`;
+  const inChats = `NOT (${REACTION}) AND m.item_type = 0 AND ${reader.live} AND cmj.chat_id IN (${marks(chats)})`;
   let pivot: bigint | undefined;
   if (options.around !== undefined) {
     const row = database
@@ -722,15 +760,46 @@ export function readConversation(
 }
 
 /**
- * Whether a message the person sent since `since` with this text is in a
- * conversation with `to`: what shows that a send Messages' scripting said
- * it made went into the conversation, since on macOS 26 a send can report
- * success while Messages writes only an empty row in no conversation.
+ * How Messages' history spells the handle `to` is: the handles that are
+ * the same one, by an exact key where any is, else by a phone number one
+ * ends the other, one spelling for each, without the tag Messages puts after some.
  */
-export function sentMessageFound(
+export function historySpellings(database: DatabaseSync, to: string): string[] {
+  const key = handleKey(to);
+  const handles = database
+    .prepare("SELECT id AS handle FROM handle")
+    .all()
+    .map((row) => String(row.handle).trim().replace(HANDLE_TAG, ""));
+  const exact = handles.filter((handle) => handleKey(handle) === key);
+  const same =
+    exact.length > 0
+      ? exact
+      : handles.filter((handle) => sameHandle(key, handleKey(handle)));
+  return [
+    ...new Map(same.map((handle) => [handleKey(handle), handle])).values(),
+  ];
+}
+
+/** Where a message just sent stands, as Messages' history records it. */
+export interface SentStatus {
+  delivered: boolean;
+  /** Messages' error for it, 0 where it has none; any other is a send that failed. */
+  error: number;
+  sent: boolean;
+}
+
+/**
+ * The newest message the person sent since `since` with this text in a
+ * conversation with `to`, and where it stands, or null where there is none:
+ * what shows that a send Messages' scripting said it made went into the
+ * conversation, since on macOS 26 a send can report success while Messages
+ * writes only an empty row in no conversation, and that it went out, since
+ * a failed send still writes the row, with its `error` set.
+ */
+export function sentMessageStatus(
   database: DatabaseSync,
   sent: { since: Date; text: string; to: string },
-): boolean {
+): null | SentStatus {
   const key = handleKey(sent.to);
   const handles = database
     .prepare("SELECT ROWID AS id, id AS handle FROM handle")
@@ -738,7 +807,7 @@ export function sentMessageFound(
     .filter((row) => sameHandle(key, handleKey(String(row.handle))))
     .map((row) => Number(row.id));
   if (handles.length === 0) {
-    return false;
+    return null;
   }
   const since = dateIs(
     "m.date",
@@ -747,13 +816,22 @@ export function sentMessageFound(
       1_000_000_000n,
   );
   const wanted = sent.text.normalize("NFC").trim();
-  return database
+  const found = database
     .prepare(
-      `SELECT m.text, m.attributedBody AS body FROM message m
+      `SELECT m.text, m.attributedBody AS body, m.error, m.is_sent AS sent, m.is_delivered AS delivered
+      FROM message m
       JOIN chat_message_join cmj ON cmj.message_id = m.ROWID
       JOIN chat_handle_join chj ON chj.chat_id = cmj.chat_id
-      WHERE m.is_from_me = 1 AND chj.handle_id IN (${marks(handles)}) AND ${since.sql}`,
+      WHERE m.is_from_me = 1 AND chj.handle_id IN (${marks(handles)}) AND ${since.sql}
+      ORDER BY m.date DESC`,
     )
     .all(...handles, ...since.values)
-    .some((row) => textOf(row).normalize("NFC") === wanted);
+    .find((row) => textOf(row).normalize("NFC") === wanted);
+  return found === undefined
+    ? null
+    : {
+        delivered: found.delivered === 1,
+        error: Number(found.error ?? 0),
+        sent: found.sent === 1,
+      };
 }

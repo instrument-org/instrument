@@ -13,12 +13,12 @@ import { toast } from "./toast";
  * cause shows in developer mode only.
  */
 export function showConnectToast(
-  { modelName, outcome }: ConnectResult,
+  { hasPlan, modelName, outcome }: ConnectResult & { hasPlan?: boolean },
   provider: ConnectProvider,
   /** Goes through the sign-in again, offered where that may help. */
   onRetry?: () => void,
 ) {
-  const copy = connectToast(outcome, provider, { modelName });
+  const copy = connectToast(outcome, provider, { hasPlan, modelName });
   if (!copy) {
     return;
   }

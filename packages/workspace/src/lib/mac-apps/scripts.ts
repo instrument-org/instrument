@@ -5,13 +5,16 @@
  */
 
 /**
- * Handlers every script shares, ahead of its own `on run`: the separators,
+ * Handlers every script shares, ahead of its own `on run`: the separators
+ * (GS between the items of a list inside one field),
  * a date as local `YYYY-MM-DDTHH:MM:SS`, text from a value that may be
  * missing, a list joined, and a list that `argv` carries as its length
  * followed by its items.
  */
 const SCRIPT_HELPERS = `property US : character id 31
 property RS : character id 30
+property GS : character id 29
+property FS : character id 28
 
 on two(n)
 	return text -2 thru -1 of ("0" & n)
@@ -35,6 +38,13 @@ on joined(xs, sep)
 	return out
 end joined
 
+-- The records, and after FS the places that couldn't be read, where any
+-- couldn't, so an answer missing them says it is partial.
+on recordsAndFailed(out, failed)
+	if (count of failed) is 0 then return my joined(out, RS)
+	return my joined(out, RS) & FS & my joined(failed, US)
+end recordsAndFailed
+
 on takeList(argv, i)
 	set n to (item i of argv) as integer
 	set xs to {}
@@ -47,6 +57,10 @@ end takeList
 
 /** Finding an account, a mailbox and a message, which most of Mail's scripts do. */
 const MAIL_HELPERS = `${SCRIPT_HELPERS}
+-- What the tools call the mailboxes on this Mac alone, which are Mail's
+-- own rather than any account's.
+property ON_MY_MAC : "On My Mac"
+
 on accountNamed(theName)
 	tell application id "com.apple.mail"
 		set theAccounts to every account
@@ -57,31 +71,104 @@ on accountNamed(theName)
 	error number 9001
 end accountNamed
 
-on mailboxNamed(theAccount, theName)
+-- A mailbox's path in its account, as Clients/Acme, from the mailboxes
+-- that hold it. A mailbox on this Mac alone is held by one of class
+-- container, and the top one by Mail's own account for them, which has no
+-- name.
+on mailboxPath(theBox)
 	tell application id "com.apple.mail"
-		set theNames to name of every mailbox of theAccount
-		repeat with i from 1 to count of theNames
-			if item i of theNames is theName then return mailbox i of theAccount
+		set thePath to name of theBox
+		set theChild to theBox
+		repeat 20 times
+			try
+				set theParent to container of theChild
+				set parentClass to (class of theParent) as text
+				if parentClass is not "mailbox" and parentClass is not "container" then exit repeat
+				set parentName to name of theParent
+			on error
+				exit repeat
+			end try
+			if thePath does not start with (parentName & "/") then set thePath to parentName & "/" & thePath
+			set theChild to theParent
 		end repeat
 	end tell
+	return thePath
+end mailboxPath
+
+-- The mailboxes of the account named, or of On My Mac.
+on boxesOf(accountName)
+	tell application id "com.apple.mail"
+		if accountName is ON_MY_MAC then return every mailbox
+		return every mailbox of (my accountNamed(accountName))
+	end tell
+end boxesOf
+
+-- The name of the account a mailbox is in, or On My Mac for one in none.
+on accountNameOf(theBox)
+	tell application id "com.apple.mail"
+		try
+			set theName to name of account of theBox
+		on error
+			return ON_MY_MAC
+		end try
+	end tell
+	if theName is missing value or theName is "" then return ON_MY_MAC
+	return theName
+end accountNameOf
+
+-- A mailbox of theBoxes by its path, or by its own name where only one has
+-- it; a name several share is refused with their paths.
+on mailboxNamed(theBoxes, theName)
+	set sameName to {}
+	set samePaths to {}
+	repeat with i from 1 to count of theBoxes
+		set theBox to item i of theBoxes
+		set thePath to my mailboxPath(theBox)
+		if thePath is theName then return theBox
+		tell application id "com.apple.mail" to set leafName to name of theBox
+		if leafName is theName then
+			set end of sameName to theBox
+			set end of samePaths to thePath
+		end if
+	end repeat
+	if (count of sameName) is 1 then return item 1 of sameName
+	if (count of sameName) > 1 then error (my joined(samePaths, US)) number 9007
 	error number 9002
 end mailboxNamed
 
-on searchedBoxes(accountName, boxName)
+-- The account's own inbox, which Mail names in the person's language: the
+-- one under Mail's inbox that is the account's, or else IMAP's INBOX.
+on inboxOf(theAccount)
 	tell application id "com.apple.mail"
-		if boxName is not "" then return {my mailboxNamed(my accountNamed(accountName), boxName)}
-		if accountName is not "" then
-			set theAccounts to {my accountNamed(accountName)}
-		else
-			set theAccounts to every account whose enabled is true
-		end if
+		set accountId to id of theAccount
+		try
+			set theBoxes to every mailbox of inbox
+			repeat with i from 1 to count of theBoxes
+				if id of (account of (item i of theBoxes)) is accountId then return item i of theBoxes
+			end repeat
+		end try
+	end tell
+	tell application id "com.apple.mail" to set theBoxes to every mailbox of theAccount
+	return my mailboxNamed(theBoxes, "INBOX")
+end inboxOf
+
+on searchedBoxes(accountName, boxName)
+	if boxName is not "" then return {my mailboxNamed(my boxesOf(accountName), boxName)}
+	if accountName is not "" then return my boxesOf(accountName)
+	tell application id "com.apple.mail"
+		set theAccounts to every account whose enabled is true
 		set theBoxes to {}
 		repeat with i from 1 to count of theAccounts
 			set theBoxes to theBoxes & (every mailbox of (item i of theAccounts))
 		end repeat
-		return theBoxes
+		return theBoxes & (every mailbox)
 	end tell
 end searchedBoxes
+
+-- A mailbox as the agent names it: its account, then its path.
+on boxPath(theBox)
+	return my accountNameOf(theBox) & " › " & my mailboxPath(theBox)
+end boxPath
 
 on person(theName, theAddress)
 	if theName is missing value or theName is "" then return my str(theAddress)
@@ -91,12 +178,7 @@ end person
 on messageLine(theMessage)
 	tell application id "com.apple.mail"
 		set theBox to mailbox of theMessage
-		try
-			set accountName to name of account of theBox
-		on error
-			set accountName to ""
-		end try
-		return ((id of theMessage) as text) & US & accountName & US & my str(name of theBox) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text) & US & my str(message id of theMessage)
+		return ((id of theMessage) as text) & US & my accountNameOf(theBox) & US & my mailboxPath(theBox) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text) & US & my str(message id of theMessage)
 	end tell
 end messageLine
 
@@ -111,6 +193,9 @@ on findMessage(theNumber, theMessageId, accountName, boxName)
 		-- and act on another account's message while the refusal, and the
 		-- mailbox a move files into, both say the named one.
 		if boxName is "" and accountName is "" then set theBoxes to {inbox} & theBoxes
+		-- A mailbox that fails to answer (a timeout) isn't one without the
+		-- message: where no other has it, that failure is the answer.
+		set failure to missing value
 		repeat with i from 1 to count of theBoxes
 			try
 				if theNumber is not "" then
@@ -119,9 +204,12 @@ on findMessage(theNumber, theMessageId, accountName, boxName)
 					set found to (messages of (item i of theBoxes) whose message id is theMessageId or message id is bracketed)
 				end if
 				if (count of found) > 0 then return item 1 of found
+			on error errorText number errorNumber
+				if errorNumber is not -1728 and failure is missing value then set failure to {errorText, errorNumber}
 			end try
 		end repeat
 	end tell
+	if failure is not missing value then error (item 1 of failure) number (item 2 of failure)
 	error number 9003
 end findMessage
 `;
@@ -214,9 +302,11 @@ on run argv
 	set theLimit to (item 4 of argv) as integer
 	tell application id "com.apple.mail"
 		if boxName is not "" then
-			set theBox to my mailboxNamed(my accountNamed(accountName), boxName)
+			set theBox to my mailboxNamed(my boxesOf(accountName), boxName)
+		else if accountName is ON_MY_MAC then
+			error number 9002
 		else if accountName is not "" then
-			set theBox to my mailboxNamed(my accountNamed(accountName), "INBOX")
+			set theBox to my inboxOf(my accountNamed(accountName))
 		else
 			set theBox to inbox
 		end if
@@ -242,7 +332,9 @@ on run argv
 	set accountName to item 1 of argv
 	set out to {}
 	tell application id "com.apple.mail"
-		if accountName is not "" then
+		if accountName is ON_MY_MAC then
+			set theAccounts to {}
+		else if accountName is not "" then
 			set theAccounts to {my accountNamed(accountName)}
 		else
 			set theAccounts to every account whose enabled is true
@@ -250,12 +342,19 @@ on run argv
 		repeat with i from 1 to count of theAccounts
 			set theAccount to item i of theAccounts
 			set theName to name of theAccount
-			set theNames to name of every mailbox of theAccount
+			set theBoxes to every mailbox of theAccount
 			set theCounts to unread count of every mailbox of theAccount
-			repeat with k from 1 to count of theNames
-				set end of out to theName & US & (item k of theNames) & US & ((item k of theCounts) as text)
+			repeat with k from 1 to count of theBoxes
+				set end of out to theName & US & my mailboxPath(item k of theBoxes) & US & ((item k of theCounts) as text)
 			end repeat
 		end repeat
+		if accountName is "" or accountName is ON_MY_MAC then
+			set theBoxes to every mailbox
+			set theCounts to unread count of every mailbox
+			repeat with k from 1 to count of theBoxes
+				set end of out to ON_MY_MAC & US & my mailboxPath(item k of theBoxes) & US & ((item k of theCounts) as text)
+			end repeat
+		end if
 	end tell
 	return my joined(out, RS)
 end run
@@ -273,14 +372,15 @@ end run
 on run argv
 	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
 	tell application id "com.apple.mail"
-		set theAccount to account of mailbox of theMessage
+		set accountName to my accountNameOf(mailbox of theMessage)
 		try
-			set theBox to my mailboxNamed(theAccount, item 5 of argv)
-		on error number 9002
-			error number 9005
+			set theBox to my mailboxNamed(my boxesOf(accountName), item 5 of argv)
+		on error errorText number errorNumber
+			if errorNumber is 9002 then error number 9005
+			error errorText number errorNumber
 		end try
 		move theMessage to theBox
-		return (name of theAccount) & US & (name of theBox)
+		return accountName & US & my mailboxPath(theBox)
 	end tell
 end run
 `,
@@ -299,7 +399,7 @@ on run argv
 		set attachmentNames to name of every mail attachment of theMessage
 		set theText to my str(content of theMessage)
 	end tell
-	return my messageLine(theMessage) & US & my joined(toList, ", ") & US & my joined(ccList, ", ") & US & my joined(attachmentNames, ", ") & US & theText
+	return my messageLine(theMessage) & US & my joined(toList, ", ") & US & my joined(ccList, ", ") & US & my joined(attachmentNames, GS) & US & theText
 end run
 `,
   reply: `${MAIL_HELPERS}
@@ -336,12 +436,24 @@ on run argv
 	set theLimit to (item 4 of argv) as integer
 	set theBoxes to my searchedBoxes(item 2 of argv, item 3 of argv)
 	set out to {}
+	set failed to {}
 	tell application id "com.apple.mail"
+		-- Gmail's All Mail has every message its other mailboxes have, so
+		-- only a search that names it looks in it.
+		if (item 3 of argv) is "" then
+			set kept to {}
+			repeat with i from 1 to count of theBoxes
+				set leafName to my str(name of (item i of theBoxes))
+				if leafName is not "All Mail" and leafName does not end with "/All Mail" then set end of kept to item i of theBoxes
+			end repeat
+			set theBoxes to kept
+		end if
 		repeat with i from 1 to count of theBoxes
 			try
 				set found to (messages of (item i of theBoxes) whose subject contains theQuery or sender contains theQuery)
-			on error
+			on error number errorNumber
 				set found to {}
+				if errorNumber is not -1728 then set end of failed to my boxPath(item i of theBoxes)
 			end try
 			repeat with k from 1 to count of found
 				if k > theLimit then exit repeat
@@ -349,7 +461,7 @@ on run argv
 			end repeat
 		end repeat
 	end tell
-	return my joined(out, RS)
+	return my recordsAndFailed(out, failed)
 end run
 `,
 } as const;
@@ -415,9 +527,13 @@ on searchedFolders(accountName, thePath)
 			set theAccounts to every account
 		end if
 	end tell
+	-- Recently Deleted only where it is named: its notes are not live ones.
 	set theFolders to {}
 	repeat with i from 1 to count of theAccounts
-		set theFolders to theFolders & my allFolders(item i of theAccounts)
+		set accountFolders to my allFolders(item i of theAccounts)
+		repeat with k from 1 to count of accountFolders
+			if not my isTrash(item k of accountFolders) then set end of theFolders to item k of accountFolders
+		end repeat
 	end repeat
 	return theFolders
 end searchedFolders
@@ -474,7 +590,11 @@ on run argv
 	set theNote to my noteWithId(item 1 of argv)
 	tell application id "com.apple.Notes"
 		if (count of attachments of theNote) > 0 then error number 9015
-		set body of theNote to (body of theNote) & (item 2 of argv)
+		set theBody to body of theNote
+		-- Notes' scripting gives a checklist as a plain list, the same as a
+		-- bulleted one, and writing that back makes it bullets.
+		if theBody contains "<ul" then error number 9019
+		set body of theNote to theBody & (item 2 of argv)
 		return (id of theNote) & US & (name of theNote)
 	end tell
 end run
@@ -609,6 +729,7 @@ on run argv
 	set theLimit to (item 4 of argv) as integer
 	set theFolders to my searchedFolders(item 2 of argv, item 3 of argv)
 	set out to {}
+	set failed to {}
 	repeat with i from 1 to count of theFolders
 		set theFolder to item i of theFolders
 		set thePath to my folderPath(theFolder)
@@ -616,8 +737,9 @@ on run argv
 		tell application id "com.apple.Notes"
 			try
 				set found to (every note of theFolder whose name contains theQuery or plaintext contains theQuery)
-			on error
+			on error number errorNumber
 				set found to {}
+				if errorNumber is not -1728 then set end of failed to accountName & " › " & thePath
 			end try
 		end tell
 		repeat with k from 1 to count of found
@@ -625,7 +747,7 @@ on run argv
 			set end of out to my noteLine(item k of found, thePath, accountName)
 		end repeat
 	end repeat
-	return my joined(out, RS)
+	return my recordsAndFailed(out, failed)
 end run
 `,
 } as const;

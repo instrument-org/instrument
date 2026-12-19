@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { Switch } from "@/client/components/ui/switch";
-import { SCREEN_ROUTES } from "@/client/components/window/window-href";
+import { SCREEN_ROUTES } from "@/shared/window/window-href";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";

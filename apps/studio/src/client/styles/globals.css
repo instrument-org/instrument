@@ -129,31 +129,21 @@ img:not([draggable="true"]) {
   }
 }
 
-/* A long paste landing as its token: the token opens from the caret and the
-   words after it move over to make room, once. The clip keeps the half-open
-   token from drawing over them; a width the label fits in ends the growth. */
-@keyframes pasted-token-landing {
-  from {
-    max-width: 0;
-    clip-path: inset(0 100% 0 0);
-    scale: 0.9;
-  }
-  to {
-    max-width: 16rem;
-    clip-path: inset(-2px);
-    scale: 1;
-  }
+/* The caret of a box the next letter goes to while the keyboard is elsewhere
+   (prompt-editor-resting-caret.ts). Out of the flow, so a word it rests in
+   never wraps at it. */
+.prompt-editor .resting-caret {
+  position: absolute;
+  width: 1px;
+  height: 1.2em;
+  margin-top: calc((1lh - 1.2em) / 2);
+  background: currentColor;
+  pointer-events: none;
 }
 
-.prompt-editor [data-pasted][data-landing] {
-  white-space: nowrap;
-  animation: pasted-token-landing 180ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .prompt-editor [data-pasted][data-landing] {
-    animation: none;
-  }
+.prompt-editor:is(.ProseMirror-focused, [contenteditable="false"])
+  .resting-caret {
+  display: none;
 }
 
 /* Words handed over to the box for the person to send; see `writeInPlugin`,
@@ -179,7 +169,8 @@ img:not([draggable="true"]) {
 .prompt-editor:has(p:only-child:empty)::before,
 .prompt-editor:has(
     p:only-child > br.ProseMirror-trailingBreak:only-child
-  )::before {
+  )::before,
+.prompt-editor:has(.resting-caret[data-empty])::before {
   /* Overlay the first line. As a static box the pseudo-element would lay out as
      a block sibling above the paragraph, pushing the caret onto a second line. */
   position: absolute;
@@ -2182,70 +2173,6 @@ code[data-stream-frame=""] {
   }
 }
 
-/* A pane tab growing into the row it was just opened in; see `tab-strip.tsx`,
- * which puts the class there and only on a tab the task did not have a moment
- * ago. Drawn for the first time is not the same as new.
- *
- * The collapse a closing tab runs, backwards, and an animation rather than the
- * transition that one is for the single reason the two differ: an arriving tab
- * is painted at its full width on the frame it mounts, so there is no earlier
- * state for a transition to run from. A keyframe carries that state itself.
- *
- * The width is opened with `max-width` rather than by growing the tab's share
- * of the row, which is what the collapse closes. A share is the wrong handle in
- * this direction: while the row has slack -- tabs sitting at their cap with
- * space to spare -- a share of it a fraction over zero is already more width
- * than the cap allows, so the tab reaches full size in a frame or two and pops
- * rather than grows. A cap opening from zero is the width itself, and it runs
- * evenly whether the row has room to spare or none. `min-width` comes with it,
- * so the per-density floor does not hold the tab open before the cap does.
- *
- * These beat the strip's own width classes for free, since an animation's
- * values outrank a stylesheet's. The margin is the strip's `gap-1`, which a tab
- * at zero width is otherwise still holding open. */
-.pane-tab-arriving {
-  /* Set on the strip in `tab-strip.tsx`, which is where the length of both of
-     these lives; see `TAB_MOTION_MS`. */
-  animation: pane-tab-in var(--tab-motion) ease-out;
-}
-
-@keyframes pane-tab-in {
-  from {
-    margin-right: -4px;
-    max-width: 0;
-    min-width: 0;
-    opacity: 0;
-    padding-left: 0;
-    padding-right: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pane-tab-arriving {
-    animation: none;
-  }
-}
-
-/* A tab closed from under the pointer while the tabs beside it keep their
- * widths (`keptWidth` in `tab-strip.tsx`): it narrows from its own width to
- * nothing, those after it sliding over. Giving up its share of the row, as a
- * closing tab otherwise does, would empty it at once, since the tabs beside it
- * take none of that share. An animation outranks the inline `flex-grow: 0`. */
-.pane-tab-leaving-kept {
-  animation: pane-tab-out-kept var(--tab-motion) ease-out forwards;
-}
-
-@keyframes pane-tab-out-kept {
-  from {
-    flex-grow: 1;
-    max-width: var(--tab-kept-width);
-  }
-  to {
-    flex-grow: 1;
-    max-width: 0;
-  }
-}
-
 /* Semantic component classes. Defined in @layer components so the
  * better-tailwindcss/no-unknown-classes ESLint rule recognizes them
  * automatically via detectComponentClasses — no manual ignore entries needed. */
@@ -2979,6 +2906,9 @@ code[data-stream-frame=""] {
   /* Dark mode's `--destructive`. */
   --toast-error: #ef6b82;
   --toast-warning: var(--warning-300);
+  /* Developer mode's blue, which a page of the other shade draws: light mode
+     reaches for 700, so on this dark glass 700 is the light blue. */
+  --dev-700: #84caff;
 
   /* The app's own tokens, set to the toast's palette, so a component inside
      a toast (a button, keys, a link) reads as it would on a page of the
@@ -3016,6 +2946,9 @@ code[data-stream-frame=""] {
   --toast-error: var(--error-500);
   /* Amber that still reads yellow on the light glass. */
   --toast-warning: #d19a00;
+  /* Dark mode reaches for developer 300, so on this light glass 300 is the
+     dark blue. */
+  --dev-300: #175cd3;
 }
 
 /* Where a toast stands and how it moves (`components/ui/toaster.tsx`). The
@@ -3071,8 +3004,8 @@ code[data-stream-frame=""] {
     --y: translateY(var(--offset, 0px)) scale(calc(var(--scale, 1) * 0.94));
     opacity: 0;
     transition:
-      transform 220ms cubic-bezier(0.4, 0, 1, 1),
-      opacity 220ms cubic-bezier(0.4, 0, 1, 1);
+      transform var(--toast-exit) cubic-bezier(0.4, 0, 1, 1),
+      opacity var(--toast-exit) cubic-bezier(0.4, 0, 1, 1);
   }
 
   &[data-swipe-out="true"] {
@@ -3080,9 +3013,12 @@ code[data-stream-frame=""] {
   }
 }
 
+/* On `translate` and `scale`, which apply under `transform`, so a toast moved
+ * down the stack mid-entrance follows its own transition there. */
 @keyframes toast-in {
   from {
-    transform: translateY(-14px) scale(0.94);
+    translate: 0 -14px;
+    scale: 0.94;
     opacity: 0;
   }
   35% {

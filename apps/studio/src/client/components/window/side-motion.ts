@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { type GroupLayout } from "./tab-model";
+import { type GroupLayout } from "@/shared/window/tab-model";
 
 /** A side as last drawn: the key it was drawn under, where it stood, and its tabs. */
 interface DrawnSide {

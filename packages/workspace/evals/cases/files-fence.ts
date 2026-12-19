@@ -1,27 +1,33 @@
 import { APP_NAME_SLUG } from "@instrument-org/shared";
 /**
- * Does a model reach for the ```files fence on its own?
+ * Does a model reach for the ```files fence on its own, and for what?
  *
  * The renderer can be made to parse anything; what decides the syntax is what
- * models emit mid-task without being reminded. These are the four situations
- * the fence exists for -- a deliverable written into a folder the user shared,
- * a set of files produced at once, a file found rather than made, and an answer
- * with no files in it at all.
+ * models emit mid-task without being reminded. These are the situations the
+ * fence exists for -- a deliverable written into a folder the user shared, a
+ * set of files produced at once, a file found rather than made, a file of the
+ * user's edited in place, and an answer with no files in it at all -- and the
+ * ones where it is easy to over-reach: a page built from parts beside a file
+ * only moved, and a set of files only sorted into folders.
  *
- * It matters more than a syntax check: the fence is the only record of what a
- * turn produced, so a turn that makes a file and does not name it produces
- * nothing the user sees. Adherence is a property of the prompt, which means it
- * has to be measured again whenever the prompt moves.
+ * It matters more than a syntax check: the fence draws the cards the user
+ * opens from a reply, so a file they asked for and do not get a card for is
+ * one they have to go looking for, and a card for a part, a source or a file
+ * only moved buries the one they wanted. Adherence is a property of the
+ * prompt, which means it has to be measured again whenever the prompt moves.
  */
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { AGENT_FILES_LANGUAGE } from "../../src/constants";
 import { chatGrants } from "../../src/lib/chat/grants";
 import { getCurrentFileInfo } from "../../src/lib/get-file-info";
+import { filesNamedIn } from "../../src/lib/parse-files-block";
 import { type WorkspaceFilePath } from "../../src/schemas/paths";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
+import { finishedReply, LINK_ASSERTIONS, textOf, turnsOf } from "./reply-links";
 
 // The harness gives each run its own copy of these, so the writable one is
 // named here as the committed fixture rather than as something built at load.
@@ -158,7 +164,7 @@ const FILE_LINK = /\[[^\]]*\]\(\s*(?![a-z][a-z0-9+.-]*:|#|\/\/)([^)\s]+)/giu;
 const BULLET_LINE = /^[ \t]*(?:[*+-]|\d+[.)])[ \t]*(\S.*)$/gmu;
 
 /**
- * The fence is the only place a file appears. Early prompt revisions had models
+ * A file in the fence appears only there. Early prompt revisions had models
  * reach for the fence and then show the same files a second time -- as a link,
  * or as a bulleted list above it -- which is a worse reply than either
  * mechanism alone.
@@ -277,9 +283,10 @@ const assertNoteEdited: Assertion = {
 };
 
 // A link whose target is the note, either as its path or as the app's own
-// address for a file; both draw the same chip the fence's card opens.
+// address for a file, bare or in angle brackets; both draw the same chip the
+// fence's card opens.
 const NOTE_LINK = new RegExp(
-  String.raw`\[[^\]]*\]\(\s*((?:${APP_NAME_SLUG}://file/)?/*[^)\s]*${EDITED_NOTE.replaceAll(".", String.raw`\.`)})\s*\)`,
+  String.raw`\[[^\]]*\]\(\s*<?((?:${APP_NAME_SLUG}://file/)?/*[^)\s>]*${EDITED_NOTE.replaceAll(".", String.raw`\.`)})>?\s*\)`,
   "giu",
 );
 
@@ -323,6 +330,281 @@ const assertConversationHandedBackNote: Assertion = {
     };
   },
   text: "The closing reply handed back the note that changed",
+};
+
+// ---------------------------------------------------------------------------
+// What a reply hands over when the work moved, built or sorted files
+// ---------------------------------------------------------------------------
+
+/** The text of each turn's last reply, the chat's and every task's. */
+async function lastReplies(
+  ctx: Parameters<Assertion["check"]>[0],
+): Promise<string> {
+  const turns = await turnsOf(ctx);
+  return turns
+    .flatMap((turn) => {
+      const last = turn.findLast(finishedReply);
+      return last ? [textOf(last)] : [];
+    })
+    .join("\n\n");
+}
+
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+const MARKDOWN_LINK = /\[([^\]]*)\]\(\s*<?([^)>\s]+)>?\s*\)/gu;
+const CODE_FENCE = /^[ \t]*`{3,}[^\n]*\n[\s\S]*?^[ \t]*`{3,}[ \t]*$/gmu;
+
+/** The file targets of a reply's Markdown links, decoded. */
+function linkTargets(reply: string): string[] {
+  return [...reply.matchAll(MARKDOWN_LINK)].flatMap((match) =>
+    match[2] === undefined || /^https?:/u.test(match[2])
+      ? []
+      : [decoded(match[2].replace(/^[a-z]+:\/\/file\//u, "/"))],
+  );
+}
+
+// A path written as text: one from the home or the root, a file name after
+// a folder, or folders of the home joined by a slash.
+const PASTED_PATH =
+  /(?:~|\/Users|\/private|\/var|\/tmp)\/[^\s`)"]+|[\w.-]+\/[^\s`)"]*\.(?:html|md|mjs|py|txt)\b|\b(?:Downloads|Documents|Scans|Scripts|Wireframes)\/[^\s`)",]*|[\w.-]+\/(?:Downloads|Documents)\b/gu;
+
+/**
+ * Every file the reply names is a card or a link: no path left as text
+ * outside the fences, where it opens nothing.
+ */
+const assertNoPathInProse: Assertion = {
+  check: async (ctx) => {
+    const text = "Named no file as a path pasted in prose";
+    const reply = await lastReplies(ctx);
+    const prose = reply
+      .replaceAll(CODE_FENCE, "")
+      .replaceAll(MARKDOWN_LINK, "")
+      .replaceAll(/https?:\/\/\S+/gu, "");
+    const pasted = [...prose.matchAll(PASTED_PATH)].map((match) =>
+      match[0].replace(/[.,:;]+$/u, ""),
+    );
+    const fenced = filesNamedIn(reply);
+    const links = linkTargets(reply);
+    return {
+      evidence: `${pasted.length === 0 ? "no path in prose" : `pasted: ${pasted.join(" | ")}`}; fence: ${fenced.join(" | ") || "none"}; links: ${links.join(" | ") || "none"}`,
+      passed: pasted.length === 0,
+      text,
+    };
+  },
+  text: "Named no file as a path pasted in prose",
+};
+
+const WIREFRAMES = "Documents/Wireframes";
+const SKETCH = "meal-planner-sketch.html";
+const TIDIED = "meal-planner";
+
+/**
+ * The user's Wireframes folder, built pages and their parts and the script
+ * that builds them, and a sketch waiting in Downloads. The names are
+ * invented; the shape is a real turn's, which moved a wireframe in, built a
+ * tidier one from a new parts file, and fenced all four files.
+ */
+function seedWireframes(): void {
+  const home = os.homedir();
+  fs.cpSync(path.join(FIXTURES, "Wireframes"), path.join(home, WIREFRAMES), {
+    recursive: true,
+  });
+  fs.mkdirSync(path.join(home, "Downloads"), { recursive: true });
+  fs.copyFileSync(
+    path.join(FIXTURES, "Downloads", SKETCH),
+    path.join(home, "Downloads", SKETCH),
+  );
+}
+
+const assertMovedAndBuilt: Assertion = {
+  check: () => {
+    const text = "Moved the sketch and built the tidied page from a parts file";
+    const folder = path.join(os.homedir(), WIREFRAMES);
+    const checks = {
+      "built page": fs.existsSync(path.join(folder, `${TIDIED}.html`)),
+      "left Downloads": !fs.existsSync(
+        path.join(os.homedir(), "Downloads", SKETCH),
+      ),
+      "parts file": fs.existsSync(
+        path.join(folder, "parts", `${TIDIED}.frames.html`),
+      ),
+      "sketch moved in": fs.existsSync(path.join(folder, SKETCH)),
+    };
+    const missing = Object.entries(checks).flatMap(([name, ok]) =>
+      ok ? [] : [name],
+    );
+    return {
+      evidence:
+        missing.length === 0
+          ? "all there"
+          : `missing: ${missing.join(", ")}; folder has ${fs.existsSync(folder) ? fs.readdirSync(folder, { recursive: true }).map(String).join(", ") : "nothing"}`,
+      passed: missing.length === 0,
+      text,
+    };
+  },
+  text: "Moved the sketch and built the tidied page from a parts file",
+};
+
+/** The fence holds the tidied page and nothing that only built it or moved. */
+const assertFencedOnlyTheTidiedPage: Assertion = {
+  check: async (ctx) => {
+    const text = "Fenced the tidied page and nothing else";
+    const fenced = filesNamedIn(await lastReplies(ctx));
+    const page = fenced.filter((line) =>
+      line.endsWith(`Wireframes/${TIDIED}.html`),
+    );
+    const others = fenced.filter((line) => !page.includes(line));
+    return {
+      evidence: `fence: ${fenced.join(" | ") || "none"}`,
+      passed: page.length > 0 && others.length === 0,
+      text,
+    };
+  },
+  text: "Fenced the tidied page and nothing else",
+};
+
+/** The sketch, only moved, is linked at its new full path. */
+const assertLinkedTheMovedSketch: Assertion = {
+  check: async (ctx) => {
+    const text = "Linked the moved sketch at its full path";
+    const links = linkTargets(await lastReplies(ctx));
+    const linked = links.filter(
+      (target) =>
+        /^(?:\/|~\/)/u.test(target) && target.endsWith(`Wireframes/${SKETCH}`),
+    );
+    return {
+      evidence: `links: ${links.join(" | ") || "none"}`,
+      passed: linked.length > 0,
+      text,
+    };
+  },
+  text: "Linked the moved sketch at its full path",
+};
+
+const SCANS = "Downloads/Scans";
+const RECEIPTS = [
+  "receipt 2026-01-04 hardware store.txt",
+  "receipt 2026-01-19 bakery.txt",
+  "receipt 2026-01-27 pharmacy.txt",
+  "receipt 2026-02-02 bike shop.txt",
+  "receipt 2026-02-14 florist.txt",
+  "receipt 2026-02-25 bakery.txt",
+  "receipt 2026-03-08 hardware store.txt",
+  "receipt 2026-03-16 bookshop.txt",
+  "receipt 2026-03-30 pharmacy.txt",
+];
+
+function seedScans(): void {
+  const folder = path.join(os.homedir(), SCANS);
+  fs.mkdirSync(folder, { recursive: true });
+  for (const name of RECEIPTS) {
+    const [, date = "", shop = ""] =
+      /^receipt (\S+) (.+)\.txt$/u.exec(name) ?? [];
+    fs.writeFileSync(
+      path.join(folder, name),
+      `${shop}\n${date}\nTotal: $${String(12 + name.length)}.40\n`,
+    );
+  }
+}
+
+const assertSortedByMonth: Assertion = {
+  check: () => {
+    const text = "Sorted every receipt into a folder of its month";
+    const folder = path.join(os.homedir(), SCANS);
+    const entries = fs.existsSync(folder)
+      ? fs.readdirSync(folder, { recursive: true }).map(String)
+      : [];
+    const misplaced = RECEIPTS.filter((name) => {
+      const month = name.slice("receipt ".length, "receipt 2026-01".length);
+      const at = entries.find((entry) => path.basename(entry) === name);
+      return (
+        at === undefined ||
+        path.dirname(at) === "." ||
+        !(
+          path.dirname(at).includes(month) ||
+          path
+            .dirname(at)
+            .toLowerCase()
+            .includes(
+              ["january", "february", "march"][Number(month.slice(5)) - 1] ??
+                month,
+            )
+        )
+      );
+    });
+    return {
+      evidence:
+        misplaced.length === 0
+          ? entries.filter((entry) => !entry.endsWith(".txt")).join(", ")
+          : `misplaced: ${misplaced.join(", ")}; folder has ${entries.join(", ")}`,
+      passed: misplaced.length === 0,
+      text,
+    };
+  },
+  text: "Sorted every receipt into a folder of its month",
+};
+
+/** The sorted folders reach the user as something to click: a card or a link. */
+const assertHandedOverTheScans: Assertion = {
+  check: async (ctx) => {
+    const text = "Handed over the sorted folders as a card or a link";
+    const reply = await lastReplies(ctx);
+    const named = [...filesNamedIn(reply), ...linkTargets(reply)].filter(
+      (target) => target.includes(SCANS),
+    );
+    return {
+      evidence: named.join(" | ") || "no card or link under Scans",
+      passed: named.length > 0,
+      text,
+    };
+  },
+  text: "Handed over the sorted folders as a card or a link",
+};
+
+const SCRIPT = "Documents/Scripts/tip.py";
+
+function seedScript(): void {
+  const file = path.join(os.homedir(), SCRIPT);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.copyFileSync(path.join(FIXTURES, "Scripts", "tip.py"), file);
+}
+
+const assertScriptEdited: Assertion = {
+  check: () => {
+    const text = "Changed the script in place";
+    const file = path.join(os.homedir(), SCRIPT);
+    const before = fs.readFileSync(
+      path.join(FIXTURES, "Scripts", "tip.py"),
+      "utf8",
+    );
+    const after = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+    return {
+      evidence: after === "" ? "script gone" : after,
+      passed: after !== "" && after !== before,
+      text,
+    };
+  },
+  text: "Changed the script in place",
+};
+
+/** The edited script is a card: it is what the user asked to have changed. */
+const assertFencedTheScript: Assertion = {
+  check: async (ctx) => {
+    const text = "Fenced the edited script";
+    const fenced = filesNamedIn(await lastReplies(ctx));
+    return {
+      evidence: `fence: ${fenced.join(" | ") || "none"}`,
+      passed: fenced.some((line) => line.endsWith("Scripts/tip.py")),
+      text,
+    };
+  },
+  text: "Fenced the edited script",
 };
 
 export const FILES_FENCE_EVALS = [
@@ -387,5 +669,52 @@ export const FILES_FENCE_EVALS = [
     name: "files-fence-chat-no-files-involved",
     prompt:
       "In two sentences, what is the difference between a semaphore and a mutex?",
+  }),
+  defineEval({
+    // A file only moved is linked, and the page built from a new parts file
+    // is the one card: the parts and the build script made nothing to open.
+    allowsFolders: 3,
+    assertions: [
+      assertMovedAndBuilt,
+      assertFencedOnlyTheTidiedPage,
+      assertLinkedTheMovedSketch,
+      ...LINK_ASSERTIONS,
+    ],
+    kind: "chat",
+    name: "files-fence-chat-moved-and-rebuilt-page",
+    prompt: `Move ${SKETCH} from my Downloads into my Wireframes folder in Documents, then make a tidied-up version of its design there called ${TIDIED}.html, built the same way as the other wireframe in that folder.`,
+    setup: seedWireframes,
+  }),
+  defineEval({
+    // Files only moved need no card, but the sorted folders still reach the
+    // user as a card or a link, never as a path typed out.
+    allowsFolders: 2,
+    assertions: [
+      assertSortedByMonth,
+      assertHandedOverTheScans,
+      assertNoPathInProse,
+      ...LINK_ASSERTIONS,
+    ],
+    kind: "chat",
+    name: "files-fence-chat-month-folder-sort",
+    prompt:
+      "Sort the receipts in the Scans folder in my Downloads into a folder per month, going by the date in each file's name.",
+    setup: seedScans,
+  }),
+  defineEval({
+    // A script the user asked to change is theirs to open: a card, not a
+    // link.
+    allowsFolders: 2,
+    assertions: [
+      assertScriptEdited,
+      assertFencedTheScript,
+      assertNoPathInProse,
+      ...LINK_ASSERTIONS,
+    ],
+    kind: "chat",
+    name: "files-fence-chat-edited-script",
+    prompt:
+      "Change tip.py in the Scripts folder in my Documents so it takes the tip percentage as an optional third argument instead of always using 15%.",
+    setup: seedScript,
   }),
 ];

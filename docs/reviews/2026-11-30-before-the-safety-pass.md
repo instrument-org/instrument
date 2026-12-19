@@ -70,7 +70,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 - Status: fixed
 - Severity: S2
-- Where: [file-url.ts:15](/apps/studio/src/client/lib/file-url.ts#L15)
+- Where: [file-url.ts:15](/apps/studio/src/shared/file-url.ts#L15)
 - What: `fileUrlOf("\\\\server\\share\\doc.html")` filters out the second empty segment and gives `file:///server/share/doc.html`, and `hostPathOfFileUrl` reads that back as `/server/share/doc.html`; probe confirmed both. Bookmarks keep this address since the bookmarks work in this range, so a bookmarked share file or folder opens a path that is not there, as does a share file's page tab. `typed-path.ts`'s `pathOfFileUrl` already reads `url.host` right, so the two readers disagree. Related: a bookmark of `C:\` comes back as `C:`, the current folder on C.
 - Fix: one helper for both directions that puts the server in the address's host; keep the separator on a drive's top.
 

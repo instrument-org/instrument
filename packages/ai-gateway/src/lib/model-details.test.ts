@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { AIGatewayModel } from "../schemas/model";
+import { firstSentence } from "./fetch-models/map-openrouter-shaped-model";
+import { applyServedModelDetails, modelDetailsFor } from "./model-details";
+
+function model(
+  provider: string,
+  extra: Record<string, unknown> = {},
+): AIGatewayModel.Type {
+  const params = { provider, providerConfigId: "pc_1" };
+  return AIGatewayModel.Schema.parse({
+    author: "anthropic",
+    canonicalId: "claude-sonnet-5",
+    features: ["inputText", "outputText"],
+    name: "Claude Sonnet 5",
+    params,
+    providerId: "claude-sonnet-5",
+    providerName: "Provider",
+    tags: [],
+    uri: `anthropic/claude-sonnet-5?provider=${provider}&providerConfigId=pc_1`,
+    ...extra,
+  });
+}
+
+const SONNET = {
+  contextLength: 1_000_000,
+  description: "Everyday Claude agent model",
+  inputs: ["image", "pdf"],
+  pricing: { input: 2, output: 10 },
+  releasedAt: "2026-06-29",
+};
+
+beforeEach(() => {
+  applyServedModelDetails({
+    details: { anthropic: { "claude-sonnet-5": SONNET } },
+  });
+});
+
+describe("modelDetailsFor", () => {
+  it("fills a key's model from what our API serves, a dated snapshot included", () => {
+    expect(
+      modelDetailsFor(
+        model("anthropic", { providerId: "claude-sonnet-5-20260629" }),
+      ),
+    ).toEqual({ ...SONNET, dateKind: "released" });
+  });
+
+  it("gives an account its provider's entry, with no price", () => {
+    const details = modelDetailsFor(model("claude-account"));
+
+    expect(details.description).toBe(SONNET.description);
+    expect(details).not.toHaveProperty("pricing");
+  });
+
+  it("reads OpenRouter's own list, dated by when OpenRouter added it", () => {
+    expect(
+      modelDetailsFor(
+        model("openrouter", {
+          contextLength: 200_000,
+          description: "OpenRouter's sentence.",
+          features: ["inputText", "inputFile", "outputText"],
+          pricing: { input: 1, output: 4 },
+          providerId: "anthropic/claude-sonnet-5",
+          releasedAt: "2026-07-01",
+        }),
+      ),
+    ).toEqual({
+      contextLength: 200_000,
+      dateKind: "added",
+      description: "OpenRouter's sentence.",
+      inputs: ["pdf"],
+      openRouterUrl: "https://openrouter.ai/anthropic/claude-sonnet-5",
+      pricing: { input: 1, output: 4 },
+      releasedAt: "2026-07-01",
+    });
+  });
+
+  it("shows our own model's link and no price", () => {
+    const details = modelDetailsFor(
+      model("instrument", {
+        aboutUrl: "https://www.anthropic.com/claude/haiku",
+        pricing: { input: 1, output: 5 },
+      }),
+    );
+
+    expect(details.aboutUrl).toBe("https://www.anthropic.com/claude/haiku");
+    expect(details).not.toHaveProperty("pricing");
+  });
+
+  it("keeps the last details when a document has none", () => {
+    applyServedModelDetails({ connections: {} });
+
+    expect(modelDetailsFor(model("anthropic")).description).toBe(
+      SONNET.description,
+    );
+  });
+});
+
+describe("firstSentence", () => {
+  it.each([
+    {
+      expected: "GPT-6.1 Luna is fast, e.g. for code.",
+      text: "GPT-6.1 Luna is fast, e.g. for code. It also\n  reads images.",
+    },
+    { expected: "No stop at all", text: "No stop at all" },
+    { expected: undefined, text: "  " },
+  ])("reads $expected", ({ expected, text }) => {
+    expect(firstSentence(text)).toBe(expected);
+  });
+});

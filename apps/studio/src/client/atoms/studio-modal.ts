@@ -7,6 +7,11 @@ const openModalAtom = atom<null | {
   state: unknown;
 }>(null);
 
+/** The open studio modal's state, whichever modal it is; null with none open. */
+export const openModalStateAtom = atom(
+  (get) => get(openModalAtom)?.state ?? null,
+);
+
 type StudioModalAtom<T> = WritableAtom<null | T, [null | T], void>;
 
 /**

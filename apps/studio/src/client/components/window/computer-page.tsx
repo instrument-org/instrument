@@ -72,7 +72,7 @@ import {
   previewBounds,
   previewWidthAtomOf,
 } from "./files-preview";
-import { isInside, joinHostPath, segmentsOf } from "./host-path";
+import { isInside, joinHostPath, segmentsOf } from "@/shared/window/host-path";
 import { ICloudAccessBanner } from "./icloud-access-banner";
 import { FinderPlaces, placeMenuOf } from "./finder-places";
 import { FolderMenu, FolderOverflowMenu, SORT_BY } from "./folder-menu";
@@ -776,6 +776,14 @@ export function ComputerPage({
       volumes={places.data.volumes}
     />
   );
+  const frameElementRef = (element: HTMLDivElement | null) => {
+    frameRef.current = element;
+    setFrame(element);
+  };
+  const browserBoxRef = (node: HTMLDivElement | null) => {
+    browserRef.current = node;
+    setBrowserBox(node);
+  };
   return (
     // A container, so the places give the folder their room when the tab is
     // narrow: below it they stand over the folder, behind a toggle at the
@@ -783,10 +791,7 @@ export function ComputerPage({
     <div
       // No line under the tab's bar: Files' bar draws its own.
       className="@container/finder relative flex h-full min-h-0"
-      ref={(element) => {
-        frameRef.current = element;
-        setFrame(element);
-      }}
+      ref={frameElementRef}
     >
       {/* In a tab the folder's controls go at the end of the tab's row,
           after the path, its star and its ⋯. */}
@@ -898,10 +903,7 @@ export function ComputerPage({
                         event.preventDefault();
                       }
                     }}
-                    ref={(node) => {
-                      browserRef.current = node;
-                      setBrowserBox(node);
-                    }}
+                    ref={browserBoxRef}
                   >
                     {dropInto?.folder === current && !areColumnsDrawn ? (
                       <div

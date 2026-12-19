@@ -24,16 +24,23 @@ function renderRetry({
   isConnectionFailure = true,
   isRetryable = true,
   isRunning = false,
+  needsInternet = true,
 }: {
   failedAt?: Date;
   isConnectionFailure?: boolean;
   isRetryable?: boolean;
   isRunning?: boolean;
+  needsInternet?: boolean;
 } = {}) {
   const run = vi.fn();
   const view = renderHook(
     (props: Props) =>
-      useRetryWhenOnline({ failedAt, isConnectionFailure, ...props }),
+      useRetryWhenOnline({
+        failedAt,
+        isConnectionFailure,
+        needsInternet,
+        ...props,
+      }),
     { initialProps: { isRetryable, isRunning, run } },
   );
   return { run, ...view };
@@ -171,6 +178,15 @@ describe("useRetryWhenOnline", () => {
     expect(result.current).toBeUndefined();
     rerender({ isRetryable: true, isRunning: false, run });
     expect(result.current).toBe("offline");
+  });
+
+  it("leaves a local model's failure to its own card while offline", () => {
+    const { rerender, result, run } = renderRetry({ needsInternet: false });
+    expect(result.current).toBeUndefined();
+
+    network.status = "online";
+    rerender({ isRetryable: true, isRunning: false, run });
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("does nothing while online", () => {

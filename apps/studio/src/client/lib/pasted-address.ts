@@ -1,4 +1,4 @@
-import { isPathLike } from "./typed-path";
+import { isPathLike } from "@/shared/typed-path";
 
 /** An address with a scheme and `//` at its start. */
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;

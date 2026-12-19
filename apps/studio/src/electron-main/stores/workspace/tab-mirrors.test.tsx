@@ -1,41 +1,35 @@
-import { visitIdOf } from "@/client/components/window/tab-history";
-import { NEW_TAB_HREF } from "@/client/atoms/window";
-import { NO_CHAT_TAB } from "@/client/components/window/agent-opens";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { NEW_TAB_HREF } from "@/shared/window/window-tab";
+import { NO_CHAT_TAB } from "@/shared/window/agent-opens";
 import { groupOfHref } from "@/client/components/window/app-tabs";
 import {
   closedTabsOf,
   MAX_RECENTLY_CLOSED,
-} from "@/client/components/window/closed-entry";
+} from "@/shared/window/closed-entry";
 import {
   keptOf as keptOfClosing,
   reopeningOf,
   withGroupClosed,
   withSideClosed,
   withTabClosed,
-} from "@/client/components/window/closed-tabs";
+} from "@/shared/window/closed-tabs";
 import { upkeptList } from "@/client/components/window/tab-groups";
 import {
   type TabGroupListCommand,
   tabGroupListCommand,
-} from "@/client/components/window/tab-group-list-ops";
-import {
-  joinTabGroups,
-  splitTabGroups,
-} from "@/client/components/window/tab-members";
+} from "@/shared/window/tab-group-list-ops";
+import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
 import {
   groupLayoutOf,
   reopenedTab,
   sideIndexOf,
   tabsIn,
   type WindowTabs,
-} from "@/client/components/window/tab-model";
-import { type TabCommand } from "@/client/components/window/tab-ops";
-import { groupHref } from "@/client/components/window/window-href";
-import { emptyTabsModel } from "@/client/lib/tabs-model";
-import {
-  type AppTabCommand,
-  appTabCommand,
-} from "@/client/components/window/app-tab-ops";
+} from "@/shared/window/tab-model";
+import { type TabCommand } from "@/shared/window/tab-ops";
+import { groupHref } from "@/shared/window/window-href";
+import { emptyTabsModel } from "@/shared/tabs-model";
+import { type AppTabCommand, appTabCommand } from "@/shared/window/app-tab-ops";
 import {
   APP_TABS_KEY,
   KEPT_STATE_CHANNEL,

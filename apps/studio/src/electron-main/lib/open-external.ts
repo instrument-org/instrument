@@ -6,6 +6,7 @@ import { exec, spawn } from "node:child_process";
 import os from "node:os";
 
 import { opensHeld } from "./held-opens";
+import { openedAppEnv } from "./opened-app-env";
 import { promisify } from "node:util";
 
 const execAsync = promisify(exec);
@@ -62,7 +63,7 @@ export async function openExternal(url: string): Promise<boolean> {
       // Opening a link in Firefox on Ubuntu under Wayland failed with
       // Electron's XDG_CURRENT_DESKTOP set, so xdg-open runs without it.
       await new Promise<undefined>((resolve, reject) => {
-        const env = { ...process.env };
+        const env = openedAppEnv();
         delete env.XDG_CURRENT_DESKTOP;
 
         const child = spawn("xdg-open", [url], {

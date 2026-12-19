@@ -32,15 +32,17 @@ import Foundation
 //   instrument-mac import --files <path, one per line> [--album <id or name>]
 //   instrument-mac set-favorite --ids <id,id> [--favorite true|false]
 //   instrument-mac playlists
-//   instrument-mac songs [--search <words>] [--artist <a>] [--album <a>] [--genre <g>] [--kind <k>] [--playlist <name>] [--sort added|played|plays] [--limit <n>]
+//   instrument-mac songs [--search <words>] [--artist <a>] [--album <a>] [--genre <g>] [--kind <k>] [--playlist <id or name>] [--sort added|played|plays] [--limit <n>]
 //   instrument-mac icloud-folders
 //   instrument-mac finder-favorites
 //   instrument-mac pick-photos --to <folder> [--title <t>]
+//   instrument-mac print --file <pdf or picture> [--title <t>] [--fit]
 //
 // A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30
 // (local time), with an optional Z or offset. A calendar or list is named
-// by its title; when two accounts share one, --account says which. An
-// empty value clears a field a change command is given.
+// by its title or its id; when two accounts share a title, --account says
+// which, and the id tells apart two in one account. An empty value clears a
+// field a change command is given.
 
 struct Failure: Error {
   let message: String
@@ -137,14 +139,15 @@ func parseDate(_ text: String, endOfDay: Bool = false) -> Date {
   if let day = dayOnly.date(from: text) {
     return endOfDay ? calendar.date(byAdding: .day, value: 1, to: day)! : day
   }
-  let iso = ISO8601DateFormatter()
-  iso.formatOptions = [.withInternetDateTime]
-  if let date = iso.date(from: text) { return date }
-  let local = DateFormatter()
-  local.locale = Locale(identifier: "en_US_POSIX")
-  for format in ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm"] {
-    local.dateFormat = format
-    if let date = local.date(from: text) { return date }
+  let formatter = DateFormatter()
+  formatter.locale = Locale(identifier: "en_US_POSIX")
+  // XXXXX reads Z, +02:00 and +0200; the forms without it are local time.
+  for format in [
+    "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX", "yyyy-MM-dd'T'HH:mm:ssXXXXX", "yyyy-MM-dd'T'HH:mmXXXXX",
+    "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm",
+  ] {
+    formatter.dateFormat = format
+    if let date = formatter.date(from: text) { return date }
   }
   fail(
     "\(text) is not a date this reads: today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30.")
@@ -184,17 +187,20 @@ func calendarNamed(
   guard let name else { return nil }
   let all = store.calendars(for: entity)
   let kind = entity == .event ? "calendar" : "list"
-  let named = all.filter {
-    $0.title.caseInsensitiveCompare(name) == .orderedSame
-      && (account == nil || $0.source.title.caseInsensitiveCompare(account!) == .orderedSame)
-  }
+  let named =
+    all.first { $0.calendarIdentifier == name }.map { [$0] }
+    ?? all.filter {
+      $0.title.caseInsensitiveCompare(name) == .orderedSame
+        && (account == nil || $0.source.title.caseInsensitiveCompare(account!) == .orderedSame)
+    }
   guard let match = named.first else {
     let names = all.map { "\($0.title) (\($0.source.title))" }.joined(separator: ", ")
     fail("There is no \(kind) named \(name)\(account.map { " in \($0)" } ?? ""). There are: \(names).")
   }
   if named.count > 1 {
-    let accounts = named.map(\.source.title).joined(separator: ", ")
-    fail("More than one \(kind) is named \(name), in \(accounts); say which with --account.")
+    let ids = named.map { "\($0.calendarIdentifier) (\($0.source.title))" }
+      .joined(separator: ", ")
+    fail("More than one \(kind) is named \(name); pass its id instead: \(ids).")
   }
   // A subscribed or shared calendar takes no additions, and saving into one
   // fails with an error that does not say so.
@@ -239,7 +245,7 @@ case "calendars", "lists":
   emit(
     store.calendars(for: entity).map {
       [
-        "account": $0.source.title, "name": $0.title,
+        "account": $0.source.title, "id": $0.calendarIdentifier, "name": $0.title,
         "writable": $0.allowsContentModifications,
       ]
     })
@@ -260,7 +266,8 @@ case "events":
   // The predicate takes both ends, so an event starting on the end itself,
   // at midnight, belongs to the next range and is left to it.
   let found = store.events(matching: predicate).filter {
-    $0.startDate < to && matches(given["search"], [$0.title, $0.location, $0.notes])
+    $0.calendar != nil && $0.startDate < to
+      && matches(given["search"], [$0.title, $0.location, $0.notes])
   }
   emit(limited(found.sorted { $0.startDate < $1.startDate }).map(eventAnswer))
 
@@ -269,17 +276,38 @@ case "reminders":
   let lists = calendarNamed(given["list"], account: given["account"], for: .reminder).map {
     [$0]
   }
+  let after = given["due-after"].map { parseDate($0) }
+  let before = given["due-before"].map { parseDate($0, endOfDay: true) }
+  let all = given["all"] != nil
   let predicate =
-    given["all"] != nil
+    all
     ? store.predicateForReminders(in: lists)
     : store.predicateForIncompleteReminders(
-      withDueDateStarting: given["due-after"].map { parseDate($0) },
-      ending: given["due-before"].map { parseDate($0, endOfDay: true) },
-      calendars: lists)
-  let found = await fetchReminders(predicate).filter {
-    matches(given["search"], [$0.title, $0.notes])
+      withDueDateStarting: after, ending: before, calendars: lists)
+  func due(_ reminder: EKReminder) -> Date? {
+    reminder.dueDateComponents.flatMap { gregorian.date(from: $0) }
   }
-  emit(limited(found).map(reminderAnswer))
+  // The predicate for every reminder takes no due range, so the range is
+  // applied here as the other one applies it: a bound leaves out undated ones.
+  let found = await fetchReminders(predicate).filter { reminder in
+    guard reminder.calendar != nil, matches(given["search"], [reminder.title, reminder.notes])
+    else { return false }
+    guard all, after != nil || before != nil else { return true }
+    guard let at = due(reminder) else { return false }
+    return (after.map { at >= $0 } ?? true) && (before.map { at < $0 } ?? true)
+  }
+  // EventKit fetches in no order; soonest due first, undated last, so a
+  // limit keeps the soonest.
+  let sorted = found.sorted { one, other in
+    switch (due(one), due(other)) {
+    case let (a?, b?) where a != b: return a < b
+    case (_?, nil): return true
+    case (nil, _?): return false
+    default:
+      return (one.title ?? "").localizedStandardCompare(other.title ?? "") == .orderedAscending
+    }
+  }
+  emit(limited(sorted).map(reminderAnswer))
 
 case "add-event":
   await requireAccess(to: .event)
@@ -368,8 +396,8 @@ case "contacts":
           contact.givenName, contact.familyName, contact.nickname, contact.organizationName,
           contact.jobTitle,
         ] + contact.emailAddresses.map { String($0.value) }
-        + contact.phoneNumbers.map { $0.value.stringValue }
-      if matches(given["search"], texts) { found.append(contact) }
+      let phones = contact.phoneNumbers.map { $0.value.stringValue }
+      if contactMatches(given["search"], texts + phones, phones: phones) { found.append(contact) }
     }
   } catch {
     fail("Could not read contacts: \(error.localizedDescription)")
@@ -496,8 +524,18 @@ case "pick-photos":
   guard let to = given["to"], !to.isEmpty else { fail("pick-photos takes --to <folder>.") }
   pickPhotos(to: URL(fileURLWithPath: to), title: given["title"] ?? "Choose Photos")
 
+// The system's print dialog for a PDF or picture, outside the app's process,
+// which it would otherwise stop until it closes. --fit fits a PDF's pages to
+// the paper as a picture's always are.
+case "print":
+  guard let file = given["file"], !file.isEmpty else { fail("print takes --file <path>.") }
+  let url = URL(fileURLWithPath: file)
+  printFile(
+    url, title: given["title"] ?? url.lastPathComponent,
+    fitToPaper: given["fit"] != nil || url.pathExtension.lowercased() != "pdf")
+
 default:
   fail(
-    "\(command) is not a command: calendars, lists, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, export, icloud-folders, finder-favorites, pick-photos, or access."
+    "\(command) is not a command: calendars, lists, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, export, icloud-folders, finder-favorites, pick-photos, print, or access."
   )
 }

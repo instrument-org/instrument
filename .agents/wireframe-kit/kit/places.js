@@ -1,10 +1,11 @@
 // ---- Apps, Help, What's new, Extensions, the command menu's rows ---------------------
 // Pages a tab can stand on besides a chat, a web page and Files, each a page `body` for
 // pageSide under a toolbar whose field shows the page's chip, opened as a tab of the
-// group: Apps (apps-home.tsx, apps-rows.tsx), Help (help-page.tsx), What's new inside
-// Help (whats-new.tsx) and Extensions (extensions-page.tsx, ad-blocking-extension-row.tsx).
-// Apps and Help measured 2026-12-08 off the apps and help snapshots; What's new and
-// Extensions drawn from their components the same day, with no snapshot of either.
+// group: Apps (apps-home.tsx, apps-rows.tsx, app-icon.tsx), Help (help-page.tsx), What's
+// new inside Help (whats-new.tsx) and Extensions (extensions-page.tsx,
+// ad-blocking-extension-row.tsx). Apps and Help measured 2026-12-17 off the apps and help
+// snapshots; What's new and Extensions checked against their components the same day,
+// with no snapshot of either.
 
 /** A command row in the command menu's list (overlays.js): icon, words, a muted `where`, and the shortcut or time at the right. */
 const cmdRow = (icon, label, keys = "", { on = false, where = "", time = false } = {}) =>
@@ -27,8 +28,16 @@ const appRow = (mark, name, line, { end = "", last = false } = {}) => {
   return `<div class="-mx-2 flex h-15 items-center px-2"><span class="flex h-full min-w-0 flex-1 items-center gap-3"><span class="shrink-0">${mark}</span><span class="flex min-w-0 flex-1 flex-col justify-center ${edge}"><span class="truncate text-sm leading-5 font-medium">${name}</span><span class="truncate text-[12.5px] leading-4.5 text-muted-foreground">${line}</span></span></span>${end ? `<span class="flex shrink-0 items-center gap-1 pl-3 ${edge}">${end}</span>` : ""}</div>`;
 };
 
-/** Rows filled down each of `columns` columns in turn (RowColumns), 32px between columns. */
-const appColumns = (rows, columns = 2) => {
+/**
+ * Rows filled down each of `columns` columns in turn (RowColumns), 32px between columns;
+ * `across` lays them a line at a time instead, as Ready to set up does, the last line's
+ * rows taking no hairline.
+ */
+const appColumns = (rows, columns = 2, { across = false } = {}) => {
+  if (across) {
+    const lastLine = Math.floor((rows.length - 1) / columns);
+    return `<div class="grid gap-x-8 ${columns === 3 ? "grid-cols-3" : columns === 2 ? "grid-cols-2" : ""}">${rows.map((r, i) => `<div class="min-w-0">${r(Math.floor(i / columns) === lastLine)}</div>`).join("")}</div>`;
+  }
   const per = Math.ceil(rows.length / columns);
   const cols = Array.from({ length: columns }, (_, c) => rows.slice(c * per, (c + 1) * per));
   return `<div class="grid gap-x-8 ${columns === 3 ? "grid-cols-3" : columns === 2 ? "grid-cols-2" : ""}">${cols.map((col) => `<div class="min-w-0">${col.map((r) => r(col.indexOf(r) === col.length - 1)).join("")}</div>`).join("")}</div>`;
@@ -59,13 +68,13 @@ const APPS_SHELVES = [
   [
     [
       "Mail & messages",
-      23,
+      25,
       [
         [brand("gmail", "size-6"), "Gmail", "Mail, threads, labels, and drafts."],
         [brand("slack", "size-6"), "Slack", "Read, search, and send messages where your team already works."],
         [letterMark("O", "bg-[#0a64c8]", "size-6 text-[11px]"), "Outlook", "Mail and calendar on Microsoft 365."],
+        [letterMark("W", "bg-[#25d366]", "size-6 text-[11px]"), "WhatsApp", "Chats, groups, and calls."],
         [letterMark("Y", "bg-[#6001d2]", "size-6 text-[11px]"), "Yahoo", "Mail, finance, and fantasy sports."],
-        [letterMark("A", "bg-[#1f1f1f]", "size-6 text-[11px]"), "AOL Mail", "Email, contacts, and calendar."],
         [letterMark("M", "bg-[#0a7cff]", "size-6 text-[11px]"), "Messenger", "Facebook chats and group conversations."],
       ],
     ],
@@ -89,13 +98,14 @@ const APPS_SHELVES = [
  * the person has apps), the 44px search (`focus` as it opens, ringed in the brand's
  * green), then, 32px apart: the AI band while no AI plan is connected (`ai`), Your apps as
  * icons over names (`yours`: [mark, name]), the Ready to set up card on its washed ground
- * (`ready`: [mark, name], the first `columns * 2 - 1` shown and the rest as one "n more"
- * pile, `more` how many that is), then each group of shelves under its serif name, each
- * shelf's first `columns * 3` rows down `columns` columns. `columns` is 3 from a column
- * 900px wide, 2 from 600 (a tab beside the side panel), 1 beside a chat. `connected`
+ * (`ready`: [mark, name], the first `columns * 2 - 1` shown a line at a time and the rest
+ * as one "n more" pile, `more` how many that is), then each group of shelves under its
+ * serif name, each shelf's first `columns * 3` rows down `columns` columns. `columns` is
+ * 3 only at the column's full 1024px, 2 from 600 (a tab beside the side panel), 1 beside
+ * a chat. The search counts the directory with its digits grouped. `connected`
  * names rows that end in Open. A mark is HTML: `brand(key, "size-6")` or a letterMark.
  */
-const appsPlace = ({ columns = 2, ai = true, yours = [], ready = APPS_READY, more = 16, shelves = APPS_SHELVES, connected = [], focus = true } = {}) => {
+const appsPlace = ({ columns = 2, ai = true, yours = [], ready = APPS_READY, more = 20, shelves = APPS_SHELVES, connected = [], focus = true } = {}) => {
   const n = columns === 1 ? 3 : columns * 2;
   const shown = ready.length + (more ? 1 : 0) > n ? ready.slice(0, n - 1) : ready;
   const readyRows = [
@@ -107,11 +117,11 @@ const appsPlace = ({ columns = 2, ai = true, yours = [], ready = APPS_READY, mor
   <div class="min-w-0 flex-1 overflow-hidden">
     <div class="mx-auto w-full max-w-5xl px-10 pt-12 pb-20">
       <header class="max-w-xl"><h1 class="font-serif text-3xl leading-tight font-normal tracking-tight">Apps</h1>${yours.length ? "" : `<p class="mt-3 text-[15px] leading-relaxed text-muted-foreground">Connect the apps you use, and Instrument can work in them for you.</p>`}</header>
-      <div class="-mx-3 mt-3 px-3 pt-4 pb-3"><div class="relative flex h-11 items-center rounded-xl bg-card pl-11 text-[15px] text-muted-foreground shadow-xs ${focus ? "ring-2 ring-brand-500/30" : ""}"><i class="ph ph-magnifying-glass absolute left-4 text-[16px] ${focus ? "text-foreground" : ""}"></i>Search 1022 apps</div></div>
+      <div class="-mx-3 mt-3 px-3 pt-4 pb-3"><div class="relative flex h-11 items-center rounded-xl bg-card pl-11 text-[15px] text-muted-foreground shadow-xs ${focus ? "ring-2 ring-brand-500/30" : ""}"><i class="ph ph-magnifying-glass absolute left-4 text-[16px] ${focus ? "text-foreground" : ""}"></i>Search 1,084 apps</div></div>
       <div class="mt-4 space-y-8">
-        ${ai ? `<section class="flex items-center gap-3.5 rounded-2xl bg-card px-4 py-3.5 shadow-xs"><span class="flex shrink-0 -space-x-2.5">${["openai", "claude", "grok"].map((k) => `<span class="flex size-10 items-center justify-center rounded-xl border border-border bg-card shadow-xs ring-2 ring-card">${brand(k, "size-6")}</span>`).join("")}</span><span class="min-w-0 flex-1"><span class="block text-sm leading-snug font-medium">Use ChatGPT, Claude or Grok in Instrument</span><span class="block text-xs leading-snug text-muted-foreground">Access all your chats and use your existing plan to power Instrument.</span></span>${button(`Set up<i class="ph ph-caret-down text-[14px]"></i>`, { tone: "secondary", size: "sm" })}</section>` : ""}
+        ${ai ? `<section class="flex items-center gap-3.5 rounded-2xl bg-card px-4 py-3.5 shadow-xs"><span class="flex shrink-0 -space-x-2.5">${["openai", "claude", "grok"].map((k) => `<span class="flex size-10 items-center justify-center rounded-xl border border-border bg-card shadow-xs ring-2 ring-card">${brand(k, "size-6")}</span>`).join("")}</span><span class="min-w-0 flex-1"><span class="block text-sm leading-snug font-medium">Use ChatGPT, Claude or Grok in Instrument</span><span class="block text-xs leading-snug text-muted-foreground">Access all your chats and use your own paid AI subscription to power Instrument.</span></span>${button(`Set up<i class="ph ph-caret-down text-[14px]"></i>`, { tone: "secondary", size: "sm" })}</section>` : ""}
         ${yours.length ? `<section>${shelfHead("Your apps")}<div class="mt-3 -ml-3 flex flex-wrap gap-1">${yours.map(([m, name]) => `<div class="flex w-16.5 shrink-0 flex-col items-center gap-1.5 py-1.5">${appPlate(m)}<span class="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">${name}</span></div>`).join("")}</div></section>` : ""}
-        ${ready.length ? `<section class="-mx-5 rounded-2xl border border-transparent px-5 pt-4.5 pb-1.5" style="${READY_GROUND}"><div class="flex items-center justify-between gap-3"><h2 class="inline-flex items-center gap-1.5 text-[15px] leading-5 font-medium text-foreground/75">Ready to set up<i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></h2>${more ? `<span class="inline-flex items-center gap-0.5 text-[13px] text-muted-foreground">All ${ready.length + more}<i class="ph ph-caret-right text-[12px] opacity-60"></i></span>` : ""}</div><p class="mt-0.5 text-[13px] leading-5 text-muted-foreground">These are apps on your Mac. Set them up to use them in your chats.</p><div class="mt-2">${appColumns(readyRows, columns)}</div></section>` : ""}
+        ${ready.length ? `<section class="-mx-5 rounded-2xl border border-transparent px-5 pt-4.5 pb-1.5" style="${READY_GROUND}"><div class="flex items-center justify-between gap-3"><h2 class="inline-flex items-center gap-1.5 text-[15px] leading-5 font-medium text-foreground/75">Ready to set up<i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></h2>${more ? `<span class="inline-flex items-center gap-0.5 text-[13px] text-muted-foreground">All ${ready.length + more}<i class="ph ph-caret-right text-[12px] opacity-60"></i></span>` : ""}</div><p class="mt-0.5 text-[13px] leading-5 text-muted-foreground">Apps on your Mac. Set them up to use them in your chats.</p><div class="mt-2">${appColumns(readyRows, columns, { across: true })}</div></section>` : ""}
         <section class="pt-2"><h2 class="font-serif text-2xl leading-tight font-normal tracking-tight">${group}</h2><div class="mt-5 space-y-8">${list
           .map(
             ([shelf, count, rows], i) =>
@@ -128,23 +138,20 @@ const appsPlace = ({ columns = 2, ai = true, yours = [], ready = APPS_READY, mor
 
 /**
  * Help as a page in a tab (help-page.tsx), 768px wide: the serif title with the version
- * line at its right ("Instrument 3.0.4", then ` · ${status}` when `status` says Up to
+ * line at its right ("Instrument 3.1.4", then ` · ${status}` when `status` says Up to
  * date, Update ready or Downloading update), the ask box (`ask`, focused, no +), the
- * round links (Send feedback, Support, Keyboard shortcuts with its keys), `cards` (a
+ * starter questions under it (`questions`, STARTER_QUESTIONS; [] for none), the round links (Send feedback, Support, Keyboard shortcuts with its keys), `cards` (a
  * proposal's own HTML for what needs the person), then What's new: a rule with See all ›
  * at its end over three release cards (`versions`: [label, date, summary, mark], `mark`
- * "This version" or "Update ready").
+ * "This version" or "Update ready"; the newest three of RELEASES by default).
  */
 const helpPlace = ({
-  version = "3.0.4",
+  version = "3.1.4",
   status = "",
   ask = "",
+  questions = ["What can Instrument do for me?", "How do I connect my apps?", "How do I bring in what another AI knows about me?"],
   cards = "",
-  versions = [
-    ["version 3.0.4", "Dec 7", "One row of controls on every tab, messages you can send while a chat works, and pages that open where you left them.", "This version"],
-    ["3.0.4 beta 1", "Dec 7", "Web pages show again in tabs."],
-    ["3.0.4 beta 0", "Dec 7", "A simpler top bar on every tab, and messages you can send while a chat works."],
-  ],
+  versions = RELEASES.slice(0, 3).map((r, i) => [r.version.replace(/^Version /, "version "), r.date, r.summary, i === 0 ? "This version" : ""]),
 } = {}) => {
   const link = (inner) => `<span class="inline-flex h-7.5 items-center gap-1.5 rounded-full px-3 text-[13px] text-foreground/80 ring-1 ring-foreground/10 ring-inset">${inner}</span>`;
   const glyph = (name) => `<i class="ph ph-${name} text-[14px] text-muted-foreground"></i>`;
@@ -153,6 +160,7 @@ const helpPlace = ({
     <div class="mx-auto w-full max-w-3xl px-6 pt-10 pb-12">
       <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-5"><h1 class="font-serif text-3xl leading-10 font-normal">Help</h1><span class="text-xs text-muted-foreground">Instrument ${version}${status ? ` · ${status}` : ""}</span></div>
       ${replyBox({ ph: "Ask about Instrument", text: ask, start: "", model: "Auto", mark: "", focus: true })}
+      ${questions.length ? `<div class="flex flex-col items-start pt-2">${questions.map((q) => `<span class="-mx-1 flex h-7 max-w-full items-center gap-1 text-[13px] text-muted-foreground"><span class="shrink-0 p-1 text-muted-foreground/60"><i class="ph ph-arrow-bend-down-right text-[14px]"></i></span><span class="min-w-0 truncate px-1.5 py-0.5">${q}</span></span>`).join("")}</div>` : ""}
       <div class="flex flex-wrap gap-2 pt-3">${link(`${glyph("chat-teardrop-text")}Send feedback`)}${link(`${glyph("lifebuoy")}Support${glyph("arrow-square-out")}`)}${link(`${glyph("keyboard")}Keyboard shortcuts<span class="text-xs text-muted-foreground">⌘/</span>`)}</div>
       ${cards ? `<div class="flex flex-col gap-2.5 pt-7">${cards}</div>` : ""}
       <div class="flex items-center gap-3 pt-9 pb-3.5 text-xs text-muted-foreground"><h2>What’s new</h2><span class="h-px flex-1 bg-border"></span>See all ›</div>

@@ -6,7 +6,7 @@ import {
 } from "@/shared/kept-state";
 import { atom, getDefaultStore } from "jotai";
 import { atomWithStorage, RESET } from "jotai/utils";
-import { windowApi } from "@/client/lib/window-api";
+import { windowApi } from "@/shared/window-api";
 
 /**
  * What the windows keep across launches, as this window holds it: read from

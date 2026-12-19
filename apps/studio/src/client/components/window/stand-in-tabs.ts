@@ -1,6 +1,6 @@
 import { atom } from "jotai";
 
-import type { WindowTabs } from "./tab-model";
+import type { WindowTabs } from "@/shared/window/tab-model";
 
 /**
  * Tabs read in place of the window's own, in a store that draws a picture

@@ -450,6 +450,105 @@ jobs:
           ALLOW_LARGER_DOWNLOADS: ${{ vars.ALLOW_LARGER_DOWNLOADS }}
           GH_TOKEN: ${{ github.token }}
 
+      # What withdraw-release.yml puts back: each feed this release is about
+      # to write, as it is served now, and the Windows Setup of each channel
+      # it packs, which has one name per channel. A failure here leaves the
+      # release with nothing to go back to, and holds up only a stable release
+      # that rolls out, which "Start the rollout" stops when a feed it gates
+      # was not kept.
+      - name: Keep the feeds this release replaces
+        continue-on-error: true
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          node apps/studio/scripts/release-channels.ts keep artifacts --version "$version" --out replaced
+          for feed in replaced/velopack/releases.*.json; do
+            [ -e "$feed" ] || continue
+            channel="${feed##*/releases.}"
+            # R2 has no object tags, which the copy's default --copy-props reads.
+            aws s3 cp s3://instrument-releases/velopack/ "s3://instrument-releases/feeds/before-$version/velopack/" \
+              --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" \
+              --no-progress --recursive --copy-props metadata-directive \
+              --exclude "*" --include "*-${channel%.json}-Setup.exe"
+          done
+          aws s3 cp replaced/ "s3://instrument-releases/feeds/before-$version/" \
+            --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" \
+            --no-progress --recursive
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+
+      # The Linux app installs nothing from a feed without this signature. It
+      # runs after every step that writes a feed and before anything goes up,
+      # and fails, so nothing is uploaded, when the key is missing or is not
+      # one the app ships. The key is in this step alone.
+      - name: Sign the Linux update feeds
+        run: node apps/studio/scripts/sign-linux-feeds.ts artifacts
+        env:
+          ELECTRON_BUILDER_UPDATE_SIGN_KEY: ${{ secrets.ELECTRON_BUILDER_UPDATE_SIGN_KEY }}
+
+      # A stable release reaches the copies on the `latest` channel over
+      # ROLLOUT_HOURS (24 when unset; 0 is every copy at once), as the rollout
+      # Worker in the internal repo (apps/rollout) serves those feeds by this
+      # record. It goes up before the feeds do, and while it names a version
+      # they do not offer yet the Worker passes them through. The Worker holds
+      # a copy back by serving it the feed kept under feeds/before-<version>/,
+      # and passes the new one through when there is none, so a rollout with a
+      # gated feed missing there, or a record that did not go up, would reach
+      # every copy at once: the step fails then, before anything is uploaded.
+      # Fix it and run the job again, or set ROLLOUT_HOURS to 0 to send the
+      # release to every copy.
+      - name: Start the rollout
+        id: rollout
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [ ! -e artifacts/mac/latest-mac.yml ] && [ ! -e artifacts/velopack/releases.latest.json ]; then
+            echo "This release leaves the latest channel's feeds alone."
+            exit 0
+          fi
+          aws s3 cp s3://instrument-releases/rollout/latest.json rollout.json \
+            --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" --no-progress || rm -f rollout.json
+          # A record that already names this version holds (one set to every
+          # copy before tagging, or this run's own on a rerun).
+          if [ "$(jq -r .version rollout.json 2>/dev/null)" != "$version" ]; then
+            jq -n --arg version "$version" --argjson hours "${ROLLOUT_HOURS:-24}" \
+              --arg start "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" \
+              '{hours: $hours, start: $start, version: $version}' > rollout.json
+          fi
+          held=$(jq -r '.held // empty' rollout.json)
+          hours=$(jq -r .hours rollout.json)
+          if [ "$held" = 1 ] || [ "$hours" = 0 ]; then
+            line="Rollout: every copy"
+          elif [ "$held" = 0 ]; then
+            line="Rollout: stopped, offered to no more copies"
+          elif [ -n "$held" ]; then
+            line="Rollout: paused"
+          else
+            end=$(( $(date -u -d "$(jq -r .start rollout.json)" +%s) + hours * 3600 ))
+            line="Rollout: growing, every copy by $(date -u -d "@$end" '+%a %H:%M') UTC"
+          fi
+          if [ "$line" != "Rollout: every copy" ]; then
+            for feed in latest.yml latest-linux.yml latest-linux-arm64.yml mac/latest-mac.yml velopack/releases.latest.json; do
+              [ -e "artifacts/$feed" ] || continue
+              if ! aws s3api head-object --bucket instrument-releases --key "feeds/before-$version/$feed" \
+                --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" > /dev/null; then
+                echo "::error::No earlier $feed was kept, so the rollout could hold no copy back. Fix \"Keep the feeds this release replaces\" and run the job again, or set ROLLOUT_HOURS to 0 to send the release to every copy."
+                exit 1
+              fi
+            done
+          fi
+          aws s3 cp rollout.json s3://instrument-releases/rollout/latest.json \
+            --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" --no-progress \
+            --content-type application/json --cache-control no-store
+          echo "$line"
+          echo "line=$line" >> "$GITHUB_OUTPUT"
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          ROLLOUT_HOURS: ${{ vars.ROLLOUT_HOURS }}
+
       # The manifests go up after everything they name: a running app offers
       # a build as soon as its manifest lands, and one read before the
       # installer is there fails the download.
@@ -734,6 +833,7 @@ jobs:
             --notes /tmp/release-notes.md \
             --commits /tmp/app-commits.txt \
             --skills-commits /tmp/skills-commits.txt \
+            --rollout "${{ steps.rollout.outputs.line }}" \
             --channel "${{ needs.announce.outputs.channel }}" \
             --ts "${{ needs.announce.outputs.ts }}" \
             --save slack-card.json

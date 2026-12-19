@@ -1,11 +1,11 @@
-import { visitIdOf } from "./tab-history";
-import { type WindowTab } from "@/client/atoms/window";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { addressOfTab } from "@/client/bookmarks/actions";
 import { getGuest, onPageThumb } from "@/client/lib/browser-pool";
 import { registerHistorySurface } from "@/client/lib/history-surfaces";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { useGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { offerScreenField } from "@/client/lib/screen-fields";
 import { answerCommands } from "@/client/lib/keyboard-place";
@@ -51,7 +51,7 @@ import { SkillOffer } from "./skill-offer";
 import { BrowserExtensionButtons } from "./browser-extension-buttons";
 import { PageAgentOverlay } from "./page-agent-overlay";
 import { PageWaitBanner } from "./page-wait-banner";
-import { computerTabOf } from "./file-tabs";
+import { computerTabOf } from "@/shared/window/file-tabs";
 import {
   FileVersionsButton,
   FileVersionRows,
@@ -67,7 +67,7 @@ import {
 import { KeptScrolls } from "./kept-scrolls";
 import { LinkSurface } from "./link-surface";
 import { isKeptScreen, keptScreensAtom, withScreenUp } from "./kept-screens";
-import { segmentsOf } from "./host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { editField } from "./omnibar-field";
 import { leaveField } from "@/client/lib/keyboard-home";
 import { screenIdentity } from "./screen-presentation";
@@ -80,9 +80,10 @@ import {
 import { SidePanelHere } from "./side-panel";
 import { surfaceLocation, useTabSurfaceOf } from "./tab-surface";
 import { useTaskTitles } from "./task-titles";
-import { chatOfTab } from "./tab-model";
+import { chatOfTab } from "@/shared/window/tab-model";
+import { useShowsNoBookmarksPanel } from "./no-bookmarks-panel";
 import { useTabSteps } from "./use-tab-steps";
-import { matchScreen, type Screen } from "./window-href";
+import { matchScreen, type Screen } from "@/shared/window/window-href";
 import { useShell } from "./shell-context";
 import { fileHref } from "@/shared/computer-href";
 import { useWindowTabs } from "./window-tabs";
@@ -113,7 +114,7 @@ export function GroupItem({
   hasKeyboard?: boolean;
   /** Whether it is on screen; false while the pane it stands in is put away, which keeps it mounted. */
   isShown?: boolean;
-  /** A new chat beside it, for a group of one side; a page, a folder or a file offers it in its field. */
+  /** A new chat beside it, for a group of one side; a page, a folder, a file or the web's start offers it in its field. */
   onChatBeside?: () => void;
   /** Where the address row takes the page's reload and controls while a page is up; nothing otherwise. */
   onPageChrome: (slots: PageChromeSlots | undefined) => void;
@@ -177,6 +178,7 @@ export function GroupItem({
   const isNewChat = screenKind === "inbox";
   // The web's start, which the bookmarks bar always stands over.
   const isWebStart = screenKind === "browser";
+  const showsNoBookmarksPanel = useShowsNoBookmarksPanel();
   // Files has the row every tab shares, its view, sort and search at the
   // row's end.
   const isFiles = screenKind === "computer";
@@ -373,7 +375,7 @@ export function GroupItem({
           {...(location.kind === "file"
             ? { liveAddress: () => liveAddressOf(location.path) }
             : {})}
-          {...(onChatBeside && (isPage || isFiles)
+          {...(onChatBeside && (isPage || isFiles || isWebStart)
             ? { chat: <ChatBesideButton onClick={onChatBeside} /> }
             : {})}
           // A folder's list starts right under the row, so the row keeps its
@@ -630,6 +632,8 @@ export function GroupItem({
                   <BookmarksBar
                     bleeds
                     files
+                    // The start page's own panel says how to keep one.
+                    hasHint={!showsNoBookmarksPanel}
                     isAlwaysShown
                     onOpen={openHere}
                     onVisit={takeOver}

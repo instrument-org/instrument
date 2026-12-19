@@ -1,6 +1,6 @@
-import { visitIdOf } from "./tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { isDrawnInTab } from "@/shared/kept-state";
-import { freshTabId } from "@/client/lib/tab-actions";
+import { freshTabId } from "@/shared/tab-actions";
 import { getRouterHistory } from "@/client/lib/tab-router-history";
 import { captureTabView, tabViewRoot } from "@/client/lib/tab-view-state";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
@@ -15,7 +15,7 @@ import {
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 
-import { appTabCommand, INBOX_HREF } from "./app-tab-ops";
+import { appTabCommand, INBOX_HREF } from "@/shared/window/app-tab-ops";
 import { appTabsAtom, groupOfHref } from "./app-tabs";
 import { showTabCarryView } from "./tab-carry-view";
 import { windowTabsAtom } from "./window-tabs";

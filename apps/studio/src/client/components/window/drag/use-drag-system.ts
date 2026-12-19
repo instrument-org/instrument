@@ -1,6 +1,6 @@
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
-import { type WindowTab } from "@/client/atoms/window";
-import { opensWhenDropped } from "@/client/bookmarks/address";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { opensWhenDropped } from "@/shared/bookmark-address";
 import { type ChatId } from "@instrument-org/workspace/client";
 import {
   applyBookmarkOpsAtom,
@@ -33,9 +33,9 @@ import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { type BrowserTabsHandle } from "../browser-tabs";
-import { segmentsOf } from "../host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { settleTabMove } from "../move-tab";
-import { nextUpAfter, NO_OPENERS } from "../tab-openers";
+import { nextUpAfter, NO_OPENERS } from "@/shared/window/tab-openers";
 import { useTabTitle } from "../tab-title";
 import { fillRoom, ROW_GAP_PX } from "../sidebar-drop";
 import {
@@ -57,7 +57,7 @@ import {
   sideOf,
   tabsIn,
   upTabsIn,
-} from "../tab-model";
+} from "@/shared/window/tab-model";
 import {
   newScreenId,
   useWindowTabs,

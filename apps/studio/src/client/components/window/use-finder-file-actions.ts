@@ -24,7 +24,11 @@ import {
   undoInTurn,
   type useKeptInPlace,
 } from "./finder-actions";
-import { nameOf, relativeHostPath, segmentsOf } from "./host-path";
+import {
+  nameOf,
+  relativeHostPath,
+  segmentsOf,
+} from "@/shared/window/host-path";
 import { usePlaceInto } from "./place-into";
 import { toastWithUndo, withdrawUndoOffer } from "./undo-offers";
 import { type GoFiles } from "./use-files-step";

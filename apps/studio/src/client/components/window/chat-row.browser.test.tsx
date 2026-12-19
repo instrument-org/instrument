@@ -163,6 +163,7 @@ function chat(overrides: Partial<Chat> = {}): Chat {
     id: CHAT_ID,
     firstAsk: ASK,
     lastUserMessageAt: STARTED_AT.getTime(),
+    messageCount: 0,
     latest: { at: MOVED_AT.getTime(), kind: "reply", text: REPLY },
     sessionId,
     starred: false,

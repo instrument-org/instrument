@@ -33,7 +33,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether queued landings and capped Stop checks keep the machine usable](agent-check-load.md): open · Check after: 2026-12-03, after a week of many sessions working at once · Last checked: never
 - [Why an agent's download command starts no download](agent-downloads-that-start-nothing.md): closed 2026-12-10 · Check after: 2026-11-30, or once a build carrying the `download for=` log lines has run a week of real browser chats on Windows and macOS...
 - [What counts as the person using a tab when nobody touched it](agent-told-the-user-used-its-tab.md): open, narrowed to a key event the person never pressed (see Result) · Check after: 2026-12-12 · Last checked: 2026-11-28
-- [How much agent typing still takes the person's caret](agent-typing-without-focus.md): open · Check after: 2026-12-12 · Last checked: 2026-11-28
+- [What agent typing is refused, and whether it works on Linux](agent-typing-without-focus.md): open · Check after: 2027-01-07 · Last checked: 2026-12-17
 - [How often the app restarts itself to install an update, and whether anyone notices](automatic-update-restarts.md): closed as answered: automatic installs reached their requested builds on all three computers · Last checked: 2026-11-08
 - [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): open · Check after: 2026-12-15, and only once a build that runs these migrations has been the newest release for four weeks · Last checked: never
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): open · Check after: 2026-12-10, after a week on a beta that times reads without the time the computer slept · Last checked: 2026-11-26
@@ -48,6 +48,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether agents choose from a closed select's folded options as well as from option lines](folded-select-options.md): open · Check after: 2026-12-15, or at the next agent-browser upgrade · Last checked: never
 - [Keys that go nowhere](keys-that-go-nowhere.md): open · Check after: 2027-01-05, or the next report of keys that stop working · Last checked: 2026-12-15
 - [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2026-12-14, after two weeks of many sessions landing at once · Last checked: never
+- [Whether CI before landing keeps main green for what it costs a landing](landing-ci.md): open · Check after: 2027-01-08, after three weeks of landings through it · Last checked: never
 - [Which parts of the app write their log too fast](log-volume.md): resolved 2026-12-16: the warnings caught one flood in three weeks, and its cause is fixed (see Result) · Last checked: 2026-12-16
 - [How late the main thread runs under a quarter second](main-thread-delay.md): open · Check after: 2026-12-19, after a week on a beta that logs the line · Last checked: never
 - [How often the main thread freezes in real use, and whether the watchdog tells the truth](main-thread-freezes.md): closed 2026-12-10 · Check after: 2026-12-05 · Last checked: 2026-12-10
@@ -55,8 +56,8 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [What a second computer shows of a chat whose task waits on a card](multi-computer-sync-audit.md): open (cards resolved, see Result) · Check after: when using one workspace from more than one computer is taken on · Last checked: 2026-10-30
 - [Whether a first send can leave its tab on New Tab](new-tab-stays-after-first-send.md): open · Check after: 2026-12-19 · Last checked: 2026-11-28
 - [How often a discarded page is come back to, and how many tabs people keep](page-discards-and-returns.md): open · Check after: 2026-12-19, after about two weeks on a beta that logs page discards and returns · Last checked: never
-- [Whether a page off screen still takes the keyboard](page-keyboard-and-tab-chords.md): open · Check after: 2026-12-24, on every computer running a beta: this Mac, the MacBook and the Windows PC · Last checked: 2026-12-10
-- [Whether page links without a link token can stop opening](page-links-without-a-token.md): open · Check after: 2026-12-13, 30 days after the pages worker began giving every new page a link token, plus a day for its bucket's lifecycle rule · Last ch...
+- [Whether a page off screen still takes the keyboard](page-keyboard-and-tab-chords.md): open · Check after: 2026-12-24, on every computer running a beta: this Mac, the MacBook and the Windows PC · Last checked: 2026-12-17
+- [Whether page links without a link token can stop opening](page-links-without-a-token.md): closed 2026-12-17: no page without a link token is left, and the app opens only links that carry one · Last checked: 2026-12-17
 - [Pages that stop taking the wheel](pages-that-stop-taking-the-wheel.md): open · Check after: 2027-01-08, or the next report of a page that will not scroll · Last checked: 2026-12-15
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): open · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for a week · Last checked: never
 - [A third sighting of the quit-teardown livelock](quit-teardown-livelock.md): open, passive · Check after: 2027-01-15, or at once after an update that left the app spinning with no window · Last checked: 2026-12-10
@@ -67,7 +68,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether the bundled 7-Zip needs a newer release](seven-zip-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-14
 - [How many skills the agent saves on its own, and how many get used](skills-the-agent-saves.md): closed 2026-12-11, the note removed (finding) · Check after: 2026-12-12 · Last checked: 2026-12-11
 - [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: the first lapse of a sign-in made with the Marketplace-approved Slack app · Last checked: 2026-12-11
-- [Which work makes the app's own window drop frames](slow-frames.md): open · Check after: 2027-01-06, after two weeks on a beta that logs the line · Last checked: never
+- [Which work makes the app's own window drop frames](slow-frames.md): open · Check after: 2026-12-23 for the `sampled:` names from a developer's few days with Frame Profiler on, and 2027-01-06 for the rest after two weeks on a...
 - [Whether the stacking guardrails help agents or get in their way](stacking-guardrails.md): open · Check after: 2026-12-24, two weeks after the guardrails reach main · Last checked: never
 - [Whether the unattended-step and output-limit caps ever trip](step-and-output-caps.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Why the stopped-reply test fails on Linux CI](stopped-reply-words-on-disk.md): closed 2026-10-26 · Check after: 2026-11-08, or the next CI failure of the test · Last checked: 2026-10-26
@@ -81,6 +82,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether the app's own windows or its pages grow renderer memory](window-renderer-memory.md): open · Check after: 2026-12-22, after two weeks on a beta whose load line carries `windowRenderersMB` · Last checked: never
 - [Why some Windows differential updates fail](windows-differential-update-failures.md): closed 2026-10-24: the failures are a stale base, every one recovered with a full download, and nothing needs changing · Last checked: 2026-10-24
 - [Whether tests still go red only on Windows after they land](windows-only-test-failures.md): open · Check after: 2026-11-24 · Last checked: 2026-11-10
+- [Whether a release can be withdrawn](withdrawing-a-release.md): open · Check after: 2026-12-24, or the first release whose publish job has the "Keep the feeds this release replaces" step · Last checked: never
 - [Whether the Worked row's line earns its model call](work-summary-line.md): closed 2026-12-10 · Check after: 2026-11-26 · Last checked: 2026-12-10
 
 <!-- index:end -->

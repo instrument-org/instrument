@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { commandMenuOpenAtom } from "@/client/atoms/command-menu";
 import { renderInBrowser } from "@/tests/render-browser";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
@@ -11,7 +11,7 @@ import { ChatHeader } from "./chat-header";
 import { type Chat, type Project } from "./chats";
 import { CommandMenu } from "./command-menu";
 import { GroupTabContext } from "./group-tab";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 // Every query stays pending.
 vi.mock("@/client/rpc/client", async () => ({
@@ -58,6 +58,7 @@ const CHAT: Chat = {
   holds: { apps: [], files: [], sites: [] },
   id: ROOFER,
   lastUserMessageAt: 0,
+  messageCount: 0,
   sessionId: StoreId.newSessionId(),
   starred: false,
   status: "idle",

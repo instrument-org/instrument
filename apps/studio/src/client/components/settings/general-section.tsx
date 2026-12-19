@@ -26,11 +26,14 @@ import { isLinux, isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { BellSimpleIcon } from "@phosphor-icons/react/BellSimple";
+import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
+import { PlusIcon } from "@phosphor-icons/react/Plus";
 import {
   DEFAULT_SEARCH_ENGINE,
   SEARCH_ENGINES,
   SearchEngineIdSchema,
 } from "@/shared/search-engines";
+import { useEditWorkspaceInstructions } from "@/client/hooks/use-edit-workspace-instructions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useEffect } from "react";
@@ -59,6 +62,7 @@ export function GeneralSection() {
       <Background />
       <SettingsSection title="Chats">
         <SettingsCard>
+          <WorkspaceInstructions />
           <NextMessageSuggestions />
         </SettingsCard>
       </SettingsSection>
@@ -149,6 +153,38 @@ const NOTIFICATION_MODES = [
   },
   { menuLabel: "Never", triggerLabel: "Never", value: "never" },
 ] as const;
+
+/**
+ * The workspace's instructions, which every chat follows: Create makes an
+ * empty `AGENTS.md` and opens it on the other side of Settings' group, and Edit opens the file
+ * there is, as a project's instructions open. The words stay in the file.
+ */
+function WorkspaceInstructions() {
+  const { data } = useQuery(
+    rpcClient.workspace.instructions.file.queryOptions(),
+  );
+  // Beside Settings, as a project's page opens its file beside the page.
+  const editInstructions = useEditWorkspaceInstructions({ gesture: "split" });
+  return (
+    <SettingsRow
+      description={`${APP_NAME} follows these in every chat. A project can have its own.`}
+      title="Instructions"
+      {...settingAnchor("instructions")}
+    >
+      {editInstructions && data && (
+        <Button
+          onClick={() => {
+            void editInstructions();
+          }}
+          size="sm"
+        >
+          {data.path === null ? <PlusIcon /> : <PencilSimpleIcon />}
+          {data.path === null ? "Create" : "Edit"}
+        </Button>
+      )}
+    </SettingsRow>
+  );
+}
 
 /**
  * Whether a chat that comes to rest asks its model for the person's likely

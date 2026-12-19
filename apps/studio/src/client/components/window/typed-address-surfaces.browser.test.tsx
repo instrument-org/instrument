@@ -1,4 +1,4 @@
-import { typedPathOf } from "@/client/lib/typed-path";
+import { typedPathOf } from "@/shared/typed-path";
 import { renderInBrowser } from "@/tests/render-browser";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";

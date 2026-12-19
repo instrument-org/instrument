@@ -70,7 +70,7 @@ import {
 import {
   resolveUrlOrSearch,
   webSearchUrl,
-} from "@/client/lib/resolve-url-or-search";
+} from "@/shared/resolve-url-or-search";
 import { leaveField } from "@/client/lib/keyboard-home";
 import {
   showInFolder,
@@ -85,13 +85,13 @@ import {
   isResponseDocument,
   READ_RESPONSE_DOCUMENT,
 } from "@/client/lib/failed-load-copy";
-import { segmentsOf } from "@/client/components/window/host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { useTabsAtom } from "@/client/components/window/window-tabs";
 import {
   type PageCover,
   pageCoverOf,
 } from "@/client/components/window/page-cover";
-import { type TypedPath } from "@/client/lib/typed-path";
+import { type TypedPath } from "@/shared/typed-path";
 import { fileHref } from "@/shared/computer-href";
 import { APP_NAME, displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
@@ -1097,9 +1097,18 @@ export function BrowserPanel({
             loadError && (
               <LoadErrorNotice
                 failure={loadError}
+                targetId={targetId}
                 onRetry={() => {
                   if (loadError.typed) {
                     void openTypedPath(loadError.typed);
+                  } else if (
+                    loadError.load &&
+                    "errorCode" in loadError.load &&
+                    loadError.load.errorCode === -400
+                  ) {
+                    // A page a form made (ERR_CACHE_MISS) loads only by
+                    // sending the form again, which Reload asks about.
+                    guestNow()?.reload();
                   } else {
                     navigateTo(loadError.url);
                   }
@@ -1195,6 +1204,7 @@ function LoadErrorNotice({
   onOpenNearest,
   onRetry,
   onSearch,
+  targetId,
 }: {
   failure: {
     load?: FailedLoad;
@@ -1202,12 +1212,35 @@ function LoadErrorNotice({
     typed?: TypedPath;
     url: string;
   };
+  /** The guest whose load failed, which main reloads while this shows. */
+  targetId: BrowserTargetId;
   /** Opens the nearest folder above a missing path that is still there. */
   onOpenNearest: (nearest: string) => void;
   onRetry: () => void;
   onSearch: (words: string) => void;
 }) {
   const { located, typed } = failure;
+  const isVisible = useIsTaskPageVisible();
+  // Main reloads a page that failed to load only while its notice is in view
+  // (`failed-load-retry.ts`).
+  useEffect(() => {
+    if (!isVisible) {
+      return;
+    }
+    rpcClient.browser.syncFailureShown
+      .call({ shown: true, targetId })
+      .catch(() => {
+        // Left without automatic reloads, the page still has Reload.
+      });
+    return () => {
+      rpcClient.browser.syncFailureShown
+        .call({ shown: false, targetId })
+        .catch(() => {
+          // Main then goes on reloading a tab that isn't up, which no one
+          // sees and ends when the tab loads or goes elsewhere.
+        });
+    };
+  }, [isVisible, targetId]);
   const copy = failure.load ? failedLoadCopy(failure.load) : null;
   const localNetwork =
     isMacOS() &&

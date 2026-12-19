@@ -4,12 +4,6 @@ import { atom, getDefaultStore } from "jotai";
 import { type Span, type SteadyPick, steadyPick } from "./drag/landing";
 
 /**
- * The empty place a whole group held stands over as the pinned rows while
- * none is pinned, which takes it pinned, ringed rather than opening a room.
- */
-export const PINNED_SLOT = ":pinned-slot";
-
-/**
  * Where a well held lands: among the pinned wells, in front of the well of
  * the project `next` names, or among the rows under New, in front of the
  * row or well whose first group it names; at the end without one.
@@ -27,8 +21,7 @@ interface WellPlace {
  * two rows, where a tab becomes a group of its own, shown by a line between
  * them with every row staying put, and where a whole group lands as it is,
  * in a room opened there, the rows past it moved aside; or a room a well
- * held opens among the wells or the rows under New (`wellRoom`). A room
- * before the empty slot (`PINNED_SLOT`) takes no room: the slot is ringed.
+ * held opens among the wells or the rows under New (`wellRoom`).
  */
 export type SidebarDrop =
   | { group: string; kind: "into" }
@@ -319,8 +312,7 @@ function placeIn(
  * between rows whose edge is nearest, in an open well, the pinned rows or
  * the loose rows; at the top of an open well whose head the point is on;
  * into a folded well whose head the point is on; and with none pinned, in
- * the empty place the pinned rows show while it is held (`PINNED_SLOT`)
- * when its top is nearest. A well lands its drop in its project (its
+ * the room just above the line over New, which pins it. A well lands its drop in its project (its
  * box's `data-project`) and the rest at the root. A well held lands among
  * the wells or the rows under New (`wellDropAt`). Measured from the list as laid out, so the rows moved aside for
  * a room do not move the room, and in the list's own px, which the window's
@@ -585,27 +577,13 @@ export function sidebarDropAt(
       firstSlots.set(head.element, slot);
     }
   }
-  // With none pinned, the pinned rows' one slot is the empty place shown
-  // for them while a group is held (`PINNED_SLOT`), which takes a group
-  // whose edge is nearest its top, ringed; else it stands at New, whose
-  // middle parts it from the loose rows'.
-  const emptyPinned = items.find(
-    (each) => each.dataset.dropItem === PINNED_SLOT,
-  );
-  const emptyPinnedSlot: Slot | undefined = emptyPinned && {
-    before: emptyPinned,
-    place: placeIn("pinned", {}),
-    y: top(emptyPinned),
-  };
-  if (emptyPinnedSlot) {
-    slots.push(emptyPinnedSlot);
-  } else {
-    sectionSlots("pinned", pinned, {
-      before:
-        items.find((each) => each.dataset.dropItem === ":divider") ?? newRow,
-      y: top(newRow),
-    });
-  }
+  // With none pinned, the pinned rows' one slot stands at New, whose middle
+  // parts it from the loose rows'.
+  sectionSlots("pinned", pinned, {
+    before:
+      items.find((each) => each.dataset.dropItem === ":divider") ?? newRow,
+    y: top(newRow),
+  });
   sectionSlots(
     "loose",
     marks.filter((each) => each.kind === "group" && each.section === "loose"),
@@ -622,5 +600,5 @@ export function sidebarDropAt(
   const nearest = slots.reduce((best, slot) =>
     Math.abs(slot.y - at) < Math.abs(best.y - at) ? slot : best,
   );
-  return room(nearest, nearest === emptyPinnedSlot ? 0 : carry.gap);
+  return room(nearest, carry.gap);
 }

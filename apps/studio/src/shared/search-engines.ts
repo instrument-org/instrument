@@ -72,6 +72,17 @@ export const SEARCH_ENGINES: Record<
 };
 
 /**
+ * Whether a page is a results page of any engine the app offers: the
+ * engine's results address and path, whatever the words.
+ */
+export function isSearchResultsPage(page: URL): boolean {
+  return Object.values(SEARCH_ENGINES).some(({ results }) => {
+    const engine = new URL(results);
+    return engine.host === page.host && engine.pathname === page.pathname;
+  });
+}
+
+/**
  * The engine's region code for a locale, `en-US` as `us-en`; `wt-wt` (no
  * region) when the locale names no country.
  */

@@ -3,8 +3,10 @@ import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 
 import {
   type AIGatewayEnv,
+  type AIGatewayModelURI,
   type GetProviderConfigs,
   type HostedLimiter,
+  type ImageModelCache,
   type ModelCache,
   type ModelRoutes,
   type ReportPlatformRefusal,
@@ -455,6 +457,20 @@ export interface WorkspaceConfig {
   macosPromptOnScreen?: () => Promise<boolean>;
   getAIProviderConfigs: GetProviderConfigs;
   /**
+   * The image model every chat makes images with, as Settings › Image model
+   * has it: a model on one connection. With none stored, the host stores the
+   * one `firstImageModelURI` picks from the connections that make images,
+   * and answers undefined only when none does. Absent, that pick is used
+   * and stored nowhere.
+   */
+  imageModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
+  /**
+   * Each connection's image models as last listed, for a list that can't be
+   * read now (OpenRouter's catalog offline). Absent, such a model is tried
+   * with no settings.
+   */
+  imageModelCache?: ImageModelCache;
+  /**
    * Whether the Instrument account's plan would run one of its hosted
    * features now, as the platform last said: false while the free
    * allowance is spent or the plan leaves it out, so the workspace asks
@@ -636,6 +652,12 @@ export interface WorkspaceConfig {
    * expires.
    */
   refreshExpiredCredentials?: AIGatewayEnv["Variables"]["refreshExpiredCredentials"];
+  /**
+   * Replace a provider config's credential the provider refused with a 401;
+   * the model proxy sends the request once more when it answers true. Absent
+   * where no credential can be replaced.
+   */
+  replaceRefusedCredential?: AIGatewayEnv["Variables"]["replaceRefusedCredential"];
   modelCache: ModelCache;
   /**
    * The connection this computer settled on for each model a chat names

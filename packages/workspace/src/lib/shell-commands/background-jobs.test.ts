@@ -68,7 +68,7 @@ function makeEnv() {
 }
 
 const it = base.extend<{ env: ReturnType<typeof makeEnv> }>({
-  // oxlint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line no-empty-pattern -- Vitest's fixture signature takes the fixtures object first
   env: async ({}, use) => {
     const env = makeEnv();
     await env.setup();

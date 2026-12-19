@@ -1,7 +1,7 @@
 import path from "node:path";
 
 /**
- * The folder holding ffmpeg's `bin/` (and `lib/` on Linux), as
+ * The folder holding ffmpeg's `bin/` (and `lib/` on macOS and Linux), as
  * apps/studio/scripts/download-ffmpeg.ts vendors it into Studio's
  * `resources/ffmpeg/`. Dev, tests and scripts bake in its absolute path. A
  * packaged build bakes in null: electron-builder unpacks `resources/**` into
@@ -9,7 +9,7 @@ import path from "node:path";
  */
 declare const __FFMPEG_DIR__: null | string;
 
-const FFMPEG_DIR =
+export const FFMPEG_DIR =
   __FFMPEG_DIR__ ??
   path.join(
     electronResourcesPath(),

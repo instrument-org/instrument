@@ -2,7 +2,7 @@ import { PlaceIcon } from "@/client/components/window/place-icons";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { FileMark } from "./file-mark";
 import { FolderMark } from "@/client/components/window/folder-mark";
-import { fileAddressOf } from "@/client/bookmarks/address";
+import { fileAddressOf } from "@/shared/bookmark-address";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
@@ -30,7 +30,8 @@ import { editField } from "@/client/components/window/omnibar-field";
 import { holdOffSelection } from "@/client/lib/hold-off-selection";
 import { SiteInfo } from "./site-info";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
-import { fileUrlOf } from "@/client/lib/file-url";
+import { useWindowDragPress } from "@/client/hooks/use-window-drag-press";
+import { fileUrlOf } from "@/shared/file-url";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type WindowShortcutId } from "@/shared/window-shortcuts";
@@ -439,10 +440,10 @@ export function TabLocationRow({
 }
 
 /**
- * Chat at the end of a page's, a folder's or a file's row, its one word
- * button, before the pane's corner: a new chat beside the tab, the one way
- * the row offers to split. A narrow row keeps the bubble alone, and a
- * narrower one folds it into its ⋮ menu (`ROW_FOLDS`).
+ * Chat at the end of a page's, a folder's, a file's or the web start's row,
+ * its one word button, before the pane's corner: a new chat beside the tab,
+ * the one way the row offers to split. A narrow row keeps the bubble alone,
+ * and a narrower one folds it into its ⋮ menu (`ROW_FOLDS`).
  */
 export function ChatBesideButton({ onClick }: { onClick: () => void }) {
   const fold = rowFold("chat");
@@ -474,11 +475,14 @@ export function ChatBesideButton({ onClick }: { onClick: () => void }) {
  * does, with the chord that does the same in the tooltip where it has one.
  * `word` is shown after the mark, where the mark alone would not say enough.
  * `fold` names the rung at which a narrow row gives it up to its ⋮ menu
- * (`ROW_FOLDS`).
+ * (`ROW_FOLDS`). `dragsWindow` is for a control with nothing of its own to
+ * drag: on a Mac a press on it that moves moves the window, as the row
+ * around it does.
  */
 export function TabRowControl({
   chord,
   disabled,
+  dragsWindow = false,
   fold,
   icon,
   label,
@@ -487,6 +491,7 @@ export function TabRowControl({
 }: {
   chord?: WindowShortcutId;
   disabled: boolean;
+  dragsWindow?: boolean;
   fold?: RowFold;
   icon: ReactNode;
   label: string;
@@ -494,6 +499,7 @@ export function TabRowControl({
   word?: string;
 }) {
   const folds = fold ? rowFold(fold) : undefined;
+  const windowDrag = useWindowDragPress();
   return (
     <ToolbarTooltip chord={chord} label={label}>
       <button
@@ -506,7 +512,17 @@ export function TabRowControl({
             : "flex h-7 items-center gap-1.5 pr-2.5 pl-2 text-[13px] font-medium",
         )}
         disabled={disabled}
-        onClick={onClick}
+        onClick={(event) => {
+          if (!windowDrag.endedInDrag(event)) {
+            onClick();
+          }
+        }}
+        {...(dragsWindow
+          ? {
+              onPointerDown: windowDrag.onPointerDown,
+              onPointerMove: windowDrag.onPointerMove,
+            }
+          : {})}
         type="button"
       >
         {icon}

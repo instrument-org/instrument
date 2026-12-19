@@ -5,16 +5,19 @@ import { useComposerDraft } from "@/client/components/composer-draft-context";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
+import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
+import { pictureFileOf } from "@/client/components/markdown-editor/picture-file";
 import { useTranscriptHostPaths } from "@/client/components/transcript/transcript-data";
 import {
   destinationsOf,
   useBookmarkRow,
   useOutsideOf,
+  useOpenGestures,
   useWindowPlaces,
   openClickGestures,
 } from "@/client/hooks/use-open-target";
 import { useBookmarkActions } from "@/client/bookmarks/actions";
-import { fileAddressOf } from "@/client/bookmarks/address";
+import { fileAddressOf } from "@/shared/bookmark-address";
 import { LinkRowItems } from "@/client/components/window/place-items";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
@@ -44,7 +47,6 @@ import {
   nameOfPath,
   type ChatId,
 } from "@instrument-org/workspace/client";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { ImageIcon } from "@phosphor-icons/react/Image";
 import { useSetAtom } from "jotai";
 import {
@@ -76,7 +78,6 @@ import remarkFrontmatter from "remark-frontmatter";
 import remarkGfm from "remark-gfm";
 
 import { useHashLinkScroll } from "../hooks/use-hash-link-scroll";
-import { useOpenExternalLink } from "../hooks/use-open-external-link";
 import {
   getComputerFileUrl,
   hostPathOfComputerFileUrl,
@@ -96,7 +97,7 @@ import {
   IMAGE_NOT_SHOWN,
   imageSourceHint,
   isWebImageSource,
-  OPEN_IMAGE_IN_BROWSER,
+  OPEN_IMAGE,
   WEB_IMAGE_NOT_LOADED,
 } from "../lib/blocked-image";
 import { fetchedImageSrc } from "../hooks/use-file-image-kinds";
@@ -141,6 +142,7 @@ import { MessageFence } from "./message-card";
 import { ChartBlock } from "./reply-blocks/chart-block";
 import { normalizeMathDelimiters } from "./reply-blocks/normalize-math-delimiters";
 import { normalizeReplyBlocks } from "./reply-blocks/normalize-reply-blocks";
+import { type ReplyBlockName } from "./reply-blocks/names";
 import { ColorPopover, ColorSwatch } from "./reply-blocks/color-swatch";
 import { NumbersBlock } from "./reply-blocks/numbers-block";
 import { PaletteBlock } from "./reply-blocks/palette-block";
@@ -462,6 +464,39 @@ const isFenceOpenerArriving = (source: string, node: FenceNode | undefined) => {
   return start !== undefined && !source.includes("\n", start);
 };
 
+/** Draws each reply block from its fence's body, by the fence's name. */
+const REPLY_BLOCK_RENDERERS: ReadonlyMap<
+  string,
+  (fence: { code: string; isArriving: boolean }) => ReactNode
+> = new Map(
+  Object.entries({
+    [AGENT_FILES_LANGUAGE]: ({ code, isArriving }) => (
+      <AgentFilesBlock content={code} isArriving={isArriving} />
+    ),
+    [AGENT_MESSAGE_LANGUAGE]: ({ code, isArriving }) => (
+      <MessageFence code={code} isArriving={isArriving} />
+    ),
+    [AGENT_TIMELINE_LANGUAGE]: ({ code, isArriving }) => (
+      <TimelineBlock content={code} isArriving={isArriving} />
+    ),
+    [AGENT_OPTIONS_LANGUAGE]: ({ code, isArriving }) => (
+      <OptionsBlock code={code} isArriving={isArriving} />
+    ),
+    [AGENT_CHART_LANGUAGE]: ({ code, isArriving }) => (
+      <ChartBlock code={code} isArriving={isArriving} />
+    ),
+    [AGENT_NUMBERS_LANGUAGE]: ({ code, isArriving }) => (
+      <NumbersBlock code={code} isArriving={isArriving} />
+    ),
+    [AGENT_PALETTE_LANGUAGE]: ({ code, isArriving }) => (
+      <PaletteBlock code={code} isArriving={isArriving} />
+    ),
+  } satisfies Record<
+    ReplyBlockName,
+    (fence: { code: string; isArriving: boolean }) => ReactNode
+  >),
+);
+
 // Only the `pre` is told which code is which: an inline `code` element is
 // indistinguishable from the one inside a fence when all you have is the
 // element itself. Reading the fence from here is what lets a fence with no
@@ -484,35 +519,15 @@ const MarkdownPre: Components["pre"] = ({ children, node }) => {
     return null;
   }
 
-  if (fence.language === AGENT_FILES_LANGUAGE) {
-    return <AgentFilesBlock content={fence.code} />;
-  }
-
   const isArriving =
     arrivingSource !== undefined && isFenceOpen(arrivingSource, node);
 
-  if (fence.language === AGENT_MESSAGE_LANGUAGE) {
-    return <MessageFence code={fence.code} isArriving={isArriving} />;
-  }
-
-  if (fence.language === AGENT_TIMELINE_LANGUAGE) {
-    return <TimelineBlock content={fence.code} isArriving={isArriving} />;
-  }
-
-  if (fence.language === AGENT_OPTIONS_LANGUAGE) {
-    return <OptionsBlock code={fence.code} isArriving={isArriving} />;
-  }
-
-  if (fence.language === AGENT_CHART_LANGUAGE) {
-    return <ChartBlock code={fence.code} isArriving={isArriving} />;
-  }
-
-  if (fence.language === AGENT_NUMBERS_LANGUAGE) {
-    return <NumbersBlock code={fence.code} isArriving={isArriving} />;
-  }
-
-  if (fence.language === AGENT_PALETTE_LANGUAGE) {
-    return <PaletteBlock code={fence.code} isArriving={isArriving} />;
+  const replyBlock =
+    fence.language === undefined
+      ? undefined
+      : REPLY_BLOCK_RENDERERS.get(fence.language);
+  if (replyBlock) {
+    return replyBlock({ code: fence.code, isArriving });
   }
 
   if (fence.language && isMermaidLanguage(fence.language)) {
@@ -970,7 +985,7 @@ const MarkdownLink = ({
 
   if (href.startsWith("#")) {
     return (
-      // oxlint-disable-next-line studio/no-raw-anchor
+      // oxlint-disable-next-line studio/no-raw-anchor -- an in-page #anchor scrolls the document; ExternalLink would open it outside
       <a
         {...props}
         className={cn("cursor-pointer!", className)}
@@ -1002,7 +1017,7 @@ const MarkdownLink = ({
         },
       });
       return (
-        // oxlint-disable-next-line studio/no-raw-anchor
+        // oxlint-disable-next-line studio/no-raw-anchor -- a link the markdown handles itself, with its own click handler
         <a
           {...props}
           className={cn("cursor-pointer!", className)}
@@ -1159,10 +1174,10 @@ const shellSpelledDrive = (path: string) =>
  * prose (a row of badges wraps as a row of chips) rather than interrupting it.
  * It names the image by its alt text and its source by host.
  *
- * A chip with a web source is a button that hands the URL to the system
- * browser: the same trust a link in the same document already gets, since the
- * reader sees where it goes and the request is theirs, and it works for any
- * host where drawing the image inline would not. The tooltip says why the
+ * A chip with a web source opens the image as a link in the same document
+ * opens a page: the same trust that link already gets, since the reader sees
+ * where it goes and the request is theirs, and it works for any host where
+ * drawing the image inline would not. The tooltip says why the
  * picture is not simply shown, in the reader's terms.
  */
 const BlockedImage = ({
@@ -1177,7 +1192,10 @@ const BlockedImage = ({
   reason?: string;
   src?: string;
 }) => {
-  const openExternalLink = useOpenExternalLink();
+  const gestures = useOpenGestures(
+    { kind: "page", url: src ?? "" },
+    { addReferral: false, isLink: true },
+  );
   const hint = src ? imageSourceHint(src) : undefined;
   const isWebSource = isWebImageSource(src);
   const body = (
@@ -1210,18 +1228,17 @@ const BlockedImage = ({
             BLOCKED_IMAGE_CHIP_CLASS,
             "cursor-pointer text-left hover:bg-muted hover:text-foreground",
           )}
-          onClick={() => {
-            openExternalLink(src, { addReferral: false });
-          }}
+          onAuxClick={gestures.onAuxClick}
+          onClick={gestures.onClick}
+          onContextMenu={gestures.onContextMenu}
           type="button"
         >
           {body}
-          <ArrowSquareOutIcon className="size-3.5 shrink-0 opacity-60" />
         </button>
       </TooltipTrigger>
       <TooltipContent maxWidth="20rem">
         <p>{reason}</p>
-        <p>{OPEN_IMAGE_IN_BROWSER}</p>
+        <p>{OPEN_IMAGE}</p>
         {src.length <= 300 && <p className="break-all opacity-70">{src}</p>}
       </TooltipContent>
     </Tooltip>
@@ -1301,9 +1318,17 @@ const MarkdownImage = ({
   ];
   const dragProps = useFileDrag(hostPath ? { hostPath } : undefined);
   const showChatFile = useShowChatFile();
+  // A document's picture on this computer, at each version of its file, so
+  // one written after the document, or written over since, shows as it is
+  // now rather than as the window first loaded it.
+  const documentPictureSrc = useWatchedFileUrl(
+    filePath === undefined && src !== undefined
+      ? pictureFileOf(src)
+      : undefined,
+  );
   const resolvedSrc =
     filePath === undefined
-      ? src
+      ? (documentPictureSrc ?? src)
       : hostPath
         ? getComputerFileUrl({ hostPath, version: assetVersion })
         : undefined;

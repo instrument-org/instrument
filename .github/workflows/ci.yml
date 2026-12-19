@@ -251,12 +251,37 @@ jobs:
         with:
           node-version-file: .node-version
       - run: node scripts/ci-report.ts
+  # Each lockfile change saves a new pnpm store per runner (about 0.7 GB), and
+  # once a newer one exists nothing restores the older, so they fill the
+  # repo's 10 GB cache limit and push out the small caches. Keeps the newest
+  # store per runner, warm-caches.yml's included. Runs after the jobs that
+  # save, so the store this push saved is already listed.
+  prune-caches:
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    name: Prune caches
+    needs: [check, test, browser]
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/caches?key=pnpm-store-&ref=refs/heads/main&per_page=100" \
+            --jq '.actions_caches[] | [.id, .key, .created_at] | @tsv' |
+            sort -t $'\t' -k3,3r |
+            awk -F '\t' '{ runner = $2; sub(/-[^-]*$/, "", runner); if (seen[runner]++) print $1 }' |
+            while read -r id; do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" || echo "::warning::Could not delete cache $id"
+            done
 
-# A run on a pushed branch finishes whatever is pushed after it, so the branch
-# always has a recent verdict for scripts/land.sh to read: one run goes, one
-# waits, and a newer push replaces the one waiting.
+# A run on main finishes whatever is pushed after it, so main always has a
+# recent verdict for scripts/land.sh to read: one run goes, one waits, and a
+# newer push replaces the one waiting. A landing's branch (land/*, pushed by
+# scripts/land-checks.sh ci) is pushed again only for a newer change, so its
+# older run stops.
 concurrency:
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/land/') }}
   group: ci-${{ github.ref }}
 
 name: CI
@@ -268,3 +293,5 @@ on:
   push:
     branches:
       - main
+      # A landing's change, before it lands: scripts/land-checks.sh ci.
+      - land/**

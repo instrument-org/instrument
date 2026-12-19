@@ -8,9 +8,9 @@ import { shownTypedPath } from "@/client/lib/locate-typed-path";
 import {
   webSearchEngineName,
   webSearchUrl,
-} from "@/client/lib/resolve-url-or-search";
+} from "@/shared/resolve-url-or-search";
 import { typedAddress } from "@/client/lib/typed-address";
-import { typedFileName } from "@/client/lib/typed-path";
+import { typedFileName } from "@/shared/typed-path";
 import { cn } from "@/client/lib/utils";
 import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
@@ -20,7 +20,7 @@ import { withoutWww } from "@instrument-org/shared";
 import { AppIcon } from "./app-icon";
 import { useAppsBySlug } from "./apps-by-slug";
 import { type BoxOpens, type BoxRow } from "./new-tab-box";
-import { type OfferedPage } from "./omnibar-match";
+import { type OfferedPage } from "@/shared/window/omnibar-match";
 import { pageRowText, ResultRow } from "./result-row";
 import { SwitchToTabButton } from "./switch-to-tab";
 import { useShell } from "./shell-context";

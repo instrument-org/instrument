@@ -1,5 +1,5 @@
 import { bookmarksAtom } from "@/client/bookmarks/store";
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import {
   useCompletionPages,
   useRecentPages,
@@ -11,7 +11,7 @@ import {
   byCompletionRank,
   type CompletablePage,
   type OfferedPage,
-} from "./omnibar-match";
+} from "@/shared/window/omnibar-match";
 
 /**
  * The pages the command menu and a new tab's box offer to open: the

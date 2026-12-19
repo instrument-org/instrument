@@ -11,14 +11,15 @@ import {
   commandMenuMovingTabAtom,
   commandMenuPageAtom,
 } from "@/client/atoms/command-menu";
-import { ShortcutKeys } from "@/client/components/shortcut-keys";
+import { safe } from "@orpc/client";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { SCREENS } from "@/shared/instrument-screens";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { openShortcutGuide } from "@/client/atoms/shortcut-guide-modal";
-import { APPS_HREF, CHATS_HREF } from "@/client/atoms/window";
+import { CHATS_HREF } from "@/client/atoms/window";
+import { APPS_HREF } from "@/shared/window/window-tab";
 import { openAddressBy } from "@/client/bookmarks/open-address";
 import { noteHttpsByDefault } from "@/client/hooks/use-browser-history";
 import { PageFavicon } from "@/client/components/favicon";
@@ -46,6 +47,7 @@ import {
   useAppsBySlug,
 } from "@/client/components/window/apps-by-slug";
 import { useShowChatGroup } from "@/client/components/window/chat-group";
+import { ChatMessageCount } from "@/client/components/window/chat-message-count";
 import {
   isAtWork,
   ChatMarkIcon,
@@ -67,8 +69,8 @@ import {
   useMoveTabToGroup,
   useMoveTabToNewGroup,
 } from "@/client/components/window/move-to-group";
-import { chatOfTab } from "@/client/components/window/tab-model";
-import { showsSame } from "@/client/components/window/window-href";
+import { chatOfTab } from "@/shared/window/tab-model";
+import { showsSame } from "@/shared/window/window-href";
 import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
@@ -106,11 +108,8 @@ import {
   shownTypedPath,
   typedPathHere,
 } from "@/client/lib/locate-typed-path";
-import { typedFileName } from "@/client/lib/typed-path";
-import {
-  webSearchLabel,
-  webSearchUrl,
-} from "@/client/lib/resolve-url-or-search";
+import { typedFileName } from "@/shared/typed-path";
+import { webSearchLabel, webSearchUrl } from "@/shared/resolve-url-or-search";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { typedAddress } from "@/client/lib/typed-address";
 import { cn } from "@/client/lib/utils";
@@ -119,7 +118,7 @@ import {
   folderNameOf,
   isSearchWords,
   pastSearches,
-} from "@/client/components/window/omnibar-match";
+} from "@/shared/window/omnibar-match";
 import {
   foldWords,
   MATCH_STEPS,
@@ -180,7 +179,7 @@ import {
 import { displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import { showChatsInPanel } from "@/client/components/window/chats-ask";
-import { fileUrlOf } from "@/client/lib/file-url";
+import { fileUrlOf } from "@/shared/file-url";
 import { type PickPlace } from "@/client/components/window/open-ask";
 import { useOpenPageTab } from "@/client/components/window/open-page-tab";
 import {
@@ -191,7 +190,7 @@ import {
   PickPlaceLabel,
   SwitchToTabButton,
 } from "@/client/components/window/switch-to-tab";
-import { chatPickMakesGroup } from "@/client/components/window/beside-chat";
+import { chatPickMakesGroup } from "@/shared/window/beside-chat";
 
 /**
  * Rows per kind past which a search stops listing, the same three the
@@ -260,6 +259,8 @@ type Item = {
   groupRow?: OpenGroupRow;
   /** Whether the row is the group on screen. */
   isHere?: boolean;
+  /** Whether the row hands the Command Menu's chord to the page the menu was called up over, which Return never picks first. */
+  isPageChord?: true;
   /** Whether a chat's icon wears the unread dot, as in a tab. */
   isUnread?: boolean;
   /** Whether a chat's icon is the spinner, as a working group's row is. */
@@ -425,6 +426,7 @@ export function useCommandMenuRows({
     rpcClient.debug.toggleDevTools.mutationOptions(),
   );
   const isStripHidden = useAtomValue(developerStripHiddenAtom);
+  const pageBehind = useAtomValue(commandMenuPageAtom);
   const [isChatNotesOn, setIsChatNotesOn] = useAtom(chatNotesAtom);
   const setReleaseChannel = useMutation(
     rpcClient.preferences.setReleaseChannel.mutationOptions(),
@@ -773,7 +775,7 @@ export function useCommandMenuRows({
     tab.group === frontTab.group &&
     ownPageHrefs.some((href) => showsSame(tab.href, href));
   const openGroups = sources.named.groups.filter(
-    ({ value: { row, tab } }) => !isOwnPageHere(tab ?? row.lead),
+    ({ value: { row } }) => !isOwnPageHere(row.lead),
   );
 
   // The switches answer to their word alone, from three letters on, and
@@ -1016,6 +1018,7 @@ export function useCommandMenuRows({
   }[] = [
     {
       entries: thingsOf(openGroups),
+      // copy: neil
       label: "Open tabs",
     },
     // The sidebar's folders and the files opened lately.
@@ -1084,10 +1087,10 @@ export function useCommandMenuRows({
             value: (ranges) => ({ ...part, ranges, type: "item" }),
           }),
         ),
-        ...thingsOf(sources.named.pages),
       ],
-      label: "Pages",
+      label: "Instrument",
     },
+    { entries: thingsOf(sources.named.pages), label: "Web" },
     // An action for the tab in front is found among the commands, and says
     // what it acts on. A command found by what it acts on is one that only
     // contains the words.
@@ -1200,6 +1203,34 @@ export function useCommandMenuRows({
     chats.filter((chat) => !chat.archived && !openChats.has(chat.id)),
   ).slice(0, RECENT_CHATS_SHOWN);
 
+  // Called up over a page, the page's own use of the chord leads the rows, so
+  // a site with a menu on the same keys is a pick away.
+  const pageChordItems: Item[] = pageBehind
+    ? [
+        {
+          chord: WINDOW_SHORTCUTS.commandMenu.accelerator,
+          icon: (
+            <PageFavicon
+              hasTooltip={false}
+              url={pageBehind.host ? `https://${pageBehind.host}/` : undefined}
+            />
+          ),
+          id: "page-chord",
+          isPageChord: true,
+          label: `Use ${pageBehind.host || "the Page"}’s Shortcut`,
+          ranges: null,
+          run: () => {
+            void safe(
+              rpcClient.browser.page.passCommandMenuChord.call({
+                pageId: pageBehind.pageId,
+              }),
+            );
+          },
+          type: "item",
+        },
+      ]
+    : [];
+
   const sections: {
     /** Set apart from the sections over it by a line, in place of a heading. */
     divided?: boolean;
@@ -1209,11 +1240,13 @@ export function useCommandMenuRows({
     ? [{ items: bangRows, label: "Switches" }]
     : words === ""
       ? [
+          { items: pageChordItems, label: "" },
           {
             items: sources.groupRows
               .filter((row) => row.entry.group !== frontTab?.group)
               .slice(0, GROUPS_SHOWN)
               .map((row) => groupItem(row, `group:${row.entry.group}`)),
+            // copy: neil
             label: "Open tabs",
           },
           {
@@ -1355,10 +1388,7 @@ export function useCommandMenuRows({
         return fileItem(thing.file, ranges);
       }
       case "group": {
-        // Found by a tab's title, it draws nothing matched in its own.
-        return groupItem(thing.row, id, {
-          found: { ranges: thing.tab ? null : ranges, tab: thing.tab },
-        });
+        return groupItem(thing.row, id, { found: { ranges } });
       }
       case "folder": {
         return {
@@ -1484,15 +1514,14 @@ export function useCommandMenuRows({
 
   // A tab group's row is the sidebar's. Before anything is typed it brings
   // the group up as it was left, as a press in the sidebar does; found by
-  // words, it brings up the tab those words name: the one it goes by, or
-  // the tab whose title they found.
+  // its name, it brings up the tab it goes by.
   function groupItem(
     row: OpenGroupRow,
     id: string,
     {
       found,
     }: {
-      found?: { ranges: null | number[]; tab?: WindowTab | undefined };
+      found?: { ranges: null | number[] };
     } = {},
   ): Item {
     const { group } = row.entry;
@@ -1506,7 +1535,7 @@ export function useCommandMenuRows({
       ranges: row.name === row.title ? (found?.ranges ?? null) : null,
       run: () => {
         if (found) {
-          selectTab((found.tab ?? row.lead).id);
+          selectTab(row.lead.id);
         }
         shell.showGroup(group, here === undefined ? {} : { from: here });
       },
@@ -1609,18 +1638,32 @@ export function useCommandMenuRows({
 /**
  * Runs a row where the keys held say (`PickPlace`): a row that `navigates`
  * where a held key asks, any other in its own way. On its Switch to tab
- * button (`isSwitch`), in place is that other tab.
+ * button (`isSwitch`), in place is that other tab. Each pick is logged by
+ * the kind of row, the part of its id before a colon, never what it names.
  */
 function runItem(
   item: Item | undefined,
   place: PickPlace,
-  { isSwitch = false }: { isSwitch?: boolean } = {},
+  { by, isSwitch = false }: { by: "click" | "key"; isSwitch?: boolean },
 ) {
   if (item === undefined) {
     return;
   }
-  if (isSwitch && place === "here" && item.switchTo) {
-    item.switchTo();
+  const switchToTab =
+    isSwitch && place === "here" && item.switchTo !== undefined;
+  rpcClient.window.noteCommandMenuPick
+    .call({
+      by,
+      otherGroup: item.groupRow !== undefined && !item.isHere,
+      place,
+      row: (item.id.split(":", 1)[0] ?? item.id).slice(0, 64),
+      switchToTab,
+    })
+    .catch(() => {
+      // The log line is all it is for.
+    });
+  if (switchToTab) {
+    item.switchTo?.();
     return;
   }
   item.run(item.navigates ? place : "here");
@@ -1701,7 +1744,9 @@ function useSelection({
   const items = rows.filter((row) => row.type === "item");
   const ids = items.map((item) => item.id);
   const first =
-    words === "" ? (items.find((item) => !item.isHere)?.id ?? ids[0]) : ids[0];
+    words === ""
+      ? (items.find((item) => !item.isHere && !item.isPageChord)?.id ?? ids[0])
+      : ids[0];
   const id =
     picked?.words === words && ids.includes(picked.id) ? picked.id : first;
 
@@ -1712,7 +1757,7 @@ function useSelection({
     switchKeyed.id === id &&
     switchKeyed.words === words;
   const runPicked = (place: PickPlace) => {
-    runItem(pickedItem, place, { isSwitch: isSwitchKeyed });
+    runItem(pickedItem, place, { by: "key", isSwitch: isSwitchKeyed });
   };
   const runWaiting = useEffectEvent(() => {
     if (returnFor.current?.words === words) {
@@ -1946,7 +1991,7 @@ function GroupRowText({
   );
 }
 
-/** What a chat's row ends with: the marks of what it holds, as the chat list has them but for the row to press, then the day it was last talked to. */
+/** What a chat's row ends with: the marks of what it holds, as the chat list has them but for the row to press, how long it is, then the day it was last talked to. */
 function ChatEnding({
   appsBySlug,
   chat,
@@ -1966,6 +2011,7 @@ function ChatEnding({
           holds={chat.holds}
         />
       </span>
+      <ChatMessageCount chat={chat} />
       <span className="min-w-10 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">
         {activityLabel(new Date(chat.lastUserMessageAt), now)}
       </span>
@@ -1992,7 +2038,6 @@ export function CommandMenu({
   const [open, setOpen] = useAtom(commandMenuOpenAtom);
   // Where a pick made now would go by the keys held, which the picked row says.
   const held = useHeldPickPlace(open);
-  const page = useAtomValue(commandMenuPageAtom);
   const movingTab = useAtomValue(commandMenuMovingTabAtom);
   const [search, setSearch] = useState("");
   const listId = useId();
@@ -2086,15 +2131,6 @@ export function CommandMenu({
             selection={selection}
             words={words}
           />
-          {page ? (
-            <p className="flex items-center gap-1.5 border-t px-4.5 py-2.5 text-xs text-muted-foreground">
-              Press
-              <ShortcutKeys
-                accelerator={WINDOW_SHORTCUTS.commandMenu.accelerator}
-              />
-              again for {page.host || "the page"}’s shortcut
-            </p>
-          ) : null}
         </div>
       </DialogContent>
     </Dialog>
@@ -2120,7 +2156,7 @@ function ResultRows({
   selection: Selection;
 }) {
   const parentRef = useRef<HTMLDivElement>(null);
-  // oxlint-disable-next-line react/incompatible-library
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual's functions can't be memoized; the compiler skips this component
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: rows.length,
     estimateSize: (i) => {
@@ -2210,7 +2246,7 @@ function ResultRows({
                   data-selected={row.id === selection.id}
                   id={`${listId}-${virtualItem.index}`}
                   onClick={(event) => {
-                    runItem(row, pickPlaceOf(event));
+                    runItem(row, pickPlaceOf(event), { by: "click" });
                   }}
                   onMouseMove={(event) => {
                     selection.onPointerMove(row.id, event);
@@ -2270,6 +2306,7 @@ function ResultRows({
                           isKeyed={isPicked && selection.isSwitchKeyed}
                           onPress={(event) => {
                             runItem(row, pickPlaceOf(event), {
+                              by: "click",
                               isSwitch: true,
                             });
                           }}

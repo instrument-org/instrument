@@ -1,7 +1,4 @@
-import type {
-  BrowserSite,
-  UsedAddress,
-} from "@instrument-org/workspace/electron";
+import type { BrowserSite } from "@instrument-org/workspace/electron";
 import { getDomain } from "tldts";
 
 /** Where a site keeps data in the browser profile besides its cookies. */
@@ -18,8 +15,6 @@ export interface SiteReads {
   /** Pages visited, by address and who visited them: how often and when last. */
   visits: readonly {
     actor: "agent" | "user";
-    /** Whether every one of these visits opened the page from its app in Instrument. */
-    appHomeOnly: boolean;
     at: number;
     count: number;
     url: string;
@@ -155,19 +150,4 @@ export function groupSites(reads: SiteReads): BrowserSite[] {
       kinds.has(kind),
     ),
   }));
-}
-
-/**
- * What the user used in the in-app browser, for the directory's services
- * the Apps page offers from it: the pages they visited, each with when last.
- * An agent's visits are its work, a page opened only from its app in
- * Instrument was looked at rather than used, and site data alone can't say
- * who browsed there, so none of those count.
- */
-export function usedByUser({
-  visits,
-}: Pick<SiteReads, "visits">): UsedAddress[] {
-  return visits
-    .filter((visit) => visit.actor === "user" && !visit.appHomeOnly)
-    .map(({ at, url }) => ({ address: url, at }));
 }

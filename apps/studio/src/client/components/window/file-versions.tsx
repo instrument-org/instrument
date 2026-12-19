@@ -27,7 +27,7 @@ import { VersionMark, VersionTag } from "@/client/components/version-tag";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
-import { getFileType } from "@/client/lib/get-file-type";
+import { getFileType } from "@/shared/get-file-type";
 import { takeInFileWrites } from "@/client/lib/live-file";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
@@ -53,7 +53,7 @@ import { noop } from "radashi";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { FileMark } from "./file-mark";
-import { segmentsOf } from "./host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
 
 type History = NonNullable<

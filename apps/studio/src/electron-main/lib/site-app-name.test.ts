@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { siteAppName } from "./site-app-name";
+import { siteAppName, siteNameOfTitles } from "./site-app-name";
 
 it("names an app after the site's own name, its title, or its domain", () => {
   const pages: Parameters<typeof siteAppName>[0][] = [
@@ -37,4 +37,57 @@ it("names an app after the site's own name, its title, or its domain", () => {
         "192.168.1.20 → 192.168.1.20",
       ]
     `);
+});
+
+it("names a site by its titles: the site's name in one, else an ending most share, else its domain", () => {
+  const sites: [string, string[]][] = [
+    ["www.harbor.example", ["Tide Tables · Weather", "Harbor - Moon Phases"]],
+    [
+      "tides.example",
+      [
+        "Tide Tables · Harbor Watch",
+        "Moon Phases | Harbor Watch",
+        "Harbor Watch",
+      ],
+    ],
+    [
+      "tides.example",
+      [
+        "Tide Tables · Harbor Watch",
+        "Moon Phases · Harbor Watch",
+        "Knots",
+        "Charts",
+      ],
+    ],
+    [
+      "tides.example",
+      ["Tide Tables · Harbor Watch", "Moon Phases · Ship Log", "Knots"],
+    ],
+    ["tides.example", ["Tide Tables · Harbor Watch"]],
+    [
+      "tides.example",
+      ["Tide Tables · harbor.example", "Moon · harbor.example"],
+    ],
+    [
+      "finalpoint.chat.example",
+      ["general | Lighthouse Crew | Chat", "random | Lighthouse Crew | Chat"],
+    ],
+    ["tides.example", []],
+  ];
+  expect(
+    sites.map(
+      ([host, titles]) => `${host} → ${siteNameOfTitles(host, titles)}`,
+    ),
+  ).toMatchInlineSnapshot(`
+    [
+      "www.harbor.example → Harbor",
+      "tides.example → Harbor Watch",
+      "tides.example → Harbor Watch",
+      "tides.example → Tides",
+      "tides.example → Tides",
+      "tides.example → Tides",
+      "finalpoint.chat.example → Chat",
+      "tides.example → Tides",
+    ]
+  `);
 });

@@ -128,19 +128,20 @@ export function ComposerFrame({
           is empty and sizes to nothing, and the editor still has to land in the
           row that can give.
 
-          The row opens the box rather than appearing inside it, so what was
-          attached is read as arriving. `initial={false}`: a draft restored with
-          files already had them. */}
+          The row fades in and out at its full height. Growing it would lay out
+          the transcript above the box and run its scroll pinning on every
+          frame, all on the main thread. `initial={false}`: a draft restored
+          with files already had them. */}
       <AnimatePresence initial={false}>
         {attachments && (
           // The negative margin carries the clip out past the chips, so the
           // remove buttons that sit outside them survive both it and the
           // scroller's own.
           <motion.div
-            animate={{ height: "auto", opacity: 1 }}
+            animate={{ opacity: 1 }}
             className="row-start-1 -mx-2 -mt-2 mb-2 min-h-0 overflow-hidden"
-            exit={{ height: 0, opacity: 0, transition: BLOCK_CLOSE }}
-            initial={{ height: 0, opacity: 0 }}
+            exit={{ opacity: 0, transition: BLOCK_CLOSE }}
+            initial={{ opacity: 0 }}
             key="attachments"
             transition={BLOCK_OPEN}
           >

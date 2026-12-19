@@ -87,24 +87,26 @@ describe("collapseResponsesStream", () => {
     expect(await response.json()).toMatchObject({ output: [item] });
   });
 
-  it("answers a spent plan in the stream with a 403, which the SDK does not retry", async () => {
-    const stream = `data: ${JSON.stringify({
-      response: {
-        error: {
-          code: "subscription_sharing_usage_limit_exceeded",
-          message: "Limit",
-        },
-      },
-      type: "response.failed",
-    })}\n\n`;
-    const response = await collapseResponsesStream(new Response(stream));
-    expect(response.status).toBe(403);
-  });
+  it.each([
+    "subscription_sharing_usage_limit_exceeded",
+    "subscription_sharing_workplace_individual_usage_limit_exceeded",
+  ])(
+    "answers %s in the stream with a 403, which the SDK does not retry",
+    async (code) => {
+      const stream = `data: ${JSON.stringify({
+        response: { error: { code, message: "Limit" } },
+        type: "response.failed",
+      })}\n\n`;
+      const response = await collapseResponsesStream(new Response(stream));
+      expect(response.status).toBe(403);
+    },
+  );
 });
 
 describe("withoutRetryOnSpentLimit", () => {
   it.each([
     ["subscription_sharing_usage_limit_exceeded", 403],
+    ["subscription_sharing_workplace_individual_usage_limit_exceeded", 403],
     ["rate_limit_exceeded", 429],
   ])("answers a 429 carrying %s with %i", async (code, status) => {
     const body = JSON.stringify({ error: { code } });

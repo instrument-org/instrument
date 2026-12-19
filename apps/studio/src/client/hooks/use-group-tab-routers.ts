@@ -1,6 +1,6 @@
-import { visitIdOf } from "@/client/components/window/tab-history";
-import { type WindowTab } from "@/client/atoms/window";
-import { matchScreen, sameHref } from "@/client/components/window/window-href";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { matchScreen, sameHref } from "@/shared/window/window-href";
 import {
   deleteGroupTabRouter,
   getGroupTabRouter,

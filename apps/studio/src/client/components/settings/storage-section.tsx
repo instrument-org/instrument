@@ -11,6 +11,7 @@ import {
 } from "@/client/components/settings/settings-layout";
 import { FolderSync } from "@/client/components/settings/storage-sync";
 import { StorageWorkspaces } from "@/client/components/settings/storage-workspaces";
+import { WorkingFilesSection } from "@/client/components/settings/working-files";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,7 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { useICloudFolderName } from "@/client/components/window/computer-volumes";
-import { folderOf } from "@/client/components/window/host-path";
+import { folderOf } from "@/shared/window/host-path";
 import { folderLabel } from "@/client/lib/path-utils";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { osConventions } from "@/client/lib/utils";
@@ -70,6 +71,7 @@ export function StorageSection() {
           : `Your chats, projects and memories are stored in your ${APP_NAME} folder.`}
       </SettingsPageHead>
       <InstrumentFolder />
+      <WorkingFilesSection />
       <StorageWorkspaces />
       <OfficeDownload />
       <UnrecognizedFolders />
@@ -491,8 +493,8 @@ function InstrumentFolder() {
             <AlertDialogTitle>Move your Instrument folder?</AlertDialogTitle>
             <AlertDialogDescription>
               {to?.contents === "new"
-                ? `${APP_NAME} will make this folder, then restart to move your chats there.`
-                : `${APP_NAME} will restart to move your chats there.`}
+                ? `${APP_NAME} will make this folder, then restart to move your chats and files there.`
+                : `${APP_NAME} will restart to move your chats and files there.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogBody className="flex flex-col gap-4">

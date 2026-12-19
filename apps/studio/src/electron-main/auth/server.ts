@@ -1,7 +1,4 @@
-import {
-  receiveAppOpen,
-  receiveInstrumentCallback,
-} from "@/electron-main/auth/client";
+import { receiveInstrumentCallback } from "@/electron-main/auth/client";
 import {
   GOOGLE_MARK,
   newAuthReference,
@@ -16,6 +13,10 @@ import {
 } from "@/electron-main/auth/routes";
 import { markShapeOf } from "@/electron-main/auth/mark-shape";
 import { setAuthServerPort } from "@/electron-main/auth/state";
+import {
+  focusWaitingWindow,
+  receiveAppOpen,
+} from "@/electron-main/auth/website-wait";
 import {
   appMark,
   appName,
@@ -181,7 +182,7 @@ export function createAuthCallbackApp() {
   get(AUTH_CALLBACK_PATHS.instrument, async (c) => {
     const finished = receiveInstrumentCallback(new URL(c.req.url).searchParams);
     if (!finished) {
-      focusAppWindow();
+      focusWaitingWindow();
       return c.html(renderAuthPage({ kind: "expired" }), 400);
     }
     let result: Awaited<typeof finished>;
@@ -189,16 +190,16 @@ export function createAuthCallbackApp() {
       result = await finished;
     } catch (error) {
       const page = failed(new Error("Error signing in", { cause: error }));
-      focusAppWindow();
+      focusWaitingWindow();
       return c.html(page, 400);
     }
     switch (result.outcome) {
       case "canceled": {
-        focusAppWindow();
+        focusWaitingWindow();
         return c.html(renderAuthPage({ kind: "expired" }), 400);
       }
       case "declined": {
-        focusAppWindow();
+        focusWaitingWindow();
         return c.html(
           renderAuthPage({
             kind: "declined",
@@ -208,7 +209,7 @@ export function createAuthCallbackApp() {
         );
       }
       case "sign-up-refused": {
-        focusAppWindow();
+        focusWaitingWindow();
         return c.html(renderAuthPage({ kind: "sign-up-refused" }), 403);
       }
       case "signed-in": {
@@ -220,7 +221,7 @@ export function createAuthCallbackApp() {
         // Delay focus so the renderer has time to navigate to the success
         // screen before the window comes to front -- keeps the entrance
         // animation visible.
-        setTimeout(focusAppWindow, 400);
+        setTimeout(focusWaitingWindow, 400);
         return c.html(
           renderAuthPage({
             email: result.email,
@@ -232,10 +233,9 @@ export function createAuthCallbackApp() {
     }
   });
 
-  // The website's Open Instrument buttons land here.
+  // The website's buttons back to the app land here.
   get(APP_OPEN_PATH, (c) => {
-    receiveAppOpen(c.req.query("step"));
-    focusAppWindow();
+    receiveAppOpen();
     return c.html(renderAuthPage({ kind: "opened" }));
   });
 

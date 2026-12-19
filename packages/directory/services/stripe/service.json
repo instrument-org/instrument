@@ -33,7 +33,8 @@
     {
       "format": "cli",
       "name": "stripe",
-      "auth": "oauth"
+      "auth": "oauth",
+      "limits": "Uses the user's own `stripe login` sign-in; `stripe whoami` shows the account. Commands work on test data unless given `--live`; live data is the user's word, so ask first."
     }
   ],
   "docsUrl": "https://docs.stripe.com",

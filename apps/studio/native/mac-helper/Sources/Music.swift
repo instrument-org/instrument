@@ -71,12 +71,23 @@ func playlistsAnswer() -> [[String: Any]] {
   }
 }
 
-func playlistNamed(_ name: String, in library: ITLibrary) -> ITLibPlaylist {
+/// The playlist `named` names, by its id or else its name; two playlists of
+/// that name are told apart by their ids.
+func playlistNamed(_ named: String, in library: ITLibrary) -> ITLibPlaylist {
   let all = listedPlaylists(library)
-  guard let match = all.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
-  else {
+  if let match = all.first(where: {
+    persistentId($0.persistentID).caseInsensitiveCompare(named) == .orderedSame
+  }) {
+    return match
+  }
+  let matches = all.filter { $0.name.caseInsensitiveCompare(named) == .orderedSame }
+  if matches.count > 1 {
+    let ids = matches.map { persistentId($0.persistentID) }.joined(separator: ", ")
+    fail("More than one playlist is named \(named); name one by its id: \(ids).")
+  }
+  guard let match = matches.first else {
     let names = all.map(\.name).joined(separator: ", ")
-    fail("There is no playlist named \(name). There are: \(names).")
+    fail("There is no playlist named \(named). There are: \(names).")
   }
   return match
 }

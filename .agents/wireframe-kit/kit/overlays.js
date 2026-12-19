@@ -2,8 +2,8 @@
 // What draws over the window: menus, popovers, tooltips, dialogs and sheets, toasts, the
 // command menu and a status pill's card. Pass them as appWindow's `over`, placed in the
 // window's pixels (`left`, `top`). The command menu (command-menu.tsx), the toast
-// (toaster.tsx, undo-toast.tsx, update-check-toast.tsx) and the dialog's dimmed ground
-// (dialog.tsx) measured 2026-12-08 off tg-cmdk and tg-toast-archived; menus, popovers
+// (toaster.tsx, undo-toast.tsx, update-check-toast.tsx, notices.tsx) and the dialog's dimmed
+// ground (dialog.tsx) measured 2026-12-17 off tg-cmdk and tg-toast-archived; menus, popovers
 // and Send feedback (feedback-dialog) last measured 2026-10-31.
 
 /**
@@ -57,26 +57,55 @@ const dialog = ({ title, line = "", body = "", buttons = "", close = true, w = 5
 const FLOAT_MD = "shadow-[0_4px_8px_-1px_rgb(10_13_18/0.05),0_2px_4px_-2px_rgb(10_13_18/0.06),0_0_0_1px_rgb(10_13_18/0.1)]";
 
 /**
- * A toast (ui/toaster.tsx) at the window's bottom left, 12px in, over the sidebar when it
- * is open: a round pill of 13px words as wide as them, its `action` button (with `keys`
- * after the word, as Undo shows ⌘Z) and × at the end; or, with `line` under the title, a
- * card 356px wide whose button sits on a row under the words, where the words start.
- * `icon` is HTML or a Phosphor name, muted (a check for done, an "i" for a note,
- * `spinner()` while it works). An update check run with the sidebar hidden is one toast
- * that changes in place: "Checking for updates…", "Downloading version 3.0.5…", then
- * "Version 3.0.5 is ready" with Restart, or "Instrument is up to date".
- * `bottom`/`left` move it; `stack` draws two quiet cards behind it.
+ * Toasts (ui/toaster.tsx) in their one stack at the window's top right, 16px in from its
+ * right edge and 8px under the tab row (`top` 56 on macOS), floating over splits, a
+ * page's toolbar and the side panel. A toast is the theme's inverse: smoked dark glass
+ * with white words in light mode (`.toast-hud`), 12px corners, a 13px medium title in the
+ * system face. With only a title it is a row as wide as its words, × at its end. With a
+ * `line` under the title, or an `action`, it is a card 380px wide (a notice's is 340,
+ * `w`): its icon at the left, × in its top right corner, and its buttons on a row under
+ * the words where they start, `action` on a light tint and `cancel` plain after it.
+ * `keys` stand gray after the action's word, as Undo shows ⌘Z. `icon` is a kind
+ * ("success" a green check, "error" a red mark, "info", "warning", "loading" a spinner
+ * with no ×), a Phosphor name drawn muted, or HTML. `older` stands earlier
+ * toasts under it, newest first, as [title, options] pairs, each 8px below the last and
+ * 5% smaller; the stack keeps three at most.
  */
-const toast = (title, { line = "", action = "", keys = "", icon = "", left = 12, bottom = 12, close = true, stack = false } = {}) => {
-  const ico = !icon ? "" : icon.startsWith("<") ? icon : `<i class="ph ph-${icon} text-[16px] text-muted-foreground"></i>`;
-  const label = keys ? `<span class="inline-flex items-center gap-1.5">${action}<span class="text-[11px] font-normal tracking-wide text-muted-foreground">${keys}</span></span>` : action;
-  const act = (round) => (action ? `<span class="inline-flex h-6 shrink-0 items-center ${round} bg-secondary px-2.5 text-xs font-medium text-secondary-foreground shadow-xs">${label}</span>` : "");
-  const x = close ? `<span class="grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground"><i class="ph ph-x text-[12px]"></i></span>` : "";
-  const card = line
-    ? `<div class="relative flex w-[356px] items-start rounded-xl bg-popover py-2.5 pr-1.5 pl-3 text-[13px] text-popover-foreground ${FLOAT_MD}">${ico ? `<span class="mt-0.5 mr-2 flex shrink-0">${ico}</span>` : ""}<div class="min-w-0 flex-1"><div class="leading-5">${title}</div><div class="mt-0.5 line-clamp-3 text-xs text-muted-foreground">${line}</div>${action ? `<div class="mt-2 flex">${act("rounded-lg")}</div>` : ""}</div>${close ? `<span class="-mt-0.5 ml-2">${x}</span>` : ""}</div>`
-    : `<div class="relative flex w-fit max-w-[356px] items-center gap-2 rounded-full bg-popover py-1 pr-1 pl-4 text-[13px] text-popover-foreground ${FLOAT_MD}">${ico ? `<span class="flex shrink-0">${ico}</span>` : ""}<span class="min-w-0 truncate leading-5">${title}</span>${act("rounded-full")}${x}</div>`;
-  const behind = stack ? `<div class="absolute inset-x-2 -top-2 h-6 rounded-xl bg-popover/80 shadow-md ring-1 ring-black/5"></div><div class="absolute inset-x-4 -top-3.5 h-6 rounded-xl bg-popover/60 shadow-sm ring-1 ring-black/5"></div>` : "";
-  return `<div class="absolute z-50" style="left:${left}px;bottom:${bottom}px">${behind}${card}</div>`;
+/** Phosphor's filled marks as the toaster draws them, inline since pages load only the regular weight. */
+const toastMark = (d, cls) => `<svg viewBox="0 0 256 256" class="size-5 ${cls}" fill="currentColor"><path d="${d}"/></svg>`;
+const TOAST_KINDS = {
+  success: toastMark("M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z", "text-[#7dcb87]"),
+  error: toastMark("M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z", "text-[#ef6b82]"),
+  info: toastMark("M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-4,48a12,12,0,1,1-12,12A12,12,0,0,1,124,72Zm12,112a16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40a8,8,0,0,1,0,16Z", "text-white/60"),
+  warning: toastMark("M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z", "text-white/60"),
+  loading: `<i class="ph ph-circle-notch animate-spin text-[18px] text-white/60"></i>`,
+};
+const toastCard = (title, { line = "", action = "", keys = "", cancel = "", icon = "", w = 380 } = {}) => {
+  const ico = !icon ? "" : icon.startsWith("<") ? icon : (TOAST_KINDS[icon] ?? `<i class="ph ph-${icon} text-[20px] text-white/60"></i>`);
+  const x = icon === "loading" ? "" : `<span class="grid size-6 shrink-0 place-items-center rounded-md text-white/60"><i class="ph ph-x text-[12px]"></i></span>`;
+  const label = keys ? `<span class="inline-flex items-baseline gap-1.5">${action}<span class="text-xs font-normal text-white/60">${keys}</span></span>` : action;
+  const buttons = (action ? `<span class="inline-flex h-6 items-center rounded-md bg-white/12 px-2 text-xs font-medium text-white/94">${label}</span>` : "") + (cancel ? `<span class="inline-flex h-6 items-center rounded-md px-2 text-xs font-medium text-white/60">${cancel}</span>` : "");
+  const glass = `rounded-xl bg-[rgb(28_28_32/0.76)] backdrop-blur-[30px] backdrop-saturate-[1.6] text-[13px] text-white/94 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1),inset_0_1px_0_rgb(255_255_255/0.08),0_1px_2px_rgb(0_0_0/0.18),0_4px_14px_rgb(0_0_0/0.18)] [font-family:ui-sans-serif,system-ui,-apple-system,sans-serif]`;
+  if (!line && !action)
+    return `<div style="max-width:${w}px" class="flex w-fit items-center gap-3 py-2 pr-2 pl-4 ${glass}">${ico ? `<span class="flex min-h-5 min-w-5 shrink-0 items-center justify-center">${ico}</span>` : ""}<span class="min-w-0 flex-1 leading-5 font-medium">${title}</span>${x}</div>`;
+  return `<div class="flex items-start py-3.5 pr-3 pl-4 ${glass}" style="width:${w}px">${ico ? `<span class="mr-3 flex min-h-5 min-w-5 shrink-0 items-center justify-center">${ico}</span>` : ""}<div class="min-w-0 flex-1"><div class="leading-5 font-medium">${title}</div>${line ? `<div class="mt-1 line-clamp-3 leading-5 text-white/60">${line}</div>` : ""}${buttons ? `<div class="mt-2.5 flex gap-1.5">${buttons}</div>` : ""}</div>${x ? `<span class="-mt-0.5 ml-3">${x}</span>` : ""}</div>`;
+};
+/** A toast's height in layout px, guessed from its words, to stand the older ones under it. */
+const toastHeight = (title, { line = "", action = "", w = 380 } = {}) => {
+  if (!line && !action) return 40;
+  const perLine = Math.floor((w - 80) / 6.6);
+  const lines = (t) => Math.max(1, Math.ceil(String(t).replace(/<[^>]*>/g, "").length / perLine));
+  return 28 + 20 * lines(title) + (line ? 4 + 20 * Math.min(3, lines(line)) : 0) + (action ? 34 : 0);
+};
+const toast = (title, { right = 16, top = 56, older = [], ...opts } = {}) => {
+  const all = [[title, opts], ...older.slice(0, 2)];
+  let below = 0;
+  const cards = all.map(([t, o = {}], i) => {
+    const at = below;
+    below += toastHeight(t, o) * (1 - i * 0.05) + 8;
+    return `<div class="absolute top-0 right-0 origin-top-right" style="transform:translateY(${at}px) scale(${1 - i * 0.05});z-index:${all.length - i}">${toastCard(t, o)}</div>`;
+  });
+  return `<div class="absolute z-50" style="right:${right}px;top:${top}px;width:380px">${cards.join("")}</div>`;
 };
 
 /**

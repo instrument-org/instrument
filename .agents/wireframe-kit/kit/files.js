@@ -4,25 +4,26 @@
 // tg-files-wide-search-open, tg-files-narrow, tg-files-narrow-searched,
 // tg-files-more-menu, tg-files-no-sidebar, tg-files-beside-chat, tg-files-opened,
 // tg-files-this-mac, files-table, files-list, files-grid, files-info,
-// files-context-menu and image-fit (2026-12-08).
+// files-context-menu, file-in-tab and image-fit (2026-12-17).
 // Files has no bar of its own: its view, sort and search stand at the end of the tab's
 // toolbar row (toolbarRow's `controls`, omnibar.js), after the path, the star and ⋯ and
 // before Chat, and the row is ruled under. How many show is the row's width
 // (tab-row-folds.ts): from 800px the four views as buttons in a well, below it one view
 // button with a menu, below 672px the search folds to its icon, below 512px the view and
-// sort go into ⋯. The 175px places (finder-places.tsx) run down the left of a side
-// 576px wide or more (use-places-sidebar.ts), the folder beside them in one of four
-// views (file-system-table-view.tsx, file-system-list-view.tsx,
-// file-system-icons-view.tsx, file-system-columns-view.tsx), and the status bar
-// (file-system-status-bar.tsx) says the count and the disk's free space. Table drops
-// the columns its width can't fit (file-system-list-columns.tsx). List keeps its rows
-// 340px beside a preview of the selection once the folder is 640px wide
-// (files-preview.tsx). This Mac is computer-overview.tsx; the search field and its Show
-// only list file-system-search-field.tsx; sort file-system-sort-menu.tsx; ⋯
-// folder-menu.tsx; a file's right-click menu use-finder-file-actions.ts; Info
-// file-info.tsx; a picture image-viewer.tsx. One tab alone in its side draws no strip
-// (group-view.tsx). An iCloud app's folder reads "iCloud Drive / Obsidian / Personal"
-// in `crumbs`, and Downloads opens newest first.
+// sort go into ⋯. The 240px places (finder-places.tsx) run down the left of a side
+// 576px wide or more (use-places-sidebar.ts) on Settings' sidebar shade
+// (page-sidebar.ts), the folder beside them in one of four views
+// (file-system-table-view.tsx, file-system-list-view.tsx, file-system-icons-view.tsx,
+// file-system-columns-view.tsx), and the status bar (file-system-status-bar.tsx) says
+// the count and the disk's free space. Table drops the columns its width can't fit
+// (file-system-list-columns.tsx). List keeps its rows 340px beside a preview of the
+// selection once the folder is 640px wide (files-preview.tsx). This Mac is
+// computer-overview.tsx; the search field and its Show only list
+// file-system-search-field.tsx; sort file-system-sort-menu.tsx; ⋯ folder-menu.tsx; a
+// file's right-click menu use-finder-file-actions.ts; Info file-info.tsx; a picture
+// image-viewer.tsx. One tab alone in its side draws no strip (group-view.tsx). An
+// iCloud app's folder reads "iCloud Drive / Obsidian / Personal" in `crumbs`, and
+// Downloads opens newest first.
 
 /** The views as Files names them, in its menu's order: [key, label, icon]. */
 const FILE_VIEWS = [
@@ -35,8 +36,8 @@ const FILE_VIEWS = [
 /** The row widths, in px, below which Files' controls fold (tab-row-folds.ts). */
 const FILES_ROW_FOLDS = { buttons: 800, search: 672, controls: 512 };
 
-/** The places' width, in px. */
-const PLACES_W = 175;
+/** The places' width, in px, as wide as Settings' and History's sidebars (PLACES_BOUNDS). */
+const PLACES_W = 240;
 
 const viewIcon = (view) => (FILE_VIEWS.find(([k]) => k === view) ?? FILE_VIEWS[1])[2];
 
@@ -87,9 +88,10 @@ const filesControls = ({ view = "table", row = 680, search, searched = "", open 
 };
 
 /**
- * The 175px places (finder-places.tsx): the Instrument folder in its teal, then
- * Favorites (the home folder and the folders the person keeps there, `places`), then
- * Locations (This Mac, iCloud Drive, the disks). `on` is the place shown.
+ * The 240px places (finder-places.tsx) on a page sidebar's shade, a shade darker than
+ * the folder with a hairline at its edge (PAGE_SIDEBAR_CLASS): the Instrument folder in
+ * its teal, then Favorites (the home folder and the folders the person keeps there,
+ * `places`), then Locations (This Mac, iCloud Drive, the disks). `on` is the place shown.
  */
 const finderSidebar = ({
   on = "Instrument",
@@ -103,7 +105,7 @@ const finderSidebar = ({
   const heading = (word) => `<p class="px-2 pb-1 text-xs font-medium text-muted-foreground">${word}</p>`;
   const list = (rows) => `<div class="flex flex-col gap-px">${rows.join("")}</div>`;
   return `
-  <div class="flex w-[175px] shrink-0 flex-col gap-4 border-r border-border px-2 pt-2 text-sm">
+  <div class="flex w-60 shrink-0 flex-col gap-4 border-r border-foreground/7 bg-foreground/2.5 px-2 py-2 text-sm">
     ${list([item(fileMark("output", "text-[16px]"), "Instrument")])}
     <div>${heading("Favorites")}${list(places.map((n) => item(placeIcon(n), n)))}</div>
     <div>${heading("Locations")}${list([item(icon("desktop"), "This Mac"), item(icon("cloud"), "iCloud Drive"), ...disks.map((d) => item(icon("hard-drive"), d))])}</div>
@@ -178,31 +180,37 @@ const fileThumb = (name, { w = 30 } = {}) => {
 };
 
 /**
- * List: a 52px row per item, a folder's big mark and name, a file's picture with its title
- * over its mark and name (a file with no title says its name over its kind), and the
- * modified time at the right, striped and rounded.
+ * List (file-system-list-view.tsx): a 52px row per item, 6px in from the pane's sides,
+ * striped and rounded. A file shows its picture, its title in 14px medium over a 12px
+ * line of its mark, its name (its kind when it has no title) and the modified time at
+ * the line's end; a folder its big mark and name in one line with the time at the right.
  */
 const finderList = (rows = FOLDER_ROWS, { pick = -1 } = {}) => `
-  <div class="flex flex-col p-1.5 text-[13px]">
+  <div class="flex flex-col px-1.5 py-1">
     ${rows
       .map(([k, n, d, , title], i) => {
         const dim = i === pick ? "text-white/80" : "text-muted-foreground";
-        const face =
+        const glyph = `<span class="flex h-10 w-8 shrink-0 items-center justify-center">${k === "folder" ? fileMark("folder", "text-[30px]") : fileThumb(n)}</span>`;
+        const words =
           k === "folder"
-            ? `<span class="grid w-[30px] shrink-0 place-items-center">${fileMark("folder", "text-[30px]")}</span><span class="min-w-0 flex-1 truncate text-[14px]">${n}</span>`
-            : `${fileThumb(n)}<span class="flex min-w-0 flex-1 flex-col"><span class="truncate text-[14px]">${title || n}</span><span class="flex items-center gap-1 text-[12px] ${dim}">${fileMark(k, "text-[12px]")}<span class="truncate">${title ? n : KIND_TEXT[k]}</span></span></span>`;
-        return `<div class="flex h-[52px] items-center gap-3 rounded-lg px-1.5 ${rowFill(i, pick)}">${face}<span class="shrink-0 pr-1 text-[13px] ${dim}">${d}</span></div>`;
+            ? `<span class="flex min-w-0 flex-1 items-center gap-2"><span class="min-w-0 flex-1 truncate text-sm leading-5 font-medium">${n}</span><span class="shrink-0 text-xs tabular-nums ${dim}">${d}</span></span>`
+            : `<span class="flex min-w-0 flex-1 flex-col gap-0.5"><span class="truncate text-sm leading-5 font-medium">${title || n}</span><span class="flex min-w-0 items-center gap-1.5 text-xs leading-4 ${dim}"><span class="flex size-3.5 shrink-0 items-center justify-center">${fileMark(k, "text-[14px]")}</span><span class="min-w-0 flex-1 truncate">${title ? n : KIND_TEXT[k]}</span><span class="shrink-0 tabular-nums">${d}</span></span></span>`;
+        return `<div class="flex h-13 items-center gap-2.5 rounded-md pr-2 pl-1.5 ${rowFill(i, pick)}">${glyph}${words}</div>`;
       })
       .join("")}
   </div>`;
 
-/** Grid: a 121px tile per item, the folder's mark or the file's picture over its name in two lines. */
+/**
+ * Grid (file-system-icons-view.tsx): tiles at least 104px wide filling the pane's width
+ * 12px in, each an 80×64 box with the folder's mark or the file's picture (lit gray
+ * when picked) over its name in two 12px lines (on the brand's green when picked).
+ */
 const finderGrid = (rows = FOLDER_ROWS, { pick = -1 } = {}) => `
-  <div class="flex flex-wrap content-start gap-y-2 px-2.5 pt-2 text-[12px]">
+  <div class="grid gap-x-1 gap-y-3 p-3" style="grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr))">
     ${rows
       .map(
         ([k, n], i) =>
-          `<div class="flex w-[121px] flex-col items-center gap-2 text-center"><span class="grid h-16 w-20 place-items-center rounded-lg ${i === pick ? "bg-foreground/8" : ""}">${k === "folder" ? fileMark("folder", "text-[60px]") : fileThumb(n, { w: 48 })}</span><span class="line-clamp-2 max-w-full rounded px-1 leading-[15px] break-words ${i === pick ? "bg-brand-500 text-white" : ""}">${n}</span></div>`,
+          `<div class="flex h-[6.375rem] flex-col items-center gap-1.5"><span class="flex h-16 w-20 shrink-0 items-center justify-center rounded-lg p-1 ${i === pick ? "bg-accent" : ""}">${k === "folder" ? fileMark("folder", "text-[60px]") : fileThumb(n, { w: 48 })}</span><span class="line-clamp-2 max-w-full rounded-sm px-1.5 py-px text-center text-xs leading-tight break-words ${i === pick ? "bg-brand-500 text-white" : ""}">${n}</span></div>`,
       )
       .join("")}
   </div>`;
@@ -290,7 +298,8 @@ const sideTop = ({ tabs, active, toggle, end }) => {
 
 /**
  * Files as a side of a tab group, inside its card, `w` px wide (680, Files alone beside
- * the side panel in a 1280px window): the toolbar row on `crumbs` (the folder last) with
+ * the side panel in a 1280px window): the toolbar row on `crumbs` (from the place, the
+ * Instrument folder by default, to the folder last) with
  * Files' controls at its end and a rule under it, then the places (`places` false hides
  * them, as ⋯'s Hide Sidebar does; a side under 576px keeps them put away,
  * use-places-sidebar.ts) beside the folder in `view` (columns | table | list |
@@ -305,7 +314,7 @@ const sideTop = ({ tabs, active, toggle, end }) => {
  * (thisMacView for This Mac), `foot` the status bar.
  */
 const filesSide = ({
-  crumbs = ["mac-user", "Instrument"],
+  crumbs = ["Instrument"],
   rows = FOLDER_ROWS,
   view = "table",
   pick = -1,
@@ -475,7 +484,7 @@ const imageZoomMenu = ({ fit = true, left = 816, top = 520 } = {}) =>
 const fileSide = ({ file = "board", crumbs, body, tabs, active = 0, toggle = false, end = "panel", chat = true, field = {}, row = {} } = {}) => {
   const t = { file, title: FILES[file].title };
   const top = sideTop({ tabs: tabs ?? [t], active, toggle, end });
-  const path = crumbs ?? ["mac-user", "Instrument", FILES[file].title];
+  const path = crumbs ?? ["Instrument", FILES[file].title];
   return `
   <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
     ${top.strip}

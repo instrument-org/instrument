@@ -1,9 +1,9 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 import { useAppsBySlug } from "./apps-by-slug";
 import { useComputerVolumes, useKnownICloudApps } from "./computer-volumes";
-import { pageTabTitle } from "./file-tabs";
+import { pageTabTitle } from "@/shared/window/file-tabs";
 import { useProjectsById } from "./projects-by-id";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
 import { useTaskTitles } from "./task-titles";

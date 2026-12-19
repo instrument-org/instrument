@@ -11,7 +11,9 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { runTool } from "../test/helpers/run-tool";
 import { withTempDir } from "../test/helpers/temp-dir";
-import { GenerateImage } from "./generate-image";
+import { capabilityContexts } from "../lib/capabilities/context";
+import { StoreId } from "../schemas/store-id";
+import { GenerateImage, generateImageCapability } from "./generate-image";
 
 // 1x1 transparent PNG
 const PNG_BASE64 =
@@ -327,8 +329,66 @@ describe("GenerateImage with nothing that makes images", () => {
       .toMatchInlineSnapshot(`
         {
           "type": "error-text",
-          "value": "Nothing connected here makes images. The person sees a note above the reply box offering a free Instrument account, which makes images in any chat. Say so in one plain sentence and leave the image for now: when they sign in, you are woken to make it.",
+          "value": "Nothing connected here makes images. A card under your reply offers the person a free Instrument account, which makes images in any chat, and stays there until they sign in. Say so in one plain sentence and leave the image for now: when they sign in from the card, you are woken to make it. They can also add a provider that makes images at [Image model](instrument://settings/image-model).",
         }
       `);
+  });
+});
+
+describe("GenerateImage when the image model fails", () => {
+  it("names the model and its connection and links the setting", async () => {
+    doGenerate.mockRejectedValueOnce(new Error("quota"));
+    const input = {
+      explanation: "make the header",
+      filePath: "header",
+      prompt: "A help desk team, flat illustration",
+    };
+
+    const output = (
+      await runTool(GenerateImage, makeExecuteArgs(input))
+    )._unsafeUnwrap();
+
+    expect(output).toMatchObject({
+      errorType: "api-call",
+      imageModel: { connection: "Instrument", name: "Auto" },
+      state: "failure",
+    });
+    expect(GenerateImage.toModelOutput({ input, output, toolCallId: "call_1" }))
+      .toMatchInlineSnapshot(`
+      {
+        "type": "error-text",
+        "value": "Failed to generate image with Auto on Instrument: quota
+      The image model is Auto on Instrument. The user picks the image model at [Image model](instrument://settings/image-model). When another model might make it, say so and link that setting.",
+      }
+    `);
+  });
+});
+
+describe("instrument.images.generate", () => {
+  it("names the model that drew the image, where an alias named another", async () => {
+    doGenerate.mockResolvedValueOnce({
+      images: [PNG_BASE64],
+      rawResponse: { headers: {} },
+      response: {
+        modelId: "openai/gpt-image-2",
+        timestamp: new Date("2026-08-30T00:00:00.000Z"),
+      },
+      usage: { inputTokens: 10, outputTokens: 0, totalTokens: 10 },
+      warnings: [],
+    });
+    const script = {
+      ...capabilityContexts(
+        { chatId, role: "chat", sessionId: StoreId.newSessionId() },
+        "script",
+      )(),
+      callingModel: () => Promise.resolve(model),
+    };
+
+    const output = await generateImageCapability.run(
+      { filePath: "output/drawn", prompt: "A cat" },
+      script,
+    );
+
+    expect(output.model).toBe("openai/gpt-image-2");
   });
 });

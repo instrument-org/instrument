@@ -19,9 +19,9 @@ export const EnvironmentSchema = z.object({
   computer: z.string(),
   homeFolder: z.string(),
   /**
-   * The options `generate_image` takes for the image model the chat's model
-   * picks among the connected providers, as `imageParametersDescription`
-   * words them. Absent on a baseline written before it was told.
+   * The image model Settings names and the options `generate_image` takes for
+   * it, as `imageOptionsText` words them. Absent on a baseline written before
+   * it was told.
    */
   imageOptions: z.string().optional(),
   /** The user's Files folder, where finished work goes, behind `$INSTRUMENT_FILES`. */

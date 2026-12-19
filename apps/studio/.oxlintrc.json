@@ -76,6 +76,35 @@
       "files": ["src/**"],
       "rules": {
         "studio/no-bare-windows-program": "error",
+        "studio/no-word-matching": [
+          "error",
+          {
+            // Places from before the rule that decide something by English words.
+            // A count only falls: use an exit status, an error code or a field the
+            // model fills, or say in a disable comment whose text it is and why it
+            // has nothing better, then lower the file's count.
+            "src/client/components/message-part/tool-call-error.tsx": 4,
+            "src/client/components/window/app-inspector-model.ts": 2,
+            "src/client/components/window/emoji-set.ts": 1,
+            "src/client/lib/capture-exception.ts": 1,
+            "src/client/lib/connect-copy.ts": 1,
+            "src/client/lib/release-notes.ts": 1,
+            "src/client/lib/transfer-items.ts": 1,
+            "src/electron-main/lib/apps.ts": 2,
+            "src/electron-main/lib/claude-account.ts": 1,
+            "src/electron-main/lib/extract-archive.ts": 1,
+            "src/electron-main/lib/file-open-target/resolve-linux.ts": 1,
+            "src/electron-main/lib/grok-account.ts": 1,
+            "src/electron-main/lib/main-thread-stacks.ts": 1,
+            "src/electron-main/lib/output-folder-icon-linux.ts": 1,
+            "src/electron-main/lib/output-folder-icon.ts": 2,
+            "src/electron-main/lib/report-redaction.ts": 1,
+            "src/electron-main/lib/update.ts": 1,
+            "src/electron-main/lib/upgrade-workspace.ts": 1,
+            "src/electron-main/rpc/routes/files.ts": 2,
+            "src/shared/skill-sources.ts": 1
+          }
+        ],
         "studio/no-either-command-key": "error",
         "studio/no-junction-following-fs": "error",
         "studio/no-read-error-as-missing": [
@@ -137,6 +166,18 @@
       }
     },
     {
+      // Tests and developer pages compare text they wrote themselves.
+      "files": [
+        "**/*.test.*",
+        "**/*.generated.ts",
+        "**/debug/**",
+        "src/test/**"
+      ],
+      "rules": {
+        "studio/no-word-matching": "off"
+      }
+    },
+    {
       // A test that runs a Windows program by name runs it on a test host,
       // where nothing is planted.
       "files": ["**/*.test.*", "src/tests/**"],
@@ -155,7 +196,7 @@
           {
             // Waits on the clock from before the rule. A count only falls:
             // wait for the thing itself, then lower the file's count.
-            "src/client/components/billing/billing-surfaces.test.tsx": 3,
+            "src/client/components/billing/billing-surfaces.test.tsx": 2,
             "src/client/components/extend/file-system-hidden.browser.test.tsx": 1,
             "src/client/components/extend/file-thumbnail.browser.test.tsx": 1,
             "src/client/components/folder-row-card.browser.test.tsx": 1,
@@ -558,7 +599,62 @@
       }
     },
     {
+      // Main and the preloads import no renderer code: src/client is React,
+      // jotai and the DOM. A file's contents (`?raw`, `?asset`) are data.
       "files": ["src/electron-main/**", "src/electron-preload/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "message": "@instrument-org/workspace/client is only intended for the client",
+                "name": "@instrument-org/workspace/client"
+              },
+              {
+                "message": "@instrument-org/ai-gateway/client is only intended for the client",
+                "name": "@instrument-org/ai-gateway/client"
+              },
+              {
+                "importNames": ["publisher", "workspacePublisher"],
+                "message": "The workspace's event bus is its own: hear it through appListChanges or sessionEnds, and tell it through appChanged, so the workspace can leave the main process.",
+                "name": "@instrument-org/workspace/electron"
+              },
+              {
+                "message": "electron-store reads, decrypts and parses its whole file on every get. Make a store from stores/store.ts, which answers from memory while the file is unchanged.",
+                "name": "electron-store"
+              },
+              {
+                "message": "Conf reads, decrypts and parses its whole file on every get. Make a store from stores/store.ts, which answers from memory while the file is unchanged.",
+                "name": "conf"
+              }
+            ],
+            "patterns": [
+              {
+                "message": "Main can't import renderer code; move the pure logic into src/shared/ and import it from there.",
+                "regex": "^(@/client|(\\.\\./)+client)/[^?]*$"
+              },
+              {
+                "allowTypeImports": true,
+                "message": "Import the icon from its own module -- `@phosphor-icons/react/Check`, not the package root. The root pulls in every icon there is.",
+                "regex": "^@phosphor-icons/react$"
+              },
+              {
+                "message": "Import the function from its own module -- `date-fns/format`, not the package root. The root evaluates every function there is.",
+                "regex": "^date-fns$"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Tests run in Node, so they may check main against the renderer's own
+      // code. The rest repeats the override above, whose options this replaces.
+      "files": [
+        "src/electron-main/**/*.test.*",
+        "src/electron-preload/**/*.test.*"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -642,6 +738,7 @@
     "studio/bold-icons": "error",
     "studio/no-doubled-edge": "error",
     "studio/no-pointer-hold-attribute": "error",
+    "studio/no-inline-state-ref": "error",
     "studio/no-raw-anchor": "error",
     "studio/no-raw-webview": "error",
     "studio/no-router-link": "error",
@@ -652,19 +749,19 @@
     "studio/no-webview-pointer-events": "error",
     "studio/no-title-under-tooltip": "error",
     "studio/one-tooltip-provider": "error",
-    "react/error-boundaries": "warn",
+    "react/error-boundaries": "error",
     "react/globals": "warn",
-    "react/immutability": "warn",
-    "react/incompatible-library": "warn",
-    "react/preserve-manual-memoization": "warn",
+    "react/immutability": "error",
+    "react/incompatible-library": "error",
+    "react/preserve-manual-memoization": "error",
     "react/purity": "warn",
-    "react/refs": "warn",
-    "react/set-state-in-effect": "warn",
-    "react/set-state-in-render": "warn",
-    "react/static-components": "warn",
-    "react/unsupported-syntax": "warn",
-    "react/use-memo": "warn",
-    "react/void-use-memo": "warn",
+    "react/refs": "error",
+    "react/set-state-in-effect": "error",
+    "react/set-state-in-render": "error",
+    "react/static-components": "error",
+    "react/unsupported-syntax": "error",
+    "react/use-memo": "error",
+    "react/void-use-memo": "error",
     "tailwindcss/enforce-sort-order": "warn",
     "tailwindcss/no-conflicting-classes": "error",
     "tailwindcss/no-deprecated-classes": "error",

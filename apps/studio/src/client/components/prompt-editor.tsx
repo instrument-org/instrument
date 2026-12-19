@@ -7,7 +7,7 @@ import {
   ProjectMenuRow,
 } from "@/client/components/app-mention";
 import { afterNextPaint } from "@/client/lib/tab-view-state";
-import { setComposeFocus } from "@/client/lib/type-to-compose";
+import { setComposer } from "@/client/lib/type-to-compose";
 import { setOwnUndo } from "@/client/lib/undo-toast";
 import {
   joinedWrappedAddress,
@@ -87,6 +87,11 @@ import {
   writeOver,
 } from "./prompt-editor-ahead";
 import { dictationKey, dictationPlugin } from "./prompt-editor-dictation";
+import {
+  restingCaretKey,
+  restingCaretPlugin,
+  typedSelection,
+} from "./prompt-editor-resting-caret";
 import {
   WRITE_IN_MS,
   writeInKey,
@@ -187,8 +192,11 @@ function holdsOnlyTokens(doc: ProseMirrorNode): boolean {
   let tokens = 0;
   let typed = false;
   line.forEach((node) => {
-    // An address is words written out, though it is shown as a token.
-    if (node.isText || addressOfNode(node) !== undefined) {
+    // An address or a paste is words written out, though it is shown as a
+    // token.
+    if (pastedOfNode(node) !== undefined) {
+      typed = true;
+    } else if (node.isText || addressOfNode(node) !== undefined) {
       typed ||= (node.text ?? addressOfNode(node) ?? "").trim() !== "";
     } else if (node.type.spec.atom) {
       tokens += 1;
@@ -220,6 +228,7 @@ const editorPlugins = () => [
   aheadPlugin(),
   slashMenuPlugin(),
   dictationPlugin(),
+  restingCaretPlugin(),
   writeInPlugin(),
   pathsPlugin(window.electron.process.platform),
   pastedPathsPlugin(),
@@ -342,10 +351,6 @@ interface TokenChip {
     | { insert: () => void; text: string; type: "pasted" }
     | { remove: () => void; type: "quote"; words: string };
 }
-
-// Paste tokens a paste has just made, which grow open as they land. Taken out
-// as their view is drawn, so a token a draft or an undo brings back stays put.
-const landingPastes = new WeakSet<ProseMirrorNode>();
 
 // Generous rather than tight: the list scrolls, so a long query that still
 // matches broadly should let the user keep looking instead of silently cutting
@@ -908,11 +913,9 @@ export function PromptEditor({
         }
         // A long paste folds into one token where the caret is.
         if (foldsIntoToken(text)) {
-          const node = pastedNode(text);
-          landingPastes.add(node);
           editorView.dispatch(
             editorView.state.tr
-              .replaceSelectionWith(node, false)
+              .replaceSelectionWith(pastedNode(text), false)
               .scrollIntoView()
               .setMeta("paste", true)
               .setMeta("uiEvent", "paste"),
@@ -989,9 +992,6 @@ export function PromptEditor({
           const text = pastedOfNode(node) ?? "";
           const target = tokenTarget();
           target.dataset.pasted = "";
-          if (landingPastes.delete(node)) {
-            target.dataset.landing = "";
-          }
           const id = (chipIdRef.current += 1);
           // Insert puts the words in the token's place as a paste of them
           // would, with the caret after them; undo folds them back.
@@ -1096,15 +1096,20 @@ export function PromptEditor({
     });
     viewRef.current = view;
     setOwnUndo(view.dom, () => undoDepth(view.state) > 0);
-    setComposeFocus(view.dom, () => {
-      // Words left selected are not the letter's to replace.
-      const { selection } = view.state;
-      if (!selection.empty) {
-        view.dispatch(
-          view.state.tr.setSelection(TextSelection.near(selection.$to, -1)),
-        );
+    const showRestingCaret = (shown: boolean) => {
+      if (restingCaretKey.getState(view.state) !== shown) {
+        view.dispatch(view.state.tr.setMeta(restingCaretKey, shown));
       }
-      view.focus();
+    };
+    const unsetComposer = setComposer(view.dom, {
+      showRestingCaret,
+      takeKeyboard: () => {
+        showRestingCaret(false);
+        if (!view.state.selection.empty) {
+          view.dispatch(view.state.tr.setSelection(typedSelection(view.state)));
+        }
+        view.focus();
+      },
     });
     setHasLinks(hasLinksIn(view.state));
     if (initialProps.autoFocus) {
@@ -1112,6 +1117,7 @@ export function PromptEditor({
     }
     return () => {
       viewRef.current = null;
+      unsetComposer();
       view.destroy();
     };
   }, []);

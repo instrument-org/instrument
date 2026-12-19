@@ -13,6 +13,7 @@ import {
   DEB_UPDATE_INSTALLER,
   MAC_UPDATE_FEED_URL,
   RELEASES_BUCKET_URL,
+  UPDATE_FEED_PUBLIC_KEYS,
   VELOPACK_FEED_URL,
 } from "@instrument-org/shared";
 import { app, BrowserWindow, autoUpdater as nativeUpdater } from "electron";
@@ -30,6 +31,11 @@ import {
   reportMoveToVelopack,
   updaterCacheDirs,
 } from "./update-bridge";
+import {
+  feedSignatureProblem,
+  requireSignedFeed,
+  type UpdateFeed,
+} from "./update-feed-signature";
 import { createVelopackPort } from "./update-velopack";
 import { startAgainWithShell } from "./restart-shell";
 import { removeInstalledDownload, updaterCacheRoot } from "./updater-cache";
@@ -110,6 +116,12 @@ export function createStudioAppUpdater({
   autoUpdater.logger = createAutoUpdaterLogger();
   autoUpdater.autoDownload = true;
   autoUpdater.disableWebInstaller = true;
+  if (os.platform() === "linux") {
+    requireSignedFeed(autoUpdater, {
+      log: scopedLogger,
+      publicKeys: UPDATE_FEED_PUBLIC_KEYS,
+    });
+  }
   // The Debian package installs through startDetachedInstall and nowhere else.
   // Left at its default, electron-updater also installs from its own quit
   // handler, which runs dpkg inline in the exiting process: an ordinary quit
@@ -526,16 +538,23 @@ export function publishedSha512(
 }
 
 /**
- * Why the staged artifact is not the one the feed published, or undefined when
- * it is. Read whole each time: electron-updater hashes an artifact it finds
+ * Why the staged artifact is not the one a signed feed published, or undefined
+ * when it is. The feed's signature is checked again here, so no path to an
+ * install can take a checksum from a feed that was never checked. Read whole each time: electron-updater hashes an artifact it finds
  * from an earlier launch, but of one it downloaded in this run it checks only
  * that the file exists, so a file replaced in the cache folder since would
  * otherwise be installed as the update.
  */
 export function stagedArtifactProblem(stagedUpdate: {
   file: string;
-  info: Pick<UpdateInfo, "files">;
+  info: Pick<UpdateInfo, "files"> & UpdateFeed;
 }): string | undefined {
+  const unsigned =
+    UPDATE_FEED_PUBLIC_KEYS.length > 0 &&
+    feedSignatureProblem(stagedUpdate.info, UPDATE_FEED_PUBLIC_KEYS);
+  if (unsigned) {
+    return `its feed is not one to trust: ${unsigned}`;
+  }
   const expected = publishedSha512(stagedUpdate.info, stagedUpdate.file);
   if (!expected) {
     return `the feed lists no checksum for ${path.basename(stagedUpdate.file)}`;

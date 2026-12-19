@@ -40,6 +40,7 @@ import {
   pageMediaChanged,
 } from "@/electron-main/browser-view/page-media";
 import {
+  printPageById,
   savePageAs,
   sharePage,
   viewPageSource,
@@ -60,9 +61,11 @@ import { guests } from "@/electron-main/browser-view/guest-registry";
 import { suggestSearches } from "@/electron-main/browser-view/search-engine";
 import { SearchSuggestionsSchema } from "@/shared/search-engines";
 import { siteIconDeps } from "@/electron-main/lib/app-protocol";
+import { rememberRecordedPageIcon } from "@/electron-main/lib/page-icons";
 import { rememberPageIcon as keepPageIcon } from "@/electron-main/lib/site-icons";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import { base } from "@/electron-main/rpc/base";
+import { printPage } from "@/electron-main/lib/print-file";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   type AdBlockingReport,
@@ -91,15 +94,6 @@ function isForHost(webContentsId: number, targetId: BrowserTargetId) {
 }
 
 const events = {
-  focusGuest: base.handler(async function* ({ context, signal }) {
-    for await (const event of publisher.subscribe("browser.focus-guest", {
-      signal,
-    })) {
-      if (isForHost(context.webContentsId, event.targetId)) {
-        yield event;
-      }
-    }
-  }),
   showPage: base.handler(async function* ({ context, signal }) {
     for await (const event of publisher.subscribe("browser.show-page", {
       signal,
@@ -407,6 +401,16 @@ const syncGuestShown = base
     }
   });
 
+// Whether a window shows a tab's notice of a page that failed to load, the
+// tab being up: main reloads the page by itself only while it does.
+const syncFailureShown = base
+  .input(z.object({ shown: z.boolean(), targetId: BrowserTargetIdSchema }))
+  .handler(({ context, input }) => {
+    if (isForHost(context.webContentsId, input.targetId)) {
+      getBrowserViewManager().setFailureShown(input.targetId, input.shown);
+    }
+  });
+
 // A window's pool took its spare guest for a tab it is opening.
 const spareTaken = base
   .input(z.object({ targetId: BrowserTargetIdSchema }))
@@ -649,18 +653,25 @@ const setEmulatedDevice = base
   });
 
 /**
- * A browser tab's page named its own icons: one is kept for a site the icon
- * service has none for, so a site the person opened draws its mark everywhere.
+ * A browser tab's page named its own icons: one is kept as its site's, so a
+ * site the person opened draws its mark everywhere, and the one history
+ * records for the page is kept as the page's (`page-icons.ts`). `stored` says
+ * either is new, so the site's pages are drawn again.
  */
 const rememberPageIcon = base
   .input(z.object({ iconUrls: z.array(z.string()), pageUrl: z.string() }))
   .output(z.object({ stored: z.boolean() }))
-  .handler(async ({ input }) => ({
-    stored: await keepPageIcon(
-      { ...input, theme: nativeTheme.shouldUseDarkColors ? "dark" : "light" },
-      siteIconDeps(),
-    ),
-  }));
+  .handler(async ({ input }) => {
+    const deps = siteIconDeps();
+    const [site, page] = await Promise.all([
+      keepPageIcon(
+        { ...input, theme: nativeTheme.shouldUseDarkColors ? "dark" : "light" },
+        deps,
+      ),
+      rememberRecordedPageIcon(input.pageUrl, deps),
+    ]);
+    return { stored: site || page };
+  });
 
 /** A page's picture, and the address of the page it shows when known. */
 const PagePictureOutput = z.object({
@@ -726,6 +737,10 @@ const downloads = {
 
 /** What a page's menu asks of the main process. */
 const page = {
+  /** The system's print dialog for a page, by its guest's contents id. */
+  print: base
+    .input(z.object({ webContentsId: z.number() }))
+    .handler(({ input }) => printPageById(input.webContentsId)),
   /** Asks where, then saves the page, by its guest's contents id. */
   saveAs: base
     .input(z.object({ webContentsId: z.number() }))
@@ -1169,7 +1184,9 @@ const popup = {
           return;
         }
         case "print": {
-          popupContents.print();
+          printPage(popupContents).catch((error: unknown) => {
+            log.warn("Couldn’t print the popup", error);
+          });
           return;
         }
         case "reload": {
@@ -1303,6 +1320,7 @@ export const browser = {
   searchSuggestions,
   setEmulatedDevice,
   setPageSoundMuted,
+  syncFailureShown,
   syncFocus,
   syncGuestShown,
   spareTaken,

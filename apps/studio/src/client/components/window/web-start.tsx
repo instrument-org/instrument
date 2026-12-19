@@ -1,4 +1,4 @@
-import { APPS_HREF } from "@/client/atoms/window";
+import { APPS_HREF } from "@/shared/window/window-tab";
 import { useOpenAddress } from "@/client/bookmarks/open-address";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
 import { bookmarksStateAtom } from "@/client/bookmarks/store";
@@ -13,7 +13,12 @@ import { type ReactNode } from "react";
 
 import { AppIcon } from "./app-icon";
 import { hostOf } from "./bookmark-edits";
+import { BrowserImportRow } from "./browser-import-row";
 import { hideFrequentSite } from "./frequent-sites";
+import {
+  NoBookmarksPanel,
+  useShowsNoBookmarksPanel,
+} from "./no-bookmarks-panel";
 import { bookmarkClicks, type OpenAddress } from "./bookmark-menu";
 import { useWindow } from "./context";
 import { contentOfAddress, useContentDrag } from "./drag/content-drag";
@@ -29,8 +34,10 @@ import { VisitedPageRows } from "./visited-page-rows";
  * The web's starting view, laid out as a browser's new tab under the
  * bookmarks bar, which stands over it whether or not the bar is shown
  * elsewhere: the person's own apps on a line, A to Z as the side panel lists
- * them, then the sites visited most as cards, then the pages lately seen as
- * a list, both from the history History's Websites read. A bookmarked site
+ * them, then, while there are no bookmarks, a panel saying how to keep one
+ * (`NoBookmarksPanel`), then the sites visited most as cards, then the pages lately seen as
+ * a list, both from the history History's Websites read, and last the offer
+ * to import bookmarks from another browser (`BrowserImportRow`). A bookmarked site
  * is on the bar and an app's site is on the line, so both are left out of
  * the cards. The tab's own address
  * row, empty and holding the caret, is where an address goes, and anywhere
@@ -53,6 +60,7 @@ export function WebStart({
     apps.flatMap((app) => app.opensAt ?? []),
   );
   const clicksFor = usePageClicks();
+  const showsNoBookmarks = useShowsNoBookmarksPanel();
   // A shortcut is an address the person chose, so opening one counts the
   // way typing it would.
   const openShortcut = (url: string) => {
@@ -67,7 +75,8 @@ export function WebStart({
         {apps.length > 0 && (
           <AppsLine apps={apps} onOpenPage={onOpenPage} onVisit={onVisit} />
         )}
-        {frequent.length === 0 && recent.length === 0 && (
+        {showsNoBookmarks && <NoBookmarksPanel />}
+        {!showsNoBookmarks && frequent.length === 0 && recent.length === 0 && (
           <div className="flex flex-col items-center gap-1 pt-10 text-center">
             <p className="text-sm font-medium">No websites yet</p>
             <p className="text-[13px] text-muted-foreground">
@@ -79,22 +88,21 @@ export function WebStart({
           <PageSection title="Frequently visited">
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3">
               {frequent.map((page) => (
-                <PageContextMenu
-                  key={page.url}
-                  onOpen={openShortcut}
-                  onRemove={() => {
-                    hideFrequentSite(page.url);
-                  }}
-                  removeLabel="Remove from Frequently visited"
-                  url={page.url}
-                >
-                  <LinkDrag title={page.title} url={page.url}>
-                    {(dragProps) => (
+                <LinkDrag key={page.url} title={page.name} url={page.url}>
+                  {(dragProps) => (
+                    <PageContextMenu
+                      onOpen={openShortcut}
+                      onRemove={() => {
+                        hideFrequentSite(page.url);
+                      }}
+                      removeLabel="Remove from Frequently visited"
+                      url={page.url}
+                    >
                       <button
                         className="group flex min-w-0 flex-col items-start gap-3 rounded-xl border border-border bg-card p-4 text-left hover:bg-accent/50 data-[state=open]:bg-accent/50"
                         {...clicksFor(page.url, openShortcut)}
                         {...dragProps}
-                        title={`${page.title || hostOf(page.url)}\n${page.url}`}
+                        title={`${page.name}\n${page.url}`}
                         type="button"
                       >
                         <LargePageFavicon
@@ -105,16 +113,16 @@ export function WebStart({
                         />
                         <span className="w-full min-w-0">
                           <span className="block truncate text-[13px] font-medium">
-                            {hostOf(page.url)}
+                            {page.name}
                           </span>
                           <span className="mt-1 block truncate text-xs text-muted-foreground">
-                            {page.title || hostOf(page.url)}
+                            {hostOf(page.url)}
                           </span>
                         </span>
                       </button>
-                    )}
-                  </LinkDrag>
-                </PageContextMenu>
+                    </PageContextMenu>
+                  )}
+                </LinkDrag>
               ))}
             </div>
           </PageSection>
@@ -136,6 +144,7 @@ export function WebStart({
             />
           </PageSection>
         )}
+        <BrowserImportRow />
       </div>
     </div>
   );

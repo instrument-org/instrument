@@ -17,7 +17,7 @@ import {
   appleDate,
   linksIn,
   messagesAccessRefusal,
-  sentMessageFound,
+  sentMessageStatus,
 } from "./messages-history";
 import { handleKey, sameHandle } from "./messages-people";
 import { MESSAGES_APP } from "./script-apps";
@@ -101,6 +101,13 @@ const MESSAGES: FixtureMessage[] = [
     chat: 3,
     from: 2,
     reaction: { emoji: "🎟️", to: 9, type: 2006 },
+  },
+  {
+    at: "2026-11-05T09:00:00Z",
+    chat: 1,
+    deleted: true,
+    from: 1,
+    text: "wrong chat, sorry",
   },
 ];
 
@@ -248,6 +255,7 @@ describe("search_messages", () => {
     [{ chat: 2 }, [8]],
     [{ with: "(615) 555-0199" }, [9]],
     [{ with: "nobody@example.com" }, []],
+    [{ text: "wrong chat" }, []],
     [{ since: "2026-08-01", until: "2026-10-01" }, [1]],
   ])("filters by %o", async (args, ids) => {
     const messages = await messagesOf("search_messages", args);
@@ -514,6 +522,7 @@ describe("edge cases on a real history's shapes", () => {
         },
         { at: "2026-11-03T12:00:00Z", chat: 4, from: 2, text: "deal" },
         { at: "2026-11-04T12:00:00Z", chat: 5, from: 3, text: "other deal" },
+        { at: "2026-11-05T12:00:00Z", chat: 5, unsent: "summary" },
       ],
     });
     // Older macOS stored dates in seconds.
@@ -542,6 +551,19 @@ describe("edge cases on a real history's shapes", () => {
     [{ has: "attachment" }, []],
   ])("search_messages finds %o", async (args, ids) => {
     expect(await idsOf("search_messages", args)).toEqual(ids);
+  });
+
+  it("reads an unsend macOS 15 records only in the message's summary", async () => {
+    const result = await call(
+      "read_conversation",
+      { chat: 5 },
+      { file: edges },
+    );
+    const { messages } = result.structuredContent as { messages: Message[] };
+    expect(messages.map(({ id, unsent }) => ({ id, unsent }))).toEqual([
+      { id: 7, unsent: false },
+      { id: 8, unsent: true },
+    ]);
   });
 
   it("keeps a link's preview out of the attachments and the link in", async () => {
@@ -611,7 +633,8 @@ describe("a message just sent", () => {
       const opened = new DatabaseSync(database, { readOnly: true });
       try {
         expect(
-          sentMessageFound(opened, { since: new Date(since), text, to }),
+          sentMessageStatus(opened, { since: new Date(since), text, to }) !==
+            null,
         ).toBe(found);
       } finally {
         opened.close();
@@ -619,13 +642,25 @@ describe("a message just sent", () => {
     },
   );
 
-  /** send_message on a server whose script, when `writes`, puts the sent message in the history. */
-  async function send(writes: boolean) {
+  /** What the send script was handed, by the last `send`. */
+  let sentValues: string[][] = [];
+
+  /**
+   * send_message on a server whose script, when `writes`, puts the sent
+   * message in the history with that error, sent and delivered.
+   */
+  async function send(
+    writes: false | { delivered?: 1; error?: number; sent?: 1 },
+    to = ROBIN,
+    file = database,
+  ) {
+    sentValues = [];
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await createMacAppServer(MESSAGES_APP, {
-      messagesDatabase: database,
+      messagesDatabase: file,
       messagesHistory,
       script: (_script, values) => {
+        sentValues.push(values);
         if (writes) {
           const history = new DatabaseSync(database);
           const nanos =
@@ -633,12 +668,18 @@ describe("a message just sent", () => {
             1_000_000_000n;
           const row = history
             .prepare(
-              "INSERT INTO message (guid, text, date, is_from_me) VALUES ('sent', ?, ?, 1)",
+              "INSERT INTO message (guid, text, date, is_from_me, error, is_sent, is_delivered) VALUES ('sent', ?, ?, 1, ?, ?, ?)",
             )
-            .run(values[2] ?? "", nanos);
+            .run(
+              values[2] ?? "",
+              nanos,
+              writes.error ?? 0,
+              writes.sent ?? 0,
+              writes.delivered ?? 0,
+            );
           history
-            .prepare("INSERT INTO chat_message_join VALUES (2, ?, ?)")
-            .run(row.lastInsertRowid, nanos);
+            .prepare("INSERT INTO chat_message_join VALUES (?, ?, ?)")
+            .run(values[0] === SCOTT ? 1 : 2, row.lastInsertRowid, nanos);
           history.close();
         }
         return Promise.resolve(ok(""));
@@ -648,18 +689,63 @@ describe("a message just sent", () => {
     await client.connect(clientSide);
     clients.push(client);
     return client.callTool({
-      arguments: { text: "Running late", to: ROBIN },
+      arguments: { text: "Running late", to },
       name: "send_message",
     });
   }
 
-  it("says nothing more once it is in the conversation", async () => {
-    const result = await send(true);
+  it("refuses a name, before anything runs", async () => {
+    const result = await send(false, "Scott");
+    expect(result.isError).toBe(true);
+    expect(sentValues).toEqual([]);
+  });
+
+  it("sends to the history's spelling of a number written without its country code", async () => {
+    await send({ delivered: 1, sent: 1 }, "(615) 555-0100");
+    expect(sentValues[0]?.[0]).toBe(SCOTT);
+  });
+
+  it("refuses a number that ends more than one in the history", async () => {
+    const ambiguous = path.join(dir.path, "ambiguous.db");
+    writeMessagesDatabase(ambiguous, {
+      chats: [{ handles: [1] }, { handles: [2] }],
+      handles: ["+16155550100", "+446155550100"],
+      messages: [],
+    });
+    const result = await send(false, "615 555 0100", ambiguous);
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("+446155550100");
+    expect(sentValues).toEqual([]);
+  });
+
+  it("says it was delivered once the history says so", async () => {
+    const result = await send({ delivered: 1, sent: 1 });
     expect(result.structuredContent).toEqual({
       inHistory: true,
       sms: false,
+      status: "delivered",
       to: ROBIN,
     });
+  });
+
+  // A failed send still writes its row, with its error set.
+  it("refuses a send Messages marked failed", async () => {
+    const result = await send({ error: 22 });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("couldn't send it");
+  });
+
+  it("says sent, not yet delivered, when delivery doesn't come in time", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const sending = send({ sent: 1 });
+      await vi.advanceTimersByTimeAsync(10_000);
+      const result = await sending;
+      expect(result.structuredContent).toMatchObject({ status: "sent" });
+      expect(JSON.stringify(result.content)).toContain("not yet delivered");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // On macOS 26 Messages can report a send it never made.

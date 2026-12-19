@@ -11,6 +11,10 @@ const phases = vi.hoisted(() => ({
   instrument: "idle",
 }));
 const cancel = vi.hoisted(() => vi.fn());
+/** What a provider's sign-in finishes with, once a test says; unset, it never does. */
+const finished = vi.hoisted(
+  () => ({}) as Partial<Record<keyof typeof phases, unknown>>,
+);
 
 const flow = (provider: keyof typeof phases) => ({
   cancel,
@@ -18,7 +22,11 @@ const flow = (provider: keyof typeof phases) => ({
   outcome: undefined,
   phase: phases[provider],
   reset: vi.fn(),
-  start: vi.fn(() => new Promise(() => {})),
+  start: vi.fn(() =>
+    finished[provider] === undefined
+      ? new Promise(() => {})
+      : Promise.resolve(finished[provider]),
+  ),
   waiting: phases[provider] !== "idle",
 });
 
@@ -33,6 +41,7 @@ const plans = vi.hoisted(() => ({
   claude: false,
   grok: false,
 }));
+vi.mock("@/client/lib/connect-toast", () => ({ showConnectToast: vi.fn() }));
 vi.mock("@/client/hooks/use-connected-plans", () => ({
   useConnectedPlans: () => plans,
 }));
@@ -87,6 +96,29 @@ vi.mock("@/client/rpc/client", async () => ({
     claudeAccount: { live: { status: live("claude", { kind: "signed-out" }) } },
     grokAccount: { live: { status: live("grok", { accounts: [] }) } },
     providerConfig: {
+      metadata: {
+        list: {
+          call: () =>
+            Promise.resolve(
+              [
+                ["anthropic", "Anthropic", []],
+                ["google", "Google", ["imageGeneration"]],
+                ["openai", "OpenAI", ["imageGeneration"]],
+                ["together", "Together AI", []],
+              ].map(([type, name, tags]) => ({
+                api: { defaultBaseURL: "https://example.com" },
+                canAddManually: true,
+                description: `${String(name)} models`,
+                name,
+                quirks: { supportsMultipartToolResults: false },
+                requiresAPIKey: true,
+                tags,
+                type,
+                url: "https://example.com",
+              })),
+            ),
+        },
+      },
       live: {
         list: live("keys", [
           {
@@ -193,6 +225,52 @@ describe("AddProviderSheet", () => {
         setTimeout(resolve, 10);
       });
       expect(screen.getByText("Try Instrument free")).toBeTruthy();
+    });
+  });
+
+  describe("for the image model", () => {
+    const imageSheet = (onComplete = vi.fn()) => (
+      <AddProviderSheet
+        imagesOnly
+        onComplete={onComplete}
+        onDone={vi.fn()}
+        onInstrumentSignedIn={vi.fn()}
+      />
+    );
+
+    afterEach(() => {
+      finished.grok = undefined;
+    });
+
+    it("offers Grok and a key, and finishes once Grok connects, with no main model step", async () => {
+      phases.chatgpt = "idle";
+      finished.grok = { outcome: { kind: "ready" } };
+      const onComplete = vi.fn();
+      renderWithProviders(imageSheet(onComplete));
+      expect(await screen.findByText("An API key")).toBeTruthy();
+      const rows = [...document.querySelectorAll("[data-connect-row]")].map(
+        (row) => row.getAttribute("data-connect-row"),
+      );
+      expect(rows).toEqual(["grok"]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      await vi.waitFor(() => {
+        expect(onComplete).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it("lists only the providers whose keys make images", async () => {
+      phases.chatgpt = "idle";
+      renderWithProviders(imageSheet());
+      fireEvent.click(await screen.findByRole("button", { name: "Add key" }));
+      fireEvent.click(screen.getByRole("combobox", { name: "Provider" }));
+      const listed = (await screen.findAllByRole("option")).map(
+        (option) => option.textContent,
+      );
+      expect(listed).toEqual([
+        expect.stringContaining("Google"),
+        expect.stringContaining("OpenAI"),
+      ]);
     });
   });
 });

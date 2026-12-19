@@ -578,7 +578,7 @@ export const APP_NAME_MAX_LENGTH = 120;
  */
 export async function renameApp(slug: AppSlug, raw: string): Promise<string> {
   const name = raw
-    // eslint-disable-next-line no-control-regex
+    // eslint-disable-next-line no-control-regex -- control characters are what the pattern replaces
     .replaceAll(/[\u0000-\u001F\u007F]/g, " ")
     .replaceAll(/\s+/g, " ")
     .trim();

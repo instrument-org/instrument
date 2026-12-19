@@ -1,4 +1,4 @@
-import { splitTabGroups } from "@/client/components/window/tab-members";
+import { splitTabGroups } from "@/shared/window/tab-members";
 import { WINDOW_TABS_KEY } from "@/shared/kept-state";
 import {
   browserTargetOf,

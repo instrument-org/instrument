@@ -1,7 +1,7 @@
 import { resolveFileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { folderGlyphUrl } from "@/client/components/icons/folder-glyph";
 import { findPaths, pathToQuote } from "@/client/lib/path-text";
-import { typedFileName } from "@/client/lib/typed-path";
+import { typedFileName } from "@/shared/typed-path";
 import { rpcClient } from "@/client/rpc/client";
 import { expandHomePath } from "@instrument-org/shared";
 import { type Node as ProseMirrorNode } from "prosemirror-model";

@@ -1,3 +1,4 @@
+import { focusAfterPress } from "@/client/lib/keyboard-home";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
@@ -10,7 +11,7 @@ import {
   QuoteSelection,
   type QuoteSelectionRef,
 } from "@/client/components/transcript/quote-selection";
-import { quotesOf } from "@/client/lib/message-quotes";
+import { quotesOf } from "@/shared/message-quotes";
 import {
   type PromptDraftKey,
   promptDraftRefAtom,
@@ -20,7 +21,7 @@ import {
   draftLinksOf,
   withChatAttached,
   withDraftLinks,
-} from "@/client/components/window/draft-links";
+} from "@/shared/window/draft-links";
 import { ProjectOffer } from "@/client/components/window/project-offer";
 import { ShellContext } from "@/client/components/window/shell-context";
 import { useStagedAskActions } from "@/client/components/window/staged-asks";
@@ -49,7 +50,7 @@ import {
 } from "@/client/drafts/store";
 import { captureException } from "@/client/lib/capture-exception";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
-import { APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
+import { APPS_HREF, BROWSER_HREF } from "@/shared/window/window-tab";
 import { useTabDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
@@ -112,6 +113,7 @@ import { useChatNote } from "../billing/chat-note";
 import { ComposerDraftContext } from "../composer-draft-context";
 import { PromptInput, type PromptInputRef } from "../prompt-input";
 import { RepliesWaiting } from "../replies-waiting";
+import { UnsentAskNote } from "../unsent-ask-note";
 import {
   TRANSCRIPT_PREVIOUS_TURN_PEEK,
   TranscriptScrollContext,
@@ -155,7 +157,7 @@ import { chatListed, chatListOptions } from "../window/chat-list-query";
 import { askChatHead } from "../window/chat-head-requests";
 import { WindowContext } from "../window/context";
 import { useGroupTab } from "../window/group-tab";
-import { chatHref, newChatHref } from "../window/window-href";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 import {
   type PendingPrompt,
   pendingPrompt,
@@ -182,6 +184,7 @@ const SEND_THIS: Record<
   chat: "Send this message",
   comment: "Post this comment",
   email: "Send this email",
+  other: "Use this",
   post: "Post this",
   text: "Send this text",
 };
@@ -355,9 +358,15 @@ export function ChatConversation({
       scope: { id: `chat-model:${chatId}` },
     }),
   );
+  // A pick in a chat is also the model new chats start with, as a send from
+  // a new chat makes it.
+  const { mutate: saveDefaultModel } = useMutation(
+    rpcClient.preferences.setDefaultModelURI.mutationOptions(),
+  );
   const pickModel = (modelURI: AIGatewayModelURI.Type) => {
     setSelectedModelURI(modelURI);
     saveModel({ id: chatId, modelURI });
+    saveDefaultModel({ modelURI });
   };
   const pickModelChoice = (choice: ModelChoice | undefined) => {
     setModelChoice(choice);
@@ -367,6 +376,7 @@ export function ChatConversation({
         modelChoice: choice ?? null,
         modelURI: selectedModelURI,
       });
+      saveDefaultModel({ choice, modelURI: selectedModelURI });
     }
   };
 
@@ -965,8 +975,10 @@ export function ChatConversation({
     if (!takesCaret || !isActiveTab) {
       return;
     }
-    promptEditor?.focus();
-    promptEditor?.moveCaretToEnd();
+    return focusAfterPress(() => {
+      promptEditor?.focus();
+      promptEditor?.moveCaretToEnd();
+    });
   }, [isActiveTab, selectedSessionId, promptEditor, takesCaret]);
 
   // A chat's plus opens things beside the chat: the web's starting view and
@@ -1395,6 +1407,7 @@ export function ChatConversation({
     if (!hasNextStep) {
       return;
     }
+    // oxlint-disable-next-line react/set-state-in-effect -- reads where the keyboard is from the DOM, as the observer below does on each change
     readNextStepChordHere();
     let frame = 0;
     // A press moves the keyboard's place once the press is through.
@@ -1744,6 +1757,9 @@ export function ChatConversation({
                                   hasOlder={
                                     messagesQuery.data?.hasOlder ?? false
                                   }
+                                  isAccountNoted={
+                                    note?.isAboutInstrument === true
+                                  }
                                   isDeveloperMode={isDeveloperMode}
                                   isLoadingOlder={messagesQuery.isLoadingOlder}
                                   isRunning={isTranscriptRunning}
@@ -1762,6 +1778,7 @@ export function ChatConversation({
                                   }
                                   onModelChange={(modelURI) => {
                                     setSelectedModelURI(modelURI);
+                                    saveDefaultModel({ modelURI });
                                     handleRunAgain(modelURI);
                                   }}
                                   onRetry={handleRetry}
@@ -1863,6 +1880,7 @@ export function ChatConversation({
                       onSwapIn={swapInReply}
                     />
                   )}
+                  <UnsentAskNote draftId={replyDraft?.id} />
                   {promptInput}
                 </>
               )}

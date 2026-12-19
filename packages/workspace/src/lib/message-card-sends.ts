@@ -30,8 +30,8 @@ export const MESSAGES_SENT_KEY = "messagesSent";
 /**
  * The kinds of message the agent can send for the person from a card, as the
  * message-send part names them: each goes somewhere the agent can reach (a
- * mail app, Messages, Slack, a site). A prompt has its own Send, and a draft
- * of no kind says nowhere to send it.
+ * mail app, Messages, Slack, a site's form or profile), and the agent asks
+ * where when the card doesn't say. A prompt has its own Send.
  */
 const AGENT_SENDABLE_KINDS =
   SessionMessageDataPart.MessageSendDataPartSchema.shape.kind.options;
@@ -42,10 +42,7 @@ type AgentSendableKind = (typeof AGENT_SENDABLE_KINDS)[number];
 export function isAgentSendable(
   message: MessageDraft,
 ): message is MessageDraft & { kind: AgentSendableKind } {
-  return (
-    message.sender !== "agent" &&
-    AGENT_SENDABLE_KINDS.some((kind) => kind === message.kind)
-  );
+  return AGENT_SENDABLE_KINDS.some((kind) => kind === message.kind);
 }
 
 /**

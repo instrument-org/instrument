@@ -25,12 +25,6 @@ const declinedOffersAtom = keptAtom(
   {},
   record(z.string()),
 );
-const billingNotesAtom = keptAtom(
-  "layout",
-  "billing-notes-dismissed.v1",
-  {},
-  record(z.number()),
-);
 const usageWarningAtom = keptAtom<null | string>(
   "layout",
   "billing-usage-warning-dismissed.v1",
@@ -85,12 +79,6 @@ export function useMoveDismissalsFromThisComputer() {
           { about: project, at: now },
         ]),
       ),
-      ...Object.fromEntries(
-        Object.entries(store.get(billingNotesAtom)).map(([note, at]) => [
-          dismissalKey.billingNote(note),
-          { at },
-        ]),
-      ),
       ...(usageWarning === null
         ? {}
         : { [dismissalKey.usageWarning]: { about: usageWarning, at: now } }),
@@ -109,7 +97,6 @@ export function useMoveDismissalsFromThisComputer() {
     };
     const clear = () => {
       store.set(declinedOffersAtom, RESET);
-      store.set(billingNotesAtom, RESET);
       store.set(usageWarningAtom, RESET);
       store.set(accountStopsAtom, RESET);
       try {

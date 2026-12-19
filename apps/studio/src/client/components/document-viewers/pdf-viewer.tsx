@@ -582,6 +582,32 @@ function PdfDocumentView({
     };
   }, [query, search]);
 
+  // The search plugin only marks which match is current; nothing in embedpdf
+  // scrolls to it. Centering on the match's first rect brings its page into
+  // view on the first hit of a search and on each next or previous match.
+  useEffect(() => {
+    if (!search || !scroll) {
+      return;
+    }
+    return search.onActiveResultChange((index) => {
+      const result = search.getState().results[index];
+      const rect = result?.rects[0];
+      if (!result || !rect) {
+        return;
+      }
+      scroll.scrollToPage({
+        alignX: 50,
+        alignY: 50,
+        behavior: "instant",
+        pageCoordinates: {
+          x: rect.origin.x + rect.size.width / 2,
+          y: rect.origin.y + rect.size.height / 2,
+        },
+        pageNumber: result.pageIndex + 1,
+      });
+    });
+  }, [scroll, search]);
+
   return (
     <>
       <ViewerToolbar>

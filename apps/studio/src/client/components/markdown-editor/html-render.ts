@@ -53,6 +53,7 @@ import { toDom } from "hast-util-to-dom";
 
 import { childrenOf, mapPos } from "./doc-sync";
 import { icon } from "./icons";
+import { followPictureFile, pictureFileOf } from "./picture-file";
 
 const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -815,7 +816,44 @@ export function createHtmlView({
     requestAnimationFrame(fit);
   };
 
+  // The files of the pictures on this computer the HTML shows, followed
+  // while shown; one that does not load says which file it was looking for.
+  let following: (() => void)[] = [];
+  const stopFollowing = () => {
+    for (const stop of following) {
+      stop();
+    }
+    following = [];
+  };
+  const followPictures = () => {
+    for (const img of dom.querySelectorAll("img")) {
+      const hostPath = pictureFileOf(img.src);
+      if (hostPath === undefined) {
+        continue;
+      }
+      const missing = el(
+        "span",
+        "md-html-image-missing",
+        `Couldn’t find “${hostPath.split(/[/\\]/).at(-1) ?? hostPath}”`,
+      );
+      img.addEventListener("error", () => {
+        img.hidden = true;
+        img.after(missing);
+      });
+      img.addEventListener("load", () => {
+        img.hidden = false;
+        missing.remove();
+      });
+      following.push(followPictureFile(img, hostPath));
+    }
+  };
+
   const render = () => {
+    stopFollowing();
+    draw();
+    followPictures();
+  };
+  const draw = () => {
     dom.replaceChildren();
     area = null;
     const value = valueOf(node);
@@ -932,6 +970,7 @@ export function createHtmlView({
   });
 
   return {
+    destroy: stopFollowing,
     dom,
     ignoreMutation: () => true,
     stopEvent: (e) =>

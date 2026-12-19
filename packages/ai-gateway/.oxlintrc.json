@@ -9,7 +9,24 @@
     {
       "files": ["src/**"],
       "rules": {
-        "studio/no-junction-following-fs": "error"
+        "studio/no-junction-following-fs": "error",
+        "studio/no-word-matching": [
+          "error",
+          {
+            // Places from before the rule that decide something by English words.
+            // A count only falls: use an exit status, an error code or a field the
+            // model fills, or say in a disable comment whose text it is and why it
+            // has nothing better, then lower the file's count.
+            "src/lib/fetch-models.ts": 1
+          }
+        ]
+      }
+    },
+    {
+      // Tests and developer pages compare text they wrote themselves.
+      "files": ["**/*.test.*"],
+      "rules": {
+        "studio/no-word-matching": "off"
       }
     },
     {

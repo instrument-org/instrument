@@ -211,6 +211,26 @@ export function latestTurnTabs(): (TabAct & { tabId: string })[] {
   });
 }
 
+/**
+ * The tab each session's agent-browser is in: the one it last named, opened
+ * or worked in. Kept once that tab is gone, so its next command is known to
+ * have been meant for it.
+ */
+const tabBySession = new Map<StoreId.Session, string>();
+
+/** Keeps the tab a session's agent-browser is in, by the id agents name it by. */
+export function noteSessionTab(
+  sessionId: StoreId.Session,
+  tabId: string,
+): void {
+  tabBySession.set(sessionId, tabId);
+}
+
+/** The tab a session is in, gone or not, or nothing when it has been in none since launch. */
+export function tabOfSession(sessionId: StoreId.Session): string | undefined {
+  return tabBySession.get(sessionId);
+}
+
 /** What the session has not been told of the tabs it drove, taken: each piece is told once. */
 export function takeTabNews(sessionId: StoreId.Session): TabNews[] {
   const news = owed.get(sessionId);
@@ -399,6 +419,7 @@ export function forgetSessions(sessionIds: readonly StoreId.Session[]): void {
   for (const sessionId of sessionIds) {
     owed.delete(sessionId);
     popupsOwed.delete(sessionId);
+    tabBySession.delete(sessionId);
     for (const acts of actsByTab.values()) {
       acts.delete(sessionId);
     }

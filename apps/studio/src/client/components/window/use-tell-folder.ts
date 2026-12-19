@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent } from "react";
 import { infoItemOf } from "./computer-page-rows";
 import { type FileInfoItem } from "./file-info";
 import { hostPathOfItem } from "./finder-actions";
-import { folderOf, homeRelative } from "./host-path";
+import { folderOf, homeRelative } from "@/shared/window/host-path";
 import { type combineListings } from "./use-listed-items";
 
 /** The folder the user is looking at, for the conversation. */

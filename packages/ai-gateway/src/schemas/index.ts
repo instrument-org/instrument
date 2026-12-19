@@ -7,6 +7,7 @@
  * it. That is around a second of module evaluation, which a bundler drops but a
  * test runner pays once per test file, since each one gets its own registry.
  */
+export * from "./image-model";
 export * from "./model";
 export * from "./model-choice";
 export * from "./model-uri";

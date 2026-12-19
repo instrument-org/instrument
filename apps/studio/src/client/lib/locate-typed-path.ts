@@ -2,7 +2,7 @@ import {
   type TypedPath,
   typedPathOf,
   withoutTrailingSeparators,
-} from "@/client/lib/typed-path";
+} from "@/shared/typed-path";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
 import { displayHostPath, expandHomePath } from "@instrument-org/shared";
 import { safe } from "@orpc/client";

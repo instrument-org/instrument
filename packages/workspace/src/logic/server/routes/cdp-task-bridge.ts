@@ -17,9 +17,11 @@ import { getChatState } from "../../../lib/chat-record";
 import {
   forgetTab,
   lastActOf,
+  noteSessionTab,
   noteTabCommand,
   registerTabAnnouncer,
   registerTabCloser,
+  tabOfSession,
   takenOverFrom,
 } from "../../../lib/tab-activity";
 import { refuseAmbiguousRoleFind } from "../../../lib/strict-role-find";
@@ -121,6 +123,8 @@ export function handleTaskCdpClient(
   const watches = new Map<string, () => void>();
   /** The tabs the agent has been told of. */
   const announced = new Map<string, Tab>();
+  /** Of those, the ones an agent of the chat opened. */
+  const agentOpened = new Set<string>();
   /** A download setting the agent asked for, applied to every tab it attaches to. */
   let downloadBehavior: unknown;
   let closed = false;
@@ -252,9 +256,30 @@ export function handleTaskCdpClient(
     }
   };
 
+  /**
+   * Whether the session's page commands may go to a tab: the one it is in
+   * (`tabOfSession`), a blank page of its own, or a page an agent opened
+   * that nobody has used since the session did. agent-browser moves to a
+   * neighbor when its tab closes and tells its agent nothing, so a command
+   * for any other tab is one its agent never meant for it: the keys would go
+   * into the person's page, after whatever they had typed there.
+   */
+  const mayWorkIn = (tab: Tab) => {
+    const last = tabOfSession(sessionId);
+    return (
+      last === tab.tabId ||
+      pending.has(tab.tabId) ||
+      (ownLast(tab) !== undefined &&
+        (last === undefined || agentOpened.has(tab.tabId)))
+    );
+  };
+
   const announce = async (tab: Tab) => {
     if (!announced.has(tab.tabId)) {
       announced.set(tab.tabId, tab);
+      if (await openedByAgent(tab)) {
+        agentOpened.add(tab.tabId);
+      }
       event("Target.targetCreated", {
         targetInfo: targetInfo(tab, await liveTabTitles(browser)),
       });
@@ -325,6 +350,7 @@ export function handleTaskCdpClient(
     }
     waiting.stop();
     pending.delete(tabId);
+    agentOpened.add(tabId);
     if (startTab?.tabId === tabId) {
       startTab = undefined;
     }
@@ -586,6 +612,7 @@ export function handleTaskCdpClient(
     } else {
       await closeStartTab();
     }
+    noteSessionTab(sessionId, tab.tabId);
     answer(id, {
       targetId: tab.tabId,
     } satisfies Protocol.Target.CreateTargetResponse);
@@ -780,12 +807,19 @@ export function handleTaskCdpClient(
         return;
       }
       // Bringing a page to the front would pull the user's window to it,
-      // which is not the agent's to do.
+      // which is not the agent's to do. agent-browser sends this as its
+      // agent names a tab, so it says which one the session is in.
       if (message.method === "Page.bringToFront") {
+        noteSessionTab(sessionId, entry.tab.tabId);
         answer(message.id, {});
         return;
       }
       if (isPageWork(message.method, message.params)) {
+        if (!mayWorkIn(entry.tab)) {
+          refuse(message.id, notYourTab(entry.tab));
+          return;
+        }
+        noteSessionTab(sessionId, entry.tab.tabId);
         noteTabCommand(entry.tab, actor);
         // Work in another tab is the session having switched to it.
         if (startTab && entry.tab.tabId !== startTab.tabId) {
@@ -890,6 +924,11 @@ export function handleTaskCdpClient(
   };
   clientWs.on("close", end);
   clientWs.on("error", end);
+}
+
+/** What a command hears that would have gone to a tab its agent never picked. */
+function notYourTab({ tabId }: Tab): string {
+  return `This did nothing: the tab you were in is gone, and this would have gone to tab ${tabId}, which you did not pick. Pick a tab first: \`agent-browser tab <id>\` for an open one (\`agent-browser tab\` lists them), or \`agent-browser tab new <url>\`.`;
 }
 
 /** Domains whose every command acts on or reads the page, their switches aside. */

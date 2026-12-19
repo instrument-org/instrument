@@ -87,6 +87,7 @@ const SIGN_IN_PLACES = [
   ".m2/settings.xml",
   ".gradle/gradle.properties",
   ".pypirc",
+  ".sentryclirc",
   ".cargo/credentials.toml",
   ".gem/credentials",
   ".terraform.d/credentials.tfrc.json",
@@ -95,6 +96,7 @@ const SIGN_IN_PLACES = [
   ".config/neonctl",
   ".railway",
   ".render",
+  ".config/sentry",
   ".cache/huggingface/token",
   ".cache/huggingface/stored_tokens",
 ];

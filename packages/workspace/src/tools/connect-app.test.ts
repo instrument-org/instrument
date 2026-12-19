@@ -34,6 +34,8 @@ const here = vi.hoisted(() => ({
     | { account?: string; kind: "signed-in" }
     | { kind: "signed-out" },
   installed: [] as string[],
+  /** What a step's command does while it runs. */
+  run: undefined as (() => void) | undefined,
 }));
 
 vi.mock("../lib/apps/step-probes", () => ({
@@ -45,7 +47,10 @@ vi.mock("../lib/apps/step-probes", () => ({
       homeDir: "/Users/mac-user",
       installedApps: new Set(here.installed),
       platform: "mac",
-      run: () => Promise.resolve({ exitCode: 1, output: "" }),
+      run: () => {
+        here.run?.();
+        return Promise.resolve({ exitCode: 1, output: "" });
+      },
     }),
 }));
 
@@ -77,6 +82,7 @@ const manifest = {
 
 beforeEach(async () => {
   here.installed = [];
+  here.run = undefined;
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     apps: {
@@ -271,6 +277,35 @@ describe("connect_app", () => {
       live: false,
     });
     expect(await signInOfCall(lisbon.chatId, StoreId.newPartId())).toBeNull();
+  });
+
+  it("puts no card up, and asks for no app after, once a step's check outlasts the call", async () => {
+    await writeApp({
+      guide: "",
+      manifest: { command: "obsidian", type: "cli" },
+      name: "Obsidian",
+      slug: AppSlugSchema.parse("obsidian"),
+    });
+    here.installed = ["md.obsidian"];
+    const stopped = new AbortController();
+    here.run = () => stopped.abort();
+    const lisbon = await chat();
+
+    await expect(
+      runTool(ConnectApp, {
+        ...lisbon,
+        input: {
+          activity: "Connecting your apps",
+          explanation: "To read notes and issues",
+          reason: "So I can read your notes and issues.",
+          slugs: ["obsidian", "linear"],
+        },
+        model,
+        signal: stopped.signal,
+      }),
+    ).rejects.toThrow();
+    expect(await openAsks(lisbon.chatId)).toEqual([]);
+    expect(await readConnection("linear")).toBeUndefined();
   });
 
   it("answers that a connected app is connected, leaving its record alone", async () => {

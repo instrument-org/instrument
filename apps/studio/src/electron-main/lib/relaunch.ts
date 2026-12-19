@@ -6,6 +6,11 @@ import {
   isQuitApproved,
   requestQuitApproval,
 } from "./quit";
+import {
+  readAutomaticRestart,
+  recordInstallAttempt,
+} from "../stores/machine/state";
+import { IDLE_RESTART } from "./idle-restart-policy";
 import { startAgainWithShell } from "./restart-shell";
 import { deferInstallOnQuit } from "./update";
 
@@ -41,7 +46,7 @@ export function setRestartUpdater(updater: typeof restartUpdater) {
  * unattended or the install did not start; the caller then restarts as usual.
  */
 async function restartIntoStagedUpdate(
-  confirm: () => boolean,
+  confirm: (version: string) => boolean,
 ): Promise<boolean> {
   if (
     !restartUpdater?.installsUnattended ||
@@ -50,7 +55,10 @@ async function restartIntoStagedUpdate(
     return false;
   }
   const outcome = await restartUpdater
-    .quitAndInstall({ confirm: async () => confirm(), type: "automatic" })
+    .quitAndInstall({
+      confirm: async (version) => confirm(version),
+      type: "automatic",
+    })
     .catch(() => undefined);
   return outcome?.type === "installing";
 }
@@ -60,10 +68,29 @@ async function restartIntoStagedUpdate(
  * about; before boot starts the quit it reads as approved already. False,
  * having changed nothing, when the install did not start.
  */
-export function installStagedUpdateNow(): Promise<boolean> {
+function installStagedUpdateNow(): Promise<boolean> {
   return restartIntoStagedUpdate(
     () => approveQuitQuietly() || isQuitApproved(),
   );
+}
+
+/**
+ * Install the staged update while setup's folder step is up, where no
+ * workspace is open. A version gets the tries an automatic restart gets,
+ * counted with them across launches, so an install that brings the old
+ * version back is not started again on every launch.
+ */
+export function installStagedUpdateAtFolderStep(): Promise<boolean> {
+  return restartIntoStagedUpdate((version) => {
+    if (
+      readAutomaticRestart(version).attempts >= IDLE_RESTART.maxAttempts ||
+      !(approveQuitQuietly() || isQuitApproved())
+    ) {
+      return false;
+    }
+    recordInstallAttempt(version);
+    return true;
+  });
 }
 
 /**

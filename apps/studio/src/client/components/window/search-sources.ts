@@ -1,5 +1,5 @@
-import { type WindowTab } from "@/client/atoms/window";
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { rpcClient } from "@/client/rpc/client";
@@ -13,16 +13,20 @@ import { chatListOptions } from "./chat-list-query";
 import { type Chat, type Project, shownBesideTitle } from "./chats";
 import { useKnownPages } from "./known-pages";
 import { type Named, usageOf } from "./name-search";
-import { searchedWordsOf } from "@/client/lib/resolve-url-or-search";
+import { searchedWordsOf } from "@/shared/resolve-url-or-search";
 
-import { bareAddress, folderNameOf, type OfferedPage } from "./omnibar-match";
+import {
+  bareAddress,
+  folderNameOf,
+  type OfferedPage,
+} from "@/shared/window/omnibar-match";
 import { whereOfAddress } from "./row-text";
 import { useShell } from "./shell-context";
 import { type OpenGroupRow, useOpenGroupRows } from "./open-group-rows";
-import { chatOfTab, isHomeTab } from "./tab-model";
+import { chatOfTab } from "@/shared/window/tab-model";
 import { useTabTitle } from "./tab-title";
 import { useMinuteClock } from "./use-minute-clock";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import { useWindowTabs } from "./window-tabs";
 
 /** A file the person opened, as `useRecentFiles` lists it. */
@@ -43,8 +47,6 @@ export type SearchThing =
   | {
       kind: "group";
       row: OpenGroupRow;
-      /** The tab of the group the words named, which a pick brings up. */
-      tab?: WindowTab;
       where: undefined;
     }
   | { kind: "page"; page: OfferedPage; where: string | undefined }
@@ -57,16 +59,14 @@ type NamedOf<Kind extends SearchThing["kind"]> = Named<
 /**
  * What the command menu and a new tab's box search by name, each kind ready
  * for `findNamed`: this window's tab groups but the ones of blank new tabs
- * and the one that goes by a page or file in front, each also found by the
- * titles of its tabs but the one in front, a new tab nobody has written
- * in, the one it goes by, and a chat's, which the chat's own row goes
- * to, listed once as the group (`Named.row`), the chats but the ones a group goes by and the archived ones not
+ * and the one that goes by a page or file in front, each found by its own
+ * name, the chats but the ones a group goes by and the archived ones not
  * kept as a bookmark, the projects, the
  * Files sidebar's folders, the files opened lately, and the bookmarks and
- * pages visited. A tab on a page or file one of those rows lists is left to
- * that row, which says the tab is open (Switch to tab), so the page or file
- * is listed once as itself. Pinned is what the person marked: a bookmarked chat, a pinned group
- * and its tabs, a folder in the sidebar's Favorites, a bookmark. Open is
+ * pages visited. A tab is found only by its group's name, so a page or file
+ * open in another group is listed as itself. Pinned is what the person
+ * marked: a bookmarked chat, a pinned group, a folder in the sidebar's
+ * Favorites, a bookmark. Open is
  * what a tab of this window shows. Use is how lately and how often each was
  * opened (`usageOf`). A chat is also found by what its row in the chat list
  * shows besides its title (`shownBesideTitle`). Read off the disk and
@@ -91,7 +91,6 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   const { active: frontTab, allTabs } = useWindowTabs();
   // This window's groups, each as its row in the sidebar has it.
   const groupRows = useOpenGroupRows({ chatTitles, enabled });
-  const groupRowOf = new Map(groupRows.map((row) => [row.entry.group, row]));
   const titleOfTab = useTabTitle(chatTitles);
   const projectNames = new Map(
     shell.projects.map((project) => [project.id, project.name]),
@@ -123,9 +122,6 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
       .filter((page) => searchedWordsOf(page.url) === undefined)
       .map((page) => ({ isPinned: false, page })),
   ];
-  // The pages and files with rows of their own, which stand for a tab on
-  // one of them.
-  const listedUrls = new Set(listedPages.map(({ page }) => page.url));
   // What a tab shows, and how it is pinned and used for it.
   const standingOf = (tab: WindowTab) => {
     const url = tab.kind === "page" ? tab.url : undefined;
@@ -146,36 +142,6 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
           : 0,
     };
   };
-  // A group found by the title of one of its tabs, which a pick brings up.
-  const groupTabs: NamedOf<"group">[] = allTabs.flatMap((tab) => {
-    const row = tab.group === undefined ? undefined : groupRowOf.get(tab.group);
-    if (row === undefined || isHomeTab(tab) || chatOfTab(tab) !== undefined) {
-      return [];
-    }
-    const standing = standingOf(tab);
-    // The group's row goes to the tab it goes by, the one in front has
-    // nowhere to go to, and a page's or file's own row goes to its tab.
-    if (
-      tab.id === row.lead.id ||
-      tab.id === frontTab?.id ||
-      (standing.url !== undefined && listedUrls.has(standing.url)) ||
-      (standing.path !== undefined && listedFiles.has(standing.path))
-    ) {
-      return [];
-    }
-    return [
-      {
-        id: `tab:${tab.id}`,
-        name: titleOfTab(tab),
-        open: true,
-        pinned: row.entry.pinned || standing.pinned,
-        row: `group:${row.entry.group}`,
-        use: standing.use,
-        value: { kind: "group", row, tab, where: undefined },
-      },
-    ];
-  });
-
   // A group that goes by a chat is remembered as that chat, so a pick of the
   // chat holds whether or not its group is open.
   const chatsLeading = new Set<ChatId>();
@@ -340,7 +306,7 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
       chats: chatsNamed,
       files,
       folders,
-      groups: [...groups, ...groupTabs],
+      groups,
       pages,
       projects,
     },

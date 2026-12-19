@@ -1,4 +1,5 @@
 import { displayLocale } from "@/client/lib/display-locale";
+import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { deleteProjectModalAtom } from "@/client/atoms/delete-project-modal";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
@@ -14,6 +15,12 @@ import { useSetAtom } from "jotai";
 import { trashChat } from "./chat-actions";
 import { type Project } from "./chats";
 import { toastWithUndo } from "./undo-offers";
+
+/**
+ * The projects this window deleted, by id: one deleted anywhere else (another
+ * window, another computer) is what a project's page says went.
+ */
+export const deletedHere = new Set<string>();
 
 /** Opens the Delete Project… sheet (`DeleteProjectModal`) for a project. */
 export function useDeleteProject(): (
@@ -51,10 +58,7 @@ export function useDeleteProjectNow(): (
         description: spokenMessage(error, ["BAD_REQUEST"]),
       });
     },
-    onSuccess: () =>
-      void queryClient.invalidateQueries({
-        queryKey: rpcClient.workspace.projects.key(),
-      }),
+    onSuccess: () => void refreshProjects(queryClient),
   };
   const retireProject = useMutation(
     rpcClient.workspace.projects.retire.mutationOptions(afterProjectChange),
@@ -84,9 +88,11 @@ async function deleteProject(
     retire: (input: { projectId: string }) => Promise<unknown>;
   },
 ) {
+  deletedHere.add(project.id);
   try {
     await mutations.retire({ projectId: project.id });
   } catch {
+    deletedHere.delete(project.id);
     return;
   }
   const { chats, folder } = await trashTheRest(queryClient, project, choice);
@@ -98,6 +104,7 @@ async function deleteProject(
         ...chats.flatMap((each) => each.putBack),
       ],
       undo: () => {
+        deletedHere.delete(project.id);
         mutations.restore({ projectId: project.id }).catch(() => undefined);
         void putBackFromTrash(folder, chats);
       },

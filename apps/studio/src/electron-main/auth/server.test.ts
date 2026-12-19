@@ -9,8 +9,11 @@ const mocks = vi.hoisted(() => ({
   app: vi.fn<(params: URLSearchParams) => Promise<unknown>>(),
 }));
 
-vi.mock("./client", () => ({
+vi.mock("./website-wait", () => ({
+  focusWaitingWindow: vi.fn(),
   receiveAppOpen: mocks.open,
+}));
+vi.mock("./client", () => ({
   receiveInstrumentCallback: mocks.instrument,
 }));
 vi.mock("./page", () => ({
@@ -93,13 +96,11 @@ describe("the assembled auth callback server", () => {
     );
   });
 
-  it("opens the app for the website's button, passing on its step", async () => {
-    const response = await createAuthCallbackApp().request(
-      `${APP_OPEN_PATH}?step=subscriptions`,
-    );
+  it("opens the app for the website's button", async () => {
+    const response = await createAuthCallbackApp().request(APP_OPEN_PATH);
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("opened");
-    expect(mocks.open).toHaveBeenCalledWith("subscriptions");
+    expect(mocks.open).toHaveBeenCalledOnce();
   });
 
   // An address the API won't create an account for is an answer, not a bug.

@@ -48,27 +48,32 @@ function script(over: Partial<LongFrame["scripts"][number]> = {}) {
 }
 
 it("adds up a stretch and leaves what was on screen out of its names", () => {
-  const stretch = summarizeSlowFrames([
-    frame({ scripts: [script(), script({ duration: 10 })] }),
-    frame({
-      duration: 120,
-      scripts: [
-        script({
-          duration: 90,
-          forcedStyleAndLayoutDuration: 30,
-          invoker: "IMG[src=https://example.com/private.png].onload",
-          sourceFunctionName: "",
-        }),
-      ],
-      styleAndLayoutStart: 1_100,
-    }),
-  ]);
+  const stretch = summarizeSlowFrames(
+    [
+      frame({ scripts: [script(), script({ duration: 10 })] }),
+      frame({
+        duration: 120,
+        scripts: [
+          script({
+            duration: 90,
+            forcedStyleAndLayoutDuration: 30,
+            invoker: "IMG[src=https://example.com/private.png].onload",
+            sourceFunctionName: "",
+          }),
+        ],
+        styleAndLayoutStart: 1_100,
+      }),
+    ],
+    true,
+  );
   expect(SlowFramesSchema.parse(stretch)).toMatchInlineSnapshot(`
     {
       "blockingMs": 40,
       "frames": 2,
       "layoutMs": 20,
       "maxMs": 120,
+      "namesScripts": true,
+      "otherMs": 30,
       "over100": 1,
       "scriptMs": 140,
       "top": [
@@ -90,7 +95,7 @@ it("adds up a stretch and leaves what was on screen out of its names", () => {
   `);
 });
 
-it("reports once a stretch, and not for a stretch with no slow frame", () => {
+it("reports once a stretch, and not for a stretch with no slow frame", async () => {
   vi.useFakeTimers();
   let deliver: (frames: LongFrame[]) => void = () => undefined;
   vi.stubGlobal(
@@ -106,16 +111,18 @@ it("reports once a stretch, and not for a stretch with no slow frame", () => {
       }
     },
   );
+  // The packaged app's own scheme, whose scripts Chromium does not name.
+  vi.stubGlobal("location", { protocol: "studio:" });
   watchSlowFrames();
   deliver([frame()]);
-  vi.advanceTimersByTime(STRETCH_MS / 2);
+  await vi.advanceTimersByTimeAsync(STRETCH_MS / 2);
   // The second was drawn after the computer slept.
   deliver([frame(), frame({ duration: 3_600_000 })]);
-  vi.advanceTimersByTime(STRETCH_MS * 3);
+  await vi.advanceTimersByTimeAsync(STRETCH_MS * 3);
   expect(report.mock.calls).toEqual([
-    [expect.objectContaining({ frames: 2, maxMs: 70 })],
+    [expect.objectContaining({ frames: 2, maxMs: 70, namesScripts: false })],
   ]);
   deliver([frame()]);
-  vi.advanceTimersByTime(STRETCH_MS);
+  await vi.advanceTimersByTimeAsync(STRETCH_MS);
   expect(report).toHaveBeenCalledTimes(2);
 });

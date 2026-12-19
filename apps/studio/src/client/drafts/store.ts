@@ -19,7 +19,7 @@ import {
 import { type ChatId } from "@instrument-org/workspace/client";
 import { atom } from "jotai";
 import { atomFamily, selectAtom } from "jotai/utils";
-import { windowApi } from "@/client/lib/window-api";
+import { windowApi } from "@/shared/window-api";
 
 /**
  * The drafts as this window shows them: main's (`shared/drafts.ts`), with the
@@ -76,6 +76,14 @@ export function shownDrafts(sync: Sync): Draft[] {
 
 /** Every draft, oldest first, as this window shows them. */
 export const draftsAtom = mirror.shownAtom;
+
+/**
+ * The drafts a phone asked this computer to send that it let go of unsent,
+ * as main last said (`unsentAsks`), for the line saying so.
+ */
+export const unsentAsksAtom = atom(
+  (get) => new Set(get(mirror.confirmedAtom).unsentAsks),
+);
 
 /**
  * Whether main has read the drafts folder, so `draftsAtom` says what is
@@ -156,11 +164,14 @@ export const claimDraftAtom = atom(
   (
     _get,
     set,
-    { chatId, id, words }: { chatId: ChatId; id: string; words: string },
+    {
+      at = Date.now(),
+      chatId,
+      id,
+      words,
+    }: { at?: number; chatId: ChatId; id: string; words: string },
   ): Promise<void> =>
-    set(applyDraftOpsAtom, [
-      { at: Date.now(), chatId, id, type: "claim", words },
-    ]),
+    set(applyDraftOpsAtom, [{ at, chatId, id, type: "claim", words }]),
 );
 
 /**

@@ -1,5 +1,5 @@
 import { type FileDragProps, useFileDrag } from "@/client/hooks/use-file-drag";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { isSlip, type Point, SLIP_PX } from "./landing";
 import {
   type DragEvent,

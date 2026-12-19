@@ -1,5 +1,6 @@
 import { Input } from "@/client/components/ui/input";
 import { useInlineRename } from "@/client/hooks/use-inline-rename";
+import { useWindowDragPress } from "@/client/hooks/use-window-drag-press";
 import { plainGroupName } from "@instrument-org/shared";
 
 import { useGroupName, useWindowTabs } from "./window-tabs";
@@ -8,7 +9,8 @@ import { useGroupName, useWindowTabs } from "./window-tabs";
  * A named group's name at the start of its tab strip, just after the sidebar
  * toggle: the same gray chip its sidebar row wears.
  * Pressing it renames the group in place, and an emptied field takes the
- * name off, as Rename Tab Group does in the sidebar.
+ * name off, as Rename Tab Group does in the sidebar. On a Mac a press on it
+ * that moves moves the window, as the strip around it does.
  */
 export function GroupNameChip({ group }: { group: string }) {
   const name = useGroupName(group);
@@ -21,6 +23,7 @@ export function GroupNameChip({ group }: { group: string }) {
     },
     value: name ?? "",
   });
+  const windowDrag = useWindowDragPress();
   if (name === undefined && !naming.isEditing) {
     return null;
   }
@@ -39,7 +42,13 @@ export function GroupNameChip({ group }: { group: string }) {
         <button
           aria-label={`Rename tab group “${name ?? ""}”`}
           className="max-w-44 min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70 hover:bg-foreground/12"
-          onClick={naming.start}
+          onClick={(event) => {
+            if (!windowDrag.endedInDrag(event)) {
+              naming.start();
+            }
+          }}
+          onPointerDown={windowDrag.onPointerDown}
+          onPointerMove={windowDrag.onPointerMove}
           title={name}
           type="button"
         >

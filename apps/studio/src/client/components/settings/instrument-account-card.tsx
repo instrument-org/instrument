@@ -15,11 +15,11 @@ import { APP_NAME } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
 
 /**
- * Instrument, the first row of the subscriptions. Logged out it offers an
+ * Instrument, the first row of the subscriptions. Signed out it offers an
  * account, since Providers is where people look for a way to get AI working,
- * and its button is the page's one teal one; logged in it names the account
+ * and its button is the page's one teal one; signed in it names the account
  * and its plan, and the account itself is managed on the Account page. It
- * has no more menu: Instrument can't be disabled, only logged out of.
+ * has no more menu: Instrument can't be disabled, only signed out of.
  */
 export function InstrumentAccountCard() {
   const { data: hasToken } = useQuery(

@@ -106,6 +106,9 @@ vi.mock("@/electron-main/platform-api/base-url", () => ({
 vi.mock("@/electron-main/lib/system-proxy", () => ({
   lastKnownSystemProxyFor: () => systemProxy.uri,
 }));
+vi.mock("@/electron-main/platform-api/utils", () => ({
+  hasToken: () => false,
+}));
 vi.mock("@/electron-main/platform-api/headers", () => ({
   getPlatformApiHeaders: () => ({}),
 }));
@@ -152,12 +155,24 @@ const crashEvent = (stack = THROW, message = "EPIPE: broken pipe, write") =>
     },
   );
 
+const SESSION_PID = 12_180;
+
+/** The main process's dump, as Crashpad on Windows writes one. */
+const MAIN_DUMP = {
+  at: 1_000,
+  exceptionCode: "0xc0000005",
+  module: "Instrument.exe",
+  pid: SESSION_PID,
+  processType: "browser",
+};
+
 const ended = (overrides: Partial<EndedSession>) =>
   reports.recordEndedSession({
     crashRecord: undefined,
-    dumps: 0,
+    dumps: [],
     endedAt: 1_000,
     freeze: undefined,
+    previousPid: SESSION_PID,
     previousVersion: "2.0.4",
     unclean: true,
     ...overrides,
@@ -181,7 +196,11 @@ describe("problem reports", () => {
   });
 
   it("leaves a session that exited normally out of Help, whatever it survived", () => {
-    ended({ crashRecord: crashEvent(), dumps: 2, unclean: false });
+    ended({
+      crashRecord: crashEvent(),
+      dumps: [MAIN_DUMP, MAIN_DUMP],
+      unclean: false,
+    });
 
     expect(reports.listPendingProblems()).toEqual([]);
   });
@@ -216,13 +235,59 @@ describe("problem reports", () => {
     expect(problem?.details).not.toContain("secret");
   });
 
-  it("calls a session that never exited with only a crash dump a crash", () => {
-    ended({ dumps: 1 });
+  it("calls a session that never exited with only a crash dump a crash, named by its dump", () => {
+    ended({ dumps: [MAIN_DUMP] });
 
-    expect(reports.listPendingProblems()[0]).toMatchObject({
+    const [problem] = reports.listPendingProblems();
+    expect(problem).toMatchObject({
       kind: "crash",
       title: "Instrument quit unexpectedly",
     });
+    expect(problem?.details).toContain(
+      "ended: crashed (main process, 0xc0000005 in Instrument.exe; 1 crash dump kept on",
+    );
+  });
+
+  it("keeps native crashes apart by the process, exception and module in their dumps", () => {
+    const gpu = {
+      at: 2_000,
+      exceptionCode: "0x80000003",
+      module: "nvwgf2umx.dll",
+      pid: 51,
+      processType: "gpu-process",
+    };
+    ended({ dumps: [MAIN_DUMP] });
+    ended({ dumps: [gpu] });
+    ended({ dumps: [{ at: 3_000 }] });
+
+    const fingerprints = reports
+      .listPendingProblems()
+      .map((p) => p.fingerprint);
+    expect(new Set(fingerprints).size).toBe(3);
+    // A dump that told nothing groups where every native crash did before.
+    expect(fingerprints).toContain(reports.fingerprintOf("native", "crash"));
+  });
+
+  it("leaves a later launch's startup crash out of the session it came after", () => {
+    ended({
+      dumps: [
+        {
+          ...MAIN_DUMP,
+          at: Date.parse("2026-12-19T00:27:33.675Z"),
+          pid: 7284,
+          startupStage: "take-lock",
+        },
+      ],
+    });
+
+    const [problem] = reports.listPendingProblems();
+    expect(problem).toMatchObject({
+      kind: "hang",
+      title: "Instrument didn't close properly",
+    });
+    expect(problem?.details).toContain(
+      "laterLaunchCrashed: 2026-12-19T00:27:33.675Z (main process, 0xc0000005 in Instrument.exe, while at take-lock)",
+    );
   });
 
   it("calls a session that never exited with nothing on record a hang", () => {
@@ -234,6 +299,27 @@ describe("problem reports", () => {
     });
   });
 
+  it("keeps a launch that stopped while starting with its own steps as the details", () => {
+    reports.recordFailedStart({
+      id: "41@2026-12-16T09:00:00.000Z",
+      lines: [
+        { at: "2026-12-16T09:00:00.100Z", text: "stage open-workspace" },
+        { at: "2026-12-16T09:00:01.000Z", text: "failed: database is locked" },
+      ],
+      pid: 41,
+      startedAt: "2026-12-16T09:00:00.000Z",
+      version: "2.0.4",
+    });
+
+    const [problem] = reports.listPendingProblems();
+    expect(problem).toMatchObject({
+      lastAt: Date.parse("2026-12-16T09:00:01.000Z"),
+      version: "2.0.4",
+      whileStarting: true,
+    });
+    expect(problem?.details).toContain("failed: database is locked");
+  });
+
   it("calls a session that never exited while frozen one that stopped responding, apart from other hangs", () => {
     const freeze = {
       cpu: { system: 1, user: 99 },
@@ -241,7 +327,7 @@ describe("problem reports", () => {
       startedAt: Date.parse("2026-11-14T12:00:00.000Z"),
       starvedMs: 0,
     };
-    ended({ crashRecord: crashEvent(), dumps: 1, freeze });
+    ended({ crashRecord: crashEvent(), dumps: [MAIN_DUMP], freeze });
     ended({});
 
     const [frozen, hang] = reports.listPendingProblems();
@@ -277,7 +363,7 @@ describe("problem reports", () => {
   it("leaves a hang out of Help in development, where stopping the dev server ends every session", () => {
     electronApp.isPackaged = false;
     ended({});
-    ended({ dumps: 1 });
+    ended({ dumps: [MAIN_DUMP] });
 
     expect(reports.listPendingProblems()).toMatchObject([{ kind: "crash" }]);
   });
@@ -751,6 +837,17 @@ describe("feedback", () => {
         title: "The link was wrong",
       }),
     ).toHaveProperty("answer_to", "k7q2mxa4hn3w");
+  });
+
+  it("names where to answer feedback sent signed out", () => {
+    expect(
+      reports.feedbackReportInput({
+        items: [],
+        replyTo: "sam@chatgpt.example",
+        surface: "help-menu",
+        title: "Feedback",
+      }),
+    ).toHaveProperty("reply_to", "sam@chatgpt.example");
   });
 
   it("sends the items' files and events, with no details", () => {

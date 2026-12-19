@@ -4,8 +4,8 @@ import { rpcClient } from "@/client/rpc/client";
 import { FolderRow } from "@/client/components/folder-row";
 import { useICloudFolderName } from "@/client/components/window/computer-volumes";
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
-import { isInside, segmentsOf } from "@/client/components/window/host-path";
-import { tabNamed } from "@/client/components/window/tab-model";
+import { isInside, segmentsOf } from "@/shared/window/host-path";
+import { tabNamed } from "@/shared/window/tab-model";
 import { toast } from "@/client/lib/toast";
 import {
   adminOutcome,

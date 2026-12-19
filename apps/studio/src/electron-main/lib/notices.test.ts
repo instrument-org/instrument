@@ -154,6 +154,13 @@ describe("notices", () => {
     const at = (iso: string) =>
       vi.useFakeTimers({ now: new Date(iso), toFake: ["Date"] });
     const thisMonth = new Date().toISOString().slice(0, 7);
+    const thisWeek = (() => {
+      const date = new Date(
+        `${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
+      );
+      date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+      return date.toISOString().slice(0, 10);
+    })();
 
     afterEach(() => {
       vi.useRealTimers();
@@ -171,6 +178,7 @@ describe("notices", () => {
       expect(usage(0)).toEqual({
         daily: "1",
         installed: thisMonth,
+        installed_week: thisWeek,
         monthly: "1",
         new: "1",
         weekly: "1",
@@ -204,7 +212,64 @@ describe("notices", () => {
       answer([]);
       await notices.fetchNotices();
 
-      expect(usage(1)).toEqual({ daily: "1", installed: thisMonth, ...flags });
+      expect(usage(1)).toEqual({
+        daily: "1",
+        installed: thisMonth,
+        installed_week: thisWeek,
+        ...flags,
+      });
+    });
+
+    it.each([
+      [
+        "the day itself on install day",
+        "2026-12-16",
+        {
+          installed: "2026-12",
+          installed_day: "2026-12-16",
+          installed_week: "2026-12-14",
+        },
+      ],
+      [
+        "the day itself on day 29",
+        "2027-01-14",
+        {
+          installed: "2026-12",
+          installed_day: "2026-12-16",
+          installed_week: "2026-12-14",
+        },
+      ],
+      [
+        "only the week and month from day 30",
+        "2027-01-15",
+        { installed: "2026-12", installed_week: "2026-12-14" },
+      ],
+      [
+        "no day for a data folder dated after today",
+        "2026-12-15",
+        { installed: "2026-12", installed_week: "2026-12-14" },
+      ],
+    ])("sends %s", async (_label, today, sent) => {
+      const stat = fs.statSync;
+      // statSync's overloads can't be matched by a stand-in, and the code
+      // reads only birthtimeMs from the data folder's stats.
+      vi.spyOn(fs, "statSync").mockImplementation(((
+        ...args: Parameters<typeof fs.statSync>
+      ) =>
+        args[0] === userData.dir
+          ? { birthtimeMs: Date.parse("2026-12-16T15:00:00Z") }
+          : stat(...args)) as typeof fs.statSync);
+      const notices = await load();
+      at(`${today}T09:00:00Z`);
+      answer([]);
+      await notices.fetchNotices();
+
+      const installedParams = Object.fromEntries(
+        Object.entries(usage(0)).filter(([name]) =>
+          name.startsWith("installed"),
+        ),
+      );
+      expect(installedParams).toEqual(sent);
     });
 
     it("counts an update from an older build as returning, not new", async () => {

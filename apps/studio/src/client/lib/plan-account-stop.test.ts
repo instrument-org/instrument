@@ -62,6 +62,27 @@ describe("planAccountStop", () => {
       }),
     },
     {
+      line: "Stopped: out of Claude usage credits.",
+      name: "Claude out of usage credits with its plan spent",
+      note: {
+        line: "Your plan resets at 3:40 PM.",
+        title: "You’re out of Claude usage credits.",
+      },
+      turn: stoppedTurn({
+        body: { resets_at: RESET, type: "claude_account_credits_required" },
+        provider: "claude-account",
+      }),
+    },
+    {
+      line: "Stopped: out of Claude usage credits.",
+      name: "a Claude model that needs usage credits",
+      note: { title: "You’re out of Claude usage credits." },
+      turn: stoppedTurn({
+        body: { type: "claude_account_credits_required" },
+        provider: "claude-account",
+      }),
+    },
+    {
       line: "Stopped: ChatGPT usage limit reached.",
       name: "ChatGPT out of usage with no reset",
       note: { title: "You’ve reached your ChatGPT usage limit." },

@@ -5,7 +5,8 @@ import {
   newChatWordsKey,
 } from "@/client/drafts/new-chat-box";
 import { hasWaitingWords } from "@/client/drafts/settle-words";
-import { type Draft, holdsSomething } from "@/shared/drafts";
+import { holdsSomething } from "@/shared/drafts";
+import { draftsAtom } from "@/client/drafts/store";
 import { type AppPlace } from "@/client/atoms/window";
 import { focusChatComposer } from "@/client/lib/keyboard-home";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
@@ -17,12 +18,12 @@ import {
   draftOfTab,
   blankProjectPageGroup,
   isNewChatTab,
-} from "./tab-model";
+} from "@/shared/window/tab-model";
 import { type WindowShell as Shell } from "./shell-context";
 import { GroupSidebar } from "./group-sidebar";
 import { type useOpenGroups, type useTabGroupActions } from "./tab-groups";
 import { windowTabGroupsAtom } from "./open-groups";
-import { newChatHref } from "./window-href";
+import { newChatHref } from "@/shared/window/window-href";
 import { type useWindowTabs, newScreenId, windowTabsAtom } from "./window-tabs";
 import { windowTabsOfFileGroup } from "./other-computers";
 import { type useWindowCloses } from "./use-window-closes";
@@ -39,7 +40,6 @@ export function useShellWays({
   askToCloseSide,
   askToCloseTab,
   discardDraft,
-  drafts,
   groups,
   place,
   reopenClosed,
@@ -58,7 +58,6 @@ export function useShellWays({
   askToCloseSide: Closes["askToCloseSide"];
   askToCloseTab: Closes["askToCloseTab"];
   discardDraft: Shell["discardDraft"];
-  drafts: Draft[];
   groups: ReturnType<typeof useTabGroupActions>;
   place: ReturnType<typeof placeOfHref>;
   reopenClosed: Reopens["reopenClosed"];
@@ -214,7 +213,7 @@ export function useShellWays({
             return true;
           }
           const id = draftOfTab(tab) ?? boxes[tab.id]?.draftId;
-          const draft = drafts.find((each) => each.id === id);
+          const draft = store.get(draftsAtom).find((each) => each.id === id);
           return draft !== undefined && holdsSomething(draft);
         },
       );

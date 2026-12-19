@@ -18,6 +18,7 @@ import { UpdateStatusIndicator } from "@/client/components/update-status-indicat
 import { useInlineRename } from "@/client/hooks/use-inline-rename";
 import { useLiveUser } from "@/client/hooks/use-live-user";
 import { useScreenLink } from "@/client/hooks/use-screen-link";
+import { useWindowDragPress } from "@/client/hooks/use-window-drag-press";
 import { Input } from "@/client/components/ui/input";
 import { plainGroupName } from "@instrument-org/shared";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
@@ -78,8 +79,8 @@ import {
 } from "./project-wells";
 import { projectWellCommand } from "@/shared/project-wells";
 import { type SidebarPlace } from "@/shared/tabs";
-import { tabGroupListCommand } from "./tab-group-list-ops";
-import { chatOfTab, projectsGroupIn } from "./tab-model";
+import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
+import { chatOfTab, projectsGroupIn } from "@/shared/window/tab-model";
 import { starterNoteAtom } from "./starter-note";
 import { StarterNoteCard } from "./starter-note-card";
 import { useDeleteProject } from "./use-delete-project";
@@ -120,7 +121,6 @@ import {
   filledRoomAtom,
   fillRoom,
   LIST_GAP_PX,
-  PINNED_SLOT,
   roomSnapsAtom,
   sidebarDropAtom,
 } from "./sidebar-drop";
@@ -327,10 +327,15 @@ export function GroupSidebar({
   const filled = useAtomValue(filledRoomAtom);
   const room =
     drop?.kind === "between" || drop?.kind === "wellRoom" ? drop : undefined;
-  // While a whole group is held and none other is pinned, the pinned rows
-  // show where it would be pinned: their heading over an empty place.
-  const showsPinnedSlot =
-    holdsGroup && pinned.every((entry) => entry.group === lifted);
+  // While a whole group is held and none other is pinned, the room it opens
+  // among the pinned rows, just above the line over New, says it pins: shown
+  // only once the group is held there, so nothing moves as it is picked up.
+  const pinsInRoom =
+    holdsGroup &&
+    room?.kind === "between" &&
+    room.gap > 0 &&
+    room.place.pinned &&
+    pinned.every((entry) => entry.group === lifted);
   const pinnedKey = [
     ...wells.map(
       (well) =>
@@ -477,8 +482,7 @@ export function GroupSidebar({
       `head:${well.project.id}`,
       ...well.shown.map((entry) => `row:${entry.group}`),
     ]),
-    ...(pinned.length > 0 || showsPinnedSlot ? [":pinned"] : []),
-    ...(showsPinnedSlot ? [PINNED_SLOT] : []),
+    ...(pinned.length > 0 ? [":pinned"] : []),
     ...pinned.map((entry) => `row:${entry.group}`),
     ":divider",
     ":new",
@@ -692,7 +696,7 @@ export function GroupSidebar({
           />
         </ListItem>
         {wells.map((well) => wellItem(well, true))}
-        {(pinned.length > 0 || showsPinnedSlot) && (
+        {pinned.length > 0 && (
           <ListItem key=":pinned" {...moves} {...place(":pinned")}>
             <h2
               className={cn(
@@ -702,22 +706,6 @@ export function GroupSidebar({
             >
               Pinned
             </h2>
-          </ListItem>
-        )}
-        {showsPinnedSlot && (
-          // Gone at once as a group fills its place.
-          <ListItem
-            isInstant
-            key={PINNED_SLOT}
-            {...moves}
-            {...place(PINNED_SLOT)}
-          >
-            <EmptySlot
-              className="mt-0.5"
-              isDropInto={room?.before === PINNED_SLOT}
-            >
-              Drop here to pin
-            </EmptySlot>
           </ListItem>
         )}
         {pinned.map((entry) => listItem(entry, "pinned"))}
@@ -765,9 +753,10 @@ export function GroupSidebar({
           <ToolbarTooltipProvider>
             <GroupList>
               {body}
-              {room?.kind === "between" &&
-                room.gap === 0 &&
-                room.before !== PINNED_SLOT && <ListDropLine top={room.top} />}
+              {room?.kind === "between" && room.gap === 0 && (
+                <ListDropLine top={room.top} />
+              )}
+              {pinsInRoom && <PinRoom gap={room.gap} top={room.top} />}
             </GroupList>
           </ToolbarTooltipProvider>
         </div>
@@ -1122,8 +1111,11 @@ function ListItem({
   const zoom = useAtomValue(zoomAtom);
   return (
     <motion.div
+      // The gap above it opens and closes with it, so nothing moves by the
+      // gap at once as it starts arriving or is taken away.
       animate={{
         height: "auto",
+        marginTop: 0,
         opacity: 1,
         transitionEnd: { overflow: "visible" },
       }}
@@ -1134,7 +1126,12 @@ function ListItem({
       data-leaving={isPresent ? undefined : ""}
       data-lifted={isLifted ? "" : undefined}
       data-loose-item={loose}
-      exit={{ height: 0, opacity: 0, overflow: "hidden" }}
+      exit={{
+        height: 0,
+        marginTop: -LIST_GAP_PX,
+        opacity: 0,
+        overflow: "hidden",
+      }}
       inert={!isPresent}
       layout="position"
       layoutDependency={pinnedKey}
@@ -1143,7 +1140,14 @@ function ListItem({
       // (`chat-arrive`): the two on one box would fight over its opacity,
       // and the row would dip back as the room finished opening.
       initial={
-        isArriving ? { height: 0, opacity: 1, overflow: "hidden" } : false
+        isArriving
+          ? {
+              height: 0,
+              marginTop: -LIST_GAP_PX,
+              opacity: 1,
+              overflow: "hidden",
+            }
+          : false
       }
       transition={
         isReduced || isInstant
@@ -1227,6 +1231,36 @@ function ListDropLine({
       data-list-drop-line=""
       style={{ top }}
     />
+  );
+}
+
+/**
+ * What the room a held group opens among the pinned rows shows while none is
+ * pinned: the place it pins in, drawn in the room rather than laid out in
+ * the list, so the list measures and moves as for any other room.
+ */
+function PinRoom({
+  gap,
+  top,
+}: {
+  /** The room's height with the gap under it. */
+  gap: number;
+  /** Its top, from the list's top in its own px. */
+  top: number;
+}) {
+  return (
+    <motion.div
+      animate={{ opacity: 1 }}
+      aria-hidden
+      className="pointer-events-none absolute right-1 left-2 z-10"
+      initial={{ opacity: 0 }}
+      style={{ height: gap - LIST_GAP_PX, top }}
+      transition={ROW_MOTION}
+    >
+      <EmptySlot className="h-full" isDropInto>
+        Drop here to pin
+      </EmptySlot>
+    </motion.div>
   );
 }
 
@@ -1321,7 +1355,15 @@ export function GroupRow({
     },
     value: name ?? "",
   });
-  const layout = useGroupLayout(entry.group);
+  // A closed group's tabs are gone before its row has left the list, which
+  // draws it as it last was rather than as a group whose tabs are not in yet.
+  const layoutNow = useGroupLayout(entry.group);
+  const hasTabs = rowSidesOf(layoutNow) !== undefined;
+  const [lastLayout, setLastLayout] = useState(layoutNow);
+  if (hasTabs && layoutNow !== lastLayout) {
+    setLastLayout(layoutNow);
+  }
+  const layout = hasTabs ? layoutNow : lastLayout;
   const sides = rowSidesOf(layout);
   // A double-click names the group only when its first click lands on the
   // row already up: a plain press there marks the click, and the second
@@ -1639,7 +1681,8 @@ function MacSidebarTop() {
 
 /**
  * The sidebar's foot: the person signed in, or Settings when nobody is,
- * either opening Settings and each a link to it as well (`useScreenLink`);
+ * either opening Settings and each a link to it as well (`useScreenLink`),
+ * though on a Mac a press on it that moves drags the window, not the link;
  * then an update that needs seeing to, History and Help, whose corner the window's notices toast from. The space around them moves the window, as the top
  * row's does.
  */
@@ -1651,11 +1694,23 @@ function SidebarFoot() {
     },
     title: SCREENS.settings.title,
   });
+  const windowDrag = useWindowDragPress();
   return (
     <div className="relative flex h-11 shrink-0 items-center gap-1 pl-2 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]">
       <button
         className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 text-left hover:bg-foreground/5"
         {...settings}
+        {...(windowDrag.isOn
+          ? {
+              onClick: (event: React.MouseEvent<HTMLElement>) => {
+                if (!windowDrag.endedInDrag(event)) {
+                  settings.onClick(event);
+                }
+              },
+              onPointerDown: windowDrag.onPointerDown,
+              onPointerMove: windowDrag.onPointerMove,
+            }
+          : {})}
         type="button"
       >
         {user ? (

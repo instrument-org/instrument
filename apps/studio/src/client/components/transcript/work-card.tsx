@@ -247,8 +247,10 @@ function TypedWords({
   }, [isWriting, words]);
   const isMarkdown = MARKDOWN_EXTENSIONS.has(extensionOf(path) ?? "");
   return (
+    // No transcript room: a table keeps to the card rather than growing into
+    // the chat's margins, where the card would crop it.
     <div
-      className="absolute inset-0 overflow-hidden bg-card px-3 py-2.5 text-xs text-foreground/80"
+      className="absolute inset-0 overflow-hidden bg-card px-3 py-2.5 text-xs text-foreground/80 [--transcript-room:0px]"
       ref={ref}
     >
       {isMarkdown ? (

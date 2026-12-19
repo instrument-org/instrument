@@ -357,6 +357,56 @@ describe("a window's ops", () => {
     );
   });
 
+  it("leave a draft another computer has on its way as it is, refusing this one's claim", async () => {
+    fs.mkdirSync(path.dirname(fileOf()), { recursive: true });
+    fs.writeFileSync(
+      fileOf(),
+      [
+        "---",
+        'id: "a"',
+        "created: 2026-10-19T12:00:00Z",
+        "updated: 2026-10-19T12:00:00Z",
+        "sending: instrument://chat/2026-10-19-sent-from-the-laptop",
+        'sender: "dev_laptop"',
+        "---",
+        "",
+        "hi",
+        "",
+      ].join("\n"),
+    );
+    const { apply } = await open();
+    const before = read();
+
+    apply({
+      at: DAY + 5000,
+      chatId: CHAT,
+      id: "a",
+      type: "claim",
+      words: "hi",
+    });
+
+    expect(read()).toBe(before);
+  });
+
+  it("list a draft whose ask from another device was let go of unsent, until it is sent", async () => {
+    const { apply, store } = await open();
+    apply({
+      draft: draft("a", {
+        chatId: CHAT,
+        send: { device: "dev_here", stage: "asked" },
+        words: "hi",
+      }),
+      type: "create",
+    });
+    expect(store.snapshot().unsentAsks).toBeUndefined();
+
+    apply({ id: "a", type: "release" });
+    expect(store.snapshot().unsentAsks).toEqual(["a"]);
+
+    apply({ at: DAY, chatId: CHAT, id: "a", type: "claim", words: "hi" });
+    expect(store.snapshot().unsentAsks).toBeUndefined();
+  });
+
   it("keep front matter another program left", async () => {
     fs.mkdirSync(path.dirname(fileOf()), { recursive: true });
     fs.writeFileSync(
@@ -542,8 +592,9 @@ describe("the folder changing under the app", () => {
 describe("the drafts folder behind every window", () => {
   // A file in a folder inside a draft's folder is deeper than the watchers
   // reach, as a sync event the system dropped is never heard: only a read
-  // of the folder finds it.
-  it.each([
+  // of the folder finds it. On macOS a folder's watch also hears a write
+  // two folders down, so nothing there is left for the timer to find.
+  it.skipIf(process.platform === "darwin").each([
     { found: 1, hasPhone: true },
     { found: 0, hasPhone: false },
   ])(

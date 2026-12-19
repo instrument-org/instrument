@@ -19,9 +19,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/electron-main/stores/machine/model-cache", () => ({
   diskModelCache: {},
 }));
-vi.mock("@/electron-main/stores/workspace/preferences", () => ({
-  getDefaultModelURI: () => mocks.defaultModel,
-}));
 vi.mock("./capture-server-exception", () => ({ captureFor: () => vi.fn() }));
 vi.mock("./get-ai-provider-configs", () => ({
   getAIProviderConfigs: () => [
@@ -44,6 +41,7 @@ vi.mock("./grok-account", () => ({
   grokAccountsStatus: () => ({ accounts: mocks.grokAccounts }),
 }));
 vi.mock("./set-default-model", () => ({
+  isDefaultModelChosen: () => Promise.resolve(mocks.defaultModel !== undefined),
   setChatGPTAccountDefaultModel: mocks.setChatGPT,
   setClaudeAccountDefaultModel: mocks.setClaude,
   setGrokAccountDefaultModel: mocks.setGrok,

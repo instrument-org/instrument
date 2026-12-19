@@ -1,7 +1,8 @@
 import { type FileSystemFileItem } from "@/client/components/extend/file-system-types";
-import { getFileType } from "@/client/lib/get-file-type";
+import { getFileType } from "@/shared/get-file-type";
 import { cn } from "@/client/lib/utils";
-import { useEffect, useState } from "react";
+import { PlayIcon } from "@phosphor-icons/react/Play";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { FileThumbnail } from "./file-thumbnail";
 import { fileTabOf } from "./finder-actions";
@@ -9,8 +10,23 @@ import { fileTabOf } from "./finder-actions";
 /** A page's width over its height, the shape a document's picture is drawn in. */
 const PAGE_ASPECT = 0.78;
 
-/** What the columns' preview draws above a file's name and details. */
-export function renderFileStage(file: FileSystemFileItem) {
+// The player (Video.js and its skin) loads the first time a video is played
+// here, not with the columns.
+const VideoPlayer = lazy(() =>
+  import("../media-player").then((module) => ({
+    default: module.VideoPlayer,
+  })),
+);
+
+/**
+ * What the columns' preview draws above a file's name and details. A video
+ * is `playable` in the preview of one file: its picture with a play button,
+ * as the Finder's column preview has, never starting by itself.
+ */
+export function renderFileStage(
+  file: FileSystemFileItem,
+  { playable = false }: { playable?: boolean } = {},
+) {
   const tab = fileTabOf(file);
   // A picture at its own size: the thumbnail the rows and
   // tiles use is too small for a pane this wide.
@@ -41,6 +57,22 @@ export function renderFileStage(file: FileSystemFileItem) {
   if (tab && file.previewImageUrl) {
     const larger = new URL(file.previewImageUrl);
     larger.searchParams.set("thumbnail", "1024");
+    if (
+      playable &&
+      file.url &&
+      getFileType({ filename: tab.name, mimeType: file.contentType }) ===
+        "video"
+    ) {
+      return (
+        <StageVideo hostPath={tab.hostPath} key={tab.hostPath} src={file.url}>
+          <StagePicture
+            fallbackAspect={16 / 9}
+            placeholder={file.previewImageUrl}
+            src={larger.href}
+          />
+        </StageVideo>
+      );
+    }
     return (
       <StagePicture
         fallbackAspect={
@@ -64,6 +96,77 @@ export function renderFileStage(file: FileSystemFileItem) {
       url={file.url}
       version={file.updatedAt}
     />
+  );
+}
+
+/**
+ * A video in the columns' preview: its picture with a play button until it
+ * is pressed, then the file viewer's player in the picture's place, at its
+ * shape, playing. Keyed per file by the caller, so the next file selected
+ * starts at its picture again. While it plays it is marked
+ * `data-stage-playing`, and a drag or double click inside it stays with the
+ * player rather than dragging or opening the file.
+ */
+function StageVideo({
+  children,
+  hostPath,
+  src,
+}: {
+  children: React.ReactNode;
+  hostPath: string;
+  src: string;
+}) {
+  const pictureRef = useRef<HTMLDivElement>(null);
+  const [playingAspect, setPlayingAspect] = useState<number>();
+  const [broken, setBroken] = useState(false);
+  if (playingAspect !== undefined && !broken) {
+    return (
+      <div
+        className="w-full overflow-hidden rounded-xl bg-black shadow-sm ring-1 ring-border"
+        data-stage-playing
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+        }}
+        style={{ aspectRatio: playingAspect }}
+      >
+        <Suspense fallback={null}>
+          <VideoPlayer
+            autoPlay
+            hostPath={hostPath}
+            onError={() => {
+              setBroken(true);
+            }}
+            src={src}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+  return (
+    <div className="relative" ref={pictureRef}>
+      {children}
+      {broken ? null : (
+        <button
+          aria-label="Play"
+          className="absolute inset-0 m-auto size-fit rounded-full bg-background/90 p-3 shadow-lg"
+          onClick={() => {
+            const box = pictureRef.current?.getBoundingClientRect();
+            setPlayingAspect(
+              box && box.height > 0 ? box.width / box.height : 16 / 9,
+            );
+          }}
+          onDoubleClick={(event) => {
+            event.stopPropagation();
+          }}
+          type="button"
+        >
+          <PlayIcon
+            className="size-5 fill-foreground text-foreground"
+            weight="fill"
+          />
+        </button>
+      )}
+    </div>
   );
 }
 

@@ -2,7 +2,7 @@ import { useAddBookmark } from "@/client/bookmarks/actions";
 import { useBookmarkEdits } from "@/client/components/window/bookmark-edits";
 import { type Bookmark } from "@/shared/bookmarks";
 import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
-import { fileAddressOf } from "@/client/bookmarks/address";
+import { fileAddressOf } from "@/shared/bookmark-address";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { WindowContext } from "@/client/components/window/context";
@@ -13,18 +13,11 @@ import {
 } from "@/client/components/window/open-ask";
 import { GroupTabContext } from "@/client/components/window/group-tab";
 import { useShowRightClickMenu } from "@/client/components/window/right-click-menu";
-import { segmentsOf } from "@/client/components/window/host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { fileInfoAtAtom, lookAtAtom } from "@/client/components/window/look-at";
-import {
-  chatOfHref,
-  matchScreen,
-} from "@/client/components/window/window-href";
+import { chatOfHref, matchScreen } from "@/shared/window/window-href";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
-import {
-  copyableOf,
-  isWebPage,
-  type OpenTarget,
-} from "@/client/lib/open-target";
+import { copyableOf, isWebPage, type OpenTarget } from "@/shared/open-target";
 import {
   fileRowWords,
   shareFiles,

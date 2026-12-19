@@ -379,13 +379,8 @@ describe("history recorder", () => {
     browser.replace("https://kling.ai/app/home");
     browser.advance(1000);
     browser.go("https://kling.ai/app/video/new");
-    expect(
-      browser.store
-        .visitedPages()
-        .map(({ appHomeOnly, url }) => ({ appHomeOnly, url })),
-    ).toEqual([
-      { appHomeOnly: true, url: "https://kling.ai/app/home" },
-      { appHomeOnly: false, url: "https://kling.ai/app/video/new" },
+    expect(browser.store.personVisitDays(0).map(({ url }) => url)).toEqual([
+      "https://kling.ai/app/video/new",
     ]);
     expect(browser.recent().map(({ url }) => url)).toEqual([
       "https://kling.ai/app/video/new",

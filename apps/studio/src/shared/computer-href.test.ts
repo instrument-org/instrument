@@ -18,6 +18,12 @@ describe("fileHref", () => {
       );
     },
   );
+
+  it("names the moment a video starts at", () => {
+    expect(fileHref("/Users/mac-user/clip.mp4", { time: 12.5 })).toBe(
+      `${fileHref("/Users/mac-user/clip.mp4")}&time=12.5`,
+    );
+  });
 });
 
 describe("walkedToPlace", () => {

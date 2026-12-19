@@ -1,4 +1,6 @@
+import { holdsBackModels } from "@/shared/billing-account";
 import { type PlatformRefusal } from "@instrument-org/ai-gateway";
+import { sleep } from "radashi";
 
 import { type FeatureAvailability } from "../platform-api/contract";
 import { getToken } from "../platform-api/utils";
@@ -9,27 +11,82 @@ type Features = Partial<Record<HostedFeature, FeatureAvailability>> & {
   search?: { forEveryModel?: boolean };
 };
 
+/** The account as the billing status gives it, as far as this reads it. */
+type Account = { state: string };
+
+/** How long `readAccountState` waits on the platform's answer. */
+const STATUS_DEADLINE_MS = 5000;
+
 /** The least time between the status reads a refusal asks for. */
 const REFUSAL_READ_GAP_MS = 30_000;
 
-let last: { features: Features; token: null | string | undefined } | undefined;
+let last:
+  | {
+      account: Account | undefined;
+      features: Features;
+      token: null | string | undefined;
+    }
+  | undefined;
+let lastRefusalAt = 0;
 let lastRefusalRead = 0;
-let readStatus: (() => Promise<unknown>) | undefined;
+let readStatus: (() => Promise<{ account: Account }>) | undefined;
 
 /**
  * What the platform last said would run, from the last billing status
  * read. Kept per sign-in, so another account's answer never stands in.
  */
-export function recordHostedFeatures(features: Features | undefined) {
-  last = { features: features ?? {}, token: getToken() };
+export function recordHostedFeatures(
+  features: Features | undefined,
+  account?: Account,
+) {
+  last = { account, features: features ?? {}, token: getToken() };
 }
 
 /**
  * How to read the billing status again, for a refusal to refresh what is
- * known; the status route records what it reads.
+ * known and for `readAccountState` to ask; the status route records what it
+ * reads.
  */
-export function setHostedFeaturesReader(read: () => Promise<unknown>) {
+export function setHostedFeaturesReader(
+  read: () => Promise<{ account: Account }>,
+) {
   readStatus = read;
+}
+
+/**
+ * The account's `state` (`holdsBackModels` reads one), asked of the platform
+ * now rather than taken from the last read, which a plan chosen since would
+ * make wrong. `signed-out` with no account, and undefined when the platform
+ * gives no answer in time.
+ */
+export async function readAccountState(): Promise<string | undefined> {
+  const token = getToken();
+  if (!token) {
+    return "signed-out";
+  }
+  const status = await Promise.race([
+    readStatus?.().catch(() => undefined),
+    sleep(STATUS_DEADLINE_MS),
+  ]);
+  return status && getToken() === token ? status.account.state : undefined;
+}
+
+/**
+ * The account's `state` as the last status read for this sign-in gave it,
+ * undefined before one.
+ */
+export function lastReadAccountState(): string | undefined {
+  return last?.token === getToken() ? last?.account?.state : undefined;
+}
+
+/**
+ * Whether the last status read for this sign-in found an account that can't
+ * run Instrument's models; false before one. For a read too frequent to ask
+ * the platform each time.
+ */
+export function lastReadHeldBackModels(): boolean {
+  const state = lastReadAccountState();
+  return state !== undefined && holdsBackModels({ state });
 }
 
 /**
@@ -83,9 +140,15 @@ export function noteHostedRefusal(refusal: PlatformRefusal, now = Date.now()) {
   ) {
     return;
   }
+  lastRefusalAt = now;
   if (!readStatus || now - lastRefusalRead < REFUSAL_READ_GAP_MS) {
     return;
   }
   lastRefusalRead = now;
   readStatus().catch(() => undefined);
+}
+
+/** When the platform last turned a request away for the account's plan. */
+export function lastHostedRefusalAt() {
+  return lastRefusalAt;
 }

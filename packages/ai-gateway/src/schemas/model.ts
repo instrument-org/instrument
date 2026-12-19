@@ -119,7 +119,36 @@ export namespace AIGatewayModel {
   });
   export type Pricing = z.output<typeof PricingSchema>;
 
+  /**
+   * What the picker's details card shows of a model, gathered from its own
+   * list and from what our API serves for the providers whose lists say
+   * little. Every figure is optional: the card shows only what is known.
+   */
+  export const DetailsSchema = z.object({
+    /** The maker's page for one of our own models. */
+    aboutUrl: z.string().optional(),
+    contextLength: z.number().int().positive().optional(),
+    /** `added` where the date is when OpenRouter listed the model. */
+    dateKind: z.enum(["added", "released"]).optional(),
+    description: z.string().optional(),
+    /** What it reads beside text. */
+    inputs: z.array(z.enum(["audio", "image", "pdf", "video"])),
+    /** The model's page on OpenRouter, for a model listed there. */
+    openRouterUrl: z.string().optional(),
+    /** Dollars per million tokens, where the person pays per token. */
+    pricing: z
+      .object({
+        input: z.number().nonnegative(),
+        output: z.number().nonnegative(),
+      })
+      .optional(),
+    releasedAt: z.iso.date().optional(),
+  });
+  export type Details = z.output<typeof DetailsSchema>;
+
   export const Schema = z.object({
+    /** The maker's page for one of our own models, as our gateway gives it. */
+    aboutUrl: z.string().optional(),
     author: z.string(),
     /**
      * Tokens of conversation at which the provider's own harness compacts
@@ -143,6 +172,14 @@ export namespace AIGatewayModel {
      * have.
      */
     contextLength: z.number().int().positive().optional(),
+    /**
+     * One sentence on what the model is good at: the first of an
+     * OpenRouter-shaped list's description, or our gateway's own for one of
+     * our models. Absent from every other list.
+     */
+    description: z.string().optional(),
+    /** Set on the list the app shows, from `modelDetailsFor`. */
+    details: DetailsSchema.optional(),
     /**
      * The model line behind one of our own models ("Claude Haiku" behind
      * "Claude"), as our gateway names it, so the picker can say which line a

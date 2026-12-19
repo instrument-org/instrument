@@ -24,7 +24,7 @@ import { carriesFiles, whenUnheard } from "./drag/native-drag";
 import { filesOfDrop } from "./drag/held-tabs";
 import { dragAtom } from "./drag/session";
 import { dropEffectOf } from "./finder-actions";
-import { folderOf } from "./host-path";
+import { folderOf } from "@/shared/window/host-path";
 import { maySpring, SPRING_FLASH_MS, springTimer } from "./spring-loading";
 import { type useFinderFileActions } from "./use-finder-file-actions";
 import { type useFolderListings } from "./use-folder-listings";

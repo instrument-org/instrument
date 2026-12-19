@@ -29,7 +29,7 @@ import {
   holdGroupChord,
   interruptHeldHints,
 } from "@/client/components/window/held-chord-hints";
-import { SCREEN_ROUTES } from "@/client/components/window/window-href";
+import { SCREEN_ROUTES } from "@/shared/window/window-href";
 import {
   findAgainForKeyboard,
   openFindForKeyboard,
@@ -65,6 +65,13 @@ export type ChordCommand = Extract<
 
 /** The window's own handling of a chord's command, while it listens for them. */
 let commandRunner: ((command: ChordCommand) => void) | undefined;
+
+/**
+ * The group Close Tab's chord, held down, may go on closing tabs in: set by a
+ * press that closed a tab there, cleared by one that closed anything else (a
+ * dialog, a grown draft, the group itself).
+ */
+let closesHeldIn: string | undefined;
 
 /**
  * Runs a command as its chord would in this window, for the command menu,
@@ -118,7 +125,12 @@ export function useWindowCommands(
   handlers: {
     /** The tab's own history, behind whatever the tab up walks first (a site's page): the only history a thumb or a menu reaches. */
     back: () => void;
-    closeTab: () => void;
+    /**
+     * Closes the tab up, and says the group a held key may go on closing tabs
+     * in. Given that group (`heldIn`), it closes the next tab there, never
+     * the group's last, and nothing once another group is up.
+     */
+    closeTab: (heldIn?: string) => string | undefined;
     forward: () => void;
     /** The keyboard to one side of the tab group on screen, where it has that side. */
     focusSide: (side: 0 | 1) => void;
@@ -339,7 +351,7 @@ export function useWindowCommands(
           break;
         }
         case "closeTab": {
-          latest.current.closeTab();
+          closesHeldIn = latest.current.closeTab();
           break;
         }
         case "chooseModel": {
@@ -552,6 +564,10 @@ export function useWindowCommands(
                   latest.current.selectGroup(command.index);
                 }
               }
+            } else if (command.type === "closeTabHeld") {
+              if (!isWindowHeld() && closesHeldIn !== undefined) {
+                closesHeldIn = latest.current.closeTab(closesHeldIn);
+              }
             } else if (command.type === "menuAction") {
               // As a pick in the command menu, which no dialog is open over.
               if (!isWindowHeld()) {
@@ -634,6 +650,9 @@ export function useWindowCommands(
           }
           const holds = getDefaultStore().get(windowHoldsAtom);
           if (!MODAL_SAFE_COMMANDS.has(command) && holds.length > 0) {
+            if (command === "closeTab") {
+              closesHeldIn = undefined;
+            }
             // The tab chords stay the window's: Cmd+W closes the innermost
             // hold (a grown draft or chat shrinks), and Cmd+T puts every hold
             // away and opens the window's new tab, as it would with none up.

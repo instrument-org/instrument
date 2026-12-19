@@ -3,7 +3,7 @@ import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { type useAppTabs } from "./app-tabs";
 import { tabTitle } from "./tab-title";
 import { type BrowserTabsHandle } from "./browser-tabs";
-import { layoutReadOf } from "./group-awareness";
+import { layoutReadOf } from "@/shared/window/group-awareness";
 import { contextReaders } from "./send-context";
 import { type WindowShell as Shell } from "./shell-context";
 import { type useWindowTabs } from "./window-tabs";

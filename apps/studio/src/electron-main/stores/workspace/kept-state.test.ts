@@ -3,11 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type WindowTabs } from "@/client/components/window/tab-model";
-import { appTabCommand } from "@/client/components/window/app-tab-ops";
-import { closedTabsOf } from "@/client/components/window/closed-entry";
-import { groupHref } from "@/client/components/window/window-href";
-import { reopenClosed } from "@/client/lib/tabs-model";
+import { type WindowTabs } from "@/shared/window/tab-model";
+import { appTabCommand } from "@/shared/window/app-tab-ops";
+import { closedTabsOf } from "@/shared/window/closed-entry";
+import { groupHref } from "@/shared/window/window-href";
+import { reopenClosed } from "@/shared/tabs-model";
 import { folderHref } from "@/shared/computer-href";
 import {
   APP_TABS_KEY,

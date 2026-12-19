@@ -105,6 +105,22 @@ describe.skipIf(process.platform === "win32")("createUvxCommand", () => {
       stdout: "tool run --from cowsay cowsay -t hi\n",
     });
   });
+
+  it("starts uv with what has the app's `node` run as Node", async () => {
+    const stub = path.join(mkdtempSync(path.join(tmpdir(), "uvx-")), "uv");
+    writeFileSync(stub, '#!/bin/sh\necho "$ELECTRON_RUN_AS_NODE"\n');
+    chmodSync(stub, 0o755);
+    const chatId = createMockChatConfigForDir(
+      `${MOCK_WORKSPACE_DIRS.chats}/uvx-node`,
+    );
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      nodeExecEnv: { ELECTRON_RUN_AS_NODE: "1" },
+      uvBinPath: AbsolutePathSchema.parse(stub),
+    });
+    const result = await createUvxCommand(chatId).execute(["cowsay"], mockCtx);
+    expect(result).toMatchObject({ exitCode: 0, stdout: "1\n" });
+  });
 });
 
 // End-to-end proof that `pip install` and `python` share work/.venv. Gated on a

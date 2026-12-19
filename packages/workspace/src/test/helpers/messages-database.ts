@@ -41,6 +41,23 @@ export function attributedBody(text: string): Uint8Array {
   ]);
 }
 
+/**
+ * A `message_summary_info` as macOS 15 writes one for an unsent message: a
+ * binary plist of `{ rp: [0] }`, the parts taken back.
+ */
+const RETRACTED_SUMMARY = Buffer.concat([
+  Buffer.from("bplist00"),
+  // The dict, the key "rp", the array of part 0, and 0.
+  Buffer.from([0xd1, 0x01, 0x02, 0x52, 0x72, 0x70, 0xa1, 0x03, 0x10, 0x00]),
+  // Where each object starts.
+  Buffer.from([0x08, 0x0b, 0x0e, 0x10]),
+  // The trailer: offset and reference sizes, 4 objects, the top one 0, the table at 18.
+  Buffer.from([0, 0, 0, 0, 0, 0, 1, 1]),
+  Buffer.from([0, 0, 0, 0, 0, 0, 0, 4]),
+  Buffer.from([0, 0, 0, 0, 0, 0, 0, 0]),
+  Buffer.from([0, 0, 0, 0, 0, 0, 0, 18]),
+]);
+
 /** An ISO time as Messages stores a date: nanoseconds since 2001. */
 function appleNanosOf(iso: string): bigint {
   return (
@@ -54,6 +71,7 @@ const NEWER_COLUMNS = [
   "date_retracted INTEGER DEFAULT 0",
   "thread_originator_guid TEXT",
   "associated_message_emoji TEXT",
+  "message_summary_info BLOB",
 ];
 
 /** The tables and columns of Messages' `chat.db` that its reader reads. */
@@ -68,6 +86,9 @@ function schema(older: boolean): string {
     "date_read INTEGER DEFAULT 0",
     "date_delivered INTEGER DEFAULT 0",
     "is_from_me INTEGER DEFAULT 0",
+    "is_sent INTEGER DEFAULT 0",
+    "is_delivered INTEGER DEFAULT 0",
+    "error INTEGER DEFAULT 0",
     "is_read INTEGER DEFAULT 0",
     "is_audio_message INTEGER DEFAULT 0",
     "item_type INTEGER DEFAULT 0",
@@ -84,6 +105,7 @@ CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER, message_dat
 CREATE TABLE chat_handle_join (chat_id INTEGER, handle_id INTEGER, UNIQUE (chat_id, handle_id));
 CREATE TABLE attachment (ROWID INTEGER PRIMARY KEY AUTOINCREMENT, guid TEXT, filename TEXT, mime_type TEXT, transfer_name TEXT, total_bytes INTEGER DEFAULT 0);
 CREATE TABLE message_attachment_join (message_id INTEGER, attachment_id INTEGER, UNIQUE (message_id, attachment_id));
+${older ? "" : "CREATE TABLE chat_recoverable_message_join (chat_id INTEGER, message_id INTEGER, delete_date INTEGER, ck_sync_state INTEGER DEFAULT 0, PRIMARY KEY (chat_id, message_id));"}
 `;
 }
 
@@ -95,6 +117,8 @@ export interface FixtureMessage {
   /** The text kept only in `attributedBody`, as most messages on recent macOS are. */
   body?: string;
   chat: number;
+  /** In Recently Deleted: out of its chat, kept for recovery. */
+  deleted?: boolean;
   edited?: boolean;
   /** The sender's handle row, or undefined for the person's own message. */
   from?: number;
@@ -105,7 +129,8 @@ export interface FixtureMessage {
   /** The row of the message this one answers inline. */
   replyTo?: number;
   text?: string;
-  unsent?: boolean;
+  /** Unsent, as `date_retracted` records it, or as macOS 15 does, by `rp` in `message_summary_info` alone. */
+  unsent?: "summary" | boolean;
 }
 
 /**
@@ -170,7 +195,9 @@ export function writeMessagesDatabase(
         ...(!older && {
           associated_message_emoji: message.reaction?.emoji ?? null,
           date_edited: message.edited ? date + 60_000_000_000n : 0,
-          date_retracted: message.unsent ? date + 60_000_000_000n : 0,
+          date_retracted: message.unsent === true ? date + 60_000_000_000n : 0,
+          message_summary_info:
+            message.unsent === "summary" ? RETRACTED_SUMMARY : null,
           thread_originator_guid:
             message.replyTo === undefined ? null : `m${message.replyTo}`,
         }),
@@ -181,9 +208,16 @@ export function writeMessagesDatabase(
         `INSERT INTO message (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
       )
       .run(...Object.values(values));
-    database
-      .prepare("INSERT INTO chat_message_join VALUES (?, ?, ?)")
-      .run(message.chat, id, date);
+    // An older database has no Recently Deleted: a deleted message is gone.
+    if (!(message.deleted && older)) {
+      database
+        .prepare(
+          message.deleted
+            ? "INSERT INTO chat_recoverable_message_join (chat_id, message_id, delete_date) VALUES (?, ?, ?)"
+            : "INSERT INTO chat_message_join VALUES (?, ?, ?)",
+        )
+        .run(message.chat, id, date);
+    }
     for (const attachment of message.attachments ?? []) {
       const { lastInsertRowid } = database
         .prepare(

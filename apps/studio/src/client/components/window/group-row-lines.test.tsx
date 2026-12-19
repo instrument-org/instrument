@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { renderWithProviders } from "@/tests/render";
 import { screen } from "@testing-library/react";
@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type Chat } from "./chats";
 import { GroupRowLines } from "./group-row-lines";
 import { RowSourcesContext } from "./row-half";
-import { chatHref, newChatHref } from "./window-href";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 // Every query stays pending, and nothing is called.
 vi.mock("@/client/rpc/client", async () => ({
@@ -75,6 +75,7 @@ describe("a chat's row", () => {
     holds: { apps: [], files: [], sites: [] },
     id,
     lastUserMessageAt: 0,
+    messageCount: 0,
     sessionId: StoreId.newSessionId(),
     starred: false,
     status,
@@ -123,6 +124,7 @@ describe("a group of two chats", () => {
     holds: { apps: [], files: [], sites: [] },
     id,
     lastUserMessageAt: 0,
+    messageCount: 0,
     sessionId: StoreId.newSessionId(),
     starred: false,
     status: "idle",

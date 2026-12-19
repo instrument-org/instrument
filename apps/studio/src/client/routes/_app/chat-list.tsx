@@ -1,8 +1,8 @@
-import { NEW_TAB_HREF } from "@/client/atoms/window";
+import { NEW_TAB_HREF } from "@/shared/window/window-tab";
 import { chatsAskOf } from "@/client/components/window/chats-ask";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { useSidePanel } from "@/client/components/window/side-panel-state";
-import { newChatHref } from "@/client/components/window/window-href";
+import { newChatHref } from "@/shared/window/window-href";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 

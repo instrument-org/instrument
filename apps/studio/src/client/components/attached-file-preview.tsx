@@ -1,4 +1,4 @@
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 
 import { AttachedItemPreview } from "./attached-item-preview";

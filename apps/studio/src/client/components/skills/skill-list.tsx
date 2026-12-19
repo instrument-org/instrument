@@ -20,7 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { NoSearchResults } from "@/client/components/window/search-field";
-import { joinHostPath } from "@/client/components/window/host-path";
+import { joinHostPath } from "@/shared/window/host-path";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { displayPath } from "@/client/lib/path-utils";
 import { matchSkills, type SkillMatch } from "@/client/lib/skill-search";

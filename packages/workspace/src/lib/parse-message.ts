@@ -25,11 +25,6 @@ export const MESSAGE_KINDS = [
 export interface MessageDraft {
   body: string;
   kind: MessageKind;
-  /**
-   * Who sends it: the user, unless the agent will send it itself (typing it
-   * into a site, say), when the card only shows the words.
-   */
-  sender?: "agent";
   subject?: string;
   /** Who it goes to, as written: a name, an address, or both. */
   to?: string;
@@ -53,9 +48,11 @@ export const MESSAGE_FENCE = new RegExp(
   "gmu",
 );
 
-const FIELDS = [
+/** The header fields a message reads, in front matter or as bare `key: value` lines. */
+export const MESSAGE_FIELDS = [
   "message",
   "kind",
+  // Read so an older reply's `sender: agent` stays out of the body.
   "sender",
   "to",
   "cc",
@@ -63,7 +60,7 @@ const FIELDS = [
   "subject",
   "via",
 ] as const;
-type Field = (typeof FIELDS)[number];
+type Field = (typeof MESSAGE_FIELDS)[number];
 
 // A header line written without front matter's rules: `to: Sam`.
 const HEADER_LINE = /^([a-z]+):(.*)$/i;
@@ -91,11 +88,9 @@ export function parseMessage(source: string): MessageDraft {
   const text = source.replaceAll("\r\n", "\n").replace(/^\n+/, "");
   const { body, fields } = splitHeaders(text);
   const subject = fields.subject;
-  const sender = fields.sender?.toLowerCase() === "agent" ? "agent" : undefined;
   return {
     body: body.trim(),
     kind: kindOf(fields.message ?? fields.kind, subject),
-    ...(sender ? { sender } : {}),
     ...(subject ? { subject } : {}),
     ...(fields.to ? { to: fields.to } : {}),
     ...(fields.cc ? { cc: fields.cc } : {}),
@@ -104,7 +99,7 @@ export function parseMessage(source: string): MessageDraft {
   };
 }
 
-const FIELD_NAMES: ReadonlySet<string> = new Set(FIELDS);
+const FIELD_NAMES: ReadonlySet<string> = new Set(MESSAGE_FIELDS);
 
 function isField(key: string | undefined): key is Field {
   return key !== undefined && FIELD_NAMES.has(key);

@@ -27,6 +27,7 @@ import {
 } from "../skill-environments";
 import { venvPython } from "../uv";
 import { pythonToRun } from "../venv";
+import { getWorkspaceConfig } from "../workspace-config";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { runNative } from "./pipe-stage";
@@ -196,6 +197,8 @@ async function runNativePython(
         // bare reads no packages of the person's own (their user
         // site-packages), as a virtualenv reads none.
         env: {
+          // `node` on the PATH is the app, which runs as Node only with these.
+          ...getWorkspaceConfig().nodeExecEnv,
           ...shellEnv,
           ...(skill.venv
             ? {

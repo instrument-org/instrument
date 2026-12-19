@@ -41,7 +41,7 @@ export const GrokSignInSetupSchema = z.object({
   apiBaseURL: XAIURLSchema,
   /** The public client the device code and tokens are asked for as. */
   clientId: z.string().min(1),
-  /** Device code at `/device/code`, tokens at `/token`. */
+  /** Device code at `/device/code`, tokens at `/token`, revocation at `/revoke`. */
   issuer: XAIURLSchema,
   /** How xAI tells which agent host a sign-in came from. */
   referrer: z.string().min(1),

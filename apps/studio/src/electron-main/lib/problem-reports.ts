@@ -3,7 +3,10 @@ import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import {
   knownSignedInPeople,
   signedInPeople,
+  subscriptionAddress,
 } from "@/electron-main/lib/get-signed-in-user";
+import { hasToken } from "@/electron-main/platform-api/utils";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
@@ -41,6 +44,7 @@ import {
   chatDir,
   type ChatId,
   chatIds,
+  chatModelURI,
   chatSessions,
   chatStartedWithApp,
   listApps,
@@ -61,6 +65,19 @@ import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
 import { describeFreeze, type Freeze } from "./main-thread-freezes";
+import {
+  type CrashDump,
+  crashSignature,
+  describeDump,
+  endingDump,
+  isOtherLaunch,
+} from "./minidump";
+import { type PastLaunch } from "./startup-history";
+import {
+  STARTUP_REPORT_TITLE,
+  startupFingerprint,
+  startupLogText,
+} from "./startup-log-report";
 import {
   createReportRedactor,
   type ReportKnownValues,
@@ -174,9 +191,10 @@ function addPendingProblem(problem: Omit<PendingProblem, "count" | "firstAt">) {
  */
 export type EndedSession = {
   crashRecord: ExceptionEvent | undefined;
-  dumps: number;
+  dumps: CrashDump[];
   endedAt: number;
   freeze: Freeze | undefined;
+  previousPid: number | undefined;
   previousVersion: string | undefined;
   unclean: boolean;
 };
@@ -191,7 +209,10 @@ export type EndedSession = {
  * its own problem whatever else it left: the freeze is what ended it. Past
  * that, a session that never exited with a throw or a dump on record
  * crashed; with neither, it most likely stopped responding and was
- * force-quit, which is a hang. In development, stopping the dev server or
+ * force-quit, which is a hang. A dump from a later launch that crashed while
+ * starting is not the session's, and is only named in its details. A native
+ * crash groups by the process, exception and module its dump names, so
+ * unrelated crashes stay apart. In development, stopping the dev server or
  * reloading main ends every session that way, so a hang with no freeze on
  * record is only recorded for a packaged build.
  */
@@ -199,8 +220,15 @@ export function recordEndedSession(session: EndedSession) {
   if (!session.unclean) {
     return;
   }
-  const { freeze } = session;
-  const crashed = session.crashRecord !== undefined || session.dumps > 0;
+  const { freeze, previousPid } = session;
+  const dumps = session.dumps.filter(
+    (dump) => !isOtherLaunch(dump, previousPid),
+  );
+  const otherLaunches = session.dumps.filter((dump) =>
+    isOtherLaunch(dump, previousPid),
+  );
+  const ending = endingDump(dumps, previousPid);
+  const crashed = session.crashRecord !== undefined || dumps.length > 0;
   if (!freeze && !crashed && !app.isPackaged) {
     return;
   }
@@ -215,7 +243,7 @@ export function recordEndedSession(session: EndedSession) {
       ? {
           fingerprint: session.crashRecord
             ? `crash:${session.crashRecord.fingerprint}`
-            : fingerprintOf("native", "crash"),
+            : fingerprintOf(crashSignature(ending, previousPid), "crash"),
           kind: "crash" as const,
           title: thrown
             ? `${thrown.type}: ${thrown.value}`.slice(0, 300)
@@ -232,11 +260,17 @@ export function recordEndedSession(session: EndedSession) {
       : crashed
         ? session.crashRecord
           ? "crashed after an uncaught error"
-          : `crashed (${session.dumps} crash dump${session.dumps === 1 ? "" : "s"} kept on ${osConventionsFor(process.platform).thisComputer})`
+          : `crashed (${ending ? `${describeDump(ending, previousPid)}; ` : ""}${dumps.length} crash dump${dumps.length === 1 ? "" : "s"} kept on ${osConventionsFor(process.platform).thisComputer})`
         : "ended without closing, with no crash on record",
-    found: freeze
-      ? [`frozenSince: ${new Date(freeze.startedAt).toISOString()}`]
-      : [],
+    found: [
+      ...(freeze
+        ? [`frozenSince: ${new Date(freeze.startedAt).toISOString()}`]
+        : []),
+      ...otherLaunches.map(
+        (dump) =>
+          `laterLaunchCrashed: ${new Date(dump.at).toISOString()} (${describeDump(dump, previousPid)})`,
+      ),
+    ],
     // A throw the session survived before it froze did not end it.
     lead: freeze ? undefined : session.crashRecord,
     surface: problem.kind,
@@ -249,6 +283,24 @@ export function recordEndedSession(session: EndedSession) {
     lastAt: session.endedAt,
     title: reportRedactor({}).text(problem.title),
     version: session.previousVersion,
+  });
+}
+
+/**
+ * Keep the launch before this one for Help to offer, when it stopped before
+ * the app opened. Its details are its steps alone, as the recovery window
+ * sends them, since the rest of a report is about this launch.
+ */
+export function recordFailedStart(launch: PastLaunch) {
+  addPendingProblem({
+    details: startupLogText([launch]),
+    events: [],
+    fingerprint: startupFingerprint(launch),
+    kind: "crash",
+    lastAt: Date.parse(launch.lines.at(-1)?.at ?? launch.startedAt),
+    title: STARTUP_REPORT_TITLE,
+    version: launch.version,
+    whileStarting: true,
   });
 }
 
@@ -1391,6 +1443,28 @@ export function withProblemBreadcrumbs(event: ExceptionEvent): ExceptionEvent {
   };
 }
 
+/**
+ * The address feedback offers for a reply while signed out of Instrument:
+ * the ChatGPT, Grok or Claude account the chat's model runs on, else the
+ * first one signed in. Null when signed in, since the account answers it.
+ */
+export async function feedbackReplyAddress(
+  chatId: ChatId | undefined,
+): Promise<null | { address: string | undefined }> {
+  if (hasToken()) {
+    return null;
+  }
+  const model = chatId
+    ? await chatModelURI(chatId).catch(() => undefined)
+    : undefined;
+  const parsed = model ? AIGatewayModelURI.parse(model) : undefined;
+  return {
+    address: subscriptionAddress(
+      parsed?.ok ? parsed.value.params.providerConfigId : undefined,
+    ),
+  };
+}
+
 /** Feedback whose chat alone is more than one report may carry. */
 export class FeedbackTooLargeError extends Error {
   constructor() {
@@ -1410,6 +1484,7 @@ export function feedbackReportInput({
   answerTo,
   items,
   note,
+  replyTo,
   surface,
   tag,
   title,
@@ -1417,6 +1492,8 @@ export function feedbackReportInput({
   answerTo?: string;
   items: readonly FeedbackItem[];
   note?: string;
+  /** Where to answer feedback sent signed out, when the person left an address. */
+  replyTo?: string;
   surface: string;
   tag?: FeedbackTag;
   title: string;
@@ -1435,6 +1512,7 @@ export function feedbackReportInput({
     ...(files.length > 0 && { files }),
     kind: "feedback",
     ...(note && { note }),
+    ...(replyTo && { reply_to: replyTo }),
     surface,
     ...(tag && { tag }),
     title,

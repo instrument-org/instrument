@@ -8,6 +8,7 @@
 #   scripts/land-checks.sh moved <target> <file>...
 #                                            # after the target moved and changed these
 #                                            # files the change changes too
+#   scripts/land-checks.sh ci <target>      # CI on the change, before it queues
 #   scripts/land-checks.sh after-push <target> <sha>
 #                                            # once CI on a pushed landing finishes, what
 #                                            # it turned red (scripts/ci-state.ts --after)
@@ -20,6 +21,16 @@
 # logged as flaky either way.
 # Exits nonzero on the first failing check.
 #
+# `ci` runs CI on the change before it lands, since a landing's own checks run
+# on this Mac alone and with no browser tests, so Linux, Windows and browser
+# failures used to show up only after the push. It pushes the change merged
+# onto the target as a commit of its own to `land/<branch>`, which ci.yml runs
+# on, and waits for that run (scripts/ci-state.ts --candidate): it lands
+# unless the run fails what the target's last few runs did not. A change to
+# docs/ alone, a target other than main, and LAND_SKIP_CI=1 (for when Actions
+# is down) skip it. A branch that waits in the queue and goes into another's
+# batch is not checked by CI together with it.
+#
 # instrument-org/internal and instrument-org/skills land through the same
 # agent-hooks land.sh with a land-checks.sh of their own. A change here to
 # what a landing checks or how it treats a failure goes into theirs too, where
@@ -29,10 +40,10 @@ set -euo pipefail
 mode=${1:-}
 target=${2:-}
 if [[ "$mode" == modes ]]; then
-  echo "preview all types moved after-push"
+  echo "preview all types moved ci after-push"
   exit 0
 fi
-[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types <target> | moved <target> <file>... | after-push <target> <sha>" >&2; exit 1; }
+[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types|ci <target> | moved <target> <file>... | after-push <target> <sha>" >&2; exit 1; }
 
 fail() {
   echo "land: $1" >&2
@@ -234,11 +245,52 @@ moved_checks() {
   related_tests "$files"
 }
 
+# CI on the change merged onto the target, before it queues. The merge commit
+# carries fixed dates, so the same change on the same target is the same
+# commit, and a rerun reads the run it already had.
+ci_checks() {
+  local branch tree sha pushed status=0 unpushed
+  if [[ "$target" != main ]]; then
+    echo "land: CI runs before landing only onto main; not running it for $target"
+    return 0
+  fi
+  if [[ -n "${LAND_SKIP_CI:-}" ]]; then
+    echo "land: LAND_SKIP_CI is set; landing without CI on the change"
+    return 0
+  fi
+  if ! grep -qv '^docs/' <<< "$changed"; then
+    echo "land: the change is to docs/ alone; landing without CI on it"
+    return 0
+  fi
+  branch=$(git branch --show-current)
+  tree=$(git merge-tree --write-tree "$target" HEAD) ||
+    fail "$branch conflicts with $target; rebase onto it and resolve the conflict first"
+  sha=$(GIT_AUTHOR_DATE='@0 +0000' GIT_COMMITTER_DATE='@0 +0000' \
+    git commit-tree "$tree" -p "$target" -p HEAD -m "land: check $branch on $target")
+  # GitHub answers a new branch's push with a pull request link; nothing here
+  # opens one.
+  if ! pushed=$(git push --quiet --force origin "$sha:refs/heads/land/$branch" 2>&1); then
+    grep -v '^remote:' <<< "$pushed" >&2 || true
+    fail "could not push the change to land/$branch for CI; LAND_SKIP_CI=1 lands without it"
+  fi
+  echo "land: running CI on this change (usually 8 to 15 minutes): land/$branch"
+  node scripts/ci-state.ts "$target" --candidate "land/$branch" "$sha" || status=$?
+  git push --quiet origin --delete "land/$branch" 2> /dev/null || true
+  # The run checked local main as it stands, other sessions' unpushed commits
+  # included, which the landing's push would carry too.
+  unpushed=$(git rev-list --count "origin/$target..$target" 2> /dev/null || echo 0)
+  if ((status != 0 && unpushed > 0)); then
+    echo "land: local $target has $unpushed commit(s) origin lacks, which this run checked too; a failure in files this branch does not touch may be theirs, so name it to their session or wait for its fix" >&2
+  fi
+  return "$status"
+}
+
 case "$mode" in
   preview) preview ;;
   all) run_checks ;;
   types) check_types ;;
   moved) moved_checks "${@:3}" ;;
+  ci) ci_checks ;;
   after-push) node scripts/ci-state.ts "$target" --after "${3:?after-push needs the pushed sha}" ;;
-  *) fail "unknown check $mode; preview, all, types, moved or after-push" ;;
+  *) fail "unknown check $mode; preview, all, types, moved, ci or after-push" ;;
 esac

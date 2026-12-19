@@ -72,6 +72,37 @@ describe("parseOpenRouterModelsList", () => {
     `);
   });
 
+  it.each([
+    {
+      expected: "2026-10-03",
+      instrument: { releasedAt: "2026-10-03" },
+      name: "the day our gateway names",
+    },
+    {
+      expected: undefined,
+      instrument: {},
+      name: "nothing from our fixed created",
+    },
+    {
+      expected: "2023-11-14",
+      instrument: undefined,
+      name: "created elsewhere",
+    },
+  ])("dates by $name", ({ expected, instrument }) => {
+    expect(parseOne(openRouterModel({ instrument })).releasedAt).toBe(expected);
+  });
+
+  it("takes our gateway's sentence over the description's first", () => {
+    expect({
+      ours: parseOne(
+        openRouterModel({ instrument: { description: "Quick and light." } }),
+      ).description,
+      theirs: parseOne(
+        openRouterModel({ description: "Grok is fast. It also reads images." }),
+      ).description,
+    }).toEqual({ ours: "Quick and light.", theirs: "Grok is fast." });
+  });
+
   it("leaves restricted unset when the gateway sends no restriction", () => {
     expect(parseOne(openRouterModel()).restricted).toBeUndefined();
   });

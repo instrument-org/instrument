@@ -7,7 +7,7 @@ import { COMPUTER_ROOT } from "@/shared/computer-href";
 import { expandHomePath } from "@instrument-org/shared";
 import { getDefaultStore } from "jotai";
 
-import { filesLocationOf } from "./file-tabs";
+import { filesLocationOf } from "@/shared/window/file-tabs";
 import { arrivalView } from "./files-step";
 import {
   isInside,
@@ -15,7 +15,7 @@ import {
   nameOf,
   parentFolderOf,
   segmentsOf,
-} from "./host-path";
+} from "@/shared/window/host-path";
 
 /**
  * What a folder's layout and order are kept under: where it is on the

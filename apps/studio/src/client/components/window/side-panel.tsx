@@ -2,7 +2,7 @@ import { featuresAtom } from "@/client/atoms/features";
 import { displayLocale } from "@/client/lib/display-locale";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { isLayerUp } from "@/client/lib/keyboard-place";
 import {
   bookmarksToOpen,
@@ -40,12 +40,8 @@ import {
 import { useWindow } from "@/client/components/window/context";
 import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
 import { askedOfBookmark } from "@/client/components/window/open-ask";
-import {
-  APPS_HREF,
-  BROWSER_HREF,
-  rowWidthAtom,
-  sidePanelLayoutWidthAtom,
-} from "@/client/atoms/window";
+import { rowWidthAtom, sidePanelLayoutWidthAtom } from "@/client/atoms/window";
+import { APPS_HREF, BROWSER_HREF } from "@/shared/window/window-tab";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import {
   SIDE_PANEL_WIDTH_DEFAULT,
@@ -170,7 +166,7 @@ import { DROP_TONE } from "./drag/tone";
 import { DraftRow } from "./draft-row";
 import { TAGS, ViewButton } from "./filter-head";
 import { GROUP_WIDTH_MIN } from "./group-sidebar";
-import { SIDE_WIDTH_MIN } from "./side-widths";
+import { SIDE_WIDTH_MIN } from "@/shared/window/side-widths";
 import {
   useAllBookmarksTarget,
   useOutlineDrop,
@@ -202,12 +198,12 @@ import {
   useSidePanel,
 } from "./side-panel-state";
 import { useWindowTabs } from "./window-tabs";
-import { panelPickBeside } from "./beside-chat";
+import { panelPickBeside } from "@/shared/window/beside-chat";
 import { useProjectShift } from "./use-project-shift";
 import { NoSearchResults, SearchField } from "./search-field";
-import { useShell } from "./shell-context";
+import { ListedDraftsContext, useShell } from "./shell-context";
 import { useMinuteClock } from "./use-minute-clock";
-import { chatHref, newChatHref } from "./window-href";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 /** Where the group up draws its side panel: the window's column at its right edge (`SidePanelSlot`). */
 const sidePanelSlotAtom = atom<HTMLElement | null>(null);
@@ -398,6 +394,16 @@ export function SidePanelFloat({
       window.removeEventListener("keydown", keyDownOutside, { capture: true });
     };
   }, []);
+  // The slot stays this one's through its slide out, and is given up only if
+  // nothing has taken it since.
+  const asideRef = (node: HTMLElement | null) => {
+    panelRef.current = node;
+    setSlot(node);
+    return () => {
+      panelRef.current = null;
+      setSlot((slot) => (slot === node ? null : slot));
+    };
+  };
   return (
     <motion.aside
       animate="in"
@@ -405,16 +411,7 @@ export function SidePanelFloat({
       className="absolute right-3 bottom-3 z-30 flex min-h-0 flex-col rounded-xl bg-background pr-1 pb-1 pl-1 shadow-xl"
       exit="out"
       initial="out"
-      // The slot stays this one's through its slide out, and is given up
-      // only if nothing has taken it since.
-      ref={(node) => {
-        panelRef.current = node;
-        setSlot(node);
-        return () => {
-          panelRef.current = null;
-          setSlot((slot) => (slot === node ? null : slot));
-        };
-      }}
+      ref={asideRef}
       style={{ top: windowCardTop(isMacOS()) + 4, width }}
       variants={FLOAT_SLIDE}
     />
@@ -455,6 +452,7 @@ const WINDOW_DRAG =
 export function ShowSidePanelControl({ onClick }: { onClick: () => void }) {
   return (
     <TabRowControl
+      dragsWindow
       chord="toggleSidePanel"
       disabled={false}
       icon={<SidebarSimpleIcon className="size-4 -scale-x-100" />}
@@ -691,6 +689,7 @@ function PanelHead({
         )}
       </div>
       <TabRowControl
+        dragsWindow
         chord="toggleSidePanel"
         disabled={false}
         icon={<XIcon className="size-4" />}
@@ -1338,6 +1337,7 @@ function useVirtualLines({
   "use no memo";
   // Measured in layout px: inside the window's CSS `zoom` the defaults read
   // the on-screen rect.
+  // oxlint-disable-next-line react/incompatible-library -- kept to this "use no memo" hook, which hands out plain values
   const virtualizer = useVirtualizer({
     count,
     estimateSize,
@@ -1741,6 +1741,7 @@ export function AllChats({
   const density = useAtomValue(sidePanelRowDensityAtom);
   const sidePanel = useSidePanel(group);
   const shell = useShell();
+  const listedDrafts = useContext(ListedDraftsContext);
   const keepDraft = useSetAtom(applyDraftOpsAtom);
   const now = useMinuteClock();
   const { data } = useQuery(chatListOptions());
@@ -1779,7 +1780,7 @@ export function AllChats({
   const shownOutside = widenedIn === viewKey ? byLastUserMessage(outside) : [];
   const isDrafts = filters.place === "drafts";
   const drafts = isDrafts
-    ? shell.drafts.filter((draft) =>
+    ? listedDrafts.filter((draft) =>
         hasWords(filters.search, [
           draftTitle(draft.words),
           draft.words,
@@ -2075,8 +2076,7 @@ function useFrequentSites() {
 
 /**
  * Browse the web, which opens the browser's start page as the heading
- * does, then `sites`: each its host, with the title of the page it opens
- * muted after it. Each opens and drags as a bookmark of it does, and its
+ * does, then `sites`: each its name, with its host muted after it. Each opens and drags as a bookmark of it does, and its
  * menu takes the site off Frequently visited.
  */
 function WebSection({
@@ -2121,12 +2121,9 @@ function WebSection({
               className={ROW}
               {...bookmarkClicks(site.url, open)}
               onPointerDown={(event) => {
-                pressShortcut(event, {
-                  title: site.title || hostOf(site.url),
-                  url: site.url,
-                });
+                pressShortcut(event, { title: site.name, url: site.url });
               }}
-              title={`${site.title || hostOf(site.url)}\n${site.url}`}
+              title={`${site.name}\n${site.url}`}
               type="button"
             >
               <PageFavicon
@@ -2135,14 +2132,10 @@ function WebSection({
                 hasTooltip={false}
                 url={site.url}
               />
-              <span className="min-w-0 shrink-0 truncate">
+              <span className="min-w-0 shrink-0 truncate">{site.name}</span>
+              <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
                 {hostOf(site.url)}
               </span>
-              {site.title && (
-                <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
-                  {site.title}
-                </span>
-              )}
             </button>
           </PageContextMenu>
         ))}
@@ -2276,6 +2269,7 @@ function BookmarksSection({
       ) : (
         <div className={EMPTY_SLOT}>
           <BookmarksIcon className="size-4 shrink-0" />
+          {/* copy: neil */}
           No bookmarks yet
         </div>
       )}

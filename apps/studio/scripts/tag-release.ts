@@ -5,6 +5,9 @@ import { readPackage } from "read-pkg";
 import semver from "semver";
 import { updatePackage } from "write-package";
 
+import { UPDATE_FEED_PUBLIC_KEYS } from "../../../packages/shared/src/constants.ts";
+import { requireFeedPublicKeys } from "./sign-linux-feeds.ts";
+
 const REGISTRY_DIR_PATH = path.join(process.cwd(), "..", "..", "registry");
 
 function checkRegistrySubmodule() {
@@ -115,6 +118,8 @@ async function main() {
 
     const notesPath = releaseNotesPath();
 
+    // The publish job refuses the same thing, after every leg has built.
+    requireFeedPublicKeys(UPDATE_FEED_PUBLIC_KEYS);
     checkRegistrySubmodule();
     syncReleaseTags();
     const branch = currentBranch();

@@ -56,7 +56,7 @@ export function createErrorClientInterceptor<
               }
               return error;
             },
-            // oxlint-disable-next-line typescript/no-unsafe-return
+            // oxlint-disable-next-line typescript/no-unsafe-return -- an identity passthrough of whatever the handler returned
             value: (v) => v,
           }),
         );

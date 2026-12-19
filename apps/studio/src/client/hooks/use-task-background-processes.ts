@@ -88,7 +88,7 @@ export function useTaskBackgroundProcesses(
       return;
     }
     void queryClient.invalidateQueries({
-      queryKey: rpcClient.workspace.chats.backgroundProcesses.key(),
+      queryKey: rpcClient.workspace.chats.backgroundProcesses.list.key(),
     });
   }, [revision, queryClient]);
 

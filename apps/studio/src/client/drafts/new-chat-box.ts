@@ -1,7 +1,4 @@
-import {
-  matchScreen,
-  newChatHref,
-} from "@/client/components/window/window-href";
+import { matchScreen, newChatHref } from "@/shared/window/window-href";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { type Draft, isLeftEmpty, isOnItsWay } from "@/shared/drafts";
 import { atom } from "jotai";

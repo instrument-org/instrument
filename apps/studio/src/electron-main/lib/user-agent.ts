@@ -37,6 +37,13 @@ import { app, type Session, type WebContents } from "electron";
 // debugger is attached there, so its page's brands cannot move, and a header
 // naming a brand the page denies is the contradiction this module exists to
 // prevent.
+//
+// Workers (service, shared and dedicated) take neither the session's UA nor a
+// page's override: their navigator.userAgent is the app-wide
+// app.userAgentFallback. So configuring the in-app browser's session also sets
+// that fallback to the `chrome` identity, or a site's workers would still see
+// the Electron token (Notion's service worker refuses to install on a UA naming
+// Electron, taking it for Notion's own desktop app).
 
 const CHROME_VERSION = /\b(?:Chrome|Chromium)\/(\d+)\./;
 
@@ -85,6 +92,18 @@ const LOOPBACK_HOST = /^(?:\[::1\]|127(?:\.\d{1,3}){3}|localhost)$/;
  */
 export type BrowserIdentity = "chrome" | "product-branded";
 
+let electronDefault: null | string = null;
+
+/**
+ * Electron's own User-Agent, product token and all, as it was before
+ * applyStandardUserAgent replaced the app-wide fallback. Read on first use,
+ * which comes after the app has its name.
+ */
+export function electronDefaultUserAgent(): string {
+  electronDefault ??= app.userAgentFallback;
+  return electronDefault;
+}
+
 // Give a guest's page the identity its headers carry: navigator.userAgent and
 // navigator.userAgentData, which only CDP can set without writing to the page.
 // Requires an attached debugger, so this is the half of the pair the app's own
@@ -106,7 +125,7 @@ export function applyPageIdentity(
   wc: WebContents,
   identity: BrowserIdentity,
 ): void {
-  const userAgent = identityUserAgent(app.userAgentFallback, identity);
+  const userAgent = identityUserAgent(electronDefaultUserAgent(), identity);
   const metadata = userAgentMetadata({
     arch: process.arch,
     chromeVersion: process.versions.chrome,
@@ -140,27 +159,44 @@ export function applyPageIdentity(
 // and the session's own UA becomes the `chrome` one, which is what a frame or
 // worker no override reaches reports. Without it (the app's own session) the UA
 // keeps the product token and the brands stay the engine's.
+//
+// `originOf` names an `Origin` a request sends in place of the network
+// stack's, for a load main starts on a page's behalf.
 export function applyStandardUserAgent(
   ses: Session,
   {
     identityOf,
+    originOf,
   }: {
     identityOf?: (details: {
       resourceType: string;
       url: string;
       webContentsId?: number;
     }) => BrowserIdentity;
+    originOf?: (details: {
+      method: string;
+      resourceType: string;
+      url: string;
+      webContentsId?: number;
+    }) => string | undefined;
   } = {},
 ): void {
-  const electronUserAgent = app.userAgentFallback;
+  const engineUserAgent = electronDefaultUserAgent();
   ses.setUserAgent(
     identityOf == null
-      ? normalizeUserAgent(ses.getUserAgent())
-      : identityUserAgent(electronUserAgent, "chrome"),
+      ? normalizeUserAgent(engineUserAgent)
+      : identityUserAgent(engineUserAgent, "chrome"),
     preferredAcceptLanguage(),
   );
+  if (identityOf != null) {
+    app.userAgentFallback = identityUserAgent(engineUserAgent, "chrome");
+  }
   ses.webRequest.onBeforeSendHeaders((details, callback) => {
     const identity = identityOf?.(details);
+    const origin = originOf?.(details);
+    if (origin) {
+      details.requestHeaders.Origin = origin;
+    }
     callback({
       requestHeaders: standardUserAgentHeaders({
         acceptLanguage: preferredAcceptLanguage(),
@@ -171,7 +207,7 @@ export function applyStandardUserAgent(
         userAgent:
           identity == null
             ? ses.getUserAgent()
-            : identityUserAgent(electronUserAgent, identity),
+            : identityUserAgent(engineUserAgent, identity),
       }),
     });
   });

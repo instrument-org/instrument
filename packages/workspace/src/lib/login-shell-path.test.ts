@@ -14,7 +14,10 @@ import {
   shellPathReady,
   startLoginShellPath,
 } from "./login-shell-path";
-import { SHELL_PATH_PROBE_ENV } from "./shell-path-probe";
+import {
+  SHELL_PATH_PROBE_ENV,
+  startedByShellPathProbe,
+} from "./shell-path-probe";
 
 const posix = process.platform !== "win32";
 
@@ -189,9 +192,13 @@ describe.runIf(posix)("startLoginShellPath", () => {
       shell,
       timeoutMs: 5000,
     });
+    const began = Date.now();
     await shellPathReady();
     expect(readSavedPath(cacheFile)).toBe("/usr/bin:/bin");
-    expect((await fs.readFile(marked, "utf8")).trim()).toBe("1");
+    const mark = (await fs.readFile(marked, "utf8")).trim();
+    expect(startedByShellPathProbe(began + 1000, mark)).toBe(true);
+    // Something an rc file left running still has the mark an hour on.
+    expect(startedByShellPathProbe(began + 3_600_000, mark)).toBe(false);
   });
 
   it("falls back to the launch PATH and common folders, and keeps them when the read fails", async () => {

@@ -1,10 +1,12 @@
 // ---- setup ------------------------------------------------------------------------
 // Setup over the whole app window, drawn at a first launch's 1240x840 (WINDOW_WIDTH and
-// WINDOW_HEIGHT in app-window-options.ts). Measured 2026-12-08 from components; no
+// WINDOW_HEIGHT in app-window-options.ts). Measured 2026-12-17 from components; no
 // snapshot state reaches Setup. It draws setup-host.tsx (the ground, its glow, the 40px
 // band), setup-page.tsx (the page: picture, serif title, gray line, footer),
-// setup-row.tsx, brand-tile.tsx, model-row.tsx and folder-row.tsx (the rows and cards),
-// terms-footer.tsx, notification-preview.tsx, and each step in SETUP_STEPS' order
+// setup-row.tsx, brand-tile.tsx, model-row.tsx and folder-row.tsx (the rows and cards,
+// PlaceRow for the folder's iCloud Drive choice), setup-website-wait.tsx and
+// website-wait-row.tsx (a page's wait on the browser), terms-footer.tsx,
+// notification-preview.tsx, and each step in SETUP_STEPS' order
 // (step-pages.tsx): welcome-back.tsx, folder.tsx (Welcome, then the folder),
 // choose-ai.tsx (the choices, then the subscriptions), free-account.tsx, model.tsx,
 // notifications.tsx and look.tsx (the theme, then All set). A first launch runs Welcome,
@@ -72,9 +74,9 @@ const brandTile = (mark, { size = 64 } = {}) =>
 const setupRowButton = (label, { primary = false, large = false } = {}) =>
   `<span class="flex shrink-0 items-center justify-center rounded-lg font-medium ${large ? "h-9 px-5 text-sm" : "h-7.5 px-4.5 text-xs"} ${primary ? "bg-brand-600 text-white shadow-xs" : "bg-card text-foreground shadow-sm"}">${label}</span>`;
 
-/** A row in its own white card (SetupRow), 460 wide: a Phosphor `icon` in its 36px well (brand, or brown when `muted`), the title over its line, `end`. */
+/** A row in its own white card (SetupRow), 460 wide: a Phosphor `icon` in its 36px gray well (brown when `muted`), the title over its line, `end`. */
 const setupRow = ({ icon, title, line = "", end = "", muted = false }) =>
-  `<div class="flex w-115 max-w-full items-center gap-3.5 rounded-2xl border border-border bg-card py-3 pr-4 pl-3"><span class="flex size-9 shrink-0 items-center justify-center rounded-[11px] ${muted ? "bg-brown-100 text-brown-700" : "bg-brand-25 text-brand-700"}"><i class="ph ph-${icon} text-[20px]"></i></span><div class="min-w-0 flex-1"><p class="text-sm font-medium">${title}</p>${line ? `<p class="text-xs text-muted-foreground">${line}</p>` : ""}</div>${end}</div>`;
+  `<div class="flex w-115 max-w-full items-center gap-3.5 rounded-2xl border border-border bg-card py-3 pr-4 pl-3"><span class="flex size-9 shrink-0 items-center justify-center rounded-[11px] ${muted ? "bg-brown-100 text-brown-700" : "bg-foreground/5 text-foreground/70"}"><i class="ph ph-${icon} text-[20px]"></i></span><div class="min-w-0 flex-1"><p class="text-sm font-medium">${title}</p>${line ? `<p class="text-xs text-muted-foreground">${line}</p>` : ""}</div>${end}</div>`;
 
 /** Rows in one 560-wide white card (SetupRowList), a hairline between each two from where the words start: [mark, title, line, end] each, the mark drawn as given. */
 const setupRows = (rows, { cls = "mt-7" } = {}) => `
@@ -142,17 +144,46 @@ const setupWelcome = () =>
 const packedFolder = `<div class="relative h-46 w-140">${setupVignette("photo", "top-10 left-50 -rotate-12")}${setupVignette("doc", "top-9 left-74 rotate-12")}<div class="absolute top-16 left-[205px] flex h-28 w-37.5 items-end justify-center rounded-xl bg-linear-to-b from-[#8cc0f2] to-[#5aa1e6] shadow-md"><span class="mb-3 h-1 w-14 rounded-full bg-white/50"></span></div></div>`;
 
 /**
+ * A place the folder can go (folder-row.tsx PlaceRow), 64 tall: the radio, a Phosphor
+ * `icon` in its gray well, the title over its `line` and the folder it makes (`path`,
+ * parents muted), `end` at the right; `off` dims all but `end`, `picked` lays the pale
+ * brand fill under it.
+ */
+const setupPlaceRow = ({ icon, title, line = "", path = [], end = "", off = false, picked = false }) =>
+  `<div class="flex min-h-16 w-full items-center gap-3.5 rounded-xl px-4 py-3 ${picked ? "bg-brand-50" : ""}"><span class="grid size-5 shrink-0 place-items-center rounded-full ${picked ? "border-[1.5px] border-brand-600" : "border border-gray-400"} bg-card ${off ? "opacity-60" : ""}">${picked ? `<span class="size-2.5 rounded-full bg-brand-600"></span>` : ""}</span><span class="flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-foreground/5 text-foreground/70 ${off ? "opacity-60" : ""}"><i class="ph ph-${icon} text-[20px]"></i></span><span class="flex min-w-0 flex-1 flex-col ${off ? "opacity-60" : ""}"><span class="text-sm font-medium">${title}</span>${line ? `<span class="text-xs text-pretty text-muted-foreground">${line}</span>` : ""}${path.length ? `<span class="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground/80">${fileMark("folder", "text-[12px]")}<span class="truncate">${path.map((p, i) => `<span class="${i < path.length - 1 ? "text-muted-foreground/70" : "text-muted-foreground"}">${p}</span>`).join(`<span class="px-0.5">›</span>`)}</span></span>` : ""}</span>${end}</div>`;
+
+/**
  * Where the Instrument folder goes: the packed folder, the title, and Location over a
  * card with the folder's path (its last name in ink) and Change. `note` is the inset
  * brown note under the path, [title, line, action]; `back` is on (the welcome page).
+ * `iCloud` is a Mac whose Documents iCloud doesn't sync (FolderChoice): iCloud Drive and
+ * This Mac as two places in one card, with Choose another folder… under it. Its value is
+ * "on" (iCloud Drive picked), "mac" (This Mac picked), "off" (iCloud Drive turned off)
+ * or "denied" (macOS refused it), the last two dimming iCloud Drive with Open System Settings.
  */
-const setupFolder = ({ path = ["mac-user", "Documents", "Instrument"], line = "", note } = {}) =>
+const setupFolder = ({ path = ["mac-user", "Documents", "Instrument"], line = "", note, iCloud = "" } = {}) =>
   setupWin({
     body: setupPage({
       hero: packedFolder,
       title: "Where do you want to place your Instrument folder?",
-      sub: "This is where Instrument keeps your chats, projects and the files it makes. Most people put it in their Documents folder.",
-      body: `<div class="mt-8 flex w-140 max-w-full flex-col gap-1.5">
+      sub: iCloud ? "This is where Instrument keeps your chats, projects and the files it makes." : "This is where Instrument keeps your chats, projects and the files it makes. Most people put it in their Documents folder.",
+      body: iCloud
+        ? `<div class="mt-8 flex w-140 max-w-full flex-col gap-3">
+        <div class="flex flex-col rounded-2xl border border-border bg-card p-2">
+          ${setupPlaceRow({
+            icon: "cloud",
+            title: "iCloud Drive",
+            line: iCloud === "denied" ? "Turn on iCloud Drive for Instrument in System Settings." : iCloud === "off" ? "Turn on iCloud Drive in System Settings to use Instrument on your other Macs." : "Use Instrument on your other Macs too.",
+            path: iCloud === "off" || iCloud === "denied" ? [] : ["mac-user", "iCloud Drive", "Instrument"],
+            off: iCloud === "off" || iCloud === "denied",
+            picked: iCloud === "on",
+            end: iCloud === "off" || iCloud === "denied" ? setupRowButton("Open System Settings") : "",
+          })}
+          ${setupPlaceRow({ icon: "desktop", title: "This Mac", path: ["mac-user", "Documents", "Instrument"], picked: iCloud !== "on" })}
+        </div>
+        <span class="self-center text-sm text-muted-foreground underline underline-offset-4">Choose another folder…</span>
+      </div>`
+        : `<div class="mt-8 flex w-140 max-w-full flex-col gap-1.5">
         <p class="pl-4 text-xs font-medium text-muted-foreground">Location</p>
         <div class="overflow-hidden rounded-2xl border border-border bg-card">
           <div class="flex min-w-0 items-center gap-3 px-4 py-3"><span class="flex w-7 shrink-0 justify-center">${fileMark("folder", "text-[20px]")}</span><span class="flex min-w-0 flex-1 flex-col gap-0.5"><span class="flex min-w-0 items-center text-sm font-medium">${path.map((p, i) => `${i ? `<i class="ph ph-caret-right shrink-0 px-1 text-[10px] text-muted-foreground"></i>` : ""}<span class="${i < path.length - 1 ? "text-muted-foreground" : ""}">${p}</span>`).join("")}</span>${line ? `<span class="text-xs text-muted-foreground">${line}</span>` : ""}</span>${button("Change", { tone: "outline", cls: "px-3" })}</div>
@@ -163,28 +194,40 @@ const setupFolder = ({ path = ["mac-user", "Documents", "Instrument"], line = ""
     foot: setupFoot(),
   });
 
+/** A page's wait on the browser (SetupWebsiteWait), under its title: the spinner and what it waits for (`waiting`), then Reopen the page as wide as the page's buttons, and Cancel as a quiet link under it. */
+const setupWebsiteWait = (waiting) =>
+  `<div class="mt-6 flex w-95 max-w-full flex-col items-center gap-1.5">${waiting ? `<div class="flex items-center justify-center gap-2.5 text-sm text-muted-foreground">${spinner("text-[18px]")}<span>${waiting}</span></div>` : ""}${setupButton("Reopen the page", { w: "mt-6 w-95" })}${button("Cancel", { tone: "ghost-muted" })}</div>`;
+
 /**
  * "Which AI should Instrument use?", the step a new person signs in on (choose-ai.tsx
  * ChoicesPage): Google's button for the Instrument plan (with `trialDays`, the trial
  * the server offers; `signedIn` makes it See plans), Use an existing subscription,
- * then Or add an API provider manually, and the terms at the foot. `waiting` puts
- * Google's button in its browser wait and says so under the two.
+ * then Or add an API provider manually, and the terms at the foot. `waiting` is the
+ * browser's turn: the app icon over "Finish in your browser", the wait with Open the
+ * page again and Cancel, and only the subscription under it. `passedOnPlan`, back from
+ * the plans without one, puts the subscription first as the raised button.
  */
-const setupChooseAI = ({ waiting = false, signedIn = false, trialDays = 7, google = (b) => b, subs = (b) => b } = {}) =>
-  setupWin({
+const setupChooseAI = ({ waiting = false, signedIn = false, passedOnPlan = false, trialDays = 7, google = (b) => b, subs = (b) => b } = {}) => {
+  const instrument = google(setupButton(signedIn ? "See plans" : trialDays ? "Sign in to try Instrument AI free" : "Sign in to use Instrument AI", { tone: passedOnPlan ? "outline" : "plain", marks: signedIn ? "" : brand("google") }));
+  const subscription = subs(setupButton("Use an existing subscription", { tone: passedOnPlan ? "plain" : "outline", marks: `${brand("openai")}${brand("claude")}${brand("grok")}` }));
+  return setupWin({
     body: setupPage({
       align: "center",
-      title: "Which AI should Instrument use?",
-      sub: `Pick your AI provider to begin. An Instrument plan lets you pick models from OpenAI, Anthropic and more, at one affordable price.${signedIn || !trialDays ? "" : ` Try it free for ${trialDays} days.`}`,
-      body: `<div class="mt-10 flex w-95 max-w-full flex-col gap-3">
-        ${google(setupButton(signedIn ? "See plans" : trialDays ? "Sign in to try Instrument AI free" : "Sign in to use Instrument AI", { marks: signedIn ? "" : brand("google"), waiting }))}
-        ${subs(setupButton("Use an existing subscription", { tone: "outline", marks: `${brand("openai")}${brand("claude")}${brand("grok")}` }))}
+      hero: waiting ? brandMark("size-16") : "",
+      title: waiting ? "Finish in your browser" : "Which AI should Instrument use?",
+      sub: waiting
+        ? signedIn
+          ? "Choose a plan on the Instrument website, then return here."
+          : "Sign in with Google to use Instrument’s AI models."
+        : `Pick your AI provider to begin. An Instrument plan lets you pick models from OpenAI, Anthropic and more, at one affordable price.${signedIn || !trialDays ? "" : ` Try it free for ${trialDays} days.`}`,
+      body: `${waiting ? setupWebsiteWait(signedIn ? "Choosing a plan in your browser" : "Signing in with Google in your browser") : ""}<div class="mt-10 flex w-95 max-w-full flex-col gap-3">
+        ${waiting ? subscription : passedOnPlan ? subscription + instrument : instrument + subscription}
       </div>
-      ${waiting ? `<p class="mt-3 text-center text-xs text-muted-foreground">${signedIn ? "Finish choosing your plan in your browser." : "Finish signing in with Google in your browser."}</p>` : ""}
       <span class="mt-3 flex h-9 items-center px-5 text-sm font-medium text-muted-foreground">Or add an API provider manually</span>`,
     }),
     foot: setupTerms,
   });
+};
 
 /** "Which subscription do you have?" with ChatGPT, Claude and Grok, each with Sign in. `sub` replaces the line under the title; `pick` wraps one row's button. */
 const setupSubscriptions = ({ sub, pick = {} } = {}) =>
@@ -203,10 +246,18 @@ const setupSubscriptions = ({ sub, pick = {} } = {}) =>
     foot: setupFoot({ next: "" }),
   });
 
-/** The free Instrument account, offered after a subscription or a key (free-account.tsx): three perk tiles, Continue with Google, and Not now in the footer. `plan` names the subscription just signed in to. */
-const setupFreeAccount = ({ plan = "ChatGPT" } = {}) =>
+/** The free Instrument account, offered after a subscription or a key (free-account.tsx): three perk tiles, Continue with Google, and Not now in the footer. `plan` names the subscription just signed in to; `waiting` is Google's turn in the browser, the wait in place of the tiles and the button. */
+const setupFreeAccount = ({ plan = "ChatGPT", waiting = false } = {}) =>
   setupWin({
-    body: setupPage({
+    body: waiting
+      ? setupPage({
+          align: "center",
+          hero: brandMark("size-16"),
+          title: "Finish in your browser",
+          sub: "Sign in with Google, then return here.",
+          body: setupWebsiteWait("Signing in with Google in your browser"),
+        })
+      : setupPage({
       align: "center",
       title: "Add a free Instrument account",
       sub: `Sign in with Google for a few extras that work with any AI. It’s free, and ${plan ? `it doesn’t count against your ${plan} plan` : "it doesn’t use your plan or your key"}.`,
@@ -224,7 +275,7 @@ const setupFreeAccount = ({ plan = "ChatGPT" } = {}) =>
 
 /** A model to pick (model-row.tsx ModelRow), 48 tall: the radio, the maker's mark, the name and its quieter line, Recommended or Current, on the pale brand fill when picked. */
 const setupModelRow = ([name, mark, sub = "", tag = ""], picked = false) =>
-  `<div class="flex h-12 w-full items-center gap-3.5 rounded-xl px-4 ${picked ? "bg-brand-50" : ""}"><span class="grid size-5 shrink-0 place-items-center rounded-full border ${picked ? "border-brand-600" : "border-gray-400"} bg-card">${picked ? `<span class="size-2.5 rounded-full bg-brand-600"></span>` : ""}</span>${brand(mark, "size-5")}<span class="flex min-w-0 flex-1 items-center gap-2 text-sm"><span class="truncate font-medium">${name}</span>${sub ? `<span class="truncate text-gray-400">${sub}</span>` : ""}${tag ? `<span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${tag === "Current" ? "ml-auto bg-black/5 text-gray-600" : "bg-brand-50 text-brand-700"}">${tag}</span>` : ""}</span></div>`;
+  `<div class="flex h-12 w-full items-center gap-3.5 rounded-xl px-4 ${picked ? "bg-brand-50" : ""}"><span class="grid size-5 shrink-0 place-items-center rounded-full ${picked ? "border-[1.5px] border-brand-600" : "border border-gray-400"} bg-card">${picked ? `<span class="size-2.5 rounded-full bg-brand-600"></span>` : ""}</span>${brand(mark, "size-5")}<span class="flex min-w-0 flex-1 items-center gap-2 text-sm"><span class="truncate font-medium">${name}</span>${sub ? `<span class="truncate text-gray-400">${sub}</span>` : ""}${tag ? `<span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${tag === "Current" ? "ml-auto bg-black/5 text-gray-600" : "bg-brand-50 text-brand-700"}">${tag}</span>` : ""}</span></div>`;
 
 /**
  * The main model (model.tsx): after a subscription's sign-in its tile over "Pick your
@@ -258,7 +309,7 @@ const setupModel = ({
   });
 
 /** The Mac's notification as notification-preview.tsx draws it: a frosted banner in a corner of the screen's edge. */
-const notificationPicture = `<div class="relative h-41 w-117.5 overflow-hidden"><div class="absolute inset-x-0 top-0 h-49 rounded-[20px] border border-gray-400 opacity-75 [mask-composite:intersect] [mask-image:linear-gradient(17deg,transparent_49%,black_97%),linear-gradient(90deg,transparent_12%,black_45%)]"></div><div class="absolute top-7.5 left-7.5 flex w-102.5 items-center gap-3 rounded-2xl bg-black/5 p-3.5">${brandMark("size-12 shadow-none")}<div class="min-w-0 flex-1"><div class="flex justify-between text-gray-400"><span class="text-[11px] font-medium tracking-[0.04em]">INSTRUMENT</span><span class="text-xs">now</span></div><p class="text-sm font-semibold">This is an example notification</p><p class="text-sm text-gray-600">Instrument will tell you when it’s done working</p></div></div></div>`;
+const notificationPicture = `<div class="relative h-41 w-117.5 overflow-hidden"><div class="absolute inset-0 opacity-75 [mask-composite:intersect] [mask-image:linear-gradient(17deg,transparent_49%,black_97%),linear-gradient(90deg,transparent_12%,black_45%)]"><div class="absolute inset-x-0 top-0 h-49 rounded-[20px] border border-gray-300 bg-black/4"></div></div><div class="absolute top-7.5 left-7.5 flex w-102.5 items-center gap-3 rounded-2xl bg-black/5 p-3.5">${brandMark("size-12 shadow-none")}<div class="min-w-0 flex-1"><div class="flex justify-between text-gray-400"><span class="text-[11px] font-medium tracking-[0.04em]">INSTRUMENT</span><span class="text-xs">now</span></div><p class="text-sm font-semibold">This is an example notification</p><p class="text-sm text-gray-600">Instrument will tell you when it’s done working</p></div></div></div>`;
 
 /**
  * Notifications (notifications.tsx), on the Mac only: the example notification, the

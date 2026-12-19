@@ -1,5 +1,5 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
-import { folderOf } from "@/client/components/window/host-path";
+import { folderOf } from "@/shared/window/host-path";
 import { useICloudApp } from "@/client/components/window/computer-volumes";
 import { locationCrumbs } from "@/client/components/window/tab-location";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";

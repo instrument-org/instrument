@@ -1,5 +1,5 @@
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { PageFavicon } from "@/client/components/favicon";
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
@@ -29,8 +29,8 @@ import { type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { AppIcon, SignInBadge } from "./app-icon";
 import { FileMark } from "./file-mark";
 import { FolderMark } from "./folder-mark";
-import { segmentsOf } from "./host-path";
-import { matchScreen } from "./window-href";
+import { segmentsOf } from "@/shared/window/host-path";
+import { matchScreen } from "@/shared/window/window-href";
 
 /**
  * The app's own built-in apps, as the address field's chip names them: Chat,

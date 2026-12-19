@@ -478,7 +478,7 @@ function projectsDirOf(rootDir: string): string {
 function projectFolderName(raw: string): string {
   const name = projectName(
     raw
-      // eslint-disable-next-line no-control-regex
+      // eslint-disable-next-line no-control-regex -- control characters are what the pattern replaces
       .replaceAll(/[<>:"/\\|?*\u0000-\u001F]/g, "-")
       .replace(/^\.+/, "")
       .replace(/[. ]+$/, ""),

@@ -1,53 +1,79 @@
 import { APP_NAME } from "@instrument-org/shared";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { handleBootFailure } from "./handle-boot-failure";
+import { parseLaunches } from "./startup-history";
 
-const { captureServerException, exit, showErrorBox } = vi.hoisted(() => ({
-  captureServerException: vi.fn(),
-  exit: vi.fn(),
-  showErrorBox: vi.fn(),
-}));
+const { app, captureServerException, log, showErrorBox, startAgainOnceExited } =
+  vi.hoisted(() => ({
+    app: { exit: vi.fn(), isPackaged: true },
+    captureServerException: vi.fn(),
+    log: [] as string[],
+    showErrorBox: vi.fn(),
+    startAgainOnceExited: vi.fn(),
+  }));
 
+const LAUNCH = `1@${new Date().toISOString()}`;
+
+vi.mock("electron", () => ({ app, dialog: { showErrorBox } }));
 vi.mock("./capture-server-exception", () => ({ captureServerException }));
-vi.mock("electron", () => ({
-  app: { exit },
-  dialog: { showErrorBox },
+vi.mock("./start-again", () => ({ startAgainOnceExited }));
+vi.mock("./startup-stages", () => ({
+  noteStartupLine: (text: string) =>
+    log.push(`${new Date().toISOString()} ${LAUNCH} +1ms ${text}`),
+  pastLaunches: () => ({
+    context: { launchId: LAUNCH, version: "3.2.0" },
+    launches: parseLaunches(log.join("\n")),
+  }),
 }));
 
-describe("handleBootFailure", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+const FAILURE = new Error("Boot failed during createWorkspaceActor", {
+  cause: new Error("db locked"),
+});
+const DETAIL = "Boot failed during createWorkspaceActor: db locked";
 
-  it("records the failure, tells the user which step died, and exits", () => {
-    const inner = new Error("db locked");
-    const error = new Error("Boot failed during createWorkspaceActor", {
-      cause: inner,
-    });
+beforeEach(() => {
+  vi.clearAllMocks();
+  app.isPackaged = true;
+  log.length = 0;
+});
 
-    handleBootFailure(error);
+it("records the failure and starts again for the recovery window, in no process of its own", () => {
+  handleBootFailure(FAILURE);
 
-    expect(captureServerException).toHaveBeenCalledWith(error);
-    expect(showErrorBox).toHaveBeenCalledWith(
-      `${APP_NAME} could not start`,
-      "Boot failed during createWorkspaceActor: db locked",
-    );
-    expect(exit).toHaveBeenCalledWith(1);
-    // The dialog blocks until dismissed, so exiting after it means the user
-    // saw the message before the process went away.
-    expect(showErrorBox.mock.invocationCallOrder[0]).toBeLessThan(
-      exit.mock.invocationCallOrder[0] ?? 0,
-    );
-  });
+  expect(captureServerException).toHaveBeenCalledWith(FAILURE);
+  expect(log.at(-1)).toContain(`failed: ${DETAIL}`);
+  expect(startAgainOnceExited).toHaveBeenCalledOnce();
+  expect(showErrorBox).not.toHaveBeenCalled();
+  expect(app.exit).toHaveBeenCalledExactlyOnceWith(1);
+});
 
-  it("shows a failure that wrapped nothing as its own message", () => {
-    handleBootFailure(new Error("renderer bundle missing"));
+it.each([
+  [
+    "a development run",
+    () => {
+      app.isPackaged = false;
+    },
+  ],
+  [
+    "starting again fails",
+    () => {
+      startAgainOnceExited.mockImplementationOnce(() => {
+        throw new Error("no shell");
+      });
+    },
+  ],
+])("says what failed in an error box, then exits, for %s", (_case, arrange) => {
+  arrange();
 
-    expect(showErrorBox).toHaveBeenCalledWith(
-      `${APP_NAME} could not start`,
-      "renderer bundle missing",
-    );
-    expect(exit).toHaveBeenCalledWith(1);
-  });
+  handleBootFailure(FAILURE);
+
+  expect(showErrorBox).toHaveBeenCalledWith(
+    `${APP_NAME} could not start`,
+    DETAIL,
+  );
+  // The box blocks until dismissed, so the person saw it before the exit.
+  expect(showErrorBox.mock.invocationCallOrder[0]).toBeLessThan(
+    app.exit.mock.invocationCallOrder[0] ?? 0,
+  );
 });

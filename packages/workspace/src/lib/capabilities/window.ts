@@ -1479,7 +1479,7 @@ export const windowWait = defineCapability({
     tab: TabField("wait", WAIT_FORM),
     title: z.string({ error: `wait needs ${WAIT_TITLE}.` }).meta({
       description:
-        "What the user does there, in a few words starting with a verb: Log in to Shopify, Confirm you're human.",
+        "What the user does there, in a few words starting with a verb: Sign in to Shopify, Confirm you're human.",
     }),
     reason: z.string({ error: `wait needs ${WAIT_REASON}.` }).meta({
       description:

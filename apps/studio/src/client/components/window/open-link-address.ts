@@ -4,7 +4,7 @@ import { isScreenName, SCREENS } from "@/shared/instrument-screens";
 import { APP_NAME } from "@instrument-org/shared";
 
 import { chatsAskOf, showChatsInPanel } from "./chats-ask";
-import { type LINK_ADDRESSES, matchScreen } from "./window-href";
+import { type LINK_ADDRESSES, matchScreen } from "@/shared/window/window-href";
 
 /**
  * Brings up the tab group or tab a reply linked, or says it closed: set by

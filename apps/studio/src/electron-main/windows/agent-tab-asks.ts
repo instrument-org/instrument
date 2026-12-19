@@ -2,18 +2,15 @@ import {
   agentChangeOps,
   allBookmarksAdd,
   bookmarkChangesBetween,
-} from "@/client/bookmarks/agent-changes";
-import { listedBookmark } from "@/client/bookmarks/listing";
-import { freshTabId } from "@/client/lib/tab-actions";
-import {
-  closedGroupTabOf,
-  closedSideOf,
-} from "@/client/components/window/closed-entry";
-import { joinTabGroups } from "@/client/components/window/tab-members";
-import { visitIdOf } from "@/client/components/window/tab-history";
-import { tabNamed } from "@/client/components/window/tab-model";
-import { type TabOpValue } from "@/client/components/window/tab-ops";
-import { newGroupKey } from "@/client/components/window/window-href";
+} from "@/shared/bookmark-agent-changes";
+import { listedBookmark } from "@/shared/bookmark-listing";
+import { freshTabId } from "@/shared/tab-actions";
+import { closedGroupTabOf, closedSideOf } from "@/shared/window/closed-entry";
+import { joinTabGroups } from "@/shared/window/tab-members";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { tabNamed } from "@/shared/window/tab-model";
+import { type TabOpValue } from "@/shared/window/tab-ops";
+import { newGroupKey } from "@/shared/window/window-href";
 import { applyBookmarkOpsFromMain } from "@/electron-main/bookmarks/serve-bookmarks";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import {

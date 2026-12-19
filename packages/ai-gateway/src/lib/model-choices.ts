@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { type AIGatewayModel } from "../schemas/model";
 import { type ModelChoice } from "../schemas/model-choice";
+import { applyServedModelDetails } from "./model-details";
 import { catalogEffort, effortProviderOptions } from "./reasoning-effort";
 import { fastModeDisabledReason } from "./reported-fast-mode";
 
@@ -40,6 +41,7 @@ let served: Served = { connections: {} };
 
 /** Uses the settings our API serves, or keeps the last ones when these do not parse. */
 export function applyServedModelSettings(document: unknown): boolean {
+  applyServedModelDetails(document);
   const parsed = ServedSchema.safeParse(document);
   if (parsed.success) {
     served = parsed.data;

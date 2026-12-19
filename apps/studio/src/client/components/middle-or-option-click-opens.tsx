@@ -3,7 +3,7 @@ import {
   useOpenGestures,
   wantsOutside,
 } from "@/client/hooks/use-open-target";
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import { createContext, type ReactNode } from "react";
 
 /** Whether an Option-click on the card around opens it outside the app, which its menu's app row says. */

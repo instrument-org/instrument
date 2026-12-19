@@ -1,6 +1,6 @@
 import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { hasReplyWaitingAtom } from "@/client/drafts/store";
-import { chatHref } from "@/client/components/window/window-href";
+import { chatHref } from "@/shared/window/window-href";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import { PageOpenContext } from "@/client/components/page-open-context";
@@ -40,6 +40,7 @@ import {
 } from "@/client/components/ui/tooltip";
 import { ProjectMenuItems } from "./chat-header";
 import { ChatCopyMenu } from "./chat-copy-menu";
+import { ChatMessageCount } from "./chat-message-count";
 import { chatMenuGroups } from "./chat-actions";
 import { type RowDensity } from "./chat-list-view";
 import { ChatMarkDot, chatStateIcon, isAtWork } from "./chat-mark";
@@ -413,8 +414,8 @@ export function ChatRow({
                   <Peek chat={chat} search={search} />
                 </div>
                 {/* The project and what the chat holds, the files by name,
-                    on a line every row has whether or not it holds
-                    anything, so the list keeps one row height. */}
+                    then how long it is, on a line every row has whether or
+                    not it holds anything, so the list keeps one row height. */}
                 <div className="mt-1 flex h-5 min-w-0 items-center gap-2">
                   {projectWords}
                   {hasHolds && (
@@ -429,6 +430,9 @@ export function ChatRow({
                       />
                     </HoldsInChat>
                   )}
+                  <span className="ml-auto flex shrink-0">
+                    <ChatMessageCount chat={chat} />
+                  </span>
                 </div>
               </>
             )}
@@ -437,8 +441,8 @@ export function ChatRow({
               // is no other line for it; otherwise the project, or the last
               // reply for a chat filed under none. The marks of what it
               // holds stand at the row's right edge, under the time, without
-              // the files' names; the count of the rest keeps them from
-              // needing a fade.
+              // the files' names, the count of the rest keeping them from
+              // needing a fade; then how long the chat is.
               <div className="flex h-5 min-w-0 items-center gap-2">
                 <span className="flex min-w-0 flex-1">
                   {isBusy(chat) || !projectWords ? (
@@ -457,6 +461,7 @@ export function ChatRow({
                     />
                   </HoldsInChat>
                 )}
+                <ChatMessageCount chat={chat} />
               </div>
             )}
           </div>
@@ -659,7 +664,10 @@ function HoldsInChat({
     >
       <FileOpenContext
         value={(path, asked) => {
-          appWindow.openPath(path, options(asked));
+          appWindow.openPath(path, {
+            ...options(asked),
+            ...(asked?.time === undefined ? {} : { time: asked.time }),
+          });
         }}
       >
         <PageOpenContext

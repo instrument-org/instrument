@@ -6,10 +6,11 @@ import {
   noteHtml,
   parseRecords,
   parseRecordWithText,
+  withFailed,
 } from "./records";
 import { type MacAppBackend } from "./backend";
-import { type History } from "./messages-history";
-import { readPeople } from "./messages-people";
+import { type History, type SentStatus } from "./messages-history";
+import { isHandleSpelling, readPeople } from "./messages-people";
 import { MAIL_SCRIPTS, MESSAGES_SCRIPTS, NOTES_SCRIPTS } from "./scripts";
 import {
   defineTool,
@@ -21,6 +22,32 @@ import {
 
 const DEFAULT_LIMIT = 20;
 
+/** The places a search couldn't read, which the answer names so the agent says it is partial. */
+const Unsearched = z.array(z.string()).optional();
+
+/**
+ * A search's answer, and where some places failed, their names under
+ * `unsearched` and a line saying the answer is partial.
+ */
+function searchAnswer<T extends Record<string, unknown>>(
+  found: T,
+  failed: string[],
+  what: string,
+): { structured: T & { unsearched?: string[] }; text: string } {
+  const structured = {
+    ...found,
+    ...(failed.length > 0 && { unsearched: failed }),
+  };
+  const text = JSON.stringify(structured, null, 2);
+  return {
+    structured,
+    text:
+      failed.length > 0
+        ? `${text}\n\nThese ${what} failed to answer, so this may be missing results: ${failed.join(", ")}. Say so, or search them again on their own.`
+        : text,
+  };
+}
+
 const Limit = z
   .int()
   .positive()
@@ -30,7 +57,8 @@ const Limit = z
 // Mail
 
 const MailAccount = z.string().min(1).optional().meta({
-  description: "One account by its name, as list_accounts prints it.",
+  description:
+    "One account by its name, as list_accounts prints it, or On My Mac for the mailboxes on this Mac alone.",
 });
 
 const Mailbox = z.string().min(1).optional().meta({
@@ -90,10 +118,26 @@ const MessageId = z.string().min(1).meta({
     "The message's id, as list_messages or search_messages printed it.",
 });
 
-/** Messages newest first, at most `limit` of them. */
+/**
+ * Messages newest first, at most `limit` of them, each once: Gmail shows
+ * one message in every mailbox it has a label for, all under its one
+ * Message-ID. Mail's own number is unique only in its mailbox, so a message
+ * going by that is never taken for another.
+ */
 function messagesOf(output: string, limit: number): Message[] {
+  const seen = new Set<string>();
   return parseRecords(output)
     .map(messageOf)
+    .filter(({ id, link }) => {
+      if (link === null) {
+        return true;
+      }
+      if (seen.has(id)) {
+        return false;
+      }
+      seen.add(id);
+      return true;
+    })
     .toSorted((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
     .slice(0, limit);
 }
@@ -117,10 +161,14 @@ function mailPlaceErrors({
 }: {
   account: string;
   mailbox: string;
-}): Record<number, string> {
+}): Record<number, string | ((said: string) => string)> {
   return {
     9001: `Mail has no account named "${account}". list_accounts lists them.`,
-    9002: `"${account}" has no mailbox named "${mailbox || "INBOX"}". list_mailboxes with that account lists them.`,
+    9002: mailbox
+      ? `"${account}" has no mailbox named "${mailbox}". list_mailboxes with that account lists them.`
+      : `Mail can't find "${account}"'s inbox. list_mailboxes with that account lists its mailboxes; pass the inbox as mailbox.`,
+    9007: (said) =>
+      `more than one mailbox has that name: ${said.split("\u001f").join(", ")}. Pass the one you mean by its path.`,
   };
 }
 
@@ -332,18 +380,24 @@ export const MAIL_APP: MacAppDefinition = {
         query: z.string().trim().min(1),
       },
       name: "search_messages",
-      output: { messages: z.array(MessageSchema) },
+      output: { messages: z.array(MessageSchema), unsearched: Unsearched },
       readOnly: true,
       run: async (input, context) => {
         const place = placeOf(input);
         const limit = input.limit ?? DEFAULT_LIMIT;
-        const output = await runScript(
-          context,
-          MAIL_SCRIPTS.search,
-          [input.query, place.account, place.mailbox, String(limit)],
-          mailPlaceErrors(place),
+        const { failed, records } = withFailed(
+          await runScript(
+            context,
+            MAIL_SCRIPTS.search,
+            [input.query, place.account, place.mailbox, String(limit)],
+            mailPlaceErrors(place),
+          ),
         );
-        return { structured: { messages: messagesOf(output, limit) } };
+        return searchAnswer(
+          { messages: messagesOf(records, limit) },
+          failed,
+          "mailboxes",
+        );
       },
     }),
     defineTool({
@@ -376,11 +430,13 @@ export const MAIL_APP: MacAppDefinition = {
         const message = messageOf(fields);
         const [to = "", cc = "", attachments = "", text = ""] =
           fields.slice(MESSAGE_FIELDS);
+        // A name can have ", " in it, so the script puts GS between them.
+        const attachmentNames = attachments ? attachments.split("\u001d") : [];
         return {
           structured: {
             message: {
               ...message,
-              attachments: attachments ? attachments.split(", ") : [],
+              attachments: attachmentNames,
               cc,
               text,
               to,
@@ -393,7 +449,9 @@ export const MAIL_APP: MacAppDefinition = {
             `Date: ${message.date ?? ""}`,
             `Subject: ${message.subject}`,
             `Mailbox: ${message.account ? `${message.account} › ` : ""}${message.mailbox}`,
-            ...(attachments ? [`Attachments: ${attachments}`] : []),
+            ...(attachmentNames.length > 0
+              ? [`Attachments: ${attachmentNames.join(", ")}`]
+              : []),
             "",
             text,
           ].join("\n"),
@@ -647,12 +705,13 @@ function noteErrors(
     9013: `no note has the id "${id}". Ids come from list_notes and search_notes.`,
     9014: locked,
     9015: "that note has attachments, which adding to it through Notes' scripting would drop. Make a new note instead, or ask the person to add to it.",
+    9019: "that note has a bulleted list or a checklist, which adding to it through Notes' scripting would turn into plain bullets. Make a new note instead, or ask the person to add to it.",
   };
 }
 
 export const NOTES_APP: MacAppDefinition = {
   about:
-    "Notes on this Mac, with the notes synced to it, iCloud's included. A locked note can be listed but not read, changed, moved or deleted, and a note with attachments can't be added to.",
+    "Notes on this Mac, with the notes synced to it, iCloud's included. A locked note can be listed but not read, changed, moved or deleted, and a note with attachments, a bulleted list or a checklist can't be added to.",
   bundleId: "com.apple.Notes",
   name: "Notes",
   server: "apple-notes",
@@ -694,7 +753,7 @@ export const NOTES_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "The notes changed most recently, from every folder or from one.",
+        "The notes changed most recently, from every folder but Recently Deleted, or from one.",
       input: { account: NotesAccount, folder: Folder, limit: Limit },
       name: "list_notes",
       output: { notes: z.array(NoteSchema) },
@@ -716,7 +775,8 @@ export const NOTES_APP: MacAppDefinition = {
       },
     }),
     defineTool({
-      description: "Notes whose title or text holds the words, as one phrase.",
+      description:
+        "Notes whose title or text holds the words, as one phrase, outside Recently Deleted unless folder names it.",
       input: {
         account: NotesAccount,
         folder: Folder,
@@ -724,19 +784,25 @@ export const NOTES_APP: MacAppDefinition = {
         query: z.string().trim().min(1),
       },
       name: "search_notes",
-      output: { notes: z.array(NoteSchema) },
+      output: { notes: z.array(NoteSchema), unsearched: Unsearched },
       readOnly: true,
       run: async (input, context) => {
         const account = input.account ?? "";
         const folder = input.folder ?? "";
         const limit = input.limit ?? DEFAULT_LIMIT;
-        const output = await runScript(
-          context,
-          NOTES_SCRIPTS.search,
-          [input.query, account, folder, String(limit)],
-          notesPlaceErrors(account, folder),
+        const { failed, records } = withFailed(
+          await runScript(
+            context,
+            NOTES_SCRIPTS.search,
+            [input.query, account, folder, String(limit)],
+            notesPlaceErrors(account, folder),
+          ),
         );
-        return { structured: { notes: notesOf(output, limit) } };
+        return searchAnswer(
+          { notes: notesOf(records, limit) },
+          failed,
+          "folders",
+        );
       },
     }),
     defineTool({
@@ -817,7 +883,7 @@ export const NOTES_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "Add lines to the end of a note, each line of text a line of the note.",
+        "Add lines to the end of a note, each line of text a line of the note. A note with a bulleted list or checklist is refused.",
       input: { id: z.string().min(1), text: z.string().trim().min(1) },
       name: "append_to_note",
       output: { note: z.object({ id: z.string(), name: z.string() }) },
@@ -1015,16 +1081,19 @@ async function readHistory<T extends Record<string, unknown>>(
 /** How long, and how often, Messages' history is looked in for a message just sent. */
 const SENT_CHECK_MS = 500;
 const SENT_CHECKS = 16;
+/** How many more looks, once it is there, for whether it went out or failed. */
+const SETTLE_CHECKS = 6;
 
 /**
- * Whether a message just sent turned up in its conversation in Messages'
- * history, looked for until it does or a few seconds pass; null where the
- * history can't be read, so there is nothing to tell.
+ * Where a message just sent stands in Messages' history: looked for until
+ * it turns up or a few seconds pass (`missing` if it never does), then a few
+ * seconds more until it is delivered or failed; null where the history
+ * can't be read, so there is nothing to tell.
  */
 async function sentInHistory(
   context: ToolContext,
   sent: { since: Date; text: string; to: string },
-): Promise<boolean | null> {
+): Promise<"missing" | null | SentStatus> {
   const { backend, signal } = context;
   const reads = backend.messagesHistory;
   let database;
@@ -1036,17 +1105,113 @@ async function sentInHistory(
   } catch {
     return null;
   }
+  const wait = () =>
+    new Promise((resolve) => setTimeout(resolve, SENT_CHECK_MS));
   try {
+    let status: null | SentStatus = null;
     for (let check = 0; check < SENT_CHECKS; check++) {
-      if (reads.sentMessageFound(database, sent)) {
-        return true;
+      status = reads.sentMessageStatus(database, sent);
+      if (status !== null) {
+        break;
       }
       if (signal?.aborted) {
         return null;
       }
-      await new Promise((resolve) => setTimeout(resolve, SENT_CHECK_MS));
+      await wait();
     }
-    return false;
+    if (status === null) {
+      return "missing";
+    }
+    for (
+      let check = 0;
+      check < SETTLE_CHECKS &&
+      status.error === 0 &&
+      !status.delivered &&
+      !signal?.aborted;
+      check++
+    ) {
+      await wait();
+      status = reads.sentMessageStatus(database, sent) ?? status;
+    }
+    return status;
+  } finally {
+    database.close();
+  }
+}
+
+/**
+ * What send_message says of where the message stands, and its one word for
+ * it; a send Messages marked failed is a refusal, so it never reads as sent.
+ */
+function sendOutcome(
+  status: "missing" | null | SentStatus,
+  to: string,
+  sms: boolean,
+): {
+  said: string;
+  status: "delivered" | "missing" | "sending" | "sent" | null;
+} {
+  const how = sms ? "as a text" : "by iMessage";
+  if (status === null) {
+    return { said: `Messages is sending it to ${to} ${how}.`, status: null };
+  }
+  if (status === "missing") {
+    return {
+      said: `Messages said it sent it, but it isn't in the conversation with ${to} in Messages' history, so it may not have gone. Tell the person, and have them look in Messages before sending it again.`,
+      status: "missing",
+    };
+  }
+  if (status.error !== 0) {
+    throw new ToolRefusal(
+      `Messages couldn't send it to ${to} (error ${status.error}); it shows as Not Delivered in the conversation. Tell the person; they can retry it from Messages.`,
+    );
+  }
+  if (status.delivered) {
+    return { said: `Delivered to ${to} ${how}.`, status: "delivered" };
+  }
+  return status.sent
+    ? { said: `Sent to ${to} ${how}, not yet delivered.`, status: "sent" }
+    : {
+        said: `Messages is still sending it to ${to} ${how}; it isn't sent yet.`,
+        status: "sending",
+      };
+}
+
+/**
+ * The handle a message goes to: what the agent wrote, spelled as Messages'
+ * history spells that person's handle where it has one, so a number written
+ * without its country code reaches the conversation already there. A name
+ * is refused, since Messages would start a conversation with no one, and so
+ * is a number that ends several in the history.
+ */
+function sendHandle(context: ToolContext, to: string): string {
+  const written = to.trim();
+  if (!isHandleSpelling(written)) {
+    throw new ToolRefusal(
+      `to is a phone number or an email, and "${to}" is neither. list_conversations with \`with\` finds a person's.`,
+    );
+  }
+  const { backend } = context;
+  let database;
+  try {
+    database = backend.messagesHistory.openMessages(
+      backend.messagesDatabase,
+      backend.macosVersion,
+    );
+  } catch {
+    return written;
+  }
+  try {
+    const spellings = backend.messagesHistory.historySpellings(
+      database,
+      written,
+    );
+    if (spellings.length > 1) {
+      throw new ToolRefusal(
+        `"${to}" could be any of ${spellings.join(", ")}. Pass the whole number, with its country code.`,
+      );
+    }
+    return spellings[0] ?? written;
   } finally {
     database.close();
   }
@@ -1210,34 +1375,39 @@ export const MESSAGES_APP: MacAppDefinition = {
       output: {
         inHistory: z.boolean().nullable(),
         sms: z.boolean(),
+        status: z.enum(["delivered", "missing", "sending", "sent"]).nullable(),
         to: z.string(),
       },
       readOnly: false,
       run: async (input, context) => {
         const sms = input.sms === true;
+        const to = sendHandle(context, input.to);
         // A second back, since Messages' dates and this clock round apart.
         const since = new Date(Date.now() - 1000);
         await runScript(
           context,
           MESSAGES_SCRIPTS.send,
-          [input.to, sms ? "sms" : "imessage", input.text],
+          [to, sms ? "sms" : "imessage", input.text],
           {
             9021: sms
               ? "Messages can't send texts from this Mac: the person's iPhone has to forward them to it, under Settings › Messages › Text Message Forwarding."
               : "Messages has no iMessage account on this Mac. The person signs in to iMessage in Messages' settings.",
           },
         );
-        const inHistory = await sentInHistory(context, {
+        const found = await sentInHistory(context, {
           since,
           text: input.text,
-          to: input.to,
+          to,
         });
+        const outcome = sendOutcome(found, to, sms);
         return {
-          structured: { inHistory, sms, to: input.to },
-          text:
-            inHistory === false
-              ? `Messages said it sent it, but it isn't in the conversation with ${input.to} in Messages' history, so it may not have gone. Tell the person, and have them look in Messages before sending it again.`
-              : `Messages is sending it to ${input.to} ${sms ? "as a text" : "by iMessage"}.`,
+          structured: {
+            inHistory: found === null ? null : found !== "missing",
+            sms,
+            status: outcome.status,
+            to,
+          },
+          text: outcome.said,
         };
       },
     }),

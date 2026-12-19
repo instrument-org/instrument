@@ -10,7 +10,7 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
-import { folderOf, nameOf } from "@/client/components/window/host-path";
+import { folderOf, nameOf } from "@/shared/window/host-path";
 import { locationCrumbs } from "@/client/components/window/tab-location";
 import {
   useComputerVolumes,

@@ -20,7 +20,7 @@ import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
 import { groupReturnAtom } from "@/client/components/window/group-return";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { useShell } from "@/client/components/window/shell-context";
-import { chatOfTab, selectedTabIn } from "@/client/components/window/tab-model";
+import { chatOfTab, selectedTabIn } from "@/shared/window/tab-model";
 import { windowTabsAtom } from "@/client/components/window/window-tabs";
 import { createDraftAtom } from "@/client/drafts/store";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
@@ -31,6 +31,7 @@ import { displayLocale } from "@/client/lib/display-locale";
 import {
   feedbackReport,
   pendingProblemReport,
+  problemTitle,
 } from "@/client/lib/problem-reports";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { type Release, versionLabel } from "@/client/lib/release-notes";
@@ -696,7 +697,7 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
       }
       body={
         crashed
-          ? `A report helps the ${APP_NAME} team fix what went wrong.`
+          ? `${problem.whileStarting ? "It stopped while starting last time. " : ""}A report helps the ${APP_NAME} team fix what went wrong.`
           : `It may have stopped responding before it was quit. A report helps the ${APP_NAME} team find out why.`
       }
       dismissing={dismiss.isPending}
@@ -704,11 +705,7 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
       onDismiss={() => {
         dismiss.mutate();
       }}
-      title={
-        crashed
-          ? `${APP_NAME} quit unexpectedly`
-          : `${APP_NAME} didn’t close properly`
-      }
+      title={problemTitle(problem)}
       tone="danger"
     />
   );

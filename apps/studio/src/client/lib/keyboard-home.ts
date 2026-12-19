@@ -28,6 +28,7 @@
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import {
   installKeyboardLoan,
+  isKeyboardLentFromField,
   returnLentKeyboard,
   tellWindowKeyboardLeft,
 } from "@/client/lib/keyboard-loan";
@@ -207,6 +208,24 @@ export function notePersonInPage(guest: HTMLElement) {
 }
 
 /**
+ * Puts the keyboard in a page. While another page has it, `focus()` alone
+ * makes this one the window's focused element and leaves the keyboard where it
+ * was, so keys would go on landing in the other page: that one lets go first
+ * (docs/findings/focusing-a-page-while-another-has-the-keyboard.md).
+ */
+export function focusPage(guest: HTMLElement) {
+  const held = document.activeElement;
+  if (
+    held instanceof HTMLElement &&
+    held.tagName === "WEBVIEW" &&
+    held !== guest
+  ) {
+    held.blur();
+  }
+  guest.focus({ preventScroll: true });
+}
+
+/**
  * Whether the page a person was in has blurred since it last took the
  * keyboard. An agent's press in another page takes the keyboard from it
  * without that page ever being focused here, so the person's page blurs
@@ -232,7 +251,13 @@ export function returnKeyboardFromAgent({
 }: { taken?: boolean } = {}) {
   const held = document.activeElement;
   if (held?.tagName === "WEBVIEW" && held !== lastPlace) {
-    if (!returnLentKeyboard()) {
+    // Between the person's page and the agent's the keyboard is on nothing for
+    // a moment (`focusPage`), which is no place they left it.
+    const isFromPersonsPage =
+      lastPlace?.tagName === "WEBVIEW" &&
+      isShown(lastPlace) &&
+      !isKeyboardLentFromField();
+    if (isFromPersonsPage || !returnLentKeyboard()) {
       returnKeyboardToWindow();
     }
     return;
@@ -269,7 +294,11 @@ export function returnKeyboardToWindow() {
     return;
   }
   if (was?.isConnected && isShown(was)) {
-    was.focus({ preventScroll: true });
+    if (was.tagName === "WEBVIEW") {
+      focusPage(was);
+    } else {
+      was.focus({ preventScroll: true });
+    }
     if (document.activeElement === was) {
       return;
     }
@@ -669,6 +698,48 @@ export function focusChatComposer() {
 const FOCUSABLE =
   'a[href], input, textarea, select, [contenteditable="true"], [tabindex]';
 
+/** Whether the pointer is down in the window, from its press until it lets go. */
+let isPointerDown = false;
+
+/**
+ * Runs `focus` now, or, while the pointer is down, once the press has let go
+ * and its click has landed, and then only when the press left the keyboard
+ * nowhere and selected nothing. A field that takes the caret unfolds (a reply
+ * box under a docked question), so a caret taken mid-press moves what was
+ * pressed out from under the pointer and the click lands elsewhere. Returns a
+ * way to give up.
+ */
+export function focusAfterPress(focus: () => void): () => void {
+  if (!isPointerDown) {
+    focus();
+    return () => {};
+  }
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const after = () => {
+    controller.abort();
+    // After the click, which the browser sends once pointerup is done.
+    timer = setTimeout(() => {
+      if (
+        isKeyboardNowhere() &&
+        (document.getSelection()?.isCollapsed ?? true)
+      ) {
+        focus();
+      }
+    });
+  };
+  for (const type of ["pointerup", "pointercancel"]) {
+    window.addEventListener(type, after, {
+      capture: true,
+      signal: controller.signal,
+    });
+  }
+  return () => {
+    controller.abort();
+    clearTimeout(timer);
+  };
+}
+
 /**
  * The button a press is on, which may be a row that is one only by its role
  * and takes no focus itself. A field or a focusable part inside such a row
@@ -698,6 +769,22 @@ export function installKeyboardHome() {
   // since its guest gives the keyboard up to any press in the window.
   let pressedButton = false;
   let pressedTab = false;
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      isPointerDown = true;
+    },
+    { capture: true, signal },
+  );
+  for (const type of ["pointerup", "pointercancel", "blur"]) {
+    window.addEventListener(
+      type,
+      () => {
+        isPointerDown = false;
+      },
+      { capture: true, signal },
+    );
+  }
   window.addEventListener(
     "mousedown",
     (event) => {

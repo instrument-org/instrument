@@ -9,10 +9,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { renderWithProviders } from "../../tests/render";
 import { installWindowStubs } from "../../tests/window-stubs";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 
 import { PermissionAnswerNote, PermissionAsksFoot } from "./permission-asks";
-import { selectedTabIn } from "./window/tab-model";
+import { selectedTabIn } from "@/shared/window/tab-model";
 import { seedWindowTabsAtom, windowTabsAtom } from "./window/window-tabs";
 
 const chatId = ChatIdSchema.parse("test-chat");

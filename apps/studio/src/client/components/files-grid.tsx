@@ -4,12 +4,12 @@ import {
   type FileType,
   getFileType,
   isMediaFile,
-} from "@/client/lib/get-file-type";
+} from "@/shared/get-file-type";
 import {
   isFileInChatFolder,
   isRootChatFile,
 } from "@/client/lib/chat-file-visibility";
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import { cn } from "@/client/lib/utils";
 import { CHAT_FOLDER_NAMES } from "@instrument-org/workspace/client";
 import { fork } from "radashi";
@@ -20,6 +20,8 @@ import { FilePreviewListItem } from "./file-preview-list-item";
 import { MEDIA_CARD_ASPECT } from "./media-card-shape";
 import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
 import { PictureCard, PicturePlaceholder, PictureRows } from "./picture-card";
+import { VideoCard } from "./video-card";
+import { VIDEO_PLACEHOLDER_RATIO } from "./video-skim";
 import { Skeleton } from "./ui/skeleton";
 
 /**
@@ -77,12 +79,12 @@ interface FilesGridProps {
    * The point is the box, not the file: a half-typed path resolves to nothing,
    * so nothing is resolved. What it buys is that the row is already the height
    * it settles at when the finished line replaces the tile -- which matters
-   * because a fence's last line is withheld until the message stops streaming,
-   * and that is the same frame the session goes idle in.
+   * because a fence's last line is withheld until its closing fence arrives.
    *
-   * Only media reserves a tile. A media tile's height follows from its width,
-   * so the box is exact; a list row's is its contents, and a box guessed at is
-   * a smaller version of the jump it was drawn to avoid.
+   * Media reserves a tile, whose height follows from its width, and a file
+   * drawn as a row card reserves a row card's box, whose height is its padding
+   * around the thumbnail whatever the file. A file drawn any other way
+   * reserves nothing.
    */
   pendingFilePath?: string;
   // Takes the list as given instead of bucketing it by folder. For a set
@@ -115,7 +117,7 @@ export function FilesGrid({
 
   const [pictureFiles, mediaFiles] = fork(
     compact ? [] : mainFiles.filter(isMediaFile),
-    isPictureFile,
+    standsInPictureRows,
   );
   const listFiles = compact
     ? mainFiles
@@ -131,8 +133,13 @@ export function FilesGrid({
     pendingFilePath !== undefined &&
     isMediaFile({ filename: pendingFilePath });
   const hasPendingPicture =
-    hasPendingMedia && isPictureFile({ filename: pendingFilePath });
+    hasPendingMedia && standsInPictureRows({ filename: pendingFilePath });
   const hasPendingMediaTile = hasPendingMedia && !hasPendingPicture;
+  const hasPendingRowCard =
+    !compact &&
+    pendingFilePath !== undefined &&
+    !hasPendingMedia &&
+    reservesRoom({ filename: pendingFilePath });
 
   const mediaTileCount = mediaFiles.length + (hasPendingMediaTile ? 1 : 0);
   const isSingleMediaFile = mediaTileCount === 1;
@@ -155,7 +162,10 @@ export function FilesGrid({
         : "w-full @xl:w-[calc((100%/3*2)-(0.5rem/3))]"
       : "w-[calc((100%/2)-(0.5rem/2))] @xl:w-[calc((100%/3)-(0.5rem*2/3))]",
   );
-  const rowCards = rowCardLayout({ chatColumn, count: rowCardFiles.length });
+  const rowCards = rowCardLayout({
+    chatColumn,
+    count: rowCardFiles.length + (hasPendingRowCard ? 1 : 0),
+  });
 
   // And what shape it takes at that width. A tile in a set is square, so that
   // the row's height is settled before the slowest card in it arrives; a lone
@@ -166,7 +176,8 @@ export function FilesGrid({
 
   const gridSections = (
     <>
-      {/* Pictures stand at their own shapes, in rows that share a height. */}
+      {/* Pictures and videos stand at their own shapes, in rows that share a
+          height, in the order they were named. */}
       {(pictureFiles.length > 0 || hasPendingPicture) && (
         <PictureRows
           order={[
@@ -180,17 +191,34 @@ export function FilesGrid({
               value={versions?.get(file.hostPath)}
             >
               <MiddleOrOptionClickOpens target={targetOf(file)}>
-                <PictureCard
-                  file={file}
-                  onOpen={() => {
-                    handleFileClick(file);
-                  }}
-                />
+                {getFileType(file) === "video" ? (
+                  <VideoCard
+                    file={file}
+                    onOpen={(at) => {
+                      showChatFile(
+                        chatPathOf(file),
+                        at === undefined ? undefined : { time: at },
+                      );
+                    }}
+                  />
+                ) : (
+                  <PictureCard
+                    file={file}
+                    onOpen={() => {
+                      handleFileClick(file);
+                    }}
+                  />
+                )}
               </MiddleOrOptionClickOpens>
             </CardVersionContext>
           ))}
           {hasPendingPicture && (
-            <PicturePlaceholder layoutKey={PENDING_PICTURE} />
+            <PicturePlaceholder
+              layoutKey={PENDING_PICTURE}
+              {...(getFileType({ filename: pendingFilePath }) === "video"
+                ? { ratio: VIDEO_PLACEHOLDER_RATIO }
+                : {})}
+            />
           )}
         </PictureRows>
       )}
@@ -237,7 +265,7 @@ export function FilesGrid({
         </div>
       )}
 
-      {rowCardFiles.length > 0 && (
+      {(rowCardFiles.length > 0 || hasPendingRowCard) && (
         <div className="@container">
           <div
             className={cn(rowCards.grid, alignEnd && "justify-items-end")}
@@ -262,6 +290,20 @@ export function FilesGrid({
                 </CardVersionContext>
               </div>
             ))}
+            {hasPendingRowCard && (
+              <div
+                className={rowCards.cell}
+                data-slot="files-grid-card"
+                key="pending"
+              >
+                {/* A row card's height without its contents: its padding
+                    around the thumbnail, which is the tallest thing in it, and
+                    the border it takes in dark mode. */}
+                <Skeleton className="w-56 max-w-full rounded-2xl py-3 dark:border dark:border-transparent">
+                  <div className="h-11.5" />
+                </Skeleton>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -292,7 +334,7 @@ export function FilesGrid({
 
   // Every path was filtered out above, so the grid has nothing to draw. Render
   // nothing rather than an empty box, which a flex parent still gives a gap.
-  if (mainFiles.length === 0 && !hasPendingMedia) {
+  if (mainFiles.length === 0 && !hasPendingMedia && !hasPendingRowCard) {
     return null;
   }
 
@@ -325,8 +367,7 @@ function bucketByChatFolder(files: ViewerFile[]) {
 }
 
 // Which types get a full-width preview row rather than a compact chip. Images
-// and video are the exceptions: pictures have their rows above, and video its
-// media tiles.
+// and video are the exceptions: they have their rows above.
 //
 // Exhaustive rather than a list of matches, so a new `FileType` has to say
 // which it is. As a list, adding the document types silently moved Word, Excel,
@@ -356,11 +397,23 @@ const ROW_CARD_PREVIEW: Record<FileType, boolean> = {
   xlsx: true,
 };
 
-/** The key the room for a picture still being named takes in its rows. */
+/** The key the room for a picture or video still being named takes in its rows. */
 const PENDING_PICTURE = "pending";
 
-function isPictureFile(file: { filename: string; mimeType?: string }) {
-  return getFileType(file) === "image";
+/** A picture or a video, which stand in `PictureRows`; drawings keep their media tiles. */
+function standsInPictureRows(file: { filename: string; mimeType?: string }) {
+  const type = getFileType(file);
+  return type === "image" || type === "video";
+}
+
+/**
+ * Whether the grid can hold the exact room for a file whose line is still
+ * arriving: one drawn as a media tile, a picture or a row card. Not a file of
+ * no known type, which is also every path still being typed (`output/ch`).
+ */
+export function reservesRoom(file: { filename: string }) {
+  const type = getFileType(file);
+  return type !== "unknown" && (isMediaFile(file) || ROW_CARD_PREVIEW[type]);
 }
 
 function hasRowCardPreview(file: ViewerFile) {

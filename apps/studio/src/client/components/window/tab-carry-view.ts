@@ -2,6 +2,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { type TabCarryView, type TabId } from "@/shared/tabs";
 import { atom, getDefaultStore } from "jotai";
 import { useEffect } from "react";
+import { leftInList } from "./tab-strip-layout";
 
 /**
  * What main has this window's strip show of a tab's drag. A tab held over the
@@ -101,7 +102,7 @@ export function stripIndexAt(
   const drawn = [...list.querySelectorAll<HTMLElement>("[data-tab-key]")].map(
     (element) => ({
       key: element.dataset.tabKey,
-      left: element.offsetLeft - list.offsetLeft - scrolledBy(element),
+      left: leftInList(element, list) - scrolledBy(element),
       width: element.offsetWidth,
     }),
   );

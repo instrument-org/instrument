@@ -1,5 +1,5 @@
 import { joinFuzzyFields } from "@/client/lib/join-fuzzy-fields";
-import { boundedFuzzy } from "@/client/lib/bounded-fuzzy";
+import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 
 export interface SkillMatch<T> {
   descriptionRanges: null | number[];

@@ -63,6 +63,7 @@ export function DebugState({
       return;
     }
     ref.current?.scrollIntoView({ block: "center" });
+    // oxlint-disable-next-line react/set-state-in-effect -- marks the state as it is scrolled into view, for as long as the timeout below
     setIsMarked(true);
     const timer = window.setTimeout(() => {
       setIsMarked(false);

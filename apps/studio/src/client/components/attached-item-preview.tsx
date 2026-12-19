@@ -7,7 +7,7 @@ import {
   type OutsideApp,
   useGesturesFor,
 } from "@/client/hooks/use-open-target";
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import { ITEM_IN } from "@/client/lib/motion";
 import { cn } from "@/client/lib/utils";
 import { motion, useIsPresent } from "motion/react";

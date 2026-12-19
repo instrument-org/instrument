@@ -5,7 +5,14 @@ import {
   InMemoryFs,
 } from "just-bash";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -18,6 +25,7 @@ import {
   MOCK_WORKSPACE_DIRS,
 } from "../../test/helpers/mock-chat-config";
 import { gitBinaryPath, gitSubprocessEnv } from "../git";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { hostPathOf, shellPath } from "../workspace-fs-layout";
 import { collapseProgress } from "./exec-shim";
 import { createGitCommand, withoutStatPadding } from "./git";
@@ -335,6 +343,33 @@ describe("createGitCommand", () => {
       hostileCtx,
     );
     expect(author.stdout.trim()).toBe("Sam Example");
+  });
+
+  it("runs a hook with what has the app's `node` run as Node", async () => {
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...config,
+      nodeExecEnv: { ELECTRON_RUN_AS_NODE: "1" },
+    });
+    try {
+      await command.execute(["init", "-q", "work/hook"], mockCtx);
+      const hook = path.join(dir, "work/hook/.git/hooks/pre-commit");
+      writeFileSync(
+        hook,
+        '#!/bin/sh\nprintf %s "$ELECTRON_RUN_AS_NODE" > hook-env\n',
+      );
+      chmodSync(hook, 0o755);
+      const commit = await command.execute(
+        ["-C", "work/hook", "commit", "--allow-empty", "-qm", "x"],
+        mockCtx,
+      );
+      expect(commit.exitCode).toBe(0);
+      expect(readFileSync(path.join(dir, "work/hook/hook-env"), "utf8")).toBe(
+        "1",
+      );
+    } finally {
+      setWorkspaceConfig(config);
+    }
   });
 
   it("keeps core.longpaths on against a repo that turns it off", async () => {

@@ -19,6 +19,7 @@ import { DEVICE_A, DEVICE_B } from "../records/test-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
   type AskActions,
+  answerAsksAgain,
   answerAsksHere,
   answerAsksLeftHere,
   askStopElsewhere,
@@ -26,7 +27,6 @@ import {
   GIVE_UP_MS,
   newsOfAsks,
   TAKE_MS,
-  takeStartsToRetry,
   UNSTARTED_WAKE_MS,
   unwatchAsks,
   watchAsksLeftOpen,
@@ -474,11 +474,9 @@ describe("asks this computer made", () => {
     setWorkspaceConfig({ ...getWorkspaceConfig(), captureException: () => {} });
 
     await answerAsksHere(chatId, failing);
-    expect(takeStartsToRetry()).toEqual([chatId]);
-    await answerAsksHere(chatId, failing);
+    await answerAsksAgain(failing);
 
     expect(started).toEqual([id]);
-    expect(takeStartsToRetry()).toEqual([]);
   });
 
   it("starts, at launch, a task it took in a chat quiet for longer than the give-up time", async () => {

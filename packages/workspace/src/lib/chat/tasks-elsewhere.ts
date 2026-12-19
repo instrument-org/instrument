@@ -682,14 +682,20 @@ export async function answerAsksLeftHere(
   }
 }
 
-/** The chats a task this computer took failed to start in, looked at again on the clock. */
-const startsToRetry = new Set<ChatId>();
+/**
+ * The chats whose asks of this computer wait on something no arrival of
+ * the log brings: a task it took that failed to start, a turn whose files
+ * have not arrived. The clock looks at them again.
+ */
+const chatsToLookAgain = new Set<ChatId>();
 
-/** The chats whose taken tasks failed to start, each handed out once. */
-export function takeStartsToRetry(): ChatId[] {
-  const chats = [...startsToRetry];
-  startsToRetry.clear();
-  return chats;
+/** Answers again, once, the asks of each chat waiting on the clock. */
+export async function answerAsksAgain(actions: AskActions): Promise<void> {
+  const chats = [...chatsToLookAgain];
+  chatsToLookAgain.clear();
+  for (const chatId of chats) {
+    await answerAsksHere(chatId, actions);
+  }
 }
 
 /**
@@ -737,7 +743,7 @@ export async function answerAsksHere(
       await actions.startTask(chatId, chatSessionId, task);
     } catch (error) {
       getWorkspaceConfig().captureException(error);
-      startsToRetry.add(chatId);
+      chatsToLookAgain.add(chatId);
     }
   };
   // A turn taken here runs once: anything after its message in the chat's
@@ -803,7 +809,10 @@ export async function answerAsksHere(
       );
       if (age >= TAKE_MS) {
         await refuse(message ? "expired" : "missing-file");
-      } else if (message) {
+      } else if (!message) {
+        // The copier brings the files a message took along apart from the log.
+        chatsToLookAgain.add(chatId);
+      } else {
         if (await actions.turnModel(turn.turn.model)) {
           await answer({ result: "taken" });
           await runTurn(turn.turn);

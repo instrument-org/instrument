@@ -27,6 +27,7 @@ import { DEVICE_B } from "../records/test-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
   type AskActions,
+  answerAsksAgain,
   answerAsksHere,
   GIVE_UP_MS,
   TAKE_MS,
@@ -231,10 +232,12 @@ describe("a turn asked of this computer", () => {
     await answerAsksHere(chat.chatId, actions);
     expect(await answers(chat)).toMatchObject([{ status: "pending" }]);
 
+    // The copier brings the file apart from the log: no arrival of the log
+    // follows, so the clock's next look runs it.
     const file = path.join(chatDir(chat.chatId), attachment);
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, "notes");
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksAgain(actions);
 
     expect(ran).toEqual([chat.messageId]);
   });

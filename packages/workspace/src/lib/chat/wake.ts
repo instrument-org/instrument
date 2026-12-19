@@ -56,11 +56,11 @@ import { startAskedTask } from "../capabilities/task/fork";
 import { onChatArrival } from "../records/take-arrivals";
 import {
   type AskActions,
+  answerAsksAgain,
   answerAsksHere,
   answerAsksLeftHere,
   askedFromElsewhere,
   newsOfAsks,
-  takeStartsToRetry,
   runsElsewhere,
   watchAsksLeftOpen,
   watchedAsks,
@@ -248,14 +248,13 @@ export function startChatWake(
           getWorkspaceConfig().captureException(error);
         });
     }
-    // A task this computer took and failed to start is tried again.
-    for (const chatId of takeStartsToRetry()) {
-      previous = previous
-        .then(() => answerAsksHere(chatId, actions))
-        .catch((error: unknown) => {
-          getWorkspaceConfig().captureException(error);
-        });
-    }
+    // A task this computer took and failed to start is tried again, and a
+    // turn waiting on its files looked at again.
+    previous = previous
+      .then(() => answerAsksAgain(actions))
+      .catch((error: unknown) => {
+        getWorkspaceConfig().captureException(error);
+      });
   }, STALL_CHECK_MS);
   timer.unref();
 }

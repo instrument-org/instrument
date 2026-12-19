@@ -31,7 +31,14 @@ describe("TaskEventNote", () => {
         status: "unstarted" as const,
         taken: true as const,
       },
-      text: "Running on MacBook: Audit the vault",
+      text: "Started on MacBook: Audit the vault",
+    },
+    {
+      event: {
+        elsewhere: { computer: "MacBook", outcome: "stopped" },
+        status: "done" as const,
+      },
+      text: "Stopped before it started on MacBook: Audit the vault",
     },
     {
       event: {

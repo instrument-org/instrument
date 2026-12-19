@@ -74,8 +74,10 @@ export function TaskEventNote({
 
 /**
  * The label of a task another computer was asked to run, from what came of
- * it there, in the words the chat's end line uses for that computer; none
- * for an outcome this build does not know, which takes the usual label.
+ * it there, in the past tense the note is written in: it started there after
+ * the ask was taken back here, a stop asked of it stopped it before it
+ * started, found it already finished, or was not carried out. None for an
+ * outcome this build does not know, which takes the usual label.
  */
 function elsewhereLabel(
   elsewhere:
@@ -84,10 +86,10 @@ function elsewhereLabel(
 ): string | undefined {
   switch (elsewhere?.outcome) {
     case "running": {
-      return `Running on ${elsewhere.computer}: `;
+      return `Started on ${elsewhere.computer}: `;
     }
     case "stopped": {
-      return `Stopped on ${elsewhere.computer}: `;
+      return `Stopped before it started on ${elsewhere.computer}: `;
     }
     case "finished": {
       return `Finished on ${elsewhere.computer}: `;

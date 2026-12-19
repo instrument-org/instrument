@@ -190,10 +190,20 @@ export function grokAccountProviderConfigs(): AIGatewayProviderConfig.Type[] {
 }
 
 /** Everyone a Grok account kept here names, signed in or not. */
-export function grokAccountPeople(): { email: string; name?: string }[] {
+export function grokAccountPeople(): {
+  email: string;
+  name?: string;
+  providerConfigId: string;
+}[] {
   return registrations().flatMap((registration) =>
     registration.email
-      ? [{ email: registration.email, name: registration.name }]
+      ? [
+          {
+            email: registration.email,
+            name: registration.name,
+            providerConfigId: registration.id,
+          },
+        ]
       : [],
   );
 }

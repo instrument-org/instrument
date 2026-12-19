@@ -62,7 +62,9 @@ import {
   type FeedbackDescription,
   type FeedbackItem,
   type FeedbackTag,
+  ReportInputSchema,
 } from "@/shared/problem-reports";
+import { Input } from "@/client/components/ui/input";
 import { type Capture, captureUrl } from "@/shared/captures";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { APP_NAME } from "@instrument-org/shared";
@@ -506,6 +508,11 @@ export function FeedbackDialogContent({
       ...(captures.length > 0 && { captures }),
       images: images.map((image) => ({ data: image.file, name: image.name })),
       note: trimmed || undefined,
+      // An address that isn't one is left off rather than holding up the send.
+      ...(replyAddress &&
+        ReportInputSchema.shape.reply_to.safeParse(replyTo.trim()).success && {
+          replyTo: replyTo.trim(),
+        }),
       surface: request.surface,
       tag,
       title:
@@ -557,6 +564,11 @@ export function FeedbackDialogContent({
   useModalBack(() => {
     setViewing(null);
   }, reviewed !== undefined);
+
+  const replyAddress = useQuery(
+    rpcClient.problems.replyAddress.queryOptions({ input: { chatId } }),
+  ).data;
+  const replyTo = draft.replyTo ?? replyAddress?.address ?? "";
 
   const problem = described.error
     ? `Couldn’t gather what goes with your feedback: ${described.error.message}`
@@ -816,11 +828,43 @@ export function FeedbackDialogContent({
 
           <div className="flex shrink-0 items-center gap-2 px-6 pt-5 pb-6 short:pt-3 short:pb-4">
             <div className="min-w-0 flex-1">
-              {problem && (
+              {problem ? (
                 <p className="flex items-start gap-1.5 text-xs text-destructive">
                   <WarningCircleIcon className="mt-px size-3.5 shrink-0" />
                   {problem}
                 </p>
+              ) : (
+                replyAddress && (
+                  <label className="flex max-w-72 items-center gap-2 text-sm">
+                    <span className="shrink-0 text-muted-foreground">
+                      Reply to
+                    </span>
+                    <span className="relative min-w-0 flex-1">
+                      <Input
+                        autoComplete="email"
+                        className="h-8 pr-7"
+                        onChange={(event) => {
+                          update({ replyTo: event.target.value });
+                        }}
+                        placeholder="Email (optional)"
+                        type="email"
+                        value={replyTo}
+                      />
+                      {replyTo && (
+                        <button
+                          aria-label="Clear"
+                          className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                          onClick={() => {
+                            update({ replyTo: "" });
+                          }}
+                          type="button"
+                        >
+                          <XIcon className="size-3" />
+                        </button>
+                      )}
+                    </span>
+                  </label>
+                )
               )}
             </div>
             <Button onClick={discard} variant="outline">

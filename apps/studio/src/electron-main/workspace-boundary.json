@@ -225,7 +225,7 @@
     "chatDir": ["lib/problem-reports.ts"],
     "chatForAgentText": ["rpc/routes/chat-location.ts"],
     "chatIds": ["lib/problem-reports.ts"],
-    "chatModelURI": ["lib/start-workspace.ts"],
+    "chatModelURI": ["lib/problem-reports.ts", "lib/start-workspace.ts"],
     "chatPlaces": ["rpc/routes/chat-location.ts"],
     "chatRecords": ["lib/create-workspace-actor.ts"],
     "chatSessions": ["lib/problem-reports.ts"],

@@ -204,10 +204,20 @@ export function chatGPTAccountUser():
 }
 
 /** Everyone a ChatGPT account kept here names, signed in or not. */
-export function chatGPTAccountPeople(): { email: string; name?: string }[] {
+export function chatGPTAccountPeople(): {
+  email: string;
+  name?: string;
+  providerConfigId: string;
+}[] {
   return registrations().flatMap((registration) =>
     registration.email
-      ? [{ email: registration.email, name: registration.name }]
+      ? [
+          {
+            email: registration.email,
+            name: registration.name,
+            providerConfigId: registration.id,
+          },
+        ]
       : [],
   );
 }

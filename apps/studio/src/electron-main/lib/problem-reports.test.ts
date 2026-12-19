@@ -106,6 +106,9 @@ vi.mock("@/electron-main/platform-api/base-url", () => ({
 vi.mock("@/electron-main/lib/system-proxy", () => ({
   lastKnownSystemProxyFor: () => systemProxy.uri,
 }));
+vi.mock("@/electron-main/platform-api/utils", () => ({
+  hasToken: () => false,
+}));
 vi.mock("@/electron-main/platform-api/headers", () => ({
   getPlatformApiHeaders: () => ({}),
 }));
@@ -834,6 +837,17 @@ describe("feedback", () => {
         title: "The link was wrong",
       }),
     ).toHaveProperty("answer_to", "k7q2mxa4hn3w");
+  });
+
+  it("names where to answer feedback sent signed out", () => {
+    expect(
+      reports.feedbackReportInput({
+        items: [],
+        replyTo: "sam@chatgpt.example",
+        surface: "help-menu",
+        title: "Feedback",
+      }),
+    ).toHaveProperty("reply_to", "sam@chatgpt.example");
   });
 
   it("sends the items' files and events, with no details", () => {

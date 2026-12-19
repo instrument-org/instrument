@@ -111,6 +111,8 @@ export type FeedbackDraft = {
   pendingCaptures: Capture[];
   /** Pictures a request brought that are not attached yet. */
   pendingPictures: File[];
+  /** The address typed for a reply while signed out: undefined offers the one main suggests, empty is cleared. */
+  replyTo: string | undefined;
   /** The request that started it, which the dialog is open on while it shows this draft. */
   request: FeedbackRequest;
   /** Offered, never assumed: it is about more than what is being reported. */
@@ -133,6 +135,7 @@ export function newFeedbackDraft(request: FeedbackRequest): FeedbackDraft {
     onSent: request.onSent ? [request.onSent] : [],
     pendingCaptures: [...(request.captures ?? [])],
     pendingPictures: [...(request.pictures ?? [])],
+    replyTo: undefined,
     request,
     sendActions: false,
     sendChat: true,

@@ -71,6 +71,29 @@ export function knownSignedInPeople(): Person[] {
 }
 
 /**
+ * The address of the ChatGPT, Grok or Claude account `providerConfigId`
+ * names, else of the first one signed in, in that order, for a reply to a
+ * report sent signed out of Instrument.
+ */
+export function subscriptionAddress(
+  providerConfigId: string | undefined,
+): string | undefined {
+  const accounts = [
+    ...chatGPTAccountPeople(),
+    ...grokAccountPeople(),
+    ...claudeAccountStatus().accounts.flatMap((account) =>
+      account.kind === "signed-in" && account.email
+        ? [{ email: account.email, providerConfigId: account.id }]
+        : [],
+    ),
+  ];
+  return (
+    accounts.find((account) => account.providerConfigId === providerConfigId) ??
+    accounts[0]
+  )?.email;
+}
+
+/**
  * The same, once the Instrument account has been asked for and Claude Code
  * has been read, each given `PEOPLE_WAIT_MS` at most. `unknownAccount` says
  * the app is signed in to Instrument but could not learn whose account it is.

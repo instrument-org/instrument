@@ -3,7 +3,10 @@ import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import {
   knownSignedInPeople,
   signedInPeople,
+  subscriptionAddress,
 } from "@/electron-main/lib/get-signed-in-user";
+import { hasToken } from "@/electron-main/platform-api/utils";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
@@ -41,6 +44,7 @@ import {
   chatDir,
   type ChatId,
   chatIds,
+  chatModelURI,
   chatSessions,
   chatStartedWithApp,
   listApps,
@@ -1439,6 +1443,28 @@ export function withProblemBreadcrumbs(event: ExceptionEvent): ExceptionEvent {
   };
 }
 
+/**
+ * The address feedback offers for a reply while signed out of Instrument:
+ * the ChatGPT, Grok or Claude account the chat's model runs on, else the
+ * first one signed in. Null when signed in, since the account answers it.
+ */
+export async function feedbackReplyAddress(
+  chatId: ChatId | undefined,
+): Promise<null | { address: string | undefined }> {
+  if (hasToken()) {
+    return null;
+  }
+  const model = chatId
+    ? await chatModelURI(chatId).catch(() => undefined)
+    : undefined;
+  const parsed = model ? AIGatewayModelURI.parse(model) : undefined;
+  return {
+    address: subscriptionAddress(
+      parsed?.ok ? parsed.value.params.providerConfigId : undefined,
+    ),
+  };
+}
+
 /** Feedback whose chat alone is more than one report may carry. */
 export class FeedbackTooLargeError extends Error {
   constructor() {
@@ -1458,6 +1484,7 @@ export function feedbackReportInput({
   answerTo,
   items,
   note,
+  replyTo,
   surface,
   tag,
   title,
@@ -1465,6 +1492,8 @@ export function feedbackReportInput({
   answerTo?: string;
   items: readonly FeedbackItem[];
   note?: string;
+  /** Where to answer feedback sent signed out, when the person left an address. */
+  replyTo?: string;
   surface: string;
   tag?: FeedbackTag;
   title: string;
@@ -1483,6 +1512,7 @@ export function feedbackReportInput({
     ...(files.length > 0 && { files }),
     kind: "feedback",
     ...(note && { note }),
+    ...(replyTo && { reply_to: replyTo }),
     surface,
     ...(tag && { tag }),
     title,

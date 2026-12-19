@@ -17,11 +17,19 @@ const { claude, me, token } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/electron-main/lib/chatgpt-account", () => ({
-  chatGPTAccountPeople: () => [{ email: "sam@chatgpt.example", name: "Sam" }],
+  chatGPTAccountPeople: () => [
+    {
+      email: "sam@chatgpt.example",
+      name: "Sam",
+      providerConfigId: "chatgpt-account",
+    },
+  ],
   chatGPTAccountUser: () => undefined,
 }));
 vi.mock("@/electron-main/lib/grok-account", () => ({
-  grokAccountPeople: () => [{ email: "sam@grok.example" }],
+  grokAccountPeople: () => [
+    { email: "sam@grok.example", providerConfigId: "grok-account" },
+  ],
 }));
 vi.mock("@/electron-main/lib/claude-account", () => ({
   claudeAccountStatus: () => claude,
@@ -48,8 +56,19 @@ vi.mock("@/electron-main/platform-api/client", () => ({
   },
 }));
 
-const { knownSignedInPeople, signedInPeople } =
+const { knownSignedInPeople, signedInPeople, subscriptionAddress } =
   await import("./get-signed-in-user");
+
+describe("subscription address", () => {
+  it("answers with the account the chat's model runs on", () => {
+    expect(subscriptionAddress("claude-account-2")).toBe("sam@work.example");
+  });
+
+  it("answers with the first account when the chat names none signed in", () => {
+    expect(subscriptionAddress(undefined)).toBe("sam@chatgpt.example");
+    expect(subscriptionAddress("claude-account-3")).toBe("sam@chatgpt.example");
+  });
+});
 
 describe("signed-in people", () => {
   beforeEach(() => {
@@ -60,8 +79,12 @@ describe("signed-in people", () => {
 
   it("names every provider account known without asking, the Instrument one only once fetched", () => {
     expect(knownSignedInPeople()).toEqual([
-      { email: "sam@chatgpt.example", name: "Sam" },
-      { email: "sam@grok.example" },
+      {
+        email: "sam@chatgpt.example",
+        name: "Sam",
+        providerConfigId: "chatgpt-account",
+      },
+      { email: "sam@grok.example", providerConfigId: "grok-account" },
       { email: "sam@claude.example" },
       { email: "sam@work.example" },
     ]);

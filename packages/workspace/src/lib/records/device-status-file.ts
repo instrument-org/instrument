@@ -48,9 +48,9 @@ export type DeviceStatus = {
   since: Date;
   state: "asleep" | "awake" | "closed";
   /**
-   * Whether it runs tasks other computers ask of it, which only a build with
-   * the `other_computers` flag on does. Written only when true, so a file
-   * without it, from any build, reads as no.
+   * Whether it runs tasks other computers ask of it, which every build that
+   * answers `deviceAsk` does. Written only when true, so a file without it,
+   * from an older build, reads as no.
    */
   takesTasks?: boolean;
 };

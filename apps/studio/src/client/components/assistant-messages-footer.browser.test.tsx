@@ -178,3 +178,55 @@ describe("AssistantMessagesFooter at narrow widths", () => {
     await expect.poll(() => row?.innerText).toContain("12s");
   });
 });
+
+describe("AssistantMessagesFooter's sources", () => {
+  // A long chat mounts a footer per turn as it is scrolled back through, and
+  // a closed Radix collapsible still mounts its content's box and reads its
+  // computed style, a style recalculation per turn.
+  it("reads no computed style for a closed list, and opens and closes it", async () => {
+    const reads = vi.spyOn(window, "getComputedStyle");
+    onTestFinished(() => {
+      reads.mockRestore();
+    });
+    const withSource = {
+      ...reply,
+      parts: [
+        ...reply.parts,
+        {
+          metadata: {
+            createdAt: new Date(0),
+            id: StoreId.newPartId(),
+            messageId,
+            sessionId,
+          },
+          sourceId: "source-1",
+          title: "Tide tables",
+          type: "source-url",
+          url: "https://example.com/tides",
+        },
+      ],
+    } satisfies SessionMessage.AssistantWithParts;
+    const screen = await renderInBrowser(
+      <div style={{ width: 600 }}>
+        <AssistantMessagesFooter alwaysVisible messages={[withSource]} />
+      </div>,
+    );
+    const sources = screen.getByRole("button", { name: "Sources" });
+    await expect.element(sources).toBeVisible();
+    await new Promise(requestAnimationFrame);
+    const contentReads = () =>
+      reads.mock.calls.filter(
+        ([element]) =>
+          element instanceof HTMLElement &&
+          element.dataset.slot === "collapsible-content",
+      ).length;
+    expect(contentReads()).toBe(0);
+
+    await sources.click();
+    await expect.element(screen.getByText("Tide tables")).toBeVisible();
+    await sources.click();
+    await expect
+      .element(screen.getByText("Tide tables"))
+      .not.toBeInTheDocument();
+  });
+});

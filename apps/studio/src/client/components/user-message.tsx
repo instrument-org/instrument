@@ -135,10 +135,19 @@ export function MessageBubble({
       setIsOverflowing(element.scrollHeight > COLLAPSED_MAX_HEIGHT_PX);
     };
 
-    checkOverflow();
-
     const debouncedCheckOverflow = debounce({ delay: 100 }, checkOverflow);
-    const resizeObserver = new ResizeObserver(debouncedCheckOverflow);
+    // The observer's first delivery comes with the frame's own layout, so it
+    // answers at once without forcing one as the message mounts; later ones
+    // wait out a resize.
+    let isFirst = true;
+    const resizeObserver = new ResizeObserver(() => {
+      if (isFirst) {
+        isFirst = false;
+        checkOverflow();
+      } else {
+        debouncedCheckOverflow();
+      }
+    });
     resizeObserver.observe(element);
 
     return () => {
@@ -285,22 +294,27 @@ export function MessageBubble({
               </CollapsibleTrigger>
             )}
 
-            <CollapsibleContent>
-              {/* The other half of the pair above, and it has to be a control for
-                the same reason: expanding was reachable and collapsing was not,
-                so a message opened from the keyboard could not be closed again.
-                The trigger carries the state, so no handler of its own. */}
-              <CollapsibleTrigger asChild>
-                <button
-                  className={TOGGLE_ROW_CLASS}
-                  data-slot="user-message-collapse"
-                  type="button"
-                >
-                  <span>Show less</span>
-                  <CaretUpIcon className="size-3" />
-                </button>
-              </CollapsibleTrigger>
-            </CollapsibleContent>
+            {/* Only while open: closed, Radix still mounts the content's box
+                and reads its computed style and size, which every message
+                pays as a long chat's turns mount. */}
+            {isExpanded && (
+              <CollapsibleContent>
+                {/* The other half of the pair above, and it has to be a control for
+                  the same reason: expanding was reachable and collapsing was not,
+                  so a message opened from the keyboard could not be closed again.
+                  The trigger carries the state, so no handler of its own. */}
+                <CollapsibleTrigger asChild>
+                  <button
+                    className={TOGGLE_ROW_CLASS}
+                    data-slot="user-message-collapse"
+                    type="button"
+                  >
+                    <span>Show less</span>
+                    <CaretUpIcon className="size-3" />
+                  </button>
+                </CollapsibleTrigger>
+              </CollapsibleContent>
+            )}
           </Collapsible>
         </div>
       </div>

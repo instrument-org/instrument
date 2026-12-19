@@ -1,6 +1,6 @@
 import { renderInBrowser } from "@/tests/render-browser";
 import { StoreId } from "@instrument-org/workspace/client";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { UserMessage } from "./user-message";
 
@@ -76,7 +76,8 @@ describe("UserMessage in a browser", () => {
     async (lineCount) => {
       const message = await renderMessage(lines(lineCount));
 
-      // The overflow check runs in an effect, so give it a frame to land.
+      // The overflow check runs when the resize observer first reports, so
+      // give it a frame to land.
       await expect
         .poll(() => message.hasExpandTarget())
         .toBe(message.isClipped());
@@ -112,5 +113,26 @@ describe("UserMessage in a browser", () => {
     await expect
       .element(screen.getByRole("button", { name: "Show more" }))
       .toBeVisible();
+  });
+
+  // A long chat mounts every message in it as it is scrolled back through,
+  // and a closed Radix collapsible still mounts its content's box and reads
+  // its computed style, a style recalculation per message.
+  it("reads no computed style for the closed Show less row", async () => {
+    const reads = vi.spyOn(window, "getComputedStyle");
+    onTestFinished(() => {
+      reads.mockRestore();
+    });
+    const message = await renderMessage(lines(30));
+    await expect
+      .element(message.getByRole("button", { name: "Show more" }))
+      .toBeVisible();
+    expect(
+      reads.mock.calls.filter(
+        ([element]) =>
+          element instanceof HTMLElement &&
+          element.dataset.slot === "collapsible-content",
+      ),
+    ).toHaveLength(0);
   });
 });

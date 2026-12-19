@@ -1,3 +1,4 @@
+import { zoomAtom } from "@/client/atoms/zoom";
 import { ReadOnlyNote } from "@/client/components/read-only-note";
 import { SaveFailedPill } from "@/client/components/save-failed-pill";
 import { useMarkUpdated } from "@/client/components/updated-note";
@@ -15,6 +16,7 @@ import {
 } from "@extend-ai/react-xlsx";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useQuery } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
 import { list } from "radashi";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -195,6 +197,7 @@ function XlsxWorkbook({
   });
 
   const saving = useXlsxSaves(controller, editing);
+  const appZoom = useAtomValue(zoomAtom);
 
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
 
@@ -342,15 +345,22 @@ function XlsxWorkbook({
       <div className="relative min-h-0 flex-1" ref={setGrid}>
         {controller.isLoading && <FileLoading />}
         {!controller.isLoading && (
-          <XlsxWorkbookViewer
-            // Row and column resizing stays available where editing is off,
-            // since a truncated column is unreadable otherwise.
-            allowResizeInReadOnly
-            className="absolute inset-0"
-            controller={controller}
-            rounded={false}
-            showDefaultToolbar={false}
-          />
+          // The grid maps the pointer to a cell from on-screen px against
+          // its own layout px, so under the app's zoom a click lands a
+          // zoom-factor away. Zoomed back to 1 here, it measures true; the
+          // sheet's own zoom control scales it. Percentages are not zoomed,
+          // so the box still fills its parent.
+          <div className="absolute inset-0" style={{ zoom: 1 / appZoom }}>
+            <XlsxWorkbookViewer
+              // Row and column resizing stays available where editing is off,
+              // since a truncated column is unreadable otherwise.
+              allowResizeInReadOnly
+              className="absolute inset-0"
+              controller={controller}
+              rounded={false}
+              showDefaultToolbar={false}
+            />
+          </div>
         )}
         {saving.state.status === "error" && (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center">

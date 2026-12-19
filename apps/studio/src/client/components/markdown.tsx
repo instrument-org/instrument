@@ -135,6 +135,7 @@ import {
 import { MarkdownTable } from "./markdown-table";
 import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
 import { PictureCard, PictureRows } from "./picture-card";
+import { LONE_MAX_HEIGHT } from "./picture-rows-layout";
 import { MarkdownChatContext } from "./markdown-chat-context";
 import { ChecklistBox, ChecklistItem } from "./reply-blocks/checklist-item";
 import { MermaidDiagram } from "./mermaid-diagram";
@@ -1407,6 +1408,7 @@ const MarkdownImage = ({
     <ArrivingImage
       {...props}
       alt={alt}
+      holdsRoom={chatId !== undefined && /^https?:/i.test(resolvedSrc)}
       className={cn("max-w-full cursor-pointer! rounded-md", className)}
       onClick={(event) => {
         onClick?.(event, hostPath ?? undefined);
@@ -1427,20 +1429,42 @@ const MarkdownImage = ({
  * as it lands: left showing, a large one fills in top to bottom in bands.
  * Its box takes the picture's size as soon as the first bytes say what it
  * is, so the text around it moves once, before anything is seen.
+ *
+ * A picture from the web can take seconds to say, often after the reply has
+ * gone on below it, so one that `holdsRoom` stands in the column's width at
+ * 3:2 from the start (`PLACEHOLDER_RATIO`, the shape a picture card takes
+ * before its own is known), no taller than a lone picture card, and once
+ * loaded keeps that height and narrows to its own shape. Only a picture
+ * shorter than that, or wider than the column allows, moves what is under it.
  */
 function ArrivingImage({
   className,
+  holdsRoom = false,
   src,
+  style,
   ...props
-}: React.ImgHTMLAttributes<HTMLImageElement> & { src: string }) {
+}: React.ImgHTMLAttributes<HTMLImageElement> & {
+  holdsRoom?: boolean;
+  src: string;
+}) {
   const { attach, className: arrivalClassName, onLoad } = useImageArrival(src);
+  const [loadedSrc, setLoadedSrc] = useState<string>();
+  const isHolding = holdsRoom && loadedSrc !== src;
   return (
     <img
       {...props}
-      className={cn(className, arrivalClassName)}
-      onLoad={onLoad}
+      className={cn(
+        className,
+        arrivalClassName,
+        isHolding && "aspect-3/2 w-full bg-muted",
+      )}
+      onLoad={() => {
+        setLoadedSrc(src);
+        onLoad();
+      }}
       ref={attach}
       src={src}
+      style={holdsRoom ? { ...style, maxHeight: LONE_MAX_HEIGHT } : style}
     />
   );
 }

@@ -771,6 +771,28 @@ describe("Markdown fences", () => {
 // What the transform does to a tree has its own tests; these are about the
 // attribute surviving the trip through the rehype pipeline and out of
 describe("Markdown images", () => {
+  // jsdom loads no pictures, so this reads the room a web picture holds
+  // before its bytes come and gives up once they have; the heights themselves
+  // need a layout engine.
+  it("holds a web picture's room in a chat until it loads, and not in a document", () => {
+    const url = "https://raw.githubusercontent.com/o/r/main/harbor.png";
+    renderMarkdown(`![Harbor](${url})`);
+    const picture = screen.getByRole("img", { name: "Harbor" });
+
+    expect(picture.classList.contains("aspect-3/2")).toBe(true);
+    expect(picture.style.maxHeight).toBe("400px");
+
+    fireEvent.load(picture);
+
+    expect(picture.classList.contains("aspect-3/2")).toBe(false);
+    expect(picture.style.maxHeight).toBe("400px");
+
+    renderWithProviders(<Markdown markdown={`![Map](${url})`} />);
+    expect(
+      screen.getByRole("img", { name: "Map" }).classList.contains("aspect-3/2"),
+    ).toBe(false);
+  });
+
   it("names the picture of a chat file that could not be drawn, rather than breaking", () => {
     const { container } = renderMarkdown("![The chart](output/chart.png)");
 

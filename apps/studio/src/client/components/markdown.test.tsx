@@ -718,6 +718,28 @@ describe("Markdown fences", () => {
     expect(screen.getByText("output/report.pdf")).toBeTruthy();
   });
 
+  // A files fence's last line may be a path still being typed, so it waits
+  // for the fence to close, and only for that: prose arriving after a closed
+  // fence leaves every card drawn.
+  it.each([
+    ["still open", "Here:\n\n```files\noutput/a.pdf\noutput/b.pdf", false],
+    [
+      "closed, with prose arriving after it",
+      "Here:\n\n```files\noutput/a.pdf\noutput/b.pdf\n```\n\nThen",
+      true,
+    ],
+  ])(
+    "draws a files fence's last line once it is %s",
+    (_case, text, isDrawn) => {
+      renderWithProviders(
+        <Markdown chatId={TASK_ID} isStreaming markdown={text} />,
+      );
+
+      expect(screen.getByText("output/a.pdf")).toBeTruthy();
+      expect(screen.queryByText("output/b.pdf") !== null).toBe(isDrawn);
+    },
+  );
+
   // A mermaid fence *is* a code block until its diagram parses, and here it
   // never does. What says it was dispatched is the toolbar it came back with:
   // the diagram's, which has no wrapping to offer.

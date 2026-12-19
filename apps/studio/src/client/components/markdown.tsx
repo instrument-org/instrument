@@ -142,6 +142,7 @@ import { MessageFence } from "./message-card";
 import { ChartBlock } from "./reply-blocks/chart-block";
 import { normalizeMathDelimiters } from "./reply-blocks/normalize-math-delimiters";
 import { normalizeReplyBlocks } from "./reply-blocks/normalize-reply-blocks";
+import { type ReplyBlockName } from "./reply-blocks/names";
 import { ColorPopover, ColorSwatch } from "./reply-blocks/color-swatch";
 import { NumbersBlock } from "./reply-blocks/numbers-block";
 import { PaletteBlock } from "./reply-blocks/palette-block";
@@ -463,6 +464,39 @@ const isFenceOpenerArriving = (source: string, node: FenceNode | undefined) => {
   return start !== undefined && !source.includes("\n", start);
 };
 
+/** Draws each reply block from its fence's body, by the fence's name. */
+const REPLY_BLOCK_RENDERERS: ReadonlyMap<
+  string,
+  (fence: { code: string; isArriving: boolean }) => ReactNode
+> = new Map(
+  Object.entries({
+    [AGENT_FILES_LANGUAGE]: ({ code, isArriving }) => (
+      <AgentFilesBlock content={code} isArriving={isArriving} />
+    ),
+    [AGENT_MESSAGE_LANGUAGE]: ({ code, isArriving }) => (
+      <MessageFence code={code} isArriving={isArriving} />
+    ),
+    [AGENT_TIMELINE_LANGUAGE]: ({ code, isArriving }) => (
+      <TimelineBlock content={code} isArriving={isArriving} />
+    ),
+    [AGENT_OPTIONS_LANGUAGE]: ({ code, isArriving }) => (
+      <OptionsBlock code={code} isArriving={isArriving} />
+    ),
+    [AGENT_CHART_LANGUAGE]: ({ code, isArriving }) => (
+      <ChartBlock code={code} isArriving={isArriving} />
+    ),
+    [AGENT_NUMBERS_LANGUAGE]: ({ code, isArriving }) => (
+      <NumbersBlock code={code} isArriving={isArriving} />
+    ),
+    [AGENT_PALETTE_LANGUAGE]: ({ code, isArriving }) => (
+      <PaletteBlock code={code} isArriving={isArriving} />
+    ),
+  } satisfies Record<
+    ReplyBlockName,
+    (fence: { code: string; isArriving: boolean }) => ReactNode
+  >),
+);
+
 // Only the `pre` is told which code is which: an inline `code` element is
 // indistinguishable from the one inside a fence when all you have is the
 // element itself. Reading the fence from here is what lets a fence with no
@@ -485,35 +519,15 @@ const MarkdownPre: Components["pre"] = ({ children, node }) => {
     return null;
   }
 
-  if (fence.language === AGENT_FILES_LANGUAGE) {
-    return <AgentFilesBlock content={fence.code} />;
-  }
-
   const isArriving =
     arrivingSource !== undefined && isFenceOpen(arrivingSource, node);
 
-  if (fence.language === AGENT_MESSAGE_LANGUAGE) {
-    return <MessageFence code={fence.code} isArriving={isArriving} />;
-  }
-
-  if (fence.language === AGENT_TIMELINE_LANGUAGE) {
-    return <TimelineBlock content={fence.code} isArriving={isArriving} />;
-  }
-
-  if (fence.language === AGENT_OPTIONS_LANGUAGE) {
-    return <OptionsBlock code={fence.code} isArriving={isArriving} />;
-  }
-
-  if (fence.language === AGENT_CHART_LANGUAGE) {
-    return <ChartBlock code={fence.code} isArriving={isArriving} />;
-  }
-
-  if (fence.language === AGENT_NUMBERS_LANGUAGE) {
-    return <NumbersBlock code={fence.code} isArriving={isArriving} />;
-  }
-
-  if (fence.language === AGENT_PALETTE_LANGUAGE) {
-    return <PaletteBlock code={fence.code} isArriving={isArriving} />;
+  const replyBlock =
+    fence.language === undefined
+      ? undefined
+      : REPLY_BLOCK_RENDERERS.get(fence.language);
+  if (replyBlock) {
+    return replyBlock({ code: fence.code, isArriving });
   }
 
   if (fence.language && isMermaidLanguage(fence.language)) {

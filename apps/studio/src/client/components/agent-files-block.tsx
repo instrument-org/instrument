@@ -65,42 +65,41 @@ export function AgentFilesBlock({
   chatColumn,
   className,
   content,
+  isArriving = false,
 }: {
   /** Lays the cards out for the conversation's column; see `FilesGrid`. */
   chatColumn?: boolean;
   /** Replaces the block's own margins, for a column that spaces its rows itself. */
   className?: string;
   content: string;
+  /** The fence has not closed yet, so its last line may still be being typed. */
+  isArriving?: boolean;
 }) {
-  const { isStreaming } = useContext(MarkdownChatContext);
-
   // A fence still arriving ends mid-path: the model has typed `work/ch` of
   // `work/chart.png`, and an optimistic card would be drawn and replaced on
   // every further keystroke. A line is finished once a newline follows it.
   const lineBreak = content.lastIndexOf("\n");
-  const settledContent =
-    isStreaming === true ? content.slice(0, lineBreak + 1) : content;
+  const settledContent = isArriving ? content.slice(0, lineBreak + 1) : content;
   const paths = parseFilesBlock(settledContent).filter(isDrawablePath);
 
   // The line still being typed, which the grid holds a place for without
-  // drawing. Every fence has one until the message ends -- the code node drops
-  // the newline before the closing fence, so the last path is unfinished by
-  // this reckoning right up to the frame the message settles in, and that is
+  // drawing. Every fence has one until it closes -- the code node drops the
+  // newline before the closing fence, so the last path is unfinished by this
+  // reckoning right up to the frame the closing fence arrives in, and that is
   // the frame it would otherwise arrive in unannounced.
   //
   // Only a file path whose card the grid can reserve an exact box for: media
   // or a row card (`reservesRoom`). Folders take a grid of their own above it.
-  const pendingPath =
-    isStreaming === true
-      ? parseFilesBlock(content.slice(lineBreak + 1))
-          .filter(isDrawablePath)
-          .find(
-            (path) =>
-              !isFolderPath(path) &&
-              reservesRoom({ filename: path }) &&
-              !paths.includes(path),
-          )
-      : undefined;
+  const pendingPath = isArriving
+    ? parseFilesBlock(content.slice(lineBreak + 1))
+        .filter(isDrawablePath)
+        .find(
+          (path) =>
+            !isFolderPath(path) &&
+            reservesRoom({ filename: path }) &&
+            !paths.includes(path),
+        )
+    : undefined;
 
   return (
     <FilePathsGrid

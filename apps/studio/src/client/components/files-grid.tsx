@@ -79,8 +79,7 @@ interface FilesGridProps {
    * The point is the box, not the file: a half-typed path resolves to nothing,
    * so nothing is resolved. What it buys is that the row is already the height
    * it settles at when the finished line replaces the tile -- which matters
-   * because a fence's last line is withheld until the message stops streaming,
-   * and that is the same frame the session goes idle in.
+   * because a fence's last line is withheld until its closing fence arrives.
    *
    * Media reserves a tile, whose height follows from its width, and a file
    * drawn as a row card reserves a row card's box, whose height is its padding

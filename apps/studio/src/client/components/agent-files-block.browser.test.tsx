@@ -66,9 +66,8 @@ vi.mock("@/client/lib/computer-file-url", () => ({
  * number.
  *
  * Two things are measured. The grid's height as the fence arrives, because the
- * last line is held back until the message stops streaming -- the same frame
- * the session goes idle in -- so any height that lands there is height the
- * reader has to go and find. And the tiles' widths at column widths,
+ * last line is held back until its closing fence arrives, so any height that
+ * lands there is height the reader has to go and find. And the tiles' widths at column widths,
  * because both of the rules that set them are container queries and the same
  * grid is drawn in a message column, a pane, and a card.
  *
@@ -85,12 +84,12 @@ function drawFence(
   content: string,
   {
     chatColumn = false,
-    isStreaming = false,
+    isArriving = false,
     layout = "grid",
     width = WIDE,
   }: {
     chatColumn?: boolean;
-    isStreaming?: boolean;
+    isArriving?: boolean;
     layout?: "grid" | "list";
     width?: number;
   } = {},
@@ -100,12 +99,15 @@ function drawFence(
       <div style={{ width }}>
         <MarkdownChatContext
           value={{
-            isStreaming,
             chatId: ChatIdSchema.parse("quarterly-numbers"),
           }}
         >
           <FilesLayoutContext.Provider value={layout}>
-            <AgentFilesBlock chatColumn={chatColumn} content={content} />
+            <AgentFilesBlock
+              chatColumn={chatColumn}
+              content={content}
+              isArriving={isArriving}
+            />
           </FilesLayoutContext.Provider>
         </MarkdownChatContext>
       </div>
@@ -129,8 +131,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function fenceHeight(content: string, isStreaming: boolean) {
-  const { container } = await drawFence(content, { isStreaming });
+async function fenceHeight(content: string, isArriving: boolean) {
+  const { container } = await drawFence(content, { isArriving });
 
   return Math.round(container.getBoundingClientRect().height);
 }

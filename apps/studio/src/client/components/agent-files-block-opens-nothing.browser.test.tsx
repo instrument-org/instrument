@@ -13,7 +13,7 @@ import { WindowContext, type WindowContextValue } from "./window/context";
  * A handed-over page, spreadsheet or document opens beside the chat only on
  * the live end of the turn, which the workspace decides. Drawing a reply's
  * files fence is a read, so it opens nothing: not an old finished reply, and
- * not a reply seen going from streaming to finished, which is what another
+ * not a fence seen going from arriving to closed, which is what another
  * window, a reopened chat or a task drawn in its parent sees.
  */
 
@@ -47,17 +47,16 @@ function openers() {
     openPath: vi.fn(),
     openScreen: vi.fn(),
   } satisfies WindowContextValue;
-  const draw = (isStreaming: boolean): ReactNode => (
+  const draw = (isArriving: boolean): ReactNode => (
     <ThemeProvider>
       <WindowContext value={appWindow}>
         <FileOpenContext value={openFile}>
           <MarkdownChatContext
             value={{
               chatId: ChatIdSchema.parse("quarterly-numbers"),
-              isStreaming,
             }}
           >
-            <AgentFilesBlock content={HANDED} />
+            <AgentFilesBlock content={HANDED} isArriving={isArriving} />
           </MarkdownChatContext>
         </FileOpenContext>
       </WindowContext>
@@ -81,7 +80,7 @@ test("drawing an old finished reply opens nothing", async () => {
   expect(opened()).toEqual([]);
 });
 
-test("a reply seen finishing opens nothing either", async () => {
+test("a fence seen closing opens nothing either", async () => {
   const { draw, opened } = openers();
   const screen = await renderInBrowser(draw(true));
   await screen.rerender(draw(false));

@@ -82,11 +82,11 @@ function renderBlock(
   {
     assetVersion,
     inTask = true,
-    isStreaming = false,
+    isArriving = false,
   }: {
     assetVersion?: string;
     inTask?: boolean;
-    isStreaming?: boolean;
+    isArriving?: boolean;
   } = {},
 ) {
   return renderWithProviders(
@@ -95,13 +95,12 @@ function renderBlock(
         inTask
           ? {
               assetVersion,
-              isStreaming,
               chatId: TASK_ID,
             }
-          : { isStreaming }
+          : {}
       }
     >
-      <AgentFilesBlock content={content} />
+      <AgentFilesBlock content={content} isArriving={isArriving} />
     </MarkdownChatContext>,
   );
 }
@@ -214,7 +213,7 @@ describe("AgentFilesBlock", () => {
   // Mid-stream the last line is a path the model is still typing, and drawing
   // it would put up a card for `output/ch` and replace it on every keystroke.
   it("draws only the lines a streaming fence has finished", () => {
-    renderBlock("output/chart.png\noutput/gon", { isStreaming: true });
+    renderBlock("output/chart.png\noutput/gon", { isArriving: true });
 
     expect(shownFiles()).toMatchInlineSnapshot(`
       [
@@ -229,7 +228,7 @@ describe("AgentFilesBlock", () => {
   it.each(["output/second.png", "output/notes.md"])(
     "hands over the line being typed once it names something to reserve: %s",
     (line) => {
-      renderBlock(`output/chart.png\n${line}`, { isStreaming: true });
+      renderBlock(`output/chart.png\n${line}`, { isArriving: true });
 
       expect(screen.getByRole("list").dataset.pending).toBe(line);
     },
@@ -241,14 +240,14 @@ describe("AgentFilesBlock", () => {
   it.each(["output/ch", "output/drafts/"])(
     "reserves nothing for %s, which names no card",
     (line) => {
-      renderBlock(`output/chart.png\n${line}`, { isStreaming: true });
+      renderBlock(`output/chart.png\n${line}`, { isArriving: true });
 
       expect(screen.getByRole("list").dataset.pending).toBe("");
     },
   );
 
   it("renders nothing while a fence with no finished line streams in", () => {
-    const { container } = renderBlock("output/ch", { isStreaming: true });
+    const { container } = renderBlock("output/ch", { isArriving: true });
 
     expect(container.innerHTML).toBe("");
   });
@@ -256,7 +255,7 @@ describe("AgentFilesBlock", () => {
   // The first line of a fence is the whole of it for a moment, and a fence
   // that opens with an image should hold its room from that moment.
   it("reserves for the first line of a fence that has finished none", () => {
-    renderBlock("output/chart.png", { isStreaming: true });
+    renderBlock("output/chart.png", { isArriving: true });
 
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(screen.getByRole("list").dataset.pending).toBe("output/chart.png");

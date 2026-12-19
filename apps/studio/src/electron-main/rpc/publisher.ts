@@ -252,6 +252,7 @@ interface PublisherEvents {
 
 /** What one window is asked to do; see `window.command`. */
 export type WindowCommand =
+  | "allTabs"
   | "back"
   | "bookmarkAllTabs"
   | "bookmarkTab"

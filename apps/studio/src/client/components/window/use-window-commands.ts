@@ -1,6 +1,7 @@
 import { type GettingStartedGroups } from "@/shared/getting-started";
 import { type ChatId } from "@instrument-org/workspace/client";
 import {
+  commandMenuAllTabsAtom,
   type CommandMenuPage,
   commandMenuOpenAtom,
   commandMenuPageAtom,
@@ -283,6 +284,15 @@ export function useWindowCommands(
         event.preventDefault();
         openOrCloseCommandMenu();
       }
+      if (
+        commandKeyHeld(event) &&
+        !event.altKey &&
+        event.shiftKey &&
+        event.key.toLowerCase() === "a"
+      ) {
+        event.preventDefault();
+        openOrCloseAllTabs();
+      }
     };
     // Backspace at the rows goes back a folder where the file manager's does,
     // after the rows have had it: one that was taking back a typed name is theirs.
@@ -310,6 +320,10 @@ export function useWindowCommands(
       switch (command) {
         case "commandMenu": {
           openOrCloseCommandMenu();
+          break;
+        }
+        case "allTabs": {
+          openOrCloseAllTabs();
           break;
         }
         case "moveTabToNewWindow": {
@@ -640,6 +654,10 @@ export function useWindowCommands(
             openOrCloseCommandMenu();
             continue;
           }
+          if (command === "allTabs") {
+            openOrCloseAllTabs();
+            continue;
+          }
           if (command === "moveTabToNewWindow") {
             latest.current.moveTabToNewWindow();
             continue;
@@ -757,6 +775,17 @@ function openOrCloseCommandMenu() {
     );
   } else if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
     toggleCommandMenu();
+  }
+}
+
+/** All tabs' chord: the command menu listing every tab group, opened for it where it is not up, and put away where it already lists them. */
+function openOrCloseAllTabs() {
+  const store = getDefaultStore();
+  if (store.get(commandMenuAllTabsAtom)) {
+    store.set(commandMenuOpenAtom, false);
+  } else if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
+    store.set(commandMenuOpenAtom, true);
+    store.set(commandMenuAllTabsAtom, true);
   }
 }
 

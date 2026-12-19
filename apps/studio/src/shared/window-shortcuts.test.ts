@@ -28,6 +28,7 @@ describe("shortcuts kept from pages", () => {
     expect(keptFromPages(true)).toMatchInlineSnapshot(`
       {
         "app": [
+          "All Tabs",
           "Close Split",
           "Close Tab",
           "Close Tab Group",
@@ -62,6 +63,7 @@ describe("shortcuts kept from pages", () => {
     expect(keptFromPages(false)).toMatchInlineSnapshot(`
       {
         "app": [
+          "All Tabs",
           "Close Tab",
           "Close Tab Group",
           "Close Window",

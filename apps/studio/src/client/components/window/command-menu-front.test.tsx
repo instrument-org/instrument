@@ -496,10 +496,10 @@ describe("the command menu's tab groups", () => {
       [
         "# Open tabs",
         "Suite plans",
+        "All Tabs",
         "All chats",
         "# This tab",
         "New Tab in Split",
-        "New Tab Group",
       ]
     `);
   });
@@ -523,13 +523,14 @@ describe("the command menu's tab groups", () => {
     await screen.findByRole("button", { name: "Suite plans" });
     const rows = listed();
     expect(rows.slice(0, rows.indexOf("All chats"))).toMatchInlineSnapshot(`
-        [
-          "# Open tabs",
-          "Suite plans",
-          "Page g1",
-          "Page g2",
-        ]
-      `);
+      [
+        "# Open tabs",
+        "Suite plans",
+        "Page g1",
+        "Page g2",
+        "All Tabs",
+      ]
+    `);
   });
 
   it("are brought up as they were left", async () => {

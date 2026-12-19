@@ -44,6 +44,7 @@ const WINDOW_GROUPS: Record<
   ShortcutGuideGroup
 > = {
   actualSize: "View",
+  allTabs: "Tab Groups",
   back: "Pages",
   bookmarkAllTabs: "Pages",
   bookmarkTab: "Pages",

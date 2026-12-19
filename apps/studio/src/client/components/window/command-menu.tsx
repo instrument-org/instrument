@@ -6,6 +6,7 @@ import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
 import { chatNotesAtom } from "@/client/atoms/chat-notes";
 import {
+  commandMenuAllTabsAtom,
   commandMenuOpenAtom,
   commandMenuMovingTabAtom,
   commandMenuPageAtom,
@@ -41,6 +42,7 @@ import {
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { AppIcon } from "@/client/components/window/app-icon";
+import { AllTabsMenu } from "@/client/components/window/command-menu-all-tabs";
 import {
   type AppsBySlug,
   useAppsBySlug,
@@ -156,10 +158,11 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { MoonIcon } from "@phosphor-icons/react/Moon";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SunIcon } from "@phosphor-icons/react/Sun";
+import { TabsIcon } from "@phosphor-icons/react/Tabs";
 import { WrenchIcon } from "@phosphor-icons/react/Wrench";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -244,6 +247,7 @@ function rangesWithin(ranges: null | number[], start: number, length: number) {
 
 const COMMAND_MENU_PLACEHOLDER = "Search or type an address";
 const MOVE_TAB_PLACEHOLDER = "Move tab to tab group";
+const ALL_TABS_PLACEHOLDER = "Search tabs";
 
 type Item = {
   chord?: ShortcutAccelerator;
@@ -424,6 +428,7 @@ export function useCommandMenuRows({
   const isStripHidden = useAtomValue(developerStripHiddenAtom);
   const pageBehind = useAtomValue(commandMenuPageAtom);
   const [isChatNotesOn, setIsChatNotesOn] = useAtom(chatNotesAtom);
+  const setAllTabs = useSetAtom(commandMenuAllTabsAtom);
   const setReleaseChannel = useMutation(
     rpcClient.preferences.setReleaseChannel.mutationOptions(),
   );
@@ -469,7 +474,25 @@ export function useCommandMenuRows({
     label,
     run,
   }));
+  // Every tab group in a list, in place of these rows (`AllTabsMenu`): the
+  // menu stays up for it.
+  const allTabsRow: Omit<Item, "ranges" | "type">[] =
+    sources.groupRows.length > 0
+      ? [
+          {
+            chord: WINDOW_SHORTCUTS.allTabs.accelerator,
+            icon: <TabsIcon />,
+            id: "all-tabs",
+            label: WINDOW_SHORTCUTS.allTabs.label,
+            leavesItself: true,
+            run: () => {
+              setAllTabs(true);
+            },
+          },
+        ]
+      : [];
   const commands: Omit<Item, "ranges" | "type">[] = [
+    ...allTabsRow,
     {
       chord: WINDOW_SHORTCUTS.newChat.accelerator,
       icon: <TabGroupIcon />,
@@ -1226,10 +1249,19 @@ export function useCommandMenuRows({
       ? [
           { items: pageChordItems, label: "" },
           {
-            items: sources.groupRows
-              .filter((row) => row.entry.group !== frontTab?.group)
-              .slice(0, GROUPS_SHOWN)
-              .map((row) => groupItem(row, `group:${row.entry.group}`)),
+            // All tabs under them is the way to the rest, and to each one's
+            // tabs.
+            items: [
+              ...sources.groupRows
+                .filter((row) => row.entry.group !== frontTab?.group)
+                .slice(0, GROUPS_SHOWN)
+                .map((row) => groupItem(row, `group:${row.entry.group}`)),
+              ...allTabsRow.map((row) => ({
+                ...row,
+                ranges: null,
+                type: "item" as const,
+              })),
+            ],
             // copy: neil
             label: "Open tabs",
           },
@@ -1823,30 +1855,29 @@ function useSelection({
  * the keys: the arrows move the row picked and Return runs it.
  */
 function CommandMenuField({
+  activeId,
   className,
   containerClassName,
   listId,
+  onKeyDown,
   onValueChange,
   placeholder,
   ref,
-  rows,
-  selection,
   value,
 }: {
+  /** The row picked in the list the field drives, by its element's id. */
+  activeId: string | undefined;
   className?: string;
   containerClassName?: string;
-  /** The list the field drives, which names the row picked. */
+  /** The list the field drives. */
   listId: string;
+  /** The field's keys: the arrows move the pick, Return runs it. */
+  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
   onValueChange: (value: string) => void;
   placeholder: string;
   ref?: Ref<HTMLInputElement>;
-  rows: Row[];
-  selection: Selection;
   value: string;
 }) {
-  const at = rows.findIndex(
-    (row) => row.type === "item" && row.id === selection.id,
-  );
   return (
     // The glass and the words start where a row's icon and name do.
     <div
@@ -1854,13 +1885,16 @@ function CommandMenuField({
     >
       <MagnifyingGlassIcon className="size-4 shrink-0 text-muted-foreground" />
       <input
-        aria-activedescendant={at === -1 ? undefined : `${listId}-${at}`}
+        aria-activedescendant={activeId}
         aria-autocomplete="list"
         aria-label={placeholder}
         aria-controls={listId}
         aria-expanded
         autoComplete="off"
         autoCorrect="off"
+        // The field of every tab group's list takes the place of the menu's
+        // own, and each takes the keyboard as it comes.
+        autoFocus
         className={cn(
           "h-full w-full min-w-0 bg-transparent text-[15px] outline-hidden placeholder:text-muted-foreground/70",
           className,
@@ -1868,7 +1902,7 @@ function CommandMenuField({
         onChange={(event) => {
           onValueChange(event.currentTarget.value);
         }}
-        onKeyDown={selection.onKeyDown}
+        onKeyDown={onKeyDown}
         onPaste={(event) => {
           const address = pastedAddressInField(
             event.currentTarget,
@@ -2021,6 +2055,7 @@ export function CommandMenu({
   // Where a pick made now would go by the keys held, which the picked row says.
   const held = useHeldPickPlace(open);
   const movingTab = useAtomValue(commandMenuMovingTabAtom);
+  const [allTabs, setAllTabs] = useAtom(commandMenuAllTabsAtom);
   const [search, setSearch] = useState("");
   const listId = useId();
 
@@ -2059,6 +2094,9 @@ export function CommandMenu({
     showTab,
     words: search.trim(),
   });
+  const pickedAt = rows.findIndex(
+    (row) => row.type === "item" && row.id === selection.id,
+  );
 
   return (
     <Dialog
@@ -2080,8 +2118,9 @@ export function CommandMenu({
       <DialogContent
         // Held by its top, so the field stays put as the list under it grows
         // and shrinks.
-        className="top-[12%] translate-y-0 overflow-hidden rounded-2xl p-0"
-        maxWidth="40rem"
+        className="top-[12%] translate-y-0 overflow-hidden rounded-2xl p-0 motion-safe:transition-[max-width] motion-safe:ease-out"
+        // Every tab group with the one picked beside the list takes more room.
+        maxWidth={allTabs ? "60rem" : "40rem"}
         // Once it is out of sight, so the list does not visibly empty first
         // and the next opening does not start from the last one's rows.
         onExitComplete={() => {
@@ -2090,29 +2129,54 @@ export function CommandMenu({
         showCloseButton={false}
       >
         <div className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground">
-          <CommandMenuField
-            containerClassName="h-13"
-            listId={listId}
-            onValueChange={setSearch}
-            placeholder={
-              movingTab === undefined
-                ? COMMAND_MENU_PLACEHOLDER
-                : MOVE_TAB_PLACEHOLDER
-            }
-            rows={rows}
-            selection={selection}
-            value={search}
-          />
-          <CommandMenuList
-            className="max-h-[min(30rem,calc(100vh/var(--content-zoom)-132px))]"
-            held={held}
-            isBang={isBang}
-            itemClassName="py-2"
-            listId={listId}
-            rows={rows}
-            selection={selection}
-            words={words}
-          />
+          {allTabs ? (
+            <AllTabsMenu
+              back={() => {
+                setAllTabs(false);
+              }}
+              close={close}
+              field={(field) => (
+                <CommandMenuField
+                  containerClassName="h-13"
+                  listId={listId}
+                  placeholder={ALL_TABS_PLACEHOLDER}
+                  {...field}
+                />
+              )}
+              listId={listId}
+              showTab={showTab}
+            />
+          ) : (
+            <>
+              <CommandMenuField
+                activeId={
+                  pickedAt === -1
+                    ? undefined
+                    : `${listId}-${pickedAt.toString()}`
+                }
+                containerClassName="h-13"
+                listId={listId}
+                onKeyDown={selection.onKeyDown}
+                onValueChange={setSearch}
+                placeholder={
+                  movingTab === undefined
+                    ? COMMAND_MENU_PLACEHOLDER
+                    : MOVE_TAB_PLACEHOLDER
+                }
+                value={search}
+              />
+              <CommandMenuList
+                className="max-h-[min(30rem,calc(100vh/var(--content-zoom)-132px))]"
+                held={held}
+                isBang={isBang}
+                itemClassName="py-2"
+                listId={listId}
+                rows={rows}
+                selection={selection}
+                words={words}
+              />
+            </>
+          )}
         </div>
       </DialogContent>
     </Dialog>

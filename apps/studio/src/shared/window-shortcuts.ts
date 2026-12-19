@@ -54,6 +54,12 @@ const historyChord = (bracket: "[" | "]", arrow: "Left" | "Right") => ({
 });
 
 export const WINDOW_SHORTCUTS = {
+  // Every tab group, listed in the command menu: Chrome's key for searching tabs.
+  allTabs: {
+    accelerator: "Shift+CmdOrCtrl+A",
+    inPage: "app",
+    label: "All Tabs",
+  },
   back: {
     accelerator: historyChord("[", "Left"),
     inPage: "page",

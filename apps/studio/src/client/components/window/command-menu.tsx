@@ -9,6 +9,7 @@ import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import {
   commandMenuAllTabsAtom,
   commandMenuOpenAtom,
+  commandMenuTabActionsAtom,
   commandMenuMovingTabAtom,
   commandMenuPageAtom,
 } from "@/client/atoms/command-menu";
@@ -163,7 +164,7 @@ import { TabsIcon } from "@phosphor-icons/react/Tabs";
 import { WrenchIcon } from "@phosphor-icons/react/Wrench";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -249,6 +250,7 @@ function rangesWithin(ranges: null | number[], start: number, length: number) {
 const COMMAND_MENU_PLACEHOLDER = "Search or type an address";
 const MOVE_TAB_PLACEHOLDER = "Move tab to tab group";
 const ALL_TABS_PLACEHOLDER = "Search tabs";
+const TAB_ACTIONS_PLACEHOLDER = "Search actions";
 
 type Item = {
   chord?: ShortcutAccelerator;
@@ -2057,6 +2059,7 @@ export function CommandMenu({
   const held = useHeldPickPlace(open);
   const movingTab = useAtomValue(commandMenuMovingTabAtom);
   const [allTabs, setAllTabs] = useAtom(commandMenuAllTabsAtom);
+  const store = useStore();
   const [search, setSearch] = useState("");
   const listId = useId();
 
@@ -2122,6 +2125,18 @@ export function CommandMenu({
         className="top-[12%] translate-y-0 overflow-hidden rounded-2xl p-0 motion-safe:transition-[max-width] motion-safe:ease-out"
         // Every tab group with the one picked beside the list takes more room.
         maxWidth={allTabs ? "60rem" : "40rem"}
+        // Over the actions of the tab picked in All Tabs, Escape goes back
+        // to its tab groups. Read as it is pressed, so a chord that has
+        // just closed the menu is not held up by it.
+        onEscapeKeyDown={(event) => {
+          if (
+            store.get(commandMenuOpenAtom) &&
+            store.get(commandMenuTabActionsAtom)
+          ) {
+            event.preventDefault();
+            store.set(commandMenuTabActionsAtom, false);
+          }
+        }}
         // Once it is out of sight, so the list does not visibly empty first
         // and the next opening does not start from the last one's rows.
         onExitComplete={() => {
@@ -2137,11 +2152,13 @@ export function CommandMenu({
               }}
               close={close}
               closeGroups={closeGroups}
-              field={(field) => (
+              field={({ isActions, ...field }) => (
                 <CommandMenuField
                   containerClassName="h-13"
                   listId={listId}
-                  placeholder={ALL_TABS_PLACEHOLDER}
+                  placeholder={
+                    isActions ? TAB_ACTIONS_PLACEHOLDER : ALL_TABS_PLACEHOLDER
+                  }
                   {...field}
                 />
               )}

@@ -1,3 +1,8 @@
+import {
+  commandMenuAllTabsAtom,
+  commandMenuOpenAtom,
+  commandMenuTabActionsAtom,
+} from "@/client/atoms/command-menu";
 import { windowHoldsAtom } from "@/client/atoms/tab-navigation-block";
 import { renderWithDefaultStore } from "@/tests/render";
 import { getDefaultStore } from "jotai";
@@ -89,6 +94,7 @@ function Window() {
 
 afterEach(() => {
   getDefaultStore().set(windowHoldsAtom, []);
+  getDefaultStore().set(commandMenuOpenAtom, false);
 });
 
 // What waited for setup is sent over the command stream the moment setup is
@@ -392,6 +398,23 @@ describe("useWindowCommands", () => {
     getDefaultStore().set(windowHoldsAtom, [{}]);
     press();
     expect(handlers.search).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists the picked tab's actions on the command menu's chord over All Tabs, and the tab groups on the next", () => {
+    renderWithDefaultStore(<Window />);
+    const store = getDefaultStore();
+    const press = () =>
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "k", metaKey: true }),
+      );
+    store.set(commandMenuOpenAtom, true);
+    store.set(commandMenuAllTabsAtom, true);
+
+    press();
+    expect(store.get(commandMenuTabActionsAtom)).toBe(true);
+    press();
+    expect(store.get(commandMenuTabActionsAtom)).toBe(false);
+    expect(store.get(commandMenuOpenAtom)).toBe(true);
   });
 
   // The tests run as a Mac, where Ctrl+K and Ctrl+L are the text system's

@@ -14,6 +14,9 @@ const movingTabAtom = atom<string | undefined>(undefined);
 /** Whether the open command menu lists every tab group (`commandMenuAllTabsAtom`). */
 const allTabsAtom = atom(false);
 
+/** Whether that list shows the actions of the tab picked in it (`commandMenuTabActionsAtom`). */
+const tabActionsAtom = atom(false);
+
 export interface CommandMenuPage {
   host: string;
   /** The page's guest contents id. */
@@ -24,7 +27,7 @@ export interface CommandMenuPage {
  * Whether the command menu (Cmd+K) is open. Renderer-owned view state, so the
  * native menu's chord reaches it through the window's command stream. Opening
  * or closing it forgets the page it was called up from, the tab it was
- * picking a group for, and that it listed every tab group.
+ * picking a group for, and that it listed every tab group or a tab's actions.
  */
 export const commandMenuOpenAtom = atom(
   (get) => get(openAtom),
@@ -34,6 +37,7 @@ export const commandMenuOpenAtom = atom(
     // Left as it is on closing, so the menu goes away in the state it was in.
     if (open) {
       set(allTabsAtom, false);
+      set(tabActionsAtom, false);
     }
     set(openAtom, open);
   },
@@ -64,6 +68,19 @@ export const commandMenuAllTabsAtom = atom(
   (get) => get(allTabsAtom),
   (_get, set, allTabs: boolean) => {
     set(allTabsAtom, allTabs);
+    set(tabActionsAtom, false);
+  },
+);
+
+/**
+ * Whether All Tabs lists what the tab picked and its tab group can do, in
+ * place of the tab groups: of the menu open, or of the one that last closed
+ * until the next opens.
+ */
+export const commandMenuTabActionsAtom = atom(
+  (get) => get(allTabsAtom) && get(tabActionsAtom),
+  (_get, set, actions: boolean) => {
+    set(tabActionsAtom, actions);
   },
 );
 

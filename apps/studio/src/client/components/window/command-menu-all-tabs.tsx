@@ -1,5 +1,7 @@
+import { commandMenuTabActionsAtom } from "@/client/atoms/command-menu";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
+import { SwitchToTabIcon } from "@/client/components/icons/switch-to-tab-icon";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { DialogWindowContext } from "@/client/components/ui/dialog-window-hold";
 import { useHoldWindow } from "@/client/hooks/use-hold-window";
@@ -11,7 +13,7 @@ import { sideShare } from "@/shared/window/side-widths";
 import { groupLayoutOf, projectsGroupIn } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -25,6 +27,12 @@ import {
 
 import { useAppsBySlug } from "./apps-by-slug";
 import { type Project } from "./chats";
+import { type ScopedCommand } from "./command-menu-commands";
+import {
+  type PickedAction,
+  PickedActions,
+  usePickedTabCommands,
+} from "./command-menu-all-tabs-actions";
 import { GroupRowLines } from "./group-row-lines";
 import { useTabPictureRatios, useTabPictures } from "./hover-pictures";
 import { type OpenGroupRow, useOpenGroupRows } from "./open-group-rows";
@@ -51,18 +59,47 @@ const SHAPE_DEFAULT = { ratio: 4 / 3, width: 1000 };
 /** How tall a side's row of tab names is with the gap under it, in px (`h-7`, `gap-1.5`). */
 const TAB_NAMES_PX = 34;
 
-/** The keys the list answers, said under it. */
-const KEY_HINTS = [
+/** A key the menu answers, said under it. */
+interface KeyHint {
+  className?: string;
+  keys: string[];
+  label: string;
+}
+
+/**
+ * The keys the list of tab groups answers. At the far end, the window's
+ * close chords, which close what is picked and go where the row has no room
+ * for them, and the command menu's, which lists the actions of the tab
+ * picked, the close chords' among them.
+ */
+const KEY_HINTS: KeyHint[] = [
   { keys: ["Up", "Down"], label: "Tab groups" },
   { keys: ["Left", "Right"], label: "Tabs" },
   { keys: ["Enter"], label: "Switch to tab" },
+  {
+    className: "ml-auto @max-[56rem]:hidden",
+    keys: [WINDOW_SHORTCUTS.closeTab.accelerator],
+    label: "Close tab",
+  },
+  {
+    className: "@max-[56rem]:hidden",
+    keys: [WINDOW_SHORTCUTS.closeGroup.accelerator],
+    label: "Close tab group",
+  },
+  {
+    className: "@max-[56rem]:ml-auto",
+    keys: [WINDOW_SHORTCUTS.commandMenu.accelerator],
+    label: "Actions",
+  },
 ];
 
-/** The window's close chords, which close what is picked, said at the far end of the hints. */
-const CLOSE_HINTS = [
-  { keys: [WINDOW_SHORTCUTS.closeTab.accelerator], label: "Close tab" },
-  { keys: [WINDOW_SHORTCUTS.closeGroup.accelerator], label: "Close tab group" },
-];
+/** The actions that bring another tab group or window up, which the menu goes away for. */
+const BRINGS_UP = new Set([
+  "duplicate-tab-group",
+  "move-tab-group-to-new-window",
+  "move-tab-to-new-group",
+  "move-tab-to-new-window",
+]);
 
 /** A tab group in the list: its sidebar row, and what the words typed found in it. */
 interface ListedGroup {
@@ -195,7 +232,11 @@ function shapeOnScreen() {
  * picked. Backspace in the empty field goes back to the menu's own rows.
  * The window's close chords close the tab picked and its group, as they
  * close the ones on screen, and the menu stays up with the pick on what
- * took their place; Reopen Closed Tab's brings the last one back.
+ * took their place; Reopen Closed Tab's brings the last one back. The
+ * command menu's chord puts what the tab picked and its tab group can do
+ * where the list was, to move through, search and run the same way, and
+ * Escape, the chord again or Backspace in the empty field brings the list
+ * back, as running one does unless it brings another tab group or window up.
  */
 export function AllTabsMenu({
   back,
@@ -213,6 +254,8 @@ export function AllTabsMenu({
   /** The menu's field, drawn over the list. */
   field: (field: {
     activeId: string | undefined;
+    /** Whether the field searches the actions of the tab picked. */
+    isActions: boolean;
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
     onValueChange: (value: string) => void;
     value: string;
@@ -263,29 +306,7 @@ export function AllTabsMenu({
   // pointer at rest send a move to the place it already was, which picks
   // nothing.
   const pointer = useRef<{ x: number; y: number }>(undefined);
-  const activeId =
-    current === undefined ? undefined : `${listId}-${current.group}`;
-  const isKeyed = picked?.isKeyed !== false;
   const list = useRef<HTMLDivElement>(null);
-  const end =
-    current === listed[0]
-      ? "first"
-      : current === listed.at(-1)
-        ? "last"
-        : undefined;
-  useEffect(() => {
-    if (!isKeyed || activeId === undefined) {
-      return;
-    }
-    // The first row comes with the heading over it and the last with the
-    // room under it, so the list is at that end and nothing fades there.
-    if (end !== undefined && list.current) {
-      list.current.scrollTop = end === "first" ? 0 : list.current.scrollHeight;
-    } else {
-      document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
-    }
-  }, [activeId, end, isKeyed]);
-
   const go = (
     group: ListedGroup,
     to: undefined | WindowTab,
@@ -363,11 +384,144 @@ export function AllTabsMenu({
     onClose: close,
   });
 
+  // What the tab picked and its tab group can do, listed where the tab
+  // groups were while the command menu's chord has asked for them.
+  const [actionsAsked, setActionsAsked] = useAtom(commandMenuTabActionsAtom);
+  const showsActions =
+    actionsAsked && current !== undefined && tab !== undefined;
+  useEffect(() => {
+    if (actionsAsked && !showsActions) {
+      setActionsAsked(false);
+    }
+  }, [actionsAsked, setActionsAsked, showsActions]);
+  const commands = usePickedTabCommands({ closeGroups, tab });
+  const [actionSearch, setActionSearch] = useState("");
+  const [actionPicked, setActionPicked] = useState<{
+    id: string;
+    isKeyed: boolean;
+  }>();
+  // The actions start from the top with nothing typed each time they are
+  // listed, and the tab groups come back with the one picked in sight.
+  const [shownActions, setShownActions] = useState(showsActions);
+  if (showsActions !== shownActions) {
+    setShownActions(showsActions);
+    setActionSearch("");
+    setActionPicked(undefined);
+    if (picked) {
+      setPicked({ ...picked, isKeyed: true });
+    }
+  }
+  const actionWords = actionSearch.trim();
+  const actionsOf = (offered: readonly ScopedCommand[]): PickedAction[] => {
+    const folded = foldWords(actionWords);
+    return offered.flatMap(({ chord, icon, id, label, run }) => {
+      const match =
+        actionWords === "" ? { ranges: null } : matchName(label, folded);
+      return match === null
+        ? []
+        : [
+            {
+              ...(chord === undefined ? {} : { chord }),
+              icon,
+              id,
+              label,
+              ranges: match.ranges,
+              run: () => {
+                // The menu's own list of tab groups to move the tab to.
+                if (id === "move-tab-to-group") {
+                  run();
+                  back();
+                  return;
+                }
+                if (BRINGS_UP.has(id)) {
+                  close();
+                } else {
+                  setActionsAsked(false);
+                }
+                // The closes are the close chords', which keep the pick.
+                if (id === "close-tab") {
+                  closePicked("closeTab");
+                } else if (id === "close-tab-group") {
+                  closePicked("closeGroup");
+                } else {
+                  run();
+                }
+              },
+            },
+          ];
+    });
+  };
+  const tabActions =
+    current === undefined || tab === undefined
+      ? []
+      : actionsOf([
+          {
+            chord: "Enter",
+            icon: <SwitchToTabIcon className="size-4" />,
+            id: "switch-to-tab",
+            label: "Switch to Tab",
+            run: () => {
+              go(current, tab, "key");
+            },
+          },
+          ...commands.ofTab,
+        ]);
+  const groupActions = actionsOf(commands.ofGroup);
+  const actions = [...tabActions, ...groupActions];
+  const action =
+    actions.find((each) => each.id === actionPicked?.id) ?? actions[0];
+  const actionId = (id: string) => `${listId}-action-${id}`;
+
+  const rows: readonly unknown[] = showsActions ? actions : listed;
+  const row = showsActions ? action : current;
+  const activeId = showsActions
+    ? action && actionId(action.id)
+    : current && `${listId}-${current.group}`;
+  const isKeyed = (showsActions ? actionPicked : picked)?.isKeyed !== false;
+  const end =
+    row === rows[0] ? "first" : row === rows.at(-1) ? "last" : undefined;
+  useEffect(() => {
+    if (!isKeyed || activeId === undefined) {
+      return;
+    }
+    // The first row comes with the heading over it and the last with the
+    // room under it, so the list is at that end and nothing fades there.
+    if (end !== undefined && list.current) {
+      list.current.scrollTop = end === "first" ? 0 : list.current.scrollHeight;
+    } else {
+      document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [activeId, end, isKeyed]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) {
       return;
     }
     const input = event.currentTarget;
+    if (showsActions) {
+      if (event.key === "Backspace" && input.value === "") {
+        event.preventDefault();
+        setActionsAsked(false);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        action?.run();
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const by = event.key === "ArrowDown" ? 1 : -1;
+        const at = action === undefined ? -1 : actions.indexOf(action);
+        // Cmd with an arrow goes to that end of the list.
+        const next = event.metaKey
+          ? by > 0
+            ? actions.length - 1
+            : 0
+          : Math.max(0, Math.min(actions.length - 1, at + by));
+        const id = actions[next]?.id;
+        if (id !== undefined) {
+          setActionPicked({ id, isKeyed: true });
+        }
+      }
+      return;
+    }
     if (event.key === "Backspace" && input.value === "") {
       event.preventDefault();
       back();
@@ -425,20 +579,34 @@ export function AllTabsMenu({
     }
   };
 
-  const onRowMove = (group: string, event: MouseEvent) => {
+  const hasMovedTo = (event: MouseEvent) => {
     const last = pointer.current;
     pointer.current = { x: event.screenX, y: event.screenY };
-    const hasMoved =
+    return (
       last !== undefined &&
-      (last.x !== event.screenX || last.y !== event.screenY);
-    if (hasMoved && group !== current?.group) {
+      (last.x !== event.screenX || last.y !== event.screenY)
+    );
+  };
+  const onRowMove = (group: string, event: MouseEvent) => {
+    if (hasMovedTo(event) && group !== current?.group) {
       setPicked({ group, isKeyed: false, words });
+    }
+  };
+  const onActionMove = (id: string, event: MouseEvent) => {
+    if (hasMovedTo(event) && id !== action?.id) {
+      setActionPicked({ id, isKeyed: false });
     }
   };
 
   return (
     <>
-      {field({ activeId, onKeyDown, onValueChange: setSearch, value: search })}
+      {field({
+        activeId,
+        isActions: showsActions,
+        onKeyDown,
+        onValueChange: showsActions ? setActionSearch : setSearch,
+        value: showsActions ? actionSearch : search,
+      })}
       {current === undefined ? (
         <div className="flex h-24 flex-col items-center justify-center gap-1 text-[13px] text-muted-foreground">
           {noResultsFor(words)}
@@ -451,63 +619,80 @@ export function AllTabsMenu({
             event.preventDefault();
           }}
         >
-          <div
-            aria-label="Tab groups"
-            className="w-84 min-w-52 shrink overflow-y-auto scroll-fade-y"
-            id={listId}
-            ref={list}
-            role="listbox"
-          >
-            {sections.map((section, index) => (
-              <div
-                // The sections stand in the sidebar's order, which a search
-                // only takes from.
-                key={
-                  typeof section.heading === "string"
-                    ? `${section.heading}:${index.toString()}`
-                    : section.heading.id
-                }
-              >
-                {section.heading === "rest" ? (
-                  index > 0 && (
-                    <div className="px-2.5 py-2">
-                      {/* A border, which is drawn one screen pixel thin. */}
-                      <div className="h-px border-t-[0.5px]" />
+          {showsActions ? (
+            <PickedActions
+              groupName={groupOwn[current.group]?.name}
+              id={listId}
+              ofGroup={groupActions}
+              ofTab={tabActions}
+              onMove={onActionMove}
+              optionId={actionId}
+              picked={action?.id}
+              ref={list}
+              tab={tab}
+              words={actionWords}
+            />
+          ) : (
+            <div
+              aria-label="Tab groups"
+              className="w-84 min-w-52 shrink overflow-y-auto scroll-fade-y"
+              id={listId}
+              ref={list}
+              role="listbox"
+            >
+              {sections.map((section, index) => (
+                <div
+                  // The sections stand in the sidebar's order, which a search
+                  // only takes from.
+                  key={
+                    typeof section.heading === "string"
+                      ? `${section.heading}:${index.toString()}`
+                      : section.heading.id
+                  }
+                >
+                  {section.heading === "rest" ? (
+                    index > 0 && (
+                      <div className="px-2.5 py-2">
+                        {/* A border, which is drawn one screen pixel thin. */}
+                        <div className="h-px border-t-[0.5px]" />
+                      </div>
+                    )
+                  ) : (
+                    <div
+                      className={cn(
+                        "flex items-center gap-1.5 px-2.5 pb-1 text-xs leading-4 font-medium text-muted-foreground",
+                        index === 0 ? "pt-1" : "pt-5",
+                      )}
+                    >
+                      {section.heading === "pinned" ? (
+                        "Pinned"
+                      ) : (
+                        <>
+                          <ProjectMark project={section.heading} size="sm" />
+                          <span className="truncate">
+                            {section.heading.name}
+                          </span>
+                        </>
+                      )}
                     </div>
-                  )
-                ) : (
-                  <div
-                    className={cn(
-                      "flex items-center gap-1.5 px-2.5 pb-1 text-xs leading-4 font-medium text-muted-foreground",
-                      index === 0 ? "pt-1" : "pt-5",
-                    )}
-                  >
-                    {section.heading === "pinned" ? (
-                      "Pinned"
-                    ) : (
-                      <>
-                        <ProjectMark project={section.heading} size="sm" />
-                        <span className="truncate">{section.heading.name}</span>
-                      </>
-                    )}
-                  </div>
-                )}
-                {section.groups.map((group) => (
-                  <GroupOption
-                    group={group}
-                    id={`${listId}-${group.group}`}
-                    isHere={group.group === here}
-                    isPicked={group === current}
-                    key={group.group}
-                    onMove={onRowMove}
-                    onPress={() => {
-                      go(group, undefined, "click");
-                    }}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
+                  )}
+                  {section.groups.map((group) => (
+                    <GroupOption
+                      group={group}
+                      id={`${listId}-${group.group}`}
+                      isHere={group.group === here}
+                      isPicked={group === current}
+                      key={group.group}
+                      onMove={onRowMove}
+                      onPress={() => {
+                        go(group, undefined, "click");
+                      }}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
           <GroupBeside
             group={current}
             key={current.group}
@@ -523,22 +708,37 @@ export function AllTabsMenu({
           aria-hidden
           className="@container flex h-9 shrink-0 items-center gap-4 overflow-hidden border-t-[0.5px] px-4.5 text-xs whitespace-nowrap text-muted-foreground"
         >
-          {[...KEY_HINTS, ...CLOSE_HINTS].map(({ keys, label }, at) => (
+          {(showsActions
+            ? ([
+                { keys: ["Up", "Down"], label: "Actions" },
+                // The action Return runs, which gives way to the hints beside it.
+                ...(action
+                  ? [
+                      {
+                        className: "min-w-0 shrink",
+                        keys: ["Enter"],
+                        label: action.label,
+                      },
+                    ]
+                  : []),
+                {
+                  className: "ml-auto",
+                  keys: ["Escape"],
+                  label: "Back to tabs",
+                },
+              ] satisfies KeyHint[])
+            : KEY_HINTS
+          ).map(({ className, keys, label }: KeyHint) => (
             <span
-              className={cn(
-                "flex shrink-0 items-center gap-1.5",
-                at === KEY_HINTS.length && "ml-auto",
-                // The last hint goes where the row has no room for it.
-                at === KEY_HINTS.length + 1 && "@max-[44rem]:hidden",
-              )}
-              key={label}
+              className={cn("flex shrink-0 items-center gap-1.5", className)}
+              key={keys.join(" ")}
             >
               <span className="flex gap-0.5">
                 {keys.map((key) => (
                   <ShortcutKeys accelerator={key} key={key} />
                 ))}
               </span>
-              {label}
+              <span className="truncate">{label}</span>
             </span>
           ))}
         </div>

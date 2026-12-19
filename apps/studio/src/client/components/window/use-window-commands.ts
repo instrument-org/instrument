@@ -5,6 +5,7 @@ import {
   type CommandMenuPage,
   commandMenuOpenAtom,
   commandMenuPageAtom,
+  commandMenuTabActionsAtom,
   openCommandMenuOverPage,
   toggleCommandMenu,
 } from "@/client/atoms/command-menu";
@@ -764,7 +765,8 @@ export function useWindowCommands(
 /**
  * The command menu's chord: closes the menu when it is up, and opens it only
  * when no other dialog is, since the menu is a dialog of its own and two
- * would stack.
+ * would stack. Over All Tabs it lists the actions of the tab picked there,
+ * and pressed again the tab groups.
  */
 function openOrCloseCommandMenu() {
   const store = getDefaultStore();
@@ -775,6 +777,11 @@ function openOrCloseCommandMenu() {
     void safe(
       rpcClient.browser.page.passCommandMenuChord.call({ pageId: page.pageId }),
     );
+  } else if (
+    store.get(commandMenuOpenAtom) &&
+    store.get(commandMenuAllTabsAtom)
+  ) {
+    store.set(commandMenuTabActionsAtom, !store.get(commandMenuTabActionsAtom));
   } else if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
     toggleCommandMenu();
   }

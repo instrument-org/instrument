@@ -1,4 +1,8 @@
 import {
+  commandMenuAllTabsAtom,
+  commandMenuTabActionsAtom,
+} from "@/client/atoms/command-menu";
+import {
   type ChordAnswer,
   windowHoldsAtom,
 } from "@/client/atoms/tab-navigation-block";
@@ -75,7 +79,25 @@ vi.mock("@/client/components/window/tab-groups", async (importOriginal) => ({
   }),
 }));
 
+/** What the command menu's commands offer for the tab they are given: its id and what running it calls. */
+const menu = vi.hoisted(() => ({
+  commands: [] as { id: string; label: string; run: () => void }[],
+  tab: undefined as string | undefined,
+}));
+
+vi.mock("@/client/components/window/command-menu-commands", () => ({
+  useMenuCommands: ({ tab }: { tab: undefined | WindowTab }) => {
+    menu.tab = tab?.id;
+    return {
+      commands: menu.commands.map((command) => ({ ...command, icon: null })),
+      split: undefined,
+    };
+  },
+}));
+
 const closeGroups = vi.fn();
+const close = vi.fn();
+const back = vi.fn();
 
 // jsdom lays nothing out, so it scrolls nothing into view.
 Element.prototype.scrollIntoView = () => undefined;
@@ -84,12 +106,12 @@ Element.prototype.scrollIntoView = () => undefined;
 function Menu({ showTab = () => undefined }: { showTab?: () => void }) {
   return (
     <AllTabsMenu
-      back={() => undefined}
-      close={() => undefined}
+      back={back}
+      close={close}
       closeGroups={closeGroups}
-      field={({ onKeyDown, onValueChange, value }) => (
+      field={({ isActions, onKeyDown, onValueChange, value }) => (
         <input
-          aria-label="Search tabs"
+          aria-label={isActions ? "Search actions" : "Search tabs"}
           onChange={(event) => {
             onValueChange(event.target.value);
           }}
@@ -120,6 +142,8 @@ const pickedRow = () =>
 afterEach(() => {
   installWindowStubs();
   vi.clearAllMocks();
+  getDefaultStore().set(commandMenuAllTabsAtom, false);
+  menu.commands = [];
   win.groups = [];
   win.pinned = [];
   win.tabs = [];
@@ -207,5 +231,134 @@ describe("All Tabs' close chords", () => {
     press("reopenTab");
 
     expect(shell.reopenTab).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** The command menu's chord over All Tabs, as the window answers it. */
+function askForActions() {
+  act(() => {
+    getDefaultStore().set(commandMenuAllTabsAtom, true);
+    getDefaultStore().set(commandMenuTabActionsAtom, true);
+  });
+}
+
+const options = () =>
+  screen.getAllByRole("option").map((option) => option.textContent);
+
+describe("All Tabs' actions", () => {
+  const twoGroups = () => {
+    win.groups = ["plans", "reviews"];
+    win.tabs = [
+      page("a", "plans", "Suite plans"),
+      page("b", "plans", "Pricing"),
+      page("c", "reviews", "Reviews"),
+    ];
+  };
+
+  it("lists the actions of the tab picked, a tab group away from the one on screen", () => {
+    twoGroups();
+    menu.commands = [
+      { id: "pin-tab-group", label: "Pin Tab Group", run: vi.fn() },
+      // Acts on the tab on screen, so it is not the picked tab's to offer.
+      { id: "new-tab-in-split", label: "New Tab in Split", run: vi.fn() },
+    ];
+    renderWithDefaultStore(<Menu />);
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowDown" });
+
+    askForActions();
+
+    expect(menu.tab).toBe("c");
+    expect(options()).toEqual(["Switch to Tab↩", "Pin Tab Group"]);
+  });
+
+  it("closes the tab picked from Close Tab, which the menu bar's closes on screen", () => {
+    twoGroups();
+    const onScreen = vi.fn();
+    menu.commands = [{ id: "close-tab", label: "Close Tab", run: onScreen }];
+    renderWithDefaultStore(<Menu />);
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowDown" });
+    askForActions();
+
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+
+    expect(shell.requestClose).toHaveBeenCalledExactlyOnceWith("c", {
+      chord: "closeTab",
+    });
+    expect(onScreen).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the tab groups once an action has run, the words typed for them kept", () => {
+    twoGroups();
+    const pin = vi.fn();
+    menu.commands = [
+      { id: "close-other-tabs", label: "Close Other Tabs", run: vi.fn() },
+      { id: "pin-tab-group", label: "Pin Tab Group", run: pin },
+    ];
+    renderWithDefaultStore(<Menu />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "pricing" },
+    });
+    askForActions();
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "pin" } });
+    expect(options()).toEqual(["Pin Tab Group"]);
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+
+    expect(pin).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue("pricing")).toBeDefined();
+    expect(screen.getByRole("listbox", { name: "Tab groups" })).toBeDefined();
+  });
+
+  it("goes away for an action that brings another tab group up", () => {
+    twoGroups();
+    const duplicate = vi.fn();
+    menu.commands = [
+      {
+        id: "duplicate-tab-group",
+        label: "Duplicate Tab Group",
+        run: duplicate,
+      },
+    ];
+    renderWithDefaultStore(<Menu />);
+    askForActions();
+
+    fireEvent.click(
+      screen.getByRole("option", { name: "Duplicate Tab Group" }),
+    );
+
+    expect(duplicate).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands Move Tab to Tab Group… to the menu's own list of tab groups", () => {
+    twoGroups();
+    const move = vi.fn();
+    menu.commands = [
+      { id: "move-tab-to-group", label: "Move Tab to Tab Group…", run: move },
+    ];
+    renderWithDefaultStore(<Menu />);
+    askForActions();
+
+    fireEvent.click(
+      screen.getByRole("option", { name: "Move Tab to Tab Group…" }),
+    );
+
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the tab groups on Backspace in the empty field", () => {
+    twoGroups();
+    renderWithDefaultStore(<Menu />);
+    askForActions();
+    expect(screen.getByRole("listbox", { name: "Actions" })).toBeDefined();
+
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Backspace" });
+
+    expect(screen.getByRole("listbox", { name: "Tab groups" })).toBeDefined();
+    expect(back).not.toHaveBeenCalled();
   });
 });

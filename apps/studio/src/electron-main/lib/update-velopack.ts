@@ -13,6 +13,7 @@ import path from "node:path";
 import type * as Velopack from "velopack";
 
 import {
+  ASKED_CHECK_HEADER,
   StagedUpdateRejectedError,
   type UpdaterEvents,
   type UpdaterPort,
@@ -286,6 +287,22 @@ export function createVelopackPort({
     return promise;
   };
 
+  // A check the person asked for reads the feed with `ASKED_CHECK_HEADER`,
+  // which only a web feed carries; a test build's folder has no rollout.
+  const managerFor = ({ asked }: { asked: boolean }) =>
+    new velopack.UpdateManager(
+      asked && /^https?:\/\//i.test(feed)
+        ? new velopack.HttpSource(feed, {
+            Headers: [{ Name: ASKED_CHECK_HEADER, Value: "1" }],
+          })
+        : feed,
+      {
+        AllowVersionDowngrade: false,
+        ExplicitChannel: getChannel(),
+        MaximumDeltasBeforeFallback: MAX_DELTAS,
+      },
+    );
+
   const managerOrThrow = () => {
     if (!manager) {
       throw new Error("The update feed is not configured");
@@ -316,8 +333,11 @@ export function createVelopackPort({
   });
 
   return {
-    checkForUpdates: async ({ download: shouldDownload }) => {
+    checkForUpdates: async ({ asked, download: shouldDownload }) => {
       let update: null | Velopack.UpdateInfo = null;
+      if (asked) {
+        manager = managerFor({ asked });
+      }
       try {
         if (await hasFeedFile(feed, `releases.${getChannel()}.json`)) {
           update = await managerOrThrow().checkForUpdatesAsync();
@@ -346,11 +366,7 @@ export function createVelopackPort({
       } satisfies UpdateCheckResult;
     },
     configureFeed: () => {
-      manager = new velopack.UpdateManager(feed, {
-        AllowVersionDowngrade: false,
-        ExplicitChannel: getChannel(),
-        MaximumDeltasBeforeFallback: MAX_DELTAS,
-      });
+      manager = managerFor({ asked: false });
     },
     downloadUpdate: () =>
       found

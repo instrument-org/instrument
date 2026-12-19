@@ -419,7 +419,25 @@ describe("quitAndInstall", () => {
     h.checks.mockClear();
     await h.updater.checkForUpdates();
 
-    expect(h.checks).toHaveBeenCalledWith({ download: true });
+    expect(h.checks).toHaveBeenCalledWith({ asked: false, download: true });
+  });
+
+  it("marks to the feed only the checks the person asked for", async () => {
+    const h = createHarness();
+    h.respondWith(STAGED);
+
+    await h.updater.checkForUpdates();
+    expect(h.checks).toHaveBeenLastCalledWith(
+      expect.objectContaining({ asked: false }),
+    );
+    await h.updater.checkForUpdates({ notify: true });
+    expect(h.checks).toHaveBeenLastCalledWith(
+      expect.objectContaining({ asked: true }),
+    );
+    await h.updater.checkForUpdates();
+    expect(h.checks).toHaveBeenLastCalledWith(
+      expect.objectContaining({ asked: false }),
+    );
   });
 
   it("re-arms the retry when the error lands after the install call returns", async () => {
@@ -801,7 +819,7 @@ describe("downloading on check", () => {
     // electron-updater runs its whole download pass for a cached artifact too,
     // and on macOS that hands Squirrel a fresh copy to stage, un-staging the
     // build the check just confirmed.
-    expect(h.checks).toHaveBeenCalledWith({ download: false });
+    expect(h.checks).toHaveBeenCalledWith({ asked: false, download: false });
     expect(h.downloads).not.toHaveBeenCalled();
   });
 
@@ -811,7 +829,7 @@ describe("downloading on check", () => {
 
     await h.updater.checkForUpdates();
 
-    expect(h.checks).toHaveBeenCalledWith({ download: true });
+    expect(h.checks).toHaveBeenCalledWith({ asked: false, download: true });
     // Auto-download owns it from here; starting a second one would be a
     // duplicate of the promise the check already returned.
     expect(h.downloads).not.toHaveBeenCalled();
@@ -835,7 +853,7 @@ describe("downloading on check", () => {
     await expect(h.updater.quitAndInstall()).resolves.toEqual({
       type: "installing",
     });
-    expect(h.checks).toHaveBeenCalledWith({ download: false });
+    expect(h.checks).toHaveBeenCalledWith({ asked: true, download: false });
     expect(h.downloads).not.toHaveBeenCalled();
     expect(h.installs).toHaveBeenCalledOnce();
   });
@@ -1162,7 +1180,10 @@ describe("canceling a download", () => {
     // electron-updater reports the version it found either way.
     h.events().available(updateInfo(NEWER));
 
-    expect(h.checks).toHaveBeenLastCalledWith({ download: false });
+    expect(h.checks).toHaveBeenLastCalledWith({
+      asked: false,
+      download: false,
+    });
     expect(h.downloads).not.toHaveBeenCalled();
     expect(h.published.at(-1)).toMatchObject({
       type: "canceled",
@@ -1183,7 +1204,7 @@ describe("canceling a download", () => {
     h.respondWith(NEWER);
     await h.updater.checkForUpdates({ notify: true });
 
-    expect(h.checks).toHaveBeenLastCalledWith({ download: true });
+    expect(h.checks).toHaveBeenLastCalledWith({ asked: true, download: true });
   });
 });
 
@@ -1204,7 +1225,7 @@ describe("with automatic downloads off", () => {
     await h.updater.checkForUpdates({ notify: true });
     h.events().available(updateInfo(NEWER));
 
-    expect(h.checks).toHaveBeenLastCalledWith({ download: false });
+    expect(h.checks).toHaveBeenLastCalledWith({ asked: true, download: false });
     expect(h.downloads).not.toHaveBeenCalled();
     expect(h.published.at(-1)).toMatchObject({
       type: "found",
@@ -1217,7 +1238,7 @@ describe("with automatic downloads off", () => {
     h.respondWith(NEWER);
     await h.updater.downloadUpdate();
 
-    expect(h.checks).toHaveBeenLastCalledWith({ download: true });
+    expect(h.checks).toHaveBeenLastCalledWith({ asked: true, download: true });
   });
 
   it("installs the staged build without waiting on a newer one nobody is downloading", async () => {

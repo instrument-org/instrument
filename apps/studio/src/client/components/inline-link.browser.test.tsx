@@ -1,6 +1,7 @@
 import type * as FaviconUrl from "@/client/lib/favicon-url";
 
 import { renderInBrowser } from "@/tests/render-browser";
+import { itInEachTheme } from "@/tests/themes";
 import { StoreId } from "@instrument-org/workspace/client";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -176,25 +177,13 @@ describe("An inline link in a browser", () => {
     expect(pieces[0]?.top ?? 0).toBeLessThan(paragraphTop + lineHeight);
   });
 
-  it("draws the site icon on nothing in either theme", async () => {
+  itInEachTheme("draws the site icon on nothing", async () => {
     await renderReply("Rotation is on [the docs](https://github.com/x).");
-    const inLight = siteIcon();
-    if (!inLight) {
+    const icon = siteIcon();
+    if (!icon) {
       throw new Error("the link rendered without a site icon");
     }
-    expect(alphaOf(getComputedStyle(inLight).backgroundColor)).toBe(0);
-
-    document.documentElement.classList.add("dark");
-    try {
-      await renderReply("Rotation is on [the docs](https://github.com/x).");
-      const inDark = siteIcon();
-      if (!inDark) {
-        throw new Error("the link rendered without a site icon");
-      }
-      expect(alphaOf(getComputedStyle(inDark).backgroundColor)).toBe(0);
-    } finally {
-      document.documentElement.classList.remove("dark");
-    }
+    expect(alphaOf(getComputedStyle(icon).backgroundColor)).toBe(0);
   });
 
   // The typography styles give every image a margin of over an em, which is

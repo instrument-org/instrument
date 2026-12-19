@@ -20,6 +20,8 @@ import { captureFrame } from "../browser-view/capture-frame";
 import { guests } from "../browser-view/guest-registry";
 import { confineLocalPagesToTheirFolder } from "../browser-view/local-file-policy";
 import { createScopedLogger } from "./electron-logger";
+import { FIT_TABLE_SCRIPT } from "./table-fit";
+import { type HeadCell, readWorkbookHead } from "./workbook-head";
 import { PAGE_HOSTS } from "@instrument-org/shared/page-hosts";
 import {
   extensionOf,
@@ -152,6 +154,12 @@ export async function renderPicture(
         if (kind === "page") {
           await sleep(SETTLE_MS);
         }
+        if (kind === "table" || kind === "workbook") {
+          await Promise.race([
+            contents.executeJavaScript(FIT_TABLE_SCRIPT, true),
+            sleep(SETTLE_TIMEOUT_MS),
+          ]);
+        }
       }
       if (OFFSCREEN) {
         await sleep(OFFSCREEN_SETTLE_MS);
@@ -256,6 +264,17 @@ async function documentOf(
   kind: Exclude<RenderedKind, "page" | "picture">,
   theme: "dark" | "light",
 ) {
+  if (kind === "workbook") {
+    const { rows } = await readWorkbookHead(hostPath, {
+      columns: TABLE_COLUMNS,
+      rows: TABLE_ROWS + 1,
+    });
+    // A sheet with nothing on it is left to the system, which draws its grid.
+    if (rows.length === 0) {
+      throw new Error(`${hostPath} has nothing on its first sheet`);
+    }
+    return sheet("table", workbookTableOf(rows, theme), theme);
+  }
   const { cut, text } = await readHead(hostPath);
   if (kind === "markdown") {
     // Loaded with the first document, not with the app.
@@ -412,6 +431,106 @@ function tableOf(records: string[][]) {
   return `<table><thead><tr>${cells(header, "th")}</tr></thead><tbody>${rows
     .map((row) => `<tr>${cells(row, "td")}</tr>`)
     .join("")}</tbody></table>`;
+}
+
+/**
+ * A sheet's first rows as the table a delimited file is set as, each cell
+ * with its own bold, italic, fill, text color and alignment, numbers to the
+ * right as a sheet sets them. Text is kept readable on its fill and on the
+ * theme's paper: a color too close to what is behind it is lightened or
+ * darkened until it reads, and a gray or black one (black text on a dark
+ * sheet, most often) is drawn in the ink that reads there instead.
+ */
+function workbookTableOf(rows: HeadCell[][], theme: "dark" | "light") {
+  const paper = theme === "dark" ? "1f1d1b" : "ffffff";
+  const body = rows
+    .map(
+      (row) =>
+        `<tr>${row
+          .map((cell) => {
+            const style: string[] = [];
+            const behind = cell.fill?.slice(1) ?? paper;
+            if (cell.fill) {
+              style.push(`background:${cell.fill}`);
+            }
+            const color = cell.color && readable(cell.color.slice(1), behind);
+            if (color) {
+              style.push(`color:#${color}`);
+            } else if (cell.fill) {
+              style.push(
+                `color:${luminance(behind) > 0.18 ? "#1c1917" : "#f5f5f4"}`,
+              );
+            }
+            if (cell.bold) {
+              style.push("font-weight:600");
+            }
+            if (cell.italic) {
+              style.push("font-style:italic");
+            }
+            const align = cell.align ?? (cell.numeric ? "right" : undefined);
+            if (align) {
+              style.push(`text-align:${align}`);
+            }
+            const attributes = [
+              cell.numeric ? ' class="num"' : "",
+              style.length > 0 ? ` style="${style.join(";")}"` : "",
+            ].join("");
+            return `<td${attributes}>${escapeHtml(cell.text)}</td>`;
+          })
+          .join("")}</tr>`,
+    )
+    .join("");
+  return `<table><tbody>${body}</tbody></table>`;
+}
+
+/** How far text must stand out from what is behind it, as WCAG asks of large text. */
+const TEXT_CONTRAST = 3;
+
+/**
+ * `color` (`rrggbb`) as it reads on `behind`: itself where it already does,
+ * moved toward white or black until it does where it has a hue to keep, and
+ * undefined for a gray, which the theme's own ink stands in for.
+ */
+function readable(color: string, behind: string): string | undefined {
+  if (contrast(color, behind) >= TEXT_CONTRAST) {
+    return color;
+  }
+  const channels = [0, 2, 4].map((at) =>
+    Number.parseInt(color.slice(at, at + 2), 16),
+  );
+  if (Math.max(...channels) - Math.min(...channels) < 48) {
+    return;
+  }
+  const toward = luminance(behind) > 0.18 ? 0 : 255;
+  for (let step = 1; step <= 10; step++) {
+    const moved = channels
+      .map((channel) =>
+        Math.round(channel + ((toward - channel) * step) / 10)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("");
+    if (contrast(moved, behind) >= TEXT_CONTRAST) {
+      return moved;
+    }
+  }
+  return;
+}
+
+/** A `rrggbb` color's relative luminance, as WCAG measures it. */
+function luminance(hex: string) {
+  const [r = 0, g = 0, b = 0] = [0, 2, 4].map((at) => {
+    const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return channel <= 0.039_28
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(one: string, other: string) {
+  const [first, second] = [luminance(one), luminance(other)];
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
 /** A sheet's colors in each theme, the app's own card and ink. */

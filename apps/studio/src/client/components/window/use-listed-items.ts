@@ -243,6 +243,7 @@ const THUMBNAIL_EXTENSIONS = new Set([
   "tif",
   "tiff",
   "webp",
+  "xls",
   "xlsx",
 ]);
 

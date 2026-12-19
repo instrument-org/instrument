@@ -28,10 +28,11 @@ const log = createScopedLogger("FileThumbnails");
  * does not come to hold a picture of every version of every file the person
  * has ever looked at.
  *
- * Pages, Markdown, code and SVGs are the exception: the app draws those
- * itself (`rendered-pictures.ts`), since the system runs no page's scripts,
- * has no picture of Markdown or code off a Mac, and draws an SVG sized in
- * points cut short. One drawing at the largest size
+ * Pages, Markdown, code, SVGs and spreadsheets are the exception: the app
+ * draws those itself (`rendered-pictures.ts`), since the system runs no
+ * page's scripts, has no picture of Markdown or code off a Mac, draws an SVG
+ * sized in points cut short, and sets a sheet in Times cut mid-column. One
+ * drawing at the largest size
  * is kept, and the smaller sizes are scaled from it.
  *
  * Where the system draws nothing (Linux, or a picture it would not read), a
@@ -65,7 +66,7 @@ const PAGE_SHAPED = /\.(?:csv|htm|html|json|markdown|md|rtf|txt)$/i;
 /** A page's width over its height, as the renderer draws a page. */
 const PAGE_ASPECT = 0.78;
 /** Part of the key, so pictures drawn before a change to how they are drawn are drawn again. */
-const DRAWING = "14";
+const DRAWING = "15";
 
 /** How many are kept on disk; past it the least recently drawn go. */
 const KEPT = 4000;

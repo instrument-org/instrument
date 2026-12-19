@@ -176,11 +176,13 @@ export async function videoStoryboard(
     leave();
     return null;
   }
-  const { promise: gone, resolve: goneNow } = Promise.withResolvers<null>();
-  const onAbort = () => {
-    leave();
-    goneNow(null);
-  };
+  let onAbort = () => {};
+  const gone = new Promise<null>((resolve) => {
+    onAbort = () => {
+      leave();
+      resolve(null);
+    };
+  });
   signal?.addEventListener("abort", onAbort, { once: true });
   try {
     // The asker that goes has its answer at once, while the run goes on.

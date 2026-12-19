@@ -582,6 +582,7 @@ const WhitespaceNormalizedReplacer: Replacer = function* (
     words
       .map((word) => word.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
       .join("\\s+"),
+    "g",
   );
 
   // Handle single line matches
@@ -596,8 +597,7 @@ const WhitespaceNormalizedReplacer: Replacer = function* (
       yield { end: lineStart + line.length, start: lineStart };
     } else if (normalizedLine.includes(normalizedFind)) {
       // Only check for substring matches if the full line doesn't match
-      const match = wordsPattern.exec(line);
-      if (match) {
+      for (const match of line.matchAll(wordsPattern)) {
         const start = lineStart + match.index;
         yield { end: start + match[0].length, start };
       }
@@ -1029,18 +1029,24 @@ function findPlaces(
   find: string,
   replaceAll: boolean,
 ): Span[] {
+  // Whitespace alone trims to nothing, which the loose matchers find as an
+  // empty place on every line, so it is matched only as written.
+  const replacers =
+    find.trim() === ""
+      ? [SimpleReplacer]
+      : [
+          SimpleReplacer,
+          LineTrimmedReplacer,
+          UnicodeNormalizedReplacer,
+          BlockAnchorReplacer,
+          WhitespaceNormalizedReplacer,
+          IndentationFlexibleReplacer,
+          TrimmedBoundaryReplacer,
+          ContextAwareReplacer,
+        ];
   // The Unicode matcher only forgives typography, so it answers before the
   // block anchors' fuzzy comparison of whole lines gets a say.
-  for (const replacer of [
-    SimpleReplacer,
-    LineTrimmedReplacer,
-    UnicodeNormalizedReplacer,
-    BlockAnchorReplacer,
-    WhitespaceNormalizedReplacer,
-    IndentationFlexibleReplacer,
-    TrimmedBoundaryReplacer,
-    ContextAwareReplacer,
-  ]) {
+  for (const replacer of replacers) {
     let spans: Span[];
     try {
       spans = distinctSpans(

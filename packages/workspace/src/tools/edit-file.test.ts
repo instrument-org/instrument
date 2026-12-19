@@ -284,6 +284,39 @@ describe("EditFile", () => {
     },
   );
 
+  it("refuses whitespace it does not find, and finds every loose match on one line", async () => {
+    setupMockFs({
+      "pay.txt": "Pay  now or Pay  now.",
+      "prices.csv": "Name,Price\nTea,3\n",
+    });
+    const edit = async (
+      filePath: string,
+      oldString: string,
+      newString: string,
+      replaceAll?: boolean,
+    ) => {
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({ filePath, newString, oldString, replaceAll }),
+      );
+      return result.isErr() ? result.error.message : await readBack(filePath);
+    };
+
+    expect({
+      absentTab: await edit("./prices.csv", "\t", ","),
+      absentTabEverywhere: await edit("./prices.csv", "\t", ",", true),
+      phraseTwice: await edit("./pay.txt", "Pay now", "Buy"),
+      phraseTwiceEverywhere: await edit("./pay.txt", "Pay now", "Buy", true),
+    }).toMatchInlineSnapshot(`
+      {
+        "absentTab": "Failed to edit file ./prices.csv: oldString not found in content",
+        "absentTabEverywhere": "Failed to edit file ./prices.csv: oldString not found in content",
+        "phraseTwice": "Failed to edit file ./pay.txt: Found multiple matches for oldString. Include more surrounding code lines in oldString to uniquely identify which occurrence to replace.",
+        "phraseTwiceEverywhere": "Buy or Buy.",
+      }
+    `);
+  });
+
   // The Unicode matcher compares normalized text, where trailing spaces are
   // gone and an ellipsis is three dots, so a place found there sits at a
   // different offset in the file than in the text it searched.

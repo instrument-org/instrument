@@ -1145,14 +1145,15 @@ describe("ChatRow", () => {
     await userEvent.click(control);
     const list = page.getByRole("menu");
     await expect.element(list).toBeVisible();
-    await userEvent.click(list.getByText("Money"));
-    expect(onSetProject).toHaveBeenCalledWith("money");
-    expect(onOpen).not.toHaveBeenCalled();
     // The pointer leaves as the list closes; the control stays for the
     // list's way out, so the list is not left without an anchor. The hold is
-    // a timer, faked so the two round trips to the browser cannot outlast it.
+    // a timer that starts as the pick closes the list, faked from before the
+    // pick so the round trips to the browser cannot outlast it.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
+      await userEvent.click(list.getByText("Money"));
+      expect(onSetProject).toHaveBeenCalledWith("money");
+      expect(onOpen).not.toHaveBeenCalled();
       await userEvent.keyboard("{Escape}");
       await userEvent.unhover(row);
       expect(control.getClientRects().length).toBeGreaterThan(0);

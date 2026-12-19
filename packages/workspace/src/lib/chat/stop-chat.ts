@@ -81,7 +81,9 @@ export async function stopChat(
       ? [
           ...new Set([
             ...(await listChildTasks(chatId)).map((task) => task.id),
-            ...(await taskAsks(chatId)).map((ask) => ask.id),
+            ...(
+              await elsewhereRead(taskAsks(chatId), [], captureException)
+            ).map((ask) => ask.id),
           ]),
         ]
       : sessionId === chatSessionId
@@ -93,7 +95,13 @@ export async function stopChat(
     (
       await Promise.all(
         stopsTasks.map(async (task) =>
-          (await runsElsewhere(chatId, task)) ? [task] : [],
+          (await elsewhereRead(
+            runsElsewhere(chatId, task),
+            undefined,
+            captureException,
+          ))
+            ? [task]
+            : [],
         ),
       )
     ).flat(),
@@ -112,7 +120,13 @@ export async function stopChat(
     )
   ).filter((task) => task !== undefined);
   await Promise.all(
-    [...elsewhere].map((task) => askStopElsewhere(chatId, task, "person")),
+    [...elsewhere].map((task) =>
+      elsewhereRead(
+        askStopElsewhere(chatId, task, "person"),
+        undefined,
+        captureException,
+      ),
+    ),
   );
   // A task the person stops ends what it runs in the background too, as
   // the agent's `instrument task stop --all` does. A job handed to the task is the
@@ -181,4 +195,22 @@ export async function stopChat(
     ...(takeBack ? whenDoneDrafts : []),
   ];
   return draftIds.length > 0 ? { takenBack: { draftIds } } : {};
+}
+
+/**
+ * What the Stop reads or writes about tasks on other computers, or its
+ * fallback when that fails, so a failure there never keeps this computer's
+ * own turns and tasks from stopping.
+ */
+async function elsewhereRead<T>(
+  read: Promise<T>,
+  fallback: T,
+  captureException: WorkspaceConfig["captureException"],
+): Promise<T> {
+  try {
+    return await read;
+  } catch (error) {
+    captureException(error);
+    return fallback;
+  }
 }

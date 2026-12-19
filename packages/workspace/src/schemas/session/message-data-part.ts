@@ -2464,6 +2464,11 @@ export namespace SessionMessageDataPart {
     file: z.string(),
     /** Absent when the file is missing or empty, including after removal. */
     instructions: z.string().optional(),
+    /**
+     * The file is there and wasn't on this computer to read in time (a cloud
+     * service still bringing it down), so what it says is not known.
+     */
+    notAtHand: z.literal(true).optional(),
   });
 
   export type WorkspaceInstructionsDataPart = z.output<

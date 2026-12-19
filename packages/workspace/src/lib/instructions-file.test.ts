@@ -3,7 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { icloudPlaceholder } from "../test/helpers/icloud-placeholder";
 import { createInstructionsFile } from "./instructions-file";
+import { placeholderOf } from "./workspace-files";
 
 let folder: string;
 
@@ -34,4 +36,14 @@ describe("createInstructionsFile", () => {
       expect(await fs.promises.readdir(folder)).toEqual([name]);
     },
   );
+
+  it("makes nothing over an AGENTS.md a cloud service keeps by name only", async () => {
+    const kept = path.join(folder, "AGENTS.md");
+    await fs.promises.writeFile(
+      placeholderOf(kept),
+      icloudPlaceholder("AGENTS.md", 40),
+    );
+    expect(await createInstructionsFile(folder)).toBe(kept);
+    expect(await fs.promises.readdir(folder)).toEqual([".AGENTS.md.icloud"]);
+  });
 });

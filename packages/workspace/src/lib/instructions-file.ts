@@ -2,22 +2,41 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { CLAUDE_FILE_NAME, PROJECT_FILE_NAME } from "../constants";
-import { readText } from "./workspace-files";
+import {
+  filePresence,
+  FileNotAtHand,
+  readTextPromptly,
+} from "./workspace-files";
+
+/**
+ * How long a read of an instructions file is given: the projects list and
+ * every message sent wait on it, so a file a cloud service hasn't brought
+ * down yet is passed over rather than waited for.
+ */
+export const INSTRUCTIONS_READ_MS = 2000;
 
 /**
  * A folder's instructions file as read: its `AGENTS.md`, or its `CLAUDE.md`
- * where it has no `AGENTS.md`, never both. Nothing where it has neither; an
- * error other than the file not being there is thrown, so a file that cannot
- * be read just now is never taken for one that is gone.
+ * where it has no `AGENTS.md`, never both. Nothing where it has neither. One
+ * that is there and not on this computer to read at once (still in the
+ * cloud, or not read within `withinMs`) is `notAtHand`, by its path. Any
+ * other error is thrown, so a file that cannot be read just now is never
+ * taken for one that is gone.
  */
 export async function readInstructionsFile(
   folder: string,
-): Promise<{ file: string; text: string } | undefined> {
+  withinMs = INSTRUCTIONS_READ_MS,
+): Promise<
+  { file: string; notAtHand: true } | { file: string; text: string } | undefined
+> {
   for (const name of [PROJECT_FILE_NAME, CLAUDE_FILE_NAME]) {
     const file = path.join(folder, name);
     try {
-      return { file, text: await readText(file) };
+      return { file, text: await readTextPromptly(file, withinMs) };
     } catch (error) {
+      if (error instanceof FileNotAtHand) {
+        return { file, notAtHand: true };
+      }
       if (!isMissing(error)) {
         throw error;
       }
@@ -28,19 +47,17 @@ export async function readInstructionsFile(
 
 /**
  * The instructions file in a folder: its `AGENTS.md`, or its `CLAUDE.md`
- * where it has none, by its path; nothing where it has neither.
+ * where it has none, by its path; nothing where it has neither. One a cloud
+ * service keeps by name only is there (`filePresence`), so nothing is made
+ * over it.
  */
 export async function instructionsFileIn(
   folder: string,
 ): Promise<string | undefined> {
   for (const name of [PROJECT_FILE_NAME, CLAUDE_FILE_NAME]) {
     const file = path.join(folder, name);
-    if (
-      await fs.promises.stat(file).then(
-        () => true,
-        () => false,
-      )
-    ) {
+    const presence = await filePresence(file).catch(() => undefined);
+    if (presence?.kind === "here" || presence?.kind === "in-cloud") {
       return file;
     }
   }

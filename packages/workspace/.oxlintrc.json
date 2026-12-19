@@ -155,7 +155,6 @@
             "src/lib/chat/legacy-projects.ts": 4,
             "src/lib/drafts/draft-folder.ts": 1,
             "src/lib/folder-fingerprint.ts": 1,
-            "src/lib/instructions-file.ts": 1,
             "src/lib/permissions/move-project-folders.ts": 1,
             "src/lib/projects-move.ts": 1,
             "src/lib/record-folders.ts": 2,

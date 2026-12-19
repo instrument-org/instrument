@@ -51,7 +51,7 @@ const STATE_NOTES: { [K in StateName]: StateNote<K> } = {
     note: (data, { shellPath }) => viewContextModelNote(data, shellPath),
   },
   workspaceInstructions: {
-    isEmpty: (data) => !data.instructions,
+    isEmpty: (data) => !data.instructions && !data.notAtHand,
     note: workspaceInstructionsModelNote,
   },
 };

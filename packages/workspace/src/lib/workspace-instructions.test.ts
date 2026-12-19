@@ -8,6 +8,7 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { WorkspaceDirSchema } from "../schemas/paths";
+import { icloudPlaceholder } from "../test/helpers/icloud-placeholder";
 import { initializeTestChat } from "../test/helpers/initialize-test-chat";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { applyContextRollover } from "./apply-context-rollover";
@@ -18,6 +19,7 @@ import { newMessage } from "./new-message";
 import { sessionOfChat } from "./record-folders";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { placeholderOf } from "./workspace-files";
 import { readWorkspaceInstructions } from "./workspace-instructions";
 
 let root: string;
@@ -77,6 +79,15 @@ describe("workspace AGENTS.md", () => {
     await fs.writeFile(file, " \n\t");
     expect(await readWorkspaceInstructions()).toEqual({
       file: shellPath(file),
+    });
+  });
+
+  it("says AGENTS.md is still in the cloud without waiting on it or reading CLAUDE.md", async () => {
+    await fs.writeFile(placeholderOf(file), icloudPlaceholder("AGENTS.md", 40));
+    await fs.writeFile(path.join(root, "CLAUDE.md"), "Not these.");
+    expect(await readWorkspaceInstructions()).toEqual({
+      file: shellPath(file),
+      notAtHand: true,
     });
   });
 

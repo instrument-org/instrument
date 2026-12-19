@@ -1,6 +1,6 @@
 # Sends to other computers as chat records
 
-Status: open. Approved; steps 1, 2 and 5 built, the message id floor moved to step 3. Replaces asked drafts, for the computers and the phone alike, with one ask and answer record for every action one device asks of another: running a message's turn, starting a task, stopping either.
+Status: open. Steps 1 to 6 built; step 7, the phone, remains. Replaces asked drafts, for the computers and the phone alike, with one ask and answer record for every action one device asks of another: running a message's turn, starting a task, stopping either.
 
 ## Why
 
@@ -77,7 +77,7 @@ The send is the local send with the turn left out (`rpc/routes/message.ts`), und
 - **The draft.** Claimed, then `sent` with the message's id, through main's ops as any send from a box is, so the box, the file and the chat never disagree and no other device acts on the draft. The asking computer settles it by the rule `settleAfterTurn` applies, run when it reads the other computer's turn end from the records rather than on `session.done`; a withdrawn ask releases it.
 - **The chat.** A new chat is made here, now: its own session's header (`startedAs` from the first words), the project setting, and the message. The tab becomes the chat at once, as a local send does.
 - **The message.** Only what the person chose: words, attachments copied into `attachments/<message>/`, asks, the `viewContext` addresses, checklist ticks and edited cards. What `newMessage` adds about this computer (workspace instructions, background processes, browser state, disk space, the environment change, app, folder and skill changes, the date and gap notes) is left for the running computer, since the turn runs there.
-- **The model.** Written as the chat's `model` and `choice` settings, as `newMessage` does for every send, from the other computer's listed models. The ask carries the same two values, because the settings file and the log are separate files that a sync engine delivers in either order, and the running computer must not run on an older setting that happened to arrive first. No `fetchModel` and no titling here, since this computer may have no connection that runs that model.
+- **The model.** Carried on the ask as the other computer lists it (provider kind, canonical id, name) with the `choice`, and written as the chat's `model` and `choice` settings by the running computer when it takes the turn: `models.json` has no connection id, so the asking computer cannot write a model address that computer resolves. No `fetchModel` and no titling here, since this computer may have no connection that runs that model.
 - **Refused here, not dropped there.** A message naming a place outside the workspace, or on this computer only, cannot be sent elsewhere: the composer says so before anything is written, rather than the running computer dropping the ask later. Places in the workspace go by their `workspace:/` addresses, named and granted nothing, as an asked draft's do today.
 
 What the person sees:

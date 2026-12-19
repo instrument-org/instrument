@@ -5,7 +5,7 @@ import {
   openPlans,
   openWebsitePage,
 } from "@/client/lib/billing-website";
-import { feedbackReport } from "@/client/lib/problem-reports";
+import { contactReport } from "@/client/lib/problem-reports";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 /**
@@ -36,9 +36,7 @@ export function takePlanStep(
       break;
     }
     case "contact": {
-      openReportDialog(
-        feedbackReport({ chatId, surface: "usage-limit", tag: "other" }),
-      );
+      openReportDialog(contactReport(action, chatId));
       break;
     }
     case "continue":

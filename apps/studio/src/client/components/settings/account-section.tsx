@@ -22,6 +22,7 @@ import {
   freeAllowancePause,
   type HostedFeature,
   includedFeatures,
+  noticeWriteup,
   offersTrial,
   scheduledPlanChange,
   subscribedPlan,
@@ -102,6 +103,11 @@ function PlanAndLimits() {
   return <PlanGroup status={status} />;
 }
 
+const ACCESS_REVOKED = {
+  line: `Get in touch with the ${APP_NAME} team.`,
+  title: `${APP_NAME} isn’t available on this account`,
+};
+
 function PlanGroup({ status }: { status: Status }) {
   const { data: offer } = useQuery(rpcClient.billing.offer.queryOptions());
   const now = new Date();
@@ -126,13 +132,17 @@ function PlanGroup({ status }: { status: Status }) {
             <SettingsRow
               {...settingAnchor("plan")}
               data-billing-row="access-revoked"
-              description={`Get in touch with the ${APP_NAME} team.`}
-              title={`${APP_NAME} isn’t available on this account`}
+              description={ACCESS_REVOKED.line}
+              title={ACCESS_REVOKED.title}
             >
               <Button
                 onClick={() => {
                   openReportDialog(
-                    feedbackReport({ surface: "access-revoked", tag: "other" }),
+                    feedbackReport({
+                      surface: "access-revoked",
+                      tag: "other",
+                      writeup: noticeWriteup(ACCESS_REVOKED, account.state),
+                    }),
                   );
                 }}
                 size="sm"

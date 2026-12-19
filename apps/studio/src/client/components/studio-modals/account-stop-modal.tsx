@@ -18,6 +18,7 @@ import {
   type AccountStop,
   accountStop,
   formatPlanPrice,
+  noticeWriteup,
 } from "@/client/lib/billing";
 import { openAccount, openPlans } from "@/client/lib/billing-website";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
@@ -121,7 +122,11 @@ export function AccountStopModal() {
                 <Button
                   onClick={() => {
                     openReportDialog(
-                      feedbackReport({ surface: "usage-limit", tag: "other" }),
+                      feedbackReport({
+                        surface: "access-revoked",
+                        tag: "other",
+                        writeup: noticeWriteup(WORDS[outcome], outcome),
+                      }),
                     );
                   }}
                   variant="brand"

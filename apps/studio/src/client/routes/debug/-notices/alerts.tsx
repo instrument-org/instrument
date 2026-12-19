@@ -21,6 +21,10 @@ export function Alerts() {
         <ContactErrorAlert
           onRetry={() => toast.info("onRetry")}
           title="Connection error"
+          writeup={{
+            text: "Could not connect to the workspace server.",
+            title: "Account didn’t load",
+          }}
         >
           Could not connect to the workspace server.
         </ContactErrorAlert>

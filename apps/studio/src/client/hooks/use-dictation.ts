@@ -1,5 +1,5 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
-import { feedbackReport } from "@/client/lib/problem-reports";
+import { contactReport } from "@/client/lib/problem-reports";
 import { openLogin } from "@/client/atoms/login-modal";
 import {
   openAccount,
@@ -315,9 +315,7 @@ export function useDictation({
         break;
       }
       case "contact": {
-        openReportDialog(
-          feedbackReport({ surface: "usage-limit", tag: "other" }),
-        );
+        openReportDialog(contactReport(action));
         break;
       }
       case "continue": {

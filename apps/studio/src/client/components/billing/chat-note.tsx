@@ -25,7 +25,7 @@ import {
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
-import { feedbackReport } from "@/client/lib/problem-reports";
+import { contactReport } from "@/client/lib/problem-reports";
 import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import { extraUsageNoteText, extraUsageRun } from "@/client/lib/extra-usage";
 import {
@@ -314,9 +314,7 @@ export function useChatNote({
         break;
       }
       case "contact": {
-        openReportDialog(
-          feedbackReport({ chatId, surface: "usage-limit", tag: "other" }),
-        );
+        openReportDialog(contactReport(action, chatId));
         break;
       }
       case "continue": {

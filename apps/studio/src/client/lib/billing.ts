@@ -1,3 +1,4 @@
+import { type FeedbackWriteup } from "@/client/atoms/report-dialog";
 import { displayLocale } from "@/client/lib/display-locale";
 import { type RPCOutput } from "@/client/rpc/client";
 import { holdsBackModels } from "@/shared/billing-account";
@@ -353,6 +354,8 @@ export type NoticeAction = {
   page?: string;
   /** The plan the website's plans lead with. */
   plan?: string;
+  /** What a `contact` action's feedback goes with: the notice it was on. */
+  writeup?: FeedbackWriteup;
 };
 
 /** The button for the platform's next step, in this app's words where it knows the step. */
@@ -431,7 +434,36 @@ export type NextStep = {
  * dictation toast, a sheet after sign-in). Change model only where another
  * model could do the job.
  */
-export function nextStep(
+export function nextStep(input: NextStepInput, now: Date): NextStep {
+  const step = stepWords(input, now);
+  const { notice } = input;
+  return step.action?.kind === "contact" && notice.kind === "blocked"
+    ? {
+        ...step,
+        action: {
+          ...step.action,
+          writeup: noticeWriteup(step, notice.outcome),
+        },
+      }
+    : step;
+}
+
+/**
+ * The write-up feedback from a notice's Contact support goes with: the
+ * notice's words and the outcome the platform gave, so the team sees what
+ * the person saw.
+ */
+export function noticeWriteup(
+  { line, title }: { line?: string; title: string },
+  outcome: string,
+): FeedbackWriteup {
+  return {
+    text: `${[title, line].filter(Boolean).join("\n")}\n\nReason: ${outcome}`,
+    title: title.replace(/\.$/, ""),
+  };
+}
+
+function stepWords(
   { blocked, notice, otherModelCan, tier }: NextStepInput,
   now: Date,
 ): NextStep {

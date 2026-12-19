@@ -95,7 +95,10 @@ import { type TypedPath } from "@/shared/typed-path";
 import { fileHref } from "@/shared/computer-href";
 import { APP_NAME, displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
-import { openReportDialog } from "@/client/atoms/report-dialog";
+import {
+  type FeedbackWriteup,
+  openReportDialog,
+} from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -1192,6 +1195,25 @@ function CrashedPageNotice({ onReload }: { onReload: () => void }) {
 }
 
 /**
+ * The write-up feedback from a page that did not load goes with: the
+ * notice's heading and error code, and the host alone, since the rest of an
+ * address can carry a sign-in token.
+ */
+function loadErrorWriteup(
+  url: string,
+  copy: { code: string; heading: string } | null,
+): FeedbackWriteup {
+  const host = URL.parse(url)?.host || "an address that isn’t a URL";
+  return {
+    text: [
+      `The page on ${host} didn’t load.`,
+      ...(copy ? [copy.heading, copy.code] : []),
+    ].join("\n"),
+    title: copy?.heading ?? "This site can’t be reached",
+  };
+}
+
+/**
  * What the panel says over a page that did not load. A page on the web says
  * it could not be reached; a path on the computer says what is there once
  * that is known: nothing, with the closest folder above it that opens, or a
@@ -1335,7 +1357,11 @@ function LoadErrorNotice({
           <Button
             onClick={() => {
               openReportDialog(
-                feedbackReport({ surface: "browser-error", tag: "bug" }),
+                feedbackReport({
+                  surface: "browser-error",
+                  tag: "bug",
+                  writeup: loadErrorWriteup(failure.url, copy),
+                }),
               );
             }}
             size="sm"

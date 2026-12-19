@@ -39,7 +39,7 @@ import {
   openPlans,
   openWebsitePage,
 } from "@/client/lib/billing-website";
-import { feedbackReport } from "@/client/lib/problem-reports";
+import { contactReport } from "@/client/lib/problem-reports";
 import { type ModelAction, type ModelNotice } from "@/client/lib/model-status";
 import { readChoice } from "@/client/lib/model-choice";
 import { cn } from "@/client/lib/utils";
@@ -1848,9 +1848,7 @@ function actOnPlan(action: NoticeAction) {
       break;
     }
     case "contact": {
-      openReportDialog(
-        feedbackReport({ surface: "usage-limit", tag: "other" }),
-      );
+      openReportDialog(contactReport(action));
       break;
     }
     case "update-card": {

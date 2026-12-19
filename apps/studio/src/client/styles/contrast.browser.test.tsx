@@ -175,7 +175,11 @@ describe("text on colored fills", () => {
   itInEachTheme("reads on an alert and the selection bar", async () => {
     const screen = await renderInBrowser(
       <div className="flex flex-col gap-4 bg-background p-4">
-        <ContactErrorAlert onRetry={() => {}} title="Connection error">
+        <ContactErrorAlert
+          onRetry={() => {}}
+          title="Connection error"
+          writeup={{ text: "", title: "" }}
+        >
           Could not connect to the workspace server.
         </ContactErrorAlert>
         <SelectionBar

@@ -1,3 +1,4 @@
+import { type NoticeAction } from "@/client/lib/billing";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import {
   type FeedbackDraft,
@@ -20,7 +21,7 @@ import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { type ExceptionEvent } from "@instrument-org/shared/exceptions";
-import { ChatIdSchema } from "@instrument-org/workspace/client";
+import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 import { z } from "zod";
 
@@ -138,6 +139,19 @@ export function feedbackReport(
   },
 ): FeedbackRequest {
   return { ...request, kind: "feedback" };
+}
+
+/** Feedback from a plan notice's Contact support, with the notice it was on. */
+export function contactReport(
+  action: NoticeAction,
+  chatId?: ChatId,
+): FeedbackRequest {
+  return feedbackReport({
+    ...(chatId && { chatId }),
+    surface: "usage-limit",
+    tag: "other",
+    ...(action.writeup && { writeup: action.writeup }),
+  });
 }
 
 /** Feedback from Help, about no chat in particular. */

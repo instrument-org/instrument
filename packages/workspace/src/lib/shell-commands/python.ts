@@ -14,6 +14,7 @@ import {
   linkPythonRuntime,
 } from "../capabilities/python-runtime";
 import { scriptSurfaceOpen } from "../capabilities/script-surface";
+import { ensureDarklineForSkillScript } from "../darkline/skill-script";
 import {
   ensureAgentBrowserStub,
   ensureInstrumentStub,
@@ -30,6 +31,7 @@ import { pythonToRun } from "../venv";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
+import { currentShellOutputSink } from "./output-sink";
 import { runNative } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext } from "./utils";
 
@@ -117,11 +119,13 @@ async function runNativePython(
   const stdin = latin1FromBytes(ctx.stdin);
 
   const script = pythonScript(finalArgs);
+  const hostScript =
+    script === undefined ? undefined : path.resolve(hostCwd, script);
   const skill = await skillPythonToRun({
     chatId,
     cwd: hostCwd,
     loadedSkillDir: env[FOLDER_VARIABLES.skill],
-    script: script === undefined ? undefined : path.resolve(hostCwd, script),
+    script: hostScript,
     signal: ctx.signal,
   });
   if ("error" in skill) {
@@ -172,6 +176,12 @@ async function runNativePython(
       .filter(Boolean)
       .join(path.delimiter) || undefined;
 
+  if (hostScript !== undefined) {
+    const sink = currentShellOutputSink();
+    await ensureDarklineForSkillScript(hostScript, (line) => {
+      void sink?.(`${line}\n`);
+    });
+  }
   await ensureAgentBrowserStub();
   const answer = scriptSurfaceOpen() ? answerScript : undefined;
   if (answer) {

@@ -4,6 +4,8 @@ import {
   encodeUtf8ToBytes,
   InMemoryFs,
 } from "just-bash";
+import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -37,6 +39,11 @@ vi.mock(import("../skill-environments"), () => ({
       .join(path.delimiter),
   }),
   skillPythonToRun: vi.fn(),
+  trustedSkillFolder: vi.fn(),
+}));
+vi.mock(import("../darkline/install"), () => ({
+  ensureDarkline: vi.fn(),
+  linkDarkline: vi.fn(),
 }));
 
 const realFs = new InMemoryFs();
@@ -398,6 +405,67 @@ describe("python", () => {
       expect(call?.[2].env?.PYTHONNOUSERSITE).toBe("1");
     },
   );
+
+  describe("a skill's script", () => {
+    let skillFolder: string;
+    beforeEach(async () => {
+      skillFolder = await fs.mkdtemp(path.join(os.tmpdir(), "skill-"));
+      const { trustedSkillFolder } = await import("../skill-environments");
+      vi.mocked(trustedSkillFolder).mockReturnValue(
+        AbsolutePathSchema.parse(skillFolder),
+      );
+      const { ensureDarkline, linkDarkline } =
+        await import("../darkline/install");
+      vi.mocked(linkDarkline).mockResolvedValue();
+      vi.mocked(ensureDarkline).mockResolvedValue({
+        program: "/runtime/darkline/1.1.1/darkline",
+        version: "1.1.1",
+      });
+    });
+    afterEach(async () => {
+      await fs.rm(skillFolder, { force: true, recursive: true });
+    });
+
+    it.each([
+      { installs: true, text: 'subprocess.run(["darkline", "info", p])' },
+      { installs: false, text: "print(1)" },
+    ])(
+      "installs and links darkline first only where it names darkline: $text",
+      async ({ installs, text }) => {
+        const { execa } = await import("execa");
+        const { ensureDarkline, linkDarkline } =
+          await import("../darkline/install");
+        vi.mocked(execa).mockResolvedValueOnce({
+          all: "",
+          exitCode: 0,
+        } as never);
+        const script = path.join(skillFolder, "check.py");
+        await fs.writeFile(script, text);
+
+        await command.execute([script], mockCtx);
+
+        expect(vi.mocked(linkDarkline).mock.calls).toEqual(
+          installs
+            ? [
+                [
+                  {
+                    program: "/runtime/darkline/1.1.1/darkline",
+                    version: "1.1.1",
+                  },
+                ],
+              ]
+            : [],
+        );
+        if (installs) {
+          expect(
+            vi.mocked(linkDarkline).mock.invocationCallOrder[0],
+          ).toBeLessThan(vi.mocked(execa).mock.invocationCallOrder[0] ?? 0);
+        } else {
+          expect(vi.mocked(ensureDarkline)).not.toHaveBeenCalled();
+        }
+      },
+    );
+  });
 
   it("passes -I through to a virtualenv's interpreter, whose own folder links instrument", async () => {
     const { execa } = await import("execa");

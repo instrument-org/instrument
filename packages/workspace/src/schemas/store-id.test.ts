@@ -16,3 +16,16 @@ it("mints a message id after one another device wrote, with this clock behind", 
   StoreId.noteMessageRead(theirs);
   expect(StoreId.newMessageId() > theirs).toBe(true);
 });
+
+it("passes over an id from a clock far ahead, so one bad device can't pin new ids", () => {
+  vi.useFakeTimers({ now: new Date("2026-12-19T10:00:00Z") });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const theirs = StoreId.MessageSchema.parse(
+    `msg_${ulid(Date.parse("2027-12-19T10:00:00Z"))}`,
+  );
+
+  StoreId.noteMessageRead(theirs);
+
+  expect(StoreId.newMessageId() < theirs).toBe(true);
+  expect(warn).toHaveBeenCalledOnce();
+});

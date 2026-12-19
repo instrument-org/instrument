@@ -5,6 +5,7 @@ import {
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { ulid } from "ulid";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -39,6 +40,7 @@ import {
   askTurnStopElsewhere,
   giveUpTurnAsks,
   runAskedTurnHere,
+  runTurnForMessage,
   takeBackAskedTurn,
   turnElsewhere,
   withdrawTurnAsk,
@@ -456,6 +458,46 @@ describe("a turn asked of this computer", () => {
     expect(await askActionsFor(workspaceRef).turnModel(undefined)).toBe(
       RUNNABLE,
     );
+  });
+
+  it("writes its notes after a message from a computer whose clock is ahead", async () => {
+    const chat = await chatWithMessage();
+    // Written on a computer whose clock is a minute ahead of this one.
+    const createdAt = new Date(Date.now() + 60_000);
+    const id = StoreId.MessageSchema.parse(`msg_${ulid(createdAt.getTime())}`);
+    const message = {
+      id,
+      metadata: { createdAt, sessionId: chat.sessionId },
+      parts: [
+        {
+          metadata: {
+            createdAt,
+            id: StoreId.newPartId(),
+            messageId: id,
+            sessionId: chat.sessionId,
+          },
+          text: "And the receipts.",
+          type: "text" as const,
+        },
+      ],
+      role: "user" as const,
+    };
+    const written = await ChatWrites.saveMessageWithParts(message, chat.chatId);
+    if (written.isErr()) throw written.error;
+    const sent: { value: { message: { id: string } } }[] = [];
+    // Only `send` is read.
+    const workspaceRef = {
+      send: (event: (typeof sent)[number]) => sent.push(event),
+    } as unknown as WorkspaceActorRef;
+
+    await runTurnForMessage({
+      chatId: chat.chatId,
+      message,
+      model: RUNNABLE,
+      workspaceRef,
+    });
+
+    expect((sent[0]?.value.message.id ?? "") > id).toBe(true);
   });
 
   it("stops the chat's turn it took when asked", async () => {

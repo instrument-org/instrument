@@ -9,6 +9,14 @@ const ulid = monotonicFactory();
  */
 let messageFloor = 0;
 
+/**
+ * How far ahead of this clock a read id may be and still set the floor:
+ * the ten minutes another computer waits for an answer to a turn it asked
+ * (`GIVE_UP_MS`). One further ahead is a clock set wrong, which would pin
+ * every id minted here to its time.
+ */
+const MAX_AHEAD_MS = 10 * 60 * 1000;
+
 const PREFIXES = {
   message: "msg_",
   part: "prt_",
@@ -75,12 +83,20 @@ export namespace StoreId {
     );
   }
 
-  /** Has every message id minted from now on sort after `id`. */
+  /**
+   * Has every message id minted from now on sort after `id`, unless its
+   * time is more than `MAX_AHEAD_MS` ahead of this clock, which is logged
+   * and passed over.
+   */
   export function noteMessageRead(id: Message) {
-    messageFloor = Math.max(
-      messageFloor,
-      decodeTime(id.slice(PREFIXES.message.length)),
-    );
+    const time = decodeTime(id.slice(PREFIXES.message.length));
+    if (time - Date.now() > MAX_AHEAD_MS) {
+      console.warn(
+        `Message ${id} is dated ${new Date(time).toISOString()}, too far ahead of this clock to sort after`,
+      );
+      return;
+    }
+    messageFloor = Math.max(messageFloor, time);
   }
 
   export function newPartId() {

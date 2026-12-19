@@ -53,7 +53,8 @@ export function NotFound({
 }
 
 /**
- * A file a tab shows that is in iCloud Drive and not on this computer yet,
+ * A file or folder a tab shows that is in iCloud Drive and not on this
+ * computer yet,
  * drawn where it would be: `waiting` while nothing is at its path,
  * `downloading` while it is there by name only, and `not-synced` once it has
  * been waited for long enough (`useSyncWait`). The tab goes on watching
@@ -61,11 +62,13 @@ export function NotFound({
  */
 export function ICloudFileWait({
   hostPath,
+  kind = "file",
   onShowFolder,
   onTryAgain,
   stage,
 }: {
   hostPath: string;
+  kind?: "file" | "folder";
   /** Opens the nearest folder above it that is still there. */
   onShowFolder: () => void;
   onTryAgain: () => void;
@@ -81,8 +84,7 @@ export function ICloudFileWait({
             <p className="text-sm font-medium break-all">{`“${name}” hasn’t synced yet`}</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               {/* oxlint-disable-next-line studio/no-os-words -- shown only for a file in iCloud Drive, on a Mac */}
-              Check that this Mac is online and signed in to iCloud. The file
-              opens here when it’s ready.
+              {`Check that this Mac is online and signed in to iCloud. The ${kind} opens here when it’s ready.`}
             </p>
           </div>
           <div className="flex items-center gap-2">

@@ -5,7 +5,8 @@ import { WINDOW_ID } from "@instrument-org/workspace/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 
-import { nearestFolderThere, NotFound } from "./not-found";
+import { ICloudFileWait, nearestFolderThere, NotFound } from "./not-found";
+import { useICloudFileWait } from "./use-icloud-file-wait";
 import { type GoFiles } from "./use-files-step";
 
 /** How often a tab whose folder is gone looks for it again while it is up. */
@@ -93,8 +94,27 @@ export function useRootNotFound({
       clearInterval(timer);
     };
   }, [isRootNotFoundShown]);
+  // A folder in iCloud Drive that hasn't arrived is waited for, never called
+  // gone (`useICloudFileWait`).
+  const iCloudWait = useICloudFileWait({
+    hostPath: isRootNotFound ? rootHostPath : undefined,
+    isMissing: isRootNotFound,
+  });
   const rootNotFound =
-    isRootNotFound && rootHostPath ? (
+    isRootNotFound && rootHostPath && iCloudWait.stage ? (
+      <ICloudFileWait
+        hostPath={rootHostPath}
+        kind="folder"
+        onShowFolder={() => {
+          go({ path: "", root: goneRoot.there, type: "walk" });
+        }}
+        onTryAgain={() => {
+          iCloudWait.tryAgain();
+          rereadRoot();
+        }}
+        stage={iCloudWait.stage}
+      />
+    ) : isRootNotFound && rootHostPath ? (
       <NotFound
         hostPath={rootHostPath}
         kind="folder"

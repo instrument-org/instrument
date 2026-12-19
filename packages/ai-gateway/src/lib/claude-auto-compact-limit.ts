@@ -19,7 +19,8 @@ const CLAUDE_AUTO_COMPACT_BUFFER = 33_000;
  * named no limit of its own. Any provider serving Claude gets it: a Claude
  * account, an Anthropic key, OpenRouter, and our gateway's Claude models,
  * which carry Anthropic as their maker. A window not yet known gets it too,
- * since the budget holds a conversation to the smaller of the two.
+ * though the budget reads it only once a window is known
+ * (`usableContextTokens`), and then holds a conversation to the smaller.
  */
 export function withClaudeAutoCompactLimit(
   model: AIGatewayModel.Type,

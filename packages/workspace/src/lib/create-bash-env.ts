@@ -15,7 +15,7 @@ import {
 } from "just-bash";
 import { dedent } from "radashi";
 
-import { FOLDER_VARIABLES } from "../constants";
+import { CHAT_VARIABLE, FOLDER_VARIABLES } from "../constants";
 import { type MountedFolder } from "../schemas/mounted-folder";
 import { type StoreId } from "../schemas/store-id";
 import { TOOL_NAMES } from "../tools/name";
@@ -1195,6 +1195,7 @@ export async function createLocalBashEnv({
       // The home the rules hold, so `~` in the shell is the folder its
       // native commands call home, rather than just-bash's default of `/`.
       HOME: shellPath(rules.home),
+      [CHAT_VARIABLE]: chatId,
       ...folderVariables(layout, loadedSkillDir, projects.filedFolder),
       NO_COLOR: "1",
       PATH: SHELL_PATH,

@@ -51,6 +51,11 @@ export const FOLDER_VARIABLES = {
   work: "INSTRUMENT_WORK",
   workspaceSkills: "INSTRUMENT_WORKSPACE_SKILLS",
 } as const;
+/**
+ * The variable the agent's shell sets to its chat's id, so a command that
+ * names a chat (`instrument chats project`) can name this one.
+ */
+export const CHAT_VARIABLE = "INSTRUMENT_CHAT";
 export const TASKS_DIR_NAME = "tasks";
 // A chat's SQLite store, every session in it, in its record folder.
 export const CHAT_DB_FILE_NAME = "chat.db";

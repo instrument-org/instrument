@@ -190,3 +190,183 @@ it("tells memory on a chat's message and never on a task's", async () => {
     await forgetMemory(memoryDir(), "units");
   }
 });
+
+// Pins a local send's message whole, ids and times aside, so moving the
+// notes about this computer out of the person's own parts changes nothing a
+// send from this computer writes.
+it("writes a local send's parts in the same order with the same data", async () => {
+  createMockChatConfig(ChatIdSchema.parse("new-message-whole"));
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), "whole-"));
+  const notes = path.join(outside, "notes.txt");
+  await fs.writeFile(notes, "the notes");
+  await saveMemory(memoryDir(), {
+    name: "replies",
+    text: "Prefers short replies.",
+  });
+
+  const message = (
+    await newMessage({
+      asks: {
+        asks: [
+          {
+            file: { name: "notes.txt", path: notes },
+            instruction: "Shorten this",
+            target: "whole file",
+          },
+        ],
+      },
+      chatId,
+      files: [
+        {
+          filename: "notes.txt",
+          mimeType: "text/plain",
+          path: AbsolutePathSchema.parse(notes),
+          size: 9,
+        },
+      ],
+      modelURI,
+      prompt: "Summarize these with [$writing](skill:writing)",
+      sessionId,
+      suggestions: { lines: ["Make it shorter"] },
+      viewing: { file: { name: "notes.txt", path: notes }, screen: "file" },
+    })
+  )._unsafeUnwrap();
+  if (!message || !("role" in message)) throw new Error("expected a message");
+
+  const stable = JSON.parse(
+    JSON.stringify(message.parts)
+      .replaceAll(outside, "<outside>")
+      .replaceAll(message.id, "<message>")
+      .replaceAll(sessionId, "<session>"),
+    (key, value: unknown) =>
+      ["at", "createdAt", "id", "modifiedAt", "sentAt", "told"].includes(key)
+        ? "<varies>"
+        : value,
+  ) as unknown;
+  expect(stable).toMatchInlineSnapshot(`
+    [
+      {
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "text": "Summarize these with [$writing](skill:writing)",
+        "type": "text",
+      },
+      {
+        "data": {
+          "names": [
+            "writing",
+          ],
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-skillMentions",
+      },
+      {
+        "data": {
+          "lines": [
+            "Make it shorter",
+          ],
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-suggestions",
+      },
+      {
+        "data": {
+          "file": {
+            "agentPath": "<outside>/notes.txt",
+            "name": "notes.txt",
+            "path": "<outside>/notes.txt",
+          },
+          "screen": "file",
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-viewContext",
+      },
+      {
+        "data": {
+          "asks": [
+            {
+              "file": {
+                "name": "notes.txt",
+                "path": "<outside>/notes.txt",
+              },
+              "instruction": "Shorten this",
+              "target": "whole file",
+            },
+          ],
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-asks",
+      },
+      {
+        "data": {
+          "files": [
+            {
+              "agentPath": "<outside>/notes.txt",
+              "filePath": "<outside>/notes.txt",
+              "filename": "notes.txt",
+              "mimeType": "text/plain",
+              "modifiedAt": "<varies>",
+              "size": 9,
+            },
+          ],
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-attachments",
+      },
+      {
+        "data": {
+          "forgotten": [],
+          "memories": [
+            {
+              "at": "<varies>",
+              "name": "replies",
+              "text": "Prefers short replies.",
+            },
+          ],
+          "more": 0,
+          "sentAt": "<varies>",
+          "tells": "whole",
+          "told": "<varies>",
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-memory",
+      },
+    ]
+  `);
+});

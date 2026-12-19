@@ -263,10 +263,12 @@ describe("ToolbarTooltipProvider", () => {
 
       await userEvent.hover(page.getByRole("button", { name: "Two" }));
       await expect.element(tooltip).toMatchTextContent("Two picture");
+      // Faked before the tooltip goes, so the warm spell runs from its going
+      // on this clock alone, however long the browser takes. The wait for it
+      // to go moves the clock on one poll's interval at most after it goes.
+      vi.useFakeTimers({ toFake: ["Date"] });
       await userEvent.hover(heading, { position: { x: 10, y: 10 } });
       await expect.element(tooltip).not.toBeInTheDocument();
-      // Only now: `expect.element` moves a fake clock on with every poll.
-      vi.useFakeTimers({ toFake: ["Date"] });
       await userEvent.hover(heading, { position: { x: 10, y: 30 } });
       // Longer than the warm spell in all, but never that long between moves.
       for (const y of [50, 70, 90]) {

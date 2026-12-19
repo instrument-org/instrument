@@ -47,7 +47,13 @@ The chat's own session has many writers, so "a reply from that computer exists" 
 
 ### Taking, and the give-up time
 
-One process per computer (main's workspace actor) checks and answers asks, so two windows or a relaunch never both take one. It answers an ask that names this device and has no answer from it yet, when everything the ask names has arrived (the message, its blobs, its `attachments/<message>/` copies): `refused` with the first reason that holds, otherwise `taken`, then acts. It checks on `onChatArrival`, at launch and when the flag is turned on, over chats written to within the give-up time.
+One process per computer (main's workspace actor) checks and answers asks, so two windows or a relaunch never both take one. It answers an ask that names this device and has no answer from it yet, when everything the ask names has arrived (the message, its blobs, its `attachments/<message>/` copies): `refused` with the first reason that holds, otherwise `taken`, then acts. It checks on `onChatArrival` and at launch, over chats written to within the give-up time.
+
+### Who may ask
+
+Every computer in the Instrument folder answers asks from the devices in it, flag or not, as every computer takes the phone's asked drafts today: being in the folder is being the person's own device. A folder shared with another person is out of scope. Before sending to another computer ships outside developer mode, it becomes an opt-in per computer, and its Labs entry says that chats can then be started on this computer from any device using the Instrument folder.
+
+### Timing
 
 - `TAKE_MS`, 8 minutes: an ask older than this by the answering device's clock is refused `expired`.
 - `GIVE_UP_MS`, 10 minutes: past this with no answer the asking device writes the ask again `withdrawn` and shows the message as not run, with Run here.
@@ -62,7 +68,7 @@ Once taken, a turn is never moved. A computer that quits, sleeps or crashes mid-
 
 ### What older builds do
 
-An older build skips record types it does not know, so it reads the person's message with no reply yet, then the reply once the running computer writes it. It never answers an ask: a computer is offered as a place to run a message only when its `status.json` says `takesTurns: true`, written only by builds that take `deviceAsk`, under the flag. Nothing bumps `format` or `formatVersion` ([changing the format](../architecture/chat-records.md#changing-the-format)).
+An older build skips record types it does not know, so it reads the person's message with no reply yet, then the reply once the running computer writes it. It never answers an ask: a computer is offered as a place to run a message only when its `status.json` says `takesTurns: true`, written by every build that answers `deviceAsk`. Nothing bumps `format` or `formatVersion` ([changing the format](../architecture/chat-records.md#changing-the-format)).
 
 ## What the asking computer writes and shows
 
@@ -120,10 +126,10 @@ Checked across the app; each named with what it does now:
 
 ## Steps
 
-Each lands behind `other_computers` on both computers: with it off, no `deviceAsk` is written, none is answered, `takesTurns` is not written, and the build behaves as today.
+The records, answering them and Stop are not flagged: nothing reaches a computer unless one of the person's devices asks. `other_computers` hides only what offers to send work elsewhere, the composer's computer picker and the agent's `task new --on`, so a person never meets another computer they didn't choose.
 
 1. **Records.** `deviceAsk` and `deviceAnswer` in `records/record.ts`, folded into one state per ask (pending, taken, refused with its reason, withdrawn) by `ChatReads.deviceAsks`, `ChatWrites.deviceAsk` and `ChatWrites.deviceAnswer`, the records guide entry the agent reads, and the message id floor. No behavior.
-2. **Answering, and tasks onto it.** The one taker per computer, on arrival, launch and flag-on; the refusal reasons; `TAKE_MS` and `GIVE_UP_MS`. `taskAsk` moves to `kind: "task"`.
+2. **Answering, and tasks onto it.** The one taker per computer, on arrival and launch; the refusal reasons; `TAKE_MS` and `GIVE_UP_MS`. `taskAsk` moves to `kind: "task"`.
 3. **Running a turn.** The readiness check; the computer's note split out of `newMessage`; the grant; `addMessage` with `saved: true`; the model check and `routeModel`; naming the chat; `takesTurns` in `status.json`.
 4. **Asking from the composer.** Wireframed and approved before it is built. The message route's `runOn`; the draft claimed and settled here; the new chat made here; the model and choice settings; refusal of places that cannot go; the computer picker and the per-computer model lists; the end line's states; Undo send, the give-up time and Run here; `openTurn` and `chats list` naming the ask's computer.
 5. **Stop elsewhere.** The `stop` kind, for turns and tasks; then the side panel shows a chat working on another computer, with a Stop that works.
@@ -160,5 +166,7 @@ Then the app, one session across two real Macs sharing a synced workspace with t
 - Run here before then: at once after a refusal, from two minutes when the other computer is asleep or closed ([decision](../decisions/2026-12-19-run-here-accepts-a-rare-double-reply.md)).
 - The phone moves onto the records.
 - Stop on another computer is in this plan, as a kind of ask.
+- The flag hides only the choices that send work elsewhere; every computer answers its own devices' asks, with no setting, until the feature ships outside developer mode as an opt-in.
+- Built in two phases: steps 1, 2 and 5, then 3, 4, 6 and 7 after the composer wireframe is approved.
 - A message naming a file only on this computer is refused before it is sent elsewhere.
 - The rule lives in [`docs/principles/`](../principles/listings-for-state-asks-for-actions.md).

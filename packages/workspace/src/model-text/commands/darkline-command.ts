@@ -4,7 +4,7 @@
  */
 export const DARKLINE_COMMAND = {
   description:
-    "PDFs through Darkline (about 20 MB, downloaded on first use): read, export to Markdown with tables, search, OCR, fill forms, redact, merge, split, edit text, render pages. `darkline --help` lists every command.",
+    "PDFs through Darkline (about 20 MB, downloaded on first use): read, export to Markdown with tables, search, OCR, fill forms, redact, merge, split, edit text, render pages. The tool for any PDF that already exists, ahead of Python PDF libraries. `darkline --help` lists every command.",
   name: "darkline",
 } as const;
 

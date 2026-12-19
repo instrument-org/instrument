@@ -9,10 +9,10 @@ function table(columns: number, width: number) {
   return document.querySelector("table") ?? new HTMLTableElement();
 }
 
-async function fit() {
+async function fit(): Promise<unknown> {
   // The script as the drawing window runs it, a string of its own.
   // oxlint-disable-next-line no-eval -- the string is the product's own script, run as it is in the window
-  await (0, eval)(FIT_TABLE_SCRIPT);
+  return (0, eval)(FIT_TABLE_SCRIPT);
 }
 
 afterEach(() => {
@@ -32,8 +32,10 @@ describe("FIT_TABLE_SCRIPT", () => {
   it("widens a narrow table to the sheet's width", async () => {
     const width = document.documentElement.clientWidth;
     const fitted = table(2, 20);
-    await fit();
+    const bottom = await fit();
     expect(fitted.rows[0]?.cells.length).toBe(2);
     expect(fitted.getBoundingClientRect().right).toBeCloseTo(width, 0);
+    // Where the picture of a short table is cut.
+    expect(bottom).toBe(Math.ceil(fitted.getBoundingClientRect().bottom));
   });
 });

@@ -98,6 +98,8 @@ const HIGHLIGHT_LINE_MAX = 2000;
 const TABLE_ROWS = 40;
 /** The columns it shows; the rest are off the sheet's right edge anyway. */
 const TABLE_COLUMNS = 12;
+/** The least a table's picture is high, over its width: a landscape sheet's. */
+const SHORT_TABLE_ASPECT = 0.75;
 /** A JSON file small enough to be parsed and laid out, when it came minified. */
 const JSON_PRETTY_MAX = 2 * 1024 * 1024;
 
@@ -140,6 +142,8 @@ export async function renderPicture(
         // A load still going when the picture is taken can fail after it,
         // with nothing waiting to hear so.
       });
+      /** How much of the window is photographed, from its top. */
+      let height = viewport.height;
       const loaded = await Promise.race([
         load.then(() => true),
         sleep(LOAD_TIMEOUT_MS).then(() => false),
@@ -155,10 +159,18 @@ export async function renderPicture(
           await sleep(SETTLE_MS);
         }
         if (kind === "table" || kind === "workbook") {
-          await Promise.race([
+          const bottom: unknown = await Promise.race([
             contents.executeJavaScript(FIT_TABLE_SCRIPT, true),
             sleep(SETTLE_TIMEOUT_MS),
           ]);
+          // A short table is photographed to its last row, no shorter than
+          // a landscape sheet, rather than at the top of an empty page.
+          if (typeof bottom === "number" && bottom > 0) {
+            height = Math.min(
+              viewport.height,
+              Math.max(Math.round(viewport.width * SHORT_TABLE_ASPECT), bottom),
+            );
+          }
         }
       }
       if (OFFSCREEN) {
@@ -166,15 +178,16 @@ export async function renderPicture(
       }
       const shot = await captureFrame(contents, {
         deadlineMs: CAPTURE_TIMEOUT_MS,
-        rect: { height: viewport.height, width: viewport.width, x: 0, y: 0 },
+        rect: { height, width: viewport.width, x: 0, y: 0 },
         rejectEmpty: true,
       });
       // Laid out in points and photographed in pixels, so on a dense display
       // the shot is twice the layout; the picture is sized to what it is for.
+      const scale = PICTURE_HEIGHT / viewport.height;
       const image = shot.resize({
-        height: PICTURE_HEIGHT,
+        height: Math.round(height * scale),
         quality: "good",
-        width: Math.round((PICTURE_HEIGHT * viewport.width) / viewport.height),
+        width: Math.round(viewport.width * scale),
       });
       return { complete: loaded, image };
     } finally {

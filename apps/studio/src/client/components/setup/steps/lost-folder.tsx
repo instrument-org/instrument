@@ -7,6 +7,9 @@ import { type LostFolder, type LostReason } from "@/shared/setup";
 import { APP_NAME } from "@instrument-org/shared";
 import { useEffect, useEffectEvent, useState } from "react";
 
+import { useNetworkStatus } from "@/client/hooks/use-network-status";
+import { useSyncWait } from "@/client/hooks/use-sync-wait";
+
 import { FolderLocation, FolderNote } from "../kit/folder-row";
 import { SetupFooter, SetupPage } from "../kit/setup-page";
 import { PackedFolder } from "../folder-illustration";
@@ -19,6 +22,9 @@ import { PackedFolder } from "../folder-illustration";
 function inICloudDrive(path: string): boolean {
   return path.includes("/Library/Mobile Documents/");
 }
+
+/** How often a folder still syncing is asked after. */
+const SYNCING_RECHECK_MS = 3000;
 
 /** A quiet link under the folder's card, to a way on other than Continue. */
 function QuietLink({ label, onClick }: { label: string; onClick: () => void }) {
@@ -38,7 +44,9 @@ function QuietLink({ label, onClick }: { label: string; onClick: () => void }) {
  * what happened to it, said for the reason (`LostReason`), and the one
  * thing to do about it. A folder kept in the cloud is downloaded as soon
  * as the page shows, and opens by itself once it is back; one that is
- * there but can't be read now opens again with Continue. Finding the
+ * there but can't be read now opens again with Continue, and one not
+ * arrived yet in a synced folder is waited for, asked after every few
+ * seconds, and said not to have synced once it has waited long enough. Finding the
  * folder somewhere else, or starting over in a new one, goes back to the
  * ordinary folder step (`onFind`, `onStartOver`).
  */
@@ -100,6 +108,34 @@ export function LostFolderPage({
     reachOnShow();
   }, []);
 
+  // A folder still syncing is asked after every few seconds, and opens by
+  // itself once it is here.
+  const askWhileSyncing = useEffectEvent(async () => {
+    const reached = await rpcClient.workspaces.reachLost.call();
+    if (reached.kind === "ready") {
+      await onOpen();
+    } else if (reached.reason !== "syncing") {
+      setReason(reached.reason);
+    }
+  });
+  useEffect(() => {
+    if (reason !== "syncing") {
+      return;
+    }
+    const timer = setInterval(() => {
+      askWhileSyncing().catch((error: unknown) => {
+        toast.error(`${APP_NAME} couldn’t open your folder`, { cause: error });
+      });
+    }, SYNCING_RECHECK_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [reason]);
+  const syncWait = useSyncWait({
+    isOffline: useNetworkStatus()?.status === "offline",
+    waitingFor: reason === "syncing" ? lost.path : undefined,
+  });
+
   const tryAgain = (
     <SetupFooter
       back={false}
@@ -121,6 +157,37 @@ export function LostFolderPage({
         <div className="mt-10 flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner className="size-4" />
           Downloading
+        </div>
+      </SetupPage>
+    );
+  }
+
+  if (reason === "syncing") {
+    const isLate = syncWait === "not-synced";
+    return (
+      <SetupPage
+        align="center"
+        hero={<PackedFolder />}
+        subtitle={
+          isLate
+            ? `Check that this ${computerKind} is online${iCloud ? " and signed in to iCloud" : ""}. The folder opens here when it’s ready.`
+            : `It’s still syncing${iCloud ? " from iCloud Drive" : ""} and opens here when it’s ready.`
+        }
+        title={
+          isLate
+            ? "Your Instrument folder hasn’t synced yet"
+            : "Waiting for your Instrument folder"
+        }
+      >
+        <div className="mt-8 flex w-140 max-w-full flex-col">
+          <FolderLocation dim path={lost.path} />
+          {!isLate && (
+            <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+              <Spinner className="size-4" />
+              {iCloud ? "Waiting for iCloud Drive" : "Waiting"}
+            </div>
+          )}
+          <QuietLink label="Use a different folder…" onClick={onStartOver} />
         </div>
       </SetupPage>
     );

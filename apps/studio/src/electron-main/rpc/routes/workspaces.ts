@@ -80,6 +80,7 @@ import {
   instrumentFolderUnchosen,
   removeIfEmptySync,
 } from "@instrument-org/workspace/electron";
+import { isStillSyncing } from "@/electron-main/lib/workspace-refusal";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { HOME_FOLDERS } from "@instrument-org/shared";
 import { app, shell } from "electron";
@@ -578,7 +579,8 @@ const checkPick = base
 /**
  * Reads the record of the folder the launch couldn't open, for setup's
  * folder step: downloads it where a cloud service keeps it, and answers
- * whether it can be opened now (then `place` opens it) or why not.
+ * whether it can be opened now (then `place` opens it) or why not. One still
+ * not arrived in a synced folder is `syncing` until it is here.
  */
 const reachLost = base
   .output(
@@ -597,7 +599,9 @@ const reachLost = base
     if (run.kind !== "unplaced" || run.lost === undefined) {
       throw errors.NOT_FOUND({ message: "No folder went missing" });
     }
-    const reached = await reachWorkspaceRecord(run.lost.path);
+    const reached = isStillSyncing(run.lost.path)
+      ? { kind: "lost" as const, reason: "syncing" as const }
+      : await reachWorkspaceRecord(run.lost.path);
     if (reached.kind === "lost") {
       logger.warn(
         `Still can't open ${run.lost.path}: ${reached.reason}${reached.code ? ` (${reached.code})` : ""}`,

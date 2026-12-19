@@ -158,6 +158,23 @@ describe("listWorkingFiles", () => {
 
     expect(listed?.bytes).toBe(500);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "leaves out what a link to a folder leads to",
+    async () => {
+      const chatId = await chatWith("Linked", { "own.md": "x".repeat(20) });
+      const outside = fs.mkdtempSync(path.join(workFoldersRoot(), "outside-"));
+      fs.mkdirSync(path.join(outside, "deep"));
+      fs.writeFileSync(path.join(outside, "deep/big.bin"), "x".repeat(900));
+      fs.symlinkSync(outside, path.join(workDir(chatId), "documents"));
+
+      const listed = (await listWorkingFiles()).find(
+        (each) => each.chatId === chatId,
+      );
+
+      expect(listed?.bytes).toBe(20);
+    },
+  );
 });
 
 describe("trashWorkingFiles", () => {

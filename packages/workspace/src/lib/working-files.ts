@@ -283,12 +283,33 @@ function asideOf(chatId: ChatId): AbsolutePath {
   );
 }
 
-/** The bytes of the files under `dir`, links not followed. */
+/**
+ * The bytes of the files under `dir`. The walk goes only into real folders,
+ * never through a link, since a link can lead anywhere on the computer
+ * (Documents, the whole disk). It lists one folder at a time rather than
+ * with `recursive`, which follows links to folders in some Node versions,
+ * and a folder it can't read leaves only that folder out.
+ */
 async function folderBytes(dir: string): Promise<number> {
-  const entries = await fs
-    .readdir(dir, { recursive: true, withFileTypes: true })
-    .catch(() => []);
-  const files = entries.filter((entry) => entry.isFile());
+  const files: string[] = [];
+  const folders = [dir];
+  for (
+    let folder = folders.pop();
+    folder !== undefined;
+    folder = folders.pop()
+  ) {
+    const entries = await fs
+      .readdir(folder, { withFileTypes: true })
+      .catch(() => []);
+    for (const entry of entries) {
+      const entryPath = path.join(folder, entry.name);
+      if (entry.isDirectory()) {
+        folders.push(entryPath);
+      } else if (entry.isFile()) {
+        files.push(entryPath);
+      }
+    }
+  }
   // A file with several names in the folder (Cargo links its builds) counts
   // once, as `du` counts it.
   const counted = new Set<string>();
@@ -297,11 +318,7 @@ async function folderBytes(dir: string): Promise<number> {
     const stats = await Promise.all(
       files
         .slice(at, at + STAT_BATCH)
-        .map((entry) =>
-          fs
-            .lstat(path.join(entry.parentPath, entry.name), { bigint: true })
-            .catch(() => null),
-        ),
+        .map((file) => fs.lstat(file, { bigint: true }).catch(() => null)),
     );
     for (const stat of stats) {
       if (stat === null) {

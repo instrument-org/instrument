@@ -49,9 +49,11 @@ describe("useFilePresence", () => {
     );
     const { result } = renderHook(() => useFilePresence(URL));
     await wait(0);
+    // On its way, never missing: the card still opens it.
     expect(result.current).toMatchObject({
+      absence: "waiting",
       iCloud: "waiting",
-      isMissing: true,
+      isMissing: false,
     });
 
     await wait(ICLOUD_RECHECK_MS);
@@ -62,6 +64,7 @@ describe("useFilePresence", () => {
 
     await wait(ICLOUD_RECHECK_MS);
     expect(result.current.iCloud).toBeUndefined();
+    expect(result.current.absence).toBeUndefined();
     expect(result.current.isMissing).toBe(false);
     await wait(ICLOUD_RECHECK_MS * 3);
     expect(fetch).toHaveBeenCalledTimes(3);

@@ -1,8 +1,7 @@
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import {
-  FILE_MISSING_LABEL,
-  iCloudCardLabel,
+  fileAbsenceLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { useComputersHolding } from "@/client/hooks/use-computers-holding";
@@ -168,7 +167,9 @@ export function FilePathsGrid({
   );
   const missingLabel = (path: string) => {
     const computer = holding[path];
-    return computer === undefined ? FILE_MISSING_LABEL : `On ${computer}`;
+    return computer === undefined
+      ? fileAbsenceLabel("missing")
+      : `On ${computer}`;
   };
 
   if (
@@ -422,7 +423,7 @@ function FileLine({
         )}
         <span className="shrink-0 text-[10px] text-muted-foreground">
           {presence.iCloud
-            ? iCloudCardLabel(presence.iCloud)
+            ? fileAbsenceLabel(presence.iCloud)
             : isMissing
               ? missingLabel
               : getFileKindLabel({ filename })}

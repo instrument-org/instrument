@@ -16,7 +16,7 @@ import { useSyncWait } from "./use-sync-wait";
  * What a card says of a file the origin no longer has. Moved or deleted, it
  * cannot tell which, and "missing" is the word file surfaces use for that.
  */
-export const FILE_MISSING_LABEL = "Missing";
+const FILE_MISSING_LABEL = "Missing";
 
 /** How often a card asks again after a file still on its way from iCloud Drive. */
 export const ICLOUD_RECHECK_MS = 3000;
@@ -48,11 +48,6 @@ export function fileAbsenceLabel(absence: FileAbsence): string {
   }
 }
 
-/** What a card says in place of a file's kind while it is on its way from iCloud Drive. */
-export function iCloudCardLabel(state: ICloudCardState): string {
-  return fileAbsenceLabel(state);
-}
-
 /**
  * Whether the file a card stands for is still where the card says, and how
  * big it is (and a picture's size in pixels) once the origin has said.
@@ -80,7 +75,10 @@ export function useFilePresence<T extends HTMLElement>(
   absence?: FileAbsence;
   /** Where the file stands while it is on its way from iCloud Drive. */
   iCloud?: ICloudCardState;
-  /** Whether the origin found nothing at the file's path. */
+  /**
+   * Whether the file is gone: nothing at its path and nothing says it is on
+   * its way. A card stops being a control only then.
+   */
   isMissing: boolean;
   /** A picture's size in pixels, where the origin read it from the file's head. */
   pictureSize?: { height: number; width: number };
@@ -130,8 +128,9 @@ export function useFilePresence<T extends HTMLElement>(
   } else if (onItsWay !== undefined) {
     iCloud = onItsWay === "downloading" ? "downloading" : "waiting";
   }
-  const isMissing = isAnswered && found.isGone === true;
-  const absence = iCloud ?? (isMissing ? "missing" : undefined);
+  const absence =
+    iCloud ?? (isAnswered && found.isGone === true ? "missing" : undefined);
+  const isMissing = absence === "missing";
   return {
     ...(absence === undefined ? {} : { absence }),
     ...(iCloud === undefined ? {} : { iCloud }),

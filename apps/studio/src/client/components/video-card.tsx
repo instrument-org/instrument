@@ -1,9 +1,6 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
-import {
-  FILE_MISSING_LABEL,
-  useFilePresence,
-} from "@/client/hooks/use-file-presence";
+import { useFilePresence } from "@/client/hooks/use-file-presence";
 import {
   getComputerFileUrl,
   getComputerThumbnailUrl,
@@ -11,6 +8,7 @@ import {
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { PlayIcon } from "@phosphor-icons/react/Play";
+import { AbsentFileCard } from "./absent-file-card";
 import { VideoCameraSlashIcon } from "@phosphor-icons/react/VideoCameraSlash";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -81,7 +79,11 @@ export function VideoCard({
   onOpen: (at?: number) => void;
 }) {
   const { filename, hostPath, url } = file;
-  const { isMissing, ref, size } = useFilePresence<HTMLSpanElement>(url);
+  const { absence, isMissing, ref, size } =
+    useFilePresence<HTMLSpanElement>(url);
+  // A file still on its way from iCloud Drive takes the missing card's room
+  // and says where it stands; nothing reads it until it is here.
+  const isAbsent = absence !== undefined;
   const { resolvedTheme } = useTheme();
   const version = useContext(CardVersionContext);
   const dragProps = useFileDrag(file);
@@ -90,7 +92,7 @@ export function VideoCard({
   // Read once the card is near and the file is there.
   const probe = useQuery(
     rpcClient.files.probeMedia.queryOptions({
-      input: size === undefined ? skipToken : { path: hostPath },
+      input: size === undefined || isAbsent ? skipToken : { path: hostPath },
       retry: false,
       staleTime: 60_000,
     }),
@@ -114,7 +116,7 @@ export function VideoCard({
   const key = layoutKey ?? hostPath;
   const { inRows, slot } = usePictureSlot(
     key,
-    isMissing ? MISSING_SHAPE : shape,
+    isAbsent ? MISSING_SHAPE : shape,
     VIDEO_PLACEHOLDER_RATIO,
   );
   const ratio = shape ? shape.width / shape.height : VIDEO_PLACEHOLDER_RATIO;
@@ -123,12 +125,12 @@ export function VideoCard({
     : inRows
       ? { width: 0 }
       : {
-          maxWidth: isMissing ? MISSING_SHAPE.width : shape?.width,
+          maxWidth: isAbsent ? MISSING_SHAPE.width : shape?.width,
           width: "100%",
         };
   const box: React.CSSProperties = slot
     ? { height: slot.height }
-    : { aspectRatio: isMissing ? PLACEHOLDER_RATIO : ratio };
+    : { aspectRatio: isAbsent ? PLACEHOLDER_RATIO : ratio };
 
   const readElement = (element: HTMLVideoElement) => {
     if (element.videoWidth > 0 && element.videoHeight > 0) {
@@ -148,27 +150,17 @@ export function VideoCard({
     );
   }
 
-  if (isMissing) {
+  if (absence !== undefined) {
     return (
-      <span
-        className="not-prose flex min-w-0 shrink-0 flex-col select-none"
-        data-slot="video-card"
+      <AbsentFileCard
+        absence={absence}
+        box={box}
+        filename={filename}
+        missingGlyph={VideoCameraSlashIcon}
+        outer={outer}
         ref={ref}
-        style={outer}
-      >
-        <span
-          className="grid place-items-center rounded-xl border border-dashed border-border bg-muted/40"
-          style={box}
-        >
-          <VideoCameraSlashIcon className="size-5.5 text-muted-foreground/60" />
-        </span>
-        <span className="mt-1 flex h-6 min-w-0 items-center gap-1 text-xs text-muted-foreground">
-          <span className="min-w-0 truncate">{filename}</span>
-          <span className="shrink-0 whitespace-pre">
-            · {FILE_MISSING_LABEL}
-          </span>
-        </span>
-      </span>
+        slot="video-card"
+      />
     );
   }
 

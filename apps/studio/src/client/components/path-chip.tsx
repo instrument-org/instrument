@@ -28,7 +28,7 @@ import { MAX_PATH_LABEL_LENGTH, shortPathLabel } from "@/client/lib/path-text";
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
 import {
-  FILE_MISSING_LABEL,
+  fileAbsenceLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
@@ -98,7 +98,9 @@ export function PathChip({ path }: { path: TypedPath }) {
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
   const showOpenMenu = useShowOpenMenu();
-  const { isMissing, ref } = useFilePresence<HTMLSpanElement>(fileUrlOf(path));
+  const { absence, ref } = useFilePresence<HTMLSpanElement>(fileUrlOf(path));
+  // Drawn faint while the file isn't here, missing or on its way; it opens either way.
+  const isMissing = absence !== undefined;
   const icon = <PathIcon className={INLINE_CHIP_ICON_CLASS_NAME} path={path} />;
   const body = <PathChipBody icon={icon} text={shortPathLabel(path.shown)} />;
   const withWholePath = (chip: ReactElement, app?: OutsideApp) => (
@@ -107,7 +109,9 @@ export function PathChip({ path }: { path: TypedPath }) {
       content={
         <>
           <p className="break-all">{path.shown}</p>
-          {isMissing && <p className="mt-1 opacity-70">{FILE_MISSING_LABEL}</p>}
+          {absence !== undefined && (
+            <p className="mt-1 opacity-70">{fileAbsenceLabel(absence)}</p>
+          )}
         </>
       }
       maxWidth="24rem"

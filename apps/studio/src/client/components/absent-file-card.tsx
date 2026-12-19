@@ -1,0 +1,60 @@
+import {
+  type FileAbsence,
+  fileAbsenceLabel,
+} from "@/client/hooks/use-file-presence";
+import { CloudArrowDownIcon } from "@phosphor-icons/react/CloudArrowDown";
+import { CloudSlashIcon } from "@phosphor-icons/react/CloudSlash";
+import { type Icon } from "@phosphor-icons/react";
+
+/**
+ * A picture or video card's file that isn't here to draw, in the card's
+ * room: a dashed box with a glyph for why, and the file's name with what
+ * the shared presence says of it (`fileAbsenceLabel`). A file on its way
+ * from iCloud Drive wears a cloud; one that is gone, the card's own glyph.
+ */
+export function AbsentFileCard({
+  absence,
+  box,
+  filename,
+  missingGlyph: MissingGlyph,
+  outer,
+  ref,
+  slot,
+}: {
+  absence: FileAbsence;
+  box: React.CSSProperties;
+  filename: string;
+  /** The card's glyph for a file that is gone. */
+  missingGlyph: Icon;
+  outer: React.CSSProperties;
+  ref: React.Ref<HTMLSpanElement>;
+  slot: "picture-card" | "video-card";
+}) {
+  let Glyph = CloudArrowDownIcon;
+  if (absence === "missing") {
+    Glyph = MissingGlyph;
+  } else if (absence === "not-synced") {
+    Glyph = CloudSlashIcon;
+  }
+  return (
+    <span
+      className="not-prose flex min-w-0 shrink-0 flex-col select-none"
+      data-slot={slot}
+      ref={ref}
+      style={outer}
+    >
+      <span
+        className="grid place-items-center rounded-xl border border-dashed border-border bg-muted/40"
+        style={box}
+      >
+        <Glyph className="size-5.5 text-muted-foreground/60" />
+      </span>
+      <span className="mt-1 flex h-6 min-w-0 items-center gap-1 text-xs text-muted-foreground">
+        <span className="min-w-0 truncate">{filename}</span>
+        <span className="shrink-0 whitespace-pre">
+          · {fileAbsenceLabel(absence)}
+        </span>
+      </span>
+    </span>
+  );
+}

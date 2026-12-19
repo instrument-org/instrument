@@ -2,20 +2,16 @@ import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
-import {
-  FILE_MISSING_LABEL,
-  iCloudCardLabel,
-  useFilePresence,
-} from "@/client/hooks/use-file-presence";
+import { useFilePresence } from "@/client/hooks/use-file-presence";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
 import { cn } from "@/client/lib/utils";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
-import { CloudArrowDownIcon } from "@phosphor-icons/react/CloudArrowDown";
-import { CloudSlashIcon } from "@phosphor-icons/react/CloudSlash";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ImageBrokenIcon } from "@phosphor-icons/react/ImageBroken";
+
+import { AbsentFileCard } from "./absent-file-card";
 import {
   createContext,
   useContext,
@@ -286,11 +282,11 @@ export function PictureCard({
   onOpen: () => void;
 }) {
   const { filename, hostPath, url } = file;
-  const { iCloud, isMissing, pictureSize, ref, size } =
+  const { absence, isMissing, pictureSize, ref, size } =
     useFilePresence<HTMLSpanElement>(url);
   // A file still on its way from iCloud Drive takes the missing card's room
   // and says where it stands, until it is here to draw.
-  const isAbsent = isMissing || iCloud !== undefined;
+  const isAbsent = absence !== undefined;
   const [failedSrc, setFailedSrc] = useState<string>();
   const isBroken = failedSrc === url;
   const picture = usePictureShape(url);
@@ -324,33 +320,17 @@ export function PictureCard({
     return <PicturePlaceholder layoutKey={key} />;
   }
 
-  if (isAbsent) {
-    const Glyph =
-      iCloud === undefined
-        ? ImageBrokenIcon
-        : iCloud === "not-synced"
-          ? CloudSlashIcon
-          : CloudArrowDownIcon;
+  if (absence !== undefined) {
     return (
-      <span
-        className="not-prose flex min-w-0 shrink-0 flex-col select-none"
-        data-slot="picture-card"
+      <AbsentFileCard
+        absence={absence}
+        box={box}
+        filename={filename}
+        missingGlyph={ImageBrokenIcon}
+        outer={outer}
         ref={ref}
-        style={outer}
-      >
-        <span
-          className="grid place-items-center rounded-xl border border-dashed border-border bg-muted/40"
-          style={box}
-        >
-          <Glyph className="size-5.5 text-muted-foreground/60" />
-        </span>
-        <span className="mt-1 flex h-6 min-w-0 items-center gap-1 text-xs text-muted-foreground">
-          <span className="min-w-0 truncate">{filename}</span>
-          <span className="shrink-0 whitespace-pre">
-            · {iCloud ? iCloudCardLabel(iCloud) : FILE_MISSING_LABEL}
-          </span>
-        </span>
-      </span>
+        slot="picture-card"
+      />
     );
   }
 

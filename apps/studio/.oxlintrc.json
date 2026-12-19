@@ -51,16 +51,10 @@
             // Screens from before the rule that call something missing on
             // their own. A count only falls: take the words from the shared
             // presence, then lower the file's count.
-            "src/client/components/agent-files-block.tsx": 1,
-            "src/client/components/file-preview-card.tsx": 2,
-            "src/client/components/file-preview-list-item.tsx": 2,
             "src/client/components/markdown-editor/html-render.ts": 1,
             "src/client/components/markdown-editor/images.ts": 1,
-            "src/client/components/path-chip.tsx": 1,
-            "src/client/components/picture-card.tsx": 1,
             "src/client/components/settings/storage-section.tsx": 1,
             "src/client/components/setup/steps/lost-folder.tsx": 1,
-            "src/client/components/video-card.tsx": 1,
             "src/client/components/window/chat-screen.tsx": 1
           }
         ],

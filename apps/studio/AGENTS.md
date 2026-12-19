@@ -29,6 +29,7 @@ Renderer: React 19, TanStack Router file routes, shadcn UI, oRPC to main process
 - External links: `<ExternalLink href="..." />` or `rpcClient.utils.openExternalLink`.
 - Route matching: `useMatchRoute`, never pathname strings.
 - **Syntax highlighting**: one highlighter, the Lezer grammars CodeMirror uses, through `src/shared/syntax-highlight.ts` (`syntaxLanguages`), colored by the `syntax-*` classes in `src/client/styles/code-colors.css`. Never add a second highlighter or a highlight RPC.
+- **Dead styles**: a declaration found dead (a later rule always wins on the elements it targets) is fixed in the change that finds it, or recorded in `docs/findings/` with what fixing it would change. A note in a commit message alone is lost: 569e2295d named two dead code block colors and left them, and they shipped as unreadable code until 260152aa5.
 - A control with a shortcut shows its keys beside it, lightly (`ShortcutKeys`), so people learn them. In a text field a list's highlight moves with the arrow keys only, never Control letters, which macOS text fields own (Ctrl-K deletes to the line's end).
 - After adding/removing/renaming files under `src/client/routes`, run `pnpm --filter @instrument-org/studio run routes:generate`. Don't hand-edit `routeTree.gen.ts`.
 - RPC types: `RPCInput`/`RPCOutput` from `@/client/rpc/client`. Never redeclare inferable types.

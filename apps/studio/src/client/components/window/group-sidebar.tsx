@@ -1370,6 +1370,10 @@ export function GroupRow({
   // click of the pair names it. A press that becomes a drag has no click.
   const isNamingPress = useRef(false);
   const isFirstClickOnUp = useRef(false);
+  // A plain press puts the group up as the button goes down, as a macOS tab
+  // does, so a press that goes on to drag the row has already put it up. The
+  // click that ends the press then has nothing left to show.
+  const wasShownOnPress = useRef(false);
   // Named as a group, by the title its row shows, so a row whose tab is a
   // page the sidebar also has a button for (Activity) is told apart from
   // that button.
@@ -1508,7 +1512,11 @@ export function GroupRow({
         }
       }}
       onClick={(event) => {
-        onShow?.(entry.group, { newWindow: false });
+        // A click with no press before it (detail 0) is the keyboard's.
+        if (!wasShownOnPress.current || event.detail === 0) {
+          onShow?.(entry.group, { newWindow: false });
+        }
+        wasShownOnPress.current = false;
         const isNamingClick = isNamingPress.current;
         isNamingPress.current = false;
         if (event.detail === 1) {
@@ -1529,16 +1537,20 @@ export function GroupRow({
         }
       }}
       onPointerDown={(event) => {
-        isNamingPress.current =
-          isUp &&
-          sides !== undefined &&
-          menu !== undefined &&
+        const isPlainPress =
           event.button === 0 &&
           !event.metaKey &&
           !event.ctrlKey &&
           !event.shiftKey &&
           !event.altKey &&
           !(event.target instanceof Element && event.target.closest("button"));
+        isNamingPress.current =
+          isUp && sides !== undefined && menu !== undefined && isPlainPress;
+        wasShownOnPress.current = false;
+        if (isPlainPress && !isUp && !isLifted && onShow) {
+          wasShownOnPress.current = true;
+          onShow(entry.group, { newWindow: false });
+        }
         onPress?.(entry.group, event);
       }}
       {...(isLifted ? {} : { "aria-label": label, role: "button" })}

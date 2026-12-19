@@ -1,4 +1,5 @@
 import { chatOfHeld } from "@/client/components/window/drag/held-chat";
+import { attachedOfHeldTab } from "@/client/components/window/drag/held-tabs";
 import {
   dragAtom,
   useDropTarget,
@@ -32,7 +33,10 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
  * in as the folder it names, the way that folder dragged from Files' listing
  * does, under the same outline. A chat held, by the pointer or the
  * system's drag, goes with the message as its chip (`onChatDropped`), all
- * but the chat the box is for.
+ * but the chat the box is for. A tab of a file, a folder or a web page held
+ * the same way goes with it as that file by its path (`onFilePathDropped`),
+ * that folder, or the page's link (`onLinkDropped`), and the tab stays
+ * where it was.
  */
 export function FileDropRegion({
   children,
@@ -40,14 +44,20 @@ export function FileDropRegion({
   enabled = true,
   note,
   onChatDropped,
+  onFilePathDropped,
   onFilesDropped,
   onFoldersDropped,
+  onLinkDropped,
   ownChat,
 }: DropHandlers & {
   children: ReactNode;
   className?: string;
   /** Puts a chat let go on the box on the message. */
   onChatDropped?: (chat: ChatId) => void;
+  /** Attaches a file on the computer, by its path, where it lies: a file's tab let go on the box. */
+  onFilePathDropped?: (path: string) => void;
+  /** Puts a web page's link in the message: its tab let go on the box. */
+  onLinkDropped?: (url: string) => void;
   /** The chat the box writes in, which never goes with its own message. */
   ownChat?: ChatId;
   // Off where the box is not in front: every open tab stays mounted in one
@@ -72,36 +82,70 @@ export function FileDropRegion({
   // listeners mid-drag.
   const handlers = useSteadyCallbacks({
     onChatDropped,
+    onFilePathDropped,
     onFilesDropped,
     onFoldersDropped,
+    onLinkDropped,
   });
 
-  /** What of something held the box takes: a place, or a chat other than its own. */
+  /** What of something held the box takes: a place, a chat other than its own, or what a tab of a file, folder or web page shows. */
   const takenOf = (
     held: Held,
-  ): undefined | { chat: ChatId } | { place: string } => {
+  ):
+    | undefined
+    | { chat: ChatId }
+    | { place: string }
+    | {
+        shows: NonNullable<ReturnType<typeof attachedOfHeldTab>>;
+        tab: string;
+      } => {
     const place = onFoldersDropped ? placeOf(held) : undefined;
     if (place) {
       return { place: place.path };
     }
-    const chat = onChatDropped
-      ? chatOfHeld(held, getDefaultStore().get(windowTabsAtom).tabs)
-      : undefined;
-    return chat !== undefined && chat !== ownChat ? { chat } : undefined;
+    const { tabs } = getDefaultStore().get(windowTabsAtom);
+    const chat = onChatDropped ? chatOfHeld(held, tabs) : undefined;
+    if (chat !== undefined) {
+      return chat === ownChat ? undefined : { chat };
+    }
+    if (held.kind !== "tab") {
+      return undefined;
+    }
+    const shows = attachedOfHeldTab(held, tabs);
+    const isTaken =
+      (shows?.kind === "file" && onFilePathDropped) ||
+      (shows?.kind === "folder" && onFoldersDropped) ||
+      (shows?.kind === "link" && onLinkDropped);
+    return shows && isTaken ? { shows, tab: held.id } : undefined;
   };
 
   useDropTarget(
-    enabled && (onFoldersDropped || onChatDropped)
+    enabled &&
+      (onFoldersDropped || onChatDropped || onFilePathDropped || onLinkDropped)
       ? {
           land: (held) => {
             const taken = takenOf(held);
-            if (taken && "chat" in taken) {
+            if (!taken) {
+              return;
+            }
+            if ("chat" in taken) {
               handlers.onChatDropped?.(taken.chat);
               return;
             }
-            if (taken) {
+            if ("place" in taken) {
               handlers.onFoldersDropped?.([
                 { path: taken.place, type: "folder" },
+              ]);
+              return;
+            }
+            const { shows } = taken;
+            if (shows.kind === "link") {
+              handlers.onLinkDropped?.(shows.url);
+            } else if (shows.kind === "file") {
+              handlers.onFilePathDropped?.(shows.path);
+            } else {
+              handlers.onFoldersDropped?.([
+                { path: shows.path, type: "folder" },
               ]);
             }
           },
@@ -110,8 +154,11 @@ export function FileDropRegion({
             if (!taken) {
               return undefined;
             }
-            return "chat" in taken
-              ? { box, chat: taken.chat, kind: "attach" }
+            if ("chat" in taken) {
+              return { box, chat: taken.chat, kind: "attach" };
+            }
+            return "tab" in taken
+              ? { box, kind: "attach", tab: taken.tab }
               : { box, kind: "attach" };
           },
           rect: ({ held }) => {

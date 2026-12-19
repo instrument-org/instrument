@@ -171,6 +171,8 @@ export type Landing =
       /** The chat what is held is, which goes with the message as its chip; none for a place. */
       chat?: string;
       kind: "attach";
+      /** The tab whose file, folder or web page goes with the message, the tab staying where it is. */
+      tab?: string;
     }
   | { drop: SidebarDrop; kind: "sidebar" }
   | { group: string; kind: "newTab"; lit: Rect; tab: string }

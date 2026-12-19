@@ -23,7 +23,9 @@ import {
  * - `unfavorite`: a place of Favorites let go where nothing takes it, in the window
  *   or past it, leaves Favorites, as Finder's sidebar lets go of one.
  * - `attach`: a place goes with the message in a composer's box, as its
- *   folder dragged from Files' listing does; a chat goes as its chip.
+ *   folder dragged from Files' listing does; a chat goes as its chip, and
+ *   a file, folder or web page's tab as its file, folder or link, the tab
+ *   staying where it is.
  *
  * Let go where nothing takes it, a bookmark stays where it is kept, as in a
  * browser's bar.
@@ -179,7 +181,9 @@ export function outcomeOf(
     }
     case "attach": {
       // The box says it in its own outline.
-      return placeOf(held) || landing.chat !== undefined
+      return placeOf(held) ||
+        landing.chat !== undefined ||
+        landing.tab !== undefined
         ? { does: "attach", line: undefined }
         : nothing;
     }

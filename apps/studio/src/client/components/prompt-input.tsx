@@ -999,6 +999,35 @@ export const PromptInput = ({
     });
   };
 
+  // A file's tab let go on the box: the file where it lies, by its path, as
+  // one chosen in the open panel goes.
+  const attachFileAt = async (filePath: string) => {
+    const [error, file] = await safe(
+      rpcClient.utils.fileToAttach.call({ path: filePath }),
+    );
+    if (error || !file) {
+      toast.error(`Couldn’t attach “${filenameFromFilePath(filePath)}”`, {
+        cause: error ?? undefined,
+      });
+      return;
+    }
+    setAttachedItems((prev) =>
+      prev.some((item) => "path" in item && item.path === file.path)
+        ? prev
+        : [
+            ...prev,
+            {
+              id: ulid(),
+              mimeType: file.mimeType,
+              name: file.filename,
+              path: file.path,
+              size: file.size,
+              type: "file",
+            },
+          ],
+    );
+  };
+
   const handleFolderPick = async () => {
     const [error, result] = await safe(
       rpcClient.utils.showFolderPicker.call({}),
@@ -1496,8 +1525,10 @@ export const PromptInput = ({
         enabled={isActiveTab}
         note="Drop to attach to your message"
         onChatDropped={onChatDropped}
+        onFilePathDropped={(filePath) => void attachFileAt(filePath)}
         onFilesDropped={processFiles}
         onFoldersDropped={attachFolders}
+        onLinkDropped={(url) => promptEditorRef.current?.insertText(url)}
         ownChat={id}
       >
         <ComposerFrame

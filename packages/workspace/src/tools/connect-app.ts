@@ -143,9 +143,9 @@ const connectAppCapability = defineCapability({
         return ok({ apps });
       },
       readOnly: false,
-      // Above one app's slowest check (`runAppTest`'s 30 seconds below), so
-      // one slow app is not the whole card's failure.
-      timeoutMs: () => ms("1 minute"),
+      // Only a backstop for a hang: each app's checks have their own
+      // limits, and the apps are asked one at a time.
+      timeoutMs: () => ms("5 minutes"),
       toModelOutput: ({ output }) => {
         const results = connectAppResults(output);
         const [only] = results;

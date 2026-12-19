@@ -184,10 +184,62 @@ async function wholeSave(
   original: Uint8Array,
   edited: Uint8Array,
 ): Promise<WorkbookSave> {
-  const loses = await rebuildLosses(original, edited);
+  const bytes = await withDocumentProperties(original, edited);
+  const loses = await rebuildLosses(original, bytes);
   return loses.length > 0
     ? { kind: "refused", loses }
-    : { bytes: edited, kind: "whole" };
+    : { bytes, kind: "whole" };
+}
+
+/**
+ * The rebuild with the original's document properties (title, author,
+ * company, custom fields) put back: the rebuild leaves those parts out, and
+ * they are whole parts nothing else in the package points into.
+ */
+async function withDocumentProperties(
+  original: Uint8Array,
+  rebuilt: Uint8Array,
+) {
+  const [before, after] = await Promise.all([
+    readArchive(original),
+    readArchive(rebuilt),
+  ]);
+  const rels = text(before.parts.get("_rels/.rels")) ?? "";
+  let keptRels = text(after.parts.get("_rels/.rels"));
+  let types = text(after.parts.get("[Content_Types].xml"));
+  if (keptRels === undefined || types === undefined) {
+    return rebuilt;
+  }
+  const originalTypes = text(before.parts.get("[Content_Types].xml")) ?? "";
+  const written = new Map<string, Uint8Array | undefined>();
+  for (const link of rels.match(/<Relationship\b[^>]*\/>/g) ?? []) {
+    const target = /\sTarget="\/?(docProps\/[^"]+)"/.exec(link)?.[1];
+    const bytes = target && before.parts.get(target);
+    if (!target || !bytes || after.parts.has(target)) {
+      continue;
+    }
+    written.set(target, bytes);
+    let id = /\sId="([^"]*)"/.exec(link)?.[1] ?? "rId";
+    while (keptRels.includes(`Id="${id}"`)) {
+      id = `${id}x`;
+    }
+    keptRels = keptRels.replace(
+      "</Relationships>",
+      `${link.replace(/\sId="[^"]*"/, ` Id="${id}"`)}</Relationships>`,
+    );
+    const override = new RegExp(
+      `<Override\\b[^>]*\\sPartName="/${escapeRegExp(target)}"[^>]*/>`,
+    ).exec(originalTypes)?.[0];
+    if (override && !types.includes(`PartName="/${target}"`)) {
+      types = types.replace("</Types>", `${override}</Types>`);
+    }
+  }
+  if (written.size === 0) {
+    return rebuilt;
+  }
+  written.set("_rels/.rels", new TextEncoder().encode(keptRels));
+  written.set("[Content_Types].xml", new TextEncoder().encode(types));
+  return writeArchive(after, written);
 }
 
 // ---------------------------------------------------------------- protection
@@ -462,6 +514,12 @@ async function writeArchive(
       await writer.add(entry.filename, new Uint8ArrayReader(data), {
         lastModDate: entry.lastModDate,
       });
+    }
+  }
+  const present = new Set(archive.entries.map((entry) => entry.filename));
+  for (const [name, data] of parts) {
+    if (data && !present.has(name)) {
+      await writer.add(name, new Uint8ArrayReader(data));
     }
   }
   return writer.close();
@@ -1381,12 +1439,26 @@ async function rebuildLosses(original: Uint8Array, rebuilt: Uint8Array) {
       loses.add(kind);
     }
   }
-  const featuresBefore = sheetFeatures(before);
-  const featuresAfter = sheetFeatures(after);
-  for (const [feature, count] of featuresBefore) {
-    if ((featuresAfter.get(feature) ?? 0) < count) {
-      loses.add(feature);
+  // Inside the parts the rebuild keeps, sheet by sheet, and in the
+  // document's properties.
+  const featuresAfter = new Map(
+    [...sheetPaths(after)].map(([sheet, path]) => [
+      sheet,
+      sheetFeatures(text(after.parts.get(path)) ?? ""),
+    ]),
+  );
+  for (const [sheet, path] of sheetPaths(before)) {
+    const keptFeatures = featuresAfter.get(sheet) ?? new Map<string, number>();
+    for (const [feature, count] of sheetFeatures(
+      text(before.parts.get(path)) ?? "",
+    )) {
+      if ((keptFeatures.get(feature) ?? 0) < count) {
+        loses.add(feature);
+      }
     }
+  }
+  for (const lost of documentPropertyLosses(before, after)) {
+    loses.add(lost);
   }
   return [...loses].sort();
 }
@@ -1427,29 +1499,76 @@ function partKind(name: string) {
   return kinds.find(([pattern]) => pattern.test(path))?.[1] ?? "other parts";
 }
 
-/** How many of each feature the worksheets have, by the name a person knows it by. */
-function sheetFeatures(archive: Archive) {
+function sheetPaths(archive: Archive) {
+  try {
+    return workbookParts(archive).sheets;
+  } catch {
+    return new Map<string, string>();
+  }
+}
+
+/** How many of each feature a worksheet's XML has, by the name a person knows it by. */
+function sheetFeatures(xml: string) {
   const counts = new Map<string, number>();
-  const add = (feature: string, count: number) => {
+  const add = (feature: string, pattern: RegExp) => {
+    const count = xml.match(pattern)?.length ?? 0;
     if (count > 0) {
       counts.set(feature, (counts.get(feature) ?? 0) + count);
     }
   };
-  for (const [name, bytes] of archive.parts) {
-    if (!/\/worksheets\/[^/]+\.xml$/i.test(name)) {
-      continue;
-    }
-    const xml = text(bytes) ?? "";
-    const count = (pattern: RegExp) => xml.match(pattern)?.length ?? 0;
-    add("conditional formatting", count(/<(?:x14:)?cfRule\b/g));
-    add("data validation", count(/<(?:x14:)?dataValidation\b/g));
-    add(
-      "headers and footers",
-      count(/<(?:odd|even|first)(?:Header|Footer)\b/g),
-    );
-    add("sparklines", count(/<x14:sparkline\b/g));
-    add("links", count(/<hyperlink\b/g));
-    add("protected ranges", count(/<protectedRange\b/g));
-  }
+  add("conditional formatting", /<(?:x14:)?cfRule\b/g);
+  add("data validation", /<(?:x14:)?dataValidation\b/g);
+  add(
+    "headers and footers",
+    /<headerFooter\b|<(?:odd|even|first)(?:Header|Footer)\b/g,
+  );
+  add("page margins", /<pageMargins\b/g);
+  add("page setup", /<pageSetup\b/g);
+  add("print options", /<printOptions\b/g);
+  add("page breaks", /<(?:rowBreaks|colBreaks|brk)\b/g);
+  add("sheet views", /<sheetView\b/g);
+  add("tab colors", /<tabColor\b/g);
+  add("sheet protection", /<sheetProtection\b/g);
+  add("newer Excel features", /<extLst\b|<ext\b/g);
+  add("sparklines", /<x14:sparkline\b/g);
+  add("links", /<hyperlink\b/g);
+  add("protected ranges", /<protectedRange\b/g);
   return counts;
+}
+
+/** What of the document's own properties (title, author, company, custom fields) the rebuild leaves out. */
+function documentPropertyLosses(before: Archive, after: Archive) {
+  const loses: string[] = [];
+  const fields = (part: string, names: string[]) => {
+    const xml = text(before.parts.get(part)) ?? "";
+    const kept = text(after.parts.get(part)) ?? "";
+    return names.some((name) => {
+      const value = new RegExp(`<${name}\\b[^>]*>([^<]+)</${name}>`).exec(
+        xml,
+      )?.[1];
+      return value !== undefined && !kept.includes(`>${value}</${name}>`);
+    });
+  };
+  if (
+    fields("docProps/core.xml", [
+      "dc:title",
+      "dc:subject",
+      "dc:creator",
+      "dc:description",
+      "cp:keywords",
+      "cp:category",
+    ])
+  ) {
+    loses.push("title and author");
+  }
+  if (fields("docProps/app.xml", ["Company", "Manager"])) {
+    loses.push("company and manager");
+  }
+  const custom = (archive: Archive) =>
+    (text(archive.parts.get("docProps/custom.xml")) ?? "").match(/<property\b/g)
+      ?.length ?? 0;
+  if (custom(after) < custom(before)) {
+    loses.push("custom properties");
+  }
+  return loses;
 }

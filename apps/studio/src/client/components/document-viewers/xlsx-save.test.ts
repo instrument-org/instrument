@@ -111,6 +111,23 @@ async function withPart(
   return writer.close();
 }
 
+/** A package with one more part, written as the rebuild would write it. */
+async function withAddedPart(bytes: Uint8Array, part: string, xml: string) {
+  const reader = new ZipReader(new Uint8ArrayReader(bytes));
+  const writer = new ZipWriter(new Uint8ArrayWriter());
+  for (const entry of await reader.getEntries()) {
+    if (!entry.directory) {
+      await writer.add(
+        entry.filename,
+        new Uint8ArrayReader(await entry.getData(new Uint8ArrayWriter())),
+      );
+    }
+  }
+  await reader.close();
+  await writer.add(part, new TextReader(xml));
+  return writer.close();
+}
+
 async function partText(bytes: Uint8Array, part: string) {
   return new TextDecoder().decode((await parts(bytes)).get(part));
 }
@@ -513,9 +530,28 @@ describe("saveWorkbook", () => {
     });
     expect(await save(original, bytes)).toEqual({
       kind: "refused",
-      loses: ["macros"],
+      loses: expect.arrayContaining(["macros"]),
     });
   });
+
+  it.each([
+    ["comments.xlsx", ["headers and footers", "sheet views"]],
+    ["WithThreeCharts.xlsx", ["page margins"]],
+    ["ExcelPivotTableSample.xlsx", ["page margins"]],
+  ])(
+    "refuses a rebuild of %s that drops settings inside the parts it keeps",
+    async (name, dropped) => {
+      const original = fixture(name);
+      const bytes = await edited(original, (workbook) => {
+        workbook.getSheet(0).mergeCells("K1:L2");
+      });
+      const result = await save(original, bytes);
+      expect(result.kind).toBe("refused");
+      expect(result.kind === "refused" && result.loses).toEqual(
+        expect.arrayContaining(dropped),
+      );
+    },
+  );
 
   it("saves the rebuild for an edit only it can carry when it loses nothing", async () => {
     const original = fixture("openpyxl-budget.xlsx");
@@ -523,7 +559,34 @@ describe("saveWorkbook", () => {
       workbook.getSheet(0).mergeCells("F20:G21");
     });
     const result = await save(original, bytes);
-    expect(result).toEqual({ bytes, kind: "whole" });
+    if (result.kind !== "whole") {
+      throw new Error(`saved as ${result.kind}`);
+    }
+    // The rebuild leaves the document's properties out; they are put back.
+    expect(await partText(result.bytes, "docProps/core.xml")).toContain(
+      "<dc:creator>openpyxl</dc:creator>",
+    );
+    expect(await partText(result.bytes, "_rels/.rels")).toContain(
+      'Target="docProps/core.xml"',
+    );
+    expect(await partText(result.bytes, "[Content_Types].xml")).toContain(
+      'PartName="/docProps/core.xml"',
+    );
+  });
+
+  it("refuses a rebuild whose own document properties leave out the author", async () => {
+    const original = fixture("openpyxl-budget.xlsx");
+    const bytes = await withAddedPart(
+      await edited(original, (workbook) => {
+        workbook.getSheet(0).mergeCells("F20:G21");
+      }),
+      "docProps/core.xml",
+      '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"/>',
+    );
+    expect(await save(original, bytes)).toEqual({
+      kind: "refused",
+      loses: ["title and author"],
+    });
   });
 
   it("sends an edit to a table's header row through the rebuild", async () => {

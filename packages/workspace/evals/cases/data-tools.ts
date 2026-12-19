@@ -412,7 +412,7 @@ function numberedLike(pages: string[]): boolean {
   );
 }
 
-export const DATA_TOOLS_EVALS = [
+const DATA_TOOLS_CASES = [
   defineEval({
     assertions: [
       {
@@ -550,3 +550,17 @@ export const DATA_TOOLS_EVALS = [
       "Make one PDF of these invoices, one invoice per page, with each invoice's line items, subtotal, sales tax at 8.25% and total, ready to print.",
   }),
 ];
+
+/**
+ * The python the agent starts with already has pandas and ReportLab, so it
+ * seldom loads the skill that would offer anything else. These copies name
+ * the skill up front, so a run measures what the skill's tools do once read,
+ * apart from whether the agent goes looking for them.
+ */
+const WITH_SKILL = DATA_TOOLS_CASES.map((evalCase) => ({
+  ...evalCase,
+  name: `${evalCase.name}-with-skill`,
+  prompt: `Use the ${evalCase.name.startsWith("pdf-") ? "pdf" : "spreadsheet"} skill. ${evalCase.prompt}`,
+}));
+
+export const DATA_TOOLS_EVALS = [...DATA_TOOLS_CASES, ...WITH_SKILL];

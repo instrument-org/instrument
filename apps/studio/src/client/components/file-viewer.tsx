@@ -20,7 +20,7 @@ import {
   LazySqliteViewer,
   LazyXlsxViewer,
 } from "@/client/lib/document-viewers";
-import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
+import { copyFile, downloadFile } from "@/client/lib/file-actions";
 import { getLanguageFromFilePath } from "@/client/lib/file-extension-to-language";
 import { textToShow } from "@/shared/text-encoding";
 import { flushFileWrites } from "@/client/lib/file-flush";
@@ -1148,14 +1148,11 @@ export function FileViewer({
 
   const handleCopy = async () => {
     try {
-      await copyFileToClipboard({
-        hostPath,
-        isImage: fileType === "image",
-      });
+      await copyFile(file);
       // The menu is gone by now, so the toast says what was copied.
       toast.success(`Copied ${filename}`);
     } catch {
-      // copyFileToClipboard already toasts on error
+      // copyFile already toasts on error
     }
   };
 

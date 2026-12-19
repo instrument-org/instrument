@@ -1,6 +1,7 @@
 import { APP_PROTOCOL } from "@instrument-org/shared";
-import { safe } from "@orpc/client";
+import { isDefinedError, safe } from "@orpc/client";
 import { toast } from "@/client/lib/toast";
+import { type FileType, getFileType } from "@/shared/get-file-type";
 
 import { type ViewerFile } from "../atoms/viewer-file";
 import { rpcClient } from "../rpc/client";
@@ -18,6 +19,70 @@ export async function copyFileToClipboard({
       filePath: hostPath,
       isImage,
     }),
+  );
+  if (error) {
+    toast.error("Couldn’t copy the file", { cause: error });
+    throw error;
+  }
+}
+
+// Whether the file's bytes are text a user could paste somewhere, so Copy puts
+// its text on the clipboard rather than the file itself.
+//
+// Exhaustive so a new `FileType` has to decide. The Office formats
+// are zip containers, so their bytes are not paste-able even though the
+// documents inside them are mostly text.
+const IS_TEXT_LIKE: Record<FileType, boolean> = {
+  archive: false,
+  audio: false,
+  code: true,
+  csv: true,
+  docx: false,
+  excalidraw: true,
+  html: true,
+  image: false,
+  iwork: false,
+  jsonl: true,
+  markdown: true,
+  // A notebook is JSON on disk, so its bytes paste as text the same way an
+  // HTML file's source does.
+  notebook: true,
+  parquet: false,
+  pdf: false,
+  photoshop: false,
+  pptx: false,
+  sqlite: false,
+  text: true,
+  unknown: false,
+  video: false,
+  xlsx: false,
+};
+
+/**
+ * Copies a file the way a paste elsewhere can use it: an image's pixels and a
+ * text file's text, and anything else as the file itself, as the file
+ * manager's Copy leaves it, for a chat app, mail or the file manager to paste.
+ * A file whose bytes turn out not to be text goes as the file too.
+ */
+export async function copyFile(file: ViewerFile) {
+  const fileType = getFileType(file);
+  if (fileType === "image" || IS_TEXT_LIKE[fileType]) {
+    const [error] = await safe(
+      rpcClient.utils.copyFileToClipboard.call({
+        filePath: file.hostPath,
+        isImage: fileType === "image",
+      }),
+    );
+    if (!error) {
+      return;
+    }
+    if (!(isDefinedError(error) && error.code === "UNSUPPORTED_TYPE")) {
+      toast.error("Couldn’t copy the file", { cause: error });
+      throw error;
+    }
+  }
+  const [error] = await safe(
+    rpcClient.files.copyToClipboard.call({ paths: [file.hostPath] }),
   );
   if (error) {
     toast.error("Couldn’t copy the file", { cause: error });

@@ -1,8 +1,7 @@
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
-import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
-import { getFileType } from "@/shared/get-file-type";
+import { copyFile, downloadFile } from "@/client/lib/file-actions";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { DotsThreeOutlineVerticalIcon } from "@phosphor-icons/react/DotsThreeOutlineVertical";
 import { useContext } from "react";
@@ -116,18 +115,12 @@ export function FileActionsMenuItems({
 
   const handleCopy = async () => {
     try {
-      await copyFileToClipboard({
-        hostPath: file.hostPath,
-        // A hint only: the main process sniffs the bytes it just read and
-        // treats this as the answer to "image or text" for a file that really
-        // is binary.
-        isImage: getFileType(file) === "image",
-      });
+      await copyFile(file);
       // The menu is gone by now and the file is not on screen as what was
       // copied, so the toast says which.
       toast.success(`Copied ${file.filename}`);
     } catch {
-      // copyFileToClipboard already toasts on error
+      // copyFile already toasts on error
     }
   };
 

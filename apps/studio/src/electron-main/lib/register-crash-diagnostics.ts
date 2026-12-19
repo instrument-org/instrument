@@ -23,6 +23,12 @@ import {
   FREEZE_MARKER_FILE,
   readFreezeMarker,
 } from "./main-thread-freezes";
+import {
+  type CrashDump,
+  describeDump,
+  type MinidumpFacts,
+  readMinidump,
+} from "./minidump";
 import { createRepeatLimiter } from "./repeat-limiter";
 import { neverOpened } from "./startup-history";
 import { pastLaunches } from "./startup-stages";
@@ -92,7 +98,7 @@ export function registerCrashDiagnostics(app: Electron.App) {
   const crashRecord = reportPreviousCrash(app);
   const exit = reportUncleanExit(app);
   const freeze = reportPreviousFreeze(app, exit.previousPid);
-  const dumps = reportNewCrashDumps(app);
+  const dumps = reportNewCrashDumps(app, exit.previousPid);
   const endedAt = Date.now();
   // A launch that never opened the app is the recovery window's to report,
   // or Help's as one that didn't open (`boot.ts`).
@@ -112,6 +118,7 @@ export function registerCrashDiagnostics(app: Electron.App) {
         dumps,
         endedAt,
         freeze,
+        previousPid: exit.previousPid,
         previousVersion: exit.previousVersion,
         unclean,
       });
@@ -719,13 +726,17 @@ function readSessionMarker(markerPath: string): SessionMarker | undefined {
 }
 
 /**
- * Log each Crashpad minidump written since the last start reported any.
+ * Log each Crashpad minidump written since the last start reported any, and
+ * read what each says about its crash.
  *
  * Crashpad keeps its own database under `crashDumps` and prunes it by age and
  * size, so this only reads. The dumps stay on this computer; the log line says
  * where one is, for a report the user chooses to send.
  */
-function reportNewCrashDumps(app: Electron.App): number {
+function reportNewCrashDumps(
+  app: Electron.App,
+  sessionPid: number | undefined,
+): CrashDump[] {
   const reportedPath = getDumpsReportedPath(app);
   try {
     const reportedUntil = fs.existsSync(reportedPath)
@@ -743,16 +754,21 @@ function reportNewCrashDumps(app: Electron.App): number {
       })
       .filter(({ mtimeMs }) => mtimeMs > reportedUntil)
       .sort((a, b) => a.mtimeMs - b.mtimeMs);
-    for (const { dumpPath, mtimeMs } of dumps) {
+    const read: CrashDump[] = [];
+    for (const [index, { dumpPath, mtimeMs }] of dumps.entries()) {
+      // A launch that crashed over and over left more than the report needs.
+      const facts =
+        index >= dumps.length - MAX_DUMPS_READ ? readDumpFile(dumpPath) : {};
+      read.push({ ...facts, at: mtimeMs });
       log.error(
-        `A process crashed at ${new Date(mtimeMs).toISOString()}; its minidump is ${dumpPath}`,
+        `A process crashed at ${new Date(mtimeMs).toISOString()} (${describeDump({ ...facts, at: mtimeMs }, sessionPid)}); its minidump is ${dumpPath}`,
       );
     }
     const latest = dumps.at(-1);
     if (latest) {
       fs.writeFileSync(reportedPath, String(latest.mtimeMs));
     }
-    return dumps.length;
+    return read;
   } catch (error) {
     // No `crashDumps` yet is the first start, not a failure.
     if (
@@ -760,7 +776,23 @@ function reportNewCrashDumps(app: Electron.App): number {
     ) {
       log.warn(new Error("Could not read the crash dumps", { cause: error }));
     }
-    return 0;
+    return [];
+  }
+}
+
+const MAX_DUMPS_READ = 20;
+
+/** Past this a file is no minidump of ours, and is left unread. */
+const MAX_DUMP_BYTES = 64 * 1024 * 1024;
+
+function readDumpFile(dumpPath: string): MinidumpFacts {
+  try {
+    if (fs.statSync(dumpPath).size > MAX_DUMP_BYTES) {
+      return {};
+    }
+    return readMinidump(fs.readFileSync(dumpPath));
+  } catch {
+    return {};
   }
 }
 

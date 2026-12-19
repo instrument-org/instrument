@@ -61,6 +61,13 @@ import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
 import { describeFreeze, type Freeze } from "./main-thread-freezes";
+import {
+  type CrashDump,
+  crashSignature,
+  describeDump,
+  endingDump,
+  isOtherLaunch,
+} from "./minidump";
 import { type PastLaunch } from "./startup-history";
 import {
   STARTUP_REPORT_TITLE,
@@ -180,9 +187,10 @@ function addPendingProblem(problem: Omit<PendingProblem, "count" | "firstAt">) {
  */
 export type EndedSession = {
   crashRecord: ExceptionEvent | undefined;
-  dumps: number;
+  dumps: CrashDump[];
   endedAt: number;
   freeze: Freeze | undefined;
+  previousPid: number | undefined;
   previousVersion: string | undefined;
   unclean: boolean;
 };
@@ -197,7 +205,10 @@ export type EndedSession = {
  * its own problem whatever else it left: the freeze is what ended it. Past
  * that, a session that never exited with a throw or a dump on record
  * crashed; with neither, it most likely stopped responding and was
- * force-quit, which is a hang. In development, stopping the dev server or
+ * force-quit, which is a hang. A dump from a later launch that crashed while
+ * starting is not the session's, and is only named in its details. A native
+ * crash groups by the process, exception and module its dump names, so
+ * unrelated crashes stay apart. In development, stopping the dev server or
  * reloading main ends every session that way, so a hang with no freeze on
  * record is only recorded for a packaged build.
  */
@@ -205,8 +216,15 @@ export function recordEndedSession(session: EndedSession) {
   if (!session.unclean) {
     return;
   }
-  const { freeze } = session;
-  const crashed = session.crashRecord !== undefined || session.dumps > 0;
+  const { freeze, previousPid } = session;
+  const dumps = session.dumps.filter(
+    (dump) => !isOtherLaunch(dump, previousPid),
+  );
+  const otherLaunches = session.dumps.filter((dump) =>
+    isOtherLaunch(dump, previousPid),
+  );
+  const ending = endingDump(dumps, previousPid);
+  const crashed = session.crashRecord !== undefined || dumps.length > 0;
   if (!freeze && !crashed && !app.isPackaged) {
     return;
   }
@@ -221,7 +239,7 @@ export function recordEndedSession(session: EndedSession) {
       ? {
           fingerprint: session.crashRecord
             ? `crash:${session.crashRecord.fingerprint}`
-            : fingerprintOf("native", "crash"),
+            : fingerprintOf(crashSignature(ending, previousPid), "crash"),
           kind: "crash" as const,
           title: thrown
             ? `${thrown.type}: ${thrown.value}`.slice(0, 300)
@@ -238,11 +256,17 @@ export function recordEndedSession(session: EndedSession) {
       : crashed
         ? session.crashRecord
           ? "crashed after an uncaught error"
-          : `crashed (${session.dumps} crash dump${session.dumps === 1 ? "" : "s"} kept on ${osConventionsFor(process.platform).thisComputer})`
+          : `crashed (${ending ? `${describeDump(ending, previousPid)}; ` : ""}${dumps.length} crash dump${dumps.length === 1 ? "" : "s"} kept on ${osConventionsFor(process.platform).thisComputer})`
         : "ended without closing, with no crash on record",
-    found: freeze
-      ? [`frozenSince: ${new Date(freeze.startedAt).toISOString()}`]
-      : [],
+    found: [
+      ...(freeze
+        ? [`frozenSince: ${new Date(freeze.startedAt).toISOString()}`]
+        : []),
+      ...otherLaunches.map(
+        (dump) =>
+          `laterLaunchCrashed: ${new Date(dump.at).toISOString()} (${describeDump(dump, previousPid)})`,
+      ),
+    ],
     // A throw the session survived before it froze did not end it.
     lead: freeze ? undefined : session.crashRecord,
     surface: problem.kind,

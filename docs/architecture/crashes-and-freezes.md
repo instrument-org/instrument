@@ -95,7 +95,7 @@ A development run opens the window only with `INSTRUMENT_RECOVERY_WINDOW=1`, sin
 1. `last-crash.json`, folded into the log and the exception store, then removed.
 2. `app.lock`: still there, and not held by a running process, means the last session never exited. One started before the computer last started ended with the computer, which is not counted, and so is one whose marker names what the system sent to end it: a quit the system starts (a signal, a logout, a shutdown) writes its source into the marker as it begins (`noteSystemEndingSession`), since the system may kill the process before its teardown reaches `exit`.
 3. `main-freeze.json`: still there, and not held by a running process, means a session ended frozen. It is logged and removed, and handed on when it names the same process as `app.lock`.
-4. The minidumps written since the last start that reported any, logged by path.
+4. The minidumps written since the last start that reported any, logged by path, each read for its crash ([`minidump.ts`](../../apps/studio/src/electron-main/lib/minidump.ts)): the process id, Chromium's process type (`ptype`, which Crashpad on macOS leaves out), the exception code, the module the crash address is in, and `startup_stage`.
 
 Once the app is ready (redacting a report needs the signed-in accounts), `recordEndedSession` turns that into one problem for Help, or none:
 
@@ -104,9 +104,9 @@ Once the app is ready (redacting a report needs the signed-in accounts), `record
 | Exited                                         | none, whatever it survived                    |                                                  |
 | Stopped before the app opened                  | Instrument didn't open, or none once the recovery window has offered it | `crash`, of the stage it stopped at |
 | Never exited, frozen at the end                | Instrument stopped responding                 | `hang`, of `main-thread-freeze`                  |
-| Never exited, a throw or a dump on record      | the throw's own words, or Instrument quit unexpectedly | `crash`, the throw's fingerprint, or of `native` |
+| Never exited, a throw or a dump on record      | the throw's own words, or Instrument quit unexpectedly | `crash`, the throw's fingerprint, or of the dump's process, exception and module |
 | Never exited, nothing on record                | Instrument didn't close properly              | `hang`, of `unclean-exit`                        |
 
-A freeze wins over a throw or a dump, because the freeze is what ended the session; its report says how long main was frozen, since when, and the CPU, and carries the recent exceptions without calling any of them the cause. In development, stopping the dev server ends every session without exiting, so only a freeze or a crash is recorded there, never the bare hang.
+A dump of another launch's main process (another pid, with a process type of `browser` or a startup stage) is a later launch that crashed while starting, before it wrote a marker of its own, so it is named in the report's details as `laterLaunchCrashed` rather than counted as the session's crash. Of the session's own dumps, its main process's says how it ended, otherwise the latest; a dump that told nothing groups under `native`, as every native crash did before dumps were read. A freeze wins over a throw or a dump, because the freeze is what ended the session; its report says how long main was frozen, since when, and the CPU, and carries the recent exceptions without calling any of them the cause. In development, stopping the dev server ends every session without exiting, so only a freeze or a crash is recorded there, never the bare hang.
 
 Waiting problems are kept in `pending-problems.json`, one per fingerprint with a count, until the person sends or dismisses them from Help, or until the next launch sends them when they turned on sending error reports automatically. The reports service knows four kinds (`crash`, `hang`, `error`, `feedback`) and groups reports into issues by fingerprint, so a freeze is a `hang` with a fingerprint of its own and needs nothing new from the service.

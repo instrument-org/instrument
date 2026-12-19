@@ -874,7 +874,7 @@ describe("registerCrashDiagnostics", () => {
     expect(recordEndedSession).toHaveBeenCalledWith(
       expect.objectContaining({
         crashRecord: event,
-        dumps: 0,
+        dumps: [],
         previousVersion: "2.0.4",
         unclean: true,
       }),

@@ -173,7 +173,7 @@ func priorityName(_ priority: Int) -> Any {
 
 func reminderAnswer(_ reminder: EKReminder) -> [String: Any] {
   [
-    "completed": reminder.isCompleted,
+    "completed": reminder.isCompleted, "created": iso(reminder.creationDate),
     "due": dueText(reminder.dueDateComponents),
     "id": reminder.calendarItemIdentifier,
     "link": "x-apple-reminderkit://REMCDReminder/\(reminder.calendarItemIdentifier)",

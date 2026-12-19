@@ -297,13 +297,16 @@ case "reminders":
     return (after.map { at >= $0 } ?? true) && (before.map { at < $0 } ?? true)
   }
   // EventKit fetches in no order; soonest due first, undated last, so a
-  // limit keeps the soonest.
+  // limit keeps the soonest. Reminders with the same due, or none, are in
+  // the order they were added.
   let sorted = found.sorted { one, other in
     switch (due(one), due(other)) {
     case let (a?, b?) where a != b: return a < b
     case (_?, nil): return true
     case (nil, _?): return false
     default:
+      let added = (one.creationDate ?? .distantPast, other.creationDate ?? .distantPast)
+      if added.0 != added.1 { return added.0 < added.1 }
       return (one.title ?? "").localizedStandardCompare(other.title ?? "") == .orderedAscending
     }
   }

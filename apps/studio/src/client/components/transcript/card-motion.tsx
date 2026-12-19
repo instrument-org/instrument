@@ -4,7 +4,13 @@ import {
   usePresenceData,
   useReducedMotion,
 } from "motion/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 /** How a turn's rows close as its work folds, and how the live card opens and closes. */
 export const FOLD_TRANSITION = {
@@ -20,6 +26,32 @@ export const ROW_GAP = 8;
  * above sits at `ROW_GAP` instead.
  */
 export const TURN_GAP = 16;
+
+/**
+ * An element leaving under `AnimatePresence`, taken out of the layout in the
+ * frame it starts to go and pinned where it stood, so what comes in takes its
+ * place at once while it fades out over it. Pinned against its offset parent,
+ * the turn, in that parent's own lengths, so the UI zoom moves nothing.
+ */
+export function usePinnedWhileGoing<T extends HTMLElement>(isPresent: boolean) {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (isPresent || !element) {
+      return;
+    }
+    const { offsetLeft, offsetTop, offsetWidth } = element;
+    Object.assign(element.style, {
+      left: `${String(offsetLeft)}px`,
+      margin: "0",
+      pointerEvents: "none",
+      position: "absolute",
+      top: `${String(offsetTop)}px`,
+      width: `${String(offsetWidth)}px`,
+    });
+  }, [isPresent]);
+  return ref;
+}
 
 /**
  * How long after the card went a card coming back takes its place at once: a
@@ -62,9 +94,9 @@ export function useCardOpens(isShown: boolean): boolean {
  * A card opens from nothing to its height and fades in, so what is below moves
  * down with it rather than jumping. One that closes takes its height and the
  * gap above it with it, on the fold's own curve, so a card going as its turn
- * folds closes with the rows around it. One that goes at once draws nothing
- * from the render that took it away, since `AnimatePresence` holds a departed
- * child until the next commit and words arriving would otherwise start below it.
+ * folds closes with the rows around it. One that goes as words end it leaves
+ * the layout in that frame, so the words start where it stood, and fades out
+ * over them on the same curve (`usePinnedWhileGoing`).
  */
 export function CardPresence({
   children,
@@ -82,25 +114,24 @@ export function CardPresence({
   const isPresent = useIsPresent();
   const closes: unknown = usePresenceData();
   const isReduced = useReducedMotion();
+  const pinned = usePinnedWhileGoing<HTMLDivElement>(isPresent);
   // Drawn while it closes, and then not at all, so it takes no pictures.
   const [isClosed, setIsClosed] = useState(isAway);
   if (!isAway && isClosed) {
     setIsClosed(false);
-  }
-  if (!isPresent && closes !== true) {
-    return null;
   }
   const transition = isReduced ? { duration: 0 } : FOLD_TRANSITION;
   return (
     <motion.div
       animate={isAway ? "closed" : "open"}
       className={className}
-      exit="closed"
+      exit={closes === true ? "closed" : "fades"}
       inert={isAway}
       initial={opens || isAway ? "closed" : false}
       onAnimationComplete={(reached) => {
         setIsClosed(reached === "closed" && isAway);
       }}
+      ref={pinned}
       variants={{
         closed: {
           height: 0,
@@ -109,6 +140,7 @@ export function CardPresence({
           overflow: "hidden",
           transition,
         },
+        fades: { opacity: 0, transition },
         open: {
           height: "auto",
           marginTop: 0,

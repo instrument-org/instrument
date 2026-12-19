@@ -52,6 +52,14 @@ import { safe } from "@orpc/client";
 import { useStore } from "jotai";
 import { useContext } from "react";
 import { toast } from "@/client/lib/toast";
+import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import {
+  fileAbsenceAt,
+  fileNotHereLine,
+} from "@/client/hooks/use-file-presence";
+
+/** How long a failed row waits to hear where its file stands before saying it couldn't find it. */
+const FILE_ABSENCE_ASK_MS = 2000;
 
 /**
  * What "copy" puts on the clipboard: for a path a known chat kept, where it
@@ -575,10 +583,22 @@ export function useFileRowRuns() {
   ): RowRuns => {
     const act = (does: (hostPath: string) => unknown) => ({
       run: () => {
+        // The path worked out, once it is, to ask where its file stands.
+        let found: string | undefined;
         void Promise.resolve(where())
-          .then(does)
-          .catch((error: unknown) => {
-            toast.error("Couldn’t find it on this computer", { cause: error });
+          .then((hostPath) => {
+            found = hostPath;
+            return does(hostPath);
+          })
+          .catch(async (error: unknown) => {
+            const absent =
+              found === undefined
+                ? undefined
+                : await fileAbsenceAt(
+                    getComputerFileUrl({ hostPath: found }),
+                    AbortSignal.timeout(FILE_ABSENCE_ASK_MS),
+                  ).catch(() => undefined);
+            toast.error(fileNotHereLine(absent), { cause: error });
           });
       },
     });

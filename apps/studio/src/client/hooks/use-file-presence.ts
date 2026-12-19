@@ -82,6 +82,31 @@ export function pictureAbsenceLabel(
 }
 
 /**
+ * What a toast says when something done to a file failed: that it is still
+ * on its way from its service (`fileAbsenceAt`), or, when nothing says so,
+ * that it isn't on this computer.
+ */
+export function fileNotHereLine(
+  absent: { absence: FileAbsence; service: NamedCloudService } | undefined,
+): string {
+  if (absent === undefined) {
+    return "Couldn’t find it on this computer";
+  }
+  const service = CLOUD_SERVICE_NAMES[absent.service];
+  switch (absent.absence) {
+    case "downloading":
+      return `It’s still downloading from ${service}`;
+    case "in-cloud":
+      return `It isn’t downloaded from ${service} yet`;
+    case "not-synced":
+    case "waiting":
+      return `It hasn’t synced from ${service} yet`;
+    case "missing":
+      return "Couldn’t find it on this computer";
+  }
+}
+
+/**
  * Why the file at a computer file url isn't here, asked once, as
  * `useFilePresence` tells it, with the service it is on its way from:
  * `downloading`, `in-cloud` or `waiting` (for one with nothing at its path

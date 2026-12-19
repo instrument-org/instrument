@@ -56,7 +56,9 @@ export type WorkbookSave =
   /** The engine's rebuild, which keeps everything the original had. */
   | { bytes: Uint8Array; kind: "whole" }
   /** The edit needs the rebuild, and the rebuild would lose these. */
-  | { kind: "refused"; loses: string[] };
+  | { kind: "refused"; loses: string[] }
+  /** The edit changes a sheet protected against it, which Excel would not allow. */
+  | { kind: "protected"; sheet: string };
 
 /** A cell that differs, by what about it differs. */
 type CellChange = {
@@ -150,10 +152,17 @@ export async function saveWorkbook(
       if (!(error instanceof NeedsRebuild)) {
         throw error;
       }
-      return await wholeSave(baseline.original, edited);
+      const locked = editedProtectedSheet(baseline, workbook);
+      return locked === undefined
+        ? await wholeSave(baseline.original, edited)
+        : { kind: "protected", sheet: locked };
     }
     if (changes.size === 0) {
       return { bytes: baseline.original, kind: "original" };
+    }
+    const locked = lockedChange(workbook, changes);
+    if (locked !== undefined) {
+      return { kind: "protected", sheet: locked };
     }
     try {
       return {
@@ -179,6 +188,83 @@ async function wholeSave(
   return loses.length > 0
     ? { kind: "refused", loses }
     : { bytes: edited, kind: "whole" };
+}
+
+// ---------------------------------------------------------------- protection
+
+type SheetProtection = { formatCells?: boolean; protected?: boolean };
+
+function protectionOf(sheet: Worksheet) {
+  try {
+    const protection = sheet.protection as SheetProtection | null | undefined;
+    return protection?.protected ? protection : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The name of a protected sheet a cell change touches where Excel would not
+ * let it: a locked cell's value or formula, or any cell's format unless the
+ * protection allows formatting. A formula's refreshed result is no edit.
+ */
+function lockedChange(workbook: Workbook, changes: Map<number, CellChange[]>) {
+  for (const [index, cells] of changes) {
+    const sheet = workbook.getSheet(index);
+    try {
+      const protection = protectionOf(sheet);
+      if (!protection) {
+        continue;
+      }
+      for (const cell of cells) {
+        const style = sheet.getCellStyleAt(cell.row, cell.col) as
+          | { protection?: { locked?: boolean } }
+          | null
+          | undefined;
+        if (
+          (cell.content && style?.protection?.locked !== false) ||
+          ((cell.fill || cell.numberFormat) && !protection.formatCells)
+        ) {
+          return sheet.name;
+        }
+      }
+    } finally {
+      sheet.free();
+    }
+  }
+  return undefined;
+}
+
+/** The name of a protected sheet that differs at all, for an edit only the rebuild can save. */
+function editedProtectedSheet(baseline: SaveBaseline, after: Workbook) {
+  const count = Math.min(baseline.rebuilt.sheetCount, after.sheetCount);
+  for (let index = 0; index < count; index++) {
+    const a = baseline.rebuilt.getSheet(index);
+    const b = after.getSheet(index);
+    try {
+      if (!protectionOf(a) && !protectionOf(b)) {
+        continue;
+      }
+      let differs: boolean;
+      try {
+        differs =
+          sheetShape(a) !== sheetShape(b) ||
+          sheetChanges(a, b, baseline.defaultStyle).length > 0;
+      } catch (error) {
+        if (!(error instanceof NeedsRebuild)) {
+          throw error;
+        }
+        differs = true;
+      }
+      if (differs) {
+        return b.name;
+      }
+    } finally {
+      a.free();
+      b.free();
+    }
+  }
+  return undefined;
 }
 
 // ---------------------------------------------------------------- comparing
@@ -785,44 +871,86 @@ async function patchCells(
   return writeArchive(archive, written);
 }
 
+const escapeRegExp = (value: string) =>
+  value.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+
+/** The source with the empty elements `pattern` matches taken out, or with `fallback` applied when it matches none. */
+function withoutElements(
+  source: string,
+  pattern: RegExp,
+  fallback: (source: string) => Uint8Array,
+) {
+  const stripped = source.replace(pattern, "");
+  return stripped === source
+    ? fallback(source)
+    : new TextEncoder().encode(stripped);
+}
+
 function withoutRelationship(source: string, typeEnding: string) {
-  const document = parseXml(source);
-  for (const link of children(rootOf(document), "Relationship")) {
-    if (link.getAttribute("Type")?.endsWith(typeEnding)) {
-      removeNode(link);
-    }
-  }
-  return serializeXml(document);
+  return withoutElements(
+    source,
+    new RegExp(
+      `<Relationship\\b[^>]*\\sType="[^"]*${escapeRegExp(typeEnding)}"[^>]*/>`,
+      "g",
+    ),
+    (xml) => {
+      const document = parseXml(xml);
+      for (const link of children(rootOf(document), "Relationship")) {
+        if (link.getAttribute("Type")?.endsWith(typeEnding)) {
+          removeNode(link);
+        }
+      }
+      return serializeXml(document);
+    },
+  );
 }
 
 function withoutOverride(source: string, partName: string) {
-  const document = parseXml(source);
-  for (const entry of children(rootOf(document), "Override")) {
-    if (entry.getAttribute("PartName") === partName) {
-      removeNode(entry);
-    }
-  }
-  return serializeXml(document);
+  return withoutElements(
+    source,
+    new RegExp(
+      `<Override\\b[^>]*\\sPartName="${escapeRegExp(partName)}"[^>]*/>`,
+      "g",
+    ),
+    (xml) => {
+      const document = parseXml(xml);
+      for (const entry of children(rootOf(document), "Override")) {
+        if (entry.getAttribute("PartName") === partName) {
+          removeNode(entry);
+        }
+      }
+      return serializeXml(document);
+    },
+  );
 }
 
-/** The workbook part with `fullCalcOnLoad` set on its calculation settings. */
+/** The workbook part with `fullCalcOnLoad` set on its calculation settings, written into its source in place. */
 function calculateOnLoad(source: string) {
-  const document = parseXml(source);
-  const root = rootOf(document);
-  let settings = child(root, "calcPr");
-  if (!settings) {
-    // In the schema's order, calcPr follows the last of these there is.
-    const after =
-      child(root, "definedNames") ??
-      child(root, "externalReferences") ??
-      child(root, "functionGroups") ??
-      child(root, "sheets");
-    const siblings = children(root);
-    const next = after ? siblings[siblings.indexOf(after) + 1] : siblings[0];
-    settings = insert(root, "calcPr", next ?? null);
+  const settings = /<calcPr\b([^>]*?)(\/?)>/.exec(source);
+  if (settings) {
+    const attributes = settings[1] ?? "";
+    const set = /\sfullCalcOnLoad="[^"]*"/.test(attributes)
+      ? attributes.replace(/\sfullCalcOnLoad="[^"]*"/, ' fullCalcOnLoad="1"')
+      : `${attributes} fullCalcOnLoad="1"`;
+    return new TextEncoder().encode(
+      source.slice(0, settings.index) +
+        `<calcPr${set}${settings[2]}>` +
+        source.slice(settings.index + settings[0].length),
+    );
   }
-  settings.setAttribute("fullCalcOnLoad", "1");
-  return serializeXml(document);
+  // In the schema's order, calcPr follows the last of these there is.
+  let at = -1;
+  for (const match of source.matchAll(
+    /<\/definedNames>|<definedNames\/>|<\/externalReferences>|<\/functionGroups>|<functionGroups\b[^>]*\/>|<\/sheets>/g,
+  )) {
+    at = Math.max(at, match.index + match[0].length);
+  }
+  if (at < 0) {
+    throw new NeedsRebuild();
+  }
+  return new TextEncoder().encode(
+    `${source.slice(0, at)}<calcPr fullCalcOnLoad="1"/>${source.slice(at)}`,
+  );
 }
 
 function patchSheet(
@@ -831,10 +959,11 @@ function patchSheet(
   changes: CellChange[],
   styles: ReturnType<typeof styleWriter>,
 ) {
+  const raw = scanSheetData(source);
   const document = parseXml(source);
   const root = rootOf(document);
   const data = child(root, "sheetData");
-  if (!data) {
+  if (!data || root.prefix) {
     throw new NeedsRebuild();
   }
   const rows = new Map<number, Element>();
@@ -880,6 +1009,7 @@ function patchSheet(
 
   const dimension = child(root, "dimension");
   let bounds = parseRange(dimension?.getAttribute("ref") ?? "");
+  const touched = new Set<Element>();
   for (const change of changes) {
     const { col, row } = change;
     const name = cellName(row, col);
@@ -909,6 +1039,7 @@ function patchSheet(
         r1: Math.max(bounds.r1, row),
       };
     }
+    touched.add(element);
     if (change.content || change.cache) {
       writeContent(sheet, element, row, col, !change.content);
     }
@@ -949,15 +1080,242 @@ function patchSheet(
       formula.removeAttribute("si");
       formula.removeAttribute("ref");
       formula.textContent = expanded.replace(/^=/, "");
+      touched.add(element);
     }
   }
 
+  const edits: Splice[] = [];
   if (bounds && dimension) {
     const start = cellName(bounds.r0, bounds.c0);
     const end = cellName(bounds.r1, bounds.c1);
-    dimension.setAttribute("ref", start === end ? start : `${start}:${end}`);
+    const ref = start === end ? start : `${start}:${end}`;
+    if (ref !== dimension.getAttribute("ref")) {
+      const tag = /<dimension\b[^>]*?\sref="([^"]*)"/.exec(source);
+      if (!tag?.[1]) {
+        throw new NeedsRebuild();
+      }
+      const at = tag.index + tag[0].length - 1 - tag[1].length;
+      edits.push({ end: at + tag[1].length, start: at, text: ref });
+    }
   }
-  return { bytes: serializeXml(document), formulas };
+  edits.push(...sheetDataSplices(source, raw, root, touched));
+  return { bytes: new TextEncoder().encode(splice(source, edits)), formulas };
+}
+
+// ---------------------------------------------------------------- writing in place
+
+/** Text to put in place of `start`..`end` of a part's source; an insertion when the two are equal. */
+type Splice = { end: number; start: number; text: string };
+
+function splice(source: string, edits: Splice[]) {
+  let result = source;
+  // Last first, so each edit's offsets still hold. Where a replacement and
+  // insertions start at one place (a new row before a row whose start tag
+  // changes), the replacement goes first and the insertions land ahead of
+  // it, in the order they were given in.
+  const ordered = edits
+    .map((edit, order) => ({ ...edit, order }))
+    .sort((a, b) => b.start - a.start || b.end - a.end || b.order - a.order);
+  for (const edit of ordered) {
+    result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
+  }
+  return result;
+}
+
+type Span = { end: number; start: number };
+type RawRow = Span & {
+  cells: { col: number; name: string; span: Span }[];
+  /** Where its closing tag starts, or none for a row written as `<row/>`. */
+  close: number | undefined;
+  number: number;
+  /** Where its start tag ends. */
+  openEnd: number;
+};
+
+/** Where each row and cell of a worksheet's `sheetData` sits in its source. */
+function scanSheetData(source: string) {
+  const open = /<sheetData\b[^>]*?(\/?)>/.exec(source);
+  if (!open) {
+    throw new NeedsRebuild();
+  }
+  const element = { end: open.index + open[0].length, start: open.index };
+  if (open[1]) {
+    return { close: undefined, element, rows: [] };
+  }
+  const close = source.indexOf("</sheetData>", element.end);
+  if (close < 0) {
+    throw new NeedsRebuild();
+  }
+  const rows: RawRow[] = [];
+  const rowTag = /<row\b([^>]*?)(\/?)>/g;
+  rowTag.lastIndex = element.end;
+  for (
+    let match = rowTag.exec(source);
+    match && match.index < close;
+    match = rowTag.exec(source)
+  ) {
+    const number = Number(/\sr="(\d+)"/.exec(match[1] ?? "")?.[1]);
+    if (!number) {
+      throw new NeedsRebuild();
+    }
+    const openEnd = match.index + match[0].length;
+    if (match[2]) {
+      rows.push({
+        cells: [],
+        close: undefined,
+        end: openEnd,
+        number,
+        openEnd,
+        start: match.index,
+      });
+      continue;
+    }
+    const rowClose = source.indexOf("</row>", openEnd);
+    if (rowClose < 0 || rowClose > close) {
+      throw new NeedsRebuild();
+    }
+    const cells: RawRow["cells"] = [];
+    const cellTag = /<c\b([^>]*?)(?:\/>|>[\s\S]*?<\/c>)/g;
+    cellTag.lastIndex = openEnd;
+    for (
+      let cell = cellTag.exec(source);
+      cell && cell.index < rowClose;
+      cell = cellTag.exec(source)
+    ) {
+      const name = /\sr="([A-Z]+\d+)"/.exec(cell[1] ?? "")?.[1];
+      const at = name && parseCellName(name);
+      if (!name || !at) {
+        throw new NeedsRebuild();
+      }
+      cells.push({
+        col: at.col,
+        name,
+        span: { end: cell.index + cell[0].length, start: cell.index },
+      });
+    }
+    rows.push({
+      cells,
+      close: rowClose,
+      end: rowClose + "</row>".length,
+      number,
+      openEnd,
+      start: match.index,
+    });
+    rowTag.lastIndex = rowClose;
+  }
+  return { close, element, rows };
+}
+
+/**
+ * The splices that write the touched cells into the worksheet's source: each
+ * existing cell in place, a new cell among its row's cells, a new row among
+ * the rows. Nothing else in the source moves.
+ */
+function sheetDataSplices(
+  source: string,
+  raw: ReturnType<typeof scanSheetData>,
+  root: Element,
+  touched: Set<Element>,
+) {
+  const edits: Splice[] = [];
+  const write = (element: Element) => serializeInPlace(element, root);
+  const rawRows = new Map(raw.rows.map((row) => [row.number, row]));
+  const rawCells = new Map(
+    raw.rows.flatMap((row) => row.cells.map((cell) => [cell.name, cell.span])),
+  );
+  const added = new Map<number, Element[]>();
+  const newRows = new Map<number, Element>();
+  for (const element of touched) {
+    const name = element.getAttribute("r") ?? "";
+    const span = rawCells.get(name);
+    if (span) {
+      edits.push({ ...span, text: write(element) });
+      continue;
+    }
+    const row = element.parentNode;
+    const number = parseCellName(name)?.row;
+    if (!(row instanceof Element) || number === undefined) {
+      throw new NeedsRebuild();
+    }
+    const existing = rawRows.get(number + 1);
+    if (!existing || existing.close === undefined) {
+      newRows.set(number + 1, row);
+    } else {
+      added.set(number + 1, [...(added.get(number + 1) ?? []), element]);
+    }
+  }
+  for (const [number, elements] of added) {
+    const row = rawRows.get(number);
+    if (!row || row.close === undefined) {
+      continue;
+    }
+    // `spans` is the row's first and last column, a hint Excel reads ahead
+    // of the cells; a cell outside it takes the hint away.
+    const tag = source.slice(row.start, row.openEnd);
+    const spans = /\sspans="([^"]*)"/.exec(tag);
+    const [first = 0, last = 0] = (/^(\d+):(\d+)$/.exec(spans?.[1] ?? "") ?? [])
+      .slice(1)
+      .map(Number);
+    const outside = elements.some((element) => {
+      const col =
+        (parseCellName(element.getAttribute("r") ?? "")?.col ?? 0) + 1;
+      return col < first || col > last;
+    });
+    if (spans && outside) {
+      edits.push({
+        end: row.openEnd,
+        start: row.start,
+        text: tag.replace(spans[0], ""),
+      });
+    }
+    for (const element of elements.sort(
+      (a, b) =>
+        (parseCellName(a.getAttribute("r") ?? "")?.col ?? 0) -
+        (parseCellName(b.getAttribute("r") ?? "")?.col ?? 0),
+    )) {
+      const col = parseCellName(element.getAttribute("r") ?? "")?.col ?? 0;
+      const at =
+        row.cells.find((cell) => cell.col > col)?.span.start ?? row.close;
+      edits.push({ end: at, start: at, text: write(element) });
+    }
+  }
+  const rowsInOrder = [...newRows].sort(([a], [b]) => a - b);
+  if (raw.close === undefined) {
+    if (rowsInOrder.length > 0) {
+      edits.push({
+        ...raw.element,
+        text: `<sheetData>${rowsInOrder.map(([, row]) => write(row)).join("")}</sheetData>`,
+      });
+    }
+    return edits;
+  }
+  for (const [number, row] of rowsInOrder) {
+    const existing = rawRows.get(number);
+    if (existing) {
+      // A row written as `<row/>`, which now has cells.
+      edits.push({
+        end: existing.end,
+        start: existing.start,
+        text: write(row),
+      });
+      continue;
+    }
+    const at =
+      raw.rows.find((item) => item.number > number)?.start ?? raw.close;
+    edits.push({ end: at, start: at, text: write(row) });
+  }
+  return edits;
+}
+
+/** An element as XML for its place in the part, without the namespaces the part's root already declares. */
+function serializeInPlace(element: Element, root: Element) {
+  let xml = new XMLSerializer().serializeToString(element);
+  for (const attribute of Array.from(root.attributes)) {
+    if (attribute.name === "xmlns" || attribute.name.startsWith("xmlns:")) {
+      xml = xml.replaceAll(` ${attribute.name}="${attribute.value}"`, "");
+    }
+  }
+  return xml;
 }
 
 function parseRange(ref: string) {

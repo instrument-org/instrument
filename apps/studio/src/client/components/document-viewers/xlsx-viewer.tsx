@@ -348,12 +348,17 @@ function XlsxWorkbook({
             <SaveFailedPill onRetry={saving.retry} />
           </div>
         )}
-        {saving.state.status === "refused" && (
+        {(saving.state.status === "refused" ||
+          saving.state.status === "protected") && (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center">
-            <ChangeNotSavedPill
-              loses={saving.state.loses}
-              onUndo={controller.undo}
-            />
+            <ChangeNotSavedPill onUndo={controller.undo}>
+              {saving.state.status === "refused"
+                ? `Saving this change would remove ${new Intl.ListFormat(
+                    displayLocale,
+                    { type: "conjunction" },
+                  ).format(saving.state.loses)} from the workbook.`
+                : `“${saving.state.sheet}” is protected, so this change can’t be saved.`}
+            </ChangeNotSavedPill>
           </div>
         )}
       </div>
@@ -461,27 +466,25 @@ function useXlsxSaves(
 }
 
 /**
- * The last edit needs the whole workbook written again, which would lose
- * what the save leaves out: stays at the foot of the grid until the edit is
- * undone, since every save after it would lose the same.
+ * The last edit can't be saved: the whole workbook written again would lose
+ * what the save leaves out, or the sheet is protected against it. Stays at
+ * the foot of the grid until the edit is undone, since every save after it
+ * would meet the same.
  */
 function ChangeNotSavedPill({
-  loses,
+  children,
   onUndo,
 }: {
-  loses: string[];
+  children: string;
   onUndo: () => void;
 }) {
-  const what = new Intl.ListFormat(displayLocale, {
-    type: "conjunction",
-  }).format(loses);
   return (
     <div
       className="pointer-events-auto flex items-center gap-2 rounded-full bg-popover py-1 pr-1 pl-3 text-xs font-medium text-foreground shadow-float-md"
       role="alert"
     >
       <WarningCircleIcon className="size-3.5 shrink-0 text-destructive" />
-      Saving this change would remove {what} from the workbook.
+      {children}
       <button
         className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground hover:bg-muted dark:bg-gray-800 dark:hover:bg-gray-700"
         onClick={onUndo}

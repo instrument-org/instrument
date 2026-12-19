@@ -334,6 +334,17 @@ The resize rows count, over every frame, how often the guest's box was not its s
 
 To find where an action's time goes, pass `only` (the actions to run, by their names in the table) and `trace` (a folder): each action then runs under the CPU profiler and the folder gets `readings-<tabs>.json`, every reading with a timeline of its inputs, each guest's restyles and each picture of the pane in ms from the input, beside its `.cpuprofile`. A page `parked` before the next is `placed` is a bare pane for the time between. In the profile, `sendSync` is the window waiting on the main process, which a `<webview>`'s `getURL`, `getTitle`, `canGoBack` and `getZoomFactor` each do.
 
+## Measuring how the window answers input
+
+`app-feel.mjs` times one interaction at a time against the budgets in `app-feel-budgets.json` (a key in a text field ≤ 33 ms to the frame showing it, any press ≤ 50 ms, a tab, tab group or new tab's first visible change ≤ 100 ms and last ≤ 200 ms at p95, ≤ 2% frames dropped in motion): a composer keystroke, ⌘T, a tab switch, a group switch to a chat and to a page hidden over 5 s, the side panel, ⌘K opened and typed into, and a stand-in reply streaming with keys typed into it. Each runs `reps` times (10, or `APP_FEEL_REPS`) at full speed and with the window's renderers and helpers on the efficiency cores (`taskpolicy -b` by the PIDs under the instance's browser process, put back after), then under the perf probe for components rendered. `-b` is Darwin's background band, which throttles as well as moving to the efficiency cores, and it takes the GPU process too, so that pass is a heavily loaded laptop's worst case, with most frames dropped: compare its rows with each other and across changes, not against the full-speed budgets.
+
+```bash
+scripts/studio-drive boot --purpose "app feel" --workspace documents
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/app-feel.mjs --allow-reload --quiet --workspace documents --args '{"out":"<folder>"}'
+```
+
+It writes `rows.jsonl` (one row per step and cores, p50/p95/max) and `table.md` to `out`. Latency is Chromium's `EventLatency` from a trace, input to presentation; first and settled change come from a CDP screencast diffed frame to frame, with `settledBoxes` saying where on screen each rep's last change was; dropped frames are the app renderer's `PipelineReporter` states. A chord the window takes in main (⌘T, the side panel) never reaches the page, so those rows time from a mark put down just before main is asked to press it, and have no latency. Input goes over CDP and `sendInputEvent`, past the system's event queue. Its header has the args (`only`, `cores`, `keepTraces` for the raw traces). The window's own field log of slow interactions is the same measure in real use (`docs/follow-ups/slow-frames.md`).
+
 ## Checking for flicker
 
 `flicker.mjs` reads every frame the window draws during an action (a CDP screencast at half size; `burst`'s pictures are 50 ms apart and would miss a flash of a frame or two) and reports what flickered: a region that left a look it had held and was back at it within 400 ms, and an area that dropped to the window's bare background between two looks. It opens a new tab, opens a chat in a new tab, switches tabs, opens and switches tab groups, and streams a long Markdown reply from the stand-in model, paced a few words at a time.

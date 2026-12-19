@@ -1,0 +1,19 @@
+{
+  "keystroke": {
+    "what": "a key typed into a text field, from the input to the frame that shows it",
+    "latencyP95Ms": 33
+  },
+  "press": {
+    "what": "any click, from the press to the frame that shows it was taken",
+    "latencyP95Ms": 50
+  },
+  "switch": {
+    "what": "a tab switch, a tab group switch or a new tab: from the input to the first visible change, and to the last",
+    "firstChangeP95Ms": 100,
+    "settledP95Ms": 200
+  },
+  "transition": {
+    "what": "the side panel and any other motion: frames Chromium dropped while something on screen was changing",
+    "droppedPct": 2
+  }
+}

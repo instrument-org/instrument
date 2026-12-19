@@ -84,6 +84,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Why some Windows differential updates fail](windows-differential-update-failures.md): closed 2026-10-24: the failures are a stale base, every one recovered with a full download, and nothing needs changing · Last checked: 2026-10-24
 - [Whether tests still go red only on Windows after they land](windows-only-test-failures.md): open · Check after: 2026-11-24 · Last checked: 2026-11-10
 - [Whether a release can be withdrawn](withdrawing-a-release.md): open · Check after: 2026-12-24, or the first release whose publish job has the "Keep the feeds this release replaces" step · Last checked: never
+- [Whether react-docx saves an edited Word document without losing parts of it](word-editing-save-fidelity.md): open · Check after: 2027-01-19, or at the next react-docx release whose notes mention editing or export · Last checked: 2026-12-19
 - [Whether the Worked row's line earns its model call](work-summary-line.md): closed 2026-12-10 · Check after: 2026-11-26 · Last checked: 2026-12-10
 
 <!-- index:end -->

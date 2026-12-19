@@ -51,7 +51,7 @@ const load = async () => {
 };
 // Only what the module asks of a contents before the capture, which is mocked.
 const contents = { isDestroyed: () => false } as unknown as WebContents;
-const rect = { height: 400, width: 600, x: 300, y: 10 };
+const rect = { height: 400, width: 800, x: 300, y: 10 };
 const a = { key: "group:a", rect, shows: "one" };
 type Pictures = Awaited<ReturnType<typeof load>>;
 /** Asks for pictures, has their frame come, and keeps them. */
@@ -91,14 +91,14 @@ describe("hover pictures", () => {
       a,
       {
         key: "tab:b",
-        rect: { height: 300, width: 200, x: 700, y: 110 },
+        rect: { height: 500, width: 200, x: 700, y: 110 },
         shows: "two",
       },
     ]);
     expect(frames).toHaveLength(1);
     expect(shown(kept)).toEqual([
-      "frame 0,0 1200x800 at 640",
-      "frame 800,200 400x500 at 400",
+      "frame 0,0 1600x800 at 1280",
+      "frame 800,200 400x800 at 400",
     ]);
   });
 
@@ -179,7 +179,7 @@ describe("hover pictures", () => {
     const name = kept?.url?.split("/").at(-1) ?? "";
     expect(kept?.url).toBe(hoverPictureUrl(name));
     expect((await pictures.hoverPictureBytes(name))?.toString()).toBe(
-      "frame 0,0 1200x800 at 640",
+      "frame 0,0 1600x800 at 1280",
     );
     fs.writeFileSync(path.join(folder, "secret.jpg"), "secret");
     expect(await pictures.hoverPictureBytes("../secret.jpg")).toBeUndefined();

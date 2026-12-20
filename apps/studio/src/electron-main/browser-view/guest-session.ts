@@ -38,6 +38,7 @@ import { listenForPageEdits } from "./page-edits";
 import { pageCertificates } from "./page-certificates";
 import { pageIdentities } from "./page-identity";
 import { watchPageMedia } from "./page-media";
+import { watchBusyPage } from "./busy-pages";
 import { listenForPictureInPicture } from "./page-picture-in-picture";
 import { listenForPageSize } from "./page-size";
 import { refusePasskeys } from "./passkey-policy";
@@ -104,6 +105,7 @@ export function configureGuestSession(profileDir: string): Session {
     (record) => {
       pageIdentities.follow(record.contents);
       watchPageMedia(record);
+      watchBusyPage(record);
       dropScreenSharesOnLeave(record.contents);
       record.contents.on("did-create-window", (window) => {
         registerExtensionWindow(window);

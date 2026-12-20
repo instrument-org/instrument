@@ -40,6 +40,7 @@ import {
   PageSoundButton,
   usePageMedia,
 } from "./page-media-mark";
+import { BusyPageMark, useBusyPages } from "./page-busy-mark";
 import { usePageWaits } from "./page-wait";
 import { useProjectsById } from "./projects-by-id";
 import { type ScreenNames } from "./screen-presentation";
@@ -136,6 +137,7 @@ export function PaneTabs({
   );
   const captures = usePageCaptures();
   const media = usePageMedia();
+  const busy = useBusyPages();
   const pictures = useTabPictures(tabs);
   const { data: chats } = useQuery(chatListOptions());
   // The page each tab draws, a file tab's included (`pageIdOfTab`).
@@ -252,6 +254,8 @@ export function PaneTabs({
     // What its page plays, after its name, where Chromium puts it.
     const mediaMark =
       target === undefined ? undefined : mediaMarkOf(media, [target]);
+    // A page that keeps using a lot of CPU, before what it plays.
+    const isBusy = target !== undefined && busy.includes(target);
     if (capture) {
       icon = (
         <CaptureTabIcon
@@ -315,20 +319,26 @@ export function PaneTabs({
             isWaiting: true,
           }
         : {}),
-      ...(mediaMark && target !== undefined
+      ...((mediaMark || isBusy) && target !== undefined
         ? {
-            badge:
-              mediaMark === "pictureInPicture" ? (
-                <span className="grid size-4 shrink-0 place-items-center">
-                  <MediaMarkIcon className="size-3.5" mark={mediaMark} />
-                </span>
-              ) : (
-                // The X's 20px box and hover.
-                <PageSoundButton
-                  className="size-5 hover:bg-foreground/10"
-                  targetId={target}
-                />
-              ),
+            badge: (
+              <>
+                {isBusy && <BusyPageMark className="size-5" />}
+                {mediaMark === "pictureInPicture" ? (
+                  <span className="grid size-4 shrink-0 place-items-center">
+                    <MediaMarkIcon className="size-3.5" mark={mediaMark} />
+                  </span>
+                ) : (
+                  mediaMark && (
+                    // The X's 20px box and hover.
+                    <PageSoundButton
+                      className="size-5 hover:bg-foreground/10"
+                      targetId={target}
+                    />
+                  )
+                )}
+              </>
+            ),
           }
         : {}),
       icon,

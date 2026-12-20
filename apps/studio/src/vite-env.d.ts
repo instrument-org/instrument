@@ -91,6 +91,12 @@ declare namespace NodeJS {
        */
       INSTRUMENT_DIAGNOSTICS_DIR: string | undefined;
       /**
+       * In a test copy only: how often main reads every process's CPU, in
+       * milliseconds, in place of once a minute. See
+       * electron-main/lib/process-cpu.ts.
+       */
+      INSTRUMENT_CPU_READ_MS: string | undefined;
+      /**
        * In a test copy only: a startup stage to crash the main process at,
        * natively, right after its line is written. See
        * electron-main/lib/startup-stages.ts.

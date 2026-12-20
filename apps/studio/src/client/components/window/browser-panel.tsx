@@ -121,6 +121,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { PageSoundButton } from "./page-media-mark";
+import { BusyPageBar, useBusyPages } from "./page-busy-mark";
+import { ShellContext } from "./shell-context";
 import { PageCaptureMark } from "@/client/components/window/page-capture-mark";
 import {
   PageHangCard,
@@ -288,6 +290,24 @@ export function BrowserPanel({
   const pageDialog = useGuestPageDialog(active ? targetId : null);
   // The page stopped answering the person, shown only while its tab is.
   const pageHang = useGuestPageHang(active && isVisible ? targetId : null);
+  // A page that keeps using a lot of CPU gets a bar as its tab is opened,
+  // which stays until the person leaves the tab, whether or not the page
+  // calms down meanwhile. A page that turns busy while it is in view gets
+  // only the mark on its tab.
+  const isBusy = useBusyPages().includes(targetId);
+  const [busyBarSeen, setBusyBarSeen] = useState({
+    isVisible: false,
+    targetId,
+  });
+  const [busyBar, setBusyBar] = useState<BrowserTargetId | null>(null);
+  if (
+    busyBarSeen.isVisible !== isVisible ||
+    busyBarSeen.targetId !== targetId
+  ) {
+    setBusyBarSeen({ isVisible, targetId });
+    setBusyBar(isVisible && isBusy ? targetId : null);
+  }
+  const shell = useContext(ShellContext);
 
   // A page under an overlay stays in view, since the dim layer stacks over it,
   // but stops being the Cmd+F target: the overlay's own host claims the single
@@ -674,9 +694,10 @@ export function BrowserPanel({
   // A page of a chat's or a draft's opens again in a browser tab of the
   // window's own, as a copy at its address; the chat keeps its page. A
   // browser tab has Duplicate Tab in the bar for the same.
-  const group = useAtomValue(useTabsAtom()).tabs.find(
+  const thisTab = useAtomValue(useTabsAtom()).tabs.find(
     (tab) => tab.id === tabId,
-  )?.group;
+  );
+  const group = thisTab?.group;
   const openInBrowserTab =
     windowContext && group !== undefined
       ? (url: string) => {
@@ -1042,6 +1063,25 @@ export function BrowserPanel({
           </div>
         ) : null;
       })()}
+      {active && busyBar === targetId && (
+        <BusyPageBar
+          onClose={
+            shell && thisTab?.kind === "page"
+              ? () => {
+                  shell.requestClose(tabId);
+                }
+              : undefined
+          }
+          onDismiss={() => {
+            setBusyBar(null);
+          }}
+          onReload={() => {
+            guestNow()?.reload();
+          }}
+          targetId={targetId}
+          url={nav.url}
+        />
+      )}
       {active ? (
         <div className="relative flex-1" ref={slotRef}>
           <BrowserFindCard

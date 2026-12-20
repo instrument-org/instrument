@@ -158,6 +158,7 @@ import {
 } from "./lib/main-thread-stalls";
 import { watchMainThreadDelay } from "./lib/main-thread-delay";
 import { watchProcessCpu } from "./lib/process-cpu";
+import { noteBusyPages } from "./browser-view/busy-pages";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 
 /**
@@ -572,7 +573,7 @@ async function bootstrapPrimaryInstance() {
   if (!app.isPackaged || APP_FLAVOR.kind === "preview") {
     freezeMainOnSignal();
   }
-  watchProcessCpu();
+  watchProcessCpu(noteBusyPages);
 
   await timeBootStep("initializeRPC", () => {
     initializeRPC({ appUpdater: updater });

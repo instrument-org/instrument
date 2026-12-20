@@ -1,10 +1,21 @@
 import { createScopedLogger } from "@/electron-main/lib/electron-logger";
-import { app, powerMonitor, webContents } from "electron";
+import { testCopy } from "@instrument-org/workspace/test-copy";
+import { app, powerMonitor, type ProcessMetric, webContents } from "electron";
 
 const log = createScopedLogger("processCpu");
 
 /** How often every process's CPU is read; each read covers the time since the last. */
 const READ_MS = 60_000;
+
+/**
+ * How often to read, which a test copy can shorten with
+ * `INSTRUMENT_CPU_READ_MS` to see what the reads lead to without waiting
+ * minutes for them.
+ */
+function readEveryMs() {
+  const asked = Number(process.env.INSTRUMENT_CPU_READ_MS);
+  return testCopy() && asked > 0 ? asked : READ_MS;
+}
 /** Percent of one core a process has to stay at or above to count as hot. */
 const HOT_PERCENT = 15;
 /** Consecutive hot reads before an episode is logged. */
@@ -171,8 +182,11 @@ function hostOf(url: string) {
  * the process and, for a page, the site it shows. One line per episode and
  * `MAX_REPORTS` episodes per launch, so a page that never settles costs two
  * lines rather than one a minute. A sleeping computer reads nothing.
+ * `onRead` gets every read's metrics as well.
  */
-export function watchProcessCpu() {
+export function watchProcessCpu(
+  onRead: (metrics: readonly ProcessMetric[], at: number) => void,
+) {
   const watch = createCpuWatch({ labelOf: describeProcess, log });
   let isSuspended = false;
   powerMonitor.on("suspend", () => {
@@ -190,7 +204,8 @@ export function watchProcessCpu() {
     if (isSuspended) {
       return;
     }
-    const samples = app.getAppMetrics().map((metric) => ({
+    const metrics = app.getAppMetrics();
+    const samples = metrics.map((metric) => ({
       cpu: metric.cpu.percentCPUUsage,
       pid: metric.pid,
       serviceName: metric.serviceName,
@@ -198,6 +213,7 @@ export function watchProcessCpu() {
     }));
     const now = Date.now();
     watch.observe(samples, now);
+    onRead(metrics, now);
     if (now >= readingAt) {
       readingAt = now + READING_EVERY_MS;
       const hottest = samples.reduce<CpuSample | undefined>(
@@ -208,6 +224,6 @@ export function watchProcessCpu() {
         `CPU read: hottest of ${samples.length} processes ${hottest?.type ?? "none"} at ${(hottest?.cpu ?? 0).toFixed(1)}% over the last minute`,
       );
     }
-  }, READ_MS);
+  }, readEveryMs());
   timer.unref();
 }

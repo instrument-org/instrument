@@ -25,6 +25,7 @@ import {
   usePageMedia,
   useSetPagesMuted,
 } from "./page-media-mark";
+import { BusyPageMark, isAnyBusy, useBusyPages } from "./page-busy-mark";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
 import { SpeakerSlashIcon } from "@phosphor-icons/react/SpeakerSlash";
 import { leadTabOf, type RowSides } from "./group-leads";
@@ -151,6 +152,9 @@ export function GroupRowLines({
   // What any of the group's pages plays, at the first line's end at rest;
   // under the pointer, its speaker mutes or unmutes them all.
   const mediaMark = mediaMarkOf(media, targets);
+  // Any of the group's pages that keeps using a lot of CPU, before the
+  // speaker, at rest and under the pointer alike, so its tooltip can be read.
+  const isBusy = isAnyBusy(useBusyPages(), targets);
   const sound = soundOf(media, targets);
   const setPagesMuted = useSetPagesMuted();
   const leadLines = useRowLines(lead, chatTitles, well);
@@ -311,6 +315,9 @@ export function GroupRowLines({
             {lines.title}
             <ShimmerSweep text={lines.title} />
           </FadeTitle>
+        )}
+        {isBusy && (
+          <BusyPageMark className="-my-0.5 size-6" iconClassName="size-4" />
         )}
         {close && (
           <RowActionBar

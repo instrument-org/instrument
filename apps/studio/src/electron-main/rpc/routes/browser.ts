@@ -40,6 +40,10 @@ import {
   pageMediaChanged,
 } from "@/electron-main/browser-view/page-media";
 import {
+  keepBusyPageRunning,
+  listBusyPages,
+} from "@/electron-main/browser-view/busy-pages";
+import {
   printPageById,
   savePageAs,
   sharePage,
@@ -296,6 +300,14 @@ const live = {
     yield* liveRead({
       changes: [publisher.subscribe("browser.media-changed", { signal })],
       read: listPageMedia,
+    });
+  }),
+  // The tabs' pages that keep using a lot of CPU, sent again whenever that
+  // changes.
+  busyPages: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [publisher.subscribe("browser.busy-pages-changed", { signal })],
+      read: listBusyPages,
     });
   }),
   // The sites with a certificate a person trusted anyway this run.
@@ -838,6 +850,13 @@ const waitForHungPage = base
     pageHangs.wait(input.targetId);
   });
 
+/** Keep running, on the bar over a busy page: its mark goes until it loads another document. */
+const keepBusyPage = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => {
+    keepBusyPageRunning(input.targetId);
+  });
+
 /** Reload on a page that stopped responding, which ends its renderer. */
 const reloadHungPage = base
   .input(z.object({ targetId: BrowserTargetIdSchema }))
@@ -1300,6 +1319,7 @@ export const browser = {
   continueDespiteCertificate,
   reenableCertificateWarnings,
   pausePageCapture,
+  keepBusyPage,
   reloadHungPage,
   reloadPageForCapture,
   setPageCaptureSetting,

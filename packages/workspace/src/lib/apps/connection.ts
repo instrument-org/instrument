@@ -2,6 +2,7 @@ import {
   lapsedSignInOnSite,
   noSignInInBrowser,
   WEB_APP_NOT_SIGNED_IN,
+  WEB_APP_UNCHECKED,
   WEB_APP_UNMARKED,
 } from "../../model-text/commands/app-command";
 import { SignInCookieSiteSchema } from "../../schemas/session/message-data-part";
@@ -126,12 +127,20 @@ export interface AppConnectionStore {
   set: (slug: string, connection: AppConnection) => Promise<void>;
 }
 
+/** A web app's connection that records no sign-in on this computer: the site may still be signed in. */
+export function webSignInUnchecked(
+  connection: AppConnection | undefined,
+): boolean {
+  return !connection || connection.status === "needs-sign-in";
+}
+
 /**
  * A line for a listing: the status in words, with the account when known and,
  * for an app with a sign-in of its own (`direct`), where that went through.
  * Without `nextSteps` it says only where the app stands, for the context every
  * chat starts with: a step there is one more thing to do in a chat about
- * something else. `site` is where an app with a sign-in of its own is used
+ * something else, and what a web app not checked here may mean is said once
+ * under that list rather than on each row. `site` is where an app with a sign-in of its own is used
  * on the web, which stands in for a sign-in that lapsed.
  */
 export function describeConnection(
@@ -159,13 +168,13 @@ export function describeConnection(
     nextSteps && role === "chat" ? ` (${step})` : "";
   // A web app's sign-in may already be there, unsaid: the site says, unless
   // the browser has nothing for it.
-  if (web && (!connection || connection.status === "needs-sign-in")) {
+  if (web && webSignInUnchecked(connection)) {
     if (nextSteps && role === "chat") {
       return noSignInAt === undefined
         ? WEB_APP_NOT_SIGNED_IN
         : `not signed in on this computer. ${noSignInInBrowser(noSignInAt)}`;
     }
-    return WEB_APP_UNMARKED;
+    return nextSteps ? WEB_APP_UNMARKED : WEB_APP_UNCHECKED;
   }
   if (!connection) {
     return `not connected${next("run `instrument app test`")}`;

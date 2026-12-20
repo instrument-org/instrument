@@ -2380,10 +2380,12 @@ exports[`the exported text constants > appCommand 1`] = `
     "word": "app",
   },
   "APP_SETUP_IS_THE_CHATS": "only the chat sets up and changes apps, since every chat uses them. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on.",
-  "GOOGLE_ACCOUNTS_HERE": "A Google web app listed with the user's Google accounts may be signed in as any of them. Before a change in one whose account is not named, ask which with choose and name it with \`instrument app account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`).",
+  "GOOGLE_ACCOUNTS_HERE": "A Google web app marked any Google account here may be signed in as any of them. Before a change in one whose account is not named, ask which with choose and name it with \`instrument app account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`).",
   "READ_THE_GUIDE_FIRST": "Before first using an app, read its guide: \`instrument app guide <app>\`, printed whole. It says how the app is worked and what earlier chats found out. A web app's guide comes before opening its site.",
   "WEB_ACCOUNT_NOT_NAMED": "A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`instrument app account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it.",
+  "WEB_APPS_UNCHECKED": "For a web app marked not checked on this computer yet, the user may already be signed in on its site in Instrument's browser.",
   "WEB_APP_NOT_SIGNED_IN": "not checked on this computer yet. Open its site in a tab and look: if it loads signed in, call connect_app with it in \`signedIn\`, which records that and shows no card, and carry on there; if it loads signed out, ask with connect_app",
+  "WEB_APP_UNCHECKED": "not checked on this computer yet",
   "WEB_APP_UNMARKED": "not checked on this computer yet: the user may already be signed in on the site in Instrument's browser",
 }
 `;

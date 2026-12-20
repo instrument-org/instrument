@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { READ_THE_GUIDE_FIRST } from "../../model-text/commands/app-command";
+import {
+  READ_THE_GUIDE_FIRST,
+  WEB_APPS_UNCHECKED,
+} from "../../model-text/commands/app-command";
 import { buildAppsContextText } from "./context";
 import { createMemoryAppsConfig } from "./memory-config";
 import { registerInstalledApps } from "./step-probes";
@@ -83,7 +86,7 @@ describe("the apps a session starts with", () => {
         .find((line) => line.startsWith("- x "));
 
     expect(await row()).toMatchInlineSnapshot(
-      `"- x (X, web at https://x.com, with Instrument's X tools: \`instrument app tools x\`): search through the Grok plan (not signed in on this computer) · x.com not checked on this computer yet: the user may already be signed in on the site in Instrument's browser"`,
+      `"- x (X, web at https://x.com, with Instrument's X tools: \`instrument app tools x\`): search through the Grok plan (not signed in on this computer) · x.com not checked on this computer yet"`,
     );
 
     setWorkspaceConfig({
@@ -113,8 +116,60 @@ describe("the apps a session starts with", () => {
       updatedAt: Date.now(),
     });
 
-    expect(await buildAppsContextText()).toContain(
-      "- shopify (Shopify, web at https://admin.shopify.com): not checked on this computer yet: the user may already be signed in on the site in Instrument's browser",
+    const lines = (await buildAppsContextText()).split("\n");
+    expect(lines).toContain(
+      "- shopify (Shopify, web at https://admin.shopify.com): not checked on this computer yet",
+    );
+    expect(lines).toContain(WEB_APPS_UNCHECKED);
+  });
+
+  it("says nothing of web apps not checked when every one is", async () => {
+    await writeApp("Linear", "linear", "");
+    await connect("linear");
+
+    expect(await buildAppsContextText()).not.toContain(WEB_APPS_UNCHECKED);
+  });
+
+  it("says the not-checked standing and the Google accounts once, however many rows they mark", async () => {
+    const accounts = Array.from(
+      { length: 5 },
+      (_, index) => `user${index}@example.com`,
+    );
+    for (const [index, account] of accounts.entries()) {
+      await seedApp(`gmail-${index}`, {
+        name: "Gmail",
+        setup: {
+          account,
+          type: "web",
+          url: `https://mail.google.com/mail/?authuser=${encodeURIComponent(account)}`,
+        },
+      });
+    }
+    for (let index = 0; index < 20; index++) {
+      await seedApp(`youtube-music-${index}`, {
+        name: "YouTube Music",
+        setup: { type: "web", url: "https://music.youtube.com" },
+      });
+    }
+    for (let index = 0; index < 175; index++) {
+      await seedApp(`site-${index}`, {
+        name: `Site ${index}`,
+        setup: { type: "web", url: `https://site-${index}.example.com` },
+      });
+    }
+
+    const text = await buildAppsContextText();
+    const count = (part: string) => text.split(part).length - 1;
+    expect(count("- ")).toBeGreaterThanOrEqual(200);
+    expect(count("not checked on this computer yet")).toBe(201);
+    expect(count("may already be signed in")).toBe(1);
+    expect(count("user4@example.com")).toBe(2);
+    expect(count(accounts.join(", "))).toBe(1);
+    expect(count(", any Google account here")).toBe(20);
+    expect(
+      text.split("\n").find((line) => line.startsWith("- youtube-music-0 ")),
+    ).toMatchInlineSnapshot(
+      `"- youtube-music-0 (YouTube Music, web at https://music.youtube.com, any Google account here, its address picks no account): not checked on this computer yet"`,
     );
   });
 
@@ -326,10 +381,10 @@ describe("the apps a session starts with", () => {
       "Apps in this workspace, by the id the \`instrument app\` command names each by (\`instrument app list\` for the current standing):
       - gmail (gmail, signed in as sam@example.com, web at https://mail.google.com/mail/?authuser=sam%40example.com): connected
       - gmail-work (gmail-work, signed in as sam@acme.example, web at https://mail.google.com/mail/?authuser=sam%40acme.example): connected
-      - youtube-music (youtube-music, web at https://music.youtube.com, account not named, the user's Google accounts here: sam@example.com, sam@acme.example, its address picks no account): connected
+      - youtube-music (youtube-music, web at https://music.youtube.com, account not named, any Google account here, its address picks no account): connected
       Before first using an app, read its guide: \`instrument app guide <app>\`, printed whole. It says how the app is worked and what earlier chats found out. A web app's guide comes before opening its site.
       A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`instrument app account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it.
-      A Google web app listed with the user's Google accounts may be signed in as any of them. Before a change in one whose account is not named, ask which with choose and name it with \`instrument app account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`)."
+      The user's Google accounts here: sam@example.com, sam@acme.example. A Google web app marked any Google account here may be signed in as any of them. Before a change in one whose account is not named, ask which with choose and name it with \`instrument app account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`)."
     `);
   });
 

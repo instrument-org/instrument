@@ -221,7 +221,7 @@
     "diff-match-patch-es": "2.0.1",
     "dompurify": "^3.4.16",
     "dotenv": "^16.6.1",
-    "electron": "^45.7.0",
+    "electron": "github:castlabs/electron-releases#v45.5.0+wvcus",
     "electron-builder": "26.18.1",
     "electron-vite": "6.0.0",
     "emojibase-data": "^17.0.0",

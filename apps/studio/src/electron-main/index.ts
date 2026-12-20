@@ -158,6 +158,7 @@ import {
 } from "./lib/main-thread-stalls";
 import { watchMainThreadDelay } from "./lib/main-thread-delay";
 import { watchProcessCpu } from "./lib/process-cpu";
+import { installWidevine } from "./lib/widevine";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 
 /**
@@ -573,6 +574,7 @@ async function bootstrapPrimaryInstance() {
     freezeMainOnSignal();
   }
   watchProcessCpu();
+  installWidevine();
 
   await timeBootStep("initializeRPC", () => {
     initializeRPC({ appUpdater: updater });

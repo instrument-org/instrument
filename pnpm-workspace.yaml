@@ -9,6 +9,9 @@ allowBuilds:
   better-sqlite3: false
   dugite: true
   electron: true
+  # Castlabs' Electron (Widevine), a git dependency pnpm names by its tarball.
+  # Studio's postinstall runs its installer (scripts/install-electron.ts).
+  "electron@https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca": false
   electron-winstaller: true
   esbuild: true
   # Its install script only looks for the prebuilt binary its per-platform

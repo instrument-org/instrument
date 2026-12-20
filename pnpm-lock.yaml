@@ -145,16 +145,16 @@ importers:
         version: 0.3.345(@anthropic-ai/sdk@0.132.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.1(supports-color@10.1.0)(zod@4.6.7))(zod@4.6.7)
       '@electron-toolkit/preload':
         specifier: ^3.0.2
-        version: 3.0.2(electron@45.7.0(supports-color@10.1.0))
+        version: 3.0.2(electron@https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@10.1.0))
       '@electron-toolkit/utils':
         specifier: ^4.0.0
-        version: 4.0.0(electron@45.7.0(supports-color@10.1.0))
+        version: 4.0.0(electron@https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@10.1.0))
       '@ghostery/adblocker':
         specifier: ^2.18.2
         version: 2.18.2
       '@ghostery/adblocker-electron-preload':
         specifier: ^2.18.2
-        version: 2.18.2(electron@45.7.0(supports-color@10.1.0))
+        version: 2.18.2(electron@https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@10.1.0))
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
@@ -598,8 +598,8 @@ importers:
         specifier: ^16.6.1
         version: 16.6.1
       electron:
-        specifier: ^45.7.0
-        version: 45.7.0(supports-color@10.1.0)
+        specifier: github:castlabs/electron-releases#v45.5.0+wvcus
+        version: https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@10.1.0)
       electron-builder:
         specifier: 26.18.1
         version: 26.18.1(electron-builder-squirrel-windows@26.18.1)(supports-color@10.1.0)
@@ -1678,11 +1678,13 @@ packages:
 
   '@electron-toolkit/preload@3.0.2':
     resolution: {integrity: sha512-TWWPToXd8qPRfSXwzf5KVhpXMfONaUuRAZJHsKthKgZR/+LqX1dZVSSClQ8OTAEduvLGdecljCsoT2jSshfoUg==}
+    version: 3.0.2
     peerDependencies:
       electron: '>=13.0.0'
 
   '@electron-toolkit/utils@4.0.0':
     resolution: {integrity: sha512-qXSntwEzluSzKl4z5yFNBknmPGjPa3zFhE4mp9+h0cgokY5ornAeP+CJQDBhKsL1S58aOQfcwkD3NwLZCl+64g==}
+    version: 4.0.0
     peerDependencies:
       electron: '>=13.0.0'
 
@@ -2151,6 +2153,7 @@ packages:
 
   '@ghostery/adblocker-electron-preload@2.18.2':
     resolution: {integrity: sha512-l941hNABXsUMx1oqVSHjRMQXWFCmlC/DF8rHBBOH+A0uxLjL6r62Fl6KsL7F4hxlg3dyWrDPEIcKzaxWqRdfOg==}
+    version: 2.18.2
     peerDependencies:
       electron: '>11'
 
@@ -6515,6 +6518,12 @@ packages:
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
+  electron@https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca:
+    resolution: {gitHosted: true, integrity: sha512-xazE78HSxlM3wpHuaJcmaVEN0yugD1+QdS02BcQD2Pk4YdA+QChAhtjLhKj6QotI5XTb3DRq1NBEX979qg8+Hw==, tarball: https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca}
+    version: 45.5.0
+    engines: {node: '>= 22.12.0'}
+    hasBin: true
+
   emoji-regex@10.4.0:
     resolution: {integrity: sha512-EC+0oUMY1Rqm4O6LLrgjtYDvcVYTy7chDnM4Q7030tP4Kwj3u/pR6gP9ygnp2CJMK5Gq+9Q2oqmrFJAz01DXjw==}
 
@@ -10715,13 +10724,13 @@ snapshots:
 
   '@electron-internal/extract-zip@1.0.5': {}
 
-  '@electron-toolkit/preload@3.0.2(electron@45.7.0(supports-color@10.1.0))':
+  '@electron-toolkit/preload@3.0.2(electron@https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@10.1.0))':
     dependencies:
-      electron: 45.7.0(supports-color@10.1.0)
+      electron: https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@10.1.0)
 
-  '@electron-toolkit/utils@4.0.0(electron@45.7.0(supports-color@10.1.0))':
+  '@electron-toolkit/utils@4.0.0(electron@https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@10.1.0))':
     dependencies:
-      electron: 45.7.0(supports-color@10.1.0)
+      electron: https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@10.1.0)
 
   '@electron/asar@3.4.1':
     dependencies:
@@ -11189,10 +11198,10 @@ snapshots:
     dependencies:
       '@ghostery/adblocker-extended-selectors': 2.18.2
 
-  '@ghostery/adblocker-electron-preload@2.18.2(electron@45.7.0(supports-color@10.1.0))':
+  '@ghostery/adblocker-electron-preload@2.18.2(electron@https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@10.1.0))':
     dependencies:
       '@ghostery/adblocker-content': 2.18.2
-      electron: 45.7.0(supports-color@10.1.0)
+      electron: https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@10.1.0)
 
   '@ghostery/adblocker-extended-selectors@2.18.2': {}
 
@@ -15439,6 +15448,14 @@ snapshots:
       - supports-color
 
   electron@45.7.0(supports-color@10.1.0):
+    dependencies:
+      '@electron-internal/extract-zip': 1.0.5
+      '@electron/get': 5.0.0(supports-color@10.1.0)
+      '@types/node': 24.13.1
+    transitivePeerDependencies:
+      - supports-color
+
+  electron@https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@10.1.0):
     dependencies:
       '@electron-internal/extract-zip': 1.0.5
       '@electron/get': 5.0.0(supports-color@10.1.0)

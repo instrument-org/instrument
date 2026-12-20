@@ -151,6 +151,12 @@ const config: Configuration = {
   // with Instrument's signature and grants on the next launch. Only the asar is
   // covered, not app.asar.unpacked. Anything that edits the asar after
   // packaging makes the app exit at launch; afterPack only reads it.
+  // Electron here is castlabs' build, which adds the Widevine module's
+  // installer (`lib/widevine.ts`) and is published only on their releases
+  // page, under the version the installed package carries (`45.5.0+wvcus`).
+  electronDownload: {
+    mirror: "https://github.com/castlabs/electron-releases/releases/download/v",
+  },
   electronFuses: {
     // Cookie values on disk are encrypted with the key safeStorage already
     // keeps (the Keychain's "Instrument Safe Storage" on macOS, DPAPI on

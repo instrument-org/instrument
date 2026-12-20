@@ -157,6 +157,15 @@ export default defineConfig({
       },
       {
         extends: true,
+        // The one Vitest process compiles each module a browser asks for and
+        // answers every command a test sends (a hover, a click, and on CI
+        // each `expect.element`, which marks the trace). Left to the first
+        // file that imports the whole window, compiling its hundreds of
+        // modules holds every command meanwhile, up to a minute on a CI
+        // runner, and tests in other files time out on a hover or on an
+        // `expect.element` of something long on screen. Warmed at the start,
+        // each module is served from Vite's cache when a file asks for it.
+        server: { warmup: { clientFiles: ["./src/tests/app-window.tsx"] } },
         test: {
           browser: {
             // Playwright can serialize an accessibility tree, hold a press

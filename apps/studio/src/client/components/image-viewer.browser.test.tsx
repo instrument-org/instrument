@@ -5,6 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { pictureHoldingKeyboard } from "@/client/lib/picture-keys";
 
+vi.mock("@/client/lib/file-actions", () => ({
+  copyFileToClipboard: vi.fn(async () => undefined),
+}));
+const { copyFileToClipboard } = await import("@/client/lib/file-actions");
+
 import { ImageViewer } from "./image-viewer";
 import { type PictureSteps, PictureStepsContext } from "./picture-steps";
 
@@ -166,6 +171,45 @@ describe("ImageViewer", () => {
       await expect.element(screen.getByText("3 of 9")).toBeVisible();
       expect(document.activeElement).not.toBe(pane());
     });
+  });
+
+  it("copies the picture's file on Copy while it has the keyboard, and words selected as words", async () => {
+    const screen = await renderInBrowser(
+      <div>
+        <p>Some words</p>
+        <Viewer hostPath="/w/large.svg" />
+      </div>,
+    );
+    await expect
+      .element(screen.getByRole("button", { name: "Zoom: Fit" }))
+      .toBeVisible();
+    const pane = screen
+      .getByRole("img")
+      .element()
+      .closest("[data-picture-keys]");
+    if (!(pane instanceof HTMLElement)) {
+      throw new Error("the picture should be in a pane");
+    }
+    const copy = () => {
+      const event = new ClipboardEvent("copy", {
+        bubbles: true,
+        cancelable: true,
+      });
+      (document.activeElement ?? document.body).dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    pane.focus();
+    expect(copy()).toBe(true);
+    expect(copyFileToClipboard).toHaveBeenCalledExactlyOnceWith({
+      hostPath: "/w/large.svg",
+      isImage: true,
+    });
+
+    const words = screen.getByText("Some words").element();
+    window.getSelection()?.selectAllChildren(words);
+    pane.focus();
+    expect(copy()).toBe(false);
+    expect(copyFileToClipboard).toHaveBeenCalledOnce();
   });
 
   it("puts its zoom in a bar under the picture and nothing over it", async () => {

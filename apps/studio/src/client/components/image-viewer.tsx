@@ -6,6 +6,7 @@ import {
   IMAGE_PANZOOM_VIEWPORT_CLASS,
   useImagePanzoom,
 } from "@/client/hooks/use-image-panzoom";
+import { copyFileToClipboard } from "@/client/lib/file-actions";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import {
   formatOfBytes,
@@ -266,6 +267,18 @@ export function ImageViewer({
           // beside it is put away.
           data-keyboard-home="2"
           data-picture-keys
+          // Copy with the picture holding the keyboard copies the picture,
+          // as Preview's does; words selected anywhere copy as words.
+          onCopy={(event) => {
+            if (!hostPath || window.getSelection()?.isCollapsed === false) {
+              return;
+            }
+            event.preventDefault();
+            // A failure is told in a toast by the copy itself.
+            void copyFileToClipboard({ hostPath, isImage: true }).catch(
+              () => undefined,
+            );
+          }}
           ref={viewportRef}
           tabIndex={0}
         >

@@ -646,8 +646,8 @@ importers:
         specifier: ^1.35.0
         version: 1.37.0(react@19.3.0)
       marked:
-        specifier: ^18.2.1
-        version: 18.2.1
+        specifier: ^18.4.1
+        version: 18.4.1
       micromark-util-chunked:
         specifier: ^2.0.1
         version: 2.0.1
@@ -742,8 +742,8 @@ importers:
         specifier: ^11.0.0
         version: 11.0.0(supports-color@10.1.0)
       remend:
-        specifier: ^1.5.0
-        version: 1.5.0
+        specifier: ^1.5.2
+        version: 1.5.2
       tailwind-merge:
         specifier: ^3.7.0
         version: 3.7.0
@@ -7648,8 +7648,8 @@ packages:
     engines: {node: '>= 20'}
     hasBin: true
 
-  marked@18.2.1:
-    resolution: {integrity: sha512-ii4bxCTCqqwpT86XZWgJNs+ZnAIZksmLGYMViWA7PDIXYIeNo1x6cDdX3JOip9NM/cI6p8z57FxliACboTruMA==}
+  marked@18.4.1:
+    resolution: {integrity: sha512-t0LCLuEv9HH38OZDnLhwUQZ/bwCeg0tK8eY3ssZHKEtiYW0nS5CKWqwETSt/pP6OC46Zwa26S1m5bwbjKTJgPA==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -8813,8 +8813,8 @@ packages:
   remark@15.0.1:
     resolution: {integrity: sha512-Eht5w30ruCXgFmxVUSlNWQ9iiimq07URKeFS3hNc8cUWy1llX4KDWfyEDZRycMc+znsN9Ux5/tJ/BFdgdOwA3A==}
 
-  remend@1.5.0:
-    resolution: {integrity: sha512-A65+1l1jPGiZZsLD6QqL7foG8KBK2xMIjlr5Vm8R3kGAnVinjxFhdhHf3/zU5wPHrrsC87KqHztG7p1TD5i1HQ==}
+  remend@1.5.2:
+    resolution: {integrity: sha512-2WiKnYfBzVqBYDAKWjkJ1Fpb4RUpI7peLFGAj30RYDuBB9dlU0pQJCf9lVuijpVCWtDYTgg3c6cuwUqk53qRuw==}
 
   require-directory@2.1.1:
     resolution: {integrity: sha512-fGxEI7+wsG9xrvdjsrlmL22OMTTiHRwAMroiEeMgq8gzoLC/PQr7RsRDSTLUg/bZAZtF+TVIkHc6/4RIKrui+Q==}
@@ -16664,7 +16664,7 @@ snapshots:
 
   marked@16.4.2: {}
 
-  marked@18.2.1: {}
+  marked@18.4.1: {}
 
   matcher@3.0.0:
     dependencies:
@@ -18101,7 +18101,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  remend@1.5.0: {}
+  remend@1.5.2: {}
 
   require-directory@2.1.1: {}
 

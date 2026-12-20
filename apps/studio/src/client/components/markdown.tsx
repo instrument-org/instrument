@@ -117,7 +117,9 @@ import {
   FRONT_MATTER_ID,
   remarkFrontMatterPanel,
 } from "../lib/remark-front-matter-panel";
+import { remarkHighlight } from "../lib/remark-highlight";
 import { remarkObsidianEmbeds } from "../lib/remark-obsidian-embeds";
+import { remarkWikilinks } from "../lib/remark-wikilinks";
 import { numberedListsAfterText } from "../lib/numbered-lists-after-text";
 import { splitMarkdownBlocks } from "../lib/split-markdown-blocks";
 import { cn } from "../lib/utils";
@@ -255,11 +257,21 @@ function blockRehypePlugins(
 }
 
 // The parse extension first, so the block is a `yaml` node by the time the
-// panel pass looks for one. A file's Obsidian image embeds are its pictures.
+// panel pass looks for one. A file's Obsidian image embeds are its pictures,
+// its `[[Note]]` links are links and its `==words==` are highlighted, as the
+// file editor reads them.
 const fileRemarkPlugins: RemarkPluginList = [
   remarkFrontmatter,
   remarkFrontMatterPanel,
   remarkObsidianEmbeds,
+  remarkWikilinks,
+  remarkHighlight,
+];
+
+// Only `~~` strikes, as the file editor and Obsidian read it: `~5 min` is text.
+const remarkGfmDoubleTilde: RemarkPluginList[number] = [
+  remarkGfm,
+  { singleTilde: false },
 ];
 
 type FenceNode = NonNullable<ExtraProps["node"]>;
@@ -325,9 +337,13 @@ const sanitizeSchema = {
     ],
     src: [...(defaultSchema.protocols?.src ?? []), "data"],
   },
-  tagNames: (defaultSchema.tagNames ?? []).filter(
-    (tagName) => tagName !== "picture" && tagName !== "source",
-  ),
+  tagNames: [
+    ...(defaultSchema.tagNames ?? []).filter(
+      (tagName) => tagName !== "picture" && tagName !== "source",
+    ),
+    // A file's `==highlight==`, kept in a file with HTML in it too.
+    "mark",
+  ],
   attributes: {
     ...defaultSchema.attributes,
     blockquote: [...(defaultSchema.attributes?.blockquote ?? []), "dataAlert"],
@@ -1990,7 +2006,7 @@ export const Markdown = memo(
     // that opens with a rule is a reply that opens with a rule.
     const remarkPluginList = useMemo(
       () => [
-        remarkGfm,
+        remarkGfmDoubleTilde,
         remarkBreaks,
         remarkDropBreakAfterBr,
         remarkReplyAsides,

@@ -3,8 +3,8 @@
 // the icons its menus wear, how it writes Markdown back, and the decoration
 // the stylesheet lays out the caret's blocks by.
 import { codeHighlighting } from "@/client/components/code-editor/theme";
-import { type Crepe } from "@milkdown/crepe";
-import { remarkStringifyOptionsCtx } from "@milkdown/kit/core";
+import { type Editor, remarkStringifyOptionsCtx } from "@milkdown/kit/core";
+import { remarkGFMPlugin } from "@milkdown/kit/preset/gfm";
 import { Plugin } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
@@ -80,14 +80,16 @@ export const TOOLBAR_ICONS = {
 };
 
 /** How the editor reads and writes Markdown, the same in every editor so a file reads back as it was written. */
-export function configureMarkdown(editor: Crepe) {
+export function configureMarkdown(editor: Editor) {
   // Studio treats only `$$`, ```math and the like as math; `$42,000` is money.
-  editor.editor.config((ctx) => {
+  editor.config((ctx) => {
     ctx.set("remarkMath", { singleDollarTextMath: false });
+    // Only `~~` strikes, as in Obsidian; `~2~` and `~5 min` are text.
+    ctx.set(remarkGFMPlugin.options.key, { singleTilde: false });
   });
-  editor.editor.config(keepCalloutMarkers);
+  editor.config(keepCalloutMarkers);
   // Serialized lists and rules use `-`, the marker most Markdown in the wild (and the agent) writes.
-  editor.editor.config((ctx) => {
+  editor.config((ctx) => {
     ctx.update(remarkStringifyOptionsCtx, (prev) => ({
       ...prev,
       bullet: "-" as const,

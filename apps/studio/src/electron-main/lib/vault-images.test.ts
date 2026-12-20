@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { findImage } from "./vault-images";
+import { findImage, findLinked } from "./vault-images";
 
 let top: string;
 
@@ -27,9 +27,9 @@ async function files(...paths: string[]) {
   }
 }
 
-/** Where `src` in the note at `note` (both under `top`) finds its picture, from `top`. */
-async function found(note: string, src: string) {
-  const at = await findImage({ file: path.join(top, note), src });
+/** Where `src` in the note at `note` (both under `top`) finds its picture, or with `find` its file, from `top`. */
+async function found(note: string, src: string, find = findImage) {
+  const at = await find({ file: path.join(top, note), src });
   return path.relative(top, at).split(path.sep).join("/");
 }
 
@@ -91,6 +91,16 @@ describe("in an Obsidian vault", () => {
   ])("finds a picture %s", async (_case, paths, src, expected) => {
     await files("vault/notes/note.md", ...paths);
     expect(await found("vault/notes/note.md", src)).toBe(expected);
+  });
+
+  it("finds the note a wikilink names by name, and a picture only as a picture", async () => {
+    await files("vault/notes/note.md", "vault/Daily/2026-12-10.md");
+    expect(
+      await found("vault/notes/note.md", "2026-12-10.md", findLinked),
+    ).toBe("vault/Daily/2026-12-10.md");
+    expect(await found("vault/notes/note.md", "2026-12-10.md")).toBe(
+      "vault/notes/2026-12-10.md",
+    );
   });
 
   it("finds a picture from the vault's top for a path that starts with /", async () => {

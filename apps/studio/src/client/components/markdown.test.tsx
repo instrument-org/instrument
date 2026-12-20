@@ -1893,7 +1893,7 @@ describe("Markdown images in a chat's own file", () => {
     ).toEqual([`${FILE_BASE}/etc/passwd.png`]);
   });
 
-  it("draws an Obsidian image embed beside the file at its width, and leaves a note embed as text", () => {
+  it("draws an Obsidian image embed beside the file at its width, and a note embed as a link to the note", () => {
     const { container } = renderWithProviders(
       <Markdown
         documentUrl={NESTED_DOCUMENT_URL}
@@ -1905,7 +1905,25 @@ describe("Markdown images in a chat's own file", () => {
     expect(
       images.map((image) => [image.getAttribute("src"), image.width]),
     ).toEqual([[`${TASK_ROOT}/output/Pasted%20image%201.png`, 300]]);
-    expect(container.textContent).toContain("![[Some Note]]");
+    expect(container.textContent).not.toContain("[[");
+    expect(container.textContent).toContain("Some Note");
+  });
+
+  it("reads a file's wikilinks as links, its `==words==` as highlighted, and only `~~` as struck", () => {
+    const { container } = renderWithProviders(
+      <Markdown
+        documentUrl={NESTED_DOCUMENT_URL}
+        imageKinds={UNTRUSTED_TASK_FILE_IMAGE_KINDS}
+        markdown={"See [[Posts|Launch notes]], ==this== and H~2~O, ~~gone~~.\n"}
+      />,
+    );
+    expect(container.textContent).toBe(
+      "See Launch notes, this and H~2~O, gone.",
+    );
+    expect(container.querySelector("mark")?.textContent).toBe("this");
+    expect(
+      [...container.querySelectorAll("del")].map((del) => del.textContent),
+    ).toEqual(["gone"]);
   });
 
   // A source spelled with backslashes is the one that does not resolve to the

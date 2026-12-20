@@ -49,16 +49,47 @@ const URL_ONLY = /^(?:https?:\/\/|mailto:)\S+$/i;
 
 export function linksPlugin({
   folder,
+  hostPath,
   open,
   root,
 }: {
   folder: string;
+  /** The file the editor edits, whose Obsidian vault a wikilink's note is looked for in. */
+  hostPath: string;
   /** Opens what a link names: where the surface opens it, or in a tab of its own behind or in front. */
   open: (target: OpenTarget, place: LinkPlace) => void;
   root: HTMLElement;
 }) {
   // What each path a link names was last found to be: there or not.
   const found = new Map<string, boolean>();
+  // Where the note each wikilink's address names was found in the vault, as
+  // Obsidian finds it (`files.findLinked`), and the addresses being looked for.
+  const inVault = new Map<string, string>();
+  const looking = new Set<string>();
+  const placesOf = (href: string) => {
+    const there = inVault.get(href);
+    return there === undefined ? placesOfHref(href, folder) : [there];
+  };
+  const findWikilinks = (doc: PMNode) => {
+    for (const href of wikilinkHrefs(doc)) {
+      const src = pathOfHref(href);
+      if (inVault.has(href) || looking.has(href) || !src) {
+        continue;
+      }
+      looking.add(href);
+      void rpcClient.files.findLinked.call({ file: hostPath, src }).then(
+        ({ path }) => {
+          looking.delete(href);
+          inVault.set(href, path);
+          check(false);
+        },
+        () => {
+          // Not found in the vault: the link names the file beside this one.
+          looking.delete(href);
+        },
+      );
+    }
+  };
   let checkTimer: ReturnType<typeof setTimeout> | undefined;
   let viewRef: EditorView | null = null;
 
@@ -68,9 +99,13 @@ export function linksPlugin({
     if (!v) {
       return;
     }
+    if (all) {
+      inVault.clear();
+    }
+    findWikilinks(v.state.doc);
     const paths = [
       ...new Set(
-        linkedPaths(v.state.doc, folder).flatMap(({ places }) => places),
+        linkedPaths(v.state.doc, placesOf).flatMap(({ places }) => places),
       ),
     ].filter((path) => all || !found.has(path));
     if (paths.length === 0) {
@@ -130,9 +165,7 @@ export function linksPlugin({
         ?.scrollIntoView({ block: "start" });
       return;
     }
-    const there = placesOfHref(href, folder).find(
-      (path) => found.get(path) === true,
-    );
+    const there = placesOf(href).find((path) => found.get(path) === true);
     const read = openTargetOfHref(href, folder);
     // The place in a page the link named goes with the path found for it.
     const target =
@@ -204,7 +237,7 @@ export function linksPlugin({
         props: {
           decorations(state) {
             const decos = [
-              ...linkedPaths(state.doc, folder)
+              ...linkedPaths(state.doc, placesOf)
                 .filter(({ places }) =>
                   places.every((path) => found.get(path) === false),
                 )
@@ -329,7 +362,7 @@ export function linksPlugin({
 }
 
 /** Every stretch of linked text in `doc` that names a path on this computer, with the path. */
-function linkedPaths(doc: PMNode, folder: string) {
+function linkedPaths(doc: PMNode, placesOf: (href: string) => string[]) {
   const out: { from: number; places: string[]; to: number }[] = [];
   doc.descendants((node, pos) => {
     if (!node.isText) {
@@ -339,7 +372,7 @@ function linkedPaths(doc: PMNode, folder: string) {
       if (mark.type.name !== "link") {
         continue;
       }
-      const places = placesOfHref(String(mark.attrs.href ?? ""), folder);
+      const places = placesOf(String(mark.attrs.href ?? ""));
       if (places.length > 0) {
         out.push({ from: pos, places, to: pos + node.nodeSize });
       }
@@ -380,6 +413,29 @@ function placesOfHref(href: string, folder: string): string[] {
     }
   }
   return [...new Set(places)];
+}
+
+/** The addresses of the wikilinks in `doc` (`wikilinks.ts`). */
+function wikilinkHrefs(doc: PMNode) {
+  const out = new Set<string>();
+  doc.descendants((node) => {
+    for (const mark of node.marks) {
+      if (mark.type.name === "link" && mark.attrs.wikilink) {
+        out.add(String(mark.attrs.href ?? ""));
+      }
+    }
+  });
+  return out;
+}
+
+/** The path an address names, decoded, without its place in the file. */
+function pathOfHref(href: string): string {
+  const path = href.replace(/#.*$/, "");
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
 }
 
 /** Every link in `doc`, by its address and the stretch of text it covers. */

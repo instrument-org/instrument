@@ -3,28 +3,25 @@ import { isEmbedImagePath } from "@/shared/obsidian-embeds";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-// Where a picture a Markdown file links finds itself, as Obsidian finds it
-// when the file is in a vault (a folder with `.obsidian/` in it, the nearest
-// one above the file): beside the file, from the vault's top, and then by its
-// name, or by the end of its path, anywhere in the vault.
+// Where a picture or a note a Markdown file links finds itself, as Obsidian
+// finds it when the file is in a vault (a folder with `.obsidian/` in it, the
+// nearest one above the file): beside the file, from the vault's top, and
+// then by its name, or by the end of its path, anywhere in the vault.
 
 /** The most entries one vault's walk reads; a vault of notes is far under it. */
 const MAX_VAULT_ENTRIES = 20_000;
 
-/** How old a vault's list of pictures may be before a picture it lacks walks it again. */
+/** How old a vault's list of files may be before a file it lacks walks it again. */
 const STALE_MS = 2000;
 
-/** How many vaults' pictures are kept listed. */
+/** How many vaults' files are kept listed. */
 const MAX_VAULTS = 4;
 
-/** A vault's pictures by name, composed and lowercased, each as its path from the vault's top with `/` between the names. */
-type PictureList = Map<string, string[]>;
+/** A vault's files by name, composed and lowercased, each as its path from the vault's top with `/` between the names. */
+type FileList = Map<string, string[]>;
 
-/** Each listed vault's pictures and when they were listed, the most recently used last. */
-const lists = new Map<
-  string,
-  { listedAt: number; pictures: Promise<PictureList> }
->();
+/** Each listed vault's files and when they were listed, the most recently used last. */
+const lists = new Map<string, { files: Promise<FileList>; listedAt: number }>();
 
 /**
  * The picture `src` names in the Markdown file at `file`: a path from the
@@ -37,16 +34,32 @@ const lists = new Map<
  * starts with `/` only from the vault's top. Any other is looked for from the
  * file's folder (where Obsidian looks from the vault's top first, the order
  * any other Markdown app has it is kept), then from the vault's top, then
- * among the vault's pictures whose path ends with it, those under the file's
+ * among the vault's files whose path ends with it, those under the file's
  * folder first, each group shortest path first and then by name. Last, the
  * vault's attachment folder (`.obsidian/app.json`), where Obsidian puts a
  * picture pasted since the vault was last listed.
  */
-export async function findImage({
+export function findImage(at: { file: string; src: string }) {
+  return findInVault({ ...at, pictures: true });
+}
+
+/**
+ * The file `src` names in the Markdown file at `file`, found as `findImage`
+ * finds a picture, but of any kind: the note a wikilink names, `Note.md`,
+ * anywhere in the vault.
+ */
+export function findLinked(at: { file: string; src: string }) {
+  return findInVault({ ...at, pictures: false });
+}
+
+async function findInVault({
   file,
+  pictures,
   src,
 }: {
   file: string;
+  /** Whether only a picture is looked for: any other path is only from the file's folder. */
+  pictures: boolean;
   src: string;
 }): Promise<string> {
   const folder = path.dirname(file);
@@ -61,7 +74,7 @@ export async function findImage({
   const target = src.replace(/^\/+/, "");
   if (
     vault === undefined ||
-    !isEmbedImagePath(target) ||
+    (pictures && !isEmbedImagePath(target)) ||
     /^\.\.?\//.test(src)
   ) {
     return beside;
@@ -76,7 +89,7 @@ export async function findImage({
   const noteFolder = path.relative(vault, folder).split(path.sep).join("/");
   const lookUp = async (fresh: boolean) => {
     const found = pickMatch(
-      await picturesOf(vault, { fresh }),
+      await filesOf(vault, { fresh }),
       target,
       noteFolder,
     );
@@ -92,20 +105,20 @@ export async function findImage({
 }
 
 /**
- * Of the vault's pictures, the one `target` names, by Obsidian's rule for a
+ * Of the vault's files, the one `target` names, by Obsidian's rule for a
  * link that is not a path from the vault's top: those whose path is `target`
  * or ends with `/target` (case aside); the ones under `noteFolder` (the
  * linking file's, from the vault's top) before the rest; in each, the
  * shortest path, then the first by name.
  */
 function pickMatch(
-  pictures: PictureList,
+  files: FileList,
   target: string,
   noteFolder: string,
 ): string | undefined {
   const wanted = normalized(target);
   const name = wanted.split("/").at(-1) ?? wanted;
-  const matches = (pictures.get(name) ?? []).filter((candidate) => {
+  const matches = (files.get(name) ?? []).filter((candidate) => {
     const key = normalized(candidate);
     return key === wanted || key.endsWith(`/${wanted}`);
   });
@@ -123,43 +136,43 @@ function pickMatch(
 const normalized = (name: string) => name.normalize("NFC").toLowerCase();
 
 /**
- * The vault's pictures, listed once and kept, then listed again when one
+ * The vault's files, listed once and kept, then listed again when one
  * they lack is asked for `STALE_MS` or more after they were listed (`fresh`).
  */
-function picturesOf(
+function filesOf(
   vault: string,
   { fresh = false }: { fresh?: boolean } = {},
-): Promise<PictureList> {
+): Promise<FileList> {
   const kept = lists.get(vault);
   lists.delete(vault);
   if (kept && !(fresh && Date.now() - kept.listedAt >= STALE_MS)) {
     lists.set(vault, kept);
-    return kept.pictures;
+    return kept.files;
   }
-  const pictures = listPictures(vault);
-  lists.set(vault, { listedAt: Date.now(), pictures });
+  const files = listFiles(vault);
+  lists.set(vault, { files, listedAt: Date.now() });
   for (const old of lists.keys()) {
     if (lists.size <= MAX_VAULTS) {
       break;
     }
     lists.delete(old);
   }
-  return pictures;
+  return files;
 }
 
 /**
- * Every picture under the vault, by a walk that leaves out names starting
+ * Every file under the vault, by a walk that leaves out names starting
  * with a dot (`.obsidian`, `.git`, `.trash`) and `node_modules`
  * (`walkFolder`), stopping at `MAX_VAULT_ENTRIES`.
  */
-async function listPictures(
+async function listFiles(
   vault: string,
   maxEntries = MAX_VAULT_ENTRIES,
-): Promise<PictureList> {
+): Promise<FileList> {
   const walk = await walkFolder(vault, { maxEntries });
   const byName = new Map<string, string[]>();
   for (const entry of walk?.entries ?? []) {
-    if (entry.isFolder || !isEmbedImagePath(entry.name)) {
+    if (entry.isFolder) {
       continue;
     }
     const relative = entry.folder

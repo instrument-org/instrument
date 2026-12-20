@@ -13,7 +13,7 @@
  * `break` nodes.
  */
 
-// `@types/mdast` is not a dependency here; this reads a handful of fields.
+// The handful of mdast fields this reads.
 interface MdastNode {
   children?: MdastNode[];
   data?: { hProperties?: Record<string, boolean | string> };

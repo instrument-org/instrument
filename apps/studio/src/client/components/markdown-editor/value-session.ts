@@ -13,6 +13,8 @@ import { $prose } from "@milkdown/kit/utils";
 
 import { installBlockHandle } from "./block-handle";
 import { calloutsPlugin } from "./callouts";
+import { highlightMark, highlightSyntax } from "./highlight";
+import { wikilinkMark, wikilinkSyntax } from "./wikilinks";
 import { codeBlockInfo, decorateCodeBlocks } from "./code-blocks";
 import {
   BLOCK_EDIT_ICONS,
@@ -111,11 +113,15 @@ export async function createValueSession({
     },
     root,
   });
-  configureMarkdown(editor);
+  configureMarkdown(editor.editor);
   editor.editor
     .use(codeBlockInfo)
     .use(changes)
     .use(nearCaretPlugin)
+    .use(highlightSyntax)
+    .use(highlightMark)
+    .use(wikilinkSyntax)
+    .use(wikilinkMark)
     .use(calloutsPlugin);
   await editor.create();
   editor.editor.action((ctx) => {

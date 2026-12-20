@@ -227,6 +227,13 @@ body {
 }
 
 @layer base {
+  /* A Markdown file's `==highlight==`, in the editor and the viewer alike:
+     a yellow tint under the text's own color, readable in either theme. */
+  mark {
+    background-color: --alpha(var(--color-yellow-400) / 35%);
+    color: inherit;
+    border-radius: 2px;
+  }
   /* Plain focusable primitives share the muted theme ring used by designed
      controls; component utilities can still override its geometry or color. */
   :focus-visible {

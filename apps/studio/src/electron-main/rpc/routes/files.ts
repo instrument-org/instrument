@@ -82,7 +82,7 @@ import {
 import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import { isDataless, presenceOf } from "@/electron-main/lib/dataless";
 import { iCloudFileState } from "@/electron-main/lib/icloud-file";
-import { findImage } from "@/electron-main/lib/vault-images";
+import { findImage, findLinked } from "@/electron-main/lib/vault-images";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
 import {
@@ -1381,6 +1381,15 @@ const findImageRoute = base
   .handler(async ({ input }) => ({ path: await findImage(input) }));
 
 /**
+ * The file a link in the Markdown file at `file` names, found in its
+ * Obsidian vault as Obsidian finds a note a wikilink names (`findLinked`).
+ */
+const findLinkedRoute = base
+  .input(z.object({ file: HostPathSchema, src: z.string().min(1) }))
+  .output(z.object({ path: z.string() }))
+  .handler(async ({ input }) => ({ path: await findLinked(input) }));
+
+/**
  * Downloads a file a cloud service keeps here by name only, so it is on this
  * computer by the time its tab comes up (`cloud-download.ts`). Whether it
  * downloaded.
@@ -1851,6 +1860,7 @@ export const files = {
   downloadFromCloud: downloadFromCloudRoute,
   iCloudFileState: iCloudFileStateRoute,
   findImage: findImageRoute,
+  findLinked: findLinkedRoute,
   folderItemCount: folderItemCountRoute,
   folderListed: folderListedRoute,
   folderSize: folderSizeRoute,

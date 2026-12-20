@@ -42,6 +42,8 @@ import { $prose, $view } from "@milkdown/kit/utils";
 
 import { installBlockHandle } from "./block-handle";
 import { calloutsPlugin, NEW_CALLOUT_MARKER } from "./callouts";
+import { highlightMark, highlightSyntax } from "./highlight";
+import { wikilinkMark, wikilinkSyntax } from "./wikilinks";
 import { installBlockMenu } from "./block-menu";
 import {
   codeBlockInfo,
@@ -431,7 +433,12 @@ export async function createEditorSession(options: EditorSessionOptions) {
     });
   const htmlView = $view(htmlSchema.node, () => renderHtml);
   const htmlContainerPlugin = $prose(() => htmlStructurePlugin());
-  const links = linksPlugin({ folder, open: options.onOpenLink, root });
+  const links = linksPlugin({
+    folder,
+    hostPath,
+    open: options.onOpenLink,
+    root,
+  });
 
   /**
    * The places staged asks point at, tinted, each with its number at its
@@ -610,7 +617,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
     root,
   });
   crepe = editor;
-  configureMarkdown(editor);
+  configureMarkdown(editor.editor);
   // A file pasted or dropped in is put beside the file and linked by its
   // relative path; Crepe's own uploader links a picture as a `blob:` address,
   // which is gone once the page reloads, and drops anything else.
@@ -634,6 +641,10 @@ export async function createEditorSession(options: EditorSessionOptions) {
     .use(nearCaretPlugin)
     .use(links)
     .use(linkFoldsPlugin())
+    .use(highlightSyntax)
+    .use(highlightMark)
+    .use(wikilinkSyntax)
+    .use(wikilinkMark)
     .use(calloutsPlugin)
     .use(askMarksPlugin);
   await editor.create();

@@ -136,8 +136,10 @@ export function NoteWithAttachments({
         )}
       >
         {chips && (
+          // A row of chips at least, and as many as fit up to the cap,
+          // scrolling once the note is down to its floor.
           <div
-            className="flex max-h-32 shrink-0 flex-wrap items-start gap-2 overflow-y-auto scroll-fade-y px-2.5 pt-2.5"
+            className="flex max-h-32 min-h-9.5 flex-wrap items-start gap-2 overflow-y-auto scroll-fade-y px-2.5 pt-2.5"
             data-slot="feedback-chips"
           >
             {chips}

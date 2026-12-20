@@ -23,7 +23,13 @@ const rpc = vi.hoisted(() => ({
   /** Whether the dialog's own gathering never settles. */
   stuck: false,
   sendFeedback: vi.fn<(input: { items: { id: string }[] }) => void>(),
+  /** What the window showed of the dialog as the screenshot was taken. */
+  shown: [] as string[],
 }));
+
+/** One transparent pixel, as the main process hands back a screenshot. */
+const PIXEL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 // A chat over the report's cap, as the Windows test PC's was, which the main
 // process trims to fit before the dialog sees it.
@@ -58,6 +64,15 @@ vi.mock("@/client/rpc/client", async () => ({
             rpc.stuck ? new Promise<never>(() => {}) : described(),
           queryKey: ["problems.describeFeedback"],
         }),
+      },
+      screenshotWindow: {
+        call: () => {
+          rpc.shown = ["dialog-content", "dialog-overlay"].map((slot) => {
+            const element = document.querySelector(`[data-slot='${slot}']`);
+            return element ? getComputedStyle(element).visibility : "gone";
+          });
+          return Promise.resolve(PIXEL);
+        },
       },
       sendFeedback: { call: rpc.sendFeedback },
     },
@@ -185,11 +200,7 @@ describe("FeedbackDialogContent in a browser", () => {
   // card's text keeps one line and the dialog fits without scrolling.
   it("at 900x520 fits a long write-up and an image without scrolling", async () => {
     await page.viewport(900, 520);
-    const png = await (
-      await fetch(
-        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-      )
-    ).blob();
+    const png = await (await fetch(PIXEL)).blob();
     const screen = await open({
       request: {
         pictures: [new File([png], "IMG_4127.png", { type: "image/png" })],
@@ -220,6 +231,19 @@ describe("FeedbackDialogContent in a browser", () => {
         send.bottom <= dialog.bottom &&
         dialog.bottom <= globalThis.innerHeight,
     }).toEqual({ bodyScrolls: false, oneLine: true, sendOnScreen: true });
+  });
+
+  it("leaves the dialog and its dim layer out of a screenshot of the app", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: "Add to your feedback" }).click();
+    await screen
+      .getByRole("menuitem", { name: "Screenshot of the app" })
+      .click();
+    await expect.element(screen.getByText("Screenshot")).toBeVisible();
+    expect(rpc.shown).toEqual(["hidden", "hidden"]);
+    await expect
+      .element(screen.getByRole("button", { name: "Send" }))
+      .toBeVisible();
   });
 
   it("lists the chat under its own name, whatever its size", async () => {

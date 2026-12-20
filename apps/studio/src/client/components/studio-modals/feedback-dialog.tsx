@@ -742,7 +742,12 @@ export function FeedbackDialogContent({
   // between them swaps what is inside rather than opening the dialog again.
   return (
     <DialogContent
-      className={cn("flex flex-col gap-0 p-0", shooting && "invisible")}
+      className={cn(
+        "flex flex-col gap-0 p-0",
+        // At once: the content's `duration-200` would otherwise fade its
+        // visibility over the wait, and it would still be in the picture.
+        shooting && "invisible transition-none",
+      )}
       edits={isFeedbackWaiting(draft) ? "kept" : undefined}
       maxHeight={REVIEW_HEIGHT}
       maxWidth={DIALOG_WIDTH}

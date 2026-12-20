@@ -175,7 +175,7 @@ export type ChatFeedbackDescription = {
 export type FeedbackDescription = {
   /**
    * What the person did in the app in the half hour before, when they did
-   * anything; the one part they may leave out.
+   * anything; a part they may take out, as they may the chat.
    */
   actions?: FeedbackItem;
   /** The chat the feedback is about. */

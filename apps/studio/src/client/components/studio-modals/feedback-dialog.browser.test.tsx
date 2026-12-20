@@ -2,6 +2,7 @@ import { zoomAtom } from "@/client/atoms/zoom";
 import { Dialog } from "@/client/components/ui/dialog";
 import { ZoomRoot } from "@/client/components/zoom-root";
 import { renderInBrowser } from "@/tests/render-browser";
+import { type FeedbackRequest } from "@/client/atoms/report-dialog";
 import { type FeedbackItem, MAX_REPORT_BYTES } from "@/shared/problem-reports";
 import { createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -76,7 +77,15 @@ afterEach(async () => {
   await page.viewport(1280, 900);
 });
 
-async function open({ stuck = false, zoom = 1 } = {}) {
+async function open({
+  request = {},
+  stuck = false,
+  zoom = 1,
+}: {
+  request?: Partial<FeedbackRequest>;
+  stuck?: boolean;
+  zoom?: number;
+} = {}) {
   rpc.stuck = stuck;
   const store = createStore();
   store.set(zoomAtom, zoom);
@@ -86,16 +95,19 @@ async function open({ stuck = false, zoom = 1 } = {}) {
         <FeedbackDialogContent
           onClose={() => {}}
           onExitComplete={() => {}}
-          request={{ chatId: undefined, kind: "feedback", surface: "test" }}
+          request={{
+            chatId: undefined,
+            kind: "feedback",
+            surface: "test",
+            ...request,
+          }}
         />
       </Dialog>
     </ZoomRoot>,
     { store },
   );
   if (!stuck) {
-    await expect
-      .element(screen.getByRole("button", { name: "View Diagnostics" }))
-      .toBeVisible();
+    await expect.element(screen.getByText("Diagnostics")).toBeVisible();
   }
   return screen;
 }
@@ -169,12 +181,50 @@ describe("FeedbackDialogContent in a browser", () => {
     },
   );
 
+  // The window's smallest size, with the agent's write-up and an image: the
+  // card's text keeps one line and the dialog fits without scrolling.
+  it("at 900x520 fits a long write-up and an image without scrolling", async () => {
+    await page.viewport(900, 520);
+    const png = await (
+      await fetch(
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      )
+    ).blob();
+    const screen = await open({
+      request: {
+        pictures: [new File([png], "IMG_4127.png", { type: "image/png" })],
+        writeup: {
+          text: "What happened: a long account of the problem. ".repeat(40),
+          title: "Flip through a reply’s images in one viewer",
+        },
+      },
+    });
+    await expect.element(screen.getByText("IMG_4127.png")).toBeVisible();
+    const body = document.querySelector("[data-slot='dialog-body']");
+    const dialog = document
+      .querySelector("[data-slot='dialog-content']")
+      ?.getBoundingClientRect();
+    const send = screen
+      .getByRole("button", { name: "Send" })
+      .element()
+      .getBoundingClientRect();
+    const text = screen
+      .getByText(/What happened: a long account/)
+      .element()
+      .getBoundingClientRect();
+    expect({
+      bodyScrolls: body !== null && body.scrollHeight > body.clientHeight + 1,
+      oneLine: text.height < 20,
+      sendOnScreen:
+        dialog !== undefined &&
+        send.bottom <= dialog.bottom &&
+        dialog.bottom <= globalThis.innerHeight,
+    }).toEqual({ bodyScrolls: false, oneLine: true, sendOnScreen: true });
+  });
+
   it("lists the chat under its own name, whatever its size", async () => {
     const screen = await open();
-    await expect.element(screen.getByText("“A long chat”")).toBeVisible();
-    await expect
-      .element(screen.getByRole("button", { name: "View The chat" }))
-      .toBeVisible();
+    await expect.element(screen.getByText("A long chat")).toBeVisible();
     await expect
       .element(screen.getByRole("button", { name: "Send" }))
       .toBeEnabled();

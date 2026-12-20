@@ -66,6 +66,7 @@ export function ChipPresence({ children }: { children: ReactNode }) {
  * (`target`), as the same file or folder raises it anywhere else.
  */
 export function AttachedItemPreview({
+  className,
   extension = false,
   hostPath,
   icon,
@@ -78,6 +79,8 @@ export function AttachedItemPreview({
   target,
   tooltip,
 }: {
+  /** Classes over the chip's own, as for a quieter chip. */
+  className?: string;
   /** Whether the label is a file name, whose extension stays whole when the name is cut in its middle. */
   extension?: boolean;
   /** Where it is on disk, which dragging it out of the window carries; none for words pasted in. */
@@ -122,6 +125,7 @@ export function AttachedItemPreview({
         COMPOSER_CHIP_CLASSNAME,
         onRemove ? "pr-1" : "pr-2",
         isSelected && COMPOSER_CHIP_SELECTED_CLASSNAME,
+        className,
       )}
       data-slot="attached-chip"
     >

@@ -125,7 +125,15 @@ async function open(
       feedbackReport({ surface: "test", tag, writeup }),
     );
   });
-  await screen.findByRole("button", { name: "View Diagnostics" });
+  await screen.findByRole("button", { name: "Diagnostics" });
+}
+
+/** Opens the plus under the note. */
+function openAddMenu() {
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: "Add to your feedback" }),
+    { key: "Enter" },
+  );
 }
 
 describe("FeedbackDialogContent", () => {
@@ -151,28 +159,73 @@ describe("FeedbackDialogContent", () => {
     expect(screen.queryAllByRole("button", { pressed: true })).toEqual([]);
   });
 
-  it("lists the chat by its title and the diagnostics, with nothing to check", async () => {
+  const chips = () =>
+    [
+      ...document.querySelectorAll(
+        "[data-slot=feedback-chips] [data-slot=attached-chip]",
+      ),
+    ].map((chip) => chip.textContent);
+
+  it("shows what goes as chips in the box, the chat by its title and the diagnostics with no x", async () => {
     await open();
-    expect(screen.getByText("“Star my first email”")).toBeTruthy();
+    expect(chips()).toEqual([
+      "Star my first email",
+      "Recent activity",
+      "Diagnostics",
+    ]);
+    expect(
+      screen.queryByRole("button", { name: "Remove Diagnostics" }),
+    ).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("shows the chat on a page of its own, steps folded, and goes back", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "View The chat" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Star my first email" }),
+    );
     expect(screen.getByRole("heading", { name: "The chat" })).toBeTruthy();
     expect(screen.getByText("favorite my first email")).toBeTruthy();
     expect(screen.queryByText("app test gmail")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /1 step/ }));
     expect(screen.getByText("app test gmail")).toBeTruthy();
-    expect(screen.queryByRole("tab")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByText("Send feedback")).toBeTruthy();
   });
 
+  it("shows Raw as the very file that is sent", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Recent activity" }));
+    expect(
+      screen.getByRole("heading", { name: "Recent activity" }),
+    ).toBeTruthy();
+    // A tab takes the press, as Radix has it, rather than the click.
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Raw" }));
+    const shown = document.querySelector("pre")?.textContent;
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => {
+      expect(sentItems()).toContain("actions");
+    });
+    const sent = vi
+      .mocked(rpcClient.problems.sendFeedback.call)
+      .mock.calls.at(-1)?.[0]
+      .items.find((each) => each.id === "actions")?.files[0]?.content;
+    expect(shown).toBeTruthy();
+    expect(shown).toBe(sent);
+  });
+
+  it("offers Done alone at the foot of a part's page, with no switch", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Recent activity" }));
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+  });
+
   it("steps back from the review to the form on a back press, as Settings does", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "View Diagnostics" }));
+    fireEvent.click(screen.getByRole("button", { name: "Diagnostics" }));
     act(() => {
       getDefaultStore().get(modalBackStackAtom).at(-1)?.run();
     });
@@ -200,17 +253,32 @@ describe("FeedbackDialogContent", () => {
     expect(getDefaultStore().get(reportDialogAtom)).toBeNull();
   });
 
-  it("lists the agent's write-up first when there is one", async () => {
+  it("shows the agent's write-up over the box, with no x, named by the tag picked", async () => {
     await open({ text: "The tab crashed.", title: "Tab crashed" });
-    const views = screen
-      .getAllByRole("button", { name: /^View / })
-      .map((button) => button.getAttribute("aria-label"));
-    expect(views).toEqual([
-      "View Instrument’s write-up",
-      "View The chat",
-      "View Your activity",
-      "View Diagnostics",
-    ]);
+    const card = () => screen.getByRole("button", { name: /Tab crashed/ });
+    expect(card().textContent).toContain("Your feedback");
+    expect(
+      screen
+        .getAllByRole("button", { name: /^Remove / })
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Remove Star my first email", "Remove Recent activity"]);
+    expect(screen.getByPlaceholderText("Add a note (optional)")).toBeTruthy();
+    for (const [pill, label] of [
+      ["Idea", "Your idea"],
+      ["Bug", "What went wrong"],
+      ["Too slow", "What’s slow"],
+      ["Good result", "What worked"],
+      ["Okay result", "Your feedback"],
+      ["Bad result", "What went wrong"],
+      ["Other", "Your feedback"],
+    ] as const) {
+      fireEvent.click(screen.getByRole("button", { name: pill }));
+      expect(card().textContent).toContain(label);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Idea" }));
+    fireEvent.click(card());
+    expect(screen.getByRole("heading", { name: "Your idea" })).toBeTruthy();
+    expect(screen.getByText(/The tab crashed\./)).toBeTruthy();
   });
 
   const sentItems = () =>
@@ -219,36 +287,31 @@ describe("FeedbackDialogContent", () => {
       .mock.calls.at(-1)?.[0]
       .items.map((each) => each.id);
 
-  it("sends what the person did in the app only when they switch it on", async () => {
+  it("sends what the person did in the app unless its chip is removed", async () => {
     await open();
-    expect(
-      screen.getByText("The last 30 minutes, without file or page names."),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole("switch", { name: "Send your activity" }));
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => {
       expect(sentItems()).toEqual(["chat", "actions", "diagnostics"]);
     });
   });
 
-  it("leaves out what the person did in the app unless they switch it on", async () => {
+  it("leaves out a part whose chip is removed, and the plus puts it back", async () => {
     await open();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove Star my first email" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove Recent activity" }),
+    );
+    expect(chips()).toEqual(["Diagnostics"]);
+    openAddMenu();
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Recent activity" }),
+    );
+    expect(chips()).toEqual(["Recent activity", "Diagnostics"]);
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => {
-      expect(sentItems()).toEqual(["chat", "diagnostics"]);
-    });
-  });
-
-  it("sends the open chat unless the person switches it off", async () => {
-    await open();
-    const chat = screen.getByRole("switch", {
-      name: "Send the chat",
-    });
-    expect(chat.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(chat);
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => {
-      expect(sentItems()).toEqual(["diagnostics"]);
+      expect(sentItems()).toEqual(["actions", "diagnostics"]);
     });
   });
 
@@ -295,18 +358,13 @@ describe("FeedbackDialogContent", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows what the person did a line each, with its switch at the foot", async () => {
+  it("shows what the person did a line each", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "View Your activity" }));
-    expect(screen.getByRole("heading", { name: "Your activity" })).toBeTruthy();
-    expect(screen.getByText("Downloads")).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("switch", { name: "Send with your feedback" }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Recent activity" }));
     expect(
-      screen.getByRole("switch", { name: "Send your activity" }),
-    ).toHaveProperty("ariaChecked", "true");
+      screen.getByRole("heading", { name: "Recent activity" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Downloads")).toBeTruthy();
   });
 });
 
@@ -372,10 +430,10 @@ describe("the feedback draft", () => {
     },
   );
 
-  it("goes on Cancel, so feedback asked for next starts fresh", async () => {
+  it("goes on Discard, so feedback asked for next starts fresh", async () => {
     await open();
     typeNote("Too slow to open.");
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     const store = getDefaultStore();
     expect(store.get(feedbackBarAtom)).toBeNull();
 
@@ -399,7 +457,7 @@ describe("the feedback draft", () => {
         feedbackReport({ chatId: chatA, surface: "rail", tag: undefined }),
       );
     });
-    await screen.findByRole("button", { name: "View Diagnostics" });
+    await screen.findByRole("button", { name: "Diagnostics" });
     typeNote("It stopped halfway.");
     fireEvent.click(screen.getByRole("button", { name: "Minimize" }));
 
@@ -420,9 +478,7 @@ describe("the feedback draft", () => {
       "value",
       "It stopped halfway.",
     );
-    expect(
-      screen.getByRole("button", { name: "View Instrument’s write-up" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Tab crashed/ })).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Bug" }).getAttribute("aria-pressed"),
     ).toBe("true");
@@ -443,7 +499,7 @@ describe("the feedback draft", () => {
         feedbackReport({ chatId: chatA, surface: "rail", tag: undefined }),
       );
     });
-    await screen.findByRole("button", { name: "View Diagnostics" });
+    await screen.findByRole("button", { name: "Diagnostics" });
     typeNote("About the first chat.");
     fireEvent.click(screen.getByRole("button", { name: "Minimize" }));
 
@@ -461,16 +517,14 @@ describe("the feedback draft", () => {
       "value",
       "About the first chat.",
     );
-    expect(
-      screen.queryByRole("button", { name: "View Instrument’s write-up" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /Model error/ })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Start new" }));
     expect(getDefaultStore().get(reportDialogAtom)).toMatchObject({
       chatId: chatB,
       surface: "model-error",
     });
-    await screen.findByRole("button", { name: "View Instrument’s write-up" });
+    await screen.findByRole("button", { name: /Model error/ });
     expect(screen.getByRole("textbox", { name: "Your note" })).toHaveProperty(
       "value",
       "",

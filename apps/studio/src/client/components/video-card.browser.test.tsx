@@ -222,7 +222,7 @@ test("asks for a long video's storyboard only once the pointer stays, and gives 
     await userEvent.hover(box);
     await userEvent.unhover(box);
   });
-  for (let frame = 0; frame < 2; frame++) {
+  for (let paint = 0; paint < 2; paint++) {
     await new Promise(requestAnimationFrame);
   }
   expect(storyboardAsks).toHaveLength(0);

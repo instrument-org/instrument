@@ -33,6 +33,7 @@ export const waitForTestFrame: BrowserCommand<[], void> = async (context) => {
       );
     }
     await new Promise((resolve) => {
+      // oxlint-disable-next-line studio/no-real-wait -- a Playwright command polls the page from Node, where neither vi.waitFor nor fake timers reach
       setTimeout(resolve, 20);
     });
   }

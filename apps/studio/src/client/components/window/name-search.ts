@@ -85,7 +85,7 @@ function folded(name: string): FoldedName {
  * second name is found by the better of the two, and one with `text` by it
  * too, when its names do no better. Of the entries of one `row`, only the
  * best found is kept. `wrongLetter` also takes a
- * name one wrong letter away (step 5), for when nothing else was found.
+ * name one wrong letter away (step 4), for when nothing else was found.
  */
 export function findNamed<T>(
   entries: readonly Named<T>[],

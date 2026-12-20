@@ -208,7 +208,7 @@ describe("a thing with a second name", () => {
       findNamed([tab, named("settings", "Settings")], words).map(
         (found) => `${found.entry.id} ${found.step}`,
       ),
-    ).toEqual(["settings 0", "settings-apps 4"]);
+    ).toEqual(["settings 0", `settings-apps ${MATCH_STEPS.inside}`]);
   });
 });
 

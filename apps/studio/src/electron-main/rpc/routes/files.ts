@@ -76,8 +76,10 @@ import {
 import { probeMedia } from "@/electron-main/lib/media-probe";
 import { pictureSize } from "@/electron-main/lib/picture-size";
 import {
+  cloudDownloads,
   downloadFromCloud,
   downloadOpened,
+  onCloudDownloadsChange,
 } from "@/electron-main/lib/cloud-download";
 import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import { isDataless, presenceOf } from "@/electron-main/lib/dataless";
@@ -1782,6 +1784,33 @@ const live = {
         if (changed) {
           changed = false;
           yield runningExtractions();
+          continue;
+        }
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+        wake = undefined;
+      }
+    } finally {
+      stop();
+      signal?.removeEventListener("abort", onAbort);
+    }
+  }),
+  /** The cloud downloads under way whose progress the system says, each with how much is here, again as each moves on. */
+  cloudDownloads: base.handler(async function* ({ signal }) {
+    let wake: (() => void) | undefined;
+    let changed = true;
+    const stop = onCloudDownloadsChange(() => {
+      changed = true;
+      wake?.();
+    });
+    const onAbort = () => wake?.();
+    signal?.addEventListener("abort", onAbort);
+    try {
+      while (!signal?.aborted) {
+        if (changed) {
+          changed = false;
+          yield cloudDownloads();
           continue;
         }
         await new Promise<void>((resolve) => {

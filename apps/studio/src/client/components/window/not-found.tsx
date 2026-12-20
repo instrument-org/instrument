@@ -1,4 +1,5 @@
 import { Button } from "@/client/components/ui/button";
+import { Progress } from "@/client/components/ui/progress";
 import { Spinner } from "@/client/components/ui/spinner";
 import { rpcClient } from "@/client/rpc/client";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
@@ -11,6 +12,8 @@ import { FileDashedIcon } from "@phosphor-icons/react/FileDashed";
 import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 
 import { parentFolderOf, segmentsOf } from "@/shared/window/host-path";
+
+import { useCloudDownloadPercent } from "./use-cloud-downloads";
 
 /**
  * A file or folder a tab shows that is not where the tab says, drawn where it
@@ -81,6 +84,7 @@ export function ICloudFileWait({
   stage: "downloading" | "not-synced" | "waiting";
 }) {
   const name = segmentsOf(hostPath).at(-1) ?? hostPath;
+  const percent = useCloudDownloadPercent(hostPath);
   if (stage === "not-synced") {
     return (
       <div className="flex size-full items-center justify-center p-8">
@@ -127,7 +131,11 @@ export function ICloudFileWait({
             </p>
           )}
         </div>
-        <Spinner className="size-5" />
+        {stage === "downloading" && percent !== undefined ? (
+          <Progress className="h-1.5 w-48" value={percent} />
+        ) : (
+          <Spinner className="size-5" />
+        )}
       </div>
     </div>
   );

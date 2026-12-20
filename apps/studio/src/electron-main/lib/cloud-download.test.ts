@@ -3,16 +3,29 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CLOUD_DOWNLOAD_MAX_BYTES, downloadFromCloud } from "./cloud-download";
+import {
+  CLOUD_DOWNLOAD_MAX_BYTES,
+  cloudDownloads,
+  downloadFromCloud,
+  downloadOpened,
+  isOpenedPastCap,
+  onCloudDownloadsChange,
+} from "./cloud-download";
 import { isDataless } from "./dataless";
+import { downloadPercent } from "./mac-native";
 
 vi.mock("./dataless", () => ({ isDataless: vi.fn(() => true) }));
+vi.mock("./mac-native", () => ({
+  downloadPercent: vi.fn(async () => undefined),
+  requestDownload: vi.fn(async () => undefined),
+}));
 
 let folder: string;
 
 beforeEach(async () => {
   folder = await fs.mkdtemp(path.join(os.tmpdir(), "cloud-download-"));
   vi.mocked(isDataless).mockReset().mockReturnValue(true);
+  vi.mocked(downloadPercent).mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
@@ -92,5 +105,61 @@ describe("downloadFromCloud", () => {
       Array.from({ length: 7 }, () => true),
     );
     expect(opens.spy).toHaveBeenCalledTimes(6);
+  });
+});
+
+describe("cloudDownloads", () => {
+  it("lists a file being read down with how much is here, until it is", async () => {
+    const opens = holdOpens();
+    const file = await fileOf("photo.png");
+    vi.mocked(downloadPercent).mockResolvedValue(40);
+    const listener = vi.fn();
+    const stop = onCloudDownloadsChange(listener);
+
+    const download = downloadFromCloud(file);
+    await vi.waitFor(() => {
+      expect(cloudDownloads()).toEqual([
+        { path: file, percent: 40, startedAt: expect.any(Number) },
+      ]);
+    });
+    await opens.releaseAll(1);
+    await download;
+
+    expect(cloudDownloads()).toEqual([]);
+    expect(listener).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("lists nothing for a file the system says nothing of", async () => {
+    const opens = holdOpens();
+    const file = await fileOf("elsewhere.png");
+
+    const download = downloadFromCloud(file);
+    await vi.waitFor(() => {
+      expect(downloadPercent).toHaveBeenCalledWith(file);
+    });
+    expect(cloudDownloads()).toEqual([]);
+    await opens.releaseAll(1);
+    await download;
+  });
+
+  it("follows a file asked for past the cap until it is here", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const film = await fileOf("film.mov", CLOUD_DOWNLOAD_MAX_BYTES + 1);
+    vi.mocked(downloadPercent).mockResolvedValue(10);
+
+    await downloadOpened(film);
+    await vi.waitFor(() => {
+      expect(cloudDownloads()).toMatchObject([{ path: film, percent: 10 }]);
+    });
+    vi.mocked(downloadPercent).mockResolvedValue(60);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(cloudDownloads()).toMatchObject([{ path: film, percent: 60 }]);
+
+    vi.mocked(isDataless).mockReturnValue(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(cloudDownloads()).toEqual([]);
+    expect(isOpenedPastCap(film)).toBe(false);
+    vi.useRealTimers();
   });
 });

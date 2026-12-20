@@ -49,8 +49,9 @@ export type FileSystemFileItem = {
    */
   openedAt?: string;
   /**
-   * How far along the thing is while it is still being made, 0 to 1 (a zip
-   * extracting into it). Its glyph shows a ring that fills as it goes.
+   * How far along the thing is while it is still being made or downloaded,
+   * 0 to 1 (a zip extracting into it, a file coming from iCloud). Its glyph
+   * shows a ring that fills as it goes.
    */
   progress?: number;
   size?: number;
@@ -454,8 +455,9 @@ type FileSystemFolderItem = {
   /** Folder prefix, e.g. `"invoices/2026/"`. A trailing slash is added when missing. */
   path: string;
   /**
-   * How far along the thing is while it is still being made, 0 to 1 (a zip
-   * extracting into it). Its glyph shows a ring that fills as it goes.
+   * How far along the thing is while it is still being made or downloaded,
+   * 0 to 1 (a zip extracting into it, a file coming from iCloud). Its glyph
+   * shows a ring that fills as it goes.
    */
   progress?: number;
   updatedAt?: string;

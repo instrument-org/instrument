@@ -90,6 +90,7 @@ import { useFolderPaste } from "./use-folder-paste";
 import { useFolderPreview } from "./use-folder-preview";
 import { useFolderSearch } from "./use-folder-search";
 import { useOpenItems } from "./use-open-items";
+import { useCloudDownloadRings } from "./use-cloud-downloads";
 import { isExtractingItem, useZipExtractions } from "./use-zip-extractions";
 import { usePlacesSidebar } from "./use-places-sidebar";
 import { useRootNotFound } from "./use-root-not-found";
@@ -529,6 +530,7 @@ export function ComputerPage({
         return item.kind === "file" && title ? { ...item, title } : item;
       })
     : items;
+  const ringedItems = useCloudDownloadRings(titledItems);
   const { groupBy, keepLook, shown, sortBy } = useFolderLook({
     current,
     homePath,
@@ -1000,8 +1002,8 @@ export function ComputerPage({
                       }}
                       items={
                         zipExtractions.extractingRows.length === 0
-                          ? titledItems
-                          : [...titledItems, ...zipExtractions.extractingRows]
+                          ? ringedItems
+                          : [...ringedItems, ...zipExtractions.extractingRows]
                       }
                       // A new root is a new browser; a step under the same root
                       // is handed to the one on screen.

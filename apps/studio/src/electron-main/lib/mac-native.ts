@@ -114,6 +114,7 @@ interface MacCalls {
   bundleIdentifier: [];
   caseSensitivity: [path: string];
   defaultApp: [target: string];
+  downloadPercent: [path: string];
   dragFiles: [];
   fileIcon: [path: string, pixels: string];
   finderEntries: [folder: string];
@@ -425,6 +426,30 @@ export async function caseSensitivity(
   return answer === undefined || "error" in answer
     ? undefined
     : answer.caseSensitive;
+}
+
+/**
+ * How much of a file iCloud is downloading is here, 0 to 100, as Spotlight
+ * says. Undefined off macOS, in a build without the module or without the
+ * call, and for a file Spotlight says nothing of (one another cloud service
+ * keeps).
+ */
+export async function downloadPercent(
+  file: string,
+): Promise<number | undefined> {
+  try {
+    const answer = await ask(
+      "downloadPercent",
+      orFailed(z.object({ percent: z.number().nullable() })),
+      file,
+    );
+    return answer === undefined || "error" in answer || answer.percent === null
+      ? undefined
+      : answer.percent;
+  } catch {
+    // A module built before it had the call.
+    return undefined;
+  }
 }
 
 /**

@@ -2,9 +2,9 @@ import { cn } from "@/client/lib/utils";
 import type * as React from "react";
 
 /**
- * A glyph for something still being made: the glyph faded, with a ring over
- * it that fills as `progress` goes from 0 to 1. Without `progress` it is the
- * glyph alone.
+ * A glyph for something still being made or downloaded: the glyph faded,
+ * with a ring over it that fills as `progress` goes from 0 to 1. Without
+ * `progress` it is the glyph alone.
  */
 export function WithProgressRing({
   children,

@@ -203,6 +203,19 @@ describe("a service with several accounts", () => {
     },
   );
 
+  it("opens an account's menu on a right-click of its row", async () => {
+    const { onToApps, wrap } = setUp([gmail, personal]);
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    fireEvent.contextMenu(await screen.findByText("sam@acme.co"));
+
+    expect(
+      await screen.findByRole("menuitem", { name: "Remove…" }),
+    ).toBeTruthy();
+  });
+
   it("keeps Open in the head with one account", async () => {
     const { onToApps, wrap } = setUp([gmail]);
     renderWithProviders(

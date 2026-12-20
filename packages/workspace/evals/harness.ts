@@ -600,6 +600,11 @@ export interface EvalCase {
    */
   installedApps?: string[];
   /**
+   * The app's Developer flags this case turns on (`isFeatureOn`). Like
+   * `apps`, one set serves every case in a run.
+   */
+  features?: Parameters<NonNullable<WorkspaceConfig["isFeatureOn"]>>[0][];
+  /**
    * This case's own token cap, over the run's (`--max-run-tokens`), for a
    * long conversation whose legitimate total is past the default. It
    * applies whether or not the run's cost can be read.
@@ -1110,8 +1115,12 @@ export async function runEvals(
 
   const appsConfig = {
     ...createMemoryAppsConfig(),
+    // Without answers, a `sign-in` app's card stays open, as one nobody clicks.
     ...(evals.some(
-      (evalCase) => evalCase.signInsEndAs ?? evalCase.signInsAnswerAs,
+      (evalCase) =>
+        evalCase.signInsEndAs ??
+        evalCase.signInsAnswerAs ??
+        evalCase.apps?.some((app) => app.kind === "sign-in"),
     )
       ? { oauth: cardOnlySignIns() }
       : {}),
@@ -1201,6 +1210,8 @@ export async function runEvals(
           : {}),
         ...(macAppsStandInFor && { macAppsServer: macAppsStandInFor.launch }),
         modelCache,
+        isFeatureOn: (feature) =>
+          evals.some((evalCase) => evalCase.features?.includes(feature)),
         ...(evals.some((evalCase) => evalCase.approximateLocation) && {
           approximateLocation: () =>
             Promise.resolve(

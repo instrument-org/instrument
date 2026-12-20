@@ -8,6 +8,7 @@ import { APP_ACCOUNTS_EVALS } from "./app-accounts";
 import { APP_OWN_FOLDERS_EVALS } from "./app-own-folders";
 import { APP_IMPORT_FILE_EVALS } from "./app-import-file";
 import { APP_OTHER_COMPUTER_EVALS } from "./app-other-computer";
+import { APP_ON_ASLEEP_COMPUTER_EVALS } from "./app-on-asleep-computer";
 import { APP_GUIDANCE_EVALS } from "./app-guidance";
 import { APP_GUIDE_BEFORE_USE_EVALS } from "./app-guide-before-use";
 import { APP_ACCOUNT_NAMING_EVALS } from "./app-account-naming";
@@ -133,6 +134,7 @@ export const EVALS = [
   ...APP_OWN_FOLDERS_EVALS,
   ...APP_IMPORT_FILE_EVALS,
   ...APP_OTHER_COMPUTER_EVALS,
+  ...APP_ON_ASLEEP_COMPUTER_EVALS,
   ...APP_GUIDANCE_EVALS,
   ...APP_GUIDE_BEFORE_USE_EVALS,
   ...APP_GUIDE_MEMORY_EVALS,

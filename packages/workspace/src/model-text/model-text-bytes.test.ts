@@ -58,6 +58,7 @@ import { sessionOfChat } from "../lib/record-folders";
 import { turnNoteFor } from "../lib/turn-note";
 import * as setupNews from "./notes/setup-news-model-text";
 import * as appCommand from "./commands/app-command";
+import * as computersCommand from "./commands/computers-command";
 import * as darklineCommand from "./commands/darkline-command";
 import * as instrumentCommand from "./commands/instrument-command";
 import * as locationCommand from "./commands/location-command";
@@ -223,6 +224,7 @@ const MODULES = {
   diskSpace,
   environmentModelText,
   unshownRefusals,
+  computersCommand,
   darklineCommand,
   folderChanges,
   fromChat,

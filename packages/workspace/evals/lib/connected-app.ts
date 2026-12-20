@@ -25,7 +25,8 @@ export interface AppFixture {
    * the user said they are signed in to, at `url`, with no server at all;
    * `web-sign-in` is the same site set up and waiting for that word;
    * `sign-in` is an app set up and not connected yet, which signs in
-   * directly, for a case that has the agent ask for it (`signInsAnswerAs`);
+   * directly, for a case that has the agent ask for it (`signInsAnswerAs`,
+   * or a card nobody answers without it);
    * `unfinished` is an API app whose setup stopped before its guide was
    * written, which `connect_app` refuses to put on a card; `signed-out` is
    * the MCP tracker, connected by a sign-in its server has stopped taking,

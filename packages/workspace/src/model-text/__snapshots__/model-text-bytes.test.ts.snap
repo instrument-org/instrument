@@ -2402,6 +2402,17 @@ exports[`the exported text constants > browserStatus 1`] = `{}`;
 
 exports[`the exported text constants > buildFoldersText 1`] = `{}`;
 
+exports[`the exported text constants > computersCommand 1`] = `
+{
+  "COMPUTERS_COMMAND": {
+    "computerLine": "\`instrument computers\` lists the user's other computers with Instrument and whether each is awake, and \`instrument task new --on <computer>\` runs a task on one of them. Do that only when the user asks for that computer, or the work needs it (its platform, its apps, its files); everything else runs here. Before connecting an app here that is connected on another computer, check whether that computer is awake: work sent to one that is asleep or closed waits until it wakes, so then tell the user and let them choose between connecting the app here and waiting for it.",
+    "name": "instrument computers",
+    "summary": "The user's computers with Instrument: each one's name, kind, whether it is awake, and whether it takes tasks.",
+    "word": "computers",
+  },
+}
+`;
+
 exports[`the exported text constants > contextBudgetNotice 1`] = `{}`;
 
 exports[`the exported text constants > darklineCommand 1`] = `

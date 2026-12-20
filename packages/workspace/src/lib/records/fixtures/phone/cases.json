@@ -1,0 +1,67 @@
+{
+  "phone": "dev_PHNE0001",
+  "computer": "dev_DESK0001",
+  "app": "ios 1.0",
+  "cases": {
+    "new-chat": {
+      "chat": "2026-12-20-plan-the-trip-to-the-k3qz",
+      "at": "2026-12-20T15:00:00.000Z",
+      "action": "newChat",
+      "session": "ses_01MA9ZEZC07Q0F3VR5N8XW2D4K",
+      "project": "prj_01KXB5K5ZSQNZ8NQJPQRYRAAS1",
+      "computer": "dev_DESK0001",
+      "ask": "01MA9ZEZC03H6N0P2QZ8VD5KC7",
+      "message": {
+        "id": "msg_01MA9ZEZC09C4M2T8RJ6WB1XE0",
+        "textPart": "prt_01MA9ZEZC09C4M2T8RJ6WB1XE1",
+        "attachmentsPart": "prt_01MA9ZEZC09C4M2T8RJ6WB1XE2",
+        "words": "Plan the trip to the lake.\nKeep it under three days.",
+        "files": [
+          {
+            "name": "packing list.txt",
+            "mimeType": "text/plain",
+            "size": 20,
+            "modifiedAt": 1797778740000
+          }
+        ]
+      },
+      "writes": {
+        "ses_01MA9ZEZC07Q0F3VR5N8XW2D4K.dev_PHNE0001.jsonl": 0,
+        "settings.dev_PHNE0001.jsonl": 0
+      }
+    },
+    "reply": {
+      "chat": "2026-12-19-garden-beds-7m2c",
+      "at": "2026-12-20T16:00:00.000Z",
+      "action": "reply",
+      "computer": "dev_DESK0001",
+      "ask": "01MAA2WV006T1V8Y3A0C5E2G7J",
+      "message": {
+        "id": "msg_01MAA2XEH15RXQ2W9KD0B7N3FA",
+        "textPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FB",
+        "attachmentsPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FC",
+        "words": "Make a planting calendar for them.",
+        "files": []
+      },
+      "writes": {
+        "ses_01MA6VWY801B2C3D4E5F6G7H8J.dev_PHNE0001.jsonl": 0,
+        "settings.dev_PHNE0001.jsonl": 0
+      }
+    },
+    "stop": {
+      "chat": "2026-12-20-sort-the-receipts-p4wd",
+      "at": "2026-12-20T17:01:00.000Z",
+      "action": "stop",
+      "ask": "01MAA6CH709W9W9W9W9W9W9W9W",
+      "writes": {
+        "ses_01MAA6APM02P3Q4R5S6T7V8W9X.dev_PHNE0001.2.jsonl": 0
+      }
+    },
+    "refused": {
+      "chat": "2026-12-20-read-the-lease-q8vn",
+      "at": "2026-12-20T18:00:05.000Z",
+      "action": "read",
+      "writes": {}
+    }
+  }
+}

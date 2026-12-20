@@ -35,6 +35,7 @@ Devices sharing a workspace run whatever build each has, so a change to anything
 - A data part's payload may take a new enum value: an older build reads a payload its schema refuses as `data-unknown` (`coerceDataPart`), as it does a part type it does not know.
 - A reader skips what it does not know (a record type, a setting field, a part type, which reads as `data-unknown`) and never fails on it.
 - A file a device rewrites whole carries forward the fields it does not know (`json-record-file.ts`).
+- The iPhone app writes these records too, from its own repository: a new chat, a message with its files and a `deviceAsk` naming a computer, and a stop. `records/fixtures/phone/` holds the logs it must write for each, which `phone-fixtures.test.ts` folds here and the phone's tests write alongside, so a change to what a phone writes or a computer reads of it updates them.
 
 ## Writing
 

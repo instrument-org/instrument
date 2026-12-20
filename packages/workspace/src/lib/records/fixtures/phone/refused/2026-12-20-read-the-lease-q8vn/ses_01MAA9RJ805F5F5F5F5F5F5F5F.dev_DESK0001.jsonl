@@ -1,0 +1,2 @@
+{"t":"session","seq":0,"at":"2026-12-20T18:00:04.000Z","format":1,"id":"ses_01MAA9RJ805F5F5F5F5F5F5F5F","chat":"2026-12-20-read-the-lease-q8vn","createdAt":"2026-12-20T18:00:00.000Z","device":"dev_DESK0001","app":"3.1.7","startedAs":"Read the lease and list the deadlines","continues":{"dev_PHNE0001":3}}
+{"t":"deviceAnswer","seq":1,"at":"2026-12-20T18:00:04.000Z","ask":"01MAA9RJ807H7H7H7H7H7H7H7H","result":"refused","reason":"no-model"}

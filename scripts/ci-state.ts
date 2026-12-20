@@ -660,6 +660,12 @@ if (import.meta.main) {
     } catch {
       // Not fetched here: only a full sha finds its run.
     }
+    if (!/^[0-9a-f]{40}$/.test(sha)) {
+      console.log(
+        `land: no commit ${flagArg} here; fetch it or give the full sha`,
+      );
+      process.exit(1);
+    }
     await reportAfterPush(github, branch, sha);
     process.exit(0);
   }

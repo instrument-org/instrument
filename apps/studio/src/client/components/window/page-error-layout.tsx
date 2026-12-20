@@ -52,33 +52,43 @@ function columnPlaceIn(root: HTMLElement): ColumnPlace | undefined {
   return { left: Math.round(left), width: Math.round(width) };
 }
 
+/**
+ * Calls `onPlace` with the column's place now and each time the page's
+ * area or the address field changes size; returns what stops it.
+ */
+function watchColumnPlace(
+  root: HTMLElement,
+  onPlace: (place: ColumnPlace | undefined) => void,
+): () => void {
+  const field = root
+    .closest("[data-tab-pane]")
+    ?.querySelector("[data-address-field]");
+  let last: ColumnPlace | undefined;
+  const measure = () => {
+    const next = columnPlaceIn(root);
+    if (next?.left !== last?.left || next?.width !== last?.width) {
+      last = next;
+      onPlace(next);
+    }
+  };
+  measure();
+  const observer = new ResizeObserver(measure);
+  observer.observe(root);
+  if (field) {
+    observer.observe(field);
+  }
+  return () => {
+    observer.disconnect();
+  };
+}
+
 /** Follows the address field as the window, the pane or the row changes. */
 function useColumnPlace() {
   const rootRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<ColumnPlace>();
   useLayoutEffect(() => {
     const root = rootRef.current;
-    if (!root) {
-      return;
-    }
-    const field = root
-      .closest("[data-tab-pane]")
-      ?.querySelector("[data-address-field]");
-    const measure = () => {
-      const next = columnPlaceIn(root);
-      setPlace((was) =>
-        was?.left === next?.left && was?.width === next?.width ? was : next,
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    if (field) {
-      observer.observe(field);
-    }
-    return () => {
-      observer.disconnect();
-    };
+    return root ? watchColumnPlace(root, setPlace) : undefined;
   }, []);
   return { place, rootRef };
 }

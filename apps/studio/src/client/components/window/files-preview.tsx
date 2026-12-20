@@ -84,32 +84,82 @@ function pickKey(pick: PreviewPick) {
 }
 
 /**
- * How long the selection rests before the preview takes it up, while the
- * arrows walk the folder faster than that. A press after a rest shows at
- * once; the ones that follow it quickly show only the file they stop on, so
- * walking a folder of pages loads the page landed on rather than each one
- * passed.
+ * How long the selection rests before the preview takes it up while it moves
+ * faster than that. A held arrow shows only the file it stops on, once the
+ * key is let go of or rests, whatever the file. A page's file waits for the
+ * rest after quick separate presses too, so walking a folder of pages loads
+ * the page landed on rather than each one passed; any other file shows on
+ * each separate press.
  */
 const PICK_REST_MS = 150;
 
+function isPagePick(pick: PreviewPick) {
+  return (
+    pick.kind === "look" &&
+    pick.target.kind === "file" &&
+    isPageFile(pick.target.tab.name)
+  );
+}
+
+function isRowArrow(event: KeyboardEvent) {
+  return event.key === "ArrowDown" || event.key === "ArrowUp";
+}
+
 /** The pick the preview shows: the latest one, once the selection rests (`PICK_REST_MS`). */
-function useRestingPick(pick: PreviewPick): PreviewPick {
+export function useRestingPick(pick: PreviewPick): PreviewPick {
   const key = pickKey(pick);
   const [shown, setShown] = useState(pick);
   const latest = useRef(pick);
   const lastChangeAt = useRef(Number.NEGATIVE_INFINITY);
+  const isArrowHeld = useRef(false);
+  const pending = useRef<number | null>(null);
   useLayoutEffect(() => {
     latest.current = pick;
   });
   useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isRowArrow(event)) {
+        isArrowHeld.current = event.repeat;
+      }
+    };
+    // Letting go of a held arrow shows the file it stopped on at once.
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (!isRowArrow(event) || !isArrowHeld.current) {
+        return;
+      }
+      isArrowHeld.current = false;
+      if (pending.current !== null) {
+        window.clearTimeout(pending.current);
+        pending.current = null;
+        setShown(latest.current);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+    };
+  }, []);
+  useEffect(() => {
     const now = performance.now();
-    const wait = now - lastChangeAt.current > PICK_REST_MS ? 0 : PICK_REST_MS;
+    const isQuick = now - lastChangeAt.current <= PICK_REST_MS;
     lastChangeAt.current = now;
-    const timer = window.setTimeout(() => {
-      setShown(latest.current);
-    }, wait);
+    const waits =
+      isArrowHeld.current || (isQuick && isPagePick(latest.current));
+    const timer = window.setTimeout(
+      () => {
+        pending.current = null;
+        setShown(latest.current);
+      },
+      waits ? PICK_REST_MS : 0,
+    );
+    pending.current = timer;
     return () => {
       window.clearTimeout(timer);
+      if (pending.current === timer) {
+        pending.current = null;
+      }
     };
   }, [key]);
   // The pick on screen kept current while the selection stays on it: a

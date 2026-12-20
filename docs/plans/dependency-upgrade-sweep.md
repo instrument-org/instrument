@@ -1,6 +1,6 @@
 # Dependency sweep: what upstream has fixed for us
 
-Status: open. Three passes landed; execa 10 (an untouched API migration) is still open. The third pass took Electron 45.7 with the Node pins moved to its bundled Node 24.23.0, just-bash 3.6.4 (whose regex length cap and linear glob scanning close the sandbox-reachable glob DoS the `brace-expansion` item was about), and audit fixes for hono, `@hono/node-server`, undici, ws, image-size, cross-spawn, fast-uri and adm-zip. What `pnpm audit --prod` still lists is on paths the app does not run: better-auth's optional Solid, Svelte and Vue peers, `unstorage`'s h3 and libsql, and electron-updater's js-yaml. Patch releases move every version here, so re-check one before acting on it.
+Status: open. Four passes landed; execa 10 (an untouched API migration) and the majors under [The fourth pass](#the-fourth-pass) are still open. The third pass took Electron 45.7 with the Node pins moved to its bundled Node 24.23.0, just-bash 3.6.4 (whose regex length cap and linear glob scanning close the sandbox-reachable glob DoS the `brace-expansion` item was about), and audit fixes for hono, `@hono/node-server`, undici, ws, image-size, cross-spawn, fast-uri and adm-zip. What `pnpm audit --prod` still lists is on paths the app does not run: better-auth's optional Solid, Svelte and Vue peers, `unstorage`'s h3 and libsql, and electron-updater's js-yaml. Patch releases move every version here, so re-check one before acting on it.
 
 This is a read of the dependency tree against what we have actually been churning on: the auto-updater, the Windows launch path, the file watcher, the agent browser, the bash sandbox, and the chat transcript. It ranks by "does upstream already fix a bug we paid for", not by how far behind a version number is.
 
@@ -192,7 +192,7 @@ These are not "upgrade when convenient", they are projects. Listing them so they
 
 **The dev-tooling wave.** eslint 10, typescript-eslint 8.65, eslint-plugin-unicorn 56 to 72, perfectionist 5, cspell 10, knip 6.29, oxlint 1.75 and oxfmt 0.60, and `oxlint-tsgolint` 0.24 to 7.0.2001. Individually cheap, collectively a day of churn in lint output, and best done as one batch so the diff is attributable.
 
-**tokenx 1.3.0 to 2.0.0.** The estimator was recalibrated against `o200k_base` and the heuristics changed (short lowercase words priced as one token, line breaks after words priced separately). Every threshold tuned against the old estimator shifts, which matters for [context-compaction.md](context-compaction.md).
+**tokenx 1.3.0 to 2.0.0.** The estimator was recalibrated against `o200k_base` and the heuristics changed (short lowercase words priced as one token, line breaks after words priced separately). Done, and it moves no threshold: compaction works from the token counts providers report, and `tokenx` only sizes skill files (`validate-skill.ts`).
 
 **electron-store 10 to 11.** Drags `conf` to a new major and invalidates our patch. Worth pairing with a decision about whether the patch is still earning its keep.
 
@@ -213,6 +213,31 @@ Five commits, each checked with `turbo run check:types check:lint test:ci` befor
 5. electron-builder 26.15.7, validated with a real unsigned mac build plus a zip build.
 
 Two things to know about the test run: the workspace suite failed twice under `turbo` and passed standalone both times, on tests unrelated to what was being bumped, so it is load-flaky under full parallelism. And the `pnpm outdated` numbers are the seven-day-aged ones, which is why several bumps here stop one release short of npm's `latest`.
+
+## The fourth pass
+
+Read against every package `pnpm outdated -r` listed, plus the ones it hides (pinned, or a fix on a non-`latest` dist-tag). Landed, one commit each:
+
+1. Electron 45.8.2, with every Node pin moved to its Node 24.24.0. Electron 45.7.0 bundled undici 7.30.2, whose `fetch()` a server can crash with an AssertionError (GHSA-h5rf-4xrf-76mc), and the sandbox's `curl` runs on the global `fetch` because `denyPrivateRanges` is off. 45.8.0's Node carries undici 7.30.4.
+2. remend 1.5.2 and marked 18.4.1, for streaming replies: a stray `_` after bare URLs, bold opened before a streaming link, and quadratic scans in both.
+3. `ai` 7.1.5 and every `@ai-sdk/*` provider, which brings provider-utils' 64 MiB cap on one SSE event; `@anthropic-ai/sdk` 1.x, which ai-gateway uses for types only.
+4. pnpm 11.29.1 (bundled for the agent's installs: release-age and trust checks skipped after a registry change, `file:` subdependencies, `blockExoticSubdeps` against the lockfile), ws 8.23.4 (four remote crash and DoS advisories) and undici 7.30.5 for the proxied path.
+5. Tailwind 4.3.5 (`group-*` and `peer-*` restyle fewer elements), Lezer, CodeMirror search, papaparse's quadratic CSV fixes, and other patches.
+6. Radix to the set before its 1.3.5 portal regression, with the scroll-area zoom patch re-created; jotai 2.20 and motion 14.14 within their majors; DOMPurify 3.5.1; hyparquet; `@pierre/trees` 1.3.0, whose zip artwork is now centered; electron-dl 5.
+7. `tv()` merging with the same tailwind-merge scales as `cn()`, found while reading tailwind-variants 4.
+
+Held, and why:
+
+- **pnpm 12** ships as a native binary (`bin: pnpm` with an `@pnpm/exe.*` package per platform). Studio runs the bundled pnpm's `bin/pnpm.mjs` under Electron as Node (`setup-bin-directory.ts`, `run-pnpm.ts`), so 12 needs that path rebuilt, not a version bump. It also refuses unknown `pnpm-workspace.yaml` keys.
+- **electron-updater**'s NSIS fixes (6.8.12, on the `v26` dist-tag, so `pnpm outdated` never shows it) do not apply: Windows updates through Velopack, and electron-updater serves macOS and Linux.
+- **oRPC 1.17** turns a message that fails to decode into `BAD_REQUEST` before interceptors run, and `report-policy.ts` treats `BAD_REQUEST` as expected, so renderer decode failures could stop being reported. Check that before taking it.
+- **ai-sdk-ollama 4.7** throws on file parts other than images where it used to drop them; unchecked against what a chat sends to Ollama. It keeps provider-utils 5.0.83 until then.
+- **htmlparser2 12** stays rejected: quadratic in nesting depth.
+- **castlabs' Electron** for Widevine has no build past 45.5, so each Electron release main takes widens the gap to a Widevine build, which also runs a Node below the repo's pin.
+- **Majors that are projects**: execa 10 (take 10.1 or later, which fixes `killDescendants` signaling unrelated Windows processes), jotai 3 (`atomFamily` moves to `jotai-family`), motion 15 (`inert` on exiting elements, opacity 0 drawn as 0.001), tailwind-variants 4, embedpdf 3 (a viewer port), electron-store 12 with the `conf` patch, hono 5, undici 8, TypeScript 7.1, and the lint and format tooling as one batch (oxfmt now formats root Markdown; oxlint-tailwindcss 1.17 checks template literals).
+- Streamdown, which keeps coming up beside remend: its streaming mode breaks heading ids and link references as per-block parsing does, and supplying rehype plugins turns off its escaping ([block-split-markdown.md](block-split-markdown.md)).
+
+Audit noise: about half of `pnpm audit --prod`'s critical and high entries come through Svelte, Vue and Solid, which pnpm installs as better-auth's optional peers and nothing imports; a `peerDependencyRules` entry would clear them. The undici and ws advisories fixed above were not in the audit database when it ran, so a clean audit says less than it looks.
 
 ## What is left
 

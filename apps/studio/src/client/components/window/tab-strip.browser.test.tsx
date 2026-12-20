@@ -442,29 +442,30 @@ describe("a strip with more tabs than icons fit", () => {
       .toBe(scroller().scrollWidth - scroller().clientWidth);
     // Every frame from the close until the tab is gone: the row shrinks as the
     // tab narrows, and taking the tab away once it is nothing moves nothing.
+    // Motion's clock is stepped a frame at a time from here, so a runner that
+    // draws nothing for part of the ease still sees each frame of it.
+    MotionGlobalConfig.useManualTiming = true;
+    onTestFinished(() => {
+      MotionGlobalConfig.useManualTiming = false;
+    });
     const frames: { hasTab: boolean; scrollWidth: number }[] = [];
-    let isWatching = true;
-    const watch = () => {
-      if (!isWatching) {
-        return;
-      }
-      frames.push({
-        hasTab: document.querySelector('[data-tab-key="t11"]') !== null,
-        scrollWidth: scroller().scrollWidth,
-      });
-      requestAnimationFrame(watch);
-    };
-    requestAnimationFrame(watch);
+    let at = frameData.timestamp;
     await screen.rerender(
       <Scrolling selectedKey="t10" shown={many.slice(0, 11)} />,
     );
-    await expect
-      .poll(() => document.querySelector('[data-tab-key="t11"]'))
-      .toBeNull();
-    await new Promise((resolve) => {
-      requestAnimationFrame(resolve);
-    });
-    isWatching = false;
+    // Two seconds of frames at most, each followed by one the browser draws,
+    // so React can take the tab away once its ease ends.
+    for (let step = 0; step < 120; step++) {
+      const hasTab = document.querySelector('[data-tab-key="t11"]') !== null;
+      frames.push({ hasTab, scrollWidth: scroller().scrollWidth });
+      if (!hasTab) {
+        break;
+      }
+      processFrame((at += 1000 / 60));
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+    }
     const gone = frames.findIndex(({ hasTab }) => !hasTab);
     const before = frames[gone - 1];
     const after = frames[gone];

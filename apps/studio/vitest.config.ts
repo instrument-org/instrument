@@ -25,6 +25,14 @@ import { FlakyReporter } from "./src/tests/flaky-reporter.ts";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
+/** The files a landing's CI run changes, by absolute path; empty on any other run. */
+const changedByLanding = new Set(
+  (process.env.LANDING_CHANGED_FILES ?? "")
+    .split("\n")
+    .filter(Boolean)
+    .map((file) => path.resolve(__dirname, "../..", file)),
+);
+
 // Match the build-time globals declared by the workspace package
 // (see packages/workspace/src/lib/agent-browser.ts and friends). Without
 // these defines, importing anything that transitively touches those modules
@@ -104,13 +112,17 @@ export default defineConfig({
     // (every core but one per run) lets a handful of runs exhaust its memory.
     // CI has the machine to itself; `--maxWorkers` on the command line wins.
     maxWorkers: process.env.CI ? undefined : "25%",
-    // On CI a test that passed only on a retry fails the run, named with the
-    // errors of its failed attempts. Only the browser project retries.
+    // On CI a test that passed only on a retry is named with the errors of its
+    // failed attempts. It fails the run only on a landing's run and only in a
+    // file the landing changes (ci.yml lists them in LANDING_CHANGED_FILES);
+    // anywhere else it is a warning. Only the browser project retries.
     reporters: process.env.CI
       ? [
           "default",
           ...(process.env.GITHUB_ACTIONS ? ["github-actions"] : []),
-          new FlakyReporter({ failRun: true }),
+          new FlakyReporter({
+            failFor: (moduleId) => changedByLanding.has(moduleId),
+          }),
         ]
       : ["default"],
     // Three environments, chosen by extension so a file declares which it wants
@@ -200,11 +212,11 @@ export default defineConfig({
           exclude: SHARED_EXCLUDE,
           include: ["**/*.browser.test.tsx"],
           name: "browser",
-          // A flake fails the run either way: locally at once, and on CI
-          // through FlakyReporter once a retry passes. The retries on CI are
-          // for the log, which then tells a steady failure (three failed
-          // attempts) from a flake (a failure, then a pass), with a trace of
-          // each failed attempt.
+          // A flake fails a local run at once. On CI FlakyReporter names a
+          // test that passes on a retry, and fails the run over it only in a
+          // landing's own files. The retries on CI are also for the log, which
+          // then tells a steady failure (three failed attempts) from a flake
+          // (a failure, then a pass), with a trace of each failed attempt.
           retry: process.env.CI ? 2 : 0,
           setupFiles: ["src/tests/setup-browser.ts"],
           // Every command a test sends the browser (a click, a key, a hover)

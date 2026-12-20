@@ -1,16 +1,24 @@
+import path from "node:path";
 import type { Reporter, TestModule } from "vitest/node";
 
 /**
  * Names each test that passed only on a retry, with what failed in the
- * attempts before, and fails the run when there is one. Vitest has no option
- * for that: a retry that passes is a pass, and the log says only `retry x1`.
+ * attempts before. Vitest has no option for that: a retry that passes is a
+ * pass, and the log says only `retry x1`. The run fails when such a test is in
+ * a file `failFor` names; on GitHub Actions each other one is a warning
+ * annotation, which leaves the run green and keeps a record of the flake.
  *
  * The retries stay, so a steady failure still reads as three failed attempts
  * and a flake as failures and then a pass, and each failed attempt still
  * records its trace.
  */
 export class FlakyReporter implements Reporter {
-  constructor(private readonly options: { failRun: boolean }) {}
+  constructor(
+    private readonly options: {
+      /** Whether a flaky test in this file, by its absolute path, fails the run. */
+      failFor: (moduleId: string) => boolean;
+    },
+  ) {}
 
   onTestRunEnd(testModules: readonly TestModule[]) {
     const flaky = testModules.flatMap((testModule) =>
@@ -37,8 +45,20 @@ export class FlakyReporter implements Reporter {
         "",
       ].join("\n"),
     );
-    if (this.options.failRun) {
+    const failing = flaky.filter((testCase) =>
+      this.options.failFor(testCase.module.moduleId),
+    );
+    if (failing.length > 0) {
       process.exitCode = 1;
+    }
+    if (process.env.GITHUB_ACTIONS) {
+      for (const testCase of flaky) {
+        if (!failing.includes(testCase)) {
+          console.log(
+            `::warning file=${path.relative(process.env.GITHUB_WORKSPACE ?? process.cwd(), testCase.module.moduleId)},title=Passed only on a retry::${testCase.fullName.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`,
+          );
+        }
+      }
     }
   }
 }

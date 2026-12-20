@@ -47,6 +47,7 @@ declare namespace NodeJS {
       FORCE_DEV_AUTO_UPDATE: string | undefined;
       GITHUB_ACTIONS: string | undefined;
       GITHUB_STEP_SUMMARY: string | undefined;
+      GITHUB_WORKSPACE: string | undefined;
       HOME: string | undefined; // Only used in workspace
       /** Dev and preview builds only: each minute of the automatic restart's waits becomes a second. */
       IDLE_RESTART_FAST: string | undefined;
@@ -148,6 +149,8 @@ declare namespace NodeJS {
        * without changing which one the app opens next. See lib/workspaces.ts.
        */
       INSTRUMENT_WORKSPACE: string | undefined;
+      /** CI only, on a landing's run: the files the landing changes, one per line (ci.yml). */
+      LANDING_CHANGED_FILES: string | undefined;
       MAIN_VITE_APP_API_BASE_URL: string | undefined;
       NODE_ENV: string | undefined;
       /** Windows only: where OneDrive keeps its folder, set by OneDrive. */

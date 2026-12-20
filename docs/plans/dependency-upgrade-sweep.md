@@ -225,12 +225,12 @@ Read against every package `pnpm outdated -r` listed, plus the ones it hides (pi
 5. Tailwind 4.3.5 (`group-*` and `peer-*` restyle fewer elements), Lezer, CodeMirror search, papaparse's quadratic CSV fixes, and other patches.
 6. Radix to the set before its 1.3.5 portal regression, with the scroll-area zoom patch re-created; jotai 2.20 and motion 14.14 within their majors; DOMPurify 3.5.1; hyparquet; `@pierre/trees` 1.3.0, whose zip artwork is now centered; electron-dl 5.
 7. `tv()` merging with the same tailwind-merge scales as `cn()`, found while reading tailwind-variants 4.
+8. oRPC 1.17.3. Its 1.16.6 turns a message that fails to decode into `BAD_REQUEST`, which `report-policy.ts` treats as expected, but only for handler-level interceptors: the reporter is a client interceptor (`electron-main/rpc/initialize.ts`), which runs after input decode, so nothing reported changes. `EventPublisher` is unchanged from 1.16.1, so the copied `subscribe` in `event-publisher-with-drop-alarm.ts` still matches.
 
 Held, and why:
 
 - **pnpm 12** ships as a native binary (`bin: pnpm` with an `@pnpm/exe.*` package per platform). Studio runs the bundled pnpm's `bin/pnpm.mjs` under Electron as Node (`setup-bin-directory.ts`, `run-pnpm.ts`), so 12 needs that path rebuilt, not a version bump. It also refuses unknown `pnpm-workspace.yaml` keys.
 - **electron-updater**'s NSIS fixes (6.8.12, on the `v26` dist-tag, so `pnpm outdated` never shows it) do not apply: Windows updates through Velopack, and electron-updater serves macOS and Linux.
-- **oRPC 1.17** turns a message that fails to decode into `BAD_REQUEST` before interceptors run, and `report-policy.ts` treats `BAD_REQUEST` as expected, so renderer decode failures could stop being reported. Check that before taking it.
 - **ai-sdk-ollama 4.7** throws on file parts other than images where it used to drop them; unchecked against what a chat sends to Ollama. It keeps provider-utils 5.0.83 until then.
 - **htmlparser2 12** stays rejected: quadratic in nesting depth.
 - **castlabs' Electron** for Widevine has no build past 45.5, so each Electron release main takes widens the gap to a Widevine build, which also runs a Node below the repo's pin.

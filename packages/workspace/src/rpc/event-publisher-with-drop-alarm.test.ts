@@ -76,5 +76,5 @@ it("copies the subscribe of the oRPC version installed", () => {
   const manifest: unknown = JSON.parse(
     readFileSync(path.join(path.dirname(shared), "..", "package.json"), "utf8"),
   );
-  expect(manifest).toMatchObject({ version: "1.16.1" });
+  expect(manifest).toMatchObject({ version: "1.17.3" });
 });

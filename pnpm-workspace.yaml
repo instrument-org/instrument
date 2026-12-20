@@ -20,11 +20,11 @@ blockExoticSubdeps: true
 
 catalog:
   "@electron/asar": ^3.4.1
-  "@orpc/client": ^1.16.1
-  "@orpc/contract": ^1.16.1
-  "@orpc/server": ^1.16.1
-  "@orpc/shared": ^1.16.1
-  "@orpc/tanstack-query": ^1.16.1
+  "@orpc/client": ^1.17.3
+  "@orpc/contract": ^1.17.3
+  "@orpc/server": ^1.17.3
+  "@orpc/shared": ^1.17.3
+  "@orpc/tanstack-query": ^1.17.3
   # Exact, so each new patch release does not fail `pnpm dedupe --check`.
   "@types/node": 24.13.1
   "@types/react": ^19.3.3

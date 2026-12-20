@@ -9,13 +9,19 @@ import { TOOLBAR_HEIGHT, WINDOW_CARD_GAP } from "@/shared/constants";
  * does not hold them. A plate in the ground's color covers
  * the group on screen meanwhile, so nothing of the change shows behind
  * them, and the menu goes out of sight at once, since the pictures and the
- * plate stand over part of it. None with reduced motion.
+ * plate stand over part of it. Where the pictures land is worked out from
+ * the group on screen before the switch, and they are moved onto their tabs
+ * once the window draws those, since a group comes up elsewhere when its
+ * side panel is open and the other's was not. None with reduced motion.
  */
 
-/** How long a picture takes to reach its tab's place, and the layer to give way there. */
-const GROW = { fadeMs: 90, ms: 240 } as const;
+/** How long a picture takes to reach its tab's place, to move onto a tab drawn elsewhere, and the layer to give way there. */
+const GROW = { fadeMs: 90, ms: 240, settleMs: 160 } as const;
 
 const GROW_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+
+/** How far off its tab a landed picture is before it is moved onto it, in on-screen px. */
+const SETTLE_FROM_PX = 4;
 
 /** How many frames the pictures, grown, wait for their tabs to be drawn under them. */
 const WAIT_FRAMES = 30;
@@ -33,19 +39,18 @@ function placeAt(element: HTMLElement, box: DOMRect) {
   element.style.height = `${box.height.toString()}px`;
 }
 
-/** Whether `tab` is drawn in the window, up in the group on screen. */
-const isDrawn = (tab: string) =>
-  (document
-    .querySelector(
-      `[data-group-up] [data-group-side][data-tab-up="${CSS.escape(tab)}"] [data-side-page]`,
-    )
-    ?.getBoundingClientRect().width ?? 0) > 0;
+/** The page of `tab`'s side, where the tab is up in the group on screen. */
+const pageOf = (tab: string) =>
+  document.querySelector(
+    `[data-group-up] [data-group-side][data-tab-up="${CSS.escape(tab)}"] [data-side-page]`,
+  );
 
 /**
  * Where the window draws a tab group, read from the one on screen: from its
  * first side's card to its last's, the gap between two cards, and how tall
- * a side's row of tabs stands over its page, in on-screen px. Any group
- * comes up in the same place.
+ * a side's row of tabs stands over its page, in on-screen px. Another
+ * group comes up in the same place unless its side panel is open where this
+ * one's is not, or the other way round.
  */
 function groupArea() {
   const cards = [
@@ -79,8 +84,9 @@ function groupArea() {
  * makes it: the width of its side when it was taken at this size, and
  * narrower or wider, in the middle of its side, when the side was another
  * width then, so what it shows is the size the page shows it. The group's
- * area cuts what is wider. The pictures under `holder` are hidden, their
- * copies having left. Gives back what runs the switch once they are on
+ * area cuts what is wider. Once the window draws the tabs, pictures that
+ * landed elsewhere move onto them (`settle`). The pictures under `holder`
+ * are hidden, their copies having left. Gives back what runs the switch once they are on
  * their way. Nothing unless every side under `holder` has a picture and
  * they are of `sides`, the group's sides with the tabs the switch brings up,
  * and no pictures are growing already.
@@ -102,6 +108,7 @@ export function takePictures(
           {
             from: box.getBoundingClientRect(),
             hasTabsRow: side.hasTabsRow,
+            tab: side.tab,
             height: image.naturalHeight,
             src: image.currentSrc,
             width: image.naturalWidth,
@@ -149,7 +156,7 @@ export function takePictures(
   const room = whole.width - area.gap * (taken.length - 1);
   const across = taken.reduce((sum, { from }) => sum + from.width, 0);
   let left = 0;
-  const cards = taken.map(({ from, hasTabsRow, height, src, width }) => {
+  const cards = taken.map(({ from, hasTabsRow, height, src, tab, width }) => {
     const side = (room * from.width) / across;
     const top = hasTabsRow ? area.tabsRow : 0;
     const to = new DOMRect(
@@ -169,13 +176,20 @@ export function takePictures(
     image.src = src;
     image.className = "block size-full";
     card.append(image);
-    within.append(card);
+    // What moves the picture onto its tab, should the tab be drawn elsewhere.
+    const shift = document.createElement("div");
+    shift.className = "absolute top-0 left-0";
+    shift.append(card);
+    within.append(shift);
     // The picture starts at the size it has beside the list, where it
     // covers its box from the box's top left corner.
     const scale =
       Math.max(from.width / width, from.height / height) / (to.width / width);
     return {
       card,
+      shift,
+      tab,
+      to,
       start: `translate(${(from.left - area.left - to.left).toString()}px, ${(from.top - area.top - to.top).toString()}px) scale(${scale.toString()})`,
     };
   });
@@ -228,13 +242,74 @@ export function takePictures(
       )
       .finished.then(remove, remove);
   };
-  // The layer gives way once the tabs are drawn under the pictures.
+  // Where the pictures were last sent to stand, each as how far from where
+  // it landed, and the moves there.
+  let stood = cards.map(() => "0 0").join();
+  let moved: Promise<unknown> = Promise.resolve();
+  /**
+   * Moves the pictures onto their tabs as the window draws them, each to
+   * the middle of its side's page, and the plate and the cut to the group's
+   * area as it is drawn. Answers whether the tabs are drawn.
+   */
   const settle = () => {
+    const drawn = groupArea();
+    const by = cards.flatMap(({ tab, to }) => {
+      const page = pageOf(tab)?.getBoundingClientRect();
+      return page && page.width > 0
+        ? [
+            {
+              x: page.left + (page.width - to.width) / 2 - area.left - to.left,
+              y: page.top - area.top - to.top,
+            },
+          ]
+        : [];
+    });
+    if (!drawn || by.length !== cards.length) {
+      return false;
+    }
+    // A few px off is left for the layer's giving way to cover.
+    const stand = by
+      .map(({ x, y }) =>
+        Math.abs(x) < SETTLE_FROM_PX && Math.abs(y) < SETTLE_FROM_PX
+          ? "0 0"
+          : `${Math.round(x).toString()} ${Math.round(y).toString()}`,
+      )
+      .join();
+    if (stand !== stood) {
+      stood = stand;
+      const width = `${(drawn.right - area.left).toString()}px`;
+      plate.style.width = width;
+      within.style.width = width;
+      moved = Promise.all(
+        cards.map(({ shift }, at) =>
+          shift
+            .animate(
+              {
+                transform: `translate(${(by[at]?.x ?? 0).toString()}px, ${(by[at]?.y ?? 0).toString()}px)`,
+              },
+              { duration: GROW.settleMs, easing: "ease-out", fill: "forwards" },
+            )
+            .finished.catch(() => undefined),
+        ),
+      );
+    }
+    return true;
+  };
+  let isLanded = false;
+  void landed.then(() => {
+    isLanded = true;
+  });
+  // The layer gives way once the pictures have landed and the tabs have
+  // been drawn under them for two frames, the second for a side panel the
+  // window brings in a frame after the group.
+  const watch = () => {
+    let drawnFor = 0;
     let waited = 0;
     const check = () => {
-      waited += 1;
-      if (sides.every(({ tab }) => isDrawn(tab)) || waited > WAIT_FRAMES) {
-        leave();
+      drawnFor = settle() ? drawnFor + 1 : 0;
+      waited += isLanded ? 1 : 0;
+      if (isLanded && (drawnFor > 1 || waited > WAIT_FRAMES)) {
+        void moved.then(leave);
       } else {
         frame = requestAnimationFrame(check);
       }
@@ -249,7 +324,7 @@ export function takePictures(
         try {
           show();
         } finally {
-          void landed.then(settle);
+          watch();
         }
       });
     });

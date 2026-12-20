@@ -39,7 +39,8 @@ function FolderTab() {
 describe("useRootNotFound", () => {
   it("waits for a folder still syncing from iCloud Drive, never saying it can't find it", async () => {
     renderWithProviders(<FolderTab />);
-    expect(await screen.findByText("Waiting for “Trips”")).toBeTruthy();
+    expect(await screen.findByText("Waiting for iCloud Drive")).toBeTruthy();
+    expect(screen.getByTitle("Trips")).toBeTruthy();
     expect(screen.queryByText(/Can’t find/)).toBeNull();
   });
 });

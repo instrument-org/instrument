@@ -228,12 +228,12 @@ function WorkingFilesRow({
           disabled: open === undefined,
           onAuxClick: clicks.onAuxClick,
           onClick: clicks.onClick,
-          onContextMenu: (event) => {
-            event.preventDefault();
-            showOpenMenu(event, rows);
-          },
           onMouseDown: clicks.onMouseDown,
           title: row.title,
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          showOpenMenu(event, rows);
         }}
         lead={
           <Checkbox

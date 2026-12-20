@@ -312,9 +312,6 @@ export function AllTabsMenu({
   // nothing.
   const pointer = useRef<{ x: number; y: number }>(undefined);
   const list = useRef<HTMLDivElement>(null);
-  // Whether the pictures of the group beside the list have left for the
-  // window (`takePictures`).
-  const [isLeaving, setLeaving] = useState(false);
   const go = (
     group: ListedGroup,
     to: undefined | WindowTab,
@@ -332,7 +329,8 @@ export function AllTabsMenu({
         // The log line is all it is for.
       });
     // The pictures beside the list grow into the window when they are of
-    // the tabs the switch brings up, and it brings up one that was not.
+    // the tabs the switch brings up, and it brings up one that was not. The
+    // menu then goes and the switch is asked for once they are on their way.
     const up = group.row.sides.map(
       (side) => (side.tabs.find((each) => each.id === to?.id) ?? side.up).id,
     );
@@ -345,16 +343,19 @@ export function AllTabsMenu({
             up,
           )
         : undefined;
+    const show = () => {
+      close();
+      if (to) {
+        showTab(to);
+      } else if (group.group !== here) {
+        shell.showGroup(group.group, here === undefined ? {} : { from: here });
+      }
+    };
     if (grow) {
-      setLeaving(true);
+      grow(show);
+    } else {
+      show();
     }
-    close();
-    if (to) {
-      showTab(to);
-    } else if (group.group !== here) {
-      shell.showGroup(group.group, here === undefined ? {} : { from: here });
-    }
-    grow?.();
   };
 
   // A close chord closes what is picked, and the pick stays on its group
@@ -727,7 +728,6 @@ export function AllTabsMenu({
           )}
           <GroupBeside
             group={current}
-            isLeaving={isLeaving}
             key={current.group}
             onPress={(to) => {
               go(current, to, "click");
@@ -836,13 +836,10 @@ function GroupOption({
  */
 function GroupBeside({
   group,
-  isLeaving,
   onPress,
   picked,
 }: {
   group: ListedGroup;
-  /** Whether the pictures have left for the window, their copies growing into it. */
-  isLeaving: boolean;
   onPress: (tab: WindowTab) => void;
   picked: undefined | WindowTab;
 }) {
@@ -936,10 +933,7 @@ function GroupBeside({
                 ))}
               </div>
               <div
-                className={cn(
-                  "min-h-0 flex-1 overflow-hidden rounded-lg bg-background shadow-xs ring-1 ring-foreground/8",
-                  isLeaving && "invisible",
-                )}
+                className="min-h-0 flex-1 overflow-hidden rounded-lg bg-background shadow-xs ring-1 ring-foreground/8"
                 onClick={() => {
                   onPress(up);
                 }}

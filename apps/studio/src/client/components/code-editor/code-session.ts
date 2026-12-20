@@ -516,6 +516,12 @@ export function createCodeSession(options: CodeSessionOptions) {
     },
     focus: () => {
       setFocused(true);
+      // The window hands the editor the keyboard by focusing its content
+      // (`keyboard-home.ts`), and the browser puts the selection at its start.
+      // CodeMirror puts its own caret back only when it reads that within
+      // 200ms of the focus, which a busy window misses, so the caret is
+      // written to the page as the focus lands.
+      view.focus();
     },
   });
 

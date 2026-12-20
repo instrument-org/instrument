@@ -89,6 +89,16 @@ it("keeps a file's editor, caret, scroll and undo across a switch to another gro
   const caret = view.state.selection.main.head;
   await scrollTo(view.scrollDOM, 1200);
 
+  // A window too busy to read the selection the browser put at the start on
+  // focus until past the 200ms in which CodeMirror sets its own caret back.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  view.contentDOM.addEventListener("focusin", () => {
+    vi.setSystemTime(Date.now() + 1000);
+  });
+
   await awayAndBack();
 
   const back = window.__codeEditors?.get(FILE);

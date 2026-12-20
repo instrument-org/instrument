@@ -1,8 +1,8 @@
 import { Label } from "@/client/components/ui/label";
 import { Separator } from "@/client/components/ui/separator";
-import { cn } from "@/client/lib/utils";
+import { cn, tv } from "@/client/lib/utils";
 import { useMemo } from "react";
-import { tv, type VariantProps } from "tailwind-variants";
+import { type VariantProps } from "tailwind-variants";
 
 function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (

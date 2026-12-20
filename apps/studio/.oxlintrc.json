@@ -544,6 +544,11 @@
               {
                 "message": "@instrument-org/ai-gateway cannot run on the client",
                 "name": "@instrument-org/ai-gateway"
+              },
+              {
+                "importNames": ["tv"],
+                "message": "Import tv from @/client/lib/utils, which merges with the app's own shadow and text scales as cn does.",
+                "name": "tailwind-variants"
               }
             ],
             "patterns": [
@@ -605,6 +610,11 @@
               {
                 "message": "@instrument-org/ai-gateway cannot run on the client",
                 "name": "@instrument-org/ai-gateway"
+              },
+              {
+                "importNames": ["tv"],
+                "message": "Import tv from @/client/lib/utils, which merges with the app's own shadow and text scales as cn does.",
+                "name": "tailwind-variants"
               }
             ],
             "patterns": [

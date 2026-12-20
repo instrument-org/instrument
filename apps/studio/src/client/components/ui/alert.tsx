@@ -1,8 +1,8 @@
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
-import { cn } from "@/client/lib/utils";
+import { cn, tv } from "@/client/lib/utils";
 import * as React from "react";
-import { tv, type VariantProps } from "tailwind-variants";
+import { type VariantProps } from "tailwind-variants";
 
 // Drawn as a toast is (`ui/toaster.tsx`): the icon, filled, is all that takes
 // the variant's color, beside a title in the text color and a gray line

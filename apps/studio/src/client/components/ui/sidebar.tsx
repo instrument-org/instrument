@@ -7,11 +7,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
-import { cn } from "@/client/lib/utils";
+import { cn, tv } from "@/client/lib/utils";
 import { SIDEBAR_WIDTH } from "@/shared/constants";
 import { Slot } from "@radix-ui/react-slot";
 import * as React from "react";
-import { tv, type VariantProps } from "tailwind-variants";
+import { type VariantProps } from "tailwind-variants";
 
 const SIDEBAR_WIDTH_ICON = "3rem";
 

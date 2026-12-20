@@ -1,7 +1,7 @@
-import { cn } from "@/client/lib/utils";
+import { cn, tv } from "@/client/lib/utils";
 import * as TogglePrimitive from "@radix-ui/react-toggle";
 import * as React from "react";
-import { tv, type VariantProps } from "tailwind-variants";
+import { type VariantProps } from "tailwind-variants";
 
 // Only the focus ring eases. These controls activate on press, so easing the
 // surface would put a 150ms ramp in front of feedback for an action that has

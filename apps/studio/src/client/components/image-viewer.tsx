@@ -18,6 +18,8 @@ import { cn } from "@/client/lib/utils";
 import { type ShortcutAccelerator } from "@/shared/shortcuts";
 import { WINDOW_MENU_SHORTCUTS } from "@/shared/window-shortcuts";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MagnifyingGlassMinusIcon } from "@phosphor-icons/react/MagnifyingGlassMinus";
 import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/MagnifyingGlassPlus";
 import * as SliderPrimitive from "@radix-ui/react-slider";
@@ -25,12 +27,15 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import {
   type ReactNode,
   type RefObject,
+  use,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 
 import { ImageWithFallback } from "./image-with-fallback";
+import { type PictureSteps, PictureStepsContext } from "./picture-steps";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -83,6 +88,9 @@ class DrawnPicture {
 }
 
 let drawnPicture: DrawnPicture | null = null;
+
+/** Whether the picture stepped from had the keyboard, for the one stepped to. */
+let isKeyboardCarried = false;
 
 /** The picture a viewer mounting for `src` keeps on screen until its own is decoded. */
 function heldPictureFor(
@@ -173,6 +181,63 @@ export function ImageViewer({
     }
   });
   const zoom = useImagePanzoom({ contentRef, viewportRef });
+  // One of a set of pictures steps to the one before or after on ← and →
+  // while it fits, as Preview does; zoomed in, the arrows pan it.
+  const givenSteps = use(PictureStepsContext);
+  const { canPan } = zoom;
+  // A step from a picture with the keyboard hands it to the next, which is
+  // drawn afresh once its file is read.
+  const carryKeyboard = (step: (() => void) | undefined) =>
+    step &&
+    (() => {
+      isKeyboardCarried =
+        viewportRef.current?.contains(document.activeElement) === true;
+      step();
+    });
+  const steps = givenSteps && {
+    at: givenSteps.at,
+    count: givenSteps.count,
+    next: carryKeyboard(givenSteps.next),
+    previous: carryKeyboard(givenSteps.previous),
+  };
+  useEffect(() => {
+    if (isKeyboardCarried) {
+      isKeyboardCarried = false;
+      viewportRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
+  useEffect(() => {
+    if (!givenSteps) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      const isBack = event.key === "ArrowLeft";
+      const place = document.activeElement;
+      if (
+        (!isBack && event.key !== "ArrowRight") ||
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey ||
+        canPan ||
+        !place ||
+        !viewportRef.current?.contains(place)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      const step = isBack ? givenSteps.previous : givenSteps.next;
+      if (step) {
+        isKeyboardCarried = true;
+        step();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [canPan, givenSteps]);
   // Always on: which of the two gestures a press means is settled by the
   // panzoom hook, which leaves the press alone once the image has nowhere to
   // move, and nowhere else. Setting it from the zoom level here as well
@@ -264,6 +329,7 @@ export function ImageViewer({
         {...zoom}
         line={line}
         ready={isLoaded || held !== null}
+        steps={steps}
         viewportRef={viewportRef}
       />
     </div>
@@ -277,7 +343,8 @@ const ZOOM_LEVELS = [0.5, 1, 2, 4];
 const SLIDER_STEPS = 1000;
 
 /**
- * The bar under the picture: how large the file is on the left, and on the
+ * The bar under the picture: on the left the steps through the pictures it is
+ * one of, where it is one of a set, and how large the file is; on the
  * right its zoom as a slider between Zoom out and Zoom in, then how far in it
  * is, opening a menu of set levels. Every way of zooming moves the same
  * slider, so any one of them shows the others.
@@ -291,6 +358,7 @@ function ImageBar({
   maxScale,
   ready,
   scale,
+  steps,
   viewportRef,
   zoomIn,
   zoomOut,
@@ -299,6 +367,7 @@ function ImageBar({
   /** How large the picture is, or nothing until all of it is known. */
   line: null | string;
   ready: boolean;
+  steps: null | PictureSteps;
   viewportRef: RefObject<HTMLDivElement | null>;
 }) {
   const isFit = !isZoomed;
@@ -330,19 +399,43 @@ function ImageBar({
       data-picture-keys
       ref={answerChords}
     >
+      {steps && (
+        <div className="-ml-1.5 flex shrink-0 items-center">
+          <BarButton
+            accelerator="Left"
+            disabled={!steps.previous}
+            label="Previous picture"
+            onClick={() => steps.previous?.()}
+          >
+            <CaretLeftIcon className="size-4" />
+          </BarButton>
+          <span className="px-0.5 text-xs text-foreground tabular-nums">
+            {steps.at} of {steps.count}
+          </span>
+          <BarButton
+            accelerator="Right"
+            disabled={!steps.next}
+            label="Next picture"
+            onClick={() => steps.next?.()}
+          >
+            <CaretRightIcon className="size-4" />
+          </BarButton>
+          <span aria-hidden className="ml-1 h-4 w-px bg-border" />
+        </div>
+      )}
       <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
         {line}
       </span>
       {ready && (
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <ZoomStepButton
+          <BarButton
             accelerator={WINDOW_MENU_SHORTCUTS.zoomOut.accelerator}
             disabled={isFit}
             label="Zoom out"
             onClick={zoomOut}
           >
             <MagnifyingGlassMinusIcon className="size-4" />
-          </ZoomStepButton>
+          </BarButton>
           <SliderPrimitive.Root
             className="relative mx-1 flex h-5 w-32 touch-none items-center select-none"
             max={SLIDER_STEPS}
@@ -361,14 +454,14 @@ function ImageBar({
               className="block size-3.5 rounded-full bg-white shadow-sm inset-ring-1 inset-ring-foreground/20 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             />
           </SliderPrimitive.Root>
-          <ZoomStepButton
+          <BarButton
             accelerator={WINDOW_MENU_SHORTCUTS.zoomIn.accelerator}
             disabled={scale >= maxScale}
             label="Zoom in"
             onClick={zoomIn}
           >
             <MagnifyingGlassPlusIcon className="size-4" />
-          </ZoomStepButton>
+          </BarButton>
           <ZoomMenu
             actualScale={actualScale}
             actualSize={actualSize}
@@ -387,8 +480,8 @@ function ImageBar({
   );
 }
 
-/** One end of the slider, a step in or out, naming its shortcut on hover. */
-function ZoomStepButton({
+/** A step of the bar, through the pictures or in and out, naming its shortcut on hover. */
+function BarButton({
   accelerator,
   children,
   disabled,

@@ -13,6 +13,7 @@ import { getComputerFileUrl } from "@/client/lib/computer-file-url";
 import { fileUrlOf } from "@/shared/file-url";
 import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
 import { getFileType } from "@/shared/get-file-type";
+import { showChatPicture, useChatPictures } from "@/client/lib/chat-pictures";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { printFile } from "@/client/lib/print-file";
 import { isPrintableFile } from "@/shared/print-file";
@@ -30,6 +31,10 @@ import { type ComputerRefusal } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
+import {
+  type PictureSteps,
+  PictureStepsContext,
+} from "@/client/components/picture-steps";
 import { answerForPage } from "@/client/lib/page-chords";
 import { useCloudDownload } from "@/client/hooks/use-cloud-downloads";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
@@ -181,8 +186,10 @@ export function FilesScreen({
     relativeHostPath(rootHostPath, hostPath) ?? undefined;
   /**
    * Another file in this tab's place: the folder and the crumbs follow it.
-   * `replace` for a file the hosted page itself went to, whose step is in the
-   * page's own history and not a second time in the tab's.
+   * `replace` for a file the tab moves to within the step on screen: one the
+   * hosted page itself went to, whose step is in the page's own history and
+   * not a second time in the tab's, or a picture stepped to from another of
+   * its set, which Back passes over as Preview's steps are.
    */
   const showFile = (hostPath: string, { replace = false } = {}) => {
     go({
@@ -273,6 +280,50 @@ export function FilesScreen({
       showVersionInPlace();
     }
   }, [version, isVersionOver]);
+  // A picture of the chat beside the tab steps through the chat's pictures
+  // in the tab's place, and the chat marks the one shown while it is on
+  // screen. Only the pictures the chat has drawn: one it has not loaded is
+  // not counted.
+  const pictureChat =
+    activeFile !== undefined &&
+    !isVersionOver &&
+    getFileType({ filename: activeFile.name }) === "image"
+      ? versionsOf
+      : undefined;
+  const chatPictures = useChatPictures(pictureChat);
+  const pictureAt =
+    activeFile === undefined ? -1 : chatPictures.indexOf(activeFile.hostPath);
+  const stepTo = (index: number) => {
+    const hostPath = chatPictures[index];
+    return hostPath === undefined
+      ? {}
+      : {
+          step: () => {
+            showFile(hostPath, { replace: true });
+          },
+        };
+  };
+  const before = stepTo(pictureAt - 1);
+  const after = stepTo(pictureAt + 1);
+  const pictureSteps: null | PictureSteps =
+    pictureAt === -1
+      ? null
+      : {
+          at: pictureAt + 1,
+          count: chatPictures.length,
+          ...(after.step ? { next: after.step } : {}),
+          ...(before.step ? { previous: before.step } : {}),
+        };
+  const shownPicture =
+    pictureSteps && isActiveTab && (groupTab?.isShown ?? true)
+      ? activeFile?.hostPath
+      : undefined;
+  useEffect(() => {
+    if (pictureChat === undefined || shownPicture === undefined) {
+      return;
+    }
+    return showChatPicture(pictureChat, shownPicture);
+  }, [pictureChat, shownPicture]);
   // A page's file is drawn as its page inside the viewer: a page of the
   // file tab's own, drawn in the tab (`drawnIn`) so no strip lists it, sent
   // to the file the tab shows and closed when the tab moves off a page's file
@@ -742,29 +793,33 @@ export function FilesScreen({
             <LinkSurface base={folderOf(activeFile.hostPath)}>
               <div className="contents" inert={isVersionOver}>
                 {refusedView ?? (
-                  <FileViewer
-                    actionsInto={isVersionOver ? null : rowMenu}
-                    // A tab opened behind waits to be looked at.
-                    autoPlay={isActiveTab}
-                    className={FULL_BLEED}
-                    editable
-                    file={viewerFile}
-                    keyboardHome
-                    key={activeFile.hostPath}
-                    {...(page === undefined ? {} : { atPage: page })}
-                    {...(time === undefined ? {} : { atTime: time })}
-                    onInfo={fileInfo.openOnFile}
-                    {...pageInSlot}
-                    {...(source
-                      ? {
-                          // The tab turns back into the page, the way it
-                          // arrives at a page's file from anywhere.
-                          onLeaveSource: () => {
-                            router.history.push(fileHref(activeFile.hostPath));
-                          },
-                        }
-                      : {})}
-                  />
+                  <PictureStepsContext value={pictureSteps}>
+                    <FileViewer
+                      actionsInto={isVersionOver ? null : rowMenu}
+                      // A tab opened behind waits to be looked at.
+                      autoPlay={isActiveTab}
+                      className={FULL_BLEED}
+                      editable
+                      file={viewerFile}
+                      keyboardHome
+                      key={activeFile.hostPath}
+                      {...(page === undefined ? {} : { atPage: page })}
+                      {...(time === undefined ? {} : { atTime: time })}
+                      onInfo={fileInfo.openOnFile}
+                      {...pageInSlot}
+                      {...(source
+                        ? {
+                            // The tab turns back into the page, the way it
+                            // arrives at a page's file from anywhere.
+                            onLeaveSource: () => {
+                              router.history.push(
+                                fileHref(activeFile.hostPath),
+                              );
+                            },
+                          }
+                        : {})}
+                    />
+                  </PictureStepsContext>
                 )}
               </div>
               {versionOver}

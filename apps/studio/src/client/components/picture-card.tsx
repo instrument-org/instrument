@@ -4,6 +4,10 @@ import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import { useFilePresence } from "@/client/hooks/use-file-presence";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
+import {
+  registerChatPicture,
+  useIsChatPictureShown,
+} from "@/client/lib/chat-pictures";
 import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
 import { cn } from "@/client/lib/utils";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
@@ -24,6 +28,7 @@ import {
 import { useTimedFlag } from "../hooks/use-timed-flag";
 import { CardVersionContext } from "./card-version";
 import { formatByteSize } from "./extend/file-system-format";
+import { useGroupTab } from "./window/group-tab";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { OpenFileButton } from "./open-file-button";
 import {
@@ -281,9 +286,17 @@ export function PictureCard({
   layoutKey?: string;
   onOpen: () => void;
 }) {
-  const { filename, hostPath, url } = file;
+  const { chatFile, filename, hostPath, url } = file;
   const { absence, isMissing, percent, pictureSize, ref, service, size } =
     useFilePresence<HTMLSpanElement>(url);
+  // A chat's picture in its pane is one of the pictures a tab beside the chat
+  // steps through, and is marked while that tab shows it.
+  const chatId = chatFile?.chatId;
+  const isInGroup = useGroupTab() !== null;
+  const isShownBeside = useIsChatPictureShown(
+    isInGroup ? chatId : undefined,
+    hostPath,
+  );
   // A file still on its way from iCloud Drive takes the missing card's room
   // and says where it stands, until it is here to draw.
   const isAbsent = absence !== undefined;
@@ -379,8 +392,17 @@ export function PictureCard({
         )}
         <button
           aria-label={`Open ${filename}`}
-          className="absolute inset-0 size-full cursor-pointer rounded-xl outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:[outline-style:solid]"
+          className={cn(
+            "absolute inset-0 size-full cursor-pointer rounded-xl outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:[outline-style:solid]",
+            isShownBeside &&
+              "outline-2 -outline-offset-2 outline-ring [outline-style:solid]",
+          )}
           onClick={onOpen}
+          ref={(element) =>
+            chatId === undefined || !isInGroup || !element
+              ? undefined
+              : registerChatPicture({ chatId, element, hostPath })
+          }
           type="button"
         />
         {version && (

@@ -1,10 +1,12 @@
 import { commandTarget } from "@/client/lib/keyboard-place";
 import { renderInBrowser } from "@/tests/render-browser";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { pictureHoldingKeyboard } from "@/client/lib/picture-keys";
 
 import { ImageViewer } from "./image-viewer";
+import { type PictureSteps, PictureStepsContext } from "./picture-steps";
 
 const IMAGE_W = 2000;
 const IMAGE_H = 1200;
@@ -13,30 +15,45 @@ const LARGE = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w
 function Viewer({
   height = 300,
   hostPath,
+  steps = null,
   url = LARGE,
   width = 400,
 }: {
   height?: number;
   hostPath?: string;
+  steps?: null | PictureSteps;
   url?: string;
   width?: number;
 }) {
   return (
     <div>
       <div data-testid="pane" style={{ height, width }}>
-        <ImageViewer
-          file={{
-            filename: "large.svg",
-            url,
-            ...(hostPath ? { hostPath } : {}),
-          }}
-          onError={() => {
-            throw new Error("the image should load");
-          }}
-        />
+        <PictureStepsContext value={steps}>
+          <ImageViewer
+            file={{
+              filename: "large.svg",
+              url,
+              ...(hostPath ? { hostPath } : {}),
+            }}
+            onError={() => {
+              throw new Error("the image should load");
+            }}
+          />
+        </PictureStepsContext>
       </div>
     </div>
   );
+}
+
+/** An arrow pressed wherever the keyboard is; whether something answered it. */
+function pressArrow(key: "ArrowLeft" | "ArrowRight") {
+  const event = new KeyboardEvent("keydown", {
+    bubbles: true,
+    cancelable: true,
+    key,
+  });
+  (document.activeElement ?? document.body).dispatchEvent(event);
+  return event.defaultPrevented;
 }
 
 function wheel(target: Element, init: WheelEventInit) {
@@ -68,6 +85,89 @@ function zoomChord(chord: "zoomIn" | "zoomOut" | "zoomReset") {
 }
 
 describe("ImageViewer", () => {
+  describe("one of a set of pictures", () => {
+    it("counts the set in its bar and steps with the bar's arrows, which stop at the ends", async () => {
+      const next = vi.fn();
+      const screen = await renderInBrowser(
+        <Viewer
+          steps={{ at: 9, count: 9, previous: () => {}, next: undefined }}
+        />,
+      );
+      await expect.element(screen.getByText("9 of 9")).toBeVisible();
+      await expect
+        .element(screen.getByRole("button", { name: "Next picture" }))
+        .toBeDisabled();
+      await screen.rerender(<Viewer steps={{ at: 3, count: 9, next }} />);
+      await expect
+        .element(screen.getByRole("button", { name: "Previous picture" }))
+        .toBeDisabled();
+      await screen.getByRole("button", { name: "Next picture" }).click();
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it("steps with ← and → while it fits and has the keyboard, and pans with them zoomed in", async () => {
+      const next = vi.fn();
+      const previous = vi.fn();
+      const screen = await renderInBrowser(
+        <Viewer steps={{ at: 3, count: 9, next, previous }} />,
+      );
+      await expect
+        .element(screen.getByRole("button", { name: "Zoom: Fit" }))
+        .toBeVisible();
+      const image = screen.getByRole("img").element();
+      const pane = image.closest("[data-picture-keys]");
+      if (!(pane instanceof HTMLElement)) {
+        throw new Error("the picture should be in a pane");
+      }
+      expect(pressArrow("ArrowRight")).toBe(false);
+      expect(next).not.toHaveBeenCalled();
+
+      pane.focus();
+      expect(pressArrow("ArrowRight")).toBe(true);
+      expect(pressArrow("ArrowLeft")).toBe(true);
+      expect(next).toHaveBeenCalledOnce();
+      expect(previous).toHaveBeenCalledOnce();
+
+      pinch(image, 3, { clientX: 20, clientY: 20 });
+      await vi.waitFor(() => {
+        expect(scaleOf(image)).toBeGreaterThan(2);
+      });
+      const before = transformOf(image);
+      expect(pressArrow("ArrowRight")).toBe(true);
+      expect(next).toHaveBeenCalledOnce();
+      expect(transformOf(image)).not.toBe(before);
+    });
+
+    it("hands the keyboard to the picture it steps to, drawn afresh, only when it had it", async () => {
+      function Stepping() {
+        const [at, setAt] = useState(1);
+        // A step draws the next picture afresh, as the Files screen does.
+        return (
+          <Viewer
+            key={at}
+            steps={{ at, count: 9, next: () => setAt((was) => was + 1) }}
+          />
+        );
+      }
+      const screen = await renderInBrowser(<Stepping />);
+      const pane = () =>
+        screen
+          .getByTestId("pane")
+          .element()
+          .querySelector<HTMLElement>("[data-keyboard-home]");
+      await expect.element(screen.getByText("1 of 9")).toBeVisible();
+      pane()?.focus();
+      expect(pressArrow("ArrowRight")).toBe(true);
+      await expect.element(screen.getByText("2 of 9")).toBeVisible();
+      expect(document.activeElement).toBe(pane());
+
+      pane()?.blur();
+      await screen.getByRole("button", { name: "Next picture" }).click();
+      await expect.element(screen.getByText("3 of 9")).toBeVisible();
+      expect(document.activeElement).not.toBe(pane());
+    });
+  });
+
   it("puts its zoom in a bar under the picture and nothing over it", async () => {
     const screen = await renderInBrowser(<Viewer />);
     const trigger = screen.getByRole("button", { name: "Zoom: Fit" });

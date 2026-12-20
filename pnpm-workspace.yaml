@@ -84,6 +84,10 @@ minimumReleaseAgeExclude:
   # fetch() a server can crash with an AssertionError (GHSA-h5rf-4xrf-76mc);
   # 45.8.0's Node 24.24.0 carries undici 7.30.4.
   - "electron@45.8.2"
+  # Taken ahead of the age cutoff for two remote DoS fixes in ws's receiver:
+  # decompression ran past the payload limit (GHSA-8862-65x6-997w) and many
+  # small chunks were processed in quadratic time (GHSA-25qv-j4h4-x525).
+  - "ws@8.23.4"
 
 overrides:
   # The node-abi electron-builder resolves can predate the Electron Studio builds

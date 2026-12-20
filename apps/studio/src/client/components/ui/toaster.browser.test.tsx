@@ -1,10 +1,10 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { noop } from "radashi";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { toast } from "@/client/lib/toast";
 import { toastList } from "@/client/lib/toast-list";
+import { holdingTimers } from "@/tests/held-timers";
 import { letGo, moveBy, pressOn } from "@/tests/pointer-drag";
 import { renderInBrowser } from "@/tests/render-browser";
 
@@ -155,38 +155,11 @@ describe("the toaster", () => {
 
   it("holds a toast's clock while the pointer is on it", async () => {
     await drawToaster();
-    // The toast's clock could run out before the hover reaches it, so every
-    // timer set until then waits, and the ones still set run once the
-    // pointer is on the toast. Not Vitest's fake timers: Vitest moves those
-    // on by the real time the hover takes.
-    const held = new Map<unknown, () => void>();
-    const { clearTimeout: clearRealTimeout, setTimeout: setRealTimeout } =
-      globalThis;
-    const sets = vi
-      .spyOn(globalThis, "setTimeout")
-      .mockImplementation((run) => {
-        const handle = setRealTimeout(noop);
-        held.set(handle, () => {
-          run();
-        });
-        return handle;
-      });
-    const clears = vi
-      .spyOn(globalThis, "clearTimeout")
-      .mockImplementation((handle) => {
-        held.delete(handle);
-        clearRealTimeout(handle);
-      });
-    try {
+    // The toast's clock could run out before the hover reaches it.
+    await holdingTimers(async () => {
       toast("Copied the link", { duration: 300 });
       await userEvent.hover(page.getByText("Copied the link"));
-    } finally {
-      sets.mockRestore();
-      clears.mockRestore();
-    }
-    for (const run of held.values()) {
-      run();
-    }
+    });
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(page.getByText("Copied the link").query()).not.toBeNull();
 

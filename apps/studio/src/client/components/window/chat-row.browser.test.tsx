@@ -8,11 +8,11 @@ import { toast } from "@/client/lib/toast";
 import { toastList } from "@/client/lib/toast-list";
 import { isMacOS } from "@/client/lib/utils";
 import { type Draft } from "@/shared/drafts";
+import { holdingTimers } from "@/tests/held-timers";
 import { renderInBrowser } from "@/tests/render-browser";
 import { chatAddressOf } from "@instrument-org/shared";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { createStore } from "jotai";
-import { noop } from "radashi";
 import {
   afterEach,
   beforeEach,
@@ -1148,33 +1148,16 @@ describe("ChatRow", () => {
     await expect.element(list).toBeVisible();
     // The pointer leaves as the list closes; the control stays for the
     // list's way out, so the list is not left without an anchor. The hold is
-    // a timer that starts as the pick closes the list. Every timer set from
-    // before the pick waits here until the control has been seen, so the
-    // round trips to the browser cannot outlast it. Not Vitest's fake timers:
-    // Vitest moves those on by the real time each click and hover takes.
-    const held: (() => void)[] = [];
-    const { setTimeout: setRealTimeout } = globalThis;
-    const timers = vi
-      .spyOn(globalThis, "setTimeout")
-      .mockImplementation((run) => {
-        held.push(() => {
-          run();
-        });
-        return setRealTimeout(noop);
-      });
-    try {
+    // a timer that starts as the pick closes the list, held from before the
+    // pick so the round trips to the browser cannot outlast it.
+    await holdingTimers(async () => {
       await userEvent.click(list.getByText("Money"));
       expect(onSetProject).toHaveBeenCalledWith("money");
       expect(onOpen).not.toHaveBeenCalled();
       await userEvent.keyboard("{Escape}");
       await userEvent.unhover(row);
       expect(control.getClientRects().length).toBeGreaterThan(0);
-    } finally {
-      timers.mockRestore();
-    }
-    for (const run of held) {
-      run();
-    }
+    });
     await vi.waitFor(() => {
       expect(control.getClientRects().length).toBe(0);
     });

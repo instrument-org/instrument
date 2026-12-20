@@ -1,4 +1,5 @@
 import type * as RPCClient from "@/client/rpc/client";
+import { holdingTimers } from "@/tests/held-timers";
 import { renderInBrowser } from "@/tests/render-browser";
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -215,11 +216,15 @@ test("asks for a long video's storyboard only once the pointer stays, and gives 
     throw new Error("no frame");
   }
 
-  // Crossed: no ask, past the time one would have come.
-  await userEvent.hover(box);
-  await userEvent.unhover(box);
-  // oxlint-disable-next-line studio/no-real-wait -- the ask that must not come has no event to wait for; longer than the 300ms dwell
-  await new Promise((resolve) => setTimeout(resolve, 400));
+  // Crossed: no ask, however long the crossing takes, and none once the
+  // timers still set have run and what they set has been drawn.
+  await holdingTimers(async () => {
+    await userEvent.hover(box);
+    await userEvent.unhover(box);
+  });
+  for (let frame = 0; frame < 2; frame++) {
+    await new Promise(requestAnimationFrame);
+  }
   expect(storyboardAsks).toHaveLength(0);
 
   // Stayed on: asked, and given up on leaving before it came.

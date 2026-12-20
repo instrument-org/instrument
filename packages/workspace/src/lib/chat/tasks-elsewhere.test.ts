@@ -5,6 +5,7 @@ import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { type DeviceAsk } from "../../schemas/device-ask";
 import { deviceAskOfTaskAsk, type TaskAsk } from "../../schemas/task-ask";
@@ -28,6 +29,7 @@ import {
   newsOfAsks,
   START_RETRY_MS,
   TAKE_MS,
+  turnEndedAt,
   UNSTARTED_WAKE_MS,
   unstartedTasks,
   unwatchAsks,
@@ -868,5 +870,45 @@ describe("asks this computer made", () => {
     expect(await askStopElsewhere(chatId, id, "agent")).toEqual({
       kind: "none",
     });
+  });
+});
+
+describe("turnEndedAt", () => {
+  it("ends a first turn on its reply, though the baseline written after sorts after it", () => {
+    const sessionId = StoreId.newSessionId();
+    const createdAt = new Date("2026-03-02T10:00:00Z");
+    const finishedAt = new Date("2026-03-02T10:00:05Z");
+    const user = StoreId.newMessageId();
+    const reply = StoreId.newMessageId();
+    const baseline = StoreId.newMessageId();
+    const messages = SessionMessage.WithPartsSchema.array().parse([
+      { id: user, metadata: { createdAt, sessionId }, parts: [], role: "user" },
+      {
+        id: reply,
+        metadata: {
+          createdAt,
+          finishReason: "stop",
+          finishedAt,
+          modelId: "stand-in",
+          providerId: "openai-compatible",
+          sessionId,
+        },
+        parts: [],
+        role: "assistant",
+      },
+      {
+        id: baseline,
+        metadata: {
+          agentName: "instrument",
+          createdAt,
+          realRole: "system",
+          sessionId,
+        },
+        parts: [],
+        role: "session-context",
+      },
+    ]);
+    expect(turnEndedAt(messages, undefined)).toEqual(finishedAt);
+    expect(turnEndedAt(messages.slice(0, 1), undefined)).toBeUndefined();
   });
 });

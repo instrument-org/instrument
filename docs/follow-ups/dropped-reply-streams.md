@@ -1,4 +1,4 @@
-**Status:** open · **Check after:** 2026-11-22, or when production exception reports are accessible · **Last checked:** 2026-11-08
+**Status:** closed 2026-12-20: no production source exists to check, and neither the reports nor local logs show one · **Last checked:** 2026-12-20
 
 # Why reply streams drop partway
 
@@ -36,6 +36,6 @@ No `Failed to process successful response` signature appeared in their retained 
 
 The local evidence is encouraging: these computers show no recurrence after the cause capture shipped. It does not establish a fleet-wide rate or a breakdown by cause. PostHog rejected the read with an authentication error, so production exceptions were not inspected. Local exception stores are bounded snapshots. Keep this open for the production check rather than treating unavailable telemetry as zero.
 
-## Next check
+Checked 2026-12-20: the production check this was waiting on cannot be made. The app stopped sending analytics and exceptions to PostHog on 2026-10-10 (2c47cdab0, #149), before this follow-up was written; an exception now stays in the computer's exception store and leaves only inside a problem report the person sends. The reports database has no report of a reply cut off after the API finished, and no error-kind issue from `llm-request`. With the local sample of 2026-11-08 also clean, close it.
 
-Reconnect the PostHog app to restore access to production exception reports, then count matching exceptions since beta.111 by cause, provider and version. No retry or timeout changes are justified by the local sample.
+Reopen when a problem report shows a reply that stopped partway, reading the report's exception store for the classification.

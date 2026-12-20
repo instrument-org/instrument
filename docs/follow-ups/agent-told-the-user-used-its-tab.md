@@ -1,6 +1,6 @@
 # What counts as the person using a tab when nobody touched it
 
-**Status:** open, narrowed to a key event the person never pressed (see Result) · **Check after:** 2026-12-12 · **Last checked:** 2026-11-28
+**Status:** closed 2026-12-20: no false note seen, and the signal stopped working on 2026-12-04 · **Check after:** 2026-12-12 · **Last checked:** 2026-12-19
 
 ## What we're waiting to learn
 
@@ -40,3 +40,5 @@ Search the main log for `person input targetId=<id> type=<type> windowFocused=<b
 - **That one `keyDown` was almost certainly not the person.** It reached another tab of the same chat 1 ms after the window reclaimed keyboard focus from an agent's `press Meta+a`, which had taken focus because the chord has no key translation ([agent-typing-without-focus.md](agent-typing-without-focus.md)). No note reached the agent, but the guest counted it as the person's input, which is also what lets a page offer a link to another app (`mayOpenInAnotherApp`).
 
 What to watch now: `person input … type=keyDown` lines. Another one just after a `takes focus` line means a key from the agent's focus-taking fallback lands in a guest the focus guard does not cover: guard every guest of the window while a fallback holds focus, or stop counting `keyDown` in `noteUserInput` once a Windows log shows that a real key arrives as `rawKeyDown` there too. None by the check date: close.
+
+Checked 2026-12-19. Since 7c92d5aff (2026-12-04) every key a person presses logs as `keyDown`, so `rawKeyDown` lines went from about a hundred a day to none and a `keyDown` line no longer marks a synthetic key. None of the 770 `keyDown` lines since follows a `takes focus` line. Reopen only if a chat shows a note that the person used a tab they never touched.

@@ -1,4 +1,4 @@
-**Status:** open · **Check after:** 2026-11-22, or when production exception reports are accessible · **Last checked:** 2026-11-08
+**Status:** closed 2026-12-20: no production source exists to check, and neither the reports nor local logs show one · **Last checked:** 2026-12-20
 
 # Why Responses streams end without a terminal event
 
@@ -37,6 +37,6 @@ No `Responses stream ended without a terminal event` warning appeared in any ret
 
 This is encouraging local evidence over more than a week of calendar time, but with no recurrence it cannot show retry success, early-close causes or unknown terminal event types. PostHog required reauthentication and could not be queried; no production-wide counts were obtained. Keep this open for that check. Request counts include helper calls and are not counts of user turns.
 
-## Next check
+Checked 2026-12-20: the production check this was waiting on cannot be made. The app stopped sending analytics and exceptions to PostHog on 2026-10-10 (2c47cdab0, #149), before this follow-up was written; an exception now stays in the computer's exception store and leaves only inside a problem report the person sends. The reports database has no report of a Responses stream ending without a terminal event, and no error-kind issue from `ai-gateway`. With the local sample of 2026-11-08 also clean, close it.
 
-Once PostHog access is restored, count matching exceptions since beta.116 by provider and retry outcome, and inspect any event types the SDK ignored. No guard changes are justified by the local sample.
+Reopen when a problem report shows a reply that stopped partway, reading the report's exception store for the classification. No `Responses stream ended without a terminal event` warning appears in the main log of a Mac in daily use from 2026-09-29 to 2026-12-19 either.

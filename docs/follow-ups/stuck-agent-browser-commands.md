@@ -1,6 +1,6 @@
 # Why an agent-browser command sometimes never comes back
 
-**Status:** open · **Check after:** 2026-12-10, or the next time the Linux or Windows test host is up, whichever is later · **Last checked:** 2026-11-26
+**Status:** open · **Check after:** the next time the Linux or Windows test host is up, or 2027-01-15 to close it as not recurring · **Last checked:** 2026-12-19
 
 ## What we're waiting to learn
 
@@ -49,3 +49,7 @@ The installed app's main log on the primary Mac (two months, every build since 2
 Both Macs do log a different symptom: bursts of `CDP command timed out: <method>. The browser tab is not responding` from `BrowserViewManager`, six to eight commands at once for one tab, about seven bursts on the laptop between November 23 and 26 and one on the primary Mac on November 26. That is a guest tab that stopped answering, which the command timeout already ends; nothing in it says a command never came back.
 
 Next: read the test hosts' logs when they are next up. If they are clean too, close this as not recurring.
+
+## Checked 2026-12-19
+
+The main logs of the Macs in daily use show three slow `wait` commands, each of which came back in 70 to 180 s, and no debug-shell overrun. Neither test host was up. Next: grep the test hosts' main logs the next time one is on, about 15 minutes per host.

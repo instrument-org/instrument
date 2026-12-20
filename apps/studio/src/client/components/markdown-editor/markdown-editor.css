@@ -1317,6 +1317,10 @@ textarea.md-input {
   height: calc(var(--md-size) * var(--md-leading));
   transition: none;
 }
+/* A file shown read-only has no blocks to add or move. */
+[data-read-only] .milkdown .milkdown-block-handle {
+  visibility: hidden;
+}
 .md-editor .milkdown .milkdown-block-handle[data-show="false"] {
   top: 0 !important;
   transition:

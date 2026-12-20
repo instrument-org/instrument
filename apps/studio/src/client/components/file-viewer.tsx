@@ -30,7 +30,6 @@ import {
   looksLikeText,
   TEXT_SNIFF_BYTES,
 } from "@/shared/get-file-type";
-import { useFileImageKinds } from "@/client/hooks/use-file-image-kinds";
 import {
   fileRowWords,
   hasFilesView,
@@ -87,12 +86,10 @@ import { FileLoading } from "./file-loading";
 import { FilePreviewFallback } from "./file-preview-fallback";
 import { ShowInFolderIcon } from "./icons/reveal-in-folder";
 import { ImageViewer } from "./image-viewer";
-import { MarkdownDocument } from "./markdown-outline";
 import { DrawingPicture } from "./excalidraw-editor/drawing-picture";
 import { loadExcalidraw } from "./excalidraw-editor/load-excalidraw";
 import { OpenInAppMenuItems } from "./open-in-app";
 import { OpenFileButton } from "./open-file-button";
-import { SessionMarkdown } from "./session-markdown";
 import {
   UpdatedNote,
   UpdatedNoteContext,
@@ -231,37 +228,9 @@ function FileTextError({ error }: { error: unknown }) {
   );
 }
 
-function MarkdownPreview({ hostPath, url }: { hostPath: string; url: string }) {
-  const { data, error, isLoading } = useFileText(url);
-  const imageKinds = useFileImageKinds(hostPath, { relative: true });
-
-  if (isLoading || !imageKinds) {
-    return <FileLoading />;
-  }
-
-  if (error) {
-    return <FileTextError error={error} />;
-  }
-
-  // The file's own pictures, and web images when the file carries no download
-  // mark (`fileImageKinds`), fetched by main. A relative source names no host,
-  // so it is resolved against this document's own URL and can only land where
-  // the file itself was read from. A refused source stands as an inline chip
-  // naming what it points at, which opens a web image in the browser.
-  return (
-    <SessionMarkdown
-      className="p-8"
-      documentUrl={url}
-      fileHostPath={hostPath}
-      imageKinds={imageKinds}
-      markdown={data ?? ""}
-    />
-  );
-}
-
 /**
  * A `.txt` is as likely to be a letter as a log, so it is read rather than
- * inspected: the reading typeface and the markdown preview's measure, wrapped
+ * inspected: the reading typeface and a Markdown file's measure, wrapped
  * at the viewer's width instead of running off the right edge on one line.
  *
  * `pre-wrap` is what keeps that honest. The file's own line breaks, blank lines
@@ -669,29 +638,19 @@ const VIEWERS = {
   markdown: {
     hasToolbar: false,
     // Keyed on the file rather than its URL: the URL carries the mtime, so a
-    // save of the file being read would reset its scroll position, while a
-    // different file should start at the top with an outline of its own.
-    render: (context) => {
-      const preview = (
-        <MarkdownDocument key={context.file.hostPath}>
-          <MarkdownPreview
-            hostPath={context.file.hostPath}
-            url={context.file.url}
-          />
-        </MarkdownDocument>
-      );
-      return context.editable ? (
-        <Suspense fallback={<FileLoading />}>
-          <MarkdownEditor
-            hostPath={context.file.hostPath}
-            key={context.file.hostPath}
-            readOnlyView={preview}
-          />
-        </Suspense>
-      ) : (
-        preview
-      );
-    },
+    // save of the file being read would start the editor over, while a
+    // different file should start at the top with an outline of its own. A
+    // file that can't be edited here, a look at it or a past version of it,
+    // is the same editor, read-only.
+    render: (context) => (
+      <Suspense fallback={<FileLoading />}>
+        <MarkdownEditor
+          hostPath={context.file.hostPath}
+          key={context.file.hostPath}
+          readOnly={!context.editable}
+        />
+      </Suspense>
+    ),
     scrolls: "self",
   },
   notebook: {

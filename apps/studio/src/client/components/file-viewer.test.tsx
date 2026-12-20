@@ -63,21 +63,13 @@ vi.mock("./theme-provider", async (importOriginal) => ({
   ...(await importOriginal()),
   useTheme: () => ({ resolvedTheme: "light" }),
 }));
-// The chip a blocked image stands behind hands its URL to the system browser;
-// the spy is that seam.
-// The file's download mark is main's to read; each test says what it found.
-const { downloadMark, openExternalLinkSpy } = vi.hoisted(() => ({
-  downloadMark: { mark: "marked" as "marked" | "unmarked" },
-  openExternalLinkSpy: vi.fn(),
-}));
-
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: {
       downloadMark: {
         queryOptions: ({ input }: { input: { path: string } }) => ({
-          queryFn: () => Promise.resolve({ mark: downloadMark.mark }),
-          queryKey: ["downloadMark", input.path, downloadMark.mark],
+          queryFn: () => Promise.resolve({ mark: "marked" }),
+          queryKey: ["downloadMark", input.path],
         }),
       },
       probeMedia: {
@@ -88,7 +80,7 @@ vi.mock("@/client/rpc/client", async () => ({
       openExternalLink: {
         mutationOptions: (options: object) => ({
           ...options,
-          mutationFn: openExternalLinkSpy,
+          mutationFn: vi.fn(),
         }),
       },
       showFileInFolder: {
@@ -113,31 +105,6 @@ vi.mock("@/client/rpc/client", async () => ({
   }),
 }));
 
-// A `.md` that arrived in the chat's folder: one image of every kind the agent's
-// own markdown would be allowed to fetch, plus the embedded one that stays and
-// the chart the file wrote beside itself.
-const MARKDOWN_FILE = [
-  "# Notes",
-  "![embedded](data:image/png;base64,QUJD)",
-  "![remote](https://raw.githubusercontent.com/o/r/main/p.png)",
-  "![loopback](http://x.localhost:11434/probe)",
-  "![chart](./chart.png)",
-].join("\n\n");
-
-function renderMarkdownFile() {
-  vi.stubGlobal("fetch", () => Promise.resolve(new Response(MARKDOWN_FILE)));
-  return renderWithProviders(
-    <FileViewer
-      file={{
-        filename: "notes.md",
-        hostPath: "/Users/casey/tasks/a-task/output/notes.md",
-        mimeType: "text/markdown",
-        url: "instrument://computer-test/Users/casey/tasks/a-task/output/notes.md",
-      }}
-    />,
-  );
-}
-
 // jsdom has no layout engine and so no scrolling; the viewer resets its
 // scroll position when the view mode changes.
 beforeAll(() => {
@@ -146,90 +113,6 @@ beforeAll(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  downloadMark.mark = "marked";
-});
-
-// A downloaded `.md` is a file someone else wrote, and an `<img>` naming a
-// host is fetched the moment the preview renders, with no click in between.
-describe("FileViewer markdown preview", () => {
-  // The file's own chart is the one thing here that is not a request of the
-  // author's choosing: the path names no origin, so resolved against the
-  // document it lands where the file itself was read from. It sits in
-  // `output/`, so a join from the chat's folder would have drawn the wrong URL.
-  it("draws the file's own images and nothing it names a host for", async () => {
-    const { container } = renderMarkdownFile();
-    await screen.findByText("Notes");
-
-    const sources = [...container.querySelectorAll("img")].map((image) =>
-      image.getAttribute("src"),
-    );
-    expect(sources).toEqual([
-      "data:image/png;base64,QUJD",
-      "instrument://computer-test/Users/casey/tasks/a-task/output/chart.png",
-    ]);
-  });
-
-  // A rejected source stands as a chip naming its host, and a chip with a web
-  // source is a button out to the system browser -- the same trust a link in
-  // the same document gets.
-  it("offers a web image as a click out to the browser", async () => {
-    renderMarkdownFile();
-    await screen.findByText("Notes");
-
-    expect(
-      screen.getByRole("button", { name: /raw\.githubusercontent\.com/ }),
-    ).toBeTruthy();
-    expect(screen.getByRole("button", { name: /x\.localhost/ })).toBeTruthy();
-    expect(screen.queryByText("./chart.png")).toBeNull();
-  });
-
-  // The click leaves the app rather than fetching in it: the URL goes to the
-  // system browser and the preview still draws no image for it.
-  it("hands a clicked image to the system browser", async () => {
-    const { container } = renderMarkdownFile();
-    await screen.findByText("Notes");
-
-    fireEvent.click(
-      screen.getByRole("button", { name: /raw\.githubusercontent\.com/ }),
-    );
-
-    await waitFor(
-      () => {
-        expect(openExternalLinkSpy.mock.calls[0]?.[0]).toEqual({
-          url: "https://raw.githubusercontent.com/o/r/main/p.png",
-        });
-      },
-      { interval: 1 },
-    );
-    const sources = [...container.querySelectorAll("img")].map((image) =>
-      image.getAttribute("src"),
-    );
-    expect(sources).toEqual([
-      "data:image/png;base64,QUJD",
-      "instrument://computer-test/Users/casey/tasks/a-task/output/chart.png",
-    ]);
-  });
-});
-
-// A file without the download mark is the person's own: its web images are
-// drawn, fetched by main on the file's own channel URL rather than by the
-// renderer, and plain http still is not.
-describe("FileViewer markdown preview of the person's own file", () => {
-  it("draws its web image through main and refuses plain http", async () => {
-    downloadMark.mark = "unmarked";
-    const { container } = renderMarkdownFile();
-    await screen.findByText("Notes");
-
-    const sources = [...container.querySelectorAll("img")].map((image) =>
-      image.getAttribute("src"),
-    );
-    expect(sources).toEqual([
-      "data:image/png;base64,QUJD",
-      `instrument://computer-test/Users/casey/tasks/a-task/output/notes.md?remote-image=${encodeURIComponent("https://raw.githubusercontent.com/o/r/main/p.png")}`,
-      "instrument://computer-test/Users/casey/tasks/a-task/output/chart.png",
-    ]);
-    expect(screen.getByRole("button", { name: /x\.localhost/ })).toBeTruthy();
-  });
 });
 
 describe("FileViewer starting a sound as it opens", () => {
@@ -376,7 +259,7 @@ describe("FileViewer with its name in the row", () => {
       />,
     );
 
-    await screen.findByRole("heading", { name: "Notes" });
+    await screen.findByRole("button", { name: /^Open/ });
     expect(rowsWithOpen()).toEqual([expect.stringMatching(/^notes\.mdOpen/)]);
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Open/ }));

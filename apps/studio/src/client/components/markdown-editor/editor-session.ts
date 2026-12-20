@@ -101,6 +101,8 @@ export interface EditorSessionOptions {
   findImageSrc: (src: string) => Promise<string> | string;
   /** Where a picture in the file's HTML is read from. */
   resolveSrc: (src: string) => string;
+  /** Shows the file without editing it: nothing can be typed, and nothing is written back. */
+  readOnly?: boolean;
   root: HTMLElement;
 }
 
@@ -196,7 +198,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
   const scheduleSave = saves.schedule;
 
   async function save() {
-    if (!disk) {
+    if (!disk || options.readOnly) {
       return;
     }
     flushDomObserver(view());
@@ -613,6 +615,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
       [Crepe.Feature.AI]: false,
       [Crepe.Feature.ImageBlock]: false,
       [Crepe.Feature.TopBar]: false,
+      ...(options.readOnly ? { [Crepe.Feature.Placeholder]: false } : {}),
     },
     root,
   });
@@ -648,6 +651,11 @@ export async function createEditorSession(options: EditorSessionOptions) {
     .use(calloutsPlugin)
     .use(askMarksPlugin);
   await editor.create();
+  if (options.readOnly) {
+    editor.setReadonly(true);
+    // The stylesheet leaves out what only editing uses: the block handle.
+    root.dataset.readOnly = "";
+  }
   editor.editor.action((ctx) => {
     viewRef = ctx.get(editorViewCtx);
     parser = ctx.get(parserCtx);

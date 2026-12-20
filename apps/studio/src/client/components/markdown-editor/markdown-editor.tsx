@@ -39,7 +39,6 @@ import {
 } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import {
-  type ReactNode,
   useContext,
   useEffect,
   useEffectEvent,
@@ -56,6 +55,8 @@ import {
   type EditorSession,
   type ExternalChange,
 } from "./editor-session";
+import { FrontMatter } from "../front-matter";
+import { splitFences } from "./front-matter";
 import { FrontMatterCard } from "./front-matter-card";
 import { openSourcePopover } from "./html-render";
 import { scrollParentOf } from "./toolbar-fit";
@@ -94,13 +95,11 @@ declare global {
  */
 export function MarkdownEditor({
   hostPath,
-  readOnlyView,
+  readOnly = false,
 }: {
   hostPath: string;
-  /**
-   * What shows instead when the file is in an encoding the app only reads.
-   */
-  readOnlyView: ReactNode;
+  /** Shows the file without editing it, as a look at it or a past version of it. */
+  readOnly?: boolean;
 }) {
   const initial = useQuery({
     ...rpcClient.files.read.queryOptions({ input: { path: hostPath } }),
@@ -125,23 +124,28 @@ export function MarkdownEditor({
       </div>
     );
   }
-  if (!initial.data.saveable || unsaveable) {
-    return (
-      <div className="flex size-full min-h-0 flex-col">
-        <ReadOnlyNote>{UNSAVEABLE_TEXT_NOTE}</ReadOnlyNote>
-        <div className="relative min-h-0 flex-1">{readOnlyView}</div>
-      </div>
-    );
-  }
-  return (
+  // A file in an encoding the app only reads is shown as it is, and says so.
+  const canSave = initial.data.saveable && !unsaveable;
+  const document = (
     <LiveDocument
       hostPath={hostPath}
       imageKinds={imageKinds}
       initial={initial.data}
+      // Started over read-only once the file turns out not to be saveable.
+      key={String(readOnly || !canSave)}
       onUnsaveable={() => {
         setUnsaveable(true);
       }}
+      readOnly={readOnly || !canSave}
     />
+  );
+  return canSave || readOnly ? (
+    document
+  ) : (
+    <div className="flex size-full min-h-0 flex-col">
+      <ReadOnlyNote>{UNSAVEABLE_TEXT_NOTE}</ReadOnlyNote>
+      <div className="relative min-h-0 flex-1">{document}</div>
+    </div>
   );
 }
 
@@ -228,7 +232,8 @@ function FenceView({
 }: {
   content: string;
   language: string;
-  onEditSource: (anchor: HTMLElement) => void;
+  /** Opens the fence's source to edit; none in a file shown read-only. */
+  onEditSource: ((anchor: HTMLElement) => void) | undefined;
 }) {
   // A files fence names paths as the conversation sees them; the window's
   // reach is what can place them on this computer.
@@ -243,18 +248,20 @@ function FenceView({
         ) : (
           <MermaidDiagram code={content} language={language} />
         )}
-        <button
-          className="absolute top-2 right-2 rounded-md bg-popover px-2 py-0.5 text-xs text-muted-foreground opacity-0 shadow-float-sm group-hover/fence:opacity-100 hover:text-foreground"
-          onClick={(event) => {
-            onEditSource(event.currentTarget);
-          }}
-          onMouseDown={(event) => {
-            event.preventDefault();
-          }}
-          type="button"
-        >
-          Edit source
-        </button>
+        {onEditSource && (
+          <button
+            className="absolute top-2 right-2 rounded-md bg-popover px-2 py-0.5 text-xs text-muted-foreground opacity-0 shadow-float-sm group-hover/fence:opacity-100 hover:text-foreground"
+            onClick={(event) => {
+              onEditSource(event.currentTarget);
+            }}
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            type="button"
+          >
+            Edit source
+          </button>
+        )}
       </div>
     </MarkdownChatContext>
   );
@@ -265,6 +272,7 @@ function LiveDocument({
   imageKinds,
   initial,
   onUnsaveable,
+  readOnly,
 }: {
   hostPath: string;
   /** Where the file's images may point, by its download mark (`fileImageKinds`). */
@@ -272,6 +280,8 @@ function LiveDocument({
   initial: { content: string; version: string };
   /** The file on disk turned out to be in an encoding the app only reads. */
   onUnsaveable: () => void;
+  /** Shows the file without editing it (`EditorSessionOptions.readOnly`). */
+  readOnly: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<EditorSession | null>(null);
@@ -396,6 +406,7 @@ function LiveDocument({
         return `<div class="md-fence" data-fence-id="${id}"></div>`;
       },
       onUnsaveable,
+      readOnly,
       // A web image the file's kinds take is fetched by main.
       findImageSrc: (src) =>
         fetchedImageSrc(src, { hostPath, kinds: imageKinds }) ?? findImage(src),
@@ -409,7 +420,9 @@ function LiveDocument({
         if (live) {
           setSession(next);
           setStarting(false);
-          unregister = registerFileFlush(hostPath, next.flush);
+          if (!readOnly) {
+            unregister = registerFileFlush(hostPath, next.flush);
+          }
           if (import.meta.env.DEV) {
             exposeForTests(hostPath, next);
           }
@@ -519,13 +532,16 @@ function LiveDocument({
           // its type however wide the pane is.
           className="mx-auto max-w-2xl"
         >
-          {fm && (
-            <FrontMatterCard
-              fm={fm}
-              key={fmRevision}
-              onChange={editFrontMatter}
-            />
-          )}
+          {fm &&
+            (readOnly ? (
+              <FrontMatter source={splitFences(fm).inner} />
+            ) : (
+              <FrontMatterCard
+                fm={fm}
+                key={fmRevision}
+                onChange={editFrontMatter}
+              />
+            ))}
           <div className="md-editor" data-status={status} ref={rootRef} />
           {isStarting && <span data-file-loading="quiet" hidden />}
         </div>
@@ -560,9 +576,13 @@ function LiveDocument({
               <FenceView
                 content={fence.content}
                 language={fence.language}
-                onEditSource={(anchor) => {
-                  editFenceSource(session, fence, element, anchor);
-                }}
+                onEditSource={
+                  readOnly
+                    ? undefined
+                    : (anchor) => {
+                        editFenceSource(session, fence, element, anchor);
+                      }
+                }
               />,
               element,
               String(fence.id),

@@ -60,6 +60,7 @@ import { GROUP_LAYOUT_EVALS } from "./group-layout";
 import { HANDOFF_EVALS } from "./handoff";
 import { IMAGE_BUDGET_EVALS } from "./image-budget";
 import { IMAGE_OPTIONS_EVALS } from "./image-options";
+import { IMAGE_REFERENCES_EVALS } from "./image-references";
 import { FILE_VERSIONS_EVALS } from "./file-versions";
 import { PRIOR_VERSION_EVALS } from "./prior-version";
 import { OVERWRITE_NOTICE_EVALS } from "./overwrite-notice";
@@ -189,6 +190,7 @@ export const EVALS = [
   ...HANDOFF_EVALS,
   ...IMAGE_BUDGET_EVALS,
   ...IMAGE_OPTIONS_EVALS,
+  ...IMAGE_REFERENCES_EVALS,
   ...FILE_VERSIONS_EVALS,
   ...PRIOR_VERSION_EVALS,
   ...OVERWRITE_NOTICE_EVALS,

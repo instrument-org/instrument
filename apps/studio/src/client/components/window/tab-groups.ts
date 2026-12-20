@@ -169,11 +169,13 @@ function openEntry(
   if (chat) {
     return { ...own, chat, kind: "chat", title: chat.title };
   }
+  const draftId =
+    up === undefined || drafts.length === 0 ? undefined : draftOfTab(up);
   const draft =
-    up === undefined
+    draftId === undefined
       ? undefined
       : drafts.find(
-          (entry) => entry.id === draftOfTab(up) && entry.words.trim() !== "",
+          (entry) => entry.id === draftId && entry.words.trim() !== "",
         );
   if (draft) {
     return { ...own, draft, kind: "draft", title: draftWordsTitle(draft) };

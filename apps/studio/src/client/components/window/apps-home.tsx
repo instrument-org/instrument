@@ -90,6 +90,12 @@ import {
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
+/**
+ * One place among the person's apps: an app of the workspace's with how many
+ * accounts of its service there are, or an AI whose plan is signed in with no
+ * app of its service here (`plan`).
+ */
+type OwnTile = { app: App; count: number } | { plan: CatalogEntry };
 /** A row of the page, drawn once its place in its column is known. */
 type Row = (isLast: boolean) => ReactNode;
 
@@ -225,6 +231,7 @@ export function AppsHome({
     mineOf,
     more,
     own,
+    tiles,
   } = useDirectory();
   const [query, setQuery] = useState("");
 
@@ -321,7 +328,12 @@ export function AppsHome({
         <AppRow
           end={
             app === undefined ? undefined : (
-              <OpenPill app={app} onOpenApp={onOpenApp} />
+              <OpenPill
+                name={app.name}
+                onOpenApp={onOpenApp}
+                slug={app.slug}
+                website={websiteOfApp(app)}
+              />
             )
           }
           href={`/apps/${target}`}
@@ -353,7 +365,12 @@ export function AppsHome({
         <AppRow
           end={
             isConnected || isUnchecked || isOnSite ? (
-              <OpenPill app={app} onOpenApp={onOpenApp} />
+              <OpenPill
+                name={app.name}
+                onOpenApp={onOpenApp}
+                slug={app.slug}
+                website={websiteOfApp(app)}
+              />
             ) : undefined
           }
           href={`/apps/${app.slug}`}
@@ -393,6 +410,31 @@ export function AppsHome({
         />
       );
     };
+  // An AI whose plan is signed in and that has no app here, which opens
+  // its page, where its plan and its site are signed in to.
+  const planRow =
+    (entry: CatalogEntry): Row =>
+    (isLast) => (
+      <AppRow
+        end={
+          <OpenPill
+            name={entry.name}
+            onOpenApp={onOpenApp}
+            slug={entry.slug}
+            website={undefined}
+          />
+        }
+        href={`/apps/${entry.slug}`}
+        icon={entryIcon(entry)}
+        isLast={isLast}
+        key={entry.slug}
+        line="Signed in"
+        name={entry.name}
+        onPress={() => {
+          onOpenApp(entry.slug);
+        }}
+      />
+    );
   // A search lays a service already here out account by account, with a
   // row that connects another beside them where the service offers one.
   const searchRows = (entry: CatalogEntry): Row[] => {
@@ -492,13 +534,13 @@ export function AppsHome({
           <ShelfHead>{appsPartLabel("yours")}</ShelfHead>
           <OwnLineSkeleton />
         </section>
-      ) : own.length > 0 ? (
+      ) : tiles.length > 0 ? (
         <OwnLine
           onOpenAll={() => {
             onOpenPart("yours");
           }}
           onOpenApp={onOpenApp}
-          own={own}
+          tiles={tiles}
         />
       ) : null}
       {(ready?.length ?? readyCount) > 0 ? (
@@ -634,7 +676,11 @@ export function AppsHome({
     ) : part === "yours" ? (
       <RowColumns
         columns={columns}
-        rows={ownTiles(own).map(({ app, count }) => ownRow(app, { count }))}
+        rows={tiles.map((tile) =>
+          "plan" in tile
+            ? planRow(tile.plan)
+            : ownRow(tile.app, { count: tile.count }),
+        )}
       />
     ) : catalogData === undefined ? (
       <RowSkeletons columns={columns} count={SHELF_SHOWN} />
@@ -689,7 +735,9 @@ export function AppsHome({
           <h1 className="font-serif text-3xl leading-tight font-normal tracking-tight">
             {part === undefined ? "Apps" : appsPartLabel(part)}
           </h1>
-          {part === undefined && listData !== undefined && own.length === 0 ? (
+          {part === undefined &&
+          listData !== undefined &&
+          tiles.length === 0 ? (
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
               Connect the apps you use, and Instrument can work in them for you.
             </p>
@@ -896,6 +944,26 @@ export function useDirectory() {
   const categories = APP_CATEGORIES.map(({ id }) => id).filter(
     (id) => inCategory(id).length > 0,
   );
+  // An AI whose plan is signed in is the person's app though its site never
+  // connected, as the side panel's apps have it (`useOwnApps`); one with an
+  // app of its service here is that app's tile. It comes after the usable
+  // apps, since it is usable, and before the ones still being set up.
+  const plans = useConnectedPlans();
+  const plansOnly = (byCategory.get("ai") ?? NO_ENTRIES).filter((entry) => {
+    const plan = planOfApp(entry);
+    return (
+      plan !== undefined &&
+      plans?.[plan] === true &&
+      !own.some((app) => (app.service ?? app.slug) === entry.slug)
+    );
+  });
+  const appTiles = ownTiles(own);
+  const waitingAt = appTiles.findIndex(({ app }) => !isUsable(app));
+  const tiles: OwnTile[] = [
+    ...appTiles.slice(0, waitingAt === -1 ? appTiles.length : waitingAt),
+    ...plansOnly.map((plan) => ({ plan })),
+    ...(waitingAt === -1 ? [] : appTiles.slice(waitingAt)),
+  ];
   return {
     catalog,
     categories,
@@ -905,6 +973,7 @@ export function useDirectory() {
     mineOf,
     more,
     own,
+    tiles,
   };
 }
 
@@ -1011,11 +1080,11 @@ function AiBand({
 function OwnLine({
   onOpenAll,
   onOpenApp,
-  own,
+  tiles,
 }: {
   onOpenAll: () => void;
   onOpenApp: (slug: string) => void;
-  own: App[];
+  tiles: OwnTile[];
 }) {
   // The line's own width, which leaves out the column's side padding.
   const lineRef = useRef<HTMLElement>(null);
@@ -1025,7 +1094,6 @@ function OwnLine({
         Math.max(1, Math.floor((width + OWN_LINE_OUTSET) / OWN_CELL_WIDTH))
       : OWN_SHOWN,
   );
-  const tiles = ownTiles(own);
   const shown = tiles.length > places ? tiles.slice(0, places - 1) : tiles;
   const rest = tiles.slice(shown.length);
   return (
@@ -1040,13 +1108,13 @@ function OwnLine({
         {appsPartLabel("yours")}
       </ShelfHead>
       <div className="mt-3 -ml-3 flex flex-wrap gap-1">
-        {shown.map(({ app }) => (
+        {shown.map((tile) => (
           <OwnCell
-            app={app}
-            key={app.slug}
+            key={tileFace(tile).slug}
             onOpen={() => {
-              onOpenApp(app.slug);
+              onOpenApp(tileFace(tile).slug);
             }}
+            tile={tile}
           />
         ))}
         {rest.length > 0 ? (
@@ -1057,16 +1125,19 @@ function OwnLine({
             type="button"
           >
             <IconPile>
-              {rest.slice(0, 4).map(({ app }) => (
-                <AppIcon
-                  className="rounded-[23%] p-0"
-                  icon={app.icon}
-                  key={app.slug}
-                  name={app.name}
-                  site={app.site}
-                  size="sm"
-                />
-              ))}
+              {rest.slice(0, 4).map((tile) => {
+                const face = tileFace(tile);
+                return (
+                  <AppIcon
+                    className="rounded-[23%] p-0"
+                    icon={face.icon}
+                    key={face.slug}
+                    name={face.name}
+                    site={face.site}
+                    size="sm"
+                  />
+                );
+              })}
             </IconPile>
             <span className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">
               {`${rest.length} more`}
@@ -1083,54 +1154,84 @@ function OwnLine({
  * it waits on something, its icon dimmed over what it waits for, with the
  * name left to the icon and the button's label. Pressing it opens the app
  * (`useAppPress`), its page while it waits, and a right click raises the
- * app's own menu.
+ * app's own menu, or for an AI whose plan alone is signed in, the places it
+ * opens.
  */
-function OwnCell({ app, onOpen }: { app: App; onOpen: () => void }) {
+function OwnCell({ onOpen, tile }: { onOpen: () => void; tile: OwnTile }) {
+  const app = "app" in tile ? tile.app : undefined;
+  const face = tileFace(tile);
   const press = useAppPress({
-    name: app.name,
+    name: face.name,
     onOpen,
-    slug: app.slug,
-    website: websiteOfApp(app),
+    slug: face.slug,
+    website: app === undefined ? undefined : websiteOfApp(app),
   });
-  const isUsable = isUsableApp(app) || isUsableOnSite(app);
-  return (
+  const isOnSite = app !== undefined && isUsableOnSite(app);
+  const waiting =
+    app === undefined || isUsableApp(app) || isOnSite
+      ? undefined
+      : waitingLine(app);
+  const cell = (
+    <button
+      aria-label={
+        waiting === undefined ? face.name : `${face.name}, ${waiting}`
+      }
+      className="flex w-16.5 shrink-0 flex-col items-center gap-1.5 rounded-xl py-1.5 hover:bg-foreground/5"
+      {...press.clicks}
+      onContextMenu={app === undefined ? press.onContextMenu : undefined}
+      onPointerDown={(event) => {
+        pressShortcut(event, press.shortcut);
+      }}
+      type="button"
+    >
+      <span className="relative inline-flex">
+        <AppIcon
+          className={cn("size-10", waiting !== undefined && "opacity-50")}
+          icon={face.icon}
+          name={face.name}
+          plate
+          site={face.site}
+        />
+        {isOnSite && <SignInBadge />}
+      </span>
+      {waiting === undefined ? (
+        <span className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">
+          {face.name}
+        </span>
+      ) : (
+        <span className="line-clamp-2 max-w-full px-0.5 text-center text-[11px] leading-tight text-muted-foreground">
+          {waiting}
+        </span>
+      )}
+    </button>
+  );
+  return app === undefined ? (
+    cell
+  ) : (
     <AppContextMenu
       app={app}
       name={app.name}
       onManage={press.manage}
       opens={press.destinations}
     >
-      <button
-        aria-label={isUsable ? app.name : `${app.name}, ${waitingLine(app)}`}
-        className="flex w-16.5 shrink-0 flex-col items-center gap-1.5 rounded-xl py-1.5 hover:bg-foreground/5"
-        {...press.clicks}
-        onPointerDown={(event) => {
-          pressShortcut(event, press.shortcut);
-        }}
-        type="button"
-      >
-        <span className="relative inline-flex">
-          <AppIcon
-            className={cn("size-10", !isUsable && "opacity-50")}
-            icon={app.icon}
-            name={app.name}
-            plate
-            site={app.site}
-          />
-          {isUsableOnSite(app) && <SignInBadge />}
-        </span>
-        {isUsable ? (
-          <span className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">
-            {app.name}
-          </span>
-        ) : (
-          <span className="line-clamp-2 max-w-full px-0.5 text-center text-[11px] leading-tight text-muted-foreground">
-            {waitingLine(app)}
-          </span>
-        )}
-      </button>
+      {cell}
     </AppContextMenu>
   );
+}
+
+/** What a tile among the person's apps is drawn and opened by. */
+function tileFace(tile: OwnTile): {
+  icon: string | undefined;
+  name: string;
+  site: string | undefined;
+  slug: string;
+} {
+  if ("plan" in tile) {
+    const { domain, icon, name, slug } = tile.plan;
+    return { icon, name, site: `https://${domain}`, slug };
+  }
+  const { icon, name, site, slug } = tile.app;
+  return { icon, name, site, slug };
 }
 
 /** Cells holding the place of the person's own apps while they are on their way. */
@@ -1155,22 +1256,26 @@ function OwnLineSkeleton() {
  * person's line does (`useAppPress`), its website where it has one.
  */
 function OpenPill({
-  app,
+  name,
   onOpenApp,
+  slug,
+  website,
 }: {
-  app: App;
+  name: string;
   onOpenApp: (slug: string) => void;
+  slug: string;
+  website: string | undefined;
 }) {
   const press = useAppPress({
-    name: app.name,
+    name,
     onOpen: () => {
-      onOpenApp(app.slug);
+      onOpenApp(slug);
     },
-    slug: app.slug,
-    website: websiteOfApp(app),
+    slug,
+    website,
   });
   return (
-    <RowPill aria-label={`Open ${app.name}`} {...press.clicks}>
+    <RowPill aria-label={`Open ${name}`} {...press.clicks}>
       Open
     </RowPill>
   );

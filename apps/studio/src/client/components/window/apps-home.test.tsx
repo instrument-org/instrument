@@ -334,6 +334,8 @@ describe("AppsHome shelves", () => {
       .filter((label) => label !== null);
     expect(labels).toMatchInlineSnapshot(`
       [
+        "[Your apps]",
+        "ChatGPT",
         "[Work & productivity]",
         "[Mail & messages]",
         "[Notes & docs]",
@@ -477,6 +479,40 @@ describe("AppsHome your apps", () => {
     expect(screen.queryByRole("button", { name: "Open Costco" }) !== null).toBe(
       opens,
     );
+  });
+
+  // Someone signed in only to their Claude subscription found no Claude here.
+  it("shows an AI whose plan is signed in among the usable apps, once, opening its page", async () => {
+    served.catalog = [figma, notion, chatgpt, claude];
+    served.plans = { chatgpt: true, claude: true, grok: false };
+    served.apps = [
+      { ...connected(notion), status: "needs-sign-in" },
+      connected(figma),
+      { ...connected(chatgpt), home: "https://chatgpt.com", type: "web" },
+    ];
+    const { onOpenApp, unmount } = page();
+    await screen.findByRole("button", { name: "Claude" });
+    const cells = within(
+      screen.getByRole("heading", { name: "Your apps" }).closest("section")!,
+    )
+      .getAllByRole("button")
+      .map((cell) => cell.getAttribute("aria-label"));
+    expect(cells).toEqual([
+      "Figma",
+      "ChatGPT",
+      "Claude",
+      "Notion, Needs a sign-in",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Claude" }));
+    expect(onOpenApp).toHaveBeenCalledWith("claude");
+    expect(served.opened).toEqual([]);
+    unmount();
+
+    page("yours");
+    expect(
+      await screen.findByRole("button", { name: "Open Claude" }),
+    ).toBeTruthy();
+    expect(screen.getAllByText("Claude")).toHaveLength(1);
   });
 
   it("counts them all as the way to the rest, which is a page of its own", async () => {

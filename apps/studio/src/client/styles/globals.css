@@ -1058,11 +1058,11 @@ body {
      blob. Anything that opens or closes with code carries a band of dead space
      at that edge on top of whatever spacing its container already provides, so
      reset the block itself at the edges too. */
-  > div:first-child:has(pre) pre {
+  > div:first-child pre {
     margin-top: 0;
   }
 
-  > div:last-child:has(pre) pre {
+  > div:last-child pre {
     margin-bottom: 0;
   }
 

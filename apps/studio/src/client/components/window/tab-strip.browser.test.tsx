@@ -1,5 +1,5 @@
 import { renderInBrowser } from "@/tests/render-browser";
-import { MotionGlobalConfig } from "motion/react";
+import { frameData, MotionGlobalConfig, processFrame } from "motion/react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
@@ -652,21 +652,26 @@ describe("a tab closed from under the pointer", () => {
     expect(closeOf("c").getBoundingClientRect().left).toBeCloseTo(left, 0);
 
     // Given its room back, it eases into it over frames rather than in one.
-    const released: number[] = [];
-    let isReleasing = true;
-    const watchRelease = () => {
-      released.push(widthOf("c"));
-      if (isReleasing) {
-        requestAnimationFrame(watchRelease);
-      }
-    };
-    requestAnimationFrame(watchRelease);
+    // Motion's clock is stepped a frame at a time from here, so a runner that
+    // draws nothing for the whole ease still sees each frame of it.
+    MotionGlobalConfig.useManualTiming = true;
+    onTestFinished(() => {
+      MotionGlobalConfig.useManualTiming = false;
+    });
     await userEvent.hover(page.getByTestId("away"));
-    await expect.poll(() => widthOf("c")).toBeGreaterThan(share + 10);
+    const released: number[] = [];
+    let at = frameData.timestamp;
     await expect
-      .poll(() => released.at(-1) === released.at(-2) && released.at(-1))
-      .toBeTruthy();
-    isReleasing = false;
+      .poll(
+        () => {
+          processFrame((at += 1000 / 60));
+          released.push(widthOf("c"));
+          const last = released.at(-1) ?? 0;
+          return last > share + 10 && last === released.at(-2);
+        },
+        { interval: 0 },
+      )
+      .toBe(true);
     const settled = released.at(-1) ?? 0;
     expect(
       released.filter((width) => width > share + 1 && width < settled - 1),

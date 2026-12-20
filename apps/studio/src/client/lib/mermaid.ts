@@ -64,7 +64,10 @@ function loadRenderer(): Promise<Renderer> {
   rendererPromise ??= Promise.all([import("pele/lazy"), import("dompurify")])
     .then(([pele, { default: purify }]) => ({
       pele,
-      sanitize: (svg: string) => purify.sanitize(svg, SANITIZE_CONFIG),
+      // DOMPurify returns null for markup it cannot parse; that draws nothing.
+      sanitize: (svg: string) =>
+        purify.sanitize(svg, SANITIZE_CONFIG) ??
+        document.createDocumentFragment(),
     }))
     .catch((error: unknown) => {
       rendererPromise = undefined;

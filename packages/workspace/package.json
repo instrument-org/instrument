@@ -108,7 +108,7 @@
     "remark-parse": "^11.0.0",
     "superjson": "^2.2.2",
     "tiny-invariant": "^1.3.3",
-    "tokenx": "^2.1.1",
+    "tokenx": "^2.3.0",
     "ulid": "^3.0.1",
     "undici": "^7.30.3",
     "unified": "^11.0.5",
@@ -119,7 +119,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@ai-sdk/provider": "^4.0.39",
+    "@ai-sdk/provider": "^4.0.40",
     "@instrument-org/typescript-config": "workspace:*",
     "@t3-oss/env-core": "^0.13.8",
     "@types/json-schema": "^7.0.15",

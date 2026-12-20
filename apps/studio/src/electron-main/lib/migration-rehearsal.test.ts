@@ -1,19 +1,15 @@
 import {
   convertChatSettingsFiles,
   migrateWorkspaceLayout,
-  type AppConnectionStore,
   moveMemoriesToFolder,
   moveSkillsToFolder,
   moveProjectsToFolder,
   convertProjectsToProjectFiles,
   newDeviceId,
   renameChatDatabases,
-  moveChatFoldersToFiles,
   settleDrafts,
   settleWorkspaceDb,
-  moveAppFoldersToStore,
   makeHeldLegacyProjects,
-  recordHeldChatFolderMoves,
 } from "@instrument-org/workspace/electron";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -76,14 +72,8 @@ const TRANSFORMED = [
   /(?:^|\/)history\.db(?:-wal|-shm)?$/,
   /(?:^|\/)migrations\.json$/,
   /(?:^|\/)\.layout-version$/,
-  // A render an earlier build wrote from the chat's records, deleted with
-  // the folder it was in, and the copies a sync engine kept of it.
-  /(?:^|\/)CHAT(?: \d+|-[^/]*| \([^/]*\)|\.sync-conflict-[^/]*)*\.md$/,
-  // A project's two hidden files become its one AGENTS.md, and an app's two
-  // become its one APP.md.
+  // A project's two hidden files become its one AGENTS.md.
   /(?:^|\/)instructions\.md$/,
-  /(?:^|\/)app\.json$/,
-  /(?:^|\/)guide\.md$/,
   // A draft's words and settings become its DRAFT.md.
   /(?:^|\/)draft\.md$/,
   // What a work folder never takes with it when it moves out of the folder
@@ -184,16 +174,6 @@ describe.skipIf(!SOURCE)("the launch migrations on a real workspace", () => {
     });
   });
 
-  it("empties Chats/ into the chats' records and Files/", () => {
-    // What a chat's folder held either went back into the chat's records or
-    // on to `Files/`; that nothing was lost on the way is the assertion
-    // above.
-    const left = [...after.keys()].filter((where) =>
-      where.startsWith(`Chats${path.sep}`),
-    );
-    expect(left.slice(0, 20)).toEqual([]);
-  });
-
   it("brings the person's own folders out of .instrument", () => {
     // What was hidden has to be where the person can read it, which means
     // nothing is left behind in `.instrument` for them to never find.
@@ -238,19 +218,6 @@ describe.skipIf(!SOURCE)("the launch migrations on a real workspace", () => {
         if (fs.existsSync(path.join(folder, left))) {
           problems.push(`${name}: still holds ${left}`);
         }
-      }
-    }
-    expect(problems).toEqual([]);
-  });
-
-  it("takes every app into the apps store and leaves no app folder behind", () => {
-    const problems: string[] = [];
-    for (const left of [
-      path.join(clone, "Apps"),
-      path.join(clone, ".instrument", "apps"),
-    ]) {
-      if (fs.existsSync(left)) {
-        problems.push(`${path.relative(clone, left)} is still there`);
       }
     }
     expect(problems).toEqual([]);
@@ -344,37 +311,11 @@ async function runLaunchMigrations(): Promise<void> {
   await moveSkillsToFolder(clone);
   await moveProjectsToFolder(clone);
   await convertProjectsToProjectFiles({ device: deviceId, rootDir: clone });
-  // The clone is a copy, so sending an app folder "to the Trash" deletes it.
-  await moveAppFoldersToStore(clone, {
-    connections: forgottenConnections(),
-    device: deviceId,
-    trash: (dir) => fsp.rm(dir, { force: true, recursive: true }),
-  });
-  await moveChatFoldersToFiles({
-    filesDir: path.join(clone, "Files"),
-    machineDir,
-    rootDir: clone,
-  });
   // What those held for the synced stores, written as the launch's steps
   // over them do.
   const place = { device: deviceId, rootDir: clone };
   await makeHeldLegacyProjects({ machineDir, place });
-  await recordHeldChatFolderMoves({ machineDir, place });
   await settleDrafts({ machineDir, rootDir: clone });
-}
-
-/**
- * The app's record of where each app stands, which lives on this computer
- * rather than in the workspace, so a rehearsal has none to read: the
- * conversion restamps nothing and says so in what it returns.
- */
-function forgottenConnections(): AppConnectionStore {
-  return {
-    get: () => Promise.resolve(undefined),
-    list: () => Promise.resolve({}),
-    remove: () => Promise.resolve(),
-    set: () => Promise.resolve(),
-  };
 }
 
 /** A clone on macOS, a copy anywhere else. `to` must not exist. */

@@ -132,14 +132,6 @@ export const MEMORY_FOLDER_NAME = "Memory";
 export const SKILLS_FOLDER_NAME = "Skills";
 
 /**
- * Where earlier builds kept the person's apps, at the workspace's top level:
- * a folder per app named for it, each with the `APP.md` that said what it
- * was. Apps are in the apps store now (`lib/apps/store.ts`), and only the
- * launch that takes these folders in reads it (`lib/app-folders-to-store.ts`).
- */
-export const APPS_FOLDER_NAME = "Apps";
-
-/**
  * Where the work agents made for the person is kept, at the top of their
  * Instrument folder: a folder per piece of work, named for it.
  */

@@ -7,8 +7,7 @@ import { AbsolutePathSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { ensureChat } from "./chat/chat-records";
 import { resolveWorkspaceFilePaths } from "./resolve-workspace-file-path";
-import { moveChatFoldersToFiles } from "./chats-folder/move-chat-folders-to-files";
-import { recordHeldChatFolderMoves } from "./chats-folder/folder-moves";
+import { recordChatFolderMoves } from "./chats-folder/folder-moves";
 import {
   closeRecordsCopies,
   localDevicesDir,
@@ -17,8 +16,9 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspaceLayout } from "./workspace-layout";
 
 // A chat an earlier build kept a folder for under `Chats/`, whose messages
-// name files there, read after a launch emptied `Chats/` into `Files/` and
-// the chat's records.
+// name files there, read after a 2.0 beta's launch emptied `Chats/` into
+// `Files/` (under another name where `Files/` had one of its own) and what
+// the person sent into the chat's records.
 
 describe("a path in a chat's folder under Chats/", () => {
   let chatId: ChatId;
@@ -33,24 +33,25 @@ describe("a path in a chat's folder under Chats/", () => {
     rootDir = config.rootDir;
     chatId = await ensureChat(StoreId.newSessionId(), "Quiet dishwashers");
     const files = {
-      "Chats/Quiet dishwashers/CHAT.md": `---\nchat: instrument://chat/${chatId}\n---\n`,
-      "Chats/Quiet dishwashers/attachments/manual.pdf": "sent",
-      "Chats/Quiet dishwashers/notes.md": "from the chat",
-      "Files/Quiet dishwashers/notes.md": "already there",
+      [path.join(
+        workspaceLayout(rootDir).chatsDir,
+        chatId,
+        "attachments",
+        "manual.pdf",
+      )]: "sent",
+      [path.join(rootDir, "Files", "Quiet dishwashers 2", "notes.md")]:
+        "from the chat",
+      [path.join(rootDir, "Files", "Quiet dishwashers", "notes.md")]:
+        "already there",
     };
     for (const [at, text] of Object.entries(files)) {
-      await fs.mkdir(path.dirname(path.join(rootDir, at)), {
-        recursive: true,
-      });
-      await fs.writeFile(path.join(rootDir, at), text);
+      await fs.mkdir(path.dirname(at), { recursive: true });
+      await fs.writeFile(at, text);
     }
-    await moveChatFoldersToFiles({
-      filesDir: path.join(rootDir, "Files"),
-      machineDir: config.workspaceMachineDir,
-      rootDir,
-    });
-    await recordHeldChatFolderMoves({
-      machineDir: config.workspaceMachineDir,
+    await recordChatFolderMoves({
+      moves: [
+        { chat: chatId, from: "Quiet dishwashers", to: "Quiet dishwashers 2" },
+      ],
       place: { device: config.deviceId, rootDir },
     });
   });
@@ -58,9 +59,7 @@ describe("a path in a chat's folder under Chats/", () => {
   afterEach(async () => {
     // The workspace outlives each test; what this one moved and recorded goes.
     closeRecordsCopies();
-    for (const at of ["Chats", "Files"]) {
-      await fs.rm(path.join(rootDir, at), { force: true, recursive: true });
-    }
+    await fs.rm(path.join(rootDir, "Files"), { force: true, recursive: true });
     for (const devicesDir of [
       workspaceLayout(rootDir).devicesDir,
       localDevicesDir(getWorkspaceConfig().workspaceMachineDir),

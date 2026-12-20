@@ -23,13 +23,13 @@ import { BLOBS_FOLDER_NAME } from "./records/blobs";
 import { DEVICE_ID_PATTERN } from "./records/device-id";
 import { COPY_SUFFIXES, parseRecordFileName } from "./records/file-names";
 import { rewriteStoredPaths } from "./rewrite-stored-paths";
+import { TASK_RECORDS_SET_ASIDE_DIR_NAME } from "./upgrade-leftovers";
 import { workspaceLayout } from "./workspace-layout";
 
 // The names earlier builds used, spelled out rather than built from the
 // current ones: they are what is on disk from before.
 const AGENT_BROWSER_HOME_DIR_NAME = "agent-browser-home";
 const LEGACY_HANDOFF_NOTES_PATH = ["work", "handoff-notes.md"];
-const TASK_RECORDS_SET_ASIDE_DIR_NAME = "chat-task-records";
 // Where earlier builds copied a skill a chat or a task loaded, below its
 // folder (`skills/<source>/<name>`), and the sources of the skills the app
 // ships, whose copies are the app's own.

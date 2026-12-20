@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
+import ms from "ms";
 
 import { nameBehindPlaceholder } from "./workspace-files";
 
@@ -19,6 +20,67 @@ export function upgradeLeftoversDir(machineDir: string): string {
  * only, so it stays there, by its path under it, one per line.
  */
 export const LEFT_IN_WORKSPACE_FILE_NAME = "left-in-workspace-folder.txt";
+
+/**
+ * Where splitting a chat's records set aside each old task's own records
+ * (`task.db`, logs, screenshots), a folder per chat, under what the
+ * migrations set aside (`split-chat-records.ts`).
+ */
+export const TASK_RECORDS_SET_ASIDE_DIR_NAME = "chat-task-records";
+
+/**
+ * How long the task records set aside are kept: four weeks from when their
+ * folder was made, so the ones a 1.x upgrade sets aside stay for a while
+ * after it.
+ */
+const TASK_RECORDS_KEPT_MS = ms("28 days");
+
+/**
+ * Removes the task records splitting a chat's records set aside
+ * ({@link TASK_RECORDS_SET_ASIDE_DIR_NAME}) under `dir`, once their folder
+ * is older than {@link TASK_RECORDS_KEPT_MS}. Each of those tasks is a
+ * session in its chat's records, so nothing reads them. Their age is the
+ * folder's creation time, which removing what is in it leaves as it was,
+ * so a removal cut short carries on at the next launch; its last change
+ * where the file system keeps no creation time. A chat's folder at a time,
+ * each through `inFolder`, as {@link moveUpgradeLeftovers} does. Answers how
+ * many chats' records it removed.
+ */
+export async function removeOldTaskRecords({
+  dir,
+  inFolder,
+  now = Date.now(),
+}: {
+  dir: string;
+  /** Runs an operation on a path under `dir`, throwing where it is held up. */
+  inFolder: <T>(file: string, operation: () => Promise<T>) => Promise<T>;
+  now?: number;
+}): Promise<number> {
+  const records = path.join(dir, TASK_RECORDS_SET_ASIDE_DIR_NAME);
+  const stats = await inFolder(records, () =>
+    fs.promises.lstat(records).catch(() => undefined),
+  );
+  const madeAt =
+    stats && stats.birthtimeMs > 0 ? stats.birthtimeMs : stats?.mtimeMs;
+  if (
+    !stats?.isDirectory() ||
+    madeAt === undefined ||
+    now - madeAt < TASK_RECORDS_KEPT_MS
+  ) {
+    return 0;
+  }
+  const chats = await inFolder(records, () => fs.promises.readdir(records));
+  for (const chat of chats) {
+    const entry = path.join(records, chat);
+    await inFolder(entry, () =>
+      fs.promises.rm(entry, { force: true, recursive: true }),
+    );
+  }
+  await inFolder(records, () =>
+    fs.promises.rm(records, { force: true, recursive: true }),
+  );
+  return chats.length;
+}
 
 /**
  * Moves what an earlier build set aside in the workspace's

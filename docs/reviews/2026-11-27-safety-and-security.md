@@ -93,7 +93,7 @@ A safety and security audit of everything landed since the 2026-11-14 review, as
 ### P. A file named like a copy of `CHAT.md` that mentions a chat anywhere in its head is deleted
 
 - Status: fixed `4ddc7b96d`
-- Where: [chat-transcript.ts:16](/packages/workspace/src/lib/chats-folder/chat-transcript.ts#L16), [conflict-copies.ts:77](/packages/workspace/src/lib/chats-folder/conflict-copies.ts#L77)
+- Where: [chat-transcript.ts:16](https://github.com/instrument-org/instrument/blob/0ee661b1f23fcae5a193e39776f73c46f751f9e0/packages/workspace/src/lib/chats-folder/chat-transcript.ts#L16), [conflict-copies.ts:77](https://github.com/instrument-org/instrument/blob/0ee661b1f23fcae5a193e39776f73c46f751f9e0/packages/workspace/src/lib/chats-folder/conflict-copies.ts#L77)
 
 ### Q. The extension library still answers spoofed store origins
 
@@ -180,7 +180,7 @@ A safety and security audit of everything landed since the 2026-11-14 review, as
 ### AF. Loose files in a top-level `Chats/` are moved into `Files/`
 
 - Status: not a defect
-- Where: [move-chat-folders-to-files.ts:111](/packages/workspace/src/lib/chats-folder/move-chat-folders-to-files.ts#L111)
+- Where: [move-chat-folders-to-files.ts:111](https://github.com/instrument-org/instrument/blob/0ee661b1f23fcae5a193e39776f73c46f751f9e0/packages/workspace/src/lib/chats-folder/move-chat-folders-to-files.ts#L111)
 - What: they are moved, never deleted, and only once a folder there is surely a chat's.
 
 ### AG. The `appsFolder` key is dropped from settings

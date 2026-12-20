@@ -33,7 +33,7 @@ Ordered by what to fix first.
 ### D. A body file that fails to read is taken as empty, and the original is then deleted
 
 - Status: fixed `aa63bb1b1`
-- Where: [projects-move.ts:111](/packages/workspace/src/lib/projects-move.ts#L111), [app-folders-to-store.ts:141](/packages/workspace/src/lib/app-folders-to-store.ts#L141), [drafts/migrate.ts:97](/packages/workspace/src/lib/drafts/migrate.ts#L97)
+- Where: [projects-move.ts:111](/packages/workspace/src/lib/projects-move.ts#L111), [app-folders-to-store.ts:141](https://github.com/instrument-org/instrument/blob/0ee661b1f23fcae5a193e39776f73c46f751f9e0/packages/workspace/src/lib/app-folders-to-store.ts#L141), [drafts/migrate.ts:97](/packages/workspace/src/lib/drafts/migrate.ts#L97)
 - What: the project, app and draft conversions read the old body with `.catch(() => "")`, write the new file, check only that its id reads back, and remove the source. Any error other than "not there" (a file a cloud service keeps by name only while offline, EACCES, EIO) loses a project's instructions, an app's guide or a draft's words, and in a synced folder the delete reaches the other devices. These steps run for every workspace, picked folders included. Checked.
 
 ### E. A launch step creates `permissions.json` before the step that reads its absence as "no build ran here"

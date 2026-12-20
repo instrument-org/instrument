@@ -70,9 +70,9 @@ describe("a manifest's hash", () => {
     );
   });
 
-  // The digest the migration restamps a connected local app's approval to
-  // (`lib/app-folders-to-store.ts`). A change to what goes into it disconnects every
-  // app in every workspace, so it is pinned here rather than computed.
+  // The digest a connected local app's approval is pinned to. A change to
+  // what goes into it disconnects every app in every workspace, so it is
+  // pinned here rather than computed.
   it("is what this build's manifest keys come to", async () => {
     expect(await hashOf(drafts)).toMatchInlineSnapshot(
       `"4710b4fac77f8b3bbb46ccba4516816c"`,

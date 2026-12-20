@@ -10,6 +10,7 @@ import { type DeviceId, DeviceIdSchema } from "../records/device-id";
 import { parseRecordFileName } from "../records/file-names";
 import {
   moveUpgradeLeftovers,
+  removeOldTaskRecords,
   upgradeLeftoversDir,
 } from "../upgrade-leftovers";
 import { keptByNameOnly, placeholderOf } from "../workspace-files";
@@ -54,7 +55,9 @@ import {
  * failed is looked at again every 15 seconds, since nothing says when a
  * download the service finished late lands.
  *
- * Once its first look is done, it moves what an earlier build set aside in
+ * Once its first look is done, it removes the task records splitting a
+ * chat's records set aside once they are four weeks old, there and in the
+ * machine folder, and moves the rest of what an earlier build set aside in
  * the workspace's `.instrument/.pre-chats/` into the machine folder
  * (`upgrade-leftovers.ts`).
  */
@@ -570,14 +573,37 @@ export function runCopier(
       await lookForOtherDevice();
       lookedOnce = true;
       await sayStatus();
+      const setAside = path.join(
+        start.folderDataDir,
+        WORKSPACE_DATA_ENTRIES.setAside,
+      );
+      const leftovers = upgradeLeftoversDir(start.machineDir);
+      const inFolder = <T>(file: string, operation: () => Promise<T>) =>
+        gate.run(file, operation, LEFTOVERS_FOLDER_MS);
+      await removeOldTaskRecords({
+        dir: leftovers,
+        inFolder: (_file, operation) => operation(),
+      }).catch(onError);
+      // Held up: the next launch carries on, and nothing is moved meanwhile,
+      // which would copy what is being removed into the machine folder.
+      const removed = await removeOldTaskRecords({ dir: setAside, inFolder })
+        .then(() => true)
+        .catch((error: unknown) => {
+          if (error instanceof FolderHeldUpError) {
+            return false;
+          }
+          onError(error);
+          return true;
+        });
+      if (!removed) {
+        return;
+      }
       await moveUpgradeLeftovers({
-        from: path.join(start.folderDataDir, WORKSPACE_DATA_ENTRIES.setAside),
-        inFolder: (file, operation) =>
-          gate.run(file, operation, LEFTOVERS_FOLDER_MS),
+        from: setAside,
+        inFolder,
         isKeptByNameOnly: isKept,
-        to: upgradeLeftoversDir(start.machineDir),
+        to: leftovers,
       }).catch((error: unknown) => {
-        // Held up: the next launch carries on.
         if (!(error instanceof FolderHeldUpError)) {
           throw error;
         }

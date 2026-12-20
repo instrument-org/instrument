@@ -2,7 +2,6 @@ import path from "node:path";
 import { z } from "zod";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
-import { type DeviceId } from "../../schemas/device-id";
 import { heldStore } from "../synced-store/held-stores";
 import {
   type SyncedOp,
@@ -34,8 +33,11 @@ const MemoryRecordSchema = z.object({
 export type MemoryRecord = z.output<typeof MemoryRecordSchema>;
 
 /** The memory store of the workspace a memory folder is at the top of. */
-function memoryStore(dir: string, device = getWorkspaceConfig().deviceId) {
-  return heldStore("memory", { device, rootDir: path.dirname(dir) });
+function memoryStore(dir: string) {
+  return heldStore("memory", {
+    device: getWorkspaceConfig().deviceId,
+    rootDir: path.dirname(dir),
+  });
 }
 
 /** Every memory's record, by its file's name, for the memory folder `dir`. */
@@ -55,20 +57,19 @@ export async function readMemoryRecords(
 
 /** One change to a memory's record: set whole, or gone with its file. */
 export type MemoryRecordOp =
-  | { at?: number; fileName: string; record: MemoryRecord }
+  | { fileName: string; record: MemoryRecord }
   | { fileName: string; gone: true };
 
 /**
- * Writes the changes as `device`, the running workspace's when none is given,
- * each record with any field a newer build added to the stored one kept. One
- * that would change nothing writes nothing.
+ * Writes the changes as the running workspace's device, each record with
+ * any field a newer build added to the stored one kept. One that would
+ * change nothing writes nothing.
  */
 export async function writeMemoryRecords(
   dir: string,
   ops: readonly MemoryRecordOp[],
-  device?: DeviceId,
 ): Promise<void> {
-  const store = await memoryStore(dir, device);
+  const store = await memoryStore(dir);
   await store.exclusive(() =>
     store.apply(
       ops.map(
@@ -76,7 +77,6 @@ export async function writeMemoryRecords(
           "gone" in op
             ? { key: op.fileName, t: "del" }
             : {
-                ...(op.at === undefined ? {} : { at: op.at }),
                 key: op.fileName,
                 t: "set",
                 value: withUnknownFieldsOf(

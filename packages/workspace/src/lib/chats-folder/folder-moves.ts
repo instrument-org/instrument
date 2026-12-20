@@ -1,10 +1,8 @@
-import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
-import { readJsonRecord, updateJsonRecord } from "../json-record-file";
 import { DEVICE_ID_PATTERN } from "../records/device-id";
 import { storeFolders, type WorkspacePlace } from "../synced-store/held-stores";
 import { SyncedFold } from "../synced-store/synced-fold";
@@ -12,8 +10,14 @@ import { openSyncedStore } from "../synced-store/synced-store";
 import { isSyncedFileName } from "../synced-store/synced-record";
 
 /**
- * Where each folder an earlier build kept under `Chats/` went when that
- * folder was emptied into `Files/`, so a path an older chat's messages name
+ * Where earlier builds kept each chat's own folder, at the workspace's top
+ * level.
+ */
+export const CHATS_FOLDER_NAME = "Chats";
+
+/**
+ * Where each folder an earlier build kept under `Chats/` went when a 2.0
+ * beta's launch emptied that folder into `Files/`, so a path an older chat's messages name
  * in `Chats/<name>/` opens the file where it is now.
  *
  * A synced store (`.instrument/devices/<device>/chatfoldermoves.jsonl`), one
@@ -67,71 +71,6 @@ export async function recordChatFolderMoves({
   } finally {
     store.close();
   }
-}
-
-/**
- * The moves of one sweep of `Chats/`, held in the machine folder
- * (`chat-folder-moves.json`, by each folder's old name) until
- * `recordHeldChatFolderMoves` writes them into the store: the sweep runs
- * before the copier, when no synced store can be opened.
- */
-export interface ChatFolderMovesWriter {
-  /** Takes back where a folder was to go, when it stayed where it was. */
-  forget(from: string): Promise<void>;
-  record(moves: readonly ChatFolderMove[]): Promise<void>;
-}
-
-export function holdChatFolderMoves(machineDir: string): ChatFolderMovesWriter {
-  const file = heldMovesFile(machineDir);
-  return {
-    forget: async (from) => {
-      await updateJsonRecord(file, () => ({
-        [from.normalize("NFC")]: undefined,
-      }));
-    },
-    record: async (moves) => {
-      await updateJsonRecord(file, () =>
-        Object.fromEntries(
-          moves.map(({ chat, from, to }) => [
-            from.normalize("NFC"),
-            chat === undefined ? { to } : { chat, to },
-          ]),
-        ),
-      );
-    },
-  };
-}
-
-/**
- * Writes the moves a sweep of `Chats/` held into this device's file of the
- * store, and lets the held file go. Answers how many there were.
- */
-export async function recordHeldChatFolderMoves({
-  machineDir,
-  place,
-}: {
-  machineDir: string;
-  place: WorkspacePlace;
-}): Promise<number> {
-  const file = heldMovesFile(machineDir);
-  const read = await readJsonRecord(file);
-  if (read.kind === "missing") {
-    return 0;
-  }
-  if (read.kind === "unreadable") {
-    throw read.cause;
-  }
-  const moves = Object.entries(read.record).flatMap(([from, value]) => {
-    const parsed = MoveSchema.safeParse(value);
-    return parsed.success ? [{ ...parsed.data, from }] : [];
-  });
-  await recordChatFolderMoves({ moves, place });
-  await fs.rm(file, { force: true });
-  return moves.length;
-}
-
-function heldMovesFile(machineDir: string): string {
-  return path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.chatFolderMoves);
 }
 
 function keyOf(from: string): string {

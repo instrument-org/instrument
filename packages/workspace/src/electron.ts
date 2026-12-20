@@ -253,8 +253,6 @@ export {
 } from "./lib/records/convert/convert-chat";
 export { convertChatSettingsFiles } from "./lib/records/convert/convert-chat-settings";
 export { chatModelURI } from "./lib/chat-settings";
-export { moveChatFoldersToFiles } from "./lib/chats-folder/move-chat-folders-to-files";
-export { recordHeldChatFolderMoves } from "./lib/chats-folder/folder-moves";
 export { type DraftsSettled, settleDrafts } from "./lib/drafts/boot";
 export {
   type DraftMessage,
@@ -265,15 +263,7 @@ export {
 } from "./lib/drafts/send";
 export { writeDataDirReadme } from "./lib/data-dir-readme";
 export { type MemoriesMoved, moveMemoriesToFolder } from "./lib/memory/move";
-export {
-  listMemories,
-  memoryDir,
-  moveMemoryFrontMatterToStore,
-} from "./lib/memory/store";
-export {
-  type AppFoldersMovedToStore,
-  moveAppFoldersToStore,
-} from "./lib/app-folders-to-store";
+export { listMemories, memoryDir } from "./lib/memory/store";
 export { type FolderMoved } from "./lib/move-out-of-data-dir";
 export { moveSkillsToFolder, type SkillsMoved } from "./lib/skills-move";
 export { settleKeyFolderCase } from "./lib/key-folder-case";
@@ -281,9 +271,7 @@ export {
   convertProjectsToProjectFiles,
   type ProjectFilesConverted,
   moveProjectsToFolder,
-  moveTopicsToProjects,
   type ProjectsMoved,
-  moveProjectFrontMatterToStore,
 } from "./lib/projects-move";
 export { chatRecords } from "./lib/records/chat-records";
 export {

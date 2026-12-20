@@ -1,13 +1,14 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { withTempDir } from "../test/helpers/temp-dir";
 import { FolderHeldUpError } from "./local-records/folder-gate";
 import {
   LEFT_IN_WORKSPACE_FILE_NAME,
   moveUpgradeLeftovers,
+  removeOldTaskRecords,
 } from "./upgrade-leftovers";
 
 const dir = withTempDir("upgrade-leftovers");
@@ -170,4 +171,49 @@ it("keeps both where the leftovers already hold a different file of the name, an
     "task.db",
   ]);
   expect(files(from())).toEqual([]);
+});
+
+describe("removeOldTaskRecords", () => {
+  const weeks = (count: number) => count * 7 * 24 * 60 * 60 * 1000;
+
+  it("removes the task records a split set aside once they are four weeks old, and nothing beside them", async () => {
+    write(
+      path.join(from(), "chat-task-records", "chat_a", "t1", "task.db"),
+      "a",
+    );
+    write(
+      path.join(from(), "chat-task-records", "chat_b", "t1", "task.db"),
+      "b",
+    );
+    write(path.join(from(), "task-records", "chat_c", "task.db"), "c");
+
+    expect(
+      await removeOldTaskRecords({
+        dir: from(),
+        inFolder: run,
+        now: Date.now() + weeks(5),
+      }),
+    ).toBe(2);
+    expect(files(from())).toEqual([
+      path.join("task-records", "chat_c", "task.db"),
+    ]);
+  });
+
+  it("keeps the ones a 1.x upgrade just set aside", async () => {
+    write(
+      path.join(from(), "chat-task-records", "chat_a", "t1", "task.db"),
+      "a",
+    );
+
+    expect(
+      await removeOldTaskRecords({
+        dir: from(),
+        inFolder: run,
+        now: Date.now() + weeks(3),
+      }),
+    ).toBe(0);
+    expect(files(from())).toEqual([
+      path.join("chat-task-records", "chat_a", "t1", "task.db"),
+    ]);
+  });
 });

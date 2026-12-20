@@ -35,7 +35,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [What counts as the person using a tab when nobody touched it](agent-told-the-user-used-its-tab.md): closed 2026-12-20: no false note seen, and the signal stopped working on 2026-12-04 · Check after: 2026-12-12 · Last checked: 2026-12-19
 - [What agent typing is refused, and whether it works on Linux](agent-typing-without-focus.md): open · Check after: 2027-01-07 · Last checked: 2026-12-17
 - [How often the app restarts itself to install an update, and whether anyone notices](automatic-update-restarts.md): closed as answered: automatic installs reached their requested builds on all three computers · Last checked: 2026-11-08
-- [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): open · Check after: 2026-12-15, and only once a build that runs these migrations has been the newest release for four weeks · Last checked: never
+- [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): resolved 2026-12-20: every tester is past the release, and the beta-only migrations are deleted (see Result) · Last checked: 2026-12-20
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): open · Check after: 2026-12-10, after a week on a beta that times reads without the time the computer slept · Last checked: 2026-11-26
 - [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Whether CI stays near four minutes a run](ci-wall-clock.md): open · Check after: 2026-12-23 · Last checked: 2026-12-16

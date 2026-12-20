@@ -198,7 +198,7 @@ export function appKey(slug: AppSlug): string {
 }
 
 /** An app's icon's key in the store. */
-export function appIconKey(slug: AppSlug): string {
+function appIconKey(slug: AppSlug): string {
   return `${ICON_PREFIX}${slug}`;
 }
 

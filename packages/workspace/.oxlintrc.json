@@ -151,11 +151,9 @@
             // falls: read with readPromptly, or say in a disable comment
             // why nothing waits on the read, then lower the file's count.
             "src/lib/activity/store.ts": 1,
-            "src/lib/apps/icon.ts": 1,
             "src/lib/chat/legacy-projects.ts": 4,
             "src/lib/folder-fingerprint.ts": 1,
             "src/lib/permissions/move-project-folders.ts": 1,
-            "src/lib/projects-move.ts": 1,
             "src/lib/record-folders.ts": 2,
             "src/lib/skill-runtime.ts": 1,
             "src/lib/synced-store/synced-store.ts": 1
@@ -240,7 +238,7 @@
             "src/lib/permissions/run-as-admin.ts": 1,
             "src/lib/pnpm-outside.ts": 2,
             "src/lib/printing/printers.ts": 1,
-            "src/lib/projects-move.ts": 2,
+            "src/lib/projects-move.ts": 1,
             "src/lib/python-base.ts": 1,
             "src/lib/reached-fs.ts": 1,
             "src/lib/record-folders.ts": 2,

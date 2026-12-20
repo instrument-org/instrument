@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ChatReads } from "../../lib/chat-reads";
+import { getChatInfo } from "../../lib/chat-info";
 import { makeDraftFolder } from "../../lib/drafts/draft-folder";
 import { chatDir, forgetChatFolders } from "../../lib/record-folders";
 import { DEVICE_B, DEVICE_C } from "../../lib/records/test-records";
@@ -106,6 +107,8 @@ it("writes the message and asks the other computer, running nothing here", async
 
   expect(sent).toEqual([]);
   expect(reached.models).toBe(0);
+  // The chat's next message goes there too, until the person picks again.
+  expect((await getChatInfo(chatId))._unsafeUnwrap().computer).toBe(DEVICE_B);
   const messages = (
     await ChatReads.history({ chatId, sessionId })
   )._unsafeUnwrap().messages;

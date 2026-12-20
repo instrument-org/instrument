@@ -24,9 +24,11 @@ import { ensureChat } from "../../lib/chat/chat-records";
 import {
   chatModelChoice,
   chatModelURI,
+  setChatComputer,
   setChatModel,
   setChatModelChoice,
 } from "../../lib/chat-settings";
+import { DeviceIdSchema } from "../../schemas/device-id";
 import { ChatReads } from "../../lib/chat-reads";
 import { createWriteQueue } from "../../lib/create-write-queue";
 import { messageAtFence } from "../../lib/message-card-sends";
@@ -592,6 +594,21 @@ const setChatModelRoute = base
       if (chosen.isErr()) {
         throw toORPCError(chosen.error, errors);
       }
+    }
+  });
+
+/**
+ * Keeps the computer the person picked for the chat's messages, which its
+ * composer opens on from then on; `null` is whichever computer the chat is
+ * open on.
+ */
+const setChatComputerRoute = base
+  .input(z.object({ device: DeviceIdSchema.nullable(), id: ChatIdSchema }))
+  .output(z.void())
+  .handler(async ({ errors, input }) => {
+    const set = await setChatComputer(input.id, input.device);
+    if (set.isErr()) {
+      throw toORPCError(set.error, errors);
     }
   });
 
@@ -1303,6 +1320,7 @@ export const chats = {
   restoreFileVersion: restoreFileVersionRoute,
   retitle: retitleChatRoute,
   session: chatSessionRoute,
+  setComputer: setChatComputerRoute,
   setModel: setChatModelRoute,
   setProject: setChatProjectRoute,
   star: starChatRoute,

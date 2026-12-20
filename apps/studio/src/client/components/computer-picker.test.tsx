@@ -146,6 +146,28 @@ describe("the computer a message runs on", () => {
     ).toBe(there);
   });
 
+  // `preferred` is where the chat's turn was last asked to run.
+  it.each([
+    ["the computer kept for the chat", there.device, undefined, there],
+    ["this one when this one was kept", null, there.device, HERE],
+    [
+      "this one when the kept computer no longer takes messages",
+      "dev_G0NE0000",
+      there.device,
+      HERE,
+    ],
+  ])("opens on %s", (_case, kept, preferred, expected) => {
+    expect(
+      pickedComputer({
+        computers: [HERE, there],
+        kept,
+        picked: undefined,
+        preferred,
+        runsOn: undefined,
+      }),
+    ).toBe(expected);
+  });
+
   it("is the one picked once the chat's turn is over", () => {
     expect(
       pickedComputer({

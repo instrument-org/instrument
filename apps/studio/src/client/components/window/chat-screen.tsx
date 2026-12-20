@@ -329,6 +329,9 @@ function ChatScreenOfRecord({
                   // Kept past this screen's unmount, so the row in the inbox
                   // can say the chat holds a draft while it does.
                   draftKey={{ chatId, scope: "chat" }}
+                  {...(info.data?.computer !== undefined && {
+                    keptComputer: info.data.computer,
+                  })}
                   selectedModelChoice={modelChoice}
                   selectedModelURI={modelURI}
                   selectedSessionId={sessionId}

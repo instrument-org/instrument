@@ -21,7 +21,8 @@ import { GENERATION_PATTERN } from "./file-names";
  * A log (`<session>.<device>.jsonl`) holds one session's records from one
  * device and starts with a `session` header; a settings file
  * (`settings.<device>.jsonl`) holds every per-chat value one device set
- * (a session's title, star, archive, unread, project, the chat's model) and
+ * (a session's title, star, archive, unread, project, the chat's model and
+ * computer) and
  * has no header. `seq` counts up from 0 within a file. Dates are ISO strings on
  * disk and `Date`s once read, and a field that is `undefined` is left out.
  */
@@ -271,6 +272,11 @@ const SettingRecordSchema = z.discriminatedUnion("field", [
   settingSchema("model", z.string().min(1)),
   /** What the person chose for that model; `null` is its defaults. */
   settingSchema("choice", ModelChoiceSchema.nullable()),
+  /**
+   * The computer the person picked for the chat's messages, set on the
+   * chat's own session; `null` is whichever computer the chat is open on.
+   */
+  settingSchema("computer", DeviceIdSchema.nullable()),
 ]);
 
 export type SettingRecord = z.output<typeof SettingRecordSchema>;

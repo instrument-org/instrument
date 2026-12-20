@@ -50,6 +50,7 @@ import { type ListedModelRef } from "../../lib/chat/tasks-elsewhere";
 import { pathIsWithin } from "../../lib/path-is-within";
 import { attendChatArrivals } from "../../lib/records/take-arrivals";
 import { setChatProject } from "../../lib/chat/chats";
+import { setChatComputer } from "../../lib/chat-settings";
 import { noteWindowSend } from "../../lib/chat/window-sends";
 import { computerName, dismissAsk, thisDevice } from "../../lib/chat/asks";
 import { type WhenDoneSend } from "../../lib/chat/when-done";
@@ -265,6 +266,12 @@ const create = base
           }
           if (project) {
             await setChatProject(chatId, project);
+          }
+          // The chat's next message goes there too, until the person picks
+          // another computer.
+          const kept = await setChatComputer(chatId, device);
+          if (kept.isErr()) {
+            throw toORPCError(kept.error, errors);
           }
           const sending = await withDraftFolder({
             files,

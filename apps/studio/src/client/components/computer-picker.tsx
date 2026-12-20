@@ -94,10 +94,21 @@ export interface ComputerChoice {
  */
 export function useComputerChoice(
   key: PromptDraftKey,
-  /** The computer picked until the person picks one: where the chat's turn was last asked to run. */
-  preferred?: string,
-  /** The computer the chat's turn waits for or runs on, the only one a message goes to meanwhile. */
-  runsOn?: string,
+  {
+    kept,
+    onPick,
+    preferred,
+    runsOn,
+  }: {
+    /** The computer kept for the chat, by device id: `null` for this one, absent before one was kept. */
+    kept?: string | null;
+    /** Hears the person pick a computer, after it is the composer's. */
+    onPick?: (computer: WorkspaceDevice) => void;
+    /** Before a computer was kept for the chat, the one picked until the person picks: where its turn was last asked to run. */
+    preferred?: string | undefined;
+    /** The computer the chat's turn waits for or runs on, the only one a message goes to meanwhile. */
+    runsOn?: string | undefined;
+  } = {},
 ): ComputerChoice {
   const isOn = useAtomValue(featuresAtom).other_computers === true;
   const { data: devices } = useQuery(
@@ -112,6 +123,7 @@ export function useComputerChoice(
   const keyString = draftKeyString(key);
   const picked = pickedComputer({
     computers,
+    kept,
     picked: picks[keyString],
     preferred,
     runsOn,
@@ -134,6 +146,10 @@ export function useComputerChoice(
     nameOf: (device) => shown.find((each) => each.device === device)?.name,
     pick: (device) => {
       setPicks((current) => ({ ...current, [keyString]: device }));
+      const computer = shown.find((each) => each.device === device);
+      if (computer) {
+        onPick?.(computer);
+      }
     },
     pickModel: (model, choice) => {
       setModelPicks((current) => ({
@@ -170,23 +186,28 @@ export function useComputerChoice(
 
 /**
  * The computer a composer's next message runs on: the one the chat's turn
- * waits for or runs on, while it does; else the one the person picked, else
- * `preferred`, else this one.
+ * waits for or runs on, while it does; else the one the person picked here,
+ * else the one kept for the chat (this one when kept as `null`), else
+ * `preferred`, else this one. One no longer offered (gone, or too old to
+ * take messages) is passed over for this one.
  */
 export function pickedComputer({
   computers,
+  kept,
   picked,
   preferred,
   runsOn,
 }: {
   computers: WorkspaceDevice[];
+  kept?: string | null | undefined;
   picked: string | undefined;
   preferred: string | undefined;
   runsOn: string | undefined;
 }): WorkspaceDevice | undefined {
+  const opensOn = kept === undefined ? preferred : (kept ?? undefined);
   return (
     computers.find((device) => device.device === runsOn) ??
-    computers.find((device) => device.device === (picked ?? preferred)) ??
+    computers.find((device) => device.device === (picked ?? opensOn)) ??
     computers[0]
   );
 }

@@ -5,12 +5,18 @@ import {
 import { z } from "zod";
 
 import { ChatIdSchema } from "./chat-id";
+import { DeviceIdSchema } from "./device-id";
 
 /**
  * What a chat's record says about it: its title (from its session's row),
  * when it was made and last worked in, and the model its sessions run on.
  */
 export const ChatInfoSchema = z.object({
+  /**
+   * The computer the person picked for the chat's messages; `null` for
+   * whichever computer it is open on, absent until they first picked one.
+   */
+  computer: DeviceIdSchema.nullable().optional(),
   createdAt: z.date(),
   id: ChatIdSchema,
   /** What the person chose for that model, absent on its defaults. */

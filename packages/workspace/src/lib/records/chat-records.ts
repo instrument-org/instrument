@@ -2262,6 +2262,8 @@ function withSetting(
       return { ...settings, archived: setting };
     case "choice":
       return { ...settings, choice: setting };
+    case "computer":
+      return { ...settings, computer: setting };
     case "model":
       return { ...settings, model: setting };
     case "starred":

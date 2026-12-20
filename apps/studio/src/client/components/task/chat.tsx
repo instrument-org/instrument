@@ -228,6 +228,7 @@ export function ChatConversation({
   composerLead,
   draftKey,
   layoutContext: givenLayoutContext,
+  keptComputer,
   selectedModelChoice: initialModelChoice,
   selectedModelURI: initialSelectedModelURI,
   onSentStored,
@@ -257,6 +258,11 @@ export function ChatConversation({
   composerLead?: ReactNode;
   /** Which draft the composer edits, and the one "Add to chat" in the transcript writes to. */
   draftKey: PromptDraftKey;
+  /**
+   * The computer kept for the chat's messages, by device id: `null` for
+   * this one, absent before the person picked one.
+   */
+  keptComputer?: string | null;
   /**
    * The chat's tab group as a message goes, and what changed in it since the
    * chat's last message; read at the press, beside `sendContext`.
@@ -305,17 +311,38 @@ export function ChatConversation({
   const turnElsewhere = useTurnElsewhere(
     draftKey.scope === "chat" ? draftKey.chatId : undefined,
   );
-  // The picker stays on the computer the chat's turn was asked of, and on
-  // nothing else while that turn waits or runs there.
-  const computerChoice = useComputerChoice(
-    draftKey,
-    turnElsewhere?.device,
-    turnElsewhere?.status === "waiting" ||
+  // A pick is the chat's computer from then on, here and on every other
+  // computer that opens the chat. This computer is kept as none, which is
+  // whichever computer the chat is open on.
+  const { mutate: keepComputer } = useMutation(
+    rpcClient.workspace.chats.setComputer.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change the computer", { cause: error });
+      },
+      scope: { id: `chat-computer:${chatId}` },
+    }),
+  );
+  // The picker opens on the computer kept for the chat, or before one was
+  // kept, the one its turn was asked of; and stays on nothing else while
+  // that turn waits or runs there.
+  const computerChoice = useComputerChoice(draftKey, {
+    ...(keptComputer !== undefined && { kept: keptComputer }),
+    onPick: (computer) => {
+      if (draftKey.scope === "chat") {
+        keepComputer({
+          device: computer.thisDevice ? null : computer.device,
+          id: chatId,
+        });
+      }
+    },
+    preferred: turnElsewhere?.device,
+    runsOn:
+      turnElsewhere?.status === "waiting" ||
       turnElsewhere?.status === "running" ||
       turnElsewhere?.status === "stopping"
-      ? turnElsewhere.device
-      : undefined,
-  );
+        ? turnElsewhere.device
+        : undefined,
+  });
   const workspaceFolder = useWorkspaceFolder();
   const [isComputerModelsOpen, setComputerModelsOpen] = useState(false);
   const { isPending: isRunningHere, mutate: runHere } = useMutation(

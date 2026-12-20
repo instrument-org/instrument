@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileAddressOf } from "@/shared/bookmark-address";
 import { folderHref } from "@/shared/computer-href";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useCommandMenuRows } from "./command-menu";
@@ -47,14 +48,31 @@ vi.mock("@/client/rpc/client", async () => ({
   ),
 }));
 
+// The closes each reopen asked for, by id.
+const reopened: string[] = [];
 vi.mock("@/client/components/window/shell-context", () => ({
   useShell: () => ({
     goToPlace: () => undefined,
     newGroup: () => undefined,
     newTab: () => undefined,
     projects: [],
+    reopenClosed: (id: string) => {
+      reopened.push(id);
+    },
   }),
 }));
+
+// What this window closed lately, newest first.
+const closedLately: { id: string; tab: WindowTab; tabCount: number }[] = [];
+vi.mock(
+  "@/client/components/window/window-space-menu",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@/client/components/window/window-space-menu")
+    >()),
+    useRecentlyClosed: () => closedLately,
+  }),
+);
 
 // The store's own derived atoms read its real `bookmarksAtom`, so the
 // paths kept are derived again from these.
@@ -314,6 +332,82 @@ describe("a folder kept as a bookmark", () => {
         "Start a chat",
       ]
     `);
+  });
+});
+
+describe("a page visited before the recent ones", () => {
+  it("is found under Web by the words in its title", async () => {
+    answers.set("history.find", [
+      {
+        at: 1,
+        title: "Lantern Festival Tickets",
+        typedCount: 0,
+        url: "https://lanterns.example.com/",
+        visitCount: 1,
+      },
+    ]);
+    renderWithProviders(<MenuRows words="lantern" />);
+
+    await screen.findByRole("button", { name: "Lantern Festival Tickets" });
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent))
+      .toMatchInlineSnapshot(`
+        [
+          "Top result",
+          "Lantern Festival Tickets",
+          "Search the web for “lantern”",
+          "Start a chat",
+        ]
+      `);
+    answers.delete("history.find");
+  });
+});
+
+describe("a row of Settings", () => {
+  it("is found from three letters that start a word of it, and opens Settings at it", async () => {
+    const { rerender } = renderWithDefaultStore(<MenuRows words="zo" />);
+    await screen.findByRole("button", { name: "Start a chat" });
+    expect(screen.queryByRole("button", { name: "Zoom" })).toBeNull();
+
+    rerender(<MenuRows words="zoo" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Zoom" }));
+
+    expect(getDefaultStore().get(pageRequestAtom)).toEqual({
+      settings: { setting: "zoom", tab: "General" },
+    });
+    getDefaultStore().set(pageRequestAtom, null);
+  });
+});
+
+describe("a tab group closed lately", () => {
+  it("is found by its title and reopened whole", async () => {
+    closedLately.push({
+      id: "closed-1",
+      tab: {
+        id: "tab-1",
+        kind: "page",
+        openedAt: 1,
+        title: "Garden Planting Calendar",
+        url: "https://garden.example.com/",
+      },
+      tabCount: 3,
+    });
+    renderWithProviders(<MenuRows words="planting" />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Garden Planting Calendar" }),
+    );
+    expect(reopened).toEqual(["closed-1"]);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent))
+      .toMatchInlineSnapshot(`
+        [
+          "Recently closed",
+          "Garden Planting Calendar",
+          "Search the web for “planting”",
+          "Start a chat",
+        ]
+      `);
+    closedLately.length = 0;
+    reopened.length = 0;
   });
 });
 

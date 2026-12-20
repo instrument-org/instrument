@@ -301,6 +301,8 @@ describe("a part of Settings", () => {
         "Apps",
         "# Instrument",
         "Apps Settings",
+        "# Settings",
+        "Suggest apps",
         "Search the web for “apps”",
         "Start a chat",
       ]
@@ -318,6 +320,10 @@ describe("a part of Settings", () => {
         "History",
         "# Instrument",
         "History Settings",
+        "# Settings",
+        "Save history",
+        "Show history",
+        "Clear history",
         "Search the web for “history”",
         "Start a chat",
       ]
@@ -335,6 +341,8 @@ describe("sending feedback", () => {
       [
         "# Commands",
         "Send Feedback…",
+        "# Settings",
+        "Ask for feedback",
         "Search the web for “feedback”",
         "Start a chat",
       ]

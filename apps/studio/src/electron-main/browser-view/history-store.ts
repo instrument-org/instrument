@@ -412,7 +412,11 @@ export function createHistoryStore(
     }
   };
 
-  const pagesWhere = (where: string, parameters: number[], limit: number) =>
+  const pagesWhere = (
+    where: string,
+    parameters: (number | string)[],
+    limit: number,
+  ) =>
     database
       .prepare(
         `SELECT url, title, favicon, last_visit, visit_count, typed_count FROM urls WHERE ${where} ORDER BY last_visit DESC LIMIT ?`,
@@ -859,6 +863,25 @@ export function createHistoryStore(
     /** The person's visible pages, newest first. */
     recent(limit: number): HistoryPage[] {
       return pagesWhere("hidden = 0", [], limit);
+    },
+
+    /**
+     * The person's visible pages whose title or address has every one of
+     * `words` in it, newest first. Matched as SQLite's `lower` folds, so
+     * only ASCII letters match in either case.
+     */
+    matching(words: readonly string[], limit: number): HistoryPage[] {
+      const each = words.map((word) => word.toLowerCase());
+      return pagesWhere(
+        [
+          "hidden = 0",
+          ...each.map(
+            () => "(instr(lower(title), ?) > 0 OR instr(lower(url), ?) > 0)",
+          ),
+        ].join(" AND "),
+        each.flatMap((word) => [word, word]),
+        limit,
+      );
     },
 
     /** Takes a page off the person's history: their visits to it, and the row once nothing else visited it. */

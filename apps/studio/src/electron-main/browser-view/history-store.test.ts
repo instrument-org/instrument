@@ -56,6 +56,28 @@ describe("history store", () => {
     ]);
   });
 
+  it("finds the person's pages with every word in the title or address, in either case", () => {
+    const history = store();
+    const visit = (url: string, title: string, actor: "agent" | "user") => {
+      const id = history.addVisit({ actor, at: 1, transition: "link", url });
+      history.setTitle([id], title);
+    };
+    visit("https://lanterns.example/tickets", "Festival Tickets", "user");
+    visit("https://lanterns.example/map", "Festival Map", "user");
+    visit("https://kites.example/", "Festival Kites", "agent");
+
+    const urls = (words: string[]) =>
+      history.matching(words, 10).map((page) => page.url);
+    expect(urls(["festival", "LANTERNS"]).toSorted()).toEqual([
+      "https://lanterns.example/map",
+      "https://lanterns.example/tickets",
+    ]);
+    expect(urls(["festival", "tickets"])).toEqual([
+      "https://lanterns.example/tickets",
+    ]);
+    expect(urls(["kites"])).toEqual([]);
+  });
+
   it("knows the title of a page an agent opened, with or without a closing slash", () => {
     const history = store();
     const visit = history.addVisit({

@@ -6,7 +6,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
 import { folderNameFromPath, instrumentLinkOf } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
 import { chatListOptions } from "./chat-list-query";
@@ -79,13 +79,28 @@ type NamedOf<Kind extends SearchThing["kind"]> = Named<
  * Favorites, a bookmark. Open is
  * what a tab of this window shows. Use is how lately and how often each was
  * opened (`usageOf`). A chat is also found by what its row in the chat list
- * shows besides its title (`shownBesideTitle`). Read off the disk and
- * history only while `enabled`.
+ * shows besides its title (`shownBesideTitle`). Pages older than the
+ * recent ones are found too when their title or address has every word
+ * typed. Read off the disk and history only while `enabled`.
  */
-export function useSearchSources({ enabled }: { enabled: boolean }) {
+export function useSearchSources({
+  enabled,
+  words,
+}: {
+  enabled: boolean;
+  words: string;
+}) {
   const shell = useShell();
   const now = useMinuteClock().getTime();
   const { bookmarkPages, recentPages, visited } = useKnownPages({ enabled });
+  const typedWords = words.toLowerCase().split(/\s+/).filter(Boolean);
+  const { data: pagesWithWords = [] } = useQuery({
+    ...rpcClient.history.find.queryOptions({
+      input:
+        enabled && typedWords.length > 0 ? { words: typedWords } : skipToken,
+    }),
+    placeholderData: keepPreviousData,
+  });
   // Described only while asked for: each file is looked at on the disk.
   const recentFiles = useRecentFiles({ enabled }).files;
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
@@ -113,7 +128,19 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   const textOfChat = (chat: Chat) =>
     shownBesideTitle(chat, projectNames).join("\n");
 
-  const visitsByUrl = new Map(visited.map((page) => [page.url, page]));
+  const recentUrls = new Set(visited.map((page) => page.url));
+  const olderVisits = pagesWithWords.filter(
+    (page) => !recentUrls.has(page.url),
+  );
+  const olderPages: OfferedPage[] = olderVisits.map((page) => ({
+    at: page.at,
+    favicon: page.favicon,
+    title: page.title,
+    url: page.url,
+  }));
+  const visitsByUrl = new Map(
+    [...visited, ...olderVisits].map((page) => [page.url, page]),
+  );
   const filesByPath = new Map(recentFiles.map((file) => [file.path, file]));
   const bookmarkedUrls = new Set(bookmarkPages.map((page) => page.url));
   const bookmarkedChats = useAtomValue(bookmarkedChatsAtom);
@@ -147,8 +174,12 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   const listedPages = [
     ...keptPages.map((page) => ({ isPinned: true, page })),
     // A results page is listed as the search it made, under Web.
-    ...recentPages
-      .filter((page) => searchedWordsOf(page.url) === undefined)
+    ...[...recentPages, ...olderPages]
+      .filter(
+        (page) =>
+          searchedWordsOf(page.url) === undefined &&
+          !bookmarkedUrls.has(page.url),
+      )
       .map((page) => ({ isPinned: false, page })),
   ];
   // What a tab shows, and how it is pinned and used for it.

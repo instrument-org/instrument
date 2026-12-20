@@ -267,6 +267,8 @@ describe("the command menu's actions for the tab in front", () => {
       [
         "# Commands",
         "Send Feedback… · This chat",
+        "# Settings",
+        "Ask for feedback · About",
         "Search the web for “feedback”",
         "Start a chat",
       ]

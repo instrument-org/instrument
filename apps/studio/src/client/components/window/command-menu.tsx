@@ -38,7 +38,10 @@ import {
   FileSystemFolderGlyph,
   FileTypeIcon,
 } from "@/client/components/extend/file-system-icons";
-import { settingsTabTitle } from "@/client/components/settings/settings-index";
+import {
+  SETTINGS_INDEX,
+  settingsTabTitle,
+} from "@/client/components/settings/settings-index";
 import { useSettingsTabs } from "@/client/components/settings/use-settings-tabs";
 import { fileHref, folderHref, missingPathHref } from "@/shared/computer-href";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
@@ -203,12 +206,17 @@ import {
   SwitchToTabButton,
 } from "@/client/components/window/switch-to-tab";
 import { chatPickMakesGroup } from "@/shared/window/beside-chat";
+import { TabMark } from "./row-half";
+import { useRecentlyClosed } from "./window-space-menu";
 
 /**
  * Rows per kind past which a search stops listing, the same three the
  * address field shows, so every kind's best fits above the fold.
  */
 const PER_KIND_SHOWN = 3;
+
+/** The closes a search looks through, newest first: the ones History's menu lists. */
+const MOST_CLOSED_LISTED = 10;
 /**
  * The tab groups listed before anything is typed, in the sidebar's order and
  * leaving out the one up: the rest are found by name.
@@ -396,7 +404,8 @@ export function useCommandMenuRows({
   );
   const appWindow = useContext(WindowContext);
   // Read only while the menu is up, which is mounted in every window.
-  const sources = useSearchSources({ enabled: active });
+  const sources = useSearchSources({ enabled: active, words });
+  const recentlyClosed = useRecentlyClosed();
   const { bookmarkPages, chats, chatTitles, recentPages } = sources;
   const bookmarkedChats = useAtomValue(bookmarkedChatsAtom);
   const keptPaths = useAtomValue(keptPathsAtom);
@@ -851,7 +860,8 @@ export function useCommandMenuRows({
   // Settings sidebar lists, but General, which is the Settings row itself.
   // A part named as one of the app's own pages says it is Settings', since
   // Apps alone is the Apps page and History the History page.
-  const settingsTabs = useSettingsTabs().filter((tab) => tab !== "General");
+  const shownSettingsTabs = useSettingsTabs();
+  const settingsTabs = shownSettingsTabs.filter((tab) => tab !== "General");
   const pageNames = new Set(ownPages.map((page) => page.label));
   const settingsRows = settingsTabs.map((tab) => ({
     detail: "Settings",
@@ -864,6 +874,38 @@ export function useCommandMenuRows({
       openSettings({ tab });
     },
   }));
+
+  // Each row of Settings, beside its page's name, found once the words have three letters and each
+  // starts a word of its title, so a short or partial word doesn't bring up
+  // a row of every page. It opens Settings at the row.
+  const typedWords = words.toLowerCase().split(/\s+/).filter(Boolean);
+  const hasThreeLetters = typedWords.join("").length >= 3;
+  const startsWordsOf = (title: string) => {
+    const titleWords = title.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    return typedWords.every((word) =>
+      titleWords.some((titleWord) => titleWord.startsWith(word)),
+    );
+  };
+  const settingsEntryRows = !hasThreeLetters
+    ? []
+    : SETTINGS_INDEX.filter(
+        (entry) =>
+          shownSettingsTabs.includes(entry.tab) &&
+          (developerMode || !("developerOnly" in entry && entry.developerOnly)),
+      )
+        .filter((entry) => startsWordsOf(entry.title))
+        .map((entry) => ({
+          detail: settingsTabTitle(entry.tab),
+          icon: <ScreenMark name="settings" />,
+          id: `setting-${entry.id}`,
+          label: entry.title,
+          run: () => {
+            openSettings({
+              setting: "mark" in entry ? entry.mark : entry.id,
+              tab: entry.tab,
+            });
+          },
+        }));
 
   // The debug pages' index, for a developer: each page is picked there.
   const debugIndex: Omit<Item, "ranges" | "type">[] = developerMode
@@ -1078,6 +1120,45 @@ export function useCommandMenuRows({
       // copy: neil
       label: "Open tabs",
     },
+    // The tabs and tab groups closed lately, as History's menu lists them,
+    // found by the same rule as Settings' rows. A chat closed by itself is
+    // found as the chat.
+    {
+      entries: hasThreeLetters
+        ? recentlyClosed
+            .slice(0, MOST_CLOSED_LISTED)
+            .filter(
+              (entry) =>
+                !(entry.tabCount === 1 && chatOfTab(entry.tab) !== undefined) &&
+                startsWordsOf(titleOfTab(entry.tab)),
+            )
+            .map(
+              (entry): Named<ItemOf> => ({
+                id: `closed:${entry.id}`,
+                name: titleOfTab(entry.tab),
+                value: (ranges) => ({
+                  detail:
+                    entry.tabCount > 1 ? `${entry.tabCount} tabs` : undefined,
+                  icon: (
+                    <TabMark
+                      appsBySlug={appsBySlug}
+                      chatTitles={chatTitles}
+                      tab={entry.tab}
+                    />
+                  ),
+                  id: `closed:${entry.id}`,
+                  label: titleOfTab(entry.tab),
+                  ranges,
+                  run: () => {
+                    shell.reopenClosed(entry.id);
+                  },
+                  type: "item",
+                }),
+              }),
+            )
+        : [],
+      label: "Recently closed",
+    },
     // The sidebar's folders and the files opened lately.
     {
       entries: thingsOf([...sources.named.folders, ...sources.named.files]),
@@ -1179,6 +1260,18 @@ export function useCommandMenuRows({
         value: (ranges) => ({ ...command, ranges, type: "item" }),
       })),
       label: "Commands",
+    },
+    // After the commands, so words that name a command and a setting both
+    // still put the command first.
+    {
+      entries: settingsEntryRows.map(
+        (row): Named<ItemOf> => ({
+          id: row.id,
+          name: row.label,
+          value: (ranges) => ({ ...row, ranges, type: "item" }),
+        }),
+      ),
+      label: "Settings",
     },
   ];
   // Each kind's matches, each ready to be made its row: one that notes the

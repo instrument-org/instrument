@@ -103,7 +103,11 @@ const back = vi.fn();
 Element.prototype.scrollIntoView = () => undefined;
 
 /** The menu; a new `showTab` draws it again from what the window has now. */
-function Menu({ showTab = () => undefined }: { showTab?: () => void }) {
+function Menu({
+  showTab = () => undefined,
+}: {
+  showTab?: (tab: WindowTab) => void;
+}) {
   return (
     <AllTabsMenu
       back={back}
@@ -360,5 +364,134 @@ describe("All Tabs' actions", () => {
 
     expect(screen.getByRole("listbox", { name: "Tab groups" })).toBeDefined();
     expect(back).not.toHaveBeenCalled();
+  });
+});
+
+describe("All Tabs' list", () => {
+  const showTab = vi.fn<(tab: WindowTab) => void>();
+  const threeGroups = () => {
+    win.groups = ["plans", "reviews", "notes"];
+    win.tabs = [
+      page("a", "plans", "Plans draft"),
+      page("b", "plans", "Plans final"),
+      page("c", "reviews", "Reviews"),
+      page("d", "notes", "Notes"),
+    ];
+  };
+  const field = () => screen.getByRole<HTMLInputElement>("textbox");
+  const key = (name: string, init: KeyboardEventInit = {}) =>
+    fireEvent.keyDown(field(), { key: name, ...init });
+  const shown = () => showTab.mock.calls.map(([tab]) => tab.id);
+
+  it("switches on Return to the tab in front in the tab group picked", () => {
+    threeGroups();
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+
+    key("ArrowDown");
+    key("Enter");
+
+    expect(shown()).toEqual(["c"]);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops at the list's ends and goes to either end with Cmd", () => {
+    threeGroups();
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+
+    key("ArrowDown", { metaKey: true });
+    expect(pickedRow()).toContain("Notes");
+    key("ArrowDown");
+    expect(pickedRow()).toContain("Notes");
+    key("ArrowUp", { metaKey: true });
+    expect(pickedRow()).toContain("Plans draft");
+  });
+
+  it("steps back along the tab group's tabs with Left", () => {
+    threeGroups();
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+
+    key("ArrowRight");
+    key("ArrowLeft");
+    key("Enter");
+
+    expect(shown()).toEqual(["a"]);
+  });
+
+  it("lists the tab groups the words find, the tab they found picked", () => {
+    threeGroups();
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+
+    fireEvent.change(field(), { target: { value: "final" } });
+    expect(options()).toHaveLength(1);
+    key("Enter");
+
+    expect(shown()).toEqual(["b"]);
+  });
+
+  it("leaves Left and Right to the caret in typed words until Right at their end", () => {
+    threeGroups();
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+    fireEvent.change(field(), { target: { value: "plans" } });
+
+    // `fireEvent` answers false once the key was taken from the caret.
+    field().setSelectionRange(0, 0);
+    expect(key("ArrowRight")).toBe(true);
+    field().setSelectionRange(5, 5);
+    expect(key("ArrowRight")).toBe(false);
+    // Left walks back to the first tab, and is the caret's again once a
+    // press there has found no tab before it.
+    expect(key("ArrowLeft")).toBe(false);
+    expect(key("ArrowLeft")).toBe(false);
+    expect(key("ArrowLeft")).toBe(true);
+
+    key("ArrowRight");
+    key("Enter");
+    expect(shown()).toEqual(["b"]);
+  });
+
+  it("goes back to the command menu on Backspace in the empty field", () => {
+    threeGroups();
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+
+    key("Backspace");
+
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it("brings a tab group up from a click on its row", () => {
+    threeGroups();
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+
+    fireEvent.click(screen.getByRole("option", { name: /Reviews/ }));
+
+    expect(shell.showGroup).toHaveBeenCalledExactlyOnceWith("reviews", {
+      from: "plans",
+    });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("picks the row under the pointer only once the pointer has moved", () => {
+    threeGroups();
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+    const row = screen.getByRole("option", { name: /Reviews/ });
+
+    // The rows coming up under a pointer at rest send moves to where it is.
+    fireEvent.mouseMove(row, { screenX: 40, screenY: 90 });
+    fireEvent.mouseMove(row, { screenX: 40, screenY: 90 });
+    expect(pickedRow()).toContain("Plans draft");
+
+    fireEvent.mouseMove(row, { screenX: 41, screenY: 90 });
+    expect(pickedRow()).toContain("Reviews");
+  });
+
+  it("does nothing on Return when the words find no tab group", () => {
+    threeGroups();
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+
+    fireEvent.change(field(), { target: { value: "zzz" } });
+    expect(screen.queryAllByRole("option")).toEqual([]);
+    key("Enter");
+
+    expect(close).not.toHaveBeenCalled();
   });
 });

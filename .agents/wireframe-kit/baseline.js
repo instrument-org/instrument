@@ -460,9 +460,19 @@ const states = [
   },
   {
     title: "Command menu",
-    note: "⌘K over the chat: recent chats, what this chat offers, then the window's commands, the list cut off where it scrolls.",
+    note: "⌘K over the chat: All Tabs, recent chats, what this chat offers, then the window's commands, the list cut off where it scrolls.",
     measure: "tg-cmdk",
     body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ title: PRICING_TITLE, project: "Pricing", body: pricing(2) }), over: commandMenu() }),
+  },
+  {
+    title: "Command menu: other groups open",
+    note: "⌘K with the window's other tab groups open: each under Open tabs as its sidebar row, then All Tabs, and only the chats no group has open under Recent chats.",
+    measure: "cmdk-groups",
+    body: appWindow({
+      sidebar: sidebar({ groups: [GROUPS[1], GROUPS[2], GROUPS[0]], pinned: 1, up: 2 }),
+      body: chatSide({ title: PRICING_TITLE, project: "Pricing", body: pricing(2) }),
+      over: commandMenu({ groups: [GROUPS[1], GROUPS[2]] }),
+    }),
   },
   {
     title: "Task working",

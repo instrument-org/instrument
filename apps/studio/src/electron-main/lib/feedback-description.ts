@@ -208,7 +208,7 @@ export function redactEvent(
 export const FEEDBACK_LOG_PATH = "diagnostics/app.log";
 
 /** Where what the person did in the app goes in a feedback report. */
-export const FEEDBACK_ACTIONS_PATH = "diagnostics/actions.jsonl";
+const FEEDBACK_ACTIONS_PATH = "diagnostics/actions.jsonl";
 
 /**
  * The most of what the person did that feedback carries, its newest lines:

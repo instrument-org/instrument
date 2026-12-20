@@ -1,4 +1,7 @@
-import { type AIGatewayModel } from "@instrument-org/ai-gateway";
+import {
+  type AIGatewayModel,
+  type AIGatewayModelURI,
+} from "@instrument-org/ai-gateway";
 import { z } from "zod";
 
 import { type ChatId } from "../../../schemas/chat-id";
@@ -7,6 +10,7 @@ import { ChatReads } from "../../chat-reads";
 import { type TaskAsk } from "../../../schemas/task-ask";
 import { addChildTask, askTask, type ChatTask } from "../../chat/children";
 import { watchAsks } from "../../chat/tasks-elsewhere";
+import { defaultModelHere } from "../../chat/turns-elsewhere";
 import { findComputer, listComputers, otherComputersOn } from "../../computers";
 import { defaultTaskName } from "../../default-task-name";
 import { copyHandoffNotes } from "../../handoff-notes";
@@ -216,7 +220,7 @@ export async function startAskedTask(
   chatSessionId: StoreId.Session,
   ask: TaskAsk,
 ): Promise<ChatTask> {
-  const { model, modelURI } = await chatModel("new", { chatId });
+  const { model, modelURI } = await askedTaskModel(chatId);
   return startFork({
     asked: ask,
     assignment: ask.brief,
@@ -227,6 +231,27 @@ export async function startAskedTask(
     modelURI,
     name: ask.title,
   });
+}
+
+/**
+ * The model a task another computer asked of this one runs on: the chat's,
+ * or, where this computer has no provider for it (the chat's model was
+ * chosen on the asking computer), this computer's default model, as a turn
+ * asked of it with no model runs on.
+ */
+export async function askedTaskModel(
+  chatId: ChatId,
+): Promise<{ model: AIGatewayModel.Type; modelURI: AIGatewayModelURI.Type }> {
+  const chats = await chatModel("new", { chatId }).catch(() => undefined);
+  if (chats) {
+    return chats;
+  }
+  const modelURI = await getWorkspaceConfig().defaultModelURI?.();
+  const model = await defaultModelHere();
+  if (modelURI === undefined || model === undefined) {
+    throw new Error("new: no model on this computer runs this task.");
+  }
+  return { model, modelURI };
 }
 
 /**

@@ -12,7 +12,7 @@ import {
   onCloudDownloadsChange,
 } from "./cloud-download";
 import { isDataless } from "./dataless";
-import { downloadPercent } from "./mac-native";
+import { downloadPercent, requestDownload } from "./mac-native";
 
 vi.mock("./dataless", () => ({ isDataless: vi.fn(() => true) }));
 vi.mock("./mac-native", () => ({
@@ -149,6 +149,9 @@ describe("cloudDownloads", () => {
     vi.mocked(downloadPercent).mockResolvedValue(10);
 
     await downloadOpened(film);
+    expect(requestDownload).toHaveBeenCalledWith(film);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(downloadPercent).not.toHaveBeenCalled();
     await vi.waitFor(() => {
       expect(cloudDownloads()).toMatchObject([{ path: film, percent: 10 }]);
     });

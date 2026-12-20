@@ -61,7 +61,7 @@ export function ToolOfferFeedback({
   ) {
     return null;
   }
-  const { reason, title, writeup } = part.input;
+  const { reason, tag, title, writeup } = part.input;
   const { asked, outcome, picture, report } = part.output;
   const ids = {
     id: chatId,
@@ -125,7 +125,7 @@ export function ToolOfferFeedback({
                             },
                             ...(read ? { pictures: [pictureFile(read)] } : {}),
                             surface: "agent-offer",
-                            tag: asked ? undefined : "bug",
+                            tag: tag ?? (asked ? undefined : "bug"),
                             writeup: {
                               text: report
                                 ? `${writeup}\n\nFor report ${report}.`

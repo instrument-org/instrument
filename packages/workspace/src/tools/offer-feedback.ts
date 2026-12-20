@@ -78,6 +78,10 @@ const offerFeedbackCapability = defineCapability({
       description:
         "The ID of the problem report the user's message is about, a 12-character code such as 'abcd2345efgh', copied exactly. It files the answer with that report, so give it here whenever the message has one, even when `writeup` names it too. The team keeps the report; there is nothing to look up. Leave it out when the message has none.",
     }),
+    tag: z.enum(["bug", "slow", "idea", "other"]).optional().meta({
+      description:
+        "What the user is sending, preset on the card for them to change: bug, something broken; slow, too slow; idea, a feature request or a change to how something works; other, anything else. Leave it out when none fits.",
+    }),
     windowPicture: z.boolean().optional().meta({
       description:
         "true to attach the picture of the user's window your last `instrument window look` took while answering this message, when it shows the problem. The user sees it on the report and can take it off.",

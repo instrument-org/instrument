@@ -27,6 +27,11 @@ export function lastBrowserAgentActivity(
   return lastAt.get(targetId);
 }
 
+/** The guests an agent has worked in since launch, of the last `KEPT`. */
+export function browserAgentActivityTargets(): BrowserTargetId[] {
+  return [...lastAt.keys()];
+}
+
 /**
  * An agent sent a guest a command, or opened it: told to everyone listening,
  * and kept, so a listener that starts afterwards (a tile drawn once the tab

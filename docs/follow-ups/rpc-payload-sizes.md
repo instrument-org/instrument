@@ -1,6 +1,6 @@
 # Which RPC procedures send a window megabytes
 
-**Status:** open · **Check after:** 2026-12-10, once the stream limits are checked against real stream counts · **Last checked:** 2026-11-26
+**Status:** open · **Check after:** 2027-01-05, once `history.live.recent` and `apps.live.catalog` send less · **Last checked:** 2026-12-20
 
 ## What we're waiting to learn
 
@@ -48,6 +48,14 @@ Read the installed main logs on the primary Mac (November 9 to 26) and a laptop 
 
 No procedure resends in installed builds today. The silence of the stream lines is the open question: this follow-up says to check the 50 and 200 limits before calling it quiet.
 
+## Result, 2026-12-20
+
+Lines seen in production main logs in December.
+
+- `workspace.browser.events.agentActivity` had 51 streams open to one window on 2026-12-18: the first `RPC streams` line seen, so the 50 limit catches a real case. Nothing leaked: the window held one stream per tab, since the tab strip, each page's agent overlay, each transcript page picture and each transcript's driven-tab lookup subscribed per guest. `browser.live.agentActivity` replaces it with one stream of every guest's activity, which every reader in a window shares (plus one per transcript on screen, for its own session's commands). It sends every guest once and then only the guests a command moved, so a command, which comes one per CDP call, costs a message of one guest rather than of all of them.
+- `history.live.recent` sent about 10.1 MB within a minute (12-10). It still sends the whole list, up to 500 pages, on every change to history's pages, once per reader with its own limit (the activity page, the history menu, the address field's known pages).
+- `apps.live.catalog` sent about 10.1 MB within a minute (12-07). It still sends the whole directory with its icons each time a reader mounts over stale data, as every live read does, though the directory itself changes only when a served copy does.
+
 ## Next check
 
-Count a real window's open streams (the meter's own counts, or the renderer perf probe) during an agent turn with several tabs, and lower the limits if the busiest window sits far below them. Then close this, with `workspace.message.list` moved to a plan if long chats keep sending a megabyte on open.
+Read the main logs from after 2026-12-20 for `RPC streams` lines on `browser.live.agentActivity` (there should be none) and for payload lines on `history.live.recent` and `apps.live.catalog`. If those two still warn, make each send what changed after its first answer, as the chat list and Files do, or keep the catalog's stream running between mounts. Then close this, with `workspace.message.list` moved to a plan if long chats keep sending a megabyte on open.

@@ -1,5 +1,5 @@
 import { call } from "@orpc/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { noteBrowserAgentActivity } from "../../lib/browser-agent-activity";
 import { noteTabCommand } from "../../lib/tab-activity";
@@ -27,7 +27,7 @@ const context = {
   workspaceRef: {} as WorkspaceActorRef,
 };
 
-describe("browser.events.agentActivity", () => {
+describe("browser.live.agentActivity", () => {
   it("answers for one session alone when asked, so a picture follows the tab that session drives", async () => {
     const tab = browserTargetOf(StoreId.newTabId());
     const mine = StoreId.newSessionId();
@@ -39,21 +39,18 @@ describe("browser.events.agentActivity", () => {
     );
     const controller = new AbortController();
     const events = await call(
-      browser.events.agentActivity,
-      { sessionId: mine, targetId: tab },
-      {
-        context: {
-          workspaceConfig: getWorkspaceConfig(),
-          // The handler sends the workspace nothing.
-          workspaceRef: {} as WorkspaceActorRef,
-        },
-        signal: controller.signal,
-      },
+      browser.live.agentActivity,
+      { sessionId: mine },
+      { context, signal: controller.signal },
     );
     const seen: (number | undefined)[] = [];
     const reading = (async () => {
       for await (const event of events) {
-        seen.push(event.lastAt);
+        for (const target of event.targets) {
+          if (target.targetId === tab) {
+            seen.push(target.lastAt);
+          }
+        }
         if (seen.length === 2) {
           controller.abort();
         }
@@ -79,6 +76,47 @@ describe("browser.events.agentActivity", () => {
     expect(seen).toEqual([1000, 3000]);
   });
 
+  it("sends every tab once, then only the tabs a command moved", async () => {
+    const quiet = browserTargetOf(StoreId.newTabId());
+    const busy = browserTargetOf(StoreId.newTabId());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(1000);
+    noteBrowserAgentActivity(quiet);
+    noteBrowserAgentActivity(busy);
+    const controller = new AbortController();
+    const events = await call(browser.live.agentActivity, undefined, {
+      context,
+      signal: controller.signal,
+    });
+    const seen: { targets: string[]; whole: boolean }[] = [];
+    const reading = (async () => {
+      for await (const event of events) {
+        seen.push({
+          targets: event.targets
+            .map(({ targetId }) => targetId)
+            .filter((targetId) => targetId === quiet || targetId === busy),
+          whole: event.whole,
+        });
+        if (seen.length === 2) {
+          controller.abort();
+        }
+      }
+    })().catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    vi.setSystemTime(2000);
+    noteBrowserAgentActivity(busy);
+    await reading;
+
+    expect(seen).toEqual([
+      { targets: [quiet, busy], whole: true },
+      { targets: [busy], whole: false },
+    ]);
+  });
+
   it("marks every tab a running turn used, with its chat, until the turn ends", async () => {
     const first = browserTargetOf(StoreId.newTabId());
     const second = browserTargetOf(StoreId.newTabId());
@@ -101,31 +139,31 @@ describe("browser.events.agentActivity", () => {
     );
     const read = async (targetId: typeof first) => {
       const controller = new AbortController();
-      const events = await call(
-        browser.events.agentActivity,
-        { targetId },
-        { context, signal: controller.signal },
-      );
+      const events = await call(browser.live.agentActivity, undefined, {
+        context,
+        signal: controller.signal,
+      });
       for await (const event of events) {
         controller.abort();
-        return { chat: event.chat, inUse: event.inUse };
+        return event.targets.find((target) => target.targetId === targetId)
+          ?.chat;
       }
       return undefined;
     };
 
-    expect(await read(second)).toEqual({ chat: undefined, inUse: false });
+    expect(await read(second)).toBeUndefined();
     noteTabCommand(
       { tabId: second, targetId: second },
       { chatId: CHAT, sessionId: task },
       2000,
     );
     // Moving on keeps the first: the turn may go back to it.
-    expect(await read(first)).toEqual({ chat: CHAT, inUse: true });
-    expect(await read(second)).toEqual({ chat: CHAT, inUse: true });
+    expect(await read(first)).toBe(CHAT);
+    expect(await read(second)).toBe(CHAT);
 
     publisher.publish("session.done", { id: CHAT, sessionId: task });
     working.delete(task);
-    expect(await read(first)).toEqual({ chat: undefined, inUse: false });
+    expect(await read(first)).toBeUndefined();
   });
 });
 

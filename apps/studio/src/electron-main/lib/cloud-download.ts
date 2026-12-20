@@ -61,8 +61,8 @@ export async function downloadOpened(filePath: string): Promise<boolean> {
     return downloadFromCloud(filePath);
   }
   openedPastCap.add(filePath);
-  track(filePath);
   await requestDownload(filePath).catch(() => undefined);
+  track(filePath);
   return true;
 }
 
@@ -85,8 +85,8 @@ async function downloadIfDataless(filePath: string): Promise<boolean> {
   ) {
     return false;
   }
-  track(filePath);
   await takeTurn();
+  track(filePath);
   try {
     const handle = await fs.open(filePath, "r");
     try {
@@ -193,6 +193,9 @@ function untrack(filePath: string) {
 /** Asks how far each download has got until none is under way. */
 async function follow() {
   while (followed.size > 0) {
+    // Waiting first lets the read or the request each file was tracked for
+    // begin before Spotlight is asked about it.
+    await new Promise((resolve) => setTimeout(resolve, PROGRESS_EVERY_MS));
     const moves = await Promise.all(
       [...followed.keys()].map(async (filePath) => {
         // One asked for past the cap is done once it is here, which nothing
@@ -225,7 +228,6 @@ async function follow() {
     if (moves.includes(true)) {
       changed();
     }
-    await new Promise((resolve) => setTimeout(resolve, PROGRESS_EVERY_MS));
   }
   isFollowing = false;
 }

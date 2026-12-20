@@ -273,9 +273,10 @@ export function AllTabsMenu({
   const here = active?.group;
   const windowTabs = useAtomValue(windowTabsAtom);
 
-  // The group and the tab picked for these words. With no tab picked by
-  // hand it is the one the words found, else the one that has the keyboard
-  // in its group. `isStepping` while the arrows are walking the tabs.
+  // The group and the tab picked for these words. With no group picked it
+  // is the one on screen while nothing is typed, else the first listed. With
+  // no tab picked by hand it is the one the words found, else the one that
+  // has the keyboard in its group. `isStepping` while the arrows are walking the tabs.
   // `next` is the group the pick goes to once a close takes its own.
   const [picked, setPicked] = useState<{
     group: string;
@@ -290,7 +291,10 @@ export function AllTabsMenu({
       ? (listed.find((each) => each.group === picked.group) ??
         listed.find((each) => each.group === picked.next))
       : undefined;
-  const current = kept ?? listed[0];
+  const current =
+    kept ??
+    (words === "" ? listed.find((each) => each.group === here) : undefined) ??
+    listed[0];
   const tabs = current?.row.sides.flatMap((side) => side.tabs) ?? [];
   const front =
     current === undefined
@@ -478,6 +482,7 @@ export function AllTabsMenu({
     ? action && actionId(action.id)
     : current && `${listId}-${current.group}`;
   const isKeyed = (showsActions ? actionPicked : picked)?.isKeyed !== false;
+  const isUnpicked = !showsActions && picked === undefined;
   const end =
     row === rows[0] ? "first" : row === rows.at(-1) ? "last" : undefined;
   useEffect(() => {
@@ -489,9 +494,14 @@ export function AllTabsMenu({
     if (end !== undefined && list.current) {
       list.current.scrollTop = end === "first" ? 0 : list.current.scrollHeight;
     } else {
-      document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+      const shown = document.getElementById(activeId);
+      shown?.scrollIntoView({ block: "nearest" });
+      // A row the list opens on comes with about a row of what follows it.
+      if (isUnpicked && shown && list.current && list.current.scrollTop > 0) {
+        list.current.scrollTop += shown.offsetHeight;
+      }
     }
-  }, [activeId, end, isKeyed]);
+  }, [activeId, end, isKeyed, isUnpicked]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) {

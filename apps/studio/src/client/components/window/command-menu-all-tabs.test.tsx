@@ -25,9 +25,14 @@ const page = (id: string, group: string, title: string): WindowTab => ({
   url: `https://${id}.example.com/`,
 });
 
-/** The window's tabs, the groups it lists in the sidebar's order, and the pinned ones. */
+/** The window's tabs, the groups it lists in the sidebar's order, the pinned ones, and the tab up when that is not the first. */
 const win = vi.hoisted(
-  (): { groups: string[]; pinned: string[]; tabs: WindowTab[] } => ({
+  (): {
+    groups: string[];
+    pinned: string[];
+    tabs: WindowTab[];
+    up?: string;
+  } => ({
     groups: [],
     pinned: [],
     tabs: [],
@@ -54,7 +59,7 @@ vi.mock("@/client/components/window/window-tabs", async (importOriginal) => ({
     typeof import("@/client/components/window/window-tabs")
   >()),
   useWindowTabs: () => ({
-    active: win.tabs[0],
+    active: win.tabs.find((tab) => tab.id === win.up) ?? win.tabs[0],
     allTabs: win.tabs,
     groupOwn: Object.fromEntries(
       win.pinned.map((group) => [group, { pinned: true }]),
@@ -151,6 +156,7 @@ afterEach(() => {
   win.groups = [];
   win.pinned = [];
   win.tabs = [];
+  win.up = undefined;
 });
 
 describe("All Tabs' close chords", () => {
@@ -382,6 +388,28 @@ describe("All Tabs' list", () => {
   const key = (name: string, init: KeyboardEventInit = {}) =>
     fireEvent.keyDown(field(), { key: name, ...init });
   const shown = () => showTab.mock.calls.map(([tab]) => tab.id);
+
+  it("opens on the tab group on screen, and on the first one found once words are typed", () => {
+    threeGroups();
+    win.up = "d";
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+    expect(pickedRow()).toContain("Notes");
+
+    fireEvent.change(field(), { target: { value: "plans" } });
+    expect(pickedRow()).toContain("Plans draft");
+
+    fireEvent.change(field(), { target: { value: "" } });
+    expect(pickedRow()).toContain("Notes");
+  });
+
+  it("opens on the first row when the tab group on screen is not listed", () => {
+    threeGroups();
+    win.tabs = [...win.tabs, page("x", "elsewhere", "Elsewhere")];
+    win.up = "x";
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+
+    expect(pickedRow()).toContain("Plans draft");
+  });
 
   it("switches on Return to the tab in front in the tab group picked", () => {
     threeGroups();

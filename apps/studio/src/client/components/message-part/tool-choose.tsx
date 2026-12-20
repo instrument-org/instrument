@@ -786,13 +786,15 @@ function revealTypedRow(list: HTMLElement) {
 }
 
 /**
- * A question that is no longer open, kept whole where it was asked: each
- * question's own words as a muted heading, its answer under it. The words
- * are the question rather than its header, since a reply that goes on to
- * discuss the answers (grading a quiz) reads against what was asked. A
- * choice picked reads as its label, the person's own words in quotes, a
- * question skipped as skipped. A card answered by a reply in the chat says
- * so once, under its questions, with no choices to read a number against.
+ * A question that is no longer open, kept whole where it was asked and drawn
+ * as the card the person answered: each question's own words, then every
+ * choice in its place with its number, so a reply that goes on to discuss
+ * the answers (grading a quiz) reads against what was there to pick. A
+ * picked choice keeps its filled mark and its description, and words the
+ * person typed sit whole in a row of their own under the pencil. The rest
+ * are bare gray numbers with nothing to press. A question skipped, or left
+ * when the card ended, says so beside it; a card answered by a reply in the
+ * chat says so once, under its questions.
  */
 function AnsweredCard({
   answer,
@@ -806,48 +808,113 @@ function AnsweredCard({
   questions: ChooseQuestion[];
 }) {
   return (
-    <div className="my-2 flex max-w-xl min-w-0 flex-col gap-3.5 rounded-2xl border border-border bg-card px-4 py-3.5">
+    <div className="my-2 flex max-w-xl min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-3">
       {questions.map((question, index) => {
         const reply = answer?.replies[index];
-        const labels = question.choices.map((choice) => choice.label);
-        const picked = reply && "picked" in reply ? reply.picked : undefined;
-        const said = inReply
+        const picked = reply && "picked" in reply ? reply.picked : [];
+        const labels = new Set(question.choices.map((choice) => choice.label));
+        const own = picked.filter((each) => !labels.has(each));
+        const isMulti = question.multiSelect === true;
+        const status = inReply
           ? undefined
-          : (picked
-              ?.map((each) => (labels.includes(each) ? each : `“${each}”`))
-              .join(", ") ??
-            (reply ? "Skipped" : ended ? "No answer" : undefined));
+          : reply && "skipped" in reply
+            ? "Skipped"
+            : !reply && ended
+              ? "No answer"
+              : undefined;
         return (
-          <div className="flex flex-col gap-0.5" key={index}>
-            <p className="text-[13px] text-pretty text-muted-foreground">
-              {question.question || question.header}
-            </p>
-            {said === undefined ? null : (
-              <p
-                className={cn(
-                  "text-sm text-pretty",
-                  picked === undefined && "text-muted-foreground",
-                )}
-              >
-                {said}
-              </p>
+          <div
+            className={cn(
+              "flex flex-col gap-1.5",
+              index > 0 && "border-t border-border pt-3",
             )}
+            key={index}
+          >
+            <div className="flex items-start gap-3 px-1">
+              <p className="min-w-0 flex-1 pt-0.5 text-sm font-medium text-pretty">
+                {question.question || question.header}
+              </p>
+              {status ? (
+                <p className="shrink-0 rounded-md bg-foreground/5 px-1.5 py-0.5 text-xs text-muted-foreground">
+                  {status}
+                </p>
+              ) : null}
+            </div>
+            <ul className="flex flex-col">
+              {question.choices.map((choice, at) => {
+                const isPicked = picked.includes(choice.label);
+                return (
+                  <li className={answeredRowClassName} key={at}>
+                    {isPicked ? (
+                      <ChoiceNumber isMulti={isMulti} isSelected>
+                        {at + 1}
+                      </ChoiceNumber>
+                    ) : (
+                      <span
+                        aria-hidden
+                        className="grid size-6 shrink-0 place-items-center text-xs text-muted-foreground/60 tabular-nums"
+                      >
+                        {at + 1}
+                      </span>
+                    )}
+                    <span className="flex min-w-0 flex-1 flex-col pt-0.5">
+                      <span
+                        className={cn(
+                          "text-pretty",
+                          !isPicked && "text-muted-foreground",
+                        )}
+                      >
+                        {isPicked ? (
+                          <span className="sr-only">Picked: </span>
+                        ) : null}
+                        {choice.label}
+                      </span>
+                      {isPicked && choice.description ? (
+                        <span className="text-xs text-pretty text-muted-foreground">
+                          {choice.description}
+                        </span>
+                      ) : null}
+                    </span>
+                  </li>
+                );
+              })}
+              {own.map((words, at) => (
+                <li className={answeredRowClassName} key={`own-${String(at)}`}>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid size-6 shrink-0 place-items-center border border-brand-600 bg-brand-600 text-brand-foreground",
+                      isMulti ? "rounded-md" : "rounded-full",
+                    )}
+                  >
+                    <PencilSimpleIcon className="size-3" />
+                  </span>
+                  <span className="min-w-0 flex-1 pt-0.5 text-pretty whitespace-pre-wrap">
+                    <span className="sr-only">Your own answer: </span>
+                    {words}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         );
       })}
       {inReply ? (
-        <p className="-mt-3 text-sm text-muted-foreground">
+        <p className="px-1 text-sm text-muted-foreground">
           Answered in your reply
         </p>
       ) : null}
       {answer?.note ? (
-        <p className="border-l-2 pl-2.5 text-xs whitespace-pre-wrap text-muted-foreground">
+        <p className="mx-1 border-l-2 pl-2.5 text-xs whitespace-pre-wrap text-muted-foreground">
           {answer.note}
         </p>
       ) : null}
     </div>
   );
 }
+
+/** A row of an answered card, spaced as the open card's rows are. */
+const answeredRowClassName = "flex items-start gap-3 px-2 py-1.5 text-sm";
 
 export function ToolChoose({
   part,

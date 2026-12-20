@@ -473,7 +473,7 @@ it("opens a choice's detail in Quick Look, titled with the choice", async () => 
   await expect.element(dialog.getByText("$45")).toBeVisible();
 });
 
-it("keeps the answered card inline and whole, each question over its answer", async () => {
+it("keeps the answered card inline and whole, each question over its choices", async () => {
   const screen = await renderInBrowser(
     <div style={{ width: 600 }}>
       <QuestionCard
@@ -490,22 +490,42 @@ it("keeps the answered card inline and whole, each question over its answer", as
       />
     </div>,
   );
-  const lines = [...screen.container.querySelectorAll("p")].map((line) => ({
-    text: line.textContent,
-    top: Math.round(line.getBoundingClientRect().top),
-  }));
+  const top = (element: Element) =>
+    Math.round(element.getBoundingClientRect().top);
+  const questions = [...screen.container.querySelectorAll("p")].filter(
+    (line) =>
+      line.closest("li") === null && line.className.includes("font-medium"),
+  );
+  const rows = [...screen.container.querySelectorAll("li")];
 
-  expect(lines.map((line) => line.text)).toEqual([
+  expect(questions.map((line) => line.textContent)).toEqual([
     "Coffee or tea?",
-    "Coffee",
     "What does a good weekend look like?",
-    "Skipped",
     "Any pets?",
-    "“A cat”",
   ]);
-  // Each answer sits under its question, never beside it.
-  for (let at = 1; at < lines.length; at += 1) {
-    expect(lines[at]!.top).toBeGreaterThan(lines[at - 1]!.top);
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "1Picked: Coffee",
+    "2Tea",
+    "1Hiking",
+    "2Reading",
+    "3Cooking",
+    "4Games",
+    "5Music",
+    "1Yes",
+    "Your own answer: A cat",
+  ]);
+  // Each question's choices sit under it, one row under another.
+  const stacked = [
+    questions[0]!,
+    ...rows.slice(0, 2),
+    questions[1]!,
+    ...rows.slice(2, 7),
+    questions[2]!,
+    ...rows.slice(7),
+  ].map(top);
+  for (let at = 1; at < stacked.length; at += 1) {
+    expect(stacked[at]).toBeGreaterThan(stacked[at - 1]!);
   }
+  await expect.element(screen.getByText("Skipped")).toBeVisible();
   expect(screen.container.querySelectorAll("button")).toHaveLength(0);
 });

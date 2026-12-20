@@ -245,6 +245,7 @@
     "pele": "1.13.0",
     "playwright": "^1.64.1",
     "postcss": "^8.5.31",
+    "postcss-selector-parser": "7.2.1",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-history": "^1.5.2",
     "prosemirror-keymap": "^1.2.3",

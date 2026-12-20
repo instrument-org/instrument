@@ -520,7 +520,7 @@ async function xGuideGate(app: AppInfo, ctx: CapabilityContext): Promise<Gate> {
  */
 function noGrokPlan(slug: string, role: Role): string {
   const why = `"${slug}" searches X on the user's Grok subscription, which isn't signed in on this computer.`;
-  const instead = `Without the plan, X's own search works in a tab where x.com is signed in: https://x.com/search?q=<words>.`;
+  const instead = `Without it, X's own search works in a tab where x.com is signed in: https://x.com/search?q=<words>.`;
   return role === "chat"
     ? `${why} Ask for it with ${TOOL_NAMES.connectApp} naming "${slug}": its row signs the user in to their Grok subscription. ${instead}`
     : `${why} ${instead} ${APPS_ARE_THE_CHATS}`;

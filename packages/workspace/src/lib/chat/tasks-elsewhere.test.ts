@@ -693,8 +693,9 @@ describe("asks this computer made", () => {
 
   it("lists a task asked of another computer by where it stands until its log arrives", async () => {
     const line = async (chatId: Awaited<ReturnType<typeof chatFor>>) =>
-      (await unstartedTasks(chatId)).map(({ status, working }) => ({
+      (await unstartedTasks(chatId)).map(({ status, task, working }) => ({
         ...status,
+        ...(task.stoppedBy && { stoppedBy: task.stoppedBy }),
         working,
       }));
     const pending = await askedOfOther({ at: new Date() });
@@ -709,6 +710,18 @@ describe("asks this computer made", () => {
       "expired",
     );
     const unanswered = await askedOfOther({ at: new Date(), withdrawn: true });
+    const stoppedId = StoreId.newSessionId();
+    const stopped = await askedOfOther({ at: new Date(), id: stoppedId });
+    await answered(stopped.chatId, stopped.sessionId, ask.ask, "taken");
+    const stop = await ChatWrites.deviceAsk(stopped.chatId, stopped.sessionId, {
+      at: new Date(),
+      device: chatRecords().device,
+      from: getWorkspaceConfig().deviceId,
+      id: "stop-1",
+      kind: "stop",
+      stop: { ask: ask.ask, by: "person", session: stoppedId },
+    });
+    expect(stop.isOk()).toBe(true);
 
     expect(await line(pending.chatId)).toEqual([
       {
@@ -735,6 +748,14 @@ describe("asks this computer made", () => {
       {
         kind: "failed",
         line: "No answer from the other computer",
+        working: false,
+      },
+    ]);
+    expect(await line(stopped.chatId)).toEqual([
+      {
+        kind: "done",
+        line: "Stopped before it started on the other computer",
+        stoppedBy: "person",
         working: false,
       },
     ]);

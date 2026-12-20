@@ -85,7 +85,7 @@ export type TurnRow =
        */
       id: StoreId.Message | StoreId.Part | StoreId.Session;
       kind: "task";
-      /** The new task's name from its call, while the task does not exist yet. */
+      /** The new task's name from its call, which its card shows until it reads the task's own. */
       name?: string;
       /** Absent while the call is still arriving or running and no task exists yet. */
       sessionId?: StoreId.Session;
@@ -906,10 +906,12 @@ function rowsOf(
         open = undefined;
         const startedAt = part.metadata.startedAt ?? part.metadata.createdAt;
         const step = part.metadata.id;
+        const name = started.length === 1 ? part.startsTask?.name : undefined;
         const cards: TurnRow[] = [
           ...started.map((sessionId) => ({
             id: sessionId,
             kind: "task" as const,
+            ...(name !== undefined && { name }),
             sessionId,
             startedAt,
             step,

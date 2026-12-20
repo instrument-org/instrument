@@ -144,13 +144,7 @@ export function useTaskFacts(
   const tasks = records ? records.tasks : live.data;
   const task = tasks?.find((each) => each.id === id);
   if (tasks && !task) {
-    return {
-      failed: false,
-      gone: true,
-      stoppable: false,
-      title: "Task",
-      working: false,
-    };
+    return { failed: false, gone: true, stoppable: false, working: false };
   }
   return task && taskCardFacts(task, from);
 }

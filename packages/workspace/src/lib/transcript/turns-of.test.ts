@@ -1975,8 +1975,36 @@ describe("the work card", () => {
     ]);
     expect(
       rowsAt({ exitCode: 0, handOffs: [{ kind: "created", sessionId: task }] }),
-    ).toStrictEqual([{ id: step, name: undefined, sessionId: task }]);
+    ).toStrictEqual([{ id: step, name: "Price check", sessionId: task }]);
     expect(rowsAt({ exitCode: 1 })).toStrictEqual(["activity"]);
+  });
+
+  it("names a task's card from what its call tells it to do when the call gives no name", () => {
+    const named = (command: string) =>
+      turnsOf(
+        [
+          typed("Check prices"),
+          message("assistant", (id) => [
+            call(
+              id,
+              "bash",
+              { activity: "Starting a task", command },
+              undefined,
+              "input-available",
+            ),
+          ]),
+        ],
+        { isRunning: true },
+      )[0]?.rows.flatMap((row) => (row.kind === "task" ? [row.name] : []));
+    expect(
+      named(
+        "instrument task new --on 'Mac Studio' <<'EOF'\nRun the nightly build and say what it printed at the end\nEOF",
+      ),
+    ).toStrictEqual(["Run the nightly build and say what it printed at…"]);
+    // Still being typed, it has said nothing to name the task by.
+    expect(
+      named("instrument task new --on 'Mac Studio' <<'EOF'\nRun the nigh"),
+    ).toStrictEqual([undefined]);
   });
 
   it("gives way to a card asking the person", () => {

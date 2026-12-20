@@ -199,7 +199,8 @@ function LiveTaskCard({
           <WarningIcon className="text-warning-600 size-3.5 shrink-0" />
         ) : facts?.waiting ? (
           <PauseCircleIcon className="size-3.5 shrink-0 text-muted-foreground" />
-        ) : facts?.handedOn ? null : (
+        ) : facts?.handedOn || facts?.stopped || facts?.gone ? null : (
+          // Only a task that finished wears the check.
           <CheckIcon className="size-3.5 shrink-0 text-muted-foreground" />
         )
       }
@@ -319,7 +320,8 @@ function TaskCardFace({
             </span>
             <span className="block truncate text-xs text-muted-foreground tabular-nums">
               Task
-              {title && (
+              {/* A title the first line already says is not said twice. */}
+              {title && title !== firstLine && (
                 <span
                   className={cn(
                     nameArrives && !isNameSettled && "task-name-arrival",

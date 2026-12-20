@@ -11,6 +11,7 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { type StoreId } from "../../schemas/store-id";
 import { connectAppResults } from "../../tools/connect-app-output";
 import { dataPartVisibility } from "../data-part-visibility";
+import { defaultTaskName } from "../default-task-name";
 import { isToolPart } from "../is-tool-part";
 import { isUnmadeImage } from "../unmade-image";
 import { imageModelOf } from "./image-models";
@@ -760,15 +761,27 @@ const STARTS_A_TASK = /^\s*(?:instrument\s+)?task\b/;
 /** A command that starts a task or sends one work, and the new task's name. */
 const TASK_CALL = /^\s*(?:instrument\s+)?task\s+(new|send)\b/;
 const TASK_NAME = /\s--name(?:=|\s+)(?:'([^']*)'|"([^"]*)"|([^\s'"]+))/;
+/** The words a heredoc hands its program, once its closing line has come. */
+const HEREDOC_WORDS = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n([\s\S]*?)\n\s*\2\b/;
 
-/** Whether a command starts a task or sends one work, with the name a new one is given. */
+/**
+ * Whether a command starts a task or sends one work, with the name a new one
+ * is given: its `--name`, or else what it is told to do, cut as the task
+ * command cuts it (`defaultTaskName`).
+ */
 function taskCallOf(command: string): { name?: string } | undefined {
   const call = TASK_CALL.exec(command);
   if (!call) {
     return undefined;
   }
-  const named = call[1] === "new" ? TASK_NAME.exec(command) : null;
-  const name = (named?.[1] ?? named?.[2] ?? named?.[3])?.trim();
+  if (call[1] !== "new") {
+    return {};
+  }
+  const named = TASK_NAME.exec(command);
+  const told = HEREDOC_WORDS.exec(command)?.[3];
+  const name =
+    (named?.[1] ?? named?.[2] ?? named?.[3])?.trim() ||
+    (told === undefined ? undefined : defaultTaskName(told.trim()));
   return name ? { name } : {};
 }
 const URL_IN_COMMAND = /(?:https?|file):\/\/[^\s"')]+/;

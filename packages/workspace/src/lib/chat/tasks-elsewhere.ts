@@ -273,10 +273,11 @@ export async function unstartedTasks(chatId: ChatId): Promise<UnstartedTask[]> {
     return [];
   }
   const states = await deviceAskStates(chatId, chatSessionId);
-  const stopsAsked = new Set(
+  // Who asked each stop, by the session it stops.
+  const stopsAsked = new Map(
     states.flatMap((state) => {
       const stop = askOfKind(state.ask, "stop");
-      return stop ? [stop.stop.session] : [];
+      return stop ? [[stop.stop.session, stop.stop.by] as const] : [];
     }),
   );
   const unstarted: UnstartedTask[] = [];
@@ -285,18 +286,20 @@ export async function unstartedTasks(chatId: ChatId): Promise<UnstartedTask[]> {
     if (!ask || (await hasStarted(chatId, ask.id))) {
       continue;
     }
+    const stoppedBy = stopsAsked.get(ask.id);
     unstarted.push({
       task: {
         chatId,
         createdAt: ask.at,
         handle: ask.handle,
         id: ask.id,
+        ...(stoppedBy && { stoppedBy }),
         title: ask.title,
         updatedAt: ask.at,
       },
       ...unstartedStanding(
         ask,
-        stopsAsked.has(ask.id),
+        stoppedBy !== undefined,
         await computerName(ask.device),
       ),
     });

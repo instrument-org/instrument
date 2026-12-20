@@ -989,7 +989,10 @@ export function ComputerPage({
                         const hostPath = hostPathOfItem(item);
                         if (hostPath) {
                           void safe(
+                            // Asked for by name, so past the size downloaded
+                            // unasked too.
                             rpcClient.files.downloadFromCloud.call({
+                              opened: true,
                               path: hostPath,
                             }),
                           );

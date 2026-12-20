@@ -29,6 +29,14 @@ function useFarRows(): FarRows {
   return farRows;
 }
 
+/**
+ * Brings an element of the transcript it is in back into view
+ * (`ScrollOwner.bringBackIntoView`); undefined outside a transcript.
+ */
+function useBringBackIntoView(): ((element: HTMLElement) => void) | undefined {
+  return React.use(ScrollOwnerContext)?.bringBackIntoView;
+}
+
 /** The commands a transcript's controls reach the scroller through. */
 function useMessageScroller(): {
   armSlide: () => void;
@@ -543,6 +551,7 @@ function assignRef<T>(ref: React.Ref<T> | undefined, value: T | null) {
 
 export {
   MessageScroller,
+  useBringBackIntoView,
   useFarRows,
   useMessageScroller,
   ScrollPin,

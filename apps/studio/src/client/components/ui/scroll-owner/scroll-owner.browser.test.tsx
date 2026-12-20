@@ -12,6 +12,7 @@ import {
   MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
+  useBringBackIntoView,
   useMessageScroller,
 } from "../message-scroller";
 
@@ -473,4 +474,55 @@ it.each([
     expect(new Set(seen.map(({ scrollTop }) => scrollTop)).size).toBe(1);
     expect(reading?.getBoundingClientRect().top).toBeCloseTo(before ?? NaN, 0);
   }
+});
+
+it("brings a row wholly out of view back by the least move, and leaves one partly in view", async () => {
+  let bringBack: ((element: HTMLElement) => void) | undefined;
+  function Bring() {
+    bringBack = useBringBackIntoView();
+    return null;
+  }
+  await renderInBrowser(
+    <MessageScrollerProvider>
+      <MessageScroller>
+        <MessageScrollerViewport style={{ height: 400 }}>
+          <MessageScrollerContent
+            style={{ display: "flex", flexDirection: "column" }}
+          >
+            {Array.from({ length: 10 }, (_, index) => (
+              <MessageScrollerItem
+                data-row
+                key={index}
+                style={{ height: 200 }}
+              />
+            ))}
+          </MessageScrollerContent>
+          <Bring />
+        </MessageScrollerViewport>
+      </MessageScroller>
+    </MessageScrollerProvider>,
+  );
+  const rows = [...document.querySelectorAll<HTMLElement>("[data-row]")];
+  const place = (row: HTMLElement | undefined) => {
+    const pane = viewport().getBoundingClientRect();
+    const box = row?.getBoundingClientRect();
+    return {
+      bottom: (box?.bottom ?? 0) - pane.top,
+      top: (box?.top ?? 0) - pane.top,
+    };
+  };
+  viewport().scrollTop = 300;
+  await frames(50);
+  bringBack?.(rows[1] as HTMLElement);
+  expect(viewport().scrollTop).toBe(300);
+
+  bringBack?.(rows[6] as HTMLElement);
+  await frames(50);
+  expect(place(rows[6]).bottom).toBeLessThanOrEqual(400);
+  expect(place(rows[6]).bottom).toBeGreaterThan(350);
+
+  bringBack?.(rows[0] as HTMLElement);
+  await frames(50);
+  expect(place(rows[0]).top).toBeGreaterThanOrEqual(0);
+  expect(place(rows[0]).top).toBeLessThan(50);
 });

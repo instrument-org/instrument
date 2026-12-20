@@ -28,6 +28,7 @@ import {
 import { useTimedFlag } from "../hooks/use-timed-flag";
 import { CardVersionContext } from "./card-version";
 import { formatByteSize } from "./extend/file-system-format";
+import { useBringBackIntoView } from "./ui/message-scroller";
 import { useGroupTab } from "./window/group-tab";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { OpenFileButton } from "./open-file-button";
@@ -293,6 +294,7 @@ export function PictureCard({
   // steps through, and is marked while that tab shows it.
   const chatId = chatFile?.chatId;
   const isInGroup = useGroupTab() !== null;
+  const bringBackIntoView = useBringBackIntoView();
   const isShownBeside = useIsChatPictureShown(
     isInGroup ? chatId : undefined,
     hostPath,
@@ -401,7 +403,12 @@ export function PictureCard({
           ref={(element) =>
             chatId === undefined || !isInGroup || !element
               ? undefined
-              : registerChatPicture({ chatId, element, hostPath })
+              : registerChatPicture({
+                  bringBackIntoView,
+                  chatId,
+                  element,
+                  hostPath,
+                })
           }
           type="button"
         />

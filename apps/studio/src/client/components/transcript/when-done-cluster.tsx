@@ -140,6 +140,10 @@ function WhenDoneBubble({
             <button
               aria-label="More"
               className={SHARED.messageFooterButton}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                setMenuOpen(true);
+              }}
               type="button"
             >
               <DotsThreeIcon size={MESSAGE_FOOTER_ICON_SIZE} weight="bold" />

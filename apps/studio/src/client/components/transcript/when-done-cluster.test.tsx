@@ -76,4 +76,16 @@ describe("WhenDoneCluster", () => {
 
     expect(given.onSendNow.mock.calls).toEqual([["b"]]);
   });
+  it("opens a bubble's menu on a right-click of its ⋯", () => {
+    const given = actions();
+    renderWithProviders(
+      <WhenDoneCluster actions={given} messages={MESSAGES} />,
+    );
+
+    const [, second] = screen.getAllByRole("button", { name: "More" });
+    fireEvent.contextMenu(second!);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Send Now" }));
+
+    expect(given.onSendNow.mock.calls).toEqual([["b"]]);
+  });
 });

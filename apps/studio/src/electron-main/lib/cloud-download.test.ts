@@ -3,16 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  CLOUD_DOWNLOAD_MAX_BYTES,
-  cloudDownloads,
-  downloadFromCloud,
-  downloadOpened,
-  isOpenedPastCap,
-  onCloudDownloadsChange,
-} from "./cloud-download";
-import { isDataless } from "./dataless";
-import { downloadPercent, requestDownload } from "./mac-native";
+import type * as CloudDownload from "./cloud-download";
+import type * as Dataless from "./dataless";
+import type * as MacNative from "./mac-native";
 
 vi.mock("./dataless", () => ({ isDataless: vi.fn(() => true) }));
 vi.mock("./mac-native", () => ({
@@ -21,8 +14,30 @@ vi.mock("./mac-native", () => ({
 }));
 
 let folder: string;
+let CLOUD_DOWNLOAD_MAX_BYTES: number;
+let cloudDownloads: typeof CloudDownload.cloudDownloads;
+let downloadFromCloud: typeof CloudDownload.downloadFromCloud;
+let downloadOpened: typeof CloudDownload.downloadOpened;
+let isOpenedPastCap: typeof CloudDownload.isOpenedPastCap;
+let onCloudDownloadsChange: typeof CloudDownload.onCloudDownloadsChange;
+let isDataless: typeof Dataless.isDataless;
+let downloadPercent: typeof MacNative.downloadPercent;
+let requestDownload: typeof MacNative.requestDownload;
 
+// A fresh module for each test, so a progress loop one test leaves running
+// never answers for the next.
 beforeEach(async () => {
+  vi.resetModules();
+  ({
+    CLOUD_DOWNLOAD_MAX_BYTES,
+    cloudDownloads,
+    downloadFromCloud,
+    downloadOpened,
+    isOpenedPastCap,
+    onCloudDownloadsChange,
+  } = await import("./cloud-download"));
+  ({ isDataless } = await import("./dataless"));
+  ({ downloadPercent, requestDownload } = await import("./mac-native"));
   folder = await fs.mkdtemp(path.join(os.tmpdir(), "cloud-download-"));
   vi.mocked(isDataless).mockReset().mockReturnValue(true);
   vi.mocked(downloadPercent).mockReset().mockResolvedValue(undefined);

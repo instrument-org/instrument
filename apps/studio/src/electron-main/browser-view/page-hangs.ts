@@ -58,6 +58,11 @@ interface Guest {
    * would answer.
    */
   ping: () => Promise<unknown>;
+  /**
+   * Logs where the page's main thread is stuck, read once per watch when the
+   * page first counts as not responding.
+   */
+  readStack: () => Promise<void>;
   /** What Reload does for a page stuck this way. */
   reload: () => void;
 }
@@ -70,6 +75,8 @@ interface Watch extends Guest {
   pinging: boolean;
   /** When the person last pressed or typed in the page. */
   pressedAt: number;
+  /** Whether its stack was read, which one watch does once. */
+  stackRead: boolean;
   targetId: BrowserTargetId;
   timer: ReturnType<typeof setTimeout> | undefined;
 }
@@ -104,6 +111,10 @@ export function createPageHangs(onChange: () => void) {
       }
       watch.hung = true;
       onChange();
+      if (!watch.stackRead) {
+        watch.stackRead = true;
+        void watch.readStack();
+      }
     }, PAGE_HANG_MS);
   };
 
@@ -175,6 +186,7 @@ export function createPageHangs(onChange: () => void) {
         hung: false,
         pinging: false,
         pressedAt: Date.now(),
+        stackRead: false,
         targetId,
         timer: undefined,
       };

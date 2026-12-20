@@ -33,6 +33,7 @@ function guest({ counts = (): boolean => true, quickAnswers = 0 } = {}) {
       settle.fail();
     },
     ping,
+    readStack: vi.fn(() => Promise.resolve()),
     reload: vi.fn(),
   };
 }
@@ -134,6 +135,20 @@ describe("page hangs", () => {
     expect(hangs.list()).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
     expect(hangs.list()).toEqual([TAB]);
+  });
+
+  it("reads the stack once when the page first stops responding, not again after Wait", async () => {
+    const hangs = createPageHangs(vi.fn());
+    const page = guest();
+    hangs.pressed(1, TAB, page);
+    await vi.advanceTimersByTimeAsync(PAGE_HANG_MS - 1);
+    expect(page.readStack).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(page.readStack).toHaveBeenCalledTimes(1);
+    hangs.wait(TAB);
+    await vi.advanceTimersByTimeAsync(PAGE_HANG_MS);
+    expect(hangs.list()).toEqual([TAB]);
+    expect(page.readStack).toHaveBeenCalledTimes(1);
   });
 
   it("forgets a guest that goes or moves to another page", async () => {

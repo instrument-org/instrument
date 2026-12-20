@@ -41,6 +41,7 @@ import { watchPageMedia } from "./page-media";
 import { listenForPictureInPicture } from "./page-picture-in-picture";
 import { listenForPageSize } from "./page-size";
 import { refusePasskeys } from "./passkey-policy";
+import { withCallStacksOn } from "./page-stack";
 import {
   confineLocalPagesToTheirFolder,
   refuseLocalFilesIn,
@@ -274,7 +275,7 @@ export function configureGuestSession(profileDir: string): Session {
   enableContentBlocking(guestSession, (id) => guests.isAdBlockExempt(id));
   refusePasskeys(guestSession, (details) => {
     noteHumanCheckResponse(details);
-    return cspResponse(details);
+    return withCallStacksOn(details, cspResponse(details));
   });
   shareScreensFrom(guestSession);
   routeGuestDownloads(guestSession, guests, { askHeld: askSaveWhileHeld });

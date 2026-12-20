@@ -177,6 +177,7 @@ import { serveGuides } from "./page-guides";
 import { readMemoryLevel } from "./memory-level";
 import { createSpareGuests, keepsSparePage } from "./spare-guests";
 import { isWatchedInput, pageHangs } from "./page-hangs";
+import { describeStack, readPageStack } from "./page-stack";
 import { isCapturing } from "./page-capture";
 import {
   isEdited,
@@ -1432,6 +1433,14 @@ function createBrowserViewManager(): BrowserViewManager {
             await guest.debugger.sendCommand("Runtime.evaluate", {
               expression: "0",
             });
+          },
+          readStack: async () => {
+            const read = await readPageStack(guest);
+            log.info(
+              "stack" in read
+                ? `page not responding, stack targetId=${targetId} ${describeStack(read.stack)}`
+                : `page not responding, no stack targetId=${targetId}: ${read.why}`,
+            );
           },
           reload: () => {
             log.info(

@@ -57,13 +57,21 @@ it("keeps a group put up by a press up as the press goes on to drag its row else
   const firstAt = before.indexOf(first);
   const secondAt = before.indexOf(second);
 
-  // Drag the row not up past the other one.
+  const from = rowOf(first).element().getBoundingClientRect();
+  const past = rowOf(second).element().getBoundingClientRect();
+  // Drag the row not up past the other one. A group lands at the slot
+  // nearest the pointer, and the row's own slot stays open while it is held,
+  // so let go well short of halfway back to it: a few px of layout shift
+  // must not tip the drop back into place.
   await pressOn(rowOf(first));
   await moveBy(0, 8);
   await settled();
   expect(groupUp()).toBe(first);
-  const box = rowOf(second).element().getBoundingClientRect();
-  await moveBy(0, (secondAt > firstAt ? 1 : -1) * (box.height + 12));
+  const to =
+    past.top +
+    past.height / 2 +
+    (secondAt > firstAt ? 1 : -1) * past.height * 0.4;
+  await moveBy(0, to - (from.top + from.height / 2 + 8));
   await settled();
   await letGo();
   await settled();

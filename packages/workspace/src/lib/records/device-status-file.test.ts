@@ -196,6 +196,9 @@ describe("readDeviceState", () => {
       writtenAt,
     });
     expect(await readAt(writtenAt.getTime() + minute)).toEqual({
+      app: "2.4.0",
+      busy: 1,
+      power: "plugged-in",
       since: awake.since,
       state: "awake",
       takesTasks: true,
@@ -224,6 +227,8 @@ describe("readDeviceState", () => {
       writtenAt,
     });
     expect(await readAt(writtenAt.getTime() + 13 * minute)).toEqual({
+      app: "2.4.0",
+      power: "plugged-in",
       since: writtenAt,
       state: "asleep",
       takesTasks: false,

@@ -110,6 +110,8 @@ import {
   appCatalogChanges,
   appChanged,
   appListChanges,
+  DeviceIdSchema,
+  signInsOn,
   unsendableKey,
   ChatIdSchema,
   findAppIcon,
@@ -562,6 +564,53 @@ const live = {
       read: () => call(list, {}, { context, signal }),
     });
   }),
+  /**
+   * Where each of the workspace's apps stands on another of its computers,
+   * as that computer last published it: its status there, the account, and
+   * whether it stands for the app's setup as it is here (`current`), since
+   * one on an earlier setup may be for another site. Apps not in the
+   * workspace's store are left out.
+   */
+  signInsOn: base
+    .input(z.object({ device: DeviceIdSchema }))
+    .output(
+      eventIterator(
+        z.array(
+          z.object({
+            account: z.string().optional(),
+            current: z.boolean(),
+            slug: z.string(),
+            status: z.string(),
+          }),
+        ),
+      ),
+    )
+    .handler(async function* ({ input, signal }) {
+      yield* liveRead({
+        changes: [appListChanges(signal)],
+        read: async () => {
+          const [{ apps }, standings] = await Promise.all([
+            listApps(),
+            signInsOn(input.device),
+          ]);
+          return apps.flatMap((app) => {
+            const standing = standings.get(app.slug);
+            return standing
+              ? [
+                  {
+                    ...(standing.account === undefined
+                      ? {}
+                      : { account: standing.account }),
+                    current: standing.manifestHash === app.manifestHash,
+                    slug: app.slug,
+                    status: standing.status,
+                  },
+                ]
+              : [];
+          });
+        },
+      });
+    }),
   /**
    * The directory: what the product knows how to reach before anyone
    * connects it, each service with the icon the build ships for it, if any.

@@ -3,7 +3,7 @@ import { DEVICE_IN_USE_MS, readDeviceFile } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { getWorkspaceConfig } from "../workspace-config";
-import { type AppInfo, signInsElsewhere } from "./store";
+import { type AppInfo, type PublishedSignIn, signInsElsewhere } from "./store";
 
 /** A computer of the workspace's other ones an app is connected on. */
 export interface ConnectedOn {
@@ -95,4 +95,24 @@ export async function connectedElsewhere(
   now = Date.now(),
 ): Promise<Map<string, string>> {
   return connectedElsewhereClauses(await computersConnectedOn(apps, now));
+}
+
+/**
+ * Where each app stands on one of the workspace's other computers, as it
+ * last published (`publishSignIn`), by slug.
+ */
+export async function signInsOn(
+  device: DeviceId,
+): Promise<Map<string, PublishedSignIn>> {
+  const on = new Map<string, PublishedSignIn>();
+  for (const [slug, standings] of await signInsElsewhere(
+    getWorkspaceConfig().deviceId,
+  )) {
+    const standing = standings.find((each) => each.device === device);
+    if (standing) {
+      const { device: _device, ...rest } = standing;
+      on.set(slug, rest);
+    }
+  }
+  return on;
 }

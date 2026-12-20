@@ -130,6 +130,7 @@ export { checkAppSignIns } from "./lib/apps/sign-in-lost";
 export {
   computersConnectedOn,
   connectedElsewhereClauses,
+  signInsOn,
 } from "./lib/apps/elsewhere";
 export { publishAppSignIns } from "./lib/apps/connection";
 export { appHomeFor, appSiteFor } from "./lib/apps/site";

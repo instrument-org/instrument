@@ -378,6 +378,7 @@
     "setWorkspaceInFront": ["lib/create-workspace-actor.ts"],
     "settleKeyFolderCase": ["lib/upgrade-workspace.ts"],
     "settleWorkspaceDb": ["lib/upgrade-workspace.ts"],
+    "signInsOn": ["rpc/routes/apps.ts"],
     "simulateSandboxOff": ["rpc/routes/debug.ts"],
     "startRecordArrivals": ["lib/create-workspace-actor.ts"],
     "stepUndoneAfterFailedCall": ["rpc/routes/apps.ts"],

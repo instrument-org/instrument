@@ -1,6 +1,7 @@
 import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
+import { askedWorkOn } from "../../lib/chat/running-on";
 import { runningDevicesFolder } from "../../lib/local-records/held-copies";
 import { DEVICE_FILE_NAME } from "../../lib/records/device-file";
 import {
@@ -10,6 +11,9 @@ import {
 import { DEVICE_STATUS_FILE_NAME } from "../../lib/records/device-status-file";
 import { listWorkspaceDevices } from "../../lib/records/workspace-devices";
 import { watchDevices } from "../../lib/synced-store/watch-devices";
+import { ChatIdSchema } from "../../schemas/chat-id";
+import { DeviceIdSchema } from "../../schemas/device-id";
+import { StoreId } from "../../schemas/store-id";
 import { base } from "../base";
 import { distinct, liveRead } from "../live-read";
 
@@ -24,6 +28,11 @@ const WorkspaceDeviceSchema = z.object({
   seenAt: z.number().optional(),
   state: z
     .object({
+      /** The app's version there. */
+      app: z.string().optional(),
+      /** Turns running there now, while it is awake. */
+      busy: z.number().optional(),
+      power: z.enum(["battery", "plugged-in"]).optional(),
       /** Epoch milliseconds. */
       since: z.number(),
       state: z.enum(["asleep", "awake", "closed"]),
@@ -114,6 +123,15 @@ const live = base
               ? {}
               : {
                   state: {
+                    ...(each.state.app === undefined
+                      ? {}
+                      : { app: each.state.app }),
+                    ...(each.state.busy === undefined
+                      ? {}
+                      : { busy: each.state.busy }),
+                    ...(each.state.power === undefined
+                      ? {}
+                      : { power: each.state.power }),
                     since: each.state.since.getTime(),
                     state: each.state.state,
                     takesTasks: each.state.takesTasks,
@@ -126,4 +144,37 @@ const live = base
     );
   });
 
-export const devices = { live };
+const AskedWorkSchema = z.object({
+  /** Epoch milliseconds. */
+  at: z.number(),
+  chatId: ChatIdSchema,
+  from: DeviceIdSchema,
+  kind: z.enum(["task", "turn"]),
+  sessionId: StoreId.SessionSchema.optional(),
+  title: z.string().optional(),
+});
+
+/**
+ * The tasks and chat turns another computer took from the workspace's chats
+ * and is running now (`askedWorkOn`), for its page in Settings › Computers.
+ * Read again whenever a computer's status changes, which it writes as a
+ * turn starts or ends there, and once a minute.
+ */
+const running = base
+  .input(z.object({ device: DeviceIdSchema }))
+  .output(eventIterator(AskedWorkSchema.array()))
+  .handler(async function* ({ input, signal }) {
+    const { devicesDir } = runningDevicesFolder();
+    yield* distinct(
+      liveRead({
+        changes: [deviceChanges(devicesDir, signal)],
+        read: async () =>
+          (await askedWorkOn(input.device)).map(({ at, ...rest }) => ({
+            at: at.getTime(),
+            ...rest,
+          })),
+      }),
+    );
+  });
+
+export const devices = { live, running };

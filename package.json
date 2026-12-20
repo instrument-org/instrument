@@ -59,8 +59,8 @@
     "oxlint": "1.87.0",
     "oxlint-tailwindcss": "1.3.4",
     "oxlint-tsgolint": "7.0.2003",
-    "tailwindcss": "^4.3.3",
-    "turbo": "^2.11.7",
+    "tailwindcss": "^4.3.5",
+    "turbo": "^2.11.14",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

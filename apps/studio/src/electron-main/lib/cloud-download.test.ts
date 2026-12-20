@@ -119,7 +119,7 @@ describe("cloudDownloads", () => {
     const download = downloadFromCloud(file);
     await vi.waitFor(() => {
       expect(cloudDownloads()).toEqual([
-        { path: file, percent: 40, startedAt: expect.any(Number) },
+        { path: file, percent: 40, size: 10, startedAt: expect.any(Number) },
       ]);
     });
     await opens.releaseAll(1);

@@ -132,13 +132,15 @@ const STALLED_MS = 5 * 60 * 1000;
 export interface CloudDownload {
   path: string;
   percent: number;
+  /** The file's whole size in bytes, which a file not yet here still reports. */
+  size?: number;
   startedAt: number;
 }
 
 /** The downloads under way, each with when it started and when its percent last moved. */
 const followed = new Map<
   string,
-  { movedAt: number; percent?: number; startedAt: number }
+  { movedAt: number; percent?: number; size?: number; startedAt: number }
 >();
 const progressListeners = new Set<() => void>();
 let isFollowing = false;
@@ -150,8 +152,8 @@ let isFollowing = false;
  * another service keeps is never listed.
  */
 export function cloudDownloads(): CloudDownload[] {
-  return [...followed].flatMap(([path, { percent, startedAt }]) =>
-    percent === undefined ? [] : [{ path, percent, startedAt }],
+  return [...followed].flatMap(([path, { percent, size, startedAt }]) =>
+    percent === undefined ? [] : [{ path, percent, size, startedAt }],
   );
 }
 
@@ -191,31 +193,36 @@ function untrack(filePath: string) {
 /** Asks how far each download has got until none is under way. */
 async function follow() {
   while (followed.size > 0) {
-    let moved = false;
-    await Promise.all(
+    const moves = await Promise.all(
       [...followed.keys()].map(async (filePath) => {
         // One asked for past the cap is done once it is here, which nothing
         // else here waits on.
         if (!isDataless(filePath)) {
           forgetOpenedPastCap(filePath);
           untrack(filePath);
-          return;
+          return false;
         }
         const percent = await downloadPercent(filePath);
         const entry = followed.get(filePath);
         if (!entry) {
-          return;
+          return false;
         }
         if (percent !== undefined && percent !== entry.percent) {
+          entry.size ??= await fs.stat(filePath).then(
+            (stats) => stats.size,
+            () => undefined,
+          );
           entry.percent = percent;
           entry.movedAt = Date.now();
-          moved = true;
-        } else if (Date.now() - entry.movedAt > STALLED_MS) {
+          return true;
+        }
+        if (Date.now() - entry.movedAt > STALLED_MS) {
           untrack(filePath);
         }
+        return false;
       }),
     );
-    if (moved) {
+    if (moves.includes(true)) {
       changed();
     }
     await new Promise((resolve) => setTimeout(resolve, PROGRESS_EVERY_MS));

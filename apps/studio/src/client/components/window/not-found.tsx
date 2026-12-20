@@ -1,6 +1,6 @@
 import { Button } from "@/client/components/ui/button";
-import { useCloudDownloadPercent } from "@/client/hooks/use-cloud-downloads";
 import { Progress } from "@/client/components/ui/progress";
+import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { Spinner } from "@/client/components/ui/spinner";
 import { rpcClient } from "@/client/rpc/client";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
@@ -70,7 +70,9 @@ export function ICloudFileWait({
   kind = "file",
   onShowFolder,
   onTryAgain,
+  percent,
   service,
+  size,
   stage,
 }: {
   hostPath: string;
@@ -78,12 +80,15 @@ export function ICloudFileWait({
   /** Opens the nearest folder above it that is still there, where a surface has one to open. */
   onShowFolder?: () => void;
   onTryAgain: () => void;
+  /** How much of it is here while it downloads, 0 to 100, where the service says. */
+  percent?: number;
   /** The service it is on its way from. */
   service: NamedCloudService;
+  /** Its whole size in bytes, where known. */
+  size?: number;
   stage: "downloading" | "not-synced" | "waiting";
 }) {
   const name = segmentsOf(hostPath).at(-1) ?? hostPath;
-  const percent = useCloudDownloadPercent(hostPath);
   if (stage === "not-synced") {
     return (
       <div className="flex size-full items-center justify-center p-8">
@@ -131,7 +136,14 @@ export function ICloudFileWait({
           )}
         </div>
         {stage === "downloading" && percent !== undefined ? (
-          <Progress className="h-1.5 w-48" value={percent} />
+          <div className="flex flex-col items-center gap-1.5">
+            <Progress className="h-1.5 w-48" value={percent} />
+            {size === undefined ? null : (
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {`${formatByteSize((size * percent) / 100)} of ${formatByteSize(size)}`}
+              </p>
+            )}
+          </div>
         ) : (
           <Spinner className="size-5" />
         )}

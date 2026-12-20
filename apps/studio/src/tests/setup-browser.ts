@@ -14,9 +14,20 @@ import { installFocusRing } from "@/client/lib/focus-ring";
 import { clearKeptState } from "@/client/lib/kept-state";
 import { watchScrollFades } from "@/client/lib/scroll-fades";
 import { watchOpenOverlays } from "@/client/lib/window-drag-overlays";
-import { afterEach } from "vitest";
+import { afterEach, beforeAll } from "vitest";
+import { commands } from "vitest/browser";
 
 import { installWindowStubs } from "./window-stubs";
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    waitForTestFrame: () => Promise<void>;
+  }
+}
+
+// Each file's first command would otherwise race Playwright to learn of the
+// file's frame (`commands/wait-for-test-frame.ts`).
+beforeAll(() => commands.waitForTestFrame());
 
 // `vitest-browser-react` registers its own `beforeEach(cleanup)`, so unmounting
 // is already handled. The app-wide modal slot is not: it lives on the default

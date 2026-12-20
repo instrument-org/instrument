@@ -19,6 +19,7 @@ import {
   pointerPress,
   pointerRelease,
 } from "./src/tests/commands/pointer-drag.ts";
+import { waitForTestFrame } from "./src/tests/commands/wait-for-test-frame.ts";
 import { FlakyReporter } from "./src/tests/flaky-reporter.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -155,6 +156,7 @@ export default defineConfig({
               pointerMoveBy,
               pointerPress,
               pointerRelease,
+              waitForTestFrame,
             },
             enabled: true,
             headless: true,

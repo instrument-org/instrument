@@ -1152,13 +1152,13 @@ export function NewChatView({
           keyboardHome
           besidePlus={
             <>
+              {projectButton}
               <ComputerPicker
                 choice={computerChoice}
                 onReturnFocus={() => {
                   inputRef.current?.focus();
                 }}
               />
-              {projectButton}
             </>
           }
           modelChoice={shell.defaultModelChoice}

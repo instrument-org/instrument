@@ -12,12 +12,12 @@ const PAGE = StoreId.newTabId();
 const OTHER = StoreId.newTabId();
 
 const pool = vi.hoisted(() => {
-  const listeners = new Set<(event: string) => void>();
+  const listeners = new Set<(event: string, detail: object) => void>();
   return {
     attached: new Set<string>(),
-    heard: (event: string) => {
+    heard: (event: string, detail: object = {}) => {
       for (const listener of listeners) {
-        listener(event);
+        listener(event, detail);
       }
     },
     listeners,
@@ -30,9 +30,9 @@ const pool = vi.hoisted(() => {
 vi.mock("@/client/lib/browser-pool", () => ({
   getGuest: () => ({
     on: (event: string, listener: (fired: object) => void) => {
-      const relay = (fired: string) => {
+      const relay = (fired: string, detail: object) => {
         if (fired === event) {
-          listener({});
+          listener(detail);
         }
       };
       pool.listeners.add(relay);
@@ -174,4 +174,53 @@ it("keeps a restored tab's forward steps while its guest has not loaded yet", ()
   });
 
   expect(ahead()).toBe(1);
+});
+
+// Electron fires no did-navigate for an error page: its address comes only
+// with did-fail-load, after a failure as after a page that loaded.
+it("moves a tab to the address that failed after another failed load", () => {
+  pool.attached.add(browserTargetOf(PAGE));
+  const { store } = renderWithProviders(
+    <BrowserTabs
+      chromeInto={null}
+      fieldInto={null}
+      ref={null}
+      reloadInto={null}
+    />,
+  );
+  pool.url = "https://expired.example/";
+  act(() => {
+    store.set(seedWindowTabGroupsAtom, [GROUP]);
+    store.set(seedWindowTabsAtom, {
+      activeByGroup: { [GROUP]: PAGE },
+      groups: {},
+      tabs: [
+        {
+          group: GROUP,
+          id: PAGE,
+          kind: "page",
+          openedAt: 1,
+          url: "https://expired.example/",
+        },
+      ],
+    });
+  });
+  const address = () => {
+    const tab = store.get(windowTabsAtom).tabs.find(({ id }) => id === PAGE);
+    return tab?.kind === "page" ? tab.url : undefined;
+  };
+
+  pool.url = "http://missing.invalid/";
+  act(() => {
+    pool.heard("did-fail-load", { errorCode: -105, isMainFrame: true });
+  });
+  expect(address()).toBe("http://missing.invalid/");
+
+  // A frame's failure, or a load the next one called off, moves nothing.
+  pool.url = "https://elsewhere.example/";
+  act(() => {
+    pool.heard("did-fail-load", { errorCode: -105, isMainFrame: false });
+    pool.heard("did-fail-load", { errorCode: -3, isMainFrame: true });
+  });
+  expect(address()).toBe("http://missing.invalid/");
 });

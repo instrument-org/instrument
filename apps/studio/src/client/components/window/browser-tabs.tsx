@@ -594,6 +594,14 @@ export function BrowserTabs({
         guest.on("did-navigate", () => {
           onNavigate({ isNewDocument: true });
         }),
+        // A failed load commits an error page at the address that failed,
+        // and Electron says so only with did-fail-load, never did-navigate.
+        // One called off (-3) leaves the page where it was.
+        guest.on("did-fail-load", ({ errorCode, isMainFrame }) => {
+          if (isMainFrame && errorCode !== -3) {
+            onNavigate({ isNewDocument: true });
+          }
+        }),
         guest.on("did-navigate-in-page", onNavigateInPage),
         guest.on("page-title-updated", onTitle),
         guest.on("did-stop-loading", onStopLoading),

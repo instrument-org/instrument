@@ -38,7 +38,10 @@ import {
   readyShownFirst,
 } from "@/client/components/window/ready-to-set-up";
 import { useReadyToSetUp } from "@/client/components/window/use-ready-to-set-up";
-import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
+import {
+  signInsDueAtom,
+  useConnectOnPage,
+} from "@/client/components/window/use-connect-from-directory";
 import { AppContextMenu } from "@/client/components/window/app-menu";
 import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
 import { PageSection } from "@/client/components/window/page-section";
@@ -76,7 +79,7 @@ import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useQuery } from "@tanstack/react-query";
-import { useAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
 import {
   type ReactNode,
   useDeferredValue,
@@ -124,7 +127,7 @@ const CARD_NAMES = 3;
 const RELATED_SKELETONS = 3;
 
 /** Where services ready to set up were found, in the order their lists come. */
-const READY_FROM: ReadyFrom[] = ["setup", "computer", "browser"];
+const READY_FROM: ReadyFrom[] = ["elsewhere", "setup", "computer", "browser"];
 
 /** Whether the Ready to set up card is open on the first page. */
 const readyOpenAtom = keptAtom("view", "apps-ready-open.v1", true);
@@ -146,15 +149,28 @@ function readyRowLine(service: ReadyService<CatalogEntry>): string {
     case "computer": {
       return `On this ${osConventions().computerKind}`;
     }
+    case "elsewhere": {
+      return connectedOnLine(service.connectedOn ?? []);
+    }
     case "setup": {
       return service.entry.tagline;
     }
   }
 }
 
+/** The computers an app is connected on, as its row's line: "Connected on Mac Studio and iMac". */
+function connectedOnLine(computers: readonly string[]): string {
+  const named =
+    computers.length > 1
+      ? `${computers.slice(0, -1).join(", ")} and ${computers.at(-1) ?? ""}`
+      : computers.join("");
+  return `Connected on ${named}`;
+}
+
 /**
  * Where the services ready to set up were found, as their list's heading
- * says it. The ones picked in setup come first under no heading.
+ * says it. The ones connected on another computer come first under no
+ * heading, their rows naming the computer, then the ones picked in setup.
  */
 function readyFromHeading(from: ReadyFrom): string | undefined {
   switch (from) {
@@ -164,27 +180,11 @@ function readyFromHeading(from: ReadyFrom): string | undefined {
     case "computer": {
       return `On your ${osConventions().computerKind}`;
     }
+    case "elsewhere":
     case "setup": {
       return undefined;
     }
   }
-}
-
-/** The line under Ready to set up, naming where its apps came from. */
-function readyLine(ready: ReadyService<unknown>[]): string {
-  const has = (from: ReadyFrom) =>
-    ready.some((service) => service.from === from);
-  const found = [
-    has("setup") && "apps you picked in setup",
-    has("computer") && `apps on your ${osConventions().computerKind}`,
-    has("browser") && `sites you visit in ${APP_NAME}`,
-  ].filter((part) => part !== false);
-  const named =
-    found.length > 1
-      ? `${found.slice(0, -1).join(", ")} and ${found.at(-1) ?? ""}`
-      : found.join("");
-  // copy: neil
-  return `${named.charAt(0).toUpperCase()}${named.slice(1)}. Set them up to use them in your chats.`;
 }
 
 /**
@@ -435,6 +435,17 @@ export function AppsHome({
       onPress={connectTyped}
     />
   );
+  const setSignInsDue = useSetAtom(signInsDueAtom);
+  // An app of the workspace's connected on another computer is connected
+  // here on its page, the sign-in it waits on started there as the
+  // directory's Set up starts one.
+  const connectHere = (slug: string) => {
+    const app = listData?.apps.find((candidate) => candidate.slug === slug);
+    if (app !== undefined && signsInFirst(app)) {
+      setSignInsDue((current) => new Map(current).set(slug, "external"));
+    }
+    onOpenApp(slug);
+  };
   const readyRow =
     (service: ReadyService<CatalogEntry>, line: string): Row =>
     (isLast) => (
@@ -442,13 +453,17 @@ export function AppsHome({
         end={
           <RowPill
             onClick={() => {
-              connect(service.entry);
+              if (service.app === undefined) {
+                connect(service.entry);
+              } else {
+                connectHere(service.app);
+              }
             }}
           >
             Set up
           </RowPill>
         }
-        href={`/apps/${service.entry.slug}`}
+        href={`/apps/${service.app ?? service.entry.slug}`}
         icon={entryIcon(service.entry, service.icon)}
         isLast={isLast}
         key={service.entry.slug}
@@ -458,7 +473,7 @@ export function AppsHome({
           close(service.entry.slug);
         }}
         onPress={() => {
-          onOpenApp(service.entry.slug);
+          onOpenApp(service.app ?? service.entry.slug);
         }}
       />
     );
@@ -603,7 +618,12 @@ export function AppsHome({
                   across
                   columns={columns}
                   rows={found.map((service) =>
-                    readyRow(service, service.entry.tagline),
+                    readyRow(
+                      service,
+                      service.from === "elsewhere"
+                        ? readyRowLine(service)
+                        : service.entry.tagline,
+                    ),
                   )}
                 />
               </div>
@@ -1171,7 +1191,7 @@ function ReadyEmpty() {
 }
 
 /**
- * The services found here and not set up, on a card of their own under its
+ * The services ready to set up, on a card of their own under its
  * heading, which folds it away for good on this computer: the first five
  * across three columns and the rest as one more cell, a pile of their icons
  * that opens the whole list. Two lines of two where the page is narrower, and
@@ -1250,7 +1270,8 @@ function ReadyCard({
       {/* Fades in over the room the card held while it looked. */}
       <div className="animate-in duration-200 fade-in-0">
         <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
-          {readyLine(ready)}
+          {/* copy: jeremy */}
+          Apps you already use. Set them up to use them in your chats.
         </p>
         <div className="mt-2">
           <RowColumns
@@ -1473,6 +1494,20 @@ export function waitingLine(
       }
     }
   }
+}
+
+/**
+ * Whether connecting an app never connected on this computer starts with a
+ * sign-in (`firstConnectNeed`), which its page can start as it opens
+ * (`signInsDueAtom`).
+ */
+export function signsInFirst(
+  app: FirstConnectNeeds & { status: App["status"] },
+): boolean {
+  return (
+    app.status === "needs-sign-in" ||
+    (app.status === "untested" && firstConnectNeed(app) === "sign-in")
+  );
 }
 
 type FirstConnectNeeds = {

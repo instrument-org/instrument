@@ -11,9 +11,37 @@ import {
 
 /** What the hooks here read of a workspace's app. */
 type AppOfService = {
+  connectedOn?: string[] | undefined;
   neverConnected?: boolean | undefined;
   service?: string | undefined;
+  slug: string;
+  status: string;
 };
+
+/**
+ * The directory's services the workspace has an app of that is connected on
+ * another of its computers (`connectedOn`, which main decides) and not on
+ * this one, with that app and the computers, in the workspace's order. A
+ * service with an app connected here is the person's already.
+ */
+function connectedElsewhere<T extends { slug: string }>(
+  apps: readonly AppOfService[],
+  listed: readonly T[],
+): { app: string; connectedOn: string[]; entry: T }[] {
+  const isConnectedHere = (service: string) =>
+    apps.some((app) => app.service === service && app.status === "connected");
+  return apps.flatMap((app) => {
+    const entry = listed.find((candidate) => candidate.slug === app.service);
+    return entry === undefined ||
+      app.connectedOn === undefined ||
+      app.connectedOn.length === 0 ||
+      app.status === "connected" ||
+      app.status === "declined" ||
+      isConnectedHere(entry.slug)
+      ? []
+      : [{ app: app.slug, connectedOn: app.connectedOn, entry }];
+  });
+}
 
 /**
  * The directory's services the person uses in the in-app browser and has not
@@ -59,8 +87,9 @@ export function useOnThisMac<T extends { slug: string }>(
 }
 
 /**
- * The services ready to set up (`readyToSetUp`): picked in setup, installed
- * on this computer or used in this browser, less the ones whose row the
+ * The services ready to set up (`readyToSetUp`): connected on another
+ * computer, picked in setup, installed on this computer or used in this
+ * browser, less the ones whose row the
  * person closed on the Apps page. Closing one found here takes it off at
  * once and tells main, which keeps it away for good on this computer;
  * closing one picked in setup only takes it off the To set up list.
@@ -124,8 +153,12 @@ export function useReadyToSetUp<T extends { slug: string }>({
       fromBrowser === undefined ||
       onThisComputer === undefined
         ? undefined
-        : readyToSetUp({ closed, fromBrowser, onThisComputer, picked }).filter(
-            (service) => !isOwnPlan(service),
-          ),
+        : readyToSetUp({
+            closed,
+            connectedElsewhere: connectedElsewhere(apps ?? [], listed),
+            fromBrowser,
+            onThisComputer,
+            picked,
+          }).filter((service) => !isOwnPlan(service)),
   };
 }

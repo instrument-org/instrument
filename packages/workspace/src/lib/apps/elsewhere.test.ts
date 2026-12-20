@@ -1,0 +1,77 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { forgetApps, seedApp } from "../../test/helpers/seed-app";
+import { runningDevicesFolder } from "../local-records/held-copies";
+import { writeDeviceFile } from "../records/device-file";
+import { DeviceIdSchema } from "../records/device-id";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { computersConnectedOn } from "./elsewhere";
+import { createMemoryAppsConfig } from "./memory-config";
+import { listApps, loadApp, publishSignIn } from "./store";
+
+const STUDIO = DeviceIdSchema.parse("dev_4H8N2P6R");
+const LAPTOP = DeviceIdSchema.parse("dev_9T3V5W7Y");
+const DAY = 24 * 60 * 60 * 1000;
+
+const previous = getWorkspaceConfig();
+
+beforeEach(async () => {
+  setWorkspaceConfig({ ...previous, apps: createMemoryAppsConfig() });
+  await seedApp("craft", {
+    guide: "",
+    name: "Craft",
+    setup: {
+      auth: { kind: "oauth" },
+      type: "mcp",
+      url: "https://mcp.craft.do/mcp",
+    },
+  });
+});
+
+afterEach(async () => {
+  const { devicesDir } = runningDevicesFolder();
+  await Promise.all(
+    [STUDIO, LAPTOP].map((device) =>
+      fs.rm(path.join(devicesDir, device), { force: true, recursive: true }),
+    ),
+  );
+  setWorkspaceConfig(previous);
+  await forgetApps();
+});
+
+/** The computer as its device file names it, last seen `daysAgo`. */
+async function seen(device: typeof STUDIO, name: string, daysAgo: number) {
+  // In the local copy, as the copier takes it in.
+  const { devicesDir } = runningDevicesFolder();
+  await writeDeviceFile({
+    device,
+    devicesDir,
+    file: { name, platform: "darwin" },
+    now: new Date(Date.now() - daysAgo * DAY),
+  });
+}
+
+async function connectedOn(device: typeof STUDIO) {
+  const app = (await loadApp("craft"))._unsafeUnwrap();
+  await publishSignIn(device, "craft", {
+    manifestHash: app.manifestHash,
+    status: "connected",
+    updatedAt: 1,
+  });
+}
+
+describe("computersConnectedOn", () => {
+  it("names each computer in use the app is connected on, and leaves out one not seen in a month", async () => {
+    await seen(STUDIO, "Mac Studio", 1);
+    await seen(LAPTOP, "Old MacBook", 31);
+    await connectedOn(STUDIO);
+    await connectedOn(LAPTOP);
+
+    const { apps } = await listApps();
+    expect(await computersConnectedOn(apps)).toEqual(
+      new Map([["craft", [{ computer: "Mac Studio" }]]]),
+    );
+  });
+});

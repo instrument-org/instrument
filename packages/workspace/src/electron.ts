@@ -127,7 +127,10 @@ export {
   type StoredAppKey,
 } from "./lib/apps/origin-bound";
 export { checkAppSignIns } from "./lib/apps/sign-in-lost";
-export { connectedElsewhere } from "./lib/apps/elsewhere";
+export {
+  computersConnectedOn,
+  connectedElsewhereClauses,
+} from "./lib/apps/elsewhere";
 export { publishAppSignIns } from "./lib/apps/connection";
 export { appHomeFor, appSiteFor } from "./lib/apps/site";
 export {

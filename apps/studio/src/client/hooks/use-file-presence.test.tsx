@@ -15,6 +15,9 @@ import {
 vi.mock("./use-near-viewport", () => ({
   useNearViewport: () => ({ isNear: true, ref: { current: null } }),
 }));
+vi.mock("./use-cloud-downloads", () => ({
+  useCloudDownloadPercent: () => undefined,
+}));
 
 const URL = "instrument://computer-x/Users/mac-user/notes.md";
 

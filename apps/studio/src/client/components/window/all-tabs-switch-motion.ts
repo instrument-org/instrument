@@ -8,11 +8,12 @@ import { TOOLBAR_HEIGHT, WINDOW_CARD_GAP } from "@/shared/constants";
  * and the switch asked for, so that work, which holds the window's thread,
  * does not hold them. A plate in the ground's color covers
  * the group on screen meanwhile, so nothing of the change shows behind
- * them, and the menu fades out with it. None with reduced motion.
+ * them, and the menu goes out of sight at once, since the pictures and the
+ * plate stand over part of it. None with reduced motion.
  */
 
-/** How long the plate takes to cover the group and the menu to fade, a picture to reach its tab's place, and the layer to give way there. */
-const GROW = { coverMs: 80, fadeMs: 90, ms: 240 } as const;
+/** How long a picture takes to reach its tab's place, and the layer to give way there. */
+const GROW = { fadeMs: 90, ms: 240 } as const;
 
 const GROW_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
@@ -73,7 +74,7 @@ function groupArea() {
 /**
  * Copies the pictures under `holder` to a layer over the window and starts
  * them growing into the places their tabs will take there, the menu around
- * `holder` fading out under them. A picture lands as tall as its side's
+ * `holder` out of sight under them. A picture lands as tall as its side's
  * page, under the side's row of tabs when it has one, and as wide as that
  * makes it: the width of its side when it was taken at this size, and
  * narrower or wider, in the middle of its side, when the side was another
@@ -142,7 +143,7 @@ export function takePictures(
       from.top >= area.top &&
       from.bottom <= area.bottom,
   )
-    ? "absolute overflow-hidden rounded-[10px]"
+    ? "absolute overflow-hidden rounded-pane"
     : "absolute";
   layer.append(plate, within);
   const room = whole.width - area.gap * (taken.length - 1);
@@ -160,7 +161,7 @@ export function takePictures(
     left += side + area.gap;
     const card = document.createElement("div");
     card.className =
-      "absolute origin-top-left overflow-hidden rounded-[10px] bg-background shadow-lg will-change-transform";
+      "absolute origin-top-left overflow-hidden rounded-pane bg-background shadow-lg will-change-transform";
     placeAt(card, to);
     const image = document.createElement("img");
     image.alt = "";
@@ -182,17 +183,19 @@ export function takePictures(
   for (const box of boxes) {
     box.style.visibility = "hidden";
   }
-  const cover = { duration: GROW.coverMs, easing: "ease-out" } as const;
-  plate.animate({ opacity: [0, 1] }, { ...cover, fill: "both" });
   const menu = holder?.closest<HTMLElement>('[role="dialog"]');
   const dim = menu?.previousElementSibling;
-  const fades = [
+  // Held out of sight by an animation, which goes with the menu when it
+  // closes and can be taken back off one that did not.
+  const hidden = [
     menu,
     dim instanceof HTMLElement && dim.matches('[data-slot="dialog-overlay"]')
       ? dim
       : undefined,
   ].flatMap((each) =>
-    each ? [each.animate({ opacity: 0 }, { ...cover, fill: "forwards" })] : [],
+    each
+      ? [each.animate({ opacity: 0 }, { duration: 0, fill: "forwards" })]
+      : [],
   );
   const landed = Promise.all(
     cards.map(({ card, start }) =>
@@ -211,11 +214,10 @@ export function takePictures(
     cancelAnimationFrame(frame);
     const remove = () => {
       layer.remove();
-      // A menu the switch left open is shown again; one it closed goes with
-      // its fade.
+      // A menu the switch left open is shown again.
       if (menu?.dataset.state === "open") {
-        for (const fade of fades) {
-          fade.cancel();
+        for (const each of hidden) {
+          each.cancel();
         }
       }
     };

@@ -105,9 +105,8 @@ function PresentFileCard({
   onClick: () => void;
   shape?: MediaCardShape;
 }) {
-  const { absence, ref, service, size } = useFilePresence<HTMLDivElement>(
-    file.url,
-  );
+  const { absence, percent, ref, service, size } =
+    useFilePresence<HTMLDivElement>(file.url);
   return (
     <div ref={ref}>
       {isDrawing ? (
@@ -115,6 +114,7 @@ function PresentFileCard({
           absence={absence}
           file={file}
           onClick={onClick}
+          percent={percent}
           service={service}
           shape={shape}
         />
@@ -124,6 +124,7 @@ function PresentFileCard({
           file={file}
           keepsActionsRoom={keepsActionsRoom}
           onClick={onClick}
+          percent={percent}
           service={service}
           size={size}
         />
@@ -306,6 +307,7 @@ function FileRowCard({
   keepsActionsRoom,
   file,
   onClick,
+  percent,
   service,
   size,
 }: {
@@ -314,6 +316,8 @@ function FileRowCard({
   keepsActionsRoom?: boolean;
   file: ViewerFile;
   onClick: () => void;
+  /** How much of a downloading file is here, 0 to 100 (`fileAbsenceLabel`). */
+  percent?: number;
   /** The service the file is on its way from (`fileAbsenceLabel`). */
   service: NamedCloudService;
   /** In bytes, once it is known. */
@@ -382,7 +386,7 @@ function FileRowCard({
             <span className="truncate">
               {absence === undefined
                 ? getFileKindLabel(file)
-                : fileAbsenceLabel(absence, service)}
+                : fileAbsenceLabel(absence, service, percent)}
             </span>
           </span>
           {size !== undefined && absence === undefined && (
@@ -444,6 +448,7 @@ function DrawingPreviewCard({
   absence,
   file,
   onClick,
+  percent,
   service,
   shape,
 }: {
@@ -451,6 +456,8 @@ function DrawingPreviewCard({
   absence?: FileAbsence;
   file: ViewerFile;
   onClick: () => void;
+  /** How much of a downloading file is here, 0 to 100 (`fileAbsenceLabel`). */
+  percent?: number;
   /** The service the file is on its way from (`fileAbsenceLabel`). */
   service: NamedCloudService;
   shape?: MediaCardShape;
@@ -465,7 +472,7 @@ function DrawingPreviewCard({
     <MediaCardShell
       bottomBar={
         absence === undefined ? undefined : (
-          <AbsenceBadge absence={absence} service={service} />
+          <AbsenceBadge absence={absence} percent={percent} service={service} />
         )
       }
       canCopy={false}
@@ -523,14 +530,16 @@ function DrawingPreviewCard({
  */
 function AbsenceBadge({
   absence,
+  percent,
   service,
 }: {
   absence: FileAbsence;
+  percent?: number;
   service: NamedCloudService;
 }) {
   return (
     <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white">
-      {fileAbsenceLabel(absence, service)}
+      {fileAbsenceLabel(absence, service, percent)}
     </div>
   );
 }

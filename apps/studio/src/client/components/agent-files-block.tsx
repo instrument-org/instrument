@@ -423,7 +423,11 @@ function FileLine({
         )}
         <span className="shrink-0 text-[10px] text-muted-foreground">
           {presence.iCloud
-            ? fileAbsenceLabel(presence.iCloud, presence.service)
+            ? fileAbsenceLabel(
+                presence.iCloud,
+                presence.service,
+                presence.percent,
+              )
             : isMissing
               ? missingLabel
               : getFileKindLabel({ filename })}

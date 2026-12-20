@@ -1,4 +1,5 @@
 import { Button } from "@/client/components/ui/button";
+import { useCloudDownloadPercent } from "@/client/hooks/use-cloud-downloads";
 import { Progress } from "@/client/components/ui/progress";
 import { Spinner } from "@/client/components/ui/spinner";
 import { rpcClient } from "@/client/rpc/client";
@@ -12,8 +13,6 @@ import { FileDashedIcon } from "@phosphor-icons/react/FileDashed";
 import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 
 import { parentFolderOf, segmentsOf } from "@/shared/window/host-path";
-
-import { useCloudDownloadPercent } from "./use-cloud-downloads";
 
 /**
  * A file or folder a tab shows that is not where the tab says, drawn where it

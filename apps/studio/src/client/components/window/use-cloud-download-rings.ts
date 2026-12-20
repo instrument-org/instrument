@@ -1,26 +1,11 @@
 import { type FileSystemItem } from "@/client/components/extend/file-system-types";
-import { rpcClient } from "@/client/rpc/client";
-import { useQuery } from "@tanstack/react-query";
+import { useCloudDownloads } from "@/client/hooks/use-cloud-downloads";
 import { useEffect, useState } from "react";
 
 import { hostPathOfItem } from "./finder-actions";
 
 /** How long a download runs before its row shows a ring, so a file that is here at once shows none. */
 const RING_AFTER_MS = 300;
-
-/** The cloud downloads under way whose progress the system says, each with how much is here, 0 to 100. */
-function useCloudDownloads() {
-  const { data = [] } = useQuery(
-    rpcClient.files.live.cloudDownloads.experimental_liveOptions(),
-  );
-  return data;
-}
-
-/** How much of a file is here while it downloads, 0 to 100, or undefined while nothing says. */
-export function useCloudDownloadPercent(hostPath: string) {
-  return useCloudDownloads().find((download) => download.path === hostPath)
-    ?.percent;
-}
 
 /**
  * The rows with a ring on each file downloading, once it has run a moment,

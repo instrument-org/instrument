@@ -112,7 +112,7 @@ export function helpPageOf(pathname: string): HelpPage | undefined {
  */
 export const SETTINGS_SECTIONS = {
   general: "General",
-  account: "Account",
+  account: "Instrument account",
   providers: "AI providers",
   apps: "Apps",
   memory: "Memory",

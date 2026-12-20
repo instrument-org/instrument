@@ -24,7 +24,7 @@ How Instrument looks, notifications, suggested messages, and dictation: its micr
 - **Instructions** (`instructions`): What every chat follows: a tone, a format, anything you’d say each time.
 - **Suggest a next message** (`suggest-next-message`): After a reply, show a few things you might say next. You can change it.
 
-### Account (`account`)
+### Instrument account (`account`)
 
 Who you’re signed in to Instrument as, your plan and its usage limits, and billing.
 

@@ -5,7 +5,7 @@ import { applyPageIdentity, type BrowserIdentity } from "../lib/user-agent";
 
 type Contents = Pick<
   WebContents,
-  "id" | "isDestroyed" | "on" | "once" | "mainFrame"
+  "getURL" | "id" | "isDestroyed" | "on" | "once"
 > & { debugger: Pick<WebContents["debugger"], "isAttached"> };
 
 /**
@@ -68,9 +68,11 @@ export function createPageIdentities<C extends Contents>({
       };
       contents.on("did-start-navigation", onNavigation);
       contents.on("did-redirect-navigation", onNavigation);
+      // `getURL`, since `mainFrame` throws once the renderer is gone, and a
+      // killed renderer (Reload on a page not responding) stops loading.
       contents.on("did-stop-loading", () => {
         if (!contents.isDestroyed()) {
-          goingTo(contents, contents.mainFrame.url);
+          goingTo(contents, contents.getURL());
         }
       });
       contents.once("destroyed", () => {

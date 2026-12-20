@@ -10,8 +10,9 @@ const SIGN_IN = "https://accounts.google.com/o/oauth2/auth?client_id=x";
 type FakeContents = EventEmitter & {
   debugger: { isAttached: () => boolean };
   id: number;
+  getURL: () => string;
   isDestroyed: () => boolean;
-  mainFrame: { url: string };
+  url: string;
 };
 
 let nextId = 1;
@@ -21,8 +22,18 @@ function fakeContents({ attached = true } = {}) {
   const contents = Object.assign(emitter, {
     debugger: { isAttached: () => debuggerState.attached },
     id: nextId++,
+    getURL: () => contents.url,
     isDestroyed: () => false,
-    mainFrame: { url: "about:blank" },
+    url: "about:blank",
+  });
+  // Electron throws here once the renderer is gone, as it is when a page not
+  // responding is reloaded.
+  Object.defineProperty(contents, "mainFrame", {
+    get() {
+      throw new Error(
+        "Render frame was disposed before WebFrameMain could be accessed",
+      );
+    },
   });
   // The part of WebContents the record reads; the events are Electron's own
   // names and payloads.
@@ -81,7 +92,7 @@ describe("page identities", () => {
 
   it("goes back to the committed page's identity when a navigation never commits", () => {
     const { contents, sent } = setUp();
-    contents.mainFrame.url = "https://example.com/";
+    contents.url = "https://example.com/";
     contents.emit("did-start-navigation", navigation(SIGN_IN));
     contents.emit("did-stop-loading");
     expect(sent()).toEqual(["product-branded", "chrome"]);

@@ -31,6 +31,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
 import { answerForPage } from "@/client/lib/page-chords";
+import { useCloudDownload } from "@/client/hooks/use-cloud-downloads";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { toast } from "@/client/lib/toast";
 
@@ -555,6 +556,7 @@ export function FilesScreen({
     hostPath: isRefused ? undefined : activeFile?.hostPath,
     isMissing,
   });
+  const download = useCloudDownload(activeFile?.hostPath);
   const showFolderOfFile = (hostPath: string) => {
     void nearestFolderThere(folderOf(hostPath)).then((there) => {
       router.history.push(folderHref(there));
@@ -587,7 +589,9 @@ export function FilesScreen({
           iCloudWait.tryAgain();
           setAskedAgain((count) => count + 1);
         }}
+        percent={download?.percent}
         service={iCloudWait.service}
+        size={download?.size}
         stage={iCloudWait.stage}
       />
     ) : isMissing ? (

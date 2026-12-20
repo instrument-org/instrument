@@ -22,3 +22,13 @@ export function useCloudDownloadPercent(hostPath: string | undefined) {
   });
   return hostPath === undefined ? undefined : data;
 }
+
+/** A file's download while it is under way, with its percent and its whole size, or undefined while nothing says. */
+export function useCloudDownload(hostPath: string | undefined) {
+  const { data } = useQuery({
+    ...rpcClient.files.live.cloudDownloads.experimental_liveOptions(),
+    select: (downloads) =>
+      downloads.find((download) => download.path === hostPath),
+  });
+  return hostPath === undefined ? undefined : data;
+}

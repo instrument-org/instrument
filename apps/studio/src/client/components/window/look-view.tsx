@@ -23,6 +23,7 @@ import { type ReactNode } from "react";
 
 import { type LookFolder } from "./look-at";
 import { useHostedPage } from "./hosted-page";
+import { useCloudDownload } from "@/client/hooks/use-cloud-downloads";
 import { ICloudFileWait } from "./not-found";
 import { useICloudFileWait } from "./use-icloud-file-wait";
 import { type PageHost } from "./page-hosts";
@@ -92,6 +93,7 @@ export function LookedAtFile({
     hostPath: file.hostPath,
     isMissing: useWatchedFileGone(file.hostPath),
   });
+  const download = useCloudDownload(file.hostPath);
   if (fileUrl === undefined) {
     return null;
   }
@@ -101,7 +103,9 @@ export function LookedAtFile({
         hostPath={file.hostPath}
         key={file.hostPath}
         onTryAgain={iCloudWait.tryAgain}
+        percent={download?.percent}
         service={iCloudWait.service}
+        size={download?.size}
         stage={iCloudWait.stage}
       />
     );

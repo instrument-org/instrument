@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 
 import { isDataless } from "./dataless";
-import { requestDownload } from "./mac-native";
+import { downloadPercent, requestDownload } from "./mac-native";
 
 /**
  * The largest file downloaded before anyone looks at it. A picture or a
@@ -61,6 +61,7 @@ export async function downloadOpened(filePath: string): Promise<boolean> {
     return downloadFromCloud(filePath);
   }
   openedPastCap.add(filePath);
+  track(filePath);
   await requestDownload(filePath).catch(() => undefined);
   return true;
 }
@@ -84,6 +85,7 @@ async function downloadIfDataless(filePath: string): Promise<boolean> {
   ) {
     return false;
   }
+  track(filePath);
   await takeTurn();
   try {
     const handle = await fs.open(filePath, "r");
@@ -97,6 +99,7 @@ async function downloadIfDataless(filePath: string): Promise<boolean> {
     return false;
   } finally {
     endTurn();
+    untrack(filePath);
   }
 }
 
@@ -118,4 +121,104 @@ function endTurn() {
   } else {
     downloading -= 1;
   }
+}
+
+/** How often the system is asked how far each download has got, while any is under way. */
+const PROGRESS_EVERY_MS = 500;
+/** How long a download may stand still before it is no longer followed: one the service never makes. */
+const STALLED_MS = 5 * 60 * 1000;
+
+/** A download under way and how much of the file is here, 0 to 100. */
+export interface CloudDownload {
+  path: string;
+  percent: number;
+  startedAt: number;
+}
+
+/** The downloads under way, each with when it started and when its percent last moved. */
+const followed = new Map<
+  string,
+  { movedAt: number; percent?: number; startedAt: number }
+>();
+const progressListeners = new Set<() => void>();
+let isFollowing = false;
+
+/**
+ * The downloads under way whose progress the system has said, the files
+ * `downloadFromCloud` reads and the ones `downloadOpened` asked the service
+ * for. Only iCloud says how far one has got (`downloadPercent`), so a file
+ * another service keeps is never listed.
+ */
+export function cloudDownloads(): CloudDownload[] {
+  return [...followed].flatMap(([path, { percent, startedAt }]) =>
+    percent === undefined ? [] : [{ path, percent, startedAt }],
+  );
+}
+
+/** Calls `listener` whenever `cloudDownloads` changes; returns how to stop. */
+export function onCloudDownloadsChange(listener: () => void): () => void {
+  progressListeners.add(listener);
+  return () => {
+    progressListeners.delete(listener);
+  };
+}
+
+function changed() {
+  for (const listener of progressListeners) {
+    listener();
+  }
+}
+
+function track(filePath: string) {
+  if (!followed.has(filePath)) {
+    const now = Date.now();
+    followed.set(filePath, { movedAt: now, startedAt: now });
+  }
+  if (!isFollowing) {
+    isFollowing = true;
+    void follow();
+  }
+}
+
+function untrack(filePath: string) {
+  const was = followed.get(filePath);
+  followed.delete(filePath);
+  if (was?.percent !== undefined) {
+    changed();
+  }
+}
+
+/** Asks how far each download has got until none is under way. */
+async function follow() {
+  while (followed.size > 0) {
+    let moved = false;
+    await Promise.all(
+      [...followed.keys()].map(async (filePath) => {
+        // One asked for past the cap is done once it is here, which nothing
+        // else here waits on.
+        if (!isDataless(filePath)) {
+          forgetOpenedPastCap(filePath);
+          untrack(filePath);
+          return;
+        }
+        const percent = await downloadPercent(filePath);
+        const entry = followed.get(filePath);
+        if (!entry) {
+          return;
+        }
+        if (percent !== undefined && percent !== entry.percent) {
+          entry.percent = percent;
+          entry.movedAt = Date.now();
+          moved = true;
+        } else if (Date.now() - entry.movedAt > STALLED_MS) {
+          untrack(filePath);
+        }
+      }),
+    );
+    if (moved) {
+      changed();
+    }
+    await new Promise((resolve) => setTimeout(resolve, PROGRESS_EVERY_MS));
+  }
+  isFollowing = false;
 }

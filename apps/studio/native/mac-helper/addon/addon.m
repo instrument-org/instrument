@@ -409,6 +409,75 @@ static napi_value isDataless(napi_env env, napi_callback_info info) {
   return result;
 }
 
+/// How much of a file iCloud is downloading is here, 0 to 100, as Spotlight
+/// says (`NSMetadataUbiquitousItemPercentDownloadedKey`); null where it says
+/// nothing, as for a file another cloud service keeps. The percent comes only
+/// from a ubiquitous scope, and a query by path finds nothing, so the query
+/// asks by name in the file's folder and keeps the result at its path.
+///
+/// On a queue of the query's own rather than the JS thread, which is AppKit's
+/// main thread in Electron: a query runs on the thread it is started from.
+static napi_value downloadPercent(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 1);
+  NSString *path = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  return answer(env, ^(Done done) {
+    if (path == nil) {
+      done(@{@"error" : @"a path is required"});
+      return;
+    }
+    NSOperationQueue *queue = [[NSOperationQueue alloc] init];
+    queue.maxConcurrentOperationCount = 1;
+    NSMetadataQuery *query = [[NSMetadataQuery alloc] init];
+    query.operationQueue = queue;
+    NSURL *url = [NSURL fileURLWithPath:path];
+    query.searchScopes = @[
+      NSMetadataQueryAccessibleUbiquitousExternalDocumentsScope,
+      url.URLByDeletingLastPathComponent
+    ];
+    query.predicate = [NSPredicate
+        predicateWithFormat:@"%K == %@", NSMetadataItemFSNameKey, url.lastPathComponent];
+    __block BOOL settled = NO;
+    __block id observer = nil;
+    void (^finish)(NSDictionary *) = ^(NSDictionary *result) {
+      if (settled) return;
+      settled = YES;
+      [query stopQuery];
+      [NSNotificationCenter.defaultCenter removeObserver:observer];
+      done(result);
+    };
+    observer = [NSNotificationCenter.defaultCenter
+        addObserverForName:NSMetadataQueryDidFinishGatheringNotification
+                    object:query
+                     queue:queue
+                usingBlock:^(NSNotification *note) {
+                  [query disableUpdates];
+                  id percent = NSNull.null;
+                  for (NSMetadataItem *item in query.results) {
+                    if ([[item valueForAttribute:NSMetadataItemPathKey] isEqual:path]) {
+                      percent =
+                          [item valueForAttribute:NSMetadataUbiquitousItemPercentDownloadedKey]
+                              ?: NSNull.null;
+                      break;
+                    }
+                  }
+                  finish(@{@"percent" : percent});
+                }];
+    [queue addOperationWithBlock:^{
+      if (![query startQuery]) {
+        finish(@{@"error" : @"the query did not start"});
+      }
+    }];
+    // Spotlight answers in tens of milliseconds; one that never finishes
+    // gathering says nothing.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC),
+                   dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                     [queue addOperationWithBlock:^{
+                       finish(@{@"percent" : NSNull.null});
+                     }];
+                   });
+  });
+}
+
 /// Where a Finder alias points, without asking anyone to sign in to a server
 /// or mounting a volume to find out; an error for a path that is not an alias
 /// or whose target is gone.
@@ -859,6 +928,7 @@ static const struct {
     {"appForBundleId", appForBundleId},
     {"setFileIcon", setFileIcon},
     {"isDataless", isDataless},
+    {"downloadPercent", downloadPercent},
     {"isOnActiveSpace", isOnActiveSpace},
     {"finderEntries", finderEntries},
     {"pasteboardFiles", pasteboardFiles},

@@ -94,6 +94,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The macOS folder ask holds a listing and a read, not a write](macos-folder-ask-holds-listings-not-writes.md): observed on macOS 27 with installed signed builds, first with a beta and since with a preview probed as the app itself (its binary run as Node from a launchd...
 - [A folder opened from the panel is not a Files & Folders grant](macos-folder-grants-open-panel-vs-prompt.md): open, working as macOS designs it.
 - [The main log is sized for today's volume, not the volume we are about to add](main-log-retention-and-transport.md): partly addressed.
+- [The main process redoes whole-chat work for every record a turn writes](main-process-redoes-whole-chat-work-per-record.md): open.
 - [Markdown that is mostly tables](markdown-that-is-mostly-tables.md): fixed for the two quadratic costs, checked 2026-10-02.
 - [Splitting media out of tool results](multipart-tool-results-and-the-split.md): partly retired.
 - [Non-Anthropic models get no cache breakpoints](non-anthropic-models-get-no-cache-breakpoints.md): resolved 2026-09-10, no code change: the gate is right and stays.

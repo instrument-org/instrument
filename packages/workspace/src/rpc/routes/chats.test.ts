@@ -21,7 +21,9 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { chatFor } from "../../test/helpers/chat-record";
-import { chatTaskFor } from "../../test/helpers/chat-task";
+import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
+import { chatRecords } from "../../lib/records/chat-records";
+import { deviceAskOfTaskAsk } from "../../schemas/task-ask";
 import { type WorkspaceRPCContext } from "../base";
 import { chats } from "./chats";
 import { chatTitle } from "../../lib/chat-info";
@@ -87,6 +89,51 @@ describe("chats.tasks", () => {
         },
         stoppable: true,
         working: false,
+      }),
+    ]);
+  });
+
+  // Its log has not reached this computer, so it has no session here.
+  it("lists a task another computer took and has not started as starting there", async () => {
+    setWorkspaceActorRef({
+      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
+    } as never);
+    const sessionId = StoreId.newSessionId();
+    const shed = await chatFor(sessionId);
+    await writtenIn(shed);
+    const [forkedAt] = (
+      await ChatReads.messageIds({ chatId: shed, sessionId })
+    )._unsafeUnwrap();
+    const asked = await ChatWrites.deviceAsk(
+      shed,
+      sessionId,
+      deviceAskOfTaskAsk({
+        ask: "ask-1",
+        at: new Date(),
+        brief: "Sort the seed packets.",
+        device: chatRecords().device,
+        forkedAt: forkedAt!,
+        from: getWorkspaceConfig().deviceId,
+        handle: "t1",
+        id: StoreId.newSessionId(),
+        status: "pending",
+        title: "Sort the seeds",
+      }),
+    );
+    const answered = await ChatWrites.deviceAnswer(shed, sessionId, {
+      ask: "ask-1",
+      result: "taken",
+    });
+    expect(asked.isOk() && answered.isOk()).toBe(true);
+
+    expect(await call(chats.tasks, { id: shed }, { context })).toEqual([
+      expect.objectContaining({
+        status: { kind: "running", line: "Starting on the other computer" },
+        step: "Starting on the other computer",
+        stoppable: true,
+        title: "Sort the seeds",
+        unstarted: true,
+        working: true,
       }),
     ]);
   });

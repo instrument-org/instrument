@@ -13,7 +13,10 @@ import { ChatWrites } from "../../lib/chat-writes";
 import { cappedTitle } from "../../lib/folder-name";
 import { projectDetails } from "../../lib/chat/projects";
 import { isWorking, ownMessages } from "../../lib/chat/activity";
-import { workingElsewhere } from "../../lib/chat/tasks-elsewhere";
+import {
+  unstartedTasks,
+  workingElsewhere,
+} from "../../lib/chat/tasks-elsewhere";
 import { latestStepIn } from "../../lib/chat/step-label";
 import { taskSlices } from "../../lib/chat/task-slices";
 import { branchChat } from "../../lib/chat/branch-chat";
@@ -121,7 +124,12 @@ const ChildTaskSchema = ChatTaskSchema.extend({
    * takes it off.
    */
   stoppable: z.boolean(),
-  /** Whether an agent of its is at work. */
+  /**
+   * It was asked of another computer and its log is not here: it has not
+   * started there, or not yet. Nothing of it opens.
+   */
+  unstarted: z.literal(true).optional(),
+  /** Whether an agent of its is at work, or it waits to start on another computer. */
   working: z.boolean(),
 });
 
@@ -130,7 +138,21 @@ export type ChildTask = z.output<typeof ChildTaskSchema>;
 /** The tasks a chat created, newest activity first. */
 async function childTasks(id: ChatId): Promise<ChildTask[]> {
   const tasks = await listChildTasks(id);
-  return await Promise.all(tasks.map((task) => childTaskRow(id, task)));
+  const rows = await Promise.all(tasks.map((task) => childTaskRow(id, task)));
+  const unstarted = (await unstartedTasks(id)).map(
+    ({ task, ...standing }) =>
+      ({
+        ...task,
+        ...standing,
+        slices: [],
+        // What a card says while the task waits to start there.
+        ...(standing.working && { step: standing.status.line }),
+        unstarted: true,
+      }) satisfies ChildTask,
+  );
+  return [...rows, ...unstarted].sort(
+    (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
+  );
 }
 
 /** One task's row, read from its own transcript and the chat's cards. */
@@ -207,6 +229,7 @@ async function* liveChildTasks(
               status: _status,
               step: _step,
               stoppable: _stoppable,
+              unstarted: _unstarted,
               working: _working,
               ...task
             } = row;

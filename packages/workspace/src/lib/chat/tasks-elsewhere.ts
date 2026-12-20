@@ -24,6 +24,7 @@ import {
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { listComputers } from "../computers";
+import { TypedError } from "../errors";
 import { getCurrentDate } from "../get-current-date";
 import {
   chatDir,
@@ -35,8 +36,10 @@ import {
 import { chatRecords } from "../records/chat-records";
 import { getWorkspaceConfig } from "../workspace-config";
 import { ownMessages } from "./activity";
+import { addChildTask, type ChatTask } from "./children";
 import { openOwnFileToRead, ownFolder } from "../own-file";
 import { openAsksOf } from "./open-asks";
+import { saveFailedTurn } from "./wake-queue";
 
 /**
  * What a chat's devices ask one another to do (`deviceAsk` records in the
@@ -249,6 +252,90 @@ export function askStep({
     return { kind: "none" };
   }
   return ask.status === "taken" ? { kind: "taken" } : { kind: "unstarted" };
+}
+
+/**
+ * A task of the chat asked of a computer, whose log is not in the chat's
+ * records: where it stands from its ask, its answer and a stop asked of it,
+ * as the chat's list of tasks shows it.
+ */
+interface UnstartedTask {
+  status: { kind: "done" | "failed" | "running"; line: string };
+  stoppable: boolean;
+  task: ChatTask;
+  working: boolean;
+}
+
+/** The tasks of the chat asked of a computer that have no log here yet. */
+export async function unstartedTasks(chatId: ChatId): Promise<UnstartedTask[]> {
+  const chatSessionId = sessionOfChat(chatId);
+  if (chatSessionId === undefined) {
+    return [];
+  }
+  const states = await deviceAskStates(chatId, chatSessionId);
+  const stopsAsked = new Set(
+    states.flatMap((state) => {
+      const stop = askOfKind(state.ask, "stop");
+      return stop ? [stop.stop.session] : [];
+    }),
+  );
+  const unstarted: UnstartedTask[] = [];
+  for (const state of states) {
+    const ask = taskAskOf(state);
+    if (!ask || (await hasStarted(chatId, ask.id))) {
+      continue;
+    }
+    unstarted.push({
+      task: {
+        chatId,
+        createdAt: ask.at,
+        handle: ask.handle,
+        id: ask.id,
+        title: ask.title,
+        updatedAt: ask.at,
+      },
+      ...unstartedStanding(
+        ask,
+        stopsAsked.has(ask.id),
+        await computerName(ask.device),
+      ),
+    });
+  }
+  return unstarted;
+}
+
+/**
+ * Where a task with no log here stands: stopped before it started, not
+ * taken, given up on with no answer (it may still start there), or waiting
+ * to be taken or, taken, to start.
+ */
+function unstartedStanding(
+  ask: TaskAsk,
+  stopped: boolean,
+  name: string,
+): Omit<UnstartedTask, "task"> {
+  const ended = (kind: "done" | "failed", line: string) => ({
+    status: { kind, line },
+    stoppable: false,
+    working: false,
+  });
+  const waiting = (line: string) => ({
+    status: { kind: "running" as const, line },
+    stoppable: true,
+    working: true,
+  });
+  if (stopped) {
+    return ended("done", `Stopped before it started on ${name}`);
+  }
+  if (ask.status === "refused") {
+    return ended("failed", `Not started on ${name}`);
+  }
+  if (ask.status === "taken") {
+    return waiting(`Starting on ${name}`);
+  }
+  return ask.withdrawn
+    ? ended("failed", `No answer from ${name}`)
+    : waiting(`Waiting for ${name}`);
 }
 
 /** Whether a task's own log is in the chat's records yet. */
@@ -701,12 +788,87 @@ export async function answerAsksLeftHere(
 const chatsToLookAgain = new Set<ChatId>();
 
 /** Answers again, once, the asks of each chat waiting on the clock. */
-export async function answerAsksAgain(actions: AskActions): Promise<void> {
+export async function answerAsksAgain(
+  actions: AskActions,
+  now = getCurrentDate(),
+): Promise<void> {
   const chats = [...chatsToLookAgain];
   chatsToLookAgain.clear();
   for (const chatId of chats) {
-    await answerAsksHere(chatId, actions);
+    await answerAsksHere(chatId, actions, now);
   }
+}
+
+/**
+ * How long a task taken here is tried again while its start fails on what
+ * waiting can bring (`waitingCanFix`), from its first failure, before it
+ * ends failed as any other failed start does.
+ */
+export const START_RETRY_MS = ms("5 minutes");
+
+/** When each task taken here first failed to start, in this process. */
+const startFailedAt = new Map<StoreId.Session, number>();
+
+/** The errors of a file the copier has not brought, or brought half of. */
+const WAITING_CODES = new Set([
+  "EAGAIN",
+  "EBUSY",
+  "EDEADLK",
+  "EMFILE",
+  "ENFILE",
+  "ENOENT",
+  "ETIMEDOUT",
+]);
+
+/**
+ * Whether an error starting a task can clear by waiting: a record or file
+ * not read, missing or half there, which the copier may yet bring, anywhere
+ * in its causes. Anything else, a model this computer cannot reach among
+ * them, fails the same way on every try.
+ */
+function waitingCanFix(error: unknown): boolean {
+  for (let at = error; at instanceof Error; at = at.cause) {
+    if (
+      at instanceof TypedError.FileSystem ||
+      at instanceof TypedError.NotFound ||
+      at instanceof TypedError.Parse ||
+      at instanceof TypedError.Storage
+    ) {
+      return true;
+    }
+    if (
+      "code" in at &&
+      typeof at.code === "string" &&
+      WAITING_CODES.has(at.code)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Ends a task taken here that could not start as a turn that fails ends,
+ * in its own log, writing that log first when the start wrote none: the
+ * computer that asked reads its turn as ended, failed, with `error`.
+ */
+async function endUnstarted(
+  chatId: ChatId,
+  task: TaskAsk,
+  error: unknown,
+): Promise<void> {
+  if (!(await hasStarted(chatId, task.id))) {
+    const now = getCurrentDate();
+    await addChildTask(chatId, {
+      createdAt: now,
+      forkedAtMessageId: task.forkedAt,
+      handle: task.handle,
+      id: task.id,
+      title: task.title,
+      updatedAt: now,
+    });
+  }
+  await saveFailedTurn(chatId, task.id, error);
 }
 
 /** The turn asks this process has run, each once. */
@@ -720,8 +882,10 @@ const turnsRunHere = new Set<string>();
  * answer would only wake an old chat. A task waits for what it carries on
  * from to arrive, until the ask is too old to take. A task taken here is
  * this computer's to start, however long ago it was taken, unless a stop
- * was asked for it first; one whose start failed is tried again on the next
- * look. Callers run it one call at a time, so one ask is answered once.
+ * was asked for it first. One whose start failed on what waiting can bring
+ * is tried again on the next look, for `START_RETRY_MS`; any other failed
+ * start ends the task failed in its log, once. Callers run it one call at a
+ * time, so one ask is answered once.
  */
 export async function answerAsksHere(
   chatId: ChatId,
@@ -755,9 +919,23 @@ export async function answerAsksHere(
     }
     try {
       await actions.startTask(chatId, chatSessionId, task);
+      startFailedAt.delete(task.id);
     } catch (error) {
       getWorkspaceConfig().captureException(error);
-      chatsToLookAgain.add(chatId);
+      const firstAt = startFailedAt.get(task.id) ?? now.getTime();
+      // A start that wrote the task's log is never tried again, so it ends
+      // here whatever failed.
+      if (
+        waitingCanFix(error) &&
+        now.getTime() - firstAt < START_RETRY_MS &&
+        !(await hasStarted(chatId, task.id))
+      ) {
+        startFailedAt.set(task.id, firstAt);
+        chatsToLookAgain.add(chatId);
+        return;
+      }
+      startFailedAt.delete(task.id);
+      await endUnstarted(chatId, task, error);
     }
   };
   // A turn taken here runs once: its notes name its ask, and once the turn

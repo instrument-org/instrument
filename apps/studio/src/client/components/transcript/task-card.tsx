@@ -148,7 +148,11 @@ function LiveTaskCard({
   const chat = use(LiveChatContext);
   const facts = useTaskFacts(sessionId, from);
   const isWorking = facts?.working !== false;
-  const messages = useTaskMessages(sessionId, isWorking);
+  // A task with no log here has no messages to read yet.
+  const messages = useTaskMessages(
+    sessionId,
+    isWorking && facts?.unstarted !== true,
+  );
   const now = useTicking(isWorking);
   const turn = isWorking
     ? turnsOf(messages, { isRunning: true, sessionId }).at(-1)
@@ -184,7 +188,7 @@ function LiveTaskCard({
   return (
     <TaskCardFace
       badges={turn && <Badges apps={turn.apps} sites={turn.sites} />}
-      disabled={facts?.gone === true}
+      disabled={facts?.gone === true || facts?.unstarted === true}
       easesTint={seenAs?.working === true}
       firstLine={firstLine}
       isWorking={isWorking}

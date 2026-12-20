@@ -175,7 +175,13 @@ async function endingIn(
   if (error && error.kind !== "aborted") {
     return {
       failed: true,
-      line: describeMessageError(error).summary,
+      // Written by the workspace with nothing of the chat's before it: the
+      // computer asked to run the task could not start it.
+      line:
+        last.metadata.synthetic === true &&
+        !messages.some((message) => message.role === "user")
+          ? "Couldn’t start"
+          : describeMessageError(error).summary,
       resumable: true,
     };
   }

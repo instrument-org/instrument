@@ -24,6 +24,8 @@ export interface TaskCardFacts {
   step?: string;
   stoppable: boolean;
   title: string;
+  /** It was asked of another computer and has no log here, so nothing of it opens. */
+  unstarted?: boolean;
   /** It stopped on something the person has to answer, which its line names. */
   waiting?: boolean;
   working: boolean;

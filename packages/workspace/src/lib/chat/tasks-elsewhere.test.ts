@@ -26,12 +26,15 @@ import {
   askStep,
   GIVE_UP_MS,
   newsOfAsks,
+  START_RETRY_MS,
   TAKE_MS,
   UNSTARTED_WAKE_MS,
+  unstartedTasks,
   unwatchAsks,
   watchAsksLeftOpen,
   watchedAsks,
 } from "./tasks-elsewhere";
+import { taskStatus } from "./task-status";
 
 const ASKED_AT = new Date("2026-03-02T10:00:00Z");
 
@@ -458,7 +461,11 @@ describe("asks this computer made", () => {
     expect(started).toEqual([id]);
   });
 
-  it("tries a task whose start failed again on the next look", async () => {
+  /** A file the copier has not brought yet, as reading it fails. */
+  const notArrived = () =>
+    Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" });
+
+  it("tries a task whose start failed on a file not there yet again on the next look", async () => {
     const { chatId, id } = await takenHere(1000);
     const { actions, started } = actionsFor();
     let fails = true;
@@ -467,7 +474,7 @@ describe("asks this computer made", () => {
       startTask: async (...args) => {
         if (fails) {
           fails = false;
-          throw new Error("no model");
+          throw notArrived();
         }
         return await actions.startTask(...args);
       },
@@ -478,6 +485,59 @@ describe("asks this computer made", () => {
     await answerAsksAgain(failing);
 
     expect(started).toEqual([id]);
+  });
+
+  /** Actions whose every start throws `error`, counting the tries. */
+  function startsFailing(error: () => Error) {
+    const tries: string[] = [];
+    const actions: AskActions = {
+      ...actionsFor().actions,
+      startTask: (_chatId, _chatSessionId, task) => {
+        tries.push(task.id);
+        return Promise.reject(error());
+      },
+    };
+    setWorkspaceConfig({ ...getWorkspaceConfig(), captureException: () => {} });
+    return { actions, tries };
+  }
+
+  it("ends a task whose start fails for good as failed, once, which the computer that asked reads", async () => {
+    const id = StoreId.newSessionId();
+    const { chatId, sessionId } = await askedOfOther({ at: new Date(), id });
+    await answered(chatId, sessionId, ask.ask, "taken");
+    const { actions, tries } = startsFailing(
+      () => new Error("Provider config for openrouter-1 not found"),
+    );
+
+    await answerAsksHere(chatId, actions);
+    await answerAsksAgain(actions);
+    await answerAsksHere(chatId, actions);
+
+    expect(tries).toEqual([id]);
+    expect(await newsOfAsks(chatId)).toEqual([
+      { kind: "ended", sessionId: id },
+    ]);
+    expect(
+      await taskStatus({ chatId, isRunning: false, sessionId: id }),
+    ).toEqual({ kind: "failed", line: "Couldn’t start" });
+    expect(await unstartedTasks(chatId)).toEqual([]);
+  });
+
+  it("ends a task whose start keeps failing on a file not there as failed, after a few minutes", async () => {
+    const { chatId, id } = await takenHere(1000);
+    const { actions, tries } = startsFailing(notArrived);
+    const now = Date.now();
+
+    await answerAsksHere(chatId, actions, new Date(now));
+    await answerAsksAgain(actions, new Date(now + START_RETRY_MS - 1));
+    expect(await unstartedTasks(chatId)).toHaveLength(1);
+    await answerAsksAgain(actions, new Date(now + START_RETRY_MS));
+    await answerAsksAgain(actions, new Date(now + START_RETRY_MS * 2));
+
+    expect(tries).toEqual([id, id, id]);
+    expect(
+      await taskStatus({ chatId, isRunning: false, sessionId: id }),
+    ).toEqual({ kind: "failed", line: "Couldn’t start" });
   });
 
   it("starts, at launch, a task it took in a chat quiet for longer than the give-up time", async () => {
@@ -628,6 +688,55 @@ describe("asks this computer made", () => {
     ]);
     expect(await statuses(chatId, sessionId)).toMatchObject([
       { status: "taken" },
+    ]);
+  });
+
+  it("lists a task asked of another computer by where it stands until its log arrives", async () => {
+    const line = async (chatId: Awaited<ReturnType<typeof chatFor>>) =>
+      (await unstartedTasks(chatId)).map(({ status, working }) => ({
+        ...status,
+        working,
+      }));
+    const pending = await askedOfOther({ at: new Date() });
+    const taken = await askedOfOther({ at: new Date() });
+    await answered(taken.chatId, taken.sessionId, ask.ask, "taken");
+    const refused = await askedOfOther({ at: new Date() });
+    await answered(
+      refused.chatId,
+      refused.sessionId,
+      ask.ask,
+      "refused",
+      "expired",
+    );
+    const unanswered = await askedOfOther({ at: new Date(), withdrawn: true });
+
+    expect(await line(pending.chatId)).toEqual([
+      {
+        kind: "running",
+        line: "Waiting for the other computer",
+        working: true,
+      },
+    ]);
+    expect(await line(taken.chatId)).toEqual([
+      {
+        kind: "running",
+        line: "Starting on the other computer",
+        working: true,
+      },
+    ]);
+    expect(await line(refused.chatId)).toEqual([
+      {
+        kind: "failed",
+        line: "Not started on the other computer",
+        working: false,
+      },
+    ]);
+    expect(await line(unanswered.chatId)).toEqual([
+      {
+        kind: "failed",
+        line: "No answer from the other computer",
+        working: false,
+      },
     ]);
   });
 

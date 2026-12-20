@@ -146,6 +146,52 @@ describe("TaskCardRow for a task sent more work", () => {
   });
 });
 
+describe("TaskCardRow for a task asked of another computer", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** The row the list gives a task whose log has not reached this computer. */
+  const unstarted = (
+    status: ChildTask["status"],
+    working: boolean,
+  ): ChildTask => ({
+    chatId: ChatIdSchema.parse("pricing-chat"),
+    createdAt: minutesAgo(3),
+    handle: "t1",
+    id: sessionId,
+    slices: [],
+    status,
+    ...(working && { step: status.line }),
+    stoppable: working,
+    title: "Pricing",
+    unstarted: true,
+    updatedAt: minutesAgo(3),
+    working,
+  });
+
+  function render(task: ChildTask) {
+    renderWithProviders(
+      <TranscriptRecordsContext value={transcriptRecords({ tasks: [task] })}>
+        <TaskCardRow sessionId={sessionId} startedAt={minutesAgo(3)} />
+      </TranscriptRecordsContext>,
+    );
+  }
+
+  it("marks one the other computer never answered as failed, saying so", () => {
+    render(
+      unstarted({ kind: "failed", line: "No answer from Studio Mac" }, false),
+    );
+    expect(document.body.textContent).toBe(
+      "No answer from Studio MacTask · Pricing",
+    );
+    expect(document.querySelector(".text-warning-600")).not.toBeNull();
+  });
+});
+
 describe("TaskCardRow arrivals", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW, toFake: ["Date"] });

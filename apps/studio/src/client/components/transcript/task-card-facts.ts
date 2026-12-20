@@ -49,13 +49,17 @@ export function taskCardFacts(
     ended: task.status.summary ?? task.status.line,
     failed: task.status.kind === "failed",
     ...(task.status.kind === "waiting" && { waiting: true }),
-    ...(!task.working && {
-      ranMs: span?.ranMs ?? task.updatedAt.getTime() - task.createdAt.getTime(),
-    }),
+    // One that never started ran for no time worth showing.
+    ...(!task.working &&
+      !task.unstarted && {
+        ranMs:
+          span?.ranMs ?? task.updatedAt.getTime() - task.createdAt.getTime(),
+      }),
     ...(span && { startedAt: span.startedAt }),
     ...(task.step && { step: task.step }),
     stoppable: task.stoppable,
     title: task.title,
+    ...(task.unstarted && { unstarted: true }),
     working: task.working,
   };
 }

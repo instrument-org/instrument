@@ -17,6 +17,7 @@ import { ChatWrites } from "./chat-writes";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { computerNotesMessage, newMessage } from "./new-message";
 import { isTypedByUser } from "./typed-by-user";
+import { viewContextModelNote } from "../model-text/notes/view-context-model-text";
 
 const modelURI = AIGatewayModelURI.Schema.parse(
   "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -424,6 +425,63 @@ it("writes only what the person chose for another computer, which adds its own n
   const after = await computerNotesMessage({ asked: message, chatId });
   expect(after.parts.map(({ type }) => type)).toContain("data-memory");
   expect(after.parts.map(({ type }) => type)).not.toContain("text");
+});
+
+it("carries the chats and pages put on a message to the computer that runs it", async () => {
+  createMockChatConfig(ChatIdSchema.parse("new-message-elsewhere-links"));
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const page = "https://example.com/pricing";
+
+  const message = (
+    await newMessage({
+      chatId,
+      elsewhere: true,
+      modelURI,
+      prompt: "Compare these",
+      sessionId,
+      viewing: {
+        attached: [
+          {
+            id: "2026-12-01-garden-plans-ab12",
+            kind: "chat",
+            title: "Garden plans",
+          },
+          { kind: "page", title: "Pricing", url: page },
+          { items: [{ kind: "file", path: "/tmp/notes.txt" }], kind: "paths" },
+        ],
+        page: { title: "Pricing", url: page },
+        screen: "browser",
+      },
+    })
+  )._unsafeUnwrap();
+  if (!message || !("role" in message)) throw new Error("expected a message");
+
+  const viewing = message.parts.find(
+    (part) => part.type === "data-viewContext",
+  )?.data;
+  expect(viewing).toEqual({
+    attached: [
+      {
+        id: "2026-12-01-garden-plans-ab12",
+        kind: "chat",
+        title: "Garden plans",
+      },
+      { kind: "page", title: "Pricing", url: page },
+    ],
+    links: [
+      {
+        title: "Garden plans",
+        url: "instrument://chat/2026-12-01-garden-plans-ab12",
+      },
+      { title: "Pricing", url: page },
+    ],
+    screen: "conversation",
+  });
+  if (!viewing) throw new Error("expected the view context");
+  const told = viewContextModelNote(viewing, (at) => at);
+  expect(told).toContain("They attached the chat [Garden plans]");
+  expect(told).toContain(`"Pricing" at ${page}`);
 });
 
 it("measures the gap on another computer's notes from the message before the person's", async () => {

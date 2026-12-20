@@ -28,6 +28,7 @@ import { parseRecordFileName } from "./file-names";
 import { ChatFold } from "./fold";
 import { installChatRecords, writingChatRecords } from "./installed-records";
 import { parseLogLine, parseSettingLine, recordLine } from "./record";
+import { viewContextModelNote } from "../../model-text/notes/view-context-model-text";
 
 /**
  * The logs a phone build writes to have a computer run a chat's turn or
@@ -62,11 +63,19 @@ const RUNNABLE = {
 
 function actionsFor() {
   const ran: string[] = [];
+  const ranOn: unknown[] = [];
+  const told: string[] = [];
   const stopped: string[] = [];
   const actions: AskActions = {
     failTurn: () => Promise.resolve(),
     runTurn: (_chatId, message) => {
       ran.push(message.id);
+      // What the model is told of what the person put on the message.
+      for (const part of message.parts) {
+        if (part.type === "data-viewContext") {
+          told.push(viewContextModelNote(part.data));
+        }
+      }
       return Promise.resolve();
     },
     startTask: () => Promise.resolve(),
@@ -75,9 +84,12 @@ function actionsFor() {
       return Promise.resolve();
     },
     stoppable: () => Promise.resolve(true),
-    turnModel: () => Promise.resolve(RUNNABLE),
+    turnModel: (listed) => {
+      ranOn.push(listed);
+      return Promise.resolve(RUNNABLE);
+    },
   };
-  return { actions, ran, stopped };
+  return { actions, ran, ranOn, stopped, told };
 }
 
 // This process reads and answers as the computer the fixtures name.
@@ -227,7 +239,7 @@ describe("a computer reading the phone's logs", () => {
     ]);
   });
 
-  it("puts a reply's message after the reply it read and runs its turn", async () => {
+  it("puts a reply's message after the reply it read and runs its turn on the model and with the chat and page it names", async () => {
     const chat = await placed("reply");
     const messages = (await ChatReads.history(chat))._unsafeUnwrap().messages;
     expect(messages.map((message) => message.role)).toEqual([
@@ -237,7 +249,7 @@ describe("a computer reading the phone's logs", () => {
     ]);
     const asked = messages.at(-1)?.id;
 
-    const { actions, ran } = actionsFor();
+    const { actions, ran, ranOn, told } = actionsFor();
     await answerAsksHere(
       chat.chatId,
       actions,
@@ -245,6 +257,13 @@ describe("a computer reading the phone's logs", () => {
     );
 
     expect(ran).toEqual([asked]);
+    expect(ranOn.at(-1)).toEqual({
+      id: "claude-sonnet-5-5",
+      name: "Claude Sonnet 5.5",
+      provider: "claude-account",
+    });
+    expect(told.join("")).toContain("They attached the chat [Seed order]");
+    expect(told.join("")).toContain("https://example.com/frost-dates");
   });
 
   it("stops the turn it runs for the phone", async () => {

@@ -2,6 +2,7 @@ import {
   type AIGatewayModelURI,
   type ModelChoice,
 } from "@instrument-org/ai-gateway";
+import { chatAddressOf } from "@instrument-org/shared";
 import { extractSkillMentions } from "@instrument-org/shared/skill-mention";
 import { err, ok, ResultAsync } from "neverthrow";
 
@@ -230,6 +231,23 @@ export async function newMessage({
   if (viewing && !elsewhere) {
     parts.push({
       data: withAgentPaths(await withTabHolders(chatId, viewing)),
+      metadata: {
+        createdAt,
+        id: StoreId.newPartId(),
+        messageId,
+        sessionId,
+      },
+      type: "data-viewContext",
+    });
+  }
+
+  // What the person put on the message by its address, another chat or a
+  // web page, means the same on every computer, so it goes along for the
+  // computer that runs the turn to tell its model, as this one would.
+  const carried = elsewhere && viewing ? carriedViewing(viewing) : undefined;
+  if (carried) {
+    parts.push({
+      data: carried,
       metadata: {
         createdAt,
         id: StoreId.newPartId(),
@@ -874,6 +892,37 @@ async function primaryFolderFields(project: ListedProject): Promise<{
       ? {}
       : { instructionsFile: project.instructionsFile }),
     ...(onDisk ? {} : { missing: true as const }),
+  };
+}
+
+/**
+ * What of the screen goes with a message another computer runs: the chats
+ * and web pages put on it, as chips and by their addresses (a chip opened in
+ * a tab here has no address of its own, so it gets one), on the chat's own
+ * conversation or a new chat's. Nothing when there are none.
+ */
+function carriedViewing(
+  viewing: SessionMessageDataPart.ViewContextDataPart,
+): SessionMessageDataPart.ViewContextDataPart | undefined {
+  const attached = (viewing.attached ?? []).filter(
+    (chip) => chip.kind === "chat" || chip.kind === "page",
+  );
+  const links = (viewing.links ?? []).filter(
+    (link) => !link.url.toLowerCase().startsWith("file:"),
+  );
+  for (const chip of attached) {
+    const url = chip.kind === "chat" ? chatAddressOf(chip.id) : chip.url;
+    if (!links.some((link) => link.url === url)) {
+      links.push({ title: chip.title, url });
+    }
+  }
+  if (links.length === 0) {
+    return undefined;
+  }
+  return {
+    ...(attached.length > 0 ? { attached } : {}),
+    links,
+    screen: viewing.screen === "home" ? "home" : "conversation",
   };
 }
 

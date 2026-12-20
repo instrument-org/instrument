@@ -14,7 +14,8 @@
       "message": {
         "id": "msg_01MA9ZEZC09C4M2T8RJ6WB1XE0",
         "textPart": "prt_01MA9ZEZC09C4M2T8RJ6WB1XE1",
-        "attachmentsPart": "prt_01MA9ZEZC09C4M2T8RJ6WB1XE2",
+        "viewContextPart": "prt_01MA9ZEZC09C4M2T8RJ6WB1XE2",
+        "attachmentsPart": "prt_01MA9ZEZC09C4M2T8RJ6WB1XE3",
         "words": "Plan the trip to the lake.\nKeep it under three days.",
         "files": [
           {
@@ -36,12 +37,27 @@
       "action": "reply",
       "computer": "dev_DESK0001",
       "ask": "01MAA2WV006T1V8Y3A0C5E2G7J",
+      "model": {
+        "id": "claude-sonnet-5-5",
+        "name": "Claude Sonnet 5.5",
+        "provider": "claude-account"
+      },
       "message": {
         "id": "msg_01MAA2XEH15RXQ2W9KD0B7N3FA",
         "textPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FB",
-        "attachmentsPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FC",
+        "viewContextPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FC",
+        "attachmentsPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FD",
         "words": "Make a planting calendar for them.",
-        "files": []
+        "files": [],
+        "context": [
+          {
+            "chat": "2026-12-02-seed-order-5hq2",
+            "title": "Seed order"
+          },
+          {
+            "url": "https://example.com/frost-dates"
+          }
+        ]
       },
       "writes": {
         "ses_01MA6VWY801B2C3D4E5F6G7H8J.dev_PHNE0001.jsonl": 0,

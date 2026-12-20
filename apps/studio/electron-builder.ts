@@ -155,7 +155,7 @@ const config: Configuration = {
   // installer (`lib/widevine.ts`) and is published only on their releases
   // page, under the version the installed package carries (`45.5.0+wvcus`).
   electronDownload: {
-    mirror: "https://github.com/castlabs/electron-releases/releases/download/v",
+    mirror: "https://github.com/castlabs/electron-releases/releases/download/",
   },
   electronFuses: {
     // Cookie values on disk are encrypted with the key safeStorage already

@@ -4,14 +4,14 @@
  * a heavy page loading, a burst of script or a minute of scrolling averages
  * far under this over a minute, and a page left alone reads a few percent.
  */
-export const BUSY_PERCENT = 80;
+const BUSY_PERCENT = 80;
 
 /**
  * Consecutive busy reads before a page is marked. Each read covers about a
  * minute, so a page is marked only after two minutes running at
  * `BUSY_PERCENT` or more, never for a spike.
  */
-export const BUSY_READS = 2;
+const BUSY_READS = 2;
 
 /** One process as one read sees it. */
 export interface ProcessRead {

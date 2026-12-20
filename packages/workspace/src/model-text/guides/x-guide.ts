@@ -11,7 +11,7 @@ import { APP_COMMAND } from "../commands/app-command";
  * are named as not working.
  */
 export function xToolsGuide(slug: string): string {
-  return `${APP_NAME}'s own X tools, which every app on x.com has, run on the user's Grok plan signed in on this computer: each call is a request (a long search, several) on that plan, so ask once for what you need. \`${APP_COMMAND.name} tool ${slug} <name>\` shows the JSON a tool takes.
+  return `${APP_NAME}'s own X tools, which every app on x.com has, run on the user's Grok subscription signed in on this computer: each call is a request (a long search, several) on that subscription, so ask once for what you need. \`${APP_COMMAND.name} tool ${slug} <name>\` shows the JSON a tool takes.
 - search: posts matching a query, an account's latest (\`from\` alone), or both. \`sort\`: \`top\` (most engaged first, the default with a query) or \`latest\` (newest first, the default for \`from\` alone).
 - thread: the conversation around one post, oldest first: what it replies to, the post, its replies.
 - people: accounts by name or by what they post about: handle, name, bio, link.

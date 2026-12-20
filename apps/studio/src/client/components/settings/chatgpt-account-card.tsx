@@ -60,7 +60,7 @@ export function ChatGPTAccountCard() {
         ...(account.state !== "signed-in" && {
           signInAgain:
             account.state === "plan-disabled"
-              ? "Allow plan use"
+              ? "Allow subscription use"
               : "Sign in again",
         }),
       }))}

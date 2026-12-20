@@ -326,7 +326,7 @@ export function PlanSignInBar({ tabId }: { tabId: string }) {
       <div className={bar} role="status">
         <Spinner className="size-4" />
         <span className="min-w-0 flex-1 truncate">
-          Checking your {name} plan.
+          Checking your {name} subscription.
         </span>
       </div>
     );
@@ -339,7 +339,7 @@ export function PlanSignInBar({ tabId }: { tabId: string }) {
           weight="bold"
         />
         <span className="min-w-0 flex-1 truncate">
-          Your {name} plan is connected.
+          Your {name} subscription is connected.
         </span>
         <Button
           className="min-w-14"

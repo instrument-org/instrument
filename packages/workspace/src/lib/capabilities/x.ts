@@ -349,7 +349,7 @@ function nextDay(day: string): string {
  */
 export class NoGrokPlan extends Error {
   constructor() {
-    super("No Grok plan is signed in on this computer.");
+    super("No Grok subscription is signed in on this computer.");
     this.name = "NoGrokPlan";
   }
 }

@@ -192,7 +192,7 @@ describe("a plan's sign-in in a tab", () => {
       await Promise.resolve();
     });
     await waitFor(() => {
-      expect(bar()).toBe("Checking your ChatGPT plan.");
+      expect(bar()).toBe("Checking your ChatGPT subscription.");
     });
 
     await act(async () => {
@@ -200,7 +200,7 @@ describe("a plan's sign-in in a tab", () => {
       await Promise.resolve();
     });
     await waitFor(() => {
-      expect(bar()).toBe("Your ChatGPT plan is connected.Done");
+      expect(bar()).toBe("Your ChatGPT subscription is connected.Done");
     });
     expect(mocks.toast).not.toHaveBeenCalled();
 

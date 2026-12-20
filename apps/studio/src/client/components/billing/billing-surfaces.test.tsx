@@ -1124,7 +1124,7 @@ describe("the chat's billing notice", () => {
     expect(
       await screen.findByText("You’re using Claude extra usage."),
     ).toBeDefined();
-    expect(screen.getByText(/^Your plan resets at /)).toBeDefined();
+    expect(screen.getByText(/^Your usage limit resets at /)).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Manage usage" }));
     await vi.waitFor(() => {
       expect(openLink.mock.calls[0]?.[0]).toEqual({

@@ -148,7 +148,7 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   };
   const line =
     connect.phase(provider) === "checking" ? (
-      <WaitingLine>Checking your {name} plan</WaitingLine>
+      <WaitingLine>Checking your {name} subscription</WaitingLine>
     ) : (
       (waitingLine ?? <SignInWaitingLine where={waitingIn ?? "external"} />)
     );

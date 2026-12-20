@@ -65,7 +65,7 @@ describe("planAccountStop", () => {
       line: "Stopped: out of Claude usage credits.",
       name: "Claude out of usage credits with its plan spent",
       note: {
-        line: "Your plan resets at 3:40 PM.",
+        line: "Your usage limit resets at 3:40 PM.",
         title: "You’re out of Claude usage credits.",
       },
       turn: stoppedTurn({

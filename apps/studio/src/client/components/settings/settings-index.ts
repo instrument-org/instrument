@@ -248,13 +248,13 @@ export const SETTINGS_INDEX = [
     title: "Add an AI provider",
   },
   {
-    detail: "Use your ChatGPT Plus or Pro plan.",
+    detail: "Use your ChatGPT Plus or Pro subscription.",
     id: "chatgpt-account",
     tab: "Providers",
     title: "ChatGPT account",
   },
   {
-    detail: "Use your Claude plan.",
+    detail: "Use your Claude subscription.",
     id: "claude-account",
     tab: "Providers",
     title: "Claude account",
@@ -428,7 +428,7 @@ export const SETTINGS_PAGES: Record<
     detail: `Who you’re signed in to ${APP_NAME} as, your plan and its usage limits, and billing.`,
   },
   Providers: {
-    detail: `The AI models ${APP_NAME} can use: your ChatGPT, Claude or Grok plan, or a provider you add with your own key.`,
+    detail: `The AI models ${APP_NAME} can use: your ChatGPT, Claude or Grok subscription, or a provider you add with your own key.`,
   },
   Apps: {
     detail: `The services ${APP_NAME} works in for you, and connecting another.`,

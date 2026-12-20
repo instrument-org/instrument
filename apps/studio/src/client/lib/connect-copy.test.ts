@@ -85,7 +85,7 @@ describe("connectPageCopy", () => {
           "title": "Couldn’t sign in to Grok",
         },
         "no-plan": {
-          "subtitle": "Your plan needs to include Grok API access. If you pay through X, link your X account at accounts.x.ai. Upgrade and try again, or choose another way to use AI.",
+          "subtitle": "Your subscription needs to include Grok API access. If you pay through X, link your X account at accounts.x.ai. Upgrade and try again, or choose another way to use AI.",
           "title": "Your Grok account doesn’t have a paid plan",
         },
         "out-of-usage": {
@@ -97,7 +97,7 @@ describe("connectPageCopy", () => {
           "title": "You’ve reached your Grok usage limit",
         },
         "ready": {
-          "subtitle": "New chats use GPT-6 from your plan.",
+          "subtitle": "New chats use GPT-6 from your subscription.",
           "title": "Grok is ready to use",
         },
         "sign-up-refused": {
@@ -105,11 +105,11 @@ describe("connectPageCopy", () => {
           "title": "Instrument isn’t open to new accounts yet",
         },
         "signed-out": {
-          "subtitle": "Sign in to Grok again to use your plan here.",
+          "subtitle": "Sign in to Grok again to use your subscription here.",
           "title": "You’re signed out of Grok",
         },
         "timed-out": {
-          "subtitle": "Instrument couldn’t check your Grok plan. Try again, or choose another way to use AI.",
+          "subtitle": "Instrument couldn’t check your Grok subscription. Try again, or choose another way to use AI.",
           "title": "Grok didn’t answer in time",
         },
       }
@@ -159,7 +159,7 @@ describe("connectLine and connectToast", () => {
     expect(
       connectToast({ kind: "ready" }, "chatgpt", { modelName: "GPT-6" }),
     ).toEqual({
-      description: "New chats use GPT-6 from your plan.",
+      description: "New chats use GPT-6 from your subscription.",
       isError: false,
       title: "Connected your ChatGPT account",
     });
@@ -167,7 +167,7 @@ describe("connectLine and connectToast", () => {
 
   it("tells a ChatGPT sign-in that left plan access out how to fix it", () => {
     expect(connectToast({ kind: "declined" }, "chatgpt")?.description).toBe(
-      "Continue with ChatGPT again and allow Instrument to use your plan.",
+      "Continue with ChatGPT again and allow Instrument to use your subscription.",
     );
     expect(connectToast({ kind: "declined" }, "grok")).toBeUndefined();
   });

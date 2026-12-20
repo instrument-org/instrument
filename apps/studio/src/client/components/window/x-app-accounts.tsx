@@ -119,13 +119,13 @@ export function XAppAccounts({
         }
         line={
           account !== undefined ? (
-            `Grok plan, signed in as ${account.label}`
+            `Grok subscription, signed in as ${account.label}`
           ) : disabled !== undefined ? (
             GROK_ACCOUNT_DISABLED
           ) : isBusy ? (
             <SignInWaitingLine where={signIn.waitingIn ?? "app"} />
           ) : (
-            (answer ?? "Searching uses your Grok plan.")
+            (answer ?? "Searching uses your Grok subscription.")
           )
         }
         title="Search"

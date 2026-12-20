@@ -11,7 +11,7 @@ export function WelcomeBackStep({ onContinue }: SetupStepProps) {
     <SetupPage
       className="pt-26.5"
       hero={<BrandMark className="mb-4" size={96} />}
-      subtitle={`Thanks for testing it. Your chats and files are right where you left them. ${APP_NAME} now has its own plans, and it still works with the ChatGPT, Claude or Grok plan you pay for.`}
+      subtitle={`Thanks for testing it. Your chats and files are right where you left them. ${APP_NAME} now has its own plans, and it still works with the ChatGPT, Claude or Grok subscription you pay for.`}
       title={`Welcome to the new ${APP_NAME}`}
     >
       <Button

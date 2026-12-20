@@ -81,7 +81,7 @@ export function AiAppAccounts({
       {isPlanQuiet ? (
         plan.isImpossible ? null : (
           <p className="mt-3 px-1 text-[13px] text-muted-foreground">
-            Pay for a {name} plan?{" "}
+            Pay for a {name} subscription?{" "}
             <button
               className="underline underline-offset-2 hover:text-foreground"
               onClick={plan.start}
@@ -196,7 +196,7 @@ function usePlanAccounts(provider: PlanProvider): PlanAccount[] | undefined {
           account.label,
           account.state === "signed-out" && "Signed out",
           account.state === "plan-disabled" &&
-            `${APP_NAME} isn’t allowed to use this plan yet`,
+            `${APP_NAME} isn’t allowed to use this subscription yet`,
         ),
       }));
     }
@@ -395,7 +395,7 @@ function usePlan({
                 : (answer ??
                   "If you pay for one, use its models in your chats here.")
           }
-          title={`${name} plan`}
+          title={`${name} subscription`}
         />
       ) : (
         accounts.map((account) => (
@@ -425,7 +425,7 @@ function usePlan({
                     // the account stands.
                     ((account === single ? answer : undefined) ?? account.line)
             }
-            title={`${name} plan`}
+            title={`${name} subscription`}
           />
         ))
       ),
@@ -462,7 +462,9 @@ function WaitingWords({ provider }: { provider: PlanProvider }) {
   const grokCode = usePendingGrokCode();
   if (signIn.phase === "checking") {
     return (
-      <WaitingLine>Checking your {CONNECT_NAMES[provider]} plan</WaitingLine>
+      <WaitingLine>
+        Checking your {CONNECT_NAMES[provider]} subscription
+      </WaitingLine>
     );
   }
   if (provider === "claude" && claude?.install?.state === "downloading") {

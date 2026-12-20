@@ -244,7 +244,7 @@ function xSearchHint(apps: AppInfo[]): string {
   );
   return entry === undefined
     ? ""
-    : ` Searching X and reading its threads is ${APP_NAME}'s own, on the user's Grok plan: set up \`${entry.slug}\` from the directory, then \`${APP_COMMAND.name} tools ${entry.slug}\`.`;
+    : ` Searching X and reading its threads is ${APP_NAME}'s own, on the user's Grok subscription: set up \`${entry.slug}\` from the directory, then \`${APP_COMMAND.name} tools ${entry.slug}\`.`;
 }
 
 /**
@@ -274,7 +274,7 @@ export function appStanding(
   const plan = grokPlanSignedIn()
     ? "signed in"
     : "not signed in on this computer";
-  return `search through the Grok plan (${plan}) · ${new URL(manifest.url).host} ${standing}`;
+  return `search through the Grok subscription (${plan}) · ${new URL(manifest.url).host} ${standing}`;
 }
 
 /** Where an app not connected here is connected on another computer, as the end of its line. */

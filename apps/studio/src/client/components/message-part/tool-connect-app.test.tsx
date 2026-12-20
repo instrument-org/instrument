@@ -1370,7 +1370,7 @@ describe("X's row asking for the Grok plan", () => {
     expect(
       await screen.findByText("Sign in with Grok to search X."),
     ).toBeTruthy();
-    expect(screen.queryByText("Grok plan connected")).toBeNull();
+    expect(screen.queryByText("Grok subscription connected")).toBeNull();
   });
 
   it("folds once a Grok account can search", async () => {
@@ -1380,7 +1380,7 @@ describe("X's row asking for the Grok plan", () => {
     });
     show();
 
-    expect(await screen.findByText("Grok plan connected")).toBeTruthy();
+    expect(await screen.findByText("Grok subscription connected")).toBeTruthy();
   });
 
   it("turns down the plan alone on Not now", async () => {
@@ -1416,7 +1416,9 @@ describe("X's row asking for the Grok plan", () => {
     });
     show("2026-11-27-x");
 
-    expect(await screen.findByText("Connect your Grok plan")).toBeTruthy();
+    expect(
+      await screen.findByText("Connect your Grok subscription"),
+    ).toBeTruthy();
   });
 
   it("counts no Grok account disabled in Settings, and enables it from the row", async () => {
@@ -1431,7 +1433,7 @@ describe("X's row asking for the Grok plan", () => {
     expect(
       await screen.findByText("Your Grok account is disabled."),
     ).toBeTruthy();
-    expect(screen.queryByText("Grok plan connected")).toBeNull();
+    expect(screen.queryByText("Grok subscription connected")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Enable" }));
     await waitFor(() => {
       expect(mocks.setEnabled).toHaveBeenCalledWith(

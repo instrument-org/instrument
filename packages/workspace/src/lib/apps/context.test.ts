@@ -86,7 +86,7 @@ describe("the apps a session starts with", () => {
         .find((line) => line.startsWith("- x "));
 
     expect(await row()).toMatchInlineSnapshot(
-      `"- x (X, web at https://x.com, with Instrument's X tools: \`instrument app tools x\`): search through the Grok plan (not signed in on this computer) · x.com not checked on this computer yet"`,
+      `"- x (X, web at https://x.com, with Instrument's X tools: \`instrument app tools x\`): search through the Grok subscription (not signed in on this computer) · x.com not checked on this computer yet"`,
     );
 
     setWorkspaceConfig({
@@ -101,7 +101,7 @@ describe("the apps a session starts with", () => {
       ],
     });
     expect(await row()).toContain(
-      "search through the Grok plan (signed in) · x.com not checked on this computer yet",
+      "search through the Grok subscription (signed in) · x.com not checked on this computer yet",
     );
   });
 

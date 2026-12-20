@@ -76,12 +76,12 @@ export function WebsiteAndPlan({
         }
         line={
           standing === "connected"
-            ? `Chats in ${APP_NAME} can use your plan.`
+            ? `Chats in ${APP_NAME} can use your subscription.`
             : standing === "no-plan"
               ? `Your account has no ${PLAN_NAMES[provider]} plan.`
-              : `Use your ${PLAN_NAMES[provider]} plan for chats in ${APP_NAME}.`
+              : `Use your ${PLAN_NAMES[provider]} subscription for chats in ${APP_NAME}.`
         }
-        title={`${name} plan`}
+        title={`${name} subscription`}
       />
     </div>
   );

@@ -297,7 +297,7 @@ function renderOutcome(outcome: AuthOutcome, inApp: boolean) {
         )}
         ${headed(
           `${APP_NAME} isn't open to new accounts yet`,
-          "You can still use your own ChatGPT, Claude or Grok plan.",
+          "You can still use your own ChatGPT, Claude or Grok subscription.",
         )}
         ${back}`,
         title: "Sign-up closed",

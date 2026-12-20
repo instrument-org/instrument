@@ -21,7 +21,7 @@ import { describeWhen } from "./billing";
 /** Grok connection copy shared by setup, provider settings, and sign-in results. */
 export const GROK_CONNECT_COPY = {
   caption: "Use your eligible Grok or X subscription here.",
-  requirement: "Your plan needs to include Grok API access.",
+  requirement: "Your subscription needs to include Grok API access.",
 };
 
 /** What each provider is called. */
@@ -107,8 +107,8 @@ export function connectPageCopy(
     case "declined": {
       return provider === "chatgpt"
         ? {
-            subtitle: `Continue with ChatGPT again and allow ${APP_NAME} to use your plan.`,
-            title: `${APP_NAME} can’t use your ChatGPT plan yet`,
+            subtitle: `Continue with ChatGPT again and allow ${APP_NAME} to use your subscription.`,
+            title: `${APP_NAME} can’t use your ChatGPT subscription yet`,
           }
         : {
             subtitle: "Try again, or choose another way to use AI.",
@@ -157,13 +157,13 @@ export function connectPageCopy(
     }
     case "signed-out": {
       return {
-        subtitle: `Sign in to ${name} again to use your plan here.`,
+        subtitle: `Sign in to ${name} again to use your subscription here.`,
         title: `You’re signed out of ${name}`,
       };
     }
     case "timed-out": {
       return {
-        subtitle: `${APP_NAME} couldn’t check your ${name} plan. Try again, or choose another way to use AI.`,
+        subtitle: `${APP_NAME} couldn’t check your ${name} subscription. Try again, or choose another way to use AI.`,
         title: `${name} didn’t answer in time`,
       };
     }
@@ -184,7 +184,7 @@ export function connectLine(
     }
     case "declined": {
       return provider === "chatgpt"
-        ? `Continue again and allow ${APP_NAME} to use your plan.`
+        ? `Continue again and allow ${APP_NAME} to use your subscription.`
         : "You didn’t finish signing in.";
     }
     case "failed": {
@@ -235,10 +235,10 @@ export function connectToast(
       // that ChatGPT also answers this for plan access left unchecked.
       return provider === "chatgpt"
         ? {
-            description: `Continue with ChatGPT again and allow ${APP_NAME} to use your plan.`,
+            description: `Continue with ChatGPT again and allow ${APP_NAME} to use your subscription.`,
             isError: true,
             retry: "Continue",
-            title: `${APP_NAME} can’t use your ChatGPT plan yet`,
+            title: `${APP_NAME} can’t use your ChatGPT subscription yet`,
           }
         : undefined;
     }
@@ -275,14 +275,15 @@ export function connectToast(
     }
     case "sign-up-refused": {
       return {
-        description: "You can still use your own ChatGPT, Claude or Grok plan.",
+        description:
+          "You can still use your own ChatGPT, Claude or Grok subscription.",
         isError: true,
         title: `${APP_NAME} isn’t open to new accounts yet`,
       };
     }
     case "signed-out": {
       return {
-        description: `Sign in to ${name} again to use your plan here.`,
+        description: `Sign in to ${name} again to use your subscription here.`,
         isError: true,
         retry: "Sign in",
         title: `You’re signed out of ${name}`,
@@ -290,7 +291,7 @@ export function connectToast(
     }
     case "timed-out": {
       return {
-        description: `${APP_NAME} couldn’t check your ${name} plan. Try again.`,
+        description: `${APP_NAME} couldn’t check your ${name} subscription. Try again.`,
         isError: true,
         retry: "Try again",
         title: `${name} didn’t answer in time`,
@@ -396,7 +397,7 @@ function readyLine(provider: ConnectProvider, modelName: string | undefined) {
     return `New chats can use ${APP_NAME}’s models.`;
   }
   return modelName
-    ? `New chats use ${modelName} from your plan.`
+    ? `New chats use ${modelName} from your subscription.`
     : "Its models are in the model picker.";
 }
 

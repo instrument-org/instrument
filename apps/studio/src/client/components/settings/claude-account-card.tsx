@@ -151,7 +151,7 @@ function emptyLine(status: Status) {
   }
   return status.kind === "not-installed" && !status.canInstall
     ? `Claude Code doesn’t run on this computer, so ${APP_NAME} can’t use a Claude subscription here.`
-    : "Pay for a Claude plan? Use it here.";
+    : "Pay for a Claude subscription? Use it here.";
 }
 
 /** One line for where an account stands. */

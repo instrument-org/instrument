@@ -131,7 +131,7 @@ export function FreeAccountPage({
       hero={wait && <BrandMark className="size-16" />}
       subtitle={
         wait?.line ??
-        `Sign in with Google for a few extras that work with any AI. It’s free, and ${planName ? `it doesn’t count against your ${planName} plan` : "it doesn’t use your plan or your key"}.`
+        `Sign in with Google for a few extras that work with any AI. It’s free, and ${planName ? `it doesn’t count against your ${planName} subscription` : "it doesn’t use your subscription or your key"}.`
       }
       title={wait?.title ?? `Add a free ${APP_NAME} account`}
     >

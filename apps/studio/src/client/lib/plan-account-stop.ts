@@ -252,7 +252,7 @@ export function planAccountNoteText(
   if (stop.kind === "credits-required") {
     return {
       ...(stop.resetsAt && {
-        line: `Your plan resets ${resetsWhen(stop.resetsAt, now)}.`,
+        line: `Your usage limit resets ${resetsWhen(stop.resetsAt, now)}.`,
       }),
       title: `You’re out of ${name} usage credits.`,
     };

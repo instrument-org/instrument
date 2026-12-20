@@ -214,7 +214,7 @@ export function ChooseAI({
         const claudeStatus = flows.claude.status;
         const line =
           flow.phase === "checking"
-            ? `Checking your ${CONNECT_NAMES[provider]} plan`
+            ? `Checking your ${CONNECT_NAMES[provider]} subscription`
             : provider === "grok"
               ? grokWaitingLine(flows.grok.userCode ?? page.previewCode)
               : provider === "claude" &&

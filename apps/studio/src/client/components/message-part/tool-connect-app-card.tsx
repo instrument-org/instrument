@@ -202,7 +202,7 @@ export function ConnectAppCard({
     });
   };
   const nameOf = (row: Row) =>
-    row.plan === undefined ? row.name : "Grok plan";
+    row.plan === undefined ? row.name : "Grok subscription";
   // How a connected app connected: the account it signed in as, or the key
   // it was given.
   const connectedLine = (row: Row) => {
@@ -837,7 +837,7 @@ function useGrokPlanRow(enabled: boolean) {
     line: (status: RowStatus, name: string): ReactNode => {
       switch (status) {
         case "connected": {
-          return "Grok plan connected";
+          return "Grok subscription connected";
         }
         case "waiting": {
           return <SignInWaitingLine where={signIn?.waitingIn ?? "app"} />;

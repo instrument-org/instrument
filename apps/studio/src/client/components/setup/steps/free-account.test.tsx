@@ -98,14 +98,14 @@ describe("FreeAccountStep", () => {
   it.each<[LastConnection, string]>([
     [
       { kind: "sign-in", provider: "chatgpt" },
-      "doesn’t count against your ChatGPT plan",
+      "doesn’t count against your ChatGPT subscription",
     ],
     [
       {
         kind: "key",
         providerConfigId: AIProviderConfigIdSchema.parse("openai"),
       },
-      "doesn’t use your plan or your key",
+      "doesn’t use your subscription or your key",
     ],
   ])("says what a free account leaves alone after %o", (connection, line) => {
     noteConnection(connection);

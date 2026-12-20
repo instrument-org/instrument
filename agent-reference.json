@@ -2,14 +2,14 @@
   "$schema": "https://agent-reference.dev/schema/agent-reference.schema.json",
   "references": {
     "electron": {
-      "source": "npm:electron@45.7.0",
+      "source": "npm:electron@45.8.2",
       "directory": ".",
       "description": "The Electron apps/studio builds against. docs/api/ covers the APIs this build ships, lib/ the browser and renderer JS behind them, spec/ the maintainers' tests. DEPS pins the Chromium and Node it bundles, and patches/ holds Electron's changes to each (patches/chromium, patches/node). Chromium itself is too large to be a reference; read a file at that version from GitHub's mirror, raw.githubusercontent.com/chromium/chromium/<chromium_version>/<path>. directory is \".\" and it reports unverified because the repository root manifest is @electron-ci/dev-root and default_app/ claims the package name without a version; both are deliberate."
     },
     "node": {
       "source": "github:nodejs/node",
-      "ref": "v24.23.0",
-      "description": "The Node.js Electron 45.7.0 bundles (DEPS node_version), which the main process and the workspace server run on; libuv is deps/uv. Move ref with electron."
+      "ref": "v24.24.0",
+      "description": "The Node.js Electron 45.8.2 bundles (DEPS node_version), which the main process and the workspace server run on; libuv is deps/uv. Move ref with electron."
     },
     "electron-chrome-extensions": {
       "source": "npm:electron-chrome-extensions@4.10.0",

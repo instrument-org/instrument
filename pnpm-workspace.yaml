@@ -80,6 +80,10 @@ minimumReleaseAgeExclude:
   # line ending in a space put the caret before the space; 1.44.4 puts it at
   # the end. 1.44.4 needs prosemirror-transform 1.13.
   - "prosemirror-view@1.44.4"
+  # Taken ahead of the age cutoff: Electron 45.7.0 bundles undici 7.30.2, whose
+  # fetch() a server can crash with an AssertionError (GHSA-h5rf-4xrf-76mc);
+  # 45.8.0's Node 24.24.0 carries undici 7.30.4.
+  - "electron@45.8.2"
 
 overrides:
   # The node-abi electron-builder resolves can predate the Electron Studio builds

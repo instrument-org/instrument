@@ -222,7 +222,7 @@
     "diff-match-patch-es": "2.0.1",
     "dompurify": "^3.4.16",
     "dotenv": "^16.6.1",
-    "electron": "^45.7.0",
+    "electron": "^45.8.2",
     "electron-builder": "26.18.1",
     "electron-vite": "6.0.0",
     "emojibase-data": "^17.0.0",
@@ -292,7 +292,7 @@
     "@vscode/ripgrep-win32-x64": "1.18.0"
   },
   "engines": {
-    "node": ">=24.23.0"
+    "node": ">=24.24.0"
   },
   "productName": "Instrument"
 }

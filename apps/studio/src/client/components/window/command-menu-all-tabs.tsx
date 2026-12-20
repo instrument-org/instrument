@@ -331,13 +331,14 @@ export function AllTabsMenu({
     // The pictures beside the list grow into the window when they are of
     // the tabs the switch brings up, and it brings up one that was not. The
     // menu then goes and the switch is asked for once they are on their way.
-    const up = group.row.sides.map(
-      (side) => (side.tabs.find((each) => each.id === to?.id) ?? side.up).id,
-    );
+    const up = group.row.sides.map((side) => ({
+      hasTabsRow: side.tabs.length > 1,
+      tab: (side.tabs.find((each) => each.id === to?.id) ?? side.up).id,
+    }));
     const grow =
       group === current &&
       (group.group !== here ||
-        group.row.sides.some((side, at) => side.up.id !== up[at]))
+        group.row.sides.some((side, at) => side.up.id !== up[at]?.tab))
         ? takePictures(
             document.getElementById(listId)?.parentElement ?? null,
             up,

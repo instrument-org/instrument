@@ -1,4 +1,4 @@
-import { WINDOW_CARD_GAP } from "@/shared/constants";
+import { TOOLBAR_HEIGHT, WINDOW_CARD_GAP } from "@/shared/constants";
 
 /**
  * All Tabs' switch: the pictures beside its list grow from the menu into the
@@ -8,10 +8,10 @@ import { WINDOW_CARD_GAP } from "@/shared/constants";
  * and the switch asked for, so that work, which holds the window's thread,
  * does not hold them. A plate in the ground's color covers
  * the group on screen meanwhile, so nothing of the change shows behind
- * them. None with reduced motion.
+ * them, and the menu fades out with it. None with reduced motion.
  */
 
-/** How long the plate takes to cover the group, a picture to reach its tab's place, and the layer to give way there. */
+/** How long the plate takes to cover the group and the menu to fade, a picture to reach its tab's place, and the layer to give way there. */
 const GROW = { coverMs: 80, fadeMs: 90, ms: 240 } as const;
 
 const GROW_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -42,8 +42,9 @@ const isDrawn = (tab: string) =>
 
 /**
  * Where the window draws a tab group, read from the one on screen: from its
- * first side's card to its last's, and the gap between two cards, in
- * on-screen px. Any group comes up in the same place.
+ * first side's card to its last's, the gap between two cards, and how tall
+ * a side's row of tabs stands over its page, in on-screen px. Any group
+ * comes up in the same place.
  */
 function groupArea() {
   const cards = [
@@ -57,40 +58,52 @@ function groupArea() {
     return undefined;
   }
   const box = first.getBoundingClientRect();
+  // A card's width on screen over its layout width is the window's zoom.
+  const zoom = box.width / first.offsetWidth;
   return {
     bottom: box.bottom,
-    // A card's width on screen over its layout width is the window's zoom.
-    gap: WINDOW_CARD_GAP * (box.width / first.offsetWidth),
+    gap: WINDOW_CARD_GAP * zoom,
     left: box.left,
     right: last.getBoundingClientRect().right,
+    tabsRow: TOOLBAR_HEIGHT * zoom,
     top: box.top,
   };
 }
 
 /**
  * Copies the pictures under `holder` to a layer over the window and starts
- * them growing into the places their tabs will take there: each side as
- * wide as its share of the pictures' row, as tall as its picture was taken,
- * and down to the group's bottom edge, where a side's page ends. The
- * pictures under `holder` are hidden, their copies having left. Gives back
- * what runs the switch once they are on their way. Nothing unless every side
- * under `holder` has a picture and they are of `tabs`, the ones the switch
- * brings up, and no pictures are growing already.
+ * them growing into the places their tabs will take there, the menu around
+ * `holder` fading out under them. A picture lands as tall as its side's
+ * page, under the side's row of tabs when it has one, and as wide as that
+ * makes it: the width of its side when it was taken at this size, and
+ * narrower or wider, in the middle of its side, when the side was another
+ * width then, so what it shows is the size the page shows it. The group's
+ * area cuts what is wider. The pictures under `holder` are hidden, their
+ * copies having left. Gives back what runs the switch once they are on
+ * their way. Nothing unless every side under `holder` has a picture and
+ * they are of `sides`, the group's sides with the tabs the switch brings up,
+ * and no pictures are growing already.
  */
-export function takePictures(holder: Element | null, tabs: readonly string[]) {
+export function takePictures(
+  holder: Element | null,
+  sides: readonly { hasTabsRow: boolean; tab: string }[],
+) {
   const boxes = [
     ...(holder?.querySelectorAll<HTMLElement>(`[${TAB_PICTURE}]`) ?? []),
   ];
   const taken = boxes.flatMap((box) => {
-    const tab = box.getAttribute(TAB_PICTURE);
+    const side = sides.find(
+      (each) => each.tab === box.getAttribute(TAB_PICTURE),
+    );
     const image = box.querySelector("img");
-    return tab !== null && image?.currentSrc && image.naturalWidth > 0
+    return side !== undefined && image?.currentSrc && image.naturalWidth > 0
       ? [
           {
             from: box.getBoundingClientRect(),
-            shape: image.naturalHeight / image.naturalWidth,
+            hasTabsRow: side.hasTabsRow,
+            height: image.naturalHeight,
             src: image.currentSrc,
-            tab,
+            width: image.naturalWidth,
           },
         ]
       : [];
@@ -101,8 +114,7 @@ export function takePictures(holder: Element | null, tabs: readonly string[]) {
     document.querySelector(`[${GROWING}]`) !== null ||
     taken.length === 0 ||
     taken.length !== boxes.length ||
-    taken.length !== tabs.length ||
-    taken.some(({ tab }) => !tabs.includes(tab)) ||
+    taken.length !== sides.length ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
   ) {
     return undefined;
@@ -110,26 +122,42 @@ export function takePictures(holder: Element | null, tabs: readonly string[]) {
   const layer = document.createElement("div");
   layer.className = "pointer-events-none fixed inset-0 z-(--layer-drag)";
   layer.setAttribute(GROWING, "");
+  const whole = new DOMRect(
+    area.left,
+    area.top,
+    area.right - area.left,
+    area.bottom - area.top,
+  );
   const plate = document.createElement("div");
   plate.className = "absolute bg-ground";
-  placeAt(
-    plate,
-    new DOMRect(
-      area.left,
-      area.top,
-      area.right - area.left,
-      area.bottom - area.top,
-    ),
-  );
-  layer.append(plate);
-  const room = area.right - area.left - area.gap * (taken.length - 1);
+  placeAt(plate, whole);
+  // What the pictures grow in: the group's area, which cuts them when each
+  // starts inside it, the menu standing over the group.
+  const within = document.createElement("div");
+  placeAt(within, whole);
+  within.className = taken.every(
+    ({ from }) =>
+      from.left >= area.left &&
+      from.right <= area.right &&
+      from.top >= area.top &&
+      from.bottom <= area.bottom,
+  )
+    ? "absolute overflow-hidden rounded-[10px]"
+    : "absolute";
+  layer.append(plate, within);
+  const room = whole.width - area.gap * (taken.length - 1);
   const across = taken.reduce((sum, { from }) => sum + from.width, 0);
-  let left = area.left;
-  const cards = taken.map(({ from, shape, src }) => {
-    const width = (room * from.width) / across;
-    const height = Math.min(width * shape, area.bottom - area.top);
-    const to = new DOMRect(left, area.bottom - height, width, height);
-    left += width + area.gap;
+  let left = 0;
+  const cards = taken.map(({ from, hasTabsRow, height, src, width }) => {
+    const side = (room * from.width) / across;
+    const top = hasTabsRow ? area.tabsRow : 0;
+    const to = new DOMRect(
+      left + (side - ((whole.height - top) * width) / height) / 2,
+      top,
+      ((whole.height - top) * width) / height,
+      whole.height - top,
+    );
+    left += side + area.gap;
     const card = document.createElement("div");
     card.className =
       "absolute origin-top-left overflow-hidden rounded-[10px] bg-background shadow-lg will-change-transform";
@@ -138,36 +166,43 @@ export function takePictures(holder: Element | null, tabs: readonly string[]) {
     image.alt = "";
     image.decoding = "sync";
     image.src = src;
-    image.className = "block size-full object-cover object-top-left";
+    image.className = "block size-full";
     card.append(image);
-    layer.append(card);
-    return { card, from, to };
+    within.append(card);
+    // The picture starts at the size it has beside the list, where it
+    // covers its box from the box's top left corner.
+    const scale =
+      Math.max(from.width / width, from.height / height) / (to.width / width);
+    return {
+      card,
+      start: `translate(${(from.left - area.left - to.left).toString()}px, ${(from.top - area.top - to.top).toString()}px) scale(${scale.toString()})`,
+    };
   });
   document.body.append(layer);
   for (const box of boxes) {
     box.style.visibility = "hidden";
   }
-  plate.animate(
-    { opacity: [0, 1] },
-    { duration: GROW.coverMs, easing: "ease-out", fill: "both" },
+  const cover = { duration: GROW.coverMs, easing: "ease-out" } as const;
+  plate.animate({ opacity: [0, 1] }, { ...cover, fill: "both" });
+  const menu = holder?.closest<HTMLElement>('[role="dialog"]');
+  const dim = menu?.previousElementSibling;
+  const fades = [
+    menu,
+    dim instanceof HTMLElement && dim.matches('[data-slot="dialog-overlay"]')
+      ? dim
+      : undefined,
+  ].flatMap((each) =>
+    each ? [each.animate({ opacity: 0 }, { ...cover, fill: "forwards" })] : [],
   );
   const landed = Promise.all(
-    cards.map(({ card, from, to }) => {
-      // The picture starts at the size it has beside the list, where it
-      // covers its box.
-      const scale = Math.max(from.width / to.width, from.height / to.height);
-      return card
+    cards.map(({ card, start }) =>
+      card
         .animate(
-          {
-            transform: [
-              `translate(${(from.left - to.left).toString()}px, ${(from.top - to.top).toString()}px) scale(${scale.toString()})`,
-              "none",
-            ],
-          },
+          { transform: [start, "none"] },
           { duration: GROW.ms, easing: GROW_EASE, fill: "both" },
         )
-        .finished.catch(() => undefined);
-    }),
+        .finished.catch(() => undefined),
+    ),
   );
 
   // The frame being waited on, if any.
@@ -176,6 +211,13 @@ export function takePictures(holder: Element | null, tabs: readonly string[]) {
     cancelAnimationFrame(frame);
     const remove = () => {
       layer.remove();
+      // A menu the switch left open is shown again; one it closed goes with
+      // its fade.
+      if (menu?.dataset.state === "open") {
+        for (const fade of fades) {
+          fade.cancel();
+        }
+      }
     };
     layer
       .animate(
@@ -189,7 +231,7 @@ export function takePictures(holder: Element | null, tabs: readonly string[]) {
     let waited = 0;
     const check = () => {
       waited += 1;
-      if (tabs.every(isDrawn) || waited > WAIT_FRAMES) {
+      if (sides.every(({ tab }) => isDrawn(tab)) || waited > WAIT_FRAMES) {
         leave();
       } else {
         frame = requestAnimationFrame(check);

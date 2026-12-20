@@ -227,10 +227,10 @@ body {
 }
 
 @layer base {
-  /* A Markdown file's `==highlight==`, in the editor and the viewer alike:
-     a yellow tint under the text's own color, readable in either theme. */
+  /* A Markdown file's `==highlight==`: a yellow tint under the text's own
+     color, readable in either theme. */
   mark {
-    background-color: --alpha(var(--color-yellow-400) / 35%);
+    background-color: --alpha(var(--color-yellow-300) / 40%);
     color: inherit;
     border-radius: 2px;
   }

@@ -53,7 +53,7 @@ type ChoosePart = Extract<SessionMessagePart.ToolPart, { type: "tool-choose" }>;
 type Choice = ChooseQuestion["choices"][number];
 
 /** How long the pointer rests on a choice before the detail area follows it. */
-export const DETAIL_HOVER_REST_MS = 150;
+const DETAIL_HOVER_REST_MS = 150;
 
 /** Where the person is with one question before they send the card. */
 interface Draft {

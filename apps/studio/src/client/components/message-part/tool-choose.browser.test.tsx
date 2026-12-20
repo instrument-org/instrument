@@ -1,3 +1,4 @@
+import { holdingTimers } from "@/tests/held-timers";
 import { renderInBrowser } from "@/tests/render-browser";
 import { type ChooseQuestion } from "@instrument-org/workspace/client";
 import { noop } from "radashi";
@@ -7,7 +8,7 @@ import { userEvent } from "vitest/browser";
 
 import { WindowContext } from "../window/context";
 import { WindowLook } from "../window/look-panel";
-import { DETAIL_HOVER_REST_MS, QuestionCard } from "./tool-choose";
+import { QuestionCard } from "./tool-choose";
 
 // Steps of different heights: two choices, five with descriptions, and one.
 const SEVERAL: ChooseQuestion[] = [
@@ -381,16 +382,12 @@ it("drops a choice the pointer only crosses before it rests", async () => {
   await userEvent.hover(own);
   screen.getByRole("radio", { name: /Table/ }).element().focus();
   await expect.poll(() => shown().querySelector("table")).not.toBeNull();
-  // On the card's clock alone: a slow machine can take longer than the rest
-  // between two hovers, and the choice has then rested.
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  try {
+  // Timers held: a slow machine can take longer than the rest between two
+  // hovers, and the choice has then rested.
+  await holdingTimers(async () => {
     await userEvent.hover(screen.getByRole("radio", { name: /Bar chart/ }));
     await userEvent.hover(own);
-    vi.advanceTimersByTime(DETAIL_HOVER_REST_MS * 2);
-  } finally {
-    vi.useRealTimers();
-  }
+  });
   // Long enough for React to draw a choice the timer had shown.
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(shown().querySelector("table")).not.toBeNull();

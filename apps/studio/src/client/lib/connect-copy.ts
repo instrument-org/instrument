@@ -21,7 +21,7 @@ import { describeWhen } from "./billing";
 /** Grok connection copy shared by setup, provider settings, and sign-in results. */
 export const GROK_CONNECT_COPY = {
   caption: "Use your eligible Grok or X subscription here.",
-  requirement: "Your subscription needs to include Grok API access.",
+  requirement: "Your plan needs to include Grok API access.",
 };
 
 /** What each provider is called. */

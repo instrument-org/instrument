@@ -85,7 +85,7 @@ describe("connectPageCopy", () => {
           "title": "Couldn’t sign in to Grok",
         },
         "no-plan": {
-          "subtitle": "Your subscription needs to include Grok API access. If you pay through X, link your X account at accounts.x.ai. Upgrade and try again, or choose another way to use AI.",
+          "subtitle": "Your plan needs to include Grok API access. If you pay through X, link your X account at accounts.x.ai. Upgrade and try again, or choose another way to use AI.",
           "title": "Your Grok account doesn’t have a paid plan",
         },
         "out-of-usage": {

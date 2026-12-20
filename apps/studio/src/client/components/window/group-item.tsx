@@ -791,6 +791,8 @@ function Bare({
       // Its own stack, so what a screen draws under everything (a project
       // page's wash) stays over its ground.
       className="relative isolate flex h-full flex-col bg-background"
+      // Where what the pane shows finds the row over it (`PageErrorLayout`).
+      data-tab-pane=""
       ref={anchorRef}
     >
       <PageFrameContext value={frameRef}>{head}</PageFrameContext>

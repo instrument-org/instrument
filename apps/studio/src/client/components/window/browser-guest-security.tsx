@@ -12,6 +12,7 @@ import {
 } from "@/shared/browser";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
+import { PageErrorLayout } from "@/client/components/window/page-error-layout";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
@@ -261,33 +262,24 @@ export function CertificateErrorNotice({
     rpcClient.browser.continueDespiteCertificate.mutationOptions(),
   );
   return (
-    <div className="absolute inset-0 overflow-y-auto bg-card p-6 scroll-fade-none">
-      <div className="mx-auto mt-[10%] max-w-lg space-y-4 text-sm">
-        <WarningIcon className="size-10 text-destructive" />
-        <h2 className="text-xl font-semibold">Your connection isn’t private</h2>
-        <p className="text-muted-foreground">
-          Someone might be pretending to be{" "}
-          <span className="font-medium text-foreground">{host}</span> to steal
-          what you send it, like passwords, messages, or card numbers.
-        </p>
-        <p>{certificateProblemOf(error)}</p>
-        <div className="flex flex-wrap items-center gap-2 pt-2">
-          <Button onClick={onGoBack} size="sm">
-            Go back
-          </Button>
-          <Button
-            aria-expanded={advanced}
-            onClick={() => {
-              setAdvanced((open) => !open);
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            {advanced ? "Hide advanced" : "Advanced"}
-          </Button>
-        </div>
-        {advanced && (
-          <div className="space-y-3 border-t pt-4 text-muted-foreground">
+    <PageErrorLayout
+      actions={[
+        { children: "Go back", key: "back", onClick: onGoBack },
+        {
+          "aria-expanded": advanced,
+          children: advanced ? "Hide advanced" : "Advanced",
+          key: "advanced",
+          onClick: () => {
+            setAdvanced((open) => !open);
+          },
+        },
+      ]}
+      heading="Your connection isn’t private"
+      icon={WarningIcon}
+      isWarning
+      more={
+        advanced && (
+          <div className="mt-4 w-full space-y-3 border-t pt-4 text-muted-foreground">
             <p>Instrument can’t confirm this is really {host}.</p>
             <p className="font-mono text-xs">
               NET::{error.replace(/^net::/, "")}
@@ -305,8 +297,15 @@ export function CertificateErrorNotice({
             <p>Continuing trusts this site’s certificate until you quit.</p>
             {data?.continued === false && <p>Reload the page and try again.</p>}
           </div>
-        )}
-      </div>
-    </div>
+        )
+      }
+    >
+      <p>
+        Someone might be pretending to be{" "}
+        <span className="font-medium text-foreground">{host}</span> to steal
+        what you send it, like passwords, messages, or card numbers.
+      </p>
+      <p className="text-foreground">{certificateProblemOf(error)}</p>
+    </PageErrorLayout>
   );
 }

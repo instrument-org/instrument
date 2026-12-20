@@ -296,6 +296,7 @@ export function TabLocationRow({
                   address && !isWords && "pr-2",
                 ),
           )}
+          data-address-field=""
           {...fieldDrag}
           onContextMenu={(event) => {
             // A side with no strip has no tab to right-click, so the field

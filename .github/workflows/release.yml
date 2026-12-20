@@ -509,6 +509,30 @@ jobs:
           fi
           aws s3 cp s3://instrument-releases/rollout/latest.json rollout.json \
             --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" --no-progress || rm -f rollout.json
+          # A release stopped or paused before every copy took it stays away
+          # from the copies this one holds back, which get the feeds kept
+          # before it.
+          # The marker keeps that choice for a rerun, whose record already
+          # names this version and whose "Keep the feeds" step kept them anew.
+          skip=$(jq -r --arg version "$version" \
+            'select(.version != $version and .held != null and .held < 1) | .version' rollout.json 2>/dev/null || true)
+          if [ -z "$skip" ]; then
+            skip=$(aws s3 cp "s3://instrument-releases/rollout/held-back-before-$version" - \
+              --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" 2>/dev/null || true)
+          fi
+          if [ -n "$skip" ]; then
+            echo "$skip was held back from some copies, so they stay on the release before it."
+            for feed in latest.yml latest-linux.yml latest-linux-arm64.yml mac/latest-mac.yml velopack/releases.latest.json; do
+              [ -e "artifacts/$feed" ] || continue
+              if ! aws s3 cp "s3://instrument-releases/feeds/before-$skip/$feed" "s3://instrument-releases/feeds/before-$version/$feed" \
+                --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" --no-progress --copy-props metadata-directive; then
+                echo "::error::No $feed was kept before $skip, so this release would offer $skip to the copies it holds back. Run \`rollout everyone $skip\` in the internal repo if $skip may reach every copy, then run the job again."
+                exit 1
+              fi
+            done
+            printf '%s' "$skip" | aws s3 cp - "s3://instrument-releases/rollout/held-back-before-$version" \
+              --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}"
+          fi
           # A record that already names this version holds (one set to every
           # copy before tagging, or this run's own on a rerun).
           if [ "$(jq -r .version rollout.json 2>/dev/null)" != "$version" ]; then

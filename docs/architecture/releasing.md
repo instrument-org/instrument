@@ -65,7 +65,7 @@ The Worker passes the feed through unchanged whenever it can't decide, a check w
 
 - **Downloads.** The website and GitHub hand every new download the newest version whatever the share.
 - **Check for Updates.** A copy outside the share is told it is up to date.
-- **The next release.** A copy outside the share when the next release ships gets the feed that release replaced, which offers the release before it.
+- **The next release.** A copy outside the share when the next release ships gets the feed that release replaced, which offers the release before it, so a release still growing reaches every copy then. A release stopped or paused is the exception: the publish job gives the next release the feeds kept before the stopped one (and records that in `rollout/held-back-before-<version>` for a rerun), so a copy that never took it is not offered it.
 - **Signed feeds.** A Linux feed carries its signature inside the file, so a kept feed goes out signed as it was published, as long as the Worker serves it unchanged.
 
 ## Withdrawing a release

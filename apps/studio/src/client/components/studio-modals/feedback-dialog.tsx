@@ -163,7 +163,7 @@ const TAGS: readonly {
  * What a write-up is called over its card and on its page, by the tag
  * picked, with the mark beside it.
  */
-export function writeupHeading(tag: FeedbackTag | undefined): {
+function writeupHeading(tag: FeedbackTag | undefined): {
   icon: Icon;
   label: string;
 } {
@@ -591,31 +591,34 @@ export function FeedbackDialogContent({
   // a moment to reach the screen before the window is copied.
   const takeScreenshot = async () => {
     setShooting(true);
-    try {
-      await nextPaint();
-      await new Promise((resolve) => {
-        // oxlint-disable-next-line studio/no-loose-timers -- no event says a frame is on screen; resolving late only delays the screenshot
-        setTimeout(resolve, PRESENT_MS);
+    await nextPaint();
+    await new Promise((resolve) => {
+      // oxlint-disable-next-line studio/no-loose-timers -- no event says a frame is on screen; resolving late only delays the screenshot
+      setTimeout(resolve, PRESENT_MS);
+    });
+    const png = await rpcClient.problems.screenshotWindow
+      .call()
+      .catch((error: unknown) => {
+        setImageProblems([
+          error instanceof Error ? error.message : String(error),
+        ]);
+        return undefined;
       });
-      const png = await rpcClient.problems.screenshotWindow.call();
-      const { accepted, problems } = await offerImages(images.length, [
-        pngFile(png, "Screenshot.png"),
-      ]);
-      update((current) => ({
-        images: [
-          ...current.images,
-          ...accepted.map((image) => ({ ...image, screenshot: true })),
-        ],
-      }));
-      setImageProblems(problems);
-    } catch (error) {
-      setImageProblems([
-        error instanceof Error ? error.message : String(error),
-      ]);
-    } finally {
-      setShooting(false);
-      noteRef.current?.focus();
+    setShooting(false);
+    noteRef.current?.focus();
+    if (!png) {
+      return;
     }
+    const { accepted, problems } = await offerImages(images.length, [
+      pngFile(png, "Screenshot.png"),
+    ]);
+    update((current) => ({
+      images: [
+        ...current.images,
+        ...accepted.map((image) => ({ ...image, screenshot: true })),
+      ],
+    }));
+    setImageProblems(problems);
   };
 
   // What goes once the dialog has gathered it. Send pressed before then

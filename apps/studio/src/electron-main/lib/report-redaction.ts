@@ -29,6 +29,8 @@ export type ReportKnownValues = {
   people?: readonly Person[];
 };
 
+export type ReportRedactor = ReturnType<typeof createReportRedactor>;
+
 /** The shortest name, login or memory that is taken out wherever it appears. */
 const MIN_LITERAL = 4;
 
@@ -123,17 +125,13 @@ export function createReportRedactor(known: ReportKnownValues) {
   /** Builds the one pattern every known value is found with. */
   const compile = () => {
     replacements = new Map();
-    const sources: string[] = [];
+    const values: { bounded: boolean; value: string }[] = [];
     const add = (value: string, replacement: string, bounded: boolean) => {
       if (value.length < MIN_LITERAL || replacements.has(value)) {
         return;
       }
       replacements.set(value, replacement);
-      const literal = escapeRegExp(value);
-      // A URL-encoded slash (`%2F`) ends in a letter, so it bounds a value too.
-      sources.push(
-        bounded ? `(?:(?<=%2F)|(?<![\\w-]))${literal}(?![\\w-])` : literal,
-      );
+      values.push({ bounded, value });
     };
     for (const spelling of homeSpellings(known.home ?? "")) {
       add(spelling, "~", false);
@@ -174,9 +172,26 @@ export function createReportRedactor(known: ReportKnownValues) {
       }
     }
     // Longest first, so a memory's whole text wins over its first line.
-    sources.sort((a, b) => b.length - a.length);
+    values.sort((a, b) => b.value.length - a.value.length);
+    const literal = ({ bounded, value }: (typeof values)[number]) =>
+      `${escapeRegExp(value)}${bounded ? "(?![\\w-])" : ""}`;
+    const unbounded = values.filter((each) => !each.bounded).map(literal);
+    // Where a value may start bounded, every value is tried; anywhere else,
+    // only those that need no bound. A URL-encoded slash (`%2F`) ends in a
+    // letter, so it bounds a value too. The bound is tested once per place,
+    // not in front of each value, where it keeps the regex engine from
+    // skipping to the places a value could start and runs every value at
+    // every character.
     pattern =
-      sources.length > 0 ? new RegExp(sources.join("|"), "g") : undefined;
+      values.length > 0
+        ? new RegExp(
+            [
+              `(?:(?<=%2F)|(?<![\\w-]))(?:${values.map(literal).join("|")})`,
+              ...(unbounded.length > 0 ? [unbounded.join("|")] : []),
+            ].join("|"),
+            "g",
+          )
+        : undefined;
     const addresses = [
       ...new Set(people.map((person) => person.email.toLowerCase())),
     ];

@@ -193,11 +193,11 @@ export function createPageHangs(onChange: () => void) {
       watches.set(guestId, started);
       ping(started);
     },
-    /** Reload on the card: what the guest does for a stuck page. */
+    /** Reload on the dialog: what the guest does for a stuck page. */
     reload(targetId: BrowserTargetId) {
       hungWatchOf(targetId)?.reload();
     },
-    /** Wait on the card: the page gets its time again, and the card comes back if it still does not answer. */
+    /** Wait on the dialog: the page gets its time again, and the dialog comes back if it still does not answer. */
     wait(targetId: BrowserTargetId) {
       const watch = hungWatchOf(targetId);
       if (!watch) {

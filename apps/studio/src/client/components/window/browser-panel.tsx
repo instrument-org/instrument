@@ -130,7 +130,7 @@ import { BusyPageBar, useBusyPages } from "./page-busy-mark";
 import { ShellContext } from "./shell-context";
 import { PageCaptureMark } from "@/client/components/window/page-capture-mark";
 import {
-  PageHangCard,
+  PageHangDialog,
   useGuestPageHang,
 } from "@/client/components/window/browser-page-hang";
 import { createPortal } from "react-dom";
@@ -332,11 +332,11 @@ export function BrowserPanel({
     emulatedDeviceWidth: emulatedDevice?.width,
     // A guest is drawn on the body above the window (`browser-pool.ts`), so
     // nothing this panel puts over its slot shows while it is up, whatever
-    // its z-index: it stays parked while a sheet or the hang card is over
-    // it, and, raised above its floating host, until a blank page loads. A
-    // page dialog portals onto the body a layer above the page, so the page
-    // stays in view under it, except in a floating host, which draws the
-    // dialog in place.
+    // its z-index: it stays parked while a sheet is over it, and, raised
+    // above its floating host, until a blank page loads. A page dialog and
+    // the question over a page that stopped answering portal onto the body
+    // a layer above the page (`OverPage`), so the page stays in view under
+    // them, except in a floating host, which draws them in place.
     hasLoadError: isParkedUnder(
       pageCoverOf({
         dialog: pageDialog !== null,
@@ -1115,7 +1115,14 @@ export function BrowserPanel({
               key={pageDialog.id}
             />
           )}
-          {pageHang && !pageDialog && <PageHangCard targetId={targetId} />}
+          {pageHang && !pageDialog && (
+            <PageHangDialog
+              inFloatingHost={layer !== undefined}
+              isVisible={isVisible}
+              pageUrl={nav.url}
+              targetId={targetId}
+            />
+          )}
           {!blankPage && !loadError && !asking && (
             <LinkAddressBubble pageUrl={nav.url} targetId={targetId} />
           )}
@@ -1450,14 +1457,14 @@ function LoadErrorNotice({
 
 /**
  * Whether the panel parks its page under what covers it (`pageCoverOf`):
- * every cover but a page dialog outside a floating host, and a blank page
- * in one (see the panel's `useBrowserSlot`).
+ * every cover but a page dialog or a hang outside a floating host, and a
+ * blank page in one (see the panel's `useBrowserSlot`).
  */
 function isParkedUnder(
   cover: PageCover | undefined,
   { blankPage, isFloating }: { blankPage: boolean; isFloating: boolean },
 ): boolean {
-  if (cover === "dialog") {
+  if (cover === "dialog" || cover === "hang") {
     return isFloating;
   }
   return cover !== undefined || (isFloating && blankPage);

@@ -1416,7 +1416,7 @@ function createBrowserViewManager(): BrowserViewManager {
         );
       }
       // A person's press or key the page takes too long to answer puts up
-      // the card that offers Wait and Reload. Reload ends the
+      // the dialog that offers Wait and Reload. Reload ends the
       // renderer, as Chrome's own Exit page does: a renderer stuck in its
       // main thread takes no reload, and every page sharing the process is
       // stuck on that same thread.

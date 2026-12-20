@@ -2,7 +2,6 @@ import { lookAtAtom, lookTargetOf } from "@/client/components/window/look-at";
 import { appendToPromptAtom } from "@/client/atoms/prompt-value";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useComposerDraft } from "@/client/components/composer-draft-context";
-import { FileOpenContext } from "@/client/components/file-open-context";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
@@ -74,14 +73,10 @@ import ReactMarkdown, {
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeSlug from "rehype-slug";
 import remarkBreaks from "remark-breaks";
-import remarkFrontmatter from "remark-frontmatter";
 import remarkGfm from "remark-gfm";
 
 import { useHashLinkScroll } from "../hooks/use-hash-link-scroll";
-import {
-  getComputerFileUrl,
-  hostPathOfComputerFileUrl,
-} from "../lib/computer-file-url";
+import { getComputerFileUrl } from "../lib/computer-file-url";
 import { bracketPathLinkDestinations } from "../lib/bracket-path-link-destinations";
 import {
   classifyImageSource,
@@ -113,13 +108,6 @@ import {
 import { withoutArrivingTableHead } from "../lib/arriving-table-head";
 import { firstDrawnIn, rehypeAnimateWords } from "../lib/rehype-animate-words";
 import { remarkDropBreakAfterBr } from "../lib/remark-drop-break-after-br";
-import {
-  FRONT_MATTER_ID,
-  remarkFrontMatterPanel,
-} from "../lib/remark-front-matter-panel";
-import { remarkHighlight } from "../lib/remark-highlight";
-import { remarkObsidianEmbeds } from "../lib/remark-obsidian-embeds";
-import { remarkWikilinks } from "../lib/remark-wikilinks";
 import { numberedListsAfterText } from "../lib/numbered-lists-after-text";
 import { splitMarkdownBlocks } from "../lib/split-markdown-blocks";
 import { cn } from "../lib/utils";
@@ -127,7 +115,6 @@ import { AgentFilesBlock } from "./agent-files-block";
 import { MarkdownCodeBlock } from "./code-block";
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { FileActionsMenuItems } from "./file-actions-menu";
-import { FrontMatter } from "./front-matter";
 import {
   ChipBody,
   ChipButton,
@@ -175,16 +162,6 @@ interface MarkdownProps {
   // Which bytes this text's file references are about; see
   // `MarkdownChatContext`.
   assetVersion?: string;
-  /**
-   * This markdown's own asset URL, when it is a file in the chat's folder rather
-   * than a message.
-   *
-   * A file sits in a directory, so a relative image source in it means what a
-   * browser would mean by it: `./chart.png` beside `work/report.md` is the
-   * chart in `work/`. A message sits in no directory, so it passes nothing
-   * here and its relative sources join from the chat's folder instead.
-   */
-  documentUrl?: string;
   // Drops the images the allow-list rejects instead of standing a chip in for
   // them. For markdown scraped from a page rather than authored for us: such a
   // page carries logos, badges, and tracker pixels by the dozen, the prose is
@@ -256,19 +233,7 @@ function blockRehypePlugins(
   return plugins;
 }
 
-// The parse extension first, so the block is a `yaml` node by the time the
-// panel pass looks for one. A file's Obsidian image embeds are its pictures,
-// its `[[Note]]` links are links and its `==words==` are highlighted, as the
-// file editor reads them.
-const fileRemarkPlugins: RemarkPluginList = [
-  remarkFrontmatter,
-  remarkFrontMatterPanel,
-  remarkObsidianEmbeds,
-  remarkWikilinks,
-  remarkHighlight,
-];
-
-// Only `~~` strikes, as the file editor and Obsidian read it: `~5 min` is text.
+// Only `~~` strikes, as in the file editor: `~5 min` is text.
 const remarkGfmDoubleTilde: RemarkPluginList[number] = [
   remarkGfm,
   { singleTilde: false },
@@ -337,13 +302,9 @@ const sanitizeSchema = {
     ],
     src: [...(defaultSchema.protocols?.src ?? []), "data"],
   },
-  tagNames: [
-    ...(defaultSchema.tagNames ?? []).filter(
-      (tagName) => tagName !== "picture" && tagName !== "source",
-    ),
-    // A file's `==highlight==`, kept in a file with HTML in it too.
-    "mark",
-  ],
+  tagNames: (defaultSchema.tagNames ?? []).filter(
+    (tagName) => tagName !== "picture" && tagName !== "source",
+  ),
   attributes: {
     ...defaultSchema.attributes,
     blockquote: [...(defaultSchema.attributes?.blockquote ?? []), "dataAlert"],
@@ -584,32 +545,6 @@ const MarkdownPre: Components["pre"] = ({ children, node }) => {
       isArriving={isArriving}
       language={fence.language}
     />
-  );
-};
-
-// A file's front matter arrives as the `details` the remark pass marked with
-// this id, holding the YAML as its text; see `remarkFrontMatterPanel`. The
-// sanitize pass a document with raw HTML goes through prefixes every id, so
-// both spellings name it. Any other `details` is an author's own.
-const frontMatterIds = new Set([
-  `${sanitizeSchema.clobberPrefix ?? ""}${FRONT_MATTER_ID}`,
-  FRONT_MATTER_ID,
-]);
-
-const markdownDetails: Components["details"] = ({
-  children,
-  id,
-  node,
-  ref: _ref,
-  ...props
-}) => {
-  if (id !== undefined && frontMatterIds.has(id) && node) {
-    return <FrontMatter source={node.children.map(nodeText).join("")} />;
-  }
-  return (
-    <details {...props} id={id}>
-      {children}
-    </details>
   );
 };
 
@@ -954,51 +889,14 @@ const holdsBlocks = (node: FenceNode | undefined): boolean =>
 const isAbsoluteImageSrc = (src: string) =>
   /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("//");
 
-// A relative source resolved against the document it sits in, held to that
-// document's origin.
-//
-// Resolution cannot leave the origin on its own, and the check is there for the
-// spellings that are not the path they look like: the URL parser reads a
-// leading backslash as the start of an authority, so `\evil.test/p.png` against
-// an http base is that host. Comparing the scheme and host that come out
-// covers every such spelling at once, where a list of them would have to stay
-// complete. Scheme and host rather than `origin`, which the parser gives as
-// `null` for every URL on the app's own scheme, where a document is read from.
-/** Whether a link is written against the document it is in: no scheme and no host of its own, and not a place in the same document. */
-const isDocumentRelative = (href: string): boolean =>
-  !/^[a-z][a-z0-9+.-]*:/i.test(href) &&
-  !href.startsWith("//") &&
-  !href.startsWith("#");
-
-const resolveAgainstDocument = (
-  src: string,
-  documentUrl: string,
-): string | undefined => {
-  try {
-    const base = new URL(documentUrl);
-    const resolved = new URL(src, base);
-    return resolved.protocol === base.protocol && resolved.host === base.host
-      ? resolved.href
-      : undefined;
-  } catch {
-    return undefined;
-  }
-};
-
 const MarkdownLink = ({
   children,
   className,
-  documentUrl,
   href,
   node,
   ...props
-}: ComponentProps<"a"> &
-  ExtraProps & {
-    /** The document this markdown is, when it is a file, so a link written relative to it can be followed. */
-    documentUrl?: string;
-  }) => {
+}: ComponentProps<"a"> & ExtraProps) => {
   const handleHashLinkClick = useHashLinkScroll();
-  const openFile = useContext(FileOpenContext);
 
   // A link around blocks is the recovery case above, and every shape a link
   // takes here is inline: the file chip is a button that centers and clips
@@ -1038,44 +936,6 @@ const MarkdownLink = ({
         {children}
       </a>
     );
-  }
-
-  // A link a document wrote relative to itself names a file beside it, the
-  // way a folder of notes links between its pages: followed where the
-  // surface can open a file by its path, which lands it in the same tab.
-  if (documentUrl && openFile && isDocumentRelative(href)) {
-    const resolved = resolveAgainstDocument(href, documentUrl);
-    const hostPath =
-      resolved === undefined ? undefined : hostPathOfComputerFileUrl(resolved);
-    if (hostPath !== undefined) {
-      const clicks = openClickGestures({
-        open: () => {
-          openFile(hostPath, {});
-        },
-        openInFront: () => {
-          openFile(hostPath, { gesture: "newTab" });
-        },
-        openInNewTab: () => {
-          openFile(hostPath, { gesture: "background" });
-        },
-      });
-      return (
-        // oxlint-disable-next-line studio/no-raw-anchor -- a link the markdown handles itself, with its own click handler
-        <a
-          {...props}
-          className={cn("cursor-pointer!", className)}
-          href={href}
-          onAuxClick={clicks.onAuxClick}
-          onClick={(event) => {
-            event.preventDefault();
-            clicks.onClick(event);
-          }}
-          title={hostPath}
-        >
-          {children}
-        </a>
-      );
-    }
   }
 
   // A file the app's own address or a `file:` URL names at a place in its
@@ -1491,31 +1351,14 @@ function ArrivingImage({
  *
  * A source naming an origin is left as it is for the allow-list to read: an
  * http, https, data, or blob URL, and a protocol-relative one. Everything else
- * is a path inside the chat's folder, resolved either against the document this markdown
- * is (`documentUrl`, the browser's own semantics for a relative URL) or from
- * the chat's folder, which is where a message's file references start. Both cover
- * a bare `work/x.png` as well as `./` and `../`.
- *
- * The kind of a source the document resolved is read before it is resolved,
- * because the URL that comes out cannot say what went in. A path joined to the
- * document's own origin reaches only what the reader already opened the file
- * from; an origin the document named itself reaches whatever host its author
- * picked, which over a loopback host is every port on this
- * machine. In a file someone else wrote those are different questions, and they
- * resolve to the same shape.
+ * is a path inside the chat's folder, which is where a message's file
+ * references start, a bare `work/x.png` as well as `./` and `../`.
  */
 const resolveImageSource = (
   src: string | undefined,
-  { documentUrl }: Pick<MarkdownProps, "documentUrl">,
 ): { kind: ImageSourceKind; src: string | undefined } => {
   if (!src || isAbsoluteImageSrc(src)) {
     return { kind: classifyImageSource(src), src };
-  }
-  if (documentUrl) {
-    const resolved = resolveAgainstDocument(src, documentUrl);
-    return resolved
-      ? { kind: "task-relative", src: resolved }
-      : { kind: "rejected", src };
   }
   // A message's path is left as the path, a bare `work/chart.png` included:
   // the image places it on the computer itself, once the task's layout has
@@ -1741,7 +1584,6 @@ const loadMath = () =>
 export const Markdown = memo(
   ({
     assetVersion,
-    documentUrl,
     fileHostPath,
     hideImages,
     imageKinds = MARKDOWN_IMAGE_KINDS,
@@ -1758,19 +1600,14 @@ export const Markdown = memo(
       () =>
         numberedListsAfterText(
           bracketPathLinkDestinations(
-            documentUrl
-              ? written
-              : normalizeReplyBlocks(written, { streaming: isStreaming }),
+            normalizeReplyBlocks(written, { streaming: isStreaming }),
           ),
         ),
-      [documentUrl, isStreaming, written],
+      [isStreaming, written],
     );
     const markdown = useMemo(
-      () =>
-        documentUrl || isStreaming
-          ? prepared
-          : normalizeMathDelimiters(prepared),
-      [documentUrl, isStreaming, prepared],
+      () => (isStreaming ? prepared : normalizeMathDelimiters(prepared)),
+      [isStreaming, prepared],
     );
     const setLookAt = useSetAtom(lookAtAtom);
     const [rehypePlugins, setRehypePlugins] =
@@ -1802,14 +1639,12 @@ export const Markdown = memo(
       () =>
         isStreaming
           ? splitMarkdownBlocks(markdown).map((block, index, all) =>
-              documentUrl
-                ? block
-                : index === all.length - 1
-                  ? normalizeMathDelimiters(block)
-                  : settledMathOf(block),
+              index === all.length - 1
+                ? normalizeMathDelimiters(block)
+                : settledMathOf(block),
             )
           : undefined,
-      [documentUrl, isStreaming, markdown],
+      [isStreaming, markdown],
     );
     // Where the first block is among every block this text has had, so a
     // block keeps its key and its word memory when blocks ahead of it are
@@ -1942,12 +1777,11 @@ export const Markdown = memo(
     // rather than a re-parse; see `MarkdownBlock`.
     const components = useMemo<Components>(
       () => ({
-        a: (props) => <MarkdownLink {...props} documentUrl={documentUrl} />,
+        a: MarkdownLink,
         blockquote: ReplyBlockquote,
         code: MarkdownCode,
-        details: markdownDetails,
         img: ({ alt, className, node: _node, ref: _ref, src, ...props }) => {
-          const image = resolveImageSource(src, { documentUrl });
+          const image = resolveImageSource(src);
           // A file's web image is fetched by main, never by the renderer.
           const fetched =
             fileHostPath === undefined
@@ -1974,18 +1808,12 @@ export const Markdown = memo(
               />
             );
           }
-          // A document's source is written against the directory the
-          // document is in, so it names no path the rest of the app could
-          // resolve; only a message's is a path in the chat's folder.
-          const filePath = documentUrl
-            ? undefined
-            : chatFilePathFromImageSrc(src);
           return (
             <MarkdownImage
               {...props}
               alt={alt}
               className={className}
-              filePath={filePath}
+              filePath={chatFilePathFromImageSrc(src)}
               layoutKey={src}
               onClick={handleImageClick}
               src={fetched ?? image.src}
@@ -1995,25 +1823,22 @@ export const Markdown = memo(
         input: ChecklistBox,
         li: ChecklistItem,
         ol: markdownOrderedList,
-        p: documentUrl ? markdownParagraph : messageParagraph,
+        p: messageParagraph,
         pre: MarkdownPre,
         table: MarkdownShapedTable,
       }),
-      [documentUrl, fileHostPath, handleImageClick, hideImages, imageKinds],
+      [fileHostPath, handleImageClick, hideImages, imageKinds],
     );
 
-    // Front matter is a thing files have and messages do not: a model's reply
-    // that opens with a rule is a reply that opens with a rule.
     const remarkPluginList = useMemo(
       () => [
         remarkGfmDoubleTilde,
         remarkBreaks,
         remarkDropBreakAfterBr,
         remarkReplyAsides,
-        ...(documentUrl ? fileRemarkPlugins : emptyRemarkPluginList),
         ...remarkPlugins,
       ],
-      [documentUrl, remarkPlugins],
+      [remarkPlugins],
     );
 
     const parser = useMemo(

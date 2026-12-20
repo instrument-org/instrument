@@ -13,7 +13,6 @@ import { Prose } from "./prose";
 export const SessionMarkdown = ({
   assetVersion,
   className,
-  documentUrl,
   fileHostPath,
   headings = "session",
   hideImages,
@@ -26,7 +25,6 @@ export const SessionMarkdown = ({
 }: {
   assetVersion?: string;
   className?: string;
-  documentUrl?: string;
   fileHostPath?: string;
   headings?: ComponentProps<typeof Prose>["headings"];
   hideImages?: boolean;
@@ -41,7 +39,6 @@ export const SessionMarkdown = ({
     <Prose className={className} headings={headings} ref={ref} size={size}>
       <Markdown
         assetVersion={assetVersion}
-        documentUrl={documentUrl}
         fileHostPath={fileHostPath}
         hideImages={hideImages}
         imageKinds={imageKinds}

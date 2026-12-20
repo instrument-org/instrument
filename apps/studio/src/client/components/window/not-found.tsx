@@ -1,3 +1,4 @@
+import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { Button } from "@/client/components/ui/button";
 import { Progress } from "@/client/components/ui/progress";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
@@ -95,7 +96,7 @@ export function ICloudFileWait({
         <div className="flex max-w-sm flex-col items-center gap-4 text-center">
           <CloudSlashIcon className="size-10 text-muted-foreground" />
           <div>
-            <p className="text-sm font-medium break-all">{`“${name}” hasn’t synced yet`}</p>
+            <p className="text-sm font-medium wrap-anywhere">{`“${name}” hasn’t synced yet`}</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               {/* oxlint-disable-next-line studio/no-os-words -- shown only for a file in iCloud Drive, on a Mac */}
               {`Check that this Mac is online and signed in to ${signInNameOf(service)}. The ${kind} opens here when it’s ready.`}
@@ -119,25 +120,26 @@ export function ICloudFileWait({
       </div>
     );
   }
+  const serviceName = CLOUD_SERVICE_NAMES[service];
   return (
     <div className="flex size-full items-center justify-center p-8">
-      <div className="flex max-w-sm flex-col items-center gap-4 text-center">
+      <div className="flex w-88 max-w-full flex-col items-center gap-3 text-center">
         <CloudArrowDownIcon className="size-10 text-muted-foreground" />
-        <div>
-          <p className="text-sm font-medium break-all">
-            {stage === "waiting"
-              ? `Waiting for “${name}”`
-              : `Downloading “${name}”`}
-          </p>
-          {stage === "waiting" && (
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              {`It’s still syncing from ${CLOUD_SERVICE_NAMES[service]} and opens here when it’s ready.`}
-            </p>
-          )}
-        </div>
+        <p className="text-sm font-medium">
+          {stage === "waiting"
+            ? `Waiting for ${serviceName}`
+            : `Downloading from ${serviceName}`}
+        </p>
+        <p className="w-full text-xs text-muted-foreground" title={name}>
+          <MiddleTruncate
+            className="justify-center"
+            extension={kind === "file"}
+            text={name}
+          />
+        </p>
         {stage === "downloading" && percent !== undefined ? (
-          <div className="flex flex-col items-center gap-1.5">
-            <Progress className="h-1.5 w-48" value={percent} />
+          <div className="mt-1 flex w-full flex-col gap-1.5">
+            <Progress className="h-1.5" value={percent} />
             {size === undefined ? null : (
               <p className="text-xs text-muted-foreground tabular-nums">
                 {`${formatByteSize((size * percent) / 100)} of ${formatByteSize(size)}`}
@@ -146,6 +148,11 @@ export function ICloudFileWait({
           </div>
         ) : (
           <Spinner className="size-5" />
+        )}
+        {stage === "waiting" && (
+          <p className="text-xs leading-5 text-muted-foreground">
+            {`The ${kind} opens here when it’s ready.`}
+          </p>
         )}
       </div>
     </div>

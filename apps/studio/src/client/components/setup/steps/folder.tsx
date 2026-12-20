@@ -33,6 +33,7 @@ import {
   type SuggestedPlace,
 } from "../folder-flow";
 import { PackedFolder } from "../folder-illustration";
+import { SetupRehearsal } from "../setup-rehearsal";
 import { type SetupStepProps } from "../step-props";
 import { useSetupState } from "../use-setup-state";
 import { WelcomeBurst } from "../welcome-burst";
@@ -386,7 +387,8 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
       sharedHero={["welcome", "folder"]}
     >
       {page.kind === "welcome" ? (
-        <WelcomePage
+        <WelcomeWithRehearsal
+          inDocuments={offered?.inDocuments}
           onStart={() => {
             dispatch({ type: "start" });
           }}
@@ -642,6 +644,50 @@ function FolderChoice({
 /** The iCloud page of System Settings, where iCloud Drive is turned on. */
 const ICLOUD_SETTINGS_URL =
   "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings:icloud";
+
+/**
+ * Welcome, and while it waits for Get started, its move into the folder's
+ * page played out of sight once (`SetupRehearsal`), so the one the person
+ * starts runs on time on a first launch.
+ */
+function WelcomeWithRehearsal({
+  inDocuments,
+  onStart,
+}: {
+  inDocuments: string | undefined;
+  onStart: () => void;
+}) {
+  return (
+    <>
+      <WelcomePage onStart={onStart} />
+      <SetupRehearsal
+        pages={[
+          { key: "welcome", node: <WelcomePage onStart={noop} /> },
+          {
+            key: "folder",
+            node: (
+              <SetupPage
+                footer={<SetupFooter onBack={noop} onContinue={noop} />}
+                hero={<PackedFolder />}
+                subtitle={`This is where ${APP_NAME} keeps your chats, projects and the files it makes.`}
+                title="Where do you want to place your Instrument folder?"
+              >
+                {inDocuments !== undefined && (
+                  <div className="mt-8 flex w-140 max-w-full flex-col">
+                    <FolderLocation path={inDocuments} />
+                  </div>
+                )}
+              </SetupPage>
+            ),
+          },
+        ]}
+        sharedHero={["welcome", "folder"]}
+      />
+    </>
+  );
+}
+
+function noop() {}
 
 /**
  * A first launch's first page: what the app is, and Get started, before

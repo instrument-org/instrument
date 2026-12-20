@@ -23,6 +23,10 @@ export function useSetupState(): null | SetupState {
 export function useSetupStepOnScreen(): null | SetupStep {
   const state = useSetupState();
   const held = useAtomValue(heldSetupStepAtom);
+  const finishedFrom = useAtomValue(finishedFromAtom);
+  if (finishedFrom !== null && finishedFrom === state) {
+    return null;
+  }
   return held?.step ?? state?.step ?? null;
 }
 
@@ -40,12 +44,31 @@ export const heldSetupStepAtom = atom<null | {
   step: SetupStep;
 }>(null);
 
+/**
+ * Main's setup state as it stood when finish was pressed: until main sends
+ * the next one, setup is down, so it starts fading out on the press rather
+ * than once main answers.
+ */
+const finishedFromAtom = atom<null | SetupState>(null);
+
+/** Whether setup's last page, whose button only finishes, is on screen. */
+export const isOnLastSetupPageAtom = atom(false);
+
 /** Finishes setup, letting go of a page held on screen. */
 export function useFinishSetup() {
   const setHeld = useSetAtom(heldSetupStepAtom);
-  const { mutate } = useMutation(rpcClient.setup.finish.mutationOptions());
+  const state = useSetupState();
+  const setFinishedFrom = useSetAtom(finishedFromAtom);
+  const { mutate } = useMutation(
+    rpcClient.setup.finish.mutationOptions({
+      onError: () => {
+        setFinishedFrom(null);
+      },
+    }),
+  );
   return () => {
     setHeld(null);
+    setFinishedFrom(state);
     mutate(undefined);
   };
 }

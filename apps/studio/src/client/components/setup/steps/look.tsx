@@ -5,12 +5,16 @@ import { useLiveUser } from "@/client/hooks/use-live-user";
 import { applyThemeClass } from "@/client/lib/initial-theme";
 import { cn } from "@/client/lib/utils";
 import { APP_NAME } from "@instrument-org/shared";
+import { rpcClient } from "@/client/rpc/client";
+import { useMutation } from "@tanstack/react-query";
+import { useSetAtom } from "jotai";
 import { useReducedMotion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { SetupFooter, SetupPage } from "../kit/setup-page";
 import { SetupPageSwitch } from "../kit/setup-page-switch";
 import { type SetupStepProps } from "../step-props";
+import { isOnLastSetupPageAtom } from "../use-setup-state";
 
 type ThemeOption = "dark" | "light" | "system";
 
@@ -207,6 +211,9 @@ function AppPicture({ dark }: { dark: boolean }) {
   );
 }
 
+/** How long All set's words and logo take to rise in (`setup-logo-rise-in`). */
+const LAST_PAGE_SETTLED_MS = 1000;
+
 /**
  * The last page (frame 15): one line and one button, which finishes setup.
  * The first name only when the Instrument account gave one. Its words rise
@@ -214,6 +221,21 @@ function AppPicture({ dark }: { dark: boolean }) {
  */
 function AllSetPage({ onFinish }: { onFinish: () => void }) {
   const { data: user } = useLiveUser();
+  const setOnLastPage = useSetAtom(isOnLastSetupPageAtom);
+  const { mutate: reachLastPage } = useMutation(
+    rpcClient.setup.lastPage.mutationOptions(),
+  );
+  // Once its words have risen in, main makes what the app opens on and the
+  // window draws the app behind this page, rather than while setup fades out.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setOnLastPage(true);
+      reachLastPage(undefined);
+    }, LAST_PAGE_SETTLED_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [reachLastPage, setOnLastPage]);
   const firstName = user?.name.trim().split(/\s+/)[0];
   return (
     <SetupPage

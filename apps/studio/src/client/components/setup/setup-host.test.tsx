@@ -213,6 +213,25 @@ describe("SetupHost", () => {
     );
   });
 
+  it("goes on the finish press, before main says setup is down", async () => {
+    // The live state never answers here, so main's step stays the one the
+    // window loaded on.
+    loadedWith("free-account");
+    const loaded = window.api.initialSetupState;
+    if (!loaded) {
+      throw new Error("loadedWith sets the state");
+    }
+    window.api.initialSetupState = { ...loaded, isNewStepOnly: true };
+    renderWithDefaultStore(<SetupHost />);
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    await vi.waitFor(
+      () => {
+        expect(screen.queryByRole("heading")).toBeNull();
+      },
+      { interval: 1 },
+    );
+  });
+
   it("lets go of a held page when setup is finished from outside it", async () => {
     loadedWith(null);
     getDefaultStore().set(heldSetupStepAtom, {

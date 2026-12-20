@@ -1,5 +1,6 @@
 import {
   AnimatePresence,
+  PresenceContext,
   useIsPresent,
   usePresence,
   usePresenceData,
@@ -199,6 +200,22 @@ export function SetupPageSwitch({
         </AnimatePresence>
       </div>
     </HeroRegistryContext.Provider>
+  );
+}
+
+/**
+ * A page switch that moves on its own wherever it is drawn, as setup's own
+ * does, rather than with a switch or step around it (`SetupRehearsal`).
+ */
+export function DetachedPageSwitch(
+  props: Parameters<typeof SetupPageSwitch>[0],
+) {
+  return (
+    <PresenceContext.Provider value={null}>
+      <PageMotionContext.Provider value={null}>
+        <SetupPageSwitch {...props} />
+      </PageMotionContext.Provider>
+    </PresenceContext.Provider>
   );
 }
 

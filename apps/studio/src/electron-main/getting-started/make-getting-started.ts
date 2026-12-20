@@ -101,6 +101,15 @@ export function gettingStartedAfterSetup(): void {
 }
 
 /**
+ * Setup's last page is up and its button only finishes: Getting started is
+ * made now, so the window draws it behind setup before setup fades out
+ * rather than while it does.
+ */
+export function gettingStartedOnLastPage(): void {
+  makeWhenDue({ beforeFinish: true });
+}
+
+/**
  * Makes Getting started again from the content file, for development: takes
  * back the groups and the unsent drafts it made last time, reuses its
  * project where that is still in use, and copies the demos' files over
@@ -116,12 +125,12 @@ export function makeGettingStartedAgain(): Promise<void> {
   });
 }
 
-function makeWhenDue() {
+function makeWhenDue({ beforeFinish = false } = {}) {
   // Fixtures and clean rooms skip setup and get no Getting started.
   if (place === undefined || process.env.SKIP_ONBOARDING === "true") {
     return;
   }
-  if (isSetupUp()) {
+  if (!beforeFinish && isSetupUp()) {
     return;
   }
   void inTurn(async (synced) => {

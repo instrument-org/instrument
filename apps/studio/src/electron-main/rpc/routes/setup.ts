@@ -10,6 +10,7 @@ import {
 import { startSetupFacts } from "@/electron-main/lib/setup-facts";
 import {
   gettingStartedAfterSetup,
+  gettingStartedOnLastPage,
   makeGettingStartedAgain,
 } from "@/electron-main/getting-started/make-getting-started";
 import { base, devOnly } from "@/electron-main/rpc/base";
@@ -37,6 +38,11 @@ const back = base
 const finish = base.handler(() => {
   finishSetup();
   gettingStartedAfterSetup();
+});
+
+/** Setup's last page is on screen, with nothing left but to finish. */
+const lastPage = base.handler(() => {
+  gettingStartedOnLastPage();
 });
 
 const live = {
@@ -68,5 +74,6 @@ export const setup = {
   back,
   dev,
   finish,
+  lastPage,
   live,
 };

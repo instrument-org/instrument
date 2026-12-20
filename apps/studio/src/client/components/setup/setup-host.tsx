@@ -6,14 +6,17 @@ import { TOOLBAR_HEIGHT } from "@/shared/constants";
 import { SETUP_STEPS, type SetupStep } from "@/shared/setup";
 import { useMutation } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
+import { useState } from "react";
 
 import { SetupPageSwitch } from "./kit/setup-page-switch";
 
+import { SetupRehearsal } from "./setup-rehearsal";
 import { SETUP_PAGES } from "./step-pages";
-import { useWarmAppsStep } from "./steps/apps";
+import { AppsStep, useWarmAppsStep } from "./steps/apps";
 import {
   heldSetupStepAtom,
+  isOnLastSetupPageAtom,
   useFinishSetup,
   useSetupState,
   useSetupStepOnScreen,
@@ -38,11 +41,13 @@ export function SetupHost() {
   const finish = useFinishSetup();
   const isReduced = useReducedMotion() ?? false;
   const isNewStepOnly = held?.isNewStepOnly ?? state?.isNewStepOnly ?? false;
-  useWarmAppsStep(
+  const isAppsAhead =
     step !== null &&
-      state?.facts.hasWorkspace === true &&
-      SETUP_STEPS.indexOf(step) < SETUP_STEPS.indexOf("apps"),
-  );
+    state?.facts.hasWorkspace === true &&
+    SETUP_STEPS.indexOf(step) < SETUP_STEPS.indexOf("apps");
+  useWarmAppsStep(isAppsAhead);
+  const [isAppsRehearsed, setAppsRehearsed] = useState(false);
+  const isOnLastPage = useAtomValue(isOnLastSetupPageAtom);
 
   return (
     <AnimatePresence>
@@ -51,7 +56,36 @@ export function SetupHost() {
           className="absolute inset-0 z-50"
           exit={{ opacity: 0, transition: { duration: isReduced ? 0 : 0.3 } }}
           key="setup"
+          // On the last page, a hair short of opaque, so the window draws
+          // the app behind setup before setup fades out to show it.
+          style={{ opacity: isOnLastPage ? 0.999 : 1 }}
         >
+          {/* The apps page arrives out of sight once on a step before it,
+            for the same reason as Welcome's (`SetupRehearsal`). */}
+          {isAppsAhead && !isAppsRehearsed && (
+            <SetupRehearsal
+              key={step}
+              onDone={() => {
+                setAppsRehearsed(true);
+              }}
+              pages={[
+                { key: "before", node: null },
+                {
+                  key: "apps",
+                  node: (
+                    <AppsStep
+                      hold={noop}
+                      isLast={false}
+                      isNewStepOnly={false}
+                      onContinue={noop}
+                      onFinish={noop}
+                      step="apps"
+                    />
+                  ),
+                },
+              ]}
+            />
+          )}
           <SetupScreen
             answer={(answered) => {
               setHeld(null);
@@ -147,3 +181,5 @@ function SetupScreen({
     </div>
   );
 }
+
+function noop() {}

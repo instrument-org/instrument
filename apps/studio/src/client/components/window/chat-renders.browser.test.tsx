@@ -8,12 +8,17 @@ import {
   lastTurnsOf,
   type TranscriptFeed,
 } from "@instrument-org/workspace/client";
-import { expect, it } from "vitest";
+import { noop } from "radashi";
+import { expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { transcriptFeedOptions } from "@/client/components/transcript/use-transcript-feed";
 import { chatBoxWordsKey } from "@/client/drafts/chat-box";
-import { flushWords, hasWaitingWords } from "@/client/drafts/settle-words";
+import {
+  flushWords,
+  hasWaitingWords,
+  WORDS_SETTLE_MS,
+} from "@/client/drafts/settle-words";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import {
   buildFrames,
@@ -44,6 +49,9 @@ const FILE = "src/client/components/window/chat-renders.browser.test.tsx";
 
 const HOUR_MS = 3_600_000;
 const START = Date.UTC(2026, 0, 5, 9);
+
+/** Longer than the test, for a timer the test runs by hand. */
+const HELD_MS = 600_000;
 
 const SHORT = 5;
 const LONG = 40;
@@ -243,14 +251,29 @@ async function measure(id: ChatId, updates: (() => void)[]) {
   // The first key into the empty box makes the chat's draft; the next one
   // changes it.
   const typed: Renders[] = [];
-  for (const key of "ab") {
-    typed.push(
-      await rendersOf(async () => {
-        await userEvent.keyboard(key);
-        await expect.poll(() => hasWaitingWords(words)).toBe(true);
-        flushWords(words);
-      }),
+  // The settle timer is set but never runs here: a keypress round trip on a
+  // loaded runner outlasts it, and the words it wrote were then gone before
+  // the test could see them waiting.
+  const { setTimeout: setRealTimeout } = globalThis;
+  const timers = vi
+    .spyOn(globalThis, "setTimeout")
+    .mockImplementation((run, delay, ...rest) =>
+      delay === WORDS_SETTLE_MS
+        ? setRealTimeout(noop, HELD_MS)
+        : setRealTimeout(run, delay, ...rest),
     );
+  try {
+    for (const key of "ab") {
+      typed.push(
+        await rendersOf(async () => {
+          await userEvent.keyboard(key);
+          await expect.poll(() => hasWaitingWords(words)).toBe(true);
+          flushWords(words);
+        }),
+      );
+    }
+  } finally {
+    timers.mockRestore();
   }
   return { streamed, typed };
 }

@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 # Refuses a push whose registry submodule names a skills commit the skills
 # remote does not have, which every checkout of it (CI's first) then fails to
-# fetch. Push the skills commit first. `git push --no-verify` skips this.
+# fetch. Push the skills commit first.
+#
+# Then, for a push to main of the commit checked out here, runs the type check
+# over the packages it changes and lint over the files it changes, the
+# failures CI's Check job would otherwise find minutes after the push. A
+# commit made in the primary checkout reaches main with no landing's checks,
+# and the working tree there holds other sessions' uncommitted edits, so only
+# errors in files the push changes and that match the pushed commit on disk
+# refuse it. `git push --no-verify` skips both.
 set -euo pipefail
 
 # Git sets GIT_DIR for a hook, absolute in a linked worktree, where it would
@@ -9,18 +17,23 @@ set -euo pipefail
 unset GIT_DIR GIT_WORK_TREE
 
 registry=registry
-[[ -e "$registry/.git" ]] || exit 0
 
 zero=0000000000000000000000000000000000000000
 fetched=false
-while read -r _local_ref local_sha _remote_ref _remote_sha; do
-  [[ "$local_sha" == "$zero" ]] && continue
+main_push=()
+while read -r _local_ref local_sha remote_ref remote_sha; do
+  if [[ "$remote_ref" == refs/heads/main && "$local_sha" != "$zero" && "$remote_sha" != "$zero" ]]; then
+    main_push=("$remote_sha" "$local_sha")
+  fi
+  [[ "$local_sha" == "$zero" || "$fetched" == unreachable ]] && continue
   pin=$(git ls-tree "$local_sha" "$registry" | awk '$2 == "commit" { print $3 }')
   [[ -n "$pin" ]] || continue
+  [[ -e "$registry/.git" ]] || continue
   if [[ "$fetched" == false ]]; then
     git -C "$registry" fetch --quiet origin || {
       echo "pre-push: could not reach the skills remote to check the registry pin; pushing anyway" >&2
-      exit 0
+      fetched=unreachable
+      continue
     }
     fetched=true
   fi
@@ -30,3 +43,46 @@ while read -r _local_ref local_sha _remote_ref _remote_sha; do
     exit 1
   fi
 done
+
+((${#main_push[@]} > 0)) || exit 0
+base=${main_push[0]}
+pushed=${main_push[1]}
+# The working tree shows only the commit checked out here, and a base the
+# checkout lacks has nothing to compare against.
+[[ "$(git rev-parse HEAD)" == "$pushed" ]] || exit 0
+git cat-file -e "$base^{commit}" 2> /dev/null || exit 0
+
+# The files the push changes whose content on disk is the pushed commit's.
+checked=$(git diff --name-only "$base" "$pushed" | while read -r file; do
+  [[ -f "$file" ]] && git diff --quiet "$pushed" -- "$file" && echo "$file"
+done || true)
+[[ -n "$checked" ]] || exit 0
+
+refused=false
+# tsc names a file from its package's folder, and turbo prefixes the package.
+package_dir() {
+  case "$1" in
+    @instrument-org/studio) echo apps/studio ;;
+    @instrument-org/*) echo "packages/${1#@instrument-org/}" ;;
+  esac
+}
+types=$(pnpm exec turbo run check:types --filter="...[$base]" --output-logs errors-only 2>&1 || true)
+while IFS= read -r line; do
+  [[ "$line" =~ ^(@[^:]+):check:types:\ ([^\(]+)\([0-9]+,[0-9]+\):\ error ]] || continue
+  file="$(package_dir "${BASH_REMATCH[1]}")/${BASH_REMATCH[2]}"
+  if grep -qxF "$file" <<< "$checked"; then
+    echo "pre-push: $line" >&2
+    refused=true
+  fi
+done <<< "$types"
+
+lintable=$(grep -E '\.(ts|tsx|mjs|cjs|js|jsx)$' <<< "$checked" || true)
+if [[ -n "$lintable" ]]; then
+  # shellcheck disable=SC2086
+  pnpm exec oxlint --type-aware --quiet --no-error-on-unmatched-pattern $lintable >&2 || refused=true
+fi
+
+if [[ "$refused" == true ]]; then
+  echo "pre-push: main would fail CI's Check job on the errors above; fix them, then push again" >&2
+  exit 1
+fi

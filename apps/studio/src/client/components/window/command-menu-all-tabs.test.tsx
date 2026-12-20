@@ -69,6 +69,10 @@ vi.mock("@/client/components/window/window-tabs", async (importOriginal) => ({
   }),
 }));
 
+vi.mock("@/client/components/window/side-panel-state", () => ({
+  useSidePanel: () => ({ isOpen: false }),
+}));
+
 vi.mock("@/client/components/window/tab-groups", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@/client/components/window/tab-groups")

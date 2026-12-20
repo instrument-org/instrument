@@ -1,4 +1,8 @@
 import { commandMenuTabActionsAtom } from "@/client/atoms/command-menu";
+import {
+  SIDE_PANEL_WIDTH_MIN,
+  sidePanelWidthAtom,
+} from "@/client/atoms/tab-groups";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import { SwitchToTabIcon } from "@/client/components/icons/switch-to-tab-icon";
@@ -9,7 +13,7 @@ import { noResultsFor } from "@/client/lib/no-results";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { foldWords, matchName } from "@/shared/name-match";
-import { sideShare } from "@/shared/window/side-widths";
+import { leftWidthAt, sideShare } from "@/shared/window/side-widths";
 import { groupLayoutOf, projectsGroupIn } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
@@ -48,6 +52,7 @@ import {
 } from "./project-wells";
 import { TabMark } from "./row-half";
 import { useShell } from "./shell-context";
+import { useSidePanel } from "./side-panel-state";
 import { type TabGroup, useOpenGroups } from "./tab-groups";
 import { useTabTitle } from "./tab-title";
 import { useWindowTabs, windowTabsAtom } from "./window-tabs";
@@ -306,6 +311,14 @@ export function AllTabsMenu({
     tabs.find((each) => kept !== undefined && each.id === picked?.tab) ??
     tabs.find((each) => each.id === current?.found) ??
     front;
+  // How much of the window's width the side panel takes from the group on
+  // screen, and from the group picked once that is on screen, in layout px.
+  const panelWidth = Math.max(
+    SIDE_PANEL_WIDTH_MIN,
+    useAtomValue(sidePanelWidthAtom),
+  );
+  const panelHere = useSidePanel(here).isOpen ? panelWidth : 0;
+  const panelPicked = useSidePanel(current?.group).isOpen ? panelWidth : 0;
 
   // Where the pointer last moved to on the list: the rows changing under a
   // pointer at rest send a move to the place it already was, which picks
@@ -335,6 +348,7 @@ export function AllTabsMenu({
       hasTabsRow: side.tabs.length > 1,
       tab: (side.tabs.find((each) => each.id === to?.id) ?? side.up).id,
     }));
+    const own = groupOwn[group.group];
     const grow =
       group === current &&
       (group.group !== here ||
@@ -342,6 +356,19 @@ export function AllTabsMenu({
         ? takePictures(
             document.getElementById(listId)?.parentElement ?? null,
             up,
+            {
+              leftWidth: (room) =>
+                leftWidthAt(
+                  sideShare({
+                    chatSide: own?.chatSide,
+                    room,
+                    share: own?.share,
+                    sideWidth: own?.sideWidth,
+                  }),
+                  room,
+                ),
+              widerBy: panelHere - panelPicked,
+            },
           )
         : undefined;
     const show = () => {

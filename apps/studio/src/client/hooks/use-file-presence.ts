@@ -11,7 +11,10 @@ import {
   PICTURE_SIZE_HEADER,
   readPictureSizeHeader,
 } from "@/shared/picture-size-header";
+import { hostPathOfComputerFileUrl } from "@/client/lib/computer-file-url";
 import { useEffect, useState } from "react";
+
+import { useCloudDownloadPercent } from "./use-cloud-downloads";
 
 import { useNearViewport } from "./use-near-viewport";
 import { useSyncWait } from "./use-sync-wait";
@@ -51,10 +54,14 @@ export type FileAbsence = ICloudCardState | "missing";
 export function fileAbsenceLabel(
   absence: FileAbsence,
   service: NamedCloudService = "icloud-drive",
+  /** How much of a downloading file is here, 0 to 100, where the system says (`useFilePresence`). */
+  percent?: number,
 ): string {
   switch (absence) {
     case "downloading":
-      return "Downloading…";
+      return percent === undefined
+        ? "Downloading…"
+        : `Downloading… ${Math.round(percent)}%`;
     case "in-cloud":
       return "Not downloaded";
     case "missing":
@@ -159,6 +166,8 @@ export function useFilePresence<T extends HTMLElement>(
 ): {
   /** Why the file isn't here, while it isn't: what the card says, through `fileAbsenceLabel`. */
   absence?: FileAbsence;
+  /** How much of the file is here while it downloads, 0 to 100, where the system says: for `fileAbsenceLabel`. */
+  percent?: number;
   /** Where the file stands while it is on its way from a cloud service. */
   iCloud?: ICloudCardState;
   /** The service the file is on its way from, for `fileAbsenceLabel`. */
@@ -222,10 +231,16 @@ export function useFilePresence<T extends HTMLElement>(
   }
   const absence =
     iCloud ?? (isAnswered && found.isGone === true ? "missing" : undefined);
+  const percent = useCloudDownloadPercent(
+    absence === "downloading" && url !== undefined
+      ? hostPathOfComputerFileUrl(url)
+      : undefined,
+  );
   const isMissing = absence === "missing";
   return {
     ...(absence === undefined ? {} : { absence }),
     ...(iCloud === undefined ? {} : { iCloud }),
+    ...(percent === undefined ? {} : { percent }),
     isMissing,
     pictureSize: isAnswered ? found.pictureSize : undefined,
     ref,

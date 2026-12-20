@@ -90,7 +90,7 @@ import { useFolderPaste } from "./use-folder-paste";
 import { useFolderPreview } from "./use-folder-preview";
 import { useFolderSearch } from "./use-folder-search";
 import { useOpenItems } from "./use-open-items";
-import { useCloudDownloadRings } from "./use-cloud-downloads";
+import { useCloudDownloadRings } from "./use-cloud-download-rings";
 import { isExtractingItem, useZipExtractions } from "./use-zip-extractions";
 import { usePlacesSidebar } from "./use-places-sidebar";
 import { useRootNotFound } from "./use-root-not-found";

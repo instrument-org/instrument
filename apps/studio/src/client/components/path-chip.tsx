@@ -98,7 +98,7 @@ export function PathChip({ path }: { path: TypedPath }) {
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
   const showOpenMenu = useShowOpenMenu();
-  const { absence, ref, service } = useFilePresence<HTMLSpanElement>(
+  const { absence, percent, ref, service } = useFilePresence<HTMLSpanElement>(
     fileUrlOf(path),
   );
   // Drawn faint while the file isn't here, missing or on its way; it opens either way.
@@ -113,7 +113,7 @@ export function PathChip({ path }: { path: TypedPath }) {
           <p className="break-all">{path.shown}</p>
           {absence !== undefined && (
             <p className="mt-1 opacity-70">
-              {fileAbsenceLabel(absence, service)}
+              {fileAbsenceLabel(absence, service, percent)}
             </p>
           )}
         </>

@@ -38,7 +38,7 @@ export function FilePreviewListItem({
   const fileActions = useFileActionVisibility(file);
   const hasFileActions =
     fileActions.showCopy || fileActions.showDownload || fileActions.showReveal;
-  const { absence, isMissing, ref, service } =
+  const { absence, isMissing, percent, ref, service } =
     useFilePresence<HTMLButtonElement>(url);
 
   const content =
@@ -87,7 +87,7 @@ export function FilePreviewListItem({
         >
           {absence === undefined
             ? hostPath
-            : `${fileAbsenceLabel(absence, service)}: ${hostPath}`}
+            : `${fileAbsenceLabel(absence, service, percent)}: ${hostPath}`}
         </TooltipContent>
       </Tooltip>
     ) : (
@@ -103,7 +103,7 @@ export function FilePreviewListItem({
         rightElement={
           absence === undefined ? undefined : (
             <span className="text-[10px] text-muted-foreground">
-              {fileAbsenceLabel(absence, service)}
+              {fileAbsenceLabel(absence, service, percent)}
             </span>
           )
         }

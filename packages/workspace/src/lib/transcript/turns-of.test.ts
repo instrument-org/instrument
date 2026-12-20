@@ -919,7 +919,7 @@ describe("turnsOf", () => {
       );
     const endsWith = (output: object) => {
       const [end] = repliesOf(turns(output)).ends.values();
-      return end?.askedOffer?.output;
+      return end?.askedOffers?.at(-1)?.output;
     };
     const [turn] = turns({ asked: true });
     expect(turn?.rows.map((row) => row.kind)).toEqual(["activity", "text"]);
@@ -935,6 +935,35 @@ describe("turnsOf", () => {
       "text",
     ]);
     expect(endsWith({})).toBeUndefined();
+  });
+
+  it("puts every offer the person asked for in one reply at its end, in call order", () => {
+    const turns = turnsOf(
+      [
+        typed("Send these as two separate reports."),
+        message("assistant", (id) => [
+          call(
+            id,
+            "offer_feedback",
+            { summary: "first" },
+            { asked: true, offered: true },
+          ),
+          call(
+            id,
+            "offer_feedback",
+            { summary: "second" },
+            { asked: true, offered: true },
+          ),
+          said(id, "Both are ready to send."),
+        ]),
+      ],
+      { isRunning: false },
+    );
+    const [end] = repliesOf(turns).ends.values();
+    expect(end?.askedOffers?.map((part) => part.input)).toEqual([
+      { summary: "first" },
+      { summary: "second" },
+    ]);
   });
 
   it("keeps a branch's note on its last copied turn, out of the rows", () => {

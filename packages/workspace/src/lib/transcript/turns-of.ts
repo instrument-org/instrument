@@ -164,8 +164,8 @@ export interface Turn {
   alsoSent?: TurnOpener[];
   /** The apps its work reached. */
   apps: string[];
-  /** The card that sends its answer to the Instrument team, when the person asked for one, drawn after the turn and its footer. */
-  askedOffer?: AskedOfferPart;
+  /** The cards that send its answers to the Instrument team, one per offer the person asked for, in call order, drawn after the turn and its footer. */
+  askedOffers?: AskedOfferPart[];
   /** On a branch's last copied turn, the chat it was copied from, drawn after the turn and its footer. */
   branchedFrom?: BranchedFromPart;
   /** When it stopped working and writing; absent while it works. */
@@ -322,8 +322,8 @@ export function isTurnFolded(turn: Turn, now: number): boolean {
 export interface ReplyEnd {
   /** Every reply the turns from the message to here gave. */
   replies: Turn["replies"];
-  /** The card that sends the answer to the Instrument team, from whichever of those turns has one. */
-  askedOffer?: AskedOfferPart;
+  /** The cards that send answers to the Instrument team, every one those turns have, in call order. */
+  askedOffers?: AskedOfferPart[];
   /** The card asking how it went, from whichever of those turns has one. */
   ratingCard?: RatingCardPart;
   /** The reply ends in words, so it has a footer. */
@@ -335,7 +335,7 @@ const replyEndCache = new WeakMap<Turn, { chain: Turn[]; end: ReplyEnd }>();
 /**
  * The replies a session's turns make. A turn a wake opens carries on the turn
  * before it, so the turns from one message to the next read as one reply: one
- * footer and one card of each kind, under the last of them once it has stopped working.
+ * footer, its asked offers and one rating card, under the last of them once it has stopped working.
  * `ends` is keyed by that last turn, and a turn absent from it draws neither;
  * `carriedOn` names each turn that continues the one above it. An end keeps
  * its object while its turns do, so the turn it ends redraws only when one of
@@ -377,13 +377,13 @@ function replyEndOf(chain: Turn[]): ReplyEnd {
     return kept.end;
   }
   const replies = chain.flatMap((turn) => turn.replies);
-  const askedOffer = chain.findLast((turn) => turn.askedOffer)?.askedOffer;
+  const askedOffers = chain.flatMap((turn) => turn.askedOffers ?? []);
   const ratingCard = chain.find((turn) => turn.ratingCard)?.ratingCard;
   const end: ReplyEnd = {
     hasFooter:
       replies.length > 0 &&
       last.rows.findLast((row) => row.kind !== "note")?.kind === "text",
-    ...(askedOffer && { askedOffer }),
+    ...(askedOffers.length > 0 && { askedOffers }),
     ...(ratingCard && { ratingCard }),
     replies,
   };
@@ -632,9 +632,9 @@ function buildTurn(
     .findLast((part) => part.type === "data-workSummary")?.data.words;
   const live = isLive ? liveOf(rows, body, first) : undefined;
   const startedAt = first.metadata.createdAt;
-  const askedOffer = body
+  const askedOffers = body
     .flatMap((message) => message.parts)
-    .findLast(isAskedOffer);
+    .filter(isAskedOffer);
   const ratingCard = body
     .flatMap((message) => message.parts)
     .find(isShownRatingCard);
@@ -647,7 +647,7 @@ function buildTurn(
   return {
     ...(sentWith.length > 0 && { alsoSent: sentWith.map(openerOf) }),
     apps: unique(activities.flatMap((row) => row.apps)),
-    ...(askedOffer && { askedOffer }),
+    ...(askedOffers.length > 0 && { askedOffers }),
     ...(branchedFrom && { branchedFrom }),
     ...(endedAt && { endedAt }),
     foldedRowIds: folded.ids,

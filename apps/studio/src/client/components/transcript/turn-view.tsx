@@ -599,9 +599,14 @@ function TurnBody({
           }
         />
       )}
-      {replyEnd?.askedOffer && !isHolding && (
-        <ToolOfferFeedback chatId={chatId} part={replyEnd.askedOffer} />
-      )}
+      {!isHolding &&
+        replyEnd?.askedOffers?.map((part) => (
+          <ToolOfferFeedback
+            chatId={chatId}
+            key={part.toolCallId}
+            part={part}
+          />
+        ))}
       {replyEnd?.ratingCard && !isHolding && (
         <RatingCard chatId={chatId} part={replyEnd.ratingCard} />
       )}

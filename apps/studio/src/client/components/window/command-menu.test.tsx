@@ -8,6 +8,10 @@ import { renderWithDefaultStore, renderWithProviders } from "@/tests/render";
 import { getDefaultStore } from "jotai";
 import { installWindowStubs } from "@/tests/window-stubs";
 import { fireEvent, screen } from "@testing-library/react";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileAddressOf } from "@/shared/bookmark-address";
+import { folderHref } from "@/shared/computer-href";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useCommandMenuRows } from "./command-menu";
@@ -52,13 +56,22 @@ vi.mock("@/client/components/window/shell-context", () => ({
   }),
 }));
 
+// The store's own derived atoms read its real `bookmarksAtom`, so the
+// paths kept are derived again from these.
 vi.mock("@/client/bookmarks/store", async (importOriginal) => {
   const { atom } = await import("jotai");
+  const { keptPaths } = await import("@/shared/bookmark-address");
+  const bookmarksAtom = atom([
+    { title: "Weather Radar", url: "https://radar.example.com/" },
+    {
+      title: "Tax Returns",
+      url: fileAddressOf(join(tmpdir(), "Tax Returns"), { isFolder: true }),
+    },
+  ]);
   return {
     ...(await importOriginal<typeof import("@/client/bookmarks/store")>()),
-    bookmarksAtom: atom([
-      { title: "Weather Radar", url: "https://radar.example.com/" },
-    ]),
+    bookmarksAtom,
+    keptPathsAtom: atom((get) => keptPaths(get(bookmarksAtom))),
   };
 });
 
@@ -150,13 +163,19 @@ describe("Settings tabs in the command menu in developer mode", () => {
 });
 
 /** The menu's rows for words, each section's label and each row a button that runs it. */
-function MenuRows({ words }: { words: string }) {
+function MenuRows({
+  openScreen = () => undefined,
+  words,
+}: {
+  openScreen?: (href: string) => void;
+  words: string;
+}) {
   const { rows } = useCommandMenuRows({
     active: true,
     closeGroups: () => undefined,
     done: (run) => run,
     openPage: () => undefined,
-    openScreen: () => undefined,
+    openScreen,
     showTab: () => undefined,
     words,
   });
@@ -166,7 +185,7 @@ function MenuRows({ words }: { words: string }) {
         row.type === "header" ? (
           <li key={`header-${index}`}>{row.label}</li>
         ) : row.type === "item" ? (
-          <li key={row.id}>
+          <li data-bookmarked={row.isBookmarked} key={row.id}>
             <button
               onClick={() => {
                 row.run();
@@ -193,6 +212,7 @@ describe("the debug pages in the command menu in developer mode", () => {
           "Top result",
           "Debug Pages",
           "Search the web for “debug”",
+          "Start a chat",
         ]
       `);
   });
@@ -268,8 +288,32 @@ describe("folders and bookmarks in the command menu", () => {
           "Web",
           "Weather Today",
           "Search the web for “weather”",
+          "Start a chat",
         ]
       `);
+  });
+});
+
+describe("a folder kept as a bookmark", () => {
+  it("is found as a folder, opening in Files, marked bookmarked", async () => {
+    const opened: string[] = [];
+    renderWithProviders(
+      <MenuRows openScreen={(href) => opened.push(href)} words="tax" />,
+    );
+
+    const row = await screen.findByRole("button", { name: "Tax Returns" });
+    expect(row.parentElement?.dataset.bookmarked).toBe("true");
+    fireEvent.click(row);
+    expect(opened).toEqual([folderHref(join(tmpdir(), "Tax Returns"))]);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent))
+      .toMatchInlineSnapshot(`
+      [
+        "Top result",
+        "Tax Returns",
+        "Search the web for “tax”",
+        "Start a chat",
+      ]
+    `);
   });
 });
 

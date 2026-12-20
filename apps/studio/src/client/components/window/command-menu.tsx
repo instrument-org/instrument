@@ -5,6 +5,14 @@ import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
 import { chatNotesAtom } from "@/client/atoms/chat-notes";
+import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
+import { createDraftAtom } from "@/client/drafts/store";
+import { InstrumentGlyph } from "@/client/components/wordmark";
+import { AddressMark } from "@/client/components/window/app-chip";
+import { useTabsAtom } from "@/client/components/window/window-tabs";
+import { draftOfTab } from "@/shared/window/tab-model";
+import { newChatHref } from "@/shared/window/window-href";
+import { ulid } from "ulid";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import {
   commandMenuAllTabsAtom,
@@ -149,6 +157,8 @@ import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { BugIcon } from "@phosphor-icons/react/Bug";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { ArrowsInIcon } from "@phosphor-icons/react/ArrowsIn";
+import { ArchiveIcon } from "@phosphor-icons/react/Archive";
+import { StarIcon } from "@phosphor-icons/react/Star";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { CodeIcon } from "@phosphor-icons/react/Code";
@@ -263,6 +273,8 @@ type Item = {
   groupRow?: OpenGroupRow;
   /** Whether the row is the group on screen. */
   isHere?: boolean;
+  /** Whether what the row opens is kept as a bookmark, which its end marks with the chat list's star. */
+  isBookmarked?: boolean;
   /** Whether the row hands the Command Menu's chord to the page the menu was called up over, which Return never picks first. */
   isPageChord?: true;
   /** Whether a chat's icon wears the unread dot, as in a tab. */
@@ -386,6 +398,12 @@ export function useCommandMenuRows({
   // Read only while the menu is up, which is mounted in every window.
   const sources = useSearchSources({ enabled: active });
   const { bookmarkPages, chats, chatTitles, recentPages } = sources;
+  const bookmarkedChats = useAtomValue(bookmarkedChatsAtom);
+  const keptPaths = useAtomValue(keptPathsAtom);
+  const bookmarkedUrls = new Set(bookmarkPages.map((page) => page.url));
+  const createDraft = useSetAtom(createDraftAtom);
+  const tabsAtom = useTabsAtom();
+  const store = useStore();
   const picks = useSearchPicks({ enabled: active });
   const showChatGroup = useShowChatGroup();
   const { allTabs, select: selectTab } = useWindowTabs();
@@ -919,6 +937,33 @@ export function useCommandMenuRows({
       );
     })();
   };
+  // A chat started with the words, as a new tab's box starts one: in a tab
+  // group of its own, sent on the default model. With no default model
+  // yet, the words wait in the new chat's box.
+  const startChatItem: Item = {
+    icon: <InstrumentGlyph className="size-3.5" />,
+    id: "start-chat",
+    label: "Start a chat",
+    ranges: null,
+    run: () => {
+      const createdAt = Date.now();
+      const id = ulid();
+      createDraft({ createdAt, id, updatedAt: createdAt, words });
+      openScreen(newChatHref(id), "newGroup");
+      const tab = store
+        .get(tabsAtom)
+        .tabs.find((each) => draftOfTab(each) === id);
+      const modelURI = shell.defaultModelURI;
+      if (tab !== undefined && modelURI !== undefined) {
+        shell.startChat(
+          id,
+          { modelChoice: shell.defaultModelChoice, modelURI, prompt: words },
+          tab.id,
+        );
+      }
+    },
+    type: "item",
+  };
   const webSearchItem: Item = {
     icon: <MagnifyingGlassIcon />,
     id: "web-search",
@@ -1082,6 +1127,7 @@ export function useCommandMenuRows({
     },
     {
       entries: [
+        ...thingsOf(sources.named.screens),
         ...[...ownPages, ...debugIndex].map(
           (page): Named<ItemOf> => ({
             id: page.id,
@@ -1194,7 +1240,7 @@ export function useCommandMenuRows({
       ? rememberedPick(picks.log, words, sources.now)
       : undefined,
   });
-  const named: { items: Item[]; label: string }[] = [
+  const foundSections: { items: Item[]; label: string }[] = [
     ...(ordered.promoted
       ? [{ items: [ordered.promoted.entry.value()], label: "Top result" }]
       : []),
@@ -1203,6 +1249,47 @@ export function useCommandMenuRows({
       label: section.label,
     })),
   ];
+  // The archived chats the words find are counted after the chats, as the
+  // chat list counts what its filter keeps out, and its search lists them.
+  const archivedCount = isSearch
+    ? findNamed(sources.archivedChats, folded).length
+    : 0;
+  const archivedItem: Item = {
+    icon: <ArchiveIcon />,
+    id: "archived-chats",
+    label:
+      archivedCount === 1
+        ? "1 archived chat"
+        : `${archivedCount.toLocaleString()} archived chats`,
+    ranges: null,
+    run: () => {
+      showChatsInPanel({ place: "archived", search: words });
+    },
+    type: "item",
+  };
+  const kindOrder = searched.map((kind) => kind.label);
+  const chatsAt = foundSections.findIndex(
+    (section) => section.label === "Chats",
+  );
+  const afterChats = foundSections.findIndex(
+    (section) => kindOrder.indexOf(section.label) > kindOrder.indexOf("Chats"),
+  );
+  const named =
+    archivedCount === 0
+      ? foundSections
+      : chatsAt === -1
+        ? foundSections.toSpliced(
+            afterChats === -1 ? foundSections.length : afterChats,
+            0,
+            {
+              items: [archivedItem],
+              label: "Chats",
+            },
+          )
+        : foundSections.with(chatsAt, {
+            items: [...(foundSections[chatsAt]?.items ?? []), archivedItem],
+            label: "Chats",
+          });
 
   // The chats this window's groups have a tab on.
   const openChats = new Set(
@@ -1365,7 +1452,12 @@ export function useCommandMenuRows({
           ...((address === undefined ||
             (address.kind === "page" && address.doubt === "host")) &&
           isSearchWords(words)
-            ? [{ items: [webSearchItem, ...pastSearchItems], label: "" }]
+            ? [
+                {
+                  items: [webSearchItem, ...pastSearchItems, startChatItem],
+                  label: "",
+                },
+              ]
             : []),
         ];
 
@@ -1416,6 +1508,7 @@ export function useCommandMenuRows({
           detail: thing.where,
           icon: <FolderMark path={thing.folder.path} />,
           id: `folder:${thing.folder.path}`,
+          isBookmarked: keptPaths.has(thing.folder.path),
           label: thing.folder.name,
           navigates: true,
           ranges,
@@ -1430,6 +1523,31 @@ export function useCommandMenuRows({
       }
       case "project": {
         return projectItem(thing.project, ranges);
+      }
+      // One of the app's own places kept as a bookmark, opened as its
+      // bookmark opens it.
+      case "screen": {
+        const { title } = thing.screen;
+        const kept = thing.screen.address;
+        return {
+          icon: <AddressMark address={kept} />,
+          id,
+          isBookmarked: true,
+          label: title,
+          navigates: true,
+          ranges,
+          run: (place) => {
+            openAddressBy(kept, undefined, {
+              openPage: (url) => {
+                openPage(url, place);
+              },
+              openScreen: (href) => {
+                openScreen(href, place);
+              },
+            });
+          },
+          type: "item",
+        };
       }
     }
   }
@@ -1457,6 +1575,7 @@ export function useCommandMenuRows({
         ),
       icon: <PageFavicon favicon={page.favicon} url={page.url} />,
       id: `page:${page.url}`,
+      isBookmarked: bookmarkedUrls.has(page.url),
       label: page.title || bareAddress(page.url),
       navigates: true,
       ranges,
@@ -1476,6 +1595,7 @@ export function useCommandMenuRows({
       detail: folderNameOf(file.path),
       icon: <FileTypeIcon fileName={file.name} />,
       id: `file:${file.path}`,
+      isBookmarked: keptPaths.has(file.path),
       isFileName: true,
       label: file.name,
       navigates: true,
@@ -1510,6 +1630,7 @@ export function useCommandMenuRows({
         openIn?.name ??
         project?.name ??
         (chat.archived ? "Archived" : undefined),
+      isBookmarked: bookmarkedChats.has(chat.id),
       isUnread: chat.unread,
       isWorking: isAtWork(chat),
       ending: <ChatEnding appsBySlug={appsBySlug} chat={chat} now={now} />,
@@ -1553,7 +1674,8 @@ export function useCommandMenuRows({
       label: row.name,
       ranges: row.name === row.title ? (found?.ranges ?? null) : null,
       run: () => {
-        if (found) {
+        // Another window's group comes up there as it was left.
+        if (found && !row.isElsewhere) {
           selectTab(row.lead.id);
         }
         shell.showGroup(group, here === undefined ? {} : { from: here });
@@ -2003,6 +2125,13 @@ function GroupRowText({
     <GroupRowLines
       badge={badge}
       chatTitles={chatTitles}
+      end={
+        row.isElsewhere ? (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            Other window
+          </span>
+        ) : undefined
+      }
       held={own?.lead}
       isOnScreen={isHere}
       name={own?.name}
@@ -2371,6 +2500,7 @@ function ResultRows({
                       ) : row.switchTo ? (
                         <SwitchToTabButton
                           isKeyed={isPicked && selection.isSwitchKeyed}
+                          isLit={isPicked}
                           onPress={(event) => {
                             runItem(row, pickPlaceOf(event), {
                               by: "click",
@@ -2381,6 +2511,14 @@ function ResultRows({
                       ) : (
                         row.ending
                       )}
+                      {row.isBookmarked ? (
+                        <StarIcon
+                          aria-label="Bookmarked"
+                          className="size-4 text-warning-500"
+                          role="img"
+                          weight="fill"
+                        />
+                      ) : null}
                       {row.chord === undefined ? null : (
                         <CommandShortcut className="pl-2 font-normal text-muted-foreground/80">
                           {formatAcceleratorText(row.chord)}

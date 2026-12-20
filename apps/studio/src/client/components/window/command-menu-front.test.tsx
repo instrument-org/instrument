@@ -253,6 +253,7 @@ describe("the command menu's actions for the tab in front", () => {
         "# Top result",
         "Export as Markdown… · This chat",
         "Search the web for “export”",
+        "Start a chat",
       ]
     `);
   });
@@ -267,6 +268,7 @@ describe("the command menu's actions for the tab in front", () => {
         "# Commands",
         "Send Feedback… · This chat",
         "Search the web for “feedback”",
+        "Start a chat",
       ]
     `);
   });
@@ -397,6 +399,7 @@ describe("the command menu's open tabs", () => {
         "# Top result",
         "Roofer quotes",
         "Search the web for “roofer”",
+        "Start a chat",
       ]
     `);
   });
@@ -424,6 +427,7 @@ describe("the command menu's open tabs", () => {
         "# Files",
         "quotes.csv · Instrument",
         "Search the web for “quotes”",
+        "Start a chat",
       ]
     `);
   });
@@ -444,6 +448,7 @@ describe("the command menu's open tabs", () => {
         "# Top result",
         "quotes.csv · Suite plansSwitch to tab",
         "Search the web for “quotes”",
+        "Start a chat",
       ]
     `);
 
@@ -494,6 +499,7 @@ describe("the command menu's open tab at one of the app's own pages", () => {
         "History Settings · Settings",
         "Labs · Settings",
         "Search the web for “settings”",
+        "Start a chat",
       ]
     `);
   });
@@ -570,6 +576,7 @@ describe("the command menu's tab groups", () => {
         "# Top result",
         "Suite plans",
         "Search the web for “suite”",
+        "Start a chat",
       ]
     `);
     expect(went.select.mock.calls).toEqual([[PAGE_TAB.id]]);

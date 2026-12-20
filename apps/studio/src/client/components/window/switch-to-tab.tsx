@@ -1,4 +1,5 @@
 import { SwitchToTabIcon } from "@/client/components/icons/switch-to-tab-icon";
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { cn } from "@/client/lib/utils";
 import { type MouseEvent } from "react";
 
@@ -9,14 +10,17 @@ import { PICK_PLACE_LABELS } from "./pick-keys";
  * The end of a row whose page or file is open in another tab, as Chrome
  * draws it: a button that goes to that tab, while the row itself opens the
  * page or file in place. Pressed with a key held, it opens it where that key
- * says (`pickPlaceOf`), as the row does. `isKeyed` rings it while Tab has
- * moved the keyboard onto it, so Return presses it.
+ * says (`pickPlaceOf`), as the row does. On the lit row it shows Tab, the
+ * key that moves the keyboard onto it; `isKeyed` rings it once Tab has, so
+ * Return presses it.
  */
 export function SwitchToTabButton({
   isKeyed,
+  isLit,
   onPress,
 }: {
   isKeyed: boolean;
+  isLit: boolean;
   onPress: (event: MouseEvent) => void;
 }) {
   return (
@@ -39,6 +43,9 @@ export function SwitchToTabButton({
     >
       <SwitchToTabIcon className="size-3" />
       Switch to tab
+      {isLit && !isKeyed ? (
+        <ShortcutKeys accelerator="Tab" aria-hidden />
+      ) : null}
     </button>
   );
 }

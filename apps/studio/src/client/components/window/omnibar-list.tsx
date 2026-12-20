@@ -126,6 +126,7 @@ export function OmniList({
           ) : row.switchTo ? (
             <SwitchToTabButton
               isKeyed={isLit && isSwitchKeyed}
+              isLit={isLit}
               onPress={(event) => {
                 onSwitch(row, event);
               }}

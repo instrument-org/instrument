@@ -243,7 +243,13 @@ it("writes a local send's parts in the same order with the same data", async () 
     (key, value: unknown) =>
       ["at", "createdAt", "id", "modifiedAt", "sentAt", "told"].includes(key)
         ? "<varies>"
-        : value,
+        : // The file's path, as the host spells it and as the shell does
+          // (`/c/...` on Windows), comes out as one placeholder.
+          ["agentPath", "filePath", "path"].includes(key) &&
+            typeof value === "string" &&
+            value.includes(path.basename(outside))
+          ? `<outside>/${path.basename(value.replaceAll("\\", "/"))}`
+          : value,
   ) as unknown;
   expect(stable).toMatchInlineSnapshot(`
     [

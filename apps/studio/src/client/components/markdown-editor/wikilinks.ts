@@ -1,8 +1,5 @@
-import {
-  readWikilink,
-  remarkWikilinks,
-  wikilinkHref,
-} from "@/client/lib/remark-wikilinks";
+import { remarkWikilinks } from "@/client/lib/remark-wikilinks";
+import { readWikilink, wikilinkHref } from "@/shared/wikilinks";
 import { linkSchema } from "@milkdown/kit/preset/commonmark";
 import { $remark } from "@milkdown/kit/utils";
 

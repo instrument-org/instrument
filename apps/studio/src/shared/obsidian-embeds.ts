@@ -3,8 +3,8 @@
 // image ignores), then optionally `|` and the picture's alt text, its width
 // (`|300`) or width and height (`|300x200`), or both (`|alt|300`). In a table
 // cell the `|` is written `\|`. Only a target with a picture's extension is an
-// image embed; `![[Some Note]]` is a note's text, which Instrument leaves as
-// it is written.
+// image embed; `![[Some Note]]` embeds a note, which Instrument shows as a
+// link to it (`wikilinks.ts`).
 
 /** The extensions Obsidian shows as a picture. */
 const EMBED_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([

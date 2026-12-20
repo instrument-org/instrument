@@ -291,9 +291,9 @@ async function documentOf(
   const { cut, text } = await readHead(hostPath);
   if (kind === "markdown") {
     // Loaded with the first document, not with the app.
-    const { marked } = await import("marked");
+    const { markdownSheetHtml } = await import("./markdown-sheet");
     const { body, fm } = splitFrontMatter(text);
-    const html = await marked.parse(body, { async: true, gfm: true });
+    const html = await markdownSheetHtml(body);
     return sheet("markdown", frontMatterPanel(fm) + html, theme);
   }
   if (kind === "table") {
@@ -570,6 +570,7 @@ body.markdown table { border-collapse: collapse; }
 body.markdown th, body.markdown td { border: 1px solid var(--rule); padding: 4px 10px; text-align: left; }
 body.markdown hr { border: 0; border-top: 1px solid var(--rule); margin: 1.5em 0; }
 body.markdown img { max-width: 100%; }
+body.markdown mark { background: rgba(250, 204, 21, 0.35); color: inherit; border-radius: 2px; }
 body.markdown .front-matter { display: flex; align-items: center; gap: 8px; margin: 0 0 1.2em; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--well); font-size: 0.82em; }
 body.markdown .front-matter .caret { flex: none; width: 0; height: 0; border-block: 4px solid transparent; border-left: 6px solid var(--muted); margin: 0 3px; }
 body.markdown .front-matter .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }

@@ -233,6 +233,12 @@ describe("FileViewer markdown preview of the person's own file", () => {
 });
 
 describe("FileViewer starting a sound as it opens", () => {
+  // The player is a lazy chunk; loading it cold under a full suite's load
+  // can take longer than a test's own time limit.
+  beforeAll(async () => {
+    await import("./media-player");
+  }, 30_000);
+
   it.each([
     { asked: true, focused: true, active: true, plays: true },
     { asked: false, focused: true, active: true, plays: false },
@@ -266,14 +272,9 @@ describe("FileViewer starting a sound as it opens", () => {
           }}
         />,
       );
-      // The first case here also loads the player's chunk, which takes longer
-      // than the default wait when the whole suite is running.
-      await waitFor(
-        () => {
-          expect(view.container.querySelector("audio")).not.toBeNull();
-        },
-        { timeout: 10_000 },
-      );
+      await waitFor(() => {
+        expect(view.container.querySelector("audio")).not.toBeNull();
+      });
       expect(play.mock.calls.length > 0).toBe(plays);
       vi.restoreAllMocks();
       Reflect.deleteProperty(navigator, "userActivation");

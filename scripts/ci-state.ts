@@ -653,7 +653,14 @@ if (import.meta.main) {
     // Outside a checkout every read goes to GitHub.
   }
   if (flag === "--after" && flagArg) {
-    await reportAfterPush(github, branch, flagArg);
+    // GitHub names a run by its full sha, and a short one matches no run.
+    let sha = flagArg;
+    try {
+      sha = git("rev-parse", "--verify", `${flagArg}^{commit}`);
+    } catch {
+      // Not fetched here: only a full sha finds its run.
+    }
+    await reportAfterPush(github, branch, sha);
     process.exit(0);
   }
   if (flag === "--candidate" && flagArg && candidateSha) {

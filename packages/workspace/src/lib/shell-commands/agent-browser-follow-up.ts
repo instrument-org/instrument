@@ -481,6 +481,42 @@ const INPUTS = new Set([
   "upload",
 ]);
 
+/** The commands that change what a page shows, and so its picture. */
+const CHANGES_WHAT_PAGE_SHOWS = new Set([
+  ...NAVIGATIONS,
+  ...INPUTS,
+  "scroll",
+  "scrollintoview",
+]);
+
+/**
+ * Whether a command changes what the page it drives shows, and so puts its
+ * picture up: going somewhere, opening a tab, input, a scroll, answering a
+ * dialog, or a locator given one of those. Going to a tab by its id does not
+ * count: an agent names the tab it is already in ahead of a command that only
+ * reads it.
+ */
+export function changesWhatPageShows(args: string[]): boolean {
+  const { subArgs, subcommand } = parseAgentBrowserArgs(args);
+  if (subcommand === undefined) {
+    return false;
+  }
+  const rest = subArgs.slice(1).map(({ value }) => value);
+  switch (subcommand) {
+    case "dialog": {
+      return rest[0] === "accept" || rest[0] === "dismiss";
+    }
+    case "tab": {
+      return rest[0] === "new";
+    }
+    default: {
+      return LOCATORS.has(subcommand)
+        ? rest.some((arg) => CHANGES_WHAT_PAGE_SHOWS.has(arg))
+        : CHANGES_WHAT_PAGE_SHOWS.has(subcommand);
+    }
+  }
+}
+
 /**
  * Whether a command is input a person would want to watch: a click, typing,
  * a key, a pick in a form, a drag or an upload, alone or on what a locator

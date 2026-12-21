@@ -20,8 +20,10 @@ import { imageModelOf } from "./image-models";
 export type StepStatus = "done" | "failed" | "queued" | "running" | "writing";
 
 /**
- * What a call can draw on a card, read off the call itself: its words or its
- * picture. Absent on a call with nothing to show, which keeps only its row.
+ * What a call can draw on a card: a file or picture read off the call itself,
+ * or the page a shell call's browser commands drove, which its facts record
+ * (`stepShowsPage`). Absent on a call with nothing to show, which keeps only
+ * its row.
  */
 export type StepShows =
   | {
@@ -571,11 +573,6 @@ function stepShows(
         }),
       };
     }
-    case "tool-bash": {
-      return input.command === undefined
-        ? undefined
-        : commandShows(input.command);
-    }
     default: {
       return undefined;
     }
@@ -749,15 +746,6 @@ function siteOf(url: string): string | undefined {
   }
 }
 
-/** Where a program starts in a shell line, and not a word its arguments say. */
-const COMMAND_START = String.raw`(?:^|[\n;&|(])\s*`;
-const AGENT_BROWSER = new RegExp(String.raw`${COMMAND_START}agent-browser\b`);
-const BROWSER_SUBCOMMAND =
-  /\bagent-browser\b(?:\s+--?[\w-]+(?:[= ]\S+)?)*\s+([a-z][\w-]*)/g;
-/** What a command hands a program to read, which is that program's words. */
-const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g;
-/** What the chat tells a task is the task's to do, whatever it names. */
-const STARTS_A_TASK = /^\s*(?:instrument\s+)?task\b/;
 /** A command that starts a task or sends one work, and the new task's name. */
 const TASK_CALL = /^\s*(?:instrument\s+)?task\s+(new|send)\b/;
 const TASK_NAME = /\s--name(?:=|\s+)(?:'([^']*)'|"([^"]*)"|([^\s'"]+))/;
@@ -783,58 +771,6 @@ function taskCallOf(command: string): { name?: string } | undefined {
     (named?.[1] ?? named?.[2] ?? named?.[3])?.trim() ||
     (told === undefined ? undefined : defaultTaskName(told.trim()));
   return name ? { name } : {};
-}
-const URL_IN_COMMAND = /(?:https?|file):\/\/[^\s"')]+/;
-/**
- * Opening a tab, which puts another page up. Going to one by its id does not
- * count: an agent names the tab it is already in ahead of a command that only
- * reads it.
- */
-const OPENS_A_TAB =
-  /\bagent-browser\b(?:\s+--?[\w-]+(?:[= ]\S+)?)*\s+tab[ \t]+new\b/;
-/** The browser commands that change what a page shows, and so its picture. */
-const CHANGES_THE_PAGE = new Set([
-  "back",
-  "check",
-  "click",
-  "dblclick",
-  "drag",
-  "fill",
-  "find",
-  "forward",
-  "goto",
-  "keyboard",
-  "navigate",
-  "open",
-  "press",
-  "reload",
-  "scroll",
-  "scrollintoview",
-  "select",
-  "type",
-  "uncheck",
-  "upload",
-]);
-
-/**
- * What a shell command shows, from its words: the page it drives. A command's
- * files are told by the disk (`file-changes.ts`), never from here.
- */
-function commandShows(command: string): StepShows | undefined {
-  if (STARTS_A_TASK.test(command)) {
-    return undefined;
-  }
-  const words = command.replaceAll(HEREDOC, "");
-  if (!AGENT_BROWSER.test(words)) {
-    return undefined;
-  }
-  const url = URL_IN_COMMAND.exec(words)?.[0];
-  const changesPage =
-    OPENS_A_TAB.test(words) ||
-    [...words.matchAll(BROWSER_SUBCOMMAND)].some(
-      (match) => match[1] !== undefined && CHANGES_THE_PAGE.has(match[1]),
-    );
-  return { changesPage, kind: "page", ...(url && { url }) };
 }
 
 /** Whether a part is one of a transcript message's steps. */

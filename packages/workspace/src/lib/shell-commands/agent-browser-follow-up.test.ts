@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   activeTab,
   BrowserFollowUp,
+  changesWhatPageShows,
   failureLine,
   LIVE_REGION_SETTLE_MS,
   liveRegionsArgs,
@@ -84,6 +85,23 @@ describe("pageEffect", () => {
     { args: [], effect: "none" },
   ])("$args -> $effect", ({ args, effect }) => {
     expect(pageEffect(args)).toBe(effect);
+  });
+});
+
+describe("changesWhatPageShows", () => {
+  it.each([
+    { args: ["--headed", "open", "https://example.com"], changes: true },
+    { args: ["fill", "@e2", "text"], changes: true },
+    { args: ["snapshot", "-i"], changes: false },
+    { args: ["tab", "new", "https://example.com"], changes: true },
+    { args: ["tab", "t2"], changes: false },
+    { args: ["dialog", "accept"], changes: true },
+    { args: ["dialog", "status"], changes: false },
+    { args: ["find", "label", "Email", "fill", "a@b.c"], changes: true },
+    { args: ["find", "role", "button"], changes: false },
+    { args: [], changes: false },
+  ])("$args -> $changes", ({ args, changes }) => {
+    expect(changesWhatPageShows(args)).toBe(changes);
   });
 });
 

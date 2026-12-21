@@ -1,4 +1,4 @@
-import { recordStepPages } from "../transcript/step-facts";
+import { recordStepPage, recordStepPages } from "../transcript/step-facts";
 import { APP_NAME } from "@instrument-org/shared";
 import { execa } from "execa";
 import { defineCommand, type ResolvedCommandContext } from "just-bash";
@@ -75,6 +75,7 @@ import {
 } from "./agent-browser-running-script";
 import { watchSlowInvocation } from "./agent-browser-slow";
 import {
+  changesWhatPageShows,
   currentBrowserFollowUp,
   activeTab,
   failureLine,
@@ -1243,6 +1244,14 @@ export function createAgentBrowserCommand({
     }
     const cappedWait = uncappedWait(bridgedArgs.args);
     let resolvedArgs = capWait(bridgedArgs.args, cappedWait);
+    // The shell call drives a page from here on, which its page card shows
+    // while the command runs.
+    if (callPartId !== undefined && !isInfoOnly && !browserFreeRead) {
+      recordStepPage(callPartId, {
+        changesPage: changesWhatPageShows(resolvedArgs),
+        url: (openOf(resolvedArgs) ?? tabNewOf(resolvedArgs))?.url,
+      });
+    }
 
     // The home folder is read-only to native commands. Most agent-browser writes are
     // already redirected via dedicated env vars (socket dir, screenshot dir,

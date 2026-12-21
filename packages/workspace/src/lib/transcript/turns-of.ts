@@ -14,6 +14,7 @@ import { addImageModels } from "./image-models";
 import {
   isStepPart,
   type StepPart,
+  type StepShows,
   type TranscriptMessage,
   type TranscriptPart,
 } from "./transcript-message";
@@ -1053,7 +1054,12 @@ function addStep(
   step: StepPart,
   facts: SessionMessageDataPart.StepFactsDataPart | undefined,
 ) {
-  row.steps.push({ ...step, ...(facts && { facts }) });
+  const page = facts?.page && stepShowsPage(facts.page);
+  row.steps.push({
+    ...step,
+    ...(facts && { facts }),
+    ...(page && { shows: page }),
+  });
   const endedAt = step.metadata.endedAt;
   if (endedAt && (!row.endedAt || endedAt > row.endedAt)) {
     row.endedAt = endedAt;
@@ -1080,6 +1086,17 @@ function addStep(
       row.counts.unshift({ ...counted });
     }
   }
+}
+
+/**
+ * The page a shell call's browser commands drove, as the browser bridge
+ * recorded it in the call's facts as each began.
+ */
+function stepShowsPage({
+  changesPage,
+  url,
+}: NonNullable<SessionMessageDataPart.StepFactsDataPart["page"]>): StepShows {
+  return { changesPage, kind: "page", ...(url !== undefined && { url }) };
 }
 
 function factsByStep(body: readonly TranscriptMessage[]) {

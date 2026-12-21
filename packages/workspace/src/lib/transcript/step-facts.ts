@@ -37,6 +37,7 @@ interface Ledger {
   label: string | undefined;
   messageId: StoreId.Message;
   moreFiles: number | undefined;
+  page: StepFacts["page"];
   partId: StoreId.Part;
   sessionId: StoreId.Session;
   step: StoreId.Part;
@@ -75,6 +76,7 @@ export function openStepFacts({
     label: label?.trim() || undefined,
     messageId,
     moreFiles: undefined,
+    page: undefined,
     partId: StoreId.newPartId(),
     sessionId,
     step,
@@ -118,6 +120,34 @@ export function recordImagesMade(
   }
   ledger.imageModels = addImageModels(ledger.imageModels, [made]);
   soon(ledger);
+}
+
+/**
+ * A browser command of the call's starting on a page, as the browser bridge
+ * dispatches it: whether it changes what the page shows, and where it goes.
+ * Written at once, so the call's page card is up while the command runs.
+ */
+export function recordStepPage(
+  step: StoreId.Part,
+  command: { changesPage: boolean; url: string | undefined },
+): void {
+  const ledger = ledgers.get(step);
+  if (!ledger) {
+    return;
+  }
+  const before = ledger.page;
+  const url = command.url ?? before?.url;
+  const page = {
+    changesPage: command.changesPage || before?.changesPage === true,
+    ...(url !== undefined && { url }),
+  };
+  if (before?.changesPage === page.changesPage && before.url === page.url) {
+    return;
+  }
+  ledger.page = page;
+  clearTimeout(ledger.timer);
+  ledger.timer = undefined;
+  write(ledger, false);
 }
 
 /** The pages each session's tabs were last seen on. */
@@ -196,8 +226,10 @@ function write(ledger: Ledger, settled: boolean) {
   const hosts = [...ledger.hosts];
   const counts = countedAs(ledger.label, apps, ledger.files);
   const imageModels = ledger.imageModels.map((each) => ({ ...each }));
+  const page = ledger.page && { ...ledger.page };
   // Most shell calls did nothing to report, and write no record to say so.
   if (
+    page === undefined &&
     apps.length === 0 &&
     hosts.length === 0 &&
     counts.length === 0 &&
@@ -214,6 +246,7 @@ function write(ledger: Ledger, settled: boolean) {
       hosts,
       ...(imageModels.length > 0 && { imageModels }),
       ...(ledger.moreFiles !== undefined && { moreFiles: ledger.moreFiles }),
+      ...(page && { page }),
       settled,
       step: ledger.step,
     },

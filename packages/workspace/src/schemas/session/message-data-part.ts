@@ -1143,6 +1143,15 @@ export namespace SessionMessageDataPart {
      * where it made none, and on facts an earlier build wrote.
      */
     imageModels: z.array(ImageModelCountSchema).optional(),
+    /**
+     * The call drove a page in the browser, as the browser bridge told at
+     * each of its commands' start: whether any changed what the page shows,
+     * and the address the latest one went to. Absent where it drove none, and
+     * on facts an earlier build wrote.
+     */
+    page: z
+      .object({ changesPage: z.boolean(), url: z.string().optional() })
+      .optional(),
     settled: z.boolean(),
     step: StoreId.PartSchema,
   });

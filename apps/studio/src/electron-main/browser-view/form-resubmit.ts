@@ -9,6 +9,7 @@ import { type BrowserEntry } from "./entry";
 import { guests } from "./guest-registry";
 import { log } from "./log";
 import { type PageDialogs } from "./page-dialogs";
+import { siteInLog } from "./private-browsing";
 
 /**
  * A form's request as a guest's main frame sent it, what is needed to send it
@@ -203,7 +204,7 @@ function sendFormAgain(guest: WebContents, form: SentForm) {
       history.removeEntryAtIndex(replacing);
     }
     log.info(
-      `form sent again host=${URL.parse(form.url)?.host ?? "unknown"} status=${httpResponseCode}`,
+      `form sent again host=${siteInLog(guest, URL.parse(form.url)?.host ?? "unknown")} status=${httpResponseCode}`,
     );
   };
   const onFail = () => {

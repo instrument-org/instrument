@@ -7,6 +7,7 @@ import {
 } from "@instrument-org/shared";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
+import { isPrivateWindow } from "@/shared/window-api";
 import { SCREENS } from "@/shared/instrument-screens";
 import { isUpdateOnItsWay } from "@/client/hooks/use-sidebar-alert";
 import { openReportDialog } from "@/client/atoms/report-dialog";
@@ -643,8 +644,12 @@ export function useAppWindowCommands({
       searchChats: () => {
         showChatsInPanel({ focus: true });
       },
+      // A private window offers no History, as an Incognito window shows
+      // no history; the menu grays its row there too.
       showActivity: () => {
-        openBuiltInPage(SCREENS.activity.href);
+        if (!isPrivateWindow()) {
+          openBuiltInPage(SCREENS.activity.href);
+        }
       },
       showBookmarks: () => {
         openBuiltInPage(SCREENS.bookmarks.href);

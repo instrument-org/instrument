@@ -67,6 +67,7 @@ import { SessionMessageDataPart } from "../../schemas/session/message-data-part"
 import { recordChanges } from "../../lib/record-changes";
 import {
   chatOfSession,
+  isPrivateChat,
   resolveChat,
   sessionOfChat,
 } from "../../lib/record-folders";
@@ -624,6 +625,8 @@ const ensureChatRoute = base
   .input(
     z.object({
       firstWords: z.string().optional(),
+      /** Made in the private session, from a private window. */
+      private: z.boolean().optional(),
       /** The project the chat is filed under from the start. */
       project: z.string().optional(),
       sessionId: StoreId.SessionSchema,
@@ -631,7 +634,9 @@ const ensureChatRoute = base
   )
   .output(z.object({ id: ChatIdSchema, listed: ListedAtSchema.optional() }))
   .handler(async ({ input }) => {
-    const id = await ensureChat(input.sessionId, input.firstWords);
+    const id = await ensureChat(input.sessionId, input.firstWords, {
+      private: input.private === true,
+    });
     if (input.project === undefined) {
       return { id };
     }
@@ -714,7 +719,10 @@ const sendPromptRoute = base
         ? (settings.value.project?.value ?? undefined)
         : undefined;
       const sessionId = StoreId.newSessionId();
-      const started = await ensureChat(sessionId, input.body);
+      // A private chat's card starts a private chat.
+      const started = await ensureChat(sessionId, input.body, {
+        private: isPrivateChat(chatId),
+      });
       await call(
         message.create,
         {

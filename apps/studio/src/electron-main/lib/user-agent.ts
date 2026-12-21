@@ -1,5 +1,10 @@
 import { windowsBuild } from "@instrument-org/shared/windows-version";
-import { app, type Session, type WebContents } from "electron";
+import {
+  app,
+  type OnBeforeSendHeadersListenerDetails,
+  type Session,
+  type WebContents,
+} from "electron";
 
 // Present the identity of an ordinary Chromium-derived desktop browser for a
 // session's outbound requests. Electron's own User-Agent departs from what any
@@ -167,6 +172,7 @@ export function applyStandardUserAgent(
   {
     identityOf,
     originOf,
+    otherRequestHeaders = (_details, headers) => headers,
   }: {
     identityOf?: (details: {
       resourceType: string;
@@ -179,6 +185,15 @@ export function applyStandardUserAgent(
       url: string;
       webContentsId?: number;
     }) => string | undefined;
+    /**
+     * What else the session's one `onBeforeSendHeaders` listener does to a
+     * request's headers, after the identity's: Electron keeps one listener
+     * per event, so they share it.
+     */
+    otherRequestHeaders?: (
+      details: OnBeforeSendHeadersListenerDetails,
+      headers: Record<string, string>,
+    ) => Record<string, string>;
   } = {},
 ): void {
   const engineUserAgent = electronDefaultUserAgent();
@@ -198,17 +213,20 @@ export function applyStandardUserAgent(
       details.requestHeaders.Origin = origin;
     }
     callback({
-      requestHeaders: standardUserAgentHeaders({
-        acceptLanguage: preferredAcceptLanguage(),
-        platform: process.platform,
-        productBranded: identity === "product-branded",
-        requestHeaders: details.requestHeaders,
-        url: details.url,
-        userAgent:
-          identity == null
-            ? ses.getUserAgent()
-            : identityUserAgent(engineUserAgent, identity),
-      }),
+      requestHeaders: otherRequestHeaders(
+        details,
+        standardUserAgentHeaders({
+          acceptLanguage: preferredAcceptLanguage(),
+          platform: process.platform,
+          productBranded: identity === "product-branded",
+          requestHeaders: details.requestHeaders,
+          url: details.url,
+          userAgent:
+            identity == null
+              ? ses.getUserAgent()
+              : identityUserAgent(engineUserAgent, identity),
+        }),
+      ),
     });
   });
 }

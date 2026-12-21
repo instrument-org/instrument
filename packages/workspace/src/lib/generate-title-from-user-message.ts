@@ -2,7 +2,6 @@ import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
 import { stripPastedText } from "@instrument-org/shared/pasted-text";
 import {
   type AIGatewayModel,
-  CLIENT_SESSION_ID_HEADER,
   fetchAISDKModel,
   providerOptionsForModel,
 } from "@instrument-org/ai-gateway";
@@ -24,6 +23,7 @@ import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type ChatId } from "../schemas/chat-id";
 import { type WorkspaceConfig } from "../types";
+import { sessionIdHeader } from "./session-id-header";
 import { activityTelemetry, connectionFor } from "./activity/record";
 import { TypedError } from "./errors";
 import { withoutInlineThinking } from "./without-inline-thinking";
@@ -189,7 +189,7 @@ export function generateTitleFromUserMessage({
       const result = await generateText({
         // The title is part of the session that prompted it, so it belongs in
         // that session's trace rather than in one of its own.
-        headers: { [CLIENT_SESSION_ID_HEADER]: message.metadata.sessionId },
+        headers: sessionIdHeader(chatId, message.metadata.sessionId),
         instructions: buildSystemPrompt({
           hasCurrentTitle: currentTitle !== undefined,
           withLaterMessages: laterMessages.length > 0,

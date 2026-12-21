@@ -505,7 +505,7 @@ async function checkStalls(
   // Only a chat's task reports in, and only one at work is read.
   const working = (
     await Promise.all(
-      listChatIds()
+      listChatIds({ withPrivate: true })
         // From memory first, so a chat with nothing at work costs no read
         // of its records.
         .filter((chatId) => isWorking(chatId))

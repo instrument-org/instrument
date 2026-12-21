@@ -109,6 +109,7 @@ import {
 } from "./extension-store-updates";
 import { setExtensionMenuItems } from "./guest-interactions";
 import { guests } from "./guest-registry";
+import { isPrivateContents, isPrivateWindowContents } from "./private-browsing";
 import { log } from "./log";
 
 /** How long a tab an extension asked for may take to mount before the ask fails. */
@@ -481,6 +482,10 @@ export function runExtensionKeyFromWindow(
   input: Pick<Input, "alt" | "code" | "control" | "key" | "meta" | "shift">,
   from: WebContents,
 ): void {
+  // A private window's keys reach no extension.
+  if (isPrivateWindowContents(from.id)) {
+    return;
+  }
   const command = commandForKey(input);
   if (command) {
     runExtensionCommand(command, from);
@@ -1411,7 +1416,8 @@ export function registerExtensionTab(
   guest: WebContents,
   targetId: BrowserTargetId,
 ): () => void {
-  if (!extensions) {
+  // A private window's page is none of the extensions'.
+  if (!extensions || isPrivateContents(guest)) {
     return noop;
   }
   const host = guest.hostWebContents;
@@ -1500,6 +1506,9 @@ export function registerExtensionWindow(window: BrowserWindow): void {
  * is, as in Chrome.
  */
 export function selectExtensionTab(guest: WebContents): void {
+  if (isPrivateContents(guest)) {
+    return;
+  }
   currentTab = guest;
   asApp(() => extensions?.selectTab(guest));
 }
@@ -1510,6 +1519,9 @@ export function selectExtensionTab(guest: WebContents): void {
  * a tab shown in a window in the background is active there all the same.
  */
 export function activateExtensionTab(guest: WebContents): void {
+  if (isPrivateContents(guest)) {
+    return;
+  }
   if (!currentTab || currentTab.isDestroyed()) {
     currentTab = guest;
   }

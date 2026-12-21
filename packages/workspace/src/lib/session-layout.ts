@@ -5,7 +5,7 @@ import { WINDOW_ID } from "../schemas/window-id";
 import { sessionRole } from "./chat/children";
 import { chatReach } from "./permissions/chat-rules";
 import { type Rules } from "./permissions/rules";
-import { chatDir } from "./record-folders";
+import { chatDir, isPrivateChat } from "./record-folders";
 import { workDir } from "./work-dir";
 import {
   buildWorkspaceFsLayout,
@@ -17,7 +17,8 @@ import {
  * the chat's work folder (the working directory), its record folder's
  * attachments and handoff notes, the folders the chat reaches, the skills,
  * and the temp folders. A chat may change its memories; a task only reads
- * them.
+ * them, and a private chat's sessions only read the memories and the
+ * skills, since nothing of a private chat outlives it.
  *
  * The shell builds its layout here because it reads its folders on the main
  * thread and its rules where it runs; everything else calls
@@ -34,8 +35,10 @@ export function roleLayout({
   role: "chat" | "task";
   rules?: Rules;
 }): WorkspaceFsLayout {
+  const isPrivate = chatId !== WINDOW_ID && isPrivateChat(chatId);
   return buildWorkspaceFsLayout({
-    keepsMemory: role === "chat",
+    keepsMemory: role === "chat" && !isPrivate,
+    keepsSkills: !isPrivate,
     folders,
     rules,
     chatHostRoot: workDir(chatId),

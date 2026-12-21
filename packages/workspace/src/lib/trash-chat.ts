@@ -19,7 +19,12 @@ import {
   mergePutBackAside,
   putBackAsideDir,
 } from "./local-records/chat-files";
-import { chatDir, resolveChat, sessionOfChat } from "./record-folders";
+import {
+  chatDir,
+  isPrivateChat,
+  resolveChat,
+  sessionOfChat,
+} from "./record-folders";
 import { closeAgentBrowserSessionsForSessions } from "./agent-browser-cleanup";
 import { writingChatRecords } from "./records/chat-records";
 import { ownWorkFolder, workDir } from "./work-dir";
@@ -59,13 +64,40 @@ const RETRY_DELAYS_MS = [ms("500 milliseconds"), ms("1.5 seconds")];
  * Answers what puts the chat back (`putBackChat`): the Trash's ids for its
  * records and its work folder, or null when either can't come back from
  * there. Refuses a chat already being trashed, whose first trash answers
- * that.
+ * that. A private chat is deleted for good (`deletePrivateChat`).
  */
-export async function trashChat({
+export function trashChat(chat: {
+  id: ChatId;
+  workspaceConfig: WorkspaceConfig;
+  workspaceRef: WorkspaceActorRef;
+}) {
+  return removeChat({ ...chat, deletes: isPrivateChat(chat.id) });
+}
+
+/**
+ * Deletes a private chat for good, as its only message is taken back or the private
+ * session ends: what `trashChat` does, with its records and its work folder
+ * deleted rather than moved to the trash, and nothing of it kept in the
+ * action log. The work folder goes first, and one that will not go fails
+ * the delete and keeps the records, whose folder's name is what the launch
+ * sweep finds the work folder by.
+ */
+export function deletePrivateChat(chat: {
+  id: ChatId;
+  workspaceConfig: WorkspaceConfig;
+  workspaceRef: WorkspaceActorRef;
+}) {
+  return removeChat({ ...chat, deletes: true });
+}
+
+/** `trashChat`, or with `deletes`, `deletePrivateChat`. */
+async function removeChat({
+  deletes,
   id,
   workspaceConfig,
   workspaceRef,
 }: {
+  deletes: boolean;
   id: ChatId;
   workspaceConfig: WorkspaceConfig;
   workspaceRef: WorkspaceActorRef;
@@ -148,10 +180,13 @@ export async function trashChat({
         }
 
         // What it was allowed and refused is let go with it below; the
-        // answers go into the action log first, read while its title is.
-        await keepAnswersOf([chatId]).catch((error: unknown) => {
-          workspaceConfig.captureException(error);
-        });
+        // answers go into the action log first, read while its title is,
+        // but for a private chat's, which nothing keeps.
+        if (!deletes) {
+          await keepAnswersOf([chatId]).catch((error: unknown) => {
+            workspaceConfig.captureException(error);
+          });
+        }
 
         // Its records let go once every session of it has stopped, and take
         // nothing more until the index has forgotten the chat: an append
@@ -159,18 +194,25 @@ export async function trashChat({
         const records = chatDir(chatId);
         releaseRecords = await writingChatRecords()?.refuse(id);
 
+        if (deletes && ownWork) {
+          await rmrf(work);
+        }
+
         // The records first: once they are gone the chat is, and a work
         // folder that would not follow is only files left behind. The
         // copier takes them out of the workspace folder once the local
         // copy is gone, and leaves them there while it is not.
-        const copier = installedRecordsCopier();
+        // A private chat's records are outside what the copier copies.
+        const copier = deletes ? undefined : installedRecordsCopier();
         copier?.chatTrashing(chatId);
-        const recordsBack = await toTrash(workspaceConfig, records).catch(
-          (error: unknown) => {
-            copier?.chatPutBack(chatId);
-            throw error;
-          },
-        );
+        const recordsBack = await (
+          deletes
+            ? rmrf(records).then(() => null)
+            : toTrash(workspaceConfig, records)
+        ).catch((error: unknown) => {
+          copier?.chatPutBack(chatId);
+          throw error;
+        });
         copier?.chatTrashed(chatId);
         // What it was allowed and refused goes with it: its grants would
         // only pile up in the file, and a chat put back asks again.
@@ -180,7 +222,7 @@ export async function trashChat({
         await chatGone(chatId);
         // A chat whose agent never ran a command has no work folder.
         let workBack: null | string | undefined;
-        if (ownWork) {
+        if (ownWork && !deletes) {
           workBack = await toTrash(workspaceConfig, work).catch(
             (error: unknown) => {
               workspaceConfig.captureException(error);

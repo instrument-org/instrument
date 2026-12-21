@@ -14,6 +14,7 @@ import {
 import { stubPlatform } from "../test/helpers/stub-platform";
 
 import { instrumentAgent } from "../agents/instrument";
+import * as contextMessage from "./context/context-message";
 import { getSystemInfoText, getUserText } from "./context/context-message";
 import { STOPPED_TOOL_CALL_ERROR_TEXT } from "../constants";
 import * as agentBrowserFocus from "./commands/agent-browser-focus-model-text";
@@ -220,6 +221,7 @@ const MODULES = {
   browserStatus,
   buildFoldersText,
   contextBudgetNotice,
+  contextMessage,
   dateChange,
   diskSpace,
   environmentModelText,

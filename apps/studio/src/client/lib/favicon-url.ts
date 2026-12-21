@@ -1,6 +1,8 @@
 import { withoutWww, APP_PROTOCOL } from "@instrument-org/shared";
 import { useSyncExternalStore } from "react";
 
+import { isPrivateWindow } from "@/shared/window-api";
+
 /**
  * A favicon for any URL, as the app keeps it: the icon that page named on its
  * last visit here, as Chromium draws a bookmark's, else its site's, which the
@@ -23,7 +25,7 @@ export function getFaviconUrl(
   theme: SiteIconTheme = themeNow(),
 ): string {
   const page = /^https?:/i.test(url) && URL.canParse(url) ? url : undefined;
-  const src = `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}${page === undefined ? "" : `&page=${encodeURIComponent(page)}`}`;
+  const src = `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}${page === undefined ? "" : `&page=${encodeURIComponent(page)}`}${privateParam()}`;
   // The main process reads the host and theme alone, so the count only changes
   // the address the page sees, not what it is answered with.
   return retry > 0 ? `${src}&retry=${retry}` : src;
@@ -35,7 +37,7 @@ export function getFaviconUrl(
  * answers 404, and the site's icon is drawn instead.
  */
 export function siteMarkUrl(url: string, theme: SiteIconTheme): string {
-  return `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}&variant=mark`;
+  return `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}&variant=mark${privateParam()}`;
 }
 
 /**
@@ -44,7 +46,7 @@ export function siteMarkUrl(url: string, theme: SiteIconTheme): string {
  * answers 404.
  */
 export function siteServedIconUrl(url: string, theme: SiteIconTheme): string {
-  return `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}&variant=served`;
+  return `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}&variant=served${privateParam()}`;
 }
 
 /**
@@ -53,7 +55,15 @@ export function siteServedIconUrl(url: string, theme: SiteIconTheme): string {
  * from. A browser tab draws this ahead of its site's icon, as Chromium does.
  */
 export function pageIconUrl(iconUrl: string, pageUrl: string): string {
-  return `${APP_PROTOCOL}://page-icon/?${new URLSearchParams({ icon: iconUrl, page: pageUrl })}`;
+  return `${APP_PROTOCOL}://page-icon/?${new URLSearchParams({ icon: iconUrl, page: pageUrl })}${privateParam()}`;
+}
+
+/**
+ * What a private window adds to an icon's address, so main reads the kept
+ * copies and keeps nothing of what the window asked about.
+ */
+function privateParam(): string {
+  return isPrivateWindow() ? "&private" : "";
 }
 
 /** The theme a site's icon is drawn for: the one on screen, or one fixed by what it sits on. */

@@ -1,4 +1,5 @@
 import { targetOfAddress } from "@/shared/bookmark-address";
+import { isPrivateWindow } from "@/shared/window-api";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { useOpenAddress } from "@/client/bookmarks/open-address";
 import { FolderEditor } from "./bookmark-editor";
@@ -250,7 +251,8 @@ function Bar({
             {files && (
               <div className="flex shrink-0 items-center gap-1" ref={start}>
                 <AppsMark open={openFilesAt} openSite={open} />
-                <ChatsMark open={openFilesAt} />
+                {/* A private window lists no chats. */}
+                {!isPrivateWindow() && <ChatsMark open={openFilesAt} />}
                 <FilesMark open={openFilesAt} />
                 <span
                   aria-hidden

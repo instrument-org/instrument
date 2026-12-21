@@ -56,6 +56,7 @@ async function macMenuBar() {
       openHelp: () => {},
       openWindows: [],
       openNew: () => {},
+      openNewPrivate: () => {},
       openNewWithChat: () => {},
       reopenClosed: () => {},
       reopenEntry: () => {},

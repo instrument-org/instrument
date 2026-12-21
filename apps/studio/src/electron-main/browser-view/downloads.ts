@@ -14,8 +14,13 @@ import {
   notePageDownload,
 } from "@instrument-org/workspace/electron";
 
-import { type DownloadOrigin, trackDownload } from "./download-list";
+import {
+  type DownloadOrigin,
+  notePrivateDownload,
+  trackDownload,
+} from "./download-list";
 import { resumeWhenDropped } from "./download-resume";
+import { isPrivateSession } from "./private-browsing";
 import { markFromInternet } from "../lib/download-mark";
 import { type GuestRegistry, guests } from "./guest-registry";
 import { isAllowedLocalDownload } from "./local-file-policy";
@@ -300,7 +305,10 @@ export function routeGuestDownloads(
     // started the download: Chromium's PDF viewer downloads the document it
     // shows that way, and so does a page gone by the time it starts.
     const named: WebContents | null = page;
-    logDownload(item);
+    logDownload(item, { isPrivate: isPrivateSession(session) });
+    if (isPrivateSession(session)) {
+      notePrivateDownload(item);
+    }
     resumeWhenDropped(item, {
       clearTimer: clearTimeout,
       isOnline,
@@ -603,11 +611,15 @@ function describeDownload(item: DownloadItem) {
   return `host=${first}${last === first ? "" : ` via=${last}`}`;
 }
 
-// Every download's end goes in the log, whoever it was for.
-function logDownload(item: DownloadItem) {
+// Every download's end goes in the log, whoever it was for, a private
+// window's without its host.
+function logDownload(
+  item: DownloadItem,
+  { isPrivate }: { isPrivate: boolean },
+) {
   item.once("done", (_event, state) => {
     log.info(
-      `download ${state} received=${String(item.getReceivedBytes())} total=${String(item.getTotalBytes())} ${describeDownload(item)}`,
+      `download ${state} received=${String(item.getReceivedBytes())} total=${String(item.getTotalBytes())} ${isPrivate ? "host=private" : describeDownload(item)}`,
     );
   });
 }

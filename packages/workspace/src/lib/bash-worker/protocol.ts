@@ -155,7 +155,7 @@ export type ToWorker =
        * folder index: the worker answers for this chat alone and never
        * reads the index itself.
        */
-      chat: { dir: ChatDir; id: ChatId } | undefined;
+      chat: { dir: ChatDir; id: ChatId; private: boolean } | undefined;
       /** Main's PATH as the command starts, which the login shell's read may have changed since the worker started. */
       path: string | undefined;
       /** The projects as main read them, for the worker has no projects store. */

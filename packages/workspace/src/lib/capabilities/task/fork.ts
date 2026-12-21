@@ -25,6 +25,8 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { normalizeId } from "../../shell-commands/background-jobs";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
 import { recordHandOff } from "../../shell-commands/task-hand-off";
+import { isPrivateChat } from "../../record-folders";
+import { NO_OTHER_COMPUTERS_IN_PRIVATE } from "../computers";
 import { defineCapability } from "../define";
 import { chatModel } from "./model-choice";
 import { TASKS_ARE_THE_CHATS } from "./roles";
@@ -176,6 +178,9 @@ async function askElsewhere({
   on: string;
   title: string;
 }): Promise<TaskAsk & { on: string }> {
+  if (isPrivateChat(chatId)) {
+    throw new Error(`--on: ${NO_OTHER_COMPUTERS_IN_PRIVATE}`);
+  }
   if (!otherComputersOn()) {
     throw new Error(
       "--on: tasks on other computers are off on this computer. Run the task here.",

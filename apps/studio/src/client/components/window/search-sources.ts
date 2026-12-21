@@ -81,28 +81,36 @@ type NamedOf<Kind extends SearchThing["kind"]> = Named<
  * opened (`usageOf`). A chat is also found by what its row in the chat list
  * shows besides its title (`shownBesideTitle`). Pages older than the
  * recent ones are found too when their title or address has every word
- * typed. Read off the disk and history only while `enabled`.
+ * typed. Read off the disk and history only while `enabled`. Without
+ * `withHistory` no chat is listed and no page or file is read from history,
+ * so only the bookmarks are pages.
  */
 export function useSearchSources({
   enabled,
+  withHistory,
   words,
 }: {
   enabled: boolean;
+  withHistory: boolean;
   words: string;
 }) {
   const shell = useShell();
   const now = useMinuteClock().getTime();
-  const { bookmarkPages, recentPages, visited } = useKnownPages({ enabled });
+  const { bookmarkPages, recentPages, visited } = useKnownPages({
+    enabled: enabled && withHistory,
+  });
   const typedWords = words.toLowerCase().split(/\s+/).filter(Boolean);
   const { data: pagesWithWords = [] } = useQuery({
     ...rpcClient.history.find.queryOptions({
       input:
-        enabled && typedWords.length > 0 ? { words: typedWords } : skipToken,
+        enabled && withHistory && typedWords.length > 0
+          ? { words: typedWords }
+          : skipToken,
     }),
     placeholderData: keepPreviousData,
   });
   // Described only while asked for: each file is looked at on the disk.
-  const recentFiles = useRecentFiles({ enabled }).files;
+  const recentFiles = useRecentFiles({ enabled: enabled && withHistory }).files;
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const preferences = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
@@ -259,7 +267,8 @@ export function useSearchSources({
   // as a bookmark: here it is only counted (`archivedChats`).
   const isListedChat = (chat: Chat) =>
     !chat.archived || bookmarkedChats.has(chat.id);
-  const archivedChats: Named<Chat>[] = chats
+  const chatsKnown = withHistory ? chats : [];
+  const archivedChats: Named<Chat>[] = chatsKnown
     .filter((chat) => !isListedChat(chat))
     .map((chat) => ({
       id: `chat:${chat.id}`,
@@ -267,7 +276,7 @@ export function useSearchSources({
       text: textOfChat(chat),
       value: chat,
     }));
-  const chatsNamed: NamedOf<"chat">[] = chats
+  const chatsNamed: NamedOf<"chat">[] = chatsKnown
     .filter((chat) => !chatsLeading.has(chat.id) && isListedChat(chat))
     .map((chat) => ({
       id: `chat:${chat.id}`,

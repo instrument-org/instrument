@@ -25,6 +25,7 @@ import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { getInitials } from "@/client/lib/get-initials";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
+import { isPrivateWindow } from "@/shared/window-api";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { SCREENS } from "@/shared/instrument-screens";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
@@ -240,6 +241,7 @@ export function GroupSidebar({
     setFoldedAway(undefined);
   }
   const listed = useAtomValue(windowTabGroupsAtom) ?? NO_GROUPS;
+  const isPrivate = isPrivateWindow();
   const projectsGroup = projectsGroupIn({ groups: groupOwn }, listed);
   const { loose, order, pinned, wells } = sidebarRows({
     foldedAway,
@@ -248,8 +250,9 @@ export function GroupSidebar({
     projects,
     projectsGroup,
     shownAt: (group) => groupOwn[group]?.shownAt,
-    unpinnedWells: unpinnedKept,
-    wells: wellsKept,
+    // A private window lists its own groups alone, with no project's well.
+    unpinnedWells: isPrivate ? [] : unpinnedKept,
+    wells: isPrivate ? [] : wellsKept,
   });
   // A well let go among the wells is pinned there; one let go among the
   // rows under New is kept as a dashed well there, its groups moved together,
@@ -475,7 +478,7 @@ export function GroupSidebar({
   // aside whole, and only the rows of the well the room opens in move on
   // their own, its ground stretching under them.
   const items = [
-    ":projects",
+    ...(isPrivate ? [] : [":projects"]),
     ...wells.flatMap((well) => [
       `well:${well.project.id}`,
       `head:${well.project.id}`,
@@ -688,12 +691,14 @@ export function GroupSidebar({
   const body = (
     <>
       <AnimatePresence>
-        <ListItem key=":projects" {...moves} {...place(":projects")}>
-          <ProjectsHeading
-            isUp={projectsGroup !== undefined && projectsGroup === groupUp}
-            onNew={onNewProject}
-          />
-        </ListItem>
+        {!isPrivate && (
+          <ListItem key=":projects" {...moves} {...place(":projects")}>
+            <ProjectsHeading
+              isUp={projectsGroup !== undefined && projectsGroup === groupUp}
+              onNew={onNewProject}
+            />
+          </ListItem>
+        )}
         {wells.map((well) => wellItem(well, true))}
         {pinned.length > 0 && (
           <ListItem key=":pinned" {...moves} {...place(":pinned")}>
@@ -1266,10 +1271,12 @@ function PinRoom({
 /**
  * New, under which a tab held over it stands as a group of its own. A right
  * click opens History's popover under it, as a right click on a strip's plus
- * lists the tabs closed lately.
+ * lists the tabs closed lately; in a private window, which offers no
+ * History, nothing.
  */
 function NewRow({ onNew }: { onNew: () => void }) {
   const [isHistoryOpen, setHistoryOpen] = useState(false);
+  const offersHistory = !isPrivateWindow();
   return (
     <HistoryPopover
       isOpen={isHistoryOpen}
@@ -1282,7 +1289,7 @@ function NewRow({ onNew }: { onNew: () => void }) {
           onClick={onNew}
           onContextMenu={(event) => {
             event.preventDefault();
-            setHistoryOpen(true);
+            setHistoryOpen(offersHistory);
           }}
           type="button"
         >
@@ -1684,6 +1691,11 @@ function MacSidebarTop() {
       className="relative flex h-12 shrink-0 items-center gap-1.5 pt-2 pr-1 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]"
       style={{ paddingLeft: useSidebarTopInset() }}
     >
+      {isPrivateWindow() && (
+        <span className="shrink-0 rounded-md bg-private-badge px-1.5 py-0.5 text-xs font-medium text-private-badge-foreground">
+          Private
+        </span>
+      )}
       <SidebarSearch />
       <NetworkStatusIndicator isSlim />
     </div>
@@ -1750,7 +1762,9 @@ function SidebarFoot() {
         )}
       </button>
       <UpdateStatusIndicator />
-      <HistoryButton />
+      {/* A private window offers no History, as an Incognito window shows
+          no history. */}
+      {!isPrivateWindow() && <HistoryButton />}
       <HelpButton />
       <NoticeToasts />
     </div>

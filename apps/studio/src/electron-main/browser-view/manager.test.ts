@@ -9,7 +9,9 @@ import { type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { nameAppWindow, notePrivateAppWindow } from "../windows/app-window-ids";
 import { registerExtensionTab } from "./extensions";
+import { guestSessionFor } from "./guest-session";
 import { getBrowserViewManager, SESSION_STORAGE_READ_MS } from "./manager";
 import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
 import { guests } from "./guest-registry";
@@ -55,7 +57,10 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
 vi.mock("./log", () => ({
   log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
-vi.mock("./guest-session", () => ({ configureGuestSession: vi.fn() }));
+vi.mock("./guest-session", () => ({
+  configureGuestSession: vi.fn(),
+  guestSessionFor: vi.fn(),
+}));
 // Reads the system's version, which a test's process has no call for.
 vi.mock(import("../lib/user-agent"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -291,6 +296,70 @@ describe("getBrowserViewManager", () => {
 
       expect(idsIn(202)).toContain(targetId);
       expect(idsIn(201)).not.toContain(targetId);
+    });
+
+    /** Binds a window main counts as a private window. */
+    const privateHostWith = (id: number) => {
+      nameAppWindow(id, `private-${id}`);
+      notePrivateAppWindow(`private-${id}`);
+      return hostWith(id);
+    };
+
+    it("gives a guest nothing asked for to the normal window last in front, never a private one", () => {
+      hostWith(203);
+      privateHostWith(204);
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void getBrowserViewManager()
+        .browser.createTarget(targetId, partition)
+        .catch(() => undefined);
+
+      expect(idsIn(203)).toContain(targetId);
+      expect(idsIn(204)).not.toContain(targetId);
+    });
+
+    it.each([
+      ["a private window's", true],
+      ["a normal window's", false],
+    ] as const)("runs %s page in its kind of session", (_kind, isPrivate) => {
+      const hostId = isPrivate ? 205 : 206;
+      const host = isPrivate ? privateHostWith(hostId) : hostWith(hostId);
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void getBrowserViewManager()
+        .browser.createTarget(targetId, partition, { webContentsId: hostId })
+        .catch(() => undefined);
+      vi.mocked(guestSessionFor).mockClear();
+      attachGuest(host, targetId, hostId * 10);
+
+      expect(guestSessionFor).toHaveBeenCalledWith({
+        isPrivate,
+        profileDir: partition,
+      });
+    });
+
+    it("refuses a private window's tab a guest in a normal window", () => {
+      const fromPrivate = privateHostWith(207);
+      const normal = hostWith(208);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 207 })
+        .catch(() => undefined);
+      attachGuest(fromPrivate, targetId, 2070);
+      void manager.browser
+        .createTarget(targetId, partition, {
+          take: "always",
+          webContentsId: 208,
+        })
+        .catch(() => undefined);
+      const preventDefault = vi.fn();
+      normal.emit(
+        "will-attach-webview",
+        { preventDefault },
+        {},
+        { partition: browserPartition(targetId) },
+      );
+
+      expect(preventDefault).toHaveBeenCalled();
     });
 
     it("leaves a parked guest alone for a spare window showing it, until the spare is a window", () => {
@@ -1190,6 +1259,53 @@ describe("getBrowserViewManager", () => {
         [{ entries: withState.entries.slice(1), index: 1 }],
       ]);
       expect(params).not.toHaveProperty("src");
+    });
+
+    it("brings no private window's tab back on the next launch", async () => {
+      vi.resetModules();
+      const [{ getBrowserViewManager: managerOf }, windowIds] =
+        await Promise.all([
+          import("./manager"),
+          import("../windows/app-window-ids"),
+        ]);
+      windowIds.nameAppWindow(703, "private-703");
+      windowIds.notePrivateAppWindow("private-703");
+      const host = Object.assign(new EventEmitter(), { id: 703 });
+      managerOf().bindHost(host as unknown as WebContents);
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void managerOf()
+        .browser.createTarget(targetId, partition, { webContentsId: 703 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 7030, visited);
+      // A page of it a file took the place of comes back under its own target.
+      const as = browserTargetOf(StoreId.newTabId());
+      await managerOf().keepHistoryFor({
+        as,
+        leaving: false,
+        targetId,
+        url: "https://b.example/",
+      });
+      managerOf().saveHistoriesForQuit();
+
+      vi.resetModules();
+      const { getBrowserViewManager: nextOf } = await import("./manager");
+      const next = Object.assign(new EventEmitter(), { id: 704 });
+      nextOf().bindHost(next as unknown as WebContents);
+      void nextOf()
+        .browser.createTarget(
+          targetId,
+          partition,
+          { webContentsId: 704 },
+          A_AND_B[1],
+        )
+        .catch(() => undefined);
+      const { restore } = attachGuest(next, targetId, 7040);
+      expect(restore).not.toHaveBeenCalled();
+      void nextOf()
+        .browser.createTarget(as, partition, { webContentsId: 704 }, A_AND_B[1])
+        .catch(() => undefined);
+      const kept = attachGuest(next, as, 7041);
+      expect(kept.restore).not.toHaveBeenCalled();
     });
   });
 });

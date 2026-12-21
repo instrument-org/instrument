@@ -158,7 +158,10 @@ export function BrowserExtensionButtons({
 }: {
   targetId?: BrowserTargetId | undefined;
 }) {
-  const extensions = useBrowserExtensions().filter(({ enabled }) => enabled);
+  // A private window's pages are none of the extensions'.
+  const extensions = useBrowserExtensions().filter(
+    ({ enabled }) => enabled && !window.api.isPrivate,
+  );
   const [shieldOpen, setShieldOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const opensShield = useRef(false);
@@ -508,7 +511,10 @@ export function FoldedExtensionsItems({
   row: Element | null;
   targetId: BrowserTargetId | undefined;
 }) {
-  const extensions = useBrowserExtensions().filter(({ enabled }) => enabled);
+  // A private window's pages are none of the extensions'.
+  const extensions = useBrowserExtensions().filter(
+    ({ enabled }) => enabled && !window.api.isPrivate,
+  );
   const blocking = useAdBlocking();
   const isPanelShown = useIsExtensionSidePanelShown(targetId);
   const groupOf = () =>

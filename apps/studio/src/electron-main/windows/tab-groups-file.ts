@@ -3,7 +3,10 @@ import {
   getWindowKeptState,
   onTabGroupsKept,
 } from "@/electron-main/stores/workspace/kept-state";
-import { openAppWindowIds } from "@/electron-main/windows/app-window-ids";
+import {
+  isPrivateAppWindow,
+  openAppWindowIds,
+} from "@/electron-main/windows/app-window-ids";
 import {
   keptTabGroupsOf,
   TAB_GROUPS_KEY,
@@ -116,9 +119,17 @@ function fileGroupOf(id: string, member: unknown): FileGroup | undefined {
   };
 }
 
+/**
+ * The windows whose groups the file lists: every open one but the private
+ * windows, whose groups no other computer sees.
+ */
+function listedWindowIds(): string[] {
+  return [...openAppWindowIds()].filter((id) => !isPrivateAppWindow(id));
+}
+
 /** The tab groups this computer's open windows list, pinned ones first, each once. */
 function openTabGroups(): FileGroup[] {
-  const ids = [...openAppWindowIds()].flatMap(
+  const ids = listedWindowIds().flatMap(
     (windowId) =>
       keptTabGroupsOf(getWindowKeptState(windowId, TAB_GROUPS_KEY)) ?? [],
   );
@@ -155,8 +166,9 @@ export function startTabGroupsFile(device: DeviceId): void {
   let timer: NodeJS.Timeout | undefined;
   const contentsNow = (): TabGroupsFile | undefined => {
     // With no window open (the last closed, or a quit closing them) the
-    // file keeps the groups they had, which come back with them.
-    if (openAppWindowIds().size === 0) {
+    // file keeps the groups they had, which come back with them; a private
+    // window left open counts as none.
+    if (listedWindowIds().length === 0) {
       return undefined;
     }
     const groups = openTabGroups();

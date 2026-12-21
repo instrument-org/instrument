@@ -18,6 +18,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { handleLivePageRequest } from "./live-page-frame";
+import { windowFetch } from "@/electron-main/browser-view/private-browsing";
 import { keepPageIcon, recordedPageIcon } from "./page-icons";
 import { getResourcePath } from "./resource-path";
 import {
@@ -187,11 +188,18 @@ async function handleHoverPictureRequest({
     : new Response(null, { status: 404 });
 }
 
-/** Where site icons are kept, and the network they are fetched over. */
-export function siteIconDeps(): SiteIconDeps {
+/**
+ * Where site icons are kept, and the network they are fetched over. A
+ * private window's asks (`private` on the address) read the kept copies,
+ * keep none, and fetch over the private session.
+ */
+export function siteIconDeps({
+  readOnly,
+}: { readOnly?: boolean } = {}): SiteIconDeps {
   return {
     dir: path.join(app.getPath("userData"), "site-icons"),
-    fetch: (target, init) => net.fetch(target, init),
+    readOnly,
+    fetch: windowFetch(readOnly === true),
     now: Date.now,
     resolveHost: async (host) => {
       const { endpoints } = await net.resolveHost(host);
@@ -289,14 +297,20 @@ async function handlePageIconRequest({
 }) {
   const iconUrl = url.searchParams.get("icon");
   const pageUrl = url.searchParams.get("page");
+  const isPrivate = url.searchParams.has("private");
   const icon =
     request.method === "GET" && iconUrl && pageUrl
-      ? await pageIconFor({ iconUrl, pageUrl }, siteIconDeps())
+      ? await pageIconFor(
+          { iconUrl, pageUrl },
+          siteIconDeps({ readOnly: isPrivate }),
+        )
       : undefined;
   if (!icon || !iconUrl) {
     return new Response(null, { status: 404 });
   }
-  keepPageIcon(iconUrl, icon, Date.now());
+  if (!isPrivate) {
+    keepPageIcon(iconUrl, icon, Date.now());
+  }
   return new Response(new Uint8Array(icon.bytes), {
     headers: {
       // The renderer compares an icon's pixels with another copy of it
@@ -331,17 +345,18 @@ async function handleSiteIconRequest({
   }
   const host = decodeURIComponent(url.pathname.slice(1)).toLowerCase();
   const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
+  const deps = siteIconDeps({ readOnly: url.searchParams.has("private") });
   try {
     const variant = url.searchParams.get("variant");
     const pageUrl = url.searchParams.get("page");
     const icon =
       variant === "mark"
-        ? await siteMarkFor(host, theme, siteIconDeps())
+        ? await siteMarkFor(host, theme, deps)
         : variant === "served"
-          ? await siteServedIconFor(host, theme, siteIconDeps())
+          ? await siteServedIconFor(host, theme, deps)
           : ((pageUrl
-              ? await recordedPageIcon({ host, pageUrl }, siteIconDeps())
-              : undefined) ?? (await siteIconFor(host, theme, siteIconDeps())));
+              ? await recordedPageIcon({ host, pageUrl }, deps)
+              : undefined) ?? (await siteIconFor(host, theme, deps)));
     if (!icon) {
       return new Response(null, { status: 404 });
     }

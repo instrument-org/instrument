@@ -107,7 +107,7 @@ export function modelTool<
     description: spec.description,
     execute: (call) => {
       const role = sessionRole(call.chatId, call.sessionId) ?? "task";
-      const refused = unavailableReason(capability, role);
+      const refused = unavailableReason(capability, role, call.chatId);
       if (refused === undefined) {
         return spec.execute(call);
       }

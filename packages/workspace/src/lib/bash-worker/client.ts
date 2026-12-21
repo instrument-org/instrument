@@ -45,7 +45,7 @@ import {
   type WireResult,
   WORKER_CONFIG_KEYS,
 } from "./protocol";
-import { chatDir, resolveChat } from "../record-folders";
+import { chatDir, isPrivateChat, resolveChat } from "../record-folders";
 
 /**
  * A started worker, as this half uses it: a `node:worker_threads` Worker is
@@ -230,7 +230,13 @@ export function createRemoteBash(
             config: pick(getWorkspaceConfig(), WORKER_CONFIG_KEYS),
             execOptions,
             id,
-            chat: chatId ? { dir: chatDir(chatId), id: chatId } : undefined,
+            chat: chatId
+              ? {
+                  dir: chatDir(chatId),
+                  id: chatId,
+                  private: isPrivateChat(chatId),
+                }
+              : undefined,
             path: process.env.PATH,
             projects,
             stream: sink !== undefined,

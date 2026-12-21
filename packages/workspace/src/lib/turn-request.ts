@@ -1,7 +1,6 @@
 import {
   type AIGatewayModel,
   catalogEffort,
-  CLIENT_SESSION_ID_HEADER,
   nativeSearchTools,
   providerOptionsForModel,
   type ReasoningEffort,
@@ -16,6 +15,8 @@ import { type StoreId } from "../schemas/store-id";
 import { TOOL_NAMES } from "../tools/name";
 import { chatModelChoice } from "./chat-settings";
 import { cacheSessionFor } from "./fork-cache-session";
+import { wasPrivateChat } from "./record-folders";
+import { sessionIdHeader } from "./session-id-header";
 import { getWorkspaceConfig } from "./workspace-config";
 
 /**
@@ -76,6 +77,8 @@ export async function turnRequest({
       // chat's where it branched off.
       sessionId,
       ...(cacheSession !== sessionId && { parentSessionId: cacheSession }),
+      // A private chat leaves no Claude Code transcript behind.
+      ...(wasPrivateChat(chatId) && { keepsTranscript: false }),
     };
   }
   const ownTools = omit(tools, [TOOL_NAMES.webSearch]);
@@ -84,7 +87,7 @@ export async function turnRequest({
     // gateway reports, and routes the request to the provider cache the
     // session's earlier requests warmed. A task names its chat's session,
     // whose cache holds the conversation it carries on from.
-    headers: { [CLIENT_SESSION_ID_HEADER]: cacheSession },
+    headers: sessionIdHeader(chatId, cacheSession),
     /** Our own tools by name, where the provider runs searches of its own. */
     ownToolNames: nativeTools && new Set(Object.keys(ownTools)),
     providerOptions,

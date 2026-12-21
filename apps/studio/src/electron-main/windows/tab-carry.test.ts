@@ -83,6 +83,7 @@ const state = vi.hoisted(() => ({
     window: unknown;
   },
   taken: 0,
+  takenFor: [] as unknown[],
   usedPages: new Set<string>(),
   views: [] as { view: { kind: string }; webContentsId: number }[],
   windows: new Map<number, unknown>(),
@@ -205,12 +206,14 @@ vi.mock("@/electron-main/windows/app-window", () => ({
     });
     return true;
   },
-  takeSpareWindow: () => {
+  takeSpareWindow: (options: unknown) => {
     state.taken += 1;
+    state.takenFor.push(options);
     return state.spare;
   },
 }));
 
+const { notePrivateAppWindow } = await import("./app-window-ids");
 const {
   endTabCarry,
   moveTabNow,
@@ -361,6 +364,7 @@ beforeEach(() => {
   state.pagesElsewhere = new Set();
   state.sent = [];
   state.taken = 0;
+  state.takenFor = [];
   state.usedPages = new Set();
   state.views = [];
   for (const mock of [
@@ -1398,5 +1402,43 @@ describe("a window gone under the drag", () => {
 
     expect(await letGo()).toEqual({ kind: "none" });
     expect(adoptSpareWindow).not.toHaveBeenCalled();
+  });
+});
+
+describe("a private window's tab", () => {
+  /** `window` as a private window, under a name no other test's window has. */
+  const makePrivate = (window: FakeWindow) => {
+    const name = `private-${window.name}`;
+    state.kept.set(name, state.kept.get(window.name) ?? new Map());
+    window.name = name;
+    notePrivateAppWindow(name);
+  };
+
+  it("lands only in a window of its own kind, either way", () => {
+    makePrivate(other);
+    press();
+    moveTo(OVER_STRIP);
+    expect(lastViewOf(3)).toBeUndefined();
+    expect(picture.show).toHaveBeenLastCalledWith(OVER_STRIP);
+  });
+
+  it("moved from a menu, goes nowhere in a window of another kind", async () => {
+    makePrivate(other);
+    const moved = moveTabNow({
+      isOnlyTab: false,
+      moving: moving(),
+      to: { id: other.name, kind: "window" },
+      webContentsId: 1,
+    });
+    await settle();
+    await expect(moved).resolves.toEqual({ kind: "none" });
+    expect(state.sent).toEqual([]);
+  });
+
+  it("let go in the open, asks for a private spare of its own", () => {
+    makePrivate(from);
+    press();
+    moveTo(IN_THE_OPEN);
+    expect(state.takenFor).toEqual([{ isPrivate: true }]);
   });
 });

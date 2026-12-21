@@ -13,6 +13,13 @@ const PLATFORM_NAMES: Record<string, string> = {
 };
 
 /**
+ * Why a private chat asks nothing of another computer: its records never
+ * leave this one, so no other computer could read what was asked.
+ */
+export const NO_OTHER_COMPUTERS_IN_PRIVATE =
+  "a private chat stays on this computer. Run the work here.";
+
+/**
  * `instrument computers list`: the person's computers using this
  * workspace, this one first, each with what `task new --on` needs to know
  * of it. There only while this computer's flag for tasks on other
@@ -61,7 +68,11 @@ export const computersList = defineCapability({
           }`,
       )
       .join("\n"),
-  where: { ...TASKS_ARE_THE_CHATS, available: otherComputersOn },
+  where: {
+    ...TASKS_ARE_THE_CHATS,
+    available: otherComputersOn,
+    privateRefusal: NO_OTHER_COMPUTERS_IN_PRIVATE,
+  },
 });
 
 function stateWords({ state }: Computer): string {

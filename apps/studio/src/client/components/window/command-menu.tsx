@@ -32,6 +32,7 @@ import { CHATS_HREF } from "@/client/atoms/window";
 import { APPS_HREF } from "@/shared/window/window-tab";
 import { openAddressBy } from "@/client/bookmarks/open-address";
 import { noteHttpsByDefault } from "@/client/hooks/use-browser-history";
+import { isPrivateWindow } from "@/shared/window-api";
 import { PageFavicon } from "@/client/components/favicon";
 import { useSearchPicks } from "@/client/hooks/use-search-picks";
 import {
@@ -403,8 +404,16 @@ export function useCommandMenuRows({
     rpcClient.workspace.skill.list.queryOptions({ enabled: active }),
   );
   const appWindow = useContext(WindowContext);
+  // A private window lists no chats and nothing from history, and offers
+  // neither the chat list nor History's page, as an Incognito window shows
+  // no history.
+  const isPrivate = isPrivateWindow();
   // Read only while the menu is up, which is mounted in every window.
-  const sources = useSearchSources({ enabled: active, words });
+  const sources = useSearchSources({
+    enabled: active,
+    withHistory: !isPrivate,
+    words,
+  });
   const recentlyClosed = useRecentlyClosed();
   const { bookmarkPages, chats, chatTitles, recentPages } = sources;
   const bookmarkedChats = useAtomValue(bookmarkedChatsAtom);
@@ -1110,6 +1119,9 @@ export function useCommandMenuRows({
       ...entry,
       value: (ranges) => thingItem(entry.value, entry.id, ranges),
     }));
+  const ownPagesOffered = isPrivate
+    ? ownPages.filter((page) => page.id !== "chats" && page.id !== "activity")
+    : ownPages;
   const searched: {
     entries: Named<ItemOf>[];
     label: string;
@@ -1209,7 +1221,7 @@ export function useCommandMenuRows({
     {
       entries: [
         ...thingsOf(sources.named.screens),
-        ...[...ownPages, ...debugIndex].map(
+        ...[...ownPagesOffered, ...debugIndex].map(
           (page): Named<ItemOf> => ({
             id: page.id,
             name: page.label,
@@ -1450,26 +1462,31 @@ export function useCommandMenuRows({
             // copy: neil
             label: "Open tabs",
           },
-          {
-            // In the chat list's order, less the ones the groups over them
-            // have a tab on. All chats under them is the way to the rest;
-            // alone, it is set apart by a line rather than headed.
-            items: [
-              ...recentChats.map((chat) => chatItem(chat, null)),
-              {
-                icon: <ScreenMark name="chats" />,
-                id: "all-chats",
-                label: "All chats",
-                ranges: null,
-                run: () => {
-                  showChatsInPanel();
+          ...(isPrivate
+            ? []
+            : [
+                {
+                  // In the chat list's order, less the ones the groups
+                  // over them have a tab on. All chats under them is the
+                  // way to the rest; alone, it is set apart by a line
+                  // rather than headed.
+                  items: [
+                    ...recentChats.map((chat) => chatItem(chat, null)),
+                    {
+                      icon: <ScreenMark name="chats" />,
+                      id: "all-chats",
+                      label: "All chats",
+                      ranges: null,
+                      run: () => {
+                        showChatsInPanel();
+                      },
+                      type: "item" as const,
+                    },
+                  ],
+                  divided: recentChats.length === 0,
+                  label: recentChats.length > 0 ? "Recent chats" : "",
                 },
-                type: "item" as const,
-              },
-            ],
-            divided: recentChats.length === 0,
-            label: recentChats.length > 0 ? "Recent chats" : "",
-          },
+              ]),
           {
             items: frontActions
               .slice(0, FRONT_ACTIONS_SHOWN)

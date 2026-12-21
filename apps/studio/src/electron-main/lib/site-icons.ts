@@ -65,6 +65,11 @@ const StoredSchema = z.object({
 
 export interface Deps {
   dir: string;
+  /**
+   * Answers from the copies on disk alone, asking no icon service and writing
+   * nothing: an icon a private window asks for, whose hosts are told to no one.
+   */
+  readOnly?: boolean;
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   now: () => number;
   /** The addresses a host name stands for. */
@@ -287,6 +292,9 @@ async function servedIcon(
   const slot = slotOf(theme, variant);
   const stored = await readStored(host, slot, deps.dir);
   const kept = stored?.type ? await readIcon(host, slot, deps.dir) : undefined;
+  if (deps.readOnly) {
+    return kept;
+  }
   if (stored && (kept || !stored.type)) {
     if (deps.now() - stored.at >= stored.ttl) {
       // Stale: served as it is, and asked for again behind it. One that fails

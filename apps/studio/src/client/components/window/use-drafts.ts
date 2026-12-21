@@ -29,6 +29,7 @@ import ms from "ms";
 import { useEffect, useRef, useState } from "react";
 import { finishBeforeLeaving } from "@/client/lib/before-leaving";
 import { logger } from "@/client/lib/logger";
+import { windowApi } from "@/shared/window-api";
 import { toast } from "@/client/lib/toast";
 import { ulid } from "ulid";
 
@@ -344,6 +345,8 @@ export function useDrafts({
       let chatId: ChatId;
       const ensuring = {
         firstWords: send.prompt,
+        // A private window's chat keeps its records apart, for its session.
+        ...(windowApi()?.isPrivate === true ? { private: true } : {}),
         ...(draft.projectId ? { project: draft.projectId } : {}),
         sessionId,
       };

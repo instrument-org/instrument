@@ -7,6 +7,7 @@ import { WINDOW_ID } from "../../schemas/window-id";
 import { getCurrentDate } from "../get-current-date";
 import { readJsonRecord, updateJsonRecord } from "../json-record-file";
 import { recordChanged } from "../record-changes";
+import { wasPrivateChat } from "../record-folders";
 import { workspaceMachineDir } from "../workspace-machine-dir";
 import { type Level, LevelSchema } from "./places";
 
@@ -142,14 +143,35 @@ function locationLevelOf(
 export async function locationLevel(
   chatId: ChatId,
 ): Promise<{ declinedHere: boolean; level: Level }> {
-  return locationLevelOf(await readLocationPermissions(), chatId);
+  const held = await readLocationPermissions();
+  const privateAnswer = privateLocationAnswers.get(chatId);
+  return locationLevelOf(
+    privateAnswer === undefined
+      ? held
+      : { ...held, chats: { ...held.chats, [chatId]: privateAnswer } },
+    chatId,
+  );
 }
+
+/**
+ * Each private chat's answer on its card, kept in memory alone, as its
+ * folder grants are.
+ */
+const privateLocationAnswers = new Map<
+  string,
+  LocationPermissions["chats"][string]
+>();
 
 /** Keeps a chat's answer on the card. */
 export async function answerLocationInChat(
   chatId: ChatId,
   answer: "allowed" | "declined",
 ): Promise<void> {
+  if (wasPrivateChat(chatId)) {
+    privateLocationAnswers.set(chatId, { answer, at: getCurrentDate() });
+    recordChanged(chatId, "settings");
+    return;
+  }
   await updateLocationPermissions((held) => ({
     ...held,
     chats: { ...held.chats, [chatId]: { answer, at: getCurrentDate() } },
@@ -177,6 +199,9 @@ export async function setLocationLevel(level: Level): Promise<void> {
 
 /** Forgets one chat's answer, for a chat that has been deleted. */
 export async function forgetChatLocation(chatId: string): Promise<void> {
+  if (privateLocationAnswers.delete(chatId)) {
+    return;
+  }
   const held = await readLocationPermissions();
   if (held.chats[chatId] === undefined) {
     return;

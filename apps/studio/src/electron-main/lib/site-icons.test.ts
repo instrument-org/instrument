@@ -109,6 +109,21 @@ describe("siteIconFor", () => {
     });
   });
 
+  it("answers a private window from disk alone, telling no service its hosts", async () => {
+    site.light = image("for light");
+    site.dark = image("for dark");
+    site.google = image("stand-in");
+    expect(await iconOf()).toBe("for light");
+    deps = { ...deps, readOnly: true };
+    now += 30 * DAY_MS;
+    fetch.mockClear();
+
+    expect(await iconOf()).toBe("for light");
+    expect(await iconOf("dark")).toBeUndefined();
+    expect(await iconOf("light", "example.org")).toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("keeps a site having none for as long as the service says", async () => {
     site.light = none;
     expect(await iconOf()).toBeUndefined();

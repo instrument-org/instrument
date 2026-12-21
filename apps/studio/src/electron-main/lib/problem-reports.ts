@@ -48,6 +48,7 @@ import {
   listApps,
   listMemories,
   memoryDir,
+  privateChatIdsThisRun,
   readActions,
   runningDevicesFolder,
 } from "@instrument-org/workspace/electron";
@@ -534,7 +535,8 @@ function reportKnownValues({
   }
   let chats: string[] = [];
   try {
-    chats = chatIds();
+    // Every private chat this run made too, its chat gone or not.
+    chats = [...chatIds(), ...privateChatIdsThisRun()];
   } catch {
     // No workspace open yet, as on a report from setup.
   }

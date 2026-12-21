@@ -22,6 +22,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type StoreId } from "../../schemas/store-id";
 import { activityTelemetry, connectionFor } from "../activity/record";
 import { ChatReads } from "../chat-reads";
+import { wasPrivateChat } from "../record-folders";
 import { prepareModelMessages, TRANSIENT } from "../prepare-model-messages";
 import { turnRequest } from "../turn-request";
 import { isAnthropic } from "../is-anthropic";
@@ -225,6 +226,15 @@ async function suggestOnSettle(
   const model = reply?.metadata.aiGatewayModel;
   if (!reply || !model || reply.metadata.error !== undefined) {
     noteNoSuggestions(chatId, "the reply failed");
+    return;
+  }
+  if (
+    wasPrivateChat(chatId) &&
+    model.params.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type
+  ) {
+    // Claude Code answers an aside only on the session's transcript, and a
+    // private chat keeps none (`turnRequest`).
+    noteNoSuggestions(chatId, "a private chat keeps no Claude Code transcript");
     return;
   }
   const signal = AbortSignal.timeout(30_000);

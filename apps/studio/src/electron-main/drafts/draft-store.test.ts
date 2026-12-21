@@ -1150,3 +1150,47 @@ describe("discarding", () => {
     expect(read()).toContain("Changed");
   });
 });
+
+describe("a drafts folder of its own", () => {
+  it("writes and reads its drafts there, leaving the workspace's drafts folder alone", async () => {
+    const own = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-own-"));
+    try {
+      const opened = (draftsDir?: string) =>
+        createDraftStore({
+          deviceId: "dev_here",
+          ...(draftsDir === undefined ? {} : { draftsDir }),
+          moveToTrash: () => Promise.resolve(),
+          onChange: () => {},
+          rootDir: root,
+          timeZone: "UTC",
+        });
+      const store = opened(own);
+      await store.load();
+      store.apply({
+        client: "window",
+        ops: [
+          { draft: draft("a"), type: "create" },
+          { at: DAY, id: "a", set: { words: "Plan the trip" }, type: "update" },
+        ],
+        seq: 1,
+      });
+
+      expect(tree()).toEqual([]);
+      expect(fs.readdirSync(own, { recursive: true }).toSorted()).toEqual([
+        "2026-10-19",
+        path.join("2026-10-19", "DRAFT.md"),
+      ]);
+
+      const again = opened(own);
+      await again.load();
+      expect(again.snapshot().drafts.map((found) => found.words)).toEqual([
+        "Plan the trip",
+      ]);
+      const workspace = opened();
+      await workspace.load();
+      expect(workspace.snapshot().drafts).toEqual([]);
+    } finally {
+      fs.rmSync(own, { force: true, recursive: true });
+    }
+  });
+});

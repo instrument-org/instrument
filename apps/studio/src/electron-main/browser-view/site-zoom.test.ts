@@ -7,6 +7,7 @@ import {
   siteZoomKey,
   zoomPageForPerson,
 } from "./site-zoom";
+import { notePrivateSession } from "./private-browsing";
 
 const mocks = vi.hoisted(() => ({
   writes: 0,
@@ -35,7 +36,9 @@ function fakePage(url: string, mode = "default") {
     getURL: () => url,
     getZoomFactor: () => page.factor,
     getZoomMode: () => page.mode,
+    isDestroyed: () => false,
     mode,
+    session: {},
     setZoomFactor: vi.fn((factor: number) => {
       page.factor = factor;
     }),
@@ -107,6 +110,14 @@ describe("zoomPageForPerson", () => {
     expect(page.setZoomMode).toHaveBeenCalledWith("default");
     expect(page.mode).toBe("default");
     expect(page.factor).toBe(0.9);
+  });
+
+  it("zooms a private window's page with its site and remembers nothing", () => {
+    const page = fakePage("https://example.com/a");
+    notePrivateSession(page.session as never);
+    zoomPageForPerson(page as never, 1.5);
+    expect(page.factor).toBe(1.5);
+    expect(mocks.writes).toBe(0);
   });
 
   it("tells a PDF viewer the zoom and remembers nothing for its site", () => {

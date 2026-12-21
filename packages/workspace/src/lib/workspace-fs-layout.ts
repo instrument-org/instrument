@@ -77,6 +77,11 @@ export interface WorkspaceFsLayout {
    * memories; a task's reads them, and reports what the chat should keep.
    */
   keepsMemory?: true;
+  /**
+   * Whether every skill source is read-only, the workspace's own too: a
+   * private chat's session reads the skills and changes none.
+   */
+  skillsReadOnly?: true;
   /** The folders the chat reaches. */
   folders: WorkspaceFsMount[];
   /**
@@ -383,6 +388,7 @@ function linkedFs(fs: IFileSystem, links: FolderLink[]): IFileSystem {
  */
 export function buildWorkspaceFsLayout({
   keepsMemory = false,
+  keepsSkills = true,
   folders,
   rules,
   chatHostRoot,
@@ -390,6 +396,8 @@ export function buildWorkspaceFsLayout({
 }: {
   /** Whether the session is the chat's own, which writes the memories. */
   keepsMemory?: boolean;
+  /** Whether the session may change the workspace's own skills. */
+  keepsSkills?: boolean;
   folders?: Record<string, MountedFolder.Type>;
   rules?: Rules;
   chatHostRoot: WorkDir;
@@ -408,9 +416,12 @@ export function buildWorkspaceFsLayout({
 
   const layout: Omit<WorkspaceFsLayout, "rules"> & { rules?: Rules } = {
     ...(keepsMemory ? { keepsMemory: true as const } : {}),
+    ...(keepsSkills ? {} : { skillsReadOnly: true as const }),
     folders: mounts,
     ...(rules && { rules }),
-    skills: buildSkillMounts(),
+    skills: buildSkillMounts().map((mount) =>
+      keepsSkills ? mount : { ...mount, readOnly: true },
+    ),
     chat: {
       hostRoot: chatHostRoot,
       shellRoot: shellPath(chatHostRoot),
@@ -1007,20 +1018,27 @@ function layoutRules(
   // command dies on a security violation instead of reading the file.
   // Resolved here, before the shell starts.
   // A task's grant inside the memory folder is deeper than that folder's
-  // rule and would win there, so it reads only.
-  const chatsOwn = [memoryDir, realHostPath(memoryDir)];
-  const held = layout.keepsMemory
-    ? outsideAppData
-    : outsideAppData.map((rule) =>
-        rule.level === "allow" &&
-        chatsOwn.some(
-          (folder) =>
-            hostPathWithin(folder, rule.path) !== null ||
-            hostPathWithin(folder, realHostPath(rule.path)) !== null,
-        )
-          ? { ...rule, level: "readOnly" as const }
-          : rule,
-      );
+  // rule and would win there, so it reads only, and so does a private
+  // chat's inside the skills.
+  const chatsOwn = [
+    ...(layout.keepsMemory ? [] : [memoryDir]),
+    ...(layout.skillsReadOnly
+      ? layout.skills.map((mount) => mount.hostRoot)
+      : []),
+  ].flatMap((folder) => [folder, realHostPath(folder)]);
+  const held =
+    chatsOwn.length === 0
+      ? outsideAppData
+      : outsideAppData.map((rule) =>
+          rule.level === "allow" &&
+          chatsOwn.some(
+            (folder) =>
+              hostPathWithin(folder, rule.path) !== null ||
+              hostPathWithin(folder, realHostPath(rule.path)) !== null,
+          )
+            ? { ...rule, level: "readOnly" as const }
+            : rule,
+        );
   return {
     ...given,
     rules: [...held, ...own].map((rule) => ({

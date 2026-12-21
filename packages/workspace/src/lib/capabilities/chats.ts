@@ -47,7 +47,7 @@ import { hasSomethingToStop, stopChat } from "../chat/stop-chat";
 import { clipLine } from "../chat/call-label";
 import { listChatIds } from "../chat/chat-records";
 import { shownTitleFrom } from "../chat/shown-title";
-import { resolveChat, sessionOfChat } from "../record-folders";
+import { isPrivateChat, resolveChat, sessionOfChat } from "../record-folders";
 import { transcriptMessage } from "../transcript/transcript-message";
 import { turnsOf } from "../transcript/turns-of";
 import { shellPath } from "../shell-path";
@@ -248,17 +248,23 @@ const ids = z.array(z.string(), { error: WHICH_CHATS }).min(1, WHICH_CHATS);
 /**
  * Runs one change over each chat named, in order: a chat that is not there,
  * or whose change answers that it could not be made, fails its own line and
- * the rest go on.
+ * the rest go on. A private chat is there only for a private chat (`from`),
+ * as the list leaves it out of every normal chat's.
  */
 async function eachChat(
   named: readonly string[],
   change: (chat: Chat) => Promise<string | { couldNot: string }>,
+  from: ChatId,
 ): Promise<Outcome[]> {
   const outcomes: Outcome[] = [];
   for (const id of new Set(named)) {
     // An id is read off the records folder's names, so one that is not a
     // chat's is a slip to say, never a shape to refuse.
-    const chatId = resolveChat(id as ChatId);
+    const resolved = resolveChat(id as ChatId);
+    const chatId =
+      resolved && (!isPrivateChat(resolved) || isPrivateChat(from))
+        ? resolved
+        : undefined;
     const chat = chatId && (await chatById(chatId));
     const came = chat
       ? await change(chat)
@@ -655,21 +661,25 @@ export const chatsRename = defineCapability({
   name: "chats.rename",
   output: Outcomes,
   render: renderOutcomes,
-  run: ({ id, title }) =>
-    eachChat([id], async (chat) => {
-      const before = await chatRecordTitle(chat.id);
-      const after = cappedTitle(title);
-      if (before === undefined || !(await renameChat(chat.id, title))) {
-        throw new Error(`rename: ${id} could not be renamed.`);
-      }
-      recordChatChange({
-        after,
-        before,
-        chat: chat.id,
-        field: "title",
-      });
-      return `Renamed ${id}: ${after}`;
-    }),
+  run: ({ id, title }, ctx) =>
+    eachChat(
+      [id],
+      async (chat) => {
+        const before = await chatRecordTitle(chat.id);
+        const after = cappedTitle(title);
+        if (before === undefined || !(await renameChat(chat.id, title))) {
+          throw new Error(`rename: ${id} could not be renamed.`);
+        }
+        recordChatChange({
+          after,
+          before,
+          chat: chat.id,
+          field: "title",
+        });
+        return `Renamed ${id}: ${after}`;
+      },
+      ctx.chatId,
+    ),
   summary: "Name a chat, in a few words that say what it is about.",
   surfaces: {
     cli: {
@@ -759,6 +769,7 @@ function markCapability({
               : ` (${marked.also.join(", ")})`;
           return `${did} ${chat.id}: ${chat.title}${also}`;
         },
+        ctx.chatId,
       ),
     summary,
     surfaces: {
@@ -845,22 +856,26 @@ export const chatsStop = defineCapability({
   render: renderOutcomes,
   async run({ ids: named }, ctx) {
     const stopped: ChatId[] = [];
-    const outcomes = await eachChat(named, async (chat) => {
-      if (chat.id === ctx.chatId) {
-        return {
-          couldNot: `stop: ${chat.id} is this chat; ending your turn ends it, and \`${TASK_COMMAND.name} stop\` a task of yours.`,
-        };
-      }
-      if (!chat.working && !(await hasSomethingToStop(chat.id))) {
-        return `${chat.id} was not working or waiting on the user: ${chat.title}`;
-      }
-      await stopChat(chat.id, {
-        captureException: getWorkspaceConfig().captureException,
-        workspaceRef: getWorkspaceActorRef(),
-      });
-      stopped.push(chat.id);
-      return `Stopped ${chat.id}: ${chat.title}`;
-    });
+    const outcomes = await eachChat(
+      named,
+      async (chat) => {
+        if (chat.id === ctx.chatId) {
+          return {
+            couldNot: `stop: ${chat.id} is this chat; ending your turn ends it, and \`${TASK_COMMAND.name} stop\` a task of yours.`,
+          };
+        }
+        if (!chat.working && !(await hasSomethingToStop(chat.id))) {
+          return `${chat.id} was not working or waiting on the user: ${chat.title}`;
+        }
+        await stopChat(chat.id, {
+          captureException: getWorkspaceConfig().captureException,
+          workspaceRef: getWorkspaceActorRef(),
+        });
+        stopped.push(chat.id);
+        return `Stopped ${chat.id}: ${chat.title}`;
+      },
+      ctx.chatId,
+    );
     // So a list read right after shows them as they are.
     const until =
       Date.now() + Math.min(STOP_CONFIRM_MS, ctx.remainingYieldMs() / 2);
@@ -900,29 +915,33 @@ export const chatsProject = defineCapability({
       );
     }
     const after = found?.id ?? null;
-    return eachChat(named, async (chat) => {
-      const before = chat.project ?? null;
-      const where = found ? `under ${found.name}` : "under no project";
-      if (before === after) {
-        return `${chat.id} was already ${where}: ${chat.title}`;
-      }
-      if (!(await setChatProject(chat.id, after))) {
-        return { couldNot: `project: ${chat.id} could not be filed.` };
-      }
-      recordChatChange({ after, before, chat: chat.id, field: "project" });
-      const filed = `Filed ${chat.id} ${where}: ${chat.title}`;
-      return found && chat.id === ctx.chatId
-        ? `${filed}\n${filedHere(
-            found,
-            reachedProjectFolders(
-              await folderReach(chat.id),
-              (await listProjects()).find((entry) => entry.id === found.id)
-                ?.folders ?? [],
-            ),
-            await filedProjectFolder(chat.id),
-          )}`
-        : filed;
-    });
+    return eachChat(
+      named,
+      async (chat) => {
+        const before = chat.project ?? null;
+        const where = found ? `under ${found.name}` : "under no project";
+        if (before === after) {
+          return `${chat.id} was already ${where}: ${chat.title}`;
+        }
+        if (!(await setChatProject(chat.id, after))) {
+          return { couldNot: `project: ${chat.id} could not be filed.` };
+        }
+        recordChatChange({ after, before, chat: chat.id, field: "project" });
+        const filed = `Filed ${chat.id} ${where}: ${chat.title}`;
+        return found && chat.id === ctx.chatId
+          ? `${filed}\n${filedHere(
+              found,
+              reachedProjectFolders(
+                await folderReach(chat.id),
+                (await listProjects()).find((entry) => entry.id === found.id)
+                  ?.folders ?? [],
+              ),
+              await filedProjectFolder(chat.id),
+            )}`
+          : filed;
+      },
+      ctx.chatId,
+    );
   },
   summary: `File chats under a project that exists, or under "${NO_PROJECT}".`,
   surfaces: {

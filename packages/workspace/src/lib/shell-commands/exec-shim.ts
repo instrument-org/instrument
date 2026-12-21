@@ -288,6 +288,19 @@ export async function execShim(
   const stderr = mergedByArrival
     ? ""
     : decodeForDisplay(asBuffer(result.stderr));
+  // Stopped at `maxBuffer`, execa's 100 MB unless the shim set one. A prefix
+  // reads as the whole output, and a redirect would write it as the whole file.
+  if (result.isMaxBuffer) {
+    return {
+      exitCode: result.exitCode || 1,
+      file,
+      isMaxBuffer: true,
+      shortMessage: result.shortMessage,
+      stderr: tooMuchOutput(file),
+      stdout: "",
+      stdoutBytes: Buffer.alloc(0),
+    };
+  }
   const stdoutBytes = asBuffer(mergedByArrival ? result.all : result.stdout);
   const stdout = stdoutBytes.toString("utf8");
   const noted = withShimNotes({
@@ -302,9 +315,7 @@ export async function execShim(
     // The binary that was launched, kept so a diagnostic can name the command
     // the way the agent spells it rather than by its path on this machine.
     file,
-    // Set when the subprocess was stopped for passing a `maxBuffer` the shim
-    // passed in, so what it wrote is a prefix rather than the whole output.
-    isMaxBuffer: result.isMaxBuffer,
+    isMaxBuffer: false,
     // Set when the subprocess failed without producing output of its own, which
     // is the only diagnostic a shim can report in that case.
     shortMessage: result.shortMessage,
@@ -312,6 +323,15 @@ export async function execShim(
     stdout,
     stdoutBytes,
   };
+}
+
+/**
+ * What a command says when it was stopped for printing more than the shell
+ * keeps. Its output is dropped, and `>` is no way around that, since the shell
+ * collects what a program prints before writing it.
+ */
+export function tooMuchOutput(file: string) {
+  return `${path.basename(file)}: stopped after printing more than the shell can collect, so its output was dropped. \`> file\` has the same limit. Have the program write the file itself (an output option, or from inside the script), or pipe it into a program that reads as it goes (\`| head\`, \`| gzip > out.gz\`, \`| python script.py\`).\n`;
 }
 
 /**

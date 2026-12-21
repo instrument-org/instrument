@@ -141,7 +141,7 @@ describe("startPipeStage", () => {
     expect(result.isMaxBuffer).toBe(true);
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("stopped after printing too much");
+    expect(result.stderr).toContain("stopped after printing more than");
   });
 
   it("streams only the last stage's stdout to a background run, and every stage's stderr", async () => {

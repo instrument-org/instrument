@@ -12,7 +12,6 @@ import {
 import { constants as bufferConstants } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import { constants } from "node:os";
-import path from "node:path";
 import { PassThrough, type Readable } from "node:stream";
 
 import { ensureBinPrograms } from "../bin-programs";
@@ -23,7 +22,12 @@ import {
   wrapNativeCommand,
 } from "../native-sandbox";
 import { watchSubprocessTree } from "../subprocess-tree";
-import { execShim, launchWithChannel, withShimNotes } from "./exec-shim";
+import {
+  execShim,
+  launchWithChannel,
+  tooMuchOutput,
+  withShimNotes,
+} from "./exec-shim";
 import {
   collectAndForward,
   currentShellOutputSink,
@@ -417,13 +421,11 @@ export function startPipeStage(
       stdout: out,
     });
     return {
-      exitCode: noted.exitCode,
+      exitCode: isMaxBuffer ? noted.exitCode || 1 : noted.exitCode,
       file,
       isMaxBuffer,
       shortMessage: spawnError?.message,
-      stderr: isMaxBuffer
-        ? `${path.basename(file)}: stopped after printing too much to keep. Write it to a file from the program itself, or narrow what it prints.\n`
-        : noted.stderr,
+      stderr: isMaxBuffer ? tooMuchOutput(file) : noted.stderr,
       stdout: out,
       stdoutBytes,
     };

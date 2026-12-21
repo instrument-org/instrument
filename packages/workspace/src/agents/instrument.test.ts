@@ -425,6 +425,7 @@ describe("instrumentAgent", () => {
         TOOL_NAMES.connectApp,
         TOOL_NAMES.editFile,
         TOOL_NAMES.generateImage,
+        TOOL_NAMES.generateVideo,
         TOOL_NAMES.loadSkill,
         TOOL_NAMES.offerFeedback,
         TOOL_NAMES.pickFiles,

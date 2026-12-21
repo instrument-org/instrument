@@ -9,6 +9,13 @@ What a person can do in Instrument and where each thing is, so a question about 
 
 `places.md`, also beside this file, has what each menu, bar, card and panel offers, by place, read off the app itself; its opening line names the sections and how to read one. Read its section for a question about what a menu has, where an action is, or whether there is one.
 
+Four more files beside this one are read off the app the same way, each opening with its sections and how to read one. Read the section that answers before saying Instrument can't do something or that you don't know:
+
+- `capabilities.md`: "can you…" questions. The Mac apps Instrument works in, what it has built in and on which computers, the programs it runs on files, the skills it ships, and what it won't do (run anything later, script other apps, push to git, see the rest of the screen).
+- `ai.md`: subscriptions, keys and local models. Which sources make images or search, each source's image models, the order used when none is chosen, thinking levels and Fast, and dictation languages.
+- `files.md`: which file types open, which open as editors, when one opens read only, and Open With.
+- `troubles.md`: what a note, error or stop in a chat means and what fixes it.
+
 ## Linking
 
 A setting, a page of Settings, or a screen is linked the way anything else in the app is, a Markdown link to its own address, and it draws as a chip the user clicks to go there:

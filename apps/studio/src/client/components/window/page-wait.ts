@@ -21,7 +21,7 @@ type ChatAsk = NonNullable<ReturnType<typeof useChatAsks>>[number];
  */
 type PageWait = Exclude<
   ChatAsk,
-  { kind: "pick" | "print" | "question" | "sign-in" }
+  { kind: "pick" | "print" | "question" | "run" | "sign-in" }
 >;
 
 /** The page ask open on a tab, by the id agents name the tab by. */

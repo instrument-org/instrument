@@ -95,7 +95,8 @@ const LIST = new Intl.ListFormat("en", { type: "conjunction" });
  * A print card is named, without buttons: what prints is on the card. A
  * question's line is its own words, and a sign-in or pick card's is its
  * title, each of those two only on the computer that asked, where the
- * signing in and the choosing happen.
+ * signing in and the choosing happen. A run card's line is its title, on
+ * any device that can answer it.
  */
 export function cardNotice(
   ask: Ask,
@@ -122,6 +123,11 @@ export function cardNotice(
               ? `Connect ${LIST.format(names)}`
               : `Connect ${names.length} apps`,
         }
+      : undefined;
+  }
+  if (ask.kind === "run") {
+    return ask.answerable && !ask.answered
+      ? { buttons: false, line: ask.title }
       : undefined;
   }
   if (ask.kind === "pick") {

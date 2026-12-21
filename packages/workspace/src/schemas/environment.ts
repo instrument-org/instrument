@@ -36,6 +36,12 @@ export const EnvironmentSchema = z.object({
   /** `process.platform`, which decides the shell guidance a computer gets. */
   platform: z.string(),
   timeZone: z.string(),
+  /**
+   * The video model Settings names and the options `generate_video` takes for
+   * it, as `videoOptionsText` words them. Absent on a baseline written before
+   * it was told.
+   */
+  videoOptions: z.string().optional(),
   /** The workspace's own skills, behind `$INSTRUMENT_WORKSPACE_SKILLS`. */
   workspaceSkillsFolder: z.string(),
 });

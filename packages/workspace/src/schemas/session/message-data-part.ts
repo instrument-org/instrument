@@ -64,6 +64,7 @@ export namespace SessionMessageDataPart {
     "setupChanges",
     "setupNews",
     "signedIn",
+    "videoEvent",
     "skillMentions",
     "stepFacts",
     "suggestions",
@@ -303,6 +304,9 @@ export namespace SessionMessageDataPart {
     // results is our request assembly, and the transcript still shows them.
     toolResultsCleared: { author: "any", cadence: "event", shown: "dev" },
     unknown: { author: "any", cadence: "unwritten", shown: "dev" },
+    // The line saying a video the chat asked for is made, and with what, or
+    // that it couldn't be: it comes minutes after the reply that asked.
+    videoEvent: { author: "app", cadence: "event", shown: "always" },
     viewContext: { author: "any", cadence: "state", shown: "dev" },
     workSummary: { author: "any", cadence: "event", shown: "hidden" },
     workspaceInstructions: { author: "any", cadence: "state", shown: "dev" },
@@ -1906,16 +1910,49 @@ export namespace SessionMessageDataPart {
   >;
 
   /**
-   * The person signed in to Instrument while the session waited on it: an
-   * image nothing connected could make, which their account makes. Like a
-   * permission answer, it wakes the session that asked.
+   * What the session waited on is connected: the person signed in to
+   * Instrument for an image nothing connected could make, or connected a
+   * provider that makes videos for a video. Like a permission answer, it
+   * wakes the session that asked.
    */
   export const SignedInDataPartSchema = z.object({
     /** What the session was waiting to do. */
-    waitedFor: z.literal("image"),
+    waitedFor: z.enum(["image", "video"]),
   });
 
   export type SignedInDataPart = z.output<typeof SignedInDataPartSchema>;
+
+  /** What came of one video the chat asked a provider for. */
+  export const VideoOutcomeSchema = z.object({
+    /**
+     * Where the call asked for the file, when it was saved elsewhere: that
+     * name was taken by then, or its folder closed to the chat.
+     */
+    askedPath: z.string().optional(),
+    /** The call that asked for it. */
+    id: StoreId.PartSchema,
+    /** The model and its connection as the person knew them when it was asked for. */
+    model: z.object({ connection: z.string(), name: z.string() }),
+    /** The file once it is made, else where it was to go: as the file tools name one. */
+    path: z.string(),
+    /** Why there is none, for `failed`: the provider's words where it had any. */
+    reason: z.string().optional(),
+    /** `unknown`: the app closed as it was asked for, so it may have been started, and charged for. */
+    status: z.enum(["failed", "made", "unknown"]),
+  });
+
+  export type VideoOutcome = z.output<typeof VideoOutcomeSchema>;
+
+  /**
+   * Videos the chat asked for that are finished, one way or another. They are
+   * made in the background, so like the end of a command this wakes the
+   * chat's own session, a video one of its tasks asked for included.
+   */
+  export const VideoEventDataPartSchema = z.object({
+    videos: VideoOutcomeSchema.array().min(1),
+  });
+
+  export type VideoEventDataPart = z.output<typeof VideoEventDataPartSchema>;
 
   const QuestionNoteSchema = z.string().trim().min(1).optional();
 
@@ -2703,6 +2740,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.setupChanges]: SetupChangesDataPartSchema,
     [NameSchema.enum.setupNews]: SetupNewsDataPartSchema,
     [NameSchema.enum.signedIn]: SignedInDataPartSchema,
+    [NameSchema.enum.videoEvent]: VideoEventDataPartSchema,
     [NameSchema.enum.skillMentions]: SkillMentionsDataPartSchema,
     [NameSchema.enum.projectMentions]: ProjectMentionsDataPartSchema,
     [NameSchema.enum.stepFacts]: StepFactsDataPartSchema,

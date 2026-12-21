@@ -12,6 +12,7 @@ import {
   type ModelRoutes,
   type ReportPlatformRefusal,
   type ReasoningEffort,
+  type VideoModelCache,
 } from "@instrument-org/ai-gateway";
 import { type CaptureExceptionFunction } from "@instrument-org/shared";
 
@@ -478,6 +479,13 @@ export interface WorkspaceConfig {
    * with no settings.
    */
   imageModelCache?: ImageModelCache;
+  /**
+   * The video model every chat makes videos with, as Settings › Video model
+   * has it, stored and picked as `imageModelURI` is.
+   */
+  videoModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
+  /** Each connection's video models as last listed, as `imageModelCache`. */
+  videoModelCache?: VideoModelCache;
   /**
    * Whether the Instrument account's plan would run one of its hosted
    * features now, as the platform last said: false while the free

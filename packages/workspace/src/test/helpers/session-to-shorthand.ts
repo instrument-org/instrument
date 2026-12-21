@@ -118,6 +118,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-jobEvent": {
       return `<data-jobEvent events="${part.data.events.map((event) => `${event.id}:${event.status}`).join(",")}" />`;
     }
+    case "data-videoEvent": {
+      return `<data-videoEvent videos="${part.data.videos.map((video) => `${video.path}:${video.status}`).join(",")}" />`;
+    }
     case "data-signedIn": {
       return `<data-signedIn waitedFor="${part.data.waitedFor}" />`;
     }

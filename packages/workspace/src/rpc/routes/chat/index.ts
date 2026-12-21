@@ -28,6 +28,7 @@ import { chatBackgroundProcesses } from "./background-processes";
 import { chatFiles } from "./files";
 import { chatMarkdown } from "./export";
 import { liveChatFolders, liveChatLeftOpen } from "./folders";
+import { liveVideosInTheMaking } from "./videos";
 
 /**
  * Where the user left off in a chat: the tabs its sessions drive, each with
@@ -159,6 +160,7 @@ export const chatRoutes = {
   live: {
     ...live,
     activity: liveChatActivity,
+    videosInTheMaking: liveVideosInTheMaking,
     folders: liveChatFolders,
     leftOpen: liveChatLeftOpen,
     usageSummary: liveUsageSummary,

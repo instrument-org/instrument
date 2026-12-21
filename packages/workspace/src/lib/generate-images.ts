@@ -1,12 +1,9 @@
 import {
   type AIGatewayImageModel,
-  AIGatewayModelURI,
   type AIGatewayProviderConfig,
   type AISDKImageModelResult,
   CLIENT_SESSION_ID_HEADER,
   connectionName,
-  findImageModel,
-  firstImageModelURI,
   getImageModelFor,
   IMAGE_MODEL_HEADER,
   IMAGE_QUALITY_HEADER,
@@ -32,7 +29,7 @@ import {
   NoImageGeneratedError,
   wrapImageModel,
 } from "ai";
-import { err, ok, type Result, ResultAsync } from "neverthrow";
+import { err, ok, ResultAsync } from "neverthrow";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { type StoreId } from "../schemas/store-id";
@@ -46,6 +43,7 @@ import {
   readRetryHeaders,
   retryDelayMs,
 } from "./provider-retry";
+import { type SelectedImageModel } from "./select-media-model";
 
 /**
  * Our platform turned an image away for the account's plan: no plan that
@@ -60,112 +58,6 @@ export class ImageRefused extends Error {
     super(`${APP_NAME} refused the image: ${refusal.code}`);
     this.refusal = refusal;
   }
-}
-
-/**
- * Nothing connected makes images: no provider of the person's own does, and
- * they are not signed in to Instrument, whose account would.
- */
-export class NoImageProvider extends Error {
-  readonly type = "workspace-no-image-provider-error";
-}
-
-/**
- * The image model Settings names can't make images now: its connection is
- * not on (`connection`), or no longer lists it (`not-listed`). `signedOut`
- * says this computer knows the connection as signed out or turned off,
- * rather than gone.
- */
-export class ImageModelUnreachable extends Error {
-  readonly imageModel: { connection: string; name: string };
-  readonly provider: string | undefined;
-  readonly reason: "connection" | "not-listed";
-  readonly signedOut: boolean;
-  readonly type = "workspace-image-model-unreachable-error";
-
-  constructor({
-    connection,
-    model,
-    provider,
-    reason,
-    signedOut,
-  }: {
-    connection: string;
-    model: string;
-    provider: string | undefined;
-    reason: "connection" | "not-listed";
-    signedOut: boolean;
-  }) {
-    super(
-      reason === "not-listed"
-        ? `${connection} no longer offers ${model}.`
-        : signedOut
-          ? `${model} can’t make images while ${connection} is signed out or turned off.`
-          : `${model} can’t make images: ${connection} isn’t connected.`,
-    );
-    this.imageModel = { connection, name: model };
-    this.provider = provider;
-    this.reason = reason;
-    this.signedOut = signedOut;
-  }
-}
-
-/** The image model Settings names, on its own connection. */
-export type SelectedImageModel = {
-  config: ImageProviderConfig;
-  model: AIGatewayImageModel.Type;
-};
-
-/** The model and connection as the person knows them, for what a failure says. */
-export function selectedImageModelWords({ config, model }: SelectedImageModel) {
-  return { connection: connectionName(config), name: model.name };
-}
-
-/**
- * The image model every image is made with: exactly the one Settings names,
- * on the connection it names, with no other to fall back on. Fails when
- * nothing is set and nothing connected makes images, or when the one set
- * can't be reached.
- */
-export async function selectImageModel(
-  workspaceConfig: WorkspaceConfig,
-): Promise<
-  Result<SelectedImageModel, ImageModelUnreachable | NoImageProvider>
-> {
-  const configs = workspaceConfig.getAIProviderConfigs();
-  const uri = workspaceConfig.imageModelURI
-    ? await workspaceConfig.imageModelURI()
-    : firstImageModelURI(configs);
-  if (uri === undefined) {
-    return err(
-      new NoImageProvider("No AI provider with image generation is connected."),
-    );
-  }
-  const found = await findImageModel({
-    captureException: workspaceConfig.captureException,
-    configs,
-    imageModelCache: workspaceConfig.imageModelCache,
-    uri,
-  });
-  if (!found.ok) {
-    const { connection, model, provider, reason } = found.error;
-    const parsed = AIGatewayModelURI.parse(uri);
-    return err(
-      new ImageModelUnreachable({
-        connection,
-        model,
-        provider,
-        reason,
-        signedOut:
-          parsed.ok &&
-          (workspaceConfig.modelRoutes
-            ?.unavailable()
-            .has(parsed.value.params.providerConfigId) ??
-            false),
-      }),
-    );
-  }
-  return ok(found.value);
 }
 
 // Loose agent-supplied image parameters. Validated and routed per selected

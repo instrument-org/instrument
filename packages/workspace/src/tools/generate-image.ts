@@ -13,14 +13,14 @@ import {
 } from "@instrument-org/shared";
 
 import { TOOL_EXPLANATION_PARAM_NAME } from "../constants";
-import { waitForSignIn } from "../lib/chat/sign-in-wake";
+import { waitForConnection } from "../lib/chat/sign-in-wake";
 import { executeError } from "../lib/execute-error";
 import { formatBytes } from "../lib/format-bytes";
+import { generateImageStream } from "../lib/generate-images";
 import {
-  generateImageStream,
-  selectedImageModelWords,
+  selectedModelWords,
   selectImageModel,
-} from "../lib/generate-images";
+} from "../lib/select-media-model";
 import { IMAGE_MODEL_SETTING_LINK } from "../model-text/context/environment-model-text";
 import { normalizePath } from "../lib/normalize-path";
 import { prepareSourceImage } from "../lib/prepare-source-image";
@@ -419,8 +419,8 @@ async function* imageFrames({
   const selected = await selectImageModel(getWorkspaceConfig());
   if (selected.isErr()) {
     const unmade = selected.error;
-    if (unmade.type === "workspace-no-image-provider-error") {
-      waitForSignIn(chatId, sessionId);
+    if (unmade.type === "workspace-no-media-provider-error") {
+      waitForConnection("image", { chatId, sessionId });
       yield ok({
         errorMessage: `Making images needs a free ${APP_NAME} account.`,
         errorType: "no-image-model" as const,
@@ -433,11 +433,11 @@ async function* imageFrames({
       unmade.reason === "connection" &&
       unmade.provider === OUR_PROVIDER_CONFIG.type
     ) {
-      waitForSignIn(chatId, sessionId);
+      waitForConnection("image", { chatId, sessionId });
       yield ok({
-        errorMessage: `Sign in to ${APP_NAME} to make images with ${unmade.imageModel.name}.`,
+        errorMessage: `Sign in to ${APP_NAME} to make images with ${unmade.model.name}.`,
         errorType: "no-image-model" as const,
-        imageModel: unmade.imageModel,
+        imageModel: unmade.model,
         state: "failure" as const,
       });
       return;
@@ -445,12 +445,12 @@ async function* imageFrames({
     yield ok({
       errorMessage: unmade.message,
       errorType: "provider-limitation" as const,
-      imageModel: unmade.imageModel,
+      imageModel: unmade.model,
       state: "failure" as const,
     });
     return;
   }
-  const imageModel = selectedImageModelWords(selected.value);
+  const imageModel = selectedModelWords(selected.value);
 
   let lastPartialWriteMs = 0;
 

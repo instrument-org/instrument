@@ -1582,6 +1582,7 @@ These facts about the computer changed since the system information above was wr
 - Commands beyond the bash tool's list:
 Your shell on this computer also has \`ps\`.
 - For \`generate_image\`: Sizes: 1024x1024.
+- For \`generate_video\`: - duration: 3 to 15 seconds
 Paths named earlier in this conversation may belong to the computer it ran on before; check one before you rely on it.
 </instrument-system-note>",
   "focusUnknownSkip": "Skipped \`press Enter\`: \`click @e6\` failed earlier in this bash call, so focus may be in another field. Nothing was sent. Take a fresh \`snapshot -i\` and act on a ref: \`fill @eN …\`, \`type @eN …\`, or \`click @eN\` and then the keys.
@@ -2024,6 +2025,7 @@ Your shell: an emulated POSIX shell with GNU coreutils spellings, whatever the u
 On this computer \`$INSTRUMENT_FILES\` is \`/Users/mac-user/Instrument/Files\`, \`$INSTRUMENT_WORKSPACE_SKILLS\` is \`/Users/mac-user/Instrument/Skills\`. Write a path out in full where a tool takes one, since only the shell reads a variable.
 Your shell on this computer also has \`ps\`.
 For \`generate_image\`: Sizes: 1024x1024.
+For \`generate_video\`: - duration: 3 to 15 seconds
 Current date: Sunday, November 8, 2026 -- the day this session started. A session that runs past midnight is told the new date on the turn it happens; until then, this is today.
 Time zone: Pacific Time, the computer's and so a fair guide to the region the user is in. This session started at 7:04 AM local time; \`date\` in your shell gives the time now.
 </system_info>
@@ -2263,6 +2265,7 @@ Your shell: an emulated POSIX shell with GNU coreutils spellings, whatever the u
 On this computer \`$INSTRUMENT_FILES\` is \`/Users/mac-user/Instrument/Files\`, \`$INSTRUMENT_WORKSPACE_SKILLS\` is \`/Users/mac-user/Instrument/Skills\`. Write a path out in full where a tool takes one, since only the shell reads a variable.
 Your shell on this computer also has \`ps\`.
 For \`generate_image\`: Sizes: 1024x1024.
+For \`generate_video\`: - duration: 3 to 15 seconds
 Current date: Sunday, November 8, 2026 -- the day this session started. A session that runs past midnight is told the new date on the turn it happens; until then, this is today.
 Time zone: Pacific Time, the computer's and so a fair guide to the region the user is in. This session started at 7:04 AM local time; \`date\` in your shell gives the time now.
 </system_info>
@@ -2301,6 +2304,7 @@ Your shell: an emulated POSIX shell with GNU coreutils spellings, whatever the u
 On this computer \`$INSTRUMENT_FILES\` is \`/Users/mac-user/Instrument/Files\`, \`$INSTRUMENT_WORKSPACE_SKILLS\` is \`/Users/mac-user/Instrument/Skills\`. Write a path out in full where a tool takes one, since only the shell reads a variable.
 Your shell on this computer also has \`ps\`.
 For \`generate_image\`: Sizes: 1024x1024.
+For \`generate_video\`: - duration: 3 to 15 seconds
 Current date: Sunday, November 8, 2026 -- the day this session started. A session that runs past midnight is told the new date on the turn it happens; until then, this is today.
 Time zone: Pacific Time, the computer's and so a fair guide to the region the user is in. This session started at 7:04 AM local time; \`date\` in your shell gives the time now.
 </system_info>",
@@ -2436,8 +2440,11 @@ exports[`the exported text constants > diskSpace 1`] = `{}`;
 
 exports[`the exported text constants > environmentModelText 1`] = `
 {
+  "ADD_PROVIDER_LINK": "[add a provider](instrument://settings/providers)",
   "IMAGE_MODEL_SETTING_LINK": "[Image model](instrument://settings/image-model)",
   "NO_IMAGE_MODEL_TEXT": "Nothing connected makes images, so no image model is set. The user adds one at [Image model](instrument://settings/image-model).",
+  "NO_VIDEO_MODEL_TEXT": "Nothing connected makes videos yet. Call it all the same when the user wants one: that shows them a card to sign in from.",
+  "VIDEO_MODEL_SETTING_LINK": "[Video model](instrument://settings/video-model)",
 }
 `;
 
@@ -2687,6 +2694,8 @@ exports[`the exported text constants > unshownRefusals 1`] = `
   "UNSHOWN_REFUSALS_LEAD": "Not read, though the output does not show it, so this call says nothing about what is there:",
 }
 `;
+
+exports[`the exported text constants > videoEvent 1`] = `{}`;
 
 exports[`the exported text constants > viewContext 1`] = `{}`;
 
@@ -3542,6 +3551,23 @@ exports[`the notes a stored data part renders > unknown 1`] = `
   [
     "First",
     "data-unknown",
+  ],
+]
+`;
+
+exports[`the notes a stored data part renders > videoEvent 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-videoEvent",
+    "</user_message>",
+    "
+<instrument-system-note>
+A video this chat asked for has finished:
+- \`./clip.mp4\` is made, with A video model on Grok.
+Nobody typed anything; this note is why you are awake. Hand each finished file to the user in your reply, with a line about it, and go on with anything that waited for it. You have not watched it, so do not describe what it shows as if you had.
+</instrument-system-note>",
   ],
 ]
 `;

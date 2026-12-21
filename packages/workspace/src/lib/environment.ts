@@ -1,4 +1,7 @@
-import { describeImageParameters } from "@instrument-org/ai-gateway";
+import {
+  describeImageParameters,
+  describeVideoParameters,
+} from "@instrument-org/ai-gateway";
 import { type SessionHistory } from "./records/fold";
 import os from "node:os";
 
@@ -15,19 +18,23 @@ import {
   imageOptionsText,
   localNetworkText,
   NO_IMAGE_MODEL_TEXT,
+  NO_VIDEO_MODEL_TEXT,
   unreachableImageModelText,
+  unreachableVideoModelText,
+  videoOptionsText,
 } from "../model-text/context/environment-model-text";
 import { ChatReads } from "./chat-reads";
 import { filesFolderPath } from "./chat/output-folder";
-import {
-  NoImageProvider,
-  selectedImageModelWords,
-  selectImageModel,
-} from "./generate-images";
 import { getCurrentDate } from "./get-current-date";
 import { getSystemInfo } from "./get-system-info";
 import { readLocalNetworkAccess } from "./mac-local-network";
 import { baselineRecorded, partsAfter } from "./last-told";
+import {
+  NoMediaProvider,
+  selectedModelWords,
+  selectImageModel,
+  selectVideoModel,
+} from "./select-media-model";
 import { getWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
@@ -39,9 +46,9 @@ import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
  * `$INSTRUMENT_FILES` is (`filesFolderPath`), so what the model reads and
  * what its shell holds are the same folder.
  *
- * The image options are for the image model Settings names, the one every
- * chat makes images with, so a change of it reaches a running chat as a
- * change of this.
+ * The image and video options are for the models Settings names, the ones
+ * every chat makes images and videos with, so a change of either reaches a
+ * running chat as a change of this.
  */
 export async function currentEnvironment(
   _chatId?: ChatId,
@@ -58,6 +65,7 @@ export async function currentEnvironment(
     outputFolder: shellPath(filesFolderPath()),
     platform: process.platform,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    videoOptions: await videoOptions(),
     workspaceSkillsFolder: shellPath(getWorkspaceSkillsDir()),
   };
 }
@@ -67,13 +75,27 @@ async function imageOptions(): Promise<string> {
   const selected = await selectImageModel(getWorkspaceConfig());
   if (selected.isOk()) {
     return imageOptionsText({
-      ...selectedImageModelWords(selected.value),
+      ...selectedModelWords(selected.value),
       parameters: describeImageParameters(selected.value.model),
     });
   }
-  return selected.error instanceof NoImageProvider
+  return selected.error instanceof NoMediaProvider
     ? NO_IMAGE_MODEL_TEXT
     : unreachableImageModelText(selected.error.message);
+}
+
+/** What `generate_video` takes from the video model Settings names. */
+async function videoOptions(): Promise<string> {
+  const selected = await selectVideoModel(getWorkspaceConfig());
+  if (selected.isOk()) {
+    return videoOptionsText({
+      ...selectedModelWords(selected.value),
+      parameters: describeVideoParameters(selected.value.model),
+    });
+  }
+  return selected.error instanceof NoMediaProvider
+    ? NO_VIDEO_MODEL_TEXT
+    : unreachableVideoModelText(selected.error.message);
 }
 
 /**

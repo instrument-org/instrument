@@ -29,6 +29,7 @@ import { questionAnswerModelNote } from "../../model-text/notes/question-answer-
 import { pageTakeoverModelNote } from "../../model-text/notes/page-takeover-model-text";
 import { scheduledRunModelNote } from "../../model-text/notes/scheduled-run-model-text";
 import { signedInModelNote } from "../../model-text/notes/signed-in-model-text";
+import { videoEventModelNote } from "../../model-text/notes/video-event-model-text";
 import { asksModelNote } from "../../model-text/notes/asks-model-text";
 import { folderChangesModelNote } from "../../model-text/notes/folder-changes-model-text";
 import { backgroundProcessesModelNote } from "../../model-text/notes/background-processes-model-text";
@@ -1006,6 +1007,7 @@ const USER_TURN_NOTES = [
   noted("messageSend", ({ data }) => messageSendModelNote(data)),
   noted("guideStep", ({ data }) => guideStepModelNote(data)),
   noted("signedIn", ({ data }) => signedInModelNote(data)),
+  noted("videoEvent", ({ data }) => videoEventModelNote(data)),
   noted("adminAskOpen", ({ data }) => adminAskOpenModelNote(data)),
   noted("viewContext", stated),
   tabGroupNote,

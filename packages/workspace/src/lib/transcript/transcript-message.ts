@@ -14,6 +14,7 @@ import { dataPartVisibility } from "../data-part-visibility";
 import { defaultTaskName } from "../default-task-name";
 import { isToolPart } from "../is-tool-part";
 import { isUnmadeImage } from "../unmade-image";
+import { isUnmadeVideo } from "../unmade-video";
 import { imageModelOf } from "./image-models";
 
 /** Where a tool call has got to. */
@@ -108,7 +109,7 @@ export interface StepPart {
 /**
  * What a message's row in the transcript is drawn from: its words, its notes,
  * its steps as {@link StepPart}s, and whole only the calls a person answers or
- * that a card offers a way past (`isUnmadeImage`).
+ * that a card offers a way past (`isUnmadeImage`, `isUnmadeVideo`).
  */
 export type TranscriptPart =
   | SessionMessagePart.DataPart
@@ -204,7 +205,7 @@ function transcriptParts(
       return [part];
     }
     const step = toolStep(part, siblings);
-    return isUnmadeImage(part) ? [step, part] : [step];
+    return isUnmadeImage(part) || isUnmadeVideo(part) ? [step, part] : [step];
   }
   switch (part.type) {
     case "reasoning": {

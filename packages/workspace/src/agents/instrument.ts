@@ -86,6 +86,7 @@ export const instrumentAgent = setupAgent({
     "ConnectApp",
     "EditFile",
     "GenerateImage",
+    "GenerateVideo",
     "LoadSkill",
     "OfferFeedback",
     "PickFiles",

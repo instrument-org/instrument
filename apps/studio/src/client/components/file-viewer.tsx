@@ -503,6 +503,8 @@ interface ViewerEntry {
    * under the title row and then moves it a row down when the file lands.
    */
   hasToolbar: boolean;
+  /** Whether the format opens as an editor where the surface allows (`editable`). */
+  edits?: true;
   render: (context: ViewerContext) => ReactNode;
   scrolls: "container" | "self";
 }
@@ -526,6 +528,7 @@ const VIEWERS = {
   },
   code: {
     hasToolbar: false,
+    edits: true,
     render: (context) =>
       context.editable
         ? renderCodeEditor(context, "code")
@@ -534,6 +537,7 @@ const VIEWERS = {
   },
   csv: {
     hasToolbar: true,
+    edits: true,
     render: ({ editable, fallback, file }) => (
       <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
         <LazyCsvViewer
@@ -559,6 +563,7 @@ const VIEWERS = {
   },
   excalidraw: {
     hasToolbar: false,
+    edits: true,
     render: (context) =>
       context.editable ? (
         <ViewerSurface
@@ -584,6 +589,7 @@ const VIEWERS = {
   // surface around the viewer hands over the page drawn.
   html: {
     hasToolbar: false,
+    edits: true,
     render: (context) =>
       context.page ??
       (context.editable
@@ -637,6 +643,7 @@ const VIEWERS = {
   },
   markdown: {
     hasToolbar: false,
+    edits: true,
     // Keyed on the file rather than its URL: the URL carries the mtime, so a
     // save of the file being read would start the editor over, while a
     // different file should start at the top with an outline of its own. A
@@ -719,6 +726,7 @@ const VIEWERS = {
   },
   text: {
     hasToolbar: false,
+    edits: true,
     render: (context) =>
       context.editable ? (
         renderCodeEditor(context, "text")
@@ -759,6 +767,7 @@ const VIEWERS = {
   },
   xlsx: {
     hasToolbar: true,
+    edits: true,
     render: ({ editable, fallback, file }) => (
       <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
         <AskSelection path={file.hostPath}>
@@ -774,6 +783,12 @@ const VIEWERS = {
     scrolls: "self",
   },
 } satisfies Record<FileType, ViewerEntry>;
+
+/** Whether a file of this type opens as an editor in its own tab. */
+export function opensAsEditor(fileType: FileType): boolean {
+  const viewer: ViewerEntry = VIEWERS[fileType];
+  return viewer.edits === true;
+}
 
 /**
  * A file that is text under the covers shown as that text, in the code
@@ -841,7 +856,7 @@ function renderPdf({ atPage, fallback, file }: ViewerContext) {
  * as its text, for the menu's way back from the source; absent for a file
  * whose only view is its text, or whose view is not text.
  */
-function richViewName(
+export function richViewName(
   fileType: FileType,
   filename: string,
   hasPage: boolean,

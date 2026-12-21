@@ -40,7 +40,21 @@ import {
 import { withRelativeTargets } from "./xlsx-package";
 
 /** Past this a workbook opens read only: each save compares every cell it uses twice over. */
-const MAX_EDITABLE_BYTES = 8 * 1024 * 1024;
+export const MAX_EDITABLE_BYTES = 8 * 1024 * 1024;
+
+/** Why a workbook opens read only where it could be edited, or undefined when it opens to edit. */
+export function workbookReadOnlyNote(
+  extension: string | undefined,
+  byteLength: number,
+) {
+  return extension === "xlsm" || extension === "xltm"
+    ? "Workbooks with macros open read only."
+    : extension !== "xlsx"
+      ? "Workbooks in this format open read only."
+      : byteLength > MAX_EDITABLE_BYTES
+        ? "Workbooks this large open read only."
+        : undefined;
+}
 
 /**
  * A workbook. Where the surface is the file's own place (its tab), it is
@@ -118,15 +132,9 @@ export function XlsxViewer({
   if (!data) {
     return <FileLoading />;
   }
-  const readOnly = !editable
-    ? undefined
-    : extension === "xlsm" || extension === "xltm"
-      ? "Workbooks with macros open read only."
-      : extension !== "xlsx"
-        ? "Workbooks in this format open read only."
-        : data.original.byteLength > MAX_EDITABLE_BYTES
-          ? "Workbooks this large open read only."
-          : undefined;
+  const readOnly = editable
+    ? workbookReadOnlyNote(extension, data.original.byteLength)
+    : undefined;
   return (
     <XlsxWorkbook
       editing={

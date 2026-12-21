@@ -1,4 +1,6 @@
 import { type LostFolder } from "@/shared/setup";
+import { workspaceLayout } from "@instrument-org/workspace/layout";
+import path from "node:path";
 
 import { cleanUpMachineData } from "./machine-cleanups";
 import { moveMachineData } from "./machine-data-migration";
@@ -7,6 +9,7 @@ import {
   migrateWorkspaceSettings,
 } from "./settings-migration";
 import { settleWorkFolders } from "./work-folders";
+import { waitForDownload } from "./wait-for-download";
 import { finishPendingMove } from "./workspace-move";
 import {
   inspectWorkspaceFolder,
@@ -22,6 +25,13 @@ import {
   resolveWorkspace,
   workspaceMachineDirOf,
 } from "./workspaces";
+
+/**
+ * How long the launch waits, with no window up yet, for a workspace's record
+ * a cloud service keeps by name only. The record is a few hundred bytes, so
+ * a service that is answering has it here well within this.
+ */
+const RECORD_DOWNLOAD_WAIT_MS = 2000;
 
 /** Where the launch steps say what they did. */
 interface LaunchLog {
@@ -41,11 +51,15 @@ interface LaunchLog {
  * setup's folder step places it where the person picks or finds it
  * (`placeWorkspace`). A folder made by a newer build is refused, and nothing
  * else runs for it.
+ *
+ * A folder lost only because its record is in the cloud is given a moment to
+ * download it (`waitForDownload`) and opens as any other once it is here.
  */
 export function resolveLaunchWorkspace({
   log,
   packaged,
   pin,
+  recordWaitMs = RECORD_DOWNLOAD_WAIT_MS,
   userDataDir,
 }: {
   log: LaunchLog;
@@ -53,6 +67,8 @@ export function resolveLaunchWorkspace({
   packaged: boolean;
   /** `INSTRUMENT_WORKSPACE` (a registered id or an absolute path), or a test copy's own workspace when it skips setup. */
   pin: string | undefined;
+  /** How long a record in the cloud is waited for. */
+  recordWaitMs?: number;
   userDataDir: string;
 }):
   | { kind: "open"; workspace: ResolvedWorkspace }
@@ -84,7 +100,23 @@ export function resolveLaunchWorkspace({
   log.info(
     `Workspace ${workspace.id}${workspace.pinned ? " (pinned)" : ""}: ${workspace.path}`,
   );
-  const inspected = inspectWorkspaceFolder({ userDataDir, workspace });
+  let inspected = inspectWorkspaceFolder({ userDataDir, workspace });
+  if (
+    inspected?.kind === "lost" &&
+    inspected.reason === "cloud" &&
+    !workspace.pinned
+  ) {
+    const { here, waitedMs } = waitForDownload(
+      path.join(workspaceLayout(workspace.path).dataDir, "workspace.json"),
+      { timeoutMs: recordWaitMs },
+    );
+    log.info(
+      `Workspace record in the cloud: ${here ? "downloaded" : "still not here"} after ${waitedMs} ms`,
+    );
+    if (here) {
+      inspected = inspectWorkspaceFolder({ userDataDir, workspace });
+    }
+  }
   // A pinned run has no setup to find its folder again.
   if (inspected?.kind === "lost" && workspace.pinned) {
     return {

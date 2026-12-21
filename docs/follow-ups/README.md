@@ -88,5 +88,6 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether a release can be withdrawn](withdrawing-a-release.md): open · Check after: 2026-12-24, or the first release whose publish job has the "Keep the feeds this release replaces" step · Last checked: never
 - [Whether react-docx saves an edited Word document without losing parts of it](word-editing-save-fidelity.md): open · Check after: 2027-01-19, or at the next react-docx release whose notes mention editing or export · Last checked: 2026-12-19
 - [Whether the Worked row's line earns its model call](work-summary-line.md): closed 2026-12-10 · Check after: 2026-11-26 · Last checked: 2026-12-10
+- [Whether two seconds is the right wait for an evicted workspace record](workspace-record-launch-wait.md): open · Check after: 2027-01-18, once a build with the wait has been out for a few weeks · Last checked: never
 
 <!-- index:end -->

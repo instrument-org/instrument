@@ -2,8 +2,9 @@ import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { isDataless } from "./dataless";
 import { resolveLaunchWorkspace } from "./open-workspace";
 import { choosePlacement, placeWorkspace } from "./place-workspace";
 import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
@@ -20,6 +21,11 @@ import {
   writeJsonAtomic,
   writeWorkspaceIdentity,
 } from "./workspaces";
+
+vi.mock("./dataless", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./dataless")>()),
+  isDataless: vi.fn(() => false),
+}));
 
 const log = { info: () => {}, warn: () => {} };
 
@@ -39,6 +45,7 @@ beforeEach(() => {
 
 afterEach(() => {
   fs.rmSync(root, { force: true, recursive: true });
+  vi.mocked(isDataless).mockReset().mockReturnValue(false);
 });
 
 /** What a launch with no pin makes of this userData. */
@@ -47,6 +54,7 @@ function launch() {
     log,
     packaged: false,
     pin: undefined,
+    recordWaitMs: 50,
     userDataDir,
   });
 }
@@ -120,6 +128,24 @@ describe("the launch decision", () => {
     expect(fs.existsSync(path.join(machineDir, "keys", "providers.json"))).toBe(
       true,
     );
+  });
+
+  it("opens a folder whose record downloads while the launch waits", () => {
+    const dir = path.join(home, "Instrument");
+    placedBefore(dir, "01PLACED");
+    // Looked at as the folder is inspected, then as the wait begins.
+    vi.mocked(isDataless).mockReturnValueOnce(true).mockReturnValueOnce(true);
+    expect(launch()).toMatchObject({ kind: "open", workspace: { path: dir } });
+  });
+
+  it("leaves a record that doesn't arrive in time for setup to download", () => {
+    const dir = path.join(home, "Instrument");
+    placedBefore(dir, "01PLACED");
+    vi.mocked(isDataless).mockReturnValue(true);
+    expect(launch()).toMatchObject({
+      kind: "unplaced",
+      lost: { path: dir, reason: "cloud" },
+    });
   });
 
   it("opens a folder whose .instrument was taken out, noting it for Help", () => {

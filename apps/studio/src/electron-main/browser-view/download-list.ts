@@ -8,6 +8,7 @@ import {
   getDownloadsStore,
 } from "@/electron-main/stores/workspace/downloads";
 import fs from "node:fs";
+import nodePath from "node:path";
 
 // How many finished downloads the list keeps before dropping the oldest, for
 // Activity to read back past what the popover shows.
@@ -89,7 +90,9 @@ function update(id: string, patch: Partial<BrowserDownload>) {
  * the list only once they have picked a place, as a browser's does, and
  * never when they cancel the question; and otherwise one that failed before
  * it began because no folder took it. `agent` marks one an agent saved in
- * its work folder, which is not the person's own. Returns its id on the list.
+ * its work folder, which is not the person's own. `filename` is the name the
+ * list shows, the transfer's own without it; an asked download shows the
+ * name the person gave it. Returns its id on the list.
  */
 export function trackDownload(
   item: DownloadItem,
@@ -97,10 +100,12 @@ export function trackDownload(
   {
     agent = false,
     asked = false,
+    filename = item.getFilename(),
     origin = null,
   }: {
     agent?: boolean;
     asked?: boolean;
+    filename?: string;
     origin?: DownloadOrigin | null;
   } = {},
 ): string {
@@ -113,7 +118,7 @@ export function trackDownload(
     }
     const download: BrowserDownload = {
       ...(agent ? { agent } : {}),
-      filename: item.getFilename(),
+      filename: asked && path ? nodePath.basename(path) : filename,
       id,
       path,
       receivedBytes: 0,

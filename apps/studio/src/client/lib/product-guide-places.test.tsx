@@ -752,6 +752,8 @@ function pageMenu(params: Partial<ContextMenuParams>): Offer[][] {
       linkText: "",
       linkURL: "",
       mediaFlags: { canSave: true },
+      referrerPolicy: { policy: "strict-origin-when-cross-origin", url: "" },
+      suggestedFilename: "",
       mediaType: "none",
       misspelledWord: "",
       pageURL: PAGE.url,

@@ -72,15 +72,41 @@ export function applyDownloadBehavior(
  */
 type AskedDownload = "save" | "saveAs";
 
+/**
+ * What a page's menu sends with a download it starts, as Chrome's does: the
+ * request's headers (the Referer its page's policy allows, an image's Accept)
+ * and the name the link's `download` attribute gives the file, empty without
+ * one.
+ */
+export interface MenuDownloadRequest {
+  headers: Record<string, string>;
+  suggestedFilename: string;
+}
+
+const PLAIN_REQUEST: MenuDownloadRequest = {
+  headers: {},
+  suggestedFilename: "",
+};
+
+interface AskedFromMenu {
+  asked: AskedDownload;
+  request: MenuDownloadRequest;
+}
+
 // The addresses a person asked a page's menu to download, by the id of the
 // guest the menu was raised in. Each is taken by the download it starts.
-const askedDownloads = new Map<number, Map<string, AskedDownload>>();
+const askedDownloads = new Map<number, Map<string, AskedFromMenu>>();
 
-function askDownload(guest: WebContents, url: string, asked: AskedDownload) {
-  const urls = askedDownloads.get(guest.id) ?? new Map<string, AskedDownload>();
-  urls.set(url, asked);
+function askDownload(
+  guest: WebContents,
+  url: string,
+  asked: AskedDownload,
+  request: MenuDownloadRequest,
+) {
+  const urls = askedDownloads.get(guest.id) ?? new Map<string, AskedFromMenu>();
+  urls.set(url, { asked, request });
   askedDownloads.set(guest.id, urls);
-  guest.downloadURL(url);
+  guest.downloadURL(url, { headers: request.headers });
 }
 
 /**
@@ -88,13 +114,37 @@ function askDownload(guest: WebContents, url: string, asked: AskedDownload) {
  * through the session's `will-download` like any other download, so it goes
  * on the download list, but asking the person where to put it.
  */
-export function saveAsFromPage(guest: WebContents, url: string) {
-  askDownload(guest, url, "saveAs");
+export function saveAsFromPage(
+  guest: WebContents,
+  url: string,
+  request: MenuDownloadRequest = PLAIN_REQUEST,
+) {
+  askDownload(guest, url, "saveAs", request);
 }
 
 /** Downloads `url` from the guest as a browser's Download Linked File does: the person's own, wherever their downloads go. */
-export function downloadFromPage(guest: WebContents, url: string) {
-  askDownload(guest, url, "save");
+export function downloadFromPage(
+  guest: WebContents,
+  url: string,
+  request: MenuDownloadRequest = PLAIN_REQUEST,
+) {
+  askDownload(guest, url, "save", request);
+}
+
+// The name a download from a page's menu is saved under, as Chromium's
+// `GenerateFileName` picks it: the server's own name first, then the one
+// the link's `download` attribute gives, then the one from the address.
+// The link's name is the page's to choose, so only its last part counts,
+// with the characters no file name takes made `_`.
+function menuDownloadName(item: DownloadItem, suggestedFilename: string) {
+  const suggested = path
+    .basename(suggestedFilename.replaceAll("\\", "/"))
+    .replaceAll(/[\u0000-\u001f:*?"<>|]/g, "_")
+    .trim();
+  const serverNamesIt = /filename\*?=/i.test(item.getContentDisposition());
+  return serverNamesIt || suggested === "" || /^\.+$/.test(suggested)
+    ? item.getFilename()
+    : suggested;
 }
 
 // How the person asked for the download from a page's menu, which it then
@@ -103,7 +153,7 @@ export function downloadFromPage(guest: WebContents, url: string) {
 function takeAskedDownload(
   webContentsId: number,
   item: DownloadItem,
-): AskedDownload | undefined {
+): AskedFromMenu | undefined {
   const urls = askedDownloads.get(webContentsId);
   if (!urls) {
     return undefined;
@@ -133,13 +183,14 @@ function startAgainWhereAnswered(
   item: DownloadItem,
   webContents: WebContents,
   held: Promise<string | undefined>,
+  headers: Record<string, string>,
 ) {
   const url = item.getURLChain()[0] ?? item.getURL();
   item.cancel();
   void held.then((savePath) => {
     if (savePath && !webContents.isDestroyed()) {
       answeredSaves.set(url, savePath);
-      webContents.downloadURL(url);
+      webContents.downloadURL(url, { headers });
     }
   });
 }
@@ -245,7 +296,7 @@ export function routeGuestDownloads(
     if (answered) {
       log.info(`download for=answered ${describeDownload(item)}`);
       item.setSavePath(answered);
-      trackDownload(item, answered);
+      trackDownload(item, answered, { filename: path.basename(answered) });
       return;
     }
     // So is one an extension asked for, from its own page or the session.
@@ -266,21 +317,26 @@ export function routeGuestDownloads(
       saveForPerson(item, null);
       return;
     }
-    const asked = takeAskedDownload(webContents.id, item);
+    const fromMenu = takeAskedDownload(webContents.id, item);
+    const asked = fromMenu?.asked;
+    const headers = fromMenu?.request.headers ?? {};
+    const filename = fromMenu
+      ? menuDownloadName(item, fromMenu.request.suggestedFilename)
+      : item.getFilename();
     const entry = registry.entryOf(webContents.id);
     // A popup that stays a window of its own has no tab's entry, and what
     // its menu asked for is the person's as any page's is.
     if (!entry && asked !== undefined) {
       log.info(`download for=asked-${asked} ${describeDownload(item)}`);
       if (asked === "saveAs") {
-        const held = askHeld(item.getFilename());
+        const held = askHeld(filename);
         if (held) {
-          startAgainWhereAnswered(item, webContents, held);
+          startAgainWhereAnswered(item, webContents, held, headers);
         } else {
-          askWhereToSave(item, null);
+          askWhereToSave(item, null, filename);
         }
       } else {
-        saveForPerson(item, null);
+        saveForPerson(item, null, filename);
       }
       return;
     }
@@ -349,11 +405,11 @@ export function routeGuestDownloads(
     log.info(
       `download for=${owner} targetId=${entry.targetId} committed=${String(!leftNothing)} ${describeDownload(item)}`,
     );
-    const held = owner === "asked" ? askHeld(item.getFilename()) : undefined;
+    const held = owner === "asked" ? askHeld(filename) : undefined;
     if (held) {
-      startAgainWhereAnswered(item, webContents, held);
+      startAgainWhereAnswered(item, webContents, held, headers);
     } else if (owner === "asked") {
-      askWhereToSave(item, origin);
+      askWhereToSave(item, origin, filename);
       onceItHasAPlace();
     } else if (owner === "agent" && entry.authorizedDownloadPath) {
       saveForAgent(entry, item, {
@@ -369,7 +425,7 @@ export function routeGuestDownloads(
         origin,
       });
     } else {
-      saveForPerson(item, origin);
+      saveForPerson(item, origin, filename);
       onceItHasAPlace();
     }
   });
@@ -821,8 +877,12 @@ function saveForAgent(
 }
 
 // No save path and no cancel is what puts the system's question up.
-function askWhereToSave(item: DownloadItem, origin: DownloadOrigin | null) {
-  item.setSaveDialogOptions({ defaultPath: item.getFilename() });
+function askWhereToSave(
+  item: DownloadItem,
+  origin: DownloadOrigin | null,
+  filename = item.getFilename(),
+) {
+  item.setSaveDialogOptions({ defaultPath: filename });
   trackDownload(item, null, { asked: true, origin });
 }
 
@@ -837,13 +897,17 @@ function askWhereToSave(item: DownloadItem, origin: DownloadOrigin | null) {
 // place is theirs to pick; what the app used to do instead was keep a
 // `downloads` folder of its own at the top of the Instrument folder, where
 // they had no reason to look.
-function saveForPerson(item: DownloadItem, origin: DownloadOrigin | null) {
+function saveForPerson(
+  item: DownloadItem,
+  origin: DownloadOrigin | null,
+  filename = item.getFilename(),
+) {
   const dir = personDownloadsDir();
   if (!dir) {
-    askWhereToSave(item, origin);
+    askWhereToSave(item, origin, filename);
     return;
   }
-  const savePath = path.join(dir, availableFilename(dir, item.getFilename()));
+  const savePath = path.join(dir, availableFilename(dir, filename));
   item.setSavePath(savePath);
-  trackDownload(item, savePath, { origin });
+  trackDownload(item, savePath, { filename, origin });
 }

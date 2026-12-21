@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   attachGuestInteractions,
+  menuDownloadRequest,
   setExtensionMenuItems,
 } from "./guest-interactions";
 
@@ -121,6 +122,8 @@ function buildMenu(
     linkText: "",
     linkURL,
     mediaFlags: { canSave: true },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin", url: "" },
+    suggestedFilename: "",
     mediaType: "none",
     pageURL: "https://example.com/post",
     misspelledWord: "",
@@ -253,18 +256,27 @@ describe("the guest context menu", () => {
   });
 
   it("downloads a linked file through the page", () => {
-    const { click } = buildMenu("https://example.com/report.pdf");
+    const { click } = buildMenu("https://example.com/report.pdf", {
+      suggestedFilename: "March report.pdf",
+    });
 
     click("Download Linked File");
     click("Download Linked File As…");
 
+    // The page as Referer and the link's own name, as Chrome's Save Link As sends them.
+    const request = {
+      headers: { Referer: "https://example.com/post" },
+      suggestedFilename: "March report.pdf",
+    };
     expect(downloadFromPage).toHaveBeenCalledWith(
       expect.anything(),
       "https://example.com/report.pdf",
+      request,
     );
     expect(saveAsFromPage).toHaveBeenCalledWith(
       expect.anything(),
       "https://example.com/report.pdf",
+      request,
     );
   });
 
@@ -596,7 +608,12 @@ describe("the guest context menu", () => {
     click("Open Image in New Tab");
 
     expect(copyImageAt).toHaveBeenCalledWith(10, 20);
-    expect(saveAsFromPage).toHaveBeenCalledWith(expect.anything(), CAT);
+    expect(saveAsFromPage).toHaveBeenCalledWith(expect.anything(), CAT, {
+      headers: expect.objectContaining({
+        Accept: expect.stringMatching(/^image\//),
+      }),
+      suggestedFilename: "",
+    });
     expect(openIn).toHaveBeenCalledWith(CAT, "tab");
   });
 
@@ -631,6 +648,65 @@ describe("the guest context menu", () => {
 
     expect(find("Save Video As…")?.enabled).toBe(false);
   });
+});
+
+describe("menuDownloadRequest", () => {
+  it.each([
+    // Chromium's default: the origin alone across sites.
+    {
+      expected: "https://shop.example/",
+      from: "https://shop.example/item/4?tab=photos#top",
+      policy: "strict-origin-when-cross-origin" as const,
+      to: "https://cdn.example/cat.jpg",
+    },
+    // The whole address, fragment dropped, within the site.
+    {
+      expected: "https://shop.example/item/4?tab=photos",
+      from: "https://shop.example/item/4?tab=photos#top",
+      policy: "default" as const,
+      to: "https://shop.example/cat.jpg",
+    },
+    // Nothing from a secure page to a plain http address.
+    {
+      expected: undefined,
+      from: "https://shop.example/item/4",
+      policy: "no-referrer-when-downgrade" as const,
+      to: "http://cdn.example/cat.jpg",
+    },
+    {
+      expected: undefined,
+      from: "https://shop.example/item/4",
+      policy: "same-origin" as const,
+      to: "https://cdn.example/cat.jpg",
+    },
+    {
+      expected: "https://shop.example/item/4",
+      from: "https://shop.example/item/4",
+      policy: "unsafe-url" as const,
+      to: "http://cdn.example/cat.jpg",
+    },
+    // A page that isn't on the web sends none.
+    {
+      expected: undefined,
+      from: "file:///tmp/page.html",
+      policy: "unsafe-url" as const,
+      to: "https://cdn.example/cat.jpg",
+    },
+  ])(
+    "sends $expected from $from to $to under $policy",
+    ({ expected, from, policy, to }) => {
+      const { headers } = menuDownloadRequest(
+        {
+          frameURL: from,
+          pageURL: "https://elsewhere.example/",
+          referrerPolicy: { policy, url: from },
+          suggestedFilename: "",
+        },
+        to,
+      );
+      expect(headers.Referer).toBe(expected);
+    },
+  );
 });
 
 describe("thumb buttons", () => {

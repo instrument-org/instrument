@@ -83,6 +83,9 @@ afterEach(() => {
 
 interface FakeItem extends EventEmitter {
   cancel: ReturnType<typeof vi.fn>;
+  /** The server's Content-Disposition, empty for one that names no file. */
+  contentDisposition: string;
+  getContentDisposition: () => string;
   getFilename: () => string;
   getReceivedBytes: () => number;
   getSavePath: () => string;
@@ -128,6 +131,8 @@ function makeFakeItem({
   const emitter = new EventEmitter();
   const item: FakeItem = Object.assign(emitter, {
     cancel: vi.fn(),
+    contentDisposition: "",
+    getContentDisposition: () => item.contentDisposition,
     getFilename: () => filename,
     getReceivedBytes: () => 1024,
     getSavePath: () => item.savePath,
@@ -505,7 +510,7 @@ describe("routeGuestDownloads", () => {
       const item = makeFakeItem({ filename: "cat.jpg", url });
       trigger(item, entry);
 
-      expect(guest.downloadURL).toHaveBeenCalledWith(url);
+      expect(guest.downloadURL).toHaveBeenCalledWith(url, { headers: {} });
       expect(item.setSavePath).not.toHaveBeenCalled();
       expect(item.setSaveDialogOptions).toHaveBeenCalledWith({
         defaultPath: "cat.jpg",
@@ -619,11 +624,58 @@ describe("routeGuestDownloads", () => {
       const item = makeFakeItem({ url });
       trigger(item, entry);
 
-      expect(guest.downloadURL).toHaveBeenCalledWith(url);
       expect(item.setSavePath).toHaveBeenCalledWith(
         path.join(home.downloads, "report.pdf"),
       );
       expect(entry.authorizedDownloadPath).toBe("/tmp/dl");
+    });
+
+    it("sends the menu's headers and saves under the link's own name", () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      routeGuestDownloads(session, lookupIn(entries));
+      const url = "https://example.com/download?id=8812";
+      const guest = { downloadURL: vi.fn(), id: ++webContentsCounter };
+      entry.webContents = guest as unknown as WebContents;
+      const headers = { Referer: "https://example.com/invoices" };
+
+      downloadFromPage(entry.webContents, url, {
+        headers,
+        suggestedFilename: "../March: invoice.pdf",
+      });
+      const item = makeFakeItem({ filename: "download", url });
+      trigger(item, entry);
+
+      expect(guest.downloadURL).toHaveBeenCalledWith(url, { headers });
+      expect(item.setSavePath).toHaveBeenCalledWith(
+        path.join(home.downloads, "March_ invoice.pdf"),
+      );
+      expect(listDownloads()[0]?.filename).toBe("March_ invoice.pdf");
+    });
+
+    it("keeps the name the server gives over the link's", () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      routeGuestDownloads(session, lookupIn(entries));
+      const url = "https://example.com/download?id=8812";
+      const guest = { downloadURL: vi.fn(), id: ++webContentsCounter };
+      entry.webContents = guest as unknown as WebContents;
+
+      downloadFromPage(entry.webContents, url, {
+        headers: {},
+        suggestedFilename: "invoice.pdf",
+      });
+      const item = makeFakeItem({ filename: "INV-8812.pdf", url });
+      item.contentDisposition = 'attachment; filename="INV-8812.pdf"';
+      trigger(item, entry);
+
+      expect(item.setSavePath).toHaveBeenCalledWith(
+        path.join(home.downloads, "INV-8812.pdf"),
+      );
     });
   });
 

@@ -4,11 +4,24 @@
 
 ## What we're waiting to learn
 
-Electron 45.8.1 and later (the app moved to 45.8.2 in 4d593d880) carry a Chromium security backport, `patches/chromium/cherry-pick-0eaf4124b068.patch`, that turns `DCHECK(!GetStyleEngine().SkippedContainerRecalc())` in `Document::UpdateStyleAndLayoutTree` into a `CHECK`. A page whose element is both a size container (`container-type`) and `content-visibility: auto` can then kill its renderer on a style read (`checkVisibility`, `getAnimations`, `getComputedStyle`): `render-process-gone reason=crashed exitCode=5`, `EXC_BREAKPOINT` in `blink::Document::UpdateStyleAndLayoutTree`. Upstream: electron/electron#56405, with a compact repro.
+Electron 45.8.1 and later (the app moved to 45.8.2 in 4d593d880) carry a Chromium security backport, `patches/chromium/cherry-pick-0eaf4124b068.patch`, that turns `DCHECK(!GetStyleEngine().SkippedContainerRecalc())` in `Document::UpdateStyleAndLayoutTree` into a `CHECK`. A page with a size container (`container-type`) inside an element that is `content-visibility: hidden` or `auto`, or that is both itself, can then kill its renderer on a style read (`checkVisibility`, `getAnimations`, `getComputedStyle`): `render-process-gone reason=crashed exitCode=5`, `EXC_BREAKPOINT` in `blink::Document::UpdateStyleAndLayoutTree`. Upstream: electron/electron#56405, with a compact repro.
 
-In the app it shows as an in-app browser page loading again by itself, often as a sleeping guest wakes, since waking fires the page's `visibilitychange` handler. The app window's own layouts (hidden tabs under `content-visibility: hidden`, containers inside `content-visibility: auto` blocks) did not crash under the same repro shape. Going back to 45.8.0 was weighed and not taken: it drops that Chromium update's security fixes, one rated Critical.
+In the app it shows as an in-app browser page loading again by itself, often as a sleeping guest wakes, since waking fires the page's `visibilitychange` handler. The app window crashes this way too, and takes every unsaved thing in it along: a crash dump from a person's app has the window's renderer trapping at that `CHECK` under a `getComputedStyle` read. The window's own markup is the shape: a tab, tab group or side tab behind the one up is `[content-visibility:hidden]` (`app-tab-view.tsx`, `group-view.tsx`) around `@container` elements. The dump does not name the script or element, so that this shape caused that crash is inferred.
 
-How common it is, measured 2026-12-21 on 45.8.2: 223 sites loaded signed out (113 domains from real in-app browser history, 110 popular public sites), each scanned for an element with both properties, then hidden and shown, restyled, scrolled and probed with `checkVisibility`, `getAnimations` and `getComputedStyle` on every element. One site (expedia.com) has the combination and none crashed. In controls the crash needs the combination on elements a script inserts while they are offscreen, followed by a style read, which is what a signed-in web app with virtualized lists does; the sweep reached none of those, so it bounds the signed-out web, not apps like PostHog.
+Measured on macOS arm64 with small pages that keep inserting, restyling, scrolling and reading style, six seeds a shape:
+
+| Shape | 45.8.2 | 45.8.0 |
+| --- | --- | --- |
+| Containers alone, or `content-visibility` alone | 0 crashed | not run |
+| Container inside `hidden` | 6 of 6 | 0 of 6 |
+| Container inside `hidden`, toggled as tabs are | 2 of 6 | not run |
+| Container inside `auto` | 5 of 6 | not run |
+| Container around `hidden` or `auto`, or beside it | 0 crashed | not run |
+| Container inside `hidden`, with `container-type: normal` while hidden | 0 of 6 | not run |
+
+A single insert and read does not crash, so a short static repro passing says nothing. Going back to 45.8.0 was weighed and not taken: it drops that Chromium update's security fixes, one rated Critical.
+
+How common it is, measured 2026-12-21 on 45.8.2: 223 sites loaded signed out (113 domains from real in-app browser history, 110 popular public sites), each scanned for an element with both properties (not for a container inside a `content-visibility` element, which crashes as well), then hidden and shown, restyled, scrolled and probed with `checkVisibility`, `getAnimations` and `getComputedStyle` on every element. One site (expedia.com) has the combination and none crashed. The crash needs elements a script inserts while their contents are skipped, followed by style reads, which is what a signed-in web app with virtualized lists does; the sweep reached none of those, so it bounds neither the nested shape nor apps like PostHog.
 
 ## The signal
 
@@ -22,5 +35,4 @@ Electron's releases and #56405; `main.log` in the app's userData `logs/`; the pr
 ## What each answer means
 
 - **A fixed release ships:** move Electron to it (with the Node pin `check:electron-node-version` asks for), and run the upstream repro against the new binary to confirm it no longer crashes.
-- **No fix, crashes stay rare:** leave it and move the date.
-- **No fix, and the app window itself crashes this way:** find the element in our CSS that is both a size container and `content-visibility: auto` and change it, or weigh 45.8.0 again.
+- **No fix:** the app window must not hold a size container inside skipped contents: give containers `container-type: normal` while their tab is hidden, or hide tabs with `visibility` alone, which gives up what 0be457858 measured. Browser pages stay exposed until Electron is fixed; weigh 45.8.0 again if they crash often.

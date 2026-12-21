@@ -37,6 +37,35 @@ const appFrame = (fn: string, line: number, file = "out/main/index.js") =>
   `    at ${fn} (${APP}/${file}:${line}:7)`;
 
 describe("buildExceptionEvent", () => {
+  it("keeps a failed model request's settings and takes its prompt out", () => {
+    const failed = Object.assign(new Error("Bad request"), {
+      requestBodyValues: {
+        input_references: [{ image_url: "data:" }],
+        model: "instrument/auto-image",
+        n: 1,
+        prompt: "A birthday card for Robin",
+        quality: "high",
+        user: undefined,
+      },
+      statusCode: 400,
+    });
+    const event = build(new Error("Couldn’t make it", { cause: failed }));
+
+    expect(event.exceptions[0]?.data).toEqual({
+      requestBodyValues: {
+        input_references: ["[Object]"],
+        model: "instrument/auto-image",
+        n: 1,
+        prompt: "<25 chars>",
+        quality: "high",
+        user: "[undefined]",
+      },
+      statusCode: 400,
+    });
+    expect(JSON.stringify(event)).not.toContain("Robin");
+    expect(formatExceptionEvent(event)).not.toContain("Robin");
+  });
+
   it("builds a valid event with frames rewritten to app paths", () => {
     const error = withStack(
       new TypeError("Cannot read properties of undefined (reading 'id')"),

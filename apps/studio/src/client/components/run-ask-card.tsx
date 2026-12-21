@@ -1,3 +1,4 @@
+import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "@/client/lib/styles";
 import { rpcClient } from "@/client/rpc/client";
 import { formatElapsed } from "@/client/lib/format-time";
 import { toast } from "@/client/lib/toast";
@@ -7,16 +8,31 @@ import {
   type RunAsk,
   type SessionMessageDataPart,
 } from "@instrument-org/workspace/client";
-import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
+import { InfoIcon } from "@phosphor-icons/react/Info";
 import { PlayIcon } from "@phosphor-icons/react/Play";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { WorkingMark } from "./icons/working-mark";
 import { BashCommandPreview } from "./message-part/bash-command-section";
 import { MidDot, RowLine } from "./transcript/activity-row";
 import { useTicking } from "./transcript/time";
 import { Button } from "./ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "./ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 
 const onAnswerError = {
   onError: (error: Error) => {
@@ -189,67 +205,101 @@ function resultOf(data: SessionMessageDataPart.RunAnswerDataPart): string {
 
 /**
  * A run card once answered, folded where it was asked as an answered
- * question is: its title in small muted words over what came of it. It
- * opens to the command that ran and what it printed.
+ * question is: its title in small muted words over what came of it. The
+ * command that ran and what it printed are behind Show Details in its ⋯
+ * menu, in a dialog, so the row itself never shows the command.
  */
 export function RunAnswerNote({
   data,
 }: {
   data: SessionMessageDataPart.RunAnswerDataPart;
 }) {
-  const [open, setOpen] = useState(false);
+  const [isMenuOpen, setMenuOpen] = useState(false);
+  const [isDetailsOpen, setDetailsOpen] = useState(false);
+  // Asked for in the menu, opened once the menu has let go of the keyboard,
+  // so the dialog keeps the focus it takes.
+  const wantsDetails = useRef(false);
   const result = resultOf(data);
   return (
-    <div className="my-2 max-w-xl min-w-0 rounded-2xl border border-border bg-card">
-      <button
-        aria-expanded={open}
-        className="flex w-full min-w-0 items-center gap-3 rounded-2xl px-4 py-3 text-left"
-        data-run-note={data.ask}
-        onClick={() => {
-          setOpen((was) => !was);
-        }}
-        type="button"
-      >
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[13px] text-muted-foreground">
-            {data.title}
-          </span>
-          <span
-            className={cn(
-              "text-sm",
-              data.result === "declined" && "text-muted-foreground",
-            )}
-          >
-            {result}
-          </span>
+    <div
+      className="my-2 flex max-w-xl min-w-0 items-center gap-3 rounded-2xl border border-border bg-card py-3 pr-2 pl-4"
+      data-run-note={data.ask}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        setMenuOpen(true);
+      }}
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-[13px] text-muted-foreground">
+          {data.title}
         </span>
-        <CaretRightIcon
+        <span
           className={cn(
-            "size-3 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-90",
+            "text-sm",
+            data.result === "declined" && "text-muted-foreground",
           )}
-        />
-      </button>
-      {open ? (
-        <div className="mx-3 mb-3 rounded-xl bg-muted/50 px-3 py-2">
-          <BashCommandPreview command={data.command} />
-          {data.output ? (
-            <pre className="mt-2 max-h-60 overflow-auto scroll-fade-y font-mono text-[12.5px] leading-5 break-all whitespace-pre-wrap text-foreground/80">
-              {data.output}
-            </pre>
-          ) : null}
-          {data.message ? (
-            <p className="mt-2 text-[13px] text-muted-foreground">
-              {data.message}
-            </p>
-          ) : null}
-          {data.exitCode !== undefined && data.exitCode !== 0 ? (
-            <p className="mt-2 text-[13px] text-muted-foreground">
-              {`Exit code ${data.exitCode}`}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+        >
+          {result}
+        </span>
+      </span>
+      <DropdownMenu onOpenChange={setMenuOpen} open={isMenuOpen}>
+        <DropdownMenuTrigger asChild>
+          <button
+            aria-label="More"
+            className={SHARED.messageFooterButton}
+            type="button"
+          >
+            <DotsThreeIcon size={MESSAGE_FOOTER_ICON_SIZE} weight="bold" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          onCloseAutoFocus={(event) => {
+            if (wantsDetails.current) {
+              wantsDetails.current = false;
+              event.preventDefault();
+              setDetailsOpen(true);
+            }
+          }}
+        >
+          <DropdownMenuItem
+            onSelect={() => {
+              wantsDetails.current = true;
+            }}
+          >
+            <InfoIcon />
+            Show Details
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog onOpenChange={setDetailsOpen} open={isDetailsOpen}>
+        <DialogContent maxWidth="40rem">
+          <DialogHeader>
+            <DialogTitle>{data.title}</DialogTitle>
+            <DialogDescription>{result}</DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <div className="rounded-xl bg-muted/50 px-3 py-2">
+              <BashCommandPreview command={data.command} />
+              {data.output ? (
+                <pre className="mt-2 max-h-80 overflow-auto scroll-fade-y font-mono text-[12.5px] leading-5 break-all whitespace-pre-wrap text-foreground/80">
+                  {data.output}
+                </pre>
+              ) : null}
+            </div>
+            {data.message ? (
+              <p className="mt-2 text-[13px] text-muted-foreground">
+                {data.message}
+              </p>
+            ) : null}
+            {data.exitCode !== undefined && data.exitCode !== 0 ? (
+              <p className="mt-2 text-[13px] text-muted-foreground">
+                {`Exit code ${data.exitCode}`}
+              </p>
+            ) : null}
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

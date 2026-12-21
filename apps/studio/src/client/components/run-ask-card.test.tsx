@@ -5,7 +5,7 @@ import {
   type SessionMessageDataPart,
   StoreId,
 } from "@instrument-org/workspace/client";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installWindowStubs } from "../../tests/window-stubs";
@@ -130,11 +130,21 @@ describe("an answered run card", () => {
     },
   );
 
-  it("opens to the command that ran and what it printed", async () => {
+  it("shows nothing of the command until Show Details in its ⋯ menu", async () => {
     renderWithProviders(<RunAnswerNote data={ran} />);
+    await screen.findByText("Done");
+    fireEvent.click(screen.getByText("Done"));
     expect(screen.queryByText("3 items added")).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: /Done/ }));
-    expect(await screen.findByText("3 items added")).toBeDefined();
-    expect(screen.getByText(/add_to_cart\.py/)).toBeDefined();
+    expect(screen.queryByText(/add_to_cart\.py/)).toBeNull();
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "More" }), {
+      key: "Enter",
+    });
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Show Details" }),
+    );
+    const details = await screen.findByRole("dialog");
+    expect(within(details).getByText("3 items added")).toBeDefined();
+    expect(within(details).getByText(/add_to_cart\.py/)).toBeDefined();
   });
 });

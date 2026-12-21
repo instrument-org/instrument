@@ -580,7 +580,8 @@ function logProcessGone(
  * `disable-hardware-acceleration`) is not one, and the launch log's GPU line
  * covers it. It happens once a run at most, so it is recorded past the
  * gate's limits, which the GPU processes ending just before it may have
- * filled.
+ * filled. The person is told to restart (`runningSlowlyNotice`), and the
+ * report waits in Help for after they have.
  */
 function recordGpuFallback(app: Electron.App, gate: FaultGate) {
   watchGpuDrawing(app, ({ ends, status }) => {
@@ -590,13 +591,19 @@ function recordGpuFallback(app: Electron.App, gate: FaultGate) {
     error.stack = `GpuFallback: ${value}`;
     gate.handle(error, () => {
       log.error(`gpu-fallback ${describeGpuStatus(status)}`);
-      recordExceptionEvent(
-        buildMainExceptionEvent(error, {
-          data: { ends, features: status.features },
-          handled: false,
-          mechanism: "gpu-fallback",
-        }),
-      );
+      const event = buildMainExceptionEvent(error, {
+        data: { ends, features: status.features },
+        handled: false,
+        mechanism: "gpu-fallback",
+      });
+      recordExceptionEvent(event);
+      void import("./problem-reports")
+        .then(({ recordSlowdown }) => {
+          recordSlowdown(event);
+        })
+        .catch((importError: unknown) => {
+          log.error("Could not put a slowdown in Help", importError);
+        });
     });
   });
 }

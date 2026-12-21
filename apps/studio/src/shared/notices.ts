@@ -47,13 +47,15 @@ export const NoticesResponseSchema = z.object({
  * A notice as Help shows it: whether the person has seen it yet, whether it
  * came from the service (`fromTeam`) rather than the app, and, for one the
  * app makes itself, an action that opens a page in the app or a page of
- * Settings (lighting one row of it, by its setting name), a request it
- * offers to start a chat with (`ask`), and the `account` kind, for an
- * account that was signed out.
+ * Settings (lighting one row of it, by its setting name) or restarts the
+ * app, a request it offers to start a chat with (`ask`), the `account` kind,
+ * for an account that was signed out, and the `slowdown` kind, for a run that
+ * stays slow until the app restarts.
  */
 export type BellNotice = Omit<Notice, "action" | "kind"> & {
   action?:
     | { href: string; label: string }
+    | { label: string; restart: true }
     | {
         label: string;
         setting?: string;
@@ -63,7 +65,7 @@ export type BellNotice = Omit<Notice, "action" | "kind"> & {
   /** A request of the agent's that helps with it: its button, and the words a new chat opens with. */
   ask?: { label: string; prompt: string };
   fromTeam?: boolean;
-  kind: Notice["kind"];
+  kind: "slowdown" | Notice["kind"];
   seen: boolean;
 };
 

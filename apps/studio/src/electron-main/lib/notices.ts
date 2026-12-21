@@ -43,6 +43,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { createScopedLogger } from "./electron-logger";
+import { gpuFallbackAt } from "./gpu-drawing";
+import { canRelaunch } from "./relaunch";
 import {
   getWorkspaceFolder,
   workspaceWorkFoldersDir,
@@ -297,6 +299,10 @@ export function listNotices(now = Date.now()): BellNotice[] {
   if (chromiumSandboxOff()) {
     all.push(browserSandboxOffNotice());
   }
+  const slowSince = gpuFallbackAt();
+  if (slowSince) {
+    all.push(runningSlowlyNotice(slowSince));
+  }
   const { chatsLeftBehind, diskLow, startedOver } = getNoticesStore().store;
   if (diskLow) {
     all.push(diskLowNotice(diskLow));
@@ -420,6 +426,26 @@ function windowsSandboxOffNotice(): Omit<BellNotice, "seen"> {
     publishedAt: LAUNCHED_AT,
     severity: "critical",
     title: WINDOWS_SANDBOX_OFF_COPY.title,
+  };
+}
+
+/**
+ * The notice for a run that fell back to drawing in software, which stays
+ * slow until the app restarts. Critical, so it toasts and stays until closed.
+ * It offers the restart alone: the report of it waits in Help until after
+ * (`recordSlowdown`).
+ */
+function runningSlowlyNotice(since: string): Omit<BellNotice, "seen"> {
+  return {
+    ...(canRelaunch() && { action: { label: "Restart", restart: true } }),
+    // copy: jeremy
+    body: `Restart ${APP_NAME} to speed it up.`,
+    id: `running-slowly-${since}`,
+    kind: "slowdown",
+    publishedAt: since,
+    severity: "critical",
+    // copy: jeremy
+    title: `${APP_NAME} is running slowly`,
   };
 }
 

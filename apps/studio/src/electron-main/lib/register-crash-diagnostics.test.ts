@@ -36,6 +36,7 @@ const {
   readWindowDump,
   recordEndedSession,
   recordExceptionEvent,
+  recordSlowdown,
   recordWindowCrash,
   stopConsoleLogging,
   storeExceptionEvent,
@@ -47,6 +48,7 @@ const {
   readWindowDump: vi.fn<() => MinidumpFacts>(() => ({})),
   recordEndedSession: vi.fn(),
   recordExceptionEvent: vi.fn(),
+  recordSlowdown: vi.fn(),
   recordWindowCrash: vi.fn(),
   stopConsoleLogging: vi.fn(),
   storeExceptionEvent: vi.fn(),
@@ -55,6 +57,7 @@ const {
 vi.mock("electron", () => ({}));
 vi.mock("./problem-reports", () => ({
   recordEndedSession,
+  recordSlowdown,
   recordWindowCrash,
 }));
 vi.mock("./process-cpu", () => ({ lastProcessRead }));
@@ -441,7 +444,7 @@ describe("registerCrashDiagnostics", () => {
       );
     };
 
-    it("records falling back to software once, with the GPU processes that ended", () => {
+    it("records falling back to software once, with the GPU processes that ended", async () => {
       const { app, emit } = createFakeApp();
       registerCrashDiagnostics(app);
       report(emit, GPU);
@@ -461,6 +464,9 @@ describe("registerCrashDiagnostics", () => {
       expect(describeGpuDrawing()).toMatch(
         /^in software since \S+, after falling back from the GPU; last GPU process ended \S+ \(stopped responding\)$/,
       );
+      await vi.waitFor(() => {
+        expect(recordSlowdown.mock.calls).toEqual([[event]]);
+      });
     });
 
     it("records the fallback when enough other faults were recorded to reach the limit", () => {

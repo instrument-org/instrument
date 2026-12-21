@@ -364,6 +364,40 @@ describe("problem reports", () => {
     );
   });
 
+  it("holds back the report of a run that is still slow until the app has restarted", async () => {
+    const listeners = new Map<string, () => void>();
+    let compositing = "enabled";
+    const fakeApp = {
+      commandLine: { appendSwitch: vi.fn(), removeSwitch: vi.fn() },
+      getGPUFeatureStatus: () => ({ gpu_compositing: compositing }),
+      on: (event: string, listener: () => void) =>
+        listeners.set(event, listener),
+    };
+    const { watchGpuDrawing } = await import("./gpu-drawing");
+    // The few members it reads of an app far too large to implement.
+    const watch = () => {
+      watchGpuDrawing(fakeApp as unknown as Electron.App, vi.fn());
+    };
+    watch();
+    listeners.get("gpu-info-update")?.();
+    compositing = "disabled_software";
+    listeners.get("gpu-info-update")?.();
+
+    reports.recordSlowdown({ ...crashEvent(), fingerprint: "slow" });
+
+    expect(publish).toHaveBeenCalledWith("notices.updated", null);
+    expect(await reports.pendingProblemsAsShown()).toEqual([]);
+    // A new run, which has not fallen back.
+    watch();
+    expect(await reports.pendingProblemsAsShown()).toMatchObject([
+      {
+        details: expect.stringContaining("drawing: in software since"),
+        fingerprint: "crash:slow",
+        slowOnly: true,
+      },
+    ]);
+  });
+
   it("keeps a launch that stopped while starting with its own steps as the details", () => {
     reports.recordFailedStart({
       id: "41@2026-12-16T09:00:00.000Z",

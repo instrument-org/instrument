@@ -127,6 +127,11 @@ function setCrashLimit(app: Electron.App, on: boolean) {
   }
 }
 
+/** When this run fell back from the GPU to software, which slows it until it quits. */
+export function gpuFallbackAt(): string | undefined {
+  return drawing?.on === "software" ? drawing.since : undefined;
+}
+
 /** Where this run draws, in words for a report; none until Chromium has said. */
 export function describeGpuDrawing(): string | undefined {
   if (!drawing) {

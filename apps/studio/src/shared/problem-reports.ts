@@ -200,6 +200,8 @@ export const PendingProblemSchema = z.object({
   firstAt: z.number(),
   kind: z.enum(["crash", "hang"]),
   lastAt: z.number(),
+  /** Whether the app only slowed down, running on. */
+  slowOnly: z.boolean().optional(),
   title: z.string(),
   /** Whether the app stopped before it opened, rather than in use. */
   whileStarting: z.boolean().optional(),

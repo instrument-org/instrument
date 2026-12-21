@@ -696,9 +696,11 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
         </Button>
       }
       body={
-        crashed
-          ? `${problem.whileStarting ? "It stopped while starting last time. " : ""}A report helps the ${APP_NAME} team fix what went wrong.`
-          : `It may have stopped responding before it was quit. A report helps the ${APP_NAME} team find out why.`
+        problem.slowOnly
+          ? `A report helps the ${APP_NAME} team find out why.`
+          : crashed
+            ? `${problem.whileStarting ? "It stopped while starting last time. " : ""}A report helps the ${APP_NAME} team fix what went wrong.`
+            : `It may have stopped responding before it was quit. A report helps the ${APP_NAME} team find out why.`
       }
       dismissing={dismiss.isPending}
       icon={WarningCircleIcon}

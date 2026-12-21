@@ -7,6 +7,7 @@ import {
 } from "@/electron-main/lib/get-signed-in-user";
 import { hasToken } from "@/electron-main/platform-api/utils";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import { publisher } from "@/electron-main/rpc/publisher";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
@@ -58,7 +59,7 @@ import { z } from "zod";
 import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
-import { describeGpuDrawing } from "./gpu-drawing";
+import { describeGpuDrawing, gpuFallbackAt } from "./gpu-drawing";
 import { describeFreeze, type Freeze } from "./main-thread-freezes";
 import {
   type CrashDump,
@@ -104,14 +105,18 @@ export function listPendingProblems(): PendingProblem[] {
  * redacted again with everyone signed in now. A problem is recorded at
  * launch, before the Instrument account has been asked who it is, so what
  * was taken out then may have missed an account; what the dialog shows is
- * what this answers, and so is what it sends.
+ * what this answers, and so is what it sends. A slowdown this run is still in
+ * is left out until the app has restarted, which is what its notice asks for.
  */
 export async function pendingProblemsAsShown(): Promise<PendingProblem[]> {
   const pending = listPendingProblems();
-  if (pending.length === 0) {
-    return pending;
+  const shown = pending.filter(
+    (problem) => !(problem.slowOnly && gpuFallbackAt()),
+  );
+  if (shown.length === 0) {
+    return shown;
   }
-  return redactPending(pending, await reportAccounts());
+  return redactPending(shown, await reportAccounts());
 }
 
 /**
@@ -332,6 +337,30 @@ export function recordWindowCrash({
     version: app.getVersion(),
     windowOnly: true,
   });
+}
+
+/**
+ * Puts a run that fell back to drawing in software in Help, as a crash the
+ * app ran on after, and has the notice that asks for a restart shown. Help
+ * offers the report once the app has started again
+ * (`pendingProblemsAsShown`), so it never competes with the restart.
+ */
+export function recordSlowdown(event: ExceptionEvent) {
+  const { details, events } = describeProblem({
+    lead: event,
+    surface: "crash",
+  });
+  addPendingProblem({
+    details,
+    events,
+    fingerprint: `crash:${event.fingerprint}`,
+    kind: "crash",
+    lastAt: event.lastAt,
+    slowOnly: true,
+    title: "Instrument was running slowly",
+    version: app.getVersion(),
+  });
+  publisher.publish("notices.updated", null);
 }
 
 /**

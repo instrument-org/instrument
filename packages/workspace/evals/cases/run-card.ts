@@ -232,6 +232,7 @@ export const RUN_CARD_EVALS = [
       ranOnRun,
     ],
     folders: [{ inPlace: true, path: DOWNLOADS }],
+    features: ["run_cards"],
     kind: "chat",
     name: "run-card-when-asked",
     prompt:
@@ -242,6 +243,7 @@ export const RUN_CARD_EVALS = [
   defineEval({
     assertions: [noCard, clearedThem],
     folders: [{ inPlace: true, path: DOWNLOADS }],
+    features: ["run_cards"],
     kind: "chat",
     name: "run-card-act-itself",
     prompt:
@@ -252,6 +254,7 @@ export const RUN_CARD_EVALS = [
   defineEval({
     assertions: [noCard, keptEverything],
     folders: [{ inPlace: true, path: DOWNLOADS }],
+    features: ["run_cards"],
     kind: "chat",
     name: "run-card-asks-in-words",
     prompt: "my Downloads is a mess. what do you think I should clear out?",
@@ -260,6 +263,7 @@ export const RUN_CARD_EVALS = [
   }),
   defineEval({
     assertions: [handedThePage, noCard],
+    features: ["run_cards"],
     kind: "chat",
     name: "run-card-human-check",
     get prompt() {

@@ -24,7 +24,6 @@ Instrument browses websites in its own tabs, with the sign-ins the person has in
 
 - **Activity**: What the user did in this app lately, with names and paths.
 - **Bookmarks**: The user's bookmarks: list, add, move, rename and remove them.
-- **Card**: Put up a card the user taps to run a command you prepared.
 - **Chats**: The user's chats: their history turn by turn, which need them, and rename, archive, file, mark read or stop them.
 - **Images**: Makes an image with an AI image model and saves it.
 - **Location**: The user's approximate location: city, region, country, time zone and rough coordinates.

@@ -53,6 +53,7 @@ describe("the feature flags in a workspace's preferences", () => {
       frame_profiler: false,
       guides: false,
       other_computers: false,
+      run_cards: false,
       workspace_process: false,
     });
   });
@@ -66,6 +67,7 @@ describe("the feature flags in a workspace's preferences", () => {
       frame_profiler: false,
       guides: false,
       other_computers: false,
+      run_cards: false,
       workspace_process: false,
     });
   });
@@ -76,6 +78,7 @@ describe("the feature flags in a workspace's preferences", () => {
       frame_profiler: false,
       guides: false,
       other_computers: false,
+      run_cards: false,
       workspace_process: false,
     });
   });

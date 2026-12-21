@@ -10,6 +10,8 @@ import { WINDOW_COMMAND } from "./window-command";
  * machinery the command runs against.
  */
 export const CARD_COMMAND = {
+  /** Told with the commands only this computer has, while its run cards flag is on. */
+  computerLine: `A step whose moment is the user's ("let me hit go", "I'll say when") you prepare and hand them as a card: \`${INSTRUMENT_COMMAND.name} card run --title '<what tapping does>' --reason '<one line>' --action '<button, a word or two>' '<command>'\`. Their tap runs it in your shell and wakes you with the output. Not for work they asked you to do now, a choice, words for someone, or a site's human check, which is \`${WINDOW_COMMAND.name} wait\`.`,
   name: `${INSTRUMENT_COMMAND.name} card`,
   summary: "Put up a card the user taps to run a command you prepared.",
   word: "card",

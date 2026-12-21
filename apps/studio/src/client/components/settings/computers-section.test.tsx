@@ -139,6 +139,7 @@ function showPage({
       frame_profiler: false,
       guides: false,
       other_computers: flag,
+      run_cards: false,
       workspace_process: false,
     });
     queryClient.setQueryData(rpcClient.preferences.getAppVersion.queryKey(), {

@@ -5,12 +5,28 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { type StoreId } from "../../schemas/store-id";
 import { lastLoadedSkillDir } from "../loaded-skill";
 import { truncateMiddle } from "../truncate-buffer";
+import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 import { folderReach } from "./folder-reach";
 
 /**
  * What a run card does on the computer that asked: on Run, runs the command
  * in the chat's own shell, as the agent's bash would.
  */
+
+/**
+ * Whether this computer's Developer flag for run cards is on: without it
+ * the agent is never told of `instrument card run`, and the command
+ * refuses.
+ */
+export function runCardsOn(): boolean {
+  // The bash worker's config has no functions; the command runs on the
+  // main thread.
+  if (!hasWorkspaceConfig()) {
+    return false;
+  }
+  const config = getWorkspaceConfig();
+  return "isFeatureOn" in config && config.isFeatureOn?.("run_cards") === true;
+}
 
 /** The longest command a run card carries, as a command run as an administrator. */
 export const RUN_COMMAND_MAX_CHARS = 8000;

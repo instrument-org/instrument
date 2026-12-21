@@ -14,7 +14,7 @@ import {
 } from "../../model-text/commands/card-command";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { openRunCards, recordRun, runDeclinedSinceTyped } from "../chat/asks";
-import { RUN_COMMAND_MAX_CHARS } from "../chat/run-card";
+import { RUN_COMMAND_MAX_CHARS, runCardsOn } from "../chat/run-card";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
 import { defineCapability } from "./define";
 
@@ -98,5 +98,9 @@ export const cardRun = defineCapability({
     },
   },
   text: (said) => said,
-  where: { roleRefusal: RUN_CARD_ROLE_REFUSAL, roles: ["chat"] },
+  where: {
+    available: runCardsOn,
+    roleRefusal: RUN_CARD_ROLE_REFUSAL,
+    roles: ["chat"],
+  },
 });

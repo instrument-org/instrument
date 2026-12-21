@@ -32,7 +32,7 @@ A run card puts the step in front of the person the way the page card does: what
 
 ## Telling the agent
 
-Only prompt text names an `instrument` subcommand, so the chat's system prompt carries one line next to the rule on what goes out or is bought: a step whose moment is the person's is prepared and put up with `instrument card run`, with the button named by `--action`, and not work asked for now, a choice, words for someone, or a human check. Without it the agent, asked to leave the moment to the person, wrote the script and told them to run it in Terminal.
+Run cards are behind the Developer flag `run_cards` (off by default, not in Labs). Only prompt text names an `instrument` subcommand, so while the flag is on the session's system information carries one line with this computer's own commands (`computerCommandsText`), since the system prompt is the same on every computer: a step whose moment is the person's is prepared and put up with `instrument card run`, with the button named by `--action`, and not work asked for now, a choice, words for someone, or a human check. With the flag off that line is left out, `instrument card` is left out of the command's help, and a call is refused as not available on this computer. Without the line the agent, asked to leave the moment to the person, wrote the script and told them to run it in Terminal.
 
 ## Records
 

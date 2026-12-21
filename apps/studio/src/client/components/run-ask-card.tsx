@@ -1,4 +1,3 @@
-import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "@/client/lib/styles";
 import { rpcClient } from "@/client/rpc/client";
 import { formatElapsed } from "@/client/lib/format-time";
 import { toast } from "@/client/lib/toast";
@@ -8,31 +7,26 @@ import {
   type RunAsk,
   type SessionMessageDataPart,
 } from "@instrument-org/workspace/client";
-import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
-import { InfoIcon } from "@phosphor-icons/react/Info";
-import { PlayIcon } from "@phosphor-icons/react/Play";
+import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { CheckIcon } from "@phosphor-icons/react/Check";
+import { MinusIcon } from "@phosphor-icons/react/Minus";
+import { StopIcon } from "@phosphor-icons/react/Stop";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { WorkingMark } from "./icons/working-mark";
-import { BashCommandPreview } from "./message-part/bash-command-section";
-import { MidDot, RowLine } from "./transcript/activity-row";
+import {
+  BashCommandPreview,
+  BashCommandSection,
+} from "./message-part/bash-command-section";
+import { isFailedBashExitCode } from "./message-part/bash-exit-status";
+import { ToolCard, ToolCardSection } from "./message-part/tool-card";
+import { IconMark, MidDot, RowLine } from "./transcript/activity-row";
+import { useKeptOpen } from "./transcript/kept-open";
 import { useTicking } from "./transcript/time";
+import { useReleaseAutoScroll } from "./transcript-scroll-context";
 import { Button } from "./ui/button";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "./ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "./ui/dropdown-menu";
+import { WarningMark } from "./warning-mark";
 
 const onAnswerError = {
   onError: (error: Error) => {
@@ -47,11 +41,12 @@ function actionOf(ask: { action?: string }): string {
 
 /**
  * A step the agent prepared for the person to set off (`instrument card
- * run`), drawn as the page card is: a mark, what tapping does, the agent's
- * line on why, then Not now and the button named for the action. It shows
- * no command: the person says go to an action. Either answer comes from any
- * device; the computer that asked runs it, in the chat's own shell, and the
- * card goes while it does.
+ * run`), drawn as a step that has not run yet: a dashed mark, what tapping
+ * does, the agent's line on why, then Not now and the button named for the
+ * action. A small caret beside the title opens the command in place, there
+ * for whoever wants it rather than asking to be read. Either answer comes
+ * from any device; the computer that asked runs it, in the chat's own shell,
+ * and the card goes while it does.
  */
 export function RunAskCard({
   ask,
@@ -62,6 +57,7 @@ export function RunAskCard({
   chatId: ChatId;
   stackControls: ReactNode;
 }) {
+  const [isCommandShown, setCommandShown] = useState(false);
   const answer = useMutation(
     rpcClient.workspace.runCards.answer.mutationOptions(onAnswerError),
   );
@@ -70,74 +66,103 @@ export function RunAskCard({
   const send = (decision: "declined" | "run") => {
     answer.mutate({ askId: ask.id, decision, id: chatId });
   };
+  const buttons = ask.answerable && !waitingThere && (
+    <>
+      <Button
+        aria-disabled={busy || undefined}
+        className="text-muted-foreground"
+        onClick={
+          busy
+            ? undefined
+            : () => {
+                send("declined");
+              }
+        }
+        size="sm"
+        variant="ghost"
+      >
+        Not now
+      </Button>
+      <Button
+        aria-disabled={busy || undefined}
+        onClick={
+          busy
+            ? undefined
+            : () => {
+                send("run");
+              }
+        }
+        size="sm"
+        variant="brand"
+      >
+        {actionOf(ask)}
+      </Button>
+    </>
+  );
   return (
     <div
-      className="relative animate-in rounded-2xl border border-border bg-card p-3 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none"
+      className="relative animate-in rounded-2xl border border-border bg-card py-3 pr-3 pl-3.5 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none"
       data-run-ask={ask.id}
     >
-      {/* Narrow, the reason runs under the icon rather than beside it, as
-          the page card's does. */}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5">
-        <span className="row-span-2 grid size-9 place-items-center rounded-lg border border-border bg-background @max-sm/asks:row-span-1">
-          <PlayIcon className="size-4.5 text-foreground/70" />
+      {/* Narrow, the buttons go under the words rather than beside them. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5">
+        <span
+          aria-hidden
+          className="size-4 rounded-full border-[1.5px] border-dashed border-muted-foreground/50"
+        />
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="min-w-0 truncate text-sm font-medium">
+            {ask.title}
+          </span>
+          <button
+            aria-expanded={isCommandShown}
+            aria-label="Show command"
+            className="grid size-5 shrink-0 place-items-center rounded-md text-muted-foreground/60 outline-none hover:text-foreground focus-visible:outline-[2px] focus-visible:outline-ring/50 focus-visible:[outline-style:solid]"
+            onClick={() => {
+              setCommandShown(!isCommandShown);
+            }}
+            type="button"
+          >
+            <CaretDownIcon
+              className={cn(
+                "size-3 transition duration-150",
+                isCommandShown && "rotate-180",
+              )}
+            />
+          </button>
         </span>
-        <span className="text-sm font-medium @max-sm/asks:self-center">
-          {ask.title}
-        </span>
-        <span className="row-span-2 @max-sm/asks:row-span-1">
+        <span className="col-start-3 row-span-2 row-start-1 flex items-center justify-end gap-2 empty:hidden @max-sm/asks:order-last @max-sm/asks:col-span-3 @max-sm/asks:col-start-1 @max-sm/asks:row-span-1 @max-sm/asks:row-start-auto @max-sm/asks:mt-2">
           {stackControls}
+          {buttons ? (
+            <span className="flex items-center gap-1">{buttons}</span>
+          ) : null}
         </span>
-        <span className="text-[13px] text-muted-foreground @max-sm/asks:col-span-3 @max-sm/asks:mt-1.5">
+        <span className="col-start-2 text-[13px] text-muted-foreground @max-sm/asks:col-span-2">
           {ask.reason}
         </span>
+        {isCommandShown ? (
+          <div className="col-span-2 col-start-2 mt-2 rounded-lg bg-muted/50 text-foreground/80 [&_*]:text-[12.5px]">
+            <div className="max-h-40 overflow-auto scroll-fade-y px-3 py-2">
+              <BashCommandPreview command={ask.command} />
+            </div>
+          </div>
+        ) : null}
+        {ask.here ? null : (
+          <span className="col-span-2 col-start-2 mt-1 text-xs text-muted-foreground">
+            {`Runs on ${ask.computer}`}
+          </span>
+        )}
+        {ask.away && !ask.answered ? (
+          <p className="col-span-2 col-start-2 mt-1 text-[13px] text-muted-foreground">
+            {`${ask.here ? "This computer" : ask.computer} wasn’t available when you answered on ${ask.away.by}. Please answer again.`}
+          </p>
+        ) : null}
+        {waitingThere && ask.answered ? (
+          <p className="col-span-2 col-start-2 mt-1 text-[13px] text-muted-foreground">
+            {`You answered from ${ask.answered.by}. ${ask.computer} needs to be on for it to take effect.`}
+          </p>
+        ) : null}
       </div>
-      {ask.away && !ask.answered ? (
-        <p className="mt-2 pl-12 text-[13px] text-muted-foreground @max-sm/asks:pl-0">
-          {`${ask.here ? "This computer" : ask.computer} wasn’t available when you answered on ${ask.away.by}. Please answer again.`}
-        </p>
-      ) : null}
-      {waitingThere && ask.answered ? (
-        <p className="mt-3 pl-12 text-[13px] text-muted-foreground @max-sm/asks:pl-0">
-          {`You answered from ${ask.answered.by}. ${ask.computer} needs to be on for it to take effect.`}
-        </p>
-      ) : ask.answerable ? (
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 pl-12 @max-sm/asks:pl-0">
-          {ask.here ? null : (
-            <span className="mr-auto text-xs text-muted-foreground">
-              {`Runs on ${ask.computer}`}
-            </span>
-          )}
-          <Button
-            aria-disabled={busy || undefined}
-            className="text-muted-foreground"
-            onClick={
-              busy
-                ? undefined
-                : () => {
-                    send("declined");
-                  }
-            }
-            size="sm"
-            variant="ghost"
-          >
-            Not now
-          </Button>
-          <Button
-            aria-disabled={busy || undefined}
-            onClick={
-              busy
-                ? undefined
-                : () => {
-                    send("run");
-                  }
-            }
-            size="sm"
-            variant="brand"
-          >
-            {actionOf(ask)}
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -185,121 +210,132 @@ export function RunningCardLine({
   );
 }
 
-/** What a folded run card says came of it. */
-function resultOf(data: SessionMessageDataPart.RunAnswerDataPart): string {
+/** What an answered run card's row says came of it, and the mark it wears. */
+function resultOf(data: SessionMessageDataPart.RunAnswerDataPart): {
+  mark: ReactNode;
+  words: string;
+} {
   switch (data.result) {
-    case "ran":
-      return data.exitCode === undefined || data.exitCode === 0
-        ? "Done"
-        : "Didn’t finish";
-    case "declined":
-      return "Not now";
-    case "stopped":
-      return "Stopped";
-    case "failed":
-    case "interrupted":
-    case "timed-out":
-      return "Didn’t finish";
+    case "ran": {
+      return isFailedBashExitCode(data.exitCode)
+        ? { mark: <WarningMark />, words: "Failed" }
+        : {
+            mark: (
+              <IconMark>
+                <CheckIcon className="size-3 text-foreground/70" />
+              </IconMark>
+            ),
+            words: `You pressed ${actionOf(data)}`,
+          };
+    }
+    case "declined": {
+      return {
+        mark: (
+          <IconMark>
+            <MinusIcon className="size-3 text-foreground/70" />
+          </IconMark>
+        ),
+        words: "Not now",
+      };
+    }
+    case "stopped": {
+      return {
+        mark: (
+          <IconMark>
+            <StopIcon className="size-3 text-foreground/70" />
+          </IconMark>
+        ),
+        words: "Stopped",
+      };
+    }
+    case "timed-out": {
+      return { mark: <WarningMark />, words: "Timed out" };
+    }
+    case "failed": {
+      return { mark: <WarningMark />, words: "Couldn’t run" };
+    }
+    case "interrupted": {
+      return { mark: <WarningMark />, words: "Interrupted" };
+    }
   }
 }
 
 /**
- * A run card once answered, folded where it was asked as an answered
- * question is: its title in small muted words over what came of it. The
- * command that ran and what it printed are behind Show Details in its ⋯
- * menu, in a dialog, so the row itself never shows the command.
+ * A run card once answered, as a step among the turn's steps: its title and
+ * what came of it, opening as a call's row does onto the command, what it
+ * printed and how it exited.
  */
 export function RunAnswerNote({
   data,
 }: {
   data: SessionMessageDataPart.RunAnswerDataPart;
 }) {
-  const [isMenuOpen, setMenuOpen] = useState(false);
-  const [isDetailsOpen, setDetailsOpen] = useState(false);
-  // Asked for in the menu, opened once the menu has let go of the keyboard,
-  // so the dialog keeps the focus it takes.
-  const wantsDetails = useRef(false);
-  const result = resultOf(data);
+  const [chosenOpen, setOpen] = useKeptOpen(`run:${data.ask}`);
+  const isOpen = chosenOpen ?? false;
+  const releaseAutoScroll = useReleaseAutoScroll();
+  const { mark, words } = resultOf(data);
+  const output = data.output?.trim() ?? "";
+  const isFailed =
+    data.result === "ran" ? isFailedBashExitCode(data.exitCode) : true;
+  const notes = [
+    data.message,
+    data.result === "interrupted"
+      ? "Instrument quit while this was running. It may have partly run."
+      : undefined,
+    isFailedBashExitCode(data.exitCode)
+      ? `Exit code ${String(data.exitCode)}`
+      : undefined,
+  ].filter((note) => note !== undefined);
   return (
-    <div
-      className="my-2 flex max-w-xl min-w-0 items-center gap-3 rounded-2xl border border-border bg-card py-3 pr-2 pl-4"
-      data-run-note={data.ask}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        setMenuOpen(true);
-      }}
-    >
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[13px] text-muted-foreground">
-          {data.title}
-        </span>
-        <span
-          className={cn(
-            "text-sm",
-            data.result === "declined" && "text-muted-foreground",
-          )}
-        >
-          {result}
-        </span>
-      </span>
-      <DropdownMenu onOpenChange={setMenuOpen} open={isMenuOpen}>
-        <DropdownMenuTrigger asChild>
-          <button
-            aria-label="More"
-            className={SHARED.messageFooterButton}
-            type="button"
-          >
-            <DotsThreeIcon size={MESSAGE_FOOTER_ICON_SIZE} weight="bold" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          onCloseAutoFocus={(event) => {
-            if (wantsDetails.current) {
-              wantsDetails.current = false;
-              event.preventDefault();
-              setDetailsOpen(true);
-            }
-          }}
-        >
-          <DropdownMenuItem
-            onSelect={() => {
-              wantsDetails.current = true;
-            }}
-          >
-            <InfoIcon />
-            Show Details
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Dialog onOpenChange={setDetailsOpen} open={isDetailsOpen}>
-        <DialogContent maxWidth="40rem">
-          <DialogHeader>
-            <DialogTitle>{data.title}</DialogTitle>
-            <DialogDescription>{result}</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <div className="rounded-xl bg-muted/50 px-3 py-2">
-              <BashCommandPreview command={data.command} />
-              {data.output ? (
-                <pre className="mt-2 max-h-80 overflow-auto scroll-fade-y font-mono text-[12.5px] leading-5 break-all whitespace-pre-wrap text-foreground/80">
-                  {data.output}
-                </pre>
-              ) : null}
-            </div>
-            {data.message ? (
-              <p className="mt-2 text-[13px] text-muted-foreground">
-                {data.message}
-              </p>
-            ) : null}
-            {data.exitCode !== undefined && data.exitCode !== 0 ? (
-              <p className="mt-2 text-[13px] text-muted-foreground">
-                {`Exit code ${data.exitCode}`}
-              </p>
-            ) : null}
-          </DialogBody>
-        </DialogContent>
-      </Dialog>
+    <div className="my-1" data-run-note={data.ask}>
+      <RowLine
+        isOpen={isOpen}
+        label={data.title}
+        mark={mark}
+        onClick={() => {
+          releaseAutoScroll();
+          setOpen(!isOpen);
+        }}
+        right={words}
+      >
+        {isOpen && (
+          <div className="my-1">
+            <ToolCard>
+              <BashCommandSection
+                borderBottom={output.length > 0 || notes.length > 0}
+                collapsedHeight={128}
+                command={data.command}
+              />
+              {output.length > 0 && (
+                <ToolCardSection
+                  borderBottom={notes.length > 0}
+                  collapsedHeight={176}
+                  copyText={output}
+                  wrappable
+                >
+                  <pre
+                    className={cn(
+                      "font-mono text-sm",
+                      isFailed
+                        ? "text-destructive"
+                        : "text-success-700 dark:text-success-300",
+                    )}
+                  >
+                    {output}
+                  </pre>
+                </ToolCardSection>
+              )}
+              {notes.length > 0 && (
+                <div className="flex flex-col gap-1 px-4 py-2.5 text-xs text-muted-foreground">
+                  {notes.map((note) => (
+                    <p key={note}>{note}</p>
+                  ))}
+                </div>
+              )}
+            </ToolCard>
+          </div>
+        )}
+      </RowLine>
     </div>
   );
 }

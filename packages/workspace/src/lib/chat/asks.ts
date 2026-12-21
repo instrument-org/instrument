@@ -907,6 +907,7 @@ async function runAskOf(
     askedAt: ask.askedAt,
     askers,
     ...(away && { away: { by: await computerName(away.device) } }),
+    command: ask.command,
     computer: await computerName(ask.device),
     device: ask.device,
     here: ask.device === thisDevice(),

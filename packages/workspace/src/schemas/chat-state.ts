@@ -294,6 +294,8 @@ const RunAskSchema = z.object({
   askers: z.array(AskerSchema),
   /** An answer given while the computer that asked was away, which it never takes. */
   away: z.object({ by: z.string() }).optional(),
+  /** The command as the agent wrote it, which is what runs. */
+  command: z.string(),
   /** The name of the computer that asked, the one that runs it. */
   computer: z.string(),
   device: DeviceIdSchema,

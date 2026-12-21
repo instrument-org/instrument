@@ -6,15 +6,15 @@ Status: done. A card that runs again later waits on scheduled chats.
 
 Some work ends in one step the person wants to set off themselves: add these items to the cart now, send this, run this cleanup. The agent can prepare that step as a command (often running a script it wrote in the chat's work folder), but the moment to take it is the person's. Today the agent either asks in words and waits for a reply it then acts on, or puts up a `choose` card whose answer wakes it to run the step itself.
 
-A run card puts the step in front of the person the way the page card does: what tapping does, one line why, and a button named for the action. One tap runs the prepared command and the output wakes the agent. The tap is the person's go-ahead on timing and intent, not a grant: the command runs in the chat's normal sandbox, exactly as the agent's own bash would, on the computer the chat belongs to.
+A run card puts the step in front of the person as a step that has not run yet: what tapping does, one line why, and a button named for the action. One tap runs the prepared command and the output wakes the agent. The tap is the person's go-ahead on timing and intent, not a grant: the command runs in the chat's normal sandbox, exactly as the agent's own bash would, on the computer the chat belongs to.
 
 ## The shape
 
 1. The chat's agent prepares the step (a script in the work folder, a command line) and checks what it can without taking the step.
 2. It runs `instrument card run --title '<what tapping does>' --reason '<one line>' --action '<button>' '<command>'` (or the command on stdin). `--action` is a word or two ("Send", "Add to cart"); the button says Run without it. The command puts up a `run` ask and ends the turn, as `printers print` does.
-3. The card shows an icon, the title, the reason, **Not now** and the action's button, and on another computer "Runs on {computer}". It shows no command and no files: the person approves an action, not a script.
+3. The card, over the reply box, shows a dashed circle where a step's mark goes, the title, the reason, **Not now** and the action's button, and on another computer "Runs on {computer}". A small muted caret beside the title opens the command in place, there for whoever wants it and never presented as something to read: the person approves an action, not a script.
 4. The button, from any device, is an answer like any other. The chat's computer takes it, runs the command in the chat's own shell (role `chat`, the chat's session, its folders and rules), and closes the ask with what happened. The card goes away while it runs; the chat shows the run as a working line at its end, and the reply box offers Stop on that computer.
-5. The agent is woken with a `data-runAnswer` note: the exit code and output (head and tail kept), or why it did not run. The transcript folds the card to its title over the result (Done, Not now, Stopped, Didn’t finish), which opens to the command and what it printed.
+5. The agent is woken with a `data-runAnswer` note: the exit code and output (head and tail kept), or why it did not run. In the transcript the answered card is a step row among the turn's steps, drawn with the row a tool call uses (`RowLine`): its title, a mark and what came of it (You pressed {action}, Not now, Stopped, Failed, Timed out, Couldn’t run, Interrupted). It opens in place, as a call's row does, onto the command, what it printed, a nonzero exit code, and why it did not run when it did not.
 
 ## Rules
 
@@ -52,7 +52,7 @@ Evals cover each of these with the card case beside them (`evals/cases/run-card.
 
 ## Ruled out
 
-- Showing the command or the files it uses on the card: the person reads an action, not a code review. The folded card opens to the command and its output afterward.
+- Showing the command at the card's top level, or the files it uses: the person reads an action, not a code review. The command is one quiet caret away before the tap, and the answered row opens to it and its output afterward.
 - Reading the command to find the files it uses, or whether it drives the browser: the product never infers what a command touches from its text.
 - Running the command as a background process of the session (in `jobs`, stopped with the chat's processes): it would tie a card's run to a turn that ended. The run is the card's, and the chat's Stop reaches it.
 - A grant per command or per script: permissions stay folders and apps ([principle](../principles/permissions-are-folders-and-apps.md)).

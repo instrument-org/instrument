@@ -5,7 +5,7 @@ import {
   type SessionMessageDataPart,
   StoreId,
 } from "@instrument-org/workspace/client";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installWindowStubs } from "../../tests/window-stubs";
@@ -57,6 +57,7 @@ function showRunCard(change: Record<string, unknown> = {}) {
     answerable: true,
     askedAt: new Date(0),
     askers: [{ at: new Date(0), sessionId: StoreId.newSessionId() }],
+    command: "python3 add_to_cart.py",
     computer: "Studio Mac",
     device: DeviceIdSchema.parse("dev_MAC00000"),
     here: true,
@@ -89,6 +90,15 @@ describe("a run card", () => {
     });
   });
 
+  it("keeps its command folded under a caret until asked for", async () => {
+    showRunCard({ command: "python3 add_to_cart.py" });
+    const caret = await screen.findByRole("button", { name: "Show command" });
+    expect(screen.queryByText(/add_to_cart\.py/)).toBeNull();
+    fireEvent.click(caret);
+    expect(caret.getAttribute("aria-expanded")).toBe("true");
+    expect(await screen.findByText(/add_to_cart\.py/)).toBeDefined();
+  });
+
   it("says Run when the agent named no action", async () => {
     showRunCard();
     expect(await screen.findByRole("button", { name: "Run" })).toBeDefined();
@@ -109,6 +119,7 @@ describe("a run card", () => {
 
 describe("an answered run card", () => {
   const ran = {
+    action: "Add to cart",
     ask: "ask-0",
     command: "python3 add_to_cart.py",
     exitCode: 0,
@@ -118,33 +129,42 @@ describe("an answered run card", () => {
   } satisfies SessionMessageDataPart.RunAnswerDataPart;
 
   it.each([
-    ["Done", ran],
-    ["Didn’t finish", { ...ran, exitCode: 1 }],
-    ["Not now", { ...ran, result: "declined" }],
+    ["You pressed Add to cart", ran],
+    ["Failed", { ...ran, exitCode: 2 }],
+    ["Not now", { ...ran, output: undefined, result: "declined" }],
+    ["Stopped", { ...ran, exitCode: undefined, result: "stopped" }],
+    ["Couldn’t run", { ...ran, message: "No such folder", result: "failed" }],
   ] satisfies [string, SessionMessageDataPart.RunAnswerDataPart][])(
-    "folds to its title over %s",
+    "is a step row reading %s",
     async (word, data) => {
       renderWithProviders(<RunAnswerNote data={data} />);
-      expect(await screen.findByText(word)).toBeDefined();
-      expect(screen.getByText("Add 3 items to your cart")).toBeDefined();
+      const row = await screen.findByRole("button", { expanded: false });
+      expect(row.textContent).toBe(`Add 3 items to your cart${word}`);
     },
   );
 
-  it("shows nothing of the command until Show Details in its ⋯ menu", async () => {
-    renderWithProviders(<RunAnswerNote data={ran} />);
-    await screen.findByText("Done");
-    fireEvent.click(screen.getByText("Done"));
-    expect(screen.queryByText("3 items added")).toBeNull();
-    expect(screen.queryByText(/add_to_cart\.py/)).toBeNull();
-
-    fireEvent.keyDown(screen.getByRole("button", { name: "More" }), {
-      key: "Enter",
-    });
-    fireEvent.click(
-      await screen.findByRole("menuitem", { name: "Show Details" }),
+  it("opens in place onto the command, what it printed and how it exited", async () => {
+    renderWithProviders(
+      <RunAnswerNote data={{ ...ran, exitCode: 2, output: "cart is full" }} />,
     );
-    const details = await screen.findByRole("dialog");
-    expect(within(details).getByText("3 items added")).toBeDefined();
-    expect(within(details).getByText(/add_to_cart\.py/)).toBeDefined();
+    const row = await screen.findByRole("button", { name: /Failed/ });
+    expect(screen.queryByText(/add_to_cart\.py/)).toBeNull();
+    fireEvent.click(row);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    expect(await screen.findByText(/add_to_cart\.py/)).toBeDefined();
+    expect(screen.getByText("cart is full")).toBeDefined();
+    expect(screen.getByText("Exit code 2")).toBeDefined();
+  });
+
+  it("says why a run that couldn’t start didn’t", async () => {
+    renderWithProviders(
+      <RunAnswerNote
+        data={{ ...ran, message: "No such folder", result: "failed" }}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Couldn’t run/ }),
+    );
+    expect(await screen.findByText("No such folder")).toBeDefined();
   });
 });

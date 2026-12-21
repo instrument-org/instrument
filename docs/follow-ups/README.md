@@ -44,6 +44,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether Darkline has earned a place in the app's own screens](darkline-in-the-app.md): open · Check after: 2027-03-01 · Last checked: never
 - [Why reply streams drop partway](dropped-reply-streams.md): closed 2026-12-20: no production source exists to check, and neither the reports nor local logs show one · Last checked: 2026-12-20
 - [Whether Electron fixes a cold `<webview>` stalling another window](electron-cold-webview-stall.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-08
+- [Whether Electron has fixed the container recalc CHECK that kills renderers](electron-container-recalc-crash.md): open · Check after: 2026-12-28, or at the next Electron 45 release · Last checked: 2026-12-21
 - [Whether Electron lets extensions block requests beside the browser's own listeners](electron-extension-request-fixes.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-19
 - [Whether extension native helpers stay one per connection](extension-native-helpers.md): closed 2026-12-20: one helper per connection holds · Check after: 2026-12-16 · Last checked: 2026-12-19
 - [Whether agents choose from a closed select's folded options as well as from option lines](folded-select-options.md): open · Check after: 2026-12-15, or at the next agent-browser upgrade · Last checked: never

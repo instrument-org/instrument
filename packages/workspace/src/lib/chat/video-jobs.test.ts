@@ -96,8 +96,8 @@ beforeEach(async () => {
 });
 
 /** Goes on with what the file holds, as a launch does, without its waits. */
-function launch() {
-  return startVideoJobs({ checkMs: () => 5, wakeMs: 5 });
+function launch(checkMs = () => 5) {
+  return startVideoJobs({ checkMs, wakeMs: 5 });
 }
 
 async function kept(): Promise<Record<string, unknown>> {
@@ -292,9 +292,13 @@ describe("a video left being made when the app closed", () => {
   it("waits while its connection is signed out, and is fetched once it is back", async () => {
     configs = [];
     await leftBehind({ operation: { requestId: "job-1" } });
-    await launch();
     check.mockResolvedValue(made);
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    const checkMs = vi.fn(() => 5);
+    await launch(checkMs);
+    // Each round picks the wait to its next one, so by the third two have passed.
+    await vi.waitFor(() =>
+      expect(checkMs.mock.calls.length).toBeGreaterThan(2),
+    );
     expect(check).not.toHaveBeenCalled();
     configs = [GROK];
     await over();

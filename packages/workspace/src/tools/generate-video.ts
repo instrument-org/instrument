@@ -98,7 +98,7 @@ const OutputSchema = z.discriminatedUnion("state", [
 
 type Output = z.output<typeof OutputSchema>;
 
-export const generateVideoCapability = defineCapability({
+const generateVideoCapability = defineCapability({
   input: InputSchema,
   name: "videos.generate",
   summary: "Makes a video with an AI video model and saves it.",

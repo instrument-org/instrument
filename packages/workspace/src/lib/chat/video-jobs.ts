@@ -90,7 +90,7 @@ const GIVE_UP_MS = ms("24 hours");
 const WAKE_DEBOUNCE_MS = 1500;
 
 /** The wait before a job of an age is asked after again. */
-export function videoCheckWaitMs(ageMs: number): number {
+function videoCheckWaitMs(ageMs: number): number {
   if (ageMs < ms("1 minute")) {
     return ms("5 seconds");
   }

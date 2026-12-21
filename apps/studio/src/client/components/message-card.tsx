@@ -90,7 +90,11 @@ import {
   type MessageEdit,
 } from "./reply-blocks/message-edits";
 import { ReplyPartContext } from "./reply-part-context";
-import { MessageEditSourcesContext } from "./transcript/message-edit-sources";
+import {
+  MessageEditSourcesContext,
+  RevisedMessagesContext,
+  revisedMessageKey,
+} from "./transcript/message-edit-sources";
 import { chatListed } from "./window/chat-list-query";
 import { useListedChat } from "./window/chat-tab-menu";
 import { projectColor } from "./window/project-colors";
@@ -380,6 +384,9 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * A message that is a new version of earlier text (`edit`) tints its new
  * words while the card is pointed at, or always where nothing points, each
  * saying what it replaced; its ⋯ keeps the tint on and copies the original.
+ * A card that a later card in the chat revises folds to one line, Earlier
+ * version, until it is opened, so only the newest version offers Send; a
+ * card already sent, or being sent, stays whole.
  */
 export function MessageCard({
   copy = 0,
@@ -398,6 +405,8 @@ export function MessageCard({
 }) {
   const [showsChanges, setShowsChanges] = useState(false);
   const [showsOriginal, setShowsOriginal] = useState(false);
+  const [isOpened, setIsOpened] = useState(false);
+  const revisedMessages = useContext(RevisedMessagesContext);
   const part = useContext(ReplyPartContext);
   const sends = useContext(MessageCardSendsContext);
   const { chatId } = useContext(MarkdownChatContext);
@@ -463,6 +472,18 @@ export function MessageCard({
     editKind !== undefined &&
     !(isPrompt ? promptSent : messageSentAt(part?.metadata ?? {}, card.fence));
   const isEditing = editable && draft !== undefined;
+  const isSent = isPrompt
+    ? promptSent !== undefined
+    : lastSend !== undefined ||
+      (card !== undefined &&
+        messageSentAt(part?.metadata ?? {}, card.fence) !== undefined);
+  const isFolded =
+    settled &&
+    !isOpened &&
+    !isEditing &&
+    !isSending &&
+    !isSent &&
+    revisedMessages.has(revisedMessageKey(revised));
   const setEdited = (next: MessageWords) => {
     if (key === undefined || !card || !chatId || !editKind) {
       return;
@@ -537,6 +558,23 @@ export function MessageCard({
       : message.via
         ? `${message.via} ${kind.label.toLowerCase()}`
         : kind.label;
+
+  if (isFolded) {
+    return (
+      <button
+        className="not-prose my-2 flex w-full min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-left text-xs text-muted-foreground shadow-xs first:mt-0 last:mb-0 hover:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0"
+        onClick={() => {
+          setIsOpened(true);
+        }}
+        type="button"
+      >
+        {kind.icon}
+        <span className="shrink-0">Earlier version</span>
+        <span className="min-w-0 flex-1 truncate">{message.body}</span>
+        <span className="shrink-0">Show</span>
+      </button>
+    );
+  }
 
   return (
     <div

@@ -54,6 +54,8 @@ import { LinkedTabsContext } from "./linked-tabs-context";
 import {
   keptEditSources,
   MessageEditSourcesContext,
+  keptRevisedMessages,
+  RevisedMessagesContext,
 } from "./message-edit-sources";
 import { KeptOpen, KeptOpenContext } from "./kept-open";
 import { ROW_GAP, TURN_GAP } from "./card-motion";
@@ -153,6 +155,7 @@ export function Transcript({
     changes: new Map(),
     editSources: new Map(),
     imageCards: new Map(),
+    revised: { current: new Set() },
     separators: new Map(),
     versions: new Map(),
   }));
@@ -172,6 +175,10 @@ export function Transcript({
   const editSources = useMemo(
     () => keptEditSources(kept.editSources, turns),
     [kept, turns],
+  );
+  const revised = useMemo(
+    () => keptRevisedMessages(kept.revised, turns, editSources),
+    [kept, turns, editSources],
   );
   const actions = useStableActions({
     isAccountNoted,
@@ -253,70 +260,72 @@ export function Transcript({
   return (
     <KeptOpenContext value={keptOpen}>
       <TranscriptActionsContext value={actions}>
-        {hasOlder && onLoadOlder && (
-          <OlderTurns
-            count={olderTurns}
-            first={messages[0]?.id}
-            held={own.filter((turn) => turn.opener).length}
-            isLoading={isLoadingOlder}
-            onNear={onLoadOlder}
-          />
-        )}
-        {earlier.length > 0 && (
-          <EarlierInTheChat count={messagesIn(earlier)}>
-            {earlier.map(drawTurn)}
-          </EarlierInTheChat>
-        )}
-        {own.map(drawTurn)}
-        {whenDone && whenDone.messages.length > 0 && (
-          <MessageScrollerItem key="when-done">
-            <WhenDoneCluster
-              actions={whenDone.actions}
-              messages={whenDone.messages}
+        <RevisedMessagesContext value={revised}>
+          {hasOlder && onLoadOlder && (
+            <OlderTurns
+              count={olderTurns}
+              first={messages[0]?.id}
+              held={own.filter((turn) => turn.opener).length}
+              isLoading={isLoadingOlder}
+              onNear={onLoadOlder}
             />
-          </MessageScrollerItem>
-        )}
-        {elsewhere?.line && (
-          <MessageScrollerItem
-            className="flex flex-col"
-            key="elsewhere"
-            style={{ marginTop: ROW_GAP - TURN_GAP }}
-          >
-            {elsewhere.line}
-          </MessageScrollerItem>
-        )}
-        {drawsRunningLine && (
-          <MessageScrollerItem
-            className="flex flex-col"
-            key="running"
-            style={{ marginTop: ROW_GAP - TURN_GAP }}
-          >
-            <RunningLine items={inLine} />
-          </MessageScrollerItem>
-        )}
-        {pausedAtMaxSteps && onContinue && (
-          <MessageScrollerItem key="continue">
-            <Alert className="mt-4" variant="warning">
-              <AlertDescription className="flex flex-col gap-3">
-                <div>
-                  Instrument paused after working on its own for a while.
-                </div>
-                <Button onClick={onContinue} size="sm" variant="secondary">
-                  Keep going
-                </Button>
-              </AlertDescription>
-            </Alert>
-          </MessageScrollerItem>
-        )}
-        {isDeveloperMode && (
-          <Suspense fallback={null}>
-            <DeveloperNotesLayer
-              chatId={chatId}
-              sessionId={sessionId}
-              turns={turns}
-            />
-          </Suspense>
-        )}
+          )}
+          {earlier.length > 0 && (
+            <EarlierInTheChat count={messagesIn(earlier)}>
+              {earlier.map(drawTurn)}
+            </EarlierInTheChat>
+          )}
+          {own.map(drawTurn)}
+          {whenDone && whenDone.messages.length > 0 && (
+            <MessageScrollerItem key="when-done">
+              <WhenDoneCluster
+                actions={whenDone.actions}
+                messages={whenDone.messages}
+              />
+            </MessageScrollerItem>
+          )}
+          {elsewhere?.line && (
+            <MessageScrollerItem
+              className="flex flex-col"
+              key="elsewhere"
+              style={{ marginTop: ROW_GAP - TURN_GAP }}
+            >
+              {elsewhere.line}
+            </MessageScrollerItem>
+          )}
+          {drawsRunningLine && (
+            <MessageScrollerItem
+              className="flex flex-col"
+              key="running"
+              style={{ marginTop: ROW_GAP - TURN_GAP }}
+            >
+              <RunningLine items={inLine} />
+            </MessageScrollerItem>
+          )}
+          {pausedAtMaxSteps && onContinue && (
+            <MessageScrollerItem key="continue">
+              <Alert className="mt-4" variant="warning">
+                <AlertDescription className="flex flex-col gap-3">
+                  <div>
+                    Instrument paused after working on its own for a while.
+                  </div>
+                  <Button onClick={onContinue} size="sm" variant="secondary">
+                    Keep going
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            </MessageScrollerItem>
+          )}
+          {isDeveloperMode && (
+            <Suspense fallback={null}>
+              <DeveloperNotesLayer
+                chatId={chatId}
+                sessionId={sessionId}
+                turns={turns}
+              />
+            </Suspense>
+          )}
+        </RevisedMessagesContext>
       </TranscriptActionsContext>
     </KeptOpenContext>
   );
@@ -568,6 +577,7 @@ interface KeptPerTurn {
   changes: Map<StoreId.Message, InstructionsChange[]>;
   editSources: Map<StoreId.Message, readonly EditSource[]>;
   imageCards: Map<StoreId.Message, ImageCard>;
+  revised: { current: ReadonlySet<string> };
   separators: Map<StoreId.Message, ChatSeparator>;
   versions: Map<StoreId.Message, TurnVersions>;
 }

@@ -6,7 +6,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { expect, it } from "vitest";
 
-import { keptEditSources } from "./message-edit-sources";
+import { keptEditSources, keptRevisedMessages } from "./message-edit-sources";
 
 const sessionId = StoreId.newSessionId();
 let clock = 0;
@@ -107,4 +107,64 @@ it("keeps a turn's sources while they read the same", () => {
   const next = after && keptEditSources(kept, [after]).get(after.id);
   expect(first).toBeDefined();
   expect(next).toBe(first);
+});
+
+const slack = (to: string, body: string) =>
+  `\`\`\`message\n---\nmessage: chat\nto: ${to}\nvia: Slack\n---\n${body}\n\`\`\``;
+
+it("names each message a later card of the same kind to the same recipient revises", () => {
+  const messages = [
+    said("user", "Ask the garden club whether the plot fees cover water."),
+    said(
+      "assistant",
+      slack(
+        "Garden Club",
+        "Do the yearly plot fees cover the water we use from the shared tap? I'm planning my beds for spring.",
+      ),
+    ),
+    said("user", "shorter"),
+    said(
+      "assistant",
+      slack(
+        "Garden Club",
+        "Do the yearly plot fees cover the water from the shared tap?",
+      ),
+    ),
+    said("user", "mention the drought rules"),
+    said(
+      "assistant",
+      slack(
+        "Garden Club",
+        "Do the yearly plot fees cover the water from the shared tap? The city's drought rules start in May.",
+      ),
+    ),
+    said("user", "send the same question to Pat too"),
+    said(
+      "assistant",
+      slack(
+        "Pat",
+        "Hi Pat, do the yearly plot fees cover the water from the shared tap? The city's drought rules start in May.",
+      ),
+    ),
+  ];
+  const turns = turnsOf(messages, { isRunning: false, sessionId });
+  const kept = { current: new Set<string>() };
+  const revised = keptRevisedMessages(
+    kept,
+    turns,
+    keptEditSources(new Map(), turns),
+  );
+  expect([...revised]).toMatchInlineSnapshot(`
+    [
+      "chat
+    Garden Club
+    Do the yearly plot fees cover the water we use from the shared tap? I'm planning my beds for spring.",
+      "chat
+    Garden Club
+    Do the yearly plot fees cover the water from the shared tap?",
+    ]
+  `);
+  expect(
+    keptRevisedMessages(kept, turns, keptEditSources(new Map(), turns)),
+  ).toBe(revised);
 });

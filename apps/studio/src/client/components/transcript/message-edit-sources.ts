@@ -1,12 +1,16 @@
 import {
   MESSAGE_FENCE,
+  type MessageDraft,
   parseMessage,
   type StoreId,
   type Turn,
 } from "@instrument-org/workspace/client";
 import { createContext } from "react";
 
-import { type EditSource } from "../reply-blocks/message-edits";
+import {
+  type EditSource,
+  findMessageEdit,
+} from "../reply-blocks/message-edits";
 import { normalizeReplyBlocks } from "../reply-blocks/normalize-reply-blocks";
 
 /**
@@ -18,10 +22,30 @@ export const MessageEditSourcesContext = createContext<
   readonly EditSource[] | undefined
 >(undefined);
 
+/**
+ * The messages whose cards a card in a later turn replaces, by
+ * `revisedMessageKey`: a later message of the same kind to the same
+ * recipients was made from it (`findMessageEdit`). Empty outside a transcript.
+ */
+export const RevisedMessagesContext = createContext<ReadonlySet<string>>(
+  new Set(),
+);
+
+/** What names a message among those a later card replaces. */
+export function revisedMessageKey({
+  body,
+  kind,
+  to,
+}: Pick<MessageDraft, "body" | "kind" | "to">): string {
+  return [kind, to ?? "", body.trim()].join("\n");
+}
+
 /** What a turn adds to the sources of the turns after it. */
 interface TurnSources {
   /** The messages its replies wrote, oldest first. */
   drafts: EditSource[];
+  /** Those messages whole, in the same order as `drafts`. */
+  messages: MessageDraft[];
   person?: EditSource;
 }
 
@@ -35,31 +59,89 @@ function turnSources(turn: Turn): TurnSources {
     return known;
   }
   const said = turn.opener?.text?.text.trim();
-  const found: TurnSources = {
-    drafts: turn.replies.flatMap((reply) =>
-      reply.parts.flatMap((part) =>
-        part.type === "text" ? draftsIn(part.text) : [],
-      ),
+  const messages = turn.replies.flatMap((reply) =>
+    reply.parts.flatMap((part) =>
+      part.type === "text" ? messagesIn(part.text) : [],
     ),
+  );
+  const found: TurnSources = {
+    drafts: messages.map(({ body, subject }) => ({
+      from: "draft",
+      text: body,
+      ...(subject && { subject }),
+    })),
+    messages,
     ...(said && { person: { from: "person", text: said } }),
   };
   sourcesByTurn.set(turn, found);
   return found;
 }
 
-/** The messages a reply's text wrote, however it wrapped them. */
-function draftsIn(text: string): EditSource[] {
+/** The messages with a body a reply's text wrote, however it wrapped them. */
+function messagesIn(text: string): MessageDraft[] {
   if (!/message/i.test(text)) {
     return [];
   }
   return [...normalizeReplyBlocks(text).matchAll(MESSAGE_FENCE)].flatMap(
     (match) => {
-      const { body, subject } = parseMessage(match.groups?.body ?? "");
-      return body
-        ? [{ from: "draft" as const, text: body, ...(subject && { subject }) }]
-        : [];
+      const message = parseMessage(match.groups?.body ?? "");
+      return message.body ? [message] : [];
     },
   );
+}
+
+// What a turn's messages replace, kept while the sources they were found
+// among stay the same array (`keptEditSources`).
+const revisedByTurn = new WeakMap<
+  Turn,
+  { keys: string[]; sources: readonly EditSource[] }
+>();
+
+/**
+ * The messages a card in a later turn replaces (`RevisedMessagesContext`),
+ * from the sources `keptEditSources` gave each turn. `kept.current` is what
+ * the last call returned, given back while it holds the same messages, and
+ * becomes what is returned.
+ */
+export function keptRevisedMessages(
+  kept: { current: ReadonlySet<string> },
+  turns: readonly Turn[],
+  sources: ReadonlyMap<StoreId.Message, readonly EditSource[]>,
+): ReadonlySet<string> {
+  const keys = new Set<string>();
+  const earlier: MessageDraft[] = [];
+  for (const turn of turns) {
+    const { messages } = turnSources(turn);
+    const theirs = sources.get(turn.id);
+    if (theirs) {
+      const known = revisedByTurn.get(turn);
+      const found =
+        known?.sources === theirs
+          ? known.keys
+          : messages.flatMap((message) => {
+              const original = findMessageEdit(message.body, theirs)?.original;
+              const replaced =
+                original &&
+                earlier.findLast(
+                  (each) =>
+                    each.body.trim() === original.body &&
+                    each.kind === message.kind &&
+                    each.to === message.to,
+                );
+              return replaced ? [revisedMessageKey(replaced)] : [];
+            });
+      revisedByTurn.set(turn, { keys: found, sources: theirs });
+      for (const key of found) {
+        keys.add(key);
+      }
+    }
+    earlier.push(...messages);
+  }
+  const was = kept.current;
+  if (keys.size !== was.size || [...keys].some((key) => !was.has(key))) {
+    kept.current = keys;
+  }
+  return kept.current;
 }
 
 /**

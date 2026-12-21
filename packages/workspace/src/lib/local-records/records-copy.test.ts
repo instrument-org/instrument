@@ -19,7 +19,11 @@ import {
 } from "../synced-store/synced-store";
 import { placeholderOf } from "../workspace-files";
 import { ACTIVITY_KIND, DEVICES_KINDS, syncedKind } from "./device-files";
-import { RecordsCopy, type RecordsCopyOptions } from "./records-copy";
+import {
+  type CopyWrite,
+  RecordsCopy,
+  type RecordsCopyOptions,
+} from "./records-copy";
 import {
   rowsInMemory,
   type SentPosition,
@@ -201,6 +205,41 @@ describe("sending", () => {
     expect(read(folder(OWN))).toBe(read(local(OWN)));
     expect(inoOf(folder(OWN))).not.toBe(ino);
     expect(downloads).toEqual([]);
+  });
+
+  it("writes a copy evicted again within a minute whole only once, holding back the lines until later or a quit", async () => {
+    let now = T0;
+    const writes: CopyWrite[] = [];
+    const { copy, evicted } = computer({
+      now: () => now,
+      onWrote: (write) => writes.push(write),
+    });
+    const store = await openStore(copy);
+    await store.apply([set("a")]);
+    await copy.settled();
+    writes.length = 0;
+    const applyEvicted = async (key: string) => {
+      evicted.add(folder(OWN));
+      await store.apply([set(key)]);
+      await copy.sendChanged();
+    };
+
+    await applyEvicted("b");
+    const sent = read(folder(OWN));
+    await applyEvicted("c");
+    await applyEvicted("d");
+    expect(read(folder(OWN))).toBe(sent);
+    expect(copy.waiting.toSend).toBe(1);
+
+    now += 60_000;
+    await copy.sendChanged();
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+    expect(copy.waiting.toSend).toBe(0);
+    expect(writes.map(({ why }) => why)).toEqual(["evicted", "evicted"]);
+
+    await applyEvicted("e");
+    await copy.sendChanged({ atOnce: true });
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
   });
 
   it("sends nothing past a position whose bytes in the folder are not the ones it sent, and keeps the folder's lines", async () => {

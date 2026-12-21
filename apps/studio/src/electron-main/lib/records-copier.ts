@@ -58,6 +58,9 @@ export function startRecordsCopier({
     onError: (error) => {
       logger.warn("Records copier:", error);
     },
+    onNote: (message) => {
+      logger.info(`Records copier: ${message}`);
+    },
   });
   installRecordsCopier(client);
   logSyncMilestones(client);

@@ -45,6 +45,8 @@ export interface CopierClientOptions {
   folderDataDir: string;
   machineDir: string;
   onError?: (error: unknown) => void;
+  /** Told what the copier says of its work, for the log. */
+  onNote?: (message: string) => void;
   /** How long after each end the copier is started again, the last repeated. */
   restartDelaysMs?: readonly number[];
 }
@@ -78,6 +80,7 @@ export class CopierClient implements DevicesCopy {
   readonly #layout: ReturnType<typeof localRecordsLayout>;
   #nextId = 0;
   readonly #onError: (error: unknown) => void;
+  readonly #onNote: (message: string) => void;
   readonly #pending = new Map<
     number,
     { reject: (error: Error) => void; resolve: (value: unknown) => void }
@@ -96,6 +99,7 @@ export class CopierClient implements DevicesCopy {
     this.#callWaitMs = options.callWaitMs ?? CALL_WAIT_MS;
     this.#connect = options.connect;
     this.#onError = options.onError ?? (() => undefined);
+    this.#onNote = options.onNote ?? (() => undefined);
     this.#restartDelaysMs = options.restartDelaysMs ?? RESTART_DELAYS_MS;
   }
 
@@ -372,6 +376,9 @@ export class CopierClient implements DevicesCopy {
             this.#onError(error);
           }
         }
+        break;
+      case "note":
+        this.#onNote(message.message);
         break;
       case "error":
         this.#onError(new Error(`The copier: ${message.message}`));

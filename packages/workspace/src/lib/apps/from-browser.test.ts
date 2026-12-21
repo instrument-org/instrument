@@ -365,6 +365,9 @@ describe("catalogEntryOfferedAt", () => {
     // A password manager is added as its extension, never on its site.
     ["https://my.1password.com/", undefined],
     ["https://vault.bitwarden.com/", undefined],
+    ["https://www.zendesk.com/login/", "zendesk"],
+    // Any company's help center for its own customers.
+    ["https://acme.zendesk.com/hc/en-us", undefined],
   ])("in the shipped directory, offers %s as %s", (address, slug) => {
     expect(catalogEntryOfferedAt(address)?.slug).toBe(slug);
   });

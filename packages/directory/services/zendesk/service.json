@@ -5,9 +5,9 @@
   "benefit": "check your tickets and draft replies",
   "description": "Zendesk's customer support tool, for the people who answer tickets: ticket views, tickets assigned to them, and customer profiles. Each company's own address is <company>.zendesk.com, with the agent's workspace at /agent; the sign-in page asks for that name first, and can email it to someone who doesn't know it. Reached on the web: the user signs in to zendesk.com in Instrument's browser.",
   "domain": "zendesk.com",
-  "authMethods": [],
   "interfaces": [],
   "home": "https://www.zendesk.com/login/",
+  "homePathOnly": true,
   "category": "mail",
   "tier": "listed",
   "examples": [

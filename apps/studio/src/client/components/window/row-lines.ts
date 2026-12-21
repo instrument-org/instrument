@@ -43,8 +43,9 @@ export type PageLoad = "failed" | "loading" | "resend";
 /**
  * A chat's two lines: its title over its latest line, the step it is on
  * while it works, its question while it asks, and that it stopped when its
- * last turn failed. The state is the chat's own, so every row showing the
- * chat says the same. A chat the list has not read yet goes by `title`.
+ * last turn failed or was interrupted. The state is the chat's own, so every
+ * row showing the chat says the same. A chat the list has not read yet goes
+ * by `title`.
  */
 export function chatLines(
   chat: Chat | undefined,
@@ -55,12 +56,14 @@ export function chatLines(
   const latest = chat?.latest?.text ?? "";
   const strong = chat?.unread === true;
   switch (chat?.status) {
-    case "failed": {
-      return { ...quiet(named, "Stopped", "fail"), strong };
-    }
+    case "failed":
     case "limited": {
-      const line = LIMITED_LINES[chat.stoppedFor ?? "usage"];
-      return { ...quiet(named, line), strong };
+      return {
+        ...(chat.stoppedFor
+          ? quiet(named, STOPPED_FOR_LINES[chat.stoppedFor])
+          : quiet(named, "Stopped", "fail")),
+        strong,
+      };
     }
     case "waiting": {
       return {
@@ -173,8 +176,9 @@ export const PAGE_START_LINES = {
   shortcuts: "",
 } as const satisfies Record<ScreenName, string>;
 
-/** A chat stopped short of usage, by why: a label, with the details on the chat itself. */
-const LIMITED_LINES = {
+/** A chat whose turn stopped short without an error, by why: a label, with the details on the chat itself. */
+const STOPPED_FOR_LINES = {
+  closing: "Interrupted",
   payment: "Payment failed",
   plan: "Needs a plan",
   usage: "Limit reached",

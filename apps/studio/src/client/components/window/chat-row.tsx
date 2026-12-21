@@ -49,8 +49,8 @@ import { useContentDrag } from "./drag/content-drag";
 import {
   activityLabel,
   type Chat,
-  limitedText,
   type Project,
+  stoppedForText,
   wordRanges,
 } from "./chats";
 import { useWindow, WindowContext } from "./context";
@@ -684,8 +684,8 @@ function HoldsInChat({
 
 /**
  * The agent's latest line: the step while it works, in brand; that its turn
- * stopped on an error, behind a red warning glyph; the question while it
- * waits, behind the asking bubble, both in gray; and
+ * stopped on an error, behind a red warning glyph, or short of one, in muted;
+ * the question while it waits, behind the asking bubble, both in gray; and
  * otherwise, a chat the user stopped included, the last reply's first words,
  * in muted. Nothing when an idle or stopped chat has said nothing yet. One
  * line that truncates, rolling on to each new line as the transcript's do.
@@ -700,11 +700,17 @@ export function Peek({
   /** The words searched for, marked where they turn up in the line. */
   search?: string;
 }) {
-  const isFailed = chat.status === "failed";
-  const isLimited = chat.status === "limited";
+  const isFailed = chat.status === "failed" && chat.stoppedFor === undefined;
+  const isStoppedShort = chat.stoppedFor !== undefined;
   const isWaiting = chat.status === "waiting";
   const isWorking = chat.status === "working";
-  if (!chat.latest && !isFailed && !isLimited && !isWaiting && !isWorking) {
+  if (
+    !chat.latest &&
+    !isFailed &&
+    !isStoppedShort &&
+    !isWaiting &&
+    !isWorking
+  ) {
     return null;
   }
   return (
@@ -729,9 +735,9 @@ export function Peek({
               Stopped on an error
             </span>
           </>
-        ) : isLimited ? (
+        ) : isStoppedShort ? (
           <span className="min-w-0 truncate text-muted-foreground">
-            {limitedText(chat)}
+            {stoppedForText(chat)}
           </span>
         ) : isWaiting ? (
           <>
@@ -769,7 +775,7 @@ function peekLine(chat: Chat): string {
     }
     case "failed":
     case "limited": {
-      return chat.status;
+      return chat.stoppedFor ?? chat.status;
     }
     default: {
       return `${chat.status}:${chat.latest?.text ?? ""}`;

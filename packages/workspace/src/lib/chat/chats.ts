@@ -40,7 +40,12 @@ import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";
 import { isProject } from "./projects";
 import { hasWakeOnItsWay } from "./wake-queue";
-import { isStopNote } from "./wake-event";
+import {
+  closedOnAt,
+  isAppClosedNote,
+  isStopNote,
+  lastBeforeClosing,
+} from "./wake-event";
 import { ChatStatusSchema, chatStatusOf, chatWorks } from "./chat-status";
 import {
   answeredSince,
@@ -134,9 +139,10 @@ export const ChatSchema = z.object({
    * While `status` is `limited`, what stopped the turn: a plan the account
    * does not have (`plan`, Instrument's refusal for a missing or lapsed
    * plan), a plan whose last payment failed (`payment`), or a usage window
-   * spent (`usage`).
+   * spent (`usage`). While it is `failed`, `closing` when the app closed on
+   * the chat's work rather than anything going wrong with it.
    */
-  stoppedFor: z.enum(["payment", "plan", "usage"]).optional(),
+  stoppedFor: z.enum(["closing", "payment", "plan", "usage"]).optional(),
   /**
    * Whether the chat's last turn stopped at a usage window that a later
    * answer on the same connection, in any chat, shows has come back.
@@ -608,6 +614,8 @@ interface ChatDigest {
   messageCount: number;
   /** Whether the chat's last turn ended in an error with nothing said after it. */
   failed: boolean;
+  /** Whether the app closed on the chat's last turn, or on the tasks it left at work, with nothing sent since. */
+  closedOn: boolean;
   /** Whether that error was a usage limit, which `failed` then leaves out. */
   limited: boolean;
   /** While `limited` for a spent usage window: when, on what, and when it resets. */
@@ -795,6 +803,8 @@ async function chatFor(
     ...(status === "limited" && {
       stoppedFor: digest.planRefusal ?? ("usage" as const),
     }),
+    ...(status === "failed" &&
+      digest.closedOn && { stoppedFor: "closing" as const }),
     ...(usageBack && { usageBack }),
     ...(digest.branched && { branched: true as const }),
     firstAsk: digest.firstAsk,
@@ -819,7 +829,9 @@ async function chatFor(
 }
 
 /** Each chat's digest, kept until its own session changes. */
-const chatDigests = indexedByRecords<ChatDigest | undefined>("chat_digests");
+const chatDigests = indexedByRecords<ChatDigest | undefined>("chat_digests", {
+  isSettled: (chatId) => !mayBeWorking(chatId),
+});
 
 /** A chat's digest, or none when its record or its messages cannot be read. */
 function chatDigest(
@@ -904,8 +916,9 @@ function digestOf(
   // started a turn, ended in an error: a turn that never got its reply out.
   // A retry that went on to answer, or anything sent after that starts a
   // turn, leaves it behind. A reply cut off is an error only when its
-  // request timed out: any other stop was asked for, and one cut off before
-  // the reason was kept says nothing either way.
+  // request timed out: one the app closed on is told apart below, any other
+  // stop was asked for, and one cut off before the reason was kept says
+  // nothing either way.
   const endsLastTurn =
     lastAssistant !== undefined &&
     messages.lastIndexOf(lastAssistant) >
@@ -916,6 +929,12 @@ function digestOf(
     (error === undefined
       ? lastAssistant.metadata.finishReason === "error"
       : error.kind !== "aborted" || error.reason === "timeout");
+  const last = messages.at(-1);
+  const reached = lastBeforeClosing(messages);
+  const closedOn =
+    !endedInError &&
+    ((reached !== undefined && closedOnAt(reached) !== undefined) ||
+      (last !== undefined && isAppClosedNote(last)));
   // A plan or usage window that ran out stopped the turn without anything
   // going wrong, so it is told apart from a failure.
   const limited =
@@ -951,6 +970,7 @@ function digestOf(
         message.parts.some((part) => part.type === "data-branchedFrom"),
     ),
     calledApps: appsCalledIn(messages),
+    closedOn,
     failed,
     lastAsk: lastUser ? firstLine(textOf(lastUser)) : "",
     ...(lastMessageAt !== undefined && { lastMessageAt }),
@@ -1387,7 +1407,7 @@ function statusOf(
     ask: asks[0],
     ...chatStatusOf({
       askedAt,
-      failed: digest.failed,
+      failed: digest.failed || digest.closedOn,
       limited:
         digest.limited &&
         (digest.limit === undefined ||

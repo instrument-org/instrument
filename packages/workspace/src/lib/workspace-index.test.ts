@@ -78,6 +78,37 @@ describe("indexedByRecords", () => {
     expect(derived).toBe(1);
   });
 
+  // A process that ends mid-turn never settles the chat, and the next launch
+  // has to open its records to find that out rather than read a row.
+  it("puts an unsettled chat's value in the index only once it settles", async () => {
+    let derived = 0;
+    const derive = () => {
+      derived += 1;
+      return Promise.resolve(kept({ said: "working" }));
+    };
+    let isSettled = false;
+    const launch = () => {
+      closeWorkspaceDb();
+      return indexedByRecords<{ said: string }>("task_statuses", {
+        isSettled: () => isSettled,
+      });
+    };
+
+    const endsMidTurn = launch();
+    await endsMidTurn(chatId, SESSION, derive);
+    await endsMidTurn(chatId, SESSION, derive);
+    expect(derived).toBe(1);
+
+    const settles = launch();
+    await settles(chatId, SESSION, derive);
+    expect(derived).toBe(2);
+    isSettled = true;
+    await settles(chatId, SESSION, derive);
+
+    await launch()(chatId, SESSION, derive);
+    expect(derived).toBe(2);
+  });
+
   it("derives again once a record has been appended", async () => {
     let derived = 0;
     const derive = () => {

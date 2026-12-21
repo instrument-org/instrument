@@ -1050,15 +1050,22 @@ describe("listChats", () => {
   });
 
   // A reply cut off by its request timing out never got out, which nobody
-  // asked for; one cut off by a stop someone asked for is no error, and nor
-  // is one cut off before the reason was kept.
+  // asked for; one the app closed on is told apart from an error; one cut off
+  // by a stop someone asked for is no error, and nor is one cut off before
+  // the reason was kept.
   it.each([
     { reason: "timeout", status: "failed" },
+    {
+      appClosed: true,
+      reason: "quit",
+      status: "failed",
+      stoppedFor: "closing",
+    },
     { reason: "manual", status: "idle" },
     { reason: undefined, status: "idle" },
   ] as const)(
     "reads a reply cut off for $reason as $status",
-    async ({ reason, status }) => {
+    async ({ reason, status, ...rest }) => {
       const chatId = await freshChat();
       const sessionId = await session(chatId, "Documents", 1);
       await userSays(chatId, sessionId, "what's in my Documents?", 1);
@@ -1072,6 +1079,7 @@ describe("listChats", () => {
               kind: "aborted",
               message: "Aborted",
               ...(reason ? { reason } : {}),
+              ...("appClosed" in rest && { appClosed: rest.appClosed }),
             },
             finishReason: "aborted",
             finishedAt: at(2),
@@ -1088,6 +1096,13 @@ describe("listChats", () => {
 
       const [chat] = await listChats();
       expect(chat?.status).toBe(status);
+      expect(chat?.stoppedFor).toBe(
+        "stoppedFor" in rest ? rest.stoppedFor : undefined,
+      );
+
+      await userSays(chatId, sessionId, "never mind", 3);
+      const [after] = await listChats();
+      expect(after?.status).toBe("idle");
     },
   );
 
@@ -1634,7 +1649,7 @@ describe("listChats", () => {
     }
   });
 
-  it("is idle after a relaunch past the note the quit left, and waits only on a card still open", async () => {
+  it("says the app closed on its tasks after a relaunch, and waits only on a card still open", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const chatId = await freshChat();
@@ -1663,7 +1678,11 @@ describe("listChats", () => {
 
       vi.setSystemTime(at(3).getTime() + 5000);
       const [relaunched] = await listChats();
-      expect(relaunched?.status).toBe("idle");
+      expect(relaunched).toMatchObject({
+        status: "failed",
+        stoppedFor: "closing",
+        working: false,
+      });
 
       // A card raised before the quit still waits on the user: the note is
       // not the user speaking past it.
@@ -2243,7 +2262,7 @@ describe("liveChatRows", () => {
   // The quit leaves the chat a note naming the tasks it cut off, written as a
   // user message that starts no turn. A relaunch right after it must not read
   // it as a turn starting: nothing would run it.
-  it("says a chat is idle on its first answer after a relaunch, past the note the quit left", async () => {
+  it("says the app closed on a chat's tasks on its first answer after a relaunch", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const chatId = await freshChat();
@@ -2281,8 +2300,12 @@ describe("liveChatRows", () => {
 
       vi.setSystemTime(at(3).getTime() + 5000);
       const { first, stop } = await open();
-      expect(first?.[0]?.status).toBe("idle");
       stop();
+      expect(first?.[0]).toMatchObject({
+        status: "failed",
+        stoppedFor: "closing",
+        working: false,
+      });
     } finally {
       vi.useRealTimers();
     }

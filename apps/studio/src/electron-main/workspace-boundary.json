@@ -198,9 +198,6 @@
     "writeDraftFile"
   ],
   "reaches": {
-    "@instrument-org/workspace/bash-worker?nodeWorker": [
-      "lib/create-workspace-actor.ts"
-    ],
     "@instrument-org/workspace/html-to-markdown-worker?nodeWorker": [
       "lib/create-workspace-actor.ts"
     ],
@@ -380,6 +377,7 @@
     "settleWorkspaceDb": ["lib/upgrade-workspace.ts"],
     "signInsOn": ["rpc/routes/apps.ts"],
     "simulateSandboxOff": ["rpc/routes/debug.ts"],
+    "stopBashWorker": ["lib/create-workspace-actor.ts"],
     "startRecordArrivals": ["lib/create-workspace-actor.ts"],
     "stepUndoneAfterFailedCall": ["rpc/routes/apps.ts"],
     "stopAgentsForQuit": ["lib/create-workspace-actor.ts"],

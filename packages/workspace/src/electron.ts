@@ -190,8 +190,10 @@ export {
   listRunningBackgroundProcesses,
 } from "./lib/background-processes";
 export {
+  type BashWorker,
   type BashWorkerFactory,
   setBashWorkerFactory,
+  stopBashWorker,
   warmBashWorker,
 } from "./lib/bash-worker/client";
 export { CdpCommandTimeoutError } from "./lib/cdp-command-timeout-error";

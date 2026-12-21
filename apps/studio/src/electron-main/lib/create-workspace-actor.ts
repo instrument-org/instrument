@@ -86,7 +86,6 @@ import {
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
 import { is } from "@electron-toolkit/utils";
 import { aiGatewayApp } from "@instrument-org/ai-gateway";
-import createBashWorker from "@instrument-org/workspace/bash-worker?nodeWorker";
 import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
 import {
   attachChats,
@@ -102,6 +101,7 @@ import {
   lookAgainAtBundledMacApps,
   prepareBundledSkills,
   setBashWorkerFactory,
+  stopBashWorker,
   setHtmlToMarkdownWorkerFactory,
   setWorkspaceInFront,
   startRecordArrivals,
@@ -131,6 +131,7 @@ import { effectiveDefaultModelURI } from "./set-default-model";
 import { recordInstalledUpdate } from "./actions";
 import { createAppsConfig, rememberAppsReady } from "./apps";
 import { timeBootStep } from "./boot-timing";
+import { startBashWorker } from "./bash-worker";
 import { captureFor, captureServerException } from "./capture-server-exception";
 import { isDictationInProgress } from "./dictation-in-progress";
 import { logger } from "./electron-logger";
@@ -208,11 +209,12 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     upgradeWorkspace({ deviceId, inAppData, rootDir }),
   );
 
-  // The build emits the worker as its own chunk. Every agent shell runs there,
-  // off the thread that paints the window, unless INSTRUMENT_BASH_WORKER=0.
-  setBashWorkerFactory(createBashWorker);
+  // Every agent shell runs in one process of its own, so neither a long walk
+  // nor running out of memory there reaches the window, unless
+  // INSTRUMENT_BASH_WORKER=0.
+  setBashWorkerFactory(startBashWorker);
   warmBashWorker();
-  // Pages web_fetch reads turn into Markdown there too, under a time limit.
+  // Pages web_fetch reads turn into Markdown in a thread, under a time limit.
   setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
   registerInstalledApps(findInstalledMacApps);
 
@@ -608,6 +610,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           // Agent-started servers and watchers outlive the turn that started
           // them, so quitting is what ends them.
           await killAllBackgroundProcesses().catch(noop);
+          stopBashWorker();
           stopRecordArrivals();
           // Last, so what the agents wrote as they stopped is on disk: every
           // chat's records are landed and synced before the process goes.

@@ -1,7 +1,6 @@
 import { ForwardedException } from "@instrument-org/shared/exceptions";
 import { type ExecOptions } from "just-bash";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { type Worker, type WorkerOptions } from "node:worker_threads";
 import { omit, pick } from "radashi";
 
 import { browserThrough } from "../capabilities/browser";
@@ -49,11 +48,25 @@ import {
 import { chatDir, resolveChat } from "../record-folders";
 
 /**
- * Starts the worker. The host supplies it because only the host knows where
- * the worker's code is: Studio's build emits it as its own chunk, and tests
- * and scripts run it from source through tsx.
+ * A started worker, as this half uses it: a `node:worker_threads` Worker is
+ * one, and so is Studio's adapter over an Electron utility process.
  */
-export type BashWorkerFactory = (options: WorkerOptions) => Worker;
+export interface BashWorker {
+  on(event: "error", listener: (error: Error) => void): unknown;
+  on(event: "exit", listener: (code: number) => void): unknown;
+  on(event: "message", listener: (message: FromWorker) => void): unknown;
+  postMessage(message: ToWorker): void;
+  ref(): void;
+  unref(): void;
+}
+
+/**
+ * Starts the worker. The host supplies it because only the host knows where
+ * the worker's code is and what to run it in: Studio runs its built entry in
+ * a process of its own, and tests and scripts run it from source, through
+ * tsx, in a thread.
+ */
+export type BashWorkerFactory = (options: { name: string }) => BashWorker;
 
 interface PendingExec {
   /** Proxied calls in flight, by call id. */
@@ -92,12 +105,15 @@ interface WorkerInstance {
   retired: boolean;
   /** Process trees the worker started whose leader it has not seen settle. */
   trees: Set<number>;
-  worker: Worker;
+  worker: BashWorker;
 }
+
+const QUITTING = "The app is quitting.";
 
 let factory: BashWorkerFactory | undefined;
 let current: undefined | WorkerInstance;
 let nextId = 0;
+let stopped = false;
 
 /**
  * Whether `createBashEnv` runs the interpreter in the worker: whenever the host
@@ -150,7 +166,7 @@ function scriptAnswer(
 
 /**
  * A shell whose interpreter, filesystem and host-work commands run in one
- * long-lived worker thread shared by every call, and whose
+ * long-lived worker shared by every call, and whose
  * `MAIN_THREAD_COMMANDS` come back here to run against a shell built on this
  * thread from the same options.
  */
@@ -237,6 +253,20 @@ export function createRemoteBash(
   };
 }
 
+/**
+ * Ends the worker for the quit: what it still runs is stopped as when it
+ * dies, and its end is not reported. A command after it is refused.
+ */
+export function stopBashWorker(): void {
+  stopped = true;
+  if (!current) {
+    return;
+  }
+  const instance = current;
+  settleOwed(instance, new Error(QUITTING));
+  instance.post({ type: "shutdown" });
+}
+
 export function setBashWorkerFactory(next: BashWorkerFactory): void {
   factory = next;
 }
@@ -254,6 +284,9 @@ export function warmBashWorker(): void {
 function getInstance(): WorkerInstance {
   if (current) {
     return current;
+  }
+  if (stopped) {
+    throw new Error(QUITTING);
   }
   if (!factory) {
     throw new Error(
@@ -282,7 +315,12 @@ function getInstance(): WorkerInstance {
     );
   });
   worker.on("exit", (code) => {
-    retire(instance, new Error(`The bash worker exited with code ${code}.`));
+    retire(
+      instance,
+      new Error(
+        `The shell stopped unexpectedly (code ${code}), and every command running in it was ended. The next command starts a new shell.`,
+      ),
+    );
   });
   current = instance;
   return instance;
@@ -456,20 +494,25 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
   }
 }
 
+/** Reports a worker that ended on its own, and settles what it owed. */
+function retire(instance: WorkerInstance, error: Error) {
+  if (instance.retired) {
+    return;
+  }
+  getWorkspaceConfig().captureException(error);
+  settleOwed(instance, error);
+}
+
 /**
  * Settles everything a dead worker owed: its execs fail, the commands it had
  * proxied here stop, and the process trees it started are ended, since nothing
  * on its side is left to do it.
  */
-function retire(instance: WorkerInstance, error: Error) {
+function settleOwed(instance: WorkerInstance, error: Error) {
   if (current === instance) {
     current = undefined;
   }
-  if (instance.retired) {
-    return;
-  }
   instance.retired = true;
-  getWorkspaceConfig().captureException(error);
   for (const entry of instance.pending.values()) {
     for (const call of entry.calls.values()) {
       call.abort();

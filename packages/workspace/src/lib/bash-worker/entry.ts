@@ -1,7 +1,9 @@
 /**
  * The bash worker: runs the just-bash interpreter, its filesystem and every
- * command that only does host work, off the thread that paints the window. See
- * `client.ts` for the main-thread half.
+ * command that only does host work, off the thread that paints the window. In
+ * the app it is an Electron utility process, so running out of memory here ends
+ * this process and not the app; tests and scripts run it as a worker thread.
+ * See `client.ts` for the main-thread half.
  */
 import { type CaptureContext } from "@instrument-org/shared";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
@@ -23,6 +25,7 @@ import { type KeptAnswer } from "../original-keeping-fs";
 import { setPythonEnvironmentBuilder } from "../skill-environments";
 import { setPythonBaseRefresher } from "../python-base";
 import { handChat } from "../record-folders";
+import { keepRecordsOnMain } from "../records/chat-records";
 import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { withShellOutputSink } from "../shell-commands/output-sink";
 import { setSubprocessTreeObserver } from "../subprocess-tree";
@@ -50,10 +53,13 @@ import {
 // As many frames as the event the main process builds keeps.
 Error.stackTraceLimit = STACK_FRAME_LIMIT;
 
-const port = parentPort;
+const port = parentPort ?? utilityProcessPort();
 if (!port) {
-  throw new Error("The bash worker entry must run in a worker thread.");
+  throw new Error(
+    "The bash worker entry must run in a worker thread or a utility process.",
+  );
 }
+keepRecordsOnMain();
 
 // A worker's copy of the environment matches names by case, even on Windows,
 // which spells the search path `Path`. Every reader here asks for `PATH`, and
@@ -213,6 +219,10 @@ port.on("message", (message: ToWorker) => {
       calls.delete(message.callId);
       return;
     }
+    case "shutdown": {
+      process.exit(0);
+      return;
+    }
     case "chunk-ack": {
       chunkAcks.get(message.seq)?.();
       chunkAcks.delete(message.seq);
@@ -254,6 +264,44 @@ port.on("message", (message: ToWorker) => {
     }
   }
 });
+
+/**
+ * The port to main where this is an Electron utility process. Such a process
+ * runs Electron's helper program, whose path is not one the shell's `node`,
+ * its sandbox or the folder rules know, so it takes the app's own, which main
+ * passes as the one argument.
+ */
+function utilityProcessPort() {
+  if (!("parentPort" in process) || !process.parentPort) {
+    return undefined;
+  }
+  const appPath = process.argv[2];
+  if (!appPath) {
+    throw new Error("The bash worker was not given the app's program path.");
+  }
+  process.execPath = appPath;
+  // A logout, a stop of the app's process group and Ctrl-C in a terminal
+  // signal every process at once. Main ends this one when its quit gets
+  // there, and Chromium does if main is gone.
+  for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
+    process.on(signal, () => undefined);
+  }
+  // Electron's; its type is in electron.d.ts, which this package does not load.
+  const electronPort = process.parentPort as {
+    on(event: "message", listener: (event: { data: ToWorker }) => void): void;
+    postMessage(message: FromWorker): void;
+  };
+  return {
+    on: (event: "message", listener: (message: ToWorker) => void) => {
+      electronPort.on(event, ({ data }) => {
+        listener(data);
+      });
+    },
+    postMessage: (message: FromWorker) => {
+      electronPort.postMessage(message);
+    },
+  };
+}
 
 function captureException(error: unknown, context?: CaptureContext) {
   post({ context, error: toWireError(error), type: "capture-exception" });

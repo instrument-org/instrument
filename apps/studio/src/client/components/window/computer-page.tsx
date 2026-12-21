@@ -736,7 +736,8 @@ export function ComputerPage({
     trash,
   });
 
-  if (!places.data) {
+  // Both reads, so Favorites comes with the person's changes to it applied.
+  if (!places.data || preferences.isPending) {
     return (
       <div className="flex h-full items-center justify-center">
         <Spinner className="size-5" />

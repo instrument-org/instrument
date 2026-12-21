@@ -3,6 +3,7 @@ import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { isLayerUp } from "@/client/lib/keyboard-place";
+import { keptAtom } from "@/client/lib/kept-state";
 import {
   bookmarksToOpen,
   hrefOfTarget,
@@ -1781,40 +1782,53 @@ type FilesRow =
       file: ReturnType<typeof useRecentFiles>["files"][number];
       kind: "file";
     }
-  | { kind: "folder"; place: Place };
+  | { kind: "folder"; place: Place }
+  /** Room for a row whose file is not read yet. */
+  | { kind: "held"; place: number };
+
+/** How many rows the Files section had when it was last read, so it holds that room while a launch reads them again. */
+const filesCountAtom = keptAtom("view", "side-panel-files-count.v1", 0);
 
 /**
  * The files the person opened, newest first, then the folders people reach
  * for, which fill the rows the files leave. The folders are where the
- * system keeps them and only those that exist, as Files lists them, and
- * wait for the files, so they don't show and then give way. Only the
- * folders' names are listed, which macOS asks nothing for.
+ * system keeps them and only those that exist, as Files lists them. Both
+ * wait until both are read, so none shows and then gives way, and as many
+ * empty rows as there were last time stand in for them. Only the folders'
+ * names are listed, which macOS asks nothing for.
  */
 function useFilesRows(): FilesRow[] {
   const { files, isPending } = useRecentFiles();
   const computer = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const known = computer.data?.favorites ?? [];
-  const folders = isPending
-    ? []
-    : FOLDERS_FIRST.flatMap(
-        (name) =>
-          known.find(
-            (place) => place.kind === "folder" && place.name === name,
-          ) ?? [],
-      ).map(
-        (place): FilesRow => ({
-          kind: "folder",
-          place: {
-            icon: <FolderMark path={place.path} size="large" />,
-            name: place.name,
-            path: place.path,
-          },
-        }),
+  const folders = FOLDERS_FIRST.flatMap(
+    (name) =>
+      known.find((place) => place.kind === "folder" && place.name === name) ??
+      [],
+  ).map(
+    (place): FilesRow => ({
+      kind: "folder",
+      place: {
+        icon: <FolderMark path={place.path} size="large" />,
+        name: place.name,
+        path: place.path,
+      },
+    }),
+  );
+  const isRead = !isPending && !computer.isPending;
+  const [keptCount, setKeptCount] = useAtom(filesCountAtom);
+  const count = files.length + folders.length;
+  useEffect(() => {
+    if (isRead) {
+      setKeptCount(count);
+    }
+  }, [count, isRead, setKeptCount]);
+  return isRead
+    ? [...files.map((file): FilesRow => ({ file, kind: "file" })), ...folders]
+    : Array.from(
+        { length: keptCount },
+        (_, place): FilesRow => ({ kind: "held", place }),
       );
-  return [
-    ...files.map((file): FilesRow => ({ file, kind: "file" })),
-    ...folders,
-  ];
 }
 
 /**
@@ -1849,6 +1863,8 @@ function FilesSection({ open, rows }: { open: OpenAddress; rows: FilesRow[] }) {
               key={row.file.path}
               open={open}
             />
+          ) : row.kind === "held" ? (
+            <div className="h-7" key={row.place} />
           ) : (
             <PlaceRow
               key={row.place.path}

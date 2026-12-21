@@ -123,7 +123,7 @@ import {
 } from "./inline-link";
 import { MarkdownTable } from "./markdown-table";
 import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
-import { PictureCard, PictureRows } from "./picture-card";
+import { PictureCard, PicturePlaceholder, PictureRows } from "./picture-card";
 import { LONE_MAX_HEIGHT } from "./picture-rows-layout";
 import { MarkdownChatContext } from "./markdown-chat-context";
 import { ChecklistBox, ChecklistItem } from "./reply-blocks/checklist-item";
@@ -1254,9 +1254,14 @@ const MarkdownImage = ({
         : undefined;
 
   if (resolvedSrc === undefined) {
-    // A task path not yet placed on the computer, or one the task cannot
-    // reach: nothing to draw yet, and nothing to fail on.
-    return null;
+    // A task path not yet placed on the computer holds the room its picture
+    // starts at; one the task cannot reach has nothing to draw, and nothing to
+    // fail on.
+    return filePath !== undefined &&
+      hostPath === undefined &&
+      chatId !== undefined ? (
+      <PicturePlaceholder layoutKey={layoutKey ?? filePath} />
+    ) : null;
   }
   if (filePath !== undefined && hostPath && chatId !== undefined) {
     // A picture of one of the chat's files is the card a files block draws

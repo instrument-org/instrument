@@ -823,6 +823,16 @@ describe("AppsHome AI band", () => {
     expect(screen.queryByText(title)).toBeNull();
   });
 
+  it("stays in place while the plans are read again, once it has shown", async () => {
+    served.plans = { chatgpt: false, claude: false, grok: false };
+    const { unmount } = page();
+    await screen.findByText(title);
+    unmount();
+    served.plans = undefined;
+    page();
+    expect(screen.getByText(title)).toBeTruthy();
+  });
+
   it("is on the first page alone", async () => {
     served.plans = { chatgpt: false, claude: false, grok: false };
     page("ai");

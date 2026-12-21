@@ -153,8 +153,8 @@ export function FilePathsGrid({
   const restore = useRestoreFileVersion(chatId);
   const [folderPaths, filePaths] = fork(paths, isFolderPath);
   // The reply names files as the task knows them; the screen shows them by
-  // where they are. A file the task cannot reach, or one not yet translated,
-  // is drawn as its line and nothing more.
+  // where they are. A file the task cannot reach is drawn as its line and
+  // nothing more, and one not yet translated as the room its card will take.
   const hostPaths = useTranscriptHostPaths(filePaths, chatId);
   const folderHostPaths = useTranscriptHostPaths(
     folderPaths.map((path) => path.slice(0, -1)),
@@ -326,7 +326,12 @@ export function FilePathsGrid({
       <FilesGrid
         chatColumn={chatColumn}
         files={filePaths.map(fileOf).filter((file) => file !== undefined)}
-        pendingFilePath={pendingFilePath}
+        pendingFilePaths={[
+          ...filePaths.filter(
+            (path) => hostPaths[path] === undefined && !fileOf(path),
+          ),
+          ...(pendingFilePath === undefined ? [] : [pendingFilePath]),
+        ]}
         preserveOrder
         versions={cardVersions}
       />

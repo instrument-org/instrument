@@ -84,6 +84,7 @@ export function Transcript({
   chatEnd,
   chatId,
   elsewhere,
+  runningCard,
   hasOlder = false,
   isAccountNoted = false,
   isDeveloperMode = false,
@@ -116,6 +117,8 @@ export function Transcript({
    * Undo send takes back.
    */
   elsewhere?: { line: React.ReactNode; waiting?: StoreId.Message };
+  /** A run card's command at work, as the line at the chat's end. */
+  runningCard?: React.ReactNode;
   /** There are earlier turns than these, asked for as the reader nears them. */
   hasOlder?: boolean;
   /** The chat's note gives the way past what Instrument's account stopped; see `TranscriptActions`. */
@@ -291,6 +294,15 @@ export function Transcript({
               style={{ marginTop: ROW_GAP - TURN_GAP }}
             >
               {elsewhere.line}
+            </MessageScrollerItem>
+          )}
+          {runningCard && (
+            <MessageScrollerItem
+              className="flex flex-col"
+              key="running-card"
+              style={{ marginTop: ROW_GAP - TURN_GAP }}
+            >
+              {runningCard}
             </MessageScrollerItem>
           )}
           {drawsRunningLine && (

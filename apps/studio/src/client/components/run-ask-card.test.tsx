@@ -2,6 +2,7 @@ import { renderWithProviders } from "@/tests/render";
 import {
   ChatIdSchema,
   DeviceIdSchema,
+  type SessionMessageDataPart,
   StoreId,
 } from "@instrument-org/workspace/client";
 import { fireEvent, screen } from "@testing-library/react";
@@ -9,11 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installWindowStubs } from "../../tests/window-stubs";
 import { PermissionAsksFoot } from "./permission-asks";
+import { RunAnswerNote } from "./run-ask-card";
 
-const { answer, asks, stop } = vi.hoisted(() => ({
+const { answer, asks } = vi.hoisted(() => ({
   answer: vi.fn(),
   asks: [] as Record<string, unknown>[],
-  stop: vi.fn(),
 }));
 
 /** The calls the card makes, recorded rather than sent. */
@@ -42,10 +43,6 @@ vi.mock("@/client/rpc/client", async () => {
             answer(input);
             return Promise.resolve();
           }),
-          stop: mutation((input) => {
-            stop(input);
-            return Promise.resolve();
-          }),
         },
       },
     }),
@@ -60,40 +57,29 @@ function showRunCard(change: Record<string, unknown> = {}) {
     answerable: true,
     askedAt: new Date(0),
     askers: [{ at: new Date(0), sessionId: StoreId.newSessionId() }],
-    command: "python3 add_to_cart.py",
     computer: "Studio Mac",
     device: DeviceIdSchema.parse("dev_MAC00000"),
-    files: [
-      {
-        path: "/work/add_to_cart.py",
-        sha256: "0".repeat(64),
-        size: 20,
-        text: "print('3 items added')\n",
-      },
-    ],
     here: true,
     id: "ask-0",
     kind: "run",
     reason: "Adds the 3 items you picked to your Fresh Basket cart.",
-    running: false,
     title: "Add 3 items to your cart",
     ...change,
   });
-  renderWithProviders(<PermissionAsksFoot chatId={chatId} />);
+  return renderWithProviders(<PermissionAsksFoot chatId={chatId} />);
 }
 
 beforeEach(() => {
   answer.mockReset();
-  stop.mockReset();
 });
 
 afterEach(installWindowStubs);
 
 describe("a run card", () => {
-  it("answers Run from another device, saying where it runs", async () => {
-    showRunCard({ here: false });
+  it("names its button for the agent's action, and answers with it from another device", async () => {
+    showRunCard({ action: "Add to cart", here: false });
     expect(await screen.findByText("Runs on Studio Mac")).toBeDefined();
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add to cart" }));
     await vi.waitFor(() => {
       expect(answer).toHaveBeenCalledWith({
         askId: "ask-0",
@@ -103,26 +89,52 @@ describe("a run card", () => {
     });
   });
 
-  it("opens a file the command uses to the text it had", async () => {
+  it("says Run when the agent named no action", async () => {
     showRunCard();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "add_to_cart.py" }),
-    );
-    expect(await screen.findByText("print('3 items added')")).toBeDefined();
+    expect(await screen.findByRole("button", { name: "Run" })).toBeDefined();
+    expect(screen.queryByText(/Runs on/)).toBeNull();
   });
 
-  it("offers Stop while it runs on this computer, and only there", async () => {
-    showRunCard({ answerable: false, running: true });
-    fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
-    await vi.waitFor(() => {
-      expect(stop).toHaveBeenCalledWith({ askId: "ask-0", id: chatId });
+  it("goes from over the reply box while its command runs", async () => {
+    const { queryClient } = showRunCard({
+      answerable: false,
+      running: { since: new Date(0) },
     });
-    expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryData(["asks"])).toBeDefined();
+    });
+    expect(screen.queryByText("Add 3 items to your cart")).toBeNull();
   });
+});
 
-  it("shows another computer's run without Stop", async () => {
-    showRunCard({ answerable: false, here: false, running: true });
-    expect(await screen.findByText("Running on Studio Mac…")).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+describe("an answered run card", () => {
+  const ran = {
+    ask: "ask-0",
+    command: "python3 add_to_cart.py",
+    exitCode: 0,
+    output: "3 items added",
+    result: "ran",
+    title: "Add 3 items to your cart",
+  } satisfies SessionMessageDataPart.RunAnswerDataPart;
+
+  it.each([
+    ["Done", ran],
+    ["Didn’t finish", { ...ran, exitCode: 1 }],
+    ["Not now", { ...ran, result: "declined" }],
+  ] satisfies [string, SessionMessageDataPart.RunAnswerDataPart][])(
+    "folds to its title over %s",
+    async (word, data) => {
+      renderWithProviders(<RunAnswerNote data={data} />);
+      expect(await screen.findByText(word)).toBeDefined();
+      expect(screen.getByText("Add 3 items to your cart")).toBeDefined();
+    },
+  );
+
+  it("opens to the command that ran and what it printed", async () => {
+    renderWithProviders(<RunAnswerNote data={ran} />);
+    expect(screen.queryByText("3 items added")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /Done/ }));
+    expect(await screen.findByText("3 items added")).toBeDefined();
+    expect(screen.getByText(/add_to_cart\.py/)).toBeDefined();
   });
 });

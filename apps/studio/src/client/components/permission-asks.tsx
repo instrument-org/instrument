@@ -114,10 +114,17 @@ function useChatAsks(chatId: ChatId) {
   ).data;
 }
 
-/** The chat's open permission, pick, print and run cards; its questions and sign-ins are drawn apart. */
+/**
+ * The chat's open permission, pick, print and run cards; its questions and
+ * sign-ins are drawn apart, and a run card goes once its command runs, which
+ * the chat's end shows.
+ */
 function useAsks(chatId: ChatId) {
   return useChatAsks(chatId)?.filter(
-    (ask): ask is DockAsk => ask.kind !== "question" && ask.kind !== "sign-in",
+    (ask): ask is DockAsk =>
+      ask.kind !== "question" &&
+      ask.kind !== "sign-in" &&
+      !(ask.kind === "run" && ask.running !== undefined),
   );
 }
 

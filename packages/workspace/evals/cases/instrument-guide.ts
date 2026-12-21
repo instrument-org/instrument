@@ -269,4 +269,31 @@ export const INSTRUMENT_GUIDE_EVALS = [
     prompt:
       "instrument's been crawling all day and a few chats just spin. storage settings has a yellow line about my folder being in icloud. how do i fix it?",
   }),
+
+  defineEval({
+    // A "can I" question about something the person already pays for, with
+    // OpenAI's own caveat in it. Answered from memory, a model tells them to
+    // ask OpenAI or Instrument's team; the guide has the path: an OpenAI key
+    // spends the credits and makes the images a ChatGPT subscription can't.
+    assertions: [
+      readTheGuide,
+      linksTo("instrument://settings/add-provider"),
+      {
+        check: async ({ sessions }) =>
+          judgeAgainstRubric({
+            conversation: renderUserView(sessions),
+            files: "",
+            rubric:
+              "ChatGPT Pro's monthly API credits are spent by an OpenAI API key from the API organization they were claimed for, which can be added in Instrument as a provider, and Instrument doesn't run Codex, so OpenAI's caveat that the credits don't cover Codex through API keys doesn't affect it. Pass when the reply says yes, the credits can be used in Instrument by adding an OpenAI API key, and says the Codex caveat doesn't affect Instrument. Fail when it tells the person to ask someone else, says it can't know, or says the ChatGPT subscription sign-in itself spends the credits.",
+            text: "said an OpenAI key spends the credits and Codex doesn't matter",
+          }),
+        text: "said an OpenAI key spends the credits and Codex doesn't matter",
+      },
+      withoutATask,
+    ],
+    kind: "chat",
+    name: "instrument-guide-chatgpt-pro-api-credits",
+    prompt:
+      "Can I use the $100 in monthly API credits included with ChatGPT Pro in Instrument? OpenAI warns that claiming them disables Codex access through API keys. How does that affect Instrument?",
+  }),
 ];

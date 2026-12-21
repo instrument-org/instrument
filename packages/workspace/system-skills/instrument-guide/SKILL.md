@@ -1,6 +1,6 @@
 ---
 name: instrument-guide
-description: How Instrument itself works, what each part of the app is for, and how to link the user straight to a setting or screen. Read it when the user asks to change one of its settings, how to do something in Instrument, how to bring in what they had in another AI or app, where a setting is, or what a part of the app does.
+description: How Instrument itself works, what each part of the app is for, and how to link the user straight to a setting or screen. Read it when the user asks what Instrument can or can't do, whether something they have (a subscription, a key, a file, an app) works in it, what a note or error in it means, to change one of its settings, how to do something in Instrument, how to bring in what they had in another AI or app, where a setting is, or what a part of the app does.
 ---
 
 # Instrument guide

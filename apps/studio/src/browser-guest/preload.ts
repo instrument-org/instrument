@@ -13,6 +13,7 @@ import {
   PAGE_REMOTE_CHANNEL,
   type PageRemoteMessage,
 } from "@/shared/browser-guest-channels";
+import { osConventionsFor } from "@/shared/os-conventions";
 /**
  * The preload of every browser guest, run in each frame of its page, frames
  * from other sites included. What it reports of a page (capture, a floating
@@ -656,7 +657,7 @@ function reportUnusedChords() {
         !event.isTrusted ||
         event.repeat ||
         event.isComposing ||
-        !(event.metaKey || event.ctrlKey) ||
+        !event[osConventionsFor(process.platform).commandKey] ||
         isTyping(event.composedPath()[0] ?? null) ||
         !(document.getSelection()?.isCollapsed ?? true)
       ) {

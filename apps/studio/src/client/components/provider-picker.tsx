@@ -27,6 +27,7 @@ import { AIProviderIcon } from "./ai-provider-icon";
 const TAG_TO_LABEL: Record<ProviderMetadata["tags"][number], string> = {
   imageGeneration: "Image gen",
   recommended: "Recommended",
+  videoGeneration: "Video gen",
   webSearch: "Web search",
 };
 

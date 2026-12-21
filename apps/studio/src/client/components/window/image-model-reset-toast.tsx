@@ -2,7 +2,7 @@ import { openSettings } from "@/client/atoms/settings-modal";
 import { keepListening } from "@/client/lib/keep-listening";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
-import { type ImageModelReset } from "@/shared/image-model";
+import { type MediaModelReset } from "@/shared/media-model";
 import { useEffect } from "react";
 
 /**
@@ -13,7 +13,7 @@ import { useEffect } from "react";
 export function ImageModelResetToast() {
   useEffect(() => {
     const controller = new AbortController();
-    void keepListening<ImageModelReset>({
+    void keepListening<MediaModelReset>({
       onEach: (reset) => {
         toast("Image model reset", {
           action: {

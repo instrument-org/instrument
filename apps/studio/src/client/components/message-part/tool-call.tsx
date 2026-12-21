@@ -87,6 +87,11 @@ function ToolCard({
     case "tool-generate_image": {
       return <ToolGenerateImage id={chatId} onRetry={onRetry} part={part} />;
     }
+    case "tool-generate_video": {
+      return part.input?.explanation ? (
+        <StepSentence>{part.input.explanation}</StepSentence>
+      ) : null;
+    }
     case "tool-load_skill": {
       return <ToolLoadSkill part={part} />;
     }

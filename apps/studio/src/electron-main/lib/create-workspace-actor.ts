@@ -78,6 +78,8 @@ import {
 import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
 import { diskImageModelCache } from "@/electron-main/stores/machine/image-model-cache";
 import { imageModelURIForUse } from "@/electron-main/lib/image-model";
+import { diskVideoModelCache } from "@/electron-main/stores/machine/video-model-cache";
+import { videoModelURIForUse } from "@/electron-main/lib/video-model";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
 import {
@@ -285,6 +287,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       defaultModelURI: effectiveDefaultModelURI,
       imageModelCache: diskImageModelCache,
       imageModelURI: imageModelURIForUse,
+      videoModelCache: diskVideoModelCache,
+      videoModelURI: videoModelURIForUse,
       getUser: getSignedInUser,
       lookUpSentLinkTitles,
       draftSent: ({ carried, draftId, messageId }) => {

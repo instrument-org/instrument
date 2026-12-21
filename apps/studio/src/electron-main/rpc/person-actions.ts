@@ -1,4 +1,8 @@
-import { DEFAULT_MODEL_SETTING, IMAGE_MODEL_SETTING } from "@/shared/actions";
+import {
+  DEFAULT_MODEL_SETTING,
+  IMAGE_MODEL_SETTING,
+  VIDEO_MODEL_SETTING,
+} from "@/shared/actions";
 import { DICTATION_LANGUAGES } from "@/shared/dictation";
 import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
 import { osConventionsFor } from "@/shared/os-conventions";
@@ -277,6 +281,17 @@ const ROUTES = {
       {
         kind: "setting",
         name: IMAGE_MODEL_SETTING,
+        value: modelWords(modelURI),
+      },
+    ],
+  ),
+  "preferences.setVideoModelURI": mapper(
+    z.object({ modelURI: z.string() }),
+    z.object({ changed: z.literal(true) }),
+    ({ modelURI }) => [
+      {
+        kind: "setting",
+        name: VIDEO_MODEL_SETTING,
         value: modelWords(modelURI),
       },
     ],

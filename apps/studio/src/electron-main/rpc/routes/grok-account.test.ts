@@ -1,4 +1,4 @@
-import { ChatIdSchema } from "@instrument-org/workspace/electron";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/electron";
 import { call, os } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,8 +8,10 @@ import { grokAccount } from "./grok-account";
 const mocks = vi.hoisted(() => ({
   appChanged: vi.fn(() => Promise.resolve()),
   forgetImageModelOf: vi.fn(),
+  forgetVideoModelOf: vi.fn(),
   grokPlanSignedInHere: vi.fn(() => Promise.resolve(undefined)),
   signInWithGrok: vi.fn(),
+  videoProviderConnected: vi.fn(),
   waitInChat: vi.fn(() => Promise.resolve()),
 }));
 
@@ -34,12 +36,16 @@ vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
 vi.mock("@/electron-main/lib/image-model", () => ({
   forgetImageModelOf: mocks.forgetImageModelOf,
 }));
+vi.mock("@/electron-main/lib/video-model", () => ({
+  forgetVideoModelOf: mocks.forgetVideoModelOf,
+}));
 vi.mock(
   import("@instrument-org/workspace/electron"),
   async (importOriginal) => ({
     ...(await importOriginal()),
     appChanged: mocks.appChanged,
     grokPlanSignedInHere: mocks.grokPlanSignedInHere,
+    videoProviderConnected: mocks.videoProviderConnected,
     waitInChat: mocks.waitInChat,
   }),
 );
@@ -123,13 +129,38 @@ describe("grokAccount.signIn", () => {
   });
 });
 
+describe("grokAccount.signIn from a video's card", () => {
+  const forVideo = {
+    chatId: ChatIdSchema.parse("2026-11-27-harbor"),
+    sessionId: StoreId.newSessionId(),
+  };
+
+  it.each([
+    { state: "signed-in", woken: [[forVideo]] },
+    // An account with no subscription makes no video.
+    { state: "no-subscription", woken: [] },
+  ] as const)(
+    "wakes the chat once the account can be used ($state)",
+    async ({ state, woken }) => {
+      mocks.signInWithGrok.mockResolvedValue({
+        account: account(state),
+        outcome: "signed-in",
+      });
+      await call(grokAccount.signIn, { forVideo, opensIn: "app" }, options);
+      expect(mocks.videoProviderConnected.mock.calls).toEqual(woken);
+    },
+  );
+});
+
 describe("grokAccount.signOut", () => {
   // Signing out forgets the account, so a sign-in again is a new connection.
-  it("clears an image model on the account", async () => {
+  it("clears an image and a video model on the account", async () => {
     await call(grokAccount.signOut, { accountId: "g1" }, options);
 
-    expect(mocks.forgetImageModelOf).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "g1" }),
-    );
+    for (const forget of [mocks.forgetImageModelOf, mocks.forgetVideoModelOf]) {
+      expect(forget).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "g1" }),
+      );
+    }
   });
 });

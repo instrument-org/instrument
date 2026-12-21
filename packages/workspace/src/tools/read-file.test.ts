@@ -340,6 +340,38 @@ describe("ReadFile", () => {
     );
   });
 
+  it.each([
+    { expected: "Video file too large", name: "over-limit.mp4" },
+    // Named as nothing it can show, so only its bytes could say otherwise.
+    { expected: "binary-file", name: "over-limit.bin" },
+  ])(
+    "answers for $name, past every media limit, without reading it whole",
+    async ({ expected, name }) => {
+      // Sparse, so the test writes almost nothing.
+      const filePath = await probe(name, Buffer.alloc(16));
+      const onDisk = path.join(fixturesPath, name);
+      await fs.truncate(onDisk, 60 * 1024 * 1024);
+      const handle = await fs.open(onDisk);
+      const readWhole = vi.spyOn(
+        Object.getPrototypeOf(handle) as typeof handle, // Node exports no FileHandle class
+        "readFile",
+      );
+      try {
+        const result = await read({ filePath });
+        expect(
+          result.match(
+            (value) => ("reason" in value ? value.reason : value.state),
+            (error) => error.message,
+          ),
+        ).toContain(expected);
+        expect(readWhole).not.toHaveBeenCalled();
+      } finally {
+        readWhole.mockRestore();
+        await handle.close();
+      }
+    },
+  );
+
   it("tells the model which media it can read", async () => {
     const mediaLine = async (features: AIGatewayModel.ModelFeatures[]) => {
       const tool = await ReadFile.aiSDKTool({

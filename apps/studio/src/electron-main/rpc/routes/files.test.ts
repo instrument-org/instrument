@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { fileJournal, identityOf } from "@/electron-main/lib/file-journal";
 
+import { MAX_WHOLE_READ_BYTES } from "@/electron-main/lib/whole-read-limit";
+
 import { type InitialRPCContext } from "../context";
 import { files } from "./files";
 
@@ -386,6 +388,19 @@ it("reads a file that is not there as not found", async () => {
   await expect(
     call(files.read, { path: path.join(dir, "gone.md") }, options),
   ).rejects.toMatchObject({ code: "FILE_NOT_FOUND" });
+});
+
+it("refuses a file too large to read whole, before reading it", async () => {
+  const file = path.join(dir, "huge.log");
+  await fs.writeFile(file, "start\n");
+  // Sparse, so the test writes almost nothing.
+  await fs.truncate(file, MAX_WHOLE_READ_BYTES + 1);
+  // Only its outcome, so a failure never prints what it read.
+  const outcome = await call(files.read, { path: file }, options).then(
+    () => "read",
+    (error: unknown) => (error instanceof ORPCError ? error.code : error),
+  );
+  expect(outcome).toBe("TOO_LARGE");
 });
 
 it("lets only one of two writers holding the same version write", async () => {

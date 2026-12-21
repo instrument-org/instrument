@@ -23,6 +23,7 @@ import { resolveDarwinTarget } from "@/electron-main/lib/file-open-target/resolv
 import { openExternal } from "@/electron-main/lib/open-external";
 import { isOtherAppLink } from "@/shared/app-links";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
+import { isTooLargeToReadWhole } from "@/electron-main/lib/whole-read-limit";
 import { openedAppEnv } from "@/electron-main/lib/opened-app-env";
 import { printFile as printFileOnDisk } from "@/electron-main/lib/print-file";
 import {
@@ -669,6 +670,10 @@ const copyFileToClipboard = base
     }),
   )
   .handler(async ({ errors, input }) => {
+    if (await isTooLargeToReadWhole(input.filePath)) {
+      // Copy then puts the file itself on the clipboard.
+      throw errors.UNSUPPORTED_TYPE();
+    }
     let buffer: Buffer;
     try {
       buffer = await fs.readFile(input.filePath);

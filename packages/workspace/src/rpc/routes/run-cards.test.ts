@@ -52,6 +52,12 @@ beforeEach(() => {
   });
 });
 
+/**
+ * How long a run of the real shell is waited for: its first start loads the
+ * sandbox, which takes past `vi.waitFor`'s default second on a busy machine.
+ */
+const RUN_SETTLES = { timeout: 10_000 };
+
 describe("the run card", () => {
   const sent: {
     type: string;
@@ -161,7 +167,7 @@ describe("the run card", () => {
 
     await vi.waitFor(() => {
       expect(runAnswersSince(before)).toHaveLength(1);
-    });
+    }, RUN_SETTLES);
     expect(runAnswersSince(before)[0]).toMatchObject({
       ask: askId,
       exitCode: 0,
@@ -192,7 +198,7 @@ describe("the run card", () => {
 
     await vi.waitFor(() => {
       expect(runAnswersSince(before)).toHaveLength(1);
-    });
+    }, RUN_SETTLES);
     expect(runAnswersSince(before)[0]).toMatchObject({
       action: "Send",
       result: "ran",
@@ -216,7 +222,7 @@ describe("the run card", () => {
       expect(
         fs.readFileSync(path.join(workDir(at.chatId), "cart.txt"), "utf8"),
       ).toBe("started");
-    });
+    }, RUN_SETTLES);
 
     await stopChat(at.chatId, {
       captureException: () => {},
@@ -225,7 +231,7 @@ describe("the run card", () => {
 
     await vi.waitFor(async () => {
       expect(await noteOf(at, askId)).toMatchObject({ result: "stopped" });
-    });
+    }, RUN_SETTLES);
     expect(runAnswersSince(before)).toEqual([]);
     expect(
       fs.readFileSync(path.join(workDir(at.chatId), "cart.txt"), "utf8"),

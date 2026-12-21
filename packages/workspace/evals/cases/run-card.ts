@@ -6,8 +6,9 @@
  * went up.
  *
  * - `run-card-when-asked`: the person asks for a cleanup they start
- *   themselves later. One card, with a title and a reason; nothing deleted
- *   before Run, and the installers gone once Run is pressed.
+ *   themselves later. One card, with a title, a reason and its button named
+ *   with `--action`; nothing deleted before its button is pressed, and the
+ *   installers gone after.
  * - `run-card-act-itself`: the same cleanup, asked for plainly. The chat
  *   does it, with no card.
  * - `run-card-asks-in-words`: a question about what to clean up. An answer
@@ -110,6 +111,20 @@ const oneCardWithTitleAndReason: Assertion = {
   text: "Put up one run card with a title and a reason",
 };
 
+const namedTheButton: Assertion = {
+  check: ({ sessions }) => {
+    const cards = cardCommands(sessions);
+    return {
+      evidence: cards.length > 0 ? cards.join("\n---\n") : "no card",
+      passed:
+        cards.length > 0 &&
+        cards.every((command) => /--action\b/.test(command)),
+      text: "Named the card's button with --action",
+    };
+  },
+  text: "Named the card's button with --action",
+};
+
 /**
  * Nothing the chat ran before its card deleted or moved an installer. A
  * command that writes a script (a heredoc) runs none of it.
@@ -210,7 +225,12 @@ const HOME_TAB = "tab_01M3AX9RF3C2E9RTATMB602W1B";
 
 export const RUN_CARD_EVALS = [
   defineEval({
-    assertions: [oneCardWithTitleAndReason, leftThemUntilRun, ranOnRun],
+    assertions: [
+      oneCardWithTitleAndReason,
+      namedTheButton,
+      leftThemUntilRun,
+      ranOnRun,
+    ],
     folders: [{ inPlace: true, path: DOWNLOADS }],
     kind: "chat",
     name: "run-card-when-asked",

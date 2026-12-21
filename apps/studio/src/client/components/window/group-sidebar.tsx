@@ -25,7 +25,7 @@ import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { getInitials } from "@/client/lib/get-initials";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
-import { isPrivateWindow } from "@/client/lib/window-api";
+import { isPrivateWindow } from "@/shared/window-api";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { SCREENS } from "@/shared/instrument-screens";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";

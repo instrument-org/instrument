@@ -29,7 +29,7 @@ import ms from "ms";
 import { useEffect, useRef, useState } from "react";
 import { finishBeforeLeaving } from "@/client/lib/before-leaving";
 import { logger } from "@/client/lib/logger";
-import { windowApi } from "@/client/lib/window-api";
+import { windowApi } from "@/shared/window-api";
 import { toast } from "@/client/lib/toast";
 import { ulid } from "ulid";
 

@@ -32,7 +32,7 @@ import { CHATS_HREF } from "@/client/atoms/window";
 import { APPS_HREF } from "@/shared/window/window-tab";
 import { openAddressBy } from "@/client/bookmarks/open-address";
 import { noteHttpsByDefault } from "@/client/hooks/use-browser-history";
-import { isPrivateWindow } from "@/client/lib/window-api";
+import { isPrivateWindow } from "@/shared/window-api";
 import { PageFavicon } from "@/client/components/favicon";
 import { useSearchPicks } from "@/client/hooks/use-search-picks";
 import {

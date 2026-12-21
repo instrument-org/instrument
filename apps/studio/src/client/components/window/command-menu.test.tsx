@@ -560,6 +560,7 @@ describe("the command menu in a private window", () => {
     firstAsk: "",
     holds: { apps: [], files: [], sites: [] },
     id: ChatIdSchema.parse("2026-01-05-weather-plans"),
+    messageCount: 1,
     lastUserMessageAt: Date.UTC(2026, 0, 5, 9),
     sessionId: StoreId.newSessionId(),
     starred: false,
@@ -613,6 +614,7 @@ describe("the command menu in a private window", () => {
           "Top result",
           "Weather Radar",
           "Search the web for “weather”",
+          "Start a chat",
         ]
       `);
   });

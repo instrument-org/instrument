@@ -4,7 +4,7 @@ import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { isLayerUp } from "@/client/lib/keyboard-place";
 import { keptAtom } from "@/client/lib/kept-state";
-import { isPrivateWindow } from "@/client/lib/window-api";
+import { isPrivateWindow } from "@/shared/window-api";
 import {
   bookmarksToOpen,
   hrefOfTarget,

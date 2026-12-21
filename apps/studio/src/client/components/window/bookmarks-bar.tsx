@@ -1,5 +1,5 @@
 import { targetOfAddress } from "@/shared/bookmark-address";
-import { isPrivateWindow } from "@/client/lib/window-api";
+import { isPrivateWindow } from "@/shared/window-api";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { useOpenAddress } from "@/client/bookmarks/open-address";
 import { FolderEditor } from "./bookmark-editor";

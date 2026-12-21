@@ -9,7 +9,7 @@ import { TOOLBAR_HEIGHT, windowCardTop } from "@/shared/constants";
 import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
 
 import { cn, isMacOS } from "@/client/lib/utils";
-import { isPrivateWindow } from "@/client/lib/window-api";
+import { isPrivateWindow } from "@/shared/window-api";
 import { ChatsDownloadingToast } from "./chats-downloading-toast";
 import { ImageModelResetToast } from "./image-model-reset-toast";
 import { FeedbackBar } from "./feedback-bar";

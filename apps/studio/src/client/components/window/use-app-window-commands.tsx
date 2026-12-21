@@ -7,7 +7,7 @@ import {
 } from "@instrument-org/shared";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
-import { isPrivateWindow } from "@/client/lib/window-api";
+import { isPrivateWindow } from "@/shared/window-api";
 import { SCREENS } from "@/shared/instrument-screens";
 import { isUpdateOnItsWay } from "@/client/hooks/use-sidebar-alert";
 import { openReportDialog } from "@/client/atoms/report-dialog";

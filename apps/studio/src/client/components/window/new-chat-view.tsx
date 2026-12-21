@@ -53,7 +53,7 @@ import {
 } from "@/client/drafts/store";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
 import { omit } from "radashi";
-import { isPrivateWindow } from "@/client/lib/window-api";
+import { isPrivateWindow } from "@/shared/window-api";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import {
   locateTypedPath,

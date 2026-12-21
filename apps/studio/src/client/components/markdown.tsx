@@ -408,6 +408,9 @@ const ArrivingBlockContext = createContext<string | undefined>(undefined);
  */
 const BlockTextContext = createContext({ before: "", markdown: "" });
 
+/** Whether the paragraph around a picture is that picture alone, unlinked. */
+const LonePictureContext = createContext(false);
+
 // A fence's opening run, behind whatever indent or quote markers its container
 // puts in front of each of its lines.
 const FENCE_OPENER = /^[\s>]*(`{3,}|~{3,})/;
@@ -620,7 +623,11 @@ const markdownParagraph = ({
 const messageParagraph = (props: ComponentProps<"p"> & ExtraProps) => {
   const sources = picturesOnlyOf(props.node);
   if (sources === undefined) {
-    return markdownParagraph(props);
+    return (
+      <LonePictureContext value={isLonePicture(props.node)}>
+        {markdownParagraph(props)}
+      </LonePictureContext>
+    );
   }
   const { children, className, node: _node, ...rest } = props;
   return (
@@ -634,6 +641,14 @@ const messageParagraph = (props: ComponentProps<"p"> & ExtraProps) => {
         )}
       </PictureRows>
     </p>
+  );
+};
+
+/** Whether a paragraph is one picture, with no link around it. */
+const isLonePicture = (node: MarkdownNode | undefined) => {
+  const [only, ...rest] = node?.children ?? [];
+  return (
+    rest.length === 0 && only?.type === "element" && only.tagName === "img"
   );
 };
 
@@ -1200,6 +1215,7 @@ const MarkdownImage = ({
   layoutKey,
   onClick,
   src,
+  style,
   ...props
 }: Omit<React.ImgHTMLAttributes<HTMLImageElement>, "onClick"> & {
   // The task-relative path behind the embed, when there is one: the picture
@@ -1215,6 +1231,7 @@ const MarkdownImage = ({
   ) => void;
 }) => {
   const { assetVersion, isStreaming, chatId } = useContext(MarkdownChatContext);
+  const isLone = useContext(LonePictureContext);
   const [failedSrc, setFailedSrc] = useState<null | string>(null);
   const hostPath = useTranscriptHostPaths(filePath ? [filePath] : [], chatId)[
     filePath ?? ""
@@ -1280,11 +1297,12 @@ const MarkdownImage = ({
     );
   }
 
+  const isWebInChat = chatId !== undefined && /^https?:/i.test(resolvedSrc);
   return (
     <ArrivingImage
       {...props}
       alt={alt}
-      holdsRoom={chatId !== undefined && /^https?:/i.test(resolvedSrc)}
+      holdsRoom={isWebInChat && isLone}
       className={cn("max-w-full cursor-pointer! rounded-md", className)}
       onClick={(event) => {
         onClick?.(event, hostPath ?? undefined);
@@ -1293,6 +1311,7 @@ const MarkdownImage = ({
         setFailedSrc(resolvedSrc);
       }}
       src={resolvedSrc}
+      style={isWebInChat ? { ...style, maxHeight: LONE_MAX_HEIGHT } : style}
       {...dragProps}
     />
   );
@@ -1312,12 +1331,13 @@ const MarkdownImage = ({
  * before its own is known), no taller than a lone picture card, and once
  * loaded keeps that height and narrows to its own shape. Only a picture
  * shorter than that, or wider than the column allows, moves what is under it.
+ * One in a sentence, a row, a table or a link is most often a badge or an
+ * avatar, far smaller than that room, so it holds none.
  */
 function ArrivingImage({
   className,
   holdsRoom = false,
   src,
-  style,
   ...props
 }: React.ImgHTMLAttributes<HTMLImageElement> & {
   holdsRoom?: boolean;
@@ -1340,7 +1360,6 @@ function ArrivingImage({
       }}
       ref={attach}
       src={src}
-      style={holdsRoom ? { ...style, maxHeight: LONE_MAX_HEIGHT } : style}
     />
   );
 }

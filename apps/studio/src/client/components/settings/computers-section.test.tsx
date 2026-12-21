@@ -1,7 +1,7 @@
 import { featuresAtom } from "@/client/atoms/features";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { act, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "../../../tests/render";
 import {
@@ -192,6 +192,15 @@ function row(title: string): HTMLElement {
 }
 
 describe("a computer's page", () => {
+  // The page reads the clock for "Since 9:46 AM", so pin it to the day the
+  // fixtures are written for.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("shows its state, version, the work it takes, what it runs, its apps and its models", async () => {
     showPage({
       computer: LAPTOP,

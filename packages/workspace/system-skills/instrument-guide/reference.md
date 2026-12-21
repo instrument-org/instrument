@@ -69,6 +69,9 @@ The skills Instrument can use, and making a new one.
 Which folders and places on this computer Instrument may use.
 
 - **Use folders without asking** (`use-folders-without-asking`): Use any folder that isn’t marked Not allowed, without asking.
+- **Approximate location** (`location`): Whether chats can use your approximate location, worked out from your internet address.
+- **Local network** (`local-network`): On a Mac, whether Instrument can find and connect to devices on your network, such as a file server or smart home hub.
+- **Open links without asking** (`open-links-without-asking`): Apps whose links open without asking, once you’ve chosen that for one.
 - **Folders every chat can use** (`always-open`): Your Instrument folder, each chat’s files, past chats and caches, which every chat can use because Instrument needs them.
 - **Reset permissions** (`reset-permissions`): Put every folder and app back the way they were when you installed Instrument.
 
@@ -87,6 +90,7 @@ Where your Instrument folder is, how this computer’s chats sync with it, and c
 
 - **Instrument folder** (`instrument-folder`): Where your chats, projects, and memories are kept, and moving them.
 - **Sync** (`sync`): Whether chats and settings on this computer are up to date with your Instrument folder, when they last synced, and chats that couldn’t sync.
+- **Working files** (`working-files`): Files chats make while working, stored only on this computer, by chat, and moving them to the Trash.
 - **LibreOffice** (`libreoffice`): The LibreOffice downloaded for Word, PowerPoint and Excel files, and removing it.
 - **Chats that can’t be opened** (`broken-folders`): Chats in your Instrument folder that can’t be opened.
 

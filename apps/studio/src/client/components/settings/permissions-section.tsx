@@ -446,7 +446,7 @@ export function PermissionsSection() {
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title="Location">
-        <SettingsCard>
+        <SettingsCard {...settingAnchor("location")}>
           <SettingsRow
             description={
               <span className="flex min-w-0 items-center gap-1.5">
@@ -562,7 +562,7 @@ function AlwaysOpenAppLinks() {
   }
   return (
     <SettingsSection title="Open links without asking">
-      <SettingsCard>
+      <SettingsCard {...settingAnchor("open-links-without-asking")}>
         {schemes.map((scheme) => (
           <AlwaysOpenAppLinkRow key={scheme} scheme={scheme} />
         ))}
@@ -747,7 +747,7 @@ function LocalNetworkSection() {
   );
   return (
     <SettingsSection title="Local network">
-      <SettingsCard>
+      <SettingsCard {...settingAnchor("local-network")}>
         <SettingsRow
           description={
             <>

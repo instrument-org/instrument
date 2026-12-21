@@ -6,6 +6,7 @@ import {
   SettingsSearch,
   SettingsSection,
 } from "@/client/components/settings/settings-layout";
+import { settingAnchor } from "@/client/components/settings/settings-index";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
@@ -107,7 +108,7 @@ export function WorkingFilesSection() {
             value={query}
           />
         )}
-        <SettingsCard>
+        <SettingsCard {...settingAnchor("working-files")}>
           {isLoading ? (
             <p className="px-4 py-3.5 text-sm text-muted-foreground">
               Calculating sizes…

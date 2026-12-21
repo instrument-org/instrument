@@ -272,6 +272,26 @@ export const SETTINGS_INDEX = [
     title: "Use folders without asking",
   },
   {
+    detail:
+      "Whether chats can use your approximate location, worked out from your internet address.",
+    id: "location",
+    tab: "Permissions",
+    title: "Approximate location",
+  },
+  {
+    detail: `On a Mac, whether ${APP_NAME} can find and connect to devices on your network, such as a file server or smart home hub.`,
+    id: "local-network",
+    tab: "Permissions",
+    title: "Local network",
+  },
+  {
+    detail:
+      "Apps whose links open without asking, once you’ve chosen that for one.",
+    id: "open-links-without-asking",
+    tab: "Permissions",
+    title: "Open links without asking",
+  },
+  {
     detail: `Your Instrument folder, each chat’s files, past chats and caches, which every chat can use because ${APP_NAME} needs them.`,
     id: "always-open",
     tab: "Permissions",
@@ -302,6 +322,13 @@ export const SETTINGS_INDEX = [
     id: "sync",
     tab: "Storage",
     title: "Sync",
+  },
+  {
+    detail:
+      "Files chats make while working, stored only on this computer, by chat, and moving them to the Trash",
+    id: "working-files",
+    tab: "Storage",
+    title: "Working files",
   },
   {
     detail: "Switch between, make, and delete workspaces.",

@@ -35,5 +35,6 @@ export namespace AIGatewayProviderConfig {
  */
 export const TEST_MODEL_OVERRIDE_KEY = "__testModelOverride";
 export const TEST_IMAGE_MODEL_OVERRIDE_KEY = "__testImageModelOverride";
+export const TEST_VIDEO_MAKER_OVERRIDE_KEY = "__testVideoMakerOverride";
 export const TEST_WEB_SEARCH_MODEL_OVERRIDE_KEY =
   "__testWebSearchModelOverride";

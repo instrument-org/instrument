@@ -228,12 +228,22 @@ export interface CopyWrite {
 
 const SEND_DELAY_MS = ms("500 milliseconds");
 /**
- * How long after a file is written whole over an evicted copy until it may
- * be again. A service short of space can evict it moments later, and a chat
- * under way adds lines every second, each of which would write and upload
- * the whole log.
+ * The least time after a file is written whole over an evicted copy until it
+ * may be again. A service short of space can evict it moments later, and a
+ * chat under way adds lines every second, each of which would write and
+ * upload the whole log.
  */
 const EVICTED_REWRITE_MS = ms("1 minute");
+/** How much of a file is written whole a minute, on average: a larger file waits longer, 17 minutes for 17 MB. */
+const EVICTED_REWRITE_BYTES_A_MINUTE = 1_000_000;
+
+/** How long a file of `size` waits between whole writes over an evicted copy. */
+function evictedRewriteWait(size: number): number {
+  return Math.max(
+    EVICTED_REWRITE_MS,
+    (size / EVICTED_REWRITE_BYTES_A_MINUTE) * ms("1 minute"),
+  );
+}
 const STEADY_MS = ms("2 seconds");
 /** How long a file just downloaded is read as here. */
 const FETCHED_MS = ms("1 minute");
@@ -291,7 +301,7 @@ export class RecordsCopy implements DevicesCopy {
   readonly #placeholders = new Set<string>();
   readonly #onWrote: (write: CopyWrite) => void;
   readonly #positions: SentPositions;
-  /** When each file was last written whole over an evicted copy (`EVICTED_REWRITE_MS`). */
+  /** When each file was last written whole over an evicted copy (`evictedRewriteWait`). */
   readonly #rewrittenAt = new Map<string, number>();
   /** Files with lines held back until they may be written whole again. */
   readonly #heldBack = new Set<string>();
@@ -554,7 +564,7 @@ export class RecordsCopy implements DevicesCopy {
    * last sent, found by comparing the local copy with the positions alone,
    * without touching the folder: what a watch on the local copy missed, and
    * what a quit has just written. `atOnce` sends lines held back too
-   * (`EVICTED_REWRITE_MS`), since after a quit nothing would.
+   * (`evictedRewriteWait`), since after a quit nothing would.
    */
   sendChanged({ atOnce = false } = {}): Promise<void> {
     // Ahead of the looks queued, so a quit's moment goes to sending.
@@ -2307,7 +2317,7 @@ export class RecordsCopy implements DevicesCopy {
         const rewrittenAt = this.#rewrittenAt.get(file);
         if (
           rewrittenAt !== undefined &&
-          this.#now() - rewrittenAt < EVICTED_REWRITE_MS
+          this.#now() - rewrittenAt < evictedRewriteWait(mine.length)
         ) {
           // Sent by a later pass over what changed (`sendChanged`).
           this.#heldBack.add(file);

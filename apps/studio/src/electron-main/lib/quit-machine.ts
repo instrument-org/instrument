@@ -29,11 +29,13 @@ export const PAGES_CLOSE_MS = 2000;
  *
  * Teardown first has every window finish what it put off (a deletion still
  * offering Undo, typing not yet in its draft), since `app.exit` unloads no
- * page, then closes the agent browser sessions (each bounded on its own),
- * then closes the tabs' pages so each runs its unload, as a site that keeps
- * what it writes as it leaves (a sign-in) expects, then tears down the
- * browser views and stops the services. One deadline over everything means a
- * step that hangs still ends in an exit.
+ * page, then stops every agent at work, so what each had written is kept and
+ * none takes what closes after it for a failure of its own, then closes the
+ * agent browser sessions (each bounded on its own), then closes the tabs'
+ * pages so each runs its unload, as a site that keeps what it writes as it
+ * leaves (a sign-in) expects, then tears down the browser views and stops the
+ * services. One deadline over everything means a step that hangs still ends
+ * in an exit.
  */
 export const quitMachine = setup({
   actions: {
@@ -42,6 +44,7 @@ export const quitMachine = setup({
     announce: (_, _params: { stage: string }) => {},
     /** Ends the process off the main thread if teardown outlives its deadline. */
     armWatchdog: () => {},
+    reportAgentsStopTimeout: () => {},
     reportBrowserSessionsTimeout: () => {},
     teardownBrowserViews: () => {},
     exit: () => {},
@@ -53,9 +56,13 @@ export const quitMachine = setup({
     closePages: fromPromise<void>(() => Promise.resolve()),
     /** Every window's put-off writes landed in main; bounded by its own deadline. */
     finishWindows: fromPromise<void>(() => Promise.resolve()),
+    /** Every agent at work stopped, with what it had written in its records. */
+    stopAgents: fromPromise<void>(() => Promise.resolve()),
     stopServices: fromPromise<void>(() => Promise.resolve()),
   },
   delays: {
+    /** Set per app from how long the slowest agent takes to stop. */
+    agentsStop: 6000,
     browserSessionsClose: BROWSER_SESSIONS_CLOSE_MS,
     pagesClose: PAGES_CLOSE_MS,
     /** Set per app from what the slowest service allows itself. */
@@ -151,9 +158,23 @@ export const quitMachine = setup({
       states: {
         finishingWindows: {
           invoke: {
+            onDone: "stoppingAgents",
+            onError: "stoppingAgents",
+            src: "finishWindows",
+          },
+        },
+        stoppingAgents: {
+          after: {
+            agentsStop: {
+              actions: "reportAgentsStopTimeout",
+              target: "closingBrowserSessions",
+            },
+          },
+          entry: { params: { stage: "stopping agents" }, type: "announce" },
+          invoke: {
             onDone: "closingBrowserSessions",
             onError: "closingBrowserSessions",
-            src: "finishWindows",
+            src: "stopAgents",
           },
         },
         closingBrowserSessions: {

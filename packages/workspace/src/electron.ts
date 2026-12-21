@@ -231,7 +231,10 @@ export {
   projectDetails,
   updateProject,
 } from "./lib/chat/projects";
-export { interruptTasksForQuit } from "./lib/chat/wake";
+export {
+  STOP_AGENTS_FOR_QUIT_MS,
+  stopAgentsForQuit,
+} from "./lib/chat/stop-for-quit";
 export { prepareBundledSkills } from "./lib/prepare-bundled-skills";
 export { readRefusalOf } from "./lib/read-refusal";
 export { appBundleId } from "./lib/permissions/apps";

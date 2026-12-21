@@ -42,6 +42,7 @@
     "PERSON_FOLDERS_IN_DATA_DIR",
     "REPEAT_WINDOW_MS",
     "SEVEN_ZIP_PATH",
+    "STOP_AGENTS_FOR_QUIT_MS",
     "StoreId",
     "TASKS_DIR_NAME",
     "VisitIdSchema",
@@ -272,7 +273,6 @@
     "grokPlanSignedInHere": ["rpc/routes/grok-account.ts"],
     "grokPlanSwitchedOnHere": ["rpc/routes/provider-config.ts"],
     "installRecordsCopier": ["lib/records-copier.ts"],
-    "interruptTasksForQuit": ["lib/create-workspace-actor.ts"],
     "isDrivenByWorkingAgent": [
       "browser-view/agent-pointer.ts",
       "browser-view/extension-open-tabs.ts",
@@ -382,6 +382,7 @@
     "simulateSandboxOff": ["rpc/routes/debug.ts"],
     "startRecordArrivals": ["lib/create-workspace-actor.ts"],
     "stepUndoneAfterFailedCall": ["rpc/routes/apps.ts"],
+    "stopAgentsForQuit": ["lib/create-workspace-actor.ts"],
     "stopRecordArrivals": ["lib/create-workspace-actor.ts"],
     "storeFolders": [
       "bookmarks/serve-bookmarks.ts",

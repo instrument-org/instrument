@@ -300,51 +300,14 @@ export async function wakeAskers(
 }
 
 /**
- * Ends every task at work as the app quits, and leaves each chat a note
- * naming the tasks the quit cut off and what they had running in the
- * background, which the quit kills next. Run before those processes are
- * killed: their list lives only in this process, and a task whose command
- * dies under it would otherwise go on to its next step. The note starts no
- * turn, since nothing would run it; it is in the conversation for the person
- * to see after relaunch, and reaches the chat's agent with its next turn,
- * the way a chat's own interrupted turn is found then. Each task's row keeps
- * that the app stopped it, which the task list reads.
- */
-export async function interruptTasksForQuit(
-  workspaceRef: WorkspaceActorRef,
-): Promise<void> {
-  const { sessionRefsByChatId } = workspaceRef.getSnapshot().context;
-  const alive = [...sessionRefsByChatId].flatMap(([chatId, refs]) =>
-    refs.flatMap((ref) => {
-      const snapshot = ref.getSnapshot();
-      return snapshot.hasTag("agent.alive")
-        ? [{ chatId, sessionId: snapshot.context.sessionId }]
-        : [];
-    }),
-  );
-  const interrupted = await noteTasksInterruptedByQuit(alive);
-  for (const task of interrupted) {
-    workspaceRef.send({
-      type: "stopSessions",
-      value: {
-        id: task.chatId,
-        notice: { by: "app", wakesChat: false },
-        reason: "quit",
-        sessionId: task.id,
-      },
-    });
-  }
-}
-
-/**
- * The record half of {@link interruptTasksForQuit}: settles the call each of
- * these sessions that is a task had in flight as cut off now, marks the task
- * as stopped by the app, and writes its chat the note, one per chat. Returns
- * the tasks among them.
+ * What a quit writes for the sessions it is about to stop
+ * (`stopAgentsForQuit`): settles the call each one that is a task had in
+ * flight as cut off now, marks the task as stopped by the app, which the
+ * task list reads, and writes its chat the note, one per chat.
  */
 export async function noteTasksInterruptedByQuit(
-  sessions: { chatId: ChatId; sessionId: StoreId.Session }[],
-): Promise<ChatTask[]> {
+  sessions: readonly { chatId: ChatId; sessionId: StoreId.Session }[],
+): Promise<void> {
   const tasks = (
     await Promise.all(
       sessions.map(({ chatId, sessionId }) => childTask(chatId, sessionId)),
@@ -378,7 +341,6 @@ export async function noteTasksInterruptedByQuit(
       }
     }),
   );
-  return tasks;
 }
 
 /**

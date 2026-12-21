@@ -123,8 +123,9 @@ export namespace SessionMessage {
       kind: z.literal("aborted"),
       message: z.string(),
       /**
-       * The app closed on the reply, by a quit or a crash: written by the
-       * next launch, with the reason `unknown`, which every build reads.
+       * The app closed on the reply: written by the quit that stopped it,
+       * with the reason `quit`, or by the launch after a crash, with the
+       * reason `unknown`.
        */
       appClosed: z.literal(true).optional(),
       /** Absent on a reply cut off before the reason was kept. */

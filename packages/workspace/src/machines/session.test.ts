@@ -36,6 +36,7 @@ import {
   listBackgroundProcesses,
 } from "../lib/background-processes";
 import { openAsks } from "../lib/chat/open-asks";
+import { stopAgentsForQuit } from "../lib/chat/stop-for-quit";
 import * as children from "../lib/chat/children";
 import * as bashEnv from "../lib/create-bash-env";
 import * as recordFolders from "../lib/record-folders";
@@ -66,6 +67,7 @@ import {
   STOP_FAILSAFE_MS,
 } from "./session";
 import { REQUEST_ABORT_BACKSTOP_MS } from "./agent";
+import { type WorkspaceActorRef } from "./workspace";
 
 vi.mock(import("ulid"));
 vi.mock(import("../lib/get-current-date"));
@@ -1026,6 +1028,54 @@ describe("sessionMachine", () => {
           : `The stopped reply's words never reached the disk:\n${atDone}`,
       );
     }
+  });
+
+  it("writes the words a chat was in the middle of as the app quits", async () => {
+    answersAsChat();
+    const stream = createManualModelStream();
+    const result = await createActorAndTask({
+      aiSDKModel: new MockLanguageModelV4({
+        doStream: () =>
+          Promise.resolve({
+            rawCall: { rawPrompt: null, rawSettings: {} },
+            stream: stream.stream,
+          }),
+      }),
+    });
+    result.actor.start();
+    stream.push({ id: "1", type: "text-start" });
+    stream.push({ delta: "Half of the answer", id: "1", type: "text-delta" });
+    await vi.waitFor(async () => {
+      const messages = await ChatReads.transcript({
+        chatId: result.chatId,
+        sessionId: result.sessionId,
+      });
+      expect(JSON.stringify(messages._unsafeUnwrap())).toContain(
+        "Half of the answer",
+      );
+    });
+
+    await stopAgentsForQuit({
+      getSnapshot: () => ({
+        context: {
+          sessionRefsByChatId: new Map([[result.chatId, [result.actor]]]),
+        },
+      }),
+    } as unknown as WorkspaceActorRef); // the quit reads only its sessions
+
+    expect(result.actor.getSnapshot().status).toBe("done");
+    const { sessions } = await foldChatInFolder(
+      path.join(MOCK_WORKSPACE_DIRS.chats, result.chatId),
+    );
+    const reply = sessions
+      .flatMap((session) => session.messages)
+      .findLast((message) => message.role === "assistant");
+    expect(reply).toMatchObject({
+      metadata: { error: { appClosed: true, kind: "aborted", reason: "quit" } },
+    });
+    expect(
+      reply?.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])),
+    ).toEqual(["Half of the answer"]);
   });
 
   it("retries a request that times out, each attempt cut off for the timeout", async () => {

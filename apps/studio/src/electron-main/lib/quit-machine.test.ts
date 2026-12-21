@@ -7,6 +7,7 @@ import {
   quitMachine,
 } from "./quit-machine";
 
+const AGENTS_STOP_MS = 6000;
 const TEARDOWN_MS = 10_000;
 
 function deferred<T = void>() {
@@ -24,12 +25,14 @@ function createHarness({
   closeBrowserSessions = () => Promise.resolve(),
   closePages = () => Promise.resolve(),
   finishWindows = () => Promise.resolve(),
+  stopAgents = () => Promise.resolve(),
   stopServices = () => Promise.resolve(),
 }: {
   approve?: () => Promise<boolean>;
   closeBrowserSessions?: () => Promise<void>;
   closePages?: () => Promise<void>;
   finishWindows?: () => Promise<void>;
+  stopAgents?: () => Promise<void>;
   stopServices?: () => Promise<void>;
 } = {}) {
   const calls: string[] = [];
@@ -39,6 +42,7 @@ function createHarness({
     quitMachine.provide({
       actions: {
         exit: () => calls.push("exit"),
+        reportAgentsStopTimeout: () => calls.push("agents timed out"),
         reportBrowserSessionsTimeout: () =>
           calls.push("browser sessions timed out"),
         reveal: () => calls.push("reveal"),
@@ -49,9 +53,10 @@ function createHarness({
         closeBrowserSessions: fromPromise(closeBrowserSessions),
         closePages: fromPromise(closePages),
         finishWindows: fromPromise(finishWindows),
+        stopAgents: fromPromise(stopAgents),
         stopServices: fromPromise(stopServicesSpy),
       },
-      delays: { teardown: TEARDOWN_MS },
+      delays: { agentsStop: AGENTS_STOP_MS, teardown: TEARDOWN_MS },
     }),
   ).start();
   return {
@@ -242,6 +247,51 @@ describe("quit machine", () => {
     await vi.runAllTimersAsync();
     expect(calls).toEqual(["finish windows", "close browser sessions"]);
     expect(h.calls).toEqual(["teardown browser views", "exit"]);
+  });
+
+  it("stops the agents once the windows finish and before their browsers close", async () => {
+    const calls: string[] = [];
+    const stopping = deferred();
+    const h = createHarness({
+      closeBrowserSessions: () => {
+        calls.push("close browser sessions");
+        return Promise.resolve();
+      },
+      finishWindows: () => {
+        calls.push("finish windows");
+        return Promise.resolve();
+      },
+      stopAgents: () => {
+        calls.push("stop agents");
+        return stopping.promise;
+      },
+    });
+    h.send("quitRequested");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toEqual(["finish windows", "stop agents"]);
+
+    stopping.resolve();
+    await vi.runAllTimersAsync();
+    expect(calls).toEqual([
+      "finish windows",
+      "stop agents",
+      "close browser sessions",
+    ]);
+    expect(h.calls).toEqual(["teardown browser views", "exit"]);
+  });
+
+  it("moves on when an agent never stops", async () => {
+    const h = createHarness({ stopAgents: () => new Promise(() => {}) });
+    h.send("quitRequested");
+    await vi.advanceTimersByTimeAsync(AGENTS_STOP_MS - 1);
+    expect(h.calls).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.calls).toEqual([
+      "agents timed out",
+      "teardown browser views",
+      "exit",
+    ]);
   });
 
   it("moves on when closing browser sessions hangs", async () => {

@@ -23,7 +23,7 @@ Counted over the 527 non-test files under `apps/studio/src/electron-main`: 176 i
 
 `src/shared` and the preload import only types and schemas.
 
-Main also reaches the running workspace without importing a symbol: nine in-process `call(workspaceRouter.*)` sites, the actor ref (`workspaceRef.send` in `stores/workspace/tab-guests.ts`, `interruptTasksForQuit(actor)`, `attachChats(actor)`), and Studio routes that read main's own callbacks back out of `context.workspaceConfig` (`rpc/routes/gateway.ts`, `apps.ts`, `debug.ts`).
+Main also reaches the running workspace without importing a symbol: nine in-process `call(workspaceRouter.*)` sites, the actor ref (`workspaceRef.send` in `stores/workspace/tab-guests.ts`, `stopAgentsForQuit(actor)`, `attachChats(actor)`), and Studio routes that read main's own callbacks back out of `context.workspaceConfig` (`rpc/routes/gateway.ts`, `apps.ts`, `debug.ts`).
 
 The other direction is larger than the parent plan says. The actor's input (`WorkspaceConfig`, `packages/workspace/src/types.ts`) carries about 44 functions and services from main, not nine, and many are synchronous.
 

@@ -499,7 +499,41 @@ describe("registerCrashDiagnostics", () => {
       );
     });
 
-    it("lifts Chromium's crash limit only while drawing is in software", () => {
+    it("lets four GPU processes that hung or lost the GPU end close together before the next falls back", () => {
+      vi.useFakeTimers();
+      try {
+        const { app, emit, switches } = createFakeApp();
+        registerCrashDiagnostics(app);
+        report(emit, GPU);
+        const lifted = [LOST, HUNG, HUNG, LOST].map((code) => {
+          endGpu(emit, code);
+          vi.advanceTimersByTime(60_000);
+          return switches.has(NO_CRASH_LIMIT);
+        });
+        expect(lifted).toEqual([true, true, true, false]);
+
+        // Those are long past, so they no longer count.
+        vi.advanceTimersByTime(10 * 60_000);
+        endGpu(emit, HUNG);
+        expect(switches).toContain(NO_CRASH_LIMIT);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps Chromium's crash limit for a GPU process that crashed, with others that hung", () => {
+      const { app, emit, switches } = createFakeApp();
+      registerCrashDiagnostics(app);
+      report(emit, GPU);
+      endGpu(emit, HUNG);
+      expect(switches).toContain(NO_CRASH_LIMIT);
+      endGpu(emit, 11, "crashed");
+      expect(switches).not.toContain(NO_CRASH_LIMIT);
+      endGpu(emit, HUNG);
+      expect(switches).not.toContain(NO_CRASH_LIMIT);
+    });
+
+    it("lifts Chromium's crash limit while drawing is in software", () => {
       const { app, emit, switches } = createFakeApp();
       registerCrashDiagnostics(app);
       // Rasterizing in software still leaves a GPU to fall back from.

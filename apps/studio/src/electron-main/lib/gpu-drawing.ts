@@ -9,6 +9,18 @@ const NO_CRASH_LIMIT = "disable-gpu-process-crash-limit";
 /** How many of a run's ended GPU processes are kept, the newest. */
 const KEPT_ENDS = 10;
 
+/**
+ * How many GPU processes may end close together, each having hung or lost the
+ * GPU, before drawing falls back to software; Chromium's own limit is three.
+ * macOS can reset a GPU several times in a few minutes and then leave it
+ * alone, and the app draws on it again after each. Not higher, since the
+ * windows are frozen until Chromium ends a GPU process that hung.
+ */
+const EXPLAINED_ENDS_LIMIT = 5;
+
+/** How near each other ends are to count together. */
+const CLOSE_TOGETHER_MS = 10 * 60 * 1000;
+
 /** A GPU process that ended in this run. */
 export type GpuEnd = {
   at: string;
@@ -37,8 +49,9 @@ let ends: GpuEnd[] = [];
  * together it draws in software until the app quits. In software it counts
  * the same way and has nothing left to fall back to, so the next three close
  * the whole app, with no event before it. While drawing is in software the
- * limit is lifted. On the GPU it stays, since it is what takes a machine
- * whose GPU process ends over and over to software.
+ * limit is lifted. On the GPU it is what takes a machine whose GPU process
+ * ends over and over to software, so it is lifted only for the first few that
+ * hung or lost the GPU (`EXPLAINED_ENDS_LIMIT`).
  *
  * Read only when Chromium reports a change: until its first report, the
  * feature status says software on every machine.
@@ -63,6 +76,9 @@ export function watchGpuDrawing(
         reason: details.reason,
       },
     ].slice(-KEPT_ENDS);
+    if (drawing?.on === "gpu") {
+      setCrashLimit(app, !mayEndAgain(ends));
+    }
   });
   app.on("gpu-info-update", () => {
     const status = readGpuFeatures(app);
@@ -70,7 +86,7 @@ export function watchGpuDrawing(
     // a GPU to fall back from.
     if (status.features.gpu_compositing?.startsWith("enabled")) {
       if (drawing?.on === "software") {
-        app.commandLine.removeSwitch(NO_CRASH_LIMIT);
+        setCrashLimit(app, true);
       }
       drawing = { on: "gpu" };
       return;
@@ -83,11 +99,32 @@ export function watchGpuDrawing(
       on: "software",
       ...(fellBack && { since: new Date().toISOString() }),
     };
-    app.commandLine.appendSwitch(NO_CRASH_LIMIT);
+    setCrashLimit(app, false);
     if (fellBack) {
       onFallback({ ends, status });
     }
   });
+}
+
+/**
+ * Whether the next GPU process may end without drawing falling back.
+ * Chromium counts and decides before it says one ended, so what is set for
+ * this one applies to the next.
+ */
+function mayEndAgain(all: GpuEnd[]): boolean {
+  const since = Date.now() - CLOSE_TOGETHER_MS;
+  const recent = all.filter((end) => Date.parse(end.at) > since);
+  return (
+    recent.length < EXPLAINED_ENDS_LIMIT - 1 &&
+    recent.every((end) => end.cause !== undefined)
+  );
+}
+
+function setCrashLimit(app: Electron.App, on: boolean) {
+  app.commandLine.removeSwitch(NO_CRASH_LIMIT);
+  if (!on) {
+    app.commandLine.appendSwitch(NO_CRASH_LIMIT);
+  }
 }
 
 /** Where this run draws, in words for a report; none until Chromium has said. */

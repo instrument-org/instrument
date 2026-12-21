@@ -4,7 +4,7 @@
 
 ## What we're waiting to learn
 
-How many computers fall back to drawing in software, which slows the app until it quits, and whether the GPU processes behind it hang, lose the GPU or crash. On one Mac macOS reset the GPU 31 times in 12 days, and each GPU process that ended at a reset hung or lost the GPU. On another computer they crashed over and over within minutes. The first might be helped by more tries on the GPU before falling back; the second would not.
+How many computers fall back to drawing in software, which slows the app until it quits, and whether the GPU processes behind it hang, lose the GPU or crash. On one Mac macOS reset the GPU 31 times in 12 days, and each GPU process that ended at a reset hung or lost the GPU. On another computer they crashed over and over within minutes. The app allows four GPU processes that hung or lost the GPU in ten minutes before the next falls back, and keeps Chromium's limit of three for ones that crash.
 
 ## The signal
 
@@ -19,7 +19,8 @@ The reports viewer for the three fingerprints and the exceptions other reports c
 
 ## What each answer means
 
-- **Mostly hangs and lost GPUs, minutes apart:** allow more of them before falling back, or go back to the GPU after a quiet spell.
+- **Mostly hangs and lost GPUs, five or more in ten minutes:** the extra tries only prolong the freezing, so go back to Chromium's limit or start in software on that computer.
+- **Many more hangs and lost GPUs than fallbacks:** the extra tries are working; keep them.
 - **Mostly crashes, seconds apart:** keep Chromium's limit as it is.
 - **One computer or one kind of GPU:** look upstream for that GPU and macOS version before changing anything here.
 - **No fallbacks:** close this.

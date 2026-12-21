@@ -18,7 +18,9 @@ import {
   reasoning,
   type Act,
   type Scenario,
+  type StepFacts,
   stop,
+  type ToolCall,
   unknownTool,
   user,
 } from "./script";
@@ -58,8 +60,23 @@ export type DebugScenario = Scenario & {
   tasks?: Record<string, DebugTask>;
 };
 
-const browse = (command: string, explanation: string) =>
-  ran({ command: `agent-browser ${command}`, explanation });
+/** A browser command, with the page the browser bridge records it driving. */
+const onPage = (
+  command: string,
+  explanation: string,
+  page: NonNullable<Partial<StepFacts>["page"]>,
+): ToolCall => ({
+  ...ran({ command: `agent-browser ${command}`, explanation }),
+  facts: { page },
+});
+
+/** A browser command that changes what the page shows, going to `url` if it names one. */
+const browse = (command: string, explanation: string, url?: string) =>
+  onPage(command, explanation, { changesPage: true, ...(url && { url }) });
+
+/** A browser command that only reads the page. */
+const readPage = (command: string, explanation: string) =>
+  onPage(command, explanation, { changesPage: false });
 
 const startsTask = (sessionId: string, name: string) =>
   call({
@@ -123,9 +140,13 @@ const shopifyWork: Act[] = [
     filePath: "harbor/index.html",
   }),
   activity("Checking the page"),
-  browse("open file:///work/harbor/index.html", "Opening the page"),
+  browse(
+    "open file:///work/harbor/index.html",
+    "Opening the page",
+    "file:///work/harbor/index.html",
+  ),
   browse("click @e3", "Opening the first product"),
-  browse("get title", "Reading the title"),
+  readPage("get title", "Reading the title"),
   browse("back", "Going back to the home page"),
 ];
 
@@ -141,8 +162,12 @@ const longChat = (turns: number): Act[] =>
     return [
       user(`Message ${turn}: what changed on the page this time?`),
       activity(`Looking at the page, pass ${turn}`),
-      browse("open https://example.com", "Opening the page"),
-      browse("get title", "Reading its title"),
+      browse(
+        "open https://example.com",
+        "Opening the page",
+        "https://example.com",
+      ),
+      readPage("get title", "Reading its title"),
       prose(
         `Pass ${turn}: the title is the same, and the second section moved up.\n\nNothing else changed since the last time you asked.`,
       ),
@@ -226,9 +251,9 @@ const LONG_ASK =
 const devNotesTurns = (name: string): Act[] => [
   user(`What changed on ${name} since last time?`, memoryNote(2), skillsNote),
   activity(`Looking at ${name}`),
-  browse("open https://example.com", "Opening the page"),
+  browse("open https://example.com", "Opening the page", "https://example.com"),
   notes(clearedNote),
-  browse("get title", "Reading its title"),
+  readPage("get title", "Reading its title"),
   prose(`The title of ${name} is the same, and the second section moved up.`),
   stop(),
 ];
@@ -300,7 +325,7 @@ const devNotes: Act[] = [
 
 const manyNotes = (count: number): Act[] =>
   Array.from({ length: count }, (_, index) => [
-    browse(`get text --step ${index.toString()}`, "Reading the page"),
+    readPage(`get text --step ${index.toString()}`, "Reading the page"),
     notes(index % 2 === 0 ? clearedNote : limitNote),
   ]).flat();
 
@@ -695,10 +720,11 @@ export const scenarios: DebugScenario[] = [
       browse(
         "open https://www.notion.so/team/pricing",
         "Opening the pricing notes",
+        "https://www.notion.so/team/pricing",
       ),
       facts({ hosts: ["notion.so"] }),
       browse("scroll down", "Reading the team plan"),
-      browse("get text", "Copying the numbers"),
+      readPage("get text", "Copying the numbers"),
       activity("Writing up the comparison"),
       wrote({
         content:
@@ -838,12 +864,16 @@ export const scenarios: DebugScenario[] = [
     script: [
       user("Check the pricing page and add up what it says."),
       activity("Reading the pricing page"),
-      browse("open https://example.com/pricing", "Opening the page"),
-      browse("get text", "Reading its plans"),
+      browse(
+        "open https://example.com/pricing",
+        "Opening the page",
+        "https://example.com/pricing",
+      ),
+      readPage("get text", "Reading its plans"),
       activity("Adding up the plans"),
       ran({ command: "python3 total.py", explanation: "Adding them up" }),
       activity("Reading the pricing page again"),
-      browse("get text --section add-ons", "Reading its add-ons"),
+      readPage("get text --section add-ons", "Reading its add-ons"),
       activity("Adding up the add-ons"),
       ran({ command: "python3 total.py", explanation: "Adding them up" }),
       activity("Checking the total"),
@@ -960,7 +990,11 @@ export const scenarios: DebugScenario[] = [
     script: [
       user("Find the cheapest flight to Lisbon next Friday."),
       activity("Searching flights"),
-      browse("open https://example.com/flights", "Opening the flight search"),
+      browse(
+        "open https://example.com/flights",
+        "Opening the flight search",
+        "https://example.com/flights",
+      ),
       prose("Now the destination."),
       browse("fill @e3 Lisbon", "Typing Lisbon"),
       prose("And the date."),
@@ -1360,7 +1394,7 @@ export const scenarios: DebugScenario[] = [
     script: [
       user("Stopped on the way."),
       activity("Reading the page"),
-      browse("get text", "Reading it"),
+      readPage("get text", "Reading it"),
       fail({ kind: "aborted", message: "Aborted", reason: "manual" }),
       user("Timed out on every attempt."),
       fail({ kind: "aborted", message: "Aborted", reason: "timeout" }),
@@ -1374,13 +1408,13 @@ export const scenarios: DebugScenario[] = [
       stop(),
       user("Retried partway through the work."),
       activity("Reading the page"),
-      browse("get text", "Reading it"),
+      readPage("get text", "Reading it"),
       fail({
         classification: "rate-limit",
         kind: "unknown",
         message: "Busy",
       } as never),
-      browse("get title", "Reading its title"),
+      readPage("get title", "Reading its title"),
       notes(clearedNote),
       prose(
         "Here is the answer, and the fold has a triangle beside its total.",

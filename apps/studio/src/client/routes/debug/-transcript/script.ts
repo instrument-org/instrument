@@ -40,7 +40,7 @@ export type Act =
 export type DataPart = Omit<SessionMessagePart.DataPart, "metadata">;
 
 /** What a shell call was measured doing. */
-type StepFacts = Omit<
+export type StepFacts = Omit<
   SessionMessageDataPart.StepFactsDataPart,
   "settled" | "step"
 >;
@@ -51,7 +51,11 @@ export interface Scenario {
   script: Act[];
 }
 
-export type ToolCall = ToolCallShape & { kind: "call" };
+export type ToolCall = ToolCallShape & {
+  /** What the shell records about the call as it runs, as the browser bridge records the page it drives. */
+  facts?: Partial<StepFacts>;
+  kind: "call";
+};
 
 /** What one tool returns. */
 export type ToolOutput<TType extends ToolType> = Extract<

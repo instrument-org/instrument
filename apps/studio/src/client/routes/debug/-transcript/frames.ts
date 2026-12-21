@@ -9,6 +9,7 @@ import {
 import {
   type Act,
   type DataPart,
+  type StepFacts,
   type ToolCall,
   type TurnError,
 } from "./script";
@@ -162,23 +163,7 @@ class Playback {
       }
       case "facts": {
         if (this.lastCall) {
-          this.put(
-            dataPart(
-              {
-                data: {
-                  apps: [],
-                  counts: [],
-                  files: [],
-                  hosts: [],
-                  ...act.facts,
-                  settled: true,
-                  step: this.lastCall,
-                },
-                type: "data-stepFacts",
-              },
-              this.openPartMetadata(),
-            ),
-          );
+          this.putFacts(this.lastCall, act.facts);
           this.snapshot({ detail: "facts", kind: "notes" });
         }
         return;
@@ -260,6 +245,9 @@ class Playback {
     });
     for (const { call, seat } of opened) {
       this.put(toolPart(call, seat, "running", this.time()));
+      if (call.facts) {
+        this.putFacts(seat.metadata.id, call.facts);
+      }
       this.snapshot(mark(call, "running"));
       this.put(toolPart(call, seat, "finished", this.time()));
       this.snapshot(mark(call, "error" in call ? "failed" : "done"));
@@ -297,6 +285,9 @@ class Playback {
     this.put(toolPart(call, seat, "streaming"));
     this.snapshot(mark(call, "streaming"));
     this.put(toolPart(call, seat, "running", this.time()));
+    if (call.facts) {
+      this.putFacts(seat.metadata.id, call.facts);
+    }
     this.snapshot(mark(call, "running"));
     this.put(toolPart(call, seat, "finished", this.time()));
     this.snapshot(mark(call, "error" in call ? "failed" : "done"));
@@ -422,6 +413,27 @@ class Playback {
       this.put(dataPart(part, this.openPartMetadata()));
     }
     this.snapshot({ detail: describeParts(parts), kind: "notes" });
+  }
+
+  /** What a shell call was measured doing, beside the call. */
+  private putFacts(step: StoreId.Part, measured: Partial<StepFacts>) {
+    this.put(
+      dataPart(
+        {
+          data: {
+            apps: [],
+            counts: [],
+            files: [],
+            hosts: [],
+            ...measured,
+            settled: true,
+            step,
+          },
+          type: "data-stepFacts",
+        },
+        this.openPartMetadata(),
+      ),
+    );
   }
 
   private openPartMetadata(): SessionMessagePart.ToolPartMetadata {

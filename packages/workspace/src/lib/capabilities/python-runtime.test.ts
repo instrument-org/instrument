@@ -236,6 +236,19 @@ instrument.app("guide").get("/me")`,
     );
   });
 
+  it("raises where a script starts instrument as a program, its output captured or not", async () => {
+    const result = await run(
+      `import subprocess, sys
+print(subprocess.run([sys.executable, "-c", "print('another program')"], capture_output=True, text=True).stdout.strip())
+print(subprocess.run(["instrument", "app", "list"], capture_output=True, text=True).stdout)`,
+    );
+    expect(result.stdout).toBe("another program");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(
+      'instrument.Error: Instrument\'s commands run in its shell, not from a program. In this script, import instrument and call it: instrument.app("<slug>").<tool>(...)',
+    );
+  });
+
   it("runs a browser command from its words, as arguments or a list, with stdin", async () => {
     const result = await run(
       `import instrument

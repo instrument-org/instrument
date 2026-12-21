@@ -142,7 +142,7 @@ export function RunAskCard({
         </span>
         {isCommandShown ? (
           <div className="col-span-2 col-start-2 mt-2 rounded-lg bg-muted/50 text-foreground/80 [&_*]:text-[12.5px]">
-            <div className="max-h-40 overflow-auto scroll-fade-y px-3 py-2">
+            <div className="max-h-40 overflow-auto scroll-fade-y px-3 py-2 [&_pre]:break-all [&_pre]:whitespace-pre-wrap">
               <BashCommandPreview command={ask.command} />
             </div>
           </div>

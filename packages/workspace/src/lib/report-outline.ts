@@ -12,11 +12,9 @@
  */
 
 import {
-  type CommandNode,
   parse,
   type ScriptNode,
   type SimpleCommandNode,
-  type StatementNode,
   type WordNode,
 } from "just-bash";
 
@@ -149,50 +147,6 @@ function commandWords(command: SimpleCommandNode): string[] {
   return [command.name, ...command.args].flatMap((word) =>
     word ? [wordText(word) ?? "?"] : [],
   );
-}
-
-function forEachSimple(
-  script: ScriptNode,
-  visit: (command: SimpleCommandNode) => void,
-) {
-  const statement = (stmt: StatementNode) => {
-    for (const pipeline of stmt.pipelines) {
-      pipeline.commands.forEach(command);
-    }
-  };
-  const command = (node: CommandNode) => {
-    switch (node.type) {
-      case "SimpleCommand": {
-        visit(node);
-        break;
-      }
-      case "For":
-      case "Group":
-      case "Subshell":
-      case "Until":
-      case "While": {
-        [...("condition" in node ? node.condition : []), ...node.body].forEach(
-          statement,
-        );
-        break;
-      }
-      case "If": {
-        for (const clause of node.clauses) {
-          [...clause.condition, ...clause.body].forEach(statement);
-        }
-        (node.elseBody ?? []).forEach(statement);
-        break;
-      }
-      case "FunctionDef": {
-        command(node.body);
-        break;
-      }
-      default: {
-        break;
-      }
-    }
-  };
-  script.statements.forEach(statement);
 }
 
 /** Every node type just-bash's parser writes; a command holding any other goes as its length. */
@@ -513,24 +467,6 @@ export function outlineCommand(command: string): string {
   return out;
 }
 
-/** Apps a command got answers from: `app call <slug>`. */
-function appsCalled(command: string, sources: OutlineSources) {
-  let script: ScriptNode;
-  try {
-    script = parse(command);
-  } catch {
-    return;
-  }
-  forEachSimple(script, (node) => {
-    const words = commandWords(node);
-    const [first, sub, slug] =
-      words[0] === "instrument" ? words.slice(1) : words;
-    if (first === "app" && sub === "call" && slug && slug !== "?") {
-      sources.apps.add(slug);
-    }
-  });
-}
-
 // ---- tools -----------------------------------------------------------------
 
 /**
@@ -577,7 +513,6 @@ const RUN_FIELDS = [
 function toolBash(part: Obj, sources: OutlineSources): Obj {
   const input = isObj(part.input) ? part.input : {};
   const command = typeof input.command === "string" ? input.command : "";
-  appsCalled(command, sources);
   const next: Obj = {
     ...envelope(part),
     input: {
@@ -855,6 +790,22 @@ function notePart(part: Obj, sources: OutlineSources): Obj {
     return Array.isArray(value) ? value.map((each: unknown) => each) : [];
   };
   switch (type) {
+    case "data-stepFacts": {
+      // The apps a shell call reached, as the call recorded them: any of its
+      // calls that answered.
+      for (const row of list("apps")) {
+        if (
+          isObj(row) &&
+          typeof row.app === "string" &&
+          typeof row.calls === "number" &&
+          typeof row.failed === "number" &&
+          row.calls > row.failed
+        ) {
+          sources.apps.add(row.app);
+        }
+      }
+      return { ...part, data: size(data) };
+    }
     case "data-memory": {
       return {
         ...part,

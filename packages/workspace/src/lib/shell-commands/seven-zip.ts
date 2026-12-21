@@ -4,7 +4,8 @@ import { type ChatId } from "../../schemas/chat-id";
 import { filterShellOutput } from "../filter-shell-output";
 import { SEVEN_ZIP_PATH } from "../seven-zip";
 import { getWorkspaceConfig } from "../workspace-config";
-import { binaryStdout, execShim, mapStreams, shimOutput } from "./exec-shim";
+import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
+import { runNative } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 
 export const SEVEN_ZIP_COMMAND = {
@@ -62,11 +63,12 @@ function sevenZipPathArgs(args: string[]): string[] {
 }
 
 export function createSevenZipCommand(chatId: ChatId, name: string) {
-  return defineCommand(name, async (args, ctx) => {
+  const command = defineCommand(name, async (args, ctx) => {
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
     const stdin = subprocessStdin(ctx.stdin);
 
-    const result = await execShim(
+    return runNative(
+      ctx,
       SEVEN_ZIP_PATH,
       [...sevenZipSwitches(args), ...sevenZipPathArgs(args)],
       {
@@ -81,19 +83,20 @@ export function createSevenZipCommand(chatId: ChatId, name: string) {
         },
         // Forwarded so `-si` reads the pipe. Without a pipe, an ignored
         // stdin is what makes any prompt left fail at once rather than wait.
-        ...(stdin ? { input: stdin } : { stdin: "ignore" }),
-        stderrToStdout: ctx.stderrJoinsStdout === true,
+        ...(stdin ? { input: stdin } : { stdin: "ignore" as const }),
+      },
+      (result) => {
+        const streams = mapStreams(shimOutput(result, name), (text) =>
+          filterShellOutput(text),
+        );
+        return {
+          exitCode: result.exitCode ?? 1,
+          ...streams,
+          // `-so` writes what it extracts to stdout, a file's bytes as they are.
+          ...binaryStdout(result, { data: args.includes("-so") }),
+        };
       },
     );
-
-    const streams = mapStreams(shimOutput(result, name), (text) =>
-      filterShellOutput(text),
-    );
-    return {
-      exitCode: result.exitCode ?? 1,
-      ...streams,
-      // `-so` writes what it extracts to stdout, a file's bytes as they are.
-      ...binaryStdout(result, { data: args.includes("-so") }),
-    };
   });
+  return { ...command, acceptsPipeHandoff: true };
 }

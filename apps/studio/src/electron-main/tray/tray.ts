@@ -82,6 +82,9 @@ const { trayQuit } = OS_CONVENTIONS[osOf(process.platform)];
  */
 const DOCK_HIDE_DELAY_MS = 1100;
 
+/** How often a menu set ahead (Linux) is brought up to the time. */
+const CLOCK_MS = 60_000;
+
 const ICONS = {
   black: {
     ask: [askBlack, askBlack2x],
@@ -98,6 +101,8 @@ const ICONS = {
 let tray: Tray | null = null;
 let following: AbortController | null = null;
 let hostWatch: ReturnType<typeof watchTrayHost> | null = null;
+/** Reads the clock again for a menu set ahead, whose rows say when a chat runs next. */
+let clockWatch: NodeJS.Timeout | undefined;
 let chats: readonly Chat[] = [];
 let shownMenu = "";
 let shownIcon: TrayIcon | undefined;
@@ -323,12 +328,15 @@ function refresh() {
   if (!IS_LINUX) {
     return;
   }
-  // Rebuilt only when a row would change, since rows there show no step.
+  // Rebuilt only when a row would change: a scheduled chat's says when it runs
+  // next, and the others show no step.
   const menu = JSON.stringify([
     summary,
     sections.map((each) => ({
       ...each,
-      chats: each.chats.map(({ id, title }) => ({ id, title })),
+      chats: each.chats.map(({ id, line, title }) =>
+        each.label === "Scheduled" ? { id, line, title } : { id, title },
+      ),
     })),
   ]);
   if (menu !== shownMenu) {
@@ -394,6 +402,8 @@ function showTray() {
   });
   hostWatch = watch;
   setTrayHostCheck(watch.check);
+  clockWatch = setInterval(refresh, CLOCK_MS);
+  clockWatch.unref();
   void watch.check();
 }
 
@@ -426,6 +436,8 @@ function hideTray() {
   following = null;
   hostWatch?.stop();
   hostWatch = null;
+  clearInterval(clockWatch);
+  clockWatch = undefined;
   setTrayHostCheck(undefined);
   setTrayHostShowing(true);
   tray?.destroy();

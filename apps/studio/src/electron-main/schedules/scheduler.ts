@@ -133,6 +133,7 @@ export function createScheduler(deps: SchedulerDeps) {
   let timer: NodeJS.Timeout | undefined;
   let draining = false;
   let stopped = false;
+  /** On the monotonic clock, so a clock set back doesn't hold the queue. */
   let lastStartAt = Number.NEGATIVE_INFINITY;
   let lastTick: { mono: number; wall: number } | undefined;
   let ticking: Promise<void> = Promise.resolve();
@@ -181,9 +182,16 @@ export function createScheduler(deps: SchedulerDeps) {
     ) {
       deps.log("The clock moved or the computer slept; looking again");
     }
+    // A run under way ticks at least every MAX_TIMER_MS, so a longer gap is a
+    // sleep, which a run could write nothing in: its silence starts over.
+    const slept =
+      lastTick !== undefined &&
+      wall - lastTick.wall > MAX_TIMER_MS + CLOCK_SLACK_MS;
     lastTick = { mono, wall };
     for (const [chatId, run] of running) {
-      if (wall - run.lastWriteAt > HUNG_MS) {
+      if (slept) {
+        run.lastWriteAt = wall;
+      } else if (wall - run.lastWriteAt > HUNG_MS) {
         deps.log(`Interrupting ${chatId}: nothing written for too long`);
         finish(chatId);
         deps.interrupt(chatId);
@@ -198,15 +206,16 @@ export function createScheduler(deps: SchedulerDeps) {
       if (schedule.runsOn !== deps.deviceId || deps.isTrashed(chatId)) {
         continue;
       }
-      if (chat.handledThrough === undefined) {
-        try {
-          chat.handledThrough = await deps.lastRunDue(chatId);
-        } catch (error) {
-          // Catching up from the setting's time could run a slot a run
-          // already took: wait for a read that works.
-          deps.log(`Could not read ${chatId}'s last run: ${String(error)}`);
-          continue;
-        }
+      let isWorking: boolean;
+      try {
+        // Catching up from the setting's time could run a slot a run already
+        // took, and a chat that can't be read may be working: wait for reads
+        // that work.
+        chat.handledThrough ??= await deps.lastRunDue(chatId);
+        isWorking = await deps.isWorking(chatId);
+      } catch (error) {
+        deps.log(`Could not read ${chatId}: ${String(error)}`);
+        continue;
       }
       if (schedule.paused) {
         continue;
@@ -232,7 +241,7 @@ export function createScheduler(deps: SchedulerDeps) {
       if (
         running.has(chatId) ||
         queue.some((start) => start.chatId === chatId) ||
-        (await deps.isWorking(chatId))
+        isWorking
       ) {
         deps.log(`Skipping ${chatId}'s run: the chat is still working`);
         skip(chat, [due]);
@@ -295,7 +304,7 @@ export function createScheduler(deps: SchedulerDeps) {
           await wait(RECHECK_MS);
           continue;
         }
-        const sinceLast = Date.now() - lastStartAt;
+        const sinceLast = performance.now() - lastStartAt;
         if (sinceLast < START_GAP_MS) {
           await wait(START_GAP_MS - sinceLast);
           continue;
@@ -320,13 +329,14 @@ export function createScheduler(deps: SchedulerDeps) {
           continue;
         }
         if (
-          (await deps.isWorking(start.chatId)) ||
+          // One that can't be read may be working: its next run names this one.
+          (await deps.isWorking(start.chatId).catch(() => true)) ||
           !(await begin(start.chatId, start.part))
         ) {
           skip(chat, start.part.due === undefined ? [] : [start.part.due]);
           continue;
         }
-        lastStartAt = Date.now();
+        lastStartAt = performance.now();
       }
     } finally {
       draining = false;
@@ -350,6 +360,10 @@ export function createScheduler(deps: SchedulerDeps) {
       return;
     }
     const verdict = await deps.verdict(chatId).catch(() => undefined);
+    // The run ended while the check was read: its chat went, or it was stopped.
+    if (running.get(chatId) !== run) {
+      return;
+    }
     if (verdict !== "stalled") {
       finish(chatId);
       if (verdict === "waiting") {

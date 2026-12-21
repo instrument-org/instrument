@@ -28,6 +28,22 @@ describe("checkScheduleRule", () => {
       "is not a time zone",
     ],
     [
+      "a date the calendar doesn't have",
+      { ...zone, start: "2027-02-30T08:00:00" },
+      "start: a date and time that exists",
+    ],
+    [
+      "a rule no year has a date for",
+      {
+        ...zone,
+        recurrenceRules: [
+          { byMonth: ["2"], byMonthDay: [30], frequency: "yearly" },
+        ],
+        start: "2026-01-01T08:00:00",
+      },
+      "no run after now",
+    ],
+    [
       "no run left",
       { ...zone, start: "2026-12-01T08:00:00" },
       "no run after now",

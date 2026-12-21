@@ -136,7 +136,7 @@ import {
 } from "./bookmark-menu";
 import { bookmarkName, hostOf } from "./bookmark-edits";
 import { chatListOptions } from "./chat-list-query";
-import { waitingCaption } from "@/client/lib/schedule-times";
+import { shortRunTime, waitingCaption } from "@/client/lib/schedule-times";
 import { type RowDensity, sidePanelRowDensityAtom } from "./chat-list-view";
 import { RecentChatRow } from "./chats-mark";
 import {
@@ -1445,26 +1445,6 @@ function useListedChats() {
 /** How many scheduled chats the panel lists before its heading is opened. */
 const SCHEDULED_SHOWN = 4;
 
-/** A run time in a panel row's narrow date column. */
-function shortRunTime(at: number, now: number): string {
-  const date = new Date(at);
-  const days = (ms: number) =>
-    Math.floor(new Date(ms).setHours(0, 0, 0, 0) / 864e5);
-  const ahead = days(at) - days(now);
-  if (ahead <= 0) {
-    return date.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  }
-  if (ahead === 1) {
-    return "Tomorrow";
-  }
-  return ahead < 7
-    ? date.toLocaleDateString("en-US", { weekday: "short" })
-    : date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
-}
-
 /**
  * The chats whose schedule has a run left, soonest first, above Chats: each row
  * with the clock and its next run in the date column, its schedule in a
@@ -1521,8 +1501,11 @@ function ScheduledSection({
     const computer = computers[devices.indexOf(schedule.runsOn)]?.data;
     return computer?.here === false ? computer.name : undefined;
   };
+  if (!isOn) {
+    return null;
+  }
   if (scheduled.length === 0) {
-    return isOn ? (
+    return (
       <div className="flex shrink-0 flex-col">
         <Heading>Scheduled</Heading>
         <button
@@ -1539,7 +1522,7 @@ function ScheduledSection({
           Schedule a chat
         </button>
       </div>
-    ) : null;
+    );
   }
   const shown = isAll ? scheduled : scheduled.slice(0, SCHEDULED_SHOWN);
   const toggle = () => {

@@ -18,6 +18,11 @@ export function midnight(at: number): number {
   ).getTime();
 }
 
+/** How many days after `now`'s day `at`'s is, whatever the clocks did between. */
+export function daysAhead(at: number, now: number): number {
+  return Math.round((midnight(at) - midnight(now)) / DAY_MS);
+}
+
 /**
  * A day as people say it from `now`: "Today", "Tomorrow", "Yesterday", the
  * weekday within a week either way ("Thursday"), else the date ("Sun, Jan 3",
@@ -29,7 +34,7 @@ export function dayWords(
   now: number,
   { inSentence = false }: { inSentence?: boolean } = {},
 ): string {
-  const days = Math.round((midnight(at) - midnight(now)) / DAY_MS);
+  const days = daysAhead(at, now);
   const near = { [-1]: "Yesterday", 0: "Today", 1: "Tomorrow" }[days];
   if (near !== undefined) {
     return inSentence ? near.toLowerCase() : near;

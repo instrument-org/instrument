@@ -1,3 +1,4 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { renderInBrowser } from "@/tests/render-browser";
 import {
   ChatIdSchema,
@@ -5,6 +6,7 @@ import {
   type Schedule,
 } from "@instrument-org/workspace/client";
 import { queryOptions } from "@tanstack/react-query";
+import { createStore } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -85,6 +87,11 @@ vi.mock("../window/chat-list-query", () => ({
 }));
 
 function showLine() {
+  const store = createStore();
+  store.set(featuresAtom, (features) => ({
+    ...features,
+    scheduled_chats: true,
+  }));
   return renderInBrowser(
     <MessageScrollerProvider>
       <MessageScroller style={{ height: 400 }}>
@@ -95,6 +102,7 @@ function showLine() {
         </MessageScrollerViewport>
       </MessageScroller>
     </MessageScrollerProvider>,
+    { store },
   );
 }
 
@@ -158,6 +166,28 @@ describe("the waiting bubble", () => {
     const { container, queryClient } = await showLine();
     await expect.poll(() => queryClient.getQueryData(["chats"])).toBeDefined();
     expect(container.textContent).toBe("");
+  });
+
+  it("goes when the chat is archived", async () => {
+    const { queryClient } = await showLine();
+    const bubble = page.getByText("vs. Tampa Bay");
+    await expect.element(bubble).toBeVisible();
+    queryClient.setQueryData(
+      ["chats"],
+      [{ archived: true, id: CHAT, schedule: GAME }],
+    );
+    await expect.element(bubble).not.toBeInTheDocument();
+  });
+
+  it("goes when scheduled chats are switched off", async () => {
+    const { store } = await showLine();
+    const bubble = page.getByText("vs. Tampa Bay");
+    await expect.element(bubble).toBeVisible();
+    store.set(featuresAtom, (features) => ({
+      ...features,
+      scheduled_chats: false,
+    }));
+    await expect.element(bubble).not.toBeInTheDocument();
   });
 
   it("says Paused over a paused schedule, with Resume beside it", async () => {

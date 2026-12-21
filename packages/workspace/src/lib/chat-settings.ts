@@ -102,12 +102,13 @@ export function setChatModel(
 
 /**
  * The chat's schedule and when it was set, from the `schedule` setting on
- * the chat's own session; nothing for a chat with none. Rejects when the
+ * the chat's own session, and whether the chat is archived, which runs none;
+ * nothing for a chat with none. Rejects when the
  * settings can't be read, which says nothing of whether there is one.
  */
 export async function chatSchedule(
   chatId: ChatId,
-): Promise<{ at: Date; schedule: Schedule } | undefined> {
+): Promise<{ archived: boolean; at: Date; schedule: Schedule } | undefined> {
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
     return undefined;
@@ -116,9 +117,13 @@ export async function chatSchedule(
   if (settings.isErr()) {
     throw settings.error;
   }
-  const setting = settings.value.schedule;
+  const { archived, schedule: setting } = settings.value;
   return setting?.value
-    ? { at: setting.at, schedule: setting.value }
+    ? {
+        archived: archived?.value === true,
+        at: setting.at,
+        schedule: setting.value,
+      }
     : undefined;
 }
 

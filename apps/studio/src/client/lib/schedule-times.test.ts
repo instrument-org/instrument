@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { runTimeWords } from "@/shared/run-time-words";
 
-import { runCaption, waitingCaption } from "./schedule-times";
+import { runCaption, shortRunTime, waitingCaption } from "./schedule-times";
 
 /** Monday, Dec 7, 2026, at a time of day on this computer. */
 const dec7 = (hour: number, minute = 0) =>
@@ -24,6 +24,19 @@ describe("runTimeWords", () => {
     ],
   ])("says %s", (_case, at, said) => {
     expect(runTimeWords(at, now)).toBe(said);
+  });
+});
+
+describe("shortRunTime", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("says Tomorrow the day London's clocks go forward", () => {
+    vi.stubEnv("TZ", "Europe/London");
+    const sunday = new Date(2027, 2, 28, 10).getTime();
+    const monday = new Date(2027, 2, 29, 8).getTime();
+    expect(shortRunTime(monday, sunday)).toBe("Tomorrow");
   });
 });
 

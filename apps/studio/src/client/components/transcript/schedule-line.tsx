@@ -1,3 +1,4 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { appendToPromptAtom } from "@/client/atoms/prompt-value";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -24,7 +25,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useState } from "react";
 
 import { ScheduleBubble } from "../schedule-bubble";
@@ -68,16 +69,18 @@ function useOtherComputer(device: string | undefined): string | undefined {
  * The chat's next run once nothing runs, waiting at its end the way a
  * message set to send later does: its bubble dashed, named for that run,
  * with when it sends over it, or Paused with Resume beside it. Nothing once
- * the schedule has no run left, since its last run's bubble shows it ran.
- * Pressing it
+ * the schedule has no run left, since its last run's bubble shows it ran, nor
+ * where none will come: the chat archived, or scheduled chats off. Pressing it
  * opens the schedule in words, the next run times with Skip, then Run Now
  * (only on the computer that runs it), Pause or Resume, Change Schedule…
  * and Stop Scheduling.
  */
 export function ScheduleLine({ chatId }: { chatId: ChatId }) {
+  const isOn = useAtomValue(featuresAtom).scheduled_chats;
   const { data: schedule } = useQuery({
     ...chatListOptions(),
-    select: (list) => list.find((chat) => chat.id === chatId)?.schedule,
+    select: (list) =>
+      list.find((chat) => chat.id === chatId && !chat.archived)?.schedule,
   });
   const now = useNow();
   const change = useMutation(
@@ -88,7 +91,7 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
   const computer = useOtherComputer(schedule?.runsOn);
   const runs = schedule ? nextRunTimes(schedule.rule, now, RUNS_LISTED) : [];
   const next = runs[0];
-  if (!schedule || next === undefined) {
+  if (!isOn || !schedule || next === undefined) {
     return null;
   }
   const caption = waitingCaption({

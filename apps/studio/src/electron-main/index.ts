@@ -42,6 +42,7 @@ import {
   wasOpenedAtLogin,
 } from "@/electron-main/tray/login-item";
 import { settleDock } from "@/electron-main/tray/tray";
+import { trayHostPresent } from "@/electron-main/tray/tray-host";
 import {
   idleRestartTimings,
   relaunchViewOf,
@@ -417,7 +418,13 @@ async function bootstrapPrimaryInstance() {
   // its window back as it was left, without taking focus, and says so when
   // the restart happened in view.
   const relaunchMarker = takeRelaunchMarker();
-  const keepsRunning = getMachinePreferences().get("keepRunning");
+  const openedAtLogin = wasOpenedAtLogin();
+  // Asked of the desktop only where a window may stay hidden: on Linux one
+  // with no tray would leave nothing to bring it back with.
+  const keepsRunning =
+    (openedAtLogin || relaunchMarker !== undefined) &&
+    getMachinePreferences().get("keepRunning") &&
+    (await trayHostPresent());
   const relaunchView = relaunchViewOf({
     keepsRunning,
     marker: relaunchMarker,
@@ -431,7 +438,7 @@ async function bootstrapPrimaryInstance() {
   // behind the Dock or the menu bar or tray icon for the person to ask, or
   // minimized where nothing else would bring them back.
   const viewAtLogin =
-    wasOpenedAtLogin() && getWorkspaceRun().kind === "placed"
+    openedAtLogin && getWorkspaceRun().kind === "placed"
       ? process.platform === "darwin" || keepsRunning
         ? "hidden"
         : "minimized"

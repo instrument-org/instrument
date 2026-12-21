@@ -12,7 +12,25 @@ const LocalDateTimeSchema = z
   .regex(
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/,
     "a date and time as 2026-12-07T08:00:00, with no zone",
-  );
+  )
+  .refine(isDateTime, "a date and time that exists");
+
+/** Whether the calendar has the date and the clock the time: no February 30. */
+function isDateTime(text: string): boolean {
+  const whole = text.length === "2026-12-07T08:00".length ? `${text}:00` : text;
+  const date = new Date(`${whole}Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(whole);
+}
+
+/** Whether this computer knows the zone, without which no run time can be read. */
+function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const WeekdaySchema = z.enum(["mo", "tu", "we", "th", "fr", "sa", "su"]);
 
@@ -102,7 +120,10 @@ export const ScheduleRuleSchema = z.object({
   recurrenceRules: z.array(RecurrenceRuleSchema).min(1).optional(),
   start: LocalDateTimeSchema,
   /** An IANA time zone name: `America/New_York`. */
-  timeZone: z.string().min(1),
+  timeZone: z.string().refine(isTimeZone, {
+    error: ({ input }) =>
+      `${String(input)} is not a time zone; give an IANA name such as America/New_York`,
+  }),
 });
 
 export type ScheduleRule = z.output<typeof ScheduleRuleSchema>;

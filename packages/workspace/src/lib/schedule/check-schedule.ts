@@ -67,11 +67,6 @@ export function checkScheduleRule(
     };
   }
   const rule = parsed.data;
-  if (!isTimeZone(rule.timeZone)) {
-    return {
-      error: `${rule.timeZone} is not a time zone; give an IANA name such as America/New_York.`,
-    };
-  }
   if (nextRunTimes(rule, nowMs, 1).length === 0) {
     return { error: "the schedule has no run after now." };
   }
@@ -142,13 +137,4 @@ function unknownKeys(value: object): string[] {
     }
   }
   return unknown;
-}
-
-function isTimeZone(name: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: name });
-    return true;
-  } catch {
-    return false;
-  }
 }

@@ -1,5 +1,6 @@
 import { featuresAtom } from "@/client/atoms/features";
 import { pastedAddressInField } from "@/client/lib/pasted-address";
+import { hasRunLeft } from "@/client/lib/schedule-times";
 import { noResultsFor } from "@/client/lib/no-results";
 import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
@@ -1745,7 +1746,12 @@ export function useCommandMenuRows({
       ending: <ChatEnding appsBySlug={appsBySlug} chat={chat} now={now} />,
       icon:
         chatStateIcon(chat) ??
-        (chat.schedule ? <ClockIcon /> : <ChatCircleIcon />),
+        (features.scheduled_chats &&
+        hasRunLeft(chat.schedule, now.getTime()) ? (
+          <ClockIcon />
+        ) : (
+          <ChatCircleIcon />
+        )),
       id: `chat:${chat.id}`,
       label: chat.title,
       ...(isOpen ? {} : { navigates: true as const }),

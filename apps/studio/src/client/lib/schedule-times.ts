@@ -6,6 +6,7 @@ import {
 
 import {
   clockTime,
+  daysAhead,
   dayWords,
   midnight,
   runTimeWords,
@@ -56,6 +57,21 @@ export function waitingCaption({
     ? `Last one ${runTimeWords(next, now, { inSentence: true })}`
     : runTimeWords(next, now);
   return computer === undefined ? when : `${when} on ${computer}`;
+}
+
+/** A run time in a panel row's narrow date column: "8:00 AM" today, "Tomorrow", "Thu", "Dec 24". */
+export function shortRunTime(at: number, now: number): string {
+  const ahead = daysAhead(at, now);
+  if (ahead <= 0) {
+    return clockTime(at);
+  }
+  if (ahead === 1) {
+    return "Tomorrow";
+  }
+  return new Date(at).toLocaleDateString(
+    "en-US",
+    ahead < 7 ? { weekday: "short" } : { day: "numeric", month: "short" },
+  );
 }
 
 /** "a", "a and b", "a, b and c". */

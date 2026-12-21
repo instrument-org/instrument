@@ -32,6 +32,9 @@ const VERDICTS: readonly RunVerdict[] = [
   "stalled",
 ];
 
+/** How long the check may take: the scheduler checks one run at a time. */
+const CHECK_TIMEOUT_MS = 60_000;
+
 /** How much of the last reply the check reads, its end kept. */
 const REPLY_MAX = 1500;
 
@@ -136,6 +139,7 @@ export async function scheduledRunVerdict(
     return undefined;
   }
   const result = await generateText({
+    abortSignal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     instructions: INSTRUCTIONS,
     maxOutputTokens: 400,
     model: aiSDKModel.value,

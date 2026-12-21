@@ -61,11 +61,13 @@ export function startSchedules({
   workspaceRef: WorkspaceActorRef;
 }): void {
   here = deviceId;
+  // An archived chat runs nothing, as every list of scheduled chats has it;
+  // unarchiving is a settings change, which reads it again.
   const readSchedule = async (chatId: ChatId) => {
     const read = await chatSchedule(chatId);
-    return (
-      read && { chatId, schedule: read.schedule, setAt: read.at.getTime() }
-    );
+    return read && !read.archived
+      ? { chatId, schedule: read.schedule, setAt: read.at.getTime() }
+      : undefined;
   };
   const started = createScheduler({
     deviceId,

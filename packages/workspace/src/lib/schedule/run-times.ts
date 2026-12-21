@@ -21,6 +21,13 @@ const WEEKDAYS: readonly Weekday[] = ["mo", "tu", "we", "th", "fr", "sa", "su"];
 const MAX_PERIODS = 600_000;
 
 /**
+ * How many years past its last time, or past where it started looking, a rule
+ * looks for another: past any wait for a February 29, and a stop for a rule
+ * that names a date no year has.
+ */
+const MAX_WAIT_YEARS = 40;
+
+/**
  * A schedule's run times after `afterMs`, soonest first, as epoch ms: the
  * start, each time a rule makes and each time an override adds, less the
  * times the excluded rules make and the overrides drop. Every time is read
@@ -231,6 +238,7 @@ function* ruleTimes(
     rule.until === undefined ? undefined : T.PlainDateTime.from(rule.until);
   let made = 0;
   let index = 0;
+  let from = T.PlainDateTime.compare(after, start) > 0 ? after : start;
   if (rule.count === undefined && T.PlainDateTime.compare(after, start) > 0) {
     const between = periodsBetween(
       first,
@@ -241,7 +249,10 @@ function* ruleTimes(
   }
   for (let looked = 0; looked < MAX_PERIODS; looked += 1, index += interval) {
     const period = addPeriods(first, rule.frequency, index);
-    if (until !== undefined && T.PlainDateTime.compare(period, until) > 0) {
+    if (
+      (until !== undefined && T.PlainDateTime.compare(period, until) > 0) ||
+      period.year - from.year > Math.max(MAX_WAIT_YEARS, interval)
+    ) {
       return;
     }
     for (const time of periodTimes(rule, period, start)) {
@@ -255,6 +266,7 @@ function* ruleTimes(
       if (rule.count !== undefined && made > rule.count) {
         return;
       }
+      from = time;
       yield time;
     }
   }

@@ -399,4 +399,71 @@ describe("the scheduler", () => {
       [NEWS, "2026-12-07T13:00:00.000Z"],
     ]);
   });
+
+  it("keeps a run under way through a sleep, and still ends one that writes nothing after", async () => {
+    vi.setSystemTime(at("08:00:00"));
+    const { deps, scheduler } = harness({ lastRunDue: at("07:00:00") });
+    await scheduler.start();
+    expect(scheduler.isRunning(NEWS)).toBe(true);
+    vi.setSystemTime(at("08:40:00"));
+    await scheduler.woke();
+    expect(deps.interrupt).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(HUNG_MS + ms("1 minute"));
+    expect(deps.interrupt).toHaveBeenCalledWith(NEWS);
+  });
+
+  it("starts the next run within a minute after the clock is set back", async () => {
+    vi.setSystemTime(at("08:00:00"));
+    const { runs, scheduler } = harness({
+      chats: [NEWS, PRICES].map((chatId) => ({
+        chatId,
+        schedule: HOURLY,
+        setAt: at("00:00:00"),
+      })),
+      lastRunDue: at("07:00:00"),
+    });
+    await scheduler.start();
+    expect(runs()).toHaveLength(1);
+    vi.setSystemTime(at("02:00:00"));
+    await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+    expect(runs().map(({ chatId }) => chatId)).toEqual([NEWS, PRICES]);
+  });
+
+  it("tries a run time again when whether its chat works can't be read, and runs the others meanwhile", async () => {
+    vi.setSystemTime(at("08:00:00"));
+    const { deps, runs, scheduler } = harness({
+      chats: [NEWS, PRICES].map((chatId) => ({
+        chatId,
+        schedule: HOURLY,
+        setAt: at("00:00:00"),
+      })),
+      lastRunDue: at("07:00:00"),
+    });
+    let unreadable = true;
+    deps.isWorking = (chatId) =>
+      unreadable && chatId === NEWS
+        ? Promise.reject(new Error("EIO"))
+        : Promise.resolve(false);
+    await scheduler.start();
+    expect(runs().map(({ chatId }) => chatId)).toEqual([PRICES]);
+    unreadable = false;
+    await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+    expect(runs().map(({ chatId }) => chatId)).toEqual([PRICES, NEWS]);
+  });
+
+  it("doesn't nudge a run whose chat went while its check was read", async () => {
+    vi.setSystemTime(at("08:00:00"));
+    const { deps, runs, scheduler } = harness({ lastRunDue: at("07:00:00") });
+    let answer: (verdict: RunVerdict) => void = () => undefined;
+    deps.verdict = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    await scheduler.start();
+    const settling = scheduler.settled(NEWS);
+    scheduler.chatRemoved(NEWS);
+    answer("stalled");
+    await settling;
+    expect(runs()).toHaveLength(1);
+  });
 });

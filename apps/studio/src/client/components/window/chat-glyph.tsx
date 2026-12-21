@@ -1,9 +1,11 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { hasRunLeft } from "@/client/lib/schedule-times";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { GitBranchIcon } from "@phosphor-icons/react/GitBranch";
 import { useQuery } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
 
 import { chatListOptions } from "./chat-list-query";
 
@@ -20,13 +22,14 @@ export function ChatGlyph({
   chat: ChatId | undefined;
   className?: string;
 }) {
+  const isOn = useAtomValue(featuresAtom).scheduled_chats;
   const kind =
     useQuery({
       ...chatListOptions(),
       enabled: false,
       select: (chats) => {
         const listed = chats.find((each) => each.id === chat);
-        if (listed && hasRunLeft(listed.schedule, Date.now())) {
+        if (isOn && listed && hasRunLeft(listed.schedule, Date.now())) {
           return "scheduled";
         }
         return listed?.branched ? "branch" : "chat";

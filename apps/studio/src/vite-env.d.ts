@@ -34,6 +34,8 @@ declare namespace NodeJS {
       /** Set by Claude Code: its own pid, which the dev supervisor stops a run by once it exits. */
       CLAUDE_PID: string | undefined;
       DEVELOPER_DIR: string | undefined;
+      /** Dev only: turn the renderer's HMR and file watcher off. */
+      DISABLE_DEV_HMR: string | undefined;
       /** Dev only: keep main and preload at the bytes they booted with. */
       DISABLE_DEV_RELAUNCH: string | undefined;
       /** `true` keeps no spare page guest in any window (`spare-guests.ts`). */

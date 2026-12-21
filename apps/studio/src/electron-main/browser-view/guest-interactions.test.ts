@@ -61,11 +61,18 @@ beforeEach(() => {
 afterEach(() => {
   setPlatform(PLATFORM);
 });
-const { downloadFromPage, saveAsFromPage } = vi.hoisted(() => ({
-  downloadFromPage: vi.fn(),
-  saveAsFromPage: vi.fn(),
+const { downloadFromPage, saveAsFromPage, saveVideoFrameFromPage } = vi.hoisted(
+  () => ({
+    downloadFromPage: vi.fn(),
+    saveAsFromPage: vi.fn(),
+    saveVideoFrameFromPage: vi.fn(),
+  }),
+);
+vi.mock("./downloads", () => ({
+  downloadFromPage,
+  saveAsFromPage,
+  saveVideoFrameFromPage,
 }));
-vi.mock("./downloads", () => ({ downloadFromPage, saveAsFromPage }));
 
 const CAT = "https://example.com/cat.jpg";
 
@@ -84,12 +91,15 @@ function buildMenu(
   const step = vi.fn();
   const goBack = vi.fn();
   const copyImageAt = vi.fn();
+  const copyVideoFrameAt = vi.fn();
   const replaceMisspelling = vi.fn();
   const addWordToSpellCheckerDictionary = vi.fn();
   const print = vi.fn();
   const showDefinitionForSelection = vi.fn();
   const guest = {
     copyImageAt,
+    copyVideoFrameAt,
+    getZoomFactor: () => 2,
     hostWebContents: {},
     executeJavaScript: vi.fn(() => Promise.resolve()),
     loadURL,
@@ -117,6 +127,7 @@ function buildMenu(
   handlers.get("context-menu")?.(null, {
     dictionarySuggestions: [],
     editFlags: { canCopy: true, canCut: false, canPaste: false },
+    frame: null,
     hasImageContents: false,
     isEditable: false,
     linkText: "",
@@ -146,6 +157,7 @@ function buildMenu(
     back: find("Back"),
     click,
     copyImageAt,
+    copyVideoFrameAt,
     find,
     goBack,
     labels: items.flatMap((item) => (item.label ? [item.label] : [])),
@@ -637,6 +649,65 @@ describe("the guest context menu", () => {
       ]),
     );
     expect(labels).not.toContain("Copy Image");
+  });
+
+  it("offers a video's frame as Chrome does, around the video's own rows", () => {
+    const { click, copyVideoFrameAt, lines } = buildMenu("", {
+      mediaType: "video",
+      srcURL: "https://example.com/cat.mp4",
+    });
+
+    expect(lines.slice(0, 5)).toEqual([
+      "Open Video in New Tab",
+      "Save Video Frame As…",
+      "Save Video As…",
+      "Copy Video Frame",
+      "Copy Video Address",
+    ]);
+    click("Save Video Frame As…");
+    click("Copy Video Frame");
+    expect(saveVideoFrameFromPage).toHaveBeenCalledWith(
+      expect.anything(),
+      10,
+      20,
+    );
+    expect(copyVideoFrameAt).toHaveBeenCalledWith(10, 20);
+  });
+
+  it("saves a canvas's pixels from the page's top frame, at the point in page pixels", async () => {
+    const executeJavaScript = vi.fn(() =>
+      Promise.resolve("data:image/png;base64,iVBOR"),
+    );
+    const { click, copyImageAt, lines } = buildMenu("", {
+      frame: { executeJavaScript, parent: null },
+      hasImageContents: true,
+      mediaType: "canvas",
+    });
+
+    expect(lines.slice(0, 2)).toEqual(["Save Image As…", "Copy Image"]);
+    click("Save Image As…");
+    click("Copy Image");
+    await vi.waitFor(() => {
+      expect(saveAsFromPage).toHaveBeenCalledWith(
+        expect.anything(),
+        "data:image/png;base64,iVBOR",
+      );
+    });
+    // The menu's point over the page zoomed to 200%.
+    expect(executeJavaScript).toHaveBeenCalledWith(
+      expect.stringContaining("elementFromPoint(5, 10)"),
+    );
+    expect(copyImageAt).toHaveBeenCalledWith(10, 20);
+  });
+
+  it("offers only Copy Image over a canvas in a frame inside the page", () => {
+    const { lines } = buildMenu("", {
+      frame: { executeJavaScript: vi.fn(), parent: {} },
+      hasImageContents: true,
+      mediaType: "canvas",
+    });
+
+    expect(lines.slice(0, 2)).toEqual(["Copy Image", "---"]);
   });
 
   it("disables Save Video As… for a stream the page feeds the player", () => {

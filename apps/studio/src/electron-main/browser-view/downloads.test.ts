@@ -20,6 +20,7 @@ import {
   retryDownloadFrom,
   routeGuestDownloads,
   saveAsFromPage,
+  saveVideoFrameFromPage,
 } from "./downloads";
 import { type BrowserEntry, createEntry } from "./entry";
 import { type GuestRecord } from "./guest-registry";
@@ -631,6 +632,39 @@ describe("routeGuestDownloads", () => {
 
       expect(again.setSavePath).toHaveBeenCalledWith(
         path.join(home.downloads, "cat.jpg"),
+      );
+    });
+  });
+
+  describe("a video frame the person picked Save Video Frame As… for", () => {
+    it("asks where the page's download of the frame goes, once", () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      routeGuestDownloads(session, lookupIn(entries));
+      const guest = { id: ++webContentsCounter, saveVideoFrameAs: vi.fn() };
+      entry.webContents = guest as unknown as WebContents;
+
+      saveVideoFrameFromPage(entry.webContents, 10, 20);
+      const frame = makeFakeItem({
+        filename: "frame.png",
+        url: "blob:https://example.com/7c1e",
+      });
+      trigger(frame, entry);
+      const later = makeFakeItem({
+        filename: "clip.png",
+        url: "blob:https://example.com/91aa",
+      });
+      trigger(later, entry);
+
+      expect(guest.saveVideoFrameAs).toHaveBeenCalledWith(10, 20);
+      expect(frame.setSaveDialogOptions).toHaveBeenCalledWith({
+        defaultPath: "frame.png",
+      });
+      expect(frame.setSavePath).not.toHaveBeenCalled();
+      expect(later.setSavePath).toHaveBeenCalledWith(
+        path.join(home.downloads, "clip.png"),
       );
     });
   });

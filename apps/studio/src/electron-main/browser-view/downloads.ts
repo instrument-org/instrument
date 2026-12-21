@@ -148,6 +148,29 @@ function menuDownloadName(item: DownloadItem, suggestedFilename: string) {
     : suggested;
 }
 
+// How long after Save Video Frame As… the page's download of the frame
+// still counts as the one asked for.
+const FRAME_SAVE_MS = 10_000;
+
+// Guests whose next download of a page's own bytes (a `blob:` or `data:`
+// address) is a frame the person picked Save Video Frame As… for, until
+// when. The page makes the frame's address itself, so it is not known ahead.
+const askedFrameSaves = new Map<number, number>();
+
+/**
+ * Saves the frame of the video at the point, as Chrome's Save Video Frame
+ * As… does: the page encodes it as a PNG and downloads it, and the download
+ * asks the person where it goes.
+ */
+export function saveVideoFrameFromPage(
+  guest: WebContents,
+  x: number,
+  y: number,
+) {
+  askedFrameSaves.set(guest.id, Date.now() + FRAME_SAVE_MS);
+  guest.saveVideoFrameAs(x, y);
+}
+
 // How the person asked for the download from a page's menu, which it then
 // stops being asked. A redirect leaves the address asked for first in the
 // chain.
@@ -155,6 +178,13 @@ function takeAskedDownload(
   webContentsId: number,
   item: DownloadItem,
 ): AskedFromMenu | undefined {
+  const frameUntil = askedFrameSaves.get(webContentsId);
+  if (frameUntil !== undefined && /^(blob|data):/i.test(item.getURL())) {
+    askedFrameSaves.delete(webContentsId);
+    if (Date.now() < frameUntil) {
+      return { asked: "saveAs", request: PLAIN_REQUEST };
+    }
+  }
   const urls = askedDownloads.get(webContentsId);
   if (!urls) {
     return undefined;

@@ -27,6 +27,7 @@ import {
   downloadFromPage,
   type MenuDownloadRequest,
   saveAsFromPage,
+  saveVideoFrameFromPage,
 } from "./downloads";
 import { log } from "./log";
 import { savePageWithDialog } from "./save-page";
@@ -579,6 +580,15 @@ function mediaItems(
   places: GuestLinkPlaces,
 ): MenuItemConstructorOptions[] {
   const { hasImageContents, mediaFlags, mediaType, srcURL, x, y } = params;
+  // A canvas, or a picture whose address is too long a `data:` one for the
+  // menu to carry, has only its pixels, as Chrome's `AppendCanvasItems`
+  // offers them.
+  if (
+    mediaType === "canvas" ||
+    (mediaType === "image" && srcURL === "" && hasImageContents)
+  ) {
+    return drawnImageItems(guest, params);
+  }
   if (
     !srcURL ||
     (mediaType !== "image" && mediaType !== "video" && mediaType !== "audio")
@@ -594,6 +604,16 @@ function mediaItems(
         openIn(srcURL, "tab");
       },
       label: `Open ${noun} in New Tab`,
+    });
+  }
+  // Chrome's order for a video: the frame's save before the video's, the
+  // frame's copy before the address's.
+  if (mediaType === "video") {
+    items.push({
+      click: () => {
+        saveVideoFrameFromPage(guest, x, y);
+      },
+      label: "Save Video Frame As…",
     });
   }
   items.push({
@@ -618,6 +638,14 @@ function mediaItems(
       label: "Copy Image",
     });
   }
+  if (mediaType === "video") {
+    items.push({
+      click: () => {
+        guest.copyVideoFrameAt(x, y);
+      },
+      label: "Copy Video Frame",
+    });
+  }
   items.push(
     {
       click: () => {
@@ -628,4 +656,67 @@ function mediaItems(
     { type: "separator" },
   );
   return items;
+}
+
+// Save Image As… and Copy Image over a picture that has only its pixels.
+// Chrome saves one with `SaveImageAt`, which Electron doesn't expose, so the
+// page hands over the pixels as a `data:` address, which goes the way any
+// Save Image As… does. Only in the page's top frame, where the menu's point
+// is the document's; a canvas whose pixels came from another site refuses
+// to hand them over, and the save does nothing.
+function drawnImageItems(
+  guest: WebContents,
+  { frame, x, y }: ContextMenuParams,
+): MenuItemConstructorOptions[] {
+  return [
+    ...(frame !== null && frame.parent === null
+      ? [
+          {
+            click: () => {
+              const zoom = guest.getZoomFactor();
+              void frame
+                .executeJavaScript(
+                  pixelsAtScript(Math.round(x / zoom), Math.round(y / zoom)),
+                )
+                .then((dataURL: unknown) => {
+                  if (typeof dataURL === "string") {
+                    saveAsFromPage(guest, dataURL);
+                  }
+                })
+                .catch((error: unknown) => {
+                  log.warn("Couldn't read the picture to save", error);
+                });
+            },
+            label: "Save Image As…",
+          },
+        ]
+      : []),
+    {
+      click: () => {
+        guest.copyImageAt(x, y);
+      },
+      label: "Copy Image",
+    },
+    { type: "separator" },
+  ];
+}
+
+// The picture at a point of the page as a PNG `data:` address: a canvas's
+// pixels, or a picture's own `data:` address; null for anything else or a
+// canvas another site's pixels taint.
+function pixelsAtScript(x: number, y: number) {
+  return `(() => {
+    const element = document.elementFromPoint(${x}, ${y});
+    if (element instanceof HTMLCanvasElement) {
+      try {
+        return element.toDataURL("image/png");
+      } catch {
+        return null;
+      }
+    }
+    if (element instanceof HTMLImageElement && element.src.startsWith("data:")) {
+      return element.src;
+    }
+    return null;
+  })()`;
 }

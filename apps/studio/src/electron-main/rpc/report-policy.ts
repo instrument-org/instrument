@@ -53,6 +53,8 @@ export const RPC_ERROR_CODES = {
   NOTHING_TO_UNDO: "expected",
   // A system folder, or the workspace's own, that Files leaves in place.
   PROTECTED: "expected",
+  // A text file past what the app reads whole, which the editor says.
+  TOO_LARGE: "expected",
   UNSAVEABLE_ENCODING: "expected",
   UNSUPPORTED_PLATFORM: "expected",
   UNSUPPORTED_TYPE: "expected",

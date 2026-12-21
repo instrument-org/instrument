@@ -1,0 +1,20 @@
+{
+  "slug": "tractor-supply",
+  "name": "Tractor Supply",
+  "tagline": "Orders and Neighbor's Club points.",
+  "benefit": "track your orders and check your Neighbor's Club points",
+  "description": "Tractor Supply's farm, pet, and home store and Neighbor's Club account: order history, points, and rewards. Reached on the web: the user signs in to tractorsupply.com in Instrument's browser.",
+  "domain": "tractorsupply.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.tractorsupply.com",
+  "signIn": "https://www.tractorsupply.com/LogonForm",
+  "category": "shopping",
+  "aliases": ["neighbor's club", "tractor supply company"],
+  "tier": "listed",
+  "examples": [
+    "Where's my order?",
+    "How many Neighbor's Club points do I have?",
+    "What can I still return?"
+  ]
+}

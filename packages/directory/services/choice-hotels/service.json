@@ -1,0 +1,19 @@
+{
+  "slug": "choice-hotels",
+  "name": "Choice Hotels",
+  "tagline": "Stays, points, and status.",
+  "benefit": "look up your stays and Choice Privileges points",
+  "description": "Choice Hotels' booking site and Choice Privileges account: reservations, recent stays, and points. Reached on the web: the user signs in to choicehotels.com in Instrument's browser.",
+  "domain": "choicehotels.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.choicehotels.com",
+  "category": "travel",
+  "aliases": ["choice privileges"],
+  "tier": "listed",
+  "examples": [
+    "When is my next stay?",
+    "How many Choice Privileges points do I have?",
+    "What stays have I had this year?"
+  ]
+}

@@ -2418,12 +2418,26 @@ export namespace SessionMessageDataPart {
   export type MemoryDataPart = z.output<typeof MemoryDataPartSchema>;
 
   /**
-   * The names of the user's projects, retired ones left out, on every user
-   * message sent in a chat. State cadence, so the list is told once and
-   * again whenever a project is added, renamed or removed.
+   * The user's projects, retired ones left out, on every user message sent in
+   * a chat. State cadence, so the list is told once and again whenever a
+   * project is added, renamed, removed, or changes its line or its folder.
    */
   const ProjectsDataPartSchema = z.object({
     names: z.array(z.string()),
+    /**
+     * The same projects with what says what each is for: its line on what
+     * goes in it, and its folder as the shell spelled it on the computer that
+     * sent the message. Absent on a part stored before it was recorded.
+     */
+    projects: z
+      .array(
+        z.object({
+          about: z.string().optional(),
+          folder: z.string().optional(),
+          name: z.string(),
+        }),
+      )
+      .optional(),
   });
 
   export type ProjectsDataPart = z.output<typeof ProjectsDataPartSchema>;

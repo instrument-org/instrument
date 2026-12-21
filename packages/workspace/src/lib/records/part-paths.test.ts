@@ -148,6 +148,20 @@ describe("part paths", () => {
       },
     ],
     [
+      "the folders of the user's projects",
+      {
+        data: {
+          names: ["Plan", "Trips"],
+          projects: [
+            { folder: inside("Projects/Plan"), name: "Plan" },
+            { name: "Trips" },
+          ],
+        },
+        metadata,
+        type: "data-projects",
+      },
+    ],
+    [
       "what was attached, open and shown",
       {
         data: {

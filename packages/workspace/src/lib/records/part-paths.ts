@@ -200,6 +200,20 @@ function mapPaths(
           ),
         },
       };
+    case "data-projects":
+      return part.data.projects === undefined
+        ? part
+        : {
+            ...part,
+            data: {
+              ...part.data,
+              projects: part.data.projects.map((project) =>
+                project.folder === undefined
+                  ? project
+                  : { ...project, folder: map(project.folder) },
+              ),
+            },
+          };
     case "data-viewContext": {
       const { attached, chosen, file, folder } = part.data;
       return {

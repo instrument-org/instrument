@@ -46,6 +46,7 @@ import { VIEWPORT_WIDTH_EVALS } from "./viewport-width";
 import { CHAT_HISTORY_EVALS } from "./chat-history";
 import { BOOKMARKS_EVALS } from "./bookmarks";
 import { CHATS_ORGANIZE_EVALS } from "./chats-organize";
+import { PROJECT_FILING_EVALS } from "./project-filing";
 import { PROJECTS_LIFECYCLE_EVALS } from "./projects-lifecycle";
 import { PROJECTS_RESTYLE_EVALS } from "./projects-restyle";
 import { CONTEXT_ROLLOVER_EVALS } from "./context-rollover";
@@ -176,6 +177,7 @@ export const EVALS = [
   ...BOOKMARKS_EVALS,
   ...CHATS_ORGANIZE_EVALS,
   ...PROJECTS_RESTYLE_EVALS,
+  ...PROJECT_FILING_EVALS,
   ...PROJECTS_LIFECYCLE_EVALS,
   ...CONTEXT_ROLLOVER_EVALS,
   ...COST_STUDY_EVALS,

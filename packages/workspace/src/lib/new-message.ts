@@ -588,13 +588,19 @@ async function computerNoteParts({
       parts.push(projectPart);
     }
 
-    // The user's projects by name ride on every message too, so one added,
-    // renamed or removed since the last note is told on this one.
+    // The user's projects ride on every message too, so one added, renamed,
+    // removed or described since the last note is told on this one.
+    const projectsInUse = (await listProjects()).filter(
+      (project) => project.retired !== true,
+    );
     parts.push({
       data: {
-        names: (await listProjects())
-          .filter((project) => project.retired !== true)
-          .map((project) => project.name),
+        names: projectsInUse.map((project) => project.name),
+        projects: projectsInUse.map(({ about, folder, name }) => ({
+          ...(about ? { about } : {}),
+          ...(folder === undefined ? {} : { folder: shellPath(folder) }),
+          name,
+        })),
       },
       metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
       type: "data-projects",

@@ -110,7 +110,17 @@ export const DATA_PART_SAMPLES = {
     settings: "Office Laser · Letter · 1 copy · one-sided · true size",
   },
   project: { project: { instructions: "Sample words.", name: "Pricing" } },
-  projects: { names: ["Pricing", "Garden"] },
+  projects: {
+    names: ["Pricing", "Garden"],
+    projects: [
+      {
+        about: "What each plan costs.",
+        folder: "/work/Pricing",
+        name: "Pricing",
+      },
+      { name: "Garden" },
+    ],
+  },
   runAnswer: {
     ask: "ask-1",
     command: "python3 add_to_cart.py",

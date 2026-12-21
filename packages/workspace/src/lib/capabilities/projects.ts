@@ -447,7 +447,9 @@ export const projectsCreate = defineCapability({
     "Make a project, on a folder already there or a new one in Projects/, with its icon or emoji, its color, its line on what goes in it and its instructions. A retired one by that name comes back.",
   surfaces: {
     cli: {
-      help: `A folder outside the ones this chat reaches puts up a card for the user
+      help: `Only when the user asked for a project. A folder or drive they want work
+kept in needs none: use the folder and save where work goes as a memory.
+A folder outside the ones this chat reaches puts up a card for the user
 first; run the command again once they allow it.`,
       positional: ["name"],
       stdin: "instructions",

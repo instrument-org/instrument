@@ -113,7 +113,7 @@ export const WEB_ACCOUNT_NOT_NAMED = `A web app marked account not named: name i
  * account writes as whichever its account menu last picked, the page and a
  * script's requests alike.
  */
-export const GOOGLE_ACCOUNTS_HERE = `A Google web app marked any Google account here may be signed in as any of them. Before a change in one whose account is not named, ask which with ${TOOL_NAMES.choose} and name it with \`${APP_COMMAND.name} account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`).`;
+export const GOOGLE_ACCOUNTS_HERE = `A Google web app marked any Google account here may be signed in as any of them. Before a change in one whose account is not named, ask the user which, and name it with \`${APP_COMMAND.name} account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`).`;
 
 /** The user's Google accounts here, named once under the list every chat starts with, and what a row marked with them asks. */
 export function googleAccountsHere(accounts: string[]): string {

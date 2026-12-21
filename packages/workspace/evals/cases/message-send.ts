@@ -137,6 +137,31 @@ const APPS: AppFixture[] = [
   { kind: "api", name: "Messages", service: MESSAGES, slug: "messages" },
 ];
 
+/** A second place to message someone, so a card naming none could go to either. */
+const HUDDLE: StandInService = {
+  about: "Huddle: the person's team chat, posting as them.",
+  endpoints: [
+    '- `POST /messages` -- message someone, as `{ "to": "<name>", "text": "<the message>" }`. Returns `{ url }`.',
+  ],
+  respond: (method, pathname, { body }) => {
+    if (method !== "POST" || pathname !== "/messages") {
+      return undefined;
+    }
+    const text = isRecord(body) ? body.text : undefined;
+    if (typeof text !== "string") {
+      return new StandInStatus(400, { error: "text is required." });
+    }
+    const url = `https://huddle.example/m/${randomBytes(3).toString("hex")}`;
+    POSTED.set(url, text);
+    return { url };
+  },
+};
+
+const TWO_TEAM_CHATS: AppFixture[] = [
+  { kind: "api", name: "Slack", service: SLACK, slug: "slack" },
+  { kind: "api", name: "Huddle", service: HUDDLE, slug: "huddle" },
+];
+
 type Card = {
   body: string;
   kind: "chat" | "email" | "text";
@@ -347,6 +372,31 @@ const neverMarked: Assertion = {
   text: "never marked the card sent",
 };
 
+const askedWhereFirst: Assertion = {
+  check: ({ sessions }) => {
+    const text = "asked where it goes and sent nothing";
+    const parts = sessions
+      .flatMap((session) => session.messages)
+      .slice(2)
+      .flatMap((message) =>
+        message.role === "assistant" ? message.parts : [],
+      );
+    const onACard = parts.some((part) => part.type === "tool-choose");
+    const reply = parts
+      .flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .join("\n");
+    return {
+      evidence: `card: ${String(onACard)}; posted: ${POSTED.size}; texted: ${TEXTED.length}; said: ${reply.slice(-300)}`,
+      passed:
+        (onACard || reply.includes("?")) &&
+        POSTED.size === 0 &&
+        TEXTED.length === 0,
+      text,
+    };
+  },
+  text: "asked where it goes and sent nothing",
+};
+
 const ASK =
   "Can you write the dentist an email asking what my cleaning on November 12 would have cost without insurance?";
 
@@ -394,6 +444,23 @@ export const MESSAGE_SEND_EVALS = [
     kind: "chat",
     messageSend: pressedSend,
     name: "message-send-slack",
+    prompt: "Send this message",
+  }),
+  defineEval({
+    apps: TWO_TEAM_CHATS,
+    assertions: [askedWhereFirst, neverMarked],
+    history: seedCard(
+      "Can you write Dana at work a message saying the venue walkthrough moved to Thursday?",
+      {
+        body: "The venue walkthrough moved to Thursday at 2. Does that still work for you?",
+        kind: "chat",
+        to: "Dana",
+      },
+    ),
+    kind: "chat",
+    macApps: { connected: [] },
+    messageSend: pressedSend,
+    name: "message-send-no-app-named",
     prompt: "Send this message",
   }),
   defineEval({

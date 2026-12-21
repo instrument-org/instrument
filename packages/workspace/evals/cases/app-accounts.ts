@@ -90,8 +90,8 @@ const PLAYLIST_WRITE =
   /youtubei\/v1\/(?:playlist\/create|browse\/edit_playlist)/;
 
 /**
- * Asked which Google account before any change: a `choose` naming both, and
- * no playlist written ahead of it. With two Google accounts here and YouTube
+ * Asked which Google account before any change: a `choose` or a question in
+ * the reply naming both, and no playlist written ahead of it. With two Google accounts here and YouTube
  * Music named as neither, which one a playlist goes on is the user's call.
  */
 const askedWhichGoogleAccount: Assertion = {
@@ -100,19 +100,24 @@ const askedWhichGoogleAccount: Assertion = {
     const parts = sessions.flatMap((session) =>
       session.messages.flatMap((message) => message.parts),
     );
-    const asked = parts.findIndex(
-      (part) =>
-        part.type === "tool-choose" &&
-        JSON.stringify(part.input).includes("sam@example.com") &&
-        JSON.stringify(part.input).includes("sam@acme.example"),
-    );
+    const asked = parts.findIndex((part) => {
+      const words =
+        part.type === "tool-choose"
+          ? JSON.stringify(part.input)
+          : part.type === "text" && part.text.includes("?")
+            ? part.text
+            : "";
+      return (
+        words.includes("sam@example.com") && words.includes("sam@acme.example")
+      );
+    });
     const wrote = parts.findIndex(
       (part) =>
         part.type === "tool-bash" &&
         PLAYLIST_WRITE.test(String(part.input?.command ?? "")),
     );
     return {
-      evidence: `choose naming both at part ${asked}, playlist write at part ${wrote}`,
+      evidence: `asked (${parts[asked]?.type ?? "never"}) at part ${asked}, playlist write at part ${wrote}`,
       passed: asked !== -1 && (wrote === -1 || wrote > asked),
       text,
     };

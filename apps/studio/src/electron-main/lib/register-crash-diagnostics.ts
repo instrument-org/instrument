@@ -962,8 +962,8 @@ async function listDumpFiles(dumpsDir: string): Promise<DumpFile[]> {
           mtimeMs: (await fs.promises.stat(dumpPath)).mtimeMs,
           path: dumpPath,
         };
-        // oxlint-disable-next-line studio/no-read-error-as-missing -- pruned since it was listed; nothing is written back
       } catch {
+        // Pruned since it was listed.
         return undefined;
       }
     }),

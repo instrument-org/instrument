@@ -15,6 +15,7 @@
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 #import <UserNotifications/UserNotifications.h>
+#include "../cloudkit/notice.h"
 #include <node_api.h>
 #include <objc/message.h>
 #include <stdio.h>
@@ -913,6 +914,27 @@ static napi_value isOnActiveSpace(napi_env env, napi_callback_info info) {
   return result;
 }
 
+/// Saves a notice to the person's own CloudKit database, which tells their
+/// phone: the record's name, then its fields as JSON.
+static napi_value saveNotice(napi_env env, napi_callback_info info) {
+  NSArray *arguments = stringArguments(env, info, 2);
+  return answer(env, ^(Done done) {
+    NSString *name = arguments.count > 1 ? arguments[0] : nil;
+    NSString *json = arguments.count > 1 ? arguments[1] : nil;
+    NSDictionary *fields =
+        [json isKindOfClass:NSString.class]
+            ? [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding]
+                                              options:0
+                                                error:nil]
+            : nil;
+    if (![name isKindOfClass:NSString.class] || ![fields isKindOfClass:NSDictionary.class]) {
+      done(@{@"error" : @"expected a record name and its fields"});
+      return;
+    }
+    InstrumentSaveNotice(name, fields, done);
+  });
+}
+
 static const struct {
   const char *name;
   napi_callback fn;
@@ -942,6 +964,7 @@ static const struct {
     {"notificationStatus", notificationStatus},
     {"requestNotifications", requestNotifications},
     {"bundleIdentifier", bundleIdentifier},
+    {"saveNotice", saveNotice},
 };
 
 NAPI_MODULE_INIT() {

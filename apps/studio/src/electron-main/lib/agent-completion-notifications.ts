@@ -16,6 +16,7 @@ import {
   type Ask,
   type StoreId,
   type ChatId,
+  type DeviceId,
   type WorkspaceActorRef,
   type WorkspaceConfig,
   askTargetName,
@@ -33,6 +34,7 @@ import { app, BrowserWindow, Notification } from "electron";
 import { sleep } from "radashi";
 
 import { createChatNotifications } from "./chat-notifications";
+import { createPhoneNotices } from "./phone-notices";
 
 const SUBSCRIPTION_RETRY_DELAY_MS = 1000;
 const MAX_BUFFERED_COMPLETION_EVENTS = 100;
@@ -219,6 +221,29 @@ export function settledNotice({
     : { body: notice.line, card };
 }
 
+/**
+ * What the person's phone is told of a settled chat: the line of a card it
+ * waits on that the phone has not been told of, or else its reply. Nothing
+ * for a turn that said nothing and left no such card.
+ */
+export function phoneNotice({
+  asks,
+  body,
+  told,
+}: {
+  asks: readonly Ask[];
+  /** The turn's last words. */
+  body: string | undefined;
+  told: ReadonlySet<string>;
+}): { askId?: string; body: string; kind: "done" | "needs-you" } | undefined {
+  const ask = cardToAnswer(asks);
+  const line = ask && !told.has(ask.id) ? cardNotice(ask)?.line : undefined;
+  if (ask && line !== undefined) {
+    return { askId: ask.id, body: line, kind: "needs-you" };
+  }
+  return body === undefined ? undefined : { body, kind: "done" };
+}
+
 export function shouldShowAgentCompletionNotification({
   canRevealChat,
   isAppWindowFocused,
@@ -263,18 +288,24 @@ export function showAgentCompletionTestNotification() {
 
 export function startAgentCompletionNotifications({
   canRevealChat,
+  deviceId,
   revealChat,
+  whenPhone,
   workspaceConfig,
   workspaceRef,
 }: {
   /** Whether a click can bring the chat up: a window to bring forward, or one it opens. */
   canRevealChat: () => boolean;
+  /** This computer, which its notices to a phone are filed under. */
+  deviceId: DeviceId;
   /**
    * What a click on a notification does. Supplied by the caller: which window
    * a chat is shown in is the app's business, and reaching the modules that
    * answer that from here would pull every window's machinery in behind them.
    */
   revealChat: (id: ChatId) => void;
+  /** Answers true once a phone has used the open workspace. */
+  whenPhone: () => Promise<boolean>;
   workspaceConfig: WorkspaceConfig;
   workspaceRef: WorkspaceActorRef;
 }) {
@@ -285,6 +316,10 @@ export function startAgentCompletionNotifications({
    */
   const offered = new Set<string>();
 
+  const phone = createPhoneNotices({ deviceId, whenPhone });
+  /** The cards the phone was told of, as `offered` is for this computer. */
+  const toldPhone = new Set<string>();
+
   /**
    * Tells the person a chat came to rest with what its last turn said. A
    * reply while anything of the chat's still moved never gets here (the line
@@ -294,21 +329,24 @@ export function startAgentCompletionNotifications({
    * not the turn said anything, and a folder card gets Allow and Don’t allow.
    */
   async function showNotification(settle: {
+    askedElsewhere: boolean;
     by?: Parameters<typeof settleIsNews>[0]["by"];
     id: ChatId;
     sessionId: StoreId.Session;
   }) {
-    const { id, sessionId } = settle;
+    const { askedElsewhere, id, sessionId } = settle;
     const fromPhone = turnsFromPhone.delete(id);
+    if (!settleIsNews(settle)) {
+      return;
+    }
+    const tellPhone = phone.wanted(askedElsewhere || fromPhone);
     // Whether the app is in front is asked last, once the reads below are
     // done: on Windows the answer costs a process start.
-    if (
-      !settleIsNews(settle) ||
-      !(await canShowAgentCompletionNotification({
-        canRevealChat,
-        inFront: false,
-      }))
-    ) {
+    const mayShow = await canShowAgentCompletionNotification({
+      canRevealChat,
+      inFront: false,
+    });
+    if (!mayShow && !tellPhone) {
       return;
     }
 
@@ -328,6 +366,23 @@ export function startAgentCompletionNotifications({
         .warn("Failed to read agent response for notification", error);
     }
     const asks = cardsAtRest(await asksOf(id));
+    const forPhone = tellPhone
+      ? phoneNotice({ asks, body, told: toldPhone })
+      : undefined;
+    if (forPhone) {
+      if (forPhone.askId !== undefined) {
+        toldPhone.add(forPhone.askId);
+      }
+      void phone.send({
+        body: forPhone.body,
+        chat: id,
+        kind: forPhone.kind,
+        title: (await chatOf({ context, id }))?.title ?? "Task complete",
+      });
+    }
+    if (!mayShow) {
+      return;
+    }
     if (fromPhone && cardToAnswer(asks) === undefined) {
       return;
     }
@@ -380,13 +435,15 @@ export function startAgentCompletionNotifications({
     askId: string;
     id: ChatId;
   }) {
-    if (
-      offered.has(askId) ||
-      !(await canShowAgentCompletionNotification({
+    const tellPhone =
+      !toldPhone.has(askId) && phone.wanted(turnsFromPhone.has(id));
+    const mayShow =
+      !offered.has(askId) &&
+      (await canShowAgentCompletionNotification({
         canRevealChat,
         inFront: false,
-      }))
-    ) {
+      }));
+    if (!mayShow && !tellPhone) {
       return;
     }
     const ask = (await asksOf(id)).find((one) => one.id === askId);
@@ -396,6 +453,18 @@ export function startAgentCompletionNotifications({
     }
     const context = { workspaceConfig, workspaceRef };
     const chat = await chatOf({ context, id });
+    if (tellPhone) {
+      toldPhone.add(askId);
+      void phone.send({
+        body: notice.line,
+        chat: id,
+        kind: "needs-you",
+        title: chat?.title ?? "Task complete",
+      });
+    }
+    if (!mayShow) {
+      return;
+    }
 
     const inFront = await isAppInFront();
     if (

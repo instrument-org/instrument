@@ -30,6 +30,7 @@ import { getCurrentDate } from "../get-current-date";
 import { createWriteQueue } from "../create-write-queue";
 import { computerNotesMessage } from "../new-message";
 import { sessionOfChat } from "../record-folders";
+import { chatRecords } from "../records/chat-records";
 import { updateSessionTitle } from "../update-session-title";
 import { getWorkspaceConfig } from "../workspace-config";
 import { nameChat } from "./chat-name";
@@ -597,5 +598,37 @@ export async function askedTurnEnded(chatId: ChatId): Promise<boolean> {
     return false;
   }
   heardEnds.add(newest.ask.id);
+  return true;
+}
+
+/** The turns asked of this computer whose end `endsTurnAskedOfHere` has told. */
+const toldAskedOfHere = new Set<string>();
+
+/**
+ * Whether a chat that came to rest here was running a turn another of the
+ * person's devices asked this computer for, a phone among them, so the
+ * person who sent it is likely there and not here. Each ask is told once per
+ * process, so a message sent here later in the same chat is not taken for it.
+ */
+export async function endsTurnAskedOfHere(chatId: ChatId): Promise<boolean> {
+  const chatSessionId = sessionOfChat(chatId);
+  if (chatSessionId === undefined) {
+    return false;
+  }
+  const here = chatRecords().device;
+  const newest = (await deviceAskStates(chatId, chatSessionId))
+    .filter(
+      ({ ask, status }) =>
+        status === "taken" &&
+        ask.kind === "turn" &&
+        ask.device === here &&
+        ask.from !== here,
+    )
+    .toSorted((a, b) => a.ask.at.getTime() - b.ask.at.getTime())
+    .at(-1);
+  if (newest === undefined || toldAskedOfHere.has(newest.ask.id)) {
+    return false;
+  }
+  toldAskedOfHere.add(newest.ask.id);
   return true;
 }

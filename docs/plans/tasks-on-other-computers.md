@@ -45,7 +45,7 @@ Watching a turn run on another computer shows its steps as they settle and sync,
 
 ## Getting there sooner
 
-A computer re-reads the drafts folder every 15 seconds once a phone has used the folder (`PHONE_DRAFTS_RECHECK_MS`); the rest of the delay is the sync service's, and an asleep computer sees nothing until it wakes. First, re-read the chats folder on the same interval while a second computer is present. Then measure. A silent push (APNs through the API, or a CloudKit subscription) can nudge a running app at once, but reaches only a running app, does not wake a sleeping Mac, and needs entitlements and an embedded provisioning profile on the main binary.
+A computer re-reads the drafts folder every 15 seconds once a phone has used the folder (`PHONE_DRAFTS_RECHECK_MS`); the rest of the delay is the sync service's, and an asleep computer sees nothing until it wakes. First, re-read the chats folder on the same interval while a second computer is present. Then measure. A silent push (APNs through the API, or a CloudKit subscription) can nudge a running app at once, but reaches only a running app and does not wake a sleeping Mac. The Mac app is signed for CloudKit, which the [phone's notifications](../architecture/phone-notices.md) use, and its provisioning profile grants iCloud's key-value store too; neither needs a server or an account of ours.
 
 ## Out of scope
 

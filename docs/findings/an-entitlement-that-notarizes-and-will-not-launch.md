@@ -52,6 +52,8 @@ Done, and shipped in `v1.6.14-beta.3`. The profile is committed at `apps/studio/
 
 A profile grants a fixed set, and the binary may claim no more than that set. So the moment a team-scoped entitlement is added -- push notifications, app groups, associated domains, sign in with Apple -- the committed profile is out of date, and the build signs, notarizes, and will not launch, exactly as before. Regenerate the profile in the portal and re-commit it in the same change that adds the entitlement.
 
+For iCloud, turning the capability on is not enough: the container has to be checked for the App ID before the profile is made, or the profile grants CloudKit with an empty container list. Read the grant before committing one: `security cms -D -i <profile>`.
+
 Hardened-runtime entitlements (`com.apple.security.cs.*`) are not in this class. They are self-granted, need no profile, and are safe to add on their own.
 
 The release gate turns all of this from a shipped outage into a failed build, but it does not remove the step.

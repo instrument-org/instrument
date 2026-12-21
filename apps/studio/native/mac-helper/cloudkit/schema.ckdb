@@ -1,0 +1,18 @@
+DEFINE SCHEMA
+
+    RECORD TYPE Notice (
+        "___recordID" REFERENCE QUERYABLE,
+        body          STRING,
+        chat          STRING,
+        device        STRING QUERYABLE,
+        kind          STRING QUERYABLE,
+        title         STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud"
+    );
+
+    RECORD TYPE Users (
+        roles LIST<INT64>,
+        GRANT WRITE TO "_creator",
+        GRANT READ TO "_world"
+    );

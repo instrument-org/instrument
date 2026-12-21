@@ -19,6 +19,13 @@ const log = createScopedLogger("deviceStatus");
 
 let closeStatus: (() => void) | undefined;
 
+/** Answers true once a phone has used the open workspace. */
+export function whenPhoneUsesWorkspace(): Promise<boolean> {
+  return whenWorkspaceHasPhone({
+    devicesDir: runningDevicesFolder().devicesDir,
+  });
+}
+
 /**
  * Keeps this computer's `status.json` in the workspace current
  * (`records/device-status-file.ts`), written in the local copy, which the

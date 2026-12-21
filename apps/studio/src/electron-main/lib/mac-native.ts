@@ -127,6 +127,7 @@ interface MacCalls {
   renameExclusive: [from: string, to: string];
   requestNotifications: [];
   resolveAlias: [path: string];
+  saveNotice: [recordName: string, fieldsJson: string];
   setFileIcon: [path: string, imageBase64: string];
   startWindowDrag: [windowNumber: number];
   trashItem: [path: string];
@@ -957,4 +958,30 @@ export async function setFileIcon(
  */
 export function isDataless(filePath: string): boolean {
   return loadModule()?.isDataless(filePath) ?? false;
+}
+
+const SavedNoticeSchema = z.union([
+  z.object({ saved: z.literal(true) }),
+  /** This build may not use CloudKit, so no notice ever saves. */
+  z.object({ unavailable: z.literal(true) }),
+  FailedSchema,
+]);
+
+/**
+ * Saves a notice to the person's own CloudKit database, over any of the same
+ * name. Unavailable off macOS and in a build not signed for CloudKit: a
+ * development run, a preview.
+ */
+export async function saveNotice(
+  recordName: string,
+  fields: Record<string, string>,
+): Promise<z.output<typeof SavedNoticeSchema>> {
+  return (
+    (await ask(
+      "saveNotice",
+      SavedNoticeSchema,
+      recordName,
+      JSON.stringify(fields),
+    )) ?? { unavailable: true }
+  );
 }

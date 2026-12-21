@@ -38,6 +38,7 @@ import {
   askTurnAgain,
   askTurnElsewhere,
   askTurnStopElsewhere,
+  endsTurnAskedOfHere,
   giveUpTurnAsks,
   runAskedTurnHere,
   runTurnForMessage,
@@ -306,6 +307,19 @@ describe("a turn asked of this computer", () => {
     expect(await answers(chat)).toEqual([
       { kind: "turn", reason: undefined, status: "taken" },
     ]);
+  });
+
+  it("is told once, as the chat first comes to rest after it", async () => {
+    const chat = await chatWithMessage();
+    expect(await endsTurnAskedOfHere(chat.chatId)).toBe(false);
+    const ask = await askedHere(chat);
+    expect(await endsTurnAskedOfHere(chat.chatId)).toBe(false);
+    await ChatWrites.deviceAnswer(chat.chatId, chat.sessionId, {
+      ask,
+      result: "taken",
+    });
+    expect(await endsTurnAskedOfHere(chat.chatId)).toBe(true);
+    expect(await endsTurnAskedOfHere(chat.chatId)).toBe(false);
   });
 
   it("is refused when this computer cannot run its model", async () => {

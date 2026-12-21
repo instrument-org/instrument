@@ -35,6 +35,7 @@ import {
 import { browserRun } from "./browser";
 import {
   chatsArchive,
+  chatsHistory,
   chatsList,
   chatsMarkRead,
   chatsMarkUnread,
@@ -129,6 +130,7 @@ export const CAPABILITIES: readonly Capability[] = [
   bookmarksRemove,
   browserRun,
   chatsList,
+  chatsHistory,
   chatsRename,
   chatsArchive,
   chatsUnarchive,

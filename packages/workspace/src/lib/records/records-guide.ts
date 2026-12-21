@@ -88,7 +88,7 @@ export function chatRecordsReference(): string {
     "",
     `- \`${RECORD_FILE_EXAMPLES.log}\`: one session's log as one device wrote it (\`.2\` and on once it grew long). Its records, by \`t\`:`,
     ...listed(LOG_RECORDS, 1),
-    "  - A message's `role`:",
+    "  - A message's `role`, at `.message.role` on its `message` record, so `jq 'select(.role==\"user\")'` finds nothing:",
     ...listed(MESSAGE_ROLES, 2),
     `- \`${RECORD_FILE_EXAMPLES.settings}\`: \`set\` records, one per change a device made to a session, the newest of each \`session\` and \`field\` standing:`,
     ...listed(SETTING_FIELDS, 1),

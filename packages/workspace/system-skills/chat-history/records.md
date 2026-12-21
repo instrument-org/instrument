@@ -16,7 +16,7 @@ A chat's folder holds JSON Lines files, one record per line, with `t` naming the
   - `cardEdit`: the user edited a message card in a reply before sending it: the card in `card` (the reply's text part in `partId`, its place among that part's message fences in `fence`), and its words and recipients as edited in `words`, or no `words` when they put it back as written; the newest record of a card stands
   - `deviceAsk`: something one of the user's devices asked another to do in the chat, whole in `ask`: its `id`, its `kind` (`task`: start the task in `task`, its session, `handle`, `title`, `brief` and the chat's message it carries on from in `forkedAt`; `stop`: stop the turn of the session in `stop`, started by the ask it names in `ask`; `turn`: run the chat's turn for the message in `turn`), the device it names in `device`, the one that asked in `from`, and `withdrawn` when taken back before an answer; the newest record of an ask's `id` stands
   - `deviceAnswer`: the answer of the device a `deviceAsk` names, the device being the log's: `ask` is the ask's id, `result` `taken` or `refused`, with the refusal's `reason` (`expired`, `future`, `unknown-kind`, `ended`, `missing-file`), or on a stop taken `unstarted` when the task it stops never started there; written once before acting, the first from that device standing, and one from any other device counting for nothing
-  - A message's `role`:
+  - A message's `role`, at `.message.role` on its `message` record, so `jq 'select(.role=="user")'` finds nothing:
     - `assistant`: you
     - `session-context`: what the app told you at the start, the same in every chat and no part of the conversation
     - `system`: a note the app added for you

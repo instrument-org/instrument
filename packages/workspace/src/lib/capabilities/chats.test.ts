@@ -14,6 +14,7 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { beginChatChangeTracking, consumeChatChanges } from "../chat-changes";
+import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { type ChatActivity } from "../chat/activity";
 import { chatById, chatRecordTitle, markChatUnread } from "../chat/chats";
@@ -590,6 +591,149 @@ describe("instrument chats list", () => {
       "instrument chats: no project named "Trips". The projects: Travel.
       "
     `);
+  });
+});
+
+describe("instrument chats history", () => {
+  /** A turn's reply with the line written for its work. */
+  async function worked(name: string, words: string) {
+    const chatId = ChatIdSchema.parse(name);
+    await reply(chatId, "Done.");
+    const sessionId = sessionOfChat(chatId);
+    const [last] = (
+      await ChatReads.messageIds({ chatId, sessionId: sessionId! })
+    )
+      ._unsafeUnwrap()
+      .slice(-1);
+    const saved = await ChatWrites.savePart(
+      {
+        data: { words },
+        metadata: {
+          createdAt: at(5),
+          id: StoreId.newPartId(),
+          messageId: last!,
+          sessionId: sessionId!,
+        },
+        type: "data-workSummary",
+      },
+      chatId,
+    );
+    expect(saved.isOk()).toBe(true);
+  }
+
+  it("lists the other chats with a line per turn, narrowed by words in a work line or a message", async () => {
+    await worked("groceries", "Added oat milk to the Tesco basket");
+    await worked("lisbon", "Booked castle tickets on the Lisbon site");
+    expect((await one("instrument chats history")).stdout)
+      .toMatchInlineSnapshot(`
+        "3 chats, newest first (id, began, last active, title, then its turns):
+
+        lisbon  2026-09-16  2026-09-16  Trip to Lisbon
+          2026-09-16  said: about lisbon  did: Booked castle tickets on the Lisbon site
+
+        groceries  2026-09-16  2026-09-16  Groceries for the week
+          2026-09-16  said: about groceries  did: Added oat milk to the Tesco basket
+
+        porto  2026-09-16  2026-09-16  about porto
+          2026-09-16  said: about porto
+        "
+      `);
+    expect((await one("instrument chats history tesco basket")).stdout)
+      .toMatchInlineSnapshot(`
+        "1 chat, newest first (id, began, last active, title, then its turns):
+
+        groceries  2026-09-16  2026-09-16  Groceries for the week
+          2026-09-16  said: about groceries  did: Added oat milk to the Tesco basket
+        "
+      `);
+    expect((await one("instrument chats history about lisbon")).stdout)
+      .toMatchInlineSnapshot(`
+      "1 chat, newest first (id, began, last active, title, then its turns):
+
+      lisbon  2026-09-16  2026-09-16  Trip to Lisbon
+        2026-09-16  said: about lisbon  did: Booked castle tickets on the Lisbon site
+      "
+    `);
+    expect((await one("instrument chats history oat castle")).stdout)
+      .toMatchInlineSnapshot(`
+        "No chats match.
+        "
+      `);
+  });
+
+  it("shows the newest up to its limit and says how many more match", async () => {
+    expect((await one("instrument chats history --limit 1 about")).stdout)
+      .toMatchInlineSnapshot(`
+        "1 of 3 chats, newest first (id, began, last active, title, then its turns):
+
+        groceries  2026-09-16  2026-09-16  Groceries for the week
+          2026-09-16  said: about groceries
+
+        2 more; --limit lists more.
+        "
+      `);
+  });
+
+  it("shows a long chat's turns the words are in ahead of its newest", async () => {
+    const groceries = ChatIdSchema.parse("groceries");
+    const sessionId = sessionOfChat(groceries)!;
+    await worked("groceries", "Compared bakery prices");
+    for (let week = 1; week <= 13; week += 1) {
+      const messageId = StoreId.newMessageId();
+      const saved = await ChatWrites.saveMessageWithParts(
+        {
+          id: messageId,
+          metadata: { createdAt: at(4), sessionId },
+          parts: [
+            {
+              metadata: {
+                createdAt: at(4),
+                id: StoreId.newPartId(),
+                messageId,
+                sessionId,
+              },
+              text: `week ${week} list`,
+              type: "text",
+            },
+          ],
+          role: "user",
+        },
+        groceries,
+      );
+      expect(saved.isOk()).toBe(true);
+      await worked("groceries", `Added week ${week} staples to the basket`);
+    }
+    expect((await one("instrument chats history bakery")).stdout)
+      .toMatchInlineSnapshot(`
+      "1 chat, newest first (id, began, last active, title, then its turns):
+
+      groceries  2026-09-16  2026-09-16  Groceries for the week
+        2026-09-16  said: about groceries  did: Compared bakery prices
+        2026-09-16  said: week 3 list  did: Added week 3 staples to the basket
+        2026-09-16  said: week 4 list  did: Added week 4 staples to the basket
+        2026-09-16  said: week 5 list  did: Added week 5 staples to the basket
+        2026-09-16  said: week 6 list  did: Added week 6 staples to the basket
+        2026-09-16  said: week 7 list  did: Added week 7 staples to the basket
+        2026-09-16  said: week 8 list  did: Added week 8 staples to the basket
+        2026-09-16  said: week 9 list  did: Added week 9 staples to the basket
+        2026-09-16  said: week 10 list  did: Added week 10 staples to the basket
+        2026-09-16  said: week 11 list  did: Added week 11 staples to the basket
+        2026-09-16  said: week 12 list  did: Added week 12 staples to the basket
+        2026-09-16  said: week 13 list  did: Added week 13 staples to the basket
+        (2 more turns)
+      "
+    `);
+  });
+
+  it("runs in a task's shell too", async () => {
+    const bash = await createLocalBashEnv({
+      chatId: own.chatId,
+      role: "task",
+      sessionId: StoreId.newSessionId(),
+    });
+    const listed = await bash.exec("instrument chats history lisbon");
+    expect(listed.exitCode).toBe(0);
+    expect(listed.stdout).toContain("lisbon  2026-09-16");
   });
 });
 

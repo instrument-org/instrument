@@ -152,7 +152,7 @@ describe("instrument", () => {
         activity   What the user did in this app lately, with names and paths.
         app        Connect services and call their tools.
         bookmarks  The user's bookmarks: list, add, move, rename and remove them.
-        chats      Organizing the user's chats: which need them, and rename, archive, file, mark read or stop them.
+        chats      The user's chats: their history turn by turn, which need them, and rename, archive, file, mark read or stop them.
         memory     What you keep about the user for every chat.
         message    Mark a message card sent once you sent it for the user.
         projects   The user's projects: list, create, rename, mark, give folders and instructions to, and delete them.
@@ -206,6 +206,7 @@ describe("instrument", () => {
         "activity",
         "app",
         "bookmarks",
+        "chats",
         "memory",
         "projects",
         "settings",
@@ -224,6 +225,7 @@ describe("instrument", () => {
         activity   What the user did in this app lately, with names and paths.
         app        Connect services and call their tools.
         bookmarks  The user's bookmarks: list, add, move, rename and remove them.
+        chats      The user's chats: their history turn by turn, which need them, and rename, archive, file, mark read or stop them.
         memory     What you keep about the user for every chat.
         projects   The user's projects: list, create, rename, mark, give folders and instructions to, and delete them.
         settings   Instrument's own settings: read them, and change them.

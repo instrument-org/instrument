@@ -145,9 +145,11 @@ function chat(id: string, title: string, project: string, at: number): Chat {
  */
 async function withProjects({
   garden = {},
+  travel = {},
   wells = [{ id: "travel" }],
 }: {
   garden?: Partial<ProjectDetails>;
+  travel?: Partial<ProjectDetails>;
   wells?: { id: string }[];
 } = {}) {
   await renderAppWindow();
@@ -159,7 +161,7 @@ async function withProjects({
     rpcClient.workspace.projects.get.queryKey({
       input: { projectId: "travel" },
     }),
-    TRAVEL_DETAILS,
+    { ...TRAVEL_DETAILS, ...travel },
   );
   const gardenDetails: ProjectDetails = {
     ...GARDEN,
@@ -622,19 +624,47 @@ it("opens Edit Instructions beside the page, keeping the page in its tab", async
   );
 });
 
-it("opens a folder of the project's path beside the page", async () => {
-  await withProjects();
+it.each([
+  {
+    opens: "the project's folder from its path",
+    path: TRAVEL_FOLDER,
+    press: () =>
+      page
+        .getByLabelText(/Travel$/)
+        .getByRole("button", { exact: true, name: "Travel" }),
+  },
+  {
+    opens: "the project's folder from the Files heading",
+    path: TRAVEL_FOLDER,
+    press: () =>
+      page
+        .getByRole("region", { name: "Files" })
+        .getByRole("button", { exact: true, name: "Files" }),
+  },
+  {
+    opens: "a file",
+    path: `${TRAVEL_FOLDER}/itinerary.md`,
+    press: () => page.getByRole("button", { name: "itinerary.md" }),
+  },
+  {
+    opens: "another of the project's folders",
+    path: "/Users/sam/Receipts",
+    press: () =>
+      page
+        .getByRole("region", { name: "Other folders" })
+        .getByRole("button", { name: "Receipts" }),
+  },
+])("opens $opens beside the page", async ({ path, press }) => {
+  await withProjects({
+    travel: { folders: [{ path: "/Users/sam/Receipts" }] },
+  });
   await userEvent.click(
     page.getByRole("button", { name: "New chat in “Travel”" }),
   );
   await settled();
   const pageTab = tabUp()?.id;
 
-  await userEvent.click(
-    page
-      .getByLabelText(/Travel$/)
-      .getByRole("button", { exact: true, name: "Travel" }),
-  );
+  await userEvent.click(press());
   await settled();
 
   const store = getDefaultStore();
@@ -642,11 +672,11 @@ it("opens a folder of the project's path beside the page", async () => {
   const tabs = store.get(windowTabsAtom);
   const beside = [tabs.activeByGroup[group], tabs.besideByGroup?.[group]];
   expect(beside).toContain(pageTab);
-  const folder = tabs.tabs.find(
+  const opened = tabs.tabs.find(
     (tab) => beside.includes(tab.id) && tab.id !== pageTab,
   );
-  expect(folder?.kind === "screen" ? folder.href : undefined).toContain(
-    encodeURIComponent(TRAVEL_FOLDER),
+  expect(opened?.kind === "screen" ? opened.href : undefined).toMatch(
+    new RegExp(`${encodeURIComponent(path)}(&|$)`),
   );
 });
 
@@ -804,16 +834,13 @@ it("opens the project's page from the crumb over a chat filed under it", async (
   await expect.element(pageHeading("Travel")).toBeVisible();
 });
 
-it("offers Pin to Sidebar in the ⋯ menu of a project not pinned, and no Files while its folder has none", async () => {
+it("offers Pin to Sidebar in the ⋯ menu of a project not pinned", async () => {
   await withProjects({ wells: [] });
   getDefaultStore().set(commandMenuOpenAtom, true);
   await settled();
   await userEvent.keyboard("garden project{Enter}");
   await settled();
   await expect.element(pageHeading("Garden")).toBeVisible();
-  await expect
-    .element(page.getByRole("region", { name: "Files" }))
-    .not.toBeInTheDocument();
 
   await userEvent.click(page.getByRole("button", { name: "More" }));
   await userEvent.click(page.getByRole("menuitem", { name: "Pin to Sidebar" }));
@@ -840,10 +867,26 @@ it("says a project has no chats yet, keeping its files in their column", async (
   expect(filesBox.top).toBe(chatsBox.top);
 });
 
-it("says where a missing folder was, with Locate…, in place of the instructions and files", async () => {
+it("says a project's folder has no files yet, hidden ones aside", async () => {
+  await withProjects();
+  sharedQueryClient.setQueryData(
+    computerFolderOptions({ id: WINDOW_ID, path: TRAVEL_FOLDER }).queryKey,
+    { ...TRAVEL_LISTING, entries: TRAVEL_LISTING.entries.slice(0, 1) },
+  );
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Travel”" }),
+  );
+  await settled();
+  await expect
+    .element(page.getByRole("region", { name: "Files" }))
+    .toMatchTextContent("FilesNo files yet");
+});
+
+it("says where a missing folder was, with Locate…, in place of its files, its other folders still listed", async () => {
   await withProjects({
     garden: {
       folder: undefined,
+      folders: [{ path: "/Users/sam/Receipts" }],
       hints: { folderName: "Garden", shownPath: "Dropbox/Garden" },
       missing: true,
     },
@@ -853,7 +896,9 @@ it("says where a missing folder was, with Locate…, in place of the instruction
   await userEvent.keyboard("garden project{Enter}");
   await settled();
 
-  const folder = page.getByRole("region", { name: "Folder" });
+  const folder = page
+    .getByRole("region", { name: "Files" })
+    .getByRole("region", { name: "Folder" });
   await expect
     .element(folder)
     .toMatchTextContent("Folder not on this computer");
@@ -862,8 +907,8 @@ it("says where a missing folder was, with Locate…, in place of the instruction
     .element(folder.getByRole("button", { name: "Locate…" }))
     .toBeVisible();
   await expect
-    .element(page.getByRole("region", { name: "Files" }))
-    .not.toBeInTheDocument();
+    .element(page.getByRole("button", { name: "Receipts" }))
+    .toBeVisible();
   await expect
     .element(page.getByRole("button", { name: /Instructions/ }))
     .not.toBeInTheDocument();

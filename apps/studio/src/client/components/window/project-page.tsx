@@ -5,7 +5,7 @@ import { Button } from "@/client/components/ui/button";
 import { WindowContext } from "@/client/components/window/context";
 import { useScreenLink } from "@/client/hooks/use-screen-link";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
-import { displayPath } from "@/client/lib/path-utils";
+import { displayPath, folderLabel } from "@/client/lib/path-utils";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -17,6 +17,7 @@ import {
   WINDOW_ID,
 } from "@instrument-org/workspace/client";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -112,15 +113,9 @@ export function ProjectPageHead({
           )}
         </div>
       </div>
-      {details !== undefined &&
-        (folder === undefined ? (
-          <MissingFolder details={details} projectId={project.id} />
-        ) : (
-          <Instructions
-            onEdit={editInstructions}
-            words={details.instructions}
-          />
-        ))}
+      {folder !== undefined && (
+        <Instructions onEdit={editInstructions} words={details?.instructions} />
+      )}
       {rowTail &&
         createPortal(
           <ProjectMoreMenu
@@ -157,12 +152,16 @@ export function ProjectPageHead({
 
 /**
  * What a project's page shows under its box: its chats, newest first, and
- * the newest files in its folder, while the folder is here and has any.
+ * beside them the newest files in its folder, or where that folder was while
+ * it is missing, then the project's other folders. A file or a folder opens
+ * beside the page (`onOpenBeside`).
  */
 export function ProjectPageParts({
+  onOpenBeside,
   project,
   tabId,
 }: {
+  onOpenBeside: (href: string) => void;
   project: Project;
   tabId: string;
 }) {
@@ -171,23 +170,37 @@ export function ProjectPageParts({
     return null;
   }
   const folder = details.missing ? undefined : details.folder;
+  const otherFolders = details.folders ?? [];
   return (
     <div className="grid w-full grid-cols-1 gap-8 pb-10 @2xl/app-content:grid-cols-[3fr_2fr]">
       <ProjectChats project={project} tabId={tabId} />
-      {folder !== undefined && <ProjectFiles folder={folder} tabId={tabId} />}
+      <div className="flex min-w-0 flex-col gap-5">
+        {folder === undefined ? (
+          <section aria-label="Files" className="flex min-w-0 flex-col">
+            <PartHeading>Files</PartHeading>
+            <MissingFolder details={details} projectId={project.id} />
+          </section>
+        ) : (
+          <ProjectFiles folder={folder} onOpenBeside={onOpenBeside} />
+        )}
+        {otherFolders.length > 0 && (
+          <section aria-label="Other folders" className="flex min-w-0 flex-col">
+            <PartHeading>Other folders</PartHeading>
+            {otherFolders.map(({ path }) => (
+              <PathRow
+                key={path}
+                kind="folder"
+                name={folderLabel(path)}
+                onOpenBeside={onOpenBeside}
+                path={path}
+                title={displayPath(path)}
+              />
+            ))}
+          </section>
+        )}
+      </div>
     </div>
   );
-}
-
-/** Opens a screen in the page's own tab, as a new tab's links do, or where a Command or middle click asks. */
-function usePageLink(tabId: string, href: string, title: string) {
-  const windowTabs = useWindowTabs();
-  return useScreenLink(href, {
-    open: () => {
-      windowTabs.visitHref(tabId, href);
-    },
-    title,
-  });
 }
 
 /**
@@ -276,16 +289,16 @@ function MissingFolder({
   return (
     <section
       aria-label="Folder"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-dashed border-foreground/20 px-4 py-3"
+      className="flex flex-col items-start gap-2.5 rounded-xl border border-dashed border-foreground/20 px-3 py-2.5"
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex max-w-full min-w-0 flex-col gap-0.5">
         <p className="text-sm font-medium">
           {details.folder === undefined
             ? "Folder not on this computer"
             : "Folder not found"}
         </p>
         {was !== undefined && (
-          <p className="truncate text-[13px] text-muted-foreground">
+          <p className="text-[13px] wrap-break-word text-muted-foreground">
             It was at {was}
           </p>
         )}
@@ -303,12 +316,38 @@ function MissingFolder({
   );
 }
 
-/** A part's name over its rows. */
-function PartHeading({ children }: { children: string }) {
+/** A part's name over its rows; with `opens`, a button that opens the whole of it, as a side panel section's name is. */
+function PartHeading({
+  children,
+  opens,
+}: {
+  children: string;
+  opens?: ReturnType<typeof useScreenLink>;
+}) {
   return (
-    <h2 className="mb-1 px-2 text-[13px] font-medium text-muted-foreground">
-      {children}
+    <h2 className="mb-1 flex text-[13px] font-medium text-muted-foreground">
+      {opens ? (
+        <button
+          className="group/heading flex cursor-default items-center gap-0.5 rounded-md px-2 hover:bg-foreground/6 hover:text-foreground"
+          type="button"
+          {...opens}
+        >
+          {children}
+          <CaretRightIcon className="size-3 opacity-60 group-hover/heading:opacity-100" />
+        </button>
+      ) : (
+        <span className="px-2">{children}</span>
+      )}
     </h2>
+  );
+}
+
+/** A part with nothing in it yet, in words where its rows would be. */
+function NothingYet({ children }: { children: string }) {
+  return (
+    <p className="flex h-7 items-center px-2 text-[13px] text-muted-foreground">
+      {children}
+    </p>
   );
 }
 
@@ -337,9 +376,7 @@ function ProjectChats({ project, tabId }: { project: Project; tabId: string }) {
     return (
       <section aria-label="Chats" className="flex min-w-0 flex-col">
         <PartHeading>Chats</PartHeading>
-        <p className="flex h-7 items-center px-2 text-[13px] text-muted-foreground">
-          No chats yet
-        </p>
+        <NothingYet>No chats yet</NothingYet>
       </section>
     );
   }
@@ -395,9 +432,23 @@ const ROW_TEXT = cn(ROW, "text-muted-foreground");
 
 /**
  * The newest files and folders in the project's folder, the ones it hides
- * left out, each opening in the page's tab. Nothing while it has none.
+ * left out, under a heading that opens the folder. No files yet once the
+ * folder is read and has none.
  */
-function ProjectFiles({ folder, tabId }: { folder: string; tabId: string }) {
+function ProjectFiles({
+  folder,
+  onOpenBeside,
+}: {
+  folder: string;
+  onOpenBeside: (href: string) => void;
+}) {
+  const href = folderHref(folder);
+  const opens = useScreenLink(href, {
+    open: () => {
+      onOpenBeside(href);
+    },
+    title: folderLabel(folder),
+  });
   const listing = useQuery(
     computerFolderOptions({ id: WINDOW_ID, path: folder }, { follow: true }),
   ).data;
@@ -408,43 +459,57 @@ function ProjectFiles({ folder, tabId }: { folder: string; tabId: string }) {
           .toSorted((a, b) => (b.modifiedAt ?? 0) - (a.modifiedAt ?? 0))
           .slice(0, FILES_SHOWN)
       : [];
-  if (entries.length === 0) {
-    return null;
-  }
   return (
     <section aria-label="Files" className="flex min-w-0 flex-col">
-      <PartHeading>Files</PartHeading>
+      <PartHeading opens={opens}>Files</PartHeading>
+      {listing?.kind === "listing" && entries.length === 0 && (
+        <NothingYet>No files yet</NothingYet>
+      )}
       {entries.map((entry) => (
-        <FileRow entry={entry} key={entry.path} tabId={tabId} />
+        <PathRow
+          key={entry.path}
+          kind={entry.kind}
+          name={entry.name}
+          onOpenBeside={onOpenBeside}
+          path={entry.path}
+        />
       ))}
     </section>
   );
 }
 
-function FileRow({
-  entry,
-  tabId,
+/** A file or a folder by its name, opening beside the page. */
+function PathRow({
+  kind,
+  name,
+  onOpenBeside,
+  path,
+  title,
 }: {
-  entry: ComputerListing["entries"][number];
-  tabId: string;
+  kind: ComputerListing["entries"][number]["kind"];
+  name: string;
+  onOpenBeside: (href: string) => void;
+  path: string;
+  /** Said on hover, for what the name leaves out. */
+  title?: string;
 }) {
-  const href =
-    entry.kind === "folder" ? folderHref(entry.path) : fileHref(entry.path);
-  const link = usePageLink(tabId, href, entry.name);
+  const href = kind === "folder" ? folderHref(path) : fileHref(path);
+  const link = useScreenLink(href, {
+    open: () => {
+      onOpenBeside(href);
+    },
+    title: name,
+  });
   return (
-    <button className={ROW} {...link} type="button">
+    <button className={ROW} title={title} {...link} type="button">
       <span className="flex size-4 shrink-0 items-center justify-center">
-        {entry.kind === "folder" ? (
-          <FolderMark path={entry.path} />
+        {kind === "folder" ? (
+          <FolderMark path={path} />
         ) : (
-          <FileMark
-            className="size-4"
-            hostPath={entry.path}
-            name={entry.name}
-          />
+          <FileMark className="size-4" hostPath={path} name={name} />
         )}
       </span>
-      <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+      <span className="min-w-0 flex-1 truncate">{name}</span>
     </button>
   );
 }

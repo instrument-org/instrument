@@ -23,6 +23,7 @@
         "CI",
         "DEV",
         "DEVELOPER_DIR",
+        "DISABLE_DEV_HMR",
         "DISABLE_DEV_RELAUNCH",
         "DISABLE_SPARE_PAGE_GUEST",
         "ELECTRON_RENDERER_URL",

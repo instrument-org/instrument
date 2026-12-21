@@ -154,9 +154,9 @@ function DeleteProjectSheet({
                 checked={isChatsChecked}
                 detail={
                   isChatsChecked && working > 0 ? (
-                    <p className="text-xs text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {workingLine(working, chats.length)}
-                    </p>
+                    </span>
                   ) : undefined
                 }
                 label={
@@ -207,26 +207,21 @@ function AlsoBox({
 }) {
   const id = useId();
   return (
-    <div className="flex items-start gap-3 rounded-lg px-1 py-1.5">
+    <label className="flex cursor-default items-start gap-3 rounded-lg px-1 py-1.5">
       <Checkbox
         aria-labelledby={`${id}-label`}
         checked={checked}
         className="mt-0.5"
-        id={id}
         onCheckedChange={(value) => {
           onCheckedChange(value === true);
         }}
       />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <label
-          className="cursor-default text-sm"
-          htmlFor={id}
-          id={`${id}-label`}
-        >
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-sm" id={`${id}-label`}>
           {label}
-        </label>
+        </span>
         {detail}
-      </div>
-    </div>
+      </span>
+    </label>
   );
 }

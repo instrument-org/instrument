@@ -157,23 +157,26 @@ function describeReadableMedia(model: AIGatewayModel.Type) {
 }
 
 async function handleMediaFile({
-  fileData,
+  fileBytes,
   fixedPath,
   hostPath,
   mimeType,
   model,
   modifiedAt,
+  readWhole,
   region,
   signal,
   state,
 }: {
-  fileData: Buffer;
+  /** The file's size on disk, checked before any of it is read whole. */
+  fileBytes: number;
   fixedPath: string;
   /** Where the file is on the disk, for `ffprobe`, which reads it itself. */
   hostPath: () => Promise<string>;
   mimeType: string;
   model: AIGatewayModel.Type;
   modifiedAt: number;
+  readWhole: () => Promise<Buffer>;
   region?: RegionInput;
   signal: AbortSignal;
   state: MediaFileState;
@@ -203,15 +206,17 @@ async function handleMediaFile({
     });
   }
 
-  if (fileData.length > config.maxSize) {
+  if (fileBytes > config.maxSize) {
     return executeError(
       [
         `${config.label} file too large: ${fixedPath}`,
-        `(${formatBytes(fileData.length)}, max ${formatBytes(config.maxSize)}).`,
+        `(${formatBytes(fileBytes)}, max ${formatBytes(config.maxSize)}).`,
         "You can use command-line tools or scripts to compress or convert the file to reduce its size.",
       ].join(" "),
     );
   }
+
+  const fileData = await readWhole();
 
   if (state !== "image") {
     // Same reason images are checked: these go out as media with nothing but a
@@ -440,8 +445,13 @@ async function readOpenedFile({
       ? ("not-an-image" as const)
       : undefined;
 
-  const whole = async () =>
-    "bytes" in opened ? opened.bytes : await opened.handle.readFile();
+  // Read at most once: a handle's next `readFile` starts where this one ended.
+  let read: Promise<Buffer> | undefined;
+  const whole = () =>
+    (read ??=
+      "bytes" in opened
+        ? Promise.resolve(opened.bytes)
+        : opened.handle.readFile());
   const source =
     "bytes" in opened
       ? bytesSource(opened.bytes)
@@ -485,20 +495,25 @@ async function readOpenedFile({
     });
   }
 
-  const fileData = await whole();
   const named = getMimeType(target);
   // A name that says no kind of media, as with no extension, leaves the
-  // bytes to say whether they are an image.
+  // bytes to say whether they are an image: all of them where an image that
+  // size could be shown, and the start of a larger file.
   const mimeType = isMediaType(named)
     ? named
-    : (measureImage(fileData)?.mediaType ?? named);
+    : (measureImage(
+        source.size > MEDIA_CONFIG.image.maxSize
+          ? Buffer.from(await source.read(0, WHOLE_READ_BYTES))
+          : await whole(),
+      )?.mediaType ?? named);
   const media = {
-    fileData,
+    fileBytes: source.size,
     fixedPath: displayPath,
     hostPath: () => files.hostPath(target),
     mimeType,
     model,
     modifiedAt,
+    readWhole: whole,
     signal,
   };
 

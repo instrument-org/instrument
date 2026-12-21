@@ -54,6 +54,20 @@ describe("listedModelsOf", () => {
     ]);
   });
 
+  it("marks the newer release of a default its connection dropped", () => {
+    expect(
+      listedModelsOf(
+        [
+          model("claude-sonnet-5.6", "anthropic", "key-a"),
+          model("claude-opus-5.6", "anthropic", "key-a"),
+        ],
+        uriOf("claude-opus-5.5", "anthropic", "key-a"),
+      )
+        .filter((listed) => listed.default)
+        .map((listed) => listed.id),
+    ).toEqual(["claude-opus-5.6"]);
+  });
+
   it("carries what the picker shows of a model, and nothing naming its connection", () => {
     const [listed] = listedModelsOf(
       [{ ...model("sonnet", "anthropic", "key-a"), contextLength: 200_000 }],

@@ -1,5 +1,10 @@
+import { isInterruptedByClosing } from "../../constants";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { type SessionMessagePart } from "../../schemas/session/message-part";
+import { type Stopper } from "../../schemas/stop-notice";
+import { isToolPart } from "../is-tool-part";
+import { type TranscriptPart } from "../transcript/transcript-message";
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
@@ -20,13 +25,38 @@ export function replacesPendingEvent(
   );
 }
 
+/** A session's message or a transcript's, as far as telling a note reads it. */
+interface NoteLike {
+  parts: readonly (SessionMessagePart.Type | TranscriptPart)[];
+  role: SessionMessage.WithParts["role"];
+}
+
+interface ReplyLike extends NoteLike {
+  metadata: Pick<
+    SessionMessage.Assistant["metadata"],
+    "createdAt" | "error" | "finishedAt"
+  >;
+}
+
 /**
  * Whether a message is a note naming tasks a stop ended without waking the
  * chat: the app's quit cut them off, or the user stopped them. It starts no
  * turn, and reaches the chat's agent with its next one, after relaunch or
  * with the user's next message.
  */
-export function isStopNote(message: SessionMessage.WithParts): boolean {
+export function isStopNote(message: NoteLike): boolean {
+  return namesOnlyTasksStoppedBy(message, ["app", "person"]);
+}
+
+/** Whether a message is the note naming the tasks the app's closing cut off. */
+export function isAppClosedNote(message: NoteLike): boolean {
+  return namesOnlyTasksStoppedBy(message, ["app"]);
+}
+
+function namesOnlyTasksStoppedBy(
+  message: NoteLike,
+  stoppers: readonly Stopper[],
+): boolean {
   return (
     message.role === "user" &&
     message.parts.length > 0 &&
@@ -35,8 +65,74 @@ export function isStopNote(message: SessionMessage.WithParts): boolean {
         part.type === "data-taskEvent" &&
         part.data.events.length > 0 &&
         part.data.events.every(
-          (event) => event.stoppedBy === "app" || event.stoppedBy === "person",
+          ({ stoppedBy }) =>
+            stoppedBy !== undefined && stoppers.includes(stoppedBy),
         ),
     )
   );
+}
+
+/** Whether a message is only news of tasks, which nobody typed. */
+function isTaskNote({ parts, role }: NoteLike): boolean {
+  return (
+    role === "user" &&
+    parts.length > 0 &&
+    parts.every(({ type }) => type === "data-taskEvent")
+  );
+}
+
+/**
+ * When the app closed on a reply: as it was being written, or on a call it
+ * had asked for. Undefined for a message the app didn't close on.
+ */
+export function closedOnAt({
+  metadata: { createdAt, error, finishedAt },
+  parts,
+  role,
+}: ReplyLike): Date | undefined {
+  if (role !== "assistant") {
+    return undefined;
+  }
+  if (error) {
+    return error.kind === "aborted" && error.appClosed
+      ? (finishedAt ?? createdAt)
+      : undefined;
+  }
+  for (const part of parts.toReversed()) {
+    if (part.type === "step") {
+      if (part.appClosed) {
+        return part.metadata.endedAt ?? createdAt;
+      }
+    } else if (
+      isToolPart(part) &&
+      part.state === "output-error" &&
+      isInterruptedByClosing(part.errorText)
+    ) {
+      return part.metadata.endedAt;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Where a session's conversation got to: its last message, past the notes the
+ * app's closing leaves after it. A reply the app closed on is still the one to
+ * carry on from when all that follows is news of tasks or arrived before the
+ * app closed, as a message typed while the reply was being written does.
+ */
+export function lastBeforeClosing<T extends ReplyLike>(
+  messages: readonly T[],
+): T | undefined {
+  const replyAt = messages.findLastIndex(({ role }) => role === "assistant");
+  const reply = messages[replyAt];
+  const closedAt = reply && closedOnAt(reply);
+  return closedAt &&
+    messages
+      .slice(replyAt + 1)
+      .every(
+        (message) =>
+          isTaskNote(message) || message.metadata.createdAt <= closedAt,
+      )
+    ? reply
+    : messages.findLast((message) => !isAppClosedNote(message));
 }

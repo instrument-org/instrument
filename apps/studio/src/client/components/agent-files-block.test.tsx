@@ -14,15 +14,15 @@ vi.mock("./files-grid", async (importOriginal) => ({
     .reservesRoom,
   FilesGrid: ({
     files,
-    pendingFilePath,
+    pendingFilePaths = [],
     preserveOrder,
   }: {
     files: ViewerFile[];
-    pendingFilePath?: string;
+    pendingFilePaths?: readonly string[];
     preserveOrder?: boolean;
   }) => (
     <ul
-      data-pending={pendingFilePath ?? ""}
+      data-pending={pendingFilePaths.join(" ")}
       data-preserve-order={String(preserveOrder)}
     >
       {files.map((file) => (
@@ -53,16 +53,19 @@ vi.mock("@/client/rpc/client", () => ({
 vi.mock("@/client/hooks/use-open-external-link", () => ({
   useOpenExternalLink: () => () => undefined,
 }));
+const places = vi.hoisted(() => ({ areAnswered: true }));
 vi.mock("@/client/hooks/use-host-paths", () => ({
   useHostPaths: (_chatId: unknown, filePaths: readonly string[]) =>
-    Object.fromEntries(
-      filePaths.map((filePath) => [
-        filePath,
-        filePath.startsWith("/")
-          ? filePath
-          : `/Users/casey/tasks/a-task/${filePath}`,
-      ]),
-    ),
+    !places.areAnswered
+      ? {}
+      : Object.fromEntries(
+          filePaths.map((filePath) => [
+            filePath,
+            filePath.startsWith("/")
+              ? filePath
+              : `/Users/casey/tasks/a-task/${filePath}`,
+          ]),
+        ),
 }));
 vi.mock("@/client/lib/computer-file-url", () => ({
   getComputerFileUrl: ({
@@ -259,6 +262,17 @@ describe("AgentFilesBlock", () => {
 
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(screen.getByRole("list").dataset.pending).toBe("output/chart.png");
+  });
+
+  it("holds the room of every file until where they are is known", () => {
+    places.areAnswered = false;
+    renderBlock("output/chart.png\noutput/notes.md");
+    places.areAnswered = true;
+
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.getByRole("list").dataset.pending).toBe(
+      "output/chart.png output/notes.md",
+    );
   });
 
   it("ignores a stray line that was never meant as a path", () => {

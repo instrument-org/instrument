@@ -18,7 +18,7 @@ import { versionMatches, workspaceTables } from "./workspace-db";
  * built under another version is thrown away and rebuilt from the records as it
  * is read: the index is derived, so it is never migrated. Its tables are in `workspace.db`, beside tables it never touches.
  */
-const INDEX_VERSION = 29;
+const INDEX_VERSION = 31;
 
 /**
  * What the index keeps, one row per session: each a value derived from that
@@ -68,10 +68,20 @@ export function unkept<Value>(value: Value): Derived<Value> {
  * no row is read or kept while the chat has writes not yet in its files,
  * since a read then answers from those writes.
  *
+ * With `isSettled`, a value of a chat that is not yet settled is kept in
+ * memory alone, and goes in the index with the first read after the chat
+ * settles. A process that ends before then leaves no row, so the next launch
+ * opens the chat's records, which is what settles a turn left in flight.
+ *
  * The index only ever speeds a read up: a row it cannot read or write is
  * derived as though it were absent.
  */
-export function indexedByRecords<Value>(table: IndexTable) {
+export function indexedByRecords<Value>(
+  table: IndexTable,
+  { isSettled = () => true }: { isSettled?: (chatId: ChatId) => boolean } = {},
+) {
+  /** The stamp of each value held in memory that has yet to go in the index. */
+  const unsaved = new WeakMap<Derived<Value>, string>();
   const memory = cacheByChatGeneration<Derived<Value>>(
     (derived) => derived.keep,
   );
@@ -102,11 +112,7 @@ export function indexedByRecords<Value>(table: IndexTable) {
       const derived = await compute();
       const after = await stampOf(chatId);
       if (derived.keep && typeof after === "string" && after === before) {
-        guarded(() =>
-          indexTables()
-            ?.write.get(table)
-            ?.run(key, after, superjson.stringify(derived.value)),
-        );
+        unsaved.set(derived, after);
       }
       return derived;
     };
@@ -120,6 +126,15 @@ export function indexedByRecords<Value>(table: IndexTable) {
       sessionId,
       read(chatId, sessionId, compute),
     );
+    const stamp = unsaved.get(derived);
+    if (stamp !== undefined && isSettled(chatId)) {
+      unsaved.delete(derived);
+      guarded(() =>
+        indexTables()
+          ?.write.get(table)
+          ?.run(sessionId, stamp, superjson.stringify(derived.value)),
+      );
+    }
     return derived.value;
   };
 }

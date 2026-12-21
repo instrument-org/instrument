@@ -43,6 +43,7 @@ import {
   isRefusedFile,
 } from "@/electron-main/lib/refused-files";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
+import { isTooLargeToReadWhole } from "@/electron-main/lib/whole-read-limit";
 import {
   cancelExtraction,
   onExtractionsChange,
@@ -1257,13 +1258,15 @@ const writeBytes = base
 /**
  * A text file's contents and version, for an editor that will write it back.
  * A file in an encoding the app only reads (`decodeFileText`) comes back with
- * `saveable` false, so the editor opens it read only: `write` refuses it. The
- * app's own data is not read (`isClosed`).
+ * `saveable` false, so the editor opens it read only: `write` refuses it. One
+ * past `MAX_WHOLE_READ_BYTES` is refused before it is read. The app's own data
+ * is not read (`isClosed`).
  */
 const read = base
   .errors({
     FILE_NOT_FOUND: { message: "This file was moved or deleted." },
     FORBIDDEN: { message: "This file is protected" },
+    TOO_LARGE: { message: "This file is too large to open here" },
   })
   .input(z.object({ path: HostPathSchema }))
   .output(
@@ -1277,6 +1280,9 @@ const read = base
     const filePath = await followAliases(input.path);
     if (await isClosed(input.path, filePath)) {
       throw errors.FORBIDDEN();
+    }
+    if (await isTooLargeToReadWhole(filePath)) {
+      throw errors.TOO_LARGE();
     }
     const bytes = await fs.readFile(filePath).catch((error: unknown) => {
       if (

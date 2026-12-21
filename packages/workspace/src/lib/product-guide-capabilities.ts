@@ -52,10 +52,10 @@ const COMMANDS = [
 /**
  * Capability groups the guide leaves out of Built in: connecting services is
  * Services' line, `message` marks a card the person already sent, `browser`
- * is the agent's own browsing (said in Built in's opening), and `computers`
- * is there only behind a Developer flag.
+ * is the agent's own browsing (said in Built in's opening), and `card` and
+ * `computers` are there only behind a Developer flag.
  */
-const LEFT_OUT = new Set(["app", "browser", "computers", "message"]);
+const LEFT_OUT = new Set(["app", "browser", "card", "computers", "message"]);
 
 /** The programs in the shell a person asks about by what they do, each by its own description. */
 const PROGRAMS = [

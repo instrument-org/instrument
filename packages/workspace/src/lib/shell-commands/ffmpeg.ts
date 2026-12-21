@@ -1,5 +1,3 @@
-import { defineCommand } from "just-bash";
-
 import { type ChatId } from "../../schemas/chat-id";
 import { FFMPEG_PATH } from "../ffmpeg";
 import { filterShellOutput } from "../filter-shell-output";
@@ -8,11 +6,11 @@ import { getWorkspaceConfig } from "../workspace-config";
 import {
   binaryStdout,
   collapseProgress,
-  execShim,
   mapStreams,
   shimOutput,
 } from "./exec-shim";
-import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
+import { defineNativeCommand } from "./pipe-stage";
+import { hostPathArgs, resolveCommandContext } from "./utils";
 
 export const FFMPEG_COMMAND = {
   description: "Process audio and video files using FFmpeg.",
@@ -23,11 +21,10 @@ export function createFfmpegCommand(
   chatId: ChatId,
   _layout: WorkspaceFsLayout,
 ) {
-  return defineCommand(FFMPEG_COMMAND.name, async (args, ctx) => {
+  return defineNativeCommand(FFMPEG_COMMAND, async (args, ctx, run) => {
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
-    const stdin = subprocessStdin(ctx.stdin);
 
-    const result = await execShim(
+    return run(
       FFMPEG_PATH,
       [
         // ffmpeg reads stdin for interactive keystrokes whenever it is not
@@ -43,28 +40,26 @@ export function createFfmpegCommand(
         ...hostPathArgs(args),
       ],
       {
-        cancelSignal: ctx.signal,
         cwd: hostCwd,
         env: {
           ...getWorkspaceConfig().nodeExecEnv,
           ...env,
         },
-        ...(stdin ? { input: stdin } : { stdin: "ignore" }),
-        stderrToStdout: ctx.stderrJoinsStdout === true,
+      },
+      (result) => {
+        const streams = mapStreams(
+          shimOutput(result, FFMPEG_COMMAND.name),
+          // ffmpeg redraws one `frame=... speed=...` line per second with a
+          // carriage return, so a long encode is tens of kilobytes on a single
+          // line. Only its final state says anything.
+          (text) => filterShellOutput(collapseProgress(text)),
+        );
+        return {
+          exitCode: result.exitCode ?? 1,
+          ...streams,
+          ...binaryStdout(result),
+        };
       },
     );
-
-    const streams = mapStreams(
-      shimOutput(result, FFMPEG_COMMAND.name),
-      // ffmpeg redraws one `frame=... speed=...` line per second with a
-      // carriage return, so a long encode is tens of kilobytes on a single
-      // line. Only its final state says anything.
-      (text) => filterShellOutput(collapseProgress(text)),
-    );
-    return {
-      exitCode: result.exitCode ?? 1,
-      ...streams,
-      ...binaryStdout(result),
-    };
   });
 }

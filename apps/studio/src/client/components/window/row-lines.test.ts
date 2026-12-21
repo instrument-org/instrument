@@ -78,6 +78,11 @@ describe("chatLines", () => {
       { line: "Stopped", strong: false, tone: "fail" },
     ],
     [
+      "a chat the app closed on",
+      { status: "failed", stoppedFor: "closing" },
+      { line: "Interrupted", strong: false, tone: "quiet" },
+    ],
+    [
       "a chat that failed, not yet read",
       { status: "failed", unread: true },
       { line: "Stopped", strong: true, tone: "fail" },

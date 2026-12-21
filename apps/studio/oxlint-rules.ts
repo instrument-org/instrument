@@ -2857,9 +2857,48 @@ const noWordMatching = defineRule({
   },
 });
 
+const PROGRAM_RUNNERS = new Set(["execShim", "programRunner", "runNative"]);
+
+/**
+ * A shell command that starts a program some other way than
+ * `defineNativeCommand`. It works, and collects whatever is piped into it in
+ * the app's memory, which nothing shows until someone pipes in a video.
+ */
+const nativeCommandHelper = defineRule({
+  create(context) {
+    const home = /\/shell-commands\/(?:exec-shim|pipe-stage)\.ts$/;
+    if (home.test(context.filename.replaceAll("\\", "/"))) {
+      return {};
+    }
+    return {
+      ImportSpecifier(node) {
+        if (
+          node.imported.type === "Identifier" &&
+          PROGRAM_RUNNERS.has(node.imported.name)
+        ) {
+          context.report({
+            data: { name: node.imported.name },
+            messageId: "ownRunner",
+            node,
+          });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      ownRunner:
+        "A command that runs a program with {{name}} collects what is piped into it in the app's memory. Define it with defineNativeCommand (shell-commands/pipe-stage.ts) and start the program with the `run` it is given, which streams. A program that is never piped anything takes `// oxlint-disable-next-line studio/native-command-helper -- <why>`.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
+    "native-command-helper": nativeCommandHelper,
     "bold-icons": boldIcons,
     "curly-apostrophes": curlyApostrophes,
     "disable-with-reason": disableWithReason,

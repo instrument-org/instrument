@@ -16,10 +16,15 @@ const BOOT_MODULE = "_instrument_boot";
  * before any of the script's code runs, and reads its token from the
  * descriptor it arrives on and closes that, so no process the script
  * starts has either; `instrument` reads it from here.
+ *
+ * With a channel, it also raises where the script starts `instrument` as a
+ * program. The stub (`stub.ts`) says the same on stderr, which a script
+ * that captures output never shows, so it goes on with an empty result.
  */
 const BOOT_SOURCE = `"""Holds the channel \`instrument\` calls Instrument over, taken at startup."""
 import os
 import stat
+import sys
 
 
 def _take():
@@ -57,8 +62,27 @@ def _take():
     return port + ":" + line.decode("utf-8", "replace").strip()
 
 
+def _refuse_program(event, args):
+    if event != "subprocess.Popen":
+        return
+    # Python names the program, except on Windows, where the command is one string.
+    program, command = args[:2]
+    if program is None and isinstance(command, str):
+        program = (command.split(None, 1) or [""])[0]
+    if os.fsdecode(program) == "instrument":
+        import instrument
+
+        raise instrument.Error(
+            "Instrument's commands run in its shell, not from a program. In this script,"
+            " import instrument and call it: instrument.app(\\"<slug>\\").<tool>(...)",
+            "refused",
+        )
+
+
 channel = _take()
 del _take
+if channel is not None:
+    sys.addaudithook(_refuse_program)
 `;
 
 /**

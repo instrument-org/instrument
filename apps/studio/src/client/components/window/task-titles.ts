@@ -5,6 +5,7 @@ import { isEqual } from "radashi";
 
 import { appTabsAtom } from "./app-tabs";
 import { useTaskTitlesOf } from "./child-tasks-query";
+import { keptSidebar } from "./kept-sidebar";
 import { tasksOfHref } from "./tab-location";
 import { type WindowTabs } from "@/shared/window/tab-model";
 import { useTabsAtom } from "./window-tabs";
@@ -14,11 +15,15 @@ type TaskOnTab = { chat: ChatId; id: StoreId.Session };
 /**
  * Each title of a task a tab stands on, by the task's session: a task's page
  * among the screens. Read chat by chat, so only the chats whose tasks are on
- * the strips are read.
+ * the strips are read. A title not read yet is the one the window last had.
  */
 export function useTaskTitles(): Map<StoreId.Session, string> {
   const tabs = useTabsAtom();
-  return useTaskTitlesOf(useAtomValue(tasksOnTabsAtomOf(tabs)));
+  const read = useTaskTitlesOf(useAtomValue(tasksOnTabsAtomOf(tabs)));
+  return new Map([
+    ...keptSidebar().tasks.map(({ id, title }) => [id, title] as const),
+    ...read,
+  ]);
 }
 
 /** One list per tabs read, shared by every row that reads it. */

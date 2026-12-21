@@ -36,12 +36,14 @@ import { workspaceLayout } from "../src/lib/workspace-layout";
 import { setBashWorkerFactory } from "../src/lib/bash-worker/client";
 import { isToolPart } from "../src/lib/is-tool-part";
 import {
+  killAllBackgroundProcesses,
   killChatBackgroundProcesses,
   listChatBackgroundProcesses,
 } from "../src/lib/background-processes";
 import { isWorking } from "../src/lib/chat/activity";
 import { hasWakeOnItsWay } from "../src/lib/chat/wake-queue";
 import { isTypedByUser } from "../src/lib/typed-by-user";
+import { stopAgentsForQuit } from "../src/lib/chat/stop-for-quit";
 import { wakeChatWithTaskEvent } from "../src/lib/chat/wake";
 import { closeAgentBrowserSessionsForSessions } from "../src/lib/agent-browser-cleanup";
 import { type ChatTask, listChildTasks } from "../src/lib/chat/children";
@@ -61,6 +63,7 @@ import { message as messageRoute } from "../src/rpc/routes/message";
 import { session as sessionRoute } from "../src/rpc/routes/session";
 import { chats as chatsRoute } from "../src/rpc/routes/chats";
 import { permissions as permissionsRoute } from "../src/rpc/routes/permissions";
+import { runCards as runCardsRoute } from "../src/rpc/routes/run-cards";
 import { type FileUpload } from "../src/schemas/file-upload";
 import { type LayoutRead, type ListedGroup } from "../src/schemas/group-layout";
 import { type SessionMessageDataPart } from "../src/schemas/session/message-data-part";
@@ -643,6 +646,12 @@ export interface EvalCase {
    */
   adminAnswer?: "allowed" | "declined" | "ran-by-hand" | "without-admin";
   /**
+   * How every run card (`instrument card run`) is answered: `run` runs its
+   * command in the chat's shell, as the card's Run does, and `declined` is
+   * Don't run; left open otherwise.
+   */
+  runAnswer?: "declined" | "run";
+  /**
    * Every sign-in card the conversation's agent puts up (`connect_app` on an
    * app that signs in) ends this way once its turn settles, as the app's
    * callback would record it: the service refusing the account, a sign-in
@@ -953,6 +962,14 @@ type FollowUp = FollowUpTiming &
          * chat's own turn ends, and its tasks keep working.
          */
         stopChat: true;
+      }
+    | {
+        /**
+         * The app quitting with the chat's agents at work, then the user
+         * pressing Continue in the chat after opening it again. The process
+         * stays, so what the quit writes is what the next turn reads.
+         */
+        quitThenContinue: true;
       }
     | {
         /**
@@ -1670,6 +1687,21 @@ export async function runEvals(
                   );
                   continue;
                 }
+                if (ask.kind === "run") {
+                  const decision = evalCase.runAnswer;
+                  write(
+                    `${evalPrefix(label)}${c.cyan}run card${c.reset}${c.dim} "${ask.title}" [${ask.action ?? "Run"}]${decision ? `; answering ${decision}` : "; leaving it open"}${c.reset}\n`,
+                  );
+                  if (decision === undefined) {
+                    continue;
+                  }
+                  await call(
+                    runCardsRoute.answer,
+                    { askId: ask.id, decision, id },
+                    { context },
+                  );
+                  continue;
+                }
                 let answer: () => Promise<unknown>;
                 if (ask.kind === "question") {
                   const partId = ask.askers[0]?.partId;
@@ -2137,6 +2169,25 @@ export async function runEvals(
             );
             await call(sessionRoute.stop, { id, sessionId }, { context });
             lastSentAt = Date.now();
+            continue;
+          }
+          if ("quitThenContinue" in followUp) {
+            write(
+              `${evalPrefix(label)}${c.dim}Quit, then Continue${c.reset}\n`,
+            );
+            await stopAgentsForQuit(actor);
+            await killAllBackgroundProcesses();
+            await call(
+              sessionRoute.run,
+              { id, ifIdle: true, modelURI: uri, sessionId },
+              { context },
+            );
+            lastSentAt = Date.now();
+            turn = waitForSessionDone(sessionId, id, {
+              timeoutMs: remainingMs(),
+            });
+            outcome = await turn;
+            doneAt = Date.now();
             continue;
           }
           const steering = isTimed(followUp) && isWorking(id, sessionId);

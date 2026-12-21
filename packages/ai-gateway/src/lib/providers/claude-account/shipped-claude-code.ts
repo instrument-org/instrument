@@ -4,6 +4,7 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -40,9 +41,10 @@ export function shippedClaudeCode() {
   if (existsSync(binary)) {
     return binary;
   }
-  const staging = `${folder}.download`;
-  rmSync(staging, { force: true, recursive: true });
-  mkdirSync(staging, { recursive: true });
+  // A folder of its own, since vitest runs the suites in parallel and each
+  // downloads the release when none has yet.
+  mkdirSync(CACHE, { recursive: true });
+  const staging = mkdtempSync(`${folder}.download-`);
   try {
     const tarball = execFileSync(
       "npm",
@@ -72,8 +74,8 @@ export function shippedClaudeCode() {
       );
     }
     chmodSync(extracted, 0o755);
-    rmSync(folder, { force: true, recursive: true });
-    renameSync(join(staging, "package"), folder);
+    mkdirSync(folder, { recursive: true });
+    renameSync(extracted, binary);
     return binary;
   } finally {
     rmSync(staging, { force: true, recursive: true });

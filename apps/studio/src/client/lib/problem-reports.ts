@@ -207,6 +207,9 @@ export function problemTitle(problem: PendingProblem): string {
   if (problem.whileStarting) {
     return `${APP_NAME} didn’t open`;
   }
+  if (problem.slowOnly) {
+    return `${APP_NAME} was running slowly`;
+  }
   if (problem.windowOnly) {
     return "A window crashed";
   }
@@ -226,9 +229,11 @@ export function pendingProblemReport(
     fingerprint: problem.fingerprint,
     intro: problem.whileStarting
       ? "It includes version numbers and each step of starting up."
-      : crashed
-        ? "It includes the crash, version numbers, recent errors and the end of the app’s log. No chats are included."
-        : "It probably stopped responding and was quit. The report includes version numbers, recent errors and the end of the app’s log. No chats are included.",
+      : problem.slowOnly
+        ? "It includes version numbers, recent errors and the end of the app’s log. No chats are included."
+        : crashed
+          ? "It includes the crash, version numbers, recent errors and the end of the app’s log. No chats are included."
+          : "It probably stopped responding and was quit. The report includes version numbers, recent errors and the end of the app’s log. No chats are included.",
     events: problem.events ?? [],
     kind: problem.kind,
     noteLabel: "Comments",

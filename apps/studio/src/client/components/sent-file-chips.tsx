@@ -40,19 +40,23 @@ export function SentFileChips({
   );
   return attachments.flatMap((file) => {
     const hostPath = hostPaths[file.filePath];
-    if (!hostPath) {
+    if (hostPath === null) {
       return [];
     }
     return [
       <AttachedFilePreview
         filename={file.filename}
-        hostPath={hostPath}
         key={file.filePath}
         mimeType={file.mimeType}
         onClick={() => {
           showChatFile(file.filePath);
         }}
-        url={getComputerFileUrl({ hostPath, version: file.modifiedAt })}
+        // Until its place on the computer is known, the chip is its name and
+        // icon, at the size it keeps.
+        {...(hostPath !== undefined && {
+          hostPath,
+          url: getComputerFileUrl({ hostPath, version: file.modifiedAt }),
+        })}
       />,
     ];
   });

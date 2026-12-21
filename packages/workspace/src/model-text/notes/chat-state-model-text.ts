@@ -10,8 +10,9 @@ const STATUS_WORDS = {
   working: "working",
 } as const satisfies Record<ChatState["status"], string | undefined>;
 
-/** A chat stopped short of usage, by why. */
-const LIMITED_WORDS = {
+/** A chat whose turn stopped short, by why. */
+const STOPPED_FOR_WORDS = {
+  closing: "interrupted when the app closed",
   payment: "stopped: the user's payment failed",
   plan: "stopped: needs a plan",
   usage: STATUS_WORDS.limited,
@@ -21,10 +22,9 @@ const LIMITED_WORDS = {
 export function chatStandingWords(
   chat: Pick<ChatState, "status" | "stopped_for" | "unread" | "working">,
 ): string[] {
-  const status =
-    chat.status === "limited"
-      ? LIMITED_WORDS[chat.stopped_for ?? "usage"]
-      : STATUS_WORDS[chat.status];
+  const status = chat.stopped_for
+    ? STOPPED_FOR_WORDS[chat.stopped_for]
+    : STATUS_WORDS[chat.status];
   return [
     ...(status === undefined ? [] : [status]),
     ...(chat.working && chat.status !== "working" ? ["still working"] : []),

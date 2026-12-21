@@ -144,6 +144,7 @@
       "files": ["src/**"],
       "rules": {
         "studio/no-bare-windows-program": "error",
+        "studio/native-command-helper": "error",
         "studio/no-unbounded-workspace-read": [
           "error",
           {
@@ -169,7 +170,6 @@
             "src/constants.ts": 1,
             "src/lib/apps/command-sign-ins.ts": 1,
             "src/lib/chat-disk-space.ts": 1,
-            "src/lib/chat/chats.ts": 2,
             "src/lib/classify-provider-error.ts": 36,
             "src/lib/command-line-tools-env.ts": 1,
             "src/lib/filter-shell-output.ts": 2,
@@ -297,6 +297,7 @@
         "studio/no-bare-windows-program": "off",
         "studio/no-junction-following-fs": "off",
         "studio/no-read-error-as-missing": "off",
+        "studio/native-command-helper": "off",
         "studio/no-unbounded-workspace-read": "off"
       }
     },

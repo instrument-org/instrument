@@ -287,6 +287,22 @@ describe("a computer reading the phone's logs", () => {
     ]);
   });
 
+  it("stops a turn of its own by the message the phone names", async () => {
+    const chat = await placed("stop-by-message");
+
+    const { actions, stopped } = actionsFor();
+    await answerAsksHere(
+      chat.chatId,
+      actions,
+      new Date(chat.at.getTime() + 5000),
+    );
+
+    expect(stopped).toEqual([chat.sessionId]);
+    expect(await states(chat)).toEqual([
+      { kind: "stop", reason: undefined, status: "taken" },
+    ]);
+  });
+
   it("reads its own refusal of the phone's turn", async () => {
     const chat = await placed("refused");
     expect(await states(chat)).toEqual([

@@ -82,6 +82,13 @@ const RETAIN_TAIL_BYTES = 2 * 1024 * 1024;
 const MAX_PARTIAL_LINE_BYTES = 1024 * 1024;
 
 /**
+ * How much is decoded at once. A stream hands over everything that arrived
+ * while the sink was busy as one chunk, and a string of it can pass what V8
+ * allows (it throws) or what Electron's allocator does (2 GB ends the app).
+ */
+const DECODE_BYTES = 1024 * 1024;
+
+/**
  * Read a subprocess's merged output stream to completion, forwarding whole lines
  * to `sink` and resolving with the text, bounded to a head and a tail.
  *
@@ -104,13 +111,15 @@ export function collectAndForward(
     let partialLine = "";
 
     for await (const chunk of all) {
-      const text =
-        typeof chunk === "string"
-          ? chunk
-          : chunk instanceof Uint8Array
-            ? decoder.write(chunk)
-            : String(chunk);
-      await collectText(text);
+      if (!(chunk instanceof Uint8Array)) {
+        await collectText(String(chunk));
+        continue;
+      }
+      for (let start = 0; start < chunk.length; start += DECODE_BYTES) {
+        await collectText(
+          decoder.write(chunk.subarray(start, start + DECODE_BYTES)),
+        );
+      }
     }
     await collectText(decoder.end());
 

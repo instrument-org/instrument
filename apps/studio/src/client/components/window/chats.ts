@@ -271,9 +271,14 @@ const PLAN_NEEDED = "Stopped: needs a plan";
 /** Said once Instrument refused the turn because the plan's last payment failed. */
 const PAYMENT_FAILED = "Stopped: payment didn’t go through";
 
-/** What a stopped-at-a-limit chat says, by what stopped it. */
-export function limitedText(chat: Pick<Chat, "stoppedFor">) {
+/** Said once the app closed on the chat's work, which is not an error. */
+const INTERRUPTED = "Interrupted when the app closed";
+
+/** What a chat says whose turn stopped short without an error, by what stopped it. */
+export function stoppedForText(chat: Pick<Chat, "stoppedFor">) {
   switch (chat.stoppedFor) {
+    case "closing":
+      return INTERRUPTED;
     case "payment":
       return PAYMENT_FAILED;
     case "plan":

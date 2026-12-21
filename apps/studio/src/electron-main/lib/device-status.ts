@@ -60,6 +60,7 @@ export function startDeviceStatus({
     state: "awake",
     takesTasks: true,
     takesTurns: true,
+    stopsTurns: true,
   };
   let written: DeviceStatus | undefined;
   // The file as the last write left it, which the quit's write goes over.

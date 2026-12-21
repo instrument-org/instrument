@@ -48,9 +48,11 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether Electron lets extensions block requests beside the browser's own listeners](electron-extension-request-fixes.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-19
 - [Whether extension native helpers stay one per connection](extension-native-helpers.md): closed 2026-12-20: one helper per connection holds · Check after: 2026-12-16 · Last checked: 2026-12-19
 - [Whether agents choose from a closed select's folded options as well as from option lines](folded-select-options.md): open · Check after: 2026-12-15, or at the next agent-browser upgrade · Last checked: never
+- [How often drawing falls back to software, and what ends the GPU process](gpu-fallbacks.md): open · Check after: 2027-01-11, once a build that records causes has been out for two weeks · Last checked: never
 - [Keys that go nowhere](keys-that-go-nowhere.md): open · Check after: 2027-01-05, or the next report of keys that stop working · Last checked: 2026-12-15
 - [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2027-01-05, after two weeks of landings that wait on CI · Last checked: 2026-12-19
 - [Whether CI before landing keeps main green for what it costs a landing](landing-ci.md): open · Check after: 2027-01-08, after three weeks of landings through it · Last checked: never
+- [What still moves by itself in the app's window on slower computers](layout-shifts.md): open · Check after: 2027-01-11, after two weeks on a release that logs the line · Last checked: never
 - [Which parts of the app write their log too fast](log-volume.md): resolved 2026-12-16: the warnings caught one flood in three weeks, and its cause is fixed (see Result) · Last checked: 2026-12-16
 - [How late the main thread runs under a quarter second](main-thread-delay.md): open · Check after: 2026-12-19, after a week on a beta that logs the line · Last checked: never
 - [How often the main thread freezes in real use, and whether the watchdog tells the truth](main-thread-freezes.md): closed 2026-12-10 · Check after: 2026-12-05 · Last checked: 2026-12-10
@@ -64,6 +66,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): resolved 2026-12-20: the fold worked on a synced workspace · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for...
 - [A third sighting of the quit-teardown livelock](quit-teardown-livelock.md): open, passive · Check after: 2027-01-15, or at once after an update that left the app spinning with no window · Last checked: 2026-12-10
 - [Whether staying on Radix still holds](radix-and-base-ui-watch.md): open · Check after: 2027-01-28 · Last checked: 2026-11-30
+- [What the records copier writes so much of](records-copier-disk-writes.md): open · Check after: 2027-01-11, once a build that logs its writes has been out for two weeks · Last checked: never
 - [Where app windows freeze, from the stacks their hangs record](renderer-hangs.md): closed 2026-12-10 · Check after: 2026-12-07, or once a build carrying the `unresponsive` events has run two weeks of daily use on macOS and Windows · Last ch...
 - [Why Responses streams end without a terminal event](responses-streams-ending-early.md): closed 2026-12-20: no production source exists to check, and neither the reports nor local logs show one · Last checked: 2026-12-20
 - [Which RPC procedures send a window megabytes](rpc-payload-sizes.md): open · Check after: 2027-01-05, once `history.live.recent` and `apps.live.catalog` send less · Last checked: 2026-12-20
@@ -87,5 +90,6 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether a release can be withdrawn](withdrawing-a-release.md): open · Check after: 2026-12-24, or the first release whose publish job has the "Keep the feeds this release replaces" step · Last checked: never
 - [Whether react-docx saves an edited Word document without losing parts of it](word-editing-save-fidelity.md): open · Check after: 2027-01-19, or at the next react-docx release whose notes mention editing or export · Last checked: 2026-12-19
 - [Whether the Worked row's line earns its model call](work-summary-line.md): closed 2026-12-10 · Check after: 2026-11-26 · Last checked: 2026-12-10
+- [Whether two seconds is the right wait for an evicted workspace record](workspace-record-launch-wait.md): open · Check after: 2027-01-18, once a build with the wait has been out for a few weeks · Last checked: never
 
 <!-- index:end -->

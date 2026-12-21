@@ -22,6 +22,8 @@ import { chatMayMake, keepOutOfSync } from "../dependency-folder-sync";
 import { dlxInstall, dlxPlan, dlxProgram } from "../dlx-outside";
 import { mxcState } from "../native-sandbox/mxc";
 import { execNode } from "./node";
+// oxlint-disable-next-line studio/native-command-helper -- pnpm reads its own stdin before it knows whether a program will, so it takes no pipe
+import { programRunner } from "./pipe-stage";
 import { resolveCommandContext, subprocessStdin } from "./utils";
 
 export const PNPM_COMMAND = {
@@ -263,10 +265,9 @@ function createDlxAliasCommand(
       return execNode(
         chatId,
         [program, ...plan.args],
-        ctx,
+        { run: programRunner(ctx), signal: ctx.signal },
         hostCwd,
         env,
-        subprocessStdin(ctx.stdin),
       );
     }
 

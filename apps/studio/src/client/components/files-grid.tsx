@@ -73,8 +73,8 @@ interface FilesGridProps {
   compact?: boolean;
   files: ViewerFile[];
   /**
-   * A path still being typed, drawn as an empty tile in the place its card will
-   * take.
+   * Paths still being typed, each drawn as an empty tile in the place its card
+   * will take.
    *
    * The point is the box, not the file: a half-typed path resolves to nothing,
    * so nothing is resolved. What it buys is that the row is already the height
@@ -85,8 +85,11 @@ interface FilesGridProps {
    * drawn as a row card reserves a row card's box, whose height is its padding
    * around the thumbnail whatever the file. A file drawn any other way
    * reserves nothing.
+   *
+   * A path that is whole but whose place on the computer is not known yet is
+   * held the same way.
    */
-  pendingFilePath?: string;
+  pendingFilePaths?: readonly string[];
   // Takes the list as given instead of bucketing it by folder. For a set
   // an agent chose and ordered: the buckets exist to find the deliverables in
   // everything a turn touched, which is a judgment already made here, and they
@@ -101,7 +104,7 @@ export function FilesGrid({
   chatColumn = false,
   compact = false,
   files,
-  pendingFilePath,
+  pendingFilePaths = [],
   preserveOrder = false,
   versions,
 }: FilesGridProps) {
@@ -127,21 +130,18 @@ export function FilesGrid({
     ? listFiles
     : listFiles.filter((file) => !hasRowCardPreview(file));
 
-  // See `pendingFilePath`.
-  const hasPendingMedia =
-    !compact &&
-    pendingFilePath !== undefined &&
-    isMediaFile({ filename: pendingFilePath });
-  const hasPendingPicture =
-    hasPendingMedia && standsInPictureRows({ filename: pendingFilePath });
-  const hasPendingMediaTile = hasPendingMedia && !hasPendingPicture;
-  const hasPendingRowCard =
-    !compact &&
-    pendingFilePath !== undefined &&
-    !hasPendingMedia &&
-    reservesRoom({ filename: pendingFilePath });
+  // See `pendingFilePaths`.
+  const pending = compact
+    ? []
+    : pendingFilePaths.map((filename) => ({ filename }));
+  const [pendingMedia, pendingOthers] = fork(pending, isMediaFile);
+  const [pendingPictures, pendingTiles] = fork(
+    pendingMedia,
+    standsInPictureRows,
+  );
+  const pendingRowCards = pendingOthers.filter(hasRowCardPreview);
 
-  const mediaTileCount = mediaFiles.length + (hasPendingMediaTile ? 1 : 0);
+  const mediaTileCount = mediaFiles.length + pendingTiles.length;
   const isSingleMediaFile = mediaTileCount === 1;
 
   // How wide one tile is, as a share of the row.
@@ -164,7 +164,7 @@ export function FilesGrid({
   );
   const rowCards = rowCardLayout({
     chatColumn,
-    count: rowCardFiles.length + (hasPendingRowCard ? 1 : 0),
+    count: rowCardFiles.length + pendingRowCards.length,
   });
 
   // And what shape it takes at that width. A tile in a set is square, so that
@@ -178,11 +178,11 @@ export function FilesGrid({
     <>
       {/* Pictures and videos stand at their own shapes, in rows that share a
           height, in the order they were named. */}
-      {(pictureFiles.length > 0 || hasPendingPicture) && (
+      {(pictureFiles.length > 0 || pendingPictures.length > 0) && (
         <PictureRows
           order={[
             ...pictureFiles.map((file) => file.hostPath),
-            ...(hasPendingPicture ? [PENDING_PICTURE] : []),
+            ...pendingPictures.map(pendingKey),
           ]}
         >
           {pictureFiles.map((file) => (
@@ -212,14 +212,15 @@ export function FilesGrid({
               </MiddleOrOptionClickOpens>
             </CardVersionContext>
           ))}
-          {hasPendingPicture && (
+          {pendingPictures.map((file) => (
             <PicturePlaceholder
-              layoutKey={PENDING_PICTURE}
-              {...(getFileType({ filename: pendingFilePath }) === "video"
+              key={pendingKey(file)}
+              layoutKey={pendingKey(file)}
+              {...(getFileType(file) === "video"
                 ? { ratio: VIDEO_PLACEHOLDER_RATIO }
                 : {})}
             />
-          )}
+          ))}
         </PictureRows>
       )}
 
@@ -247,11 +248,11 @@ export function FilesGrid({
                 </CardVersionContext>
               </div>
             ))}
-            {hasPendingMediaTile && (
+            {pendingTiles.map((file) => (
               <div
                 className={mediaTileWidth}
                 data-slot="files-grid-media"
-                key="pending"
+                key={pendingKey(file)}
               >
                 <Skeleton
                   className={cn(
@@ -260,12 +261,12 @@ export function FilesGrid({
                   )}
                 />
               </div>
-            )}
+            ))}
           </div>
         </div>
       )}
 
-      {(rowCardFiles.length > 0 || hasPendingRowCard) && (
+      {(rowCardFiles.length > 0 || pendingRowCards.length > 0) && (
         <div className="@container">
           <div
             className={cn(rowCards.grid, alignEnd && "justify-items-end")}
@@ -290,11 +291,11 @@ export function FilesGrid({
                 </CardVersionContext>
               </div>
             ))}
-            {hasPendingRowCard && (
+            {pendingRowCards.map((file) => (
               <div
                 className={rowCards.cell}
                 data-slot="files-grid-card"
-                key="pending"
+                key={pendingKey(file)}
               >
                 {/* A row card's height without its contents: its padding
                     around the thumbnail, which is the tallest thing in it, and
@@ -303,7 +304,7 @@ export function FilesGrid({
                   <div className="h-11.5" />
                 </Skeleton>
               </div>
-            )}
+            ))}
           </div>
         </div>
       )}
@@ -334,7 +335,11 @@ export function FilesGrid({
 
   // Every path was filtered out above, so the grid has nothing to draw. Render
   // nothing rather than an empty box, which a flex parent still gives a gap.
-  if (mainFiles.length === 0 && !hasPendingMedia && !hasPendingRowCard) {
+  if (
+    mainFiles.length === 0 &&
+    pendingMedia.length === 0 &&
+    pendingRowCards.length === 0
+  ) {
     return null;
   }
 
@@ -397,8 +402,10 @@ const ROW_CARD_PREVIEW: Record<FileType, boolean> = {
   xlsx: true,
 };
 
-/** The key the room for a picture or video still being named takes in its rows. */
-const PENDING_PICTURE = "pending";
+/** The key the room for a file with no card yet takes. */
+function pendingKey(file: { filename: string }) {
+  return `pending:${file.filename}`;
+}
 
 /** A picture or a video, which stand in `PictureRows`; drawings keep their media tiles. */
 function standsInPictureRows(file: { filename: string; mimeType?: string }) {
@@ -416,7 +423,7 @@ export function reservesRoom(file: { filename: string }) {
   return type !== "unknown" && (isMediaFile(file) || ROW_CARD_PREVIEW[type]);
 }
 
-function hasRowCardPreview(file: ViewerFile) {
+function hasRowCardPreview(file: { filename: string; mimeType?: string }) {
   return ROW_CARD_PREVIEW[getFileType(file)];
 }
 

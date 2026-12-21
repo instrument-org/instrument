@@ -19,7 +19,6 @@ import { filesNamedIn } from "../parse-files-block";
 import { needsNamedIn, withoutNeedsFences } from "../parse-needs-block";
 import { chatPageTabs, pageTabNamed } from "./chat-tabs";
 import { openAsksOf } from "./open-asks";
-import { closeAsksOf } from "./asks";
 import { otherDeviceUsesWorkspace } from "../computers";
 import { takeRoleRefusals } from "../capabilities/role-refusals";
 import { resolveChat, sessionOfChat } from "../record-folders";
@@ -48,17 +47,10 @@ import { appClosedLine, endedWithoutWords } from "./task-status";
 import { trajectorySince } from "./steps";
 import { type CallWaitMs, lastProgressAt, stallWatch } from "./stall";
 import { replacesPendingEvent } from "./wake-event";
-import {
-  enqueueWake,
-  holdWake,
-  saveFailedTurn,
-  saveNote,
-  type WakePart,
-} from "./wake-queue";
+import { enqueueWake, holdWake, saveNote, type WakePart } from "./wake-queue";
 import { WAKE_SUMMARY_MAX_LENGTH } from "./wake-summary";
 import { type ChatId } from "../../schemas/chat-id";
 import { sleepsBetween } from "../awake-clock";
-import { startAskedTask } from "../capabilities/task/fork";
 import { onChatArrival } from "../records/take-arrivals";
 import {
   type AskActions,
@@ -74,9 +66,6 @@ import {
 import {
   askedTurnEnded,
   giveUpTurnAsks,
-  defaultModelHere,
-  modelForListed,
-  runTurnForMessage,
   watchedTurnAsks,
 } from "./turns-elsewhere";
 
@@ -122,7 +111,14 @@ export function wakeChatWithTaskEvent(
  */
 export function startChatWake(
   workspaceRef: WorkspaceActorRef,
-  { callWaitMs }: { callWaitMs?: CallWaitMs } = {},
+  {
+    askActions: actions,
+    callWaitMs,
+  }: {
+    /** What this computer does for the asks other devices make of it. */
+    askActions: AskActions;
+    callWaitMs?: CallWaitMs;
+  },
 ): void {
   // One at a time, in the order the turns ended. A task's end holds its
   // chat's wake as on its way from the moment it is heard, so the chat never
@@ -150,7 +146,6 @@ export function startChatWake(
         getWorkspaceConfig().captureException(error);
       });
   });
-  const actions = askActionsFor(workspaceRef);
   // Another computer's files bring news of the tasks this one asked it to
   // run, and the asks other devices made of this one. Every computer
   // answers its own devices' asks, whichever features are on, once another
@@ -221,65 +216,6 @@ export function startChatWake(
       });
   }, STALL_CHECK_MS);
   timer.unref();
-}
-
-/**
- * What this computer does for an ask another of the person's devices made
- * of it, once it has answered it taken.
- */
-export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
-  return {
-    startTask: startAskedTask,
-    failTurn: (chatId, sessionId) =>
-      saveFailedTurn(
-        chatId,
-        sessionId,
-        new Error(
-          "The model this message asked for isn’t on the computer it was sent to.",
-        ),
-      ),
-    runTurn: (chatId, message, model, { ask, choice, notes }) =>
-      runTurnForMessage({
-        chatId,
-        choice,
-        message,
-        model,
-        notes,
-        turnAsk: ask,
-        workspaceRef,
-      }),
-    stop: async (chatId, sessionId, by) => {
-      // The computer that asked tells the chat of the stop, from the log.
-      if (isWorking(chatId, sessionId)) {
-        workspaceRef.send({
-          type: "stopSessions",
-          value: {
-            id: chatId,
-            notice: { by, wakesChat: false },
-            ...(by === "agent" ? { reason: "chat" } : {}),
-            sessionId,
-          },
-        });
-        return;
-      }
-      // A turn that ended on a card: off its cards, and a task marked stopped.
-      await closeAsksOf(chatId, sessionId);
-      if (sessionRole(chatId, sessionId) !== "task") {
-        return;
-      }
-      await noteTaskStoppedOnCard(
-        chatId,
-        sessionId,
-        workspaceRef,
-        by === "person" ? "person" : "agent",
-      );
-    },
-    stoppable: async (chatId, sessionId) =>
-      isWorking(chatId, sessionId) ||
-      (await openAsksOf(chatId, sessionId)).length > 0,
-    turnModel: async (listed) =>
-      listed ? await modelForListed(listed) : await defaultModelHere(),
-  };
 }
 
 /**
@@ -364,51 +300,14 @@ export async function wakeAskers(
 }
 
 /**
- * Ends every task at work as the app quits, and leaves each chat a note
- * naming the tasks the quit cut off and what they had running in the
- * background, which the quit kills next. Run before those processes are
- * killed: their list lives only in this process, and a task whose command
- * dies under it would otherwise go on to its next step. The note starts no
- * turn, since nothing would run it; it is in the conversation for the person
- * to see after relaunch, and reaches the chat's agent with its next turn,
- * the way a chat's own interrupted turn is found then. Each task's row keeps
- * that the app stopped it, which the task list reads.
- */
-export async function interruptTasksForQuit(
-  workspaceRef: WorkspaceActorRef,
-): Promise<void> {
-  const { sessionRefsByChatId } = workspaceRef.getSnapshot().context;
-  const alive = [...sessionRefsByChatId].flatMap(([chatId, refs]) =>
-    refs.flatMap((ref) => {
-      const snapshot = ref.getSnapshot();
-      return snapshot.hasTag("agent.alive")
-        ? [{ chatId, sessionId: snapshot.context.sessionId }]
-        : [];
-    }),
-  );
-  const interrupted = await noteTasksInterruptedByQuit(alive);
-  for (const task of interrupted) {
-    workspaceRef.send({
-      type: "stopSessions",
-      value: {
-        id: task.chatId,
-        notice: { by: "app", wakesChat: false },
-        reason: "quit",
-        sessionId: task.id,
-      },
-    });
-  }
-}
-
-/**
- * The record half of {@link interruptTasksForQuit}: settles the call each of
- * these sessions that is a task had in flight as cut off now, marks the task
- * as stopped by the app, and writes its chat the note, one per chat. Returns
- * the tasks among them.
+ * What a quit writes for the sessions it is about to stop
+ * (`stopAgentsForQuit`): settles the call each one that is a task had in
+ * flight as cut off now, marks the task as stopped by the app, which the
+ * task list reads, and writes its chat the note, one per chat.
  */
 export async function noteTasksInterruptedByQuit(
-  sessions: { chatId: ChatId; sessionId: StoreId.Session }[],
-): Promise<ChatTask[]> {
+  sessions: readonly { chatId: ChatId; sessionId: StoreId.Session }[],
+): Promise<void> {
   const tasks = (
     await Promise.all(
       sessions.map(({ chatId, sessionId }) => childTask(chatId, sessionId)),
@@ -442,7 +341,6 @@ export async function noteTasksInterruptedByQuit(
       }
     }),
   );
-  return tasks;
 }
 
 /**
@@ -832,6 +730,9 @@ export function cardNamed(card: Ask): string {
   }
   if (card.kind === "print") {
     return `print: ${shellPath(card.file)}`;
+  }
+  if (card.kind === "run") {
+    return `run: ${card.title}`;
   }
   const what = card.kind === "folder" ? shellPath(card.target) : card.target;
   return `${card.kind}: ${what}`;

@@ -44,8 +44,15 @@ Instrument puts your ChatGPT, Claude or Grok subscription to use in hundreds of 
 
 - Your chats, memories and skills are plain files in your Instrument folder. Keep it in iCloud Drive, Dropbox or OneDrive and your work is on every computer you use.
 - Delete the folder and they're gone. We never get a copy.
-- The app has no analytics. It checks for updates and news, and sends an error report only if you've switched that on.
 - When you use Instrument's own AI, the model maker sees a request from Instrument, without your name, email or address.
+
+### Telemetry
+
+Once a day, Instrument adds one to a count of copies in use, the same way [Brave counts its users](https://github.com/brave/brave-browser/wiki/Brave%E2%80%99s-Capture-of-Usage-Data). The count includes the app's version, your operating system, when you installed it, your continent (or the US) and whether you're signed in. It doesn't include your chats, your files, your name or your IP address. You can turn it off in Settings › About, and the code is in [`notices.ts`](apps/studio/src/electron-main/lib/notices.ts).
+
+Instrument sends a problem report only when you press Send, unless you've turned on automatic error reports.
+
+The app also gets its updates, news, app directory and model settings from our servers, and Instrument's own AI, web search and dictation go through them. The [privacy policy](https://instrument.work/privacy) covers the rest.
 
 ## Community
 

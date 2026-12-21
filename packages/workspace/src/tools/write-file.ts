@@ -1,4 +1,3 @@
-import { type IFileSystem } from "just-bash";
 import ms from "ms";
 import { err, ok } from "neverthrow";
 // Adapted from
@@ -7,7 +6,7 @@ import { dedent } from "radashi";
 import { z } from "zod";
 
 import { TOOL_EXPLANATION_PARAM_NAME } from "../constants";
-import { sessionToolFs } from "../lib/tool-fs";
+import { sessionToolFs, type ToolFs } from "../lib/tool-fs";
 import { defineCapability } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
 import { ReadFile } from "./read-file";
@@ -15,12 +14,19 @@ import { ReadFile } from "./read-file";
 const UTF8_BOM = "\uFEFF";
 
 /** Whether a file opens with the bytes of a UTF-8 byte order mark. */
-async function startsWithUtf8Bom(fs: IFileSystem, target: string) {
+async function startsWithUtf8Bom(files: ToolFs, target: string) {
+  const opened = await files.open(target);
+  if (opened.isErr()) {
+    return false;
+  }
+  const handle = opened.value;
   try {
-    const bytes = await fs.readFileBuffer(target);
-    return bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+    const { buffer } = await handle.read(Buffer.alloc(3), 0, 3, 0);
+    return buffer.equals(Buffer.from(UTF8_BOM));
   } catch {
     return false;
+  } finally {
+    await handle.close();
   }
 }
 
@@ -64,7 +70,7 @@ const writeFileCapability = defineCapability({
         const keepsBom =
           !isNewFile &&
           !input.content.startsWith(UTF8_BOM) &&
-          (await startsWithUtf8Bom(files.fs, target));
+          (await startsWithUtf8Bom(files, target));
         try {
           // Makes the folders it needs, as `tee` does.
           await files.fs.writeFile(

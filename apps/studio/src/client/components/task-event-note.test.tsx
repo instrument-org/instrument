@@ -1,7 +1,7 @@
 import { renderWithProviders } from "@/tests/render";
 import { type StoreId } from "@instrument-org/workspace/client";
-import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { TaskEventNote } from "./task-event-note";
 
@@ -56,5 +56,24 @@ describe("TaskEventNote", () => {
       />,
     );
     expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it.each([1, 2])("offers Continue once for %i tasks", (count) => {
+    const onContinue = vi.fn();
+    renderWithProviders(
+      <TaskEventNote
+        data={{
+          events: Array.from({ length: count }, (_, index) => ({
+            sessionId: `${SESSION.slice(0, -1)}${index}` as StoreId.Session,
+            status: "done" as const,
+            stoppedBy: "app" as const,
+            title: `Task ${index}`,
+          })),
+        }}
+        onContinue={onContinue}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onContinue).toHaveBeenCalledOnce();
   });
 });

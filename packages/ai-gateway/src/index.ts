@@ -54,7 +54,7 @@ export { onReportedFastMode } from "./lib/reported-fast-mode";
 export { modelDisplayName } from "./lib/model-display-name";
 export { withClaudeAutoCompactLimit } from "./lib/claude-auto-compact-limit";
 export { modelNameFromURI } from "./lib/model-name-from-uri";
-export { readModelURI } from "./lib/find-replacement";
+export { findReplacement, readModelURI } from "./lib/find-replacement";
 export * from "./lib/route-model";
 export { namesSameModel } from "./lib/names-same-model";
 export { baseURLWithDefault } from "./lib/providers/base-url-with-default";

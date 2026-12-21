@@ -1,6 +1,7 @@
 import {
   type AIGatewayModel,
   AIGatewayModelURI,
+  findReplacement,
   modelChoicesFor,
   modelDetailsFor,
   routeKeyOf,
@@ -24,9 +25,7 @@ export function listedModelsOf(
     defaultURI === undefined
       ? undefined
       : AIGatewayModelURI.parse(defaultURI).getOrNull();
-  const defaultKey =
-    parsedDefault &&
-    routeKeyOf(parsedDefault.params.provider, parsedDefault.canonicalId);
+  const defaultKey = parsedDefault && defaultKeyIn(models, parsedDefault);
   const listed = new Map<string, ListedModel>();
   for (const model of models) {
     const key = routeKeyOf(model.params.provider, model.canonicalId);
@@ -46,6 +45,21 @@ export function listedModelsOf(
     });
   }
   return [...listed.values()];
+}
+
+/** The default's key, or its newer release's where its kind no longer lists it, as `routeModel` reaches it. */
+function defaultKeyIn(
+  models: readonly AIGatewayModel.Type[],
+  {
+    canonicalId,
+    params,
+  }: { canonicalId: string; params: AIGatewayModel.Type["params"] },
+) {
+  const sameKind = models.filter((m) => m.params.provider === params.provider);
+  const reached = sameKind.some((m) => m.canonicalId === canonicalId)
+    ? canonicalId
+    : (findReplacement(canonicalId, sameKind)?.canonicalId ?? canonicalId);
+  return routeKeyOf(params.provider, reached);
 }
 
 /**

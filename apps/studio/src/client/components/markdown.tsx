@@ -123,10 +123,14 @@ import {
 } from "./inline-link";
 import { MarkdownTable } from "./markdown-table";
 import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
-import { PictureCard, PictureRows } from "./picture-card";
+import { PictureCard, PicturePlaceholder, PictureRows } from "./picture-card";
 import { LONE_MAX_HEIGHT } from "./picture-rows-layout";
 import { MarkdownChatContext } from "./markdown-chat-context";
-import { ChecklistBox, ChecklistItem } from "./reply-blocks/checklist-item";
+import {
+  ChecklistBox,
+  ChecklistItem,
+  ChecklistLabel,
+} from "./reply-blocks/checklist-item";
 import { MermaidDiagram } from "./mermaid-diagram";
 import { MessageFence } from "./message-card";
 import { ChartBlock } from "./reply-blocks/chart-block";
@@ -139,6 +143,7 @@ import { PaletteBlock } from "./reply-blocks/palette-block";
 import { shortcutAccelerator } from "./reply-blocks/parse-shortcut";
 import { ShortcutKeys } from "./shortcut-keys";
 import { OptionsBlock } from "./reply-blocks/options-block";
+import { rehypeChecklistLabel } from "./reply-blocks/rehype-checklist-label";
 import { rehypeTableShape } from "./reply-blocks/rehype-table-shape";
 import { rehypeUnbrokenInline } from "./reply-blocks/rehype-unbroken-inline";
 import { remarkReplyAsides } from "./reply-blocks/remark-reply-asides";
@@ -333,6 +338,7 @@ const baseRehypePlugins: PluginList = [
   rehypeSlug,
   rehypeTableShape,
   rehypeUnbrokenInline,
+  rehypeChecklistLabel,
 ];
 
 const nodeText = (node: FenceNode["children"][number]): string => {
@@ -407,6 +413,9 @@ const ArrivingBlockContext = createContext<string | undefined>(undefined);
  * a whole document and for a block with no message fence.
  */
 const BlockTextContext = createContext({ before: "", markdown: "" });
+
+/** Whether the paragraph around a picture is that picture alone, unlinked. */
+const LonePictureContext = createContext(false);
 
 // A fence's opening run, behind whatever indent or quote markers its container
 // puts in front of each of its lines.
@@ -620,7 +629,11 @@ const markdownParagraph = ({
 const messageParagraph = (props: ComponentProps<"p"> & ExtraProps) => {
   const sources = picturesOnlyOf(props.node);
   if (sources === undefined) {
-    return markdownParagraph(props);
+    return (
+      <LonePictureContext value={isLonePicture(props.node)}>
+        {markdownParagraph(props)}
+      </LonePictureContext>
+    );
   }
   const { children, className, node: _node, ...rest } = props;
   return (
@@ -634,6 +647,14 @@ const messageParagraph = (props: ComponentProps<"p"> & ExtraProps) => {
         )}
       </PictureRows>
     </p>
+  );
+};
+
+/** Whether a paragraph is one picture, with no link around it. */
+const isLonePicture = (node: MarkdownNode | undefined) => {
+  const [only, ...rest] = node?.children ?? [];
+  return (
+    rest.length === 0 && only?.type === "element" && only.tagName === "img"
   );
 };
 
@@ -1200,6 +1221,7 @@ const MarkdownImage = ({
   layoutKey,
   onClick,
   src,
+  style,
   ...props
 }: Omit<React.ImgHTMLAttributes<HTMLImageElement>, "onClick"> & {
   // The task-relative path behind the embed, when there is one: the picture
@@ -1215,6 +1237,7 @@ const MarkdownImage = ({
   ) => void;
 }) => {
   const { assetVersion, isStreaming, chatId } = useContext(MarkdownChatContext);
+  const isLone = useContext(LonePictureContext);
   const [failedSrc, setFailedSrc] = useState<null | string>(null);
   const hostPath = useTranscriptHostPaths(filePath ? [filePath] : [], chatId)[
     filePath ?? ""
@@ -1237,9 +1260,14 @@ const MarkdownImage = ({
         : undefined;
 
   if (resolvedSrc === undefined) {
-    // A task path not yet placed on the computer, or one the task cannot
-    // reach: nothing to draw yet, and nothing to fail on.
-    return null;
+    // A task path not yet placed on the computer holds the room its picture
+    // starts at; one the task cannot reach has nothing to draw, and nothing to
+    // fail on.
+    return filePath !== undefined &&
+      hostPath === undefined &&
+      chatId !== undefined ? (
+      <PicturePlaceholder layoutKey={layoutKey ?? filePath} />
+    ) : null;
   }
   if (filePath !== undefined && hostPath && chatId !== undefined) {
     // A picture of one of the chat's files is the card a files block draws
@@ -1280,11 +1308,12 @@ const MarkdownImage = ({
     );
   }
 
+  const isWebInChat = chatId !== undefined && /^https?:/i.test(resolvedSrc);
   return (
     <ArrivingImage
       {...props}
       alt={alt}
-      holdsRoom={chatId !== undefined && /^https?:/i.test(resolvedSrc)}
+      holdsRoom={isWebInChat && isLone}
       className={cn("max-w-full cursor-pointer! rounded-md", className)}
       onClick={(event) => {
         onClick?.(event, hostPath ?? undefined);
@@ -1293,6 +1322,7 @@ const MarkdownImage = ({
         setFailedSrc(resolvedSrc);
       }}
       src={resolvedSrc}
+      style={isWebInChat ? { ...style, maxHeight: LONE_MAX_HEIGHT } : style}
       {...dragProps}
     />
   );
@@ -1312,12 +1342,13 @@ const MarkdownImage = ({
  * before its own is known), no taller than a lone picture card, and once
  * loaded keeps that height and narrows to its own shape. Only a picture
  * shorter than that, or wider than the column allows, moves what is under it.
+ * One in a sentence, a row, a table or a link is most often a badge or an
+ * avatar, far smaller than that room, so it holds none.
  */
 function ArrivingImage({
   className,
   holdsRoom = false,
   src,
-  style,
   ...props
 }: React.ImgHTMLAttributes<HTMLImageElement> & {
   holdsRoom?: boolean;
@@ -1340,7 +1371,6 @@ function ArrivingImage({
       }}
       ref={attach}
       src={src}
-      style={holdsRoom ? { ...style, maxHeight: LONE_MAX_HEIGHT } : style}
     />
   );
 }
@@ -1821,6 +1851,7 @@ export const Markdown = memo(
           );
         },
         input: ChecklistBox,
+        label: ChecklistLabel,
         li: ChecklistItem,
         ol: markdownOrderedList,
         p: messageParagraph,

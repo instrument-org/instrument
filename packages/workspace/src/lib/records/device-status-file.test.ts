@@ -58,6 +58,7 @@ describe("deviceStatusFile", () => {
         "power": "plugged-in",
         "since": "2026-11-12T17:40:00.000Z",
         "state": "awake",
+        "stopsTurns": undefined,
         "takesTasks": undefined,
         "takesTurns": undefined,
         "writtenAt": "2026-11-12T18:04:00.000Z",
@@ -261,6 +262,7 @@ describe("isSameDeviceStatus", () => {
     ["an unknown dark wake", { ...awake, darkWake: undefined }, false],
     ["a new since", { ...awake, since: writtenAt }, false],
     ["taking tasks", { ...awake, takesTasks: true }, false],
+    ["stopping turns", { ...awake, stopsTurns: true }, false],
     ["not taking tasks said outright", { ...awake, takesTasks: false }, true],
   ] satisfies [string, DeviceStatus, boolean][])("%s", (_, other, same) => {
     expect(isSameDeviceStatus(awake, { ...other })).toBe(same);

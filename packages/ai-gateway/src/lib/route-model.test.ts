@@ -43,6 +43,8 @@ function model(
 }
 
 const NO_ROUTES: ModelRouteTable = {};
+const OPUS_55 = "claude-opus-5.5";
+const OPUS_56 = "claude-opus-5.6";
 const HAIKU = "claude-haiku-5.5";
 // The URI another computer chose, through its own Anthropic connection.
 const THEIRS = uriOf(HAIKU, "anthropic", "their-anthropic");
@@ -183,6 +185,64 @@ describe("routeModel", () => {
         uri: THEIRS,
       },
       name: "3. passes over a connection whose list failed",
+    },
+    {
+      expected: {
+        kind: "replaced",
+        uri: uriOf(OPUS_56, "claude-account", "personal"),
+      },
+      input: {
+        connections: [
+          connection("work", "claude-account"),
+          connection("personal", "claude-account"),
+        ],
+        models: [
+          model(OPUS_55, "claude-account", "work"),
+          model(OPUS_56, "claude-account", "personal"),
+        ],
+        routes: NO_ROUTES,
+        uri: uriOf(OPUS_55, "claude-account", "personal"),
+      },
+      name: "the newer release on its own connection, though another still lists the model",
+    },
+    {
+      expected: {
+        kind: "exact",
+        uri: uriOf(OPUS_55, "claude-account", "personal"),
+      },
+      input: {
+        connections: [connection("personal", "claude-account")],
+        models: [
+          model(OPUS_55, "claude-account", "personal", true),
+          model(OPUS_56, "claude-account", "personal"),
+        ],
+        routes: NO_ROUTES,
+        uri: uriOf(OPUS_55, "claude-account", "personal"),
+      },
+      name: "the model itself while its connection lists it, restricted or not, beside a newer release",
+    },
+    {
+      expected: { kind: "replaced", uri: uriOf(OPUS_56, "anthropic", "b") },
+      input: {
+        connections: [
+          connection("a", "anthropic"),
+          connection("b", "anthropic"),
+        ],
+        models: [model(OPUS_56, "anthropic", "b")],
+        routes: { [`anthropic:${OPUS_55}`]: "b" },
+        uri: uriOf(OPUS_55, "anthropic", "their-anthropic"),
+      },
+      name: "the newer release on the remembered connection",
+    },
+    {
+      expected: { kind: "replaced", uri: uriOf(OPUS_56, "anthropic", "a") },
+      input: {
+        connections: [connection("a", "anthropic")],
+        models: [model(OPUS_56, "anthropic", "a")],
+        routes: NO_ROUTES,
+        uri: uriOf(OPUS_55, "anthropic", "their-anthropic"),
+      },
+      name: "the newer release on a connection of the kind, for one another computer chose",
     },
     {
       expected: { kind: "none" },

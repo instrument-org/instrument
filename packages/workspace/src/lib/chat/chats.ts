@@ -1,4 +1,5 @@
 import { APP_NAME_SLUG } from "@instrument-org/shared";
+import { type AskRecord } from "../../schemas/ask";
 import { type Stopper } from "../../schemas/stop-notice";
 import { parallel, unique } from "radashi";
 import { z } from "zod";
@@ -10,7 +11,6 @@ import { type Session } from "../../schemas/session";
 import { type DeviceId } from "../../schemas/device-id";
 import { chatRecords, type SettingChange } from "../records/chat-records";
 import { SessionMessage } from "../../schemas/session/message";
-import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { isTypedByUser } from "../typed-by-user";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -41,7 +41,12 @@ import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";
 import { isProject } from "./projects";
 import { hasWakeOnItsWay } from "./wake-queue";
-import { isStopNote } from "./wake-event";
+import {
+  closedOnAt,
+  isAppClosedNote,
+  isStopNote,
+  lastBeforeClosing,
+} from "./wake-event";
 import { ChatStatusSchema, chatStatusOf, chatWorks } from "./chat-status";
 import {
   answeredSince,
@@ -135,9 +140,10 @@ export const ChatSchema = z.object({
    * While `status` is `limited`, what stopped the turn: a plan the account
    * does not have (`plan`, Instrument's refusal for a missing or lapsed
    * plan), a plan whose last payment failed (`payment`), or a usage window
-   * spent (`usage`).
+   * spent (`usage`). While it is `failed`, `closing` when the app closed on
+   * the chat's work rather than anything going wrong with it.
    */
-  stoppedFor: z.enum(["payment", "plan", "usage"]).optional(),
+  stoppedFor: z.enum(["closing", "payment", "plan", "usage"]).optional(),
   /**
    * Whether the chat's last turn stopped at a usage window that a later
    * answer on the same connection, in any chat, shows has come back.
@@ -221,8 +227,14 @@ export async function chatIsWorking(chatId: ChatId): Promise<boolean> {
   }
   const { running } = await chatActivity(chatId);
   // Whether anything moves does not turn on what waits on the user, so the
-  // chat's cards are not read.
-  return statusOf(chatId, digest, running, []).working;
+  // chat's cards are read only for a command one runs.
+  return statusOf(
+    chatId,
+    digest,
+    running,
+    digest.asks.some(({ ask, live }) => live && isCardRunning(ask)),
+    [],
+  ).working;
 }
 
 /**
@@ -583,7 +595,7 @@ export async function unarchiveChat(chatId: ChatId): Promise<boolean> {
 }
 
 /**
- * The hosts a task's session has visited, held until its session is
+ * The hosts a session of the chat has visited, held until its session is
  * written: the browser records a visit there and announces nothing.
  */
 const filedHosts = indexedByRecords<string[]>("task_hosts");
@@ -595,7 +607,7 @@ const filedHosts = indexedByRecords<string[]>("task_hosts");
  * last launch draws its row without its transcript being read.
  */
 interface ChatDigest {
-  /** Commands' `instrument app call` and `instrument app request` slugs. */
+  /** The apps its shell calls reached, as each call recorded them (`data-stepFacts`). */
   calledApps: string[];
   lastAsk: string;
   lastMessageAt?: number;
@@ -605,6 +617,8 @@ interface ChatDigest {
   messageCount: number;
   /** Whether the chat's last turn ended in an error with nothing said after it. */
   failed: boolean;
+  /** Whether the app closed on the chat's last turn, or on the tasks it left at work, with nothing sent since. */
+  closedOn: boolean;
   /** Whether that error was a usage limit, which `failed` then leaves out. */
   limited: boolean;
   /** While `limited` for a spent usage window: when, on what, and when it resets. */
@@ -616,7 +630,6 @@ interface ChatDigest {
    * spent window, and whether the plan was missing or its payment failed.
    */
   planRefusal?: "payment" | "plan";
-  openedHosts: string[];
   /** The words of the user's first message, its text parts joined. */
   firstAsk: string;
   /** When the user's first message was sent; absent before one is saved. */
@@ -644,20 +657,6 @@ interface ChatDigest {
 }
 
 /**
- * The app slugs a shell command calls or asks the user to connect: `instrument app call`
- * or `instrument app request` where a command begins, followed by a slug's own letters.
- * Anchored to the command's start and to a slug's shape so the same words
- * inside a brief's prose ("keep the app request intact.") name nothing.
- */
-function appSlugsIn(command: string): string[] {
-  return [
-    ...command.matchAll(
-      /(?:^|[\n;&|]|\$\()\s*instrument\s+app\s+(?:call|request)\s+([a-z0-9][a-z0-9_-]*)\b/g,
-    ),
-  ].flatMap((match) => (match[1] ? [match[1]] : []));
-}
-
-/**
  * The app slugs a message's words name: the composer writes an app picked
  * from its menu as a link into the app, `[Notion](instrument://app/notion)`.
  */
@@ -667,6 +666,17 @@ function appsMentionedIn(text: string): string[] {
       new RegExp(`\\]\\(${APP_NAME_SLUG}://app/([\\w.:-]+)\\)`, "g"),
     ),
   ].flatMap((match) => (match[1] ? [match[1]] : []));
+}
+
+/** The apps the chat's shell calls reached, oldest first, as each call recorded them. */
+function appsCalledIn(messages: SessionMessage.WithParts[]): string[] {
+  return messages.flatMap((message) =>
+    message.parts.flatMap((part) =>
+      part.type === "data-stepFacts"
+        ? part.data.apps.map((row) => row.app)
+        : [],
+    ),
+  );
 }
 
 /** A folder's path the way a hold names one, with a trailing slash. */
@@ -685,32 +695,6 @@ function asksOf(
     at: card.askedAt.getTime(),
     text: cardLine(card),
   }));
-}
-
-/** The command a shell call ran, once its input has arrived whole. */
-function bashCommandOf(part: SessionMessagePart.Type): string | undefined {
-  if (part.type !== "tool-bash") {
-    return undefined;
-  }
-  const input: unknown = part.input;
-  return typeof input === "object" &&
-    input !== null &&
-    "command" in input &&
-    typeof input.command === "string"
-    ? input.command
-    : undefined;
-}
-
-/** Every command the chat's agent ran in its shell, oldest first. */
-function bashCommandsIn(messages: SessionMessage.WithParts[]): string[] {
-  return messages.flatMap((message) =>
-    message.role === "assistant"
-      ? message.parts.flatMap((part) => {
-          const command = bashCommandOf(part);
-          return command === undefined ? [] : [command];
-        })
-      : [],
-  );
 }
 
 /**
@@ -744,13 +728,16 @@ async function chatFor(
     chatId,
     digest,
     filed,
+    digest.asks.some(({ ask, live }) => live && isCardRunning(ask)),
     asksOf(
       sortAsks(
         // A sign-in waits on the person while an app on it does, and a
-        // question once the turn that asked it is over.
+        // question once the turn that asked it is over. A run card whose
+        // command runs is the chat at work.
         digest.asks.flatMap(({ ask, live }) =>
           live &&
           !(ask.kind === "question" && ask.held) &&
+          !isCardRunning(ask) &&
           (ask.kind !== "sign-in" ||
             ask.apps.some((app) => app.standing === "waiting"))
             ? [ask]
@@ -788,7 +775,7 @@ async function chatFor(
   const made = {
     apps: unique(knownAmong(digest.calledApps, shared.knownApps)),
     files: digest.madeFiles,
-    sites: await sitesHeld(chatId, digest.openedHosts, digest.tasks),
+    sites: await sitesHeld(chatId, [session.id, ...digest.tasks]),
   };
 
   const createdAt = (digest.firstAskedAt ?? session.createdAt).getTime();
@@ -819,6 +806,8 @@ async function chatFor(
     ...(status === "limited" && {
       stoppedFor: digest.planRefusal ?? ("usage" as const),
     }),
+    ...(status === "failed" &&
+      digest.closedOn && { stoppedFor: "closing" as const }),
     ...(usageBack && { usageBack }),
     ...(digest.branched && { branched: true as const }),
     firstAsk: digest.firstAsk,
@@ -844,7 +833,9 @@ async function chatFor(
 }
 
 /** Each chat's digest, kept until its own session changes. */
-const chatDigests = indexedByRecords<ChatDigest | undefined>("chat_digests");
+const chatDigests = indexedByRecords<ChatDigest | undefined>("chat_digests", {
+  isSettled: (chatId) => !mayBeWorking(chatId),
+});
 
 /** A chat's digest, or none when its record or its messages cannot be read. */
 function chatDigest(
@@ -919,7 +910,6 @@ function digestOf(
       message.metadata.finishedAt !== undefined &&
       hasWords(message),
   );
-  const commands = bashCommandsIn(messages);
   // Only this turn's calls, so a new turn never names the last one's step.
   const stepInTurn = latestStepIn(
     messages.slice(lastOpener ? messages.lastIndexOf(lastOpener) + 1 : 0),
@@ -930,8 +920,9 @@ function digestOf(
   // started a turn, ended in an error: a turn that never got its reply out.
   // A retry that went on to answer, or anything sent after that starts a
   // turn, leaves it behind. A reply cut off is an error only when its
-  // request timed out: any other stop was asked for, and one cut off before
-  // the reason was kept says nothing either way.
+  // request timed out: one the app closed on is told apart below, any other
+  // stop was asked for, and one cut off before the reason was kept says
+  // nothing either way.
   const endsLastTurn =
     lastAssistant !== undefined &&
     messages.lastIndexOf(lastAssistant) >
@@ -942,6 +933,12 @@ function digestOf(
     (error === undefined
       ? lastAssistant.metadata.finishReason === "error"
       : error.kind !== "aborted" || error.reason === "timeout");
+  const last = messages.at(-1);
+  const reached = lastBeforeClosing(messages);
+  const closedOn =
+    !endedInError &&
+    ((reached !== undefined && closedOnAt(reached) !== undefined) ||
+      (last !== undefined && isAppClosedNote(last)));
   // A plan or usage window that ran out stopped the turn without anything
   // going wrong, so it is told apart from a failure.
   const limited =
@@ -976,7 +973,8 @@ function digestOf(
         message.role === "user" &&
         message.parts.some((part) => part.type === "data-branchedFrom"),
     ),
-    calledApps: commands.flatMap(appSlugsIn),
+    calledApps: appsCalledIn(messages),
+    closedOn,
     failed,
     lastAsk: lastUser ? firstLine(textOf(lastUser)) : "",
     ...(lastMessageAt !== undefined && { lastMessageAt }),
@@ -990,7 +988,6 @@ function digestOf(
     madeFiles: filesHeld(messages),
     messageCount: conversationLength(messages),
     ...(planRefusal && { planRefusal }),
-    openedHosts: commands.flatMap(openedHostsIn),
     firstAsk: root ? askedIn(root) : "",
     ...(root && { firstAskedAt: root.metadata.createdAt }),
     sent: sentHeld(messages),
@@ -1239,27 +1236,6 @@ function newestLast(items: string[]): string[] {
   return [...seen];
 }
 
-/**
- * The hostnames a shell command opens for the user with `instrument window
- * show <url>`.
- */
-function openedHostsIn(command: string): string[] {
-  const hosts: string[] = [];
-  // `show` opens every address it is given, each in a tab of its own.
-  for (const match of command.matchAll(
-    /(?:^|[\n;&|])\s*instrument\s+window\s+show\s([^\n;&|]*)/g,
-  )) {
-    for (const [url] of (match[1] ?? "").matchAll(/https?:\/\/[^\s'"]+/g)) {
-      try {
-        hosts.push(new URL(url).hostname);
-      } catch {
-        // Not an address the shell would have opened either.
-      }
-    }
-  }
-  return hosts.filter((host) => host !== "");
-}
-
 /** Puts the chat away, or brings it back. */
 async function saveArchived(
   chatId: ChatId,
@@ -1375,19 +1351,18 @@ function sentHeld(messages: SessionMessage.WithParts[]) {
 }
 
 /**
- * The hostnames the chat's work touched: what its agent opened for the user
- * with `instrument window show <url>`, then every host the browsers of the tasks it started
- * have been on, each task's newest last. A task's hosts come from its browser
- * state, one small read per task, rather than from its transcript.
+ * The hostnames the chat's work touched: every host its sessions' `sites`
+ * records hold (pages `instrument window show` opened and pages its browser
+ * commands reached), the chat's own session first, then each task's, newest
+ * last. One small read per session, rather than its transcript.
  */
 async function sitesHeld(
   chatId: ChatId,
-  openedHosts: string[],
-  filedTasks: StoreId.Session[],
+  sessions: StoreId.Session[],
 ): Promise<string[]> {
-  const hosts = [...openedHosts];
-  for (const filed of filedTasks) {
-    hosts.push(...(await filedHostsOf(chatId, filed)));
+  const hosts: string[] = [];
+  for (const sessionId of sessions) {
+    hosts.push(...(await filedHostsOf(chatId, sessionId)));
   }
   return unique(hosts);
 }
@@ -1426,6 +1401,7 @@ function statusOf(
   chatId: ChatId,
   digest: ChatDigest,
   running: ChatActivity["running"],
+  cardRunning: boolean,
   asks: { at: number; text: string }[],
 ) {
   const askedAt = asks.length
@@ -1435,7 +1411,7 @@ function statusOf(
     ask: asks[0],
     ...chatStatusOf({
       askedAt,
-      failed: digest.failed,
+      failed: digest.failed || digest.closedOn,
       limited:
         digest.limited &&
         (digest.limit === undefined ||
@@ -1444,9 +1420,15 @@ function statusOf(
       spokeAt: digest.lastUserMessageAt ?? 0,
       stopped: digest.stopped,
       tasksAtWork: running.length > 0,
-      wakeOnItsWay: hasWakeOnItsWay(chatId),
+      // A run card's command wakes the chat once it ends.
+      wakeOnItsWay: hasWakeOnItsWay(chatId) || cardRunning,
     }),
   };
+}
+
+/** Whether an ask is a run card whose Run was taken, so its command runs. */
+function isCardRunning(ask: AskRecord): boolean {
+  return ask.kind === "run" && ask.stage.is === "taken";
 }
 
 /**

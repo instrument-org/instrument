@@ -152,6 +152,43 @@ export function turnEndedAt(
 }
 
 /**
+ * Whether the chat's turn that read a message is over, so a turn running now
+ * is a later one: it was stopped after the message, or its reply ended
+ * before the person's next message, or ended with none after it. A message
+ * the person adds while the turn runs is read by that same turn. A message
+ * the chat does not have reads as over.
+ */
+async function turnOfMessageEnded(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  messageId: StoreId.Message,
+): Promise<boolean> {
+  const ref = { chatId, sessionId };
+  const history = await ChatReads.history(ref);
+  // The newest stop, which a session reads as gone once a later turn starts.
+  const stopped = await ChatReads.stopped(ref);
+  if (history.isErr() || stopped.isErr()) {
+    return true;
+  }
+  const messages = history.value.messages;
+  const at = messages.findIndex(({ id }) => id === messageId);
+  const message = messages[at];
+  if (
+    !message ||
+    (stopped.value && stopped.value.at >= message.metadata.createdAt)
+  ) {
+    return true;
+  }
+  const since = messages.slice(at);
+  const nextAsked = since.flatMap(({ role }, index) =>
+    index > 0 && role === "user" ? [index] : [],
+  );
+  return [...nextAsked, since.length].some(
+    (end) => turnEndedAt(since.slice(0, end), undefined) !== undefined,
+  );
+}
+
+/**
  * What the chat has been told of a task through its notes: when it was last
  * told of a turn's end, whether it was told the task had not started, and
  * whether it was told the other computer took it.
@@ -1067,6 +1104,26 @@ export async function answerAsksHere(
     } else if (stop) {
       if (age >= TAKE_MS) {
         await refuse("expired");
+        continue;
+      }
+      if (
+        stop.stop.message !== undefined &&
+        stop.stop.ask === undefined &&
+        stop.stop.session === chatSessionId
+      ) {
+        if (
+          !(await turnOfMessageEnded(
+            chatId,
+            chatSessionId,
+            stop.stop.message,
+          )) &&
+          (await actions.stoppable(chatId, chatSessionId))
+        ) {
+          await answer({ result: "taken" });
+          await actions.stop(chatId, chatSessionId, stop.stop.by);
+        } else {
+          await refuse("ended");
+        }
         continue;
       }
       // The run it stops: the task or turn ask it names, taken here, of its session.

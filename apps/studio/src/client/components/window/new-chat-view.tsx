@@ -929,7 +929,13 @@ export function NewChatView({
               onOpenBeside={openBeside}
               project={pageOf}
             />
-            {!isCentered && <ProjectPageParts project={pageOf} tabId={tabId} />}
+            {!isCentered && (
+              <ProjectPageParts
+                onOpenBeside={openBeside}
+                project={pageOf}
+                tabId={tabId}
+              />
+            )}
           </div>
         ) : (
           isCentered && <NewChatIntro />
@@ -1337,7 +1343,11 @@ export function NewChatView({
         (pageOf ? (
           <div className="min-h-0 flex-1 overflow-y-auto scroll-fade-y px-6 pt-8">
             <div className="mx-auto w-full max-w-2xl px-3">
-              <ProjectPageParts project={pageOf} tabId={tabId} />
+              <ProjectPageParts
+                onOpenBeside={openBeside}
+                project={pageOf}
+                tabId={tabId}
+              />
             </div>
           </div>
         ) : (

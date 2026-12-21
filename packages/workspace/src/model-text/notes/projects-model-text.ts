@@ -4,20 +4,35 @@ import { CHATS_COMMAND } from "../commands/chats-command";
 import { systemNote } from "./system-note";
 
 /**
- * Tells the agent the user's projects by name, so a chat about one of them
- * is filed under it rather than the agent proposing a project that already
- * exists. Rendered only when it differs from the last note, so the list is
- * told once and again when a project is added, renamed or removed.
+ * Tells the agent the user's projects, each with its line and folder where it
+ * has them, so a chat that is plainly part of one is filed under it and a chat
+ * with a project stays where it is. Rendered only when it differs from the
+ * last note, so the list is told once and again when a project changes.
  */
 export function projectsModelNote({
   names,
+  projects = names.map((name) => ({ name })),
 }: SessionMessageDataPart.ProjectsDataPart) {
-  if (names.length === 0) {
+  if (projects.length === 0) {
     return systemNote`
       The user has no projects now.
     `;
   }
   return systemNote`
-    The user's projects: ${names.map((name) => `"${name}"`).join(", ")}. When this chat's work belongs to one of them, file it there with \`${CHATS_COMMAND.name} project '<project>' "$${CHAT_VARIABLE}"\` and say so, rather than proposing a new project.
+    ${["The user's projects:", ...projects.map(projectLine)].join("\n")}
+
+    A chat takes on its project's instructions and folders, so file this one only while it has no project, and only when its work is plainly part of one of these: \`${CHATS_COMMAND.name} project '<project>' "$${CHAT_VARIABLE}"\`, and say so. A word shared with a project's name is not enough; when unsure, leave it unfiled. A chat that has a project stays there unless the user asks to move it, even when another fits better.
   `;
+}
+
+function projectLine({
+  about,
+  folder,
+  name,
+}: {
+  about?: string;
+  folder?: string;
+  name: string;
+}) {
+  return `- "${name}"${about ? `: ${about}` : ""}${folder ? ` (folder \`${folder}\`)` : ""}`;
 }

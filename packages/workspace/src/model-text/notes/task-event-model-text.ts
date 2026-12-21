@@ -114,11 +114,12 @@ export function taskEventModelNote(
           ? `\n  The app's closing also ended what it had running in the background: ${background}. None of it is running now.`
           : `\n  It left running in the background: ${background}. Stop what the user does not need with \`${TASK_COMMAND.name} stop ${id} <bg id>\`, or all of it with \`${TASK_COMMAND.name} stop ${id} --all\`; a server they are using stays.`;
     // The user's stop is a decision, not a turn to pick up again; a task that
-    // hit its step limit or lost its model to an error is one to resume.
+    // hit its step limit, lost its model to an error or was cut off by the
+    // app closing is one to resume.
     const leave =
       event.stoppedBy === "person"
         ? ` Leave it stopped unless they ask for it again.`
-        : event.stoppedBy === undefined && event.resumable
+        : event.stoppedBy === "app" || event.resumable
           ? ` \`${TASK_COMMAND.name} send ${id}\` picks it up again.`
           : "";
     return `- ${id} ("${event.title}") ${outcome}${cost}.${sleptLine(event.slept)}${leave}${steps}${summary}${inFlight}${refused}${needs}${tabs}${running}`;
@@ -169,7 +170,7 @@ export function taskEventModelNote(
     return systemNote`
       ${data.events.length === 1 ? "The app closed while a task you created was working:" : "The app closed while tasks you created were working:"}
       ${lines.join("\n")}
-      The app has been opened again since, and nothing ran while it was closed.
+      The app has been opened again since, and nothing ran while it was closed. Pick up what the user still wants before starting anything over.
     `;
   }
 

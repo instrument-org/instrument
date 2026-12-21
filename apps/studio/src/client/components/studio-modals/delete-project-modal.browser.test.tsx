@@ -153,7 +153,8 @@ it("names what goes with the project on its button, and turns it red once anythi
     .element(confirmButton())
     .toHaveAccessibleName("Delete Project, Folder and Chats");
 
-  await userEvent.click(folder);
+  // The folder's path, under the box's words, is the box's to press too.
+  await userEvent.click(sheet.getByText("Travel", { exact: true }).first());
   await expect
     .element(confirmButton())
     .toHaveAccessibleName("Delete Project and Chats");

@@ -414,7 +414,9 @@ async function measure(app, args, origin) {
     cdp.send("Input.dispatchMouseEvent", { type, x: point.x, y: point.y, ...more });
   const pointOf = async (selector, index = 0) => {
     const point = await app.eval(`(() => {
-      const box = document.querySelectorAll(${JSON.stringify(selector)})[${index}]?.getBoundingClientRect();
+      const found = document.querySelectorAll(${JSON.stringify(selector)})[${index}];
+      found?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const box = found?.getBoundingClientRect();
       return box && box.width > 0 ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
     })()`);
     if (!point) {

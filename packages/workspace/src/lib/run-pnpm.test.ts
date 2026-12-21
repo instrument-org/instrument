@@ -42,6 +42,20 @@ describe("runPnpmCommand", () => {
     });
   });
 
+  it("fails a program stopped for printing too much, and drops the prefix", async () => {
+    const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+    vi.mocked(execaNodeForChat).mockResolvedValue({
+      exitCode: 0,
+      isMaxBuffer: true,
+      stderr: "",
+      stdout: "the first part",
+    });
+    const result = await runPnpmCommand({ args: ["dlx", "x"], chatId });
+
+    expect(result).toMatchObject({ exitCode: 1, stdout: "" });
+    expect(result.stderr).toContain("stopped after printing more than");
+  });
+
   // A package script that calls `npx` finds it by name, in the app's bin folder.
   it("writes the app's npx into bin/ before pnpm starts", async () => {
     const chatId = createMockChatConfig(ChatIdSchema.parse("test"));

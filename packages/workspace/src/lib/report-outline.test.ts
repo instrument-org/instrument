@@ -130,6 +130,21 @@ const PLANTED = [
     input: { slug: "gmail" },
     output: { detail: SECRET },
   }),
+  // What a shell call's app calls recorded: one that answered, one that only failed.
+  part({
+    type: "data-stepFacts",
+    data: {
+      apps: [
+        { app: "notion", calls: 2, failed: 1, ms: 40, tool: SECRET },
+        { app: "linear", calls: 1, failed: 1, ms: 10, tool: SECRET },
+      ],
+      counts: [{ count: 2, label: SECRET }],
+      files: [{ change: "read", path: SECRET, via: "command" }],
+      hosts: [],
+      settled: true,
+      step: "prt_0",
+    },
+  }),
   part({
     type: "tool-something-new",
     input: { anything: SECRET },
@@ -200,7 +215,7 @@ describe("outlineSessionLog", () => {
       "example.com",
       "mail.google.com",
     ]);
-    expect([...sources.apps]).toEqual(["gmail"]);
+    expect([...sources.apps]).toEqual(["gmail", "notion"]);
     expect(sources.files).toBe(3);
   });
 

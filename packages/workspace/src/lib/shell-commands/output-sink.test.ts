@@ -43,6 +43,20 @@ describe("collectAndForward", () => {
     expect(output).toContain("bytes omitted");
   });
 
+  it("decodes a chunk that piled up behind a slow sink in pieces", async () => {
+    const piledUp = "a€\n".repeat(1024 * 1024);
+    const writes: string[] = [];
+
+    await collectAndForward(Readable.from([Buffer.from(piledUp)]), (text) => {
+      writes.push(text);
+    });
+
+    expect(
+      Math.max(...writes.map((text) => Buffer.byteLength(text))),
+    ).toBeLessThanOrEqual(1024 * 1024 + 5);
+    expect(writes.join("") === piledUp).toBe(true);
+  });
+
   it("preserves a UTF-8 character split across stream chunks", async () => {
     const encoded = Buffer.from("€\n", "utf8");
     const writes: string[] = [];

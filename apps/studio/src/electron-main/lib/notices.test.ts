@@ -16,9 +16,10 @@ import {
   vi,
 } from "vitest";
 
-const { env, prefs, sandbox, userData, workspace } = vi.hoisted(() => ({
+const { env, gpu, prefs, sandbox, userData, workspace } = vi.hoisted(() => ({
   env: { version: "2.0.0-beta.58" },
   workspace: { defaultModelURI: undefined as string | undefined },
+  gpu: { fallbackAt: undefined as string | undefined },
   sandbox: { browser: false, off: undefined as string | undefined },
   prefs: {
     countActiveUsers: true,
@@ -39,6 +40,8 @@ vi.mock("electron", () => ({
 vi.mock("@instrument-org/workspace/electron", () => ({
   nativeSandboxOff: () => sandbox.off,
 }));
+vi.mock("./gpu-drawing", () => ({ gpuFallbackAt: () => gpu.fallbackAt }));
+vi.mock("./relaunch", () => ({ canRelaunch: () => true }));
 vi.mock("./chromium-sandbox", () => ({
   chromiumSandboxOff: () => sandbox.browser,
 }));
@@ -115,6 +118,7 @@ describe("notices", () => {
     prefs.runAnyway = false;
     sandbox.off = undefined;
     sandbox.browser = false;
+    gpu.fallbackAt = undefined;
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     vi.stubEnv("MAIN_VITE_APP_API_BASE_URL", "https://api.example");
@@ -429,6 +433,22 @@ describe("notices", () => {
       title: "Web pages in the browser aren't sandboxed",
     });
     expect(warning?.body).toContain(".deb package");
+  });
+
+  it("asks for a restart once each time a run falls back to drawing in software", async () => {
+    const notices = await load();
+    gpu.fallbackAt = "2026-12-21T19:54:44.000Z";
+    const [slow] = notices.listNotices();
+    expect(slow).toMatchObject({
+      action: { restart: true },
+      severity: "critical",
+    });
+    expect(notices.claimNoticeToast(slow?.id ?? "")).toBe(true);
+    expect(notices.claimNoticeToast(slow?.id ?? "")).toBe(false);
+
+    gpu.fallbackAt = "2026-12-22T15:00:00.000Z";
+    const [again] = notices.listNotices();
+    expect(notices.claimNoticeToast(again?.id ?? "")).toBe(true);
   });
 
   it("toasts a notice the app makes itself", async () => {

@@ -244,11 +244,7 @@ export const llmRequestLogic = fromPromise<
   }
 
   function saveAbortMessage() {
-    assistantMessage.metadata.error = {
-      kind: "aborted",
-      message: "Aborted",
-      reason: abortReason(),
-    };
+    assistantMessage.metadata.error = abortedError("Aborted", abortReason());
     assistantMessage.metadata.finishedAt = getCurrentDate();
     assistantMessage.metadata.finishReason = "aborted";
     assistantMessage.metadata.msToFinish ??= msSinceRequestStart();
@@ -1216,17 +1212,15 @@ export const llmRequestLogic = fromPromise<
         // Not sure if we hit this, I wasn't able to reproduce it. A timeout
         // thrown from below is one; an abort is ours to explain only when our
         // own signal fired.
-        assistantMessage.metadata.error = {
-          kind: "aborted",
-          message: error.message,
-          reason:
-            error.name === "TimeoutError"
-              ? "timeout"
-              : // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the request is awaited
-                signal.aborted
-                ? abortReason()
-                : "unknown",
-        };
+        assistantMessage.metadata.error = abortedError(
+          error.message,
+          error.name === "TimeoutError"
+            ? "timeout"
+            : // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the request is awaited
+              signal.aborted
+              ? abortReason()
+              : "unknown",
+        );
         break;
       }
       case LoadAPIKeyError.isInstance(error): {
@@ -1454,6 +1448,19 @@ class RepetitionError extends Error {
 /** What a tool call stopped part way through by the output limit answers with. */
 const CUT_OFF_CALL_TEXT =
   "The output limit cut this call off before its input was complete, so it did not run. Call it again.";
+
+/**
+ * The error a reply let go of before it finished records. One the app's quit
+ * stopped says the app closed, as the next launch writes on one a crash left.
+ */
+function abortedError(message: string, reason: SessionMessage.AbortReason) {
+  return {
+    ...(reason === "quit" && { appClosed: true as const }),
+    kind: "aborted" as const,
+    message,
+    reason,
+  };
+}
 
 /**
  * An error's message with every cause it embeds reduced to that cause's own

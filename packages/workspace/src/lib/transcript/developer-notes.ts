@@ -5,6 +5,7 @@ import { SessionMessageDataPart } from "../../schemas/session/message-data-part"
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { type StoreId } from "../../schemas/store-id";
 import { chatsChanged } from "../chat-change-groups";
+import { lastBeforeClosing } from "../chat/wake-event";
 import { dataPartVisibility } from "../data-part-visibility";
 import { layoutChangesLine } from "../group-layout";
 import { errorOutcomeOf } from "./error-outcome";
@@ -145,6 +146,7 @@ const MARK_OF_PART: Record<
   "data-pageTakeover": "tabs",
   "data-permissionAnswer": "permission",
   "data-printAnswer": "file",
+  "data-runAnswer": "permission",
   "data-project": "project",
   "data-projects": "project",
   "data-folderSkills": "skill",
@@ -396,6 +398,9 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-printAnswer": {
       return named(`Print ${part.data.result}`, part.data.file);
+    }
+    case "data-runAnswer": {
+      return named(`Run ${part.data.result}`, part.data.command);
     }
     case "data-project": {
       return named("Project", part.data.project?.name ?? "None");
@@ -725,7 +730,7 @@ export function developerNotesWithBodies(
         lightMessage &&
         errorOutcomeOf(lightMessage, {
           isLive: false,
-          lastMessageId: light.at(-1)?.id,
+          lastMessageId: lastBeforeClosing(light)?.id,
           next: light[lightAt + 1],
         });
       if (outcome && each.role === "assistant") {

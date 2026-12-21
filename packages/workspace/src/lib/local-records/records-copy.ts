@@ -191,6 +191,8 @@ export interface RecordsCopyOptions {
   now?: () => number;
   /** Told of a failure, with the file it was of where there was one. */
   onError?: (error: unknown, file?: string) => void;
+  /** Told of each write to the folder's copy of a file or, taking one in, to the local one. */
+  onWrote?: (write: CopyWrite) => void;
   positions: SentPositions;
   /** How long a write here is gathered before it is sent. */
   sendDelayMs?: number;
@@ -211,7 +213,27 @@ export interface RecordsCopyOptions {
   trashedFromFolderDir?: string;
 }
 
+/** One write the copy made, for the log's account of what copying costs the disk. */
+export interface CopyWrite {
+  bytes: number;
+  /** The kind of file (`CopiedKind.id`). */
+  kind: string;
+  /**
+   * Lines added to its end, or the whole file written again: over a folder
+   * copy the service had evicted, for a file rewritten whole, after lines
+   * were cleared, over a copy that diverged, or taken in from the folder.
+   */
+  why: "added" | "cleared" | "diverged" | "evicted" | "taken-in" | "whole";
+}
+
 const SEND_DELAY_MS = ms("500 milliseconds");
+/**
+ * How long after a file is written whole over an evicted copy until it may
+ * be again. A service short of space can evict it moments later, and a chat
+ * under way adds lines every second, each of which would write and upload
+ * the whole log.
+ */
+const EVICTED_REWRITE_MS = ms("1 minute");
 const STEADY_MS = ms("2 seconds");
 /** How long a file just downloaded is read as here. */
 const FETCHED_MS = ms("1 minute");
@@ -267,7 +289,12 @@ export class RecordsCopy implements DevicesCopy {
   readonly #onError: (error: unknown, file?: string) => void;
   /** Files in the folder last found as an iCloud Drive placeholder (`placeholderOf`), by path there. */
   readonly #placeholders = new Set<string>();
+  readonly #onWrote: (write: CopyWrite) => void;
   readonly #positions: SentPositions;
+  /** When each file was last written whole over an evicted copy (`EVICTED_REWRITE_MS`). */
+  readonly #rewrittenAt = new Map<string, number>();
+  /** Files with lines held back until they may be written whole again. */
+  readonly #heldBack = new Set<string>();
   /** The work queue: one file operation at a time. */
   #queue: Promise<unknown> = Promise.resolve();
   /** Work that goes ahead of the queue's: run before its next work, or between the files of a look under way. */
@@ -369,6 +396,7 @@ export class RecordsCopy implements DevicesCopy {
     this.#layout = options.layout ?? devicesLayout(options.device);
     this.#now = options.now ?? Date.now;
     this.#onError = options.onError ?? (() => undefined);
+    this.#onWrote = options.onWrote ?? (() => undefined);
     this.#positions = options.positions;
     this.#sendDelayMs = options.sendDelayMs ?? SEND_DELAY_MS;
     this.#steadyMs = options.steadyMs ?? STEADY_MS;
@@ -427,7 +455,10 @@ export class RecordsCopy implements DevicesCopy {
 
   /** How many of this device's files wait to be sent, and other files to be downloaded. */
   get waiting(): { downloads: number; toSend: number } {
-    return { downloads: this.#downloads.size, toSend: this.#toSend.size };
+    return {
+      downloads: this.#downloads.size,
+      toSend: new Set([...this.#toSend, ...this.#heldBack]).size,
+    };
   }
 
   /** This device's file of a kind, by its path in the devices folder. */
@@ -522,11 +553,17 @@ export class RecordsCopy implements DevicesCopy {
    * Sends each file of this device's the local copy has more of than was
    * last sent, found by comparing the local copy with the positions alone,
    * without touching the folder: what a watch on the local copy missed, and
-   * what a quit has just written.
+   * what a quit has just written. `atOnce` sends lines held back too
+   * (`EVICTED_REWRITE_MS`), since after a quit nothing would.
    */
-  sendChanged(): Promise<void> {
+  sendChanged({ atOnce = false } = {}): Promise<void> {
     // Ahead of the looks queued, so a quit's moment goes to sending.
     return this.#enqueueFirst(async () => {
+      if (atOnce) {
+        this.#rewrittenAt.clear();
+      }
+      // Each still held back is found again below.
+      this.#heldBack.clear();
       await this.#listChangedOwn((await namesIn(this.localDir)) ?? []);
       await this.#sendWaiting();
     });
@@ -1046,7 +1083,7 @@ export class RecordsCopy implements DevicesCopy {
    * nothing is waiting to be taken in or downloaded; for tests.
    */
   async settled(): Promise<void> {
-    await this.sendChanged();
+    await this.sendChanged({ atOnce: true });
     for (;;) {
       if (this.#sendTimer !== undefined) {
         realClearTimeout(this.#sendTimer);
@@ -1078,6 +1115,7 @@ export class RecordsCopy implements DevicesCopy {
     }
     this.#steadyTimers.clear();
     this.#toSend.clear();
+    this.#heldBack.clear();
     this.#listeners.clear();
     for (const waiter of [
       ...this.#slotWaiters.splice(0),
@@ -1843,6 +1881,7 @@ export class RecordsCopy implements DevicesCopy {
       return "same";
     }
     await replaceFile(local, theirs, this.#makeLocalDir);
+    this.#wroteFile(file, "taken-in", theirs.length);
     this.#positions.set(file, { size: theirs.length, tail: wholeHash(theirs) });
     return "changed";
   }
@@ -2043,10 +2082,12 @@ export class RecordsCopy implements DevicesCopy {
       if (startsWith(theirs, mine)) {
         if (theirs.length > mine.length) {
           await fs.promises.appendFile(to, theirs.subarray(mine.length));
+          this.#wroteFile(file, "added", theirs.length - mine.length);
           result = "changed";
         }
       } else {
         await replaceFile(to, theirs, this.#makeLocalDir);
+        this.#wroteFile(file, "taken-in", theirs.length);
         result = "changed";
       }
     }
@@ -2239,6 +2280,7 @@ export class RecordsCopy implements DevicesCopy {
         await this.#inFolder(to, () =>
           replaceFile(to, mine, this.#makeFolderDir),
         );
+        this.#wroteFile(file, "cleared", mine.length);
         this.#keep(file, mine);
       }
       await fs.promises.rm(local + CLEARED_SUFFIX, { force: true });
@@ -2262,10 +2304,21 @@ export class RecordsCopy implements DevicesCopy {
       // Holding what was sent, which the local copy carries on from: a
       // rename replaces it without downloading it, where an append would.
       if (mine.length > position.size) {
+        const rewrittenAt = this.#rewrittenAt.get(file);
+        if (
+          rewrittenAt !== undefined &&
+          this.#now() - rewrittenAt < EVICTED_REWRITE_MS
+        ) {
+          // Sent by a later pass over what changed (`sendChanged`).
+          this.#heldBack.add(file);
+          return;
+        }
         await this.#inFolder(to, async () => {
           await replaceFile(to, mine);
           await fs.promises.rm(placeholderOf(to), { force: true });
         });
+        this.#rewrittenAt.set(file, this.#now());
+        this.#wroteFile(file, "evicted", mine.length);
         this.#keep(file, mine);
       }
       return;
@@ -2284,6 +2337,7 @@ export class RecordsCopy implements DevicesCopy {
         const rest = mine.subarray(position.size + extra.length);
         if (rest.length > 0) {
           await this.#inFolder(to, () => appendExactly(to, rest, stats.size));
+          this.#wroteFile(file, "added", rest.length);
         }
         this.#keep(file, mine);
         return;
@@ -2300,6 +2354,7 @@ export class RecordsCopy implements DevicesCopy {
         await this.#inFolder(to, () =>
           appendExactly(to, mine.subarray(theirs.length), theirs.length),
         );
+        this.#wroteFile(file, "added", mine.length - theirs.length);
       }
       this.#keep(file, mine);
       return;
@@ -2360,6 +2415,7 @@ export class RecordsCopy implements DevicesCopy {
     const now = wholeLines((await readIfThere(local)) ?? new Uint8Array());
     const to = this.folderPath(file);
     await this.#inFolder(to, () => replaceFile(to, now));
+    this.#wroteFile(file, "diverged", now.length);
     this.#keep(file, now);
   }
 
@@ -2468,6 +2524,7 @@ export class RecordsCopy implements DevicesCopy {
       await replaceFile(to, mine, this.#makeFolderDir);
       await fs.promises.rm(placeholderOf(to), { force: true });
     });
+    this.#wroteFile(file, "whole", mine.length);
     this.#positions.set(file, sent);
     const stats = await this.#folderStat(to);
     if (stats) {
@@ -2475,7 +2532,12 @@ export class RecordsCopy implements DevicesCopy {
     }
   }
 
+  #wroteFile(file: string, why: CopyWrite["why"], bytes: number): void {
+    this.#onWrote({ bytes, kind: this.#kindOf(file)?.kind.id ?? "other", why });
+  }
+
   #keep(file: string, sent: Uint8Array): void {
+    this.#heldBack.delete(file);
     this.#positions.set(file, { size: sent.length, tail: tailOf(sent) });
   }
 }

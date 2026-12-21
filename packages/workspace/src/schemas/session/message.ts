@@ -24,6 +24,7 @@ import { tabGroupModelNote } from "../../model-text/notes/group-layout-model-tex
 import { permissionAnswerModelNote } from "../../model-text/notes/permission-answer-model-text";
 import { projectMentionsModelNote } from "../../model-text/notes/project-model-text";
 import { printAnswerModelNote } from "../../model-text/notes/print-answer-model-text";
+import { runAnswerModelNote } from "../../model-text/notes/run-answer-model-text";
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { pageTakeoverModelNote } from "../../model-text/notes/page-takeover-model-text";
 import { scheduledRunModelNote } from "../../model-text/notes/scheduled-run-model-text";
@@ -124,8 +125,9 @@ export namespace SessionMessage {
       kind: z.literal("aborted"),
       message: z.string(),
       /**
-       * The app closed on the reply, by a quit or a crash: written by the
-       * next launch, with the reason `unknown`, which every build reads.
+       * The app closed on the reply: written by the quit that stopped it,
+       * with the reason `quit`, or by the launch after a crash, with the
+       * reason `unknown`.
        */
       appClosed: z.literal(true).optional(),
       /** Absent on a reply cut off before the reason was kept. */
@@ -1000,6 +1002,7 @@ const USER_TURN_NOTES = [
   noted("pageTakeover", ({ data }) => pageTakeoverModelNote(data)),
   noted("printAnswer", ({ data }) => printAnswerModelNote(data)),
   noted("questionAnswer", ({ data }) => questionAnswerModelNote(data)),
+  noted("runAnswer", ({ data }) => runAnswerModelNote(data)),
   noted("messageSend", ({ data }) => messageSendModelNote(data)),
   noted("guideStep", ({ data }) => guideStepModelNote(data)),
   noted("signedIn", ({ data }) => signedInModelNote(data)),

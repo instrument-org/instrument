@@ -5,6 +5,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { askedOnCard } from "../../tools/connect-app-output";
 import { chooseAnswer, chooseInReply } from "../choose-call";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
+import { isAppClosedNote, lastBeforeClosing } from "../chat/wake-event";
 import { dataPartVisibility } from "../data-part-visibility";
 import { isModelSwitch } from "../model-change";
 import { isSummarizing } from "../summarizing";
@@ -14,6 +15,7 @@ import { addImageModels } from "./image-models";
 import {
   isStepPart,
   type StepPart,
+  type StepShows,
   type TranscriptMessage,
   type TranscriptPart,
 } from "./transcript-message";
@@ -69,7 +71,16 @@ export type TurnRow =
       kind: "error";
       message: TranscriptMessage & { role: "assistant" };
     }
-  | { id: StoreId.Part; kind: "note"; part: SessionMessagePart.DataPart }
+  | {
+      /**
+       * The conversation stopped here because the app closed on the chat's
+       * tasks, and nothing above offers to go on.
+       */
+      continues?: true;
+      id: StoreId.Part;
+      kind: "note";
+      part: SessionMessagePart.DataPart;
+    }
   | {
       /**
        * Where its stretch of the task's log starts: the message a send put
@@ -223,7 +234,9 @@ export type TurnsCache = Map<
   StoreId.Message,
   {
     cutAcross: boolean;
-    /** Its last message is the session's last, which its errors' rows read. */
+    /** It has the note that offers to go on, which that note's row reads. */
+    continues: boolean;
+    /** It has the last message of the conversation, which its errors' rows read. */
     endsSession: boolean;
     /** No message the person typed comes after it, which its open questions read. */
     holdsLast: boolean;
@@ -249,7 +262,9 @@ export function turnsOf(
   cache?: TurnsCache,
 ): Turn[] {
   const slices = turnSlices(messages);
-  const lastMessage = messages.at(-1);
+  // Once a turn is running, whatever it is on is past what the app closed on.
+  const lastMessage = isRunning ? messages.at(-1) : lastBeforeClosing(messages);
+  const continuesAt = isRunning ? undefined : noteToContinueAt(messages);
   // A wake carrying a turn on is not the person writing past it.
   const lastTyped = slices.findLastIndex(
     ([first]) => first !== undefined && opensTurn(first),
@@ -265,16 +280,20 @@ export function turnsOf(
     const isLive = index === liveAt;
     const queued = liveAt !== -1 && index > liveAt;
     const holdsLast = index >= lastTyped;
-    const endsSession = slice.at(-1) === lastMessage;
+    const endsSession =
+      lastMessage !== undefined && slice.includes(lastMessage);
+    const continues = continuesAt !== undefined && slice.includes(continuesAt);
     const kept = cache?.get(first.id);
     if (
       kept &&
       kept.isLive === isLive &&
       kept.queued === queued &&
       kept.cutAcross === cutAcross &&
+      kept.continues === continues &&
       // Any message after it, a wake's included, tells an error it is not the
       // last message.
-      (kept.endsSession === endsSession || !slice.some(hasError)) &&
+      (kept.endsSession === endsSession ||
+        !slice.some((each) => hasError(each) || endedOnClosedCall(each))) &&
       // A message the person typed after it closes a question written past.
       (kept.holdsLast === holdsLast ||
         !kept.turn.rows.some((row) => row.kind === "ask" && row.isOpen)) &&
@@ -284,6 +303,7 @@ export function turnsOf(
       return [kept.turn];
     }
     const turn = buildTurn(first, slice, {
+      continuesAt,
       cutAcross,
       isLive,
       lastMessage,
@@ -292,6 +312,7 @@ export function turnsOf(
       writtenPast: !holdsLast,
     });
     cache?.set(first.id, {
+      continues,
       cutAcross,
       endsSession,
       holdsLast,
@@ -604,11 +625,14 @@ function joinedMidTurn(message: TranscriptMessage): boolean {
 }
 
 interface BuildOptions {
+  /** The note that offers to go on (`noteToContinueAt`). */
+  continuesAt: TranscriptMessage | undefined;
   cutAcross: boolean;
   queued: boolean;
   /** A message the person typed comes after this turn. */
   writtenPast: boolean;
   isLive: boolean;
+  /** The last message of the conversation (`lastBeforeClosing`). */
   lastMessage: TranscriptMessage | undefined;
   sessionId: StoreId.Session | undefined;
 }
@@ -813,7 +837,7 @@ function foldedTurnRows(
 
 function rowsOf(
   body: readonly TranscriptMessage[],
-  { isLive, lastMessage, writtenPast }: BuildOptions,
+  { continuesAt, isLive, lastMessage, writtenPast }: BuildOptions,
   { tucksWords }: { tucksWords: boolean },
 ): TurnRow[] {
   const rows: TurnRow[] = [];
@@ -863,7 +887,12 @@ function rowsOf(
       lastSaid = undefined;
       for (const part of message.parts) {
         if (isDataRow(part) && drawsNote(part)) {
-          rows.push({ id: part.metadata.id, kind: "note", part });
+          rows.push({
+            ...(message === continuesAt && { continues: true }),
+            id: part.metadata.id,
+            kind: "note",
+            part,
+          });
         }
       }
       continue;
@@ -992,6 +1021,21 @@ function rowsOf(
         message,
       });
     }
+    if (
+      !isLive &&
+      isLastMessage &&
+      endedOnClosedCall(message) &&
+      !rows.some((row) => row.kind === "ask" && row.isOpen)
+    ) {
+      rows.push({
+        draws: "cut-off",
+        id: `error-${message.id}`,
+        isLastMessage,
+        isLatestAttempt,
+        kind: "error",
+        message,
+      });
+    }
     // Recorded on the reply that failed by the run that asks another model, so
     // it goes under all the reply says, its error included.
     for (const part of message.parts) {
@@ -1001,23 +1045,27 @@ function rowsOf(
       }
     }
   }
-  const cutOff = lastMessage && body.at(-1);
-  if (
-    !isLive &&
-    cutOff?.id === lastMessage?.id &&
-    endedOnClosedCall(cutOff) &&
-    !rows.some((row) => row.kind === "ask" && row.isOpen)
-  ) {
-    rows.push({
-      draws: "cut-off",
-      id: `error-${cutOff.id}`,
-      isLastMessage: true,
-      isLatestAttempt: true,
-      kind: "error",
-      message: cutOff,
-    });
-  }
   return rows;
+}
+
+/**
+ * The note at the end of a session that offers to go on: the app closed on
+ * the chat's tasks alone, its last reply being finished or its last message
+ * one nothing had answered. A reply that was cut off too, or that failed,
+ * offers it on its own row.
+ */
+function noteToContinueAt(
+  messages: readonly TranscriptMessage[],
+): TranscriptMessage | undefined {
+  const note = messages.at(-1);
+  const last = lastBeforeClosing(messages);
+  return note &&
+    last &&
+    isAppClosedNote(note) &&
+    !hasError(last) &&
+    !endedOnClosedCall(last)
+    ? note
+    : undefined;
 }
 
 /**
@@ -1025,10 +1073,10 @@ function rowsOf(
  * finished by then, so it has no error to say so.
  */
 function endedOnClosedCall(
-  message: TranscriptMessage | undefined,
+  message: TranscriptMessage,
 ): message is TranscriptMessage & { role: "assistant" } {
   return (
-    message?.role === "assistant" &&
+    message.role === "assistant" &&
     message.metadata.error === undefined &&
     message.parts.some((part) => part.type === "step" && part.appClosed)
   );
@@ -1077,7 +1125,12 @@ function addStep(
   step: StepPart,
   facts: SessionMessageDataPart.StepFactsDataPart | undefined,
 ) {
-  row.steps.push({ ...step, ...(facts && { facts }) });
+  const page = facts?.page && stepShowsPage(facts.page);
+  row.steps.push({
+    ...step,
+    ...(facts && { facts }),
+    ...(page && { shows: page }),
+  });
   const endedAt = step.metadata.endedAt;
   if (endedAt && (!row.endedAt || endedAt > row.endedAt)) {
     row.endedAt = endedAt;
@@ -1104,6 +1157,17 @@ function addStep(
       row.counts.unshift({ ...counted });
     }
   }
+}
+
+/**
+ * The page a shell call's browser commands drove, as the browser bridge
+ * recorded it in the call's facts as each began.
+ */
+function stepShowsPage({
+  changesPage,
+  url,
+}: NonNullable<SessionMessageDataPart.StepFactsDataPart["page"]>): StepShows {
+  return { changesPage, kind: "page", ...(url !== undefined && { url }) };
 }
 
 function factsByStep(body: readonly TranscriptMessage[]) {
@@ -1462,13 +1526,16 @@ function correctedFoldedRows(
 }
 
 /**
- * The words a print card went up under, when the turn ends on its answer: the
- * fold ends at them, and the print's row, its answer and what the agent said
- * of it stay in view under them.
+ * The words a print or run card went up under, when the turn ends on its
+ * answer: the fold ends at them, and the card's row, its answer and what the
+ * agent said of it stay in view under them.
  */
 function replyAbovePrint(rows: readonly TurnRow[]): number | undefined {
   const answer = rows.findLastIndex(
-    (row) => row.kind === "note" && row.part.type === "data-printAnswer",
+    (row) =>
+      row.kind === "note" &&
+      (row.part.type === "data-printAnswer" ||
+        row.part.type === "data-runAnswer"),
   );
   const print = rows[answer - 1];
   if (
@@ -1502,12 +1569,16 @@ function isAnswerNote(row: TurnRow): boolean {
 
 /**
  * A note saying what the work did, which neither keeps the turn open nor
- * stays out of its fold. A print's answer is the exception: it follows the
- * card the reply put up, so the reply stands above it rather than folding
- * with the work.
+ * stays out of its fold. A print's or a run's answer is the exception: it
+ * follows the card the reply put up, so the reply stands above it rather
+ * than folding with the work.
  */
 function isFoldableNote(row: TurnRow): boolean {
-  return row.kind === "note" && row.part.type !== "data-printAnswer";
+  return (
+    row.kind === "note" &&
+    row.part.type !== "data-printAnswer" &&
+    row.part.type !== "data-runAnswer"
+  );
 }
 
 /** A switch of model, which stays in view above the work it starts. */

@@ -6,9 +6,11 @@ import {
   subscriptionAddress,
 } from "@/electron-main/lib/get-signed-in-user";
 import { hasToken } from "@/electron-main/platform-api/utils";
-import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import { AIGatewayModelURI, readModelURI } from "@instrument-org/ai-gateway";
+import { publisher } from "@/electron-main/rpc/publisher";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
+import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { appsReady } from "@/electron-main/lib/apps";
 import {
@@ -58,6 +60,7 @@ import { z } from "zod";
 import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
+import { describeGpuDrawing, gpuFallbackAt } from "./gpu-drawing";
 import { describeFreeze, type Freeze } from "./main-thread-freezes";
 import {
   type CrashDump,
@@ -103,14 +106,18 @@ export function listPendingProblems(): PendingProblem[] {
  * redacted again with everyone signed in now. A problem is recorded at
  * launch, before the Instrument account has been asked who it is, so what
  * was taken out then may have missed an account; what the dialog shows is
- * what this answers, and so is what it sends.
+ * what this answers, and so is what it sends. A slowdown this run is still in
+ * is left out until the app has restarted, which is what its notice asks for.
  */
 export async function pendingProblemsAsShown(): Promise<PendingProblem[]> {
   const pending = listPendingProblems();
-  if (pending.length === 0) {
-    return pending;
+  const shown = pending.filter(
+    (problem) => !(problem.slowOnly && gpuFallbackAt()),
+  );
+  if (shown.length === 0) {
+    return shown;
   }
-  return redactPending(pending, await reportAccounts());
+  return redactPending(shown, await reportAccounts());
 }
 
 /**
@@ -334,6 +341,30 @@ export function recordWindowCrash({
 }
 
 /**
+ * Puts a run that fell back to drawing in software in Help, as a crash the
+ * app ran on after, and has the notice that asks for a restart shown. Help
+ * offers the report once the app has started again
+ * (`pendingProblemsAsShown`), so it never competes with the restart.
+ */
+export function recordSlowdown(event: ExceptionEvent) {
+  const { details, events } = describeProblem({
+    lead: event,
+    surface: "crash",
+  });
+  addPendingProblem({
+    details,
+    events,
+    fingerprint: `crash:${event.fingerprint}`,
+    kind: "crash",
+    lastAt: event.lastAt,
+    slowOnly: true,
+    title: "Instrument was running slowly",
+    version: app.getVersion(),
+  });
+  publisher.publish("notices.updated", null);
+}
+
+/**
  * Keep the launch before this one for Help to offer, when it stopped before
  * the app opened. Its details are its steps alone, as the recovery window
  * sends them, since the rest of a report is about this launch.
@@ -429,12 +460,16 @@ export function describeProblem({
   const others = listExceptionEvents()
     .filter((event) => event.fingerprint !== lead?.fingerprint)
     .toSorted((a, b) => b.lastAt - a.lastAt);
+  const drawing = describeGpuDrawing();
   const head = [
     `appVersion: ${version}`,
     `platform: ${process.platform} ${process.getSystemVersion()} ${process.arch}`,
     `surface: ${surface}`,
     `proxy: ${appServerProxy()}`,
     ...workspaceCloudLine(),
+    ...modelLine(),
+    // Where this launch draws, which says nothing of one that ended before it.
+    ...(ended || !drawing ? [] : [`drawing: ${drawing}`]),
     ...(ended ? [`ended: ${ended}`] : []),
     ...found,
   ].join("\n");
@@ -552,6 +587,50 @@ function workspaceCloudField(): { workspace?: { syncedBy: string } } {
     // No workspace open yet, as on a report from setup.
     return {};
   }
+}
+
+/**
+ * The providers that run whatever model the person set up on a computer or
+ * server of their own, whose name can be private, as a company's own is.
+ */
+const OWN_MODEL_PROVIDERS = new Set([
+  "jan",
+  "lmstudio",
+  "localai",
+  "ollama",
+  "openai-compatible",
+]);
+
+/**
+ * The AI model a report names and its provider: the chat's, else the one new
+ * chats start on. One of the person's own models goes as its provider alone.
+ * None before a workspace is open or a model is chosen.
+ */
+function reportModel(
+  chatModel?: AIGatewayModelURI.Type,
+): undefined | { id?: string; provider: string } {
+  let uri = chatModel;
+  try {
+    uri ??= getDefaultModelURI();
+  } catch {
+    // No workspace open yet, as on a report from setup.
+  }
+  const model = uri && readModelURI(uri);
+  if (!model) {
+    return undefined;
+  }
+  return {
+    ...(!OWN_MODEL_PROVIDERS.has(model.provider) && { id: model.canonicalId }),
+    provider: model.provider,
+  };
+}
+
+/** The report's line naming the AI model new chats start on. */
+function modelLine(): string[] {
+  const model = reportModel();
+  return model
+    ? [`model: ${[model.provider, model.id].filter(Boolean).join(" ")}`]
+    : [];
 }
 
 /**
@@ -780,10 +859,16 @@ export async function describeFeedback(
     listMemories(memoryDir()),
     recentActions(),
   ]);
+  const drawing = describeGpuDrawing();
+  const model = reportModel(
+    chatId && (await chatModelURI(chatId).catch(() => undefined)),
+  );
   return describeInWorker(createFeedbackWorker, {
     about: {
       app: { version: app.getVersion(), packaged: app.isPackaged },
+      ...(drawing && { drawing }),
       locale: app.getLocale(),
+      ...(model && { model }),
       network: { proxy: appServerProxy() },
       ...(onScreen && { onScreen }),
       ...workspaceCloudField(),

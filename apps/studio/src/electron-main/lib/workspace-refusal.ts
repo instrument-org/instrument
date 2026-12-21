@@ -49,8 +49,8 @@ const RETRY_WAIT_MS = 200;
  * - `lost`: the folder can't be opened where it is, for a `reason` setup's
  *   folder step says back. A folder that is there is lost only when its
  *   record can't be read now: one a cloud service keeps by name only is
- *   downloaded by setup rather than here, where the read would hold the
- *   launch for as long as the download takes, and one that fails to read
+ *   never read here, where the read would hold the launch for as long as the
+ *   download takes (the launch waits a moment for it, then setup does), and one that fails to read
  *   twice is never opened, since opening writes the record again from what
  *   was read;
  * - `no-records`: the folder is there with no `.instrument/` in it, so what

@@ -29,7 +29,8 @@ export type SetupStep = z.output<typeof SetupStepSchema>;
  *   disk that isn't connected);
  * - `denied`: the system won't let the app read it;
  * - `cloud`: its record is on this computer by name only, kept by a cloud
- *   service until it is read, which downloads it;
+ *   service until it is read, which downloads it, and didn't arrive in the
+ *   moment the launch waits for it;
  * - `syncing`: the folder or its record isn't there, in a folder a cloud
  *   service syncs, which can't tell one it hasn't delivered yet from one
  *   that is gone;

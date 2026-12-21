@@ -9,6 +9,7 @@ import {
   type ExceptionEvent,
 } from "@instrument-org/shared/exceptions";
 
+import { describeGpuDrawing } from "./gpu-drawing";
 import { type MinidumpFacts } from "./minidump";
 import {
   noteSystemEndingSession,
@@ -35,6 +36,7 @@ const {
   readWindowDump,
   recordEndedSession,
   recordExceptionEvent,
+  recordSlowdown,
   recordWindowCrash,
   stopConsoleLogging,
   storeExceptionEvent,
@@ -46,6 +48,7 @@ const {
   readWindowDump: vi.fn<() => MinidumpFacts>(() => ({})),
   recordEndedSession: vi.fn(),
   recordExceptionEvent: vi.fn(),
+  recordSlowdown: vi.fn(),
   recordWindowCrash: vi.fn(),
   stopConsoleLogging: vi.fn(),
   storeExceptionEvent: vi.fn(),
@@ -54,6 +57,7 @@ const {
 vi.mock("electron", () => ({}));
 vi.mock("./problem-reports", () => ({
   recordEndedSession,
+  recordSlowdown,
   recordWindowCrash,
 }));
 vi.mock("./process-cpu", () => ({ lastProcessRead }));
@@ -103,6 +107,7 @@ let gpuFeatures: Record<string, string> = {};
 // implement.
 function createFakeApp(userData = crashDir) {
   const listeners = new Map<string, ((...args: unknown[]) => void)[]>();
+  const switches = new Set<string>();
   let ready = () => {};
   const whenReady = new Promise<void>((resolve) => {
     ready = resolve;
@@ -112,6 +117,10 @@ function createFakeApp(userData = crashDir) {
     getPath: (name: string) =>
       name === "crashDumps" ? path.join(userData, "Crashpad") : userData,
     getGPUFeatureStatus: () => gpuFeatures,
+    commandLine: {
+      appendSwitch: (name: string) => switches.add(name),
+      removeSwitch: (name: string) => switches.delete(name),
+    },
     getVersion: () => "2.0.0",
     on: (event: string, listener: (...args: unknown[]) => void) => {
       listeners.set(event, [...(listeners.get(event) ?? []), listener]);
@@ -123,7 +132,7 @@ function createFakeApp(userData = crashDir) {
       listener(...args);
     }
   };
-  return { app: app as unknown as Electron.App, emit, ready };
+  return { app: app as unknown as Electron.App, emit, ready, switches };
 }
 
 function createFakeWebContents(type: string) {
@@ -405,36 +414,159 @@ describe("registerCrashDiagnostics", () => {
     },
   );
 
-  it("records drawing falling back to software, once, after a GPU process ended", () => {
-    const { app, emit } = createFakeApp();
-    registerCrashDiagnostics(app);
-    gpuFeatures = {
+  describe("drawing on the GPU", () => {
+    const GPU = { gpu_compositing: "enabled", rasterization: "enabled" };
+    const SOFTWARE = {
       gpu_compositing: "disabled_software",
       rasterization: "disabled_software",
     };
+    const NO_CRASH_LIMIT = "disable-gpu-process-crash-limit";
+    const report = (emit: (event: string) => void, features: typeof GPU) => {
+      gpuFeatures = features;
+      emit("gpu-info-update");
+    };
+    const recorded = (type: string) =>
+      recordExceptionEvent.mock.calls
+        .map(([event]) => event as ExceptionEvent)
+        .filter((event) => event.exceptions.at(-1)?.type === type);
+    // The code of a GPU process that ends itself when it stops responding.
+    const HUNG = process.platform === "win32" ? 2 : 2 << 8;
+    const LOST = process.platform === "win32" ? 34 : 34 << 8;
+    const endGpu = (
+      emit: (event: string, ...args: unknown[]) => void,
+      exitCode: number,
+      reason = "abnormal-exit",
+    ) => {
+      emit(
+        "child-process-gone",
+        {},
+        { exitCode, name: "GPU", reason, type: "GPU" },
+      );
+    };
 
-    // In software with no GPU process ended: how the run started.
-    emit("gpu-info-update");
-    expect(recordExceptionEvent).not.toHaveBeenCalled();
+    it("records falling back to software once, with the GPU processes that ended", async () => {
+      const { app, emit } = createFakeApp();
+      registerCrashDiagnostics(app);
+      report(emit, GPU);
+      endGpu(emit, LOST);
+      endGpu(emit, HUNG);
+      expect(recorded("GpuFallback")).toHaveLength(0);
 
-    emit(
-      "child-process-gone",
-      {},
-      { exitCode: 11, name: "GPU", reason: "crashed", type: "GPU" },
-    );
-    recordExceptionEvent.mockClear();
-    log.error.mockClear();
-    emit("gpu-info-update");
-    emit("gpu-info-update");
+      report(emit, SOFTWARE);
+      report(emit, SOFTWARE);
 
-    expect(recordExceptionEvent).toHaveBeenCalledTimes(1);
-    expect(log.error.mock.calls).toMatchInlineSnapshot(`
-      [
+      const [event, ...more] = recorded("GpuFallback");
+      expect(more).toHaveLength(0);
+      expect(event?.data).toMatchObject({
+        ends: [{ cause: "lost the GPU" }, { cause: "stopped responding" }],
+        features: SOFTWARE,
+      });
+      expect(describeGpuDrawing()).toMatch(
+        /^in software since \S+, after falling back from the GPU; last GPU process ended \S+ \(stopped responding\)$/,
+      );
+      await vi.waitFor(() => {
+        expect(recordSlowdown.mock.calls).toEqual([[event]]);
+      });
+    });
+
+    it("records the fallback when enough other faults were recorded to reach the limit", () => {
+      const { app, emit } = createFakeApp();
+      registerCrashDiagnostics(app);
+      report(emit, GPU);
+      for (let index = 0; index < 100; index += 1) {
+        emit(
+          "child-process-gone",
+          {},
+          {
+            exitCode: 11,
+            name: `Helper ${"x".repeat(index)}`,
+            reason: "crashed",
+            type: "Utility",
+          },
+        );
+      }
+      expect(recorded("ChildProcessGone").length).toBeLessThan(100);
+
+      report(emit, SOFTWARE);
+
+      expect(recorded("GpuFallback")).toHaveLength(1);
+    });
+
+    it("records no fallback for a run in software from its start", () => {
+      const { app, emit } = createFakeApp();
+      registerCrashDiagnostics(app);
+      report(emit, SOFTWARE);
+      endGpu(emit, 11, "crashed");
+      report(emit, SOFTWARE);
+
+      expect(recorded("GpuFallback")).toHaveLength(0);
+      expect(describeGpuDrawing()).toMatch(
+        /^in software since the app started/,
+      );
+    });
+
+    it("lets four GPU processes that hung or lost the GPU end close together before the next falls back", () => {
+      vi.useFakeTimers();
+      try {
+        const { app, emit, switches } = createFakeApp();
+        registerCrashDiagnostics(app);
+        report(emit, GPU);
+        const lifted = [LOST, HUNG, HUNG, LOST].map((code) => {
+          endGpu(emit, code);
+          vi.advanceTimersByTime(60_000);
+          return switches.has(NO_CRASH_LIMIT);
+        });
+        expect(lifted).toEqual([true, true, true, false]);
+
+        // Those are long past, so they no longer count.
+        vi.advanceTimersByTime(10 * 60_000);
+        endGpu(emit, HUNG);
+        expect(switches).toContain(NO_CRASH_LIMIT);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps Chromium's crash limit for a GPU process that crashed, with others that hung", () => {
+      const { app, emit, switches } = createFakeApp();
+      registerCrashDiagnostics(app);
+      report(emit, GPU);
+      endGpu(emit, HUNG);
+      expect(switches).toContain(NO_CRASH_LIMIT);
+      endGpu(emit, 11, "crashed");
+      expect(switches).not.toContain(NO_CRASH_LIMIT);
+      endGpu(emit, HUNG);
+      expect(switches).not.toContain(NO_CRASH_LIMIT);
+    });
+
+    it("lifts Chromium's crash limit while drawing is in software", () => {
+      const { app, emit, switches } = createFakeApp();
+      registerCrashDiagnostics(app);
+      // Rasterizing in software still leaves a GPU to fall back from.
+      report(emit, { ...GPU, rasterization: "disabled_software" });
+      expect(switches).not.toContain(NO_CRASH_LIMIT);
+      report(emit, SOFTWARE);
+      expect(switches).toContain(NO_CRASH_LIMIT);
+      report(emit, GPU);
+      expect(switches).not.toContain(NO_CRASH_LIMIT);
+    });
+
+    it("keeps a GPU process that hung apart from one that lost the GPU", () => {
+      const { app, emit } = createFakeApp();
+      registerCrashDiagnostics(app);
+      endGpu(emit, HUNG);
+      endGpu(emit, LOST);
+
+      const events = recorded("ChildProcessGone");
+      expect(events.map((event) => event.exceptions.at(-1)?.value))
+        .toMatchInlineSnapshot(`
         [
-          "gpu-fallback software only no active device gpu_compositing=disabled_software rasterization=disabled_software",
-        ],
-      ]
-    `);
+          "The GPU GPU process ended: stopped responding",
+          "The GPU GPU process ended: lost the GPU",
+        ]
+      `);
+      expect(new Set(events.map((event) => event.fingerprint)).size).toBe(2);
+    });
   });
 
   it("handles process-level errors for every install", () => {

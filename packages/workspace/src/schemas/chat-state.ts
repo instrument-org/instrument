@@ -271,6 +271,46 @@ const PrintAskSchema = z.object({
 
 export type PrintAsk = z.output<typeof PrintAskSchema>;
 
+/**
+ * A run card the chat's agent put up with `instrument card run`: what
+ * tapping its button does, the agent's line on it and the button's word.
+ * Any device answers it; only the computer that asked runs it, in the
+ * chat's own shell.
+ */
+const RunAskSchema = z.object({
+  /** The button that runs it, the agent's word or two; Run when absent. */
+  action: z.string().optional(),
+  /** An answer given and not taken yet, or taken: who gave it and which. */
+  answered: z
+    .object({
+      by: z.string(),
+      decision: z.enum(["declined", "run"]),
+      taken: z.boolean(),
+    })
+    .optional(),
+  /** Whether this device can answer it: open, with no answer given yet. */
+  answerable: z.boolean(),
+  askedAt: z.coerce.date(),
+  askers: z.array(AskerSchema),
+  /** An answer given while the computer that asked was away, which it never takes. */
+  away: z.object({ by: z.string() }).optional(),
+  /** The command as the agent wrote it, which is what runs. */
+  command: z.string(),
+  /** The name of the computer that asked, the one that runs it. */
+  computer: z.string(),
+  device: DeviceIdSchema,
+  /** Whether this computer asked it, and alone runs it. */
+  here: z.boolean(),
+  id: z.string(),
+  kind: z.literal("run"),
+  reason: z.string(),
+  /** Run was taken and the command runs on the computer that asked, since the answer was given. */
+  running: z.object({ since: z.coerce.date() }).optional(),
+  title: z.string(),
+});
+
+export type RunAsk = z.output<typeof RunAskSchema>;
+
 /** Anything a chat is waiting on the person to answer on a card. */
 export const AskSchema = z.discriminatedUnion("kind", [
   PermissionAskSchema,
@@ -278,6 +318,7 @@ export const AskSchema = z.discriminatedUnion("kind", [
   SignInAskSchema,
   PickAskSchema,
   PrintAskSchema,
+  RunAskSchema,
 ]);
 
 export type Ask = z.output<typeof AskSchema>;

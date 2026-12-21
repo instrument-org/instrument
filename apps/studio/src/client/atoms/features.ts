@@ -9,6 +9,7 @@ const defaultFeatures: Features = {
   frame_profiler: false,
   guides: false,
   other_computers: false,
+  run_cards: false,
   workspace_process: false,
   scheduled_chats: false,
 };

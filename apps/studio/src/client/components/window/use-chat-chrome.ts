@@ -2,6 +2,7 @@ import { type ChatId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { chatListOptions, chromeOfChats } from "./chat-list-query";
+import { keptSidebar } from "./kept-sidebar";
 
 /**
  * Every chat title this window has read, kept after its chat leaves the
@@ -13,7 +14,9 @@ const titlesRead = new Map<ChatId, string>();
 /**
  * The chats' titles and rail marks, read from the chat list. A hook of its
  * own so the maps stay the same while the list does, which every tab's title
- * in the strip is drawn from. `isRead` is false until the list has been read.
+ * in the strip is drawn from. A title the list hasn't given yet is the one
+ * the window last had for it. `listed` is the chats in the list, none until
+ * it has been read.
  */
 export function useChatChrome() {
   const chrome = useQuery({
@@ -28,10 +31,11 @@ export function useChatChrome() {
   return {
     chatMarks: new Map(chrome?.marks),
     chatTitles: new Map<ChatId, string>([
+      ...keptSidebar().chats.map(({ id, title }) => [id, title] as const),
       ...titlesRead,
       ...(chrome?.titles ?? []),
     ]),
-    isRead: chrome !== undefined,
+    listed: chrome && new Set(chrome.titles.map(([id]) => id)),
     marks: chrome?.marks ?? [],
   };
 }

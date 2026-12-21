@@ -4,6 +4,7 @@ import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { isLayerUp } from "@/client/lib/keyboard-place";
+import { keptAtom } from "@/client/lib/kept-state";
 import {
   bookmarksToOpen,
   hrefOfTarget,
@@ -911,7 +912,7 @@ function PanelHome({
   const [chatsMore = 0, filesMore = 0, webMore = 0, bookmarksMore = 0] =
     dealRows(room, [
       Math.max(0, chats.length - 1),
-      files.length,
+      files.count,
       frequent.length,
       Math.max(0, bookmarkRows - 1),
     ]);
@@ -944,7 +945,11 @@ function PanelHome({
           open={openScreen}
           shown={1 + chatsMore}
         />
-        <FilesSection open={openScreen} rows={files.slice(0, filesMore)} />
+        <FilesSection
+          held={files.rows ? 0 : filesMore}
+          open={openScreen}
+          rows={files.rows?.slice(0, filesMore) ?? []}
+        />
         <WebSection
           open={open}
           openScreen={openScreen}
@@ -1984,45 +1989,69 @@ type FilesRow =
     }
   | { kind: "folder"; place: Place };
 
+/** How many rows the Files section had when it was last read, so it holds that room while a launch reads them again. */
+const filesCountAtom = keptAtom("view", "side-panel-files-count.v1", 0);
+
 /**
  * The files the person opened, newest first, then the folders people reach
  * for, which fill the rows the files leave. The folders are where the
- * system keeps them and only those that exist, as Files lists them, and
- * wait for the files, so they don't show and then give way. Only the
+ * system keeps them and only those that exist, as Files lists them. Both
+ * wait until both are read, so none shows and then gives way: `rows` is
+ * undefined until then, and `count` how many there were last time. Only the
  * folders' names are listed, which macOS asks nothing for.
  */
-function useFilesRows(): FilesRow[] {
+function useFilesRows(): { count: number; rows: FilesRow[] | undefined } {
   const { files, isPending } = useRecentFiles();
   const computer = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const known = computer.data?.favorites ?? [];
-  const folders = isPending
-    ? []
-    : FOLDERS_FIRST.flatMap(
-        (name) =>
-          known.find(
-            (place) => place.kind === "folder" && place.name === name,
-          ) ?? [],
-      ).map(
-        (place): FilesRow => ({
-          kind: "folder",
-          place: {
-            icon: <FolderMark path={place.path} size="large" />,
-            name: place.name,
-            path: place.path,
-          },
-        }),
-      );
-  return [
-    ...files.map((file): FilesRow => ({ file, kind: "file" })),
-    ...folders,
-  ];
+  const folders = FOLDERS_FIRST.flatMap(
+    (name) =>
+      known.find((place) => place.kind === "folder" && place.name === name) ??
+      [],
+  ).map(
+    (place): FilesRow => ({
+      kind: "folder",
+      place: {
+        icon: <FolderMark path={place.path} size="large" />,
+        name: place.name,
+        path: place.path,
+      },
+    }),
+  );
+  const isRead = !isPending && !computer.isPending;
+  const [keptCount, setKeptCount] = useAtom(filesCountAtom);
+  const count = files.length + folders.length;
+  useEffect(() => {
+    if (isRead) {
+      setKeptCount(count);
+    }
+  }, [count, isRead, setKeptCount]);
+  return isRead
+    ? {
+        count,
+        rows: [
+          ...files.map((file): FilesRow => ({ file, kind: "file" })),
+          ...folders,
+        ],
+      }
+    : { count: keptCount, rows: undefined };
 }
 
 /**
  * Browse files, which opens the home folder and drags as a link to it as
- * the heading does, then `rows`.
+ * the heading does, then `rows`, or while they are read, the room of `held`
+ * of them. The room is no row of `FitRows`, which would keep it a frame
+ * beside the rows that take its place.
  */
-function FilesSection({ open, rows }: { open: OpenAddress; rows: FilesRow[] }) {
+function FilesSection({
+  held,
+  open,
+  rows,
+}: {
+  held: number;
+  open: OpenAddress;
+  rows: FilesRow[];
+}) {
   const now = useMinuteClock();
   const browseHref = folderHref("~");
   const browse = {
@@ -2041,6 +2070,9 @@ function FilesSection({ open, rows }: { open: OpenAddress; rows: FilesRow[] }) {
         <span className="min-w-0 flex-1 truncate">Browse files</span>
         <CaretRightIcon className="size-3 shrink-0 text-muted-foreground" />
       </button>
+      {held > 0 && (
+        <div className="shrink-0" style={{ height: held * PANEL_ROW_HEIGHT }} />
+      )}
       <FitRows>
         {rows.map((row) =>
           row.kind === "file" ? (

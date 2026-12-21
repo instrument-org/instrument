@@ -6,12 +6,14 @@ import { chatOfHref } from "@/shared/window/window-href";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
+import { APP_NAME } from "@instrument-org/shared";
 import { type BellNotice, isSignInAccountType } from "@/shared/notices";
 import { ExclamationMarkIcon } from "@phosphor-icons/react/ExclamationMark";
 import { MegaphoneSimpleIcon } from "@phosphor-icons/react/MegaphoneSimple";
 import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
 import { ShieldWarningIcon } from "@phosphor-icons/react/ShieldWarning";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
+import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { UserCircleIcon } from "@phosphor-icons/react/UserCircle";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { atom, useAtomValue } from "jotai";
@@ -26,7 +28,7 @@ import {
 /**
  * Does what a notice's action says, from its toast or its card in Help: a
  * page of Settings, a page of the app (a chat's notice at the chat's tab, where
- * it has one), or a link in the browser. Acting on a notice has shown it, so
+ * it has one), a restart, or a link in the browser. Acting on a notice has shown it, so
  * the ?'s dot for it goes too.
  */
 export function useNoticeAction() {
@@ -36,6 +38,12 @@ export function useNoticeAction() {
   return (notice: BellNotice) => {
     if (!notice.seen) {
       markSeen.mutate({ ids: [notice.id] });
+    }
+    if (notice.action && "restart" in notice.action) {
+      rpcClient.notices.restart.call().catch((error: unknown) => {
+        toast.error(`Couldn’t restart ${APP_NAME}`, { cause: error });
+      });
+      return;
     }
     if (notice.action && "settings" in notice.action) {
       openSettings({
@@ -65,8 +73,8 @@ export const helpPagesOnScreenAtom = atom(0);
 
 /**
  * The window's notice toasts, drawing nothing of its own: a notice marked
- * important or critical toasts once from the corner over the sidebar's foot,
- * where the ? is that opens Help, which lists it after.
+ * important or critical toasts once with the window's other toasts, and Help
+ * lists it after.
  */
 export function NoticeToasts() {
   const { data: notices = [] } = useQuery(
@@ -218,13 +226,15 @@ const NOTICE_ICON = {
   account: UserCircleIcon,
   announcement: MegaphoneSimpleIcon,
   security: ShieldCheckIcon,
+  slowdown: WarningIcon,
   update: SparkleIcon,
   "whats-new": MegaphoneSimpleIcon,
 } satisfies Record<BellNotice["kind"], unknown>;
 
 /**
  * How urgent a notice reads, in its icon's color: a problem or a critical
- * notice is red, one that warns is amber, and the rest are quiet.
+ * notice is red, one that warns or says the app is slow is amber, and the
+ * rest are quiet.
  */
 type NoticeTone = "danger" | "neutral" | "warning";
 
@@ -272,7 +282,7 @@ export function noticeLook(notice: BellNotice): NoticeLook {
         ? ShieldWarningIcon
         : NOTICE_ICON[notice.kind],
     tone:
-      notice.severity === "critical"
+      notice.severity === "critical" && notice.kind !== "slowdown"
         ? "danger"
         : warns(notice)
           ? "warning"

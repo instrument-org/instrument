@@ -25,8 +25,8 @@ export type ChatStatus = z.output<typeof ChatStatusSchema>;
  *   until it ends.
  * - **stopped**: the user's last action was a Stop of the chat's own turn,
  *   and no turn has started since.
- * - **failed**: the chat's last turn ended in an error, and nothing has been
- *   sent since.
+ * - **failed**: the chat's last turn ended in an error, or the app closed on
+ *   it or on the tasks it left at work, and nothing has been sent since.
  * - **limited**: the same, when what stopped it was a usage limit (a plan, a
  *   usage window) rather than something going wrong.
  * - **idle**: none of these.
@@ -47,7 +47,7 @@ export function chatStatusOf({
 }: {
   /** When the newest of what waits on the user was asked, in ms; none when nothing does. */
   askedAt: number | undefined;
-  /** The chat's last turn ended in an error with nothing sent after it. */
+  /** The chat's last turn ended in an error, or the app closed on its work, with nothing sent after it. */
   failed: boolean;
   /** The chat's last turn stopped at a usage limit with nothing sent after it. */
   limited: boolean;

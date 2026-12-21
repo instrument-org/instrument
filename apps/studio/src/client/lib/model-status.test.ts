@@ -111,8 +111,7 @@ describe("readModelStatus and noticeFor", () => {
           "status": "list-failed",
         },
         "withdrawn, its series continues": {
-          "notice": "[problem] Anthropic doesn’t offer Claude Sonnet 4.5 anymore → Switch to Claude Sonnet 5.5",
-          "status": "gone",
+          "status": "ready",
         },
         "withdrawn, nothing continues it": {
           "notice": "[problem] Anthropic doesn’t offer Mystery Model anymore → Switch to Auto",

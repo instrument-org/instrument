@@ -1,11 +1,10 @@
-import { defineCommand } from "just-bash";
-
 import { type ChatId } from "../../schemas/chat-id";
 import { filterShellOutput } from "../filter-shell-output";
 import { SEVEN_ZIP_PATH } from "../seven-zip";
 import { getWorkspaceConfig } from "../workspace-config";
-import { binaryStdout, execShim, mapStreams, shimOutput } from "./exec-shim";
-import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
+import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
+import { defineNativeCommand } from "./pipe-stage";
+import { hostPathArgs, resolveCommandContext } from "./utils";
 
 export const SEVEN_ZIP_COMMAND = {
   description:
@@ -62,15 +61,13 @@ function sevenZipPathArgs(args: string[]): string[] {
 }
 
 export function createSevenZipCommand(chatId: ChatId, name: string) {
-  return defineCommand(name, async (args, ctx) => {
+  return defineNativeCommand({ name }, async (args, ctx, run) => {
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
-    const stdin = subprocessStdin(ctx.stdin);
 
-    const result = await execShim(
+    return run(
       SEVEN_ZIP_PATH,
       [...sevenZipSwitches(args), ...sevenZipPathArgs(args)],
       {
-        cancelSignal: ctx.signal,
         cwd: hostCwd,
         env: {
           ...getWorkspaceConfig().nodeExecEnv,
@@ -79,21 +76,18 @@ export function createSevenZipCommand(chatId: ChatId, name: string) {
           // ASCII; a Mac's 7-Zip always uses UTF-8.
           ...(process.platform === "win32" ? {} : { LC_ALL: "C.UTF-8" }),
         },
-        // Forwarded so `-si` reads the pipe. Without a pipe, an ignored
-        // stdin is what makes any prompt left fail at once rather than wait.
-        ...(stdin ? { input: stdin } : { stdin: "ignore" }),
-        stderrToStdout: ctx.stderrJoinsStdout === true,
+      },
+      (result) => {
+        const streams = mapStreams(shimOutput(result, name), (text) =>
+          filterShellOutput(text),
+        );
+        return {
+          exitCode: result.exitCode ?? 1,
+          ...streams,
+          // `-so` writes what it extracts to stdout, a file's bytes as they are.
+          ...binaryStdout(result, { data: args.includes("-so") }),
+        };
       },
     );
-
-    const streams = mapStreams(shimOutput(result, name), (text) =>
-      filterShellOutput(text),
-    );
-    return {
-      exitCode: result.exitCode ?? 1,
-      ...streams,
-      // `-so` writes what it extracts to stdout, a file's bytes as they are.
-      ...binaryStdout(result, { data: args.includes("-so") }),
-    };
   });
 }

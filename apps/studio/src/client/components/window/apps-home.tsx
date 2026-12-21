@@ -142,6 +142,10 @@ const readyOpenAtom = keptAtom("view", "apps-ready-open.v1", true);
  * holds that room while this launch looks again.
  */
 const readyCountAtom = keptAtom("view", "apps-ready-count.v1", 0);
+/** How many places the person's own apps took when they last showed, held the same way. */
+const ownCountAtom = keptAtom("view", "apps-own-count.v1", 3);
+/** Whether the band about AI plans last showed, held the same way. */
+const aiBandAtom = keptAtom("view", "apps-ai-band.v1", false);
 
 /**
  * A service's line in Ready to set up on the first page: where it was found,
@@ -297,6 +301,20 @@ export function AppsHome({
   // The AIs whose plan chats here can run on, for the band shown while none
   // is connected.
   const plans = useConnectedPlans();
+  const [hadAiBand, setHadAiBand] = useAtom(aiBandAtom);
+  const hasAiBand = plans === undefined ? hadAiBand : hasNoPlan(plans);
+  const [ownCount, setOwnCount] = useAtom(ownCountAtom);
+  // The tiles stand on all three: an AI signed in has one of its own.
+  const isOwnRead =
+    listData !== undefined && catalogData !== undefined && plans !== undefined;
+  useEffect(() => {
+    if (plans !== undefined) {
+      setHadAiBand(hasAiBand);
+    }
+    if (isOwnRead) {
+      setOwnCount(tiles.length);
+    }
+  }, [hasAiBand, isOwnRead, plans, setHadAiBand, setOwnCount, tiles.length]);
   const planApps = more
     .filter((entry) => planOfApp(entry) !== undefined)
     .toSorted((a, b) => aiOrder(a.slug) - aiOrder(b.slug));
@@ -525,16 +543,10 @@ export function AppsHome({
   const firstPage = (
     <>
       {/* Holds its room while the directory is on its way. */}
-      {hasNoPlan(plans) &&
-      (catalogData === undefined || planApps.length > 0) ? (
+      {hasAiBand && (catalogData === undefined || planApps.length > 0) ? (
         <AiBand apps={planApps} onOpenApp={onOpenApp} />
       ) : null}
-      {listData === undefined ? (
-        <section>
-          <ShelfHead>{appsPartLabel("yours")}</ShelfHead>
-          <OwnLineSkeleton />
-        </section>
-      ) : tiles.length > 0 ? (
+      {tiles.length > 0 ? (
         <OwnLine
           onOpenAll={() => {
             onOpenPart("yours");
@@ -542,6 +554,11 @@ export function AppsHome({
           onOpenApp={onOpenApp}
           tiles={tiles}
         />
+      ) : !isOwnRead && ownCount > 0 ? (
+        <section>
+          <ShelfHead>{appsPartLabel("yours")}</ShelfHead>
+          <OwnLineSkeleton count={ownCount} />
+        </section>
       ) : null}
       {(ready?.length ?? readyCount) > 0 ? (
         <ReadyCard
@@ -736,8 +753,8 @@ export function AppsHome({
             {part === undefined ? "Apps" : appsPartLabel(part)}
           </h1>
           {part === undefined &&
-          listData !== undefined &&
-          tiles.length === 0 ? (
+          tiles.length === 0 &&
+          (isOwnRead || ownCount === 0) ? (
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
               Connect the apps you use, and Instrument can work in them for you.
             </p>
@@ -1234,17 +1251,17 @@ function tileFace(tile: OwnTile): {
   return { icon, name, site, slug };
 }
 
-/** Cells holding the place of the person's own apps while they are on their way. */
-function OwnLineSkeleton() {
+/** Cells holding the place of the person's own apps while they are on their way, on as many lines as they take. */
+function OwnLineSkeleton({ count }: { count: number }) {
   return (
-    <div className="mt-3 -ml-3 flex gap-1">
-      {Array.from({ length: 3 }, (_, index) => (
+    <div className="mt-3 -ml-3 flex max-h-37 flex-wrap gap-1 overflow-hidden">
+      {Array.from({ length: count }, (_, index) => (
         <span
           className="flex w-16.5 shrink-0 flex-col items-center gap-1.5 py-1.5"
           key={index}
         >
           <Skeleton className="size-10 rounded-[28%]" />
-          <Skeleton className="h-3 w-10" />
+          <Skeleton className="my-px h-3 w-10" />
         </span>
       ))}
     </div>

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Opens a commit of this repo in Studio on another Mac (studio-remote.ts).
+exec node "$(dirname "$0")/studio-remote.ts" "$@"

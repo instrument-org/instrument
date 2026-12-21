@@ -5,6 +5,7 @@ export const FeatureNameSchema = z.enum([
   "frame_profiler",
   "guides",
   "other_computers",
+  "run_cards",
   "workspace_process",
   "scheduled_chats",
 ]);
@@ -54,6 +55,11 @@ export const FEATURE_METADATA: Record<
   other_computers: {
     description: "Let chats start tasks on your other computers.",
     title: "Other Computers",
+  },
+  run_cards: {
+    description:
+      "Let chats put up a card that runs a command they prepared when you press Run.",
+    title: "Run Cards",
   },
   workspace_process: {
     description:

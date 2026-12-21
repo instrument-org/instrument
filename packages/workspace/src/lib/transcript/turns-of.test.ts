@@ -104,6 +104,35 @@ function call(
   } as unknown as SessionMessagePart.Type;
 }
 
+/**
+ * A shell call and its facts, which say it drove a page as the browser bridge
+ * recorded at its commands' start.
+ */
+function drove(
+  id: StoreId.Message,
+  input: { activity?: string; command: string },
+  page: { changesPage: boolean; url?: string },
+  output: unknown = { exitCode: 0 },
+): SessionMessagePart.Type[] {
+  const bash = call(id, "bash", input, output);
+  return [
+    bash,
+    {
+      data: {
+        apps: [],
+        counts: [],
+        files: [],
+        hosts: [],
+        page,
+        settled: true,
+        step: bash.metadata.id,
+      },
+      metadata: meta(id),
+      type: "data-stepFacts",
+    } as SessionMessagePart.Type,
+  ];
+}
+
 const shape = (turn: Turn) =>
   turn.rows.map((row) => {
     switch (row.kind) {
@@ -1186,11 +1215,10 @@ describe("the work card", () => {
             { activity: "Looking", url: "https://cats.example" },
             { state: "success", text: "# Cats\n\nThey purr." },
           ),
-          call(
+          ...drove(
             id,
-            "bash",
             { activity: "Browsing", command: "agent-browser click @e1" },
-            { exitCode: 0 },
+            { changesPage: true },
           ),
         ]),
       ],
@@ -1207,35 +1235,24 @@ describe("the work card", () => {
   });
 
   it("puts up a page card for a command that changes the page, which reads join", () => {
-    const browsing = (commands: string[]) =>
+    const browsing = (changes: boolean[]) =>
       turnsOf(
         [
           typed("look"),
           message("assistant", (id) =>
-            commands.map((command) =>
-              call(
+            changes.flatMap((changesPage) =>
+              drove(
                 id,
-                "bash",
-                { activity: "Browsing", command },
-                { exitCode: 0 },
+                { activity: "Browsing", command: "agent-browser x" },
+                { changesPage },
               ),
             ),
           ),
         ],
         { isRunning: true },
       )[0];
-    expect(
-      cardKinds(browsing(["agent-browser snapshot -i", "agent-browser tab"])),
-    ).toEqual([]);
-    expect(
-      cardKinds(
-        browsing([
-          "agent-browser snapshot",
-          "agent-browser click @e1",
-          "agent-browser snapshot",
-        ]),
-      ),
-    ).toEqual(["page x2"]);
+    expect(cardKinds(browsing([false, false]))).toEqual([]);
+    expect(cardKinds(browsing([false, true, false]))).toEqual(["page x2"]);
   });
 
   it("keeps the words of a reply that was stopped", () => {
@@ -2253,11 +2270,10 @@ describe("the work card", () => {
 
   describe("between activities", () => {
     const browsed = (id: Parameters<typeof call>[0]) =>
-      call(
+      drove(
         id,
-        "bash",
         { activity: "Browsing", command: "agent-browser open a.example" },
-        { exitCode: 0 },
+        { changesPage: true, url: "https://a.example/" },
       );
     const addingUp = (id: Parameters<typeof call>[0], activity = "Adding up") =>
       call(
@@ -2268,12 +2284,14 @@ describe("the work card", () => {
         "input-available",
       );
     const cardAfter = (
-      ...parts: ((id: StoreId.Message) => SessionMessagePart.Type)[]
+      ...parts: ((
+        id: StoreId.Message,
+      ) => SessionMessagePart.Type | SessionMessagePart.Type[])[]
     ) => {
       const [turn] = turnsOf(
         [
           typed("Do the thing"),
-          message("assistant", (id) => parts.map((part) => part(id))),
+          message("assistant", (id) => parts.flatMap((part) => part(id))),
         ],
         { isRunning: true },
       );
@@ -2328,7 +2346,7 @@ describe("the work card", () => {
       const [turn] = turnsOf(
         [
           typed("Do the thing"),
-          message("assistant", (id) => [browsed(id)]),
+          message("assistant", (id) => browsed(id)),
           message("user", (id) => [
             {
               data: { date: "2026-11-06" },
@@ -2346,10 +2364,10 @@ describe("the work card", () => {
 
   describe("words still arriving with nothing in them", () => {
     const searched = (id: Parameters<typeof call>[0]) =>
-      call(
+      drove(
         id,
-        "bash",
         { activity: "Looking", command: "agent-browser open https://a.test" },
+        { changesPage: true, url: "https://a.test/" },
         {},
       );
 
@@ -2360,7 +2378,7 @@ describe("the work card", () => {
           [
             typed("Do the thing"),
             message("assistant", (id) => [
-              searched(id),
+              ...searched(id),
               said(id, text, "streaming"),
             ]),
           ],
@@ -2389,9 +2407,9 @@ describe("the work card", () => {
         [
           typed("Do the thing"),
           message("assistant", (id) => [
-            searched(id),
+            ...searched(id),
             said(id, "\n", "streaming"),
-            searched(id),
+            ...searched(id),
           ]),
         ],
         { isRunning: true },
@@ -2401,7 +2419,7 @@ describe("the work card", () => {
 
     it("give way to the row of the first words, under the same id", () => {
       const going = message("assistant", (id) => [
-        searched(id),
+        ...searched(id),
         said(id, "Found", "streaming"),
       ]);
       const [turn] = turnsOf([typed("Do the thing"), going], {
@@ -2411,7 +2429,7 @@ describe("the work card", () => {
         "activity: Looking x1",
         "text: Found",
       ]);
-      expect(turn?.rows[1]?.id).toBe(going.parts[1]?.metadata.id);
+      expect(turn?.rows[1]?.id).toBe(going.parts.at(-1)?.metadata.id);
       expect(turn && workCardOf(turn)).toBeUndefined();
       expect(turn?.live?.kind).toBe("writing");
     });
@@ -2560,38 +2578,42 @@ describe("what a step carries", () => {
     ).toBeUndefined();
   });
 
-  it.each([
-    ["agent-browser click @e1", { changesPage: true, kind: "page" }],
-    ["agent-browser tab new", { changesPage: true, kind: "page" }],
-    [
-      "agent-browser tab tab_01M8 && agent-browser snapshot",
-      { changesPage: false, kind: "page" },
-    ],
-    [
-      "agent-browser tab tab_01M8 && agent-browser scroll down",
-      { changesPage: true, kind: "page" },
-    ],
-    ["agent-browser tab", { changesPage: false, kind: "page" }],
-    ["agent-browser tab && ls", { changesPage: false, kind: "page" }],
-    ["agent-browser tab list", { changesPage: false, kind: "page" }],
-    ["agent-browser tab close t2", { changesPage: false, kind: "page" }],
-    ["agent-browser get title", { changesPage: false, kind: "page" }],
-    [
-      "agent-browser open https://a.example",
-      { changesPage: true, kind: "page", url: "https://a.example" },
-    ],
-    ["open https://a.example", undefined],
-    ["cd work && open report.pdf", undefined],
-    ["git commit -m 'open the file'", undefined],
-    ["instrument task new --name x 'agent-browser open a.example'", undefined],
-    ["echo agent-browser", undefined],
-    ["cat > note <<'EOF'\nopen the door\nagent-browser open x\nEOF", undefined],
-    ["open -a Preview chart.png", undefined],
-    ["open the", undefined],
-    ["instrument window show report.md", undefined],
-    ["ls -la", undefined],
-  ])("reads what `%s` shows", (command, shows) => {
-    expect(stepOf({ command }, { exitCode: 0 })?.shows).toEqual(shows);
+  it("reads nothing a shell call shows from its words", () => {
+    expect(
+      stepOf(
+        { command: "agent-browser open https://a.example" },
+        { exitCode: 0 },
+      )?.shows,
+    ).toBeUndefined();
+  });
+
+  it("shows the page a shell call's facts say it drove, whatever program ran", () => {
+    const ran = (output: unknown) =>
+      turnsOf(
+        [
+          typed("look"),
+          message("assistant", (id) =>
+            drove(
+              id,
+              { activity: "Scraping", command: "python3 scrape.py" },
+              { changesPage: true, url: "https://a.example/orders" },
+              output,
+            ),
+          ),
+        ],
+        { isRunning: true },
+      )[0];
+    const done = ran({ exitCode: 0 });
+    const row = done?.rows[0];
+    expect(row?.kind === "activity" && row.steps[0]?.shows).toEqual({
+      changesPage: true,
+      kind: "page",
+      url: "https://a.example/orders",
+    });
+    expect(done && workCardOf(done)?.kind).toBe("page");
+    // A call that failed shows nothing.
+    const failed = ran({ exitCode: 1 });
+    expect(failed && workCardOf(failed)).toBeUndefined();
   });
 });
 
@@ -2673,6 +2695,101 @@ describe("a chat the app closed on", () => {
       new Map(),
     );
     expect(turn?.phase).toBe("interrupted");
+  });
+
+  const tasksNote = (stoppedBy: "app" | "person" | null = "app") =>
+    message("user", (id) => [
+      {
+        data: {
+          events: [
+            {
+              sessionId: StoreId.newSessionId(),
+              status: "done",
+              ...(stoppedBy && { stoppedBy }),
+              title: "Audit the vault",
+            },
+          ],
+        },
+        metadata: meta(id),
+        type: "data-taskEvent",
+      } as SessionMessagePart.Type,
+    ]);
+  const cutOffReply = () =>
+    message("assistant", (id) => [said(id, "I am sending")], {
+      error: {
+        appClosed: true,
+        kind: "aborted",
+        message: "Aborted",
+        reason: "quit",
+      },
+    });
+  const finishedReply = () =>
+    message("assistant", (id) => [said(id, "I started a task on it.")], {
+      finishReason: "stop",
+    });
+  /** Each row that offers to go on, in the order drawn, over one cache. */
+  const offersIn = (
+    messages: TranscriptMessage[],
+    { cache = new Map(), isRunning = false } = {},
+  ) =>
+    turnsOf(messages, { isRunning, sessionId }, cache).flatMap((turn) =>
+      turn.rows.flatMap((row) =>
+        row.kind === "error" && row.draws === "cut-off"
+          ? ["reply"]
+          : row.kind === "note" && row.continues
+            ? ["note"]
+            : [],
+      ),
+    );
+
+  it.each([
+    ["a reply cut off in its words", cutOffReply, "reply"],
+    [
+      "a reply cut off in a call",
+      () =>
+        message("assistant", (id) => [closedCall(id)], {
+          finishReason: "tool-calls",
+        }),
+      "reply",
+    ],
+    ["a finished reply", finishedReply, "note"],
+  ])("offers to go on once after %s and its tasks", (_name, reply, offer) => {
+    const messages = [question(), reply(), tasksNote()];
+    expect(offersIn(messages)).toEqual([offer]);
+    // Closed on again before anyone went on.
+    expect(offersIn([...messages, tasksNote()])).toEqual([offer]);
+    expect(offersIn(messages, { isRunning: true })).toEqual([]);
+
+    const cache = new Map();
+    offersIn(messages, { cache });
+    expect(offersIn([...messages, question()], { cache })).toEqual([]);
+    expect(offersIn(messages, { cache })).toEqual([offer]);
+  });
+
+  it.each([
+    ["a task that finished", () => tasksNote(null)],
+    ["a message the person typed", question],
+  ])(
+    "offers to go on from a cut-off reply past %s meanwhile",
+    (_name, landed) => {
+      const sent = question();
+      const reply = cutOffReply();
+      const messages = [sent, reply, landed()];
+      // The app closed once it had landed.
+      Object.assign(reply.metadata, { finishedAt: tick() });
+      expect(offersIn(messages)).toEqual(["reply"]);
+      expect(offersIn([...messages, tasksNote()])).toEqual(["reply"]);
+    },
+  );
+
+  it("offers to go on from a message nothing answered", () => {
+    expect(offersIn([question(), tasksNote()])).toEqual(["note"]);
+  });
+
+  it("offers nothing after tasks the person stopped", () => {
+    expect(
+      offersIn([question(), finishedReply(), tasksNote("person")]),
+    ).toEqual([]);
   });
 });
 

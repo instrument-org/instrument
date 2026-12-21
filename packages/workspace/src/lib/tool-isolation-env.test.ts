@@ -36,8 +36,10 @@ describe("the runtime folder", () => {
     expect(inRuntime(uvToolsEnvFor(runtimeDir, new Date("2026-10-13Z"))))
       .toMatchInlineSnapshot(`
         {
+          "ORT_DISABLE_TELEMETRY": "1",
           "PIP_CONFIG_FILE": "<devNull>",
           "PYTHONPYCACHEPREFIX": "<runtime>/caches/pycache",
+          "PYTHONUTF8": "1",
           "UV_CACHE_DIR": "<runtime>/caches/uv",
           "UV_EXCLUDE_NEWER": "2026-10-06T00:00:00.000Z",
           "UV_NO_CONFIG": "1",
@@ -175,9 +177,11 @@ describe("the runtime folder", () => {
     expect(inRuntime(build)).toMatchInlineSnapshot(`
       {
         "MPLCONFIGDIR": "<runtime>/build/caches/matplotlib",
+        "ORT_DISABLE_TELEMETRY": "1",
         "PIP_CONFIG_FILE": "<devNull>",
         "PNPM_HOME": "<runtime>/build/caches/pnpm-home",
         "PYTHONPYCACHEPREFIX": "<runtime>/build/caches/pycache",
+        "PYTHONUTF8": "1",
         "UV_CACHE_DIR": "<runtime>/build/caches/uv",
         "UV_EXCLUDE_NEWER": "2026-10-06T00:00:00.000Z",
         "UV_NO_CONFIG": "1",

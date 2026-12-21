@@ -201,6 +201,7 @@ export const modelStatusScenarios = {
     modelURI: restrictedOurs.uri,
   },
   "withdrawn, its series continues": {
+    connections: here,
     dismissedOffers: none,
     models: listed,
     modelURI: goneURI("claude-sonnet-4.5"),

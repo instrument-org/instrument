@@ -4,20 +4,35 @@ import { HourglassIcon } from "@phosphor-icons/react/Hourglass";
 import { LaptopIcon } from "@phosphor-icons/react/Laptop";
 import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 
+import { cn } from "@/client/lib/utils";
+
+import { Button } from "./ui/button";
+
 /**
  * The line that marks why the chat woke, a task it created finishing a
  * turn or ending it waiting on the person, or that one ended without waking
- * it, stopped by the user or cut off by the app's quit. One line per task, in the muted voice of a note rather
- * than a message, since the chat's own reply is what the reader is waiting
- * for.
+ * it, stopped by the user or cut off by the app's quit. One line per task, in
+ * the muted voice of a note rather than a message, since the chat's own reply
+ * is what the reader is waiting for. With `onContinue`, nothing is coming
+ * until the person asks for it.
  */
 export function TaskEventNote({
   data,
+  onContinue,
 }: {
   data: SessionMessageDataPart.TaskEventDataPart;
+  onContinue?: () => void;
 }) {
   return (
-    <div className="mt-2 flex flex-col gap-1">
+    <div
+      className={cn(
+        "mt-2 flex gap-1",
+        // Continue stands beside the one task it is about, or under them all.
+        data.events.length === 1
+          ? "flex-wrap items-center"
+          : "flex-col items-start",
+      )}
+    >
       {data.events.map((event) => {
         // Read as the model-facing note reads it: a turn that ended on
         // something only the person can give is waiting, not finished.
@@ -68,6 +83,16 @@ export function TaskEventNote({
           </p>
         );
       })}
+      {onContinue && (
+        <Button
+          className="font-medium text-foreground"
+          onClick={onContinue}
+          size="xs"
+          variant="ghost"
+        >
+          Continue
+        </Button>
+      )}
     </div>
   );
 }

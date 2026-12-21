@@ -16,6 +16,7 @@ import { firstAnswers } from "./lib/first-answers";
 import { initWheelZoom } from "./lib/page-chords";
 import { initNetworkStatusForwarding } from "./lib/network-status-forwarding";
 import { reportClosedRPCPort } from "./lib/report-closed-rpc-port";
+import { watchLayoutShifts } from "./lib/layout-shifts";
 import { watchScrollFades } from "./lib/scroll-fades";
 import { watchSlowFrames } from "./lib/slow-frames";
 import { initDebugRpcBridge } from "./lib/debug-rpc-bridge";
@@ -76,6 +77,7 @@ function start() {
     initBrowserNavigationNotices();
     // The window's tabs, for driving scripts.
     initStudioDrive();
+    watchLayoutShifts();
     const frames = watchSlowFrames();
     const store = getDefaultStore();
     const profileWhenFlagged = () => {

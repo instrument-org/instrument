@@ -1,4 +1,3 @@
-import { defineCommand } from "just-bash";
 import path from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -19,7 +18,7 @@ import {
   mapStreams,
   shimOutput,
 } from "./exec-shim";
-import { runNative, stdinFor } from "./pipe-stage";
+import { defineNativeCommand } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext } from "./utils";
 
 // Git config keys, spelled as git spells them.
@@ -198,7 +197,7 @@ export function createGitCommand({
   layout: WorkspaceFsLayout;
   chatId: ChatId;
 }) {
-  const command = defineCommand(GIT_COMMAND.name, async (args, ctx) => {
+  return defineNativeCommand(GIT_COMMAND, async (args, ctx, run) => {
     const rejection = rejectUnsafeArgs(args);
     if (rejection) {
       return fail(rejection);
@@ -248,8 +247,7 @@ export function createGitCommand({
       );
     }
 
-    return runNative(
-      ctx,
+    return run(
       gitBinaryPath(),
       [
         ...FORCED_CONFIG.flatMap((entry) => ["-c", entry]),
@@ -257,7 +255,6 @@ export function createGitCommand({
         ...resolvedArgs,
       ],
       {
-        cancelSignal: ctx.signal,
         cwd: hostCwd,
         // Isolation from the user's credentials comes from gitSubprocessEnv,
         // which resolveCommandContext applies to every hatch. A clone also
@@ -272,7 +269,6 @@ export function createGitCommand({
             GIT_CONFIG_GLOBAL: "",
           }),
         },
-        ...stdinFor(ctx.stdin),
       },
       (result) => ({
         exitCode: result.exitCode ?? 1,
@@ -283,7 +279,6 @@ export function createGitCommand({
       }),
     );
   });
-  return { ...command, acceptsPipeHandoff: true };
 }
 
 /**

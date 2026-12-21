@@ -11,6 +11,8 @@ import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { createBashEnv } from "./create-bash-env";
+import { FFMPEG_PATH, FFPROBE_PATH } from "./ffmpeg";
+import { SEVEN_ZIP_PATH } from "./seven-zip";
 import { withShellOutputSink } from "./shell-commands/output-sink";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
@@ -99,6 +101,36 @@ describe.runIf(vendored)("native pipelines", () => {
       "node -e 'setInterval(() => process.stdout.write(\"y\\n\".repeat(1000)), 1)' | head -3",
     );
     expect(result.stdout).toBe("y\ny\ny\n");
+  });
+
+  // The producer never ends, so this finishes only when ffmpeg reads the pipe
+  // itself, as raw video frames too big to collect need it to.
+  it.runIf(existsSync(FFMPEG_PATH))(
+    "streams into ffmpeg's piped input",
+    async () => {
+      const result = await run(
+        "node -e 'setInterval(() => process.stdout.write(Buffer.alloc(12288, 9)), 1)' | ffmpeg -loglevel error -f rawvideo -pix_fmt rgb24 -s 64x64 -i - -frames:v 2 -f rawvideo - | wc -c",
+      );
+      expect(result.stdout.trim()).toBe(String(2 * 64 * 64 * 3));
+    },
+  );
+
+  it.runIf(existsSync(FFPROBE_PATH))(
+    "streams into ffprobe's piped input",
+    async () => {
+      const result = await run(
+        "node -e 'setInterval(() => process.stdout.write(Buffer.alloc(12288, 9)), 1)' | ffprobe -loglevel error -f rawvideo -pixel_format rgb24 -video_size 64x64 -show_entries stream=width -of csv=p=0 -i -",
+      );
+      expect(result.stdout.trim()).toBe("64");
+    },
+  );
+
+  // The producer ends only once 7z, reading beside it, has begun the archive.
+  it.runIf(existsSync(SEVEN_ZIP_PATH))("streams into 7z -si", async () => {
+    const result = await run(
+      'node -e \'const fs = require("fs"); process.stdout.write("hello"); setInterval(() => fs.readdirSync(".").some((name) => name.startsWith("piped.7z")) && process.exit(0), 20)\' | 7z a -sihello.txt piped.7z > /dev/null; 7z x -so piped.7z | wc -c',
+    );
+    expect(result.stdout.trim()).toBe("5");
   });
 
   // On Windows, with no SIGPIPE, the producer reports the closed pipe itself;

@@ -323,10 +323,55 @@ function eventScrubber(home: string | undefined): Scrubber {
     }
     if (typeof value === "object" && value !== null) {
       return Object.fromEntries(
-        Object.entries(value).map(([key, item]) => [key, deep(item)]),
+        Object.entries(value).map(([key, item]) => [
+          key,
+          deep(key === "requestBodyValues" ? withoutRequestText(item) : item),
+        ]),
       );
     }
     return value;
   };
   return { deep, path, text };
+}
+
+/** The fields of a request to a model kept as written: settings, never someone's words. */
+const REQUEST_SETTINGS = new Set([
+  "aspect_ratio",
+  "background",
+  "effort",
+  "model",
+  "output_format",
+  "quality",
+  "service_tier",
+  "size",
+  "tool_choice",
+]);
+
+/** What `normalize` writes in place of a value it did not copy. */
+const NOT_COPIED = /^\[(?:Array|Object|undefined)\]$/;
+
+/**
+ * The request a failed call to a model made (`requestBodyValues`), with its
+ * settings and shape kept and every other string as its length. A prompt is
+ * part of the chat, and the event goes to the app's log and into reports the
+ * person may send without the chat.
+ */
+function withoutRequestText(value: unknown, key?: string): unknown {
+  if (typeof value === "string") {
+    return (key && REQUEST_SETTINGS.has(key)) || NOT_COPIED.test(value)
+      ? value
+      : `<${value.length} chars>`;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => withoutRequestText(item));
+  }
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([name, item]) => [
+        name,
+        withoutRequestText(item, name),
+      ]),
+    );
+  }
+  return value;
 }

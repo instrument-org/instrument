@@ -46,6 +46,7 @@ import { VIEWPORT_WIDTH_EVALS } from "./viewport-width";
 import { CHAT_HISTORY_EVALS } from "./chat-history";
 import { BOOKMARKS_EVALS } from "./bookmarks";
 import { CHATS_ORGANIZE_EVALS } from "./chats-organize";
+import { PROJECT_FILING_EVALS } from "./project-filing";
 import { PROJECTS_LIFECYCLE_EVALS } from "./projects-lifecycle";
 import { PROJECTS_RESTYLE_EVALS } from "./projects-restyle";
 import { CONTEXT_ROLLOVER_EVALS } from "./context-rollover";
@@ -117,6 +118,7 @@ import { WEB_SEARCH_EVALS } from "./web-search";
 import { WINDOW_TABS_EVALS } from "./window-tabs";
 import { WINDOW_LOOK_EVALS } from "./window-look";
 import { WINDOW_OTHER_GROUP_EVALS } from "./window-other-group";
+import { RUN_CARD_EVALS } from "./run-card";
 import { WINDOW_WAIT_EVALS } from "./window-wait";
 import { WINDOW_WORKED_IN_EVALS } from "./window-worked-in";
 import { WAIT_ON_OUTSIDE_EVENT_EVALS } from "./wait-on-outside-event";
@@ -175,6 +177,7 @@ export const EVALS = [
   ...BOOKMARKS_EVALS,
   ...CHATS_ORGANIZE_EVALS,
   ...PROJECTS_RESTYLE_EVALS,
+  ...PROJECT_FILING_EVALS,
   ...PROJECTS_LIFECYCLE_EVALS,
   ...CONTEXT_ROLLOVER_EVALS,
   ...COST_STUDY_EVALS,
@@ -250,6 +253,7 @@ export const EVALS = [
   ...WINDOW_TABS_EVALS,
   ...WINDOW_LOOK_EVALS,
   ...WINDOW_OTHER_GROUP_EVALS,
+  ...RUN_CARD_EVALS,
   ...WINDOW_WAIT_EVALS,
   ...WINDOW_WORKED_IN_EVALS,
   ...WORKER_EVALS,

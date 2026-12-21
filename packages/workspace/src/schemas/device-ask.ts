@@ -59,6 +59,14 @@ const DeviceAskStopSchema = z.object({
    */
   ask: z.string().optional(),
   /**
+   * For the chat's own session, in place of `ask`: the newest message of the
+   * person's the asking device had read, whose turn it stops, so a turn no
+   * device asked for can be stopped too, and a stop that comes after that
+   * turn ended stops no later one. Only a computer whose `status.json` says
+   * `stopsTurns` reads it.
+   */
+  message: StoreId.MessageSchema.optional(),
+  /**
    * Who stopped it, which the running device's `stop` record says; one
    * this build does not know reads as the person.
    */

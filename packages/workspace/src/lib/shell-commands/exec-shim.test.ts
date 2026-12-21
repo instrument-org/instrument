@@ -72,6 +72,21 @@ describe("execShim", () => {
     expect(seen.join("")).toContain("err\n");
   });
 
+  // The program handles the closed pipe and exits 0, as one that finished.
+  it("fails a program stopped for printing too much, and drops the prefix", async () => {
+    const result = await execShim(
+      process.execPath,
+      [
+        "-e",
+        "process.stdout.on('error', () => process.exit(0)); setInterval(() => process.stdout.write('y'.repeat(4096)), 1)",
+      ],
+      { maxBuffer: 64 * 1024 },
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("stopped after printing more than");
+  });
+
   it("reports a non-zero exit as a code rather than throwing", async () => {
     const result = await runNode("process.exit(3)");
     expect(result.exitCode).toBe(3);

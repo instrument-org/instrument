@@ -121,6 +121,35 @@ const anthropicList = [
   }),
 ];
 
+/** In the order the account's catalog gives. */
+const chatgptList = [
+  chatgptWork({
+    canonicalId: "gpt-6.3-astra",
+    name: "GPT-6.3 Astra",
+    tags: ["recommended"],
+  }),
+  chatgptWork({
+    canonicalId: "gpt-6.2-sol",
+    name: "GPT-6.2 Sol",
+    tags: ["recommended", "default"],
+  }),
+  chatgptWork({
+    canonicalId: "gpt-6-luna",
+    name: "GPT-6 Luna",
+    tags: ["recommended"],
+  }),
+  chatgptWork({
+    canonicalId: "gpt-6-sol",
+    name: "GPT-6 Sol",
+    replacedBy: "gpt-6.2-sol",
+  }),
+  chatgptWork({
+    canonicalId: "gpt-6.1-sol",
+    name: "GPT-6.1 Sol",
+    replacedBy: "gpt-6.2-sol",
+  }),
+];
+
 const longCatalog = [
   openrouter({
     author: "anthropic",
@@ -307,8 +336,8 @@ describe("rowsForConnection", () => {
           "(anthropic) Claude Haiku 4.5",
           "(anthropic) Claude Sonnet 5.5",
           "# Older versions",
-          "(anthropic) Claude 3 Opus",
           "(anthropic) Claude Sonnet 5 — Replaced by Claude Sonnet 5.5",
+          "(anthropic) Claude 3 Opus",
           "# Requires a paid plan",
           "(anthropic) Claude Opus 5.5 — Needs a paid plan.",
         ],
@@ -356,11 +385,57 @@ describe("rowsForConnection", () => {
       models,
       showAll: false,
     });
-    expect(describeRows(rows).slice(0, 3)).toEqual([
+    expect(describeRows(rows).slice(0, 4)).toEqual([
       "# Recommended",
       "(z-ai) GLM 5.3 Flash",
+      "(z-ai) GLM 5.3",
       "(deepseek) DeepSeek V4 Flash",
     ]);
+  });
+
+  it("keeps a maker's models together behind the default they lead with", () => {
+    const pick = (canonicalId: string, name: string, tags: string[]) =>
+      openrouter({ canonicalId, name, tags: ["recommended", ...tags] });
+    const rows = rowsForConnection({
+      connectionId: "openrouter-key",
+      models: [
+        ...longCatalog,
+        pick("gpt-6-luna", "GPT-6 Luna", []),
+        pick("gpt-6.2-sol", "GPT-6.2 Sol", ["default"]),
+      ],
+      showAll: false,
+    });
+    expect(describeRows(rows)).toMatchInlineSnapshot(`
+      [
+        "# Recommended",
+        "(openai) GPT-6.2 Sol",
+        "(openai) GPT-6 Luna",
+        "(anthropic) Claude Sonnet 5.5",
+        "(google) Gemini 3.7 Flash",
+        "(moonshotai) Kimi K3",
+        "[Show all models]",
+      ]
+    `);
+  });
+
+  it("keeps an account's own order behind its default, and lists each older line newest first", () => {
+    const rows = rowsForConnection({
+      connectionId: "chatgpt-a",
+      models: chatgptList,
+      showAll: true,
+    });
+    expect(describeRows(rows)).toMatchInlineSnapshot(`
+      [
+        "# Recommended",
+        "(openai) GPT-6.2 Sol",
+        "(openai) GPT-6.3 Astra",
+        "(openai) GPT-6 Luna",
+        "# Older versions",
+        "(openai) GPT-6.1 Sol — Replaced by GPT-6.2 Sol",
+        "(openai) GPT-6 Sol — Replaced by GPT-6.2 Sol",
+        "[Show fewer]",
+      ]
+    `);
   });
 
   it("shows the whole of a long catalog when asked", () => {
@@ -387,11 +462,46 @@ describe("rowsForSearch", () => {
     ).toMatchInlineSnapshot(`
       [
         "# Anthropic",
-        "(anthropic) Claude Sonnet 5 — Replaced by Claude Sonnet 5.5",
         "(anthropic) Claude Sonnet 5.5",
+        "(anthropic) Claude Sonnet 5 — Replaced by Claude Sonnet 5.5",
         "# OpenRouter",
         "(anthropic) Claude Sonnet 5.5",
       ]
+    `);
+  });
+
+  it("leads with current models, unless the search names a version", () => {
+    const models = [...chatgptList, ...anthropicList];
+    expect(
+      Object.fromEntries(
+        ["sol", "gpt-6 sol", "claude"].map((query) => [
+          query,
+          describeRows(rowsForSearch({ models, query })),
+        ]),
+      ),
+    ).toMatchInlineSnapshot(`
+      {
+        "claude": [
+          "# Anthropic",
+          "(anthropic) Claude Haiku 4.5",
+          "(anthropic) Claude Sonnet 5.5",
+          "(anthropic) Claude Sonnet 5 — Replaced by Claude Sonnet 5.5",
+          "(anthropic) Claude 3 Opus",
+          "(anthropic) Claude Opus 5.5 — Needs a paid plan.",
+        ],
+        "gpt-6 sol": [
+          "# me@example.com",
+          "(openai) GPT-6 Sol — Replaced by GPT-6.2 Sol",
+          "(openai) GPT-6.1 Sol — Replaced by GPT-6.2 Sol",
+          "(openai) GPT-6.2 Sol",
+        ],
+        "sol": [
+          "# me@example.com",
+          "(openai) GPT-6.2 Sol",
+          "(openai) GPT-6.1 Sol — Replaced by GPT-6.2 Sol",
+          "(openai) GPT-6 Sol — Replaced by GPT-6.2 Sol",
+        ],
+      }
     `);
   });
 

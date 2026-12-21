@@ -1,4 +1,5 @@
-import { ChildProcess, spawn } from "node:child_process";
+import { okAsync } from "neverthrow";
+import { ChildProcess, spawn, spawnSync } from "node:child_process";
 import { realpathSync, writeSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -7,10 +8,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
 import { knowChat } from "../../test/helpers/mock-chat-config";
 import { browserTargetOf } from "../../types";
 import { agentBrowserPath } from "../agent-browser";
+import { ChatWrites } from "../chat-writes";
 import { createLocalBashEnv } from "../create-bash-env";
 import { chatDir } from "../record-folders";
 import { runtimeLayout } from "../runtime-dir";
@@ -20,8 +23,12 @@ import {
 } from "../shell-commands/agent-browser-follow-up";
 import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { owePopup } from "../tab-activity";
+import { openStepFacts, settleStepFacts } from "../transcript/step-facts";
 import { workDir } from "../work-dir";
 import { getWorkspaceConfig } from "../workspace-config";
+import { browserThrough } from "./browser";
+import { answerChannel, openScriptChannel } from "./channel";
+import { ensurePythonRuntime } from "./python-runtime";
 import { AGENT_BROWSER_STUB_MESSAGE } from "./stub";
 
 // The agent-browser CLI is answered here; `node` and everything else the
@@ -37,6 +44,14 @@ vi.mock("node:child_process", async (importOriginal) => {
 });
 
 const chatId = ChatIdSchema.parse("browser-script");
+
+/** A Python on this computer for the shell's `python3`, where uv has one. */
+const python = (() => {
+  const found = spawnSync("uv", ["python", "find", "3.12"], {
+    encoding: "utf8",
+  });
+  return found.status === 0 ? found.stdout.trim() : undefined;
+})();
 const sessionId = StoreId.newSessionId();
 
 interface CliRun {
@@ -426,5 +441,116 @@ await instrument.browser("eval", "document.title");`),
 
     expect(await followUp.take(new AbortController().signal)).toBeUndefined();
     expect(runs.filter((run) => run.args[0] === "snapshot")).toEqual([]);
+  });
+});
+
+describe("the page a bash call drives", () => {
+  /**
+   * Runs a command or script as one bash call, and gives back the page its facts
+   * said it drove while the CLI was running each command it was asked for.
+   */
+  async function drivenWhileRunning(
+    run: string | ((step: StoreId.Part) => Promise<{ stderr: string }>),
+  ) {
+    const saved: SessionMessagePart.Type[] = [];
+    vi.spyOn(ChatWrites, "savePart").mockImplementation((part) => {
+      saved.push(part);
+      return okAsync(part);
+    });
+    const step = StoreId.newPartId();
+    openStepFacts({
+      chatId,
+      label: undefined,
+      messageId: StoreId.newMessageId(),
+      sessionId,
+      step,
+    });
+    const pages: unknown[] = [];
+    answer = (args) => {
+      const facts = saved
+        .flatMap((part) => (part.type === "data-stepFacts" ? [part.data] : []))
+        .at(-1);
+      pages.push(facts?.page);
+      return { exitCode: 0, stderr: "", stdout: `${args.join(" ")}\n` };
+    };
+    const result =
+      typeof run === "string"
+        ? await (
+            await createLocalBashEnv({ callPartId: step, chatId, sessionId })
+          ).exec(run)
+        : await run(step);
+    settleStepFacts(step);
+    return { pages, result };
+  }
+
+  it.each([
+    [
+      "a script's instrument.browser",
+      node(`await instrument.browser("open", "https://example.com/orders");`),
+    ],
+    [
+      "a command bash -c runs",
+      `bash -c 'agent-browser open https://example.com/orders'`,
+    ],
+  ])("is told by the browser bridge as %s starts", async (_name, command) => {
+    const { pages, result } = await drivenWhileRunning(command);
+
+    expect(result.stderr).toBe("");
+    expect(pages).toEqual([
+      { changesPage: true, url: "https://example.com/orders" },
+    ]);
+  });
+
+  // The shell's own `python3` needs the app's runtime folder, so the script
+  // runs as that one does: the module over the bash call's channel.
+  it.skipIf(python === undefined)(
+    "is told for a Python script's instrument.browser",
+    async () => {
+      const { pages, result } = await drivenWhileRunning(async (step) => {
+        const channel = await openScriptChannel(
+          answerChannel({
+            chatId,
+            partId: step,
+            role: "chat",
+            runBrowser: browserThrough(() =>
+              createLocalBashEnv({ callPartId: step, chatId, sessionId }),
+            ),
+            sessionId,
+          }),
+        );
+        try {
+          const { modules, site } = await ensurePythonRuntime();
+          const { env, tokenLine } = channel.handOver;
+          const actual = await vi.importActual<typeof import("execa")>("execa");
+          const ran = await actual.execa(
+            python ?? "python3",
+            ["-c", 'import instrument; instrument.browser("click", "@e1")'],
+            {
+              env: { ...env, PYTHONPATH: [site, modules].join(path.delimiter) },
+              reject: false,
+              ...(tokenLine && { stdio: ["pipe", "pipe", "pipe", tokenLine] }),
+            },
+          );
+          return { stderr: ran.stderr };
+        } finally {
+          channel.close();
+        }
+      });
+
+      expect(result.stderr).toBe("");
+      expect(pages).toEqual([{ changesPage: true }]);
+    },
+  );
+
+  it("keeps a call that changed the page as changing it through a read after", async () => {
+    const { pages } = await drivenWhileRunning(
+      "AB=agent-browser; $AB get title && $AB scroll down && $AB get title",
+    );
+
+    expect(pages).toEqual([
+      { changesPage: false },
+      { changesPage: true },
+      { changesPage: true },
+    ]);
   });
 });

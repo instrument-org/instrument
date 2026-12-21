@@ -116,7 +116,25 @@ export const DATA_PART_SAMPLES = {
     name: "Every weekday at 8:00 AM",
     timeZone: "America/New_York",
   },
-  projects: { names: ["Pricing", "Garden"] },
+  projects: {
+    names: ["Pricing", "Garden"],
+    projects: [
+      {
+        about: "What each plan costs.",
+        folder: "/work/Pricing",
+        name: "Pricing",
+      },
+      { name: "Garden" },
+    ],
+  },
+  runAnswer: {
+    ask: "ask-1",
+    command: "python3 add_to_cart.py",
+    exitCode: 0,
+    output: "Added 3 items.",
+    result: "ran",
+    title: "Add 3 items to your cart",
+  },
   questionAnswer: {
     answer: { replies: [{ picked: ["Friday"] }] },
     partId: "prt_01M0000000000000000000000T",

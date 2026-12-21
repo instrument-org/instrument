@@ -96,7 +96,6 @@ import {
   closeAllAgentBrowserSessions,
   type DeviceId,
   ensurePythonBase,
-  interruptTasksForQuit,
   killAllBackgroundProcesses,
   linkDarklineIfInstalled,
   linkOfficeIfInstalled,
@@ -108,6 +107,8 @@ import {
   setHtmlToMarkdownWorkerFactory,
   setWorkspaceInFront,
   startRecordArrivals,
+  STOP_AGENTS_FOR_QUIT_MS,
+  stopAgentsForQuit,
   stopRecordArrivals,
   chatRecords,
   warmBashWorker,
@@ -185,6 +186,7 @@ const QUIT_FLUSH_MS = ms("1 second");
 // left.
 const QUIT_TEARDOWN_MS =
   FINISH_BEFORE_LEAVING_MS +
+  STOP_AGENTS_FOR_QUIT_MS +
   BROWSER_SESSIONS_CLOSE_MS +
   PAGES_CLOSE_MS +
   BACKGROUND_PROCESS_TEARDOWN_MS +
@@ -562,6 +564,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           writeDeviceStatusClosed();
           app.exit(quitExitCode());
         },
+        reportAgentsStopTimeout: () => {
+          captureServerException(new Error("Agents still at work on quit"));
+        },
         reportBrowserSessionsTimeout: () => {
           captureServerException(
             new Error("agent-browser close --all timed out on quit"),
@@ -608,20 +613,18 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
             getAppWindows().map((window) => window.webContents),
           );
         }),
+        stopAgents: fromPromise(() =>
+          stopAgentsForQuit(actor).catch((error: unknown) => {
+            captureServerException(error);
+          }),
+        ),
         stopServices: fromPromise(async () => {
           // Agent-started servers and watchers outlive the turn that started
-          // them, so quitting is what ends them. The tasks at work are
-          // stopped and their chats told first, while what each has running
-          // can still be named.
-          await interruptTasksForQuit(actor)
-            .catch((error: unknown) => {
-              captureServerException(error);
-            })
-            .then(() => killAllBackgroundProcesses())
-            .catch(noop);
+          // them, so quitting is what ends them.
+          await killAllBackgroundProcesses().catch(noop);
           stopRecordArrivals();
-          // Last, so the stops the tasks just wrote are on disk: every chat's
-          // records are landed and synced before the process goes.
+          // Last, so what the agents wrote as they stopped is on disk: every
+          // chat's records are landed and synced before the process goes.
           await chatRecords()
             .dispose()
             .catch((error: unknown) => {
@@ -642,6 +645,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         }),
       },
       delays: {
+        agentsStop: STOP_AGENTS_FOR_QUIT_MS,
         teardown: QUIT_TEARDOWN_MS,
       },
     }),

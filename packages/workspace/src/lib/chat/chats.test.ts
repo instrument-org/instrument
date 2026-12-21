@@ -47,6 +47,7 @@ import { SessionMessagePart } from "../../schemas/session/message-part";
 import { recordChanged, recordRemoved } from "../record-changes";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { recordVisitedHosts } from "../browser-state";
 import { chatDir, forgetChat, sessionOfChat } from "../record-folders";
 import { chatGone } from "../chat-gone";
 import {
@@ -242,6 +243,7 @@ async function agentSays(
   sessionId: StoreId.Session,
   text: string,
   {
+    apps = [],
     commands = [],
     error,
     failed = false,
@@ -250,6 +252,8 @@ async function agentSays(
     minute = 0,
     providerConfigId,
   }: {
+    /** The apps a shell call of the step reached, as its facts record them. */
+    apps?: string[];
     commands?: string[];
     /** The error the step ended in, when it ended in one. */
     error?: SessionMessage.Assistant["metadata"]["error"];
@@ -298,6 +302,28 @@ async function agentSays(
         toolCallId: `call_${StoreId.newPartId()}`,
         type: "tool-bash" as const,
       })),
+      ...(apps.length > 0
+        ? [
+            {
+              data: {
+                apps: apps.map((app) => ({
+                  app,
+                  calls: 1,
+                  failed: 0,
+                  ms: 10,
+                  tool: "search",
+                })),
+                counts: [],
+                files: [],
+                hosts: [],
+                settled: true,
+                step: StoreId.newPartId(),
+              },
+              metadata: partMetadata(ids),
+              type: "data-stepFacts" as const,
+            },
+          ]
+        : []),
       ...(text
         ? [{ metadata: partMetadata(ids), text, type: "text" as const }]
         : []),
@@ -310,6 +336,13 @@ async function agentSays(
   );
   expect(saved.isOk()).toBe(true);
   return messageId;
+}
+
+/** Pages the session reached, recorded as `window show` and the browser record them. */
+async function visited(sessionId: StoreId.Session, ...urls: string[]) {
+  const chatId = await chatFor(sessionId);
+  const recorded = await recordVisitedHosts({ chatId, sessionId, urls });
+  expect(recorded.isOk()).toBe(true);
 }
 
 /** A note the app writes as a user message, which the user never typed. */
@@ -1017,15 +1050,22 @@ describe("listChats", () => {
   });
 
   // A reply cut off by its request timing out never got out, which nobody
-  // asked for; one cut off by a stop someone asked for is no error, and nor
-  // is one cut off before the reason was kept.
+  // asked for; one the app closed on is told apart from an error; one cut off
+  // by a stop someone asked for is no error, and nor is one cut off before
+  // the reason was kept.
   it.each([
     { reason: "timeout", status: "failed" },
+    {
+      appClosed: true,
+      reason: "quit",
+      status: "failed",
+      stoppedFor: "closing",
+    },
     { reason: "manual", status: "idle" },
     { reason: undefined, status: "idle" },
   ] as const)(
     "reads a reply cut off for $reason as $status",
-    async ({ reason, status }) => {
+    async ({ reason, status, ...rest }) => {
       const chatId = await freshChat();
       const sessionId = await session(chatId, "Documents", 1);
       await userSays(chatId, sessionId, "what's in my Documents?", 1);
@@ -1039,6 +1079,7 @@ describe("listChats", () => {
               kind: "aborted",
               message: "Aborted",
               ...(reason ? { reason } : {}),
+              ...("appClosed" in rest && { appClosed: rest.appClosed }),
             },
             finishReason: "aborted",
             finishedAt: at(2),
@@ -1055,6 +1096,13 @@ describe("listChats", () => {
 
       const [chat] = await listChats();
       expect(chat?.status).toBe(status);
+      expect(chat?.stoppedFor).toBe(
+        "stoppedFor" in rest ? rest.stoppedFor : undefined,
+      );
+
+      await userSays(chatId, sessionId, "never mind", 3);
+      const [after] = await listChats();
+      expect(after?.status).toBe("idle");
     },
   );
 
@@ -1601,7 +1649,7 @@ describe("listChats", () => {
     }
   });
 
-  it("is idle after a relaunch past the note the quit left, and waits only on a card still open", async () => {
+  it("says the app closed on its tasks after a relaunch, and waits only on a card still open", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const chatId = await freshChat();
@@ -1630,7 +1678,11 @@ describe("listChats", () => {
 
       vi.setSystemTime(at(3).getTime() + 5000);
       const [relaunched] = await listChats();
-      expect(relaunched?.status).toBe("idle");
+      expect(relaunched).toMatchObject({
+        status: "failed",
+        stoppedFor: "closing",
+        working: false,
+      });
 
       // A card raised before the quit still waits on the user: the note is
       // not the user speaking past it.
@@ -1813,24 +1865,23 @@ describe("listChats", () => {
       sessionId,
       "Here it is.\n\n```files\n/Users/sam/Instrument/groceries/list.md\n```",
       {
-        commands: [
-          'instrument app call notion search \'{"query":"groceries"}\'',
-          "instrument window show https://www.instacart.com/store",
-        ],
+        // A script's call, which the command's words never name.
+        apps: ["notion"],
+        commands: ["python3 notion.py"],
         minute: 2,
       },
     );
-    // One `show` opening two pages.
+    await visited(sessionId, "https://www.instacart.com/store");
     await agentSays(
       chatId,
       sessionId,
       "Updated.\n\n```files\n/Users/sam/Instrument/groceries/list.md\n/Users/sam/Instrument/groceries/prices.csv\n```",
-      {
-        commands: [
-          "instrument window show https://www.costco.com/ 'https://www.target.com/'",
-        ],
-        minute: 3,
-      },
+      { minute: 3 },
+    );
+    await visited(
+      sessionId,
+      "https://www.costco.com/",
+      "https://www.target.com/",
     );
 
     const [chat] = await listChats();
@@ -1904,11 +1955,9 @@ describe("listChats", () => {
       chatId,
       sessionId,
       "Priced.\n\n```files\n/Users/sam/Instrument/groceries/prices.csv\n```",
-      {
-        commands: ["instrument window show https://www.costco.com/"],
-        minute: 2,
-      },
+      { minute: 2 },
     );
+    await visited(sessionId, "https://www.costco.com/");
     await userSays(
       chatId,
       sessionId,
@@ -2213,7 +2262,7 @@ describe("liveChatRows", () => {
   // The quit leaves the chat a note naming the tasks it cut off, written as a
   // user message that starts no turn. A relaunch right after it must not read
   // it as a turn starting: nothing would run it.
-  it("says a chat is idle on its first answer after a relaunch, past the note the quit left", async () => {
+  it("says the app closed on a chat's tasks on its first answer after a relaunch", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const chatId = await freshChat();
@@ -2251,8 +2300,12 @@ describe("liveChatRows", () => {
 
       vi.setSystemTime(at(3).getTime() + 5000);
       const { first, stop } = await open();
-      expect(first?.[0]?.status).toBe("idle");
       stop();
+      expect(first?.[0]).toMatchObject({
+        status: "failed",
+        stoppedFor: "closing",
+        working: false,
+      });
     } finally {
       vi.useRealTimers();
     }

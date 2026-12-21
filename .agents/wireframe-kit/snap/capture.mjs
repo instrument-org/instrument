@@ -1333,6 +1333,32 @@ export const STATES = {
       });
     },
   },
+  "projects-page": {
+    about: "The Projects page from the sidebar's Projects row: search, New Project, and a row per project (Pricing with three chats, Security reviews, Website refresh, Hiring, Office move), Pricing pinned.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      await h.projectsRoom();
+      h.after(() => h.oneGroup());
+    },
+  },
+  "project-page": {
+    about: "The Pricing project's page: its mark, name and folder, its instructions quoted, the composer, and its three chats beside the newest files in its folder and its two other folders.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      await h.projectsRoom();
+      await h.projectPage("Pricing");
+      h.after(() => h.oneGroup());
+    },
+  },
+  "project-page-new": {
+    about: "The page of a project just made, Hiring: Create Instructions, the composer, No chats yet and No files yet.",
+    themes: ["light"],
+    run: async (h) => {
+      await h.projectsRoom();
+      await h.projectPage("Hiring");
+      h.after(() => h.oneGroup());
+    },
+  },
   "tg-panel-all-chats": {
     about: "tg-new-tab-bar with the panel's Chats heading pressed: every chat in the panel, Back and Chats in its head, its search with View options beside it, and Drafts and Archived.",
     themes: ["light"],
@@ -1458,6 +1484,20 @@ export const STATES = {
   },
 };
 
+/** A state that takes longer than this is stuck: a call into a page a reload threw away never answers. */
+const STATE_LIMIT = 180_000;
+const NO_ANSWER = "no answer within";
+/** @template T @param {number} ms @param {() => Promise<T>} work @returns {Promise<T>} */
+const within = async (ms, work) => {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  try {
+    return await Promise.race([work(), new Promise((_, fail) => (timer = setTimeout(() => fail(new Error(`${NO_ANSWER} ${ms / 1000} s`)), ms)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 export default async (app, args) => {
   const out = args.out;
   fs.mkdirSync(path.join(out, "raw"), { recursive: true });
@@ -1532,6 +1572,58 @@ export default async (app, args) => {
         fs.mkdirSync(path.dirname(file), { recursive: true });
         if (!fs.existsSync(file)) fs.writeFileSync(file, text);
       }
+    },
+    // The Projects page up over five projects, Pricing with instructions, files and three of
+    // the seed's chats, two other folders, and the only one pinned to the sidebar. The projects made here are
+    // deleted, the chats filed back and Pricing unpinned, after.
+    projectsRoom: async () => {
+      /** @type {Record<string, string>} */
+      const ids = {};
+      for (const [name, emoji] of [["Office move", "📦"], ["Hiring", "🤝"], ["Website refresh", "🎨"], ["Security reviews", "🛡️"], ["Pricing", "💼"]]) {
+        const live = (await app.rpc("workspace.projects.list", {})).find((p) => p.name === name && !p.retired);
+        ids[name] = (live ?? (await app.rpc("workspace.projects.create", { name, emoji }))).id;
+        if (!live) h.after(() => app.rpc("workspace.projects.retire", { projectId: ids[name] }));
+      }
+      const files = {
+        "AGENTS.md": "Compare list prices per agent per month, billed yearly. Quote the page a price came from and the date it was read.\n\nWrite for the leadership team: plain words, no jargon, and the recommendation first.\n",
+        "competitor-prices.csv": "plan,price\nTeam,49\n",
+        "pricing-comparison.html": "<title>Pricing comparison</title>",
+        "pricing-page-faq.md": "# Pricing page FAQ\n",
+        "Screenshots/intercom.txt": "",
+      };
+      for (const [name, text] of Object.entries(files)) {
+        const file = path.join(h.folder, "Projects/Pricing", name);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        if (!fs.existsSync(file)) fs.writeFileSync(file, text);
+      }
+      const folders = ["Sales decks", "Customer interviews"].map((name) => ({ path: path.join(h.folder, name) }));
+      for (const folder of folders) fs.mkdirSync(folder.path, { recursive: true });
+      await app.rpc("workspace.projects.update", { folders, projectId: ids.Pricing });
+      h.after(() => app.rpc("workspace.projects.update", { folders: [], projectId: ids.Pricing }));
+      for (const id of [h.chats.board, h.chats.renewal]) {
+        const { project } = await app.rpc("workspace.chats.byId", { id });
+        await app.rpc("workspace.chats.setProject", { id, project: ids.Pricing });
+        h.after(() => app.rpc("workspace.chats.setProject", { id, project: project ?? null }));
+      }
+      await wait(500);
+      await h.go("/projects", 1200);
+      for (const name of Object.keys(ids)) {
+        const pin = `button[aria-label="${name === "Pricing" ? "Pin" : "Unpin"} “${name}” ${name === "Pricing" ? "to" : "from"} Sidebar"]`;
+        // A pin shows only under the pointer, so it is pressed in the page.
+        const pressed = await app.eval(`(() => { const pin = document.querySelector('${pin}'); pin?.click(); return !!pin; })()`);
+        if (name !== "Pricing" || !pressed) continue;
+        h.after(async () => {
+          await h.go("/projects", 1200);
+          await app.eval(`document.querySelector('button[aria-label="Unpin “Pricing” from Sidebar"]')?.click()`);
+          await wait(300);
+        });
+      }
+      await wait(700);
+    },
+    // A project's page, from its row on the Projects page.
+    projectPage: async (/** @type {string} */ name) => {
+      await app.click({ selector: 'ul[aria-label="Projects"] li > button:first-child', text: name });
+      await wait(1500);
     },
     oneTab: async () => {
       for (let i = 0; i < 20; i++) {
@@ -1643,20 +1735,28 @@ export default async (app, args) => {
     const taken = [];
     const targets = (await (await fetch(`http://127.0.0.1:${app.port}/json/list`)).json()).filter((/** @type {any} */ t) => t.type === "webview");
     for (const target of targets) {
+      // A guest closing as this runs answers with an error, or not at all: it is passed over.
       const socket = new WebSocket(target.webSocketDebuggerUrl);
-      await new Promise((open, fail) => ((socket.onopen = open), (socket.onerror = fail)));
+      const opened = await within(10_000, () => new Promise((open, fail) => ((socket.onopen = open), (socket.onerror = fail)))).then(() => true, () => false);
+      if (!opened) {
+        socket.close();
+        continue;
+      }
       let id = 0;
+      /** @returns {Promise<any>} */
       const send = (/** @type {string} */ method, params = {}) =>
-        new Promise((answer) => {
-          const n = ++id;
-          socket.addEventListener("message", function reply(m) {
-            const msg = JSON.parse(String(m.data));
-            if (msg.id !== n) return;
-            socket.removeEventListener("message", reply);
-            answer(msg.result);
-          });
-          socket.send(JSON.stringify({ id: n, method, params }));
-        });
+        within(10_000, () =>
+          new Promise((answer) => {
+            const n = ++id;
+            socket.addEventListener("message", function reply(m) {
+              const msg = JSON.parse(String(m.data));
+              if (msg.id !== n) return;
+              socket.removeEventListener("message", reply);
+              answer(msg.result ?? {});
+            });
+            socket.send(JSON.stringify({ id: n, method, params }));
+          }),
+        ).catch(() => ({}));
       try {
         const { result } = await send("Runtime.evaluate", { expression: "[window.__snapGuest, innerWidth, innerHeight, devicePixelRatio]", returnByValue: true });
         const [mark, width, height, ratio] = result?.value ?? [];
@@ -1757,10 +1857,11 @@ export default async (app, args) => {
     if (args.only && !args.only.includes(name)) continue;
     for (const theme of state.themes) {
       const key = theme === "light" ? name : `${name}.dark`;
-      // An edit anyone makes under src/client can reload the app mid-state (studio-drive
-      // freezes only main and preload), so a state a reload broke is taken once more.
+      // The room boots --frozen, so nobody else's edit reloads the page; a state that
+      // still reloads or stops answering is taken once more.
       for (let attempt = 1; attempt <= 2; attempt++) {
       try {
+        await within(STATE_LIMIT, async () => {
         await app.rpc("preferences.setTheme", { theme });
         await app.press("Escape");
         await app.press("Escape");
@@ -1800,17 +1901,25 @@ export default async (app, args) => {
         await app.eval(`document.querySelectorAll('[data-snap-drop]').forEach((e) => e.removeAttribute('data-snap-drop'))`);
         const html = snapshot.html;
         done.push(`${key} ${Math.round(html.length / 1024)} KB`);
+        });
       } catch (error) {
         const message = String(error instanceof Error ? error.message : error);
-        if (attempt === 1 && message.includes("reloaded during")) {
-          await dressPage().catch(() => {});
-          for (const fn of afters.splice(0)) await Promise.resolve(fn()).catch(() => {});
+        if (attempt === 1 && (message.includes("reloaded during") || message.includes(NO_ANSWER))) {
+          await within(30_000, async () => {
+            await dressPage().catch(() => {});
+            for (const fn of afters.splice(0)) await Promise.resolve(fn()).catch(() => {});
+          }).catch(() => afters.splice(0));
           continue;
         }
-        done.push(`${key} FAILED: ${message.slice(0, 240)}`);
+        // Shortened, but the failure's picture stays named whole.
+        const picture = message.match(/\nPicture: .*/)?.[0] ?? "";
+        done.push(`${key} FAILED: ${message.replace(picture, "").slice(0, 240)}${picture}`);
       }
-      await restoreGuests().catch(() => {});
-      for (const fn of afters.splice(0)) await Promise.resolve(fn()).catch(() => {});
+      // Putting a state back can stop answering as well; the next state starts over anyway.
+      await within(30_000, async () => {
+        await restoreGuests().catch(() => {});
+        for (const fn of afters.splice(0)) await Promise.resolve(fn()).catch(() => {});
+      }).catch(() => afters.splice(0));
       break;
       }
     }
@@ -1876,7 +1985,7 @@ async function captureStates(/** @type {string[]} */ names) {
   const started = Date.now();
   // Signed in, so a chat's reply box shows its model rather than a sign-in warning.
   /** @returns {{ cleanRoom: string }} */
-  const boot = () => JSON.parse(node([DRIVE, "boot", "--purpose", "snapshot capture", "--clean-room", ROOM, "--with-sign-ins"]));
+  const boot = () => JSON.parse(node([DRIVE, "boot", "--purpose", "snapshot capture", "--clean-room", ROOM, "--with-sign-ins", "--frozen"]));
   try {
     node([WALK, "open", SEED]);
   } catch (error) {
@@ -1899,9 +2008,27 @@ async function captureStates(/** @type {string[]} */ names) {
     };
     const argsFile = path.join(os.tmpdir(), `snap-capture-${process.pid}.json`);
     fs.writeFileSync(argsFile, JSON.stringify(args));
-    const result = JSON.parse(node([DRIVE, "run", import.meta.filename, "--quiet", "--clean-room", ROOM, "--args", `@${argsFile}`]));
+    // A run that dies part way still folds in the states it finished: each one's
+    // snapshot is written to raw/ as soon as it is taken.
+    const foldFinished = () => {
+      const raw = path.join(LIBRARY, "raw");
+      const finished = fs.readdirSync(raw).filter((f) => f.endsWith(".json") && fs.statSync(path.join(raw, f)).mtimeMs >= started);
+      const states = [...new Set(finished.map((f) => f.replace(/\.json$/, "").replace(/\.dark$/, "")))];
+      if (states.length) process.stdout.write(node([path.join(here, "library.mjs"), "--only", states.join(",")]));
+    };
+    /** @type {any} */
+    let result;
+    try {
+      result = JSON.parse(node([DRIVE, "run", import.meta.filename, "--quiet", "--clean-room", ROOM, "--args", `@${argsFile}`]));
+    } catch (error) {
+      foldFinished();
+      throw error;
+    }
     fs.rmSync(argsFile, { force: true });
-    if (result.ok === false) throw new Error(`capture stopped at ${result.stoppedAt}: ${result.error}`);
+    if (result.ok === false) {
+      foldFinished();
+      throw new Error(`capture stopped at ${result.stoppedAt}: ${result.error}`);
+    }
     /** @type {string[]} */
     const done = result.value ?? result.result ?? result;
     for (const line of done) console.log(line);

@@ -128,6 +128,7 @@ import {
   turnElsewhereNote,
   useTurnElsewhere,
 } from "../transcript/turn-elsewhere";
+import { RunningCardLine, useRunningCard } from "../run-ask-card";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { getSharedNow } from "@/client/lib/relative-time";
 import { ModelPicker } from "../model-picker";
@@ -873,6 +874,8 @@ export function ChatConversation({
   });
 
   const isActiveTab = useIsActiveTab();
+  // A run card's command at work, whose Stop is this computer's when it runs here.
+  const runningCard = useRunningCard(chatId);
   const filesHref = useFilesStartHref();
   const composerRef = useRef<HTMLDivElement>(null);
   // The chat's height, for the question's choices to stop at a share of it
@@ -1750,8 +1753,11 @@ export function ChatConversation({
       }}
       // Stop reaches the chat's own turn and every task it started, so it is
       // offered while any of them is working.
-      // and while its turn runs on another computer, which it stops there.
-      {...((isChatRunning || isRunningElsewhere) && {
+      // and while its turn runs on another computer, which it stops there,
+      // and while a run card's command runs here.
+      {...((isChatRunning ||
+        isRunningElsewhere ||
+        runningCard?.here === true) && {
         onEscape: stop,
         onStop: stop,
       })}
@@ -2025,6 +2031,11 @@ export function ChatConversation({
                                           }),
                                         }
                                       : undefined
+                                  }
+                                  runningCard={
+                                    runningCard && !isLookingBack ? (
+                                      <RunningCardLine ask={runningCard} />
+                                    ) : undefined
                                   }
                                   hasOlder={
                                     messagesQuery.data?.hasOlder ?? false

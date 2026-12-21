@@ -735,6 +735,11 @@ describe("ChatRow", () => {
   });
 
   it.each([
+    {
+      expected: "Interrupted when the app closed",
+      status: "failed" as const,
+      stoppedFor: "closing" as const,
+    },
     { expected: "Stopped at a usage limit", stoppedFor: "usage" as const },
     { expected: "Stopped: needs a plan", stoppedFor: "plan" as const },
     {
@@ -743,8 +748,8 @@ describe("ChatRow", () => {
     },
   ])(
     "says $expected, with no mark, for a chat stopped for its $stoppedFor",
-    async ({ expected, stoppedFor }) => {
-      const { row } = await renderRow(chat({ status: "limited", stoppedFor }));
+    async ({ expected, status = "limited" as const, stoppedFor }) => {
+      const { row } = await renderRow(chat({ status, stoppedFor }));
       const peek = peekOf(row);
       expect(peek?.textContent).toBe(expected);
       expect(peek?.querySelector("svg")).toBeNull();

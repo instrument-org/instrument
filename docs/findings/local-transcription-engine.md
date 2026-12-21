@@ -1,24 +1,34 @@
 # Local transcription: engine choice
 
-**Status:** the engine comparison is deliberately left unresolved, because the measurement that would settle it has not been run. How the engine is invoked was measured separately and acted on: see [Decode parameters, measured](#decode-parameters-measured). Checked 2026-10-02: the skill (`local-ml`'s `speech-to-text.py`) still carries the shipped defaults and `--device auto`.
+**Status:** the engine comparison is deliberately left unresolved, because the measurement that would settle it has not been run. How the engine is invoked was measured separately and acted on: see [Decode parameters, measured](#decode-parameters-measured). The Apple GPU was measured and adopted later: see [The Apple GPU](#the-apple-gpu). Checked 2026-12-21.
 
 A user attached a multi-gigabyte podcast MP4, asked for a transcript, and stopped the task after an hour with nothing produced (FP-1245). This records what was measured about the engine underneath that path, whether the JavaScript implementation it replaced was better, and what changing the decode parameters was worth.
 
 ## How much to trust these numbers
 
-Every measurement below comes from one Apple Silicon laptop, under variable load from unrelated Electron apps, on synthetic text-to-speech rather than real podcast audio. Synthetic speech is out of distribution for all of these models, so the word error rates are only comparable to each other and are not the rates these engines get on real recordings.
+Every measurement below, outside [The Apple GPU](#the-apple-gpu), comes from one Apple Silicon laptop, under variable load from unrelated Electron apps, on synthetic text-to-speech rather than real podcast audio. Synthetic speech is out of distribution for all of these models, so the word error rates are only comparable to each other and are not the rates these engines get on real recordings.
 
 Read the large ratios as signal and ignore the small differences. Where a conclusion survives the caveat, it is because it rests on documented architecture rather than on a stopwatch, and that is called out.
 
 ## What is solid
 
-**CTranslate2 has no Apple GPU backend.** It supports x86-64 and ARM64 CPUs and NVIDIA GPUs with compute capability 3.5 or greater. There is no Metal or MPS path. faster-whisper is built on CTranslate2, so on macOS our local transcription is CPU-only by construction, not by configuration. No flag fixes it. This is the single most important fact here and it comes from the vendor's hardware support documentation, not from a benchmark.
-
-**The skill also gives up the GPU it could use.** `speech-to-text.py` hardcodes `device="cpu"`, so on a Windows or Linux machine with an NVIDIA card, the one platform where CTranslate2 does accelerate, we would still run on the CPU.
+**CTranslate2 had no Apple GPU backend before 4.9.** It ran on x86-64 and ARM64 CPUs and NVIDIA GPUs, so faster-whisper, which is built on it, was CPU-only on every Mac, and the measurements below are all CPU. 4.9.0 (2026-11-10) added an experimental MPS backend.
 
 **Audio that makes Whisper loop costs far more than audio that does not.** Same machine, same model, same 5 minutes of audio: continuous varied speech ran at 5.6x realtime, and deliberately repetitive speech ran at 1.9x. That roughly 3x swing is the mechanism behind a run that will not finish. It is closer to the real cause than file length is, because a podcast has music, cross-talk, laughter, and silence, which is exactly the material that triggers the repetition behavior.
 
 **Converting the video to audio first is not a performance fix.** faster-whisper decodes through PyAV, which demuxes only the audio stream and never touches the video. Decoding 10 minutes of audio out of an 860 MB 1080p MP4 took 1.06s against 0.07s for the same audio pre-extracted to WAV. Worth doing for clarity and for a smaller intermediate file, but it is not where the hour went.
+
+## The Apple GPU
+
+On an M5 Max, over a LibriVox reading of *Walden*, with `turbo`. The match is the share of transcribed words found in the book in order.
+
+| Audio | Device | Time | Match | Peak memory |
+| --- | --- | --- | --- | --- |
+| 10 minutes | CPU, int8 | 106.5 s | 96.5% | 2.4 GB |
+| 10 minutes | MPS, float16 | 10.1 s | 96.5% | 3.1 GB |
+| 59 minutes | MPS, float16 | 66.6 s | 97.9% | 4.3 GB |
+
+`--device auto` takes MPS where CTranslate2 reports it, and a GPU that fails partway starts over on the CPU. It works inside the agent's sandbox. Not measured: a base chip with 8 GB of memory, where the peak may not fit.
 
 ## Engine comparison, unresolved
 
@@ -92,11 +102,11 @@ The mechanism is in `faster_whisper/transcribe.py`. `initial_prompt` is appended
 
 **A hosted path is the actual fix, and is planned in the backend repo.** No amount of local guidance helps a machine that cannot do the work in reasonable time, and lower-end hardware is exactly where this fails.
 
-**The decode parameters changed, and the device is no longer hardcoded.** The three above shipped in the skill, along with `--device auto`, which uses CUDA where CTranslate2 can find a card and CPU everywhere else. The device change is written defensively, since a CUDA probe fails on a driver mismatch as readily as on absence and the answer is the CPU either way, but nobody here has hardware to run it on.
+**The decode parameters changed, and the device is no longer hardcoded.** The three above shipped in the skill, along with `--device auto`, which uses CUDA or MPS where CTranslate2 can find one and the CPU everywhere else. The probe is not enough on its own: CTranslate2 counts an NVIDIA card whose CUDA libraries are missing, then fails on `cublas64_12.dll` once it transcribes, which is why a failing GPU starts over on the CPU.
 
 ## Open questions
 
-- **Whether the CUDA path works.** It is now written rather than hardcoded to the CPU, and it is unvalidated: no machine here has an NVIDIA card. The fallback means the worst case is the behavior we had, so it ships untested on purpose, but the first Windows or Linux user with a card is the test.
+- **Whether to bring the CUDA libraries.** On a Windows desktop with an NVIDIA card and no CUDA install, the script falls back to the CPU. Installing NVIDIA's libraries for the person would make the card usable, for a large download nobody has sized.
 - **Whether the whisper.cpp result was a wrong invocation.** Rerunning it is still the prerequisite for reading anything into the speed column, and there is a specific place to start. Pinning the language and switching to beam search produced byte-identical output, which two different decoding strategies cannot do over 6 minutes of audio unless the flags never reached the decoder. Establish that before re-measuring anything.
 - **What the app has to show when a hosted path exists.** Where the local-versus-remote choice surfaces, and who makes it. That is app-side and unanswered.
 - **Where a glossary comes from in the product.** The skill tells the agent to assemble one from the task's filenames, documents, and the user's own request. Whether the app should also carry durable per-user vocabulary, so recurring names are right the first time on every recording, is a product question nobody has asked yet.

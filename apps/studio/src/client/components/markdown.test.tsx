@@ -792,6 +792,20 @@ describe("Markdown images", () => {
     ).toBe(false);
   });
 
+  it.each([
+    ["in a sentence", "The build is ![Badge](URL) today."],
+    ["in a link", "[![Badge](URL)](https://github.com/o/r)"],
+    ["in a table", "| Build |\n| --- |\n| ![Badge](URL) |"],
+  ])("holds no room for a web picture %s", (_where, markdown) => {
+    renderMarkdown(
+      markdown.replaceAll("URL", "https://github.com/o/r/badge.svg"),
+    );
+    const picture = screen.getByRole("img", { name: "Badge" });
+
+    expect(picture.classList.contains("aspect-3/2")).toBe(false);
+    expect(picture.style.maxHeight).toBe("400px");
+  });
+
   it("names the picture of a chat file that could not be drawn, rather than breaking", () => {
     const { container } = renderMarkdown("![The chart](output/chart.png)");
 

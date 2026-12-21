@@ -106,19 +106,25 @@ function decodeReadable(text: string): string {
 const MAX_TITLE_LENGTH = 80;
 
 // What a page puts between its own name and the site's: "Chili | Serious
-// Eats", "Amazon.com: Voss Water", "Fix · GitHub", "Install :: Support".
-const TITLE_SEPARATOR = /(\s(?:[|·•–—-]|::)\s|:\s)/u;
+// Eats", "Amazon.com: Voss Water", "Fix · GitHub", "Install :: Support",
+// "Home / X".
+const TITLE_SEPARATOR = /(\s(?:[|·•–—/-]|::)\s|:\s)/u;
+
+// The unread count a page puts before its title: "(1) Home", "(9+) Inbox".
+// Two digits at most, so "(500) Days of Summer" keeps its number.
+const UNREAD_COUNT = /^\(\d{1,2}\+?\)\s+/u;
 
 /**
  * A page's title as a link's label: without the site's name at either end,
- * which the site's icon in front already says, and cut at a reading length.
+ * which the site's icon in front already says, without an unread count, and
+ * cut at a reading length.
  * Undefined when the title is the site's name and nothing else, which a page
  * behind a sign-in answers with: a link to one page labeled "Notion" says
  * less than its address does.
  */
 export function titleLabel(title: string, href: string): string | undefined {
   const names = siteNamesOf(href);
-  const whole = title.trim();
+  const whole = title.trim().replace(UNREAD_COUNT, "");
   if (isSiteName(whole, names)) {
     return undefined;
   }
@@ -134,12 +140,16 @@ export function titleLabel(title: string, href: string): string | undefined {
 /**
  * Whether a piece of a title is the site's name: a few words spelling one of
  * the words in its host, the way "Wikimedia Commons" spells commons.wikimedia.org.
+ * A host's word of one or two letters turns up inside ordinary words, so it has
+ * to be the whole piece, as "X" is for x.com.
  */
 function isSiteName(segment: string, names: string[]): boolean {
   const folded = segment.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   return (
     segment.split(/\s+/u).length <= 3 &&
-    names.some((name) => folded.includes(name))
+    names.some((name) =>
+      name.length < 3 ? folded === name : folded.includes(name),
+    )
   );
 }
 
@@ -164,5 +174,5 @@ function siteNamesOf(href: string): string[] {
   return host
     .split(".")
     .slice(0, -1)
-    .filter((label) => label.length >= 3 && label !== "www");
+    .filter((label) => label !== "www");
 }

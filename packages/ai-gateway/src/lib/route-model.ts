@@ -5,6 +5,7 @@ import {
 
 import { type AIGatewayModel } from "../schemas/model";
 import { AIGatewayModelURI } from "../schemas/model-uri";
+import { findReplacement } from "./find-replacement";
 
 /**
  * The connection this computer settled on for a model a stored URI names
@@ -54,6 +55,11 @@ export type ModelRoute =
       providerConfigId: AIProviderConfigId;
       uri: AIGatewayModelURI.Type;
     }
+  /**
+   * The connection it goes through lists models and this is not one of them,
+   * but a newer release of it is: that release, on the same connection.
+   */
+  | { kind: "replaced"; uri: AIGatewayModelURI.Type }
   /** Nothing here reaches it without crossing to another kind of provider. */
   | { kind: "none" };
 
@@ -71,8 +77,11 @@ export type ModelRoute =
  *    the model, preferring one that does not restrict it;
  * 4. none, for the caller's "gone" status.
  *
- * `models` is only read for step 3, so a caller that has no list yet still
- * gets steps 1 and 2.
+ * A connection that lists models but dropped this one answers with the newest
+ * release of it that it does list (`replaced`). The stored URI stays as the
+ * person chose it, so a model listed again is used again.
+ *
+ * A caller that has no list yet still gets steps 1 and 2.
  */
 export function routeModel({
   connections,
@@ -94,7 +103,12 @@ export function routeModel({
   }
   const { author, canonicalId, params } = parsed.value;
   if (connections.some((c) => c.id === params.providerConfigId)) {
-    return { kind: "exact", uri: AIGatewayModelURI.Schema.parse(uri) };
+    return (
+      replaced(models, [params.providerConfigId], canonicalId) ?? {
+        kind: "exact",
+        uri: AIGatewayModelURI.Schema.parse(uri),
+      }
+    );
   }
   if (unavailable?.has(params.providerConfigId)) {
     return { kind: "none" };
@@ -104,16 +118,18 @@ export function routeModel({
   const key = routeKeyOf(params.provider, canonicalId);
   const remembered = sameKind.find((c) => c.id === routes[key]);
   if (remembered) {
-    return {
-      kind: "remembered",
-      uri:
-        listed(models, remembered.id, canonicalId)?.uri ??
-        AIGatewayModelURI.fromModel({
-          author,
-          canonicalId: AIGatewayModelURI.CanonicalIdSchema.parse(canonicalId),
-          params: { ...params, providerConfigId: remembered.id },
-        }),
-    };
+    return (
+      replaced(models, [remembered.id], canonicalId) ?? {
+        kind: "remembered",
+        uri:
+          listed(models, remembered.id, canonicalId)?.uri ??
+          AIGatewayModelURI.fromModel({
+            author,
+            canonicalId: AIGatewayModelURI.CanonicalIdSchema.parse(canonicalId),
+            params: { ...params, providerConfigId: remembered.id },
+          }),
+      }
+    );
   }
 
   const offers = sameKind.flatMap((c) => {
@@ -128,7 +144,27 @@ export function routeModel({
         providerConfigId: found.params.providerConfigId,
         uri: found.uri,
       }
-    : { kind: "none" };
+    : (replaced(
+        models,
+        sameKind.map((c) => c.id),
+        canonicalId,
+      ) ?? { kind: "none" });
+}
+
+/** The newer release to use when none of these connections lists the model. */
+function replaced(
+  models: readonly AIGatewayModel.Type[],
+  providerConfigIds: readonly string[],
+  canonicalId: string,
+): Extract<ModelRoute, { kind: "replaced" }> | undefined {
+  if (providerConfigIds.some((id) => listed(models, id, canonicalId))) {
+    return undefined;
+  }
+  const replacement = findReplacement(
+    canonicalId,
+    models.filter((m) => providerConfigIds.includes(m.params.providerConfigId)),
+  );
+  return replacement && { kind: "replaced", uri: replacement.uri };
 }
 
 function listed(

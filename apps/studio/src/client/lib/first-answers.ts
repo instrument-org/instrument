@@ -1,4 +1,5 @@
 import { chatListOptions } from "@/client/components/window/chat-list-query";
+import { keptSidebar } from "@/client/components/window/kept-sidebar";
 import { loadIconLooks } from "@/client/lib/icon-looks";
 import { storageLocationQueryOptions } from "@/client/lib/output-folder";
 import { sharedQueryClient } from "@/client/lib/tab-router";
@@ -19,7 +20,8 @@ const FIRST_ANSWERS_WAIT_MS = 120;
  * those land just after it, and the window draws a frame without them first:
  * its loading frame, whose card stands where no card of the window stands,
  * and the sidebar without its projects, which then push the rows below them
- * down. Meanwhile the window shows its shape (`shared/launch-shape.ts`).
+ * down. The projects start as the window last had them, where it kept them,
+ * and are read again over that. Meanwhile the window shows its shape (`shared/launch-shape.ts`).
  *
  * The chat list and the side panel's answers are asked too and not waited
  * on: the list would otherwise start only once the wait is over, and asked
@@ -58,13 +60,22 @@ export function firstAnswers(): Promise<void> {
   void client.prefetchQuery(storageLocationQueryOptions());
   // How app icons sit on their plates, so each is fitted the first time it draws.
   void loadIconLooks();
+  const projects = rpcClient.workspace.projects.list.queryOptions({
+    // Read again over what the window kept, which one-shot reads otherwise
+    // take as fresh until something changes.
+    staleTime: 0,
+  });
+  const keptProjects = keptSidebar().projects;
+  if (keptProjects) {
+    client.setQueryData(projects.queryKey, keptProjects, { updatedAt: 0 });
+  }
   const answered = Promise.allSettled([
     client.prefetchQuery(
       rpcClient.workspace.window.ensure.queryOptions({
         staleTime: Number.POSITIVE_INFINITY,
       }),
     ),
-    client.prefetchQuery(rpcClient.workspace.projects.list.queryOptions()),
+    client.prefetchQuery(projects),
   ]);
   return new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, FIRST_ANSWERS_WAIT_MS);

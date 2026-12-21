@@ -51,6 +51,11 @@ execFileSync(
 // renderer keeps its dev server and its HMR either way: that is the half worth
 // having, and it costs component state rather than the process.
 const freezeNative = process.env.DISABLE_DEV_RELAUNCH === "true";
+// Set as well on an instance whose page has to hold still for minutes, as the
+// wireframe kit's snapshot capture: the renderer then gets no HMR or watcher,
+// so another agent's edit can neither reload the page nor swap a component
+// under it.
+const freezeRenderer = process.env.DISABLE_DEV_HMR === "true";
 
 // electron-vite passes `--remote-debugging-port` to the Electron child only
 // when this is set, so without a default a hand-started dev instance has no
@@ -618,6 +623,10 @@ export default defineConfig(({ command }) => {
           "@extend-ai/react-docx > utif",
           "@xmldom/xmldom",
           "react-dom/server",
+          // The scan of the source misses this one icon, so the first window
+          // to draw it finds it late and reloads, which a run with the
+          // renderer frozen (DISABLE_DEV_HMR) cannot take.
+          "@phosphor-icons/react/Link",
         ],
         rolldownOptions: {
           // Dependencies like TanStack Router open their files with "use
@@ -701,6 +710,7 @@ export default defineConfig(({ command }) => {
         warmup: {
           clientFiles: ["./client/main.tsx"],
         },
+        ...(freezeRenderer ? { hmr: false, watch: null } : {}),
       },
       // The document viewers' parser workers are module workers whose entries
       // code-split, which the default IIFE worker format cannot express, so the

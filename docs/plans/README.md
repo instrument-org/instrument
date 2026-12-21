@@ -85,6 +85,7 @@ Each entry is the plan's title and the opening of its status.
 - [Tasks on your other computers](tasks-on-other-computers.md): Step 1 is built: the flag, `device.json` `form`, `status.json` once a second computer uses the folder with `takesTasks`, and Settings › Computers.
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
 - [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only.
+- [Find what slows a window with many tabs](window-speed-at-scale.md): Prepared, not started.
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
 - [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.5 (bumped in place from 3.0.4 by way of 3.1.2), with the contr...
 - [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed.
@@ -157,6 +158,7 @@ Each entry is the plan's title and the opening of its status.
 - [Real host paths, held to the Permissions rules](real-host-paths.md): Completed.
 - [One change feed for records](record-change-feed.md): Completed.
 - [Stop paying for the same search result twice](repeat-search-results.md): Built as `markRepeatSearchSources` (`packages/workspace/src/lib/repeat-search-sources.ts`), run in prepare-model-messages.ts over the messages a request sends.
+- [A card that runs a prepared action at the person's word](run-cards.md): A card that runs again later waits on scheduled chats.
 - [Sandbox and workspace adjustments](sandbox-and-workspace-adjustments.md): Landed.
 - [Sandboxed script runtimes as the default](sandboxed-script-runtimes.md): Landed 2026-09-10, all phases, in the end state the plan recommends: `python`/`python3` are the sandboxed CPython, `python-native` is the virtualenv interpre...
 - [Recovering a session whose history the provider will not accept](session-recovery-from-unsendable-content.md): Every phase has landed.

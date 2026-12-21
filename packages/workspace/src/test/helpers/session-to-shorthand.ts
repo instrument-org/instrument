@@ -104,6 +104,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-printAnswer": {
       return `<data-printAnswer file="${part.data.file}" result="${part.data.result}" />`;
     }
+    case "data-runAnswer": {
+      return `<data-runAnswer command="${part.data.command}" result="${part.data.result}" />`;
+    }
     case "data-questionAnswer": {
       const answer = part.data.answer.replies
         .map((reply) =>

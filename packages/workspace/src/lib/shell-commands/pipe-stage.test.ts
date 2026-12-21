@@ -131,6 +131,19 @@ describe("startPipeStage", () => {
     expect((await settled).exitCode).toBe(143);
   });
 
+  it("stops a program that prints past the limit and says so", async () => {
+    const result = await finished(
+      startPipeStage(
+        ...node("setInterval(() => process.stdout.write('y'.repeat(4096)), 1)"),
+        { cwd: process.cwd(), maxStdout: 64 * 1024, offerHandoff: false },
+      ),
+    );
+    expect(result.isMaxBuffer).toBe(true);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("stopped after printing more than");
+  });
+
   it("streams only the last stage's stdout to a background run, and every stage's stderr", async () => {
     const lines: string[] = [];
     await withShellOutputSink(

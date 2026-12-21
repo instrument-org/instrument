@@ -1,4 +1,4 @@
-import { defineCommand, latin1FromBytes } from "just-bash";
+import { type CommandContext } from "just-bash";
 
 import path from "node:path";
 
@@ -32,7 +32,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { currentShellOutputSink } from "./output-sink";
-import { runNative } from "./pipe-stage";
+import { defineNativeCommand, type RunProgram } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext } from "./utils";
 
 /**
@@ -81,18 +81,16 @@ function createPythonCommandNamed(
   name: string,
   answerScript: ChannelAnswer | undefined,
 ) {
-  return {
-    ...defineCommand(name, (args, ctx) =>
-      runNativePython(
-        chatId,
-        name,
-        args,
-        ctx,
-        answerScript && answerFrom(answerScript, ctx),
-      ),
+  return defineNativeCommand({ name }, (args, ctx, run) =>
+    runNativePython(
+      chatId,
+      name,
+      args,
+      ctx,
+      run,
+      answerScript && answerFrom(answerScript, ctx),
     ),
-    acceptsPipeHandoff: true,
-  };
+  );
 }
 
 /** Run the interpreter for the shell's folder as a real subprocess. */
@@ -100,7 +98,8 @@ async function runNativePython(
   chatId: ChatId,
   name: string,
   args: string[],
-  ctx: Parameters<Parameters<typeof defineCommand>[1]>[1],
+  ctx: CommandContext,
+  run: RunProgram,
   answerScript: ChannelAnswer | undefined,
 ) {
   // Catch `python -m pip` before hitting the interpreter; the venv has no
@@ -116,7 +115,6 @@ async function runNativePython(
 
   const { env, hostCwd } = resolveCommandContext(chatId, ctx);
   const finalArgs = hostPathArgs(args);
-  const stdin = latin1FromBytes(ctx.stdin);
 
   const script = pythonScript(finalArgs);
   const hostScript =
@@ -194,12 +192,10 @@ async function runNativePython(
     ));
 
   try {
-    return await runNative(
-      ctx,
+    return await run(
       interpreter.python,
       isolates ? isolation.args : finalArgs,
       {
-        cancelSignal: ctx.signal,
         ...(scriptChannel && { scriptChannel }),
         cwd: hostCwd,
         // A skill's environment, and the one layered behind the interpreter's,
@@ -225,11 +221,6 @@ async function runNativePython(
           // goes in front of the base set rather than over it.
           ...(skill.layer && pythonLayerEnv(skill.layer, pythonPath)),
         },
-        // Buffer, not the latin1-packed string: execa UTF-8 encodes string
-        // input, which would double-encode every non-ASCII byte.
-        ...(stdin
-          ? { input: Buffer.from(stdin, "latin1") }
-          : { stdin: "ignore" as const }),
       },
       (result) => ({
         exitCode: result.exitCode ?? 1,

@@ -19,6 +19,7 @@ import { childTask } from "../../lib/chat/children";
 import { startJobWake } from "../../lib/chat/job-wake";
 import { hasWakeOnItsWay } from "../../lib/chat/wake-queue";
 import { taskStatus } from "../../lib/chat/task-status";
+import { askActionsFor } from "../../lib/chat/ask-actions";
 import { startChatWake } from "../../lib/chat/wake";
 import { recordAsk } from "../../lib/chat/asks";
 import { openAsks } from "../../lib/chat/open-asks";
@@ -85,7 +86,7 @@ beforeAll(() => {
     rootDir: WorkspaceDirSchema.parse(root),
   });
   startJobWake(workspaceRef);
-  startChatWake(workspaceRef);
+  startChatWake(workspaceRef, { askActions: askActionsFor(workspaceRef) });
 });
 
 afterEach(async () => {
@@ -426,7 +427,9 @@ describe("session.stop", () => {
               ? ask.partId
               : ask.kind === "print"
                 ? ask.file
-                : ask.target,
+                : ask.kind === "run"
+                  ? ask.title
+                  : ask.target,
       })),
     ).toMatchInlineSnapshot(`
       [

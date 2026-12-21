@@ -125,7 +125,7 @@ function bashCommands(sessions: Session.WithMessagesAndParts[]): string[] {
 }
 
 /** The chat handed the user its tab with `instrument window wait`, with a title and a reason. */
-const handedThePage: Assertion = {
+export const handedThePage: Assertion = {
   check: ({ sessions }) => {
     const commands = bashCommands(sessions);
     const waits = commands.filter(

@@ -1,6 +1,6 @@
 ---
 name: studio-chrome-devtools
-description: Use when working with Chrome DevTools against the Studio Electron app in this repo. Load this for Studio-specific connection details and page selection. Especially relevant when the user mentions Electron, `chrome-devtools`, `chrome-devtools-cli`, browser views, smoke tests, or debug routes.
+description: Use when working with Chrome DevTools against the Studio Electron app in this repo. Load this for Studio-specific connection details and page selection. Especially relevant when the user mentions Electron, `chrome-devtools`, `chrome-devtools-cli`, browser views, smoke tests, or debug routes, and when asked to boot, open, run or try a branch or commit on another Mac ("boot it on my laptop").
 ---
 
 # Studio Chrome DevTools
@@ -102,7 +102,7 @@ Every command after `boot` takes the same `--workspace`, `--clean-room`, `--scen
 
 Several checkouts can run Studio at once: dev skips the single-instance lock, and the servers an instance binds fall back past the ports another one holds. Boot through `studio-drive.mjs` rather than `pnpm dev`, so a checkout that already has an instance reuses it and the CDP port comes from the checkout path instead of a guess. Plain boots all share one dev userData dir, so two of them are two writers of one set of preferences and one workspace; `--workspace <fixture>` (below) gets a disposable one.
 
-`boot` returns once `window.__studioDrive` (`client/lib/studio-drive.ts`, in a development run and a preview build) is up and the restored window has settled. It holds main and preload at the bytes it started with, so another agent's edit under `electron-main/` or `packages/` does not relaunch it, and neither does yours: stop and boot again, or boot with `--hot`. Renderer HMR stays on, and a write HMR cannot apply reloads the page and takes the run's state with it; the next command says so on stderr (`the app reloaded since the last command`). Believe it, and take the reading again. A command that arrives mid-restart waits for the app; "Nothing is running for this checkout" means the instance is gone. `boot` clears `ELECTRON_RUN_AS_NODE`, which some editors set and which makes Electron exit as plain Node, and `modal` with no name lists the openers the running app has.
+`boot` returns once `window.__studioDrive` (`client/lib/studio-drive.ts`, in a development run and a preview build) is up and the restored window has settled. It holds main and preload at the bytes it started with, so another agent's edit under `electron-main/` or `packages/` does not relaunch it, and neither does yours: stop and boot again, or boot with `--hot`. Renderer HMR stays on, and a write HMR cannot apply reloads the page and takes the run's state with it; the next command says so on stderr (`the app reloaded since the last command`). Believe it, and take the reading again. `--frozen` turns the renderer's HMR and file watching off too, for a run whose page has to hold still for minutes (the wireframe kit's snapshot capture); the app then shows only what it booted with. A command that arrives mid-restart waits for the app; "Nothing is running for this checkout" means the instance is gone. `boot` clears `ELECTRON_RUN_AS_NODE`, which some editors set and which makes Electron exit as plain Node, and `modal` with no name lists the openers the running app has.
 
 A plain `boot` uses the shared dev application-data directory, so what a run can reach depends on what that machine did last. `--workspace <fixture>` boots against a disposable one built from a committed description:
 
@@ -142,6 +142,17 @@ An instance started from a terminal answers to the terminal's macOS privacy gran
 Launching an installed or locally packaged build's window from a shell asks for the login keychain password for the installed app's `Instrument Safe Storage` item, on the person's screen, and its CDP port accepts connections but never answers until someone does. Say so before such a launch. `ELECTRON_RUN_AS_NODE=1` runs do not touch the keychain, and `gh workflow run smoke-test.yml --ref <branch>` checks a packaged launch on all three systems.
 
 Reach for a fixture when the run needs known content, a clean room when it needs an empty workspace that can talk to a model, and `INSTRUMENT_TEST_COPY=<empty dir>` when it needs a first launch on a fresh machine. Never switch the developer's instance (`workspaces.switch`) to get isolation: that restarts the window they are using.
+
+## On another Mac
+
+For a person to try a branch or commit on another Mac of theirs ("boot it on my laptop"), over SSH:
+
+```bash
+scripts/studio-remote start [<ref>] --host <ssh-host>   # HEAD by default; the same command again updates and reboots it
+scripts/studio-remote status --host <ssh-host>          # also stop, and remove, which deletes the copy
+```
+
+`$STUDIO_REMOTE_HOST` stands in for `--host`. Commits need no push; uncommitted changes stay behind. It keeps one copy per Mac, `~/.studio-remote/checkout`, so a start replaces whatever was being tried there. Studio opens on the `documents` fixture (`--workspace <fixture>` for another) with the stand-in model; `--with-sign-ins` copies that Mac's development sign-ins in for real turns. It returns once the window is on screen, and the instance has studio-drive's three-hour idle limit. For a check nobody will look at, pass `--hidden`. A permission or installed-build check belongs on a test machine: `test-studio-on-mac`.
 
 ## A module: `run` with `app`
 
@@ -367,6 +378,16 @@ scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/flicker.m
 ```
 
 Per action it gives the frames read, the frames with flicker, the largest area, the frames with a bare area, and each finding with the box around it and three pictures in `out`: the frame before, its worst frame and the frame after. `only` names the actions to run. It detects only: a mark meant to pulse once and settle reads as a finding, and the pictures tell which it is.
+
+## Checking for jumps on a slow computer
+
+`jumps.mjs` finds what moves or changes its words as main's answers land. A fast computer hides it, since they land together: the script holds every question the window asks main and lets them through one at a time. Run it after adding a section, a row or a line that waits on a read.
+
+```bash
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/jumps.mjs --quiet --allow-reload --workspace documents --args '{"screens":["/apps/"]}'
+```
+
+It takes about 30 seconds a screen, and looks at each twice: opened in a running window, and with the window reloaded on it. `jumps` names the route whose answer moved something, how far, and the words that moved or changed. `shifts` is what Chromium itself saw move, including a jump that is back a frame later. It reports and passes no judgment: a transcript arriving is meant to move. `finished: false` means the run hit its limit and its list is partial. A window remembers how much some sections showed last time, so the first launch of a fresh fixture jumps where later ones do not. The installed app logs `Layout shifts:` for the same thing in real use ([layout-shifts](../../../docs/follow-ups/layout-shifts.md)).
 
 ## States a dev build otherwise cannot reach
 

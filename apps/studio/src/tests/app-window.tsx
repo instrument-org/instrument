@@ -6,6 +6,8 @@ import { clearKeptState } from "@/client/lib/kept-state";
 import { initStudioDrive } from "@/client/lib/studio-drive";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
+import { NO_FAVORITE_CHANGES } from "@/shared/favorite-places";
+import { type QueryKey } from "@tanstack/react-query";
 import { MotionGlobalConfig } from "motion/react";
 import { render } from "vitest-browser-react";
 
@@ -44,4 +46,18 @@ export async function renderAppWindow() {
   const screen = await render(<AppWindow />);
   await settled();
   return screen;
+}
+
+/** Answers what the Files page waits for before it shows a folder: a sidebar with no places in it. */
+export function answerFilesSidebar() {
+  sharedQueryClient.setQueryData(
+    rpcClient.workspace.computer.places.queryKey(),
+    { favorites: [], volumes: [] },
+  );
+  // Untyped, so the one preference the page reads can stand for them all.
+  const preferences: QueryKey =
+    rpcClient.preferences.live.get.experimental_liveKey();
+  sharedQueryClient.setQueryData(preferences, {
+    favoriteChanges: NO_FAVORITE_CHANGES,
+  });
 }

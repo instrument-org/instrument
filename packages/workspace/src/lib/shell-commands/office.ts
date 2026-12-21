@@ -23,6 +23,7 @@ import { managedPythonInterpreter } from "../run-uv";
 import { shellPath } from "../shell-path";
 import { getWorkspaceConfig } from "../workspace-config";
 import { hostPathOf } from "../workspace-fs-layout";
+// oxlint-disable-next-line studio/native-command-helper -- the page render reads a PDF by path and is never piped anything
 import { execShim } from "./exec-shim";
 import { currentShellOutputSink } from "./output-sink";
 import { hostPathArgs, resolveCommandContext } from "./utils";

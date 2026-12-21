@@ -209,10 +209,16 @@ function uvToolsEnvIn(
   now: Date,
 ): Record<string, string> {
   return {
+    // ONNX Runtime, under most of the local models a chat runs, otherwise
+    // sends usage data to Microsoft.
+    ORT_DISABLE_TELEMETRY: "1",
     PIP_CONFIG_FILE: os.devNull,
     // Bytecode for a module imported from the person's folders is kept here
     // rather than in a `__pycache__` beside it, where it would sync.
     PYTHONPYCACHEPREFIX: path.join(caches, "pycache"),
+    // Python on Windows otherwise reads and prints text in the computer's old
+    // code page, which garbles accents and fails on characters outside it.
+    PYTHONUTF8: "1",
     UV_CACHE_DIR: path.join(caches, "uv"),
     UV_EXCLUDE_NEWER: new Date(
       now.getTime() - RELEASE_AGE_DAYS * 24 * 60 * 60 * 1000,

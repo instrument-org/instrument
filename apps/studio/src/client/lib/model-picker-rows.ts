@@ -1,4 +1,8 @@
-import { type AIGatewayModel } from "@instrument-org/ai-gateway/client";
+import {
+  type AIGatewayModel,
+  outranksRelease,
+  readModelRelease,
+} from "@instrument-org/ai-gateway/client";
 import {
   type AIProviderType,
   CHATGPT_ACCOUNT_PROVIDER_CONFIG,
@@ -99,6 +103,10 @@ export function railGroups<
 const isOurs = (model: AIGatewayModel.Type) =>
   model.params.provider === OUR_MODELS.providerType;
 
+/** Whether something newer replaced the model, or its maker retired its line. */
+const isOlder = (model: AIGatewayModel.Type) =>
+  model.replacedBy !== undefined || model.tags.includes("legacy");
+
 const isAuto = (model: AIGatewayModel.Type) =>
   model.providerId === OUR_MODELS.text.id;
 
@@ -133,12 +141,10 @@ function groupsOf(models: AIGatewayModel.Type[], connectionId: string) {
   const own = models.filter(
     (model) => model.params.providerConfigId === connectionId,
   );
-  const rest = sortByName(own.filter((model) => !isAuto(model)));
+  const rest = inListOrder(own.filter((model) => !isAuto(model)));
   const restricted = rest.filter((model) => model.restricted);
-  const older = rest.filter(
-    (model) =>
-      !model.restricted &&
-      (model.replacedBy !== undefined || model.tags.includes("legacy")),
+  const older = newestFirstByLine(
+    rest.filter((model) => !model.restricted && isOlder(model)),
   );
   const latest = rest.filter(
     (model) => !restricted.includes(model) && !older.includes(model),
@@ -206,7 +212,7 @@ export function rowsForConnection({
   };
 
   if (folds) {
-    section("Recommended", leadingDefault(byMaker(recommended)));
+    section("Recommended", leadingDefaultMakers(recommended));
     if (!showAll) {
       rows.push({ type: "show-all" });
       return rows;
@@ -274,7 +280,7 @@ function searchConnections({
   const rows: PickerRow[] = [];
   const connections = connectionsOf(models);
   for (const connection of connections) {
-    const own = sortByName(
+    const own = inListOrder(
       models.filter((model) => model.params.providerConfigId === connection.id),
     );
     const joined = own.map((model) =>
@@ -288,7 +294,11 @@ function searchConnections({
       continue;
     }
     const info = fuzzy.info(indexes, haystack, query);
-    const order = fuzzy.sort(info, haystack, query);
+    const matches = fuzzy.sort(info, haystack, query).flatMap((at) => {
+      const index = info.idx[at] ?? -1;
+      const model = own[index];
+      return model ? [{ at, index, model }] : [];
+    });
     const plan = ACCOUNT_PLANS[connection.provider];
     const accounts = connections.filter(
       (other) => other.provider === connection.provider,
@@ -298,12 +308,11 @@ function searchConnections({
         ? { account: connection.name, label: plan, type: "header" }
         : { label: connection.name, type: "header" },
     );
-    for (const at of order) {
-      const index = info.idx[at] ?? -1;
-      const model = own[index];
-      if (!model) {
-        continue;
-      }
+    // A search with a number in it names a version, which the match finds.
+    const ordered = /\d/.test(query)
+      ? matches
+      : currentFirst(matches, ({ model }) => model);
+    for (const { at, index, model } of ordered) {
       if (isAuto(model)) {
         rows.push({ model, type: "auto" });
         continue;
@@ -340,13 +349,59 @@ function modelRow(
 }
 
 /**
+ * The order a search by name alone lists its matches in: recommended models,
+ * then other current ones, then those something newer replaced, newest first,
+ * then those this user cannot run. Enter picks the first.
+ */
+function currentFirst<Match>(
+  matches: Match[],
+  modelOf: (match: Match) => AIGatewayModel.Type,
+): Match[] {
+  const rank = (model: AIGatewayModel.Type) => {
+    if (model.restricted) {
+      return 3;
+    }
+    if (isOlder(model)) {
+      return 2;
+    }
+    return isAuto(model) || model.tags.includes("recommended") ? 0 : 1;
+  };
+  return matches.toSorted((a, b) => {
+    const [first, second] = [modelOf(a), modelOf(b)];
+    const byRank = rank(first) - rank(second);
+    return byRank === 0 && rank(first) === 2
+      ? compareByLine(first, second)
+      : byRank;
+  });
+}
+
+const leadsList = (model: AIGatewayModel.Type) =>
+  model.tags.includes("default") && model.tags.includes("recommended");
+
+/**
  * The provider's own pick first (Sonnet on a Claude key, rather than Fable
  * by its name), when it is also one we recommend; the rest keep their order.
  */
 function leadingDefault(models: AIGatewayModel.Type[]) {
-  const leads = (model: AIGatewayModel.Type) =>
-    model.tags.includes("default") && model.tags.includes("recommended");
-  return [...models.filter(leads), ...models.filter((model) => !leads(model))];
+  return [
+    ...models.filter(leadsList),
+    ...models.filter((model) => !leadsList(model)),
+  ];
+}
+
+/**
+ * Grouped by maker, the makers of the provider's own picks first, and each
+ * maker's models led by its pick.
+ */
+function leadingDefaultMakers(models: AIGatewayModel.Type[]) {
+  const leading = new Set(
+    models.filter(leadsList).map((model) => model.author),
+  );
+  const grouped = byMaker(leadingDefault(models));
+  return [
+    ...grouped.filter((model) => leading.has(model.author)),
+    ...grouped.filter((model) => !leading.has(model.author)),
+  ];
 }
 
 /** Grouped by who made them, so a maker's marks run together down the list. */
@@ -354,10 +409,43 @@ function byMaker(models: AIGatewayModel.Type[]) {
   return models.toSorted((a, b) => a.author.localeCompare(b.author));
 }
 
-/** By name, numbers read as numbers, except our own, which keep the order the catalog gives. */
-function sortByName(models: AIGatewayModel.Type[]) {
+/** Each line of models together, by name, with its newest release first. */
+function newestFirstByLine(models: AIGatewayModel.Type[]) {
+  return models.toSorted(compareByLine);
+}
+
+function compareByLine(a: AIGatewayModel.Type, b: AIGatewayModel.Type) {
+  const [first, second] = [a, b].map((model) =>
+    readModelRelease(model.canonicalId),
+  );
+  const byLine = (first?.series ?? a.canonicalId).localeCompare(
+    second?.series ?? b.canonicalId,
+    undefined,
+    { numeric: true },
+  );
+  if (byLine !== 0 || !first || !second) {
+    return byLine;
+  }
+  return (
+    Number(outranksRelease(second, first)) -
+    Number(outranksRelease(first, second))
+  );
+}
+
+/** Connections whose catalog comes in an order worth keeping. */
+const KEEP_CATALOG_ORDER = new Set<AIProviderType>([
+  OUR_MODELS.providerType,
+  CHATGPT_ACCOUNT_PROVIDER_CONFIG.type,
+  CLAUDE_ACCOUNT_PROVIDER_CONFIG.type,
+]);
+
+/**
+ * One connection's models by name, numbers read as numbers, except where the
+ * catalog's own order is kept.
+ */
+function inListOrder(models: AIGatewayModel.Type[]) {
   return models.toSorted((a, b) =>
-    isOurs(a) && isOurs(b)
+    KEEP_CATALOG_ORDER.has(a.params.provider)
       ? 0
       : a.name
           .trim()

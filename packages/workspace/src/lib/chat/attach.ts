@@ -1,6 +1,7 @@
 import { type WorkspaceActorRef } from "../../machines/workspace";
 import { startAppEvents } from "../apps/events";
 import { setWorkspaceActorRef } from "../workspace-actor-ref";
+import { askActionsFor } from "./ask-actions";
 import { startAskDriver } from "./drive-asks";
 import { startChatListFile } from "./chat-list-file";
 import { startChatSettle, startChatUnreadOnSettle } from "./chats";
@@ -43,6 +44,7 @@ export function attachChats(workspaceRef: WorkspaceActorRef): void {
   // wake through the `task` command. The part's input is typed as every
   // tool's at once, as the tool-call machine reads it.
   startChatWake(workspaceRef, {
+    askActions: askActionsFor(workspaceRef),
     callWaitMs: (part, chatId) =>
       getToolByType(part.type).timeoutMs({
         chatId,

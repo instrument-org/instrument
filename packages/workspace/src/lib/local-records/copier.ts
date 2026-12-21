@@ -25,6 +25,7 @@ import {
   type ToCopier,
 } from "./copier-protocol";
 import { FolderGate, FolderHeldUpError } from "./folder-gate";
+import { tallyWrites, WRITES_EVERY_MS } from "./copy-writes";
 import { DEVICES_KINDS } from "./device-files";
 import { localRecordsLayout } from "./local-layout";
 import { type CopiedKind, RecordsCopy } from "./records-copy";
@@ -159,6 +160,7 @@ export function runCopier(
   const failed = new Map<string, string>();
   const chatOf = (file: string | undefined) => file?.split("/")[0];
 
+  const writes = tallyWrites();
   const devices = new RecordsCopy({
     device,
     download,
@@ -169,6 +171,7 @@ export function runCopier(
     kinds: DEVICES_KINDS,
     localDir: local.devicesDir,
     onError,
+    onWrote: (write) => writes.add(write),
     positions: rows.positions,
     sendDelayMs: options.sendDelayMs,
     steadyMs: options.steadyMs,
@@ -204,6 +207,7 @@ export function runCopier(
       }
       onError(error);
     },
+    onWrote: (write) => writes.add(write),
     positions: rowsUnder(rows.positions, "chats/"),
     sendDelayMs: options.sendDelayMs,
     steadyMs: options.steadyMs,
@@ -347,7 +351,10 @@ export function runCopier(
         return undefined;
       case "flush":
         await within(
-          Promise.all([devices.sendChanged(), chats.sendChanged()]),
+          Promise.all([
+            devices.sendChanged({ atOnce: true }),
+            chats.sendChanged({ atOnce: true }),
+          ]),
           call.waitMs,
         );
         return undefined;
@@ -553,6 +560,13 @@ export function runCopier(
     void sayStatus().catch(onError);
   }, STATUS_EVERY_MS);
   statusTimer.unref();
+  const writesTimer = setInterval(() => {
+    const message = writes.take();
+    if (message !== undefined && !closed) {
+      channel.send({ message, t: "note" });
+    }
+  }, WRITES_EVERY_MS);
+  writesTimer.unref();
 
   started = rows.ready
     .then(async () => {
@@ -620,6 +634,7 @@ export function runCopier(
       clearInterval(rechecking);
       clearInterval(passing);
       clearInterval(statusTimer);
+      clearInterval(writesTimer);
       for (const stop of stops) {
         stop();
       }

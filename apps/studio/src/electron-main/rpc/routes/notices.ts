@@ -8,6 +8,7 @@ import {
   stuckBuildNotice,
   updateCard,
 } from "@/electron-main/lib/notices";
+import { relaunchApp } from "@/electron-main/lib/relaunch";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { z } from "zod";
@@ -63,9 +64,15 @@ const claimToast = base
   .input(z.object({ id: z.string() }))
   .handler(({ input }) => claimNoticeToast(input.id));
 
+/** Restarts the app for a notice that asks for it, once any running work is confirmed. */
+const restart = base.handler(() =>
+  relaunchApp({ beforeRestart: () => undefined }),
+);
+
 export const notices = {
   claimToast,
   dismiss,
   live,
   markSeen,
+  restart,
 };

@@ -407,7 +407,9 @@ async function readChatList(
     // Durations leave out the computer sleeping mid-read.
     const firstStarted = awakeNow();
     knownApps = await knownAppSlugs();
-    const first = listChatIds();
+    // Newest first, so a read past `ROW_READ_MS` goes out with the chats most
+    // likely to be on screen rather than the oldest.
+    const first = listChatIds().toReversed();
     await readAgain(first);
     rereads.first({
       ms: awakeMsSince(firstStarted),

@@ -416,16 +416,8 @@ export function GroupRowLines({
         >
           {!nameField && shownProject && (
             <>
-              <span
-                className={cn(
-                  "flex min-w-0 shrink-0 items-center gap-1 text-muted-foreground",
-                  ONE_LINE_HIDDEN,
-                )}
-              >
+              <span className={cn("flex shrink-0", ONE_LINE_HIDDEN)}>
                 <ProjectWords project={shownProject} />
-                {(isNameShown || lines.line !== "") && (
-                  <span aria-hidden>·</span>
-                )}
               </span>
               <span
                 aria-label={shownProject.name}

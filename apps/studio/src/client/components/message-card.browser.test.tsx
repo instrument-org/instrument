@@ -574,6 +574,31 @@ describe("an email card in a chat's own reply", () => {
       .toBeVisible();
   });
 
+  test("words typed into an open form are still there after the window reloads", async () => {
+    const reply = (
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends()}>
+          <AssistantMessage part={textPart(EMAIL)} chatId={chatId} />
+        </MessageCardSendsContext>
+      </div>
+    );
+    const first = await renderInBrowser(reply);
+    await userEvent.click(first.getByRole("button", { name: "Edit" }));
+    await userEvent.fill(
+      first.getByRole("textbox", { name: "Body" }),
+      "Hi Marcy, does Friday work?",
+    );
+    await first.unmount();
+
+    // A fresh store, as a reloaded window starts with.
+    const again = await renderInBrowser(reply);
+    await expect
+      .element(again.getByRole("textbox", { name: "Body" }))
+      .toHaveValue("Hi Marcy, does Friday work?");
+    // Only Done saves it to the chat.
+    expect(records.read()).toEqual([]);
+  });
+
   test("Escape leaves the form with nothing it typed kept", async () => {
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>

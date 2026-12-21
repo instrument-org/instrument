@@ -67,12 +67,14 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { atom, useAtom } from "jotai";
+import { useAtom } from "jotai";
+import { z } from "zod";
 
 import {
   useEditMessageCard,
   useMessageCardEdits,
 } from "@/client/hooks/use-message-card-edits";
+import { keptAtom } from "@/client/lib/kept-state";
 
 import { MarkdownChatContext } from "./markdown-chat-context";
 import {
@@ -1033,9 +1035,29 @@ function InlineField({
  * The words in each card's open edit form, by card key. Kept outside the card
  * because a reply that finishes arriving is drawn again as one document, which
  * mounts its cards afresh, and an edit begun once a card's fence closed would
- * otherwise close with the rest of the reply still streaming in.
+ * otherwise close with the rest of the reply still streaming in. Kept with
+ * the window's layout, so words typed into an open form are still there after
+ * the window reloads, a renderer crash included, though only Done saves them
+ * to the chat.
  */
-const cardDraftsAtom = atom<Readonly<Record<string, MessageWords>>>({});
+const cardDraftsAtom = keptAtom<Readonly<Record<string, MessageWords>>>(
+  "layout",
+  "message-card-edit-forms.v1",
+  {},
+  (value, initial) =>
+    z
+      .record(
+        z.string(),
+        z.object({
+          bcc: z.string().optional(),
+          body: z.string(),
+          cc: z.string().optional(),
+          subject: z.string().optional(),
+          to: z.string().optional(),
+        }),
+      )
+      .safeParse(value).data ?? initial,
+);
 
 /** What a card's edit form shows while it is open, or nothing. */
 function useCardDraft(

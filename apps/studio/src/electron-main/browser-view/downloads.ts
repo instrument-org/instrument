@@ -456,21 +456,27 @@ function browserAvailableFilename(dir: string, filename: string): string {
 
 // Runs `then` once the download has a place on disk, or ended without one:
 // at once for a save path set before the handler returns, otherwise once the
-// system's question is answered and the transfer moves or stops.
+// system's question is answered. Chromium reports progress while the question
+// is up, since the transfer starts before it has a place, so a progress
+// report without a save path is not yet an answer.
 function whenPlaced(item: DownloadItem, then: () => void) {
   if (item.getSavePath()) {
     then();
     return;
   }
-  let ran = false;
-  const once = () => {
-    if (!ran) {
-      ran = true;
+  const placed = () => {
+    if (item.getSavePath()) {
+      item.off("updated", placed);
+      item.off("done", ended);
       then();
     }
   };
-  item.once("updated", once);
-  item.once("done", once);
+  const ended = () => {
+    item.off("updated", placed);
+    then();
+  };
+  item.on("updated", placed);
+  item.once("done", ended);
 }
 
 // A download's host and nothing more of its address, which can carry tokens

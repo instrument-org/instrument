@@ -1267,6 +1267,8 @@ describe("a download that was all a page's first navigation did", () => {
 
     const item = makeFakeItem();
     trigger(item, entry);
+    // The transfer reports progress while the question is still up.
+    item.emit("updated", {}, "progressing");
     expect(pageBecameDownload).not.toHaveBeenCalled();
     item.savePath = path.join(home.dir, "Desktop", "report.pdf");
     item.emit("updated", {}, "progressing");

@@ -28,7 +28,7 @@ import {
 } from "./providers/metadata";
 import { selectProviderConfigs } from "./select-provider-configs";
 
-const PROVIDER_TYPE_PRIORITY: WebSearchProviderType[] = [
+export const PROVIDER_TYPE_PRIORITY: WebSearchProviderType[] = [
   // Ordered by quality/reliability as of 2026-02-06
   OUR_MODELS.providerType,
   "openrouter",

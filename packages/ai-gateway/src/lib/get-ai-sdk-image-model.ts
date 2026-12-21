@@ -42,7 +42,7 @@ import {
  * one: the person's own connections that make images, ordered by quality as
  * of 2026-01-30, then Instrument's.
  */
-const FIRST_IMAGE_MODEL_ORDER: ImageGenerationProviderType[] = [
+export const FIRST_IMAGE_MODEL_ORDER: ImageGenerationProviderType[] = [
   "openrouter",
   "google",
   "openai",

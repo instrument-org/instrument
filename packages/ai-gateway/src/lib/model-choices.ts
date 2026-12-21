@@ -50,7 +50,7 @@ export function applyServedModelSettings(document: unknown): boolean {
 }
 
 /** Every level a person is offered, lowest first, and its name where our API gives none. */
-const LABELS: [effort: string, label: string][] = [
+export const LABELS: [effort: string, label: string][] = [
   ["low", "Low"],
   ["medium", "Medium"],
   ["high", "High"],
@@ -59,7 +59,7 @@ const LABELS: [effort: string, label: string][] = [
 ];
 
 /** The levels this build's SDK can send, for each kind of connection that offers any. */
-const SENDABLE: Partial<Record<AIProviderType, readonly string[]>> = {
+export const SENDABLE: Partial<Record<AIProviderType, readonly string[]>> = {
   anthropic: ["low", "medium", "high", "xhigh", "max"],
   "chatgpt-account": ["low", "medium", "high", "xhigh", "max"],
   "claude-account": ["low", "medium", "high", "xhigh", "max"],
@@ -71,7 +71,7 @@ const SENDABLE: Partial<Record<AIProviderType, readonly string[]>> = {
 };
 
 /** What to say of the reasons Claude gives that a person can act on. */
-const FAST_OFF: Record<string, { note: string; row: string }> = {
+export const FAST_OFF: Record<string, { note: string; row: string }> = {
   extra_usage_disabled: {
     note: "Fast is off because usage credits are off for your Claude account.",
     row: "Usage credits are off",
@@ -85,7 +85,7 @@ const FAST_OFF: Record<string, { note: string; row: string }> = {
     row: "Off for your organization",
   },
 };
-const FAST_OFF_OTHERWISE = {
+export const FAST_OFF_OTHERWISE = {
   note: "Fast isn’t available on your Claude account right now.",
   row: "Not available",
 };

@@ -16,10 +16,13 @@ import { flushWords, settleWords } from "@/client/drafts/settle-words";
 import { draftsAtom, updateDraftAtom } from "@/client/drafts/store";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { appendDictatedText } from "@/client/lib/dictation-text";
+import { keptByIdAtom, withKept } from "@/client/lib/kept-by-id";
+import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
 import { dictatedToken } from "@instrument-org/shared/dictated-text";
 import { atom } from "jotai";
 import { atomFamily } from "jotai/utils";
 import { isEqual } from "radashi";
+import { z } from "zod";
 
 // A composer writes into one of four things:
 //  - chat: the reply in one chat's box, a draft of its own in Drafts (see
@@ -29,9 +32,10 @@ import { isEqual } from "radashi";
 //  - newChat: the new chat a window tab's Chat screen writes with no chat
 //    open, into the draft its first words make (see `new-chat-box.ts`).
 //  - transient: a composer that starts from a prefill and is meant to be thrown
-//    away, like the one on a skill page. Nothing is shared or retained, so
-//    walking away from the surface loses the words instead of carrying them to
-//    the next skill and to the new-tab composer.
+//    away, like the one on a skill page. Nothing is shared, so walking away
+//    from the surface loses the words instead of carrying them to the next
+//    skill and to the new-tab composer; only the window coming back (a
+//    reload, a renderer crash, a relaunch) finds them where they were.
 export type PromptDraftKey =
   | { draftId: string; scope: "draft" }
   | { id: string; scope: "transient" }
@@ -56,8 +60,13 @@ export function draftKeyString(key: PromptDraftKey): string {
   }
 }
 
-// Transient words, discarded by the composer when it unmounts or re-keys.
-const transientDraftFamily = atomFamily((_id: string) => atom(""));
+// Transient words, kept with the window until the composer unmounts or
+// re-keys, which discards them; a reload unmounts nothing.
+const transientWordsAtom = keptByIdAtom(
+  WINDOW_KEPT_FILE,
+  "transient-composer-words.v1",
+  z.string(),
+);
 
 /**
  * The words a composer's draft has, as last written: what a composer starts
@@ -87,7 +96,7 @@ export const storedWordsAtom = atomFamily(
           );
         }
         case "transient": {
-          return get(transientDraftFamily(key.id));
+          return get(transientWordsAtom)[key.id] ?? "";
         }
       }
     }),
@@ -115,7 +124,7 @@ const commitWordsAtom = atom(
         return;
       }
       case "transient": {
-        set(transientDraftFamily(key.id), words);
+        set(transientWordsAtom, (all) => withKept(all, key.id, words));
         return;
       }
     }
@@ -124,7 +133,8 @@ const commitWordsAtom = atom(
 
 /**
  * What a composer was typed into: written into its draft once the typing
- * settles. A transient composer keeps nothing, so its words are set at once.
+ * settles. A transient composer's words are set at once, since main already
+ * waits before writing what a window keeps to disk.
  */
 export const typedWordsAtom = atom(
   null,
@@ -169,11 +179,11 @@ export const releasePromptDraftRefAtom = atom(
 );
 
 /** Drop a transient draft so re-opening the surface starts from its prefill. */
-export function removeTransientDraft(id: string) {
-  transientDraftFamily.remove(id);
+export const removeTransientDraftAtom = atom(null, (_get, set, id: string) => {
+  set(transientWordsAtom, (all) => withKept(all, id, undefined));
   storedWordsAtom.remove({ id, scope: "transient" });
   promptDraftRefFamily.remove(draftKeyString({ id, scope: "transient" }));
-}
+});
 
 /**
  * What each new chat's composer had besides its words when it was last put

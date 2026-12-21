@@ -4,11 +4,21 @@ import {
   type ChooseQuestion,
   StoreId,
 } from "@instrument-org/workspace/client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "../../../tests/render";
-import { QuestionCard, ToolChoose } from "./tool-choose";
+import {
+  forgetQuestionCardDraftsAtom,
+  QuestionCard,
+  ToolChoose,
+} from "./tool-choose";
 
 const ONE: ChooseQuestion[] = [
   {
@@ -198,6 +208,38 @@ describe("ToolChoose", () => {
     });
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
     expect(container.textContent).not.toContain("No answer");
+  });
+});
+
+describe("QuestionCard of an ask", () => {
+  // Each render a fresh store, as a reloaded window starts with.
+  const card = (askId: string) => {
+    const { container, store } = renderWithProviders(
+      <QuestionCard
+        askId={askId}
+        onAnswer={vi.fn()}
+        questions={ONE}
+        status="open"
+      />,
+    );
+    return {
+      own: () =>
+        within(container).getByLabelText<HTMLInputElement>("Your own answer"),
+      store,
+    };
+  };
+
+  it("keeps the person's own answer through a reload until the answer is taken", () => {
+    fireEvent.change(card("ask-1").own(), { target: { value: "Svelte" } });
+
+    const reloaded = card("ask-1");
+    expect(reloaded.own().value).toBe("Svelte");
+    expect(card("ask-2").own().value).toBe("");
+
+    act(() => {
+      reloaded.store.set(forgetQuestionCardDraftsAtom, "ask-1");
+    });
+    expect(card("ask-1").own().value).toBe("");
   });
 });
 

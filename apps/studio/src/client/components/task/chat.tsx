@@ -65,6 +65,8 @@ import {
 } from "@/client/components/draft-staging";
 import { reachModel } from "@/client/lib/model-status";
 import { createMessageOptions } from "@/client/lib/message-sends";
+import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
+import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import {
   PermissionAsksFoot,
@@ -209,6 +211,18 @@ const SEND_THIS: Record<
   post: "Post this",
   text: "Send this text",
 };
+
+/**
+ * The message each chat has open in its edit box, by chat id, kept with the
+ * window so a reload opens the box again with the words typed into it (kept
+ * as a transient draft's, `edit-message-box.tsx`). Removed on Cancel, once the
+ * edit is sent, and as the chat goes from the window.
+ */
+const editingMessagesAtom = keptByIdAtom(
+  WINDOW_KEPT_FILE,
+  "editing-messages.v1",
+  StoreId.MessageSchema,
+);
 
 // The composer's whole box, notes inside it and buttons included: a share of
 // the chat's height (`--conversation-height`), up to a handful of lines.
@@ -697,9 +711,21 @@ export function ChatConversation({
     latestWindow.current = appWindow;
   });
 
-  // Editing a sent message, and looking back at one's earlier versions. Both
-  // are this view's alone: nothing is kept of where it was looking.
-  const [editingMessage, setEditingMessage] = useState<StoreId.Message>();
+  // Editing a sent message, kept with the window (`editingMessagesAtom`), and
+  // looking back at one's earlier versions: nothing is kept of where it was
+  // looking.
+  const [editingMessage, setEditingMessage] = useKeptById(
+    editingMessagesAtom,
+    id,
+  );
+  // Leaving the chat closes its edit box, as its own words go with it; a
+  // reload unmounts nothing.
+  useEffect(
+    () => () => {
+      store.set(editingMessagesAtom, (all) => withKept(all, id, undefined));
+    },
+    [id, store],
+  );
   const [shownVersion, setShownVersion] = useState<ShownVersion>();
   const versionQuery = useQuery(
     rpcClient.workspace.message.version.queryOptions({

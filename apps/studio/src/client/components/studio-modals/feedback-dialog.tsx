@@ -12,7 +12,9 @@ import {
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
   discardFeedback,
+  forgetTypedFeedback,
   forgetUnsentFeedback,
+  keepTypedFeedback,
   keepUnsentFeedback,
 } from "@/client/lib/problem-reports";
 import { Button } from "@/client/components/ui/button";
@@ -426,6 +428,7 @@ export function FeedbackDialogContent({
   const { captureChat, images, note, sendActions, sendChat, tag } = draft;
   const setNote = (value: string) => {
     update({ note: value });
+    keepTypedFeedback({ ...draft, note: value });
   };
   const noteDictation = useDictatedText({
     maxLength: NOTE_MAX_LENGTH,
@@ -676,6 +679,7 @@ export function FeedbackDialogContent({
     const sending = { ...draft, finished: true };
     setDraft(sending);
     keepUnsentFeedback(draft);
+    forgetTypedFeedback();
     onClose();
     toast.work({
       done: "Thanks! Feedback sent.",
@@ -866,7 +870,9 @@ export function FeedbackDialogContent({
                   )}
                   key={each.tag}
                   onClick={() => {
-                    update({ tag: tag === each.tag ? undefined : each.tag });
+                    const picked = tag === each.tag ? undefined : each.tag;
+                    update({ tag: picked });
+                    keepTypedFeedback({ ...draft, tag: picked });
                   }}
                   type="button"
                 >

@@ -145,7 +145,7 @@ import {
   type PromptDraftKey,
   promptDraftRefAtom,
   releasePromptDraftRefAtom,
-  removeTransientDraft,
+  removeTransientDraftAtom,
 } from "../atoms/prompt-value";
 import { useComposerWords } from "../drafts/use-composer-words";
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
@@ -852,6 +852,7 @@ export const PromptInput = ({
   // and follow the user to the next skill.
   const transientDraftId =
     draftKey.scope === "transient" ? draftKey.id : undefined;
+  const removeTransientDraft = useSetAtom(removeTransientDraftAtom);
   useEffect(() => {
     if (transientDraftId === undefined) {
       return;
@@ -859,7 +860,7 @@ export const PromptInput = ({
     return () => {
       removeTransientDraft(transientDraftId);
     };
-  }, [transientDraftId]);
+  }, [removeTransientDraft, transientDraftId]);
 
   useLayoutEffect(() => {
     if (!autoFocus || !isActiveTab) {

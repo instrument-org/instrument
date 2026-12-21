@@ -5,11 +5,16 @@ import {
   type SessionMessageDataPart,
 } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useSetAtom } from "jotai";
 import { useRef, useState } from "react";
 
 import { cn } from "../lib/utils";
 import { ComposerDock } from "./composer-dock";
-import { type ChooseOutput, QuestionCard } from "./message-part/tool-choose";
+import {
+  type ChooseOutput,
+  forgetQuestionCardDraftsAtom,
+  QuestionCard,
+} from "./message-part/tool-choose";
 
 /**
  * The questions the chat's agent asked in its last turn that wait by the
@@ -31,6 +36,7 @@ export function useQuestionDock(chatId: ChatId) {
   const { mutate: sendAnswer } = useMutation(
     rpcClient.workspace.chats.answerQuestion.mutationOptions(),
   );
+  const forgetDrafts = useSetAtom(forgetQuestionCardDraftsAtom);
   const docked = (asks ?? []).flatMap((ask) =>
     ask.kind === "question" &&
     ask.card !== undefined &&
@@ -44,6 +50,9 @@ export function useQuestionDock(chatId: ChatId) {
     sendAnswer(
       { answer: answered, askId, id: chatId },
       {
+        onSuccess: () => {
+          forgetDrafts(askId);
+        },
         onError: (error) => {
           setSent((all) => {
             const left = new Set(all);
@@ -114,6 +123,7 @@ export function QuestionDock({
             {/* Rises in the way a message arrives in the chat above it. */}
             <div className="relative animate-in duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 *:mt-0 *:shadow-xs motion-reduce:animate-none">
               <QuestionCard
+                askId={card.id}
                 key={card.id}
                 onAnswer={(answered) => {
                   send(card.id, answered);

@@ -18,6 +18,7 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   type ReactNode,
+  type SetStateAction,
   useEffect,
   useEffectEvent,
   useId,
@@ -25,8 +26,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { useSetAtom } from "jotai";
+import { atom, useSetAtom } from "jotai";
+import { z } from "zod";
 import { toast } from "@/client/lib/toast";
+import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
 
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
@@ -66,6 +69,31 @@ interface Draft {
 
 const EMPTY_DRAFT: Draft = { own: "", picked: [], skipped: false };
 
+/**
+ * Where the person is with each open card, by its ask's id, kept with the
+ * layout so a reload, a renderer crash included, opens the card as they left
+ * it. Removed once its answer is taken (`forgetQuestionCardDraftsAtom`).
+ */
+const questionCardDraftsAtom = keptByIdAtom(
+  "layout",
+  "question-card-drafts.v1",
+  z.array(
+    z.object({
+      own: z.string(),
+      picked: z.array(z.string()),
+      skipped: z.boolean(),
+    }),
+  ),
+);
+
+/** Lets go of where the person was with a card, once its answer is taken. */
+export const forgetQuestionCardDraftsAtom = atom(
+  null,
+  (_get, set, askId: string) => {
+    set(questionCardDraftsAtom, (all) => withKept(all, askId, undefined));
+  },
+);
+
 function replyOf(draft: Draft): SessionMessageDataPart.QuestionReply {
   const own = draft.own.trim();
   const picked = own ? [...draft.picked, own] : draft.picked;
@@ -101,6 +129,9 @@ function isSettled(draft: Draft) {
  * in the chat instead. Anything but open draws whole, each question over its
  * answer.
  *
+ * `askId` keeps where the person is with the card until its answer is taken;
+ * a card with none keeps it only while it is drawn.
+ *
  * `sending` is an answer on its way, drawn as given before the agent has it.
  * `place` says where an open card is among several waiting ("1 of 2").
  * `onShown` hears which question is on show, so a reply typed in the chat
@@ -110,6 +141,7 @@ function isSettled(draft: Draft) {
  * can name it.
  */
 export function QuestionCard({
+  askId,
   inReply = false,
   onAnswer,
   onShown,
@@ -119,6 +151,7 @@ export function QuestionCard({
   sending,
   status,
 }: {
+  askId?: string;
   inReply?: boolean;
   onAnswer: (output: ChooseOutput) => void;
   onShown?: (at: number) => void;
@@ -128,7 +161,18 @@ export function QuestionCard({
   sending?: ChooseOutput;
   status: "closed" | "ended" | "open";
 }) {
-  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [shownDrafts, setShownDrafts] = useState<Draft[]>([]);
+  const [keptDrafts, keepDrafts] = useKeptById(questionCardDraftsAtom, askId);
+  const drafts = askId === undefined ? shownDrafts : (keptDrafts ?? []);
+  const setDrafts = (change: SetStateAction<Draft[]>) => {
+    if (askId === undefined) {
+      setShownDrafts(change);
+      return;
+    }
+    keepDrafts((kept) =>
+      typeof change === "function" ? change(kept ?? []) : change,
+    );
+  };
   const [step, setStep] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -923,6 +967,7 @@ export function ToolChoose({
   part: ChoosePart;
   chatId: ChatId;
 }) {
+  const forgetDrafts = useSetAtom(forgetQuestionCardDraftsAtom);
   const answer = useMutation(
     rpcClient.workspace.chats.answerQuestion.mutationOptions({
       onError: (error) => {
@@ -1006,6 +1051,7 @@ export function ToolChoose({
 
   const card = (
     <QuestionCard
+      askId={ask?.id}
       inReply={inReply}
       onAnswer={(answered) => {
         if (!ask) {
@@ -1017,6 +1063,9 @@ export function ToolChoose({
           {
             onError: () => {
               setSending(undefined);
+            },
+            onSuccess: () => {
+              forgetDrafts(ask.id);
             },
           },
         );

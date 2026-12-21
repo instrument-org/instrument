@@ -67,13 +67,13 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { useAtom } from "jotai";
 import { z } from "zod";
 
 import {
   useEditMessageCard,
   useMessageCardEdits,
 } from "@/client/hooks/use-message-card-edits";
+import { useKeptById } from "@/client/lib/kept-by-id";
 import { keptAtom } from "@/client/lib/kept-state";
 
 import { MarkdownChatContext } from "./markdown-chat-context";
@@ -425,7 +425,7 @@ export function MessageCard({
       ? { fence, partId: part.metadata.id }
       : undefined;
   const key = card && messageCardKey(card);
-  const [draft, setDraft] = useCardDraft(key);
+  const [draft, setDraft] = useKeptById(cardDraftsAtom, key);
   // Once Send is pressed, the card shows what it sent.
   const lastSend = card && !isPrompt ? sends?.lastSend(card) : undefined;
   const promptSent =
@@ -1096,25 +1096,6 @@ const cardDraftsAtom = keptAtom<Readonly<Record<string, MessageWords>>>(
       )
       .safeParse(value).data ?? initial,
 );
-
-/** What a card's edit form shows while it is open, or nothing. */
-function useCardDraft(
-  key: string | undefined,
-): [MessageWords | undefined, (draft: MessageWords | undefined) => void] {
-  const [drafts, setDrafts] = useAtom(cardDraftsAtom);
-  const setDraft = (draft: MessageWords | undefined) => {
-    if (key === undefined) {
-      return;
-    }
-    setDrafts((all) => {
-      const rest = Object.fromEntries(
-        Object.entries(all).filter(([each]) => each !== key),
-      );
-      return draft ? { ...rest, [key]: draft } : rest;
-    });
-  };
-  return [key === undefined ? undefined : drafts[key], setDraft];
-}
 
 /**
  * A ```message fence in a reply, drawn as the card while it streams in. Once

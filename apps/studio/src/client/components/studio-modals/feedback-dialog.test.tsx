@@ -6,7 +6,11 @@ import {
 } from "@/client/atoms/report-dialog";
 import { modalBackStackAtom } from "@/client/atoms/tab-navigation-block";
 import { ReportDialog } from "@/client/components/studio-modals/report-dialog";
-import { feedbackReport } from "@/client/lib/problem-reports";
+import {
+  feedbackReport,
+  forgetUnsentFeedback,
+  restoreUnsentFeedback,
+} from "@/client/lib/problem-reports";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { type FeedbackItem, type FeedbackTag } from "@/shared/problem-reports";
@@ -400,6 +404,37 @@ describe("the feedback draft", () => {
     expect(
       screen.getByRole("button", { name: "Bug" }).getAttribute("aria-pressed"),
     ).toBe("true");
+  });
+
+  it("is on its bar after the window reloads, with its tag, until it is sent", async () => {
+    await open();
+    typeNote("The list jumps to the top.");
+    fireEvent.click(screen.getByRole("button", { name: "Bug" }));
+    const store = getDefaultStore();
+    // A reload: the window starts with no draft and reads what it kept.
+    const reload = () => {
+      act(() => {
+        store.set(reportDialogAtom, null);
+        store.set(feedbackDraftAtom, null);
+      });
+      restoreUnsentFeedback();
+    };
+    reload();
+    expect(store.get(feedbackBarAtom)).toMatchObject({
+      note: "The list jumps to the top.",
+      tag: "bug",
+    });
+
+    act(() => {
+      openReportDialog(feedbackReport({ surface: "rail", tag: undefined }));
+    });
+    const work = vi.spyOn(toast, "work").mockImplementation(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    // What the service confirmed.
+    forgetUnsentFeedback();
+    reload();
+    expect(store.get(feedbackBarAtom)).toBeNull();
+    work.mockRestore();
   });
 
   it.each([

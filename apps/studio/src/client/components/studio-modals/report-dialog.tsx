@@ -28,8 +28,12 @@ import { rpcClient } from "@/client/rpc/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { useQuery } from "@tanstack/react-query";
-import { useAtom } from "jotai";
-import { useId, useState } from "react";
+import { useAtom, useStore } from "jotai";
+import { useEffect, useId, useState } from "react";
+import { z } from "zod";
+
+import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
+import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
 
 /**
  * The one report dialog, modeled on the Mac's own problem report: the
@@ -93,6 +97,18 @@ export function StandaloneReportDialog({
   );
 }
 
+/**
+ * The note typed into each report open in this window, by the problem it
+ * reports on, kept with the window so a reload, a renderer crash included,
+ * opens the same report with it again. Removed as the dialog closes, whether
+ * it sent or not.
+ */
+const reportNotesAtom = keptByIdAtom(
+  WINDOW_KEPT_FILE,
+  "report-notes.v1",
+  z.string(),
+);
+
 function ReportDialogContent({
   onClose,
   onExitComplete,
@@ -103,7 +119,17 @@ function ReportDialogContent({
   request: ProblemReportRequest;
 }) {
   const noteId = useId();
-  const [note, setNote] = useState("");
+  const noteKey = `${request.surface}:${request.fingerprint ?? request.reportTitle}`;
+  const [kept, setNote] = useKeptById(reportNotesAtom, noteKey);
+  const note = kept ?? "";
+  // Every close unmounts the dialog; a reload unmounts nothing.
+  const store = useStore();
+  useEffect(
+    () => () => {
+      store.set(reportNotesAtom, (all) => withKept(all, noteKey, undefined));
+    },
+    [noteKey, store],
+  );
   const noteDictation = useDictatedText({
     maxLength: REPORT_NOTE_MAX_LENGTH,
     onChange: setNote,

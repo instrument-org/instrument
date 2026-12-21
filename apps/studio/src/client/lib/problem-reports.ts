@@ -16,7 +16,7 @@ import {
 } from "@/shared/problem-reports";
 import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
 import { captureOnce } from "@/client/lib/capture-exception";
-import { takeKept, writeKept } from "@/client/lib/kept-state";
+import { readKept, takeKept, writeKept } from "@/client/lib/kept-state";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
@@ -33,6 +33,7 @@ export function discardFeedback(draft: FeedbackDraft) {
   const store = getDefaultStore();
   store.set(feedbackDraftAtom, { ...draft, finished: true });
   forgetUnsentFeedback();
+  forgetTypedFeedback();
   if (isFeedbackWaiting(draft)) {
     toast("Feedback discarded", {
       action: {
@@ -64,9 +65,16 @@ const UnsentFeedbackSchema = z.object({
   writeups: z.array(z.object({ text: z.string(), title: z.string() })),
 });
 
-/** Keeps the draft's words until the service confirms them. */
-export function keepUnsentFeedback(draft: FeedbackDraft) {
-  writeKept(WINDOW_KEPT_FILE, UNSENT_FEEDBACK_KEY, {
+/**
+ * Feedback being written and not sent yet, kept with its window as it is
+ * typed, so a reload, a renderer crash included, leaves its words on the bar.
+ * Its note, its tag and where it came from alone: write-ups are left out for
+ * their size too. Gone once sent or thrown away, or once the note is empty.
+ */
+const TYPED_FEEDBACK_KEY = "typed-feedback.v1";
+
+function keptOf(draft: FeedbackDraft): z.input<typeof UnsentFeedbackSchema> {
+  return {
     answerTo: draft.answerTo,
     chatId: draft.chatId ?? draft.captureChat,
     note: draft.note,
@@ -75,44 +83,55 @@ export function keepUnsentFeedback(draft: FeedbackDraft) {
     surface: draft.request.surface,
     tag: draft.tag,
     writeups: draft.writeups,
-  } satisfies z.input<typeof UnsentFeedbackSchema>);
+  };
+}
+
+/** Keeps the draft's words until the service confirms them. */
+export function keepUnsentFeedback(draft: FeedbackDraft) {
+  writeKept(WINDOW_KEPT_FILE, UNSENT_FEEDBACK_KEY, keptOf(draft));
 }
 
 export function forgetUnsentFeedback() {
   writeKept(WINDOW_KEPT_FILE, UNSENT_FEEDBACK_KEY, undefined);
 }
 
+/** Keeps the draft's note and tag as they are typed, until it is sent or thrown away. */
+export function keepTypedFeedback(draft: FeedbackDraft) {
+  writeKept(
+    WINDOW_KEPT_FILE,
+    TYPED_FEEDBACK_KEY,
+    draft.note.trim() === "" ? undefined : keptOf({ ...draft, writeups: [] }),
+  );
+}
+
+export function forgetTypedFeedback() {
+  writeKept(WINDOW_KEPT_FILE, TYPED_FEEDBACK_KEY, undefined);
+}
+
 /**
  * Puts feedback an earlier launch never finished sending back on its bar,
  * with a toast saying so. It stays kept until it is sent or thrown away, so
- * another quit before then brings it back again.
+ * another quit before then brings it back again. Feedback the window was
+ * still writing goes back on its bar without one.
  */
 export function restoreUnsentFeedback() {
   const kept = UnsentFeedbackSchema.safeParse(
     takeKept(WINDOW_KEPT_FILE, UNSENT_FEEDBACK_KEY),
   );
   const store = getDefaultStore();
-  if (!kept.success || isFeedbackWaiting(store.get(feedbackDraftAtom))) {
+  if (isFeedbackWaiting(store.get(feedbackDraftAtom))) {
     return;
   }
-  const {
-    answerTo,
-    chatId,
-    note,
-    sendActions,
-    sendChat,
-    surface,
-    tag,
-    writeups,
-  } = kept.data;
-  const request = feedbackReport({ answerTo, chatId, surface, tag });
-  const draft = {
-    ...newFeedbackDraft(request),
-    note,
-    sendActions,
-    sendChat,
-    writeups,
-  };
+  if (!kept.success) {
+    const typed = UnsentFeedbackSchema.safeParse(
+      readKept(WINDOW_KEPT_FILE, TYPED_FEEDBACK_KEY),
+    );
+    if (typed.success) {
+      store.set(feedbackDraftAtom, draftOf(typed.data).draft);
+    }
+    return;
+  }
+  const { draft, request } = draftOf(kept.data);
   store.set(feedbackDraftAtom, draft);
   keepUnsentFeedback(draft);
   toast("Your feedback didn’t finish sending.", {
@@ -124,6 +143,30 @@ export function restoreUnsentFeedback() {
     },
     description: "It’s waiting at the bottom of the window.",
   });
+}
+
+/** A draft on its bar from what was kept of it. */
+function draftOf({
+  answerTo,
+  chatId,
+  note,
+  sendActions,
+  sendChat,
+  surface,
+  tag,
+  writeups,
+}: z.output<typeof UnsentFeedbackSchema>) {
+  const request = feedbackReport({ answerTo, chatId, surface, tag });
+  return {
+    draft: {
+      ...newFeedbackDraft(request),
+      note,
+      sendActions,
+      sendChat,
+      writeups,
+    },
+    request,
+  };
 }
 
 /**

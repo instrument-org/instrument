@@ -74,7 +74,6 @@ Each entry is the plan's title and the opening of its status.
 - [The code React Compiler never sees](react-compiler-blind-spots.md): Proposal, mostly not started (checked 2026-10-29).
 - [Letting a task look at what it made](render-a-file-to-look-at-it.md): Proposed, 2026-09-07.
 - [The agent asks to run a command as administrator](run-as-administrator.md): Built on macOS and Windows, checked with unit tests, evals (the card's other choices included) and the running app, and run through the real macOS password p...
-- [A card that runs a prepared action at the person's word](run-cards.md): Not built yet.
 - [Scheduled chats](scheduled-chats.md): Designed and wireframed, not started.
 - [Seeded, disposable workspaces for driving and testing Studio](seeded-test-workspaces.md): Corpus (`fixtures/workspaces/`), seeder (`pnpm workspace:seed`), recorder and `studio-drive --workspace` wiring landed, on the 2.0 chat layout.
 - [Seeded workspaces on the Windows test host](seeded-workspaces-on-windows.md): The helper side has landed;
@@ -158,6 +157,7 @@ Each entry is the plan's title and the opening of its status.
 - [Real host paths, held to the Permissions rules](real-host-paths.md): Completed.
 - [One change feed for records](record-change-feed.md): Completed.
 - [Stop paying for the same search result twice](repeat-search-results.md): Built as `markRepeatSearchSources` (`packages/workspace/src/lib/repeat-search-sources.ts`), run in prepare-model-messages.ts over the messages a request sends.
+- [A card that runs a prepared action at the person's word](run-cards.md): A card that runs again later waits on scheduled chats.
 - [Sandbox and workspace adjustments](sandbox-and-workspace-adjustments.md): Landed.
 - [Sandboxed script runtimes as the default](sandboxed-script-runtimes.md): Landed 2026-09-10, all phases, in the end state the plan recommends: `python`/`python3` are the sandboxed CPython, `python-native` is the virtualenv interpre...
 - [Recovering a session whose history the provider will not accept](session-recovery-from-unsendable-content.md): Every phase has landed.

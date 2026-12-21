@@ -1,6 +1,6 @@
 # Plan: a card that runs a prepared action at the person's word
 
-Status: open. Not built yet. A card that runs again later waits on scheduled chats.
+Status: done. A card that runs again later waits on scheduled chats.
 
 ## What this is for
 
@@ -28,6 +28,10 @@ A run card puts the prepared command in front of the person with its title, a li
 - Answers are fresh for ten minutes (`isFreshAsk`), as every ask's are. A computer back from sleep never runs on an old tap; the card asks again.
 - A run is capped at ten minutes, the bash tool's longest wait; past it the run is stopped and the note says so.
 - An app that quits while the command runs closes the card as `interrupted` on the next launch: it may have partly run, and the note says to check before asking again.
+
+## Telling the agent
+
+Only prompt text names an `instrument` subcommand, so the chat's system prompt carries one line next to the rule on what goes out or is bought: a step whose moment is the person's is prepared and put up with `instrument card run`, and not work asked for now, a choice, words for someone, or a human check. Without it the agent, asked to leave the moment to the person, wrote the script and told them to run it in Terminal.
 
 ## Records
 

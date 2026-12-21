@@ -26,7 +26,7 @@ import { folderReach } from "./folder-reach";
 export const RUN_COMMAND_MAX_CHARS = 8000;
 
 /** How long a run goes before it is stopped: the bash tool's longest wait. */
-export const RUN_LIMIT_MS = ms("10 minutes");
+const RUN_LIMIT_MS = ms("10 minutes");
 
 /** The most files a card keeps of the ones its command names. */
 const MAX_FILES = 8;
@@ -45,7 +45,7 @@ const OUTPUT_KEPT_BYTES = 8 * 1024;
  * the value of a `--flag=value`. Not a shell parser: a word it misreads names
  * no file, and the run reads the file again either way.
  */
-export function commandWords(command: string): string[] {
+function commandWords(command: string): string[] {
   const words: string[] = [];
   for (const match of command.matchAll(
     /'([^']*)'|"((?:[^"\\]|\\.)*)"|([^\s;&|<>()`'"]+)/gu,
@@ -95,6 +95,7 @@ async function readWorkFile(file: string): Promise<Buffer | undefined> {
     } finally {
       await handle.close();
     }
+    // oxlint-disable-next-line studio/no-read-error-as-missing -- nothing writes back: an unread file goes uncaptured, or refuses the run
   } catch {
     return undefined;
   }

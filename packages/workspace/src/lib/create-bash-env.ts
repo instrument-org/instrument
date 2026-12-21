@@ -265,7 +265,7 @@ function osascriptRefusal(): string {
  * would hand code to a system daemon to run later outside the sandbox, which
  * the Seatbelt profile also denies as an operation (`job-creation`).
  */
-const SCHEDULING_COMMANDS = [
+export const SCHEDULING_COMMANDS = [
   "launchctl",
   "crontab",
   "at",
@@ -276,10 +276,11 @@ const SCHEDULING_COMMANDS = [
 ] as const;
 
 /** A scheduling command's platforms, where it is not on every one. */
-const SCHEDULING_PLATFORMS: Partial<Record<string, NodeJS.Platform[]>> = {
-  launchctl: ["darwin"],
-  schtasks: ["win32"],
-};
+export const SCHEDULING_PLATFORMS: Partial<Record<string, NodeJS.Platform[]>> =
+  {
+    launchctl: ["darwin"],
+    schtasks: ["win32"],
+  };
 
 /** What the agent hears for a scheduling command it tries to run. */
 function schedulingRefusal(name: string): string {

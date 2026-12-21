@@ -874,6 +874,8 @@ export function ChatConversation({
   });
 
   const isActiveTab = useIsActiveTab();
+  // A run card's command at work, whose Stop is this computer's when it runs here.
+  const runningCard = useRunningCard(chatId);
   const filesHref = useFilesStartHref();
   const composerRef = useRef<HTMLDivElement>(null);
   // The chat's height, for the question's choices to stop at a share of it
@@ -931,8 +933,6 @@ export function ChatConversation({
       : undefined;
   const isRunningElsewhere =
     turnElsewhere?.status === "running" || turnElsewhere?.status === "stopping";
-  // A run card's command at work, whose Stop is this computer's when it runs here.
-  const runningCard = useRunningCard(chatId);
   // A message left for another computer while this one runs the chat would
   // start a second turn there, so it runs here until the chat is at rest.
   const sendsOn = isChatRunning ? undefined : computerChoice.sendsOn;

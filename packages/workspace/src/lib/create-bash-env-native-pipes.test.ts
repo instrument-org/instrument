@@ -11,6 +11,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { createBashEnv } from "./create-bash-env";
+import { FFMPEG_PATH } from "./ffmpeg";
 import { withShellOutputSink } from "./shell-commands/output-sink";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
@@ -100,6 +101,18 @@ describe.runIf(vendored)("native pipelines", () => {
     );
     expect(result.stdout).toBe("y\ny\ny\n");
   });
+
+  // The producer never ends, so this finishes only when ffmpeg reads the pipe
+  // itself, as raw video frames too big to collect need it to.
+  it.runIf(existsSync(FFMPEG_PATH))(
+    "streams into ffmpeg's piped input",
+    async () => {
+      const result = await run(
+        "node -e 'setInterval(() => process.stdout.write(Buffer.alloc(12288, 9)), 1)' | ffmpeg -loglevel error -f rawvideo -pix_fmt rgb24 -s 64x64 -i - -frames:v 2 -f rawvideo - | wc -c",
+      );
+      expect(result.stdout.trim()).toBe(String(2 * 64 * 64 * 3));
+    },
+  );
 
   // On Windows, with no SIGPIPE, the producer reports the closed pipe itself;
   // it is told as POSIX would end it.

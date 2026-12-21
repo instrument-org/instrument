@@ -2,9 +2,11 @@ import { type ChatId, type StoreId } from "@instrument-org/workspace/client";
 import { atom, type Atom, useAtomValue } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { isEqual } from "radashi";
+import { useState } from "react";
 
 import { appTabsAtom } from "./app-tabs";
 import { useTaskTitlesOf } from "./child-tasks-query";
+import { keptTabTitles } from "./kept-tab-titles";
 import { tasksOfHref } from "./tab-location";
 import { type WindowTabs } from "@/shared/window/tab-model";
 import { useTabsAtom } from "./window-tabs";
@@ -14,11 +16,13 @@ type TaskOnTab = { chat: ChatId; id: StoreId.Session };
 /**
  * Each title of a task a tab stands on, by the task's session: a task's page
  * among the screens. Read chat by chat, so only the chats whose tasks are on
- * the strips are read.
+ * the strips are read. A title not read yet is the one the window last had.
  */
 export function useTaskTitles(): Map<StoreId.Session, string> {
   const tabs = useTabsAtom();
-  return useTaskTitlesOf(useAtomValue(tasksOnTabsAtomOf(tabs)));
+  const [kept] = useState(keptTabTitles);
+  const read = useTaskTitlesOf(useAtomValue(tasksOnTabsAtomOf(tabs)));
+  return new Map([...kept.tasks, ...read]);
 }
 
 /** One list per tabs read, shared by every row that reads it. */

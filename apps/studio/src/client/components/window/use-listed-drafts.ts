@@ -21,17 +21,16 @@ import { draftOfTab } from "@/shared/window/tab-model";
  * and with it the shell every screen reads.
  */
 export function useListedDrafts({
-  chatTitles,
   discardingIds,
   drafts,
-  isRead,
+  listedChats,
   startingIds,
   tabs,
 }: {
-  chatTitles: Map<ChatId, string>;
   discardingIds: ReadonlySet<string>;
   drafts: Draft[];
-  isRead: boolean;
+  /** The chats there are, or undefined until the list has been read. */
+  listedChats: ReadonlySet<ChatId> | undefined;
   startingIds: ReadonlySet<string>;
   tabs: readonly WindowTab[];
 }) {
@@ -46,7 +45,7 @@ export function useListedDrafts({
     (draft) =>
       !isOnItsWay(draft) &&
       (draft.chatId === undefined ||
-        (isRead && !chatTitles.has(draft.chatId))) &&
+        listedChats?.has(draft.chatId) === false) &&
       holdsSomething(draft) &&
       !inTabs.has(draft.id) &&
       !startingIds.has(draft.id) &&

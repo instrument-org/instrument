@@ -33,16 +33,18 @@ const GROK_PARAMS: AIGatewayVideoModel.Params = {
   startImage: true,
 };
 
+const GROK_VIDEO: KnownVideoModel = {
+  canonicalId: "grok-imagine-video-1.5",
+  id: "grok-imagine-video-1.5",
+  maker: "x-ai",
+  name: "Grok Imagine Video 1.5",
+  params: GROK_PARAMS,
+};
+
 const GROK: { defaultId: string; models: KnownVideoModel[] } = {
-  defaultId: "grok-imagine-video-1.5",
+  defaultId: GROK_VIDEO.id,
   models: [
-    {
-      canonicalId: "grok-imagine-video-1.5",
-      id: "grok-imagine-video-1.5",
-      maker: "x-ai",
-      name: "Grok Imagine Video 1.5",
-      params: GROK_PARAMS,
-    },
+    GROK_VIDEO,
     {
       canonicalId: "grok-imagine-video-1.5-lite",
       id: "grok-imagine-video-1.5-lite",
@@ -74,8 +76,10 @@ const KNOWN_VIDEO_MODELS: KnownMediaModels<
   google: { defaultId: OMNI.id, models: [OMNI] },
   "grok-account": GROK,
   openrouter: {
-    defaultId: "google/gemini-omni-1.2-flash",
-    models: [{ ...OMNI, id: "google/gemini-omni-1.2-flash" }],
+    // Takes a starting picture, which the cheaper Muse Video 2 doesn't. Gemini
+    // Omni's one route there answers every request with a 400.
+    defaultId: "x-ai/grok-imagine-video-1.5",
+    models: [{ ...GROK_VIDEO, id: "x-ai/grok-imagine-video-1.5" }],
   },
   vercel: {
     defaultId: "klingai/kling-4.0",
@@ -121,6 +125,13 @@ export const findVideoModel = VIDEOS.find;
 export const firstVideoModelURI = VIDEOS.firstURI;
 export const listVideoModels = VIDEOS.list;
 export const videoModelWords = VIDEOS.words;
+
+/** The video models a kind of connection is known to run, in the picker's order. */
+export function knownVideoModels(
+  type: VideoGenerationProviderType,
+): readonly KnownVideoModel[] {
+  return KNOWN_VIDEO_MODELS[type].models;
+}
 
 /** The model the app picks for a kind of connection when nobody has chosen one. */
 export function defaultVideoModel(type: VideoGenerationProviderType) {

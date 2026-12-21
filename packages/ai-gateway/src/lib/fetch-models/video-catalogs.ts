@@ -51,7 +51,7 @@ const VercelVideoModelSchema = z.object({
  */
 const RECOMMENDED = {
   openrouter: [
-    "google/gemini-omni-1.2-flash",
+    "x-ai/grok-imagine-video-1.5",
     "meta/muse-video-2",
     "bytedance/seedance-2.6",
     "google/veo-3.1",

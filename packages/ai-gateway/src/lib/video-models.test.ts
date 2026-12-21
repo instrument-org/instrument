@@ -53,12 +53,12 @@ describe("parseOpenRouterVideoModels", () => {
         entry("acme/upscaler", { upscale_factor: 2 }),
         { id: "unreadable" },
         entry("google/veo-3.1"),
-        entry("google/gemini-omni-1.2-flash", { supported_frame_images: [] }),
+        entry("x-ai/grok-imagine-video-1.5", { supported_frame_images: [] }),
       ],
     });
 
     expect(names(parsed)).toEqual([
-      "google/gemini-omni-1.2-flash",
+      "x-ai/grok-imagine-video-1.5",
       "google/veo-3.1",
       "acme/plain",
     ]);

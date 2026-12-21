@@ -169,7 +169,6 @@
             "src/constants.ts": 1,
             "src/lib/apps/command-sign-ins.ts": 1,
             "src/lib/chat-disk-space.ts": 1,
-            "src/lib/chat/chats.ts": 2,
             "src/lib/classify-provider-error.ts": 36,
             "src/lib/command-line-tools-env.ts": 1,
             "src/lib/filter-shell-output.ts": 2,

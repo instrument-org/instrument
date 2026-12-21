@@ -1,6 +1,7 @@
 import { type ChatId } from "../schemas/chat-id";
 import { publisher } from "../rpc/publisher";
 import { chatIsWorking } from "./chat/chats";
+import { endsTurnAskedByPhone } from "./chat/turns-elsewhere";
 import { changesTo } from "./live-changes";
 
 /**
@@ -27,21 +28,27 @@ export function appCatalogChanges(signal: AbortSignal | undefined) {
 }
 
 /**
- * Each chat that came to rest (`chat.settled`), until `signal` aborts.
+ * Each chat that came to rest (`chat.settled`), until `signal` aborts, with
+ * whether the person's phone asked for its turn.
  * `maxBuffered` is how many a listener still busy with one keeps of those
  * after it.
  */
-export function chatSettles({
+export async function* chatSettles({
   maxBuffered,
   signal,
 }: {
   maxBuffered?: number;
   signal?: AbortSignal;
 } = {}) {
-  return publisher.subscribe("chat.settled", {
+  for await (const settle of publisher.subscribe("chat.settled", {
     ...(maxBuffered === undefined ? {} : { maxBufferedEvents: maxBuffered }),
     signal,
-  });
+  })) {
+    yield {
+      ...settle,
+      askedByPhone: await endsTurnAskedByPhone(settle.id),
+    };
+  }
 }
 
 /**

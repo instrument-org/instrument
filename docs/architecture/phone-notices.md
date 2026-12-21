@@ -1,0 +1,36 @@
+# Phone notices
+
+How a computer tells the person's iPhone that a chat is done or waits on them, with the phone's app closed: through the person's own iCloud, with no server and no Instrument account in between.
+
+## The path
+
+1. A chat comes to rest, or one of its tasks puts up a card, and [`agent-completion-notifications.ts`](../../apps/studio/src/electron-main/lib/agent-completion-notifications.ts) picks what the phone is told (`phoneNotice`): the line of a card the chat waits on, or its reply. A card is told of once.
+2. [`phone-notices.ts`](../../apps/studio/src/electron-main/lib/phone-notices.ts) decides when, and saves a `Notice` record through the Mac bridge's `saveNotice` ([`cloudkit/notice.m`](../../apps/studio/native/mac-helper/cloudkit/notice.m)) to the person's private CloudKit database, in the container `iCloud.com.oldhabit.instrument`.
+3. The iPhone app has a CloudKit subscription to `Notice` with a visible alert, so Apple's servers push it and iOS shows it. A tap opens the chat. The person chooses in the phone's Settings between every notice, only those that need them (by the record's `kind`), and none; the choice is which subscription exists, so it covers every device on their iCloud account.
+
+A notice is only a notification. The chat's records reach the phone through the Instrument folder as ever, and nothing reads a notice back, so one lost or late costs nothing but the alert.
+
+## When the phone is told
+
+Only with the `phone_notices` flag on, and once a phone uses the workspace. `phoneNoticeStep` then answers send, hold or drop, from what is known at that moment, and is asked again every 15 seconds while anything is held:
+
+- **Sent from the phone:** told at once.
+- **At a computer:** held. This one counts as in use while it is unlocked with a key or the pointer moved in the last two minutes. Another says so of itself in `inUse` in its `status.json`, which can be a minute behind, so a notice may wait that much longer and is never lost for it.
+- **Away from all of them:** sent.
+- **Seen:** dropped. The chat was marked unread and no longer is, on whichever device, or it was never marked, since it was on screen, and the computer was used after it finished.
+- **Old:** a finished chat left unread for half an hour while the person works here is dropped, since this computer's own notification told them; four hours when they work elsewhere. A question waits until it is answered or read.
+
+Finished chats within a minute of one another become one more notice ("3 more chats finished"); a question never waits for others. What is held is in memory alone, so a quit lets it go.
+
+Once a sent notice's chat is read or its question answered, the computer deletes the record, and a second, silent subscription has the phone take the notification down. iOS limits how often it wakes an app for one, and never does after the person force-quits it, so the phone also clears what it can as it comes to the front.
+
+## What is kept
+
+Each computer writes over its oldest of 50 records, so replies don't pile up in iCloud. The words are as readable as the chats in the person's iCloud Drive, and never reach Instrument.
+
+## Signing and the record type
+
+- **Production only.** An app signed with Developer ID reaches CloudKit's Production environment alone, so the iPhone app's development build is set to it too.
+- **A build not signed for the container** (a development run, a preview) answers `unavailable` before CloudKit is loaded, since CloudKit ends a process that asks for a container it has no entitlement for.
+- **The record type** is [`cloudkit/schema.ckdb`](../../apps/studio/native/mac-helper/cloudkit/schema.ckdb). `xcrun cktool import-schema` puts it in Development; Production takes it only from Deploy Schema Changes in the CloudKit Console, where a type or field can be added and never removed.
+- **The subscription deploys the same way.** Production refuses a kind of subscription it has not been given ("attempting to create a subscription in a production container"). A change to what the iPhone app subscribes to, its alert included, is saved once in Development, then deployed.

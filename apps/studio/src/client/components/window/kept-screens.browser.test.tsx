@@ -115,3 +115,27 @@ it("keeps a file's editor, caret, scroll and undo across a switch to another gro
   }
   expect.soft(shown.state.doc.line(3).text).toBe("const line2 = 2;");
 }, 30_000);
+
+it("leaves no size container in a group behind the one up", async () => {
+  await renderAppWindow();
+  window.__studioDrive?.goto("/apps/");
+  await settled();
+  const up = document.querySelector("[data-group-up]");
+  const containers = () =>
+    [...(up?.querySelectorAll("*") ?? [])].filter(
+      (each) => getComputedStyle(each).containerType !== "normal",
+    ).length;
+  const shown = containers();
+  expect(shown).toBeGreaterThan(0);
+
+  runWindowCommand("newChat");
+  await settled();
+  expect(up?.hasAttribute("data-group-up")).toBe(false);
+  expect(up?.isConnected).toBe(true);
+  expect(containers()).toBe(0);
+
+  runWindowCommand("nextChat");
+  await settled();
+  expect(up?.hasAttribute("data-group-up")).toBe(true);
+  expect(containers()).toBe(shown);
+}, 30_000);

@@ -40,7 +40,7 @@ import {
 } from "./agent-completion-notifications";
 import { timeBootStep, timeBootStepSync } from "./boot-timing";
 import { createWorkspaceActor } from "./create-workspace-actor";
-import { startDeviceStatus } from "./device-status";
+import { startDeviceStatus, whenPhoneUsesWorkspace } from "./device-status";
 import { captureServerException } from "./capture-server-exception";
 import { logger } from "./electron-logger";
 import {
@@ -215,7 +215,9 @@ export function startWorkspace(): Promise<void> {
         // With no window, a notification's click opens one where the app stays
         // running; elsewhere no window means the app is quitting.
         canRevealChat: () => !quitsWithLastWindow() || getAppWindow() !== null,
+        deviceId,
         revealChat,
+        whenPhone: whenPhoneUsesWorkspace,
         workspaceConfig,
         workspaceRef,
       }),

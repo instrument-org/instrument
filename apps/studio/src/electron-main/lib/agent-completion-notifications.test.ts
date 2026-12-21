@@ -10,6 +10,7 @@ import {
   cardToAnswer,
   finalReplyText,
   notificationText,
+  phoneNotice,
   settledNotice,
   shouldShowAgentCompletionNotification,
 } from "./agent-completion-notifications";
@@ -295,7 +296,6 @@ const cases: {
       isAppWindowFocused: false,
       isSupported: true,
       mode: "unfocused",
-      systemStatus: "allowed",
     },
   },
   {
@@ -305,7 +305,6 @@ const cases: {
       isAppWindowFocused: true,
       isSupported: true,
       mode: "always",
-      systemStatus: "allowed",
     },
   },
   {
@@ -315,7 +314,6 @@ const cases: {
       isAppWindowFocused: true,
       isSupported: true,
       mode: "unfocused",
-      systemStatus: "allowed",
     },
   },
   {
@@ -325,7 +323,6 @@ const cases: {
       isAppWindowFocused: false,
       isSupported: true,
       mode: "never",
-      systemStatus: "allowed",
     },
   },
   {
@@ -335,7 +332,6 @@ const cases: {
       isAppWindowFocused: false,
       isSupported: true,
       mode: "unfocused",
-      systemStatus: "allowed",
     },
   },
   {
@@ -345,27 +341,6 @@ const cases: {
       isAppWindowFocused: false,
       isSupported: false,
       mode: "unfocused",
-      systemStatus: "allowed",
-    },
-  },
-  {
-    expected: false,
-    input: {
-      canRevealChat: true,
-      isAppWindowFocused: false,
-      isSupported: true,
-      mode: "always",
-      systemStatus: "not-asked",
-    },
-  },
-  {
-    expected: true,
-    input: {
-      canRevealChat: true,
-      isAppWindowFocused: false,
-      isSupported: true,
-      mode: "unfocused",
-      systemStatus: "unsupported",
     },
   },
 ];
@@ -423,5 +398,25 @@ describe("cardToAnswer", () => {
   it("is none when the chat waits on no card here", () => {
     expect(cardToAnswer([])).toBeUndefined();
     expect(cardToAnswer([folderAsk({ answerable: false })])).toBeUndefined();
+  });
+});
+
+describe("phoneNotice", () => {
+  it("tells of the card the chat waits on, and of its reply once it was told", () => {
+    const asks = [folderAsk()];
+    expect(phoneNotice({ asks, body: "Done.", told: new Set() })).toEqual({
+      askId: "ask-1",
+      body: "Can Instrument use “Documents”?",
+      kind: "needs-you",
+    });
+    expect(
+      phoneNotice({ asks, body: "Done.", told: new Set(["ask-1"]) }),
+    ).toEqual({ body: "Done.", kind: "done" });
+  });
+
+  it("tells nothing of a turn that said nothing and left no card", () => {
+    expect(
+      phoneNotice({ asks: [], body: undefined, told: new Set() }),
+    ).toBeUndefined();
   });
 });

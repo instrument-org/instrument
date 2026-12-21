@@ -15,7 +15,7 @@ LicenseUrl: https://github.com/instrument-org/instrument/blob/v$VERSION/LICENSE
 ShortDescription: AI workspace for everyday work
 # No other company's product names here: winget's validation flags them as
 # a targeted brand (Policy-Test-1.2), which a moderator then has to clear.
-Description: Instrument is an AI workspace for everyday work. It works in hundreds of apps, has a built-in browser, and stores every chat and memory as plain text files on your computer.
+Description: Instrument is an AI workspace for everyday work. It works in hundreds of apps, has a built-in browser, and stores every chat and memory as plain text files on your computer. Messages are sent to the AI provider that answers them.
 Moniker: instrument
 Tags:
   - ai

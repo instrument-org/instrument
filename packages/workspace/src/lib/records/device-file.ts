@@ -174,6 +174,18 @@ export async function workspaceHasPhone(devicesDir: string): Promise<boolean> {
   return platforms.includes(PHONE_PLATFORM);
 }
 
+/** Whether a device is a phone, by what its `device.json` says. */
+export async function isPhone({
+  device,
+  devicesDir,
+}: {
+  device: DeviceId;
+  devicesDir: string;
+}): Promise<boolean> {
+  const file = await readDeviceFile({ device, devicesDir });
+  return file?.platform === PHONE_PLATFORM;
+}
+
 /**
  * Whether a device's file says it uses the workspace: a phone once it has,
  * since it writes no `seenAt`, and a computer while its `seenAt` is within

@@ -16,7 +16,7 @@ import {
 } from "./capture-server-exception";
 import { diagnosticsDirOf } from "./diagnostics-dir";
 import { createScopedLogger, stopConsoleLogging } from "./electron-logger";
-import { gpuExitCause, watchGpuDrawing } from "./gpu-drawing";
+import { gpuExitCause, isSessionGone, watchGpuDrawing } from "./gpu-drawing";
 import { describeGpuStatus } from "./gpu-status";
 import { storeExceptionEvent } from "./exception-store";
 import {
@@ -221,22 +221,23 @@ export function registerCrashDiagnostics(app: Electron.App) {
     }
     const name = details.name ?? details.serviceName ?? "unknown";
     const cause = details.type === "GPU" ? gpuExitCause(details) : undefined;
-    logProcessGone(
-      gate,
-      details,
-      `child-process-gone type=${details.type} name=${name} reason=${details.reason} exitCode=${details.exitCode}${cause ? ` (${cause})` : ""}`,
-      {
-        data: {
-          ...(cause && { cause }),
-          exitCode: details.exitCode,
-          name,
-          reason: details.reason,
-          type: details.type,
-        },
-        type: "ChildProcessGone",
-        value: `The ${name} ${details.type} process ended: ${cause ?? details.reason}`,
+    const line = `child-process-gone type=${details.type} name=${name} reason=${details.reason} exitCode=${details.exitCode}${cause ? ` (${cause})` : ""}`;
+    // A logout, which the app quits on (`unattended-quit.ts`), and not a fault.
+    if (isSessionGone(details)) {
+      log.info(line);
+      return;
+    }
+    logProcessGone(gate, details, line, {
+      data: {
+        ...(cause && { cause }),
+        exitCode: details.exitCode,
+        name,
+        reason: details.reason,
+        type: details.type,
       },
-    );
+      type: "ChildProcessGone",
+      value: `The ${name} ${details.type} process ended: ${cause ?? details.reason}`,
+    });
   });
 
   recordGpuFallback(app, gate);

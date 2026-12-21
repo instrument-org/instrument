@@ -18,6 +18,7 @@ import {
   type ModelRoutes,
 } from "@instrument-org/ai-gateway";
 import { eventIterator } from "@orpc/server";
+import { Result } from "typescript-result";
 import { z } from "zod";
 
 import { publisher } from "../publisher";
@@ -182,14 +183,19 @@ const ImageListSchema = z.object({
   models: z.array(AIGatewayImageModel.Schema),
 });
 
+/** This computer's connections that make images, in the order added. */
+function imageConnections(context: InitialRPCContext) {
+  return context.workspaceConfig
+    .getAIProviderConfigs()
+    .filter((config) => makesImages(config.type));
+}
+
 /** Every connection's image models, for Settings › Image model. */
 async function listImageModelsOfConnections(
   context: InitialRPCContext,
 ): Promise<z.output<typeof ImageListSchema>> {
   await Promise.all([refreshExpiredTokens(), refreshExpiredGrokTokens()]);
-  const providers = context.workspaceConfig
-    .getAIProviderConfigs()
-    .filter((config) => makesImages(config.type));
+  const providers = imageConnections(context);
   const results = await Promise.all(
     providers.map(async (config) => ({
       config,
@@ -199,6 +205,43 @@ async function listImageModelsOfConnections(
       }),
     })),
   );
+  return imageList(providers, results);
+}
+
+/**
+ * The image models known without reading anything: each connection's kept
+ * list, and OpenRouter's as last read. Undefined while OpenRouter's has never
+ * been read, so the stream waits for the fresh list rather than show it
+ * missing.
+ */
+async function cachedImageModelsOfConnections(
+  context: InitialRPCContext,
+): Promise<z.output<typeof ImageListSchema> | undefined> {
+  const providers = imageConnections(context);
+  const results = [];
+  for (const config of providers) {
+    if (config.type === "openrouter") {
+      const cached = context.workspaceConfig.imageModelCache?.read(
+        config.cacheIdentifier,
+      );
+      if (!cached) {
+        return undefined;
+      }
+      results.push({ config, result: Result.ok(cached) });
+    } else {
+      results.push({ config, result: await listImageModels(config) });
+    }
+  }
+  return imageList(providers, results);
+}
+
+function imageList(
+  providers: AIGatewayProviderConfig.Type[],
+  results: {
+    config: AIGatewayProviderConfig.Type;
+    result: Awaited<ReturnType<typeof listImageModels>>;
+  }[],
+): z.output<typeof ImageListSchema> {
   return {
     connections: providers.map((config) => ({
       displayName: config.displayName,
@@ -233,11 +276,18 @@ const imageModels = {
       context,
       signal,
     }) {
+      // Subscribed before anything is read, as the chat models' stream is.
+      const changes = [
+        publisher.subscribe("provider-config.updated", { signal }),
+        publisher.subscribe("session.apiBearerToken.updated", { signal }),
+      ];
+      // Serve the lists known without reading while the fresh read runs.
+      const cached = await cachedImageModelsOfConnections(context);
+      if (cached) {
+        yield cached;
+      }
       yield* liveRead({
-        changes: [
-          publisher.subscribe("provider-config.updated", { signal }),
-          publisher.subscribe("session.apiBearerToken.updated", { signal }),
-        ],
+        changes,
         read: () => listImageModelsOfConnections(context),
       });
     }),

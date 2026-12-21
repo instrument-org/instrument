@@ -37,6 +37,10 @@ import { readChoice } from "@/client/lib/model-choice";
 import { answerCommands, keyboardPlace } from "@/client/lib/keyboard-place";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { ReplyNote } from "@/client/components/reply-note";
+import {
+  findsImageModels,
+  ImageModelsPanel,
+} from "@/client/components/image-model-picker";
 import { ModelNoticeRow } from "@/client/components/model-notice";
 import { ModelPicker } from "@/client/components/model-picker";
 import { Button } from "@/client/components/ui/button";
@@ -66,11 +70,13 @@ import {
 import { feedbackReport } from "@/client/lib/problem-reports";
 import {
   dismissedOffersIn,
+  imageNoticeFor,
   type ModelAction,
   noticeFor,
   reachModel,
   readModelStatus,
 } from "@/client/lib/model-status";
+import { useImageModel } from "@/client/hooks/use-image-model";
 import {
   clipboardFilesBeyondEvent,
   shouldAttachClipboardItem,
@@ -254,6 +260,8 @@ interface PromptInputProps {
    * this computer's models.
    */
   modelElsewhere?: React.ReactNode;
+  /** Whether the chat has made an image, which is where a newer image model is offered. */
+  hasMadeImage?: boolean;
   /** The host's own commands a slash offers, after the box's. */
   commands?: ComposerCommand[];
   /** The slash or @ menu coming up or going away, for a host whose own keys would reach the box ahead of it. */
@@ -377,6 +385,7 @@ export const PromptInput = ({
   addMenu = true,
   besidePlus,
   modelElsewhere,
+  hasMadeImage = false,
   commands: hostCommands = [],
   onMenuOpenChange,
   onNameProject,
@@ -714,6 +723,9 @@ export const PromptInput = ({
   });
   const notice = noticeFor(modelStatus);
   const isElsewhere = modelElsewhere !== undefined && modelElsewhere !== null;
+  // The image model every chat makes images with, read while the picker can
+  // show it or a chat that made an image can offer its newer release.
+  const imageModel = useImageModel({ enabled: pickerOpen || hasMadeImage });
   // While the sign-in it started waits on the browser, the action cancels it;
   // this computer's model says nothing while the message goes to another.
   const modelNotice = isElsewhere
@@ -763,6 +775,10 @@ export const PromptInput = ({
         changeModel(action.model.uri);
         break;
       }
+      case "switch-image": {
+        imageModel.picker.onValueChange(action.uri);
+        break;
+      }
     }
   };
   const dismissOffer =
@@ -779,6 +795,17 @@ export const PromptInput = ({
       onDismiss={dismissOffer}
     />
   );
+  // Only while the chat's model has nothing to say: that note is about the next turn.
+  const imageNoticeRow = !isElsewhere &&
+    !modelNotice &&
+    hasMadeImage &&
+    imageModel.offer && (
+      <ModelNoticeRow
+        notice={imageNoticeFor(imageModel.offer)}
+        onAction={handleModelAction}
+        onDismiss={imageModel.dismissOffer}
+      />
+    );
   const choiceNote = !modelNotice &&
     onModelChoiceChange &&
     readModelChoice.notice && (
@@ -1511,7 +1538,7 @@ export const PromptInput = ({
           model's, nearest the words it holds back. They fade at their full
           height, as the box's attachments row does (`composer-frame.tsx`). */}
       <AnimatePresence initial={false}>
-        {(chatNote || noticeRow || choiceNote) && (
+        {(chatNote || noticeRow || imageNoticeRow || choiceNote) && (
           <motion.div
             animate={{ opacity: 1 }}
             className="shrink-0 overflow-hidden"
@@ -1526,6 +1553,7 @@ export const PromptInput = ({
             >
               {chatNote}
               {noticeRow}
+              {imageNoticeRow}
               {choiceNote}
             </div>
           </motion.div>
@@ -1601,6 +1629,19 @@ export const PromptInput = ({
                     disabled={isLoading}
                     errors={modelsErrors}
                     hasShortcut
+                    images={{
+                      finds: (query) =>
+                        findsImageModels(imageModel.picker.models, query),
+                      panel: ({ lead: tabs, onClose, query }) => (
+                        <ImageModelsPanel
+                          {...imageModel.picker}
+                          initialQuery={query}
+                          lead={tabs}
+                          onClose={onClose}
+                          onPick={imageModel.picker.onValueChange}
+                        />
+                      ),
+                    }}
                     isError={modelsIsError}
                     isLoading={modelsIsLoading}
                     models={models}

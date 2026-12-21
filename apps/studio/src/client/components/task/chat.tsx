@@ -88,6 +88,7 @@ import {
   StoreId,
   type ChatId,
   type TakenBack,
+  type TranscriptPart,
 } from "@instrument-org/workspace/client";
 import {
   skipToken,
@@ -1673,6 +1674,7 @@ export function ChatConversation({
       hasAttachmentsLead={
         asks?.pills != null || draftLinksOf(replyDraft).length > 0
       }
+      hasMadeImage={messages.some((message) => message.parts.some(madeImage))}
       id={id}
       isLoading={isSending}
       lead={composerLead}
@@ -2253,6 +2255,14 @@ function TranscriptStream({
     <TranscriptScrollContext value={releaseAutoScroll}>
       <Transcript {...props} />
     </TranscriptScrollContext>
+  );
+}
+
+/** Whether a part is an image made, by the image tool or by a script. */
+function madeImage(part: TranscriptPart) {
+  return (
+    (part.type === "step" && (part.imageModels?.length ?? 0) > 0) ||
+    (part.type === "data-stepFacts" && (part.data.imageModels?.length ?? 0) > 0)
   );
 }
 

@@ -99,6 +99,7 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
+import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 /**
@@ -139,6 +140,7 @@ export function ModelPicker({
   disabled = false,
   errors,
   hasShortcut = false,
+  images,
   isError = false,
   isLoading = false,
   isOtherComputer = false,
@@ -165,6 +167,20 @@ export function ModelPicker({
   errors?: ListError[];
   /** Answers Choose Model's chord, so the tooltip shows its keys: the composer's picker, not Settings'. */
   hasShortcut?: boolean;
+  /**
+   * The composer's Images tab beside Chat, for the image model every chat
+   * makes images with. The panel opens on Chat each time.
+   */
+  images?: {
+    /** Whether a search finds any image model, which a Chat search that finds no chat model then offers. */
+    finds: (query: string) => boolean;
+    /** The tab's panel: `lead` (the tabs) before its search, and `query` to open on. */
+    panel: (tab: {
+      lead: React.ReactNode;
+      onClose: () => void;
+      query: string;
+    }) => React.ReactNode;
+  };
   isError?: boolean;
   isLoading?: boolean;
   /**
@@ -198,6 +214,18 @@ export function ModelPicker({
   const [open, setOpen] = useState(false);
   const isOpen = openProp ?? open;
   const panelRef = useRef<HTMLDivElement>(null);
+  // The tab shown, and the search Images opens on when a Chat search sent it.
+  const [tab, setTab] = useState<{ query?: string; shows: PickerTab }>(
+    CHAT_TAB,
+  );
+  // Each opening starts on Chat, whatever tab the last one closed on.
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setTab(CHAT_TAB);
+    }
+  }
 
   const closePopover = () => {
     setOpen(false);
@@ -294,6 +322,16 @@ export function ModelPicker({
     </>
   );
 
+  // Only where both tabs can show: with no chat model the panel is only a way to connect one.
+  const tabs = images && !isEmpty && (
+    <PickerTabs
+      onChange={(shows) => {
+        setTab({ shows });
+      }}
+      shows={tab.shows}
+    />
+  );
+
   return (
     <Popover
       onOpenChange={(next) => {
@@ -371,6 +409,14 @@ export function ModelPicker({
         )}
       </span>
       <PickerPanelFrame align={align} isEmpty={isEmpty} ref={panelRef}>
+        {isOpen &&
+          images &&
+          tab.shows === "images" &&
+          images.panel({
+            lead: tabs,
+            onClose: closePopover,
+            query: tab.query ?? "",
+          })}
         {isOpen && isEmpty && (
           <NoModelsYet
             onAddProvider={() => {
@@ -379,11 +425,12 @@ export function ModelPicker({
             }}
           />
         )}
-        {isOpen && !isEmpty && (
+        {isOpen && !isEmpty && tab.shows === "chat" && (
           <PickerPanel
             errors={errors ?? []}
             isError={isError}
             isOtherComputer={isOtherComputer}
+            lead={tabs}
             models={models ?? []}
             modelURI={modelURI}
             notice={notice}
@@ -402,6 +449,15 @@ export function ModelPicker({
               onValueChange(model.uri);
               closePopover();
             }}
+            onSearchImages={
+              images &&
+              ((query) =>
+                images.finds(query)
+                  ? () => {
+                      setTab({ query, shows: "images" });
+                    }
+                  : undefined)
+            }
             rowChoices={
               onChoiceChange && {
                 choice,
@@ -420,6 +476,47 @@ export function ModelPicker({
         )}
       </PickerPanelFrame>
     </Popover>
+  );
+}
+
+type PickerTab = "chat" | "images";
+
+const CHAT_TAB = { shows: "chat" } as const;
+
+/**
+ * Chat and Images at the head of the composer's panel. The panel's list
+ * answers the arrow keys and Return wherever the focus is in it, so the tabs
+ * keep their keys to themselves, all but Escape, which closes the panel.
+ */
+function PickerTabs({
+  onChange,
+  shows,
+}: {
+  onChange: (shows: PickerTab) => void;
+  shows: PickerTab;
+}) {
+  return (
+    <Tabs
+      className="shrink-0"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") {
+          event.stopPropagation();
+        }
+      }}
+      onValueChange={(value) => {
+        onChange(value === "images" ? "images" : "chat");
+      }}
+      value={shows}
+    >
+      <TabsList className="h-8 rounded-xl bg-black/[0.04] p-0.5 dark:bg-white/[0.06]">
+        <TabsTrigger className="rounded-[10px] px-3 text-[13px]" value="chat">
+          Chat
+        </TabsTrigger>
+        <TabsTrigger className="rounded-[10px] px-3 text-[13px]" value="images">
+          Images
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 }
 
@@ -492,6 +589,7 @@ function PickerPanel({
   errors,
   isError,
   isOtherComputer,
+  lead,
   models,
   modelURI,
   notice,
@@ -499,12 +597,15 @@ function PickerPanel({
   onAddProvider,
   onOpenLink,
   onPick,
+  onSearchImages,
   rowChoices,
   selectedModel,
 }: {
   errors: ListError[];
   isError: boolean;
   isOtherComputer: boolean;
+  /** Before the search: the composer's tabs. */
+  lead?: React.ReactNode;
   models: AIGatewayModel.Type[];
   modelURI?: AIGatewayModelURI.Type;
   notice?: ModelNotice | null;
@@ -513,6 +614,8 @@ function PickerPanel({
   /** Closes the panel as a link in it opens a page. */
   onOpenLink: () => void;
   onPick: (model: AIGatewayModel.Type) => void;
+  /** For a search, what opens Images on it, where the search finds image models there. */
+  onSearchImages?: (query: string) => (() => void) | undefined;
   /** Lets a row choose its model's level and Fast. */
   rowChoices?: RowChoices;
   selectedModel?: AIGatewayModel.Type;
@@ -579,6 +682,7 @@ function PickerPanel({
     group.members.some((entry) => entry.id === openId),
   );
   const searching = query.trim().length > 0;
+  const searchImages = searching ? onSearchImages?.(query) : undefined;
   const rows: PickerRow[] = searching
     ? rowsForSearch({
         models: heldBack
@@ -656,6 +760,7 @@ function PickerPanel({
       shouldFilter={false}
     >
       <PickerSearch
+        lead={lead}
         onValueChange={setQuery}
         placeholder="Search models"
         ref={searchRef}
@@ -725,8 +830,14 @@ function PickerPanel({
                       : "This provider lists no models"
                   }
                 >
-                  {!isOtherComputer && (
-                    <AddProviderButton onClick={onAddProvider} />
+                  {searchImages ? (
+                    <Button onClick={searchImages} size="sm" variant="outline">
+                      Search in Images
+                    </Button>
+                  ) : (
+                    !isOtherComputer && (
+                      <AddProviderButton onClick={onAddProvider} />
+                    )
                   )}
                 </EmptyMessage>
               ) : heldBack &&
@@ -926,24 +1037,27 @@ export function usePanelEngaged() {
   };
 }
 
-/** The search over the panel's rail and list. */
+/** The search over the panel's rail and list, with `lead` before it (the composer's tabs). */
 export function PickerSearch({
+  lead,
   onValueChange,
   placeholder,
   ref,
   value,
 }: {
+  lead?: React.ReactNode;
   onValueChange: (value: string) => void;
   placeholder: string;
   ref?: RefObject<HTMLDivElement | null>;
   value: string;
 }) {
   return (
-    <div className="shrink-0 border-b p-2" ref={ref}>
+    <div className="flex shrink-0 items-center gap-2 border-b p-2" ref={ref}>
+      {lead}
       <CommandInput
         autoFocus
         className="h-8 py-0"
-        containerClassName="h-8 rounded-xl bg-black/[0.04] px-2.5 dark:bg-white/[0.06]"
+        containerClassName="h-8 min-w-0 flex-1 rounded-xl bg-black/[0.04] px-2.5 dark:bg-white/[0.06]"
         onValueChange={onValueChange}
         placeholder={placeholder}
         value={value}

@@ -54,7 +54,7 @@ Each entry is the plan's title and the opening of its status.
 - [Move electron-chrome-extensions into the repo](fork-electron-chrome-extensions.md): Steps 1 to 5 are done: the app runs both libraries from `packages/`, and the npm releases and their patches are gone.
 - [Run the transcript scrollbar the full height of the pane](full-height-transcript-scrollbar.md): Proposed, not started: the composer is still a flex sibling below the `MessageScroller` in `task/chat.tsx`.
 - [Grouping a run of tool calls under what it is for](grouped-activities.md): In progress -- the `activity` field, the heading, and collapsing groups are built;
-- [The image model is a setting](image-model-setting.md): Steps 1 to 5 are built: the catalog, the setting and its runtime, the Settings row and picker, and which model made it, and the API serves Instrument's lineup.
+- [The image model is a setting](image-model-setting.md): Steps 1 to 6 are built: the catalog, the setting and its runtime, the Settings row and picker, which model made it, the composer's Images tab and the newer-v...
 - [Import bookmarks and extensions from another browser](import-from-another-browser.md): The Chromium reader and its bookmark ops are built (`electron-main/browser-import/`), with a developer-mode probe (`debug.browserImportProbe`) that reads eac...
 - [Incremental live transcript updates](incremental-live-transcript-updates.md): Partly overtaken.
 - [Everything visible in the Instrument folder](instrument-folder.md): Built and landed, apart from what is listed below.

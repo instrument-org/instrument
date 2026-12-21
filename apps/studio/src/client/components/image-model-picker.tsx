@@ -57,24 +57,8 @@ type ImageRow =
 
 const fuzzy = boundedFuzzy({ intraMode: 1 });
 
-/**
- * Settings' image model picker: the chat model picker's panel over the
- * connections that make images, each one's image models in its list, one
- * line a model. Nothing makes images: the row reads None, and the panel
- * offers the trial and Add a provider.
- */
-export function ImageModelPicker({
-  connections,
-  errors,
-  isError,
-  isLoading,
-  models,
-  modelURI,
-  onAddProvider,
-  onRetry,
-  onValueChange,
-  trial,
-}: {
+/** What Settings' picker and the composer's Images tab show (`useImageModel`'s `picker`). */
+type ImageModelsProps = {
   connections: ImageList["connections"];
   errors: ImageList["errors"];
   isError: boolean;
@@ -87,20 +71,18 @@ export function ImageModelPicker({
   onValueChange: (uri: AIGatewayModelURI.Type) => void;
   /** Instrument's offer while signed out: the trial, or a log-in. */
   trial?: { label: string; line: string; onStart: () => void };
-}) {
+};
+
+/**
+ * Settings' image model picker: the chat model picker's panel over the
+ * connections that make images, each one's image models in its list, one
+ * line a model. Nothing makes images: the row reads None, and the panel
+ * offers the trial and Add a provider.
+ */
+export function ImageModelPicker(props: ImageModelsProps) {
+  const { isError, isLoading, models, modelURI, onValueChange } = props;
   const [open, setOpen] = useState(false);
-  const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
-  const rail: RailEntry[] = connections
-    .map((connection) => ({
-      failed: errors.find((error) => error.config.id === connection.id),
-      id: connection.id,
-      isOurs: connection.type === OUR_MODELS.providerType,
-      name:
-        connection.displayName ||
-        (providerMetadataMap.get(connection.type)?.name ?? connection.type),
-      provider: connection.type,
-    }))
-    .toSorted((a, b) => Number(b.isOurs) - Number(a.isOurs));
+  const rail = useImageRail(props);
   const selected = models.find((model) => model.uri === modelURI);
   const chosen = modelURI ? readModelURI(modelURI) : null;
   const chosenName =
@@ -158,47 +140,146 @@ export function ImageModelPicker({
         </button>
       </PopoverTrigger>
       <PickerPanelFrame align="end" isEmpty={isEmpty}>
-        {open && isEmpty && (
-          <NoImageModels
-            onAddProvider={() => {
-              setOpen(false);
-              onAddProvider();
-            }}
-            trial={
-              trial && {
-                ...trial,
-                onStart: () => {
-                  setOpen(false);
-                  trial.onStart();
-                },
-              }
-            }
-          />
-        )}
-        {open && !isEmpty && (
-          <ImagePanel
-            chosenConnection={chosen?.providerConfigId}
-            chosenName={chosenName}
-            isError={isError}
-            modelURI={modelURI}
-            models={models}
-            onAddProvider={() => {
-              setOpen(false);
-              onAddProvider();
-            }}
-            onOpenLink={() => {
+        {open && (
+          <ImageModelsPanel
+            {...props}
+            onClose={() => {
               setOpen(false);
             }}
-            onPick={(model) => {
-              onValueChange(model.uri);
+            onPick={(uri) => {
+              onValueChange(uri);
               setOpen(false);
             }}
-            onRetry={onRetry}
-            rail={rail}
           />
         )}
       </PickerPanelFrame>
     </Popover>
+  );
+}
+
+/** The connections that make images as the panel's rail lists them, Instrument first. */
+function useImageRail({
+  connections,
+  errors,
+}: Pick<ImageModelsProps, "connections" | "errors">): RailEntry[] {
+  const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
+  return connections
+    .map((connection) => ({
+      failed: errors.find((error) => error.config.id === connection.id),
+      id: connection.id,
+      isOurs: connection.type === OUR_MODELS.providerType,
+      name:
+        connection.displayName ||
+        (providerMetadataMap.get(connection.type)?.name ?? connection.type),
+      provider: connection.type,
+    }))
+    .toSorted((a, b) => Number(b.isOurs) - Number(a.isOurs));
+}
+
+/**
+ * The image models' panel, as Settings' picker opens it and as the
+ * composer's Images tab shows it: the rail and list, or with nothing that
+ * makes images, the trial and Add a provider. `lead` goes before the search
+ * (the composer's tabs), and over the empty state where there is no search.
+ * A pick goes to `onPick`, which decides whether the panel closes.
+ */
+export function ImageModelsPanel({
+  initialQuery = "",
+  lead,
+  onClose,
+  onPick,
+  ...props
+}: Omit<ImageModelsProps, "onValueChange"> & {
+  /** The search the list opens on, taken along from another tab. */
+  initialQuery?: string;
+  lead?: React.ReactNode;
+  /** Closes the panel as a link or Add a provider leaves it. */
+  onClose: () => void;
+  onPick: (uri: AIGatewayModelURI.Type) => void;
+}) {
+  const { isError, isLoading, models, modelURI, onAddProvider, trial } = props;
+  const rail = useImageRail(props);
+  const chosen = modelURI ? readModelURI(modelURI) : null;
+  const chosenName =
+    models.find((model) => model.uri === modelURI)?.name ??
+    (modelURI ? modelNameFromURI(modelURI) : null);
+  const addProvider = () => {
+    onClose();
+    onAddProvider();
+  };
+
+  // Mounted on the list, so the panel opens on the chosen model's connection.
+  if (isLoading) {
+    return lead ? <PanelHead lead={lead} /> : null;
+  }
+  if (!isError && rail.length === 0) {
+    const empty = (
+      <NoImageModels
+        onAddProvider={addProvider}
+        trial={
+          trial && {
+            ...trial,
+            onStart: () => {
+              onClose();
+              trial.onStart();
+            },
+          }
+        }
+      />
+    );
+    return lead ? (
+      <PanelHead lead={lead}>
+        <div className="flex min-h-0 flex-1 flex-col justify-center">
+          {empty}
+        </div>
+      </PanelHead>
+    ) : (
+      empty
+    );
+  }
+  return (
+    <ImagePanel
+      chosenConnection={chosen?.providerConfigId}
+      chosenName={chosenName}
+      initialQuery={initialQuery}
+      isError={isError}
+      lead={lead}
+      modelURI={modelURI}
+      models={models}
+      onAddProvider={addProvider}
+      onOpenLink={onClose}
+      onPick={(model) => {
+        onPick(model.uri);
+      }}
+      onRetry={props.onRetry}
+      rail={rail}
+    />
+  );
+}
+
+/** `lead` on its own at the head of the panel, where there is no search beside it. */
+function PanelHead({
+  children,
+  lead,
+}: {
+  children?: React.ReactNode;
+  lead: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center border-b p-2">{lead}</div>
+      {children}
+    </div>
+  );
+}
+
+/** Whether a search finds any image model by name, for a search elsewhere to offer this one. */
+export function findsImageModels(models: ImageModel[], query: string) {
+  return (
+    (fuzzy.filter(
+      models.map((model) => model.name),
+      query,
+    )?.length ?? 0) > 0
   );
 }
 
@@ -209,7 +290,9 @@ export function ImageModelPicker({
 function ImagePanel({
   chosenConnection,
   chosenName,
+  initialQuery,
   isError,
+  lead,
   modelURI,
   models,
   onAddProvider,
@@ -220,7 +303,9 @@ function ImagePanel({
 }: {
   chosenConnection: string | undefined;
   chosenName: null | string;
+  initialQuery: string;
   isError: boolean;
+  lead?: React.ReactNode;
   modelURI: AIGatewayModelURI.Type | undefined;
   models: ImageModel[];
   onAddProvider: () => void;
@@ -233,7 +318,7 @@ function ImagePanel({
     () =>
       rail.find((entry) => entry.id === chosenConnection)?.id ?? rail[0]?.id,
   );
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const engaged = usePanelEngaged();
   const { data: billingStatus } = useBillingStatus();
   const heldBack = modelsHeldBack(billingStatus, new Date());
@@ -255,12 +340,13 @@ function ImagePanel({
         query,
       })
     : opened && !opened.failed
-      ? modelsOn(models, opened.id).map((model) => ({ model, type: "model" }))
+      ? connectionRows(models, opened.id)
       : [];
 
   return (
     <Command {...engaged} label="Search image models" shouldFilter={false}>
       <PickerSearch
+        lead={lead}
         onValueChange={setQuery}
         placeholder="Search image models"
         value={query}
@@ -446,6 +532,33 @@ function modelsOn(models: ImageModel[], connectionId: string) {
   return models.filter(
     (model) => readModelURI(model.uri)?.providerConfigId === connectionId,
   );
+}
+
+/**
+ * A connection's list. Models a newer one on the connection replaced go
+ * under Older versions, as the chat model picker sorts them, one line each.
+ */
+function connectionRows(
+  models: ImageModel[],
+  connectionId: string,
+): ImageRow[] {
+  const own = modelsOn(models, connectionId);
+  const isOlder = (model: ImageModel) =>
+    model.replacedBy !== undefined &&
+    own.some(
+      (entry) => readModelURI(entry.uri)?.canonicalId === model.replacedBy,
+    );
+  const row = (model: ImageModel): ImageRow => ({ model, type: "model" });
+  const older = own.filter(isOlder);
+  if (older.length === 0) {
+    return own.map(row);
+  }
+  return [
+    { label: "Latest", type: "header" },
+    ...own.filter((model) => !isOlder(model)).map(row),
+    { label: "Older versions", type: "header" },
+    ...older.map(row),
+  ];
 }
 
 /**

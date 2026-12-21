@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { dismissedOffersIn, noticeFor, readModelStatus } from "./model-status";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
+
+import {
+  dismissedOffersIn,
+  imageNoticeFor,
+  noticeFor,
+  readImageModelOffer,
+  readModelStatus,
+} from "./model-status";
 import { modelStatusScenarios as cases } from "./model-status-scenarios";
 
 describe("readModelStatus and noticeFor", () => {
@@ -127,5 +135,77 @@ describe("dismissedOffersIn", () => {
         "model-offer/sonnet>opus": { at: 2 },
       }),
     ]).toEqual(["sonnet>opus"]);
+  });
+});
+
+describe("readImageModelOffer", () => {
+  const imageModel = (
+    canonicalId: string,
+    name: string,
+    {
+      on = "google-key",
+      replacedBy,
+    }: { on?: string; replacedBy?: string } = {},
+  ) => ({
+    id: canonicalId,
+    maker: "google",
+    name,
+    params: {},
+    ...(replacedBy && {
+      replacedBy: AIGatewayModelURI.CanonicalIdSchema.parse(replacedBy),
+    }),
+    uri: AIGatewayModelURI.Schema.parse(
+      `google/${canonicalId}?provider=google&providerConfigId=${on}`,
+    ),
+  });
+  const three = imageModel("gemini-nano-banana-3", "Nano Banana 3");
+  const two = imageModel("gemini-3.1-flash-image", "Nano Banana 2", {
+    replacedBy: "gemini-nano-banana-3",
+  });
+
+  it("offers what replaced the image model, in the chat model offer's words", () => {
+    const offer = readImageModelOffer({
+      dismissedOffers: new Set(),
+      models: [three, two],
+      modelURI: two.uri,
+    });
+    expect(offer && imageNoticeFor(offer)).toMatchInlineSnapshot(`
+      {
+        "action": {
+          "kind": "switch-image",
+          "label": "Switch",
+          "uri": "google/gemini-nano-banana-3?provider=google&providerConfigId=google-key",
+        },
+        "dismissible": true,
+        "text": "A newer version of your image model is available. Switch to Nano Banana 3?",
+        "tone": "offer",
+      }
+    `);
+  });
+
+  it.each([
+    {
+      dismissed: [`${two.uri}>gemini-nano-banana-3`],
+      models: [three, two],
+      state: "once dismissed",
+    },
+    {
+      dismissed: [],
+      models: [
+        imageModel("gemini-nano-banana-3", "Nano Banana 3", {
+          on: "other-key",
+        }),
+        two,
+      ],
+      state: "when only another connection lists the newer one",
+    },
+  ])("offers nothing $state", ({ dismissed, models }) => {
+    expect(
+      readImageModelOffer({
+        dismissedOffers: new Set(dismissed),
+        models,
+        modelURI: two.uri,
+      }),
+    ).toBeUndefined();
   });
 });

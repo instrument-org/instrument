@@ -154,6 +154,63 @@ describe("ImageModelRow", () => {
     });
   });
 
+  it("offers the newer release of a replaced model in a line under the row, and lists it under Older versions", async () => {
+    const google = (id: string, name: string, replacedBy?: string) => ({
+      id,
+      maker: "google",
+      name,
+      params: {},
+      ...(replacedBy && { replacedBy }),
+      uri: uri(`google/${id}`, "google", "google-key"),
+    });
+    const nanoBanana2 = google(
+      "gemini-3.1-flash-image",
+      "Nano Banana 2",
+      "gemini-nano-banana-3",
+    );
+    const nanoBanana3 = google("gemini-nano-banana-3", "Nano Banana 3");
+    answers.query.set("auth.live.hasToken", true);
+    answers.query.set("workspace.dismissals.live.list", {});
+    answers.query.set("gateway.imageModels.live.list", {
+      connections: [{ id: "google-key", type: "google" }],
+      errors: [],
+      models: [
+        nanoBanana3,
+        google("gemini-3.1-flash-lite-image", "Nano Banana 2 Lite"),
+        nanoBanana2,
+      ],
+    });
+    answers.query.set("preferences.live.imageModelURI", nanoBanana2.uri);
+    const screen = await renderInBrowser(<ImageModelRow />);
+
+    await expect
+      .element(screen.getByText("Nano Banana 3 is available"))
+      .toBeVisible();
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Image model" }),
+    );
+    expect(
+      [...document.querySelectorAll("[data-slot=command-list] > *")].map(
+        (row) => row.textContent,
+      ),
+    ).toEqual([
+      "Latest",
+      "Nano Banana 3",
+      "Nano Banana 2 Lite",
+      "Older versions",
+      "Nano Banana 2(chosen)",
+    ]);
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(screen.getByRole("button", { name: "Switch" }));
+    expect(mutations).toEqual([
+      {
+        input: { modelURI: nanoBanana3.uri },
+        path: "preferences.setImageModelURI",
+      },
+    ]);
+  });
+
   it("reads None with nothing that makes images, and offers the trial and Add a provider", async () => {
     answers.query.set("auth.live.hasToken", false);
     answers.query.set("billing.offer", {

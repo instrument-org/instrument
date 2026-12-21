@@ -1180,10 +1180,22 @@ const SideCard = memo(function SideCard({
   // in the commit that mounts it, and what it is as that changes.
   const placement = useAtomValue(pagePlacementAtom);
   const placedAs = sideKey(useTabId(), group, sideIndex);
-  const takePageHost = (element: HTMLDivElement | null) => {
-    placement.setHost(placedAs, element);
-    setPageHost(element);
-  };
+  // One ref for as long as the side stands where it does, so drawing the
+  // side again gives the placement nothing to hear.
+  const takePageHost = useMemo(
+    () => (element: HTMLDivElement | null) => {
+      if (!element) {
+        return;
+      }
+      placement.setHost(placedAs, element);
+      setPageHost(element);
+      return () => {
+        placement.dropHost(placedAs, element);
+        setPageHost((was) => (was === element ? null : was));
+      };
+    },
+    [placement, placedAs],
+  );
   const pageUp = up?.kind === "page" ? up.id : undefined;
   // The guest of that page, which the keyboard is handed to.
   const pageUpTarget =

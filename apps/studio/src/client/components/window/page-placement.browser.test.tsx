@@ -5,6 +5,7 @@ import { StoreId } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 import { afterEach, expect, it } from "vitest";
 
+import { keptScreensAtom } from "./kept-screens";
 import { pagePlacementAtom } from "./page-placement";
 import { runWindowCommand } from "./use-window-commands";
 import { tabsChangeAtom, windowTabsAtom } from "./window-tabs";
@@ -217,4 +218,27 @@ it("keeps the stage with the keyboard and each side's page in place when a chat 
   }
   await settled();
   expect(stopWatching()).toEqual([]);
+});
+
+it("tells the window nothing as the sides draw again with nothing about them changed, so a change that draws them again on each telling settles", async () => {
+  await twoPageSides();
+  const placement = store.get(pagePlacementAtom);
+  /** Every side draws again on a new list of kept screens, the same screens. */
+  const drawSidesAgain = () => {
+    store.set(keptScreensAtom, [...store.get(keptScreensAtom)]);
+  };
+  let told = 0;
+  // Each telling draws every side again inside the commit that told it, as
+  // anything a reader's render passes on to the sides would.
+  const stop = placement.subscribe(() => {
+    told += 1;
+    if (told < 200) {
+      drawSidesAgain();
+    }
+  });
+  drawSidesAgain();
+  await settled();
+  stop();
+  expect(told).toBe(0);
+  expect(wrongNow()).toEqual([]);
 });

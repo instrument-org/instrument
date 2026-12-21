@@ -101,9 +101,7 @@ export function AppTabView({
         // its contents skipped, so the window changing width lays out and
         // styles only the tab up. Skipped contents keep where they were
         // scrolled, and are laid out at the window's width as they show.
-        isActive
-          ? "visible"
-          : "invisible opacity-0 [content-visibility:hidden]",
+        isActive ? "visible" : "invisible opacity-0 skip-contents",
       )}
       {...(isActive ? { "data-app-tab-active": "" } : {})}
     >

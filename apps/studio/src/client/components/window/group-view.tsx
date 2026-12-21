@@ -248,7 +248,7 @@ export function GroupView({ group }: { group: string | undefined }) {
             // (kept-screens.browser.test.tsx).
             className={cn(
               "absolute inset-0 flex min-h-0 min-w-0",
-              !isUp && "invisible opacity-0 [content-visibility:hidden]",
+              !isUp && "invisible opacity-0 skip-contents",
             )}
             inert={!isUp}
             key={each}
@@ -1665,7 +1665,7 @@ const SideCard = memo(function SideCard({
                 // sight as a group behind the one up is (`GroupView`).
                 className={cn(
                   "absolute inset-0",
-                  !isTabUp && "invisible opacity-0 [content-visibility:hidden]",
+                  !isTabUp && "invisible opacity-0 skip-contents",
                 )}
                 inert={!isTabUp}
                 key={visitIdOf(tab)}

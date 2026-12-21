@@ -1251,6 +1251,18 @@ body {
   scrollbar-color: --alpha(var(--foreground) / 30%) transparent;
 }
 
+/* A tab, tab group or side tab behind the one up: its contents are skipped,
+   and nothing in it is a size container while they are. Chromium ends the
+   window when a script reads a style inside skipped contents that hold one
+   (docs/follow-ups/electron-container-recalc-crash.md). */
+@utility skip-contents {
+  content-visibility: hidden;
+
+  & * {
+    container-type: normal !important;
+  }
+}
+
 @utility scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;

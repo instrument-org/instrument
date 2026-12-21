@@ -55,6 +55,10 @@ describe("shortcuts kept from pages", () => {
         "app-passes-on": [
           "Command Menu",
         ],
+        "page-then-app": [
+          "Info",
+          "Toggle Sidebar",
+        ],
       }
     `);
   });
@@ -83,6 +87,9 @@ describe("shortcuts kept from pages", () => {
         ],
         "app-passes-on": [
           "Command Menu",
+        ],
+        "page-then-app": [
+          "Toggle Sidebar",
         ],
       }
     `);

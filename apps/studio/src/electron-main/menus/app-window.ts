@@ -539,6 +539,39 @@ export function runGuestChordAheadOfPage(
   };
 }
 
+/**
+ * The chord a page with the keyboard was sent whose table row offers it to
+ * the page first and the window after (`page-then-app`), as its label and a
+ * run of it in a window; `unused-page-chords.ts` runs it once the page says
+ * it had no use for the key. A page in full screen keeps it.
+ */
+export function pageThenAppChord(
+  input: Input,
+  { pageFullScreen }: { pageFullScreen: boolean },
+): undefined | { label: string; run: (window: BrowserWindow) => void } {
+  if (
+    input.type !== "keyDown" ||
+    input.isAutoRepeat ||
+    pageFullScreen ||
+    isSetupUp()
+  ) {
+    return undefined;
+  }
+  const pressed = GUEST_CHORDS.find(
+    ({ accelerator, inPage }) =>
+      inPage === "page-then-app" &&
+      matchesAccelerator(input, accelerator, { isMac: IS_MAC }),
+  );
+  return pressed
+    ? {
+        label: pressed.label,
+        run: (window) => {
+          runPressed(window, pressed, input);
+        },
+      }
+    : undefined;
+}
+
 /** The chords that put up a box of the window's to type in. */
 const KEYBOARD_TO_WINDOW = new Set<WindowShortcutId>([
   "newChat",

@@ -35,6 +35,7 @@ import {
   originOf,
 } from "./page-capture";
 import { listenForPageEdits } from "./page-edits";
+import { listenForUnusedPageChords } from "./unused-page-chords";
 import { pageCertificates } from "./page-certificates";
 import { pageIdentities } from "./page-identity";
 import { watchPageMedia } from "./page-media";
@@ -284,6 +285,7 @@ export function configureGuestSession(profileDir: string): Session {
   enableBrowserExtensions(guestSession, extensionsDirOf(profileDir));
   listenForPageCapture();
   listenForPageEdits();
+  listenForUnusedPageChords();
   listenForPictureInPicture();
   listenForPageSize();
   const preferences = getWorkspacePreferences();

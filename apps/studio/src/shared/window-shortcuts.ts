@@ -97,7 +97,7 @@ export const WINDOW_SHORTCUTS = {
   // in File Explorer, GNOME's Files and Dolphin.
   fileInfo: {
     accelerator: { darwin: "CmdOrCtrl+I", default: "Alt+Enter" },
-    inPage: "page",
+    inPage: { darwin: "page-then-app", default: "page" },
     label: "Info",
   },
   // The model picker of the composer the keyboard is in, or of the one last
@@ -232,7 +232,7 @@ export const WINDOW_SHORTCUTS = {
   },
   toggleSidebar: {
     accelerator: "CmdOrCtrl+B",
-    inPage: "page",
+    inPage: "page-then-app",
     label: "Toggle Sidebar",
   },
   // Chrome's key for a page's source, in a tab of its own; in the menu

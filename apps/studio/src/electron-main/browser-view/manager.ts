@@ -216,6 +216,7 @@ import {
   takeSoundNews,
 } from "./tab-sound";
 import { stopScreencast } from "./screencast";
+import { offerChordToPage } from "./unused-page-chords";
 import {
   isSignInTab,
   noteSignInCommit,
@@ -1297,8 +1298,9 @@ function createBrowserViewManager(): BrowserViewManager {
         keysForWindow.hold(targetId, windowKeyTarget(window.webContents));
         return;
       }
+      const pageFullScreen = guests.get(guest.id)?.htmlFullScreen ?? false;
       const tabChord = runGuestChordAheadOfPage(window, input, {
-        pageFullScreen: guests.get(guest.id)?.htmlFullScreen ?? false,
+        pageFullScreen,
       });
       if (tabChord !== undefined) {
         event.preventDefault();
@@ -1310,6 +1312,7 @@ function createBrowserViewManager(): BrowserViewManager {
         }
         return;
       }
+      offerChordToPage(guest, window, input, { pageFullScreen });
       // No slot shows a parked page, so a key of the person's reaching one
       // was meant for something on screen: the keyboard was taken from them,
       // and the key goes to the window. A page just parked keeps the keyboard

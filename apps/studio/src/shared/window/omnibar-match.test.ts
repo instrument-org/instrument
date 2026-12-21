@@ -11,6 +11,7 @@ import {
   matchNames,
   pastSearches,
   pathQuery,
+  pickedPageCompletion,
 } from "./omnibar-match";
 
 const pages = [
@@ -312,5 +313,53 @@ describe("directoryApp", () => {
     ["paypal.com", undefined],
   ])("finds %s by a whole name as %s", (typed, name) => {
     expect(found(typed, true)).toBe(name);
+  });
+});
+
+describe("pickedPageCompletion", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const now = 100 * DAY;
+  const docs = { title: "Google Docs", url: "https://docs.google.com/" };
+  const inbox = {
+    title: "Gmail - Inbox (3)",
+    url: "https://mail.google.com/mail/u/0/",
+  };
+  const picks = [
+    { at: now - DAY, picked: `page:${docs.url}`, typed: "goo" },
+    { at: now - 2 * DAY, picked: `page:${inbox.url}`, typed: "inbox" },
+    {
+      at: now - 3 * DAY,
+      picked: "searched:google docs api",
+      typed: "google d",
+    },
+  ];
+  const complete = (typed: string, log = picks, known = [docs, inbox]) =>
+    pickedPageCompletion(typed, log, known, now);
+
+  it.each([
+    // The title of a page picked for words these start.
+    ["goo", { rest: "gle Docs", url: docs.url }],
+    ["Goo", { rest: "gle Docs", url: docs.url }],
+    // The words typed when it was picked, where the title does not start so.
+    ["inb", { rest: "ox", url: inbox.url }],
+    // Fewer than three letters, or words no pick goes on from.
+    ["go", undefined],
+    ["gooey", undefined],
+    // A pick that was no page.
+    ["google d", undefined],
+  ])("%s finishes to %o", (typed, finished) => {
+    expect(complete(typed)).toEqual(finished);
+  });
+
+  it("finishes to nothing for a page gone from history and bookmarks", () => {
+    expect(complete("goo", picks, [inbox])).toBeUndefined();
+  });
+
+  it("finishes to nothing for a pick older than 30 days", () => {
+    expect(
+      complete("inb", [
+        { at: now - 31 * DAY, picked: `page:${inbox.url}`, typed: "inbox" },
+      ]),
+    ).toBeUndefined();
   });
 });

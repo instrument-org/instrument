@@ -60,6 +60,28 @@ export function rememberedPick(
 }
 
 /**
+ * The picks made for words that go on from these, as Chrome's shortcuts
+ * are found: "inb" finds what was picked for "inbox". Newest first; picks
+ * older than 30 days are ignored.
+ */
+export function picksStartingWith(
+  log: PickLog,
+  typed: string,
+  now: number,
+): PickLog {
+  const text = foldWords(typed).text;
+  if (text === "") {
+    return [];
+  }
+  return log
+    .filter(
+      (pick) =>
+        now - pick.at <= PICK_LIFETIME_MS && pick.typed.startsWith(text),
+    )
+    .toSorted((a, b) => b.at - a.at);
+}
+
+/**
  * The log with a pick added. One pick is kept per typed text, picks past
  * their 30 days go, and past 500 the oldest go.
  */

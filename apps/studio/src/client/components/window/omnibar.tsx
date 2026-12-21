@@ -24,6 +24,7 @@ import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { useWindow } from "@/client/components/window/context";
 import {
   addressCompletion,
+  pickedPageCompletion,
   bareAddress,
   directoryApp,
   isSearchWords,
@@ -92,6 +93,7 @@ import { useAtomValue } from "jotai";
 import ms from "ms";
 import {
   type ReactNode,
+  type RefObject,
   use,
   useEffect,
   useEffectEvent,
@@ -161,7 +163,8 @@ const PROMPT = "Search or enter address";
  * names), and the arrows pick one without the field forgetting what was
  * typed. The field finishes an address or a path's name ahead of the caret,
  * from where the browser has been or what the folder holds, the way a
- * browser's address bar does. The app's own pages and chats by name are the
+ * browser's address bar does, and, as Chrome's does, the title of a page
+ * picked here before, with its address muted after it. The app's own pages and chats by name are the
  * command menu's.
  */
 export function Omnibar({
@@ -447,6 +450,7 @@ export function Omnibar({
     ? missedRows(notice.outcome, notice.typed, missedOpeners)
     : found;
   const { completion } = shownRows;
+  const completionAddress = notice ? undefined : found.completionAddress;
   // Rows taken off history go at once, ahead of history saying so.
   const [removedIds, setRemovedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -625,8 +629,9 @@ export function Omnibar({
             }
             case "ArrowRight":
             case "End": {
-              // The written-in rest is kept, and the caret goes past it.
-              if (completion && !picked) {
+              // The written-in rest is kept, and the caret goes past it. A
+              // title stays written in, so Enter still opens its page.
+              if (completion && !picked && completionAddress === undefined) {
                 takeShown(shown);
               }
               break;
@@ -732,6 +737,13 @@ export function Omnibar({
         type="text"
         value={shown}
       />
+      {completionAddress !== undefined && completion && !picked ? (
+        <CompletionAddress
+          address={completionAddress}
+          input={input}
+          shown={shown}
+        />
+      ) : null}
       {hint !== undefined && query === "" && !isFocused && hint}
       {isListShown ? (
         <OmniList
@@ -791,7 +803,12 @@ function useOmnibarRows({
   /** What was picked in the field for what was typed (`useSearchPicks`). */
   picks: PickLog;
   typed: string;
-}): { completion: string; rows: OmniRow[] } {
+}): {
+  completion: string;
+  /** The address of the page a title written in opens, shown after it; absent for an address written in. */
+  completionAddress?: string | undefined;
+  rows: OmniRow[];
+} {
   const home = window.api.homeDir;
   const words = typed.trim();
   const shell = use(ShellContext);
@@ -1005,6 +1022,20 @@ function useOmnibarRows({
   }
 
   const completion = canComplete ? addressCompletion(typed, completable) : "";
+  // With no address to finish, a page picked here before whose title or
+  // earlier words these start, which Enter then opens.
+  const pickedPage =
+    canComplete && completion === ""
+      ? pickedPageCompletion(
+          typed,
+          picks,
+          [...completable, ...offered],
+          now.getTime(),
+        )
+      : undefined;
+  const pickedPageKnown =
+    pickedPage &&
+    [...completable, ...offered].find((page) => page.url === pickedPage.url);
   const whole = `${typed}${completion}`.trim();
   const address = typedAddress(whole);
   const site = address?.kind === "page" ? address : undefined;
@@ -1014,30 +1045,47 @@ function useOmnibarRows({
       )
     : undefined;
   const searchRow = searchRowOf(whole);
-  const first: OmniRow = site
+  const first: OmniRow = pickedPageKnown
     ? {
-        detail: known?.title,
-        fill: whole,
+        detail: shownAddress(pickedPageKnown.url),
+        fill: pickedPageKnown.url,
         icon: (
-          <TypedAddressMark
-            address={site}
-            className="size-4"
-            isKnown={isKnownSite(site.url, offered)}
+          <PageFavicon
+            favicon={pickedPageKnown.favicon}
+            url={pickedPageKnown.url}
           />
         ),
-        id: "site",
-        name: typedAddressLabel(site.shown),
-        openWith: withKeys(known?.url ?? site.url),
+        id: `page:${pickedPageKnown.url}`,
+        name: pickedPageKnown.title || shownAddress(pickedPageKnown.url),
+        openWith: withKeys(pickedPageKnown.url),
         run: () => {
-          // A page the window knows opens at the address it was at, the
-          // one the field finished the words as.
-          if (!known && site.httpsByDefault) {
-            noteHttpsByDefault(site.url);
-          }
-          open.openSite(known?.url ?? site.url);
+          open.openSite(pickedPageKnown.url);
         },
       }
-    : searchRow;
+    : site
+      ? {
+          detail: known?.title,
+          fill: whole,
+          icon: (
+            <TypedAddressMark
+              address={site}
+              className="size-4"
+              isKnown={isKnownSite(site.url, offered)}
+            />
+          ),
+          id: "site",
+          name: typedAddressLabel(site.shown),
+          openWith: withKeys(known?.url ?? site.url),
+          run: () => {
+            // A page the window knows opens at the address it was at, the
+            // one the field finished the words as.
+            if (!known && site.httpsByDefault) {
+              noteHttpsByDefault(site.url);
+            }
+            open.openSite(known?.url ?? site.url);
+          },
+        }
+      : searchRow;
   // Earlier searches the words start, read from their results pages, which
   // list here as those searches rather than as pages.
   const searchedRows = wantsSuggestions
@@ -1064,7 +1112,7 @@ function useOmnibarRows({
     keep: learned?.startsWith("page:")
       ? learned.slice("page:".length)
       : undefined,
-    leaveOut: site && (known?.url ?? site.url),
+    leaveOut: pickedPageKnown?.url ?? (site && (known?.url ?? site.url)),
     pages: offered.filter((page) => searchedWordsOf(page.url) === undefined),
     words,
   }).map((row): OmniRow => {
@@ -1215,7 +1263,57 @@ function useOmnibarRows({
   if (learnedAt > 1) {
     rows.splice(1, 0, ...rows.splice(learnedAt, 1));
   }
-  return { completion, rows: rows.slice(0, ROWS_SHOWN) };
+  return pickedPageKnown
+    ? {
+        completion: pickedPage.rest,
+        completionAddress: shownAddress(pickedPageKnown.url),
+        rows: rows.slice(0, ROWS_SHOWN),
+      }
+    : { completion, rows: rows.slice(0, ROWS_SHOWN) };
+}
+
+/**
+ * The address of the page a title written into the field opens, muted after
+ * the title as Chrome shows it, and left out when the words fill the field.
+ */
+function CompletionAddress({
+  address,
+  input,
+  shown,
+}: {
+  address: string;
+  input: RefObject<HTMLInputElement | null>;
+  /** What the field shows, the title written in included. */
+  shown: string;
+}) {
+  const tag = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const box = input.current;
+    const element = tag.current;
+    const context = document.createElement("canvas").getContext("2d");
+    if (!box || !element || !context) {
+      return;
+    }
+    const style = getComputedStyle(box);
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const left =
+      box.offsetLeft +
+      Number.parseFloat(style.paddingLeft) +
+      context.measureText(shown).width;
+    const room = box.offsetLeft + box.clientWidth - left;
+    element.style.left = `${left.toString()}px`;
+    element.style.maxWidth = `${room.toString()}px`;
+    element.hidden = box.scrollWidth > box.clientWidth || room < 32;
+  });
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute top-1/2 -translate-y-1/2 truncate pl-2 text-muted-foreground"
+      ref={tag}
+    >
+      {address}
+    </span>
+  );
 }
 
 /**

@@ -88,6 +88,9 @@ minimumReleaseAgeExclude:
   # decompression ran past the payload limit (GHSA-8862-65x6-997w) and many
   # small chunks were processed in quadratic time (GHSA-25qv-j4h4-x525).
   - "ws@8.23.4"
+  # Taken ahead of the age cutoff: it names Claude Code 2.1.354, the first
+  # release that lists Claude Opus 5.6 and Sonnet 5.6 for a Claude account.
+  - "@anthropic-ai/claude-agent-sdk@0.3.354"
 
 overrides:
   # The node-abi electron-builder resolves can predate the Electron Studio builds

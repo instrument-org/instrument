@@ -484,7 +484,7 @@ function saveForAgentPage(
     folder,
     browserAvailableFilename(folder, item.getFilename()),
   );
-  item.setSavePath(savePath);
+  saveAt(item, savePath);
   trackDownload(item, savePath, { agent: true, origin });
   const id = crypto.randomUUID();
   noteAgentDownload(entry.targetId, id, { path: savePath, state: "running" });
@@ -501,11 +501,30 @@ function saveForAgentPage(
   });
 }
 
+// The files downloads still running are being written to. Electron writes a
+// download under its final name from the start, so a name another download
+// will finish at is taken though nothing is on disk yet, as Chromium's
+// `DownloadPathReservationTracker` counts it.
+const writing = new Set<string>();
+
+function isTaken(file: string) {
+  return writing.has(file) || fs.existsSync(file);
+}
+
+// Saves the download at `savePath`, which stays taken until it ends.
+function saveAt(item: DownloadItem, savePath: string) {
+  item.setSavePath(savePath);
+  writing.add(savePath);
+  item.once("done", () => {
+    writing.delete(savePath);
+  });
+}
+
 // A browser's convention for a name already taken in a folder: `report (1).csv`,
 // `report (2).csv`, and so on, done synchronously since the save path has to
 // be set before the will-download handler returns.
 function browserAvailableFilename(dir: string, filename: string): string {
-  const taken = (candidate: string) => fs.existsSync(path.join(dir, candidate));
+  const taken = (candidate: string) => isTaken(path.join(dir, candidate));
   if (!taken(filename)) {
     return filename;
   }
@@ -645,7 +664,7 @@ export function downloadForExtension(
 function saveForExtension(item: DownloadItem, ask: ExtensionDownloadAsk) {
   const dir = personDownloadsDir();
   const wanted = path.join(dir ?? "", ask.filename ?? item.getFilename());
-  const isTaken = fs.existsSync(wanted);
+  const wantedTaken = isTaken(wanted);
   const folder = path.dirname(wanted);
   const hasFolder =
     dir !== null &&
@@ -660,16 +679,16 @@ function saveForExtension(item: DownloadItem, ask: ExtensionDownloadAsk) {
   if (
     !hasFolder ||
     ask.saveAs ||
-    (isTaken && ask.conflictAction === "prompt")
+    (wantedTaken && ask.conflictAction === "prompt")
   ) {
     item.setSaveDialogOptions({ defaultPath: wanted });
     return trackDownload(item, null, { asked: true });
   }
   const savePath =
-    isTaken && ask.conflictAction === "uniquify"
+    wantedTaken && ask.conflictAction === "uniquify"
       ? path.join(folder, availableFilename(folder, path.basename(wanted)))
       : wanted;
-  item.setSavePath(savePath);
+  saveAt(item, savePath);
   return trackDownload(item, savePath);
 }
 
@@ -745,7 +764,7 @@ export function holdsDownloadEvent(
 // `findAvailableName`'s convention, done synchronously: the save path has to
 // be set before the will-download handler returns.
 function availableFilename(dir: string, filename: string): string {
-  const taken = (candidate: string) => fs.existsSync(path.join(dir, candidate));
+  const taken = (candidate: string) => isTaken(path.join(dir, candidate));
   if (!taken(filename)) {
     return filename;
   }
@@ -916,6 +935,6 @@ function saveForPerson(
     return;
   }
   const savePath = path.join(dir, availableFilename(dir, filename));
-  item.setSavePath(savePath);
+  saveAt(item, savePath);
   trackDownload(item, savePath, { filename, origin });
 }

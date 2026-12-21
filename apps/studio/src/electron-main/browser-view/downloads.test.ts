@@ -396,6 +396,29 @@ describe("routeGuestDownloads", () => {
       expect(fs.readdirSync(home.downloads)).toEqual([]);
     });
 
+    it("gives two downloads of one name running together a name each", () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      routeGuestDownloads(session, lookupIn(entries));
+
+      const first = makeFakeItem();
+      const second = makeFakeItem();
+      trigger(first, entry);
+      trigger(second, entry);
+      expect([first.savePath, second.savePath]).toEqual([
+        path.join(home.downloads, "report.pdf"),
+        path.join(home.downloads, "report-2.pdf"),
+      ]);
+
+      // Ended with nothing written, the name is free again.
+      first.emit("done", {}, "cancelled");
+      const third = makeFakeItem();
+      trigger(third, entry);
+      expect(third.savePath).toBe(path.join(home.downloads, "report.pdf"));
+    });
+
     it("takes a numbered name when the folder already holds one", () => {
       fs.mkdirSync(home.downloads, { recursive: true });
       fs.writeFileSync(path.join(home.downloads, "report.pdf"), "");

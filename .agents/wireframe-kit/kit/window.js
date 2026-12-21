@@ -401,6 +401,6 @@ const appWindow = ({ pc = false, sidebar: side = sidebar({ pc }), body = chatSid
   </div>`;
 };
 
-/** A tooltip (ui/tooltip.tsx), or a hover card with `detail` under its title, placed in the window's pixels. */
-const tooltip = (title, { left, top, detail = "", w } = {}) =>
-  `<div class="absolute z-50 rounded-md bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-lg ring-1 ring-black/5" style="left:${left}px;top:${top}px;${w ? `width:${w}px` : ""}">${detail ? `<div class="font-medium">${title}</div><div class="mt-0.5 text-muted-foreground">${detail}</div>` : title}</div>`;
+/** A tooltip (ui/tooltip.tsx), or a hover card with `detail` under its title, placed by `anchor` or `left` and `top` (placeAt). */
+const tooltip = (title, { detail = "", w, ...at } = {}) =>
+  `<div class="absolute z-50 rounded-md bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-lg ring-1 ring-black/5" ${placeAt(at, w ? `width:${w}px` : "")}>${detail ? `<div class="font-medium">${title}</div><div class="mt-0.5 text-muted-foreground">${detail}</div>` : title}</div>`;

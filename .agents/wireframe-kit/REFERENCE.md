@@ -48,7 +48,7 @@ Measured 2026-12-17 off tg-three-groups, tg-project-sidebar, tg-pinned-group, tg
 | `panelChats({ rows, search, place, float })`, `panelBookmarks({ bar, rows, float })` | The Chats drill-in (Search chats and the view button, Drafts and Archived, every chat) and the Bookmarks drill-in (the bar's folder open, then the rest) |
 | `panelHeading(word, { count })`, `panelChatRow(r)`, `panelPlaceRow(mark, name, { on, end, depth })`, `panelBrowseRow(icon, label)`, `panelSiteRow(key)`, `panelBarRow(count)`, `panelHead(back)`, `panelDeal(room, wants)` | The side panel's pieces, and how its rows are dealt |
 | `panelAddRow(label, { icon })` | A row that adds something, or stands in an empty section ("Add an app"): plain muted words after a plus, no outline or fill |
-| `tooltip(title, { left, top, detail, w })` | A tooltip, or a hover card with `detail` under its title |
+| `tooltip(title, { anchor, side, align, left, top, detail, w })` | A tooltip, or a hover card with `detail` under its title |
 
 ## Projects and the group menu (`inbox.js`)
 
@@ -91,7 +91,7 @@ Measured 2026-12-17 off tg-page-alone, tg-page-alone-panel, tg-page-bar, tg-two-
 | `toolbarRow(t, { lead, trail, field, controls, extensions, shield, chat, arrows, forward, reload, border })` | The 40px ruled row: `lead`, back and forward (`forward` false as a narrow row folds it), reload (a page's, or `reload` for a web file's viewer), the field or the words (`field`), `controls` (a screen's own, Files' view, sort and search), a page's extensions (null folds them) and ⋮, Chat (default on for a page, the web's start, a file or folder; false beside a chat), then `trail` |
 | `addressField(t, { url, chip, boxed, app, crumbs, fold, inFiles, focus, typed, ph, sound, star, menu, note, end })` | A page's field: its site information (the sliders, or `app`, the chip of the app whose site it is), host quiet and path loud, the tab's `sound` and the star; empty with `focus` for the web's start; `typed` for typing. A folder, a file or an app's `chip` goes to `placeWords`, except `boxed` (the Extensions page), the chip leading the field with the star at its end |
 | `placeWords(t, { chip, crumbs, fold, inFiles, star, menu, note })` | Where a tab is in words: Files' blue folder, then the path from its place (the Instrument folder by default) to the folder, or to a file with its mark, or an app page (Help / What’s new as `chip` and `crumbs`), then the star (`null` for none), the place's ⋯ or ⋮ and `note` ("4 versions"). Long names cut in their middles and the folders fold into ··· as the row narrows, as the app does (`fitTrails` runs in the page); `fold` folds them by hand |
-| `omniMenu(rows, { left, top, w, on })`, `searchMark` | The field's suggestions, as `[mark, words, hint, when]`, as wide as the field |
+| `omniMenu(rows, { anchor, left, top, w, on })`, `searchMark` | The field's suggestions, as `[mark, words, hint, when]`, as wide as the field |
 | `bareGlyph(icon, { cls, dim })`, `extensionButtons(marks, { shield })`, `shieldMark(on, cls)`, `chatButton`, `barSearchField(ph, { w })`, `starButton(on, { onBar })`, `fieldChip(inner)`, `siteInfoGlyph`, `soundGlyph` | The row's controls and the field's own pieces |
 
 ## Files (`files.js`)
@@ -128,12 +128,12 @@ Measured 2026-12-17 off tg-files-in-place, tg-files-wide, tg-files-wide-search(-
 
 ## Overlays, Settings, controls (`overlays.js`, `settings.js`, `controls.js`)
 
-Pass these as `appWindow`'s `over`, placed in the window's pixels.
+Pass these as `appWindow`'s `over`. A menu, card or tooltip that opens from a control takes `anchor` and sits by it as the app's do, whatever the layout: put `anchor("name")` in the control's class (or wrap a kit piece in `anchored("name", html)`) and pass `{ anchor: "name", side, align }`, `side` bottom (the default), top, right or left and `align` start (the default), center or end. Every piece below with `left` and `top` takes these too. `left` and `top` in the window's pixels are for what opens at the pointer or from nothing, with `free: true`; `check.mjs` names any other overlay that touches nothing.
 
 | Function | Draws |
 | --- | --- |
-| `menu(items, { left, top, w })` | Any menu: `"rule"`, `[icon, label, keys]`, or `{ label, icon, keys, head, dot, check, sub, danger, on, muted }` |
-| `popover(inner, { left, top, w, p })`, `statusCard(title, line)` | A popover card; the card a warning pill opens |
+| `menu(items, { anchor, side, align, left, top, free, w })` | Any menu: `"rule"`, `[icon, label, keys]`, or `{ label, icon, keys, head, dot, check, sub, danger, on, muted }` |
+| `popover(inner, { anchor, side, align, left, top, free, w, p })`, `statusCard(title, line)` | A popover card; the card a warning pill opens |
 | `dialog({ title, line, body, buttons, close, w })`, `sheet(inner, { w, h })`, `scrim(inner)` | A dialog over the dimmed window, a bare sheet, the dimmed ground |
 | `toast(title, { line, action, keys, cancel, icon, w, older })` | Toasts in their stack at the window's top right under the tab row, dark glass in light mode: a row with only a title, a 380px card with `line` or `action` (buttons under the words, × top right); `icon` a kind (`success`, `error`, `info`, `warning`, `loading`) or a Phosphor name; `older` stands earlier toasts under it |
 | `commandMenu({ q, rows, groups, top })` | ⌘K over the window, 640px, a 52px field, the list cut off at 480px: Open tabs (`groups` as their sidebar rows, then All Tabs), Recent chats less the open ones, All chats, This chat, then New Tab Group, New Tab and Settings under a line. `rows` replaces the list: `cmdRow` arrays, `{ group, on }` for a tab group's row, `{ head }` and `"rule"`. Measured 2026-12-20 off tg-cmdk, cmdk-groups, cmdk-search and cmdk-switch-to-tab |

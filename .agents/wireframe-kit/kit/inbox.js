@@ -61,6 +61,7 @@ const groupMenu = ({
   up = false,
   above = true,
   below = true,
+  ...at
 } = {}) => {
   const leadRows =
     lead === "chat"
@@ -100,7 +101,7 @@ const groupMenu = ({
       ...(above ? [{ icon: "arrow-line-up", label: "Close Tab Groups Above" }] : []),
       ...(below ? [{ icon: "arrow-line-down", label: "Close Tab Groups Below" }] : []),
     ],
-    { left, top, w: leadRows.length ? 288 : 240 },
+    { left, top, ...at, w: leadRows.length ? 288 : 240 },
   );
 };
 
@@ -111,7 +112,7 @@ const groupMenu = ({
  * unless `pinned`), then Close Tab Group (Close Tab Groups for more than one) and the red
  * Delete Project….
  */
-const projectMenu = ({ left = 164, top = 150, pinned = true, folded = false, groups = 1 } = {}) =>
+const projectMenu = ({ left = 164, top = 150, pinned = true, folded = false, groups = 1, ...at } = {}) =>
   menu(
     [
       { icon: "plus", label: "New Chat" },
@@ -125,5 +126,5 @@ const projectMenu = ({ left = 164, top = 150, pinned = true, folded = false, gro
       ...(groups ? [{ icon: "x", label: groups === 1 ? "Close Tab Group" : "Close Tab Groups" }] : []),
       { icon: `<i class="ph ph-trash text-[16px]"></i>`, label: "Delete Project…", danger: true },
     ],
-    { left, top, w: 220 },
+    { left, top, ...at, w: 220 },
   );

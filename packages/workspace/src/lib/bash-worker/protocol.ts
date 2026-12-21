@@ -167,6 +167,8 @@ export type ToWorker =
   | { callId: number; error: WireError; type: "call-error" }
   | { callId: number; result: WireResult; type: "call-result" }
   | { id: number; type: "abort" }
+  /** The app is quitting: the worker exits, running its own exit handlers. */
+  | { type: "shutdown" }
   | { callId: number; reply: ChannelReply; type: "capability-reply" }
   | {
       requestId: number;
@@ -185,7 +187,7 @@ export type ToWorker =
   | { seq: number; type: "chunk-ack" };
 
 /**
- * An error as it crosses the thread boundary: the shape a captured
+ * An error as it crosses to or from the worker: the shape a captured
  * exception is built from, so its own properties, its cause and an
  * AggregateError's errors survive. Structured clone keeps a custom error's
  * message but not its class, name or own properties, and callers tell some
@@ -193,7 +195,7 @@ export type ToWorker =
  */
 export type WireError = SerializedError;
 
-/** A command's result as it crosses the thread boundary, internal fields dropped. */
+/** A command's result as it crosses to or from the worker, internal fields dropped. */
 export type WireResult = Pick<
   BashExecResult,
   "env" | "exitCode" | "metadata" | "stderr" | "stdout" | "stdoutKind"

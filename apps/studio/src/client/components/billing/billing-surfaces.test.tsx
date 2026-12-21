@@ -5,7 +5,7 @@ import { renderWithProviders } from "@/tests/render";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { type SessionMessage } from "@instrument-org/workspace/client";
 import { act, fireEvent, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { AccountSection } from "../settings/account-section";
 import { WindowContext, type WindowContextValue } from "../window/context";
@@ -1104,6 +1104,11 @@ describe("the chat's billing notice", () => {
   });
 
   it("says a Claude chat went on to extra usage, until it is dismissed for that run", async () => {
+    // Noon, so a reset an hour on is later today and never "tomorrow at".
+    vi.useFakeTimers({ now: new Date(2026, 5, 10, 12), toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const resetsAt = Math.floor(Date.now() / 1000) + 3600;
     const messages = [
       claudeReply("msg_within"),

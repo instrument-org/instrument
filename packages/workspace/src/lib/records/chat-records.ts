@@ -1722,14 +1722,23 @@ interface LiveState {
 }
 
 let made: ChatRecords | undefined;
+let keptOnMain = false;
+
+/**
+ * Said by a process that is not main's, where `isMainThread` is true and
+ * would let it write this device's logs beside main.
+ */
+export function keepRecordsOnMain(): void {
+  keptOnMain = true;
+}
 
 /**
  * This process's chat records, made from the workspace's config the first
  * time they are asked for, and again for a config that names another
- * device. Only the main thread writes or reads records.
+ * device. Only the main process's main thread writes or reads records.
  */
 export function chatRecords(): ChatRecords {
-  if (!isMainThread) {
+  if (!isMainThread || keptOnMain) {
     throw new Error("Chat records are written and read on the main thread");
   }
   const installed = writingChatRecords();

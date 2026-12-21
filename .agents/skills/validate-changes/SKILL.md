@@ -1,6 +1,6 @@
 ---
 name: validate-changes
-description: Choose how to check an Instrument change: unit tests, sandbox shell, a real agent across models, or the running app. Use after changing an agent tool, a prompt, a skill, the sandbox, or any behavior reading the code cannot confirm.
+description: Choose how to check an Instrument change: unit tests, sandbox shell, a real agent on Haiku, or the running app. Use after changing an agent tool, a prompt, a skill, the sandbox, or any behavior reading the code cannot confirm.
 ---
 
 # Validating a change
@@ -74,9 +74,8 @@ APP_CLAUDE_CODE_PATH=$HOME/.local/bin/claude pnpm eval run --yes --prompt "<task
   work itself and hands the rest to tasks.
 - **`--model` is required, and there is no default set.** `pnpm eval models
 [pattern]` lists what the configured providers can run today, newest first,
-  each row spelled the way `--model` takes it. Pick for the question you are
-  actually asking, and say which models you ran and why when you report the
-  result.
+  each row spelled the way `--model` takes it. Say which model you ran when
+  you report the result.
 - **Claude Haiku 5.5 on the Claude account, as above.** It is the lowest
   intelligence level the product supports, so "does a model find this
   affordance" is answered there; answering it on a frontier model spends real
@@ -84,9 +83,10 @@ APP_CLAUDE_CODE_PATH=$HOME/.local/bin/claude pnpm eval run --yes --prompt "<task
   metered is refused until `--paid` is passed. Workers AI (`cf:<id>`) runs
   unmetered, but its models leave finished work in the chat's folder rather
   than the person's, so a run on one says nothing about where work goes.
-- `--model` repeats to build a case x model matrix. Different models fail
-  differently; one model succeeding is weak evidence. `--repeat` samples the
-  same model more than once, which is what a nondeterministic result needs.
+- Run no other model unless the person names it. A nondeterministic result
+  needs more runs of Haiku (`--repeat`), and a second small model beside it
+  spends money without settling anything. `--model` does repeat to build a
+  case x model matrix, for when the person asks for one.
 - A bare slug reads as OpenRouter, and a full model URI
   (`<model>?provider=<p>&providerConfigId=<p>-config-id`) pins any other
   configured provider. Both are metered, so both need `--paid`.

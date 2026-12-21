@@ -563,7 +563,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     const dead = currentWorker();
     await dead.terminate();
 
-    await expect(run).rejects.toThrow(/bash worker exited/);
+    await expect(run).rejects.toThrow(/shell stopped unexpectedly/);
     await vi.waitFor(
       () => {
         expect(isAlive(pid)).toBe(false);

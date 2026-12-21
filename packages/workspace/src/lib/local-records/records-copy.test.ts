@@ -242,6 +242,29 @@ describe("sending", () => {
     expect(read(folder(OWN))).toBe(read(local(OWN)));
   });
 
+  it("waits longer to write a larger evicted copy whole again", async () => {
+    let now = T0;
+    const file = `${DEVICE_A}/activity/2026-12.jsonl`;
+    const { copy, evicted } = computer({ now: () => now });
+    write(local(file), `${"x".repeat(3_000_000)}\n`);
+    await copy.sendChanged();
+    const addEvicted = async () => {
+      evicted.add(folder(file));
+      fs.appendFileSync(local(file), "y\n");
+      await copy.sendChanged();
+    };
+    await addEvicted();
+    const sent = fs.statSync(folder(file)).size;
+
+    now += 2 * 60_000;
+    await addEvicted();
+    expect(fs.statSync(folder(file)).size).toBe(sent);
+
+    now += 2 * 60_000;
+    await copy.sendChanged();
+    expect(fs.statSync(folder(file)).size).toBe(fs.statSync(local(file)).size);
+  });
+
   it("sends nothing past a position whose bytes in the folder are not the ones it sent, and keeps the folder's lines", async () => {
     const { copy } = computer();
     const store = await openStore(copy);

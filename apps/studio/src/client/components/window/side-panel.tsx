@@ -902,7 +902,7 @@ function PanelHome({
   const [chatsMore = 0, filesMore = 0, webMore = 0, bookmarksMore = 0] =
     dealRows(room, [
       Math.max(0, chats.length - 1),
-      files.length,
+      files.count,
       frequent.length,
       Math.max(0, bookmarkRows - 1),
     ]);
@@ -928,7 +928,11 @@ function PanelHome({
           open={openScreen}
           shown={1 + chatsMore}
         />
-        <FilesSection open={openScreen} rows={files.slice(0, filesMore)} />
+        <FilesSection
+          held={files.rows ? 0 : filesMore}
+          open={openScreen}
+          rows={files.rows?.slice(0, filesMore) ?? []}
+        />
         <WebSection
           open={open}
           openScreen={openScreen}
@@ -1782,9 +1786,7 @@ type FilesRow =
       file: ReturnType<typeof useRecentFiles>["files"][number];
       kind: "file";
     }
-  | { kind: "folder"; place: Place }
-  /** Room for a row whose file is not read yet. */
-  | { kind: "held"; place: number };
+  | { kind: "folder"; place: Place };
 
 /** How many rows the Files section had when it was last read, so it holds that room while a launch reads them again. */
 const filesCountAtom = keptAtom("view", "side-panel-files-count.v1", 0);
@@ -1793,11 +1795,11 @@ const filesCountAtom = keptAtom("view", "side-panel-files-count.v1", 0);
  * The files the person opened, newest first, then the folders people reach
  * for, which fill the rows the files leave. The folders are where the
  * system keeps them and only those that exist, as Files lists them. Both
- * wait until both are read, so none shows and then gives way, and as many
- * empty rows as there were last time stand in for them. Only the folders'
- * names are listed, which macOS asks nothing for.
+ * wait until both are read, so none shows and then gives way: `rows` is
+ * undefined until then, and `count` how many there were last time. Only the
+ * folders' names are listed, which macOS asks nothing for.
  */
-function useFilesRows(): FilesRow[] {
+function useFilesRows(): { count: number; rows: FilesRow[] | undefined } {
   const { files, isPending } = useRecentFiles();
   const computer = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const known = computer.data?.favorites ?? [];
@@ -1824,18 +1826,31 @@ function useFilesRows(): FilesRow[] {
     }
   }, [count, isRead, setKeptCount]);
   return isRead
-    ? [...files.map((file): FilesRow => ({ file, kind: "file" })), ...folders]
-    : Array.from(
-        { length: keptCount },
-        (_, place): FilesRow => ({ kind: "held", place }),
-      );
+    ? {
+        count,
+        rows: [
+          ...files.map((file): FilesRow => ({ file, kind: "file" })),
+          ...folders,
+        ],
+      }
+    : { count: keptCount, rows: undefined };
 }
 
 /**
  * Browse files, which opens the home folder and drags as a link to it as
- * the heading does, then `rows`.
+ * the heading does, then `rows`, or while they are read, the room of `held`
+ * of them. The room is no row of `FitRows`, which would keep it a frame
+ * beside the rows that take its place.
  */
-function FilesSection({ open, rows }: { open: OpenAddress; rows: FilesRow[] }) {
+function FilesSection({
+  held,
+  open,
+  rows,
+}: {
+  held: number;
+  open: OpenAddress;
+  rows: FilesRow[];
+}) {
   const now = useMinuteClock();
   const browseHref = folderHref("~");
   const browse = {
@@ -1854,6 +1869,9 @@ function FilesSection({ open, rows }: { open: OpenAddress; rows: FilesRow[] }) {
         <span className="min-w-0 flex-1 truncate">Browse files</span>
         <CaretRightIcon className="size-3 shrink-0 text-muted-foreground" />
       </button>
+      {held > 0 && (
+        <div className="shrink-0" style={{ height: held * PANEL_ROW_HEIGHT }} />
+      )}
       <FitRows>
         {rows.map((row) =>
           row.kind === "file" ? (
@@ -1863,8 +1881,6 @@ function FilesSection({ open, rows }: { open: OpenAddress; rows: FilesRow[] }) {
               key={row.file.path}
               open={open}
             />
-          ) : row.kind === "held" ? (
-            <div className="h-7" key={row.place} />
           ) : (
             <PlaceRow
               key={row.place.path}

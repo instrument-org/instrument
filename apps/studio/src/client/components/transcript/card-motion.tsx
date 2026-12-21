@@ -31,7 +31,8 @@ export const TURN_GAP = 16;
  * An element leaving under `AnimatePresence`, taken out of the layout in the
  * frame it starts to go and pinned where it stood, so what comes in takes its
  * place at once while it fades out over it. Pinned against its offset parent,
- * the turn, in that parent's own lengths, so the UI zoom moves nothing.
+ * the turn, in that parent's own lengths, so the UI zoom moves nothing. One that
+ * comes back before it has faded goes back into the layout.
  */
 export function usePinnedWhileGoing<T extends HTMLElement>(isPresent: boolean) {
   const ref = useRef<T>(null);
@@ -49,6 +50,16 @@ export function usePinnedWhileGoing<T extends HTMLElement>(isPresent: boolean) {
       top: `${String(offsetTop)}px`,
       width: `${String(offsetWidth)}px`,
     });
+    return () => {
+      Object.assign(element.style, {
+        left: "",
+        margin: "",
+        pointerEvents: "",
+        position: "",
+        top: "",
+        width: "",
+      });
+    };
   }, [isPresent]);
   return ref;
 }

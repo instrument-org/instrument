@@ -1,0 +1,33 @@
+{
+  "slug": "hey",
+  "name": "HEY",
+  "tagline": "Email, The Screener, and calendar.",
+  "benefit": "search your mail and draft replies",
+  "description": "HEY's MCP server reads and searches email, drafts replies, moves threads between the Imbox, The Feed, and Paper Trail, and checks HEY Calendar. It sends an email only when Send was turned on at sign-in and the person approves that email. It can't delete email or change calendar events.",
+  "domain": "hey.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "HEY MCP server",
+      "endpoint": "https://mcp.hey.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "docsUrl": "https://www.hey.com/ai/",
+  "home": "https://app.hey.com",
+  "category": "mail",
+  "aliases": ["hey email", "hey calendar"],
+  "tier": "listed",
+  "examples": [
+    "What's new in my Imbox?",
+    "Who's waiting in The Screener?",
+    "What's on my calendar this week?"
+  ]
+}

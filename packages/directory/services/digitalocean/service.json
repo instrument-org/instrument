@@ -1,0 +1,34 @@
+{
+  "slug": "digitalocean",
+  "name": "DigitalOcean",
+  "tagline": "Droplets, apps, databases, and Kubernetes.",
+  "benefit": "check your Droplets and apps",
+  "description": "DigitalOcean's MCP server reaches every DigitalOcean service that has one, including Droplets, App Platform, databases, and Kubernetes. It finds the tool for a request, then runs it on the person's account.",
+  "domain": "digitalocean.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "DigitalOcean MCP server",
+      "endpoint": "https://mcp.digitalocean.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "docsUrl": "https://docs.digitalocean.com/reference/mcp/configure-mcp/",
+  "home": "https://cloud.digitalocean.com",
+  "category": "developer",
+  "aliases": ["digital ocean"],
+  "tier": "listed",
+  "registryName": "com.digitalocean/mcp",
+  "examples": [
+    "Which Droplets are running?",
+    "Did my last app deploy succeed?",
+    "What databases do I have?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "wegmans",
+  "name": "Wegmans",
+  "tagline": "Orders, receipts, and shopping lists.",
+  "benefit": "build a shopping list and find past purchases",
+  "description": "Wegmans' grocery store site and Shoppers Club account: shopping lists, orders, receipts, past purchases, and digital coupons. Reached on the web: the user signs in to wegmans.com in Instrument's browser.",
+  "domain": "wegmans.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.wegmans.com",
+  "category": "food",
+  "aliases": ["shoppers club"],
+  "tier": "listed",
+  "examples": [
+    "What's on my shopping list?",
+    "What did I buy last time?",
+    "Which digital coupons can I clip?"
+  ]
+}

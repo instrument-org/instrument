@@ -1,0 +1,19 @@
+{
+  "slug": "skillshare",
+  "name": "Skillshare",
+  "tagline": "Creative classes, saves, and history.",
+  "benefit": "find your saved classes and watch history",
+  "description": "Skillshare's online classes for creative skills: saved classes, watch history, projects, and achievements. Reached on the web: the user signs in to skillshare.com in Instrument's browser.",
+  "domain": "skillshare.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.skillshare.com",
+  "signIn": "https://www.skillshare.com/en/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What classes have I saved?",
+    "Which classes have I started?",
+    "What was the last class I watched?"
+  ]
+}

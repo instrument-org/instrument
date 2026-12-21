@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.ravelry.com/images/assets/favicons/apple-touch-icon-180x180.png?v=2",
+  "license": "trademark",
+  "look": {
+    "digest": "17aa9c66af1dc2ac2659f2f0c2bdb674da7cfe6d70a437c2e33568fa0d46f40d",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

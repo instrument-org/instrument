@@ -1,0 +1,18 @@
+{
+  "slug": "reverb",
+  "name": "Reverb",
+  "tagline": "Music gear orders, offers, and listings.",
+  "benefit": "track your orders and check your offers",
+  "description": "Reverb's marketplace for new and used music gear: orders, offers, messages, the watch list, and the person's own listings. Reached on the web: the user signs in to reverb.com in Instrument's browser.",
+  "domain": "reverb.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.reverb.com",
+  "category": "shopping",
+  "tier": "listed",
+  "examples": [
+    "Where's my order?",
+    "What's on my watch list?",
+    "Do I have any new offers on my listings?"
+  ]
+}

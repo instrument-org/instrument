@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://store-static-modular.gog-statics.com/en/assets/favicons/apple-touch-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "32535a0ff02b536f77466ca08bc58c843d652dc24445f1feff55f37f69748305",
+    "ink": {
+      "height": 1,
+      "light": 0.772,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

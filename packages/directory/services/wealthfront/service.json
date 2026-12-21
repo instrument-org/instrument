@@ -1,0 +1,19 @@
+{
+  "slug": "wealthfront",
+  "name": "Wealthfront",
+  "tagline": "Cash, investments, and tax documents.",
+  "benefit": "check your cash and investment balances",
+  "description": "Wealthfront's cash and automated investing accounts: balances, holdings, statements, and tax documents. Reached on the web: the user signs in to wealthfront.com in Instrument's browser.",
+  "domain": "wealthfront.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.wealthfront.com/dashboard",
+  "signIn": "https://www.wealthfront.com/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance across my accounts?",
+    "How much interest did I earn last month?",
+    "Which tax documents are ready?"
+  ]
+}

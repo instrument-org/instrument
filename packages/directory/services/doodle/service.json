@@ -1,0 +1,19 @@
+{
+  "slug": "doodle",
+  "name": "Doodle",
+  "tagline": "Group polls and booking pages.",
+  "benefit": "check your polls and see who responded",
+  "description": "Doodle's meeting scheduler: group polls with their responses, booking pages, 1:1s, and sign-up sheets. Reached on the web: the user signs in to doodle.com in Instrument's browser.",
+  "domain": "doodle.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://doodle.com/home",
+  "signIn": "https://doodle.com/login",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "Who has answered my poll?",
+    "Which time works for most people?",
+    "What polls do I have open?"
+  ]
+}

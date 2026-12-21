@@ -1,0 +1,19 @@
+{
+  "slug": "xcel-energy",
+  "name": "Xcel Energy",
+  "tagline": "Bills, payments, and energy usage.",
+  "benefit": "check your bill and energy usage",
+  "description": "Xcel Energy is an electric and gas utility in Colorado, Minnesota, Wisconsin, Texas, and nearby states. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to xcelenergy.com in Instrument's browser.",
+  "domain": "xcelenergy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.xcelenergy.com",
+  "signIn": "https://my.xcelenergy.com/MyAccount/XE_Login",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

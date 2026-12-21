@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://cloud.digitalocean.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.719,
+      "light": 0.007,
+      "solidity": 0.468,
+      "width": 0.719,
+      "x": 0.141,
+      "y": 0.141
+    },
+    "digest": "c7ee70f8ba219905e17a0ad35824383fc6a808ca0e3231826a1485f70ce6580f",
+    "ink": {
+      "height": 1,
+      "light": 0.819,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

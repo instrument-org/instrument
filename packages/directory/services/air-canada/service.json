@@ -1,0 +1,19 @@
+{
+  "slug": "air-canada",
+  "name": "Air Canada",
+  "tagline": "Bookings, points, and status.",
+  "benefit": "check your bookings and Aeroplan points",
+  "description": "Air Canada's airline site and Aeroplan account: bookings, points, account activity, and Elite Status. Reached on the web: the user signs in to aircanada.com in Instrument's browser.",
+  "domain": "aircanada.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.aircanada.com",
+  "category": "travel",
+  "aliases": ["aeroplan"],
+  "tier": "listed",
+  "examples": [
+    "When is my next flight?",
+    "How many Aeroplan points do I have?",
+    "How close am I to Elite Status?"
+  ]
+}

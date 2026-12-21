@@ -1,0 +1,19 @@
+{
+  "slug": "adt",
+  "name": "ADT",
+  "tagline": "Alarm history, service visits, and bills.",
+  "benefit": "check your alarm history and bill",
+  "description": "ADT's home security account, MyADT: alarm history, system tests, service appointments, emergency contacts, and bills. Reached on the web: the user signs in to myadt.com in Instrument's browser.",
+  "domain": "adt.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myadt.com",
+  "category": "home",
+  "aliases": ["myadt", "adt+"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "When is my service appointment?",
+    "Who are my emergency contacts?"
+  ]
+}

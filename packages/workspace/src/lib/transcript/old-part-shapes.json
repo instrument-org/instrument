@@ -420,6 +420,19 @@
   },
   {
     "data": {
+      "ask": "01KD0000000000000000000000",
+      "command": "python3 add_to_cart.py",
+      "exitCode": 0,
+      "output": "Added 3 items.",
+      "result": "ran",
+      "title": "Add 3 items to your cart"
+    },
+    "note": "as written on 2026-12-21",
+    "reads": "data-runAnswer",
+    "type": "data-runAnswer"
+  },
+  {
+    "data": {
       "project": {
         "instructions": "Sample words.",
         "name": "Pricing"

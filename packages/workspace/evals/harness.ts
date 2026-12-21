@@ -61,6 +61,7 @@ import { message as messageRoute } from "../src/rpc/routes/message";
 import { session as sessionRoute } from "../src/rpc/routes/session";
 import { chats as chatsRoute } from "../src/rpc/routes/chats";
 import { permissions as permissionsRoute } from "../src/rpc/routes/permissions";
+import { runCards as runCardsRoute } from "../src/rpc/routes/run-cards";
 import { type FileUpload } from "../src/schemas/file-upload";
 import { type LayoutRead, type ListedGroup } from "../src/schemas/group-layout";
 import { type SessionMessageDataPart } from "../src/schemas/session/message-data-part";
@@ -642,6 +643,12 @@ export interface EvalCase {
    * prompt.
    */
   adminAnswer?: "allowed" | "declined" | "ran-by-hand" | "without-admin";
+  /**
+   * How every run card (`instrument card run`) is answered: `run` runs its
+   * command in the chat's shell, as the card's Run does, and `declined` is
+   * Don't run; left open otherwise.
+   */
+  runAnswer?: "declined" | "run";
   /**
    * Every sign-in card the conversation's agent puts up (`connect_app` on an
    * app that signs in) ends this way once its turn settles, as the app's
@@ -1667,6 +1674,21 @@ export async function runEvals(
                 if (ask.kind === "print") {
                   write(
                     `${evalPrefix(label)}${c.cyan}print${c.reset}${c.dim} asked to print ${ask.file}; leaving it open${c.reset}\n`,
+                  );
+                  continue;
+                }
+                if (ask.kind === "run") {
+                  const decision = evalCase.runAnswer;
+                  write(
+                    `${evalPrefix(label)}${c.cyan}run card${c.reset}${c.dim} "${ask.title}": ${ask.command}${decision ? `; answering ${decision}` : "; leaving it open"}${c.reset}\n`,
+                  );
+                  if (decision === undefined) {
+                    continue;
+                  }
+                  await call(
+                    runCardsRoute.answer,
+                    { askId: ask.id, decision, id },
+                    { context },
                   );
                   continue;
                 }

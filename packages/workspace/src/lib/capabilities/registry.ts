@@ -33,6 +33,7 @@ import {
   bookmarksRename,
 } from "./bookmarks";
 import { browserRun } from "./browser";
+import { cardRun } from "./card";
 import {
   chatsArchive,
   chatsHistory,
@@ -129,6 +130,7 @@ export const CAPABILITIES: readonly Capability[] = [
   bookmarksNewFolder,
   bookmarksRemove,
   browserRun,
+  cardRun,
   chatsList,
   chatsHistory,
   chatsRename,

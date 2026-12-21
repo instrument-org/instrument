@@ -455,6 +455,27 @@ const DATA_BLOCKS: {
         return `Couldn’t print “${name}”${part.data.message ? `: ${part.data.message}` : ""}.`;
     }
   },
+  runAnswer: (part) => {
+    const { title } = part.data;
+    switch (part.data.result) {
+      case "ran":
+        return part.data.exitCode === undefined || part.data.exitCode === 0
+          ? `Ran “${title}”.`
+          : `Ran “${title}”, which exited with code ${part.data.exitCode}.`;
+      case "declined":
+        return `You chose not to run “${title}”.`;
+      case "changed":
+        return `Didn’t run “${title}”: a file it uses changed.`;
+      case "failed":
+        return `Couldn’t run “${title}”${part.data.message ? `: ${part.data.message}` : ""}.`;
+      case "stopped":
+        return `You stopped “${title}”. It may have partly run.`;
+      case "timed-out":
+        return `“${title}” ran for 10 minutes and was stopped. It may have partly run.`;
+      case "interrupted":
+        return `“${title}” was interrupted. It may have partly run.`;
+    }
+  },
   questionAnswer: (part) => {
     const { answer, questions } = part.data;
     const note = answer.note === undefined ? "" : ` You added: ${answer.note}`;

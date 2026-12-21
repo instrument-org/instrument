@@ -298,6 +298,41 @@ describe("askStates", () => {
     `);
   });
 
+  it("lets a message or Stop after a run card move it past, and takes its Run from any device", () => {
+    const card: AskRecord = {
+      askedAt: at(2),
+      askers: [{ at: at(2), sessionId: own }],
+      command: "python3 add_to_cart.py",
+      device: owner,
+      id: "cart",
+      kind: "run",
+      reason: "Adds the 3 items you picked to your cart.",
+      stage: { is: "open" },
+      title: "Add 3 items to your cart",
+    };
+    const state = (movedPast: Parameters<typeof askStates>[0]["movedPast"]) =>
+      askStates({
+        answers: [],
+        asks: [card],
+        movedPast: { session: own, ...movedPast },
+        now: NOW,
+      })[0];
+    const typed = StoreId.newMessageId();
+    expect({
+      answerableElsewhere: answerableElsewhere(state({})!),
+      stoppedAfter: state({ stoppedAt: at(3) })?.live,
+      typedAfter: state({ typed, typedAt: at(3) })?.live,
+      typedBefore: state({ typed, typedAt: at(1) })?.live,
+    }).toMatchInlineSnapshot(`
+      {
+        "answerableElsewhere": true,
+        "stoppedAfter": false,
+        "typedAfter": false,
+        "typedBefore": true,
+      }
+    `);
+  });
+
   it("lets the message carrying what the person picked move a pick card past, answerable only on its computer", () => {
     const asked = StoreId.newMessageId();
     const pick: AskRecord = {

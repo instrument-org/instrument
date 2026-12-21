@@ -742,6 +742,7 @@ const NOTES_KEPT = new Set([
   "data-permissionAnswer",
   "data-printAnswer",
   "data-questionAnswer",
+  "data-runAnswer",
   "data-setupChanges",
   "data-skillMentions",
   "data-taskEvent",

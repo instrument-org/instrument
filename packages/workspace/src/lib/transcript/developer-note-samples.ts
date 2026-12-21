@@ -111,6 +111,14 @@ export const DATA_PART_SAMPLES = {
   },
   project: { project: { instructions: "Sample words.", name: "Pricing" } },
   projects: { names: ["Pricing", "Garden"] },
+  runAnswer: {
+    ask: "ask-1",
+    command: "python3 add_to_cart.py",
+    exitCode: 0,
+    output: "Added 3 items.",
+    result: "ran",
+    title: "Add 3 items to your cart",
+  },
   questionAnswer: {
     answer: { replies: [{ picked: ["Friday"] }] },
     partId: "prt_01M0000000000000000000000T",

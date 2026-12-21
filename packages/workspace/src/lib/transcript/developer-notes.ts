@@ -145,6 +145,7 @@ const MARK_OF_PART: Record<
   "data-pageTakeover": "tabs",
   "data-permissionAnswer": "permission",
   "data-printAnswer": "file",
+  "data-runAnswer": "permission",
   "data-project": "project",
   "data-projects": "project",
   "data-folderSkills": "skill",
@@ -395,6 +396,9 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-printAnswer": {
       return named(`Print ${part.data.result}`, part.data.file);
+    }
+    case "data-runAnswer": {
+      return named(`Run ${part.data.result}`, part.data.command);
     }
     case "data-project": {
       return named("Project", part.data.project?.name ?? "None");

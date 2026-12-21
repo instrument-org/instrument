@@ -1455,13 +1455,16 @@ function correctedFoldedRows(
 }
 
 /**
- * The words a print card went up under, when the turn ends on its answer: the
- * fold ends at them, and the print's row, its answer and what the agent said
- * of it stay in view under them.
+ * The words a print or run card went up under, when the turn ends on its
+ * answer: the fold ends at them, and the card's row, its answer and what the
+ * agent said of it stay in view under them.
  */
 function replyAbovePrint(rows: readonly TurnRow[]): number | undefined {
   const answer = rows.findLastIndex(
-    (row) => row.kind === "note" && row.part.type === "data-printAnswer",
+    (row) =>
+      row.kind === "note" &&
+      (row.part.type === "data-printAnswer" ||
+        row.part.type === "data-runAnswer"),
   );
   const print = rows[answer - 1];
   if (
@@ -1495,12 +1498,16 @@ function isAnswerNote(row: TurnRow): boolean {
 
 /**
  * A note saying what the work did, which neither keeps the turn open nor
- * stays out of its fold. A print's answer is the exception: it follows the
- * card the reply put up, so the reply stands above it rather than folding
- * with the work.
+ * stays out of its fold. A print's or a run's answer is the exception: it
+ * follows the card the reply put up, so the reply stands above it rather
+ * than folding with the work.
  */
 function isFoldableNote(row: TurnRow): boolean {
-  return row.kind === "note" && row.part.type !== "data-printAnswer";
+  return (
+    row.kind === "note" &&
+    row.part.type !== "data-printAnswer" &&
+    row.part.type !== "data-runAnswer"
+  );
 }
 
 /** A switch of model, which stays in view above the work it starts. */

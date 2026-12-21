@@ -8,6 +8,8 @@ import {
   type AskRecordAsker,
   type PermissionAskRecord,
   type PrintAskRecord,
+  type RunAskRecord,
+  type RunFile,
   type SystemWait,
 } from "../../schemas/ask";
 import { type ChatId } from "../../schemas/chat-id";
@@ -17,6 +19,7 @@ import {
   type PickAsk,
   type PrintAsk,
   type QuestionAsk,
+  type RunAsk,
   type SignInAsk,
 } from "../../schemas/chat-state";
 import { type DeviceId } from "../../schemas/device-id";
@@ -90,22 +93,55 @@ export async function askRecords(
  * this chat since they last wrote, from the card or the system's prompt,
  * Try without administrator among them.
  */
-export async function adminRefusedSinceTyped(
+export function adminRefusedSinceTyped(
   chatId: ChatId,
   command: string,
 ): Promise<boolean> {
-  const records = await askRecords(chatId);
-  const since = records.movedPast?.typedAt?.getTime() ?? 0;
-  return askStates({ ...records, now: Date.now() }).some(
-    ({ ask }) =>
+  return refusedSinceTyped(
+    chatId,
+    (ask) =>
       ask.kind === "permission" &&
       ask.on === "admin" &&
       ask.target === command &&
-      ask.askedAt.getTime() >= since &&
       ask.stage.is === "closed" &&
       ask.stage.outcome.kind === "permission" &&
       (ask.stage.outcome.data.answer === "declined" ||
         ask.stage.outcome.data.answer === "without-admin"),
+  );
+}
+
+/** Whether the person chose Don’t run for `command` on a run card in this chat since they last wrote. */
+export function runDeclinedSinceTyped(
+  chatId: ChatId,
+  command: string,
+): Promise<boolean> {
+  return refusedSinceTyped(
+    chatId,
+    (ask) =>
+      ask.kind === "run" &&
+      ask.command === command &&
+      ask.stage.is === "closed" &&
+      ask.stage.outcome.kind === "run" &&
+      ask.stage.outcome.data.result === "declined",
+  );
+}
+
+/** Whether an ask `said` reads as a no was asked since the person last wrote. */
+async function refusedSinceTyped(
+  chatId: ChatId,
+  said: (ask: AskRecord) => boolean,
+): Promise<boolean> {
+  const records = await askRecords(chatId);
+  const since = records.movedPast?.typedAt?.getTime() ?? 0;
+  return askStates({ ...records, now: Date.now() }).some(
+    ({ ask }) => ask.askedAt.getTime() >= since && said(ask),
+  );
+}
+
+/** The run cards up in the chat now, on any computer, oldest first. */
+export async function openRunCards(chatId: ChatId): Promise<RunAskRecord[]> {
+  return (await chatAskStates(chatId)).flatMap(({ ask, live }) =>
+    live && ask.kind === "run" ? [ask] : [],
   );
 }
 
@@ -403,6 +439,50 @@ export async function recordPrint(
       pageCount: print.pageCount,
       settings: print.settings,
       stage: { is: "open" },
+    });
+    publisher.publish("ask.opened", {
+      askId: id,
+      byTask: asker.sessionId !== sessionId,
+      id: asker.chatId,
+    });
+  });
+  return id;
+}
+
+/**
+ * Records the run card the chat's agent put up with `instrument card run`:
+ * the command, what tapping Run does and why, and the work folder's files
+ * it names as they are now, on this computer, the one that runs it. Any
+ * device answers it (`drive-asks.ts`), and the answer wakes the agent.
+ */
+export async function recordRun(
+  asker: Asker,
+  run: { command: string; files: RunFile[]; reason: string; title: string },
+): Promise<string> {
+  const sessionId = sessionOfChat(asker.chatId);
+  const id = ulid();
+  if (sessionId === undefined) {
+    return id;
+  }
+  await askWrites(asker.chatId, async () => {
+    const at = getCurrentDate();
+    await askWriter(asker.chatId).ask(asker.chatId, sessionId, {
+      askedAt: at,
+      askers: [
+        {
+          at,
+          ...(asker.partId && { partId: asker.partId }),
+          sessionId: asker.sessionId,
+        },
+      ],
+      command: run.command,
+      device: thisDevice(),
+      ...(run.files.length > 0 && { files: run.files }),
+      id,
+      kind: "run",
+      reason: run.reason,
+      stage: { is: "open" },
+      title: run.title,
     });
     publisher.publish("ask.opened", {
       askId: id,
@@ -805,6 +885,41 @@ async function printAskOf(
   };
 }
 
+/** A live run card as this device's readers draw it. */
+async function runAskOf(
+  state: AskState & { ask: RunAskRecord },
+): Promise<RunAsk> {
+  const { ask, askers, away, pending } = state;
+  const taken =
+    ask.stage.is === "taken" && ask.stage.answer.kind === "run"
+      ? ask.stage.answer
+      : undefined;
+  const answer = taken ?? (pending?.kind === "run" ? pending : undefined);
+  return {
+    ...(answer && {
+      answered: {
+        by: await computerName(answer.device),
+        decision: answer.decision,
+        taken: answer === taken,
+      },
+    }),
+    answerable: answerableElsewhere(state),
+    askedAt: ask.askedAt,
+    askers,
+    ...(away && { away: { by: await computerName(away.device) } }),
+    command: ask.command,
+    computer: await computerName(ask.device),
+    device: ask.device,
+    ...(ask.files && { files: ask.files }),
+    here: ask.device === thisDevice(),
+    id: ask.id,
+    kind: "run",
+    reason: ask.reason,
+    running: taken?.decision === "run",
+    title: ask.title,
+  };
+}
+
 /**
  * The sign-in a `connect_app` call put up, as this device's readers draw
  * it, whether or not it still waits: the one of the call's asks still up,
@@ -855,6 +970,8 @@ export function asksOf(
           return [pickAskOf({ ...state, ask: state.ask })];
         case "print":
           return [printAskOf({ ...state, ask: state.ask })];
+        case "run":
+          return [runAskOf({ ...state, ask: state.ask })];
       }
     }),
   );
@@ -869,7 +986,8 @@ export async function openPermissionAsks(
       ask.kind !== "question" &&
       ask.kind !== "sign-in" &&
       ask.kind !== "pick" &&
-      ask.kind !== "print",
+      ask.kind !== "print" &&
+      ask.kind !== "run",
   );
 }
 
@@ -898,6 +1016,9 @@ export function cardLine(
   }
   if (card.kind === "print") {
     return `Print “${card.file.split(/[\\/]/).pop() ?? card.file}”?`;
+  }
+  if (card.kind === "run") {
+    return `Run “${card.title}”?`;
   }
   if (card.kind === "sign-in") {
     const waiting = card.apps.filter((app) => app.standing === "waiting");

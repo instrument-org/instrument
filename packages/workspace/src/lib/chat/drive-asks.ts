@@ -13,6 +13,7 @@ import {
   type PermissionAskRecord,
   type PermissionDecision,
   type PrintAskRecord,
+  type RunAskRecord,
   type SystemWait,
   type Taken,
 } from "../../schemas/ask";
@@ -71,6 +72,7 @@ import {
   thisDevice,
 } from "./asks";
 import { isWorking } from "./activity";
+import { changedFile, runCardCommand } from "./run-card";
 import { listChatIds } from "./chat-records";
 import { chatAskStatesOf } from "./chats";
 import { grantFile, grantFolder } from "./grants";
@@ -310,6 +312,26 @@ async function step(
       );
     }
     started.push(startPrint(chatId, ask, answer, workspaceRef));
+    return false;
+  }
+  if (
+    stage.is === "taken" &&
+    ask.kind === "run" &&
+    stage.answer.kind === "run"
+  ) {
+    const { answer } = stage;
+    if (looks.has(ask.id)) {
+      return false;
+    }
+    if (answer.decision === "declined") {
+      return close(
+        chatId,
+        ask.id,
+        runOutcome(ask, { result: "declined" }),
+        answer,
+      );
+    }
+    started.push(startRun(chatId, ask, answer, workspaceRef));
     return false;
   }
   if (stage.is === "taken" && ask.kind === "permission") {
@@ -857,6 +879,94 @@ function startPrint(
   return run.then(() => driveAsks(chatId, workspaceRef));
 }
 
+/** What a run card closes with. */
+function runOutcome(
+  ask: RunAskRecord,
+  ran: Omit<
+    SessionMessageDataPart.RunAnswerDataPart,
+    "ask" | "command" | "title"
+  >,
+): Outcome {
+  return {
+    data: { ask: ask.id, command: ask.command, title: ask.title, ...ran },
+    kind: "run",
+  };
+}
+
+/** What stops each run card's command while it runs, by ask. */
+const runStops = new Map<string, AbortController>();
+
+/**
+ * Runs a run card's command once Run is taken, beside the passes, unless an
+ * earlier run of the app already started it, and closes the card with how
+ * it went. A file the card showed that changed since refuses the run.
+ */
+function startRun(
+  chatId: ChatId,
+  ask: RunAskRecord,
+  answer: Extract<Taken, { kind: "run" }>,
+  workspaceRef: WorkspaceActorRef,
+): Promise<void> {
+  const running = looks.get(ask.id);
+  if (running) {
+    return running;
+  }
+  const given = { at: answer.at, device: answer.device };
+  const closeWith = (ran: Parameters<typeof runOutcome>[1]): Promise<unknown> =>
+    changeAsk(chatId, ask.id, (now) =>
+      now.ask.stage.is === "taken"
+        ? { ...now.ask, stage: closedStage(runOutcome(ask, ran), given) }
+        : undefined,
+    );
+  const stop = new AbortController();
+  const run = (async () => {
+    if (sameAnswer(ask.running, answer)) {
+      // An earlier run of the app started this Run and quit before it
+      // finished: it may have partly run, so it never runs again.
+      await closeWith({ result: "interrupted" });
+      return;
+    }
+    if (answer.at.getTime() < launchedAt && !isFreshAsk(answer.at)) {
+      await closeWith({
+        message: "the app quit before it could start",
+        result: "failed",
+      });
+      return;
+    }
+    const changed = await changedFile(ask.files ?? []);
+    if (changed !== undefined) {
+      await closeWith({ message: changed, result: "changed" });
+      return;
+    }
+    const [asker] = ask.askers;
+    if (asker === undefined) {
+      await closeWith({ message: "nobody is left to wake", result: "failed" });
+      return;
+    }
+    const marked = await changeAsk(chatId, ask.id, (now) =>
+      now.ask.stage.is === "taken" && now.ask.kind === "run"
+        ? { ...now.ask, running: given }
+        : undefined,
+    );
+    if (marked === undefined) {
+      return;
+    }
+    runStops.set(ask.id, stop);
+    const ran = await runCardCommand({
+      chatId,
+      command: ask.command,
+      sessionId: asker.sessionId,
+      stop: stop.signal,
+    });
+    await closeWith(ran);
+  })().finally(() => {
+    runStops.delete(ask.id);
+    looks.delete(ask.id);
+  });
+  looks.set(ask.id, run);
+  return run.then(() => driveAsks(chatId, workspaceRef));
+}
+
 /** What a run as administrator closes its ask with: a canceled prompt is a no. */
 function adminOutcome(command: string, run: AdminRun): Outcome {
   return permissionOutcome({
@@ -1024,6 +1134,8 @@ function wakePartOf(
       };
     case "print":
       return { data: outcome.data, type: "data-printAnswer" };
+    case "run":
+      return { data: outcome.data, type: "data-runAnswer" };
     case "question":
       return ask.kind === "question"
         ? {
@@ -1329,6 +1441,45 @@ export async function cancelPrintAsk(
   await cancelPrint(askId, state.ask.job.id);
 }
 
+/**
+ * The person's answer to a run card, given on this device, whichever
+ * computer it belongs to: Run or Don’t run, appended like any device's.
+ * On the computer that asked, a pass takes it at once and the command runs
+ * after the call settles, which the card shows.
+ */
+export async function answerRunAsk(
+  chatId: ChatId,
+  askId: string,
+  decision: "declined" | "run",
+  workspaceRef: WorkspaceActorRef,
+): Promise<void> {
+  const state = (await chatAskStates(chatId)).find(
+    ({ ask, live }) => live && ask.id === askId,
+  );
+  if (state?.ask.kind !== "run" || !answerableElsewhere(state)) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "That card was already answered.",
+    });
+  }
+  await appendAnswer(chatId, askId, { decision, kind: "run" });
+  if (state.ask.device === thisDevice()) {
+    driveAsks(chatId, workspaceRef).catch(
+      getWorkspaceConfig().captureException,
+    );
+  }
+}
+
+/** Stops a run card's command while it runs on this computer; the card closes with what it printed. */
+export function stopRunAsk(askId: string): void {
+  const stop = runStops.get(askId);
+  if (stop === undefined) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "That command isn’t running on this computer.",
+    });
+  }
+  stop.abort();
+}
+
 /** Whether a session already holds the note for an ask. */
 async function holdsNote(
   chatId: ChatId,
@@ -1346,6 +1497,7 @@ async function holdsNote(
             (part.type === "data-permissionAnswer" ||
               part.type === "data-printAnswer" ||
               part.type === "data-questionAnswer" ||
+              part.type === "data-runAnswer" ||
               part.type === "data-appEvent") &&
             part.data.ask === askId,
         ),

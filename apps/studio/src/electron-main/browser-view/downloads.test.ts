@@ -422,10 +422,6 @@ describe("routeGuestDownloads", () => {
       expect(item.setSaveDialogOptions).toHaveBeenCalledWith({
         defaultPath: "report.pdf",
       });
-      expect(listDownloads()[0]).toMatchObject({
-        filename: "report.pdf",
-        state: "progressing",
-      });
     });
 
     it("lists the place the person picked once the file is there", () => {
@@ -494,7 +490,7 @@ describe("routeGuestDownloads", () => {
   });
 
   describe("an image the person picked Save Image As… for", () => {
-    it("asks where it goes and lists it, even with the agent's folder set", () => {
+    it("asks where it goes and lists it once placed, even with the agent's folder set", () => {
       const entries = new Map<BrowserTargetId, BrowserEntry>();
       const entry = makeEntry();
       entry.authorizedDownloadPath = "/tmp/dl";
@@ -515,10 +511,39 @@ describe("routeGuestDownloads", () => {
         defaultPath: "cat.jpg",
       });
       expect(entry.authorizedDownloadPath).toBe("/tmp/dl");
+      // Nothing is listed while the system's question is up.
+      expect(
+        listDownloads().map((download) => download.filename),
+      ).not.toContain("cat.jpg");
+
+      const picked = path.join(home.dir, "Desktop", "cat.jpg");
+      item.savePath = picked;
+      item.emit("updated", {}, "progressing");
       expect(listDownloads()[0]).toMatchObject({
         filename: "cat.jpg",
+        path: picked,
         state: "progressing",
       });
+    });
+
+    it("lists nothing when the person cancels the question", () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      routeGuestDownloads(session, lookupIn(entries));
+      const url = "https://example.com/clip.mp4";
+      const guest = { downloadURL: vi.fn(), id: ++webContentsCounter };
+      entry.webContents = guest as unknown as WebContents;
+
+      saveAsFromPage(entry.webContents, url);
+      const item = makeFakeItem({ filename: "clip.mp4", url });
+      trigger(item, entry);
+      item.emit("done", {}, "cancelled");
+
+      expect(
+        listDownloads().map((download) => download.filename),
+      ).not.toContain("clip.mp4");
     });
 
     it("asks through the held dialog in a driven run, then saves where it answered", async () => {

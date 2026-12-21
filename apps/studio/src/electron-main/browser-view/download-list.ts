@@ -85,11 +85,11 @@ function update(id: string, patch: Partial<BrowserDownload>) {
 /**
  * Puts a download on the list and follows it to the end. `savePath` is
  * where the file is being written, or null for a download with none yet:
- * one the system is asking the person where to put (`asked`), whose path
- * the list reads off the transfer once they have picked, and otherwise one
- * that failed before it began because no folder took it. `agent` marks one
- * an agent saved in its work folder, which is not the person's own.
- * Returns its id on the list.
+ * one the system is asking the person where to put (`asked`), which joins
+ * the list only once they have picked a place, as a browser's does, and
+ * never when they cancel the question; and otherwise one that failed before
+ * it began because no folder took it. `agent` marks one an agent saved in
+ * its work folder, which is not the person's own. Returns its id on the list.
  */
 export function trackDownload(
   item: DownloadItem,
@@ -105,31 +105,48 @@ export function trackDownload(
   } = {},
 ): string {
   const id = crypto.randomUUID();
-  if (origin) {
-    origins.set(id, origin);
-  }
-  const download: BrowserDownload = {
-    ...(agent ? { agent } : {}),
-    filename: item.getFilename(),
-    id,
-    path: savePath,
-    receivedBytes: 0,
-    startedAt: Date.now(),
-    state: savePath || asked ? "progressing" : "failed",
-    totalBytes: item.getTotalBytes(),
-    url: item.getURL(),
+  let listed = false;
+  const putOnList = (path: null | string) => {
+    listed = true;
+    if (origin) {
+      origins.set(id, origin);
+    }
+    const download: BrowserDownload = {
+      ...(agent ? { agent } : {}),
+      filename: item.getFilename(),
+      id,
+      path,
+      receivedBytes: 0,
+      startedAt: Date.now(),
+      state: path ? "progressing" : "failed",
+      totalBytes: item.getTotalBytes(),
+      url: item.getURL(),
+    };
+    const finished = list().filter((entry) => !running.has(entry.id));
+    const dropped = new Set(finished.slice(KEEP - 1).map((entry) => entry.id));
+    downloads = [download, ...list().filter((entry) => !dropped.has(entry.id))];
+    changed();
   };
-  const finished = list().filter((entry) => !running.has(entry.id));
-  const dropped = new Set(finished.slice(KEEP - 1).map((entry) => entry.id));
-  downloads = [download, ...list().filter((entry) => !dropped.has(entry.id))];
-  changed();
   if (!savePath && !asked) {
+    putOnList(null);
     return id;
   }
+  // The place the person picked, once the system's question is answered.
+  const placed = () => item.getSavePath() || savePath;
+  const listOncePlaced = () => {
+    if (!listed && placed()) {
+      putOnList(placed());
+    }
+    return listed;
+  };
+  listOncePlaced();
   running.set(id, item);
   item.on("updated", (_event, state) => {
+    if (!listOncePlaced()) {
+      return;
+    }
     update(id, {
-      path: item.getSavePath() || savePath,
+      path: placed(),
       receivedBytes: item.getReceivedBytes(),
       state,
       totalBytes: item.getTotalBytes(),
@@ -138,9 +155,12 @@ export function trackDownload(
   });
   item.once("done", (_event, state) => {
     running.delete(id);
+    if (!listOncePlaced()) {
+      return;
+    }
     update(id, {
       endedAt: Date.now(),
-      path: item.getSavePath() || savePath,
+      path: placed(),
       receivedBytes: item.getReceivedBytes(),
       state:
         state === "completed"

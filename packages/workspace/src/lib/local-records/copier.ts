@@ -171,7 +171,7 @@ export function runCopier(
     kinds: DEVICES_KINDS,
     localDir: local.devicesDir,
     onError,
-    onWrote: writes.add,
+    onWrote: (write) => writes.add(write),
     positions: rows.positions,
     sendDelayMs: options.sendDelayMs,
     steadyMs: options.steadyMs,
@@ -207,7 +207,7 @@ export function runCopier(
       }
       onError(error);
     },
-    onWrote: writes.add,
+    onWrote: (write) => writes.add(write),
     positions: rowsUnder(rows.positions, "chats/"),
     sendDelayMs: options.sendDelayMs,
     steadyMs: options.steadyMs,

@@ -9,7 +9,6 @@ import { type Session } from "../../schemas/session";
 import { type DeviceId } from "../../schemas/device-id";
 import { chatRecords, type SettingChange } from "../records/chat-records";
 import { SessionMessage } from "../../schemas/session/message";
-import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { isTypedByUser } from "../typed-by-user";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -580,7 +579,7 @@ export async function unarchiveChat(chatId: ChatId): Promise<boolean> {
 }
 
 /**
- * The hosts a task's session has visited, held until its session is
+ * The hosts a session of the chat has visited, held until its session is
  * written: the browser records a visit there and announces nothing.
  */
 const filedHosts = indexedByRecords<string[]>("task_hosts");
@@ -592,7 +591,7 @@ const filedHosts = indexedByRecords<string[]>("task_hosts");
  * last launch draws its row without its transcript being read.
  */
 interface ChatDigest {
-  /** Commands' `instrument app call` and `instrument app request` slugs. */
+  /** The apps its shell calls reached, as each call recorded them (`data-stepFacts`). */
   calledApps: string[];
   lastAsk: string;
   lastMessageAt?: number;
@@ -613,7 +612,6 @@ interface ChatDigest {
    * spent window, and whether the plan was missing or its payment failed.
    */
   planRefusal?: "payment" | "plan";
-  openedHosts: string[];
   /** The words of the user's first message, its text parts joined. */
   firstAsk: string;
   /** When the user's first message was sent; absent before one is saved. */
@@ -641,20 +639,6 @@ interface ChatDigest {
 }
 
 /**
- * The app slugs a shell command calls or asks the user to connect: `instrument app call`
- * or `instrument app request` where a command begins, followed by a slug's own letters.
- * Anchored to the command's start and to a slug's shape so the same words
- * inside a brief's prose ("keep the app request intact.") name nothing.
- */
-function appSlugsIn(command: string): string[] {
-  return [
-    ...command.matchAll(
-      /(?:^|[\n;&|]|\$\()\s*instrument\s+app\s+(?:call|request)\s+([a-z0-9][a-z0-9_-]*)\b/g,
-    ),
-  ].flatMap((match) => (match[1] ? [match[1]] : []));
-}
-
-/**
  * The app slugs a message's words name: the composer writes an app picked
  * from its menu as a link into the app, `[Notion](instrument://app/notion)`.
  */
@@ -664,6 +648,17 @@ function appsMentionedIn(text: string): string[] {
       new RegExp(`\\]\\(${APP_NAME_SLUG}://app/([\\w.:-]+)\\)`, "g"),
     ),
   ].flatMap((match) => (match[1] ? [match[1]] : []));
+}
+
+/** The apps the chat's shell calls reached, oldest first, as each call recorded them. */
+function appsCalledIn(messages: SessionMessage.WithParts[]): string[] {
+  return messages.flatMap((message) =>
+    message.parts.flatMap((part) =>
+      part.type === "data-stepFacts"
+        ? part.data.apps.map((row) => row.app)
+        : [],
+    ),
+  );
 }
 
 /** A folder's path the way a hold names one, with a trailing slash. */
@@ -682,32 +677,6 @@ function asksOf(
     at: card.askedAt.getTime(),
     text: cardLine(card),
   }));
-}
-
-/** The command a shell call ran, once its input has arrived whole. */
-function bashCommandOf(part: SessionMessagePart.Type): string | undefined {
-  if (part.type !== "tool-bash") {
-    return undefined;
-  }
-  const input: unknown = part.input;
-  return typeof input === "object" &&
-    input !== null &&
-    "command" in input &&
-    typeof input.command === "string"
-    ? input.command
-    : undefined;
-}
-
-/** Every command the chat's agent ran in its shell, oldest first. */
-function bashCommandsIn(messages: SessionMessage.WithParts[]): string[] {
-  return messages.flatMap((message) =>
-    message.role === "assistant"
-      ? message.parts.flatMap((part) => {
-          const command = bashCommandOf(part);
-          return command === undefined ? [] : [command];
-        })
-      : [],
-  );
 }
 
 /**
@@ -785,7 +754,7 @@ async function chatFor(
   const made = {
     apps: unique(knownAmong(digest.calledApps, shared.knownApps)),
     files: digest.madeFiles,
-    sites: await sitesHeld(chatId, digest.openedHosts, digest.tasks),
+    sites: await sitesHeld(chatId, [session.id, ...digest.tasks]),
   };
 
   const createdAt = (digest.firstAskedAt ?? session.createdAt).getTime();
@@ -915,7 +884,6 @@ function digestOf(
       message.metadata.finishedAt !== undefined &&
       hasWords(message),
   );
-  const commands = bashCommandsIn(messages);
   // Only this turn's calls, so a new turn never names the last one's step.
   const stepInTurn = latestStepIn(
     messages.slice(lastOpener ? messages.lastIndexOf(lastOpener) + 1 : 0),
@@ -972,7 +940,7 @@ function digestOf(
         message.role === "user" &&
         message.parts.some((part) => part.type === "data-branchedFrom"),
     ),
-    calledApps: commands.flatMap(appSlugsIn),
+    calledApps: appsCalledIn(messages),
     failed,
     lastAsk: lastUser ? firstLine(textOf(lastUser)) : "",
     ...(lastMessageAt !== undefined && { lastMessageAt }),
@@ -986,7 +954,6 @@ function digestOf(
     madeFiles: filesHeld(messages),
     messageCount: conversationLength(messages),
     ...(planRefusal && { planRefusal }),
-    openedHosts: commands.flatMap(openedHostsIn),
     firstAsk: root ? askedIn(root) : "",
     ...(root && { firstAskedAt: root.metadata.createdAt }),
     sent: sentHeld(messages),
@@ -1235,27 +1202,6 @@ function newestLast(items: string[]): string[] {
   return [...seen];
 }
 
-/**
- * The hostnames a shell command opens for the user with `instrument window
- * show <url>`.
- */
-function openedHostsIn(command: string): string[] {
-  const hosts: string[] = [];
-  // `show` opens every address it is given, each in a tab of its own.
-  for (const match of command.matchAll(
-    /(?:^|[\n;&|])\s*instrument\s+window\s+show\s([^\n;&|]*)/g,
-  )) {
-    for (const [url] of (match[1] ?? "").matchAll(/https?:\/\/[^\s'"]+/g)) {
-      try {
-        hosts.push(new URL(url).hostname);
-      } catch {
-        // Not an address the shell would have opened either.
-      }
-    }
-  }
-  return hosts.filter((host) => host !== "");
-}
-
 /** Puts the chat away, or brings it back. */
 async function saveArchived(
   chatId: ChatId,
@@ -1371,19 +1317,18 @@ function sentHeld(messages: SessionMessage.WithParts[]) {
 }
 
 /**
- * The hostnames the chat's work touched: what its agent opened for the user
- * with `instrument window show <url>`, then every host the browsers of the tasks it started
- * have been on, each task's newest last. A task's hosts come from its browser
- * state, one small read per task, rather than from its transcript.
+ * The hostnames the chat's work touched: every host its sessions' `sites`
+ * records hold (pages `instrument window show` opened and pages its browser
+ * commands reached), the chat's own session first, then each task's, newest
+ * last. One small read per session, rather than its transcript.
  */
 async function sitesHeld(
   chatId: ChatId,
-  openedHosts: string[],
-  filedTasks: StoreId.Session[],
+  sessions: StoreId.Session[],
 ): Promise<string[]> {
-  const hosts = [...openedHosts];
-  for (const filed of filedTasks) {
-    hosts.push(...(await filedHostsOf(chatId, filed)));
+  const hosts: string[] = [];
+  for (const sessionId of sessions) {
+    hosts.push(...(await filedHostsOf(chatId, sessionId)));
   }
   return unique(hosts);
 }

@@ -47,6 +47,7 @@ import { SessionMessagePart } from "../../schemas/session/message-part";
 import { recordChanged, recordRemoved } from "../record-changes";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { recordVisitedHosts } from "../browser-state";
 import { chatDir, forgetChat, sessionOfChat } from "../record-folders";
 import { chatGone } from "../chat-gone";
 import {
@@ -242,6 +243,7 @@ async function agentSays(
   sessionId: StoreId.Session,
   text: string,
   {
+    apps = [],
     commands = [],
     error,
     failed = false,
@@ -250,6 +252,8 @@ async function agentSays(
     minute = 0,
     providerConfigId,
   }: {
+    /** The apps a shell call of the step reached, as its facts record them. */
+    apps?: string[];
     commands?: string[];
     /** The error the step ended in, when it ended in one. */
     error?: SessionMessage.Assistant["metadata"]["error"];
@@ -298,6 +302,28 @@ async function agentSays(
         toolCallId: `call_${StoreId.newPartId()}`,
         type: "tool-bash" as const,
       })),
+      ...(apps.length > 0
+        ? [
+            {
+              data: {
+                apps: apps.map((app) => ({
+                  app,
+                  calls: 1,
+                  failed: 0,
+                  ms: 10,
+                  tool: "search",
+                })),
+                counts: [],
+                files: [],
+                hosts: [],
+                settled: true,
+                step: StoreId.newPartId(),
+              },
+              metadata: partMetadata(ids),
+              type: "data-stepFacts" as const,
+            },
+          ]
+        : []),
       ...(text
         ? [{ metadata: partMetadata(ids), text, type: "text" as const }]
         : []),
@@ -310,6 +336,13 @@ async function agentSays(
   );
   expect(saved.isOk()).toBe(true);
   return messageId;
+}
+
+/** Pages the session reached, recorded as `window show` and the browser record them. */
+async function visited(sessionId: StoreId.Session, ...urls: string[]) {
+  const chatId = await chatFor(sessionId);
+  const recorded = await recordVisitedHosts({ chatId, sessionId, urls });
+  expect(recorded.isOk()).toBe(true);
 }
 
 /** A note the app writes as a user message, which the user never typed. */
@@ -1813,24 +1846,23 @@ describe("listChats", () => {
       sessionId,
       "Here it is.\n\n```files\n/Users/sam/Instrument/groceries/list.md\n```",
       {
-        commands: [
-          'instrument app call notion search \'{"query":"groceries"}\'',
-          "instrument window show https://www.instacart.com/store",
-        ],
+        // A script's call, which the command's words never name.
+        apps: ["notion"],
+        commands: ["python3 notion.py"],
         minute: 2,
       },
     );
-    // One `show` opening two pages.
+    await visited(sessionId, "https://www.instacart.com/store");
     await agentSays(
       chatId,
       sessionId,
       "Updated.\n\n```files\n/Users/sam/Instrument/groceries/list.md\n/Users/sam/Instrument/groceries/prices.csv\n```",
-      {
-        commands: [
-          "instrument window show https://www.costco.com/ 'https://www.target.com/'",
-        ],
-        minute: 3,
-      },
+      { minute: 3 },
+    );
+    await visited(
+      sessionId,
+      "https://www.costco.com/",
+      "https://www.target.com/",
     );
 
     const [chat] = await listChats();
@@ -1904,11 +1936,9 @@ describe("listChats", () => {
       chatId,
       sessionId,
       "Priced.\n\n```files\n/Users/sam/Instrument/groceries/prices.csv\n```",
-      {
-        commands: ["instrument window show https://www.costco.com/"],
-        minute: 2,
-      },
+      { minute: 2 },
     );
+    await visited(sessionId, "https://www.costco.com/");
     await userSays(
       chatId,
       sessionId,

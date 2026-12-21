@@ -12,12 +12,18 @@ import { type ImageGenerationProviderType } from "./providers/metadata";
 // than the Google SDK), so each kind lists its own. OpenRouter's list comes
 // from its images catalog (`listImageModels`); its entry here stands in while
 // that catalog can't be read. Sourced from the providers' own docs and
-// listings: update by hand when one serves a new image model.
+// listings: update by hand when one serves a new image model, and name it as
+// `replacedBy` on each earlier version of its series that it replaces.
 
 /** One model as a kind of connection lists it, before it is tied to one connection. */
-export type KnownImageModel = Omit<AIGatewayImageModel.Type, "uri"> & {
+export type KnownImageModel = Omit<
+  AIGatewayImageModel.Type,
+  "replacedBy" | "uri"
+> & {
   /** The id the model's URI names it by, after its maker. */
   canonicalId: string;
+  /** The `canonicalId` of the model of this kind that replaced it. */
+  replacedBy?: string;
 };
 
 type ImageKnob = keyof AIGatewayImageModel.Params;
@@ -205,6 +211,7 @@ const KNOWN_IMAGE_MODELS: Record<
         maker: "google",
         name: "Nano Banana 2.1",
         params: GEMINI_IMAGE,
+        replacedBy: "gemini-nano-banana-3",
       },
       {
         canonicalId: "gemini-3-pro-image",
@@ -219,6 +226,7 @@ const KNOWN_IMAGE_MODELS: Record<
         maker: "google",
         name: "Nano Banana 2",
         params: GEMINI_IMAGE,
+        replacedBy: "gemini-nano-banana-3",
       },
       {
         canonicalId: "gemini-3.1-flash-lite-image",

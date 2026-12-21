@@ -269,6 +269,22 @@ describe("findImageModel", () => {
 });
 
 describe("listImageModels", () => {
+  it("names what replaced an older version on the same connection", async () => {
+    const listed = await listImageModels(config("google"));
+
+    expect(
+      listed.ok &&
+        listed.value.flatMap((model) =>
+          model.replacedBy ? [`${model.name} > ${model.replacedBy}`] : [],
+        ),
+    ).toMatchInlineSnapshot(`
+      [
+        "Nano Banana 2.1 > gemini-nano-banana-3",
+        "Nano Banana 2 > gemini-nano-banana-3",
+      ]
+    `);
+  });
+
   it("serves OpenRouter's last list while its catalog can't be read", async () => {
     const openrouter = config("openrouter");
     const kept = new Map<string, unknown>();

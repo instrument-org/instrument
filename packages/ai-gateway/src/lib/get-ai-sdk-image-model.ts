@@ -72,9 +72,12 @@ function onConnection(
   known: KnownImageModel,
   config: ImageProviderConfig,
 ): AIGatewayImageModel.Type {
-  const { canonicalId, ...model } = known;
+  const { canonicalId, replacedBy, ...model } = known;
   return {
     ...model,
+    ...(replacedBy && {
+      replacedBy: AIGatewayModelURI.CanonicalIdSchema.parse(replacedBy),
+    }),
     uri: AIGatewayModelURI.fromModel({
       author: known.maker,
       canonicalId: AIGatewayModelURI.CanonicalIdSchema.parse(canonicalId),

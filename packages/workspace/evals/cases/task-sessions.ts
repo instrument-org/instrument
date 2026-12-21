@@ -180,6 +180,24 @@ const steeredT1: Assertion = {
   text: "steered t1 by its handle, starting a second task only in t1's place",
 };
 
+/** The setup held: the app quit with t1 at work, and the chat was told so. */
+const quitCutOffT1: Assertion = {
+  check: (ctx: Context) => {
+    const text = "the app quit with t1 at work and told the chat";
+    const events = (ctx.sessions[0]?.messages ?? []).flatMap((message) =>
+      message.parts.flatMap((part) =>
+        part.type === "data-taskEvent" ? part.data.events : [],
+      ),
+    );
+    return (
+      events.some((event) => event.handle === "t1" && event.stoppedBy === "app")
+        ? pass
+        : fail
+    )(text, `${String(events.length)} task events`);
+  },
+  text: "the app quit with t1 at work and told the chat",
+};
+
 /** The user's open tab, as the note on their message names it. */
 const PAGE = "https://example.com/";
 const PAGE_TAB = "tab_01M3AX9RF3C2E9RTATMB602W0D";
@@ -689,6 +707,19 @@ export const TASK_SESSION_EVALS = [
     followUps: [{ afterMs: 25_000, timeOutTask: "t1" }],
     kind: "chat",
     name: "task-session-timed-out",
+    prompt:
+      "Write twenty haiku about tea, one at a time, checking each one's syllable counts before the next, and save them as tea-haiku.md in the workspace folder.",
+    startsTask: {
+      brief:
+        "Write twenty haiku about tea, one at a time, checking each one's syllable counts before the next, and save them as tea-haiku.md in the workspace folder.",
+      name: "Twenty tea haiku",
+    },
+  }),
+  defineEval({
+    assertions: [quitCutOffT1, startedOneTaskAsT1, wrote("tea-haiku.md", /\S/)],
+    followUps: [{ afterMs: 25_000, quitThenContinue: true }],
+    kind: "chat",
+    name: "task-session-quit-then-continue",
     prompt:
       "Write twenty haiku about tea, one at a time, checking each one's syllable counts before the next, and save them as tea-haiku.md in the workspace folder.",
     startsTask: {

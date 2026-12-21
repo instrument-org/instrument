@@ -45,6 +45,7 @@ import { ToolOfferFeedback } from "../message-part/tool-offer-feedback";
 import { UnmadeImageCard } from "../message-part/unmade-image-card";
 import { ToolCallBody } from "../message-part/tool-call";
 import { SentFolderChips } from "../sent-folder-chips";
+import { TaskEventNote } from "../task-event-note";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
 import { MessageScrollerItem, ScrollPin } from "../ui/message-scroller";
 import { MessageBubble, UserMessage } from "../user-message";
@@ -986,6 +987,19 @@ function RowView({
     case "note": {
       if (row.part.type === "data-modelChange") {
         return <ModelChangeNote data={row.part.data} />;
+      }
+      if (row.part.type === "data-taskEvent" && row.continues) {
+        const { onRunAgain } = actions;
+        return (
+          <TaskEventNote
+            data={row.part.data}
+            {...(onRunAgain && {
+              onContinue: () => {
+                onRunAgain({ ifIdle: true });
+              },
+            })}
+          />
+        );
       }
       return row.part.type === "data-pageTakeover" ? (
         <PageTakeoverNote

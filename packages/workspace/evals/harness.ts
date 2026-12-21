@@ -36,12 +36,14 @@ import { workspaceLayout } from "../src/lib/workspace-layout";
 import { setBashWorkerFactory } from "../src/lib/bash-worker/client";
 import { isToolPart } from "../src/lib/is-tool-part";
 import {
+  killAllBackgroundProcesses,
   killChatBackgroundProcesses,
   listChatBackgroundProcesses,
 } from "../src/lib/background-processes";
 import { isWorking } from "../src/lib/chat/activity";
 import { hasWakeOnItsWay } from "../src/lib/chat/wake-queue";
 import { isTypedByUser } from "../src/lib/typed-by-user";
+import { stopAgentsForQuit } from "../src/lib/chat/stop-for-quit";
 import { wakeChatWithTaskEvent } from "../src/lib/chat/wake";
 import { closeAgentBrowserSessionsForSessions } from "../src/lib/agent-browser-cleanup";
 import { type ChatTask, listChildTasks } from "../src/lib/chat/children";
@@ -960,6 +962,14 @@ type FollowUp = FollowUpTiming &
          * chat's own turn ends, and its tasks keep working.
          */
         stopChat: true;
+      }
+    | {
+        /**
+         * The app quitting with the chat's agents at work, then the user
+         * pressing Continue in the chat after opening it again. The process
+         * stays, so what the quit writes is what the next turn reads.
+         */
+        quitThenContinue: true;
       }
     | {
         /**
@@ -2159,6 +2169,25 @@ export async function runEvals(
             );
             await call(sessionRoute.stop, { id, sessionId }, { context });
             lastSentAt = Date.now();
+            continue;
+          }
+          if ("quitThenContinue" in followUp) {
+            write(
+              `${evalPrefix(label)}${c.dim}Quit, then Continue${c.reset}\n`,
+            );
+            await stopAgentsForQuit(actor);
+            await killAllBackgroundProcesses();
+            await call(
+              sessionRoute.run,
+              { id, ifIdle: true, modelURI: uri, sessionId },
+              { context },
+            );
+            lastSentAt = Date.now();
+            turn = waitForSessionDone(sessionId, id, {
+              timeoutMs: remainingMs(),
+            });
+            outcome = await turn;
+            doneAt = Date.now();
             continue;
           }
           const steering = isTimed(followUp) && isWorking(id, sessionId);

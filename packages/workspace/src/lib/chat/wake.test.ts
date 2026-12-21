@@ -719,8 +719,8 @@ describe("a task a crash cut off", () => {
         "
       <instrument-system-note>
       The app closed while a task you created was working:
-      - t1 ("Audit the vault") did not finish: the app closed before it finished (1 second of work, 0 tokens so far).
-      The app has been opened again since, and nothing ran while it was closed.
+      - t1 ("Audit the vault") did not finish: the app closed before it finished (1 second of work, 0 tokens so far). \`instrument task send t1\` picks it up again.
+      The app has been opened again since, and nothing ran while it was closed. Pick up what the user still wants before starting anything over.
       </instrument-system-note>",
       ]
     `);
@@ -832,9 +832,9 @@ describe("a task the app's quit cut off", () => {
         "
       <instrument-system-note>
       The app closed while a task you created was working:
-      - t1 ("Audit the vault") did not finish: the app closed while counting to a million (1 second of work, 0 tokens so far).
+      - t1 ("Audit the vault") did not finish: the app closed while counting to a million (1 second of work, 0 tokens so far). \`instrument task send t1\` picks it up again.
         The app's closing also ended what it had running in the background: bg_1 \`python count.py\` (10 minutes). None of it is running now.
-      The app has been opened again since, and nothing ran while it was closed.
+      The app has been opened again since, and nothing ran while it was closed. Pick up what the user still wants before starting anything over.
       </instrument-system-note>",
       ]
     `);
@@ -905,8 +905,8 @@ describe("a task the app's quit cut off", () => {
         "
       <instrument-system-note>
       The app closed while a task you created was working:
-      - t1 ("Audit the vault") did not finish: the app closed while writing the log (2 minutes of work, 0 tokens so far).
-      The app has been opened again since, and nothing ran while it was closed.
+      - t1 ("Audit the vault") did not finish: the app closed while writing the log (2 minutes of work, 0 tokens so far). \`instrument task send t1\` picks it up again.
+      The app has been opened again since, and nothing ran while it was closed. Pick up what the user still wants before starting anything over.
       </instrument-system-note>",
       ]
     `);

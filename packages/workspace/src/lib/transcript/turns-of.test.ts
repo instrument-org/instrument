@@ -2658,6 +2658,101 @@ describe("a chat the app closed on", () => {
     );
     expect(turn?.phase).toBe("interrupted");
   });
+
+  const tasksNote = (stoppedBy: "app" | "person" | null = "app") =>
+    message("user", (id) => [
+      {
+        data: {
+          events: [
+            {
+              sessionId: StoreId.newSessionId(),
+              status: "done",
+              ...(stoppedBy && { stoppedBy }),
+              title: "Audit the vault",
+            },
+          ],
+        },
+        metadata: meta(id),
+        type: "data-taskEvent",
+      } as SessionMessagePart.Type,
+    ]);
+  const cutOffReply = () =>
+    message("assistant", (id) => [said(id, "I am sending")], {
+      error: {
+        appClosed: true,
+        kind: "aborted",
+        message: "Aborted",
+        reason: "quit",
+      },
+    });
+  const finishedReply = () =>
+    message("assistant", (id) => [said(id, "I started a task on it.")], {
+      finishReason: "stop",
+    });
+  /** Each row that offers to go on, in the order drawn, over one cache. */
+  const offersIn = (
+    messages: TranscriptMessage[],
+    { cache = new Map(), isRunning = false } = {},
+  ) =>
+    turnsOf(messages, { isRunning, sessionId }, cache).flatMap((turn) =>
+      turn.rows.flatMap((row) =>
+        row.kind === "error" && row.draws === "cut-off"
+          ? ["reply"]
+          : row.kind === "note" && row.continues
+            ? ["note"]
+            : [],
+      ),
+    );
+
+  it.each([
+    ["a reply cut off in its words", cutOffReply, "reply"],
+    [
+      "a reply cut off in a call",
+      () =>
+        message("assistant", (id) => [closedCall(id)], {
+          finishReason: "tool-calls",
+        }),
+      "reply",
+    ],
+    ["a finished reply", finishedReply, "note"],
+  ])("offers to go on once after %s and its tasks", (_name, reply, offer) => {
+    const messages = [question(), reply(), tasksNote()];
+    expect(offersIn(messages)).toEqual([offer]);
+    // Closed on again before anyone went on.
+    expect(offersIn([...messages, tasksNote()])).toEqual([offer]);
+    expect(offersIn(messages, { isRunning: true })).toEqual([]);
+
+    const cache = new Map();
+    offersIn(messages, { cache });
+    expect(offersIn([...messages, question()], { cache })).toEqual([]);
+    expect(offersIn(messages, { cache })).toEqual([offer]);
+  });
+
+  it.each([
+    ["a task that finished", () => tasksNote(null)],
+    ["a message the person typed", question],
+  ])(
+    "offers to go on from a cut-off reply past %s meanwhile",
+    (_name, landed) => {
+      const sent = question();
+      const reply = cutOffReply();
+      const messages = [sent, reply, landed()];
+      // The app closed once it had landed.
+      Object.assign(reply.metadata, { finishedAt: tick() });
+      expect(offersIn(messages)).toEqual(["reply"]);
+      expect(offersIn([...messages, tasksNote()])).toEqual(["reply"]);
+    },
+  );
+
+  it("offers to go on from a message nothing answered", () => {
+    expect(offersIn([question(), tasksNote()])).toEqual(["note"]);
+  });
+
+  it("offers nothing after tasks the person stopped", () => {
+    expect(
+      offersIn([question(), finishedReply(), tasksNote("person")]),
+    ).toEqual([]);
+  });
 });
 
 describe("a summary being written", () => {

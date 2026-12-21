@@ -1,7 +1,8 @@
-// turn end, regenerating: apps/studio/src/client/components/message-error.tsx, apps/studio/src/client/components/billing/*.tsx, apps/studio/src/client/components/network-status/*.tsx, apps/studio/src/client/lib/billing.ts, apps/studio/src/client/lib/connect-copy.ts, apps/studio/src/client/lib/extra-usage.ts, apps/studio/src/client/lib/failed-load-copy.ts, apps/studio/src/client/lib/parse-platform-api-error.ts, apps/studio/src/client/lib/plan-account-stop.ts, packages/workspace/src/lib/describe-message-error.ts, packages/workspace/system-skills/instrument-guide/troubles.md
+// turn end, regenerating: apps/studio/src/client/components/message-error.tsx, apps/studio/src/client/components/task-event-note.tsx, apps/studio/src/client/components/billing/*.tsx, apps/studio/src/client/components/network-status/*.tsx, apps/studio/src/client/lib/billing.ts, apps/studio/src/client/lib/connect-copy.ts, apps/studio/src/client/lib/extra-usage.ts, apps/studio/src/client/lib/failed-load-copy.ts, apps/studio/src/client/lib/parse-platform-api-error.ts, apps/studio/src/client/lib/plan-account-stop.ts, packages/workspace/src/lib/describe-message-error.ts, packages/workspace/system-skills/instrument-guide/troubles.md
 import { useChatNote } from "@/client/components/billing/chat-note";
 import { MessageError } from "@/client/components/message-error";
 import { NetworkStatusIndicator } from "@/client/components/network-status/network-status-pill";
+import { TaskEventNote } from "@/client/components/task-event-note";
 import { settingsTargetOf } from "@/client/components/settings/settings-index";
 import { SIGN_IN_ACCOUNT_NAMES } from "@/shared/notices";
 import { renderWithProviders } from "@/tests/render";
@@ -17,6 +18,7 @@ import {
   ChatIdSchema,
   PLAN_NOT_ELIGIBLE_CODES,
   type SessionMessage,
+  type StoreId,
 } from "@instrument-org/workspace/client";
 import { act, cleanup, fireEvent } from "@testing-library/react";
 import path from "node:path";
@@ -697,6 +699,21 @@ async function modelErrors() {
         ),
         "cut-off",
       ),
+    )}`,
+    `- Instrument quit or crashed while a task was running: ${await seen(
+      <TaskEventNote
+        data={{
+          events: [
+            {
+              sessionId: "ses_01K4M7V0A7T2B9S6QH4Z3X1C5D" as StoreId.Session, // branded; the note only keys on it
+              status: "done",
+              stoppedBy: "app",
+              title: "<task>",
+            },
+          ],
+        }}
+        onContinue={none}
+      />,
     )}`,
   );
   return lines;

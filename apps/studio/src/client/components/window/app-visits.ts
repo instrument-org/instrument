@@ -3,9 +3,14 @@ import { withoutWww } from "@instrument-org/shared";
  * Whether a page is on an app's site: on the site's own host, or on one
  * under it, since a service's signed-in app lives at `app.asana.com` while
  * the directory names it `asana.com`. Never a host that merely ends in the
- * same letters.
+ * same letters. A site on plain http is on this computer or the local network
+ * (`isWebAppAddress`), where each port is a service of its own, so only its
+ * own origin is on it.
  */
 export function isOnSite(pageUrl: string, site: string): boolean {
+  if (URL.parse(site)?.protocol === "http:") {
+    return URL.parse(pageUrl)?.origin === URL.parse(site)?.origin;
+  }
   const page = hostOf(pageUrl);
   const host = hostOf(site);
   if (page === undefined || host === undefined) {

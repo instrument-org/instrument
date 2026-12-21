@@ -4,6 +4,11 @@ import { omit } from "radashi";
 import { z } from "zod";
 
 import { bundledMacApps, macAppNamed } from "../mac-apps/bundled-apps";
+import {
+  isAllowedBaseUrl,
+  isLoopbackHost,
+  isWebAppAddress,
+} from "./app-address";
 import { siteOf } from "./same-site";
 
 // An app's `id` is its identity everywhere (the `app` command, the connection
@@ -234,37 +239,6 @@ function isPackageFor(
       : PACKAGE_SPEC[runtime].test(spec);
 }
 
-export function isLoopbackHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  return (
-    host === "localhost" ||
-    host === "[::1]" ||
-    host === "::1" ||
-    /^127(?:\.\d{1,3}){3}$/.test(host)
-  );
-}
-
-/**
- * Only https, plus plain http for loopback hosts (local services, tests).
- * Each hop is checked again at request time (`checkAppUrl`); this only
- * validates the shape of the configured base.
- */
-function isAllowedBaseUrl(value: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return false;
-  }
-  if (url.username !== "" || url.password !== "") {
-    return false;
-  }
-  if (url.protocol === "https:") {
-    return true;
-  }
-  return url.protocol === "http:" && isLoopbackHost(url.hostname);
-}
-
 // An "api" app: authenticated HTTP requests through `instrument app request`.
 /**
  * Which account of the service this app is signed in as, in the user's
@@ -285,6 +259,16 @@ const MacAppSchema = z
   .regex(/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/, {
     message:
       'macApp must be a bundle identifier, like "com.apple.Notes"; `plutil -extract CFBundleIdentifier raw /Applications/<App>.app/Contents/Info.plist` prints one.',
+  })
+  .optional();
+
+// The person's own address of the service on the web, where the directory's is
+// not theirs (their Sanity Studio): what the app opens. No request goes there,
+// so it is left out of the manifest's hash.
+const HomeSchema = z
+  .string()
+  .refine(isWebAppAddress, {
+    message: "home must be an address a web app can be at",
   })
   .optional();
 
@@ -311,6 +295,7 @@ const ApiAppManifestSchema = z
     // The auth binding wins on conflicts. Secrets never belong here; the secret
     // scan the test runs is what catches one.
     headers: z.record(z.string(), z.string()).optional(),
+    home: HomeSchema,
     // The Mac app serving the API, for one on this computer's loopback.
     macApp: MacAppSchema,
     // Canary the test uses to verify auth and connectivity. Defaults to GET;
@@ -344,6 +329,7 @@ const McpAppManifestSchema = z
   .strictObject({
     account: AccountSchema,
     auth: McpAuthSchema,
+    home: HomeSchema,
     // The Mac app serving the server, for one on this computer's loopback.
     macApp: MacAppSchema,
     service: ServiceSchema,
@@ -404,9 +390,9 @@ const WebAppManifestSchema = z.strictObject({
   // The page the sign-in opens, when it is not where the work happens.
   signIn: z
     .string()
-    .refine(isAllowedBaseUrl, {
+    .refine(isWebAppAddress, {
       message:
-        "signIn must be a valid https:// URL (http:// is allowed only for loopback hosts) with no embedded credentials",
+        "signIn must be a valid https:// URL (http:// is allowed only for loopback and local network hosts) with no embedded credentials",
     })
     .optional(),
   service: ServiceSchema,
@@ -416,9 +402,9 @@ const WebAppManifestSchema = z.strictObject({
   // The app is never offered that sign-in. Left out of the manifest's hash.
   webChosen: z.literal(true).optional(),
   // Where the work happens: the signed-in web app, e.g. https://drive.google.com.
-  url: z.string().refine(isAllowedBaseUrl, {
+  url: z.string().refine(isWebAppAddress, {
     message:
-      "url must be a valid https:// URL (http:// is allowed only for loopback hosts) with no embedded credentials",
+      "url must be a valid https:// URL (http:// is allowed only for loopback and local network hosts) with no embedded credentials",
   }),
 });
 
@@ -567,8 +553,8 @@ url: https://drive.google.com`;
  * only says which icon the app is drawn with, and naming one changes nothing
  * that runs or is sent, and its retired `env` with it. Nor is any app's
  * `account`, a label for the account it is signed in as, its `service`,
- * which says what it is rather than how it is reached, or a web app's
- * `webChosen`, which says why it is on the web. A web app is digested as
+ * which says what it is rather than how it is reached, its `home`, which only
+ * says what it opens, or a web app's `webChosen`, which says why it is on the web. A web app is digested as
  * its site alone: its sign-in is the browser's cookies for that site, which
  * another address on it or another sign-in page leaves as they were.
  */
@@ -586,7 +572,7 @@ export function setupHash(manifest: Record<string, unknown>): string {
   return digest(
     manifest.type === "mcp-local"
       ? omit(manifest, ["account", "env", "macApp", "service"])
-      : omit(manifest, ["account", "macApp", "service", "webChosen"]),
+      : omit(manifest, ["account", "home", "macApp", "service", "webChosen"]),
   );
 }
 

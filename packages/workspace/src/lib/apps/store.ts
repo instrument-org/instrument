@@ -497,6 +497,10 @@ export function guideSkeleton(
     )?.limits;
     return `${entry ? `${entry.description}\n\n` : ""}Worked through the \`${manifest.command}\` command on this computer, run in bash: \`${manifest.command} help\` lists what it can do. No \`${APP_COMMAND.name}\` call or request reaches it.${limits ? `\n\n${limits}` : ""}\n`;
   }
+  const ownHome =
+    "home" in manifest && manifest.home !== undefined
+      ? ` On the web, the user's own is at ${manifest.home}.`
+      : "";
   if (manifest.type !== "api") {
     const reach =
       manifest.type === "mcp-local"
@@ -507,7 +511,7 @@ export function guideSkeleton(
           ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser, and searched with ${APP_NAME}'s own X tools on the user's Grok subscription: \`${APP_COMMAND.name} tools ${slug}\` lists them, \`${APP_COMMAND.name} call ${slug} search '{"query": "..."}'\` runs one.`
           : manifest.type === "web"
             ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser: a task opens the site in a tab and works there. No \`${APP_COMMAND.name}\` call or request reaches it.`
-            : `Reached through its MCP server at ${manifest.url}: ${tools}`;
+            : `Reached through its MCP server at ${manifest.url}: ${tools}${ownHome}`;
     const limits =
       manifest.type === "mcp"
         ? entry?.interfaces.find(
@@ -520,7 +524,7 @@ export function guideSkeleton(
     return `${entry ? `${entry.description}\n\n` : ""}${reach}${limits ? `\n\n${limits}` : ""}\n`;
   }
   const guide = entry?.apiGuide;
-  return `${entry?.description ?? GUIDE_PROMPTS.purpose}\n\nReached through its API at ${manifest.url}: \`${APP_COMMAND.name} request <slug> GET /path\`.\n\n## Endpoints\n\n${guide?.endpoints ?? GUIDE_PROMPTS.endpoints}\n\n## Conventions\n\n${guide?.conventions ?? GUIDE_PROMPTS.conventions}\n`;
+  return `${entry?.description ?? GUIDE_PROMPTS.purpose}\n\nReached through its API at ${manifest.url}: \`${APP_COMMAND.name} request <slug> GET /path\`.${ownHome}\n\n## Endpoints\n\n${guide?.endpoints ?? GUIDE_PROMPTS.endpoints}\n\n## Conventions\n\n${guide?.conventions ?? GUIDE_PROMPTS.conventions}\n`;
 }
 
 /**

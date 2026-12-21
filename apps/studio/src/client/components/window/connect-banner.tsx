@@ -128,7 +128,7 @@ export function ConnectBanner({
       preferences.data !== undefined && (!isOn || here !== undefined);
     return isAnswered ? <WaitingAppStrip tabId={tabId} url={url} /> : null;
   }
-  return <Banner hide={hide} offer={offer} />;
+  return <Banner address={url} hide={hide} offer={offer} />;
 }
 
 /** The hosts a waiting app's strip was put away on with Not now, by tab. */
@@ -266,6 +266,8 @@ export function addOfferLine(name: string): string {
  */
 export function useAddOnSite(
   offer: Pick<Offer, "name" | "signInKind" | "slug">,
+  /** The page the person is on, which the app is set up at where it is their own address of the service. */
+  address: string | undefined,
   {
     onAdded,
     onFailed,
@@ -301,6 +303,7 @@ export function useAddOnSite(
     add: () => {
       setUp.mutate({
         add: true,
+        address,
         slug: offer.slug,
         ...(onSite && { way: "site" }),
       });
@@ -397,7 +400,15 @@ async function foldIntoChip(
   done();
 }
 
-function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
+function Banner({
+  address,
+  hide,
+  offer,
+}: {
+  address: string | undefined;
+  hide: () => void;
+  offer: Offer;
+}) {
   const { mutate: noteFailed } = useMutation(
     rpcClient.apps.connectBannerFailed.mutationOptions(),
   );
@@ -434,7 +445,7 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
       said();
     });
   };
-  const { add, busy, isAdded } = useAddOnSite(offer, {
+  const { add, busy, isAdded } = useAddOnSite(offer, address, {
     onAdded: leave,
     onFailed: () => {
       setPressed(false);

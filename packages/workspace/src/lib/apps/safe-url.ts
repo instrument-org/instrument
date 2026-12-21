@@ -1,4 +1,4 @@
-import { isLoopbackHost } from "./manifest";
+import { isLoopbackHost } from "./app-address";
 
 /**
  * The per-hop check for both app types: `api` requests and `mcp` connections

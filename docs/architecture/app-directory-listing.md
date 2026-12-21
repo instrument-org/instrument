@@ -50,6 +50,8 @@ Services that move money (banks, cards, brokerages, crypto) or hold health recor
 
 - From the service's own pages: its sign-in page, its help center and what a signed-in person sees. Never copied from a list's description, and never from memory.
 - A row claims only the product's own address. A product on a company's subdomain gets that host; a product sharing a company's domain with others is limited to its own path (`homePathOnly`), so the directory never names a page as a service it isn't.
+- `addresses` names where else people's own copies of the service live, each an origin whose first label may be `*` for the part that is theirs: Sanity's row has `https://*.sanity.studio`. The site card and the banner recognize the service there, and Add saves the origin the person is on (`knownAddressAt`) in place of `home`. A host the vendor shares with other products or gives to anyone's sites is never one. Builds that don't know the field drop it and offer nothing there.
+- A row's `home` is never a plain `http://` address on the local network: builds before web apps could be at one still offer the service, and their Add fails.
 - Its suggested questions are about the person's own data there ("Which orders arrive this week?").
 - Its icon is the service's own, from its App Store listing or its site, recorded with its source in the folder's `icon.json`.
 

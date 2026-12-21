@@ -27,7 +27,10 @@ import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { withoutWww } from "@instrument-org/shared";
-import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
+import {
+  isWebAppAddress,
+  SITE_SIGN_IN_WORDS,
+} from "@instrument-org/workspace/client";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CertificateIcon } from "@phosphor-icons/react/Certificate";
@@ -129,8 +132,7 @@ export function SiteInfo({
   const connection = pageConnection(url, exceptions);
   const parsed = URL.parse(url);
   const isWeb = parsed?.protocol === "https:" || parsed?.protocol === "http:";
-  const apps = appsOfPage(url, useOwnApps());
-  const app = apps[0];
+  const ownApps = useOwnApps();
   const bySlug = useAppsBySlug();
   const { data: service } = useQuery(
     rpcClient.apps.serviceAt.queryOptions({
@@ -138,6 +140,19 @@ export function SiteInfo({
       staleTime: 60_000,
     }),
   );
+  const onSite = appsOfPage(url, ownApps);
+  // An app signed in to directly is the service's wherever it is known to
+  // live, at an address the app itself doesn't name.
+  const apps =
+    onSite.length > 0
+      ? onSite
+      : ownApps.filter(
+          ({ record }) =>
+            service != null &&
+            (record?.type === "mcp" || record?.type === "api") &&
+            record.service === service.slug,
+        );
+  const app = apps[0];
   const { data: siteSkillsOffer } = useQuery(
     rpcClient.skillOffers.ofSite.queryOptions({
       input: parsed?.protocol === "https:" ? { url: parsed.origin } : skipToken,
@@ -154,13 +169,13 @@ export function SiteInfo({
   }
   const offer = app === undefined ? (service ?? undefined) : undefined;
   // A site the directory doesn't list gets the same Add, for a web app of
-  // its own, once the directory has answered and only over a connection a
-  // web app can be set up on.
+  // its own, once the directory has answered and only at an address a web app
+  // can be set up at.
   const isUnlistedSite =
     app === undefined &&
     service === null &&
-    parsed.protocol === "https:" &&
-    connection === "secure";
+    isWebAppAddress(parsed.origin) &&
+    connection !== "certificate";
   // An AI service's site connects two things, each on its own: the website
   // and the plan chats here run on.
   const plan = service == null ? undefined : planOfApp(service);
@@ -261,6 +276,7 @@ export function SiteInfo({
                   onVisit={onVisit}
                   provider={plan}
                   service={service}
+                  url={url}
                 />
               ) : (
                 <>
@@ -275,7 +291,7 @@ export function SiteInfo({
                       onVisit={onVisit}
                     />
                   ))}
-                  {offer !== undefined && <OfferBox offer={offer} />}
+                  {offer !== undefined && <OfferBox offer={offer} url={url} />}
                   {isUnlistedSite && (
                     <SiteOfferBox origin={parsed.origin} url={url} />
                   )}
@@ -651,14 +667,16 @@ function WebsiteAndPlanBox({
   onVisit,
   provider,
   service,
+  url,
 }: {
   apps: OwnApp[];
   onDone: () => void;
   onVisit: ((href: string) => void) | undefined;
   provider: PlanProvider;
   service: Service;
+  url: string;
 }) {
-  const { add, busy } = useAddOnSite(service);
+  const { add, busy } = useAddOnSite(service, url);
   // A plan alone has no record; of several accounts, one connected speaks
   // for the website, else one added.
   const records = apps.flatMap((each) =>
@@ -705,8 +723,8 @@ function WebsiteAndPlanBox({
 }
 
 /** A service the directory works on this site that the person hasn't added: the banner's offer, with no Not now. */
-function OfferBox({ offer }: { offer: Service }) {
-  const { add, busy } = useAddOnSite(offer);
+function OfferBox({ offer, url }: { offer: Service; url: string }) {
+  const { add, busy } = useAddOnSite(offer, url);
   return (
     <ServiceBox
       icon={offer.icon}

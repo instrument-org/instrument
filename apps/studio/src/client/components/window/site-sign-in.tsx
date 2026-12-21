@@ -206,7 +206,12 @@ function tabOnSite(
       (tab) =>
         tab.kind === "page" &&
         tab.group === windowTabs.groupOnScreen &&
-        site.some((url) => onSameSite(hostOf(tab.url), url)),
+        site.some((url) =>
+          // On the local network each port is a service of its own.
+          URL.parse(url)?.protocol === "http:"
+            ? URL.parse(tab.url ?? "")?.origin === URL.parse(url)?.origin
+            : onSameSite(hostOf(tab.url), url),
+        ),
     )
     .toSorted((a, b) => openedAtOf(b) - openedAtOf(a))[0];
 }

@@ -101,6 +101,21 @@ describe("connectBannerHostsOffering", () => {
     expect(hostsOffering("netflix")).toEqual(["www.netflix.com"]);
   });
 
+  it("finds a known address on the local network, which its root over https isn't", () => {
+    const [netflix] = getAppCatalog().filter(({ slug }) => slug === "netflix");
+    if (netflix === undefined) {
+      throw new Error("No netflix in the directory");
+    }
+    const entry = { ...netflix, addresses: ["http://server.local:8123"] };
+    expect(
+      connectBannerHostsOffering({
+        catalog: [entry],
+        entry,
+        hosts: ["server.local", "other.local"],
+      }),
+    ).toEqual(["server.local"]);
+  });
+
   it("finds no host of another service", () => {
     expect(hostsOffering("slack")).toEqual([]);
   });

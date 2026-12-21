@@ -140,6 +140,7 @@ export function downloadFromPage(
 function menuDownloadName(item: DownloadItem, suggestedFilename: string) {
   const suggested = path
     .basename(suggestedFilename.replaceAll("\\", "/"))
+    // oxlint-disable-next-line no-control-regex -- control characters are among those no file name takes
     .replaceAll(/[\u0000-\u001f:*?"<>|]/g, "_")
     .trim();
   const serverNamesIt = /filename\*?=/i.test(item.getContentDisposition());

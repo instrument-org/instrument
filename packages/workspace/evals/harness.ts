@@ -108,6 +108,7 @@ import {
 } from "./lib/shared-chrome";
 import { serveSiteStandIns, type SitePage } from "./lib/site-stand-ins";
 import { serveGrokStandIn, type StandInPlan } from "./lib/grok-stand-in";
+import { withVideoStandIn } from "./lib/video-maker-stand-in";
 import { grokPlanSignedInHere } from "../src/lib/apps/x-app";
 import { type SignInCookieSite } from "../src/schemas/session/message-data-part";
 import {
@@ -585,6 +586,11 @@ export interface EvalCase {
    * posts.
    */
   grokPlan?: StandInPlan;
+  /**
+   * Nothing connected makes videos, for the whole run, like `apps`: the
+   * connections stay, with no video model to pick from them.
+   */
+  noVideoProvider?: boolean;
   assertions?: Assertion[];
   /**
    * The Mac's own apps connected before the run, by their bundled server's
@@ -1092,7 +1098,7 @@ export async function runEvals(
   const runtimeDir = freshRuntime
     ? freshRuntimeDir(workspaceRootDir)
     : sharedRuntimeDir();
-  const providerConfigs = buildProviderConfigs();
+  const providerConfigs = withVideoStandIn(buildProviderConfigs());
   const registryDir = resolveRegistryDir();
 
   write(`${c.dim}Workspace :${c.reset} ${workspaceRootDir}\n`);
@@ -1144,7 +1150,9 @@ export async function runEvals(
   };
   const grokPlans = evals.flatMap((evalCase) => evalCase.grokPlan ?? []);
   if (grokPlans.length > 0) {
-    providerConfigs.push(await serveGrokStandIn(grokPlans));
+    providerConfigs.push(
+      ...withVideoStandIn([await serveGrokStandIn(grokPlans)]),
+    );
   }
   const sites: Record<string, SitePage> = {};
   for (const evalCase of evals) {
@@ -1215,6 +1223,9 @@ export async function runEvals(
         },
         deviceId: newDeviceId(),
         getAIProviderConfigs: () => providerConfigs,
+        ...(evals.some((evalCase) => evalCase.noVideoProvider) && {
+          videoModelURI: () => Promise.resolve(undefined),
+        }),
         // The Mac helper as a checkout builds it (`pnpm --filter
         // @instrument-org/studio build:mac-helper`), so a run reaches
         // Calendar, Reminders, and Contacts the way the app does; without

@@ -12,24 +12,24 @@ function Going() {
       exit={{ opacity: 0, transition: { duration: 60 } }}
       ref={pinned}
     >
-      Thinking
+      Card
     </motion.div>
   );
 }
 
-const rows = (isShown: boolean) => (
+const card = (isShown: boolean) => (
   <AnimatePresence initial={false}>
     {isShown && <Going key="going" />}
   </AnimatePresence>
 );
 
-it("puts a row that comes back while it fades out back into the layout", () => {
-  const { rerender } = renderWithProviders(rows(true));
-  rerender(rows(false));
-  expect(screen.getByText("Thinking").style.position).toBe("absolute");
-  rerender(rows(true));
+it("puts a card that comes back while it fades out back into the layout", () => {
+  const { rerender } = renderWithProviders(card(true));
+  rerender(card(false));
+  expect(screen.getByText("Card").style.position).toBe("absolute");
+  rerender(card(true));
   const { left, margin, pointerEvents, position, top, width } =
-    screen.getByText("Thinking").style;
+    screen.getByText("Card").style;
   expect({ left, margin, pointerEvents, position, top, width }).toEqual({
     left: "",
     margin: "",

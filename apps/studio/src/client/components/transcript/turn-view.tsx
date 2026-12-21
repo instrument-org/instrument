@@ -17,12 +17,7 @@ import {
   type TurnRow,
 } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
-import {
-  AnimatePresence,
-  motion,
-  useIsPresent,
-  useReducedMotion,
-} from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   type ComponentProps,
   memo,
@@ -65,7 +60,6 @@ import {
   ROW_GAP,
   TURN_GAP,
   useCardOpens,
-  usePinnedWhileGoing,
 } from "./card-motion";
 import {
   ActivityRowView,
@@ -268,7 +262,7 @@ export const TurnView = memo(function TurnView({
       )}
       <MessageScrollerItem
         className={cn(
-          // Relative, for a row pinned where it stood as it goes (`usePinnedWhileGoing`).
+          // Relative, for the live card pinned where it stood as it goes (`usePinnedWhileGoing`).
           "group/assistant-turn relative flex flex-col gap-2 outline-none",
           isFaded && "opacity-40",
         )}
@@ -561,21 +555,17 @@ function TurnBody({
       >
         {rows}
       </AnimatePresence>
-      <AnimatePresence initial={false}>
-        {turn.live?.kind === "thinking" && !isHolding && (
-          <ThinkingGoes key="thinking">
-            <ThinkingRow
-              isSummarizing={turn.live.summarizing === true}
-              since={turn.live.since}
-              thought={
-                turn.live.thought && (
-                  <StepDetail chatId={chatId} step={turn.live.thought} />
-                )
-              }
-            />
-          </ThinkingGoes>
-        )}
-      </AnimatePresence>
+      {turn.live?.kind === "thinking" && !isHolding && (
+        <ThinkingRow
+          isSummarizing={turn.live.summarizing === true}
+          since={turn.live.since}
+          thought={
+            turn.live.thought && (
+              <StepDetail chatId={chatId} step={turn.live.thought} />
+            )
+          }
+        />
+      )}
       {isLast && turn.phase !== "working" && !isHolding && <StoppedLine />}
       {/* Over the footer, so it stays where it is when the image it was for
         goes on in a turn below. */}
@@ -791,33 +781,6 @@ function useIsFolded(turn: Turn): boolean {
       : undefined;
   const hasPassed = usePassed(foldsAt);
   return isTurnFolded(turn, hasPassed && foldsAt ? foldsAt : 0);
-}
-
-/** How long Thinking takes to fade out over what replaces it. */
-const THINKING_GOES = { duration: 0.18, ease: "easeOut" } as const;
-
-/**
- * The Thinking row's place, which leaves the layout as the first words or
- * the next step come in and fades out over them where it stood, so they
- * start at once and the two cross rather than one blinking into the other.
- */
-function ThinkingGoes({ children }: { children: ReactNode }) {
-  const isPresent = useIsPresent();
-  const isReduced = useReducedMotion();
-  const pinned = usePinnedWhileGoing<HTMLDivElement>(isPresent);
-  return (
-    // Empty for the moment before Thinking shows, which takes no row gap.
-    <motion.div
-      className="empty:hidden"
-      exit={{
-        opacity: 0,
-        transition: isReduced ? { duration: 0 } : THINKING_GOES,
-      }}
-      ref={pinned}
-    >
-      {children}
-    </motion.div>
-  );
 }
 
 /**

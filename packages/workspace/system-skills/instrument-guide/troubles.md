@@ -2,25 +2,41 @@
 
 # What a note in a chat means
 
-Read one section, `sed -n '/^## Usage limits/,/^## /p'` on this file; the sections are Signed out, Usage limits, Instrument plan, Model errors, Offline, Pages. Each line is a case, then what the person sees: the title in bold, its words, and its buttons in brackets, a button that opens Settings linked to what it opens. A failed reply ends on a card or a line in the chat; a stopped one also puts a note over the reply box, there until the next message. `<provider>` is the subscription named in brackets (all three where none are), `<model>` the chat's model, `<tool>` a tool's name, 3:40 PM the time the limit resets, and example.com the site.
+Read one section, `sed -n '/^## Usage limits/,/^## /p'` on this file; the sections are Reply box, Signed out, Usage limits, Instrument plan, Model errors, Offline, Pages. Each line is a case, then what the person sees: the title in bold, its words, and its buttons in brackets, a button that opens Settings linked to what it opens. A failed reply ends on a card or a line in the chat, and a stopped one also puts a note over the reply box. `<provider>` is the subscription named in brackets (all three where none are) or the connection, `<model>` the chat's model, `<another model>` the one a button moves the chat to, `<tool>` a tool's name, 3:40 PM the time the limit resets, and example.com the site.
+
+## Reply box
+
+What shows over the reply box when the chat's model can't be used. A problem keeps the message from sending until it is fixed; the newer-version offer can be dismissed.
+
+- Signed out of a subscription: **You’re signed out of <provider>** [Sign in, Switch to <another model>]
+- Signed out of Instrument, on its models: **Instrument isn’t connected anymore, so <model> isn’t available** [Sign in to Instrument, Choose a model]
+- Provider turned off in Settings: **<provider> is turned off, so <model> isn’t available** [Enable <provider>, Switch to <another provider>]
+- Provider removed: **<provider> isn’t connected anymore, so <model> isn’t available** [Switch to <another provider>, Add a provider]
+- Model no longer offered: **<provider> doesn’t offer <model> anymore** [Switch to <another model>]
+- Model not on the Instrument plan: **<model> is unavailable. <the reason>** [See plans, Switch to <another model>]
+- A provider's models didn't load: **Couldn’t load models from <provider>** [Try again, Switch to <another model>]
+- No models loaded at all: **Couldn’t load models** [Try again]
+- No model chosen: **No model chosen** [Choose a model]
+- Nothing connected: **No AI provider yet** [Add a provider]
+- A newer version of the model: **A newer version of your model is available. Switch to <newer model>?** [Switch]
 
 ## Signed out
 
-Sign in opens the subscription's sign-in in the browser. The subscription's row in Settings › Providers signs in again too.
+For a subscription, Sign in opens its sign-in in the browser, and its row in Settings › Providers signs in again too; for Instrument, it opens Instrument's own sign-in. A chat on Instrument's models while signed out usually shows the Reply box notice instead.
 
 - Subscription signed out: **Signed out of <provider>** Sign in again to keep using your <provider> subscription, or switch to another model. [Sign in, Try again, Change model, Details]
-- Instrument account signed out, on Instrument's models: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Sign in, Try again, Change model]
+- Instrument account signed out, on a reply to Instrument's models that failed: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Sign in, Try again, Change model]
 - Own key refused: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [[Edit AI providers](instrument://settings/providers), Try again, Change model, Details]
 - No key: **No API key** No usable API key was found for this model. Check the model's provider settings. <the provider's words> [[Edit AI providers](instrument://settings/providers), Try again, Change model, Details]
 
 ## Usage limits
 
-A ChatGPT, Claude or Grok subscription's own limit, said by that provider. Usage bought on the provider's site counts at once, so Try again can work before the reset. A later reply on the same account, in any chat, turns the note to Continue. The note says when the limit resets only where the provider said.
+A ChatGPT, Claude or Grok subscription's own limit, said by that provider. Usage bought on the provider's site counts at once, so Try again can work before the reset. The note says when the limit resets only where the provider said.
 
 - Limit reached (ChatGPT): “Stopped: ChatGPT usage limit reached.” Over the reply box: **You’ve reached your ChatGPT usage limit.** It resets at 3:40 PM. [Change model, Manage usage, Try again]
 - Limit reached (Claude): “Stopped: Claude usage limit reached.” Over the reply box: **You’ve reached your Claude usage limit.** It resets at 3:40 PM. [Change model, [See usage](instrument://settings/claude-account), Try again]
 - Limit reached (Grok): “Stopped: Grok usage limit reached.” Over the reply box: **You’ve reached your Grok usage limit.** It resets at 3:40 PM. [Change model, [See usage](instrument://settings/grok-account), Try again]
-- No reset time, after 5 hours: “Stopped: <provider> usage limit reached.” Over the reply box: **<provider> stopped this chat at your usage limit earlier today.** [Change model, Try again]
+- No reset time, hours later: “Stopped: <provider> usage limit reached.” Over the reply box: **<provider> stopped this chat at your usage limit earlier today.** [Change model, Try again]
 - Once the reset time has passed: “Stopped: <provider> usage limit reached.” Over the reply box: **Your <provider> usage limit has reset.** [Continue]
 - Out of usage credits (Claude): “Stopped: out of Claude usage credits.” Over the reply box: **You’re out of Claude usage credits.** Your usage limit resets at 3:40 PM. [Change model, Add credits, Try again]
 - Running on Claude extra usage, no error: **You’re using Claude extra usage.** Your usage limit resets at 3:40 PM. [Manage usage]
@@ -29,11 +45,11 @@ A ChatGPT, Claude or Grok subscription's own limit, said by that provider. Usage
 - Account has no plan that works here (Grok): “Stopped: this Grok account needs a plan with Grok API access.” Over the reply box: **Your Grok account doesn’t have a paid plan.** [Change model, [Use another account](instrument://settings/grok-account)]
 - Own key's limit: **Usage limit reached** Check your account with the provider, or switch to another model. <the provider's words> [Change model, Try again, [Edit AI providers](instrument://settings/providers), Details]
 - Own key's balance: **Payment required** Check the billing on your account with the provider, or switch to another model. <the provider's words> [Try again, Change model, Details]
-- Any of these, once the chat's model is changed to another account's: **Ready to continue on Auto** [Continue]
+- A subscription's stop above, or one from Instrument's plan, once the chat's model is changed to another account's: **Ready to continue on <another model>** [Continue]
 
 ## Instrument plan
 
-Instrument's own plan, on Instrument's models only. The note's main button is the next step the server sends; the one shown is a stand-in. Change model takes the place of Add a provider once another provider's model is connected.
+Instrument's own plan, on Instrument's models only. Change model takes the place of Add a provider once another provider's model is connected. A limit's words name the free account, trial or plan the person has.
 
 - No plan: “Stopped: Instrument needs a plan.” Over the reply box: **Choose a plan to use Instrument’s AI models.** [Add a provider, Choose a plan]
 - No plan, trial on offer: “Stopped: start your free trial to keep going.” Over the reply box: **Start your free trial to use Instrument’s AI models.** [Add a provider, Start free trial]
@@ -43,10 +59,19 @@ Instrument's own plan, on Instrument's models only. The note's main button is th
 - No trials now: “Stopped: free trials aren’t available right now.” Over the reply box: **Free trials aren’t available right now.** [Add a provider, Choose a plan]
 - Plan's usage limit: “Stopped: usage limit reached.” Over the reply box: **You’ve reached your plan’s limit for now.** It resets at 3:40 PM. [Add a provider, Upgrade]
 - Too many tasks at once: “Stopped: too many of your tasks were running at once.”
+- Limit reached, in a chat: on a free account, **You’ve reached your free account’s limit for now.** It resets at 3:40 PM. / on a trial, **You’ve reached your free trial’s limit for now.** It resets at 3:40 PM. / on a plan, **You’ve reached your plan’s limit for now.** It resets at 3:40 PM.
+- Limit reached, making an image: on a free account, **Images are paused until 3:40 PM.** Your free Instrument usage ran out. / on a trial, **Images are paused until 3:40 PM.** Your free trial’s usage ran out. / on a plan, **Images are paused until 3:40 PM.** Your plan’s usage ran out.
+- Limit reached, searching the web: on a free account, **You’ve reached your free Instrument web search limit.** It resets at 3:40 PM. / on a trial, **You’ve reached your free trial’s web search limit.** It resets at 3:40 PM. / on a plan, **You’ve reached your plan’s web search limit.** It resets at 3:40 PM.
+- An image, signed out of Instrument with nothing connected that makes images: **Get access to image generation with a free Instrument account.** It works in any chat, whatever AI you use. [Continue with Google]
+- Access back, over the reply box: **Instrument is available again.** [Continue]
+- Usage limit reset, over the reply box: **Your usage limit has reset.** [Continue]
+- Card fixed, over the reply box: **Your payment went through.** [Continue]
+- Plan chosen, over the reply box: **You’re subscribed.** [Continue]
+- Trial started, over the reply box: **Your free trial has started.** [Continue]
 
 ## Model errors
 
-On Instrument's models, as shown here, a card offers Send a report; on a model of the person's own key it has Details with the provider's own words instead, and an unclassified error shows those words under the card's.
+On Instrument's models, as shown here, a card offers Send a report; on any other provider's, a subscription's included, it has Details with the provider's own words instead, and an unclassified error shows those words under the card's.
 
 - `content-policy`: **Blocked by the provider's content rules** The model's provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it. [Change model, Try again, Send a report]
 - `context-overflow`: **Too long for this model** This chat is longer than the model accepts. Start a new chat or switch models. For a model running on this computer, raising its context length also works. [Try again, Change model, Send a report]
@@ -70,12 +95,12 @@ On Instrument's models, as shown here, a card offers Send a report; on a model o
 
 - Computer offline: an icon beside Search at the top of the sidebar, named “Offline”, opens **You’re offline** Instrument can’t reach AI providers until your computer is back online. Your local files and folders still work.
 - Instrument's servers not answering: an icon beside Search at the top of the sidebar, named “Can’t reach Instrument”, opens **Can’t reach Instrument models** Chats on Instrument models, web search, and dictation aren’t available right now.
-- A reply that failed while offline, which runs again by itself once the computer is back online: **Couldn’t connect** You’re offline. Instrument will try again when you’re back online. [Try now]
+- A reply that failed while offline: **Couldn’t connect** You’re offline. Instrument will try again when you’re back online. [Try now]
 - The same while online: **Couldn't connect** Instrument couldn't reach the model. Check your connection, then try again. [Try again, Change model, Send a report]
 
 ## Pages
 
-What a tab shows when a website didn't load, in Chrome's words, headings with their lines. It has Reload and Send feedback, and reloads by itself while it is in view. On a Mac, a page on the local network that macOS refused adds Open Settings for Privacy & Security › Local Network.
+What a tab shows when a website didn't load, in Chrome's words, headings with their lines. It has Reload and Send feedback. On a Mac, a page on the local network that macOS refused adds Open Settings for Privacy & Security › Local Network.
 
 - **This site can’t be reached**: example.com took too long to respond. / example.com closed the connection unexpectedly. / The connection was reset. / example.com refused to connect. / example.com can’t be reached right now. / The server for example.com couldn’t be found. / https://example.com/page can’t be reached. / The page at https://example.com/page might be down, or it may have moved.
 - **No internet**: Your computer isn’t connected to the internet. Check your network, then reload.

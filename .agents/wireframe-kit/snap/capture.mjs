@@ -1333,6 +1333,32 @@ export const STATES = {
       });
     },
   },
+  "projects-page": {
+    about: "The Projects page from the sidebar's Projects row: search, New Project, and a row per project (Pricing with three chats, Security reviews, Website refresh, Hiring, Office move), Pricing pinned.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      await h.projectsRoom();
+      h.after(() => h.oneGroup());
+    },
+  },
+  "project-page": {
+    about: "The Pricing project's page: its mark, name and folder, its instructions quoted, the composer, and its three chats beside the newest files in its folder.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      await h.projectsRoom();
+      await h.projectPage("Pricing");
+      h.after(() => h.oneGroup());
+    },
+  },
+  "project-page-new": {
+    about: "The page of a project just made, Hiring: Create Instructions, the composer, No chats yet, and no files.",
+    themes: ["light"],
+    run: async (h) => {
+      await h.projectsRoom();
+      await h.projectPage("Hiring");
+      h.after(() => h.oneGroup());
+    },
+  },
   "tg-panel-all-chats": {
     about: "tg-new-tab-bar with the panel's Chats heading pressed: every chat in the panel, Back and Chats in its head, its search with View options beside it, and Drafts and Archived.",
     themes: ["light"],
@@ -1546,6 +1572,54 @@ export default async (app, args) => {
         fs.mkdirSync(path.dirname(file), { recursive: true });
         if (!fs.existsSync(file)) fs.writeFileSync(file, text);
       }
+    },
+    // The Projects page up over five projects, Pricing with instructions, files and three of
+    // the seed's chats, and the only one pinned to the sidebar. The projects made here are
+    // deleted, the chats filed back and Pricing unpinned, after.
+    projectsRoom: async () => {
+      /** @type {Record<string, string>} */
+      const ids = {};
+      for (const [name, emoji] of [["Office move", "📦"], ["Hiring", "🤝"], ["Website refresh", "🎨"], ["Security reviews", "🛡️"], ["Pricing", "💼"]]) {
+        const live = (await app.rpc("workspace.projects.list", {})).find((p) => p.name === name && !p.retired);
+        ids[name] = (live ?? (await app.rpc("workspace.projects.create", { name, emoji }))).id;
+        if (!live) h.after(() => app.rpc("workspace.projects.retire", { projectId: ids[name] }));
+      }
+      const files = {
+        "AGENTS.md": "Compare list prices per agent per month, billed yearly. Quote the page a price came from and the date it was read.\n\nWrite for the leadership team: plain words, no jargon, and the recommendation first.\n",
+        "competitor-prices.csv": "plan,price\nTeam,49\n",
+        "pricing-comparison.html": "<title>Pricing comparison</title>",
+        "pricing-page-faq.md": "# Pricing page FAQ\n",
+        "Screenshots/intercom.txt": "",
+      };
+      for (const [name, text] of Object.entries(files)) {
+        const file = path.join(h.folder, "Projects/Pricing", name);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        if (!fs.existsSync(file)) fs.writeFileSync(file, text);
+      }
+      for (const id of [h.chats.board, h.chats.renewal]) {
+        const { project } = await app.rpc("workspace.chats.byId", { id });
+        await app.rpc("workspace.chats.setProject", { id, project: ids.Pricing });
+        h.after(() => app.rpc("workspace.chats.setProject", { id, project: project ?? null }));
+      }
+      await wait(500);
+      await h.go("/projects", 1200);
+      for (const name of Object.keys(ids)) {
+        const pin = `button[aria-label="${name === "Pricing" ? "Pin" : "Unpin"} “${name}” ${name === "Pricing" ? "to" : "from"} Sidebar"]`;
+        // A pin shows only under the pointer, so it is pressed in the page.
+        const pressed = await app.eval(`(() => { const pin = document.querySelector('${pin}'); pin?.click(); return !!pin; })()`);
+        if (name !== "Pricing" || !pressed) continue;
+        h.after(async () => {
+          await h.go("/projects", 1200);
+          await app.eval(`document.querySelector('button[aria-label="Unpin “Pricing” from Sidebar"]')?.click()`);
+          await wait(300);
+        });
+      }
+      await wait(700);
+    },
+    // A project's page, from its row on the Projects page.
+    projectPage: async (/** @type {string} */ name) => {
+      await app.click({ selector: 'ul[aria-label="Projects"] li > button:first-child', text: name });
+      await wait(1500);
     },
     oneTab: async () => {
       for (let i = 0; i < 20; i++) {

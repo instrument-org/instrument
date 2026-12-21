@@ -1342,7 +1342,7 @@ export const STATES = {
     },
   },
   "project-page": {
-    about: "The Pricing project's page: its mark, name and folder, its instructions quoted, the composer, and its three chats beside the newest files in its folder.",
+    about: "The Pricing project's page: its mark, name and folder, its instructions quoted, the composer, and its three chats beside the newest files in its folder and its two other folders.",
     themes: ["light", "dark"],
     run: async (h) => {
       await h.projectsRoom();
@@ -1351,7 +1351,7 @@ export const STATES = {
     },
   },
   "project-page-new": {
-    about: "The page of a project just made, Hiring: Create Instructions, the composer, No chats yet, and no files.",
+    about: "The page of a project just made, Hiring: Create Instructions, the composer, No chats yet and No files yet.",
     themes: ["light"],
     run: async (h) => {
       await h.projectsRoom();
@@ -1574,7 +1574,7 @@ export default async (app, args) => {
       }
     },
     // The Projects page up over five projects, Pricing with instructions, files and three of
-    // the seed's chats, and the only one pinned to the sidebar. The projects made here are
+    // the seed's chats, two other folders, and the only one pinned to the sidebar. The projects made here are
     // deleted, the chats filed back and Pricing unpinned, after.
     projectsRoom: async () => {
       /** @type {Record<string, string>} */
@@ -1596,6 +1596,10 @@ export default async (app, args) => {
         fs.mkdirSync(path.dirname(file), { recursive: true });
         if (!fs.existsSync(file)) fs.writeFileSync(file, text);
       }
+      const folders = ["Sales decks", "Customer interviews"].map((name) => ({ path: path.join(h.folder, name) }));
+      for (const folder of folders) fs.mkdirSync(folder.path, { recursive: true });
+      await app.rpc("workspace.projects.update", { folders, projectId: ids.Pricing });
+      h.after(() => app.rpc("workspace.projects.update", { folders: [], projectId: ids.Pricing }));
       for (const id of [h.chats.board, h.chats.renewal]) {
         const { project } = await app.rpc("workspace.chats.byId", { id });
         await app.rpc("workspace.chats.setProject", { id, project: ids.Pricing });

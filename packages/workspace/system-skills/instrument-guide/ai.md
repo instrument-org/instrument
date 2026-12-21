@@ -41,7 +41,7 @@ Every source a chat's model can come from, as the Providers page names it. A key
 
 ## Images
 
-Chats make images only with the [Image model](instrument://settings/image-model). When it can't be reached the image fails, with no other source tried. With none chosen, the first connected source in this order makes them, at its default: OpenRouter, Google, OpenAI, xAI Grok, Grok, Vercel AI Gateway, Fireworks AI, DeepInfra, Instrument.
+Chats make images only with the [Image model](instrument://settings/image-model): when its source is signed out or gone, the image fails. With none chosen, Instrument picks one from what's connected, and the person changes it there.
 
 | Source | Image models, in the picker's order |
 | --- | --- |
@@ -50,7 +50,7 @@ Chats make images only with the [Image model](instrument://settings/image-model)
 | Google | Nano Banana 3, Nano Banana 2.1, Nano Banana Pro, Nano Banana 2, Nano Banana 2 Lite (default) |
 | Grok | Grok Imagine 2.0 (default) |
 | OpenAI | GPT Image 2.6 Flare (default), GPT Image 2.6 Sunburst |
-| OpenRouter | Its images catalog, read live; GPT Image 2.6 Flare (default) when it can't be read |
+| OpenRouter | Its images catalog |
 | Instrument | Auto (default), ChatGPT images, Nano Banana |
 | Vercel AI Gateway | GPT Image 2.6 Flare (default) |
 | xAI Grok | Grok Imagine 2.0 (default) |
@@ -59,16 +59,15 @@ No images: Anthropic, Cerebras, ChatGPT, Claude, DeepSeek, Groq, Hugging Face In
 
 ## Web search
 
-A search runs on the chat's own source when it searches, otherwise on the first connected source in this order, trying two at most: Instrument, OpenRouter, OpenAI, Google, Anthropic, xAI Grok, Vercel AI Gateway, ChatGPT, Grok, Claude.
+Any chat can search the web, whatever its model. The Web search column above says which sources run searches themselves.
 
-- Subscriptions come last, so a chat on another source spends one only when nothing else searches.
-- A Claude subscription searches only for chats on it. A second ChatGPT or Grok account never stands in for the first.
-- A chat on a Grok subscription searches the web and X inside its own reply.
-- No web search: Cerebras, DeepInfra, DeepSeek, Fireworks AI, Groq, Hugging Face Inference, Jan.ai, LM Studio, LocalAI, MiniMax, Mistral AI, Novita AI, Ollama, Custom OpenAI-Compatible Provider, OpenCode Go, OpenCode Zen, Together AI, Z.ai GLM Coding Plan.
+- A chat on a Claude or Grok subscription searches inside its own reply; Grok's searches X too.
+- With a Grok subscription signed in, any chat can search posts on X.
+- Sources that don't run searches themselves: Cerebras, DeepInfra, DeepSeek, Fireworks AI, Groq, Hugging Face Inference, Jan.ai, LM Studio, LocalAI, MiniMax, Mistral AI, Novita AI, Ollama, Custom OpenAI-Compatible Provider, OpenCode Go, OpenCode Zen, Together AI, Z.ai GLM Coding Plan.
 
 ## Thinking and Fast
 
-Thinking levels and Fast are on a model's sliders button in the picker (Change effort and speed). A model shows only the levels it offers of its source's: a subscription's or OpenRouter's models list says which, and Instrument's API for the rest. A model with one level has no choice.
+Thinking levels and Fast are on a model's sliders button in the picker (Change effort and speed). A model shows only the levels it offers, up to its source's below; a model with one level has no choice.
 
 | Source | Levels, at most |
 | --- | --- |
@@ -83,7 +82,7 @@ Thinking levels and Fast are on a model's sliders button in the picker (Change e
 
 No thinking levels and no Fast: Cerebras, DeepInfra, DeepSeek, Fireworks AI, Grok, Groq, Hugging Face Inference, Jan.ai, LM Studio, LocalAI, MiniMax, Mistral AI, Novita AI, Ollama, Custom OpenAI-Compatible Provider, OpenCode Go, OpenCode Zen, Together AI, Vercel AI Gateway, Z.ai GLM Coding Plan.
 
-Fast shows for a model its ChatGPT or Claude subscription lists as fast, or one Instrument's API lists as fast on the sources above. On a Claude subscription Fast can be off, the row saying why:
+Fast shows only for models that offer it. On a Claude subscription Fast can be off, the row saying why:
 
 - Usage credits are off: Fast is off because usage credits are off for your Claude account.
 - Needs a paid plan: Fast is off because it needs a paid Claude plan.
@@ -92,4 +91,4 @@ Fast shows for a model its ChatGPT or Claude subscription lists as fast, or one 
 
 ## Dictation
 
-Set in [Dictation language](instrument://settings/dictation-language); Auto-detect, the default, works out the language as the person speaks. The languages it offers: English, Spanish, Spanish (Latin America), French, French (Canada), German, Portuguese, Portuguese (Brazil), Italian, Dutch, Japanese, Hindi, Russian, Several languages.
+Dictation needs the person signed in to Instrument; their own subscriptions and keys don't provide it. Set the language in [Dictation language](instrument://settings/dictation-language); Auto-detect, the default, works out the language as the person speaks, and Several languages is for more than one language in the same recording. The languages it offers: English, Spanish, Spanish (Latin America), French, French (Canada), German, Portuguese, Portuguese (Brazil), Italian, Dutch, Japanese, Hindi, Russian, Several languages.

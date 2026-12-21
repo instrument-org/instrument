@@ -1,4 +1,7 @@
 // turn end, regenerating: packages/ai-gateway/src/lib/providers/metadata.ts, packages/ai-gateway/src/lib/image-capabilities.ts, packages/ai-gateway/src/lib/get-ai-sdk-image-model.ts, packages/ai-gateway/src/lib/get-ai-sdk-web-search-model.ts, packages/ai-gateway/src/lib/model-choices.ts, apps/studio/src/shared/dictation.ts, packages/workspace/system-skills/instrument-guide/ai.md
+// The guide holds what a person can see, do or fix, never how the app decides:
+// tables come from the runtime's own constants, and prose read from none stays
+// minimal, with no fallback orders, retry counts, sizes or other mechanics.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
@@ -8,12 +11,9 @@ import {
   EFFORT_LABELS,
   FAST_OFF,
   FAST_OFF_OTHERWISE,
-  FIRST_IMAGE_MODEL_ORDER,
   getAllProviderMetadata,
-  getProviderMetadata,
   knownImageModels,
   makesImages,
-  PROVIDER_TYPE_PRIORITY,
   type ProviderMetadata,
   SENDABLE_EFFORTS,
 } from "@instrument-org/ai-gateway";
@@ -64,9 +64,6 @@ function addedBy(source: ProviderMetadata): [order: number, words: string] {
   return [2, "Key"];
 }
 
-const names = (types: readonly AIProviderType[]) =>
-  types.map((type) => getProviderMetadata(type).name).join(", ");
-
 function sourcesSection(sources: ProviderMetadata[]): string[] {
   const rows = sources
     .map((source) => ({ added: addedBy(source), source }))
@@ -98,7 +95,7 @@ function imagesSection(sources: ProviderMetadata[]): string[] {
       .map((model) => model.name + (model.id === fallback ? " (default)" : ""))
       .join(", ");
     return [
-      `| ${source.name} | ${type === "openrouter" ? `Its images catalog, read live; ${models} when it can't be read` : models} |`,
+      `| ${source.name} | ${type === "openrouter" ? "Its images catalog" : models} |`,
     ];
   });
   const none = sources
@@ -106,7 +103,7 @@ function imagesSection(sources: ProviderMetadata[]): string[] {
     .map((source) => source.name)
     .join(", ");
   return [
-    `Chats make images only with the ${settingLink("Image model", "image-model")}. When it can't be reached the image fails, with no other source tried. With none chosen, the first connected source in this order makes them, at its default: ${names(FIRST_IMAGE_MODEL_ORDER)}.`,
+    `Chats make images only with the ${settingLink("Image model", "image-model")}: when its source is signed out or gone, the image fails. With none chosen, Instrument picks one from what's connected, and the person changes it there.`,
     "",
     "| Source | Image models, in the picker's order |",
     "| --- | --- |",
@@ -122,12 +119,11 @@ function searchSection(sources: ProviderMetadata[]): string[] {
     .map((source) => source.name)
     .join(", ");
   return [
-    `A search runs on the chat's own source when it searches, otherwise on the first connected source in this order, trying two at most: ${names(PROVIDER_TYPE_PRIORITY)}.`,
+    "Any chat can search the web, whatever its model. The Web search column above says which sources run searches themselves.",
     "",
-    "- Subscriptions come last, so a chat on another source spends one only when nothing else searches.",
-    "- A Claude subscription searches only for chats on it. A second ChatGPT or Grok account never stands in for the first.",
-    "- A chat on a Grok subscription searches the web and X inside its own reply.",
-    `- No web search: ${none}.`,
+    "- A chat on a Claude or Grok subscription searches inside its own reply; Grok's searches X too.",
+    "- With a Grok subscription signed in, any chat can search posts on X.",
+    `- Sources that don't run searches themselves: ${none}.`,
   ];
 }
 
@@ -149,7 +145,7 @@ function thinkingSection(sources: ProviderMetadata[]): string[] {
     ({ note, row }) => `- ${row}: ${note}`,
   );
   return [
-    "Thinking levels and Fast are on a model's sliders button in the picker (Change effort and speed). A model shows only the levels it offers of its source's: a subscription's or OpenRouter's models list says which, and Instrument's API for the rest. A model with one level has no choice.",
+    "Thinking levels and Fast are on a model's sliders button in the picker (Change effort and speed). A model shows only the levels it offers, up to its source's below; a model with one level has no choice.",
     "",
     "| Source | Levels, at most |",
     "| --- | --- |",
@@ -157,7 +153,7 @@ function thinkingSection(sources: ProviderMetadata[]): string[] {
     "",
     `No thinking levels and no Fast: ${none}.`,
     "",
-    "Fast shows for a model its ChatGPT or Claude subscription lists as fast, or one Instrument's API lists as fast on the sources above. On a Claude subscription Fast can be off, the row saying why:",
+    "Fast shows only for models that offer it. On a Claude subscription Fast can be off, the row saying why:",
     "",
     ...fastOff,
   ];
@@ -165,7 +161,7 @@ function thinkingSection(sources: ProviderMetadata[]): string[] {
 
 function dictationSection(): string[] {
   return [
-    `Set in ${settingLink("Dictation language", "dictation-language")}; Auto-detect, the default, works out the language as the person speaks. The languages it offers: ${DICTATION_LANGUAGES.map(({ name }) => name).join(", ")}.`,
+    `Dictation needs the person signed in to Instrument; their own subscriptions and keys don't provide it. Set the language in ${settingLink("Dictation language", "dictation-language")}; Auto-detect, the default, works out the language as the person speaks, and Several languages is for more than one language in the same recording. The languages it offers: ${DICTATION_LANGUAGES.map(({ name }) => name).join(", ")}.`,
   ];
 }
 

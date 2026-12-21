@@ -12,7 +12,7 @@ A notice is only a notification. The chat's records reach the phone through the 
 
 ## When the phone is told
 
-Only with the `phone_notices` flag on, and once a phone uses the workspace. `phoneNoticeStep` then answers send, hold or drop, from what is known at that moment, and is asked again every 15 seconds while anything is held:
+Only once a phone uses the workspace; until then nothing is held or saved. `phoneNoticeStep` then answers send, hold or drop, from what is known at that moment, and is asked again every 15 seconds while anything is held:
 
 - **Sent from the phone:** told at once.
 - **At a computer:** held. This one counts as in use while it is unlocked with a key or the pointer moved in the last two minutes. Another says so of itself in `inUse` in its `status.json`, which can be a minute behind, so a notice may wait that much longer and is never lost for it.

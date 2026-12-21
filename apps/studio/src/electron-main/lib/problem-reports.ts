@@ -93,7 +93,7 @@ const LOG_TAIL_LINES = 30;
 /** How much of the log's end is read to find those lines. */
 const LOG_TAIL_BYTES = 16 * 1024;
 
-/** The problems from earlier sessions still waiting on the person. */
+/** The problems from earlier sessions, and windows that crashed, still waiting on the person. */
 export function listPendingProblems(): PendingProblem[] {
   return getProblemsStore().get("pending");
 }
@@ -285,6 +285,51 @@ export function recordEndedSession(session: EndedSession) {
     lastAt: session.endedAt,
     title: reportRedactor({}).text(problem.title),
     version: session.previousVersion,
+  });
+}
+
+/** The window crashes this launch already put in Help, by fingerprint. */
+const windowCrashesRecorded = new Set<string>();
+
+/**
+ * Puts an app window whose renderer crashed while the app kept running in
+ * Help, as a crash grouped by its event's fingerprint (the reason and what
+ * the crash's dump names). The window is reloaded without a word
+ * (`renderer-loss.ts`), so unlike a crash a session survived before it
+ * quit, the person may never have seen it. Once a launch for each
+ * fingerprint, so a window that crashes over and over is one item counted
+ * once. It waits in Help, and is sent on its own only by the launch-time
+ * send when the person turned on sending error reports automatically.
+ */
+export function recordWindowCrash({
+  dump,
+  event,
+  reason,
+}: {
+  dump: CrashDump | undefined;
+  event: ExceptionEvent;
+  reason: string;
+}) {
+  const fingerprint = `crash:${event.fingerprint}`;
+  if (windowCrashesRecorded.has(fingerprint)) {
+    return;
+  }
+  windowCrashesRecorded.add(fingerprint);
+  const crashed = `${reason}${dump ? `, ${describeDump(dump, process.pid)}` : ""}`;
+  const { details, events } = describeProblem({
+    found: [`windowCrashed: ${crashed}`],
+    lead: event,
+    surface: "crash",
+  });
+  addPendingProblem({
+    details,
+    events,
+    fingerprint,
+    kind: "crash",
+    lastAt: event.lastAt,
+    title: reportRedactor({}).text(`A window crashed (${crashed})`),
+    version: app.getVersion(),
+    windowOnly: true,
   });
 }
 

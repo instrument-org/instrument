@@ -8,8 +8,9 @@ import Store from "@/electron-main/stores/store";
 import { z } from "zod";
 
 /**
- * The crashes and hangs from earlier sessions waiting in Help until
- * they're sent or dismissed, on this computer whichever workspace is open.
+ * The crashes and hangs from earlier sessions, and windows that crashed,
+ * waiting in Help until they're sent or dismissed, on this computer
+ * whichever workspace is open.
  * They outlive a quit before anyone looked.
  */
 const ProblemsStoreSchema = z.object({

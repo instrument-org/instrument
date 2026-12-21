@@ -319,6 +319,51 @@ describe("problem reports", () => {
     });
   });
 
+  it("puts a window that crashed in Help once a launch for each kind of crash", () => {
+    const windowEvent = (module: string) => ({
+      ...crashEvent(),
+      fingerprint: `window-${module}`,
+    });
+    const crash = (module: string) => {
+      reports.recordWindowCrash({
+        dump: {
+          at: 1_000,
+          exceptionCode: "0x80000003",
+          module,
+          pid: 4242,
+          processType: "renderer",
+        },
+        event: windowEvent(module),
+        reason: "crashed",
+      });
+    };
+
+    crash("Electron Framework");
+    crash("Electron Framework");
+    crash("libGLESv2.dylib");
+
+    const pending = reports.listPendingProblems();
+    expect(
+      pending.map(({ count, fingerprint }) => ({ count, fingerprint })),
+    ).toEqual([
+      { count: 1, fingerprint: "crash:window-Electron Framework" },
+      { count: 1, fingerprint: "crash:window-libGLESv2.dylib" },
+    ]);
+    expect(pending[0]).toMatchObject({
+      kind: "crash",
+      title:
+        "A window crashed (crashed, renderer process, 0x80000003 in Electron Framework)",
+      version: "2.0.5",
+      windowOnly: true,
+    });
+    expect(pending[0]?.details).toContain(
+      "windowCrashed: crashed, renderer process, 0x80000003 in Electron Framework",
+    );
+    expect(pending[0]?.events?.[0]?.fingerprint).toBe(
+      "window-Electron Framework",
+    );
+  });
+
   it("keeps a launch that stopped while starting with its own steps as the details", () => {
     reports.recordFailedStart({
       id: "41@2026-12-16T09:00:00.000Z",

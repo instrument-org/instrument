@@ -35,6 +35,7 @@ const {
   readWindowDump,
   recordEndedSession,
   recordExceptionEvent,
+  recordWindowCrash,
   stopConsoleLogging,
   storeExceptionEvent,
 } = vi.hoisted(() => ({
@@ -45,12 +46,16 @@ const {
   readWindowDump: vi.fn<() => MinidumpFacts>(() => ({})),
   recordEndedSession: vi.fn(),
   recordExceptionEvent: vi.fn(),
+  recordWindowCrash: vi.fn(),
   stopConsoleLogging: vi.fn(),
   storeExceptionEvent: vi.fn(),
 }));
 
 vi.mock("electron", () => ({}));
-vi.mock("./problem-reports", () => ({ recordEndedSession }));
+vi.mock("./problem-reports", () => ({
+  recordEndedSession,
+  recordWindowCrash,
+}));
 vi.mock("./process-cpu", () => ({ lastProcessRead }));
 vi.mock("./minidump", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./minidump")>();
@@ -279,6 +284,16 @@ describe("registerCrashDiagnostics", () => {
     expect(recorded?.fingerprint).not.toBe(
       eventFor(error, context).fingerprint,
     );
+    await vi.waitFor(() => {
+      expect(recordWindowCrash).toHaveBeenCalledWith({
+        dump: expect.objectContaining({
+          path: dumpPath,
+          processType: "renderer",
+        }),
+        event: recorded,
+        reason: "crashed",
+      });
+    });
     expect(log.error).toHaveBeenCalledWith(
       `render-process-gone type=window id=7 reason=crashed exitCode=5; renderer process, 0x80000003 in Electron Framework, its minidump is ${dumpPath}`,
     );

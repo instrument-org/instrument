@@ -203,6 +203,8 @@ export const PendingProblemSchema = z.object({
   title: z.string(),
   /** Whether the app stopped before it opened, rather than in use. */
   whileStarting: z.boolean().optional(),
+  /** Whether only a window crashed, the app running on. */
+  windowOnly: z.boolean().optional(),
   /** The build the problem happened in, which a report names in place of this one. */
   version: z.string().optional(),
 });

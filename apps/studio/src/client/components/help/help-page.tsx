@@ -673,7 +673,7 @@ function NoticeCard({ notice }: { notice: BellNotice }) {
   );
 }
 
-/** A crash or hang from an earlier session, to send a report about or let go. */
+/** A crash or hang waiting in Help, to send a report about or let go. */
 function ProblemCard({ problem }: { problem: PendingProblem }) {
   const dismiss = useMutation({
     mutationFn: () =>

@@ -159,17 +159,20 @@ export function helpMenuReport(): FeedbackRequest {
   return feedbackReport({ surface: "help-menu", tag: undefined });
 }
 
-/** What Help and the report's dialog call a problem from an earlier session. */
+/** What Help and the report's dialog call a waiting problem. */
 export function problemTitle(problem: PendingProblem): string {
   if (problem.whileStarting) {
     return `${APP_NAME} didn’t open`;
+  }
+  if (problem.windowOnly) {
+    return "A window crashed";
   }
   return problem.kind === "crash"
     ? `${APP_NAME} quit unexpectedly`
     : `${APP_NAME} didn’t close properly`;
 }
 
-/** A crash or hang from an earlier session, waiting in Help. */
+/** A crash or hang waiting in Help. */
 export function pendingProblemReport(
   problem: PendingProblem,
 ): ProblemReportRequest {

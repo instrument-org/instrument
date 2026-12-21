@@ -443,8 +443,9 @@ const WINDOW_CRASH_REASONS = new Set(["crashed", "oom"]);
  * module and the renderer's last memory reading in the event's data, and
  * the dump's signature as its fingerprint, so window crashes of one kind
  * group apart from every other renderer's. The dump it read is noted as
- * reported, so the next start does not report it again. Nothing is read
- * or loaded until a window crashes.
+ * reported, so the next start does not report it again, and the crash
+ * waits in Help (`recordWindowCrash`). Nothing is read or loaded until a
+ * window crashes.
  */
 function createWindowCrashReporter(app: Electron.App, gate: FaultGate) {
   let diagnosis:
@@ -483,7 +484,7 @@ function createWindowCrashReporter(app: Electron.App, gate: FaultGate) {
         const dump = facts.dump
           ? `; ${describeDump(asWindowRenderer(facts.dump), process.pid)}, its minidump is ${facts.dump.path}`
           : "; no minidump found";
-        logProcessGone(
+        const event = logProcessGone(
           gate,
           details,
           `render-process-gone ${who} reason=${details.reason} exitCode=${details.exitCode}${dump}`,
@@ -512,6 +513,19 @@ function createWindowCrashReporter(app: Electron.App, gate: FaultGate) {
             value: `A window's renderer ended: ${details.reason}`,
           },
         );
+        if (event) {
+          void import("./problem-reports")
+            .then(({ recordWindowCrash }) => {
+              recordWindowCrash({
+                dump: facts.dump && asWindowRenderer(facts.dump),
+                event,
+                reason: details.reason,
+              });
+            })
+            .catch((error: unknown) => {
+              log.error("Could not put a window crash in Help", error);
+            });
+        }
       });
   };
 }
@@ -527,15 +541,16 @@ function logProcessGone(
     type: string;
     value: string;
   },
-) {
+): ExceptionEvent | undefined {
   if (details.reason === "killed" && details.exitCode === SIGTERM_EXIT_CODE) {
     log.info(line);
-    return;
+    return undefined;
   }
   // No stack to show: the process took its own with it. The error is made
   // here only to carry the type and the words, so its stack is dropped.
   const error = Object.assign(new Error(gone.value), { name: gone.type });
   error.stack = `${gone.type}: ${gone.value}`;
+  let recorded: ExceptionEvent | undefined;
   gate.handle(error, () => {
     const built = buildMainExceptionEvent(error, {
       data: gone.data,
@@ -549,8 +564,10 @@ function logProcessGone(
     if (event) {
       log.error(line);
       recordExceptionEvent(event);
+      recorded = event;
     }
   });
+  return recorded;
 }
 
 /**

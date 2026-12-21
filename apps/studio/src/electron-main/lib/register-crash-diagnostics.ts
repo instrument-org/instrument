@@ -16,7 +16,8 @@ import {
 } from "./capture-server-exception";
 import { diagnosticsDirOf } from "./diagnostics-dir";
 import { createScopedLogger, stopConsoleLogging } from "./electron-logger";
-import { describeGpuStatus, readGpuFeatures } from "./gpu-status";
+import { gpuExitCause, watchGpuDrawing } from "./gpu-drawing";
+import { describeGpuStatus } from "./gpu-status";
 import { storeExceptionEvent } from "./exception-store";
 import {
   describeFreeze,
@@ -219,24 +220,26 @@ export function registerCrashDiagnostics(app: Electron.App) {
       return;
     }
     const name = details.name ?? details.serviceName ?? "unknown";
+    const cause = details.type === "GPU" ? gpuExitCause(details) : undefined;
     logProcessGone(
       gate,
       details,
-      `child-process-gone type=${details.type} name=${name} reason=${details.reason} exitCode=${details.exitCode}`,
+      `child-process-gone type=${details.type} name=${name} reason=${details.reason} exitCode=${details.exitCode}${cause ? ` (${cause})` : ""}`,
       {
         data: {
+          ...(cause && { cause }),
           exitCode: details.exitCode,
           name,
           reason: details.reason,
           type: details.type,
         },
         type: "ChildProcessGone",
-        value: `The ${name} ${details.type} process ended: ${details.reason}`,
+        value: `The ${name} ${details.type} process ended: ${cause ?? details.reason}`,
       },
     );
   });
 
-  watchGpuFallback(app, gate);
+  recordGpuFallback(app, gate);
 
   // The app's own windows only: a guest's page is a site that never opted in
   // to handing over its stack.
@@ -571,50 +574,29 @@ function logProcessGone(
 }
 
 /**
- * Record a run that stops drawing on the GPU. Chromium starts a GPU process
- * again when one ends, and after enough of them draws in software until the
- * app quits: the app goes on working, slower, and nothing else says why. Read
- * each time Chromium reports a change to its GPU state once a GPU process
- * has ended, and recorded once a run. A run in software from its start (a
- * VM, `disable-hardware-acceleration`) ends no GPU process, and the launch
- * log's GPU line covers it.
+ * Record a run that stops drawing on the GPU, with the GPU processes that
+ * ended before it: the app goes on working, slower, until it quits, and
+ * nothing else says why. A run in software from its start (a VM,
+ * `disable-hardware-acceleration`) is not one, and the launch log's GPU line
+ * covers it. It happens once a run at most, so it is recorded past the
+ * gate's limits, which the GPU processes ending just before it may have
+ * filled.
  */
-function watchGpuFallback(app: Electron.App, gate: FaultGate) {
-  let hasGpuEnded = false;
-  let isRecorded = false;
-  app.on("child-process-gone", (_event, details) => {
-    const isTeardown =
-      details.reason === "clean-exit" ||
-      (details.reason === "killed" && details.exitCode === SIGTERM_EXIT_CODE);
-    if (details.type === "GPU" && !isTeardown) {
-      hasGpuEnded = true;
-    }
-  });
-  app.on("gpu-info-update", () => {
-    if (!hasGpuEnded || isRecorded) {
-      return;
-    }
-    const status = readGpuFeatures(app);
-    if (status.accelerated) {
-      return;
-    }
-    isRecorded = true;
+function recordGpuFallback(app: Electron.App, gate: FaultGate) {
+  watchGpuDrawing(app, ({ ends, status }) => {
     const value = "Drawing fell back to software after the GPU process ended";
     // No stack to show, as for a process that ended.
     const error = Object.assign(new Error(value), { name: "GpuFallback" });
     error.stack = `GpuFallback: ${value}`;
     gate.handle(error, () => {
-      const event = gate.admit(
+      log.error(`gpu-fallback ${describeGpuStatus(status)}`);
+      recordExceptionEvent(
         buildMainExceptionEvent(error, {
-          data: { features: status.features },
+          data: { ends, features: status.features },
           handled: false,
           mechanism: "gpu-fallback",
         }),
       );
-      if (event) {
-        log.error(`gpu-fallback ${describeGpuStatus(status)}`);
-        recordExceptionEvent(event);
-      }
     });
   });
 }

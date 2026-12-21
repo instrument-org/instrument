@@ -58,6 +58,7 @@ import { z } from "zod";
 import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
+import { describeGpuDrawing } from "./gpu-drawing";
 import { describeFreeze, type Freeze } from "./main-thread-freezes";
 import {
   type CrashDump,
@@ -429,12 +430,15 @@ export function describeProblem({
   const others = listExceptionEvents()
     .filter((event) => event.fingerprint !== lead?.fingerprint)
     .toSorted((a, b) => b.lastAt - a.lastAt);
+  const drawing = describeGpuDrawing();
   const head = [
     `appVersion: ${version}`,
     `platform: ${process.platform} ${process.getSystemVersion()} ${process.arch}`,
     `surface: ${surface}`,
     `proxy: ${appServerProxy()}`,
     ...workspaceCloudLine(),
+    // Where this launch draws, which says nothing of one that ended before it.
+    ...(ended || !drawing ? [] : [`drawing: ${drawing}`]),
     ...(ended ? [`ended: ${ended}`] : []),
     ...found,
   ].join("\n");
@@ -780,9 +784,11 @@ export async function describeFeedback(
     listMemories(memoryDir()),
     recentActions(),
   ]);
+  const drawing = describeGpuDrawing();
   return describeInWorker(createFeedbackWorker, {
     about: {
       app: { version: app.getVersion(), packaged: app.isPackaged },
+      ...(drawing && { drawing }),
       locale: app.getLocale(),
       network: { proxy: appServerProxy() },
       ...(onScreen && { onScreen }),

@@ -502,6 +502,32 @@ describe("problem reports", () => {
     stored.events = [];
   });
 
+  it("says where this launch draws, in feedback and in every report but one on an ended launch", async () => {
+    const listeners = new Map<string, () => void>();
+    const fakeApp = {
+      getGPUFeatureStatus: () => ({ gpu_compositing: "enabled" }),
+      on: (event: string, listener: () => void) =>
+        listeners.set(event, listener),
+    };
+    const { watchGpuDrawing } = await import("./gpu-drawing");
+    // The few members it reads of an app far too large to implement.
+    watchGpuDrawing(fakeApp as unknown as Electron.App, vi.fn());
+    listeners.get("gpu-info-update")?.();
+
+    const line = "drawing: on the GPU";
+    expect(reports.describeProblem({ surface: "help-menu" }).details).toContain(
+      line,
+    );
+    expect(
+      reports.describeProblem({ ended: "crashed", surface: "crash" }).details,
+    ).not.toContain(line);
+    const { diagnostics } = await reports.describeFeedback(undefined);
+    expect(
+      diagnostics.files.find((each) => each.path === "diagnostics/about.json")
+        ?.content,
+    ).toContain('"drawing": "on the GPU"');
+  });
+
   it("writes the home folder as ~ in what it sends", () => {
     const event = crashEvent(
       THROW,

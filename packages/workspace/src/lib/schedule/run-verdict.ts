@@ -4,9 +4,10 @@ import {
   providerOptionsForModel,
 } from "@instrument-org/ai-gateway";
 import { generateText } from "ai";
-import { alphabetical, dedent } from "radashi";
+import { alphabetical } from "radashi";
 
 import { getWorkspaceServerURL } from "../../logic/server/url";
+import { RUN_CHECK_INSTRUCTIONS } from "../../model-text/request/run-check-instructions";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { activityTelemetry, connectionFor } from "../activity/record";
@@ -32,22 +33,11 @@ const VERDICTS: readonly RunVerdict[] = [
   "stalled",
 ];
 
-/** How long the check may take: the scheduler checks one run at a time. */
+/** How long the check may take, the run held open until it answers. */
 const CHECK_TIMEOUT_MS = 60_000;
 
 /** How much of the last reply the check reads, its end kept. */
 const REPLY_MAX = 1500;
-
-const INSTRUCTIONS = dedent`
-  An AI agent just finished a scheduled run of a chat, with nobody watching. Read its last reply and say how the run ended.
-
-  - done: the work the run was for is finished, or there was nothing to do this time.
-  - working: the agent says something it started is still running and will report back.
-  - waiting: the agent needs the person: a question, a choice, a sign-in, or something only they can do.
-  - stalled: the agent stopped partway, said it would continue, or gave up on an error, with nothing left running.
-
-  First write one sentence on why. Then, on the last line, write only one word: done, working, waiting or stalled.
-`;
 
 /**
  * The verdict a check's answer ends on, with the sentence before it as the
@@ -140,7 +130,7 @@ export async function scheduledRunVerdict(
   }
   const result = await generateText({
     abortSignal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
-    instructions: INSTRUCTIONS,
+    instructions: RUN_CHECK_INSTRUCTIONS,
     maxOutputTokens: 400,
     model: aiSDKModel.value,
     prompt: `Last reply:\n\n${reply}`,

@@ -30,6 +30,37 @@ describe("scheduleWords", () => {
       "Weekdays at 8:00 AM",
     ],
     [
+      "every other year",
+      { recurrenceRules: [{ frequency: "yearly", interval: 2 }] },
+      "Every 2 years on Dec 7 at 8:00 AM",
+    ],
+    [
+      "every hour of the working day",
+      {
+        recurrenceRules: [{ byHour: [9, 10, 11, 12], frequency: "hourly" }],
+      },
+      "On a custom schedule",
+    ],
+    [
+      "twice an hour",
+      { recurrenceRules: [{ byMinute: [0, 30], frequency: "hourly" }] },
+      "On a custom schedule",
+    ],
+    [
+      "every other day, weekdays only",
+      {
+        recurrenceRules: [
+          { byDay: [{ day: "mo" }], frequency: "daily", interval: 2 },
+        ],
+      },
+      "On a custom schedule",
+    ],
+    [
+      "each day of a month's first two",
+      { recurrenceRules: [{ byMonthDay: [1, 2], frequency: "daily" }] },
+      "On a custom schedule",
+    ],
+    [
       "the start's weekday",
       { recurrenceRules: [{ frequency: "weekly" }] },
       "Every Monday at 8:00 AM",

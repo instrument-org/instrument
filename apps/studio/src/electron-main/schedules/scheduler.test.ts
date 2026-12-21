@@ -466,4 +466,72 @@ describe("the scheduler", () => {
     await settling;
     expect(runs()).toHaveLength(1);
   });
+
+  it("tries a last run time again until its chat can be read", async () => {
+    vi.setSystemTime(at("08:00:00"));
+    const { deps, runs, scheduler } = harness({
+      chats: [
+        {
+          chatId: NEWS,
+          schedule: {
+            ...HOURLY,
+            rule: {
+              start: "2026-12-07T08:00:00",
+              timeZone: "America/New_York",
+            },
+          },
+          setAt: at("00:00:00"),
+        },
+      ],
+    });
+    const read = deps.isWorking;
+    deps.isWorking = () => Promise.reject(new Error("EIO"));
+    await scheduler.start();
+    expect(runs()).toEqual([]);
+    deps.isWorking = read;
+    await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+    expect(runs()).toHaveLength(1);
+  });
+
+  it("starts nothing on Run Now while scheduled chats are off", async () => {
+    vi.setSystemTime(at("08:30:00"));
+    const { deps, runs, scheduler } = harness({ lastRunDue: at("08:00:00") });
+    await scheduler.start();
+    deps.enabled = () => false;
+    expect(await scheduler.runNow(NEWS)).toBe(false);
+    expect(runs()).toEqual([]);
+  });
+
+  it("doesn't nudge a chat the person got working while its run was checked", async () => {
+    vi.setSystemTime(at("08:00:00"));
+    const { deps, runs, scheduler, state } = harness({
+      lastRunDue: at("07:00:00"),
+    });
+    await scheduler.start();
+    deps.verdict = () => {
+      state.working.add(NEWS);
+      return Promise.resolve("stalled");
+    };
+    await scheduler.settled(NEWS);
+    expect(runs()).toHaveLength(1);
+    expect(scheduler.isRunning(NEWS)).toBe(true);
+  });
+
+  it("leaves a run to its latest check when its chat settles again during one", async () => {
+    vi.setSystemTime(at("08:00:00"));
+    const { deps, runs, scheduler } = harness({ lastRunDue: at("07:00:00") });
+    const answers: ((verdict: RunVerdict) => void)[] = [];
+    deps.verdict = () =>
+      new Promise((resolve) => {
+        answers.push(resolve);
+      });
+    await scheduler.start();
+    const settling = [scheduler.settled(NEWS), scheduler.settled(NEWS)];
+    answers[0]?.("stalled");
+    await settling[0];
+    expect(runs()).toHaveLength(1);
+    answers[1]?.("done");
+    await settling[1];
+    expect(scheduler.isRunning(NEWS)).toBe(false);
+  });
 });

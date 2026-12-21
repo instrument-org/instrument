@@ -265,6 +265,24 @@ describe("nextRunTimes", () => {
       ]
     `);
   });
+
+  it("keeps run times in order, each once, over a time the clock skips", () => {
+    const rule = {
+      recurrenceOverrides: {
+        "2027-03-14T03:00:00": {},
+        "2027-03-14T03:30:00": {},
+        "2027-03-14T05:00:00": {},
+      },
+      start: "2027-03-14T02:30:00",
+      timeZone: ZONE,
+    };
+    const from = at("2027-03-14T00:00");
+    expect(nextRunTimes(rule, from, 6)).toEqual([
+      at("2027-03-14T03:00"),
+      at("2027-03-14T03:30"),
+      at("2027-03-14T05:00"),
+    ]);
+  });
 });
 
 describe("lastRunTimeBetween", () => {

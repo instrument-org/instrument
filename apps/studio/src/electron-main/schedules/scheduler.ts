@@ -104,6 +104,8 @@ interface Timed extends ScheduledChat {
 
 /** A run under way, from its start to its chat settling. */
 interface Running {
+  /** How many times its chat has settled: only the latest one's check counts. */
+  checks: number;
   lastWriteAt: number;
   nudges: number;
   part: ScheduledRunPart;
@@ -133,6 +135,8 @@ export function createScheduler(deps: SchedulerDeps) {
   let timer: NodeJS.Timeout | undefined;
   let draining = false;
   let stopped = false;
+  /** Whether the last look left a chat it couldn't read, to look at again. */
+  let leftUnread = false;
   /** On the monotonic clock, so a clock set back doesn't hold the queue. */
   let lastStartAt = Number.NEGATIVE_INFINITY;
   let lastTick: { mono: number; wall: number } | undefined;
@@ -156,7 +160,11 @@ export function createScheduler(deps: SchedulerDeps) {
         soonest = Math.min(soonest, next);
       }
     }
-    if (soonest === Number.POSITIVE_INFINITY && running.size === 0) {
+    if (
+      soonest === Number.POSITIVE_INFINITY &&
+      running.size === 0 &&
+      !leftUnread
+    ) {
       return;
     }
     timer = setTimeout(
@@ -188,6 +196,7 @@ export function createScheduler(deps: SchedulerDeps) {
       lastTick !== undefined &&
       wall - lastTick.wall > MAX_TIMER_MS + CLOCK_SLACK_MS;
     lastTick = { mono, wall };
+    leftUnread = false;
     for (const [chatId, run] of running) {
       if (slept) {
         run.lastWriteAt = wall;
@@ -215,6 +224,7 @@ export function createScheduler(deps: SchedulerDeps) {
         isWorking = await deps.isWorking(chatId);
       } catch (error) {
         deps.log(`Could not read ${chatId}: ${String(error)}`);
+        leftUnread = true;
         continue;
       }
       if (schedule.paused) {
@@ -280,7 +290,13 @@ export function createScheduler(deps: SchedulerDeps) {
       return false;
     }
     const release = deps.holdAwake();
-    running.set(chatId, { lastWriteAt: Date.now(), nudges: 0, part, release });
+    running.set(chatId, {
+      checks: 0,
+      lastWriteAt: Date.now(),
+      nudges: 0,
+      part,
+      release,
+    });
     // The timer is what notices a run that stops writing.
     arm();
     try {
@@ -359,9 +375,13 @@ export function createScheduler(deps: SchedulerDeps) {
       finish(chatId);
       return;
     }
+    run.checks += 1;
+    const check = run.checks;
+    // The run ended while its check was read (its chat went, or the person
+    // stopped it), or its chat settled again, which has a check of its own.
+    const isPast = () => running.get(chatId) !== run || run.checks !== check;
     const verdict = await deps.verdict(chatId).catch(() => undefined);
-    // The run ended while the check was read: its chat went, or it was stopped.
-    if (running.get(chatId) !== run) {
+    if (isPast()) {
       return;
     }
     if (verdict !== "stalled") {
@@ -375,6 +395,11 @@ export function createScheduler(deps: SchedulerDeps) {
       deps.log(`${chatId}'s run stalled after every nudge`);
       finish(chatId);
       deps.notifyStalled(chatId);
+      return;
+    }
+    // The person got the chat working since: its next settling is checked.
+    const isWorking = await deps.isWorking(chatId).catch(() => false);
+    if (isWorking || isPast()) {
       return;
     }
     run.nudges += 1;
@@ -459,6 +484,7 @@ export function createScheduler(deps: SchedulerDeps) {
       const chat = chats.get(chatId) ?? (await deps.readSchedule(chatId));
       if (
         !chat ||
+        !deps.enabled() ||
         chat.schedule.runsOn !== deps.deviceId ||
         deps.isTrashed(chatId) ||
         running.has(chatId) ||

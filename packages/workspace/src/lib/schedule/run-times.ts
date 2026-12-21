@@ -66,6 +66,20 @@ export function* runTimes(
   }));
   const heads = sources.map((source) => source.next());
   let last: PlainDateTime | undefined;
+  // A time a clock change skips runs after times that read later than it, so
+  // each waits here until no time still to come can be before it.
+  const waiting: number[] = [];
+  let latest = afterMs;
+  function* waitingThrough(ms: number) {
+    waiting.sort((a, b) => a - b);
+    while ((waiting[0] ?? Number.POSITIVE_INFINITY) <= ms) {
+      const next = waiting.shift() ?? latest;
+      if (next > latest) {
+        latest = next;
+        yield next;
+      }
+    }
+  }
   while (true) {
     let soonest = -1;
     for (const [index, head] of heads.entries()) {
@@ -81,6 +95,7 @@ export function* runTimes(
     }
     const next = heads[soonest];
     if (next === undefined || next.done === true) {
+      yield* waitingThrough(Number.MAX_VALUE);
       return;
     }
     const time = next.value;
@@ -98,12 +113,15 @@ export function* runTimes(
     ) {
       continue;
     }
-    const ms = time.toZonedDateTime(rule.timeZone, {
-      disambiguation: "compatible",
-    }).epochMilliseconds;
-    if (ms > afterMs) {
-      yield ms;
-    }
+    waiting.push(
+      time.toZonedDateTime(rule.timeZone, { disambiguation: "compatible" })
+        .epochMilliseconds,
+    );
+    // Before the gap for a skipped time, and the time itself for any other.
+    yield* waitingThrough(
+      time.toZonedDateTime(rule.timeZone, { disambiguation: "earlier" })
+        .epochMilliseconds,
+    );
   }
 }
 

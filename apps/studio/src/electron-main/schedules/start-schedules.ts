@@ -142,7 +142,10 @@ export function startSchedules({
   })();
   void (async () => {
     for await (const settle of chatSettles()) {
-      await started.settled(settle.id, settle.by);
+      // Not waited for: a Stop, and other chats' runs, don't wait on a check.
+      started.settled(settle.id, settle.by).catch((error: unknown) => {
+        log.warn(`Could not settle ${settle.id}'s run`, error);
+      });
     }
   })();
   powerMonitor.on("resume", () => {

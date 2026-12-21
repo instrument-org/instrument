@@ -121,12 +121,17 @@ function ruleWords(
   }
   switch (each.frequency) {
     case "minutely": {
-      return each.byDay || each.byHour
+      return each.byDay || each.byHour || each.byMinute || each.byMonthDay
         ? undefined
         : `Every ${interval.toString()} minutes`;
     }
     case "hourly": {
-      if (each.byDay) {
+      if (
+        each.byDay ||
+        each.byHour ||
+        each.byMonthDay ||
+        (each.byMinute?.length ?? 1) > 1
+      ) {
         return undefined;
       }
       return interval === 1
@@ -138,7 +143,7 @@ function ruleWords(
         each.byDay && plainDays
           ? daysWords(each.byDay.map((d) => d.day))
           : undefined;
-      if (each.byDay && !plainDays) {
+      if (each.byMonthDay || (each.byDay && (!plainDays || interval > 1))) {
         return undefined;
       }
       const every =
@@ -168,6 +173,9 @@ function ruleWords(
     case "monthly": {
       const every =
         interval === 1 ? "Monthly" : `Every ${interval.toString()} months`;
+      if (each.byDay && each.byMonthDay) {
+        return undefined;
+      }
       if (each.byDay) {
         const named = each.byDay.map((day) =>
           day.nthOfPeriod !== undefined && NTH[day.nthOfPeriod]
@@ -186,7 +194,9 @@ function ruleWords(
       if (each.byDay || each.byMonthDay) {
         return undefined;
       }
-      return `Every year on ${MONTHS[start.month - 1] ?? ""} ${start.day.toString()} ${timesOfDay(each, start)}`;
+      const every =
+        interval === 1 ? "Every year" : `Every ${interval.toString()} years`;
+      return `${every} on ${MONTHS[start.month - 1] ?? ""} ${start.day.toString()} ${timesOfDay(each, start)}`;
     }
   }
 }

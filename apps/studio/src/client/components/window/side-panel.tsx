@@ -55,6 +55,7 @@ import {
   noteTypedPage,
   useBrowserStartPages,
 } from "@/client/hooks/use-browser-history";
+import { useNow } from "@/client/hooks/use-now";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
 import {
@@ -1445,6 +1446,9 @@ function useListedChats() {
 /** How many scheduled chats the panel lists before its heading is opened. */
 const SCHEDULED_SHOWN = 4;
 
+/** How often the scheduled rows read the clock again, so "Tomorrow" moves on. */
+const SCHEDULED_CLOCK_MS = 60_000;
+
 /**
  * The chats whose schedule has a run left, soonest first, above Chats: each row
  * with the clock and its next run in the date column, its schedule in a
@@ -1468,7 +1472,7 @@ function ScheduledSection({
     rpcClient.workspace.chats.changeSchedule.mutationOptions(),
   );
   const runNow = useMutation(rpcClient.schedules.runNow.mutationOptions());
-  const now = Date.now();
+  const now = useNow(SCHEDULED_CLOCK_MS);
   const scheduled = (data ?? [])
     .flatMap((chat) => {
       const { schedule } = chat;

@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { useNow } from "@/client/hooks/use-now";
 import { waitingCaption } from "@/client/lib/schedule-times";
 import { rpcClient } from "@/client/rpc/client";
 import { clockTime, dayWords } from "@/shared/run-time-words";
@@ -26,7 +27,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useEffect, useState } from "react";
 
 import { ScheduleBubble } from "../schedule-bubble";
 import { MessageScrollerItem } from "../ui/message-scroller";
@@ -38,19 +38,6 @@ const RUNS_LISTED = 3;
 
 /** How often the bubble reads the clock again, so "next" moves on. */
 const CLOCK_MS = 30_000;
-
-function useNow(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, CLOCK_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return now;
-}
 
 /**
  * The computer a schedule runs on, by name, when it is another one: nothing
@@ -82,7 +69,7 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
     select: (list) =>
       list.find((chat) => chat.id === chatId && !chat.archived)?.schedule,
   });
-  const now = useNow();
+  const now = useNow(CLOCK_MS);
   const change = useMutation(
     rpcClient.workspace.chats.changeSchedule.mutationOptions(),
   );

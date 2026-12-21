@@ -1,6 +1,7 @@
 import { app, BrowserWindow, powerMonitor } from "electron";
 
 import { logger } from "./electron-logger";
+import { isSessionGone } from "./gpu-drawing";
 import { requestUnattendedQuit } from "./quit";
 import { noteSystemEndingSession } from "./register-crash-diagnostics";
 import { takeSignal } from "./take-signal";
@@ -20,6 +21,11 @@ const QUIT_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"] as const;
  *   which holds a delay lock until the process exits) and macOS (logout,
  *   restart and shutdown, which otherwise reach `before-quit` exactly as Cmd+Q
  *   does). Preventing it keeps Electron from starting a quit of its own.
+ * - The first process that cannot be started, on Linux (`isSessionGone`): a
+ *   logout, which sends the main process no signal. The desktop goes a moment
+ *   later and takes the app with it. The windows' pages have ended already, so
+ *   the windows are destroyed: teardown would wait on them, and each would go
+ *   on asking for a GPU process.
  * - A window's `session-end`, on Windows. Windows ends the process soon after
  *   the handler returns, so the teardown there gets as far as it gets.
  *
@@ -54,6 +60,17 @@ export function registerUnattendedQuit() {
       quitUnattended(signal);
     });
   }
+  let sessionGone = false;
+  app.on("child-process-gone", (_event, details) => {
+    if (sessionGone || !isSessionGone(details)) {
+      return;
+    }
+    sessionGone = true;
+    quitUnattended("session gone");
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.destroy();
+    }
+  });
   // Electron's types leave out the event it passes this listener.
   powerMonitor.on("shutdown", (event?: Electron.Event) => {
     event?.preventDefault();

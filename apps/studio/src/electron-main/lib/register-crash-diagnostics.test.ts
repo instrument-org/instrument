@@ -551,6 +551,25 @@ describe("registerCrashDiagnostics", () => {
       expect(switches).not.toContain(NO_CRASH_LIMIT);
     });
 
+    it.skipIf(process.platform === "win32")(
+      "outlasts a Linux logout, which no GPU process can start after, with no fault recorded",
+      () => {
+        const platform = process.platform;
+        Object.defineProperty(process, "platform", { value: "linux" });
+        try {
+          const { app, emit, switches } = createFakeApp();
+          registerCrashDiagnostics(app);
+          report(emit, GPU);
+          endGpu(emit, 1002, "launch-failed");
+
+          expect(switches).toContain(NO_CRASH_LIMIT);
+          expect(recorded("ChildProcessGone")).toHaveLength(0);
+        } finally {
+          Object.defineProperty(process, "platform", { value: platform });
+        }
+      },
+    );
+
     it("keeps a GPU process that hung apart from one that lost the GPU", () => {
       const { app, emit } = createFakeApp();
       registerCrashDiagnostics(app);

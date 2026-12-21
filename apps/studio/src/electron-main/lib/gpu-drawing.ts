@@ -66,6 +66,12 @@ export function watchGpuDrawing(
     if (details.type !== "GPU" || details.reason === "clean-exit") {
       return;
     }
+    // Falling back starts another process, which would fail too, and running
+    // out of fallbacks aborts the app before its quit is done.
+    if (isSessionGone(details)) {
+      setCrashLimit(app, false);
+      return;
+    }
     const cause = gpuExitCause(details);
     ends = [
       ...ends,
@@ -147,6 +153,21 @@ export function describeGpuDrawing(): string | undefined {
   return drawing.since
     ? `in software since ${drawing.since}, after falling back from the GPU${ended}`
     : `in software since the app started${ended}`;
+}
+
+/**
+ * Whether the desktop session ended under the app, on Linux, where nothing
+ * else says so. Chromium moves its main process, alone, into a systemd scope
+ * of its own, so a logout stops the scope the app was launched in and ends
+ * every other process, the zygote that starts new ones among them, and sends
+ * the main process nothing. The next GPU process then fails to launch, as
+ * does every process after it.
+ */
+export function isSessionGone(
+  { reason, type }: { reason: string; type: string },
+  platform = process.platform,
+): boolean {
+  return platform === "linux" && type === "GPU" && reason === "launch-failed";
 }
 
 /**

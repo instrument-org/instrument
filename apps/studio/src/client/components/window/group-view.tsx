@@ -84,6 +84,7 @@ import {
 } from "./pane-tabs";
 import { useMoveTabToGroup } from "./move-to-group";
 import { PaneTopContext } from "./pane-top";
+import { SideErrorBoundary } from "./side-error-boundary";
 import { TabRowControl } from "./tab-location-row";
 import {
   pressSideTab,
@@ -1705,19 +1706,22 @@ const SideCard = memo(function SideCard({
                         }
                   }
                 >
-                  <GroupItem
-                    closeTab={shell.requestClose}
-                    group={group}
-                    {...(layout.sides.length === 1
-                      ? { onChatBeside: split.onNewChatInSplit }
-                      : {})}
-                    drawsSidePanel={drawsSidePanel && isTabUp}
-                    hasKeyboard={hasKeyboard && isTabUp}
-                    isShown={isTabUp}
-                    onPageChrome={isTabUp ? setPageChrome : noop}
-                    onPageHost={isTabUp ? takePageHost : noop}
-                    up={tab}
-                  />
+                  {/* An error in the screen stays on this side. */}
+                  <SideErrorBoundary resetKey={up?.id}>
+                    <GroupItem
+                      closeTab={shell.requestClose}
+                      group={group}
+                      {...(layout.sides.length === 1
+                        ? { onChatBeside: split.onNewChatInSplit }
+                        : {})}
+                      drawsSidePanel={drawsSidePanel && isTabUp}
+                      hasKeyboard={hasKeyboard && isTabUp}
+                      isShown={isTabUp}
+                      onPageChrome={isTabUp ? setPageChrome : noop}
+                      onPageHost={isTabUp ? takePageHost : noop}
+                      up={tab}
+                    />
+                  </SideErrorBoundary>
                 </PaneTopContext>
               </div>
             );

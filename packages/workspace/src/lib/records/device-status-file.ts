@@ -61,6 +61,12 @@ export type DeviceStatus = {
    * when true, so a file without it reads as no.
    */
   takesTurns?: boolean;
+  /**
+   * Whether it stops a chat's turn by the message it answers (`message` of a
+   * `deviceAsk` of kind `stop`), whoever started it. Written only when true:
+   * a build before it refuses such a stop, so a phone offers none.
+   */
+  stopsTurns?: boolean;
 };
 
 /** The file's contents for a status written at `writtenAt`. */
@@ -82,6 +88,7 @@ export function deviceStatusFile(
     app: status.app,
     takesTasks: status.takesTasks === true ? true : undefined,
     takesTurns: status.takesTurns === true ? true : undefined,
+    stopsTurns: status.stopsTurns === true ? true : undefined,
   };
 }
 
@@ -96,7 +103,8 @@ export function isSameDeviceStatus(a: DeviceStatus, b: DeviceStatus): boolean {
     a.since.getTime() === b.since.getTime() &&
     a.state === b.state &&
     (a.takesTasks === true) === (b.takesTasks === true) &&
-    (a.takesTurns === true) === (b.takesTurns === true)
+    (a.takesTurns === true) === (b.takesTurns === true) &&
+    (a.stopsTurns === true) === (b.stopsTurns === true)
   );
 }
 

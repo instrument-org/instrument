@@ -247,14 +247,18 @@ async function notesFor(
 }
 
 /** A reply of the chat's turn, as the agent writes one. */
-async function replied(chat: { chatId: ChatId; sessionId: StoreId.Session }) {
+async function replied(
+  chat: { chatId: ChatId; sessionId: StoreId.Session },
+  finishReason: "stop" | "tool-calls" = "tool-calls",
+) {
   const createdAt = new Date();
   const saved = await ChatWrites.saveMessageWithParts(
     {
       id: StoreId.newMessageId(),
       metadata: {
         createdAt,
-        finishReason: "tool-calls",
+        finishReason,
+        finishedAt: createdAt,
         modelId: SONNET.id,
         providerId: "anthropic",
         sessionId: chat.sessionId,
@@ -529,6 +533,68 @@ describe("a turn asked of this computer", () => {
       { kind: "turn", status: "taken" },
       { kind: "stop", status: "taken" },
     ]);
+  });
+});
+
+describe("a stop naming the message whose turn it stops", () => {
+  /** Asked from another device of this one, which started the turn itself. */
+  async function stopAsked(
+    chat: Awaited<ReturnType<typeof chatWithMessage>>,
+    message: StoreId.Message = chat.messageId,
+  ) {
+    const asked = await ChatWrites.deviceAsk(chat.chatId, chat.sessionId, {
+      at: new Date(),
+      device: chatRecords().device,
+      from: DEVICE_B,
+      id: "stop-1",
+      kind: "stop",
+      stop: { by: "person", message, session: chat.sessionId },
+    });
+    if (asked.isErr()) throw asked.error;
+    const { actions, stopped } = actionsFor();
+    await answerAsksHere(chat.chatId, actions);
+    return { answered: (await answers(chat))[0], stopped };
+  }
+
+  it("stops a turn no device asked for", async () => {
+    const chat = await chatWithMessage();
+    await replied(chat);
+    const { answered, stopped } = await stopAsked(chat);
+    expect(stopped).toEqual([chat.sessionId]);
+    expect(answered).toMatchObject({ status: "taken" });
+  });
+
+  it("stops the turn that also reads a message added while it ran", async () => {
+    const chat = await chatWithMessage();
+    await replied(chat);
+    await chatWithMessageIn(chat);
+    const { stopped } = await stopAsked(chat);
+    expect(stopped).toEqual([chat.sessionId]);
+  });
+
+  it("leaves a later turn alone once the message's reply ended", async () => {
+    const chat = await chatWithMessage();
+    await replied(chat, "stop");
+    await chatWithMessageIn(chat);
+    const { answered, stopped } = await stopAsked(chat);
+    expect(stopped).toEqual([]);
+    expect(answered).toMatchObject({ reason: "ended", status: "refused" });
+  });
+
+  it("leaves a later turn alone once the message's turn was stopped", async () => {
+    const chat = await chatWithMessage();
+    await replied(chat);
+    const stop = await ChatWrites.stopped(
+      chat.chatId,
+      chat.sessionId,
+      "person",
+      new Date(),
+    );
+    if (stop.isErr()) throw stop.error;
+    await chatWithMessageIn(chat);
+    const { answered, stopped } = await stopAsked(chat);
+    expect(stopped).toEqual([]);
+    expect(answered).toMatchObject({ reason: "ended", status: "refused" });
   });
 });
 

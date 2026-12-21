@@ -73,6 +73,16 @@
         "ses_01MAA6APM02P3Q4R5S6T7V8W9X.dev_PHNE0001.2.jsonl": 0
       }
     },
+    "stop-by-message": {
+      "chat": "2026-12-20-count-the-chairs-t6bx",
+      "at": "2026-12-20T17:01:00.000Z",
+      "action": "stopByMessage",
+      "computer": "dev_DESK0001",
+      "ask": "01MAA6CH709W9W9W9W9W9W9W9X",
+      "writes": {
+        "ses_01MAA6APM02P3Q4R5S6T7V8W9Y.dev_PHNE0001.jsonl": 0
+      }
+    },
     "refused": {
       "chat": "2026-12-20-read-the-lease-q8vn",
       "at": "2026-12-20T18:00:05.000Z",

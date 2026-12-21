@@ -82,7 +82,7 @@ function Tile({
   value: string;
 }) {
   return (
-    <div className="flex flex-col bg-black/4 px-2.5 py-2 dark:bg-white/6">
+    <div className="flex flex-col bg-black/4 px-2.5 py-2 last:odd:col-span-2 dark:bg-white/6">
       <span className="text-[10px] leading-3.5 text-muted-foreground">
         {label}
       </span>

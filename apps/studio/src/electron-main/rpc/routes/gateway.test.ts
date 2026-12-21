@@ -195,7 +195,7 @@ it("streams the image models known without reading before the fresh list, and wa
 
   const warm = await streamWith([flare]);
   const first = await warm.next();
-  expect(first.value?.models).toEqual([flare, banana]);
+  expect(first.value).toMatchObject({ models: [flare, banana] });
   await warm.return?.();
 
   mocks.listImageModels.mockClear();

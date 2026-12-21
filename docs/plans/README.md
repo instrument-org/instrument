@@ -183,6 +183,7 @@ Each entry is the plan's title and the opening of its status.
 - [Virtualize the transcript](transcript-virtualization.md): Built 2026-11-27 (checked then): far turns are boxes of their last height (`FarRows`, far-rows.ts), measured on the `long-work-chat` fixture with `perf-long-...
 - [Two sides prototype](two-sides-prototype.md): All six tracks are built and on main.
 - [Make the prompt editor uncontrolled](uncontrolled-prompt-editor.md): Done.
+- [The video model is a setting](video-model-setting.md): done
 - [One navigation model per window tab](window-tab-model.md): Done, except as below.
 
 ### Superseded

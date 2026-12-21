@@ -1,6 +1,4 @@
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
-import { openLogin } from "@/client/atoms/login-modal";
-import { Button } from "@/client/components/ui/button";
 import { useOptionalPlanSignIns } from "@/client/components/window/plan-sign-in";
 import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
 import {
@@ -24,8 +22,8 @@ import { ToolCard } from "./tool-card";
 
 /**
  * The card under a reply whose video nothing connected could make
- * (`videoCardOf`): a Grok sign-in, which the chat goes on from by itself, and
- * the way to any other provider that makes videos. It reads what is connected
+ * (`videoCardOf`): a Grok sign-in, which the chat goes on from by itself. The
+ * reply above it links to adding another provider. It reads what is connected
  * live, so once something is it says what, wherever that was done.
  */
 export function UnmadeVideoCard({
@@ -68,22 +66,9 @@ export function UnmadeVideoCard({
   return (
     <CardRow
       end={
-        <>
-          {!isBusy && (
-            <Button
-              onClick={() => {
-                openLogin({ makes: "video" });
-              }}
-              size="sm"
-              variant="ghost-muted"
-            >
-              Add a provider
-            </Button>
-          )}
-          <GrokPlanSignIn
-            forVideo={{ chatId, sessionId: part.metadata.sessionId }}
-          />
-        </>
+        <GrokPlanSignIn
+          forVideo={{ chatId, sessionId: part.metadata.sessionId }}
+        />
       }
       icon={<AIProviderIcon className="size-5" type="grok-account" />}
       line={

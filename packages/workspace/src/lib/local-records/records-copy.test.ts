@@ -212,7 +212,7 @@ describe("sending", () => {
     const writes: CopyWrite[] = [];
     const { copy, evicted } = computer({
       now: () => now,
-      onWrote: (write) => writes.push(write),
+      onWrote: (each) => writes.push(each),
     });
     const store = await openStore(copy);
     await store.apply([set("a")]);

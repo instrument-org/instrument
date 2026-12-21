@@ -18,6 +18,7 @@ import {
   type SyncedStore,
 } from "../synced-store/synced-store";
 import { placeholderOf } from "../workspace-files";
+import { chatKinds } from "./chat-files";
 import { ACTIVITY_KIND, DEVICES_KINDS, syncedKind } from "./device-files";
 import {
   type CopyWrite,
@@ -205,6 +206,28 @@ describe("sending", () => {
     expect(read(folder(OWN))).toBe(read(local(OWN)));
     expect(inoOf(folder(OWN))).not.toBe(ino);
     expect(downloads).toEqual([]);
+  });
+
+  it("says each copy of a file written once, a try that failed included", async () => {
+    const writes: CopyWrite[] = [];
+    const { copy } = computer({
+      kinds: chatKinds(DEVICE_A),
+      onWrote: (each) => writes.push(each),
+      steadyMs: 0,
+    });
+    write(local(`${DEVICE_A}/blobs/sha256-1.png`), "picture");
+    const rename = vi
+      .spyOn(fs.promises, "rename")
+      .mockRejectedValueOnce(new Error("held"));
+    await copy.sendChanged();
+    expect(fs.existsSync(folder(`${DEVICE_A}/blobs/sha256-1.png`))).toBe(false);
+    rename.mockRestore();
+    await copy.sendChanged();
+    await copy.sendChanged();
+
+    expect(read(folder(`${DEVICE_A}/blobs/sha256-1.png`))).toBe("picture");
+    const copied = { bytes: 7, kind: "chat-blobs", why: "copied" };
+    expect(writes).toEqual([copied, copied]);
   });
 
   it("writes a copy evicted again within a minute whole only once, holding back the lines until later or a quit", async () => {

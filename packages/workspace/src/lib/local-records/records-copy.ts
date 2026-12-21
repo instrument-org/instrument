@@ -219,11 +219,20 @@ export interface CopyWrite {
   /** The kind of file (`CopiedKind.id`). */
   kind: string;
   /**
-   * Lines added to its end, or the whole file written again: over a folder
-   * copy the service had evicted, for a file rewritten whole, after lines
-   * were cleared, over a copy that diverged, or taken in from the folder.
+   * Lines added to its end, a file copied to the side that lacks it (each
+   * try, one that then fails included), or the whole file written again:
+   * over a folder copy the service had evicted, for a file rewritten whole,
+   * after lines were cleared, over a copy that diverged, or taken in from
+   * the folder.
    */
-  why: "added" | "cleared" | "diverged" | "evicted" | "taken-in" | "whole";
+  why:
+    | "added"
+    | "cleared"
+    | "copied"
+    | "diverged"
+    | "evicted"
+    | "taken-in"
+    | "whole";
 }
 
 const SEND_DELAY_MS = ms("500 milliseconds");
@@ -1765,10 +1774,7 @@ export class RecordsCopy implements DevicesCopy {
     }
     await placeNew(
       this.localPath(file),
-      (temp) =>
-        this.#inFolder(from, () =>
-          fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
-        ),
+      (temp) => this.#copyFromFolder(file, temp, stats.size),
       this.#makeLocalDir,
     );
     this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
@@ -1796,6 +1802,7 @@ export class RecordsCopy implements DevicesCopy {
       return "later";
     }
     await this.#cloneOver(from, to);
+    this.#wroteFile(file, "taken-in", stats.size);
     this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
     return "changed";
   }
@@ -1828,10 +1835,7 @@ export class RecordsCopy implements DevicesCopy {
     }
     await placeNew(
       this.localPath(file),
-      (temp) =>
-        this.#inFolder(from, () =>
-          fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
-        ),
+      (temp) => this.#copyFromFolder(file, temp, stats.size),
       this.#makeLocalDir,
     );
     const bytes = await fs.promises.readFile(this.localPath(file));
@@ -2034,10 +2038,7 @@ export class RecordsCopy implements DevicesCopy {
         }
         await placeNew(
           this.localPath(file),
-          (temp) =>
-            this.#inFolder(from, () =>
-              fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
-            ),
+          (temp) => this.#copyFromFolder(file, temp, stats.size),
           this.#makeLocalDir,
         );
         return true;
@@ -2078,9 +2079,7 @@ export class RecordsCopy implements DevicesCopy {
       await placeNew(
         to,
         async (temp) => {
-          await this.#inFolder(from, () =>
-            fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
-          );
+          await this.#copyFromFolder(file, temp, stats.size);
           const copied = await fs.promises.readFile(temp);
           await fs.promises.truncate(temp, wholeLength(copied));
         },
@@ -2302,6 +2301,7 @@ export class RecordsCopy implements DevicesCopy {
         await this.#inFolder(to, () =>
           replaceFile(to, mine, this.#makeFolderDir),
         );
+        this.#wroteFile(file, "copied", mine.length);
       }
       this.#keep(file, mine);
       return;
@@ -2490,6 +2490,7 @@ export class RecordsCopy implements DevicesCopy {
             temp,
             fs.constants.COPYFILE_FICLONE,
           );
+          this.#wroteFile(file, "copied", mine.size);
           await syncFile(temp);
           await fs.promises.rename(temp, to);
         } finally {
@@ -2540,6 +2541,19 @@ export class RecordsCopy implements DevicesCopy {
     if (stats) {
       this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
     }
+  }
+
+  /** Copies a folder file to a temporary one in the local copy. */
+  async #copyFromFolder(
+    file: string,
+    temp: string,
+    bytes: number,
+  ): Promise<void> {
+    const from = this.folderPath(file);
+    await this.#inFolder(from, async () => {
+      await fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE);
+      this.#wroteFile(file, "copied", bytes);
+    });
   }
 
   #wroteFile(file: string, why: CopyWrite["why"], bytes: number): void {

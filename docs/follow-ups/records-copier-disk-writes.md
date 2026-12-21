@@ -4,13 +4,22 @@
 
 ## What we're waiting to learn
 
-On one Mac short of disk space, with its workspace in iCloud Drive, macOS flagged the copier for heavy writing in six runs of the app in a week, three of them past 34 GB. Its stacks show whole files written and renamed. One cause is known to do that: a log iCloud evicted is written whole to add a line, so a chat under way whose log is evicted again and again writes it over and over. A 5 MB log evicted before each of 20 short lines took 98 MB. Whether iCloud evicts that often there was not seen. That Mac's activity log for the month was 17 MB and gained a line about every eight seconds, so writing it whole for each would come to more than macOS measured.
+On one Mac short of disk space, with its workspace in iCloud Drive, macOS flagged the copier for heavy writing in six runs of the app in a week, three of them past 34 GB. The cause is not known.
+
+What was checked there:
+
+- **Not the logs written whole.** A file written whole is a new file with a new creation date. The folder's copies of the month's 17 MB activity log and of the five largest chat logs all kept the date they were first made, so lines were only added to them.
+- **Not lines added.** Adding a line and syncing it counts as about 25 KB, whatever the file's size, and there were under two hundred in ten minutes.
+- **Not one copy of each picture.** The pictures from most of a day came to 125 MB. Each is copied in full (`COPYFILE_FICLONE` does not clone on macOS) and counts as about one and a half times its size. The same picture copied over and over is not ruled out.
+- **The stacks in macOS's reports do not say.** Nearly all are of a worker thread waking the main one after its work was done, which names no file.
+
+A log iCloud evicted is written whole to add a line, which in a test took 98 MB for 20 short lines on a 5 MB log. That is a fault of its own, and the limit below is for it.
 
 The copier writes a file whole over an evicted copy at most once a minute, or once in a minute for each MB of a larger one (`evictedRewriteWait`).
 
 ## The signal
 
-**`Records copier: wrote … in 10m: …`** in a main log, said only for ten minutes with 20 MB or more. It lists what was written, the most first, by why (`CopyWrite`) and kind of file: `evicted chat-records 9x 45.0 MB`.
+**`Records copier: wrote … in 10m: …`** in a main log, said only for ten minutes with 20 MB or more. It lists what was written, the most first, by why (`CopyWrite`) and kind of file: `evicted chat-records 9x 45.0 MB`. `copied` counts each try, so many more than there are new files is one copied again and again. Rows in `workspace.db` are not counted.
 
 ## Where to look
 
@@ -18,7 +27,8 @@ The app log in feedback, that Mac's first, and `/Library/Logs/DiagnosticReports`
 
 ## What each answer means
 
+- **`copied` leads:** compare how many with how many blobs and attachments were made in that time.
 - **`evicted` leads, near 10 MB a file in ten minutes:** iCloud evicts them again and again, and the limit is what holds the writing down. Consider a longer one.
-- **`whole`, `diverged`, `cleared` or `taken-in` leads:** eviction was not the cause; look at what rewrites that kind of file.
+- **`whole`, `diverged`, `cleared` or `taken-in` leads:** look at what rewrites that kind of file.
 - **No line, and no new reports of heavy writing:** the limit fixed it, or the disk has room again. Close this.
-- **No line, and macOS still reports heavy writing:** it is not one of the writes the copier counts.
+- **No line, and macOS still reports heavy writing:** it is not one of the writes the copier counts, or macOS counts more than was written. Activity Monitor's Disk tab shows what reached the disk (Bytes Written).

@@ -72,7 +72,7 @@ import {
   thisDevice,
 } from "./asks";
 import { isWorking } from "./activity";
-import { changedFile, runCardCommand } from "./run-card";
+import { holdRunStop, runCardCommand } from "./run-card";
 import { listChatIds } from "./chat-records";
 import { chatAskStatesOf } from "./chats";
 import { grantFile, grantFolder } from "./grants";
@@ -884,22 +884,26 @@ function runOutcome(
   ask: RunAskRecord,
   ran: Omit<
     SessionMessageDataPart.RunAnswerDataPart,
-    "ask" | "command" | "title"
+    "action" | "ask" | "command" | "title"
   >,
 ): Outcome {
   return {
-    data: { ask: ask.id, command: ask.command, title: ask.title, ...ran },
+    data: {
+      ...(ask.action !== undefined && { action: ask.action }),
+      ask: ask.id,
+      command: ask.command,
+      title: ask.title,
+      ...ran,
+    },
     kind: "run",
   };
 }
 
-/** What stops each run card's command while it runs, by ask. */
-const runStops = new Map<string, AbortController>();
-
 /**
  * Runs a run card's command once Run is taken, beside the passes, unless an
  * earlier run of the app already started it, and closes the card with how
- * it went. A file the card showed that changed since refuses the run.
+ * it went. One the chat's Stop stopped wakes nobody: its note waits for the
+ * person's next message.
  */
 function startRun(
   chatId: ChatId,
@@ -915,10 +919,15 @@ function startRun(
   const closeWith = (ran: Parameters<typeof runOutcome>[1]): Promise<unknown> =>
     changeAsk(chatId, ask.id, (now) =>
       now.ask.stage.is === "taken"
-        ? { ...now.ask, stage: closedStage(runOutcome(ask, ran), given) }
+        ? {
+            ...now.ask,
+            stage: {
+              ...closedStage(runOutcome(ask, ran), given),
+              ...(ran.result === "stopped" && { quiet: true as const }),
+            },
+          }
         : undefined,
     );
-  const stop = new AbortController();
   const run = (async () => {
     if (sameAnswer(ask.running, answer)) {
       // An earlier run of the app started this Run and quit before it
@@ -931,11 +940,6 @@ function startRun(
         message: "the app quit before it could start",
         result: "failed",
       });
-      return;
-    }
-    const changed = await changedFile(ask.files ?? []);
-    if (changed !== undefined) {
-      await closeWith({ message: changed, result: "changed" });
       return;
     }
     const [asker] = ask.askers;
@@ -951,16 +955,15 @@ function startRun(
     if (marked === undefined) {
       return;
     }
-    runStops.set(ask.id, stop);
+    const stop = holdRunStop(chatId, ask.id);
     const ran = await runCardCommand({
       chatId,
       command: ask.command,
       sessionId: asker.sessionId,
       stop: stop.signal,
-    });
+    }).finally(stop.done);
     await closeWith(ran);
   })().finally(() => {
-    runStops.delete(ask.id);
     looks.delete(ask.id);
   });
   looks.set(ask.id, run);
@@ -1443,7 +1446,7 @@ export async function cancelPrintAsk(
 
 /**
  * The person's answer to a run card, given on this device, whichever
- * computer it belongs to: Run or Don’t run, appended like any device's.
+ * computer it belongs to: its action or Not now, appended like any device's.
  * On the computer that asked, a pass takes it at once and the command runs
  * after the call settles, which the card shows.
  */
@@ -1467,17 +1470,6 @@ export async function answerRunAsk(
       getWorkspaceConfig().captureException,
     );
   }
-}
-
-/** Stops a run card's command while it runs on this computer; the card closes with what it printed. */
-export function stopRunAsk(askId: string): void {
-  const stop = runStops.get(askId);
-  if (stop === undefined) {
-    throw new ORPCError("NOT_FOUND", {
-      message: "That command isn’t running on this computer.",
-    });
-  }
-  stop.abort();
 }
 
 /** Whether a session already holds the note for an ask. */

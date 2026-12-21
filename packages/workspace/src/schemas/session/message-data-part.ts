@@ -1815,24 +1815,25 @@ export namespace SessionMessageDataPart {
 
   /**
    * How a run card the agent put up with `instrument card run` ended: run,
-   * with its exit code and output; Don’t run; not run because a file it
-   * named changed since the card went up, or because it could not start;
-   * stopped from the card, or at the run's time limit; or cut off by the
-   * app quitting, so it may have partly run. Wakes the session that asked.
+   * with its exit code and output; Not now; not run because it could not
+   * start; stopped by the person's Stop, or at the run's time limit; or cut
+   * off by the app quitting, so it may have partly run. Wakes the session
+   * that asked, except after a Stop, which leaves the note for the next turn.
    */
   export const RunAnswerDataPartSchema = z.object({
+    /** The button's word or two, as the agent wrote them; Run when absent. */
+    action: z.string().optional(),
     /** The ask it answers, by id: a session holds one note per ask. */
     ask: z.string(),
-    /** The command as the card showed it. */
+    /** The command the card ran, or would have. */
     command: z.string(),
     /** With `ran`, `stopped` and `timed-out`: how it exited, when it did. */
     exitCode: z.number().int().optional(),
-    /** Why it did not run (`failed`), or which file changed (`changed`). */
+    /** Why it did not run (`failed`). */
     message: z.string().optional(),
     /** What it printed, stdout and stderr together, head and tail kept. */
     output: z.string().optional(),
     result: z.enum([
-      "changed",
       "declined",
       "failed",
       "interrupted",

@@ -1,6 +1,7 @@
 import { ACTIVITY_COMMAND } from "../model-text/commands/activity-command";
 import { APP_COMMAND } from "../model-text/commands/app-command";
 import { BOOKMARKS_COMMAND } from "../model-text/commands/bookmarks-command";
+import { CARD_COMMAND } from "../model-text/commands/card-command";
 import { CHATS_COMMAND } from "../model-text/commands/chats-command";
 import { DARKLINE_COMMAND } from "../model-text/commands/darkline-command";
 import { LOCATION_COMMAND } from "../model-text/commands/location-command";
@@ -39,6 +40,7 @@ const PLATFORM_WORDS: Partial<Record<NodeJS.Platform, string>> = {
 const COMMANDS = [
   ACTIVITY_COMMAND,
   BOOKMARKS_COMMAND,
+  CARD_COMMAND,
   CHATS_COMMAND,
   LOCATION_COMMAND,
   MEMORY_COMMAND,

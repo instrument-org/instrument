@@ -7,12 +7,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cardRun } from "../../lib/capabilities/card";
 import { type CapabilityContext } from "../../lib/capabilities/define";
+import { ChatReads } from "../../lib/chat-reads";
 import { setChatModel } from "../../lib/chat-settings";
 import { changeAsk, chatAskStates, thisDevice } from "../../lib/chat/asks";
 import { driveAsks } from "../../lib/chat/drive-asks";
 import { openAsks } from "../../lib/chat/open-asks";
+import { stopChat } from "../../lib/chat/stop-chat";
 import { sessionOfChat } from "../../lib/record-folders";
-import { noteTabCommand } from "../../lib/tab-activity";
 import { workDir } from "../../lib/work-dir";
 import {
   getWorkspaceConfig,
@@ -24,12 +25,22 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
-import { browserTargetOf } from "../../types";
 import { runCards } from "./run-cards";
 
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchModel: () => Promise.resolve({ ok: true, value: {} } as never),
+}));
+
+// A workspace with no session of any chat running in this process, which
+// the chat's Stop reads.
+vi.mock(import("../../lib/workspace-actor-ref"), () => ({
+  getWorkspaceActorRef: () =>
+    ({
+      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
+      send: () => {},
+    }) as never,
+  setWorkspaceActorRef: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -48,8 +59,10 @@ describe("the run card", () => {
   }[] = [];
   const context = () => ({
     workspaceConfig: getWorkspaceConfig(),
-    // A wake reads only `send`, which hands a session its note.
+    // A wake reads only `send`, which hands a session its note; a Stop
+    // reads the sessions running, of which there are none.
     workspaceRef: {
+      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
       send: (event: (typeof sent)[number]) => {
         sent.push(event);
       },
@@ -91,6 +104,7 @@ describe("the run card", () => {
   function putUp(
     { chatId, own }: { chatId: ChatId; own: StoreId.Session },
     command: string,
+    action?: string,
   ) {
     // The capability reads only who asks; the rest of a shell's context
     // would need a whole bash call around it.
@@ -100,9 +114,29 @@ describe("the run card", () => {
       sessionId: own,
     } as unknown as CapabilityContext;
     return cardRun.run(
-      { command, reason: "Adds the items to the cart.", title: "Add to cart" },
+      {
+        ...(action !== undefined && { action }),
+        command,
+        reason: "Adds the items to the cart.",
+        title: "Add to cart",
+      },
       ctx,
     );
+  }
+
+  /** The note a session holds for a card, written whether or not it woke the session. */
+  async function noteOf(
+    { chatId, own }: { chatId: ChatId; own: StoreId.Session },
+    askId: string,
+  ) {
+    const history = await ChatReads.history({ chatId, sessionId: own });
+    return (history.isOk() ? history.value.messages : [])
+      .flatMap((message) => message.parts)
+      .flatMap((part) =>
+        part.type === "data-runAnswer" && part.data.ask === askId
+          ? [part.data]
+          : [],
+      )[0];
   }
 
   async function cardId(chatId: ChatId): Promise<string> {
@@ -141,7 +175,64 @@ describe("the run card", () => {
     expect(await openAsks(at.chatId)).toEqual([]);
   });
 
-  it("runs nothing on Don’t run", async () => {
+  it("names its button with the agent's action, and tells the agent which it pressed", async () => {
+    const at = await chat();
+    expect(await putUp(at, "printf sent", "Send")).toContain(
+      "Send and Not now",
+    );
+    const [card] = await openAsks(at.chatId);
+    expect(card?.kind === "run" && card.action).toBe("Send");
+    const before = sent.length;
+
+    await call(
+      runCards.answer,
+      { askId: card?.id ?? "", decision: "run", id: at.chatId },
+      { context: context() },
+    );
+
+    await vi.waitFor(() => {
+      expect(runAnswersSince(before)).toHaveLength(1);
+    });
+    expect(runAnswersSince(before)[0]).toMatchObject({
+      action: "Send",
+      result: "ran",
+    });
+  });
+
+  it("stops a running command with the chat's Stop, leaving its note for the next turn", async () => {
+    const at = await chat();
+    await putUp(
+      at,
+      "printf started > cart.txt; sleep 30; printf done >> cart.txt",
+    );
+    const askId = await cardId(at.chatId);
+    const before = sent.length;
+    await call(
+      runCards.answer,
+      { askId, decision: "run", id: at.chatId },
+      { context: context() },
+    );
+    await vi.waitFor(() => {
+      expect(
+        fs.readFileSync(path.join(workDir(at.chatId), "cart.txt"), "utf8"),
+      ).toBe("started");
+    });
+
+    await stopChat(at.chatId, {
+      captureException: () => {},
+      workspaceRef: context().workspaceRef,
+    });
+
+    await vi.waitFor(async () => {
+      expect(await noteOf(at, askId)).toMatchObject({ result: "stopped" });
+    });
+    expect(runAnswersSince(before)).toEqual([]);
+    expect(
+      fs.readFileSync(path.join(workDir(at.chatId), "cart.txt"), "utf8"),
+    ).toBe("started");
+  });
+
+  it("runs nothing on Not now", async () => {
     const at = await chat();
     await putUp(at, "printf added > cart.txt");
     const askId = await cardId(at.chatId);
@@ -157,36 +248,6 @@ describe("the run card", () => {
       expect(runAnswersSince(before)).toHaveLength(1);
     });
     expect(runAnswersSince(before)[0]?.result).toBe("declined");
-    expect(fs.existsSync(path.join(workDir(at.chatId), "cart.txt"))).toBe(
-      false,
-    );
-  });
-
-  it("shows a file the command names, and refuses the run once it changed", async () => {
-    const at = await chat();
-    const items = path.join(workDir(at.chatId), "items.txt");
-    fs.writeFileSync(items, "oat milk\n");
-    await putUp(at, "cat items.txt > cart.txt");
-    const [card] = await openAsks(at.chatId);
-    expect(card?.kind === "run" && card.files).toEqual([
-      expect.objectContaining({ path: items, text: "oat milk\n" }),
-    ]);
-    fs.writeFileSync(items, "oat milk\nlobster\n");
-    const before = sent.length;
-
-    await call(
-      runCards.answer,
-      { askId: card?.id ?? "", decision: "run", id: at.chatId },
-      { context: context() },
-    );
-
-    await vi.waitFor(() => {
-      expect(runAnswersSince(before)).toHaveLength(1);
-    });
-    expect(runAnswersSince(before)[0]).toMatchObject({
-      message: items,
-      result: "changed",
-    });
     expect(fs.existsSync(path.join(workDir(at.chatId), "cart.txt"))).toBe(
       false,
     );
@@ -229,7 +290,7 @@ describe("the run card", () => {
     );
   });
 
-  it("refuses a command the person chose Don’t run for", async () => {
+  it("refuses a command the person chose Not now for", async () => {
     const at = await chat();
     await putUp(at, "printf added");
     const askId = await cardId(at.chatId);
@@ -245,32 +306,7 @@ describe("the run card", () => {
     });
 
     await expect(putUp(at, "printf added")).rejects.toThrow(
-      /already chose Don't run/,
+      /already chose Not now/,
     );
-  });
-
-  it("refuses a card that drives the browser while the chat's tab shows a human check", async () => {
-    const at = await chat();
-    const tab = browserTargetOf(StoreId.newTabId());
-    noteTabCommand(
-      { tabId: tab, targetId: tab },
-      { chatId: at.chatId, sessionId: at.own },
-    );
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      browser: {
-        ...getWorkspaceConfig().browser,
-        humanCheck: () =>
-          Promise.resolve({
-            reason: "challenge" as const,
-            url: "https://shop.example.com/verify",
-          }),
-      },
-    });
-
-    await expect(
-      putUp(at, `agent-browser --tab ${tab} click @e3`),
-    ).rejects.toThrow(/human-verification check.*instrument window wait/s);
-    expect(await openAsks(at.chatId)).toEqual([]);
   });
 });

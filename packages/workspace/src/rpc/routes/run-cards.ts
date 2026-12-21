@@ -1,19 +1,21 @@
 import { z } from "zod";
 
-import { answerRunAsk, stopRunAsk } from "../../lib/chat/drive-asks";
+import { answerRunAsk } from "../../lib/chat/drive-asks";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { base } from "../base";
 
 /**
- * What a run card asks: Run or Don’t run from any device, and Stop while
- * its command runs, on the computer that runs it.
+ * What a run card asks: its action (`run`) or Not now (`declined`), from
+ * any device. Its command stops with the chat's Stop.
  */
-
-const CardInput = z.object({ askId: z.string(), id: ChatIdSchema });
-
-/** Run or Don’t run. */
 const answer = base
-  .input(CardInput.extend({ decision: z.enum(["declined", "run"]) }))
+  .input(
+    z.object({
+      askId: z.string(),
+      decision: z.enum(["declined", "run"]),
+      id: ChatIdSchema,
+    }),
+  )
   .output(z.void())
   .handler(async ({ context, input }) => {
     await answerRunAsk(
@@ -24,12 +26,4 @@ const answer = base
     );
   });
 
-/** Stop, while the card's command runs here. */
-const stop = base
-  .input(CardInput)
-  .output(z.void())
-  .handler(({ input }) => {
-    stopRunAsk(input.askId);
-  });
-
-export const runCards = { answer, stop };
+export const runCards = { answer };

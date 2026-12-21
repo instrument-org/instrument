@@ -152,6 +152,7 @@ describe("instrument", () => {
         activity   What the user did in this app lately, with names and paths.
         app        Connect services and call their tools.
         bookmarks  The user's bookmarks: list, add, move, rename and remove them.
+        card       Put up a card the user taps to run a command you prepared.
         chats      The user's chats: their history turn by turn, which need them, and rename, archive, file, mark read or stop them.
         memory     What you keep about the user for every chat.
         message    Mark a message card sent once you sent it for the user.

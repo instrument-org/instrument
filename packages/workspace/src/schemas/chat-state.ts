@@ -1,12 +1,7 @@
 import { z } from "zod";
 
 import { BrowserTargetIdSchema } from "../types";
-import {
-  AskerSchema,
-  PermissionDecisionSchema,
-  RunFileSchema,
-  SystemWaitSchema,
-} from "./ask";
+import { AskerSchema, PermissionDecisionSchema, SystemWaitSchema } from "./ask";
 import { ChooseQuestionSchema } from "./choose-question";
 import { DeviceIdSchema } from "./device-id";
 import { PrintSettingsSchema } from "./print-settings";
@@ -278,11 +273,13 @@ export type PrintAsk = z.output<typeof PrintAskSchema>;
 
 /**
  * A run card the chat's agent put up with `instrument card run`: what
- * tapping Run does, the agent's line on it, the exact command and the files
- * in the work folder it names. Any device answers it; only the computer
- * that asked runs it, in the chat's own shell.
+ * tapping its button does, the agent's line on it and the button's word.
+ * Any device answers it; only the computer that asked runs it, in the
+ * chat's own shell.
  */
 const RunAskSchema = z.object({
+  /** The button that runs it, the agent's word or two; Run when absent. */
+  action: z.string().optional(),
   /** An answer given and not taken yet, or taken: who gave it and which. */
   answered: z
     .object({
@@ -297,19 +294,16 @@ const RunAskSchema = z.object({
   askers: z.array(AskerSchema),
   /** An answer given while the computer that asked was away, which it never takes. */
   away: z.object({ by: z.string() }).optional(),
-  command: z.string(),
   /** The name of the computer that asked, the one that runs it. */
   computer: z.string(),
   device: DeviceIdSchema,
-  /** The work folder's files the command names, as the card went up. */
-  files: z.array(RunFileSchema).optional(),
   /** Whether this computer asked it, and alone runs it. */
   here: z.boolean(),
   id: z.string(),
   kind: z.literal("run"),
   reason: z.string(),
-  /** Run was taken and the command is running on the computer that asked. */
-  running: z.boolean(),
+  /** Run was taken and the command runs on the computer that asked, since the answer was given. */
+  running: z.object({ since: z.coerce.date() }).optional(),
   title: z.string(),
 });
 

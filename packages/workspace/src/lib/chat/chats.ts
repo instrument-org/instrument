@@ -1,4 +1,5 @@
 import { APP_NAME_SLUG } from "@instrument-org/shared";
+import { type AskRecord } from "../../schemas/ask";
 import { type Stopper } from "../../schemas/stop-notice";
 import { parallel, unique } from "radashi";
 import { z } from "zod";
@@ -217,8 +218,14 @@ export async function chatIsWorking(chatId: ChatId): Promise<boolean> {
   }
   const { running } = await chatActivity(chatId);
   // Whether anything moves does not turn on what waits on the user, so the
-  // chat's cards are not read.
-  return statusOf(chatId, digest, running, []).working;
+  // chat's cards are read only for a command one runs.
+  return statusOf(
+    chatId,
+    digest,
+    running,
+    digest.asks.some(({ ask, live }) => live && isCardRunning(ask)),
+    [],
+  ).working;
 }
 
 /**
@@ -710,13 +717,16 @@ async function chatFor(
     chatId,
     digest,
     filed,
+    digest.asks.some(({ ask, live }) => live && isCardRunning(ask)),
     asksOf(
       sortAsks(
         // A sign-in waits on the person while an app on it does, and a
-        // question once the turn that asked it is over.
+        // question once the turn that asked it is over. A run card whose
+        // command runs is the chat at work.
         digest.asks.flatMap(({ ask, live }) =>
           live &&
           !(ask.kind === "question" && ask.held) &&
+          !isCardRunning(ask) &&
           (ask.kind !== "sign-in" ||
             ask.apps.some((app) => app.standing === "waiting"))
             ? [ask]
@@ -1367,6 +1377,7 @@ function statusOf(
   chatId: ChatId,
   digest: ChatDigest,
   running: ChatActivity["running"],
+  cardRunning: boolean,
   asks: { at: number; text: string }[],
 ) {
   const askedAt = asks.length
@@ -1385,9 +1396,15 @@ function statusOf(
       spokeAt: digest.lastUserMessageAt ?? 0,
       stopped: digest.stopped,
       tasksAtWork: running.length > 0,
-      wakeOnItsWay: hasWakeOnItsWay(chatId),
+      // A run card's command wakes the chat once it ends.
+      wakeOnItsWay: hasWakeOnItsWay(chatId) || cardRunning,
     }),
   };
+}
+
+/** Whether an ask is a run card whose Run was taken, so its command runs. */
+function isCardRunning(ask: AskRecord): boolean {
+  return ask.kind === "run" && ask.stage.is === "taken";
 }
 
 /**

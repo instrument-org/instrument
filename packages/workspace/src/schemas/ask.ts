@@ -45,19 +45,6 @@ const AskerEntrySchema = z.object({
   sessionId: StoreId.SessionSchema,
 });
 
-/** A file in the chat's work folder a run card's command names, as the card went up. */
-export const RunFileSchema = z.object({
-  /** Its absolute path on the ask's computer. */
-  path: z.string(),
-  /** The sha256 of its bytes, hex. */
-  sha256: z.string(),
-  size: z.number().int().nonnegative(),
-  /** Its text, when it is small and reads as text, for the card. */
-  text: z.string().optional(),
-});
-
-export type RunFile = z.output<typeof RunFileSchema>;
-
 /** A session on an ask, with when it asked by the ask's computer's clock. */
 const AskRecordAskerSchema = AskerSchema.extend({ at: z.coerce.date() });
 
@@ -134,7 +121,7 @@ const GivenSchema = z.discriminatedUnion("kind", [
     /** What Print sends: the agent's settings, with whatever the person changed. */
     settings: PrintSettingsSchema.optional(),
   }),
-  /** A run card's answer, from any device: Run, or Don’t run. */
+  /** A run card's answer, from any device: its action (`run`), or Not now. */
   z.object({
     decision: z.enum(["declined", "run"]),
     kind: z.literal("run"),
@@ -390,13 +377,10 @@ export const AskRecordSchema = z.discriminatedUnion("kind", [
     settings: PrintSettingsSchema,
   }),
   AskBaseSchema.extend({
+    /** The word or two on the button that runs it, as the agent wrote them; Run when absent. */
+    action: z.string().optional(),
     /** The command as the agent wrote it, which is what runs. */
     command: z.string(),
-    /**
-     * The files in the chat's work folder the command names, as they were
-     * when the card went up: the run is refused if one changed or is gone.
-     */
-    files: z.array(RunFileSchema).optional(),
     kind: z.literal("run"),
     /** One line on what the command does, as the agent wrote it. */
     reason: z.string(),
@@ -406,7 +390,7 @@ export const AskRecordSchema = z.discriminatedUnion("kind", [
      * while it ran, and never runs it again.
      */
     running: AnswerRefSchema.optional(),
-    /** What tapping Run does, as the agent wrote it, for the card's title. */
+    /** What tapping the button does, as the agent wrote it, for the card's title. */
     title: z.string(),
   }),
 ]);

@@ -463,9 +463,7 @@ const DATA_BLOCKS: {
           ? `Ran “${title}”.`
           : `Ran “${title}”, which exited with code ${part.data.exitCode}.`;
       case "declined":
-        return `You chose not to run “${title}”.`;
-      case "changed":
-        return `Didn’t run “${title}”: a file it uses changed.`;
+        return `You chose Not now on “${title}”.`;
       case "failed":
         return `Couldn’t run “${title}”${part.data.message ? `: ${part.data.message}` : ""}.`;
       case "stopped":

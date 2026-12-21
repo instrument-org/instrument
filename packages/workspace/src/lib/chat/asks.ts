@@ -9,7 +9,6 @@ import {
   type PermissionAskRecord,
   type PrintAskRecord,
   type RunAskRecord,
-  type RunFile,
   type SystemWait,
 } from "../../schemas/ask";
 import { type ChatId } from "../../schemas/chat-id";
@@ -110,7 +109,7 @@ export function adminRefusedSinceTyped(
   );
 }
 
-/** Whether the person chose Don’t run for `command` on a run card in this chat since they last wrote. */
+/** Whether the person chose Not now for `command` on a run card in this chat since they last wrote. */
 export function runDeclinedSinceTyped(
   chatId: ChatId,
   command: string,
@@ -451,13 +450,13 @@ export async function recordPrint(
 
 /**
  * Records the run card the chat's agent put up with `instrument card run`:
- * the command, what tapping Run does and why, and the work folder's files
- * it names as they are now, on this computer, the one that runs it. Any
- * device answers it (`drive-asks.ts`), and the answer wakes the agent.
+ * the command, what tapping its button does and why, and the button's word,
+ * on this computer, the one that runs it. Any device answers it
+ * (`drive-asks.ts`), and the answer wakes the agent.
  */
 export async function recordRun(
   asker: Asker,
-  run: { command: string; files: RunFile[]; reason: string; title: string },
+  run: { action?: string; command: string; reason: string; title: string },
 ): Promise<string> {
   const sessionId = sessionOfChat(asker.chatId);
   const id = ulid();
@@ -467,6 +466,7 @@ export async function recordRun(
   await askWrites(asker.chatId, async () => {
     const at = getCurrentDate();
     await askWriter(asker.chatId).ask(asker.chatId, sessionId, {
+      ...(run.action !== undefined && { action: run.action }),
       askedAt: at,
       askers: [
         {
@@ -477,7 +477,6 @@ export async function recordRun(
       ],
       command: run.command,
       device: thisDevice(),
-      ...(run.files.length > 0 && { files: run.files }),
       id,
       kind: "run",
       reason: run.reason,
@@ -896,6 +895,7 @@ async function runAskOf(
       : undefined;
   const answer = taken ?? (pending?.kind === "run" ? pending : undefined);
   return {
+    ...(ask.action !== undefined && { action: ask.action }),
     ...(answer && {
       answered: {
         by: await computerName(answer.device),
@@ -907,15 +907,13 @@ async function runAskOf(
     askedAt: ask.askedAt,
     askers,
     ...(away && { away: { by: await computerName(away.device) } }),
-    command: ask.command,
     computer: await computerName(ask.device),
     device: ask.device,
-    ...(ask.files && { files: ask.files }),
     here: ask.device === thisDevice(),
     id: ask.id,
     kind: "run",
     reason: ask.reason,
-    running: taken?.decision === "run",
+    ...(taken?.decision === "run" && { running: { since: taken.at } }),
     title: ask.title,
   };
 }
@@ -1018,7 +1016,7 @@ export function cardLine(
     return `Print “${card.file.split(/[\\/]/).pop() ?? card.file}”?`;
   }
   if (card.kind === "run") {
-    return `Run “${card.title}”?`;
+    return card.title;
   }
   if (card.kind === "sign-in") {
     const waiting = card.apps.filter((app) => app.standing === "waiting");
@@ -1080,7 +1078,8 @@ export async function appendAnswer(
  * an ask of its own. Every device, the ask's own computer too, writes the
  * Stop as a `stopped` answer naming the asker entries it takes off, which
  * every reader folds the same way and the ask's computer writes into the
- * ask.
+ * ask. A run card whose Run was taken stays: the Stop stops its command
+ * (`stopRunsOf`), and the card closes with what it printed.
  */
 export function closeAsksOf(
   chatId: ChatId,
@@ -1088,7 +1087,9 @@ export function closeAsksOf(
 ): Promise<void> {
   return stopAskers(
     chatId,
-    (_ask, asker) => sessionId === undefined || asker.sessionId === sessionId,
+    (ask, asker) =>
+      !(ask.kind === "run" && ask.stage.is === "taken") &&
+      (sessionId === undefined || asker.sessionId === sessionId),
   );
 }
 

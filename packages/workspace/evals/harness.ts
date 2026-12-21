@@ -1680,7 +1680,7 @@ export async function runEvals(
                 if (ask.kind === "run") {
                   const decision = evalCase.runAnswer;
                   write(
-                    `${evalPrefix(label)}${c.cyan}run card${c.reset}${c.dim} "${ask.title}": ${ask.command}${decision ? `; answering ${decision}` : "; leaving it open"}${c.reset}\n`,
+                    `${evalPrefix(label)}${c.cyan}run card${c.reset}${c.dim} "${ask.title}" [${ask.action ?? "Run"}]${decision ? `; answering ${decision}` : "; leaving it open"}${c.reset}\n`,
                   );
                   if (decision === undefined) {
                     continue;

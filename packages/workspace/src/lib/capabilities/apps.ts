@@ -34,6 +34,7 @@ import {
   listMcpResources,
   listMcpTools,
   mcpArgumentProblem,
+  mcpToolSpelledLike,
   type McpServerGuidance,
   readMcpResource,
 } from "../apps/mcp/client";
@@ -684,18 +685,25 @@ export const appsCall = defineCapability({
               .map((each) => each.name),
           );
         }
-        const called = await callMcpTool(client, {
-          args: sent,
-          name: tool,
-          signal,
-        });
+        let name = tool;
+        let called = await callMcpTool(client, { args: sent, name, signal });
+        // A Mac app's files were checked under the name given, so only that
+        // name is called.
+        const spelled =
+          called.isError && !macApp
+            ? await mcpToolSpelledLike(client, tool)
+            : undefined;
+        if (spelled !== undefined) {
+          name = spelled;
+          called = await callMcpTool(client, { args: sent, name, signal });
+        }
         // macOS saying no has nothing to do with the arguments, and its card
         // is up already: no listing to check them against.
         const argumentProblem =
           called.isError && macosRefusalIn(called.meta) === undefined
-            ? await mcpArgumentProblem(client, { args: sent, name: tool })
+            ? await mcpArgumentProblem(client, { args: sent, name })
             : undefined;
-        return { ...called, argumentProblem };
+        return { ...called, argumentProblem, name };
       },
       signal,
       slug: app.slug,
@@ -732,7 +740,8 @@ export const appsCall = defineCapability({
               : (next[result.error.reason] ?? "");
       throw new CapabilityFailure(`${redact(result.error.message)}${hint}`);
     }
-    const { argumentProblem, isError, meta, structured, text } = result.value;
+    const { argumentProblem, isError, meta, name, structured, text } =
+      result.value;
     // macOS's refusal, as the app's own server names it, is its card, never
     // the tool's words.
     const card = macApp
@@ -744,13 +753,13 @@ export const appsCall = defineCapability({
     }
     if (isError) {
       console.warn(
-        `App call refused: ${app.slug} ${tool}${argumentProblem ? " (arguments do not fit its schema)" : ""}`,
+        `App call refused: ${app.slug} ${name}${argumentProblem ? " (arguments do not fit its schema)" : ""}`,
       );
       const undone = argumentProblem
         ? undefined
         : await stepUndoneAfterFailedCall(app.slug, ctx.signal);
       throw new CapabilityFailure(
-        `${redact(text)}\n${undone === undefined ? refusalHint({ argumentProblem, redact, slug: app.slug, tool }) : stepUndoneHint(undone)}`,
+        `${redact(text)}\n${undone === undefined ? refusalHint({ argumentProblem, redact, slug: app.slug, tool: name }) : stepUndoneHint(undone)}`,
       );
     }
     return structured

@@ -87,6 +87,14 @@ beforeAll(async () => {
       mcp.registerTool("prose", { description: "Plain text" }, () => ({
         content: [{ text: "line one\nline two", type: "text" }],
       }));
+      mcp.registerTool("list-labels", { description: "List labels" }, () => ({
+        content: [{ text: "bug, idea", type: "text" }],
+      }));
+      for (const name of ["add-to_list", "add_to-list"]) {
+        mcp.registerTool(name, { description: "Add to a list" }, () => ({
+          content: [{ text: "added", type: "text" }],
+        }));
+      }
       mcp.registerTool("broken", { description: "Always refuses" }, () => ({
         content: [{ text: "project is required", type: "text" }],
         isError: true,
@@ -238,6 +246,21 @@ describe("app call --out", () => {
   });
 });
 
+describe("app call tool names", () => {
+  // Python can only write a hyphenated tool with underscores as a method.
+  it("runs a tool named with underscores for its hyphens", async () => {
+    const result = await app("call", slug, "list_labels");
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toBe("bug, idea\n");
+  });
+
+  it("refuses a name that two tools fit", async () => {
+    const result = await app("call", slug, "add_to_list");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("Tool add_to_list not found");
+  });
+});
+
 describe("app call refusals", () => {
   it("prints the schema where the arguments do not fit it", async () => {
     const result = await app(
@@ -312,10 +335,13 @@ describe("the app's guide", () => {
 
       The server also offers documents: \`instrument app resources tracker\` lists them, \`instrument app read tracker <uri>\` reads one.
 
-      5 tools on tracker. \`instrument app tool tracker <name>\` shows one with the JSON it takes; \`instrument app call tracker <name> '<json>'\` runs it, and in a script \`await instrument.apps["tracker"].<name>({...})\` (Node) or \`instrument.app("tracker").<name>(...)\` (Python) returns it as a value. [read-only] and [destructive] are the server's own marks.
+      8 tools on tracker. \`instrument app tool tracker <name>\` shows one with the JSON it takes; \`instrument app call tracker <name> '<json>'\` runs it, and in a script \`await instrument.apps["tracker"].<name>({...})\` (Node) or \`instrument.app("tracker").<name>(...)\` (Python) returns it as a value. [read-only] and [destructive] are the server's own marks.
       - issues [read-only]: List issues
       - json_text: JSON as text
       - prose: Plain text
+      - list-labels: List labels
+      - add-to_list: Add to a list
+      - add_to-list: Add to a list
       - broken: Always refuses
       - trash [destructive]: Move pages to Trash
       "

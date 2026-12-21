@@ -140,6 +140,28 @@ export async function callMcpTool(
 const schemaValidator = new AjvJsonSchemaValidator();
 
 /**
+ * The listed tool whose name differs from `name` only in hyphens and
+ * underscores: a Python script calling a tool as a method can only write
+ * `notion-fetch` as `notion_fetch`. Nothing where the server lists `name`
+ * itself, or where more than one tool fits.
+ */
+export async function mcpToolSpelledLike(
+  client: Client,
+  name: string,
+): Promise<string | undefined> {
+  const listed = await client.listTools().catch(() => undefined);
+  const names = (listed?.tools ?? []).map((tool) => tool.name);
+  if (names.includes(name)) {
+    return undefined;
+  }
+  const underscored = name.replaceAll("-", "_");
+  const alike = names.filter(
+    (each) => each.replaceAll("-", "_") === underscored,
+  );
+  return alike.length === 1 ? alike[0] : undefined;
+}
+
+/**
  * What in a refused call's arguments does not fit the tool's input schema,
  * with the schema, so the call can be fixed without looking the tool up
  * first. Nothing where they fit (the refusal was about something else),

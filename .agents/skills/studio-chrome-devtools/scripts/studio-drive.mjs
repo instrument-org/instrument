@@ -59,6 +59,10 @@
 // reload behavior or iterating on main. A hand-started instance -- `pnpm dev`,
 // `pnpm studio`, the VS Code launch configs, all of which sit on the
 // conventional 48160 -- is untouched by this and hot reloads everything.
+// `--frozen` turns off the renderer's HMR and file watching as well, for a run whose
+// page must hold still for minutes, as the wireframe kit's snapshot capture: a hot
+// update there swaps a component mid-state and a full reload leaves every call into the
+// page it threw away waiting forever.
 //
 //   node studio-drive.mjs boot --hot --purpose "main process"
 //
@@ -256,6 +260,7 @@ const FLAGS = new Set([
   "--double",
   "--file",
   "--fresh",
+  "--frozen",
   "--hot",
   "--idle",
   "--inspect",
@@ -289,6 +294,7 @@ const SWITCHES = new Set([
   "--close",
   "--double",
   "--fresh",
+  "--frozen",
   "--hot",
   "--idle",
   "--keep-tabs",
@@ -1642,6 +1648,7 @@ async function cmdBoot(
     account: accountFile,
     built,
     fresh,
+    frozen,
     hot,
     inspect,
     keepTabs,
@@ -1905,6 +1912,8 @@ async function cmdBoot(
         // back into electron-vite's default. See the header for why the
         // renderer is not included.
         DISABLE_DEV_RELAUNCH: hot ? undefined : "true",
+        // `--frozen` stills the renderer too, for a run that can't afford a reload.
+        DISABLE_DEV_HMR: frozen && !hot ? "true" : undefined,
         // Set by some editor integrations; leaving it on makes Electron run as
         // plain Node and exit without ever opening a window.
         ELECTRON_RUN_AS_NODE: undefined,
@@ -2580,6 +2589,7 @@ try {
           built: flag(argv, "--built"),
           fresh: argv.includes("--fresh"),
           hot: argv.includes("--hot"),
+          frozen: argv.includes("--frozen"),
           inspect: flag(argv, "--inspect"),
           keepTabs: argv.includes("--keep-tabs"),
           noModel: argv.includes("--no-model"),

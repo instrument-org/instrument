@@ -1458,6 +1458,20 @@ export const STATES = {
   },
 };
 
+/** A state that takes longer than this is stuck: a call into a page a reload threw away never answers. */
+const STATE_LIMIT = 180_000;
+const NO_ANSWER = "no answer within";
+/** @template T @param {number} ms @param {() => Promise<T>} work @returns {Promise<T>} */
+const within = async (ms, work) => {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  try {
+    return await Promise.race([work(), new Promise((_, fail) => (timer = setTimeout(() => fail(new Error(`${NO_ANSWER} ${ms / 1000} s`)), ms)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 export default async (app, args) => {
   const out = args.out;
   fs.mkdirSync(path.join(out, "raw"), { recursive: true });
@@ -1643,20 +1657,28 @@ export default async (app, args) => {
     const taken = [];
     const targets = (await (await fetch(`http://127.0.0.1:${app.port}/json/list`)).json()).filter((/** @type {any} */ t) => t.type === "webview");
     for (const target of targets) {
+      // A guest closing as this runs answers with an error, or not at all: it is passed over.
       const socket = new WebSocket(target.webSocketDebuggerUrl);
-      await new Promise((open, fail) => ((socket.onopen = open), (socket.onerror = fail)));
+      const opened = await within(10_000, () => new Promise((open, fail) => ((socket.onopen = open), (socket.onerror = fail)))).then(() => true, () => false);
+      if (!opened) {
+        socket.close();
+        continue;
+      }
       let id = 0;
+      /** @returns {Promise<any>} */
       const send = (/** @type {string} */ method, params = {}) =>
-        new Promise((answer) => {
-          const n = ++id;
-          socket.addEventListener("message", function reply(m) {
-            const msg = JSON.parse(String(m.data));
-            if (msg.id !== n) return;
-            socket.removeEventListener("message", reply);
-            answer(msg.result);
-          });
-          socket.send(JSON.stringify({ id: n, method, params }));
-        });
+        within(10_000, () =>
+          new Promise((answer) => {
+            const n = ++id;
+            socket.addEventListener("message", function reply(m) {
+              const msg = JSON.parse(String(m.data));
+              if (msg.id !== n) return;
+              socket.removeEventListener("message", reply);
+              answer(msg.result ?? {});
+            });
+            socket.send(JSON.stringify({ id: n, method, params }));
+          }),
+        ).catch(() => ({}));
       try {
         const { result } = await send("Runtime.evaluate", { expression: "[window.__snapGuest, innerWidth, innerHeight, devicePixelRatio]", returnByValue: true });
         const [mark, width, height, ratio] = result?.value ?? [];
@@ -1757,10 +1779,11 @@ export default async (app, args) => {
     if (args.only && !args.only.includes(name)) continue;
     for (const theme of state.themes) {
       const key = theme === "light" ? name : `${name}.dark`;
-      // An edit anyone makes under src/client can reload the app mid-state (studio-drive
-      // freezes only main and preload), so a state a reload broke is taken once more.
+      // The room boots --frozen, so nobody else's edit reloads the page; a state that
+      // still reloads or stops answering is taken once more.
       for (let attempt = 1; attempt <= 2; attempt++) {
       try {
+        await within(STATE_LIMIT, async () => {
         await app.rpc("preferences.setTheme", { theme });
         await app.press("Escape");
         await app.press("Escape");
@@ -1800,17 +1823,25 @@ export default async (app, args) => {
         await app.eval(`document.querySelectorAll('[data-snap-drop]').forEach((e) => e.removeAttribute('data-snap-drop'))`);
         const html = snapshot.html;
         done.push(`${key} ${Math.round(html.length / 1024)} KB`);
+        });
       } catch (error) {
         const message = String(error instanceof Error ? error.message : error);
-        if (attempt === 1 && message.includes("reloaded during")) {
-          await dressPage().catch(() => {});
-          for (const fn of afters.splice(0)) await Promise.resolve(fn()).catch(() => {});
+        if (attempt === 1 && (message.includes("reloaded during") || message.includes(NO_ANSWER))) {
+          await within(30_000, async () => {
+            await dressPage().catch(() => {});
+            for (const fn of afters.splice(0)) await Promise.resolve(fn()).catch(() => {});
+          }).catch(() => afters.splice(0));
           continue;
         }
-        done.push(`${key} FAILED: ${message.slice(0, 240)}`);
+        // Shortened, but the failure's picture stays named whole.
+        const picture = message.match(/\nPicture: .*/)?.[0] ?? "";
+        done.push(`${key} FAILED: ${message.replace(picture, "").slice(0, 240)}${picture}`);
       }
-      await restoreGuests().catch(() => {});
-      for (const fn of afters.splice(0)) await Promise.resolve(fn()).catch(() => {});
+      // Putting a state back can stop answering as well; the next state starts over anyway.
+      await within(30_000, async () => {
+        await restoreGuests().catch(() => {});
+        for (const fn of afters.splice(0)) await Promise.resolve(fn()).catch(() => {});
+      }).catch(() => afters.splice(0));
       break;
       }
     }
@@ -1876,7 +1907,7 @@ async function captureStates(/** @type {string[]} */ names) {
   const started = Date.now();
   // Signed in, so a chat's reply box shows its model rather than a sign-in warning.
   /** @returns {{ cleanRoom: string }} */
-  const boot = () => JSON.parse(node([DRIVE, "boot", "--purpose", "snapshot capture", "--clean-room", ROOM, "--with-sign-ins"]));
+  const boot = () => JSON.parse(node([DRIVE, "boot", "--purpose", "snapshot capture", "--clean-room", ROOM, "--with-sign-ins", "--frozen"]));
   try {
     node([WALK, "open", SEED]);
   } catch (error) {
@@ -1899,9 +1930,27 @@ async function captureStates(/** @type {string[]} */ names) {
     };
     const argsFile = path.join(os.tmpdir(), `snap-capture-${process.pid}.json`);
     fs.writeFileSync(argsFile, JSON.stringify(args));
-    const result = JSON.parse(node([DRIVE, "run", import.meta.filename, "--quiet", "--clean-room", ROOM, "--args", `@${argsFile}`]));
+    // A run that dies part way still folds in the states it finished: each one's
+    // snapshot is written to raw/ as soon as it is taken.
+    const foldFinished = () => {
+      const raw = path.join(LIBRARY, "raw");
+      const finished = fs.readdirSync(raw).filter((f) => f.endsWith(".json") && fs.statSync(path.join(raw, f)).mtimeMs >= started);
+      const states = [...new Set(finished.map((f) => f.replace(/\.json$/, "").replace(/\.dark$/, "")))];
+      if (states.length) process.stdout.write(node([path.join(here, "library.mjs"), "--only", states.join(",")]));
+    };
+    /** @type {any} */
+    let result;
+    try {
+      result = JSON.parse(node([DRIVE, "run", import.meta.filename, "--quiet", "--clean-room", ROOM, "--args", `@${argsFile}`]));
+    } catch (error) {
+      foldFinished();
+      throw error;
+    }
     fs.rmSync(argsFile, { force: true });
-    if (result.ok === false) throw new Error(`capture stopped at ${result.stoppedAt}: ${result.error}`);
+    if (result.ok === false) {
+      foldFinished();
+      throw new Error(`capture stopped at ${result.stoppedAt}: ${result.error}`);
+    }
     /** @type {string[]} */
     const done = result.value ?? result.result ?? result;
     for (const line of done) console.log(line);

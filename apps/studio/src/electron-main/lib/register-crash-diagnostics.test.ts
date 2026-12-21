@@ -9,6 +9,7 @@ import {
   type ExceptionEvent,
 } from "@instrument-org/shared/exceptions";
 
+import { type MinidumpFacts } from "./minidump";
 import {
   noteSystemEndingSession,
   registerCrashDiagnostics,
@@ -29,14 +30,19 @@ const CONTEXTS = {
 
 const {
   buildMainExceptionEvent,
+  lastProcessRead,
   log,
+  readWindowDump,
   recordEndedSession,
   recordExceptionEvent,
   stopConsoleLogging,
   storeExceptionEvent,
 } = vi.hoisted(() => ({
   buildMainExceptionEvent: vi.fn(),
+  lastProcessRead: vi.fn<() => unknown>(() => undefined),
   log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
+  /** What a dump whose bytes read `window` says, standing in for a renderer's. */
+  readWindowDump: vi.fn<() => MinidumpFacts>(() => ({})),
   recordEndedSession: vi.fn(),
   recordExceptionEvent: vi.fn(),
   stopConsoleLogging: vi.fn(),
@@ -45,6 +51,17 @@ const {
 
 vi.mock("electron", () => ({}));
 vi.mock("./problem-reports", () => ({ recordEndedSession }));
+vi.mock("./process-cpu", () => ({ lastProcessRead }));
+vi.mock("./minidump", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./minidump")>();
+  return {
+    ...actual,
+    readMinidump: (bytes: Buffer) =>
+      bytes.toString() === "window"
+        ? readWindowDump()
+        : actual.readMinidump(bytes),
+  };
+});
 
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => log,
@@ -207,6 +224,75 @@ describe("registerCrashDiagnostics", () => {
     expect(log.error).toHaveBeenCalledWith(
       "render-process-gone type=destroyed reason=oom exitCode=1",
     );
+  });
+
+  it("records a window's renderer crash with what its dump and memory say, and leaves the dump out of the next start", async () => {
+    const { app, emit } = createFakeApp();
+    registerCrashDiagnostics(app);
+    const pending = path.join(crashDumpsDir(), "pending");
+    fs.mkdirSync(pending, { recursive: true });
+    const dumpPath = path.join(pending, "w.dmp");
+    fs.writeFileSync(dumpPath, "window");
+    readWindowDump.mockReturnValue({
+      exceptionCode: "0x80000003",
+      module: "Electron Framework",
+      pid: 4242,
+    });
+    lastProcessRead.mockReturnValue({
+      at: Date.now(),
+      metrics: [
+        {
+          memory: {
+            peakWorkingSetSize: 2048 * 1024,
+            workingSetSize: 1024 * 1024,
+          },
+          pid: 4242,
+          type: "Tab",
+        },
+      ],
+    });
+
+    emit("render-process-gone", {}, createFakeWebContents("window"), {
+      exitCode: 5,
+      reason: "crashed",
+    });
+
+    await vi.waitFor(() => {
+      expect(recordExceptionEvent).toHaveBeenCalledOnce();
+    });
+    expect(buildMainExceptionEvent.mock.calls[0]?.[1]).toMatchObject({
+      data: {
+        dump: {
+          exceptionCode: "0x80000003",
+          module: "Electron Framework",
+        },
+        memory: { peakWorkingSetMB: 2048, workingSetMB: 1024 },
+        reason: "crashed",
+        webContents: "type=window id=7",
+      },
+      level: "fatal",
+      mechanism: "process-gone",
+    });
+    const [recorded] = recordExceptionEvent.mock.calls[0] ?? [];
+    const [error, context] = buildMainExceptionEvent.mock.calls[0] ?? [];
+    // Grouped by what the dump names, apart from every other renderer crash.
+    expect(recorded?.fingerprint).not.toBe(
+      eventFor(error, context).fingerprint,
+    );
+    expect(log.error).toHaveBeenCalledWith(
+      `render-process-gone type=window id=7 reason=crashed exitCode=5; renderer process, 0x80000003 in Electron Framework, its minidump is ${dumpPath}`,
+    );
+
+    await vi.waitFor(() => {
+      expect(
+        fs.existsSync(
+          path.join(crashDir, "crash-dumps-reported-while-running"),
+        ),
+      ).toBe(true);
+    });
+    vi.clearAllMocks();
+    registerCrashDiagnostics(createFakeApp().app);
+    expect(log.error).not.toHaveBeenCalled();
   });
 
   it("records a child process crash by name", () => {

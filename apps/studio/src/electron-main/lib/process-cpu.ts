@@ -176,6 +176,18 @@ function hostOf(url: string) {
   }
 }
 
+/** The last read's metrics and when it was taken, none before the first. */
+let lastRead: { at: number; metrics: readonly ProcessMetric[] } | undefined;
+
+/**
+ * Every process as the last read found it, up to `READ_MS` old: what a
+ * process that has since ended was using, which no read taken after it
+ * ended can say.
+ */
+export function lastProcessRead() {
+  return lastRead;
+}
+
 /**
  * Logs a warning when any of the app's processes stays at `HOT_PERCENT` CPU
  * or more for `HOT_READS` minutes running, and a line when it settles, naming
@@ -212,6 +224,7 @@ export function watchProcessCpu(
       type: metric.type,
     }));
     const now = Date.now();
+    lastRead = { at: now, metrics };
     watch.observe(samples, now);
     onRead(metrics, now);
     if (now >= readingAt) {

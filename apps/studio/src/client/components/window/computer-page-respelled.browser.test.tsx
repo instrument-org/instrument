@@ -1,6 +1,6 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
-import { renderAppWindow } from "@/tests/app-window";
+import { answerFilesSidebar, renderAppWindow } from "@/tests/app-window";
 import { computerFolderViewsAtom } from "@/client/atoms/window";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
@@ -77,10 +77,7 @@ it("follows a folder renamed only in letter case, with no row for its old spelli
       view: "columns",
     },
   });
-  sharedQueryClient.setQueryData(
-    rpcClient.workspace.computer.places.queryKey(),
-    { favorites: [], volumes: [] },
-  );
+  answerFilesSidebar();
   answer();
   onTestFinished(
     sharedQueryClient.getQueryCache().subscribe(() => {

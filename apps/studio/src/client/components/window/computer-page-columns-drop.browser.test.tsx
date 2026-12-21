@@ -1,6 +1,6 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
-import { renderAppWindow } from "@/tests/app-window";
+import { answerFilesSidebar, renderAppWindow } from "@/tests/app-window";
 import { trackSelfFileDrag } from "@/client/lib/self-file-drag";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
@@ -156,10 +156,7 @@ it("outlines the column a drag of rows is over and leaves what moved selected th
       getFilePath: (file: File) => `${INSIDE}/${file.name}`,
     },
   });
-  sharedQueryClient.setQueryData(
-    rpcClient.workspace.computer.places.queryKey(),
-    { favorites: [], volumes: [] },
-  );
+  answerFilesSidebar();
   answer();
   onTestFinished(
     sharedQueryClient.getQueryCache().subscribe(() => {

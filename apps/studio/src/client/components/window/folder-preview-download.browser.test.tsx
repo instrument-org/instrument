@@ -1,6 +1,6 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
-import { renderAppWindow } from "@/tests/app-window";
+import { answerFilesSidebar, renderAppWindow } from "@/tests/app-window";
 import { computerFolderViewsAtom } from "@/client/atoms/window";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
@@ -87,10 +87,7 @@ it("downloads the file in Quick Look and the files either side of it", async () 
       view: "list",
     },
   });
-  sharedQueryClient.setQueryData(
-    rpcClient.workspace.computer.places.queryKey(),
-    { favorites: [], volumes: [] },
-  );
+  answerFilesSidebar();
   answer();
   onTestFinished(
     sharedQueryClient.getQueryCache().subscribe(() => {

@@ -1,6 +1,6 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
-import { renderAppWindow } from "@/tests/app-window";
+import { answerFilesSidebar, renderAppWindow } from "@/tests/app-window";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
 import { folderHref } from "@/shared/computer-href";
@@ -67,10 +67,7 @@ async function openFinder() {
       getFilePath: (file: File) => `/Users/sam/Downloads/${file.name}`,
     },
   });
-  sharedQueryClient.setQueryData(
-    rpcClient.workspace.computer.places.queryKey(),
-    { favorites: [], volumes: [] },
-  );
+  answerFilesSidebar();
   // Whatever spelling the Finder asks for a folder by (`~/Work`, say).
   const answer = () => {
     const asked = sharedQueryClient.getQueryCache().findAll({

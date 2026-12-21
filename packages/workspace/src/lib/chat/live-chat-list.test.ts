@@ -103,7 +103,7 @@ describe("the live chat list on a change to the apps", () => {
     const controller = new AbortController();
     const list = liveChatList(controller.signal);
     await list.next();
-    expect(rowsRead()).toEqual([["a", "b"]]);
+    expect(rowsRead()).toEqual([["b", "a"]]);
     // Pulled for what comes next, which a change that moved nothing never sends.
     // It ends with the abort's error, as a live route does when its request goes.
     const pulled = list.next().catch(() => undefined);
@@ -114,14 +114,14 @@ describe("the live chat list on a change to the apps", () => {
       expect(knownAppSlugs).toHaveBeenCalledTimes(2);
     });
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(rowsRead()).toEqual([["a", "b"]]);
+    expect(rowsRead()).toEqual([["b", "a"]]);
 
     // An app added.
     slugs.known = new Set(["linear", "drafts"]);
     publisher.publish("app.updated", null);
     await vi.waitFor(() => {
       expect(rowsRead()).toEqual([
-        ["a", "b"],
+        ["b", "a"],
         ["a", "b"],
       ]);
     });
@@ -152,10 +152,10 @@ describe("the live chat list on a change to a chat", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     inMemory();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(rowsRead()).toEqual([["a", "b"]]);
+    expect(rowsRead()).toEqual([["b", "a"]]);
     await vi.waitFor(
       () => {
-        expect(rowsRead()).toEqual([["a", "b"], ["a"]]);
+        expect(rowsRead()).toEqual([["b", "a"], ["a"]]);
       },
       { timeout: 1000 },
     );
@@ -163,7 +163,7 @@ describe("the live chat list on a change to a chat", () => {
     publisher.publish("record.changed", { id: a, kind: "messages" });
     await vi.waitFor(
       () => {
-        expect(rowsRead()).toEqual([["a", "b"], ["a"], ["a"]]);
+        expect(rowsRead()).toEqual([["b", "a"], ["a"], ["a"]]);
       },
       { timeout: 100 },
     );
@@ -182,7 +182,7 @@ describe("the live chat list followed twice", () => {
     // Comes after the first read, so starts from its answer.
     const second = liveChatList(controller.signal);
     expect((await second.next()).value).toHaveLength(2);
-    expect(rowsRead()).toEqual([["a", "b"]]);
+    expect(rowsRead()).toEqual([["b", "a"]]);
 
     const answers = Promise.all([first.next(), second.next()]);
     publisher.publish("record.changed", {
@@ -191,7 +191,7 @@ describe("the live chat list followed twice", () => {
     });
     const [one, two] = await answers;
 
-    expect(rowsRead()).toEqual([["a", "b"], ["a"]]);
+    expect(rowsRead()).toEqual([["b", "a"], ["a"]]);
     expect(one.value).toEqual(two.value);
     controller.abort();
   });
@@ -245,13 +245,13 @@ describe("the live chat list while a chat's files won't read", () => {
     moved("b");
     moved("a");
     expect(idsIn(await list.next())).toEqual(["a", "c"]);
-    expect(rowsRead()).toEqual([["a", "b", "c"], ["a"]]);
+    expect(rowsRead()).toEqual([["c", "b", "a"], ["a"]]);
 
     stuck.id = undefined;
     stuck.release?.();
     expect(idsIn(await list.next())).toEqual(["a", "b", "c"]);
     await vi.waitFor(() => {
-      expect(rowsRead()).toEqual([["a", "b", "c"], ["a"], ["b"]]);
+      expect(rowsRead()).toEqual([["c", "b", "a"], ["a"], ["b"]]);
     });
     controller.abort();
   });

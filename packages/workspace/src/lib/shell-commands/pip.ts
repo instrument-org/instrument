@@ -1,7 +1,10 @@
-import { defineCommand } from "just-bash";
-
 import { type ChatId } from "../../schemas/chat-id";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
+import {
+  defineNativeCommand,
+  // oxlint-disable-next-line studio/native-command-helper -- for the version uv prints, which pip reads itself
+  programRunner,
+} from "./pipe-stage";
 import { PYTHON_COMMAND } from "./python";
 import { hostPathArgs, resolveCommandContext } from "./utils";
 import { installVenvError, runUv } from "./uv";
@@ -28,7 +31,7 @@ export function createPipCommand(chatId: ChatId, _layout: WorkspaceFsLayout) {
 }
 
 function createPipCommandNamed(chatId: ChatId, name: string) {
-  const command = defineCommand(name, async (args, ctx) => {
+  return defineNativeCommand({ name }, async (args, ctx, run) => {
     // `uv pip --version` is not a valid uv subcommand; intercept and return a
     // pip-compatible version string so agents that probe with `pip --version`
     // get a useful response rather than a confusing uv usage error.
@@ -36,10 +39,10 @@ function createPipCommandNamed(chatId: ChatId, name: string) {
       const { env, hostCwd } = resolveCommandContext(chatId, ctx);
       const uvResult = await runUv({
         args: ["--version"],
-        // Its output is read here, so it never goes on to the next stage.
-        ctx: { signal: ctx.signal, stdin: ctx.stdin },
         env,
         hostCwd,
+        // Its output is read here, so it never goes on to the next stage.
+        run: programRunner({ signal: ctx.signal, stdin: ctx.stdin }),
       });
       const uvVersion = uvResult.stdout.trim();
       return {
@@ -58,10 +61,9 @@ function createPipCommandNamed(chatId: ChatId, name: string) {
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
     return runUv({
       args: ["pip", ...hostPathArgs(args)],
-      ctx,
       env,
       hostCwd,
+      run,
     });
   });
-  return { ...command, acceptsPipeHandoff: true };
 }

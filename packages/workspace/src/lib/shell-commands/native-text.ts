@@ -1,10 +1,5 @@
 import { leavesAPath, skippablePaths } from "./skippable-paths";
-import {
-  type Command,
-  type CommandContext,
-  defineCommand,
-  getCommandNames,
-} from "just-bash";
+import { type Command, type CommandContext, getCommandNames } from "just-bash";
 import { execFileSync } from "node:child_process";
 import {
   closeSync,
@@ -36,7 +31,7 @@ import {
 } from "../workspace-fs-layout";
 import { recordBuiltinAnswered, recordRefusals } from "./command-runs";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
-import { runNative } from "./pipe-stage";
+import { defineNativeCommand } from "./pipe-stage";
 import { tarProgramArgs, tarWrites, tarWritesStdout } from "./tar-args";
 import {
   classifyProcessList,
@@ -943,7 +938,14 @@ export function createNativeTextCommand(
   route: NativeTextRoute,
   { chatId, layout }: { chatId: ChatId; layout: WorkspaceFsLayout },
 ): Command {
-  const command = defineCommand(route.name, async (given, ctx) => {
+  const command = {
+    name: route.name,
+    // The arguments handed to the builtin read the bytes instead.
+    takesPipe: (args: string[]) =>
+      routeProgram(route) !== undefined &&
+      route.builtinFor?.matches(args) !== true,
+  };
+  return defineNativeCommand(command, async (given, ctx, run) => {
     let args = given;
     const program = routeProgram(route);
     if (program === undefined || route.builtinFor?.matches(args) === true) {
@@ -1044,15 +1046,13 @@ export function createNativeTextCommand(
         : hostArgs),
     ];
     try {
-      return await runNative(
-        ctx,
+      return await run(
         program,
         // uutils on Windows expands `*`, `?` and `[...]` in any argument that
         // reached it unquoted, and Node quotes only those holding a space:
         // `cut -d '*'` would get file names. Every argument goes quoted.
         windows ? argv.map((arg) => quoteWindowsArgument(arg)) : argv,
         {
-          cancelSignal: ctx.signal,
           cwd: hostCwd,
           env:
             outside || !windows
@@ -1067,10 +1067,10 @@ export function createNativeTextCommand(
           // as one, and no pipe as nothing to read. A tier B call reads its
           // file there instead.
           ...(outside?.fd !== undefined
-            ? { stdin: "ignore" as const, stdinFd: outside.fd }
-            : (stdin ?? ctx.stdinConnected)
-              ? { input: stdin ?? Buffer.alloc(0) }
-              : { stdin: "ignore" as const }),
+            ? { stdin: { stdin: "ignore" as const }, stdinFd: outside.fd }
+            : ctx.stdinConnected && !stdin
+              ? { stdin: { input: Buffer.alloc(0) } }
+              : {}),
         },
         (result) => {
           // Text tools print data rather than progress, so there is no
@@ -1110,12 +1110,4 @@ export function createNativeTextCommand(
       }
     }
   });
-  return {
-    ...command,
-    // A program takes the previous native stage's stdout as its fd 0; the
-    // arguments it hands to the builtin read the bytes instead.
-    acceptsPipeHandoff: (args: string[]) =>
-      routeProgram(route) !== undefined &&
-      route.builtinFor?.matches(args) !== true,
-  };
 }

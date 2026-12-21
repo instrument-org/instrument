@@ -144,6 +144,7 @@
       "files": ["src/**"],
       "rules": {
         "studio/no-bare-windows-program": "error",
+        "studio/native-command-helper": "error",
         "studio/no-unbounded-workspace-read": [
           "error",
           {
@@ -296,6 +297,7 @@
         "studio/no-bare-windows-program": "off",
         "studio/no-junction-following-fs": "off",
         "studio/no-read-error-as-missing": "off",
+        "studio/native-command-helper": "off",
         "studio/no-unbounded-workspace-read": "off"
       }
     },

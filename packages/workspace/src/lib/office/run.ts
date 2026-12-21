@@ -2,6 +2,7 @@ import path from "node:path";
 
 import { writeRuntimeFile } from "../capabilities/runtime-file";
 import { runtimeLayout } from "../runtime-dir";
+// oxlint-disable-next-line studio/native-command-helper -- soffice opens files by path and is never piped anything
 import { execShim } from "../shell-commands/exec-shim";
 import { getWorkspaceConfig } from "../workspace-config";
 import { downloadedOffice, type OfficeInstall, ownOffice } from "./install";

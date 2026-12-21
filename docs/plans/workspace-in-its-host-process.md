@@ -139,7 +139,7 @@ Each was added because one stall froze the window. After the move a stall costs 
 
 | Protection | Verdict | Why |
 | --- | --- | --- |
-| Bash worker thread | Keep, add `resourceLimits` | Keeps a long walk off the thread every chat's stream shares. A heap cap turns a runaway into one failed command. |
+| Bash worker thread | Keep, add `resourceLimits` | Keeps a long walk off the thread every chat's stream shares. A heap cap turns a runaway in JavaScript objects into one failed command. It does not cover native memory: one allocation near 2 GB (a pipeline's bytes decoded whole) ends the process the thread is in, whatever the cap, and only a process of the shell's own contains that. |
 | `du` worker, html-to-markdown worker, program runner | Keep | Same reason; they are cheap and already isolated. |
 | Traversal budgets (300,000; 20,000 over the home folder) | Keep | They bound one call's cost to the host thread and to the agent's time. |
 | 256 MiB output ceiling | Keep, revisit the number | A huge string still stalls the host and every chat in it. Lowering it is a separate decision about what work needs the headroom. |

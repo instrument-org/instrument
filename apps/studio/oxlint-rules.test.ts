@@ -966,6 +966,27 @@ new RuleTester({
   ],
 });
 
+const nativeCommandRule = plugin.rules["native-command-helper"];
+if (!nativeCommandRule) {
+  throw new Error("The plugin has no studio/native-command-helper rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("native-command-helper", nativeCommandRule, {
+  invalid: ["execShim", "programRunner", "runNative"].map((name) => ({
+    code: `import { ${name} } from "./pipe-stage";`,
+    errors: [{ messageId: "ownRunner" }],
+  })),
+  valid: [
+    `import { defineNativeCommand } from "./pipe-stage";`,
+    {
+      code: `import { execShim } from "./exec-shim";`,
+      filename: "/src/lib/shell-commands/pipe-stage.ts",
+    },
+  ],
+});
+
 const unboundedRule = plugin.rules["no-unbounded-workspace-read"];
 if (!unboundedRule) {
   throw new Error("The plugin has no studio/no-unbounded-workspace-read rule");

@@ -1,5 +1,3 @@
-import { defineCommand } from "just-bash";
-
 import { type ChatId } from "../../schemas/chat-id";
 import { FFMPEG_PATH } from "../ffmpeg";
 import { filterShellOutput } from "../filter-shell-output";
@@ -11,8 +9,8 @@ import {
   mapStreams,
   shimOutput,
 } from "./exec-shim";
-import { runNative } from "./pipe-stage";
-import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
+import { defineNativeCommand } from "./pipe-stage";
+import { hostPathArgs, resolveCommandContext } from "./utils";
 
 export const FFMPEG_COMMAND = {
   description: "Process audio and video files using FFmpeg.",
@@ -23,12 +21,10 @@ export function createFfmpegCommand(
   chatId: ChatId,
   _layout: WorkspaceFsLayout,
 ) {
-  const command = defineCommand(FFMPEG_COMMAND.name, async (args, ctx) => {
+  return defineNativeCommand(FFMPEG_COMMAND, async (args, ctx, run) => {
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
-    const stdin = subprocessStdin(ctx.stdin);
 
-    return runNative(
-      ctx,
+    return run(
       FFMPEG_PATH,
       [
         // ffmpeg reads stdin for interactive keystrokes whenever it is not
@@ -44,13 +40,11 @@ export function createFfmpegCommand(
         ...hostPathArgs(args),
       ],
       {
-        cancelSignal: ctx.signal,
         cwd: hostCwd,
         env: {
           ...getWorkspaceConfig().nodeExecEnv,
           ...env,
         },
-        ...(stdin ? { input: stdin } : { stdin: "ignore" as const }),
       },
       (result) => {
         const streams = mapStreams(
@@ -68,6 +62,4 @@ export function createFfmpegCommand(
       },
     );
   });
-  // Raw frames piped in are far larger than the shell can collect.
-  return { ...command, acceptsPipeHandoff: true };
 }

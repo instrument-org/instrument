@@ -1,6 +1,8 @@
 import {
   type ByteString,
+  type Command,
   type CommandContext,
+  defineCommand,
   type ExecResult,
   latin1FromBytes,
 } from "just-bash";
@@ -504,11 +506,69 @@ function collect(
 type StageStdin = { input: Buffer } | { stdin: "ignore" };
 
 /** The bytes a command was given as its stdin, or a closed fd 0 for none. */
-export function stdinFor(stdin: ByteString): StageStdin {
+function stdinFor(stdin: ByteString): StageStdin {
   const packed = latin1FromBytes(stdin);
   return packed
     ? { input: Buffer.from(packed, "latin1") }
     : { stdin: "ignore" };
+}
+
+/**
+ * Runs a native program for the command it was given to: stopped with the
+ * command, and reading the command's own stdin unless given another.
+ */
+export type RunProgram = (
+  file: string,
+  args: string[],
+  options: Omit<
+    StageOptions,
+    "cancelSignal" | "input" | "offerHandoff" | "stdinHandoff"
+  > & { maxBuffer?: { stdout: number }; stdin?: StageStdin },
+  report: (result: StageResult) => ExecResult | Promise<ExecResult>,
+) => Promise<ExecResult>;
+
+/** The {@link RunProgram} of one command's context. */
+export function programRunner(
+  ctx: Parameters<typeof runNative>[0] & Pick<CommandContext, "stdin">,
+): RunProgram {
+  return (file, args, { stdin, ...options }, report) =>
+    runNative(
+      ctx,
+      file,
+      args,
+      {
+        ...options,
+        cancelSignal: ctx.signal,
+        ...(stdin ?? stdinFor(ctx.stdin)),
+      },
+      report,
+    );
+}
+
+/**
+ * A shell command that runs a native program, through the `run` it is given.
+ * It takes the previous native stage's stdout as the program's own stdin, so
+ * what is piped in never passes through the app. A command that reads its
+ * stdin itself for some arguments says which it hands to the program
+ * (`takesPipe`).
+ */
+export function defineNativeCommand(
+  {
+    name,
+    takesPipe,
+  }: { name: string; takesPipe?: (args: string[]) => boolean },
+  execute: (
+    args: string[],
+    ctx: Parameters<Parameters<typeof defineCommand>[1]>[1],
+    run: RunProgram,
+  ) => Promise<ExecResult>,
+): Command {
+  return {
+    ...defineCommand(name, (args, ctx) =>
+      execute(args, ctx, programRunner(ctx)),
+    ),
+    acceptsPipeHandoff: takesPipe ?? true,
+  };
 }
 
 /**

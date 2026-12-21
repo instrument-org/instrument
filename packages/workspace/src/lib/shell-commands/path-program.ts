@@ -1,8 +1,4 @@
-import {
-  type Command,
-  defineCommand,
-  type ExternalCommandResolver,
-} from "just-bash";
+import { type Command, type ExternalCommandResolver } from "just-bash";
 import { mkdtemp, open, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import nodePath from "node:path";
@@ -40,8 +36,8 @@ import {
   shimOutput,
 } from "./exec-shim";
 import { quoteWindowsArgument } from "./native-text";
-import { runNative } from "./pipe-stage";
-import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
+import { defineNativeCommand } from "./pipe-stage";
+import { hostPathArgs, resolveCommandContext } from "./utils";
 
 /** A variable of the app's environment, by its name without case, as Windows names them. */
 function hostEnv(name: string) {
@@ -266,7 +262,7 @@ function createPathProgramCommand(
   hostPath: string,
   asker: Asker | undefined,
 ): Command {
-  const command = defineCommand(name, async (args, ctx) => {
+  return defineNativeCommand({ name }, async (args, ctx, run) => {
     // By the program's file name, since a path names it as well as a bare name does.
     const programName = nodePath.posix.basename(name);
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
@@ -297,7 +293,6 @@ function createPathProgramCommand(
         stdout: "",
       };
     }
-    const stdin = subprocessStdin(ctx.stdin);
     // cmd.exe runs a batch file; CreateProcess cannot.
     const batch = /\.(?:bat|cmd)$/i.test(hostPath);
     const [file, fileArgs] = batch
@@ -325,19 +320,16 @@ function createPathProgramCommand(
           ...(signedIn?.kind === "token" ? signedIn.env : {}),
         };
     const token = signedIn?.kind === "token" ? signedIn.token : undefined;
-    const run = () =>
-      runNative(
-        ctx,
+    const start = () =>
+      run(
         signedIn !== undefined && "program" in signedIn
           ? signedIn.program
           : file,
         fileArgs,
         {
-          cancelSignal: ctx.signal,
           cwd: hostCwd,
           env: programEnv,
           ...(batch ? { windowsVerbatimArguments: true } : {}),
-          ...(stdin ? { input: stdin } : { stdin: "ignore" as const }),
         },
         async (result) => {
           if (signedIn?.kind === "token") {
@@ -371,7 +363,7 @@ function createPathProgramCommand(
             program: keychain.program,
           },
         },
-        run,
+        start,
       );
     }
     return reach && signedIn?.kind === "token"
@@ -380,9 +372,8 @@ function createPathProgramCommand(
             ...reach,
             readWrite: [...reach.readWrite, signedIn.configFolder],
           },
-          run,
+          start,
         )
-      : run();
+      : start();
   });
-  return { ...command, acceptsPipeHandoff: true };
 }

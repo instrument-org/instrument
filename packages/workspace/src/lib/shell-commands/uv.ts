@@ -1,4 +1,4 @@
-import { type CommandContext, defineCommand } from "just-bash";
+import { type CommandContext } from "just-bash";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -20,8 +20,8 @@ import { getUvBinPath, nearestVenv, withPythonVersionNote } from "../uv";
 import { venvToInstallInto } from "../venv";
 import { getWorkspaceConfig } from "../workspace-config";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
-import { runNative } from "./pipe-stage";
-import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
+import { defineNativeCommand, type RunProgram } from "./pipe-stage";
+import { hostPathArgs, resolveCommandContext } from "./utils";
 
 export const UV_COMMAND = {
   description:
@@ -30,7 +30,7 @@ export const UV_COMMAND = {
 } as const;
 
 export function createUvCommand(chatId: ChatId, layout: WorkspaceFsLayout) {
-  const command = defineCommand(UV_COMMAND.name, async (args, ctx) => {
+  return defineNativeCommand(UV_COMMAND, async (args, ctx, run) => {
     const blocked = blockedSelfUpdate(args);
     if (blocked) {
       return blocked;
@@ -72,7 +72,6 @@ export function createUvCommand(chatId: ChatId, layout: WorkspaceFsLayout) {
         : await keepOutOfSync(venv, { mayWrite: chatMayMake(layout, venv) });
     const result = await runUv({
       args: finalArgs,
-      ctx,
       env: skill
         ? {
             ...env,
@@ -86,13 +85,13 @@ export function createUvCommand(chatId: ChatId, layout: WorkspaceFsLayout) {
           }
         : env,
       hostCwd,
+      run,
     });
     const syncNote = (await kept?.finish()) ?? "";
     return syncNote === ""
       ? result
       : { ...result, stderr: result.stderr + syncNote };
   });
-  return { ...command, acceptsPipeHandoff: true };
 }
 
 /** The subcommands that make or sync a project's `.venv`. */
@@ -178,7 +177,7 @@ export const UVX_COMMAND = {
  * looks for its own `uv` beside it.
  */
 export function createUvxCommand(chatId: ChatId) {
-  const command = defineCommand(UVX_COMMAND.name, async (args, ctx) => {
+  return defineNativeCommand(UVX_COMMAND, async (args, ctx, run) => {
     const python = await ensureManagedPython();
     if (python) {
       return { exitCode: python.exitCode, stderr: python.output, stdout: "" };
@@ -186,13 +185,12 @@ export function createUvxCommand(chatId: ChatId) {
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
     return runUv({
       args: ["tool", "run", ...hostPathArgs(args)],
-      ctx,
       env,
       hostCwd,
       name: UVX_COMMAND.name,
+      run,
     });
   });
-  return { ...command, acceptsPipeHandoff: true };
 }
 
 /**
@@ -287,32 +285,25 @@ export async function installVenvError({
  */
 export async function runUv({
   args,
-  ctx,
   env,
   hostCwd,
   name = UV_COMMAND.name,
+  run,
 }: {
   args: string[];
-  ctx: Pick<
-    CommandContext,
-    "offerPipeHandoff" | "signal" | "stdin" | "stdinHandoff"
-  >;
   env: Record<string, string>;
   hostCwd: AbsolutePath;
   /** The command the agent typed, which a diagnostic names. */
   name?: string;
+  run: RunProgram;
 }) {
-  const stdin = subprocessStdin(ctx.stdin);
-  return runNative(
-    ctx,
+  return run(
     getUvBinPath(),
     args,
     {
-      cancelSignal: ctx.signal,
       cwd: hostCwd,
       // `node` on the PATH is the app, which runs as Node only with these.
       env: { ...getWorkspaceConfig().nodeExecEnv, ...env },
-      ...(stdin ? { input: stdin } : { stdin: "ignore" as const }),
     },
     (result) => ({
       exitCode: result.exitCode ?? 1,

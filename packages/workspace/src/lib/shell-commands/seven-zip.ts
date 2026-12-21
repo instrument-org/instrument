@@ -1,12 +1,10 @@
-import { defineCommand } from "just-bash";
-
 import { type ChatId } from "../../schemas/chat-id";
 import { filterShellOutput } from "../filter-shell-output";
 import { SEVEN_ZIP_PATH } from "../seven-zip";
 import { getWorkspaceConfig } from "../workspace-config";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
-import { runNative } from "./pipe-stage";
-import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
+import { defineNativeCommand } from "./pipe-stage";
+import { hostPathArgs, resolveCommandContext } from "./utils";
 
 export const SEVEN_ZIP_COMMAND = {
   description:
@@ -63,16 +61,13 @@ function sevenZipPathArgs(args: string[]): string[] {
 }
 
 export function createSevenZipCommand(chatId: ChatId, name: string) {
-  const command = defineCommand(name, async (args, ctx) => {
+  return defineNativeCommand({ name }, async (args, ctx, run) => {
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
-    const stdin = subprocessStdin(ctx.stdin);
 
-    return runNative(
-      ctx,
+    return run(
       SEVEN_ZIP_PATH,
       [...sevenZipSwitches(args), ...sevenZipPathArgs(args)],
       {
-        cancelSignal: ctx.signal,
         cwd: hostCwd,
         env: {
           ...getWorkspaceConfig().nodeExecEnv,
@@ -81,9 +76,6 @@ export function createSevenZipCommand(chatId: ChatId, name: string) {
           // ASCII; a Mac's 7-Zip always uses UTF-8.
           ...(process.platform === "win32" ? {} : { LC_ALL: "C.UTF-8" }),
         },
-        // Forwarded so `-si` reads the pipe. Without a pipe, an ignored
-        // stdin is what makes any prompt left fail at once rather than wait.
-        ...(stdin ? { input: stdin } : { stdin: "ignore" as const }),
       },
       (result) => {
         const streams = mapStreams(shimOutput(result, name), (text) =>
@@ -98,5 +90,4 @@ export function createSevenZipCommand(chatId: ChatId, name: string) {
       },
     );
   });
-  return { ...command, acceptsPipeHandoff: true };
 }

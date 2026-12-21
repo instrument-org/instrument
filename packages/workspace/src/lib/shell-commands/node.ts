@@ -1,4 +1,4 @@
-import { defineCommand, latin1FromBytes } from "just-bash";
+import { latin1FromBytes } from "just-bash";
 
 import { type AbsolutePath } from "../../schemas/paths";
 import { type ChatId } from "../../schemas/chat-id";
@@ -17,14 +17,13 @@ import { nodePreloadUrl } from "../node-preload";
 import { nodeToolsEnv } from "../tool-isolation";
 import { getWorkspaceConfig } from "../workspace-config";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
-import { runNative } from "./pipe-stage";
+import { defineNativeCommand, type RunProgram } from "./pipe-stage";
 import {
   firstString,
   hostPathArgs,
   parseScriptRunnerArgs,
   resolveCommandContext,
   stringArray,
-  subprocessStdin,
 } from "./utils";
 import { workDir } from "../work-dir";
 
@@ -38,13 +37,11 @@ const BLOCKED_FLAG_PREFIXES = ["--inspect", "--debug", "--watch"];
 export async function execNode(
   chatId: ChatId,
   args: string[],
-  ctx: NodeContext,
+  { run, signal }: { run: RunProgram; signal?: AbortSignal },
   cwd?: AbsolutePath,
   env?: Record<string, string>,
-  stdin?: Buffer,
   answerScript?: ChannelAnswer,
 ) {
-  const signal = ctx.signal;
   // Every script gets the preload, which reads past a package.json the
   // sandbox refuses; `instrument` only works with a channel to answer it.
   const preload =
@@ -60,12 +57,10 @@ export async function execNode(
       answer(request, stageSignal ?? signal),
     ));
   try {
-    return await runNative(
-      ctx,
+    return await run(
       process.execPath,
       [...preload, ...args],
       {
-        cancelSignal: signal,
         ...(scriptChannel && { scriptChannel }),
         cwd: cwd ?? workDir(chatId),
         env: {
@@ -75,7 +70,6 @@ export async function execNode(
           // npm config, store and node-gyp headers, never the person's.
           ...nodeToolsEnv(),
         },
-        ...(stdin ? { input: stdin } : { stdin: "ignore" as const }),
       },
       (result) => ({
         exitCode: result.exitCode ?? 1,
@@ -90,8 +84,6 @@ export async function execNode(
     throw error;
   }
 }
-
-type NodeContext = Parameters<typeof runNative>[0];
 
 function isBlockedFlag(flag: string): boolean {
   const name = flag.includes("=") ? flag.slice(0, flag.indexOf("=")) : flag;
@@ -130,7 +122,8 @@ export const NODE_COMMAND = {
  * process.
  */
 export function createNodeCommand(chatId: ChatId, answer?: ChannelAnswer) {
-  const command = defineCommand(NODE_COMMAND.name, async (args, ctx) => {
+  return defineNativeCommand(NODE_COMMAND, async (args, ctx, run) => {
+    const running = { run, signal: ctx.signal };
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
     const answerScript = answer && answerFrom(answer, ctx);
     const stdinProgram = latin1FromBytes(ctx.stdin);
@@ -162,7 +155,7 @@ export function createNodeCommand(chatId: ChatId, answer?: ChannelAnswer) {
     const isVersion = values.v === true || values.version === true;
 
     if (isVersion) {
-      return execNode(chatId, ["--version"], ctx, hostCwd, env);
+      return execNode(chatId, ["--version"], running, hostCwd, env);
     }
 
     // `-p`/`--print` is `-e` plus printing the result, and may also appear as a
@@ -206,10 +199,9 @@ export function createNodeCommand(chatId: ChatId, answer?: ChannelAnswer) {
           // The script's own arguments, in process.argv after the executable.
           ...hostPathArgs(positionals),
         ],
-        ctx,
+        running,
         hostCwd,
         env,
-        subprocessStdin(ctx.stdin),
         answerScript,
       );
     }
@@ -218,15 +210,7 @@ export function createNodeCommand(chatId: ChatId, answer?: ChannelAnswer) {
       // With no file, node reads the program itself from stdin
       // (`node --check < script.js`, heredocs).
       if (stdinProgram || ctx.stdinHandoff !== undefined) {
-        return execNode(
-          chatId,
-          nodeFlags,
-          ctx,
-          hostCwd,
-          env,
-          stdinProgram ? Buffer.from(stdinProgram, "latin1") : undefined,
-          answerScript,
-        );
+        return execNode(chatId, nodeFlags, running, hostCwd, env, answerScript);
       }
 
       return {
@@ -250,12 +234,10 @@ export function createNodeCommand(chatId: ChatId, answer?: ChannelAnswer) {
     return execNode(
       chatId,
       [...nodeFlags, filePath, ...scriptArgs],
-      ctx,
+      running,
       hostCwd,
       env,
-      subprocessStdin(ctx.stdin),
       answerScript,
     );
   });
-  return { ...command, acceptsPipeHandoff: true };
 }

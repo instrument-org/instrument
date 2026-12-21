@@ -1,5 +1,4 @@
 import { leavesAPath, skippablePaths } from "./skippable-paths";
-import { defineCommand } from "just-bash";
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import nodePath from "node:path";
 
@@ -25,7 +24,7 @@ import {
 } from "../workspace-fs-layout";
 import { recordRefusals } from "./command-runs";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
-import { runNative } from "./pipe-stage";
+import { defineNativeCommand } from "./pipe-stage";
 import { resolveCommandContext, subprocessStdin } from "./utils";
 
 export const RG_COMMAND = {
@@ -122,7 +121,7 @@ export function createRgCommand({
   layout: WorkspaceFsLayout;
   chatId: ChatId;
 }) {
-  const command = defineCommand(RG_COMMAND.name, async (args, ctx) => {
+  return defineNativeCommand(RG_COMMAND, async (args, ctx, run) => {
     const denied = args.map((arg) => deniedFlag(arg)).find(Boolean);
     if (denied) {
       return {
@@ -165,12 +164,10 @@ export function createRgCommand({
     }
     const leftOut = bridged.leftOut.map((line) => `${line}\n`).join("");
 
-    return runNative(
-      ctx,
+    return run(
       RG_DISK_PATH,
       ["--no-config", "--path-separator=/", ...searched.args],
       {
-        cancelSignal: ctx.signal,
         cwd: hostCwd,
         env,
         maxBuffer: { stdout: RG_MAX_STDOUT },
@@ -184,9 +181,9 @@ export function createRgCommand({
         // PATTERN` reads an empty pipe and matches nothing, the same as on a
         // host. The bytes alone cannot say whether a pipe existed, which is
         // what `stdinConnected` (a local patch on just-bash) is for.
-        ...((stdin ?? ctx.stdinConnected)
-          ? { input: stdin ?? Buffer.alloc(0) }
-          : { stdin: "ignore" as const }),
+        ...(ctx.stdinConnected && !stdin
+          ? { stdin: { input: Buffer.alloc(0) } }
+          : {}),
       },
       (result) => {
         if (result.isMaxBuffer) {
@@ -216,7 +213,6 @@ export function createRgCommand({
       },
     );
   });
-  return { ...command, acceptsPipeHandoff: true };
 }
 
 /**

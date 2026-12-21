@@ -1,6 +1,20 @@
-import { STOPPED_TOOL_CALL_ERROR_TEXT } from "../../constants";
+import {
+  INTERRUPTED_TOOL_CALL_ERROR_TEXT,
+  STOPPED_TOOL_CALL_ERROR_TEXT,
+  SUPERSEDED_TOOL_CALL_ERROR_TEXT,
+} from "../../constants";
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { isToolPart } from "../../lib/is-tool-part";
+
+const CUT_OFF = new Set([
+  INTERRUPTED_TOOL_CALL_ERROR_TEXT,
+  STOPPED_TOOL_CALL_ERROR_TEXT,
+  SUPERSEDED_TOOL_CALL_ERROR_TEXT,
+]);
+
+/** A request for a video is seen through whatever becomes of the call that made it. */
+const VIDEO_SEEN_THROUGH =
+  "The provider may be making the video all the same, and charging for it: if it took the request, you are woken with the file. Do not ask for it again unless the user says to, knowing they may pay twice.";
 
 /**
  * A call a stop cut off, as the model reads it: who stopped it, and that a
@@ -15,16 +29,22 @@ export function withStoppedToolCallModelText(
   if (
     !isToolPart(part) ||
     part.state !== "output-error" ||
-    part.errorText !== STOPPED_TOOL_CALL_ERROR_TEXT
+    !CUT_OFF.has(part.errorText)
   ) {
     return part;
   }
+  const stopped =
+    part.errorText !== STOPPED_TOOL_CALL_ERROR_TEXT
+      ? part.errorText
+      : part.metadata.stoppedBy === "agent"
+        ? "The conversation that started this task stopped this. Do not run it again unless it asks."
+        : "The user stopped this. Do not run it again unless they ask.";
   return {
     ...part,
     errorText:
-      part.metadata.stoppedBy === "agent"
-        ? "The conversation that started this task stopped this. Do not run it again unless it asks."
-        : "The user stopped this. Do not run it again unless they ask.",
+      part.type === "tool-generate_video"
+        ? `${stopped} ${VIDEO_SEEN_THROUGH}`
+        : stopped,
   };
 }
 

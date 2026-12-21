@@ -64,7 +64,11 @@ describe("a clip's job", () => {
 
     const operation = await maker.start({
       ...REQUEST,
-      startImage: { data: new Uint8Array([9]), mediaType: "image/png" },
+      startImage: {
+        data: new Uint8Array([9]),
+        mediaType: "image/png",
+        size: { height: 9, width: 16 },
+      },
     });
     // What a later launch reads back from disk.
     const kept = JSON.parse(JSON.stringify(operation)) as typeof operation;
@@ -214,6 +218,22 @@ describe("a clip's job", () => {
     });
 
     expect(asked[0]?.body).toMatchObject({ resolution: "720x1280" });
+  });
+
+  it("is asked of Vercel in the shape of the picture it starts from", async () => {
+    const asked = answering(json({ operation: { token: "t" } }));
+
+    await makerFor("vercel").start({
+      ...REQUEST,
+      settings: { duration: 6, resolution: "720p" },
+      startImage: {
+        data: new Uint8Array([9]),
+        mediaType: "image/png",
+        size: { height: 1200, width: 900 },
+      },
+    });
+
+    expect(asked[0]?.body).toMatchObject({ resolution: "720x960" });
   });
 
   it.each([

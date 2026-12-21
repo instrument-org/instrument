@@ -1,5 +1,6 @@
 import {
   type AIGatewayProviderConfig,
+  connectionName,
   makesVideo,
   videoMakerFor,
   type VideoOperation,
@@ -59,6 +60,8 @@ const JobSchema = z.object({
   /** Where the call asked for the file: the shell's absolute path, and as the agent reads it. */
   path: z.object({ resolved: z.string(), shown: z.string() }),
   providerConfigId: z.string(),
+  /** The kind of connection it is. */
+  providerType: z.string(),
   /** The session that asked: the chat's own, or one of its tasks. */
   sessionId: StoreId.SessionSchema,
 });
@@ -78,6 +81,12 @@ export type VideoInTheMaking = z.output<typeof VideoInTheMakingSchema>;
 /** The jobs not yet told of, by the call that asked for each. */
 const jobs = new Map<StoreId.Part, Job>();
 
+/** How many tries in a row went wrong for each job, since the app opened. */
+const wentWrong = new Map<StoreId.Part, number>();
+
+/** The requests a provider has not answered yet. */
+const asking = new Set<Promise<unknown>>();
+
 /** How long a provider gets to take a request, which answers once the job is queued. */
 const START_TIMEOUT_MS = ms("90 seconds");
 const CHECK_TIMEOUT_MS = ms("1 minute");
@@ -86,8 +95,18 @@ const DOWNLOAD_TIMEOUT_MS = ms("10 minutes");
 /** Providers keep a finished file for about a day, so nothing is asked after for longer. */
 const GIVE_UP_MS = ms("24 hours");
 
+/**
+ * How many times in a row a job can go wrong before that is what came of it:
+ * a file its provider says it doesn't have, one that can't be saved, or, once
+ * the job is a day old, a provider that can't be reached. Counted rather than
+ * timed, since a computer asleep or an app closed tries nothing.
+ */
+const TRIES = 15;
+
 /** Long enough that clips finishing together arrive as one note, as commands ending do. */
 const WAKE_DEBOUNCE_MS = 1500;
+
+const SLOWEST_CHECK_MS = ms("2 minutes");
 
 /** The wait before a job of an age is asked after again. */
 function videoCheckWaitMs(ageMs: number): number {
@@ -97,7 +116,7 @@ function videoCheckWaitMs(ageMs: number): number {
   if (ageMs < ms("5 minutes")) {
     return ms("10 seconds");
   }
-  return ageMs < ms("30 minutes") ? ms("30 seconds") : ms("2 minutes");
+  return ageMs < ms("30 minutes") ? ms("30 seconds") : SLOWEST_CHECK_MS;
 }
 
 let waits = { checkMs: videoCheckWaitMs, wakeMs: WAKE_DEBOUNCE_MS };
@@ -159,27 +178,50 @@ export async function startVideoJobs(
  * Asks a provider for a video, once. Settles when the provider has taken the
  * request; the file comes later, and the chat's own session is woken with it.
  */
-export async function askForVideo({
-  id,
-  job,
-  request,
-  selected: { config, model },
-}: {
+export async function askForVideo(
+  asked: Ask,
+): Promise<Result<void, VideoRequestError>> {
+  const answer = ask(asked);
+  asking.add(answer);
+  try {
+    return await answer;
+  } finally {
+    asking.delete(answer);
+  }
+}
+
+/**
+ * Settles once every request out has its answer kept, which a quit waits for:
+ * the answer is what a video is asked after by at the next launch.
+ */
+export async function videoRequestsAnswered(): Promise<void> {
+  await Promise.allSettled(asking);
+}
+
+interface Ask {
   id: StoreId.Part;
   job: Pick<Job, "chatId" | "label" | "path" | "sessionId">;
   request: Omit<VideoRequest, "modelId">;
   selected: SelectedVideoModel;
-}): Promise<Result<void, VideoRequestError>> {
-  const asking: Job = {
+}
+
+async function ask({
+  id,
+  job,
+  request,
+  selected: { config, model },
+}: Ask): Promise<Result<void, VideoRequestError>> {
+  const unanswered: Job = {
     ...job,
     askedAt: Date.now(),
     model: selectedModelWords({ config, model }),
     modelId: model.id,
     providerConfigId: config.id,
+    providerType: config.type,
   };
   // On disk before anything is paid for.
-  await keep(id, asking);
-  jobs.set(id, asking);
+  await keep(id, unanswered);
+  jobs.set(id, unanswered);
   let operation: VideoOperation;
   try {
     operation = await videoMakerFor(config, getWorkspaceServerURL()).start(
@@ -187,7 +229,11 @@ export async function askForVideo({
       AbortSignal.timeout(START_TIMEOUT_MS),
     );
   } catch (error) {
-    record(asking, config, error instanceof Error ? error.message : "Failed");
+    record(
+      unanswered,
+      config,
+      error instanceof Error ? error.message : "Failed",
+    );
     await forget(id);
     return err(
       error instanceof VideoRequestError
@@ -198,7 +244,7 @@ export async function askForVideo({
           }),
     );
   }
-  const asked = { ...asking, operation };
+  const asked = { ...unanswered, operation };
   jobs.set(id, asked);
   // Followed whether or not this is kept: the provider is making it.
   await keep(id, asked).catch(report);
@@ -219,7 +265,10 @@ function follow(id: StoreId.Part, afterMs: number) {
 function followAgain(id: StoreId.Part) {
   const job = jobs.get(id);
   if (job) {
-    follow(id, waits.checkMs(Date.now() - job.askedAt));
+    // Further apart the longer it goes wrong, which gives a disk time to be cleared.
+    const checkMs = waits.checkMs(Date.now() - job.askedAt);
+    const times = 1 + (wentWrong.get(id) ?? 0);
+    follow(id, Math.max(checkMs, Math.min(checkMs * times, SLOWEST_CHECK_MS)));
   }
 }
 
@@ -230,7 +279,12 @@ async function step(id: StoreId.Part): Promise<void> {
     return;
   }
   if (!resolveChat(job.chatId)) {
-    await forget(id);
+    // Deleted, which can be undone for as long as the file is still there.
+    if (Date.now() - job.askedAt < GIVE_UP_MS) {
+      followAgain(id);
+    } else {
+      await forget(id);
+    }
     return;
   }
   const outcome = job.outcome ?? (await outcomeOf(id, job));
@@ -273,49 +327,90 @@ async function outcomeOf(
   });
   const { connection } = job.model;
   const standing = await standingOf(job);
+  /** What came of it once it has gone wrong `TRIES` times in a row. */
+  const wrong = (reason: string) => {
+    const times = (wentWrong.get(id) ?? 0) + 1;
+    wentWrong.set(id, times);
+    return times < TRIES ? undefined : failed(reason);
+  };
+  const isOld = Date.now() - job.askedAt >= GIVE_UP_MS;
   switch (standing.is) {
     case "failed": {
       return failed(standing.reason);
     }
-    case "made": {
-      return {
-        ...about,
-        ...(await saved(job, standing.bytes)),
-        status: "made",
-      };
+    case "gone": {
+      return wrong(`${connection} no longer has it.`);
     }
-    case "waiting": {
-      return Date.now() - job.askedAt < GIVE_UP_MS
-        ? undefined
-        : failed(
-            standing.isReached
-              ? `${connection} had not finished it after a day.`
-              : `${connection} could not be asked for it for a day.`,
-          );
+    case "made": {
+      try {
+        return {
+          ...about,
+          ...(await saved(job, standing.bytes)),
+          status: "made",
+        };
+      } catch (error) {
+        if (!wentWrong.has(id)) {
+          report(error);
+        }
+        return wrong(
+          `It was made, but the file could not be saved: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    case "pending": {
+      wentWrong.delete(id);
+      return isOld
+        ? failed(`${connection} had not finished it after a day.`)
+        : undefined;
+    }
+    case "unreached": {
+      return isOld
+        ? wrong(`${connection} could not be asked for it for a day.`)
+        : undefined;
     }
   }
 }
 
 type Standing =
-  /** `isReached` says the provider answered, that it is still at it. */
+  /** The provider has no such job, or no such file, which can pass. */
+  | { is: "gone" }
   | { is: "failed"; reason: string }
   | { bytes: Uint8Array; is: "made" }
-  | { is: "waiting"; isReached: boolean };
+  | { is: "pending" }
+  | { is: "unreached" };
+
+/**
+ * The connection a job was asked for on, or the one the person set up in its
+ * place: signing out and in again, or adding the key again, makes a new one.
+ */
+function connectionOf(job: Job): undefined | VideoProviderConfig {
+  const alike = getWorkspaceConfig()
+    .getAIProviderConfigs()
+    .filter(isVideoConfig)
+    .filter(({ type }) => type === job.providerType);
+  return (
+    alike.find(({ id }) => id === job.providerConfigId) ??
+    alike.find((config) => connectionName(config) === job.model.connection)
+  );
+}
 
 /** How a job stands with its provider, its file read where it is finished. */
 async function standingOf(job: Job): Promise<Standing> {
-  const config = getWorkspaceConfig()
-    .getAIProviderConfigs()
-    .find(({ id }) => id === job.providerConfigId);
+  const config = connectionOf(job);
   // Signed out or turned off: it may be back.
-  if (!config || !isVideoConfig(config) || job.operation === undefined) {
-    return { is: "waiting", isReached: false };
+  if (!config || job.operation === undefined) {
+    return { is: "unreached" };
   }
   try {
     const checked = await videoMakerFor(config, getWorkspaceServerURL()).check({
       modelId: job.modelId,
       operation: job.operation,
-      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+      // These two can answer with the whole file.
+      signal: AbortSignal.timeout(
+        config.type === "google" || config.type === "vercel"
+          ? DOWNLOAD_TIMEOUT_MS
+          : CHECK_TIMEOUT_MS,
+      ),
     });
     switch (checked.status) {
       case "completed": {
@@ -330,7 +425,7 @@ async function standingOf(job: Job): Promise<Standing> {
         return { is: "failed", reason: checked.reason };
       }
       case "pending": {
-        return { is: "waiting", isReached: true };
+        return { is: "pending" };
       }
     }
   } catch (error) {
@@ -339,11 +434,8 @@ async function standingOf(job: Job): Promise<Standing> {
     // Everything else passes: offline, throttled, a key refused until the
     // person signs in again.
     return status === 404 || status === 410
-      ? {
-          is: "failed",
-          reason: `${job.model.connection} no longer has it.`,
-        }
-      : { is: "waiting", isReached: false };
+      ? { is: "gone" }
+      : { is: "unreached" };
   }
 }
 
@@ -407,9 +499,7 @@ async function settle(id: StoreId.Part, job: Job, outcome: Outcome) {
   jobs.set(id, settled);
   record(
     job,
-    getWorkspaceConfig()
-      .getAIProviderConfigs()
-      .find((config) => config.id === job.providerConfigId),
+    connectionOf(job),
     outcome.status === "made"
       ? undefined
       : (outcome.reason ?? "The app closed as it was asked for."),
@@ -486,6 +576,7 @@ async function keep(id: StoreId.Part, job: Job) {
 async function forget(id: StoreId.Part) {
   const job = jobs.get(id);
   jobs.delete(id);
+  wentWrong.delete(id);
   if (job) {
     publisher.publish("videoJobs.changed", { id: job.chatId });
   }

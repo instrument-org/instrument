@@ -24,7 +24,11 @@ export interface VideoRequest {
   modelId: string;
   prompt: string;
   settings: VideoSettings;
-  startImage?: { data: Uint8Array; mediaType: string };
+  startImage?: {
+    data: Uint8Array;
+    mediaType: string;
+    size: { height: number; width: number };
+  };
 }
 
 /** What a provider names a clip it is making by: JSON it gave, kept as it is. */
@@ -124,7 +128,7 @@ function makerOf(
       return sdkMaker(
         async (modelId) =>
           (await createXAISDK(config, workspaceServerURL)).video(modelId),
-        ({ resolution }) => ({
+        ({ settings: { resolution } }) => ({
           ...(resolution && { providerOptions: { xai: { resolution } } }),
         }),
       );
@@ -138,7 +142,9 @@ function makerOf(
           Promise.resolve(
             createVercelSDK(config, workspaceServerURL).videoModel(modelId),
           ),
-        (settings) => ({ resolution: pixelsOf(settings) }),
+        ({ settings, startImage }) => ({
+          resolution: pixelsOf(settings, startImage?.size),
+        }),
       );
     }
     default: {
@@ -157,7 +163,7 @@ type SDKStartOptions = Parameters<NonNullable<SDKVideoModel["doStart"]>>[0];
 function sdkMaker(
   modelFor: (modelId: string) => Promise<SDKVideoModel>,
   resolutionOptions: (
-    settings: VideoSettings,
+    request: Pick<VideoRequest, "settings" | "startImage">,
   ) => Partial<Pick<SDKStartOptions, "providerOptions" | "resolution">>,
 ): VideoMaker {
   return {
@@ -222,23 +228,29 @@ function sdkMaker(
         providerOptions: {},
         resolution: undefined,
         seed: undefined,
-        ...resolutionOptions(settings),
+        ...resolutionOptions({ settings, startImage }),
       });
       return VideoOperationSchema.parse(operation);
     },
   };
 }
 
-/** A resolution as the width and height it comes to in the clip's shape. */
-function pixelsOf({
-  aspectRatio = "16:9",
-  resolution,
-}: VideoSettings): `${number}x${number}` | undefined {
+/**
+ * A resolution as the width and height it comes to in the clip's shape: the
+ * one asked for, or that of the picture it starts from.
+ */
+function pixelsOf(
+  { aspectRatio, resolution }: VideoSettings,
+  picture: { height: number; width: number } = { height: 9, width: 16 },
+): `${number}x${number}` | undefined {
   const edge = resolution === undefined ? undefined : shortEdgeOf(resolution);
   if (edge === undefined) {
     return undefined;
   }
-  const [width = 16, height = 9] = aspectRatio.split(":").map(Number);
+  const [width = 16, height = 9] = aspectRatio?.split(":").map(Number) ?? [
+    picture.width,
+    picture.height,
+  ];
   // Video is encoded in pairs of pixels.
   const long =
     Math.round((edge * Math.max(width, height)) / Math.min(width, height) / 2) *

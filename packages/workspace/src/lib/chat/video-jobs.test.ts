@@ -6,6 +6,7 @@ import {
   type VideoMaker,
   VideoRequestError,
 } from "@instrument-org/ai-gateway";
+import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,7 +27,11 @@ import { sessionOfChat } from "../record-folders";
 import { setWorkspaceActorRef } from "../workspace-actor-ref";
 import { workDir } from "../work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { startVideoJobs, videosInTheMaking } from "./video-jobs";
+import {
+  startVideoJobs,
+  videoRequestsAnswered,
+  videosInTheMaking,
+} from "./video-jobs";
 
 // The turn a wake starts is the machine's, which records what it was sent.
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
@@ -158,6 +163,7 @@ async function leftBehind(job: object) {
           shown: "Movies/clip.mp4",
         },
         providerConfigId: "grok-config",
+        providerType: "x-ai",
         sessionId: sessionOfChat(chatId),
         ...job,
       },
@@ -303,6 +309,95 @@ describe("a video left being made when the app closed", () => {
     configs = [GROK];
     await over();
     expect(await told()).toMatchObject([{ status: "made" }]);
+  });
+
+  it("is fetched after a weekend asleep though the first check finds no network", async () => {
+    check
+      .mockRejectedValueOnce(
+        new VideoRequestError("Offline", { provider: "x-ai" }),
+      )
+      .mockResolvedValue(made);
+    await leftBehind({
+      askedAt: Date.now() - 60 * 3_600_000,
+      operation: { requestId: "job-1" },
+    });
+    await launch();
+    await over();
+    expect(await told()).toMatchObject([{ status: "made" }]);
+  });
+
+  it("is fetched though its file is not there the first time", async () => {
+    check
+      .mockResolvedValueOnce({
+        read: () =>
+          Promise.reject(
+            new VideoRequestError("Not found", {
+              provider: "x-ai",
+              status: 404,
+            }),
+          ),
+        status: "completed",
+      })
+      .mockResolvedValue(made);
+    await leftBehind({ operation: { requestId: "job-1" } });
+    await launch();
+    await over();
+    expect(await told()).toMatchObject([{ status: "made" }]);
+  });
+
+  it("is fetched on the same account signed in again, which is a new connection", async () => {
+    configs = [
+      { ...GROK, id: AIProviderConfigIdSchema.parse("grok-config-2") },
+    ];
+    check.mockResolvedValue(made);
+    await leftBehind({ operation: { requestId: "job-1" } });
+    await launch();
+    await over();
+    expect(await told()).toMatchObject([{ status: "made" }]);
+  });
+
+  it("is said to be made but not saved when no place takes the file", async () => {
+    check.mockResolvedValue(made);
+    const name = `${"long".repeat(80)}.mp4`;
+    await leftBehind({
+      operation: { requestId: "job-1" },
+      path: { resolved: path.posix.join(jobsFile, name), shown: name },
+    });
+    await launch();
+    await over();
+    expect(await told()).toMatchObject([
+      {
+        reason: expect.stringContaining(
+          "It was made, but the file could not be saved",
+        ),
+        status: "failed",
+      },
+    ]);
+  });
+
+  it("holds a quit until the provider has answered", async () => {
+    let answer: (operation: { requestId: string }) => void = () => {};
+    start.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const asked = ask();
+    await vi.waitFor(() => expect(start).toHaveBeenCalled());
+    let isAnswered = false;
+    const answered = videoRequestsAnswered().then(() => {
+      isAnswered = true;
+    });
+    await Promise.resolve();
+    expect(isAnswered).toBe(false);
+    answer({ requestId: "job-1" });
+    await answered;
+    expect(Object.values(await kept())).toMatchObject([
+      { operation: { requestId: "job-1" } },
+    ]);
+    await asked;
+    check.mockResolvedValue(made);
+    await over();
   });
 
   it.each([

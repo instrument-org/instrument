@@ -609,6 +609,15 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
           ),
         ),
       ),
+      stoppedVideo: errorText(
+        stoppedToolCall.withStoppedToolCallModelText({
+          ...tool(
+            { errorText: STOPPED_TOOL_CALL_ERROR_TEXT, state: "output-error" },
+            "user",
+          ),
+          type: "tool-generate_video",
+        } as SessionMessagePart.Type),
+      ),
       timeZoneRegion: environmentModelText.timeZoneRegion("Europe/Berlin"),
       xGuide: xGuide.xToolsGuide("x"),
       unanswered: errorText(

@@ -1779,6 +1779,7 @@ You added the skill "pdf" to the workspace skills folder, so it is not in the sk
 </instrument-system-note>",
   "stoppedByAgent": "The conversation that started this task stopped this. Do not run it again unless it asks.",
   "stoppedByUser": "The user stopped this. Do not run it again unless they ask.",
+  "stoppedVideo": "The user stopped this. Do not run it again unless they ask. The provider may be making the video all the same, and charging for it: if it took the request, you are woken with the file. Do not ask for it again unless the user says to, knowing they may pay twice.",
   "tabSoundLabels": "muted, muted by the user, playing, undefined",
   "tabSoundMuted": "✓ Muted tab tab_1 (Late night focus).
 ",

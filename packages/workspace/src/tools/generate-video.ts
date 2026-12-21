@@ -13,6 +13,7 @@ import { waitForConnection } from "../lib/chat/sign-in-wake";
 import { askForVideo } from "../lib/chat/video-jobs";
 import { type ExecuteError, executeError } from "../lib/execute-error";
 import { normalizePath } from "../lib/normalize-path";
+import { sanitizeFilename } from "../lib/sanitize-filename";
 import { prepareSourceImage } from "../lib/prepare-source-image";
 import { measureImage } from "../lib/render-image";
 import {
@@ -149,8 +150,10 @@ async function startVideo({
   if (typed.isErr()) {
     return err(typed.error);
   }
-  // Strip an extension if mistakenly provided.
-  const { dir, name } = path.posix.parse(typed.value);
+  // Strip an extension if mistakenly provided. The name is one every system
+  // stores, so none is refused once the video is paid for.
+  const { dir, name: typedName } = path.posix.parse(typed.value);
+  const name = sanitizeFilename(typedName);
   // A folder the rules keep closed refuses here, before the video is paid
   // for, with the note that says what to ask for.
   try {
@@ -227,7 +230,11 @@ async function startVideo({
       prompt: input.prompt,
       settings,
       ...(picture && {
-        startImage: { data: picture.bytes, mediaType: picture.mediaType },
+        startImage: {
+          data: picture.bytes,
+          mediaType: picture.mediaType,
+          size: picture.size,
+        },
       }),
     },
     selected: selected.value,
@@ -237,9 +244,11 @@ async function startVideo({
     return ok<Output>({
       errorMessage: message,
       errorType: "api-call",
-      // No answer, or one that says the trouble was on the provider's side,
-      // leaves open whether it took the request.
-      ...((status === undefined || status >= 500) && { mayHaveStarted: true }),
+      // Only a refusal says it took nothing. No answer, one that can't be
+      // read, or trouble on the provider's side leaves that open.
+      ...((status === undefined || status < 400 || status >= 500) && {
+        mayHaveStarted: true,
+      }),
       state: "failure",
       videoModel,
     });

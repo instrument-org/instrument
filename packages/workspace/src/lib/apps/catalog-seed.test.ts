@@ -173,6 +173,7 @@ describe("services past passes missed", () => {
     "Care.com",
     "Choice Hotels",
     "Codecademy",
+    "Datadog",
     "DigitalOcean",
     "Doodle",
     "Factor",
@@ -198,6 +199,7 @@ describe("services past passes missed", () => {
     "Ravelry",
     "Reverb",
     "Ryanair",
+    "Salesforce",
     "SimpliSafe",
     "Skillshare",
     "Taskrabbit",
@@ -214,6 +216,7 @@ describe("services past passes missed", () => {
     "Wispr Flow",
     "Workflowy",
     "Xcel Energy",
+    "Zendesk",
     "Zoho Mail",
   ];
 

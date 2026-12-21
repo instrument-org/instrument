@@ -38,7 +38,7 @@ Each rule names a kind of service, never a company. A service is left out when i
 | Gambling, sports betting and prediction markets | Money is staked on outcomes; an agent placing bets is a risk with no upside worth the listing. |
 | Children's products and graded school work | The account holder is a child or the work is graded; neither should be done by an agent. |
 | Partisan and religious organizations | A listing would read as taking a side. |
-| Tools only a business signs in to | The directory is for a person's own accounts. A business tool with a personal use (a CRM a freelancer uses) is listed. |
+| Tools no individual signs in to as themselves | A listing is for a login of the person's own. One they got through their job counts, so a tool they use at work is listed; a tool a business reaches only through a shared account or a key has no account of theirs to work in. |
 | Health portals, insurers and government services | Held until each has a category of its own, with rules suited to records that sensitive. |
 | Sites that refuse Instrument's browser | A listing that can't work is worse than none. Recorded with the reason, and listed once the site works. |
 

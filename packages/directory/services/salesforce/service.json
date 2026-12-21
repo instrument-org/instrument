@@ -1,0 +1,18 @@
+{
+  "slug": "salesforce",
+  "name": "Salesforce",
+  "tagline": "Accounts, opportunities, tasks, and reports.",
+  "benefit": "look up accounts and open opportunities",
+  "description": "Salesforce's CRM, which a person signs in to through their company: accounts, contacts, leads, opportunities, tasks, reports, and dashboards. Each company's own address is <company>.my.salesforce.com, and its pages open on <company>.lightning.force.com. Where a company turns off the shared sign-in page, Use Custom Domain there leads to its own. Reached on the web: the user signs in to salesforce.com in Instrument's browser.",
+  "domain": "salesforce.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://login.salesforce.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which opportunities close this month?",
+    "What tasks are due today?",
+    "What changed on my accounts this week?"
+  ]
+}

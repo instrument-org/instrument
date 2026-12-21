@@ -1,0 +1,33 @@
+{
+  "slug": "datadog",
+  "name": "Datadog",
+  "tagline": "Metrics, logs, traces, and monitors.",
+  "benefit": "search logs and check your monitors",
+  "description": "Datadog's MCP server searches logs, metrics, traces, monitors, dashboards, hosts, and incidents, and writes notebooks. This server is for organizations on the US1 site (app.datadoghq.com). Every other site has its own at mcp.<site>/v1/mcp, such as mcp.datadoghq.eu/v1/mcp, and the government sites have none. The website works for every site: its sign-in page has a menu to pick one.",
+  "domain": "datadoghq.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Datadog MCP server",
+      "endpoint": "https://mcp.datadoghq.com/v1/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "docsUrl": "https://docs.datadoghq.com/mcp_server/",
+  "home": "https://app.datadoghq.com",
+  "signIn": "https://app.datadoghq.com/account/login",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "Which monitors are alerting right now?",
+    "What errors are in the logs from the last hour?",
+    "Are there any open incidents?"
+  ]
+}

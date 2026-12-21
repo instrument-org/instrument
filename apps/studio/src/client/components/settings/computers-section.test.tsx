@@ -139,6 +139,7 @@ function showPage({
       frame_profiler: false,
       guides: false,
       other_computers: flag,
+      phone_notices: false,
       run_cards: false,
       workspace_process: false,
     });

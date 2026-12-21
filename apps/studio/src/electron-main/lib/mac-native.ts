@@ -115,6 +115,7 @@ interface MacCalls {
   caseSensitivity: [path: string];
   defaultApp: [target: string];
   downloadPercent: [path: string];
+  deleteNotice: [recordName: string];
   dragFiles: [];
   fileIcon: [path: string, pixels: string];
   finderEntries: [folder: string];
@@ -961,11 +962,23 @@ export function isDataless(filePath: string): boolean {
 }
 
 const SavedNoticeSchema = z.union([
+  /** The save or the delete went through. */
   z.object({ saved: z.literal(true) }),
   /** This build may not use CloudKit, so no notice ever saves. */
   z.object({ unavailable: z.literal(true) }),
   FailedSchema,
 ]);
+
+/** Deletes the notice saved under a name, which has the phone take it down. */
+export async function deleteNotice(
+  recordName: string,
+): Promise<z.output<typeof SavedNoticeSchema>> {
+  return (
+    (await ask("deleteNotice", SavedNoticeSchema, recordName)) ?? {
+      unavailable: true,
+    }
+  );
+}
 
 /**
  * Saves a notice to the person's own CloudKit database, over any of the same

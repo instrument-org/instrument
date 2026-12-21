@@ -5,6 +5,7 @@ import {
 } from "@/electron-main/lib/mac-native";
 import {
   type AgentCompletionNotificationMode,
+  getWorkspaceFeatures,
   getWorkspacePreferences,
 } from "@/electron-main/stores/workspace/preferences";
 import { NOTIFICATION_SOUNDS } from "@instrument-org/shared";
@@ -30,10 +31,11 @@ import {
 } from "@instrument-org/workspace/electron";
 import { call, type InferRouterOutputs } from "@orpc/server";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
-import { app, BrowserWindow, Notification } from "electron";
+import { app, BrowserWindow, Notification, powerMonitor } from "electron";
 import { sleep } from "radashi";
 
 import { createChatNotifications } from "./chat-notifications";
+import { deleteNotice, saveNotice } from "./mac-native";
 import { createPhoneNotices } from "./phone-notices";
 
 const SUBSCRIPTION_RETRY_DELAY_MS = 1000;
@@ -316,7 +318,50 @@ export function startAgentCompletionNotifications({
    */
   const offered = new Set<string>();
 
-  const phone = createPhoneNotices({ deviceId, whenPhone });
+  let hasPhone = false;
+  void whenPhone().then((found) => {
+    hasPhone = found;
+  });
+  const phoneLog = logger.scope("phoneNotices");
+  const phone = createPhoneNotices({
+    device: deviceId,
+    isOn: () => hasPhone && getWorkspaceFeatures().phone_notices === true,
+    log: (line) => {
+      phoneLog.info(line);
+    },
+    remove: async (name) => {
+      const answer = await deleteNotice(name);
+      if ("error" in answer) {
+        phoneLog.warn(`Could not take a notice back: ${answer.error}`);
+      }
+    },
+    save: async (name, fields) => {
+      const answer = await saveNotice(name, fields);
+      if ("error" in answer) {
+        phoneLog.warn(`Could not save a notice: ${answer.error}`);
+      }
+      return !("unavailable" in answer);
+    },
+    standingOf: async (id, question) => ({
+      open:
+        question !== undefined &&
+        cardsAtRest(await asksOf(id)).some(
+          (ask) => ask.id === question && cardNotice(ask) !== undefined,
+        ),
+      unread:
+        (await chatOf({ context: { workspaceConfig, workspaceRef }, id }))
+          ?.unread === true,
+    }),
+    whereabouts: async () => ({
+      idleSeconds: powerMonitor.getSystemIdleTime(),
+      inUseElsewhere: await call(
+        workspaceRouter.devices.inUseElsewhere,
+        undefined,
+        { context: { workspaceConfig, workspaceRef } },
+      ),
+      locked: powerMonitor.getSystemIdleState(1) === "locked",
+    }),
+  });
   /** The cards the phone was told of, as `offered` is for this computer. */
   const toldPhone = new Set<string>();
 
@@ -329,24 +374,23 @@ export function startAgentCompletionNotifications({
    * not the turn said anything, and a folder card gets Allow and Don’t allow.
    */
   async function showNotification(settle: {
-    askedElsewhere: boolean;
+    askedByPhone: boolean;
     by?: Parameters<typeof settleIsNews>[0]["by"];
     id: ChatId;
     sessionId: StoreId.Session;
   }) {
-    const { askedElsewhere, id, sessionId } = settle;
+    const { askedByPhone, id, sessionId } = settle;
     const fromPhone = turnsFromPhone.delete(id);
     if (!settleIsNews(settle)) {
       return;
     }
-    const tellPhone = phone.wanted(askedElsewhere || fromPhone);
     // Whether the app is in front is asked last, once the reads below are
     // done: on Windows the answer costs a process start.
     const mayShow = await canShowAgentCompletionNotification({
       canRevealChat,
       inFront: false,
     });
-    if (!mayShow && !tellPhone) {
+    if (!mayShow && !hasPhone) {
       return;
     }
 
@@ -366,19 +410,25 @@ export function startAgentCompletionNotifications({
         .warn("Failed to read agent response for notification", error);
     }
     const asks = cardsAtRest(await asksOf(id));
-    const forPhone = tellPhone
+    const forPhone = hasPhone
       ? phoneNotice({ asks, body, told: toldPhone })
       : undefined;
     if (forPhone) {
       if (forPhone.askId !== undefined) {
         toldPhone.add(forPhone.askId);
       }
-      void phone.send({
-        body: forPhone.body,
-        chat: id,
-        kind: forPhone.kind,
-        title: (await chatOf({ context, id }))?.title ?? "Task complete",
-      });
+      void phone.offer(
+        {
+          body: forPhone.body,
+          chat: id,
+          kind: forPhone.kind,
+          title: (await chatOf({ context, id }))?.title ?? "Task complete",
+        },
+        {
+          fromPhone: askedByPhone || fromPhone,
+          ...(forPhone.askId === undefined ? {} : { question: forPhone.askId }),
+        },
+      );
     }
     if (!mayShow) {
       return;
@@ -435,8 +485,7 @@ export function startAgentCompletionNotifications({
     askId: string;
     id: ChatId;
   }) {
-    const tellPhone =
-      !toldPhone.has(askId) && phone.wanted(turnsFromPhone.has(id));
+    const tellPhone = hasPhone && !toldPhone.has(askId);
     const mayShow =
       !offered.has(askId) &&
       (await canShowAgentCompletionNotification({
@@ -455,12 +504,15 @@ export function startAgentCompletionNotifications({
     const chat = await chatOf({ context, id });
     if (tellPhone) {
       toldPhone.add(askId);
-      void phone.send({
-        body: notice.line,
-        chat: id,
-        kind: "needs-you",
-        title: chat?.title ?? "Task complete",
-      });
+      void phone.offer(
+        {
+          body: notice.line,
+          chat: id,
+          kind: "needs-you",
+          title: chat?.title ?? "Task complete",
+        },
+        { fromPhone: turnsFromPhone.has(id), question: askId },
+      );
     }
     if (!mayShow) {
       return;

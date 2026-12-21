@@ -42,6 +42,13 @@ export type DeviceStatus = {
    * wake with no display) when this was written, when that could be read.
    */
   darkWake?: boolean;
+  /**
+   * Whether the person is using this computer: unlocked, with a key or the
+   * pointer moved in the last two minutes. Another computer holds a phone's
+   * notice while it says so. Written only when true, so a file without it
+   * reads as no.
+   */
+  inUse?: boolean;
   locked: boolean;
   power: "battery" | "plugged-in";
   /** When `state` last changed. */
@@ -84,6 +91,7 @@ export function deviceStatusFile(
     darkWake: status.darkWake,
     power: status.power,
     locked: status.locked,
+    inUse: status.inUse === true ? true : undefined,
     busy: status.busy,
     app: status.app,
     takesTasks: status.takesTasks === true ? true : undefined,
@@ -98,6 +106,7 @@ export function isSameDeviceStatus(a: DeviceStatus, b: DeviceStatus): boolean {
     a.app === b.app &&
     a.busy === b.busy &&
     a.darkWake === b.darkWake &&
+    (a.inUse === true) === (b.inUse === true) &&
     a.locked === b.locked &&
     a.power === b.power &&
     a.since.getTime() === b.since.getTime() &&
@@ -124,6 +133,8 @@ export type DeviceState = {
   app?: string;
   /** Turns running there now, while it reads as awake. */
   busy?: number;
+  /** Whether the person is using it, while it reads as awake. */
+  inUse: boolean;
   /** Where the file says. */
   power?: DeviceStatus["power"];
   since: Date;
@@ -151,8 +162,17 @@ export async function readDeviceState({
   if (read.kind !== "read" || read.record.format !== DEVICE_STATUS_FORMAT) {
     return undefined;
   }
-  const { app, busy, power, since, state, takesTasks, takesTurns, writtenAt } =
-    read.record;
+  const {
+    app,
+    busy,
+    inUse,
+    power,
+    since,
+    state,
+    takesTasks,
+    takesTurns,
+    writtenAt,
+  } = read.record;
   const sinceAt = typeof since === "string" ? Date.parse(since) : NaN;
   const writtenTime =
     typeof writtenAt === "string" ? Date.parse(writtenAt) : NaN;
@@ -170,6 +190,7 @@ export async function readDeviceState({
     ...(awake && typeof busy === "number" && Number.isInteger(busy) && busy >= 0
       ? { busy }
       : {}),
+    inUse: awake && inUse === true,
     ...(power === "battery" || power === "plugged-in" ? { power } : {}),
     since: new Date(stale ? writtenTime : sinceAt),
     state: stale ? "asleep" : state,

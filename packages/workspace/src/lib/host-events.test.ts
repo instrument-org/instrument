@@ -16,7 +16,7 @@ describe("host events", () => {
       sessionId: StoreId.newSessionId(),
     };
     publisher.publish("chat.settled", settled);
-    expect((await next).value).toEqual({ ...settled, askedElsewhere: false });
+    expect((await next).value).toEqual({ ...settled, askedByPhone: false });
     controller.abort();
   });
 

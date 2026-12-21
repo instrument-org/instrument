@@ -1,7 +1,7 @@
 import { type ChatId } from "../schemas/chat-id";
 import { publisher } from "../rpc/publisher";
 import { chatIsWorking } from "./chat/chats";
-import { endsTurnAskedOfHere } from "./chat/turns-elsewhere";
+import { endsTurnAskedByPhone } from "./chat/turns-elsewhere";
 import { changesTo } from "./live-changes";
 
 /**
@@ -29,7 +29,7 @@ export function appCatalogChanges(signal: AbortSignal | undefined) {
 
 /**
  * Each chat that came to rest (`chat.settled`), until `signal` aborts, with
- * whether its turn was asked for from another of the person's devices.
+ * whether the person's phone asked for its turn.
  * `maxBuffered` is how many a listener still busy with one keeps of those
  * after it.
  */
@@ -46,7 +46,7 @@ export async function* chatSettles({
   })) {
     yield {
       ...settle,
-      askedElsewhere: await endsTurnAskedOfHere(settle.id),
+      askedByPhone: await endsTurnAskedByPhone(settle.id),
     };
   }
 }

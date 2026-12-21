@@ -14,8 +14,16 @@ import { app, powerMonitor } from "electron";
 
 import { startDeviceModels } from "./device-models";
 import { createScopedLogger } from "./electron-logger";
+import { AWAY_AFTER_SECONDS } from "./phone-notices";
 
 const log = createScopedLogger("deviceStatus");
+
+/** How often the app looks whether the person is using the computer, which no event says. */
+const IN_USE_LOOK_MS = 30 * 1000;
+
+/** Whether the person is using this computer. */
+const isInUse = () =>
+  powerMonitor.getSystemIdleState(AWAY_AFTER_SECONDS) === "active";
 
 let closeStatus: (() => void) | undefined;
 
@@ -61,6 +69,7 @@ export function startDeviceStatus({
   let status: DeviceStatus = {
     app: app.getVersion(),
     busy: 0,
+    inUse: isInUse(),
     locked: powerMonitor.getSystemIdleState(1) === "locked",
     power: powerMonitor.isOnBatteryPower() ? "battery" : "plugged-in",
     since: new Date(),
@@ -88,6 +97,7 @@ export function startDeviceStatus({
       const next: DeviceStatus = {
         ...status,
         ...change,
+        inUse: change.state !== "asleep" && isInUse(),
         power: powerMonitor.isOnBatteryPower() ? "battery" : "plugged-in",
       };
       if (change.state !== undefined && change.state !== status.state) {
@@ -152,6 +162,12 @@ export function startDeviceStatus({
     );
   }, DEVICE_STATUS_HEARTBEAT_MS);
   heartbeat.unref();
+  const inUseLook = setInterval(() => {
+    if (isInUse() !== (status.inUse === true)) {
+      update("in use", {});
+    }
+  }, IN_USE_LOOK_MS);
+  inUseLook.unref();
 
   // Best effort: the system may sleep before the write reaches the sync
   // engine, or before it is made at all, so nothing is read first.
@@ -179,6 +195,7 @@ export function startDeviceStatus({
 
   closeStatus = () => {
     clearInterval(heartbeat);
+    clearInterval(inUseLook);
     stopLookingForDevice.abort();
     if (!isRead()) {
       return;
@@ -186,6 +203,7 @@ export function startDeviceStatus({
     const closed: DeviceStatus = {
       ...status,
       busy: 0,
+      inUse: false,
       since: new Date(),
       state: "closed",
     };

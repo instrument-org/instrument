@@ -177,4 +177,13 @@ const running = base
     );
   });
 
-export const devices = { live, running };
+/** Whether another of the person's computers says they are using it now. */
+const inUseElsewhere = base.output(z.boolean()).handler(async ({ context }) => {
+  const { devicesDir } = runningDevicesFolder();
+  const device = context.workspaceConfig.deviceId;
+  return (await listWorkspaceDevices({ device, devicesDir })).some(
+    ({ state, thisDevice }) => !thisDevice && state?.inUse === true,
+  );
+});
+
+export const devices = { inUseElsewhere, live, running };

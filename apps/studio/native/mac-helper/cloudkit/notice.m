@@ -40,6 +40,32 @@ static BOOL loadCloudKit(void) {
   return loaded;
 }
 
+/// Saves or deletes in the person's private database, now rather than when
+/// the system next finds it convenient.
+static void modify(NSArray<CKRecord *> *save, NSArray<CKRecordID *> *remove,
+                   void (^done)(NSDictionary *result)) {
+  CKModifyRecordsOperation *operation =
+      [[NSClassFromString(@"CKModifyRecordsOperation") alloc] initWithRecordsToSave:save
+                                                                  recordIDsToDelete:remove];
+  // The name may hold an older notice, which this one replaces whole.
+  operation.savePolicy = CKRecordSaveAllKeys;
+  CKOperationConfiguration *configuration =
+      [[NSClassFromString(@"CKOperationConfiguration") alloc] init];
+  configuration.qualityOfService = NSQualityOfServiceUserInitiated;
+  configuration.timeoutIntervalForResource = GIVE_UP_SECONDS;
+  operation.configuration = configuration;
+  operation.modifyRecordsCompletionBlock =
+      ^(NSArray<CKRecord *> *saved, NSArray<CKRecordID *> *deleted, NSError *error) {
+        done(error == nil ? @{@"saved" : @YES}
+                          : @{@"error" : [NSString stringWithFormat:@"%@ (%ld)",
+                                                                    error.localizedDescription,
+                                                                    (long)error.code]});
+      };
+  CKContainer *container =
+      [NSClassFromString(@"CKContainer") containerWithIdentifier:CONTAINER];
+  [container.privateCloudDatabase addOperation:operation];
+}
+
 void InstrumentSaveNotice(NSString *name, NSDictionary<NSString *, NSString *> *fields,
                           void (^done)(NSDictionary *result)) {
   if (!loadCloudKit()) {
@@ -52,24 +78,13 @@ void InstrumentSaveNotice(NSString *name, NSDictionary<NSString *, NSString *> *
   [fields enumerateKeysAndObjectsUsingBlock:^(NSString *key, NSString *value, BOOL *stop) {
     record[key] = value;
   }];
-  CKModifyRecordsOperation *save =
-      [[NSClassFromString(@"CKModifyRecordsOperation") alloc] initWithRecordsToSave:@[ record ]
-                                                                  recordIDsToDelete:nil];
-  // The name may hold an older notice, which this one replaces whole.
-  save.savePolicy = CKRecordSaveAllKeys;
-  CKOperationConfiguration *configuration =
-      [[NSClassFromString(@"CKOperationConfiguration") alloc] init];
-  configuration.qualityOfService = NSQualityOfServiceUserInitiated;
-  configuration.timeoutIntervalForResource = GIVE_UP_SECONDS;
-  save.configuration = configuration;
-  save.modifyRecordsCompletionBlock =
-      ^(NSArray<CKRecord *> *saved, NSArray<CKRecordID *> *deleted, NSError *error) {
-        done(error == nil ? @{@"saved" : @YES}
-                          : @{@"error" : [NSString stringWithFormat:@"%@ (%ld)",
-                                                                    error.localizedDescription,
-                                                                    (long)error.code]});
-      };
-  CKContainer *container =
-      [NSClassFromString(@"CKContainer") containerWithIdentifier:CONTAINER];
-  [container.privateCloudDatabase addOperation:save];
+  modify(@[ record ], nil, done);
+}
+
+void InstrumentDeleteNotice(NSString *name, void (^done)(NSDictionary *result)) {
+  if (!loadCloudKit()) {
+    done(@{@"unavailable" : @YES});
+    return;
+  }
+  modify(nil, @[ [[NSClassFromString(@"CKRecordID") alloc] initWithRecordName:name] ], done);
 }

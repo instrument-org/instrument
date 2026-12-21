@@ -1,19 +1,31 @@
-import { type ChatId, type DeviceId } from "@instrument-org/workspace/electron";
-import { powerMonitor } from "electron";
+import { type ChatId } from "@instrument-org/workspace/electron";
 
-import { createScopedLogger } from "./electron-logger";
-import { saveNotice } from "./mac-native";
+/** How long without a key or the pointer before the person counts as away from a computer. */
+export const AWAY_AFTER_SECONDS = 2 * 60;
 
-const log = createScopedLogger("phoneNotices");
+/**
+ * How long a finished chat's notice waits while the person works at this
+ * computer without opening the chat: its own notification told them, and by
+ * then leaving is no reason to say it again. A question's waits until it is
+ * answered or read.
+ */
+const HELD_HERE_MS = 30 * 60 * 1000;
 
-/** How long without a key or the pointer before the person counts as away from this computer. */
-const AWAY_AFTER_SECONDS = 2 * 60;
+/** How long it waits while they work at another of their computers, which may not have told them. */
+const HELD_ELSEWHERE_MS = 4 * 60 * 60 * 1000;
+
+/** How often the waiting notices, and the sent ones not read yet, are looked at again. */
+const LOOK_EVERY_MS = 15 * 1000;
+
+/** How long after one finished chat is told of that others are gathered into one notice. */
+const GATHER_MS = 60 * 1000;
+
+/** How long a sent notice is watched, to take it back once its chat is read. */
+const WATCHED_MS = 24 * 60 * 60 * 1000;
 
 /**
  * How many notices a computer keeps in the person's CloudKit database. Each
- * is written over the oldest, so their words never pile up there and nothing
- * has to be deleted. A phone is told as one is saved, so writing over it
- * later takes nothing back.
+ * is written over the oldest, so their words never pile up there.
  */
 const KEPT_NOTICES = 50;
 
@@ -25,82 +37,258 @@ export type PhoneNotice = {
   title: string;
 };
 
+/** What a chat's news says of the person having seen it. */
+export type ChatStanding = {
+  /** Whether the question a `needs-you` notice asks is still open. */
+  open: boolean;
+  unread: boolean;
+};
+
+/** Where the person is, as far as their computers know. */
+export type Whereabouts = {
+  /** Seconds since a key or the pointer moved on this computer. */
+  idleSeconds: number;
+  /** Whether another of their computers says they are using it (`status.json`). */
+  inUseElsewhere: boolean;
+  locked: boolean;
+};
+
 /**
- * Whether the phone is told of a chat's news: when the person sent the turn
- * from another device, and otherwise when they are not at this computer,
- * whose own notification reaches them here.
+ * What to do now with a chat's news: tell the phone, hold it and look again,
+ * or drop it.
+ *
+ * - A turn the person sent from their phone is told there at once.
+ * - News they have seen is dropped: the chat was marked unread and no longer
+ *   is, on whichever device, or it is not marked and this computer was used
+ *   since. A chat on screen when it finished is never marked, so with no one
+ *   at the computer since, nobody saw it.
+ * - Otherwise it goes once they are at none of their computers.
  */
-export function shouldTellPhone({
-  askedElsewhere,
-  idleState,
+export function phoneNoticeStep({
+  at,
+  fromPhone,
+  kind,
+  now,
+  standing,
+  wasUnread,
+  whereabouts: { idleSeconds, inUseElsewhere, locked },
 }: {
-  askedElsewhere: boolean;
-  idleState: "active" | "idle" | "locked" | "unknown";
-}): boolean {
-  return askedElsewhere || idleState === "idle" || idleState === "locked";
+  /** When the chat's news came, epoch milliseconds. */
+  at: number;
+  fromPhone: boolean;
+  kind: PhoneNotice["kind"];
+  now: number;
+  standing: ChatStanding;
+  /** Whether the chat was marked unread on any look since. */
+  wasUnread: boolean;
+  whereabouts: Whereabouts;
+}): "drop" | "hold" | "send" {
+  if (kind === "needs-you" && !standing.open) {
+    return "drop";
+  }
+  if (fromPhone) {
+    return "send";
+  }
+  const usedSince = now - idleSeconds * 1000 > at;
+  if (!standing.unread && (wasUnread || usedSince)) {
+    return "drop";
+  }
+  const isHere = !locked && idleSeconds < AWAY_AFTER_SECONDS;
+  if (
+    kind === "done" &&
+    now - at > (isHere ? HELD_HERE_MS : HELD_ELSEWHERE_MS)
+  ) {
+    return "drop";
+  }
+  return isHere || inUseElsewhere ? "hold" : "send";
 }
 
-/** The record a computer's nth notice is saved as. */
-function noticeRecordName(device: DeviceId, count: number): string {
-  return `${device}-${count % KEPT_NOTICES}`;
+/** Several finished chats as one notice, which opens no one chat. */
+function gatheredNotice(notices: readonly PhoneNotice[]) {
+  return {
+    body: notices.map(({ title }) => title).join(", "),
+    chat: "",
+    kind: "done",
+    title: `${notices.length} more chats finished`,
+  };
 }
+
+type Held = {
+  /** When the chat's news came. */
+  at: number;
+  fromPhone: boolean;
+  notice: PhoneNotice;
+  /** The question a `needs-you` notice asks. */
+  question?: string;
+  wasUnread: boolean;
+};
 
 /**
- * Tells the person's phone of a chat's news through their own iCloud
- * (`cloudkit/notice.m`), once a phone uses the workspace. Works only on a Mac
- * and in a build signed for CloudKit; anywhere else the first save says so
- * and none is tried again.
+ * Tells the person's phone of their chats' news through their own iCloud
+ * (`cloudkit/notice.m`), by `phoneNoticeStep`. Waiting news is kept in
+ * memory alone, so a quit lets it go.
+ *
+ * One chat's newer news takes the place of what it had waiting. Finished
+ * chats within a minute of one another make one more notice, not one each; a
+ * question never waits for others.
  */
 export function createPhoneNotices({
-  deviceId,
-  whenPhone,
+  device,
+  isOn,
+  log,
+  remove,
+  save,
+  standingOf,
+  whereabouts,
 }: {
-  deviceId: DeviceId;
-  /** Answers true once a phone has used the open workspace. */
-  whenPhone: () => Promise<boolean>;
+  /** This computer, which its notices are filed under. */
+  device: string;
+  /** Whether the phone is to be told of anything now. */
+  isOn: () => boolean;
+  log: (line: string) => void;
+  /** Takes back the notice saved under a name. */
+  remove: (name: string) => Promise<unknown>;
+  /** Answers false in a build that can never save one. */
+  save: (name: string, fields: Record<string, string>) => Promise<boolean>;
+  standingOf: (chat: ChatId, question?: string) => Promise<ChatStanding>;
+  whereabouts: () => Promise<Whereabouts>;
 }) {
-  let ready = false;
+  const held = new Map<ChatId, Held>();
+  let gathering: Held[] = [];
+  /** The sent notices whose chats are not read yet, by record name. */
+  const sent = new Map<string, { chats: Held[]; sentAt: number }>();
+  let lastDoneAt = Number.NEGATIVE_INFINITY;
   // Begins anywhere, so an app opened often does not write over the same few.
   let count = Math.floor(Math.random() * KEPT_NOTICES);
+  let canSave = true;
+  let timer: NodeJS.Timeout | undefined;
+  // One look at a time, so one slow to read a chat can't send it twice.
+  let looks = Promise.resolve();
 
-  if (process.platform === "darwin") {
-    void whenPhone().then((found) => {
-      ready = found;
+  const send = async (chats: Held[], fields: Record<string, string>) => {
+    count += 1;
+    const name = `${device}-${count % KEPT_NOTICES}`;
+    const sentAt = Date.now();
+    canSave = await save(name, { ...fields, device });
+    if (canSave) {
+      sent.set(name, { chats, sentAt });
+      log(
+        `${fields.kind ?? ""} notice sent, ${sentAt - (chats[0]?.at ?? sentAt)} ms`,
+      );
+    }
+  };
+
+  const isSeen = async (one: Held, sentAt: number, place: Whereabouts) => {
+    const standing = await standingOf(one.notice.chat, one.question);
+    one.wasUnread ||= standing.unread;
+    return (
+      (one.question !== undefined && !standing.open) ||
+      (!standing.unread &&
+        (one.wasUnread || Date.now() - place.idleSeconds * 1000 > sentAt))
+    );
+  };
+
+  const look = async () => {
+    const place = await whereabouts();
+    for (const [chat, one] of held) {
+      const standing = await standingOf(chat, one.question);
+      one.wasUnread ||= standing.unread;
+      const step = phoneNoticeStep({
+        at: one.at,
+        fromPhone: one.fromPhone,
+        kind: one.notice.kind,
+        now: Date.now(),
+        standing,
+        wasUnread: one.wasUnread,
+        whereabouts: place,
+      });
+      if (step === "hold") {
+        continue;
+      }
+      // Newer news of the chat may have come while this look read it.
+      if (held.get(chat) === one) {
+        held.delete(chat);
+      }
+      if (step === "drop") {
+        continue;
+      }
+      if (
+        one.notice.kind === "done" &&
+        !one.fromPhone &&
+        Date.now() - lastDoneAt < GATHER_MS
+      ) {
+        gathering.push(one);
+        continue;
+      }
+      if (one.notice.kind === "done") {
+        lastDoneAt = Date.now();
+      }
+      await send([one], one.notice);
+    }
+    if (gathering.length > 0 && Date.now() - lastDoneAt >= GATHER_MS) {
+      const chats: Held[] = [];
+      for (const one of gathering) {
+        if (!(await isSeen(one, one.at, place))) {
+          chats.push(one);
+        }
+      }
+      gathering = [];
+      const [first] = chats;
+      if (first) {
+        lastDoneAt = Date.now();
+        await send(
+          chats,
+          chats.length === 1
+            ? first.notice
+            : gatheredNotice(chats.map(({ notice }) => notice)),
+        );
+      }
+    }
+    for (const [name, { chats, sentAt }] of sent) {
+      if (Date.now() - sentAt > WATCHED_MS) {
+        sent.delete(name);
+        continue;
+      }
+      const seen = await Promise.all(
+        chats.map((one) => isSeen(one, sentAt, place)),
+      );
+      if (seen.every(Boolean)) {
+        sent.delete(name);
+        await remove(name);
+      }
+    }
+    if (held.size + gathering.length + sent.size === 0) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  };
+
+  const lookNow = () => {
+    looks = looks.then(look).catch((error: unknown) => {
+      log(`A look at the phone's notices failed: ${String(error)}`);
     });
-  }
+    return looks;
+  };
 
   return {
-    async send({ body, chat, kind, title }: PhoneNotice): Promise<void> {
-      count += 1;
-      const sentAt = Date.now();
-      try {
-        const answer = await saveNotice(noticeRecordName(deviceId, count), {
-          body,
-          chat,
-          device: deviceId,
-          kind,
-          title,
-        });
-        if ("unavailable" in answer) {
-          ready = false;
-          log.info("This build can't tell a phone of a chat");
-        } else if ("error" in answer) {
-          log.warn(`Could not tell the phone of a chat: ${answer.error}`);
-        } else {
-          log.info(`Told the phone (${kind}) in ${Date.now() - sentAt} ms`);
-        }
-      } catch (error) {
-        log.warn("Could not tell the phone of a chat", error);
+    /** Takes in a chat's news, to tell the phone of when it is time. */
+    offer: (
+      notice: PhoneNotice,
+      { fromPhone, question }: { fromPhone: boolean; question?: string },
+    ): Promise<void> => {
+      if (!canSave || !isOn()) {
+        return Promise.resolve();
       }
-    },
-    wanted(askedElsewhere: boolean): boolean {
-      return (
-        ready &&
-        shouldTellPhone({
-          askedElsewhere,
-          idleState: powerMonitor.getSystemIdleState(AWAY_AFTER_SECONDS),
-        })
-      );
+      gathering = gathering.filter((one) => one.notice.chat !== notice.chat);
+      held.set(notice.chat, {
+        at: Date.now(),
+        fromPhone,
+        notice,
+        ...(question === undefined ? {} : { question }),
+        wasUnread: false,
+      });
+      timer ??= setInterval(() => void lookNow(), LOOK_EVERY_MS).unref();
+      return lookNow();
     },
   };
 }

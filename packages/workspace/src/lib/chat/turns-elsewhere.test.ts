@@ -23,6 +23,7 @@ import { ChatWrites } from "../chat-writes";
 import { setChatModel } from "../chat-settings";
 import { type WorkspaceActorRef } from "../../machines/workspace";
 import { chatDir, forgetChatFolders } from "../record-folders";
+import { runningDevicesFolder } from "../local-records/held-copies";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -38,7 +39,7 @@ import {
   askTurnAgain,
   askTurnElsewhere,
   askTurnStopElsewhere,
-  endsTurnAskedOfHere,
+  endsTurnAskedByPhone,
   giveUpTurnAsks,
   runAskedTurnHere,
   runTurnForMessage,
@@ -309,17 +310,28 @@ describe("a turn asked of this computer", () => {
     ]);
   });
 
-  it("is told once, as the chat first comes to rest after it", async () => {
+  it("is told once when a phone asked, as the chat first comes to rest after it", async () => {
     const chat = await chatWithMessage();
-    expect(await endsTurnAskedOfHere(chat.chatId)).toBe(false);
+    expect(await endsTurnAskedByPhone(chat.chatId)).toBe(false);
     const ask = await askedHere(chat);
-    expect(await endsTurnAskedOfHere(chat.chatId)).toBe(false);
+    expect(await endsTurnAskedByPhone(chat.chatId)).toBe(false);
     await ChatWrites.deviceAnswer(chat.chatId, chat.sessionId, {
       ask,
       result: "taken",
     });
-    expect(await endsTurnAskedOfHere(chat.chatId)).toBe(true);
-    expect(await endsTurnAskedOfHere(chat.chatId)).toBe(false);
+    const { devicesDir } = runningDevicesFolder();
+    await fs.mkdir(path.join(devicesDir, DEVICE_B), { recursive: true });
+    await fs.writeFile(
+      path.join(devicesDir, DEVICE_B, "device.json"),
+      JSON.stringify({
+        device: DEVICE_B,
+        format: 1,
+        name: "iPhone",
+        platform: "ios",
+      }),
+    );
+    expect(await endsTurnAskedByPhone(chat.chatId)).toBe(true);
+    expect(await endsTurnAskedByPhone(chat.chatId)).toBe(false);
   });
 
   it("is refused when this computer cannot run its model", async () => {

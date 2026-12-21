@@ -935,6 +935,19 @@ static napi_value saveNotice(napi_env env, napi_callback_info info) {
   });
 }
 
+/// Deletes the notice saved under a name.
+static napi_value deleteNotice(napi_env env, napi_callback_info info) {
+  NSArray *arguments = stringArguments(env, info, 1);
+  return answer(env, ^(Done done) {
+    NSString *name = arguments.firstObject;
+    if (![name isKindOfClass:NSString.class]) {
+      done(@{@"error" : @"expected a record name"});
+      return;
+    }
+    InstrumentDeleteNotice(name, done);
+  });
+}
+
 static const struct {
   const char *name;
   napi_callback fn;
@@ -965,6 +978,7 @@ static const struct {
     {"requestNotifications", requestNotifications},
     {"bundleIdentifier", bundleIdentifier},
     {"saveNotice", saveNotice},
+    {"deleteNotice", deleteNotice},
 };
 
 NAPI_MODULE_INIT() {

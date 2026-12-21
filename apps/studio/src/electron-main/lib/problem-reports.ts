@@ -6,10 +6,11 @@ import {
   subscriptionAddress,
 } from "@/electron-main/lib/get-signed-in-user";
 import { hasToken } from "@/electron-main/platform-api/utils";
-import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import { AIGatewayModelURI, readModelURI } from "@instrument-org/ai-gateway";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
+import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { appsReady } from "@/electron-main/lib/apps";
 import {
@@ -466,6 +467,7 @@ export function describeProblem({
     `surface: ${surface}`,
     `proxy: ${appServerProxy()}`,
     ...workspaceCloudLine(),
+    ...modelLine(),
     // Where this launch draws, which says nothing of one that ended before it.
     ...(ended || !drawing ? [] : [`drawing: ${drawing}`]),
     ...(ended ? [`ended: ${ended}`] : []),
@@ -585,6 +587,50 @@ function workspaceCloudField(): { workspace?: { syncedBy: string } } {
     // No workspace open yet, as on a report from setup.
     return {};
   }
+}
+
+/**
+ * The providers that run whatever model the person set up on a computer or
+ * server of their own, whose name can be private, as a company's own is.
+ */
+const OWN_MODEL_PROVIDERS = new Set([
+  "jan",
+  "lmstudio",
+  "localai",
+  "ollama",
+  "openai-compatible",
+]);
+
+/**
+ * The AI model a report names and its provider: the chat's, else the one new
+ * chats start on. One of the person's own models goes as its provider alone.
+ * None before a workspace is open or a model is chosen.
+ */
+function reportModel(
+  chatModel?: AIGatewayModelURI.Type,
+): undefined | { id?: string; provider: string } {
+  let uri = chatModel;
+  try {
+    uri ??= getDefaultModelURI();
+  } catch {
+    // No workspace open yet, as on a report from setup.
+  }
+  const model = uri && readModelURI(uri);
+  if (!model) {
+    return undefined;
+  }
+  return {
+    ...(!OWN_MODEL_PROVIDERS.has(model.provider) && { id: model.canonicalId }),
+    provider: model.provider,
+  };
+}
+
+/** The report's line naming the AI model new chats start on. */
+function modelLine(): string[] {
+  const model = reportModel();
+  return model
+    ? [`model: ${[model.provider, model.id].filter(Boolean).join(" ")}`]
+    : [];
 }
 
 /**
@@ -814,11 +860,15 @@ export async function describeFeedback(
     recentActions(),
   ]);
   const drawing = describeGpuDrawing();
+  const model = reportModel(
+    chatId && (await chatModelURI(chatId).catch(() => undefined)),
+  );
   return describeInWorker(createFeedbackWorker, {
     about: {
       app: { version: app.getVersion(), packaged: app.isPackaged },
       ...(drawing && { drawing }),
       locale: app.getLocale(),
+      ...(model && { model }),
       network: { proxy: appServerProxy() },
       ...(onScreen && { onScreen }),
       ...workspaceCloudField(),

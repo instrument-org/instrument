@@ -203,14 +203,18 @@ export function allDownloads(): (BrowserDownload & {
  * saying whether its file is still where it was saved.
  */
 export function listDownloads(): (BrowserDownload & {
+  canResume: boolean;
   exists: boolean;
   origin?: DownloadOrigin;
+  paused: boolean;
 })[] {
   return list()
     .slice(0, SHOWN)
     .map((download) => ({
       ...download,
       ...(origins.has(download.id) ? { origin: origins.get(download.id) } : {}),
+      canResume: running.get(download.id)?.canResume() ?? false,
+      paused: running.get(download.id)?.isPaused() ?? false,
       exists:
         download.state === "completed" &&
         download.path !== null &&
@@ -228,6 +232,19 @@ export function runningDownloadNames(): string[] {
 /** Stops a running download; its `done` takes it off the running list. */
 export function cancelDownload(id: string) {
   running.get(id)?.cancel();
+}
+
+/** Pauses a running download, as a browser's Pause does, until the person resumes it. */
+export function pauseDownload(id: string) {
+  running.get(id)?.pause();
+}
+
+/** Resumes a paused download, or one the network dropped, from where it stopped. */
+export function resumeDownload(id: string) {
+  const item = running.get(id);
+  if (item?.canResume()) {
+    item.resume();
+  }
 }
 
 /** Takes a finished download off the list. The file stays where it is. */

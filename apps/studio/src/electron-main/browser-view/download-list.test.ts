@@ -29,7 +29,9 @@ function makeItem(filename = "report.pdf", savePath = "") {
     emitter.emit("done", {}, "cancelled");
   });
   const item = Object.assign(emitter, {
+    canResume: () => false,
     cancel,
+    isPaused: () => false,
     getFilename: () => filename,
     getReceivedBytes: () => received,
     getSavePath: () => savePath,

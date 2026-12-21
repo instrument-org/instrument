@@ -82,6 +82,7 @@ afterEach(() => {
 });
 
 interface FakeItem extends EventEmitter {
+  canResume: () => boolean;
   cancel: ReturnType<typeof vi.fn>;
   /** The server's Content-Disposition, empty for one that names no file. */
   contentDisposition: string;
@@ -92,6 +93,7 @@ interface FakeItem extends EventEmitter {
   getTotalBytes: () => number;
   getURL: () => string;
   getURLChain: () => string[];
+  isPaused: () => boolean;
   /** Where the transfer is writing, which the person's own pick also sets. */
   savePath: string;
   setSaveDialogOptions: ReturnType<typeof vi.fn>;
@@ -130,6 +132,7 @@ function makeFakeItem({
 }: { filename?: string; url?: string } = {}): FakeItem {
   const emitter = new EventEmitter();
   const item: FakeItem = Object.assign(emitter, {
+    canResume: () => false,
     cancel: vi.fn(),
     contentDisposition: "",
     getContentDisposition: () => item.contentDisposition,
@@ -139,6 +142,7 @@ function makeFakeItem({
     getTotalBytes: () => 1024,
     getURL: () => url,
     getURLChain: () => [url],
+    isPaused: () => false,
     on: emitter.on.bind(emitter),
     savePath: "",
     setSaveDialogOptions: vi.fn(),

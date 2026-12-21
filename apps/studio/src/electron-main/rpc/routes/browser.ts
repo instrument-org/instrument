@@ -8,7 +8,9 @@ import {
   cancelDownload,
   clearDownloads,
   listDownloads,
+  pauseDownload,
   removeDownload,
+  resumeDownload,
   retryDownload,
 } from "@/electron-main/browser-view/download-list";
 import { retryDownloadFrom } from "@/electron-main/browser-view/downloads";
@@ -732,8 +734,14 @@ const downloads = {
   clear: base.handler(() => {
     clearDownloads();
   }),
+  pause: base.input(z.object({ id: z.string() })).handler(({ input }) => {
+    pauseDownload(input.id);
+  }),
   remove: base.input(z.object({ id: z.string() })).handler(({ input }) => {
     removeDownload(input.id);
+  }),
+  resume: base.input(z.object({ id: z.string() })).handler(({ input }) => {
+    resumeDownload(input.id);
   }),
   /** Downloads a stopped or failed one again, in the in-app browser's session. */
   retry: base.input(z.object({ id: z.string() })).handler(({ input }) => {

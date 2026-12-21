@@ -17,6 +17,11 @@ const RETRY_DELAYS_MS = [
   1000, 5000, 30_000, 60_000, 300_000, 600_000, 1_800_000,
 ] as const;
 
+/** How long to wait before retry number `attempt` (from 0) of one failure. */
+export function retryDelayMs(attempt: number): number {
+  return RETRY_DELAYS_MS[attempt] ?? RETRY_DELAYS_MS.at(-1) ?? 0;
+}
+
 /** How often an offline computer is checked for being online again. */
 export const ONLINE_CHECK_MS = 5000;
 
@@ -126,9 +131,7 @@ export function createFailedLoadRetry(
       timer = deps.setTimer(schedule, ONLINE_CHECK_MS);
       return;
     }
-    const delay =
-      RETRY_DELAYS_MS[failure.reloads] ?? RETRY_DELAYS_MS.at(-1) ?? 0;
-    timer = deps.setTimer(reload, delay);
+    timer = deps.setTimer(reload, retryDelayMs(failure.reloads));
   };
   const reload = () => {
     timer = undefined;

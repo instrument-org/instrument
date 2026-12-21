@@ -18,10 +18,12 @@ describe("BrowserDownloadsButton", () => {
       rpcClient.browser.live.downloads.experimental_liveOptions().queryKey,
       [
         {
+          canResume: false,
           exists: true,
           filename: "download",
           id: "download-1",
           path,
+          paused: false,
           receivedBytes: 1,
           startedAt: 0,
           state: "completed",
@@ -51,10 +53,12 @@ describe("a download's Try again", () => {
       rpcClient.browser.live.downloads.experimental_liveOptions().queryKey,
       [
         {
+          canResume: false,
           exists: false,
           filename: "a.zip",
           id: "download-1",
           path: null,
+          paused: false,
           receivedBytes: 0,
           startedAt: 0,
           state,
@@ -71,6 +75,53 @@ describe("a download's Try again", () => {
   });
 });
 
+describe("a running download's Pause and Resume", () => {
+  it.each([
+    // Chromium can resume a paused download and one the network dropped.
+    { canResume: false, paused: false, shows: "Pause", state: "progressing" },
+    { canResume: true, paused: true, shows: "Resume", state: "progressing" },
+    { canResume: true, paused: false, shows: "Resume", state: "interrupted" },
+    { canResume: false, paused: false, shows: null, state: "interrupted" },
+  ] as const)(
+    "a $state download, paused: $paused, shows $shows",
+    async ({ canResume, paused, shows, state }) => {
+      const { queryClient } = renderWithProviders(
+        <BrowserDownloadsButton
+          surfaceRef={{ current: null }}
+          targetId="tab"
+        />,
+      );
+      queryClient.setQueryData(
+        rpcClient.browser.live.downloads.experimental_liveOptions().queryKey,
+        [
+          {
+            canResume,
+            exists: false,
+            filename: "a.zip",
+            id: "download-1",
+            path: "/Users/mac-user/Downloads/a.zip",
+            paused,
+            receivedBytes: 512,
+            startedAt: 0,
+            state,
+            totalBytes: 1024,
+            url: "https://example.com/a.zip",
+          },
+        ],
+      );
+
+      fireEvent.click(await screen.findByRole("button"));
+      await screen.findByText("a.zip");
+
+      expect(
+        ["Pause", "Resume"].filter(
+          (label) => screen.queryByLabelText(label) !== null,
+        ),
+      ).toEqual(shows === null ? [] : [shows]);
+    },
+  );
+});
+
 describe("a download's right-click menu", () => {
   it("offers what the row's buttons do, and the link it came from", async () => {
     const { queryClient } = renderWithProviders(
@@ -80,10 +131,12 @@ describe("a download's right-click menu", () => {
       rpcClient.browser.live.downloads.experimental_liveOptions().queryKey,
       [
         {
+          canResume: false,
           exists: true,
           filename: "report.pdf",
           id: "download-1",
           path: "/Users/mac-user/Downloads/report.pdf",
+          paused: false,
           receivedBytes: 1,
           startedAt: 0,
           state: "completed",

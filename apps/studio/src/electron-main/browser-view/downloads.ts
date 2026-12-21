@@ -1,7 +1,7 @@
 import type { Protocol } from "devtools-protocol";
 import type { DownloadItem, Session, WebContents } from "electron";
 
-import { app } from "electron";
+import { app, net } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -15,6 +15,7 @@ import {
 } from "@instrument-org/workspace/electron";
 
 import { type DownloadOrigin, trackDownload } from "./download-list";
+import { resumeWhenDropped } from "./download-resume";
 import { markFromInternet } from "../lib/download-mark";
 import { type GuestRegistry, guests } from "./guest-registry";
 import { isAllowedLocalDownload } from "./local-file-policy";
@@ -243,6 +244,7 @@ export function routeGuestDownloads(
   {
     agentFolderOf = agentDownloadsFolder,
     askHeld = () => undefined,
+    isOnline = () => net.isOnline(),
     markDownloaded = markFromInternet,
     noteAgentDownload = notePageDownload,
     pageBecameDownload = (targetId) => {
@@ -256,6 +258,7 @@ export function routeGuestDownloads(
      * held, so the system's own panel asks.
      */
     askHeld?: (defaultPath: string) => Promise<string | undefined> | undefined;
+    isOnline?: () => boolean;
     markDownloaded?: (file: string) => Promise<void>;
     noteAgentDownload?: typeof notePageDownload;
     pageBecameDownload?: (targetId: BrowserEntry["targetId"]) => void;
@@ -267,6 +270,11 @@ export function routeGuestDownloads(
     // shows that way, and so does a page gone by the time it starts.
     const named: WebContents | null = page;
     logDownload(item);
+    resumeWhenDropped(item, {
+      clearTimer: clearTimeout,
+      isOnline,
+      setTimer: setTimeout,
+    });
     // Settles once the download is done and, when it completed, its mark is
     // written or could not be.
     const marked = new Promise<void>((resolve) => {

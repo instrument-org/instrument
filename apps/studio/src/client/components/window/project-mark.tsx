@@ -2,7 +2,6 @@ import { projectColor } from "@/client/components/window/project-colors";
 import { projectIcon } from "@/client/components/window/project-icons";
 import { projectTint } from "@/client/components/window/project-tint";
 import { cn, isMacOS } from "@/client/lib/utils";
-import { type ReactNode } from "react";
 
 /** What a project is marked with, whatever the user has and has not chosen. */
 export interface ProjectMarkSpec {
@@ -57,59 +56,6 @@ export function ProjectMark({
       }}
     >
       <ProjectFace plain={plain} project={project} />
-    </span>
-  );
-}
-
-/** How far a corner badge reaches past the mark's right and bottom edges, in px. */
-const BADGE_PAST = 4;
-/** A corner badge's side, in px. */
-const BADGE_SIZE = 10;
-/** The gap cut around a corner badge, so it reads on any row color. */
-const BADGE_GAP = 1.5;
-/** How far the mark's own corner marks may reach past it unclipped, in px. */
-const BADGE_ROOM = 4;
-
-/**
- * A row's mark wearing a project's mark as a small badge over its lower
- * right corner, for a chat filed under a project its place in the sidebar
- * does not show. The badge cuts its outline out of the mark rather than
- * painting a ring in the row's color, so it sits right on a row at rest,
- * under the pointer or up.
- */
-export function ProjectBadge({
-  children,
-  project,
-}: {
-  children: ReactNode;
-  project: ProjectMarkSpec;
-}) {
-  const cut = `${BADGE_SIZE - BADGE_PAST + BADGE_GAP}px`;
-  return (
-    <span className="relative flex shrink-0">
-      {/* A mask hides whatever lies outside its element's box, so the box
-          reaches BADGE_ROOM past the mark on every side, padded out and
-          pulled back in by the same margin, to keep a dot on the mark's
-          corner (`ChatMarkDot`) whole. */}
-      <span
-        className="flex"
-        style={{
-          margin: -BADGE_ROOM,
-          maskComposite: "exclude",
-          maskImage: "linear-gradient(#000 0 0), linear-gradient(#000 0 0)",
-          maskPosition: `0 0, right ${BADGE_ROOM}px bottom ${BADGE_ROOM}px`,
-          padding: BADGE_ROOM,
-          maskRepeat: "no-repeat",
-          maskSize: `100% 100%, ${cut} ${cut}`,
-        }}
-      >
-        {children}
-      </span>
-      <ProjectMark
-        className="absolute -right-1 -bottom-1 size-2.5 rounded-[2px] text-[6px]"
-        project={project}
-        size="sm"
-      />
     </span>
   );
 }

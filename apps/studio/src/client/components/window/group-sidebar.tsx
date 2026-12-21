@@ -66,13 +66,12 @@ import { HelpButton } from "./help-button";
 import { useSidebarTopInset } from "./inbox-toggle";
 import { isAsking } from "./chat-mark";
 import { type Project } from "./chats";
-import { type ProjectMarkSpec } from "./project-mark";
 import { EmptySlot, ProjectsHeading, WellHead } from "./project-well-head";
 import {
   groupPinOf,
   groupsAround,
   projectWellsAtom,
-  rowBadge,
+  rowShownProject,
   sidebarRows,
   unpinnedWellsAtom,
   type WellRows,
@@ -516,7 +515,7 @@ export function GroupSidebar({
       {...(section === "rest" && options === undefined
         ? { loose: entry.group }
         : {})}
-      badge={rowBadge(entry, options?.well, projects)}
+      shownProject={rowShownProject(entry, options?.well, projects)}
       chatTitles={chatTitles}
       chord={groupNumbers?.get(entry.group)}
       entry={entry}
@@ -875,7 +874,7 @@ type SidebarRowProps = Parameters<typeof SidebarRowView>[0];
 const SidebarRow = memo(SidebarRowView, isSameRow);
 
 function SidebarRowView({
-  badge,
+  shownProject,
   chatTitles,
   chord,
   entry,
@@ -896,7 +895,7 @@ function SidebarRowView({
   snaps,
   well,
 }: {
-  badge: Project | undefined;
+  shownProject: Project | undefined;
   chatTitles: Map<ChatId, string>;
   chord: number | undefined;
   entry: TabGroup;
@@ -934,7 +933,7 @@ function SidebarRowView({
       snaps={snaps}
     >
       <GroupRow
-        badge={badge}
+        shownProject={shownProject}
         chatTitles={chatTitles}
         chord={chord}
         entry={entry}
@@ -1309,7 +1308,7 @@ function NewRow({ onNew }: { onNew: () => void }) {
  * other tone. A right click raises its menu (`GroupRowMenu`).
  */
 export function GroupRow({
-  badge,
+  shownProject,
   chatTitles,
   chord,
   entry,
@@ -1323,8 +1322,8 @@ export function GroupRow({
   onShow,
   well,
 }: {
-  /** A project its lead mark wears in its corner (`rowBadge`). */
-  badge?: ProjectMarkSpec | undefined;
+  /** The project it names under its title (`rowShownProject`). */
+  shownProject?: Project | undefined;
   chatTitles: Map<ChatId, string>;
   /** The group chord's number that picks it, shown at its end while that modifier is held. */
   chord?: number | undefined;
@@ -1399,7 +1398,7 @@ export function GroupRow({
   };
   const inner = sides ? (
     <GroupRowLines
-      badge={badge}
+      shownProject={shownProject}
       chatTitles={chatTitles}
       close={close}
       end={

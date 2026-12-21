@@ -166,12 +166,12 @@ export function SeedProjectWells({
 }
 
 /**
- * The project a group's row wears as a corner badge: the one its chat is
- * filed under, read through `projectReadAs`, when that is a project in use
- * and not the one whose well the row sits in (`well`; none for a pinned or
- * loose row).
+ * The project a group's row names under its title: the one its chat is filed
+ * under, read through `projectReadAs`, when that is a project in use and not
+ * the one whose well the row sits in (`well`; none for a pinned or loose
+ * row).
  */
-export function rowBadge(
+export function rowShownProject(
   entry: TabGroup,
   well: string | undefined,
   projects: readonly Project[],

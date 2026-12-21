@@ -572,9 +572,9 @@ function useTabPlacing({
   const isOnlyOnSide = tabs.length < 2;
   return {
     moveToGroup: {
-      groups: (shell === null ? [] : groups).map(({ badge, row }) => ({
+      groups: (shell === null ? [] : groups).map(({ shownProject, row }) => ({
         group: row.entry.group,
-        row: <GroupToMoveToRow badge={badge} row={row} />,
+        row: <GroupToMoveToRow shownProject={shownProject} row={row} />,
       })),
       onMove: (group: string) => {
         onMoveToGroup(tab, group);

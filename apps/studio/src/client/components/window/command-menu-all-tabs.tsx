@@ -46,7 +46,7 @@ import { askForSecondClose, pinnedGroupCloses } from "./pinned-group-close";
 import { ProjectMark } from "./project-mark";
 import {
   projectWellsAtom,
-  rowBadge,
+  rowShownProject,
   sidebarRows,
   unpinnedWellsAtom,
 } from "./project-wells";
@@ -109,8 +109,8 @@ const BRINGS_UP = new Set([
 
 /** A tab group in the list: its sidebar row, and what the words typed found in it. */
 interface ListedGroup {
-  /** The project its row wears as a badge, as its sidebar row does (`rowBadge`). */
-  badge: Project | undefined;
+  /** The project its row names under its title, as its sidebar row does (`rowShownProject`). */
+  shownProject: Project | undefined;
   /** The first of its tabs the words found, which the group comes up beside the list with. */
   found: string | undefined;
   group: string;
@@ -161,9 +161,9 @@ function useSections(words: string, enabled: boolean): Section[] {
       if (row === undefined) {
         return [];
       }
-      const badge = rowBadge(entry, well, projects);
+      const shownProject = rowShownProject(entry, well, projects);
       const whole = {
-        badge,
+        shownProject,
         found: undefined,
         group: entry.group,
         row,
@@ -840,7 +840,7 @@ function GroupOption({
       role="option"
     >
       <GroupRowLines
-        badge={group.badge}
+        shownProject={group.shownProject}
         chatTitles={chatTitles}
         held={own?.lead}
         isOnScreen={isHere}

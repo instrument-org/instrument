@@ -70,13 +70,6 @@ describe("a project's letter mark", () => {
       name: "a chat row's",
       props: { className: "size-3.5 text-[10px]" },
     },
-    {
-      name: "a corner badge's",
-      props: {
-        className: "size-2.5 rounded-[2px] text-[6px]",
-        size: "sm",
-      },
-    },
   ] as const)("centers its letter in the $name mark", async (each) => {
     await document.fonts.ready;
     const mark = (

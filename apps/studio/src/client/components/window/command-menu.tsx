@@ -275,8 +275,8 @@ type Item = {
   detail?: string | undefined;
   /** What a row ends with: a chat's marks and the day it was last talked to, or when a page was last visited. */
   ending?: ReactNode;
-  /** The project the row's group wears as a badge, as its sidebar row does outside a well. */
-  groupBadge?: Project | undefined;
+  /** The project the row's group names under its title, as its sidebar row does outside a well. */
+  groupShownProject?: Project | undefined;
   /** The tab group the row is drawn as, as the sidebar draws it, in place of its icon and label. */
   groupRow?: OpenGroupRow;
   /** Whether the row is the group on screen. */
@@ -1827,7 +1827,7 @@ export function useCommandMenuRows({
             }
             return [
               {
-                groupBadge: target.badge,
+                groupShownProject: target.shownProject,
                 groupRow: row,
                 icon: null,
                 id: `move-to:${row.entry.group}`,
@@ -2202,12 +2202,12 @@ function CommandMenuList({
 
 /** A tab group in the list, as its row in the sidebar (`GroupRowLines`). */
 function GroupRowText({
-  badge,
+  shownProject,
   isHere,
   ranges,
   row,
 }: {
-  badge: Project | undefined;
+  shownProject: Project | undefined;
   isHere: boolean;
   ranges: null | number[];
   row: OpenGroupRow;
@@ -2216,7 +2216,7 @@ function GroupRowText({
   const own = useWindowTabs().groupOwn[row.entry.group];
   return (
     <GroupRowLines
-      badge={badge}
+      shownProject={shownProject}
       chatTitles={chatTitles}
       end={
         row.isElsewhere ? (
@@ -2544,7 +2544,7 @@ function ResultRows({
                 >
                   {row.groupRow ? (
                     <GroupRowText
-                      badge={row.groupBadge}
+                      shownProject={row.groupShownProject}
                       isHere={row.isHere === true}
                       ranges={row.ranges}
                       row={row.groupRow}

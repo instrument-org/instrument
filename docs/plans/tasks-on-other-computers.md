@@ -16,7 +16,7 @@ People who run Instrument on more than one computer ask for work that belongs on
 
 ## Feature flag
 
-One Developer flag, `other_computers` ([`features.ts`](../../apps/studio/src/shared/features.ts)), kept per computer in its machine folder's `preferences.json`. It is also the opt-in: a computer runs tasks other computers ask of it only while its own flag is on, and says so in its `status.json`, so there is no separate switch in v1. With the flag off a computer writes no `taskAsk`, shows no picker, ignores asks for it, and its build behaves as today. Settings › Computers lists the computers either way once a second one uses the folder.
+One Developer flag, `other_computers` ([`features.ts`](../../apps/studio/src/shared/features.ts)), kept per computer in its machine folder's `preferences.json`. It covers only the asking side: with it off a computer shows no picker and starts nothing on another computer. Every computer answers what another device asks of it whether its flag is on or off, so the flag is not an opt-in. Settings › Computers lists the computers either way once a second one uses the folder.
 
 ## What changes on disk
 

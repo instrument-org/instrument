@@ -65,21 +65,33 @@ function spans(lines: string[]): Span[] {
 }
 
 const touched: string[] = [];
-for (const file of git(
+// A renamed file is read under the name <base> has it by, so moving one is not
+// a change to its words and editing one while moving it is.
+for (const entry of git(
   "diff",
   "--cached",
-  "--name-only",
-  "--diff-filter=MD",
+  "--name-status",
+  "--find-renames",
+  "--diff-filter=MDR",
   base,
 )
   .split("\n")
-  .filter((name) => CHECKED.test(name))) {
+  .filter(Boolean)) {
+  const [, file = "", renamed = file] = entry.split("\t");
+  if (!CHECKED.test(file)) continue;
   const before = git("show", `${base}:${file}`);
   if (!MARK.test(before)) continue;
   const marked = spans(before.split("\n"));
-  const hunks = git("diff", "--cached", "-U0", base, "--", file).matchAll(
-    /^@@ -(\d+)(?:,(\d+))? /gm,
-  );
+  const hunks = git(
+    "diff",
+    "--cached",
+    "-U0",
+    "--find-renames",
+    base,
+    "--",
+    file,
+    renamed,
+  ).matchAll(/^@@ -(\d+)(?:,(\d+))? /gm);
   for (const [, start = "0", count = "1"] of hunks) {
     const from = Number(start);
     const size = Number(count);

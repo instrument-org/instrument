@@ -5,7 +5,6 @@ export const FeatureNameSchema = z.enum([
   "frame_profiler",
   "guides",
   "other_computers",
-  "phone_notices",
   "run_cards",
   "workspace_process",
   "scheduled_chats",
@@ -61,11 +60,6 @@ export const FEATURE_METADATA: Record<
     description:
       "Let chats put up a card that runs a command they prepared when you press Run.",
     title: "Run Cards",
-  },
-  phone_notices: {
-    description:
-      "Send a notification to your iPhone when a chat finishes or needs you and you’re away from this computer. Sent only from a Mac.",
-    title: "iPhone Notifications",
   },
   workspace_process: {
     description:

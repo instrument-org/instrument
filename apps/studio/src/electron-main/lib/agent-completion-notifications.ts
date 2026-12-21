@@ -1,7 +1,6 @@
 import { logger } from "@/electron-main/lib/electron-logger";
 import {
   type AgentCompletionNotificationMode,
-  getWorkspaceFeatures,
   getWorkspacePreferences,
 } from "@/electron-main/stores/workspace/preferences";
 import { NOTIFICATION_SOUNDS } from "@instrument-org/shared";
@@ -316,7 +315,7 @@ export function startAgentCompletionNotifications({
   const phoneLog = logger.scope("phoneNotices");
   const phone = createPhoneNotices({
     device: deviceId,
-    isOn: () => hasPhone && getWorkspaceFeatures().phone_notices === true,
+    isOn: () => hasPhone,
     log: (line) => {
       phoneLog.info(line);
     },

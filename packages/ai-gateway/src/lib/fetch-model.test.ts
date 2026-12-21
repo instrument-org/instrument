@@ -125,6 +125,33 @@ describe("fetchModel", () => {
     expect(result.error?.type).toBe("gateway-not-listed-error");
   });
 
+  it.each([
+    { cached: true, name: "in the cached list" },
+    { cached: false, name: "in a list just fetched" },
+  ])(
+    "answers with the newer release of a model dropped $name",
+    async ({ cached }) => {
+      const uriOf = (id: string) =>
+        AIGatewayModelURI.Schema.parse(
+          `anthropic/${id}?provider=anthropic&providerConfigId=${config.id}`,
+        );
+      const listed = [model("claude-opus-5.6", uriOf("claude-opus-5.6"))];
+      fetchAndParseAnthropicModels.mockResolvedValue(listed);
+
+      const result = await fetchModel({
+        captureException,
+        configs: [config],
+        modelCache: createMemoryCache(cached ? listed : undefined),
+        modelURI: uriOf("claude-opus-5.5"),
+      });
+
+      expect(result.getOrNull()).toMatchObject({ uri: listed[0]?.uri });
+      expect(fetchAndParseAnthropicModels).toHaveBeenCalledTimes(
+        cached ? 0 : 1,
+      );
+    },
+  );
+
   describe("a URI another computer chose", () => {
     // The same model, named through a connection this computer does not have.
     const THEIRS = AIGatewayModelURI.Schema.parse(

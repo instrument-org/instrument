@@ -5,6 +5,7 @@ import { AIGatewayModelURI } from "../schemas/model-uri";
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import { TypedError } from "./errors";
 import { fetchModelsForProvider } from "./fetch-models";
+import { findReplacement } from "./find-replacement";
 import { type ModelCache } from "./model-cache";
 import { type ModelRoutes, noopModelRoutes, routeModel } from "./route-model";
 
@@ -72,7 +73,11 @@ export async function fetchModel({
       modelCache,
     });
 
-    const model = models.find((m) => m.uri === modelURI);
+    // A list just fetched may have dropped the model, which the route could
+    // not know: its newer release then, as `routeModel` answers.
+    const model =
+      models.find((m) => m.uri === modelURI) ??
+      findReplacement(modelURIDetails.canonicalId, models);
     if (!model) {
       return Result.error(
         new TypedError.NotListed(`Model ${modelURI} not found`),
@@ -119,7 +124,10 @@ async function routedURI({
     uri: modelURI,
   });
   const uncached = sameKind.filter((c) => !modelCache.read(c.cacheIdentifier));
-  if (route.kind === "none" && uncached.length > 0) {
+  if (
+    (route.kind === "none" || route.kind === "replaced") &&
+    uncached.length > 0
+  ) {
     const fetched = await Promise.all(
       uncached.map((c) =>
         fetchModelsForProvider(c, { captureException, modelCache }),

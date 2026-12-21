@@ -6,7 +6,7 @@ Read one section, `sed -n '/^## Skills/,/^## /p'` on this file; the sections are
 
 ## Mac apps
 
-On a Mac, Instrument works in these apps through what each lets it do. The first time a chat uses one, macOS may ask the person to let Instrument in. Windows and Linux have none of them.
+On a Mac, Instrument works in these apps through what each lets it do. The first time a chat uses one, macOS may ask the person to let Instrument in. Windows and Linux have none of them. Other Mac apps the app directory lists (`instrument app catalog <name>`) are connected as services.
 
 - **Calendar**: Calendar on this Mac, with every calendar added to it, Google and Exchange ones included. Actions: list calendars, list events, add event, update event, delete event.
 - **Contacts**: Contacts on this Mac, with every account added to it. Actions: search contacts, add contact, update contact, delete contact, list groups, add to group, remove from group.
@@ -37,16 +37,16 @@ Instrument browses websites in its own tabs, with the sign-ins the person has in
 
 ## Files and media
 
-Programs Instrument runs on the person's files, on every computer. It also writes and runs its own Python and JavaScript programs for work none of these covers, installing the packages they need.
+Programs Instrument runs on the person's files, on every computer. Programs the person installed themselves (pandoc, ImageMagick, gh) run too. It also writes and runs its own Python and JavaScript programs for work none of these covers, installing the packages they need.
 
-- **darkline**: PDFs through Darkline (about 20 MB, downloaded on first use): read, export to Markdown with tables, search, OCR, fill forms, redact, merge, split, edit text, render pages.
-- **office**: Word, PowerPoint and Excel files through LibreOffice (about 300 MB, downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` computes formulas and lists errors, `office convert <file> --to <ext>` converts.
+- **darkline**: PDFs through Darkline (downloaded on first use): read, export to Markdown with tables, search, OCR, fill forms, redact, merge, split, edit text, render pages.
+- **office**: Word, PowerPoint and Excel files through LibreOffice (downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` computes formulas and lists errors, `office convert <file> --to <ext>` converts.
 - **ffmpeg**: Process audio and video files using FFmpeg.
 - **7z**: Create, list, test and extract archives (zip, 7z, rar, tar, gz, xz, iso, ...) using 7-Zip.
 
 ## Skills
 
-Instructions the app ships, which Instrument reads when the work calls for one. The person can add their own in the Skills folder of their Instrument folder.
+Instructions the app ships, which Instrument reads when the work calls for one. The person can add their own in the Skills folder of their Instrument folder, and skills in other AI tools' skill folders (Claude, Codex, Cursor and others) and in a project's folder load too.
 
 - **barcodes**: Read and generate barcodes and QR codes. Use when an image may hold a code to decode, or the user wants a printable code.
 - **chat-history**: Search the user's earlier chats, everything said, decided and done in them (commands and their output, tasks), and link the one you drew on. For when the user asks about something from before (what was picked, a command that worked, where they left off), even without naming a chat, or when what they ask for depends on details settled in another chat.
@@ -73,9 +73,10 @@ Whether a service (a music app, an email account, GitHub, a spreadsheet app) can
 
 ## Limits
 
-- **Later**: nothing of Instrument's runs later than a command it left running, 2 hours at most, and programs that schedule work for later (crontab, at, atq, atrm, batch, launchctl on Mac, schtasks on Windows) are refused. "Remind me tomorrow" goes where it will remind them: a reminder or a calendar event on a Mac, a connected service, or an .ics file they open.
-- **Other apps**: on a Mac, AppleScript Instrument writes doesn't run. An app is reachable only as one of the Mac apps above or a service the directory lists; in any other app (Excel, a game, a design tool) it works on the files, not the app.
-- **Sending and buying**: nothing goes out or is bought until the person has seen exactly what goes out and said yes. A message is a card in the reply whose Send is their yes.
+- **Later**: Instrument can't schedule anything to run later, and programs that schedule work (crontab, at, atq, atrm, batch, launchctl on Mac, schtasks on Windows) are refused in its commands. On Mac and Windows, the person can still allow one as an administrator command. "Remind me tomorrow" goes where it will remind them: a reminder or a calendar event on a Mac, a connected service, or an .ics file they open.
+- **Administrator**: on Mac and Windows, a change only an administrator can make (the time zone, a system setting, installing for every user) runs once the person allows the exact command on a card and answers the system's own password prompt.
+- **Other apps**: on a Mac, AppleScript Instrument writes doesn't run. Shortcuts runs once the person allows it, so an app a shortcut works in is reachable that way. Otherwise an app is reachable only as one of the Mac apps above or a service the directory lists; in any other app (Excel, a game, a design tool) Instrument works on the files, not the app.
+- **Sending and buying**: Instrument asks before sending a message or buying anything, showing exactly what goes out.
 - **git**: Clone and fetch public repositories over http(s), inspect history, branch, and commit locally (`-m` or `-F`; there is no editor), in any folder you reach; in a read-only one it only reads. No credentials, so no private repositories, pushing or ssh:// remotes.
 - **The screen**: Instrument sees the person's own Instrument window while it answers a message they just sent, and the pages in its tabs. Nothing in it captures the rest of the screen or another app's window.
-- **Location**: approximate, from this computer's internet address (to about 11 km, and a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.
+- **Location**: approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.

@@ -1,5 +1,3 @@
-import ms from "ms";
-
 import { ACTIVITY_COMMAND } from "../model-text/commands/activity-command";
 import { APP_COMMAND } from "../model-text/commands/app-command";
 import { BOOKMARKS_COMMAND } from "../model-text/commands/bookmarks-command";
@@ -17,7 +15,8 @@ import { type Capability, type ToolCapability } from "./capabilities/define";
 import { CAPABILITIES } from "./capabilities/registry";
 import { SCHEDULING_COMMANDS, SCHEDULING_PLATFORMS } from "./create-bash-env";
 import { bundledMacApps } from "./mac-apps/bundled-apps";
-import { MAX_RUNNING_AGE_MS } from "./shell-commands/background-job-commands";
+import { REACHABLE_APPS } from "./permissions/apps";
+import { canRunAsAdmin } from "./permissions/run-as-admin";
 import { FFMPEG_COMMAND } from "./shell-commands/ffmpeg";
 import { GIT_COMMAND } from "./shell-commands/git";
 import { SEVEN_ZIP_COMMAND } from "./shell-commands/seven-zip";
@@ -79,6 +78,10 @@ const SECTIONS = [
  * The guide's `capabilities.md`: what Instrument can do for the person on
  * their computer, read off the Mac apps, commands, programs and skills the
  * app ships, and what the shell refuses.
+ *
+ * It says what the person can see, do or fix, never how the app decides:
+ * no timeouts, download sizes or fallback rules, which drift without
+ * failing this file's test and change no answer a person acts on.
  */
 export function capabilitiesGuide({
   generatedBy,
@@ -108,7 +111,7 @@ function macAppsSection(): string {
   });
   return [
     "## Mac apps",
-    "On a Mac, Instrument works in these apps through what each lets it do. The first time a chat uses one, macOS may ask the person to let Instrument in. Windows and Linux have none of them.",
+    `On a Mac, Instrument works in these apps through what each lets it do. The first time a chat uses one, macOS may ask the person to let Instrument in. Windows and Linux have none of them. Other Mac apps the app directory lists (\`${APP_COMMAND.name} catalog <name>\`) are connected as services.`,
     apps.join("\n"),
   ].join("\n\n");
 }
@@ -142,11 +145,11 @@ function builtInSection(): string {
 function filesSection(): string {
   const programs = PROGRAMS.map(
     (program) =>
-      `- **${program.name}**: ${firstSentences(program.description, 1)}`,
+      `- **${program.name}**: ${firstSentences(program.description, 1).replace(/ \(about [^,)]+, /u, " (")}`,
   );
   return [
     "## Files and media",
-    "Programs Instrument runs on the person's files, on every computer. It also writes and runs its own Python and JavaScript programs for work none of these covers, installing the packages they need.",
+    "Programs Instrument runs on the person's files, on every computer. Programs the person installed themselves (pandoc, ImageMagick, gh) run too. It also writes and runs its own Python and JavaScript programs for work none of these covers, installing the packages they need.",
     programs.join("\n"),
   ].join("\n\n");
 }
@@ -162,7 +165,7 @@ function skillsSection(skills: readonly GuideSkill[]): string {
     .map((skill) => `- **${skill.name}**: ${skill.description}`);
   return [
     "## Skills",
-    "Instructions the app ships, which Instrument reads when the work calls for one. The person can add their own in the Skills folder of their Instrument folder.",
+    "Instructions the app ships, which Instrument reads when the work calls for one. The person can add their own in the Skills folder of their Instrument folder, and skills in other AI tools' skill folders (Claude, Codex, Cursor and others) and in a project's folder load too.",
     listed.join("\n"),
   ].join("\n\n");
 }
@@ -184,15 +187,22 @@ function limitsSection(): string {
       ? []
       : [`${name} on ${platformWords(platforms)}`];
   });
+  const adminPlatforms = platformWords(
+    (["darwin", "win32", "linux"] as const).filter((platform) =>
+      canRunAsAdmin(platform),
+    ),
+  );
+  const reachable = REACHABLE_APPS.map(({ app }) => app.name).join(", ");
   return [
     "## Limits",
     [
-      `- **Later**: nothing of Instrument's runs later than a command it left running, ${ms(MAX_RUNNING_AGE_MS, { long: true })} at most, and programs that schedule work for later (${[...everywhere, ...onSome].join(", ")}) are refused. "Remind me tomorrow" goes where it will remind them: a reminder or a calendar event on a Mac, a connected service, or an .ics file they open.`,
-      `- **Other apps**: on a Mac, AppleScript Instrument writes doesn't run. An app is reachable only as one of the Mac apps above or a service the directory lists; in any other app (Excel, a game, a design tool) it works on the files, not the app.`,
-      `- **Sending and buying**: nothing goes out or is bought until the person has seen exactly what goes out and said yes. A message is a card in the reply whose Send is their yes.`,
+      `- **Later**: Instrument can't schedule anything to run later, and programs that schedule work (${[...everywhere, ...onSome].join(", ")}) are refused in its commands. On ${adminPlatforms}, the person can still allow one as an administrator command. "Remind me tomorrow" goes where it will remind them: a reminder or a calendar event on a Mac, a connected service, or an .ics file they open.`,
+      `- **Administrator**: on ${adminPlatforms}, a change only an administrator can make (the time zone, a system setting, installing for every user) runs once the person allows the exact command on a card and answers the system's own password prompt.`,
+      `- **Other apps**: on a Mac, AppleScript Instrument writes doesn't run. ${reachable} runs once the person allows it, so an app a shortcut works in is reachable that way. Otherwise an app is reachable only as one of the Mac apps above or a service the directory lists; in any other app (Excel, a game, a design tool) Instrument works on the files, not the app.`,
+      `- **Sending and buying**: Instrument asks before sending a message or buying anything, showing exactly what goes out.`,
       `- **git**: ${GIT_COMMAND.description}`,
       `- **The screen**: Instrument sees the person's own Instrument window while it answers a message they just sent, and the pages in its tabs. Nothing in it captures the rest of the screen or another app's window.`,
-      `- **Location**: approximate, from this computer's internet address (to about 11 km, and a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.`,
+      `- **Location**: approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.`,
     ].join("\n"),
   ].join("\n\n");
 }

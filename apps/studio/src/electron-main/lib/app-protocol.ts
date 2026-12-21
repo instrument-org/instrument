@@ -18,6 +18,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { handleLivePageRequest } from "./live-page-frame";
+import { windowFetch } from "@/electron-main/browser-view/private-browsing";
 import { keepPageIcon, recordedPageIcon } from "./page-icons";
 import { getResourcePath } from "./resource-path";
 import {
@@ -189,8 +190,8 @@ async function handleHoverPictureRequest({
 
 /**
  * Where site icons are kept, and the network they are fetched over. A
- * private window's asks (`private` on the address) read the kept copies and
- * keep none.
+ * private window's asks (`private` on the address) read the kept copies,
+ * keep none, and fetch over the private session.
  */
 export function siteIconDeps({
   readOnly,
@@ -198,7 +199,7 @@ export function siteIconDeps({
   return {
     dir: path.join(app.getPath("userData"), "site-icons"),
     readOnly,
-    fetch: (target, init) => net.fetch(target, init),
+    fetch: windowFetch(readOnly === true),
     now: Date.now,
     resolveHost: async (host) => {
       const { endpoints } = await net.resolveHost(host);
@@ -296,14 +297,18 @@ async function handlePageIconRequest({
 }) {
   const iconUrl = url.searchParams.get("icon");
   const pageUrl = url.searchParams.get("page");
+  const isPrivate = url.searchParams.has("private");
   const icon =
     request.method === "GET" && iconUrl && pageUrl
-      ? await pageIconFor({ iconUrl, pageUrl }, siteIconDeps())
+      ? await pageIconFor(
+          { iconUrl, pageUrl },
+          siteIconDeps({ readOnly: isPrivate }),
+        )
       : undefined;
   if (!icon || !iconUrl) {
     return new Response(null, { status: 404 });
   }
-  if (!url.searchParams.has("private")) {
+  if (!isPrivate) {
     keepPageIcon(iconUrl, icon, Date.now());
   }
   return new Response(new Uint8Array(icon.bytes), {

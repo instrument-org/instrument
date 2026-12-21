@@ -57,6 +57,7 @@ Normal chats never see private chats: the chat list, search, `$INSTRUMENT_CHATS`
 - Third-party cookies are blocked by the partition's request hook, as Chromium's `kIncognitoOnly` default does: a request to a site other than the page's own drops its `Cookie` header and its `Set-Cookie` response headers. A script in a cross-site frame still reaches `document.cookie`.
 - Extensions are not loaded (Electron refuses them in an in-memory session).
 - History, saved back and forward lists, thumbnails, site icons on disk, zoom, session cookies kept across launches, reopen closed tab and the downloads list are off. Downloads themselves land on disk, as in Chrome.
+- A site's icon comes from the copies already kept or from the page itself, fetched over the private session. The icon service is never asked about a private window's sites.
 - The address bar reads normal history and bookmarks, sends nothing to a remote suggestion service and shows no Most visited.
 - Permissions: a block carries in, an allow becomes an ask, and nothing set in private is written back.
 

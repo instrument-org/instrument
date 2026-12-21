@@ -1,6 +1,9 @@
-import { net } from "electron";
 import { z } from "zod";
 
+import {
+  isPrivateWindowContents,
+  windowFetch,
+} from "@/electron-main/browser-view/private-browsing";
 import { readSkillHints } from "@/electron-main/browser-view/skill-hints";
 import { siteSkillsAt, skillOfferAt } from "@/electron-main/lib/skill-offers";
 import { base } from "@/electron-main/rpc/base";
@@ -29,11 +32,11 @@ const at = base
   .input(z.object({ url: z.string() }))
   .output(SkillOfferSchema.nullable())
   .handler(
-    async ({ input }) =>
+    async ({ context, input }) =>
       (await skillOfferAt(
         input.url,
         () => readSkillHints(input.url),
-        (url, init) => net.fetch(url, init),
+        windowFetch(isPrivateWindowContents(context.webContentsId)),
       )) ?? null,
   );
 
@@ -42,9 +45,11 @@ const ofSite = base
   .input(z.object({ url: z.string() }))
   .output(SkillOfferSchema.nullable())
   .handler(
-    async ({ input }) =>
-      (await siteSkillsAt(input.url, (url, init) => net.fetch(url, init))) ??
-      null,
+    async ({ context, input }) =>
+      (await siteSkillsAt(
+        input.url,
+        windowFetch(isPrivateWindowContents(context.webContentsId)),
+      )) ?? null,
   );
 
 export const skillOffers = { at, ofSite };

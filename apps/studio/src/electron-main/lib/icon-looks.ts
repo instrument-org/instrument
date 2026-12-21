@@ -189,8 +189,11 @@ async function lookAt(key: string): Promise<IconLook | undefined> {
   // thread; one at a time, each in a turn of its own.
   await nextTurn();
   const look = await measure(icon);
-  looks[key] = { digest, look };
-  saveSoon();
+  // A private window's address names a site it showed.
+  if (!url.searchParams.has("private")) {
+    looks[key] = { digest, look };
+    saveSoon();
+  }
   return { ...look, digest };
 }
 

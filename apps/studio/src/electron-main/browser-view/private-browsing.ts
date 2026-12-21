@@ -1,6 +1,10 @@
-import { type Session, type WebContents } from "electron";
+import { net, session, type Session, type WebContents } from "electron";
 import { parse } from "tldts";
 
+import {
+  hasPrivateSession,
+  privatePartition,
+} from "@/electron-main/lib/private-session";
 import {
   appWindowIdOf,
   isPrivateAppWindow,
@@ -53,6 +57,25 @@ export function isPrivateContents(
     !contents.isDestroyed() &&
     privateSessions.has(contents.session)
   );
+}
+
+/**
+ * Fetches for a window: over the private session for a private one, whose
+ * cache is in memory, and over the app's own, whose cache is on disk, for any
+ * other. A private window that outlived its session fetches nothing.
+ */
+export function windowFetch(
+  isPrivate: boolean,
+): (url: string, init?: RequestInit) => Promise<Response> {
+  if (!isPrivate) {
+    return (url, init) => net.fetch(url, init);
+  }
+  return async (url, init) => {
+    if (!hasPrivateSession()) {
+      throw new Error("The private session has ended");
+    }
+    return session.fromPartition(privatePartition()).fetch(url, init);
+  };
 }
 
 /**

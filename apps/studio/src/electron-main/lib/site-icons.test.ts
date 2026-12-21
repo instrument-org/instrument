@@ -109,19 +109,19 @@ describe("siteIconFor", () => {
     });
   });
 
-  it("answers a private window's ask from disk and keeps nothing it fetched", async () => {
+  it("answers a private window from disk alone, telling no service its hosts", async () => {
     site.light = image("for light");
     site.dark = image("for dark");
+    site.google = image("stand-in");
     expect(await iconOf()).toBe("for light");
     deps = { ...deps, readOnly: true };
+    now += 30 * DAY_MS;
+    fetch.mockClear();
 
     expect(await iconOf()).toBe("for light");
-    expect(await iconOf("dark")).toBe("for dark");
-    expect(await siteIconFor("example.org", "light", deps)).toBeDefined();
-    expect((await fs.readdir(dir)).toSorted()).toEqual([
-      "example.com_served-light.icon",
-      "example.com_served-light.kept.json",
-    ]);
+    expect(await iconOf("dark")).toBeUndefined();
+    expect(await iconOf("light", "example.org")).toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("keeps a site having none for as long as the service says", async () => {

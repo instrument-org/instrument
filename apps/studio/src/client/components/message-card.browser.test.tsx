@@ -348,6 +348,83 @@ describe("a Slack message card in a chat's own reply", () => {
   });
 });
 
+describe("cards in one reply with the same words", () => {
+  const draft = (to: string) =>
+    [
+      "```message",
+      "---",
+      "message: other",
+      `to: ${to}`,
+      "via: LinkedIn",
+      "---",
+      "Thanks for the introduction!",
+      "```",
+    ].join("\n");
+  const sends = () => ({
+    isSending: vi.fn(() => false),
+    lastSend: vi.fn(() => undefined),
+    send: vi.fn(),
+  });
+
+  test("each keeps its own edit and Send", async () => {
+    const part = textPart([draft("Sam"), draft("Lee")].join("\n\n"));
+    const value = sends();
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={value}>
+          <AssistantMessage part={part} chatId={chatId} />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }).nth(1));
+    expect(screen.getByRole("textbox", { name: "Body" }).all()).toHaveLength(1);
+    await userEvent.fill(
+      screen.getByRole("textbox", { name: "Body" }),
+      "Thanks again, Lee!",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Done/ }));
+    await expect.element(screen.getByText("Thanks again, Lee!")).toBeVisible();
+
+    const send = screen.getByRole("button", { exact: true, name: "Send" });
+    await userEvent.click(send.nth(0));
+    await userEvent.click(send.nth(1));
+    expect(
+      value.send.mock.calls.map(([{ body, card, to }]) => ({
+        body,
+        fence: card.fence,
+        to,
+      })),
+    ).toEqual([
+      { body: "Thanks for the introduction!", fence: 0, to: "Sam" },
+      { body: "Thanks again, Lee!", fence: 1, to: "Lee" },
+    ]);
+  });
+
+  test("two that read alike send as their own places", async () => {
+    const value = sends();
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={value}>
+          <AssistantMessage
+            part={textPart(
+              ["Two copies.", draft("Sam"), "And again.", draft("Sam")].join(
+                "\n\n",
+              ),
+            )}
+            chatId={chatId}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { exact: true, name: "Send" }).nth(1),
+    );
+    expect(value.send.mock.calls.map(([{ card }]) => card.fence)).toEqual([1]);
+  });
+});
+
 describe("an email card in a chat's own reply", () => {
   function sends(
     isSending = false,
@@ -495,6 +572,31 @@ describe("an email card in a chat's own reply", () => {
     await expect
       .element(again.getByRole("button", { name: "Edited" }))
       .toBeVisible();
+  });
+
+  test("words typed into an open form are still there after the window reloads", async () => {
+    const reply = (
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends()}>
+          <AssistantMessage part={textPart(EMAIL)} chatId={chatId} />
+        </MessageCardSendsContext>
+      </div>
+    );
+    const first = await renderInBrowser(reply);
+    await userEvent.click(first.getByRole("button", { name: "Edit" }));
+    await userEvent.fill(
+      first.getByRole("textbox", { name: "Body" }),
+      "Hi Marcy, does Friday work?",
+    );
+    await first.unmount();
+
+    // A fresh store, as a reloaded window starts with.
+    const again = await renderInBrowser(reply);
+    await expect
+      .element(again.getByRole("textbox", { name: "Body" }))
+      .toHaveValue("Hi Marcy, does Friday work?");
+    // Only Done saves it to the chat.
+    expect(records.read()).toEqual([]);
   });
 
   test("Escape leaves the form with nothing it typed kept", async () => {

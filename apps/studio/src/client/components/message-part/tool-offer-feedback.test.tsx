@@ -52,9 +52,9 @@ const input = {
   writeup: "The tab crashed each of three times.",
 };
 
-const part = (output: unknown) =>
+const part = (output: unknown, tag?: string) =>
   ({
-    input,
+    input: { ...input, tag },
     metadata: {
       id: StoreId.newPartId(),
       messageId: StoreId.newMessageId(),
@@ -129,6 +129,24 @@ describe("ToolOfferFeedback", () => {
             text: `${input.writeup}\n\nFor report k7q2mxa4hn3w.`,
             title: input.title,
           },
+        });
+      },
+      { interval: 1 },
+    );
+  });
+
+  it("opens the dialog on the tag the call gave", async () => {
+    renderWithDefaultStore(
+      <ToolOfferFeedback
+        chatId={chatId}
+        part={part({ asked: true, offered: true }, "idea")}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Review and send" }));
+    await waitFor(
+      () => {
+        expect(getDefaultStore().get(reportDialogAtom)).toMatchObject({
+          tag: "idea",
         });
       },
       { interval: 1 },

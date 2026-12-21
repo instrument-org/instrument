@@ -58,6 +58,8 @@ import { sessionOfChat } from "../lib/record-folders";
 import { turnNoteFor } from "../lib/turn-note";
 import * as setupNews from "./notes/setup-news-model-text";
 import * as appCommand from "./commands/app-command";
+import * as computersCommand from "./commands/computers-command";
+import * as darklineCommand from "./commands/darkline-command";
 import * as instrumentCommand from "./commands/instrument-command";
 import * as locationCommand from "./commands/location-command";
 import * as locationModelText from "./commands/location-model-text";
@@ -222,6 +224,8 @@ const MODULES = {
   diskSpace,
   environmentModelText,
   unshownRefusals,
+  computersCommand,
+  darklineCommand,
   folderChanges,
   fromChat,
   handOff,
@@ -563,6 +567,10 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       ignoredBuilds: ignoredBuildsNote.ignoredBuildsNote(
         "Ignored build scripts: esbuild",
       ),
+      localNetwork: environmentModelText.localNetworkText("denied"),
+      localNetworkNoLongerOff: environmentModelText.environmentChangeModelNote({
+        localNetwork: "",
+      }),
       macAppGuides: MAC_APPS.map((app) =>
         macAppGuide.macAppGuide(app, app.server),
       ),

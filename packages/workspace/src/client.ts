@@ -48,6 +48,7 @@ export { UNTIMED_LIMIT_MS } from "./lib/chat/usage-limit-lifts";
 export {
   CLOUD_SERVICE_NAMES,
   type CloudService,
+  CloudServiceSchema,
 } from "./schemas/cloud-service";
 export { type LayoutMoves, layoutChanges } from "./lib/group-layout";
 export {
@@ -128,6 +129,7 @@ export { VERSIONS_FOLDERS } from "./lib/chat/versions-folder";
 export {
   applyFeedEvent,
   applyOlder,
+  lastPageOf,
   lastTurnsOf,
   type TranscriptFeed,
   type TranscriptFeedEvent,
@@ -201,6 +203,7 @@ export {
 } from "./lib/prompt-card";
 export {
   isAgentSendable,
+  messageCopiesIn,
   messageFenceOf,
   messageSentAt,
 } from "./lib/message-card-sends";

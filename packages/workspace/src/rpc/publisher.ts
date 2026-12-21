@@ -158,6 +158,14 @@ export const publisher = new EventPublisherWithDropAlarm<{
     sessionId: StoreId.Session;
   };
   /**
+   * A turn this computer asked another computer to run in the chat ended
+   * there, as the records that arrived from it say.
+   */
+  "turn.endedElsewhere": {
+    id: ChatId;
+    sessionId: StoreId.Session;
+  };
+  /**
    * The workspace skills directory changed: a skill was installed, revised, or
    * deleted. Carries no payload because every listener re-reads the list.
    */

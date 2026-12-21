@@ -66,13 +66,12 @@ import { HelpButton } from "./help-button";
 import { useSidebarTopInset } from "./inbox-toggle";
 import { isAsking } from "./chat-mark";
 import { type Project } from "./chats";
-import { type ProjectMarkSpec } from "./project-mark";
 import { EmptySlot, ProjectsHeading, WellHead } from "./project-well-head";
 import {
   groupPinOf,
   groupsAround,
   projectWellsAtom,
-  rowBadge,
+  rowShownProject,
   sidebarRows,
   unpinnedWellsAtom,
   type WellRows,
@@ -516,7 +515,7 @@ export function GroupSidebar({
       {...(section === "rest" && options === undefined
         ? { loose: entry.group }
         : {})}
-      badge={rowBadge(entry, options?.well, projects)}
+      shownProject={rowShownProject(entry, options?.well, projects)}
       chatTitles={chatTitles}
       chord={groupNumbers?.get(entry.group)}
       entry={entry}
@@ -875,7 +874,7 @@ type SidebarRowProps = Parameters<typeof SidebarRowView>[0];
 const SidebarRow = memo(SidebarRowView, isSameRow);
 
 function SidebarRowView({
-  badge,
+  shownProject,
   chatTitles,
   chord,
   entry,
@@ -896,7 +895,7 @@ function SidebarRowView({
   snaps,
   well,
 }: {
-  badge: Project | undefined;
+  shownProject: Project | undefined;
   chatTitles: Map<ChatId, string>;
   chord: number | undefined;
   entry: TabGroup;
@@ -934,7 +933,7 @@ function SidebarRowView({
       snaps={snaps}
     >
       <GroupRow
-        badge={badge}
+        shownProject={shownProject}
         chatTitles={chatTitles}
         chord={chord}
         entry={entry}
@@ -1309,7 +1308,7 @@ function NewRow({ onNew }: { onNew: () => void }) {
  * other tone. A right click raises its menu (`GroupRowMenu`).
  */
 export function GroupRow({
-  badge,
+  shownProject,
   chatTitles,
   chord,
   entry,
@@ -1323,8 +1322,8 @@ export function GroupRow({
   onShow,
   well,
 }: {
-  /** A project its lead mark wears in its corner (`rowBadge`). */
-  badge?: ProjectMarkSpec | undefined;
+  /** The project it names under its title (`rowShownProject`). */
+  shownProject?: Project | undefined;
   chatTitles: Map<ChatId, string>;
   /** The group chord's number that picks it, shown at its end while that modifier is held. */
   chord?: number | undefined;
@@ -1370,6 +1369,10 @@ export function GroupRow({
   // click of the pair names it. A press that becomes a drag has no click.
   const isNamingPress = useRef(false);
   const isFirstClickOnUp = useRef(false);
+  // A plain press puts the group up as the button goes down, as a macOS tab
+  // does, so a press that goes on to drag the row has already put it up. The
+  // click that ends the press then has nothing left to show.
+  const wasShownOnPress = useRef(false);
   // Named as a group, by the title its row shows, so a row whose tab is a
   // page the sidebar also has a button for (Activity) is told apart from
   // that button.
@@ -1395,7 +1398,7 @@ export function GroupRow({
   };
   const inner = sides ? (
     <GroupRowLines
-      badge={badge}
+      shownProject={shownProject}
       chatTitles={chatTitles}
       close={close}
       end={
@@ -1508,7 +1511,11 @@ export function GroupRow({
         }
       }}
       onClick={(event) => {
-        onShow?.(entry.group, { newWindow: false });
+        // A click with no press before it (detail 0) is the keyboard's.
+        if (!wasShownOnPress.current || event.detail === 0) {
+          onShow?.(entry.group, { newWindow: false });
+        }
+        wasShownOnPress.current = false;
         const isNamingClick = isNamingPress.current;
         isNamingPress.current = false;
         if (event.detail === 1) {
@@ -1529,16 +1536,20 @@ export function GroupRow({
         }
       }}
       onPointerDown={(event) => {
-        isNamingPress.current =
-          isUp &&
-          sides !== undefined &&
-          menu !== undefined &&
+        const isPlainPress =
           event.button === 0 &&
           !event.metaKey &&
           !event.ctrlKey &&
           !event.shiftKey &&
           !event.altKey &&
           !(event.target instanceof Element && event.target.closest("button"));
+        isNamingPress.current =
+          isUp && sides !== undefined && menu !== undefined && isPlainPress;
+        wasShownOnPress.current = false;
+        if (isPlainPress && !isUp && !isLifted && onShow) {
+          wasShownOnPress.current = true;
+          onShow(entry.group, { newWindow: false });
+        }
         onPress?.(entry.group, event);
       }}
       {...(isLifted ? {} : { "aria-label": label, role: "button" })}

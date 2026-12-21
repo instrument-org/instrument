@@ -1,4 +1,7 @@
-import { openReportDialog } from "@/client/atoms/report-dialog";
+import {
+  type FeedbackWriteup,
+  openReportDialog,
+} from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
 
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
@@ -9,11 +12,14 @@ export function ContactErrorAlert({
   className,
   onRetry,
   title,
+  writeup,
 }: {
   children: React.ReactNode;
   className?: string;
   onRetry?: () => void;
   title: string;
+  /** What Contact support's feedback goes with: what failed, and the error. */
+  writeup: FeedbackWriteup;
 }) {
   return (
     <Alert className={className} variant="destructive">
@@ -29,7 +35,7 @@ export function ContactErrorAlert({
         <Button
           onClick={() => {
             openReportDialog(
-              feedbackReport({ surface: "error-alert", tag: "bug" }),
+              feedbackReport({ surface: "error-alert", tag: "bug", writeup }),
             );
           }}
           size="xs"

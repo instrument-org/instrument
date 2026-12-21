@@ -48,11 +48,19 @@ export type DeviceStatus = {
   since: Date;
   state: "asleep" | "awake" | "closed";
   /**
-   * Whether it runs tasks other computers ask of it, which only a build with
-   * the `other_computers` flag on does. Written only when true, so a file
-   * without it, from any build, reads as no.
+   * Whether it runs tasks other computers ask of it, which every build that
+   * answers `deviceAsk` does. Older development builds wrote it too, with
+   * the Other Computers flag on, and answer only `taskAsk`, so a task asked
+   * of one goes unanswered until the asker gives up. Written only when
+   * true, so a file without it reads as no.
    */
   takesTasks?: boolean;
+  /**
+   * Whether it runs the chat turns other devices ask of it (`deviceAsk` of
+   * kind `turn`), which every build that answers them does. Written only
+   * when true, so a file without it reads as no.
+   */
+  takesTurns?: boolean;
 };
 
 /** The file's contents for a status written at `writtenAt`. */
@@ -73,6 +81,7 @@ export function deviceStatusFile(
     busy: status.busy,
     app: status.app,
     takesTasks: status.takesTasks === true ? true : undefined,
+    takesTurns: status.takesTurns === true ? true : undefined,
   };
 }
 
@@ -86,7 +95,8 @@ export function isSameDeviceStatus(a: DeviceStatus, b: DeviceStatus): boolean {
     a.power === b.power &&
     a.since.getTime() === b.since.getTime() &&
     a.state === b.state &&
-    (a.takesTasks === true) === (b.takesTasks === true)
+    (a.takesTasks === true) === (b.takesTasks === true) &&
+    (a.takesTurns === true) === (b.takesTurns === true)
   );
 }
 
@@ -102,16 +112,23 @@ const DEVICE_STATUS_STALE_MS = 12 * 60 * 1000;
 
 /** What a reader takes from another computer's status file. */
 export type DeviceState = {
+  /** The app's version, where the file has one. */
+  app?: string;
+  /** Turns running there now, while it reads as awake. */
+  busy?: number;
+  /** Where the file says. */
+  power?: DeviceStatus["power"];
   since: Date;
   state: DeviceStatus["state"];
   takesTasks: boolean;
+  takesTurns: boolean;
 };
 
 /**
  * What a computer's status file says of it at `now`, or none when there is no
  * file, it cannot be read, or it is a format this build does not know. A
  * file not written for `DEVICE_STATUS_STALE_MS` reads as asleep since it was
- * written, unless it says closed.
+ * written, unless it says closed. A field that does not read is left out.
  */
 export async function readDeviceState({
   device,
@@ -126,7 +143,8 @@ export async function readDeviceState({
   if (read.kind !== "read" || read.record.format !== DEVICE_STATUS_FORMAT) {
     return undefined;
   }
-  const { since, state, takesTasks, writtenAt } = read.record;
+  const { app, busy, power, since, state, takesTasks, takesTurns, writtenAt } =
+    read.record;
   const sinceAt = typeof since === "string" ? Date.parse(since) : NaN;
   const writtenTime =
     typeof writtenAt === "string" ? Date.parse(writtenAt) : NaN;
@@ -138,10 +156,17 @@ export async function readDeviceState({
     return undefined;
   }
   const stale = state === "awake" && now - writtenTime > DEVICE_STATUS_STALE_MS;
+  const awake = state === "awake" && !stale;
   return {
+    ...(typeof app === "string" ? { app } : {}),
+    ...(awake && typeof busy === "number" && Number.isInteger(busy) && busy >= 0
+      ? { busy }
+      : {}),
+    ...(power === "battery" || power === "plugged-in" ? { power } : {}),
     since: new Date(stale ? writtenTime : sinceAt),
     state: stale ? "asleep" : state,
     takesTasks: takesTasks === true,
+    takesTurns: takesTurns === true,
   };
 }
 

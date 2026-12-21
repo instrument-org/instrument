@@ -1,10 +1,43 @@
 // ---- overlays ---------------------------------------------------------------------
 // What draws over the window: menus, popovers, tooltips, dialogs and sheets, toasts, the
-// command menu and a status pill's card. Pass them as appWindow's `over`, placed in the
-// window's pixels (`left`, `top`). The command menu (command-menu.tsx), the toast
-// (toaster.tsx, undo-toast.tsx, update-check-toast.tsx, notices.tsx) and the dialog's dimmed
-// ground (dialog.tsx) measured 2026-12-17 off tg-cmdk and tg-toast-archived; menus, popovers
-// and Send feedback (feedback-dialog) last measured 2026-10-31.
+// command menu and a status pill's card. Pass them as appWindow's `over`. A menu or card
+// that opens from a control is placed by `anchor` (placeAt below); the rest by `left`
+// and `top` in the window's pixels. The command menu (command-menu.tsx, group-row-lines.tsx,
+// switch-to-tab.tsx) measured 2026-12-20 off tg-cmdk, cmdk-groups, cmdk-search and
+// cmdk-switch-to-tab; the toast (toaster.tsx, undo-toast.tsx, update-check-toast.tsx,
+// notices.tsx) and the dialog's dimmed ground (dialog.tsx) 2026-12-17 off
+// tg-toast-archived; menus, popovers and Send feedback (feedback-dialog) last measured
+// 2026-10-31.
+
+/**
+ * Marks the control an overlay opens from: `anchor("import")` goes in the control's
+ * class, and `anchor: "import"` in the overlay's options. A name is one word, and each
+ * frame has its own. `anchored(name, html)` wraps a kit piece you can't add a class to.
+ */
+const anchor = (name) => `[anchor-name:--${name}]`;
+const anchored = (name, html) => `<div class="${anchor(name)}">${html}</div>`;
+
+/** position-area for each side and alignment, and the margin that is the gap off the control. */
+const ANCHOR_AREAS = {
+  bottom: { start: "bottom span-right", center: "bottom", end: "bottom span-left", gap: "margin-top" },
+  top: { start: "top span-right", center: "top", end: "top span-left", gap: "margin-bottom" },
+  right: { start: "right span-bottom", center: "right", end: "right span-top", gap: "margin-left" },
+  left: { start: "left span-bottom", center: "left", end: "left span-top", gap: "margin-right" },
+};
+
+/**
+ * Where an overlay sits, as its element's attributes, `size` the rest of its style. With
+ * `anchor`, `gap` px off the control marked anchor(name), on its `side` (bottom, top,
+ * right, left) and lined up at that side's `align` (start, center, end), flipping to the
+ * other side where it would leave the window, as Radix places the app's menus. Without
+ * one, `left` and `top` in the window's pixels, for an overlay that opens at the pointer
+ * or opens from nothing; `free: true` tells check.mjs it touches nothing on purpose.
+ */
+const placeAt = ({ left, top, anchor: name, side = "bottom", align = "start", gap = 4, free = false } = {}, size = "") => {
+  if (!name) return `data-overlay="${free ? "free" : "placed"}" style="left:${left}px;top:${top}px;${size}"`;
+  const area = ANCHOR_AREAS[side];
+  return `data-overlay="anchored" data-anchor="${name}" style="position-anchor:--${name};position-area:${area[align]};${area.gap}:${gap}px;position-try-fallbacks:flip-block,flip-inline;${size}"`;
+};
 
 /**
  * A menu (ui/dropdown-menu.tsx and ui/context-menu.tsx): 12px corners, 4px in, rows of
@@ -12,9 +45,9 @@
  * `{ label, icon, keys, head, dot, check, sub, danger, on, muted }`: `head` a small label
  * over a group, `dot` the radio's dot (sort orders), `check` a check, `sub` a caret for
  * a submenu, `danger` the destructive red, `on` the row under the pointer. `icon` is
- * HTML or a Phosphor name.
+ * HTML or a Phosphor name. Placed by `anchor` or `left` and `top` (placeAt).
  */
-const menu = (items, { left, top, w = 240 } = {}) => {
+const menu = (items, { w = 240, ...at } = {}) => {
   const ico = (i) => (!i ? "" : i.startsWith("<") ? i : `<i class="ph ph-${i} text-[16px] text-muted-foreground"></i>`);
   const rowHtml = (it) => {
     if (it === "rule") return `<div class="-mx-1 my-1 h-px bg-border"></div>`;
@@ -23,12 +56,12 @@ const menu = (items, { left, top, w = 240 } = {}) => {
     const lead = o.dot !== undefined ? `<span class="grid w-3 place-items-center">${o.dot ? `<span class="size-1.5 rounded-full bg-foreground"></span>` : ""}</span>` : o.check !== undefined ? `<span class="grid w-4 place-items-center">${o.check ? `<i class="ph ph-check text-[14px]"></i>` : ""}</span>` : ico(o.icon);
     return `<div class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${o.on ? "bg-accent" : ""} ${o.danger ? "text-destructive" : o.muted ? "text-muted-foreground" : "text-foreground"}">${lead}<span class="min-w-0 flex-1 truncate">${o.label}</span>${o.keys ? `<span class="ml-auto text-xs text-muted-foreground">${o.keys}</span>` : ""}${o.sub ? `<i class="ph ph-caret-right ml-auto text-[16px] text-foreground/60"></i>` : ""}</div>`;
   };
-  return `<div class="absolute z-50 rounded-xl bg-popover p-1 text-popover-foreground shadow-xl ring-1 ring-black/8" style="left:${left}px;top:${top}px;width:${w}px">${items.map(rowHtml).join("")}</div>`;
+  return `<div class="absolute z-50 rounded-xl bg-popover p-1 text-popover-foreground shadow-xl ring-1 ring-black/8" ${placeAt(at, `width:${w}px`)}>${items.map(rowHtml).join("")}</div>`;
 };
 
-/** A popover card (ui/popover.tsx, ui/hover-card.tsx): white, 12px corners, `p` padding, holding `inner`. */
-const popover = (inner, { left, top, w = 320, p = 4 } = {}) =>
-  `<div class="absolute z-50 rounded-xl bg-popover text-popover-foreground shadow-xl ring-1 ring-black/8 ${p === 0 ? "" : p === 3 ? "p-3" : "p-4"}" style="left:${left}px;top:${top}px;width:${w}px">${inner}</div>`;
+/** A popover card (ui/popover.tsx, ui/hover-card.tsx): white, 12px corners, `p` padding, holding `inner`. Placed by `anchor` or `left` and `top` (placeAt). */
+const popover = (inner, { w = 320, p = 4, ...at } = {}) =>
+  `<div class="absolute z-50 rounded-xl bg-popover text-popover-foreground shadow-xl ring-1 ring-black/8 ${p === 0 ? "" : p === 3 ? "p-3" : "p-4"}" ${placeAt(at, `width:${w}px`)}>${inner}</div>`;
 
 /** The ground dimmed under a dialog, a sheet or the command menu (DialogOverlay). */
 const scrim = (inner, { center = true } = {}) =>
@@ -109,50 +142,73 @@ const toast = (title, { right = 16, top = 56, older = [], ...opts } = {}) => {
 };
 
 /**
- * The command menu (command-menu.tsx), ⌘K from anywhere: 512px over the dimmed window,
- * held 12% from the top (`top`), its 40px field over a list cut off at 448px: Recent
- * chats (each with its project, muted, and the time at the right), All chats, what the
- * tab up offers ("This chat"), and under a line New Tab Group, New Tab and the rest, the
- * first row lit. `q` types into it; `rows` replaces the list with [icon, label, keys,
- * { where, time }] rows, `{ head }` labels and "rule" for a line, the way the New tab
- * page shows the same list in place.
+ * The command menu (command-menu.tsx), ⌘K from anywhere: 640px over the dimmed window,
+ * held 12% from the top (`top`), its 52px field over a list cut off at 480px. With
+ * nothing typed, the first row lit: under Open tabs the window's other tab groups as
+ * their sidebar rows (`groups`, GROUPS-style objects, at most three, drawn with no pin
+ * and no project badge) and All Tabs; Recent chats (the chats no group has open, each
+ * with its project, muted, its message count and time at the right) and All chats; what
+ * the tab up offers ("This chat"); and under a line New Tab Group, New Tab and Settings.
+ * `q` types into the field; `rows` replaces the list with [icon, label, keys, { where,
+ * time, count, unread, end, on }] rows (cmdRow), `{ group, on }` for a tab group's row,
+ * `{ head }` for a section's heading and "rule" for a line. The first row is lit unless
+ * one says `on`.
  */
-const commandMenu = ({ q = "", rows, top = 96 } = {}) => {
+const commandMenu = ({ q = "", rows, groups = [], top = 96 } = {}) => {
+  // The chats no group open has a tab on, the pricing chat's being up, with a message count each.
+  const open = new Set([PRICING_TITLE, ...groups.map((g) => g.title)]);
+  const recent = ROWS.map((r, i) => ({ ...r, count: [12, 6, 4, 8, 3][i] }))
+    .filter((r) => !open.has(r.title))
+    .slice(0, 3);
   const list =
     rows ??
     [
-      { head: "Recent chats" },
-      ["chat-circle", ROWS[2].title, "1:25 PM", { time: true }],
-      ["chat-circle", ROWS[3].title, "1:25 PM", { time: true }],
-      ["chat-circle", ROWS[1].title, "1:25 PM", { time: true, where: ROWS[1].project }],
-      ["chats", "All chats", ""],
+      { head: "Open tabs" },
+      ...groups.slice(0, 3).map((group) => ({ group })),
+      ["tabs", "All Tabs", "⇧⌘A"],
+      ...(recent.length ? [{ head: "Recent chats" }] : []),
+      ...recent.map((r) => ["chat-circle", r.title, r.time, { time: true, count: r.count, unread: r.unread, where: r.project }]),
+      ...(recent.length ? [] : ["rule"]),
+      ["chats-circle", "All chats", ""],
       { head: "This chat" },
       ["square-split-horizontal", "New Tab in Split", "⌥⌘N"],
       ["pencil-simple", "Rename", ""],
       ["star", "Add to Bookmarks", ""],
-      ["stack", "Add to Project…", ""],
+      ["cards-three", "Change Project…", ""],
       ["archive", "Archive", ""],
       "rule",
-      ["browser", "New Tab Group", "⌘N"],
+      [TAB_GROUP_ICON, "New Tab Group", "⌘N"],
       ["plus", "New Tab", "⌘T"],
-      ["gear", "Settings", "⌘,"],
+      ["gear-six", "Settings", "⌘,"],
     ];
-  let first = true;
+  const optsOf = (r) => (Array.isArray(r) ? (r[3] ?? {}) : r);
+  const named = list.some((r) => r !== "rule" && !r.head && optsOf(r).on !== undefined);
+  let first = !named;
+  let headed = false;
   const body = list
     .map((r) => {
-      if (r === "rule") return `<div class="px-2 py-1"><div class="h-px bg-border"></div></div>`;
-      if (r.head) return `<div class="px-2 py-1.5 text-xs font-medium text-muted-foreground">${r.head}</div>`;
-      const on = first;
+      if (r === "rule") return `<div class="px-2.5 py-2"><div class="h-px border-t-[0.5px] border-border"></div></div>`;
+      if (r.head) {
+        const pad = headed ? "pt-5" : "pt-2";
+        headed = true;
+        return `<div class="px-2.5 pb-1 text-xs leading-4 font-medium text-muted-foreground ${pad}">${r.head}</div>`;
+      }
+      headed = true;
+      const on = named ? Boolean(optsOf(r).on) : first;
       first = false;
-      return cmdRow(r[0], r[1], r[2] || "", { on, ...r[3] });
+      if (r.group) return `<div class="rounded-lg ${on ? "bg-foreground/6" : ""}">${groupRow({ ...r.group, project: "", pinned: false })}</div>`;
+      return cmdRow(r[0], r[1], r[2] || "", { ...r[3], on });
     })
     .join("");
-  return `<div class="absolute inset-0 z-40 bg-black/20"><div class="absolute left-1/2 w-[512px] -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl" style="top:${top}px"><div class="flex h-10 items-center gap-2 px-3 text-sm"><i class="ph ph-magnifying-glass text-[16px] opacity-50"></i>${q ? `<span>${q}</span><span class="-ml-2 h-4 w-px bg-foreground"></span>` : `<span class="text-muted-foreground">Search or type an address</span>`}</div><div class="max-h-[448px] overflow-hidden p-1">${body}</div></div></div>`;
+  const field = q
+    ? `<span class="text-[15px]">${q}</span><span class="-ml-2 h-4.5 w-px bg-foreground"></span>`
+    : `<span class="text-[15px] text-muted-foreground/70">Search or type an address</span>`;
+  return `<div class="absolute inset-0 z-40 bg-black/20"><div data-overlay="free" class="absolute left-1/2 w-[640px] -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl" style="top:${top}px"><div class="flex h-13 items-center gap-2 px-4.5"><i class="ph ph-magnifying-glass text-[16px] text-muted-foreground"></i>${field}</div><div class="max-h-[480px] overflow-hidden p-2">${body}</div></div></div>`;
 };
 
 /** The card a warning pill opens (network-status-pill.tsx): what is out and what still works. */
 const statusCard = (title, line, { right = 44, top = 38, extra = "" } = {}) =>
-  `<div class="absolute z-50 w-80 rounded-xl bg-popover p-4 shadow-xl ring-1 ring-black/8" style="right:${right}px;top:${top}px"><p class="text-sm font-semibold">${title}</p><p class="mt-1 text-sm text-muted-foreground">${line}</p>${extra}</div>`;
+  `<div data-overlay="free" class="absolute z-50 w-80 rounded-xl bg-popover p-4 shadow-xl ring-1 ring-black/8" style="right:${right}px;top:${top}px"><p class="text-sm font-semibold">${title}</p><p class="mt-1 text-sm text-muted-foreground">${line}</p>${extra}</div>`;
 
 /**
  * Send feedback (feedback-dialog): 960x640 over the dimmed window. At the left the

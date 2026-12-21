@@ -12,6 +12,8 @@ import { WithProgressRing } from "./file-system-progress-ring";
 import {
   BookmarkedMark,
   type FileSystemViewProps,
+  NotDownloadedMark,
+  isNotDownloaded,
   SELECTED_ROW_CLASSNAME,
   selectionModeOf,
 } from "./file-system-view";
@@ -43,6 +45,7 @@ export function FileSystemIconsView({
   entries,
   grouping,
   isBookmarked,
+  download,
   listingNavRef,
   marquee,
   menuTargetPath,
@@ -329,6 +332,18 @@ export function FileSystemIconsView({
             extension={entry.kind === "file"}
             {...(isBookmarked?.(entry)
               ? { lead: <BookmarkedMark className="size-3" /> }
+              : {})}
+            {...(isNotDownloaded(entry)
+              ? {
+                  trail: (
+                    <NotDownloadedMark
+                      className="size-3"
+                      {...(download === undefined
+                        ? {}
+                        : { download: () => download(entry) })}
+                    />
+                  ),
+                }
               : {})}
             text={shownName(entry)}
           />

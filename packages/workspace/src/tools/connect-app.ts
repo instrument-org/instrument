@@ -460,7 +460,7 @@ function oneAppModelOutput(output: ConnectAppResult): ToolResultPart["output"] {
         value:
           output.plan === undefined
             ? `A card asking the user to sign in to ${output.name} on the web is in the conversation: it opens the sign-in in the window's browser. Your turn ended on it: you will be woken with a note when they say they are signed in or decline, and the app is connected then. Do not poll, and do not test before the note.`
-            : `A card asking the user to sign in to their Grok plan, which ${output.name}'s search runs on, is in the conversation: it opens the sign-in in the window's browser. Your turn ended on it: you will be woken with a note when they have signed in or declined, and \`${APP_COMMAND.name} call ${output.slug}\` searches then. Do not poll.`,
+            : `A card asking the user to sign in to their Grok subscription, which ${output.name}'s search runs on, is in the conversation: it opens the sign-in in the window's browser. Your turn ended on it: you will be woken with a note when they have signed in or declined, and \`${APP_COMMAND.name} call ${output.slug}\` searches then. Do not poll.`,
       };
     }
   }

@@ -1,0 +1,185 @@
+import { ModelChoiceSchema } from "@instrument-org/ai-gateway";
+import { z } from "zod";
+
+import { DeviceIdSchema } from "./device-id";
+import { StopperSchema } from "./stop-notice";
+import { StoreId } from "./store-id";
+
+/**
+ * An action one of the person's devices asks another to carry out in a
+ * chat, whole, as the asking device last wrote it, in the chat's own
+ * session's log; the newest record of an ask's `id` stands. Only the
+ * device it names answers it (`deviceAnswer`), taken or refused, before
+ * acting, so every device folding the same files agrees whether it was
+ * taken. `kind` is a plain string, so a kind a build does not know still
+ * reads, and that build refuses it rather than leaving it unanswered.
+ */
+
+/** A task of the chat for the named device to start and run. */
+const DeviceAskTaskSchema = z.object({
+  /** The task's session, minted by the asking device. */
+  session: StoreId.SessionSchema,
+  /** Its handle in the chat, `t2`, given when it was asked. */
+  handle: z.string(),
+  /** Its title, as the chat named it. */
+  title: z.string(),
+  /** What the chat asked it to do. */
+  brief: z.string(),
+  /** The chat's message it carries on from. */
+  forkedAt: StoreId.MessageSchema,
+  /** The chat's `instrument task new` call that asked for it. */
+  call: StoreId.PartSchema.optional(),
+});
+
+/** The chat's turn for a message, for the named device to run. */
+const DeviceAskTurnSchema = z.object({
+  /** The person's message the turn answers, already in the asking device's log. */
+  message: StoreId.MessageSchema,
+  /**
+   * The model the turn runs on, as the named computer lists it in its
+   * `models.json`: by its kind of provider and canonical id, which that
+   * computer matches to a connection of its own, since connection ids are
+   * made per computer. Unknown fields are kept.
+   */
+  model: z
+    .looseObject({ id: z.string(), name: z.string(), provider: z.string() })
+    .optional()
+    .catch(undefined),
+  /** Read as none when it is not one this build knows, so the ask still reads and is refused. */
+  choice: ModelChoiceSchema.optional().catch(undefined),
+});
+
+/** A turn or task the named device runs, for it to stop. */
+const DeviceAskStopSchema = z.object({
+  /** The session whose turn to stop: the chat's own, or a task's. */
+  session: StoreId.SessionSchema,
+  /**
+   * The ask that started the run it stops (a task's, or a turn's), so a
+   * stop that comes after that run ended stops nothing it did not mean to.
+   */
+  ask: z.string().optional(),
+  /**
+   * Who stopped it, which the running device's `stop` record says; one
+   * this build does not know reads as the person.
+   */
+  by: StopperSchema.catch("person"),
+});
+
+type DeviceAskKind = "stop" | "task" | "turn";
+
+export const DeviceAskSchema = z.object({
+  /** The ask, a ULID minted by the asking device. */
+  id: z.string(),
+  /** `task`, `turn` or `stop`; any other is one a newer build asked. */
+  kind: z.string(),
+  /** The device that carries it out, and the only one whose answer counts. */
+  device: DeviceIdSchema,
+  /** The device that asked. */
+  from: DeviceIdSchema,
+  /** When it was asked, by the asking device's clock. */
+  at: z.coerce.date(),
+  /** Taken back before an answer came: Undo, Run here, or the give-up time passing. */
+  withdrawn: z.boolean().optional(),
+  task: DeviceAskTaskSchema.optional(),
+  turn: DeviceAskTurnSchema.optional(),
+  stop: DeviceAskStopSchema.optional(),
+});
+
+export type DeviceAsk = z.output<typeof DeviceAskSchema>;
+
+type DeviceAskOf<K extends DeviceAskKind> = DeviceAsk & {
+  kind: K;
+} & Required<Pick<DeviceAsk, K>>;
+
+/** The ask narrowed to a kind this build knows, with that kind's payload. */
+export function askOfKind<K extends DeviceAskKind>(
+  ask: DeviceAsk,
+  kind: K,
+): DeviceAskOf<K> | undefined {
+  return ask.kind === kind && ask[kind] !== undefined
+    ? (ask as DeviceAskOf<K>) // the checks above are what the type says
+    : undefined;
+}
+
+/**
+ * Why a device refused an ask. A plain string on disk, so a reason a newer
+ * build gives still reads.
+ */
+export type DeviceRefusal =
+  /** Asked longer ago than the device takes asks, by its clock. */
+  | "expired"
+  /** Stamped further ahead of the device's clock than it takes asks. */
+  | "future"
+  /** A kind this build does not carry out. */
+  | "unknown-kind"
+  /** A stop for a turn or task that is not running there. */
+  | "ended"
+  /** Something the ask names never arrived within the time it takes asks. */
+  | "missing-file"
+  /** The model a turn asks for is not one the device can run. */
+  | "no-model";
+
+export const DeviceAnswerSchema = z.object({
+  /** The ask it answers, by id; the log's device is the one that answered. */
+  ask: z.string(),
+  /** `taken` or `refused`; any other is one a newer build gave. */
+  result: z.string(),
+  /**
+   * Why it was refused. On a stop taken, `unstarted` when the task it
+   * stops had not started there, which it then never does.
+   */
+  reason: z.string().optional(),
+});
+
+export type DeviceAnswer = z.output<typeof DeviceAnswerSchema>;
+
+/** An answer as the fold has it: who gave it and when. */
+export type DeviceAnswerGiven = DeviceAnswer & {
+  at: Date;
+  device: z.output<typeof DeviceIdSchema>;
+};
+
+/** Where an ask stands, as every device folding the same files reads it. */
+export type DeviceAskState =
+  | { ask: DeviceAsk; status: "pending" }
+  | { ask: DeviceAsk; status: "withdrawn" }
+  | { answer: DeviceAnswerGiven; ask: DeviceAsk; status: "taken" }
+  | {
+      answer: DeviceAnswerGiven;
+      ask: DeviceAsk;
+      reason?: string;
+      status: "refused";
+    };
+
+/**
+ * Each ask with where it stands: the first answer from the device it names
+ * decides, taken over a withdrawal that came too late to stop it; answers
+ * from any other device are ignored. `answers` come in log place order.
+ */
+export function deviceAskStates(
+  asks: readonly DeviceAsk[],
+  answers: readonly DeviceAnswerGiven[],
+): DeviceAskState[] {
+  return asks.map((ask): DeviceAskState => {
+    const answer = answers.find(
+      (each) =>
+        each.ask === ask.id &&
+        each.device === ask.device &&
+        (each.result === "taken" || each.result === "refused"),
+    );
+    if (answer?.result === "taken") {
+      return { answer, ask, status: "taken" };
+    }
+    if (answer) {
+      return {
+        answer,
+        ask,
+        status: "refused",
+        ...(answer.reason === undefined ? {} : { reason: answer.reason }),
+      };
+    }
+    return ask.withdrawn
+      ? { ask, status: "withdrawn" }
+      : { ask, status: "pending" };
+  });
+}

@@ -156,35 +156,41 @@ describe("an AI service's site card", () => {
   it.each([
     {
       own: [],
-      plan: ["Use your Plus or Pro plan for chats in Instrument.", "Sign in"],
+      plan: [
+        "Use your Plus or Pro subscription for chats in Instrument.",
+        "Sign in",
+      ],
       standing: "neither",
       state: "neither connected",
       website: "Add",
     },
     {
       own: [ownChatGPT()],
-      plan: ["Chats in Instrument can use your plan.", "Connected"],
+      plan: ["Chats in Instrument can use your subscription.", "Connected"],
       standing: "connected",
       state: "the plan connected",
       website: "Add",
     },
     {
       own: [ownChatGPT({ status: "connected" })],
-      plan: ["Use your Plus or Pro plan for chats in Instrument.", "Sign in"],
+      plan: [
+        "Use your Plus or Pro subscription for chats in Instrument.",
+        "Sign in",
+      ],
       standing: "neither",
       state: "the website connected",
       website: "Connected",
     },
     {
       own: [ownChatGPT({ status: "connected" })],
-      plan: ["Chats in Instrument can use your plan.", "Connected"],
+      plan: ["Chats in Instrument can use your subscription.", "Connected"],
       standing: "connected",
       state: "both connected",
       website: "Connected",
     },
     {
       own: [ownChatGPT({ status: "needs-sign-in", type: "web" })],
-      plan: ["Chats in Instrument can use your plan.", "Connected"],
+      plan: ["Chats in Instrument can use your subscription.", "Connected"],
       standing: "connected",
       state: "the website added and not checked yet",
       website: "Added",
@@ -197,8 +203,8 @@ describe("an AI service's site card", () => {
       const card = await openCard("https://chatgpt.com/", "ChatGPT");
       const websiteRow = within(card).getByText("ChatGPT website").parentElement
         ?.parentElement as HTMLElement;
-      const planRow = within(card).getByText("ChatGPT plan").parentElement
-        ?.parentElement as HTMLElement;
+      const planRow = within(card).getByText("ChatGPT subscription")
+        .parentElement?.parentElement as HTMLElement;
       expect(
         within(websiteRow).getByText(
           "Search your past chats and saved memories.",

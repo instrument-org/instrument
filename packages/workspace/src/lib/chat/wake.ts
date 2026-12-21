@@ -19,6 +19,8 @@ import { filesNamedIn } from "../parse-files-block";
 import { needsNamedIn, withoutNeedsFences } from "../parse-needs-block";
 import { chatPageTabs, pageTabNamed } from "./chat-tabs";
 import { openAsksOf } from "./open-asks";
+import { closeAsksOf } from "./asks";
+import { otherDeviceUsesWorkspace } from "../computers";
 import { takeRoleRefusals } from "../capabilities/role-refusals";
 import { resolveChat, sessionOfChat } from "../record-folders";
 import { shellPath } from "../workspace-fs-layout";
@@ -46,22 +48,37 @@ import { appClosedLine, endedWithoutWords } from "./task-status";
 import { trajectorySince } from "./steps";
 import { type CallWaitMs, lastProgressAt, stallWatch } from "./stall";
 import { replacesPendingEvent } from "./wake-event";
-import { enqueueWake, holdWake, saveNote, type WakePart } from "./wake-queue";
+import {
+  enqueueWake,
+  holdWake,
+  saveFailedTurn,
+  saveNote,
+  type WakePart,
+} from "./wake-queue";
 import { WAKE_SUMMARY_MAX_LENGTH } from "./wake-summary";
 import { type ChatId } from "../../schemas/chat-id";
 import { sleepsBetween } from "../awake-clock";
 import { startAskedTask } from "../capabilities/task/fork";
 import { onChatArrival } from "../records/take-arrivals";
-import { otherComputersOn } from "../computers";
 import {
+  type AskActions,
+  answerAsksAgain,
+  answerAsksHere,
+  answerAsksLeftHere,
   askedFromElsewhere,
   newsOfAsks,
   runsElsewhere,
-  startTasksAskedHere,
-  startTasksLeftAskedHere,
   watchAsksLeftOpen,
   watchedAsks,
 } from "./tasks-elsewhere";
+import {
+  askedTurnEnded,
+  giveUpTurnAsks,
+  defaultModelHere,
+  modelForListed,
+  runTurnForMessage,
+  watchedTurnAsks,
+} from "./turns-elsewhere";
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
@@ -133,44 +150,43 @@ export function startChatWake(
         getWorkspaceConfig().captureException(error);
       });
   });
-  // Another computer's files bring the tasks this one asked it to run, and
-  // the asks other computers made of this one.
+  const actions = askActionsFor(workspaceRef);
+  // Another computer's files bring news of the tasks this one asked it to
+  // run, and the asks other devices made of this one. Every computer
+  // answers its own devices' asks, whichever features are on, once another
+  // device uses the workspace. All of it runs one step at a time on
+  // `previous`, so an ask is answered once.
   onChatArrival((chatId) => {
-    if (!otherComputersOn()) {
-      return;
-    }
     previous = previous
       .then(async () => {
-        await startTasksAskedHere(chatId, startAskedTask);
+        if (!(await otherDeviceUsesWorkspace())) {
+          return;
+        }
+        await answerAsksHere(chatId, actions);
         await tellOfAsks(chatId, workspaceRef);
+        const sessionId = sessionOfChat(chatId);
+        if (sessionId && (await askedTurnEnded(chatId))) {
+          publisher.publish("turn.endedElsewhere", { id: chatId, sessionId });
+        }
       })
       .catch((error: unknown) => {
         getWorkspaceConfig().captureException(error);
       });
   });
-  // What no arrival brings again is looked for once the flag is on, at
-  // launch or when it is turned on: this computer's asks left open, and
-  // asks of this computer that reached it while it was closed or off.
-  let lookedWhileOn = false;
-  const lookOnceOn = () => {
-    if (!otherComputersOn()) {
-      lookedWhileOn = false;
-      return;
-    }
-    if (lookedWhileOn) {
-      return;
-    }
-    lookedWhileOn = true;
-    previous = previous
-      .then(async () => {
-        await watchAsksLeftOpen();
-        await startTasksLeftAskedHere(startAskedTask);
-      })
-      .catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error);
-      });
-  };
-  lookOnceOn();
+  // What no arrival brings again is looked for at launch: this computer's
+  // asks left open, and asks of this computer that reached it while it was
+  // closed or that it took and has not started.
+  previous = previous
+    .then(async () => {
+      if (!(await otherDeviceUsesWorkspace())) {
+        return;
+      }
+      await watchAsksLeftOpen();
+      await answerAsksLeftHere(actions);
+    })
+    .catch((error: unknown) => {
+      getWorkspaceConfig().captureException(error);
+    });
   // A task that stops making progress wakes its chat with where it is, so
   // a hung model call or a task lost in the weeds is found by the agent
   // rather than by the person. One still calling tools never does.
@@ -178,7 +194,6 @@ export function startChatWake(
     checkStalls(workspaceRef, callWaitMs).catch((error: unknown) => {
       getWorkspaceConfig().captureException(error);
     });
-    lookOnceOn();
     // An ask another computer has not started is news only with time, so
     // the clock checks the asks this process has seen.
     for (const chatId of watchedAsks()) {
@@ -188,8 +203,83 @@ export function startChatWake(
           getWorkspaceConfig().captureException(error);
         });
     }
+    // A turn asked of another computer and not answered by the give-up
+    // time is taken back.
+    for (const chatId of watchedTurnAsks()) {
+      previous = previous
+        .then(() => giveUpTurnAsks(chatId))
+        .catch((error: unknown) => {
+          getWorkspaceConfig().captureException(error);
+        });
+    }
+    // A task this computer took and failed to start is tried again, and a
+    // turn waiting on its files looked at again.
+    previous = previous
+      .then(() => answerAsksAgain(actions))
+      .catch((error: unknown) => {
+        getWorkspaceConfig().captureException(error);
+      });
   }, STALL_CHECK_MS);
   timer.unref();
+}
+
+/**
+ * What this computer does for an ask another of the person's devices made
+ * of it, once it has answered it taken.
+ */
+export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
+  return {
+    startTask: startAskedTask,
+    failTurn: (chatId, sessionId) =>
+      saveFailedTurn(
+        chatId,
+        sessionId,
+        new Error(
+          "The model this message asked for isn’t on the computer it was sent to.",
+        ),
+      ),
+    runTurn: (chatId, message, model, { ask, choice, notes }) =>
+      runTurnForMessage({
+        chatId,
+        choice,
+        message,
+        model,
+        notes,
+        turnAsk: ask,
+        workspaceRef,
+      }),
+    stop: async (chatId, sessionId, by) => {
+      // The computer that asked tells the chat of the stop, from the log.
+      if (isWorking(chatId, sessionId)) {
+        workspaceRef.send({
+          type: "stopSessions",
+          value: {
+            id: chatId,
+            notice: { by, wakesChat: false },
+            ...(by === "agent" ? { reason: "chat" } : {}),
+            sessionId,
+          },
+        });
+        return;
+      }
+      // A turn that ended on a card: off its cards, and a task marked stopped.
+      await closeAsksOf(chatId, sessionId);
+      if (sessionRole(chatId, sessionId) !== "task") {
+        return;
+      }
+      await noteTaskStoppedOnCard(
+        chatId,
+        sessionId,
+        workspaceRef,
+        by === "person" ? "person" : "agent",
+      );
+    },
+    stoppable: async (chatId, sessionId) =>
+      isWorking(chatId, sessionId) ||
+      (await openAsksOf(chatId, sessionId)).length > 0,
+    turnModel: async (listed) =>
+      listed ? await modelForListed(listed) : await defaultModelHere(),
+  };
 }
 
 /**
@@ -495,6 +585,14 @@ async function tellOfAsks(
         { id: chatId, sessionId: news.sessionId, ...(notice && { notice }) },
         workspaceRef,
       );
+    } else if (news.quiet) {
+      const chatSessionId = sessionOfChat(chatId);
+      if (chatSessionId !== undefined) {
+        await saveNote(chatId, chatSessionId, {
+          data: { events: [news.event] },
+          type: "data-taskEvent",
+        });
+      }
     } else {
       schedule(chatId, news.event, workspaceRef);
     }

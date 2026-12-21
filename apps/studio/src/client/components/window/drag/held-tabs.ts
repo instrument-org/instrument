@@ -2,6 +2,12 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import { hrefOfTarget } from "@/client/bookmarks/open-address";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { fileHref, folderHref } from "@/shared/computer-href";
+import { hostPathOfFileUrl } from "@/shared/file-url";
+import { isWebPage } from "@/shared/open-target";
+import { filesLocationOf } from "@/shared/window/file-tabs";
+import { matchScreen } from "@/shared/window/window-href";
+import { windowApi } from "@/shared/window-api";
+import { expandHomePath } from "@instrument-org/shared";
 
 import { groupLayoutOf, type WindowTabs } from "@/shared/window/tab-model";
 import { type DroppedFile, type Held } from "./types";
@@ -20,6 +26,47 @@ export function filesOfDrop(transfer: DataTransfer): DroppedFile[] {
 /** The tab a file opens as, as opening it in Files does, or Files at a folder. */
 export function droppedFileHref({ hostPath, isFolder }: DroppedFile) {
   return isFolder ? folderHref(hostPath) : fileHref(hostPath);
+}
+
+/**
+ * What a tab held goes with a message as, let go on its box: the file or
+ * the folder it shows, by its path, or a web page's link. Nothing for any
+ * other tab (a chat's goes as its chip, `chatOfHeld`), or for a tab of
+ * another window, which this one does not have.
+ */
+export function attachedOfHeldTab(
+  held: Held,
+  tabs: readonly WindowTab[],
+):
+  | undefined
+  | { kind: "file" | "folder"; path: string }
+  | { kind: "link"; url: string } {
+  const tab =
+    held.kind === "tab" ? tabs.find((each) => each.id === held.id) : undefined;
+  if (tab?.kind === "page") {
+    const path = hostPathOfFileUrl(tab.url);
+    if (path !== undefined) {
+      return { kind: "file", path };
+    }
+    return tab.url !== undefined && isWebPage(tab.url)
+      ? { kind: "link", url: tab.url }
+      : undefined;
+  }
+  if (tab?.kind !== "screen") {
+    return undefined;
+  }
+  const screen = matchScreen(tab.href);
+  if (screen.kind !== "computer") {
+    return undefined;
+  }
+  const home = windowApi()?.homeDir;
+  if (screen.file !== undefined) {
+    return { kind: "file", path: expandHomePath(screen.file, home) };
+  }
+  const location = filesLocationOf(screen, home);
+  return location.kind === "folder"
+    ? { kind: "folder", path: location.path }
+    : undefined;
 }
 
 /** What a tab opens as: a site's page, or a screen of the app's own. */

@@ -29,6 +29,7 @@ const went = vi.hoisted(() => ({ select: vi.fn(), showGroup: vi.fn() }));
 
 /** The screens a row opened, with where the pick went. */
 const openScreen = vi.hoisted(() => vi.fn());
+const openPage = vi.fn();
 
 /** Groups this window lists past the two every test has. */
 const moreGroups = vi.hoisted((): { names: string[] } => ({ names: [] }));
@@ -170,7 +171,7 @@ function MenuRows({ words }: { words: string }) {
     active: true,
     closeGroups: () => undefined,
     done: (run) => run,
-    openPage: () => undefined,
+    openPage,
     openScreen,
     showTab: shown,
     words,
@@ -212,6 +213,7 @@ afterEach(() => {
   opened.files = [];
   shown.mockClear();
   openScreen.mockClear();
+  openPage.mockClear();
   went.select.mockClear();
   went.showGroup.mockClear();
   installWindowStubs();
@@ -251,6 +253,7 @@ describe("the command menu's actions for the tab in front", () => {
         "# Top result",
         "Export as Markdown… · This chat",
         "Search the web for “export”",
+        "Start a chat",
       ]
     `);
   });
@@ -264,7 +267,10 @@ describe("the command menu's actions for the tab in front", () => {
       [
         "# Commands",
         "Send Feedback… · This chat",
+        "# Settings",
+        "Ask for feedback · About",
         "Search the web for “feedback”",
+        "Start a chat",
       ]
     `);
   });
@@ -322,6 +328,18 @@ describe("the command menu's actions for the tab in front", () => {
     expect(
       await screen.findByRole("button", { name: "Print… · This page" }),
     ).toBeTruthy();
+  });
+
+  it("opens a page's copy in a tab of its own from Duplicate Tab", async () => {
+    front.tab = PAGE_TAB;
+    front.all = [PAGE_TAB];
+    renderWithProviders(<MenuRows words="duplicate tab" />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Duplicate Tab · This tab" }),
+    );
+
+    expect(openPage).toHaveBeenCalledExactlyOnceWith(PAGE_TAB.url, "newTab");
   });
 
   it("lists a file's", async () => {
@@ -383,6 +401,7 @@ describe("the command menu's open tabs", () => {
         "# Top result",
         "Roofer quotes",
         "Search the web for “roofer”",
+        "Start a chat",
       ]
     `);
   });
@@ -410,6 +429,7 @@ describe("the command menu's open tabs", () => {
         "# Files",
         "quotes.csv · Instrument",
         "Search the web for “quotes”",
+        "Start a chat",
       ]
     `);
   });
@@ -430,6 +450,7 @@ describe("the command menu's open tabs", () => {
         "# Top result",
         "quotes.csv · Suite plansSwitch to tab",
         "Search the web for “quotes”",
+        "Start a chat",
       ]
     `);
 
@@ -480,6 +501,7 @@ describe("the command menu's open tab at one of the app's own pages", () => {
         "History Settings · Settings",
         "Labs · Settings",
         "Search the web for “settings”",
+        "Start a chat",
       ]
     `);
   });
@@ -496,10 +518,10 @@ describe("the command menu's tab groups", () => {
       [
         "# Open tabs",
         "Suite plans",
+        "All Tabs",
         "All chats",
         "# This tab",
         "New Tab in Split",
-        "New Tab Group",
       ]
     `);
   });
@@ -523,13 +545,14 @@ describe("the command menu's tab groups", () => {
     await screen.findByRole("button", { name: "Suite plans" });
     const rows = listed();
     expect(rows.slice(0, rows.indexOf("All chats"))).toMatchInlineSnapshot(`
-        [
-          "# Open tabs",
-          "Suite plans",
-          "Page g1",
-          "Page g2",
-        ]
-      `);
+      [
+        "# Open tabs",
+        "Suite plans",
+        "Page g1",
+        "Page g2",
+        "All Tabs",
+      ]
+    `);
   });
 
   it("are brought up as they were left", async () => {
@@ -555,6 +578,7 @@ describe("the command menu's tab groups", () => {
         "# Top result",
         "Suite plans",
         "Search the web for “suite”",
+        "Start a chat",
       ]
     `);
     expect(went.select.mock.calls).toEqual([[PAGE_TAB.id]]);

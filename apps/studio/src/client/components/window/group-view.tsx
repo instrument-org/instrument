@@ -84,6 +84,7 @@ import {
 } from "./pane-tabs";
 import { useMoveTabToGroup } from "./move-to-group";
 import { PaneTopContext } from "./pane-top";
+import { SideErrorBoundary } from "./side-error-boundary";
 import { TabRowControl } from "./tab-location-row";
 import {
   pressSideTab,
@@ -240,6 +241,11 @@ export function GroupView({ group }: { group: string | undefined }) {
             // window tab behind the one up is: a screen out of sight keeps
             // its box and where it was scrolled, and is laid out again only
             // as it comes up, so a rail sliding lays out the group up alone.
+            // A group behind stays mounted with its effects running: a file's
+            // editor keeps its caret and undo, a film keeps playing, and
+            // Files keeps where it was scrolled. Hidden under `Activity`, its
+            // effects would be cleaned up, which closes a file's editor
+            // (kept-screens.browser.test.tsx).
             className={cn(
               "absolute inset-0 flex min-h-0 min-w-0",
               !isUp && "invisible opacity-0 [content-visibility:hidden]",
@@ -1175,10 +1181,22 @@ const SideCard = memo(function SideCard({
   // in the commit that mounts it, and what it is as that changes.
   const placement = useAtomValue(pagePlacementAtom);
   const placedAs = sideKey(useTabId(), group, sideIndex);
-  const takePageHost = (element: HTMLDivElement | null) => {
-    placement.setHost(placedAs, element);
-    setPageHost(element);
-  };
+  // One ref for as long as the side stands where it does, so drawing the
+  // side again gives the placement nothing to hear.
+  const takePageHost = useMemo(
+    () => (element: HTMLDivElement | null) => {
+      if (!element) {
+        return;
+      }
+      placement.setHost(placedAs, element);
+      setPageHost(element);
+      return () => {
+        placement.dropHost(placedAs, element);
+        setPageHost((was) => (was === element ? null : was));
+      };
+    },
+    [placement, placedAs],
+  );
   const pageUp = up?.kind === "page" ? up.id : undefined;
   // The guest of that page, which the keyboard is handed to.
   const pageUpTarget =
@@ -1688,19 +1706,22 @@ const SideCard = memo(function SideCard({
                         }
                   }
                 >
-                  <GroupItem
-                    closeTab={shell.requestClose}
-                    group={group}
-                    {...(layout.sides.length === 1
-                      ? { onChatBeside: split.onNewChatInSplit }
-                      : {})}
-                    drawsSidePanel={drawsSidePanel && isTabUp}
-                    hasKeyboard={hasKeyboard && isTabUp}
-                    isShown={isTabUp}
-                    onPageChrome={isTabUp ? setPageChrome : noop}
-                    onPageHost={isTabUp ? takePageHost : noop}
-                    up={tab}
-                  />
+                  {/* An error in the screen stays on this side. */}
+                  <SideErrorBoundary resetKey={up?.id}>
+                    <GroupItem
+                      closeTab={shell.requestClose}
+                      group={group}
+                      {...(layout.sides.length === 1
+                        ? { onChatBeside: split.onNewChatInSplit }
+                        : {})}
+                      drawsSidePanel={drawsSidePanel && isTabUp}
+                      hasKeyboard={hasKeyboard && isTabUp}
+                      isShown={isTabUp}
+                      onPageChrome={isTabUp ? setPageChrome : noop}
+                      onPageHost={isTabUp ? takePageHost : noop}
+                      up={tab}
+                    />
+                  </SideErrorBoundary>
                 </PaneTopContext>
               </div>
             );

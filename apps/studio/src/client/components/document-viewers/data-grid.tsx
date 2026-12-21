@@ -3,6 +3,7 @@ import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-contr
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { guestBottomCorners } from "@/client/lib/guest-bottom-radius";
 import { logger } from "@/client/lib/logger";
+import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { type ReferenceElement } from "@floating-ui/dom";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -12,7 +13,6 @@ import {
   type Column,
   type ColumnDef,
   columnFilteringFeature,
-  columnResizingFeature,
   type ColumnSizingState,
   columnSizingFeature,
   columnVisibilityFeature,
@@ -81,7 +81,6 @@ const CELL_PADDING = 24;
 
 const features = tableFeatures({
   columnFilteringFeature,
-  columnResizingFeature,
   columnSizingFeature,
   columnVisibilityFeature,
   filteredRowModel: createFilteredRowModel(),
@@ -242,7 +241,6 @@ export function DataGrid({
   );
 
   const table = useTable({
-    columnResizeMode: "onChange",
     columns: columnDefs,
     data: rows,
     features,
@@ -258,13 +256,6 @@ export function DataGrid({
       sorting,
     },
   });
-
-  // Resize handlers hang off headers rather than columns, and the rows below
-  // are rendered from columns, so the pair is bridged once here rather than
-  // searched per header per frame.
-  const headersById = new Map(
-    table.getFlatHeaders().map((header) => [header.column.id, header]),
-  );
 
   const visibleRows = table.getRowModel().rows;
   const visibleColumns = table.getVisibleLeafColumns();
@@ -820,9 +811,12 @@ export function DataGrid({
                         flash={edit?.flashed.has(`h:${column.id}`) ?? false}
                         key={column.id}
                         left={virtualColumn.start}
-                        onResize={headersById
-                          .get(column.id)
-                          ?.getResizeHandler()}
+                        onResize={(size) => {
+                          setColumnSizing((sizing) => ({
+                            ...sizing,
+                            [column.id]: size,
+                          }));
+                        }}
                         spec={columns[Number(column.id)]}
                       />
                     ) : null;
@@ -1424,7 +1418,7 @@ function HeaderCell({
   column: Column<typeof features, CellValue[]>;
   flash: boolean;
   left: number;
-  onResize?: (event: unknown) => void;
+  onResize: (size: number) => void;
   spec?: GridColumn;
 }) {
   // The column is the same object from one render to the next while its sort
@@ -1455,14 +1449,35 @@ function HeaderCell({
         {sorted === "desc" && <CaretDownIcon className="size-3 shrink-0" />}
       </button>
       {/* Dragging the edge resizes; the handle is the full height of the
-          header so it can be grabbed without aiming. */}
+          header so it can be grabbed without aiming. The drag is the grid's
+          own rather than the table's resize handler, which adds the
+          pointer's on-screen px to a width in layout px and so outruns the
+          pointer under the app's zoom. */}
       <div
-        className="absolute inset-y-0 right-0 w-1 cursor-col-resize hover:bg-brand-500/60"
+        className="absolute inset-y-0 right-0 w-1 cursor-col-resize touch-none hover:bg-brand-500/60"
         onDoubleClick={() => {
           column.resetSize();
         }}
-        onMouseDown={onResize}
-        onTouchStart={onResize}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          const handle = event.currentTarget;
+          handle.setPointerCapture(event.pointerId);
+          const zoom = cssZoomOf(handle);
+          const startX = event.clientX;
+          const startSize = column.getSize();
+          const move = (moved: PointerEvent) => {
+            onResize(startSize + (moved.clientX - startX) / zoom);
+          };
+          const end = () => {
+            handle.removeEventListener("pointermove", move);
+            handle.removeEventListener("pointerup", end);
+            handle.removeEventListener("pointercancel", end);
+          };
+          handle.addEventListener("pointermove", move);
+          handle.addEventListener("pointerup", end);
+          handle.addEventListener("pointercancel", end);
+        }}
       />
     </div>
   );

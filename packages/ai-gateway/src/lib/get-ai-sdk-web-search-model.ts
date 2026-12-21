@@ -28,7 +28,7 @@ import {
 } from "./providers/metadata";
 import { selectProviderConfigs } from "./select-provider-configs";
 
-const PROVIDER_TYPE_PRIORITY: WebSearchProviderType[] = [
+export const PROVIDER_TYPE_PRIORITY: WebSearchProviderType[] = [
   // Ordered by quality/reliability as of 2026-02-06
   OUR_MODELS.providerType,
   "openrouter",
@@ -81,7 +81,7 @@ export async function getAISDKWebSearchModel({
       result = {
         model: isCallingModelSameProvider
           ? sdk(callingModel.providerId)
-          : sdk("claude-sonnet-5"),
+          : sdk("claude-sonnet-5-5"),
         tools: {
           web_search: sdk.tools.webSearch_20250305({ maxUses: 2 }),
         },
@@ -144,7 +144,7 @@ export async function getAISDKWebSearchModel({
     case "google": {
       const sdk = await createGoogleSDK(config, workspaceServerURL);
       result = {
-        model: sdk("gemini-3.7-flash"),
+        model: sdk("gemini-3.8-flash"),
         tools: {
           web_search: sdk.tools.googleSearch({}),
         },
@@ -202,7 +202,7 @@ export async function getAISDKWebSearchModel({
       result = {
         model: isCallingModelSameProvider
           ? sdk(callingModel.providerId)
-          : sdk("anthropic/claude-sonnet-5"),
+          : sdk("anthropic/claude-sonnet-5.5"),
         tools: {
           perplexity_search: sdk.tools.perplexitySearch(),
         },
@@ -214,7 +214,7 @@ export async function getAISDKWebSearchModel({
       result = {
         model: isCallingModelSameProvider
           ? sdk.responses(callingModel.providerId)
-          : sdk.responses("grok-4.6"),
+          : sdk.responses("grok-4.7"),
         tools: {
           web_search: sdk.tools.webSearch(),
         },
@@ -260,8 +260,8 @@ export type XSearchOptions = NonNullable<
 >;
 
 /**
- * xAI's alias for its newest non-reasoning Grok, for an account whose catalog
- * was never read.
+ * xAI's alias for the latest stable Grok 4.20 non-reasoning build, chosen for
+ * its speed on an X search, for an account whose catalog was never read.
  */
 const X_SEARCH_FALLBACK_MODEL = "grok-4.20-non-reasoning";
 

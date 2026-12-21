@@ -10,6 +10,11 @@ export type FileSystemFileItem = {
    */
   displayName?: string;
   etag?: string;
+  /**
+   * Kept on this computer by name only, its contents in the cloud until it is
+   * opened: drawn with a cloud and no picture, which would download it.
+   */
+  inCloud?: boolean;
   /** Original object key (S3/R2). Defaults to `path`. */
   key?: string;
   kind: "file";
@@ -44,8 +49,9 @@ export type FileSystemFileItem = {
    */
   openedAt?: string;
   /**
-   * How far along the thing is while it is still being made, 0 to 1 (a zip
-   * extracting into it). Its glyph shows a ring that fills as it goes.
+   * How far along the thing is while it is still being made or downloaded,
+   * 0 to 1 (a zip extracting into it, a file coming from iCloud). Its glyph
+   * shows a ring that fills as it goes.
    */
   progress?: number;
   size?: number;
@@ -135,6 +141,12 @@ export type FileSystemProps = {
    * its name in every view, in the name's own line, so nothing after it moves.
    */
   isBookmarked?: (item: FileSystemItem) => boolean;
+  /**
+   * Asks for the download of a file kept on this computer by name only, from
+   * the cloud drawn after its name in every view. Left out, the cloud is only
+   * a mark.
+   */
+  download?: (item: FileSystemItem) => void;
   /**
    * What the rows are grouped by, when the caller holds it; null for none.
    * Left out, the browser keeps its own, ungrouped at first.
@@ -443,8 +455,9 @@ type FileSystemFolderItem = {
   /** Folder prefix, e.g. `"invoices/2026/"`. A trailing slash is added when missing. */
   path: string;
   /**
-   * How far along the thing is while it is still being made, 0 to 1 (a zip
-   * extracting into it). Its glyph shows a ring that fills as it goes.
+   * How far along the thing is while it is still being made or downloaded,
+   * 0 to 1 (a zip extracting into it, a file coming from iCloud). Its glyph
+   * shows a ring that fills as it goes.
    */
   progress?: number;
   updatedAt?: string;

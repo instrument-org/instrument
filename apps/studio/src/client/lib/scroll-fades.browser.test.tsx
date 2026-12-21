@@ -73,3 +73,31 @@ it("marks a scroller across with scroll-fade-x", async () => {
   await expect.poll(() => scroller.hasAttribute("data-overflow-x")).toBe(true);
   expect(scroller.hasAttribute("data-overflow-y")).toBe(false);
 });
+
+it("marks a scroller that arrives overflowing without laying the page out as it arrives", async () => {
+  const reads: number[] = [];
+  const own = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    "scrollHeight",
+  );
+  Object.defineProperty(Element.prototype, "scrollHeight", {
+    configurable: true,
+    get(this: Element) {
+      reads.push(performance.now());
+      return own?.get?.call(this) as number;
+    },
+  });
+  try {
+    mount("overflow-y-auto scroll-fade-y", rows(20));
+    // The document watch has seen it arrive by the next microtask.
+    await Promise.resolve();
+    expect(reads).toEqual([]);
+    await expect
+      .poll(() => scroller.hasAttribute("data-overflow-y"))
+      .toBe(true);
+  } finally {
+    if (own) {
+      Object.defineProperty(Element.prototype, "scrollHeight", own);
+    }
+  }
+});

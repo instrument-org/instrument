@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   attachGuestInteractions,
+  menuDownloadRequest,
   setExtensionMenuItems,
 } from "./guest-interactions";
 
@@ -60,11 +61,18 @@ beforeEach(() => {
 afterEach(() => {
   setPlatform(PLATFORM);
 });
-const { downloadFromPage, saveAsFromPage } = vi.hoisted(() => ({
-  downloadFromPage: vi.fn(),
-  saveAsFromPage: vi.fn(),
+const { downloadFromPage, saveAsFromPage, saveVideoFrameFromPage } = vi.hoisted(
+  () => ({
+    downloadFromPage: vi.fn(),
+    saveAsFromPage: vi.fn(),
+    saveVideoFrameFromPage: vi.fn(),
+  }),
+);
+vi.mock("./downloads", () => ({
+  downloadFromPage,
+  saveAsFromPage,
+  saveVideoFrameFromPage,
 }));
-vi.mock("./downloads", () => ({ downloadFromPage, saveAsFromPage }));
 
 const CAT = "https://example.com/cat.jpg";
 
@@ -83,12 +91,15 @@ function buildMenu(
   const step = vi.fn();
   const goBack = vi.fn();
   const copyImageAt = vi.fn();
+  const copyVideoFrameAt = vi.fn();
   const replaceMisspelling = vi.fn();
   const addWordToSpellCheckerDictionary = vi.fn();
   const print = vi.fn();
   const showDefinitionForSelection = vi.fn();
   const guest = {
     copyImageAt,
+    copyVideoFrameAt,
+    getZoomFactor: () => 2,
     hostWebContents: {},
     executeJavaScript: vi.fn(() => Promise.resolve()),
     loadURL,
@@ -116,10 +127,14 @@ function buildMenu(
   handlers.get("context-menu")?.(null, {
     dictionarySuggestions: [],
     editFlags: { canCopy: true, canCut: false, canPaste: false },
+    frame: null,
     hasImageContents: false,
     isEditable: false,
     linkText: "",
     linkURL,
+    mediaFlags: { canSave: true },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin", url: "" },
+    suggestedFilename: "",
     mediaType: "none",
     pageURL: "https://example.com/post",
     misspelledWord: "",
@@ -142,6 +157,7 @@ function buildMenu(
     back: find("Back"),
     click,
     copyImageAt,
+    copyVideoFrameAt,
     find,
     goBack,
     labels: items.flatMap((item) => (item.label ? [item.label] : [])),
@@ -252,18 +268,27 @@ describe("the guest context menu", () => {
   });
 
   it("downloads a linked file through the page", () => {
-    const { click } = buildMenu("https://example.com/report.pdf");
+    const { click } = buildMenu("https://example.com/report.pdf", {
+      suggestedFilename: "March report.pdf",
+    });
 
     click("Download Linked File");
     click("Download Linked File As…");
 
+    // The page as Referer and the link's own name, as Chrome's Save Link As sends them.
+    const request = {
+      headers: { Referer: "https://example.com/post" },
+      suggestedFilename: "March report.pdf",
+    };
     expect(downloadFromPage).toHaveBeenCalledWith(
       expect.anything(),
       "https://example.com/report.pdf",
+      request,
     );
     expect(saveAsFromPage).toHaveBeenCalledWith(
       expect.anything(),
       "https://example.com/report.pdf",
+      request,
     );
   });
 
@@ -595,7 +620,12 @@ describe("the guest context menu", () => {
     click("Open Image in New Tab");
 
     expect(copyImageAt).toHaveBeenCalledWith(10, 20);
-    expect(saveAsFromPage).toHaveBeenCalledWith(expect.anything(), CAT);
+    expect(saveAsFromPage).toHaveBeenCalledWith(expect.anything(), CAT, {
+      headers: expect.objectContaining({
+        Accept: expect.stringMatching(/^image\//),
+      }),
+      suggestedFilename: "",
+    });
     expect(openIn).toHaveBeenCalledWith(CAT, "tab");
   });
 
@@ -620,6 +650,134 @@ describe("the guest context menu", () => {
     );
     expect(labels).not.toContain("Copy Image");
   });
+
+  it("offers a video's frame as Chrome does, around the video's own rows", () => {
+    const { click, copyVideoFrameAt, lines } = buildMenu("", {
+      mediaType: "video",
+      srcURL: "https://example.com/cat.mp4",
+    });
+
+    expect(lines.slice(0, 5)).toEqual([
+      "Open Video in New Tab",
+      "Save Video Frame As…",
+      "Save Video As…",
+      "Copy Video Frame",
+      "Copy Video Address",
+    ]);
+    click("Save Video Frame As…");
+    click("Copy Video Frame");
+    expect(saveVideoFrameFromPage).toHaveBeenCalledWith(
+      expect.anything(),
+      10,
+      20,
+    );
+    expect(copyVideoFrameAt).toHaveBeenCalledWith(10, 20);
+  });
+
+  it("saves a canvas's pixels from the page's top frame, at the point in page pixels", async () => {
+    const executeJavaScript = vi.fn(() =>
+      Promise.resolve("data:image/png;base64,iVBOR"),
+    );
+    const { click, copyImageAt, lines } = buildMenu("", {
+      frame: { executeJavaScript, parent: null },
+      hasImageContents: true,
+      mediaType: "canvas",
+    });
+
+    expect(lines.slice(0, 2)).toEqual(["Save Image As…", "Copy Image"]);
+    click("Save Image As…");
+    click("Copy Image");
+    await vi.waitFor(() => {
+      expect(saveAsFromPage).toHaveBeenCalledWith(
+        expect.anything(),
+        "data:image/png;base64,iVBOR",
+      );
+    });
+    // The menu's point over the page zoomed to 200%.
+    expect(executeJavaScript).toHaveBeenCalledWith(
+      expect.stringContaining("elementFromPoint(5, 10)"),
+    );
+    expect(copyImageAt).toHaveBeenCalledWith(10, 20);
+  });
+
+  it("offers only Copy Image over a canvas in a frame inside the page", () => {
+    const { lines } = buildMenu("", {
+      frame: { executeJavaScript: vi.fn(), parent: {} },
+      hasImageContents: true,
+      mediaType: "canvas",
+    });
+
+    expect(lines.slice(0, 2)).toEqual(["Copy Image", "---"]);
+  });
+
+  it("disables Save Video As… for a stream the page feeds the player", () => {
+    const { find } = buildMenu("", {
+      mediaFlags: { canSave: false },
+      mediaType: "video",
+      srcURL: "blob:https://example.com/5f0c",
+    });
+
+    expect(find("Save Video As…")?.enabled).toBe(false);
+  });
+});
+
+describe("menuDownloadRequest", () => {
+  it.each([
+    // Chromium's default: the origin alone across sites.
+    {
+      expected: "https://shop.example/",
+      from: "https://shop.example/item/4?tab=photos#top",
+      policy: "strict-origin-when-cross-origin" as const,
+      to: "https://cdn.example/cat.jpg",
+    },
+    // The whole address, fragment dropped, within the site.
+    {
+      expected: "https://shop.example/item/4?tab=photos",
+      from: "https://shop.example/item/4?tab=photos#top",
+      policy: "default" as const,
+      to: "https://shop.example/cat.jpg",
+    },
+    // Nothing from a secure page to a plain http address.
+    {
+      expected: undefined,
+      from: "https://shop.example/item/4",
+      policy: "no-referrer-when-downgrade" as const,
+      to: "http://cdn.example/cat.jpg",
+    },
+    {
+      expected: undefined,
+      from: "https://shop.example/item/4",
+      policy: "same-origin" as const,
+      to: "https://cdn.example/cat.jpg",
+    },
+    {
+      expected: "https://shop.example/item/4",
+      from: "https://shop.example/item/4",
+      policy: "unsafe-url" as const,
+      to: "http://cdn.example/cat.jpg",
+    },
+    // A page that isn't on the web sends none.
+    {
+      expected: undefined,
+      from: "file:///tmp/page.html",
+      policy: "unsafe-url" as const,
+      to: "https://cdn.example/cat.jpg",
+    },
+  ])(
+    "sends $expected from $from to $to under $policy",
+    ({ expected, from, policy, to }) => {
+      const { headers } = menuDownloadRequest(
+        {
+          frameURL: from,
+          pageURL: "https://elsewhere.example/",
+          referrerPolicy: { policy, url: from },
+          suggestedFilename: "",
+        },
+        to,
+      );
+      expect(headers.Referer).toBe(expected);
+    },
+  );
 });
 
 describe("thumb buttons", () => {

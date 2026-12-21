@@ -146,6 +146,145 @@ describe("TaskCardRow for a task sent more work", () => {
   });
 });
 
+describe("TaskCardRow for a task asked of another computer", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** The row the list gives a task whose log has not reached this computer. */
+  const unstarted = (
+    status: ChildTask["status"],
+    working: boolean,
+  ): ChildTask => ({
+    chatId: ChatIdSchema.parse("pricing-chat"),
+    createdAt: minutesAgo(3),
+    handle: "t1",
+    id: sessionId,
+    slices: [],
+    status,
+    ...(working && { step: status.line }),
+    stoppable: working,
+    title: "Pricing",
+    unstarted: true,
+    updatedAt: minutesAgo(3),
+    working,
+  });
+
+  function render(task: ChildTask) {
+    renderWithProviders(
+      <TranscriptRecordsContext value={transcriptRecords({ tasks: [task] })}>
+        <TaskCardRow sessionId={sessionId} startedAt={minutesAgo(3)} />
+      </TranscriptRecordsContext>,
+    );
+  }
+
+  /** What the card's first line wears after it: dots while working, else its mark. */
+  const mark = () => {
+    const line = document.querySelector(".gap-1\\.5");
+    if (line?.querySelector(".animate-pulse")) {
+      return "working";
+    }
+    if (line?.querySelector(".text-warning-600")) {
+      return "warning";
+    }
+    return line?.querySelector("svg") ? "check" : "none";
+  };
+  const face = () => ({ mark: mark(), text: document.body.textContent });
+
+  /** The row of a task whose log is here, as it ran on the other computer. */
+  const started = (
+    status: ChildTask["status"],
+    fields: Partial<ChildTask> = {},
+  ): ChildTask => {
+    const { unstarted: _unstarted, ...row } = unstarted(
+      status,
+      status.kind === "running",
+    );
+    return { ...row, updatedAt: NOW, ...fields };
+  };
+
+  it.each([
+    [
+      "taken and not started there yet, working",
+      unstarted({ kind: "running", line: "Starting on Studio Mac" }, true),
+      { mark: "working", text: "Starting on Studio MacTask · Pricing · 3m 0s" },
+    ],
+    [
+      "running there, working on its step",
+      started({ kind: "running", line: "Reading 2025 plans" }),
+      { mark: "working", text: "Reading 2025 plansTask · Pricing · 3m 0s" },
+    ],
+    [
+      "finished there, checked",
+      started({ kind: "done", line: "Zendesk raised its mid tier." }),
+      {
+        mark: "check",
+        text: "Zendesk raised its mid tier.Task · Pricing · 3m",
+      },
+    ],
+    [
+      "failed to start there, warning with its reason and no run time",
+      started(
+        { kind: "failed", line: "Couldn’t start" },
+        {
+          // Its log holds only the failure its computer wrote.
+          slices: [
+            {
+              endedAt: NOW,
+              failed: true,
+              from: assignment,
+              line: "Couldn’t start",
+              startedAt: NOW,
+            },
+          ],
+        },
+      ),
+      { mark: "warning", text: "Couldn’t startTask · Pricing" },
+    ],
+    [
+      "stopped before it started there, with no check",
+      {
+        ...unstarted(
+          { kind: "done", line: "Stopped before it started on Studio Mac" },
+          false,
+        ),
+        stoppedBy: "person",
+      },
+      {
+        mark: "none",
+        text: "Stopped before it started on Studio MacTask · Pricing",
+      },
+    ],
+    [
+      "never answered and taken back, warning",
+      unstarted({ kind: "failed", line: "No answer from Studio Mac" }, false),
+      { mark: "warning", text: "No answer from Studio MacTask · Pricing" },
+    ],
+  ] satisfies [string, ChildTask, ReturnType<typeof face>][])(
+    "shows one %s",
+    (_state, task, expected) => {
+      render(task);
+      expect(face()).toStrictEqual(expected);
+    },
+  );
+
+  it("names one the chat has no row of by its call, with no check and the name said once", () => {
+    renderWithProviders(
+      <TranscriptRecordsContext value={transcriptRecords({ tasks: [] })}>
+        <TaskCardRow
+          name="Pricing"
+          sessionId={sessionId}
+          startedAt={minutesAgo(3)}
+        />
+      </TranscriptRecordsContext>,
+    );
+    expect(face()).toStrictEqual({ mark: "none", text: "PricingTask" });
+  });
+});
+
 describe("TaskCardRow arrivals", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW, toFake: ["Date"] });

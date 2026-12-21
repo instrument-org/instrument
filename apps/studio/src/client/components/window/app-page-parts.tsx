@@ -135,6 +135,14 @@ export function AddAccountRow({
   );
 }
 
+/**
+ * The open state of the menu at the end of the account row this is in, for a
+ * trigger that also carries `data-row-menu`; null outside a row.
+ */
+export function useRowMenuOpen() {
+  return use(RowMenuOpen);
+}
+
 /** The dots at the end of an account's row, whose menu a right-click on the row opens too. */
 export function RowMenu({
   children,
@@ -143,7 +151,7 @@ export function RowMenu({
   children: ReactNode;
   label: string;
 }) {
-  const row = use(RowMenuOpen);
+  const row = useRowMenuOpen();
   return (
     <DropdownMenu onOpenChange={row?.setOpen} open={row?.open}>
       <DropdownMenuTrigger asChild>

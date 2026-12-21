@@ -4,11 +4,11 @@ import type { SelectionMode } from "./file-system-selection";
  * A row pressed the way the Finder's are, as a state machine over the
  * pointer's presses and clicks.
  *
- * - A row not yet selected is selected by the click, not the press, so a
- *   press that turns into a drag carries the row away without selecting it,
- *   and whatever the selection has open stays open, the way the Finder drags
- *   a file it has not selected. A mouse press with ⌘ or Shift, or on a row
- *   already selected, selects on the way down.
+ * - A mouse selects on the way down, as the Finder does, so a press that
+ *   turns into a drag carries the row it selected. A touch, a pen or an
+ *   assistive tool selects on the click it makes, so a scroll selects
+ *   nothing, and a click with no press before it (the keyboard's) selects as
+ *   itself.
  * - Pressed alone, a row already among several selected leaves them standing,
  *   so they can be dragged and a double-click can open them all. The click
  *   narrows them to its row only once a second click has had time not to
@@ -147,8 +147,7 @@ export function step(
         event.mode === null &&
         event.selection.size > 1 &&
         event.selection.has;
-      const selectsOnClick = event.mode === null && !event.selection.has;
-      if (!narrow && !selectsOnClick) {
+      if (!narrow) {
         effects.push({ mode: event.mode, path: event.path, type: "select" });
       }
       return {
@@ -156,7 +155,7 @@ export function step(
         state: {
           path: event.path,
           phase: "pressed",
-          selectsOnClick,
+          selectsOnClick: false,
           after: narrow ? "narrow" : rename,
         },
       };

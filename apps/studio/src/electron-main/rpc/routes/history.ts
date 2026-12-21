@@ -141,6 +141,20 @@ const noteFileOpened = base
     recordFileOpen(input.path, "tab");
   });
 
+/**
+ * The person's visible pages whose title or address has every one of the
+ * words in it, newest first, for the command menu to find pages older
+ * than the recent ones it reads.
+ */
+const find = base
+  .input(
+    LimitSchema.extend({
+      words: z.array(z.string().min(1)).min(1).max(8),
+    }),
+  )
+  .output(z.array(PageSchema))
+  .handler(({ input }) => getHistoryStore().matching(input.words, input.limit));
+
 /** Takes a page off the person's history, for "Remove from Recent Pages". */
 const remove = base
   .input(z.object({ url: z.string() }))
@@ -240,7 +254,8 @@ const live = {
   /**
    * The pages the address field completes to: Chromium's significant ones,
    * typed at least once, visited four times, or visited in the last three
-   * days. Newest first.
+   * days, counting the last 90 days of visits. Most typed first, then most
+   * visited, then newest.
    */
   completions: base
     .input(LimitSchema)
@@ -296,6 +311,7 @@ const live = {
 export const history = {
   clear,
   fieldPicks,
+  find,
   live,
   noteFieldPicked,
   noteAppHomePage,

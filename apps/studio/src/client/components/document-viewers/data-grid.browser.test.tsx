@@ -1,3 +1,4 @@
+import { letGo, moveBy, pressOn } from "@/tests/pointer-drag";
 import { renderInBrowser } from "@/tests/render-browser";
 import { expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -23,9 +24,9 @@ const rows: CellValue[][] = [
  * The grid in a box the size of a viewer, since both virtualizers draw only
  * what fits in their scroll element.
  */
-async function renderGrid() {
+async function renderGrid(zoom = 1) {
   return renderInBrowser(
-    <div className="flex h-96 w-[48rem] flex-col">
+    <div className="flex h-96 w-[48rem] flex-col" style={{ zoom }}>
       <DataGrid columns={columns} rows={rows} />
     </div>,
   );
@@ -86,34 +87,28 @@ it("hides a column from the column menu and shows it unchecked", async () => {
     .toBe(1);
 });
 
-it("resizes a column by dragging its header's edge", async () => {
-  await renderGrid();
+// The pointer's coordinates are on-screen px while a column's width is layout
+// px, so at 2x a drag that wasn't divided by the zoom outran the pointer.
+it.each([1, 2])(
+  "resizes a column by dragging its header's edge at %sx",
+  async (zoom) => {
+    await renderGrid(zoom);
 
-  const cell = header("name");
-  const before = cell.getBoundingClientRect().width;
-  const handle = cell.lastElementChild;
-  if (!(handle instanceof HTMLElement)) {
-    throw new Error("No resize handle");
-  }
-  const { right, top } = handle.getBoundingClientRect();
-  handle.dispatchEvent(
-    new MouseEvent("mousedown", {
-      bubbles: true,
-      clientX: right,
-      clientY: top,
-    }),
-  );
-  document.dispatchEvent(
-    new MouseEvent("mousemove", { bubbles: true, clientX: right + 60 }),
-  );
-  document.dispatchEvent(
-    new MouseEvent("mouseup", { bubbles: true, clientX: right + 60 }),
-  );
+    const cell = header("name");
+    const before = cell.getBoundingClientRect().width;
+    const handle = cell.lastElementChild;
+    if (!(handle instanceof HTMLElement)) {
+      throw new Error("No resize handle");
+    }
+    await pressOn(page.elementLocator(handle));
+    await moveBy(60, 0);
+    await letGo();
 
-  await expect
-    .poll(() => header("name").getBoundingClientRect().width)
-    .toBeCloseTo(before + 60, 0);
-});
+    await expect
+      .poll(() => header("name").getBoundingClientRect().width)
+      .toBeCloseTo(before + 60, 0);
+  },
+);
 
 it("types after a line break in a cell where the break is", async () => {
   const nothing = () => {

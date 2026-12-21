@@ -369,7 +369,7 @@ const filesSide = ({
 };
 
 /** The sort menu (FileSystemSortMenu): Sort By with the order in force checked and its arrow, Group By, Show Hidden Files. */
-const sortMenu = ({ sort = "Name", up = true, group = "None", left = 806, top = 84 } = {}) =>
+const sortMenu = ({ sort = "Name", up = true, group = "None", left = 806, top = 84, ...at } = {}) =>
   menu(
     [
       { head: "Sort By" },
@@ -380,17 +380,17 @@ const sortMenu = ({ sort = "Name", up = true, group = "None", left = 806, top = 
       "rule",
       { label: "Show Hidden Files", check: false },
     ],
-    { left, top, w: 176 },
+    { left, top, ...at, w: 176 },
   );
 
 /** The search's Show only list, hung under the field at least 224px wide: the kinds, each with its mark. */
-const kindMenu = ({ kinds = ["folder", "html", "md", "csv", "pdf", "img"], left = 763, top = 88 } = {}) => {
+const kindMenu = ({ kinds = ["folder", "html", "md", "csv", "pdf", "img"], left = 763, top = 88, ...at } = {}) => {
   const words = { folder: "Folders", html: "HTML Documents", md: "Markdown Documents", csv: "CSV Documents", pdf: "PDF Documents", img: "Images", video: "Videos", audio: "Audio Files", xls: "Spreadsheets", zip: "Archives" };
-  return menu([{ head: "Show only" }, ...kinds.map((k) => ({ icon: fileMark(k, "text-[14px]"), label: words[k] ?? KIND_TEXT[k] }))], { left, top, w: 226 });
+  return menu([{ head: "Show only" }, ...kinds.map((k) => ({ icon: fileMark(k, "text-[14px]"), label: words[k] ?? KIND_TEXT[k] }))], { left, top, ...at, w: 226 });
 };
 
 /** Files' ⋯ with nothing selected (folder-menu.tsx): New Folder, Open in Finder, Open With, then Hide or Show Sidebar. */
-const folderMenu = ({ places = true, left = 552, top = 86 } = {}) =>
+const folderMenu = ({ places = true, left = 552, top = 86, ...at } = {}) =>
   menu(
     [
       { icon: "folder-plus", label: "New Folder", keys: "⇧⌘N" },
@@ -400,11 +400,11 @@ const folderMenu = ({ places = true, left = 552, top = 86 } = {}) =>
       "rule",
       { icon: "sidebar-simple", label: places ? "Hide Sidebar" : "Show Sidebar" },
     ],
-    { left, top, w: 192 },
+    { left, top, ...at, w: 192 },
   );
 
 /** A file's right-click menu in a listing (use-finder-file-actions.ts): the ways to open it, Trash, the edits, Bookmarks, Copy Path and Share. `app` is the Mac app it opens in. */
-const fileMenu = ({ app = "Safari", left = 758, top = 228 } = {}) =>
+const fileMenu = ({ app = "Safari", left = 758, top = 228, ...at } = {}) =>
   menu(
     [
       { icon: "arrow-square-out", label: "Open", keys: "⌘O" },
@@ -428,17 +428,17 @@ const fileMenu = ({ app = "Safari", left = 758, top = 228 } = {}) =>
       { icon: "link", label: "Copy Path", keys: "⌥⌘C" },
       { icon: "export", label: "Share..." },
     ],
-    { left, top, w: 214 },
+    { left, top, ...at, w: 214 },
   );
 
 /** The Info card (file-info.tsx) over a listing: the file's picture, name and kind with ×, then Title, Size, Where, Created, Modified and Opens with. `file` is a FILES key. */
-const fileInfoCard = ({ file = "comparison", title = "Our plans against three competitors", size = "40 KB", where = ["mac-user", "Instrument"], app = "Safari", left = 700, top = 136 } = {}) => {
+const fileInfoCard = ({ file = "comparison", title = "Our plans against three competitors", size = "40 KB", where = ["mac-user", "Instrument"], app = "Safari", left = 700, top = 136, ...at } = {}) => {
   const f = FILES[file];
   const row = (k, v) => `<div class="flex gap-3 py-1 text-[13px]"><span class="w-20 shrink-0 text-muted-foreground">${k}</span><span class="min-w-0 flex-1">${v}</span></div>`;
   const path = where.map((c, i) => `${i === 0 ? `<i class="ph ph-house text-[12px]"></i> ` : ""}${c}`).join(` <i class="ph ph-caret-right text-[8px] text-muted-foreground"></i> `);
   return popover(
     `<div class="flex items-center gap-3 border-b border-border p-3">${fileThumb(f.title, { w: 44 })}<div class="min-w-0 flex-1"><div class="truncate text-sm font-medium">${f.title}</div><div class="text-xs text-muted-foreground">${KIND_TEXT[f.kind]}</div></div><i class="ph ph-x self-start text-[14px] text-muted-foreground"></i></div><div class="px-3 py-2">${row("Title", title)}${row("Size", size)}${row("Where", path)}${row("Created", "Dec 8, 2026 at 1:25 PM")}${row("Modified", "Dec 8, 2026 at 1:25 PM")}${row("Opens with", `<i class="ph ph-compass text-[13px] text-[#1e88e5]"></i> ${app}`)}</div>`,
-    { left, top, w: 296, p: 0 },
+    { left, top, ...at, w: 296, p: 0 },
   );
 };
 
@@ -462,7 +462,7 @@ const imageView = ({ body = PAGES.zendesk(), size = "2400 × 1500 · 144 KB", zo
   </div>`;
 
 /** The picture's zoom menu (image-viewer.tsx), opening up from its percentage: Fit, the levels, Zoom in and Zoom out. */
-const imageZoomMenu = ({ fit = true, left = 816, top = 520 } = {}) =>
+const imageZoomMenu = ({ fit = true, left = 816, top = 520, ...at } = {}) =>
   menu(
     [
       { label: "Fit", check: fit, keys: "⌘0" },
@@ -471,7 +471,7 @@ const imageZoomMenu = ({ fit = true, left = 816, top = 520 } = {}) =>
       { icon: "magnifying-glass-plus", label: "Zoom in", keys: "⌘+" },
       { icon: "magnifying-glass-minus", label: "Zoom out", keys: "⌘-" },
     ],
-    { left, top, w: 192 },
+    { left, top, ...at, w: 192 },
   );
 
 /**

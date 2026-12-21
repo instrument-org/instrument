@@ -25,7 +25,7 @@ import {
 
 import { SITE_APP_CHIP_ARRIVED } from "./app-chip";
 import { isUsableApp, isUsableOnSite } from "./app-website";
-import { firstConnectNeed } from "./apps-home";
+import { signsInFirst } from "./apps-home";
 import { AppIcon } from "./app-icon";
 import { PAGE_STRIP } from "./page-strip";
 import { signInsDueAtom } from "./use-connect-from-directory";
@@ -196,9 +196,7 @@ function WaitingAppStrip({
   ) {
     return null;
   }
-  const signsIn =
-    waiting.status === "needs-sign-in" ||
-    (waiting.status === "untested" && firstConnectNeed(waiting) === "sign-in");
+  const signsIn = signsInFirst(waiting);
   const isSignedOut =
     waiting.status === "needs-sign-in" &&
     (waiting.connection?.connectedAt !== undefined ||

@@ -42,7 +42,7 @@ export function appEventModelNote(
         // asked for it, never a note carried on a message about something else.
         const cookies = data.carried ? "" : cookieSitesLine(event);
         if (event.plan !== undefined) {
-          return `- The user signed in to their Grok plan on this computer, which ${event.name} (${event.slug}) searches on: \`${APP_COMMAND.name} tools ${event.slug}\` lists its tools, \`${APP_COMMAND.name} call ${event.slug} search '{"query": "..."}'\` runs one. Signing in to ${event.web ?? "x.com"} itself is separate, in ${APP_NAME}'s browser.`;
+          return `- The user signed in to their Grok subscription on this computer, which ${event.name} (${event.slug}) searches on: \`${APP_COMMAND.name} tools ${event.slug}\` lists its tools, \`${APP_COMMAND.name} call ${event.slug} search '{"query": "..."}'\` runs one. Signing in to ${event.web ?? "x.com"} itself is separate, in ${APP_NAME}'s browser.`;
         }
         if (event.web !== undefined) {
           return `- The user says they are signed in to ${event.name} (${event.slug}) on the web, in ${APP_NAME}'s browser. It is connected. Work it there: open ${event.web} in a tab, where the sign-in holds, or use a tab already open there. No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${nameSiblings(event)}${cookies}`;
@@ -51,7 +51,7 @@ export function appEventModelNote(
       }
       case "declined": {
         if (event.plan !== undefined) {
-          return `- The user declined to sign in to their Grok plan, which ${event.name} (${event.slug}) searches on. Do not ask again unless they bring it up; say in a line that searching X needs it, and carry on with what you can.`;
+          return `- The user declined to sign in to their Grok subscription, which ${event.name} (${event.slug}) searches on. Do not ask again unless they bring it up; say in a line that searching X needs it, and carry on with what you can.`;
         }
         return `- The user declined to connect ${event.name} (${event.slug}). Do not ask again unless they bring it up; say what you cannot do without it, in a line, and carry on with what you can.`;
       }

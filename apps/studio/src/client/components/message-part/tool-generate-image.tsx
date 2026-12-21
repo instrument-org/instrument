@@ -3,11 +3,7 @@ import {
   isRouterModel,
   modelDisplayName,
 } from "@instrument-org/ai-gateway/client";
-import {
-  type AIProviderType,
-  OUR_IMAGE_MODELS,
-  OUR_MODELS,
-} from "@instrument-org/shared";
+import { type AIProviderType, OUR_MODELS } from "@instrument-org/shared";
 import {
   type SessionMessagePart,
   type ChatId,
@@ -21,12 +17,14 @@ import { useHostPaths } from "../../hooks/use-host-paths";
 import { useShowChatFile } from "../../hooks/use-show-chat-file";
 import { getComputerFileUrl } from "../../lib/computer-file-url";
 import { copyFileToClipboard } from "../../lib/file-actions";
+import { ourImageModelLabel } from "../../lib/our-image-model-label";
 import { filenameFromFilePath } from "../../lib/path-utils";
 import { cn } from "../../lib/utils";
 import { AIProviderIcon } from "../ai-provider-icon";
 import { ConfirmedIconButton } from "../confirmed-icon-button";
 import { FileTypeIcon } from "../extend/file-system-icons";
 import { IconButton } from "../icon-button";
+import { ModelMakerIcon } from "../model-maker-icon";
 import { ImageWithFallback } from "../image-with-fallback";
 import { ImageWaitBloom } from "./image-wait-bloom";
 import { isActiveToolPart } from "./tool-call-utils";
@@ -103,26 +101,16 @@ export function ToolGenerateImage({
   const parameterTags = extractParameterTags(
     successOutput?.appliedParameters ?? requestedSettings(part.input),
   );
-  // Instrument's image models go by the names and marks people know them by:
-  // a pinned one by its own, Auto by the one it has always shown.
-  const isOurs = successOutput?.provider.type === OUR_MODELS.providerType;
-  const madeWith = successOutput?.modelId;
-  const ourPinnedModel = isOurs
-    ? [OUR_IMAGE_MODELS.chatgpt, OUR_IMAGE_MODELS.nanoBanana].find(
-        (model) => model.id === madeWith,
-      )
-    : undefined;
-  const modelName = isOurs
-    ? (ourPinnedModel?.name ?? OUR_MODELS.image.name)
-    : resolveImageModelName(successOutput?.modelId);
-  const modelProviderType = isOurs
-    ? (ourPinnedModel?.maker ?? "openai")
-    : successOutput?.provider.type;
+  // Instrument's image models name the model the API served.
+  const ours =
+    successOutput?.provider.type === OUR_MODELS.providerType
+      ? ourImageModelLabel(successOutput)
+      : undefined;
+  const modelName = ours?.name ?? resolveImageModelName(successOutput?.modelId);
   const isRouter =
-    (isOurs && !ourPinnedModel) ||
-    isRouterModel({ providerId: successOutput?.modelId ?? "" });
-  // Our image model is an alias like the text one, so the pill names a setting
-  // and the card behind it names what that setting picked.
+    !ours && isRouterModel({ providerId: successOutput?.modelId ?? "" });
+  // A router's pill names the router and the card behind it names what it
+  // picked.
   const servedModelName = resolveImageModelName(successOutput?.modelIdServed);
 
   const openImage = ({ filePath }: { filePath: string }) => {
@@ -179,11 +167,13 @@ export function ToolGenerateImage({
                   chose={isRouter ? servedModelName : undefined}
                   detail={qualityLabel(successOutput?.quality)}
                   displayName={
-                    isOurs ? undefined : successOutput?.provider.displayName
+                    ours ? undefined : successOutput?.provider.displayName
                   }
+                  maker={ours ? (ours.maker ?? "") : undefined}
                   name={modelName}
-                  providerType={modelProviderType}
-                  replacedBy={isRouter ? undefined : servedModelName}
+                  providerType={ours ? undefined : successOutput?.provider.type}
+                  replacedBy={ours || isRouter ? undefined : servedModelName}
+                  setting={ours?.setting}
                 />
               )}
               {parameterTags.map(({ label, value }) => (
@@ -417,30 +407,41 @@ function ImageActions({ filePath, id }: { filePath: string; id: ChatId }) {
 /**
  * The pill naming the model, and the card behind it when a router picked one.
  *
- * Same two shapes as the assistant footer, for the same reason. Our image model
- * is a router, so a different answer is the setting working and the card says
- * what it chose. Any other model answering with something else is a
- * substitution, where both names go in the pill with the requested one struck
- * through and there is nothing left for a card to add.
+ * Same two shapes as the assistant footer, for the same reason. A router
+ * answering with another model is the router working, and the card says what
+ * it chose. Any other model answering with something else is a substitution,
+ * where both names go in the pill with the requested one struck through and
+ * there is nothing left for a card to add. Instrument's image models are named
+ * by the model served, and the card under the pill names the setting that
+ * chose it.
  */
 function ModelChip({
   chose,
   detail,
   displayName,
+  maker,
   name,
   providerType,
   replacedBy,
+  setting,
 }: {
   chose?: string;
   /** A word after the name, set off quieter: the image's quality. */
   detail?: string;
   displayName?: string;
+  /** The model's maker, whose mark the pill wears in place of the provider's. */
+  maker?: string;
   name: string;
   providerType?: AIProviderType;
   replacedBy?: string;
+  /** Instrument's image model setting that chose the model, such as Auto. */
+  setting?: string;
 }) {
   const pill = (
     <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">
+      {maker !== undefined && (
+        <ModelMakerIcon author={maker} className="size-3 shrink-0 opacity-70" />
+      )}
       {providerType && (
         <AIProviderIcon
           className="size-3 shrink-0 opacity-70"
@@ -466,6 +467,27 @@ function ModelChip({
       </span>
     </span>
   );
+
+  if (setting) {
+    // Under the pill, so it stays off the picture.
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{pill}</TooltipTrigger>
+        <TooltipContent align="start" className="p-3 text-xs" side="bottom">
+          <div className="flex items-baseline justify-between gap-6">
+            <span className="flex items-center gap-1.5 opacity-80">
+              <AIProviderIcon
+                className="size-3.5 shrink-0"
+                type={OUR_MODELS.providerType}
+              />
+              <span>Image model</span>
+            </span>
+            <span className="truncate font-medium">{setting}</span>
+          </div>
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
 
   if (!chose) {
     return pill;

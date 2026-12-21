@@ -6,19 +6,25 @@ import {
 } from "@/shared/os-conventions";
 import { type ClassValue, clsx } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
+import { createTV } from "tailwind-variants";
 
 // The floating and dialog shadows (`globals.css`) join the shadow scale, so a
 // caller's `shadow-lg` replaces a primitive's `shadow-float-sm` rather than
 // stacking; `text-caption` joins the type scale, so it is read as a size
 // rather than a color.
-const twMerge = extendTailwindMerge({
+const TW_MERGE_CONFIG = {
   extend: {
     theme: {
       shadow: ["float-sm", "float-md", "float-lg", "dialog"],
       text: ["caption"],
     },
   },
-});
+};
+
+const twMerge = extendTailwindMerge(TW_MERGE_CONFIG);
+
+/** `tv` from tailwind-variants, merging with the same scales as `cn`. */
+export const tv = createTV({ twMergeConfig: TW_MERGE_CONFIG });
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

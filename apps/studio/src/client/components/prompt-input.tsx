@@ -37,6 +37,10 @@ import { readChoice } from "@/client/lib/model-choice";
 import { answerCommands, keyboardPlace } from "@/client/lib/keyboard-place";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { ReplyNote } from "@/client/components/reply-note";
+import {
+  findsImageModels,
+  ImageModelsPanel,
+} from "@/client/components/image-model-picker";
 import { ModelNoticeRow } from "@/client/components/model-notice";
 import { ModelPicker } from "@/client/components/model-picker";
 import { Button } from "@/client/components/ui/button";
@@ -66,15 +70,21 @@ import {
 import { feedbackReport } from "@/client/lib/problem-reports";
 import {
   dismissedOffersIn,
+  imageNoticeFor,
   type ModelAction,
   noticeFor,
   reachModel,
   readModelStatus,
 } from "@/client/lib/model-status";
-import { shouldAttachClipboardItem } from "@/client/lib/paste-clipboard";
+import { useImageModel } from "@/client/hooks/use-image-model";
+import {
+  clipboardFilesBeyondEvent,
+  shouldAttachClipboardItem,
+} from "@/client/lib/paste-clipboard";
 import {
   asFolderPath,
   displayPath,
+  filenameFromFilePath,
   folderLabel,
 } from "@/client/lib/path-utils";
 import { SKILL_LIST_STALE_TIME_MS } from "@/client/lib/skill-query";
@@ -135,7 +145,7 @@ import {
   type PromptDraftKey,
   promptDraftRefAtom,
   releasePromptDraftRefAtom,
-  removeTransientDraft,
+  removeTransientDraftAtom,
 } from "../atoms/prompt-value";
 import { useComposerWords } from "../drafts/use-composer-words";
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
@@ -244,6 +254,14 @@ interface PromptInputProps {
   addMenu?: boolean;
   /** What stands beside the plus along the box's foot: something offered to the message, such as the tabs it goes with. */
   besidePlus?: React.ReactNode;
+  /**
+   * What stands where the model picker is while the message goes to another
+   * computer: that computer's models. The send then waits on nothing about
+   * this computer's models.
+   */
+  modelElsewhere?: React.ReactNode;
+  /** Whether the chat has made an image, which is where a newer image model is offered. */
+  hasMadeImage?: boolean;
   /** The host's own commands a slash offers, after the box's. */
   commands?: ComposerCommand[];
   /** The slash or @ menu coming up or going away, for a host whose own keys would reach the box ahead of it. */
@@ -366,6 +384,8 @@ export const PromptInput = ({
   actionsInto,
   addMenu = true,
   besidePlus,
+  modelElsewhere,
+  hasMadeImage = false,
   commands: hostCommands = [],
   onMenuOpenChange,
   onNameProject,
@@ -518,7 +538,11 @@ export const PromptInput = ({
     isLoading: modelsIsLoading,
     refetch: modelsRefetch,
   } = useQuery(rpcClient.gateway.models.live.list.experimental_liveOptions());
-  const { errors: modelsErrors, models } = modelsData ?? {};
+  // Read one by one: `?? {}` would be an object the compiler counts as
+  // changed by the calls it is handed to below, past the hooks between,
+  // and it would keep none of what is worked out from the models.
+  const modelsErrors = modelsData?.errors;
+  const models = modelsData?.models;
   // Choose Model's chord opens this composer's picker as a press on it does.
   const openPickerEvent = useEffectEvent(() => {
     setPickerOpen(true);
@@ -648,6 +672,17 @@ export const PromptInput = ({
   const { data: signedOutAccounts } = useQuery(
     rpcClient.notices.live.signedOut.experimental_liveOptions(),
   );
+  // The hooks the model's state is worked out from go ahead of it, so the
+  // compiler keeps what it works out rather than making it on each render.
+  const { dismiss, dismissals } = useDismissals();
+  // Read on every render rather than at pick time: a selection made before a
+  // policy change, a withdrawn model or a newer release can change underneath
+  // the user without anything here being touched.
+  const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
+  const providerSwitch = useProviderSwitch();
+  const signInAgain = useSignInAgain();
+  // Counts the sends the notice refused, for the row to flash at each one.
+  const [noticeNudge, setNoticeNudge] = useState(0);
   const disabled = new Set(disabledProviders);
   const signedOut = new Set(signedOutAccounts?.map((account) => account.id));
   // The chosen model as this computer reaches it. The send still names the
@@ -671,12 +706,6 @@ export const PromptInput = ({
     }
     onModelChange(uri);
   };
-  const { dismiss, dismissals } = useDismissals();
-  // Read on every render rather than at pick time: a selection made before a
-  // policy change, a withdrawn model or a newer release can change underneath
-  // the user without anything here being touched.
-  const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
-  const providerSwitch = useProviderSwitch();
   const modelStatus = readModelStatus({
     connections: modelsData?.connections,
     disabled,
@@ -692,16 +721,19 @@ export const PromptInput = ({
     routes: modelsData?.routes,
     signedOut,
   });
-  const signInAgain = useSignInAgain();
   const notice = noticeFor(modelStatus);
-  // While the sign-in it started waits on the browser, the action cancels it.
-  const modelNotice =
-    notice?.action?.kind === "sign-in" &&
-    signInAgain.waiting(notice.action.account)
+  const isElsewhere = modelElsewhere !== undefined && modelElsewhere !== null;
+  // The image model every chat makes images with, read while the picker can
+  // show it or a chat that made an image can offer its newer release.
+  const imageModel = useImageModel({ enabled: pickerOpen || hasMadeImage });
+  // While the sign-in it started waits on the browser, the action cancels it;
+  // this computer's model says nothing while the message goes to another.
+  const modelNotice = isElsewhere
+    ? undefined
+    : notice?.action?.kind === "sign-in" &&
+        signInAgain.waiting(notice.action.account)
       ? { ...notice, action: { ...notice.action, label: "Cancel" } }
       : notice;
-  // Counts the sends the notice refused, for the row to flash at each one.
-  const [noticeNudge, setNoticeNudge] = useState(0);
   const addProvider = () => {
     openLogin();
   };
@@ -743,6 +775,10 @@ export const PromptInput = ({
         changeModel(action.model.uri);
         break;
       }
+      case "switch-image": {
+        imageModel.picker.onValueChange(action.uri);
+        break;
+      }
     }
   };
   const dismissOffer =
@@ -759,6 +795,17 @@ export const PromptInput = ({
       onDismiss={dismissOffer}
     />
   );
+  // Only while the chat's model has nothing to say: that note is about the next turn.
+  const imageNoticeRow = !isElsewhere &&
+    !modelNotice &&
+    hasMadeImage &&
+    imageModel.offer && (
+      <ModelNoticeRow
+        notice={imageNoticeFor(imageModel.offer)}
+        onAction={handleModelAction}
+        onDismiss={imageModel.dismissOffer}
+      />
+    );
   const choiceNote = !modelNotice &&
     onModelChoiceChange &&
     readModelChoice.notice && (
@@ -789,9 +836,8 @@ export const PromptInput = ({
   // Having no provider yet is a quiet note, yet a send has nothing to run on
   // until one is added, so it is held like a problem's.
   const holdsSend =
-    isModelProblem ||
-    modelStatus.kind === "no-models" ||
-    note?.holdsSend === true;
+    note?.holdsSend === true ||
+    (!isElsewhere && (isModelProblem || modelStatus.kind === "no-models"));
 
   useEffect(() => {
     const editor = promptEditorRef.current;
@@ -806,6 +852,7 @@ export const PromptInput = ({
   // and follow the user to the next skill.
   const transientDraftId =
     draftKey.scope === "transient" ? draftKey.id : undefined;
+  const removeTransientDraft = useSetAtom(removeTransientDraftAtom);
   useEffect(() => {
     if (transientDraftId === undefined) {
       return;
@@ -813,7 +860,7 @@ export const PromptInput = ({
     return () => {
       removeTransientDraft(transientDraftId);
     };
-  }, [transientDraftId]);
+  }, [removeTransientDraft, transientDraftId]);
 
   useLayoutEffect(() => {
     if (!autoFocus || !isActiveTab) {
@@ -989,6 +1036,35 @@ export const PromptInput = ({
     });
   };
 
+  // A file's tab let go on the box: the file where it lies, by its path, as
+  // one chosen in the open panel goes.
+  const attachFileAt = async (filePath: string) => {
+    const [error, file] = await safe(
+      rpcClient.utils.fileToAttach.call({ path: filePath }),
+    );
+    if (error || !file) {
+      toast.error(`Couldn’t attach “${filenameFromFilePath(filePath)}”`, {
+        cause: error ?? undefined,
+      });
+      return;
+    }
+    setAttachedItems((prev) =>
+      prev.some((item) => "path" in item && item.path === file.path)
+        ? prev
+        : [
+            ...prev,
+            {
+              id: ulid(),
+              mimeType: file.mimeType,
+              name: file.filename,
+              path: file.path,
+              size: file.size,
+              type: "file",
+            },
+          ],
+    );
+  };
+
   const handleFolderPick = async () => {
     const [error, result] = await safe(
       rpcClient.utils.showFolderPicker.call({}),
@@ -1134,13 +1210,16 @@ export const PromptInput = ({
     value.trim() || attachedItems.length > 0 || hasAttachmentsLead,
   );
   const canSubmit =
-    !isLoading && hasSomethingToSend && modelURI && selectedModel;
+    !isLoading &&
+    hasSomethingToSend &&
+    modelURI &&
+    (selectedModel || isElsewhere);
 
   const maxHeight =
     autoResizeMaxHeight === undefined ? 400 : autoResizeMaxHeight;
 
   const validateSubmission = () => {
-    if (modelStatus.kind === "loading") {
+    if (modelStatus.kind === "loading" && !isElsewhere) {
       toast.info("Models are still loading", {
         description: "Try sending again in a moment.",
         id: "models-loading",
@@ -1332,6 +1411,39 @@ export const PromptInput = ({
     },
   }));
 
+  const attachRestOfClipboard = (eventPaths: string[]) => {
+    void rpcClient.files.clipboardFiles
+      .call()
+      .catch(() => ({ files: [] }))
+      .then(({ files }) => {
+        const rest = clipboardFilesBeyondEvent(files, eventPaths);
+        const restFolders = rest.filter((file) => file.isFolder);
+        if (restFolders.length > 0) {
+          attachFolders(
+            restFolders.map(({ path }) => ({ path, type: "folder" })),
+          );
+        }
+        const restFiles = rest.filter((file) => !file.isFolder);
+        if (restFiles.length === 0) {
+          return;
+        }
+        setAttachedItems((prev) => [
+          ...prev,
+          ...restFiles.map(
+            ({ mimeType, path, size }) =>
+              ({
+                id: ulid(),
+                mimeType,
+                name: filenameFromFilePath(path),
+                path,
+                size,
+                type: "file",
+              }) satisfies AttachedItem,
+          ),
+        ]);
+      });
+  };
+
   const handlePaste = (e: ClipboardEvent) => {
     const clipboardData = e.clipboardData;
     if (!clipboardData) {
@@ -1345,7 +1457,14 @@ export const PromptInput = ({
     const { files, folders, unresolvedFolders } = splitTransferItems({
       getFilePath: window.api.getFilePath,
       items: clipboardData.items,
-      shouldAttachFile: (item) => shouldAttachClipboardItem({ hasText, item }),
+      shouldAttachFile: (item) => {
+        const file = item.getAsFile();
+        return shouldAttachClipboardItem({
+          hasText,
+          isOnDisk: file !== null && window.api.getFilePath(file).length > 0,
+          item,
+        });
+      },
     });
 
     if (unresolvedFolders > 0 && folders.length === 0) {
@@ -1360,6 +1479,15 @@ export const PromptInput = ({
         attachFolders(folders);
       }
       processFiles(files);
+      // Files with paths are a Finder-style copy, whose paste event carries
+      // only the first of them; the others are on the computer's own list.
+      const eventPaths = [
+        ...files.map((file) => window.api.getFilePath(file)),
+        ...folders.map((folder) => folder.path),
+      ].filter((path) => path.length > 0);
+      if (eventPaths.length > 0) {
+        attachRestOfClipboard(eventPaths);
+      }
       return true;
     }
 
@@ -1411,7 +1539,7 @@ export const PromptInput = ({
           model's, nearest the words it holds back. They fade at their full
           height, as the box's attachments row does (`composer-frame.tsx`). */}
       <AnimatePresence initial={false}>
-        {(chatNote || noticeRow || choiceNote) && (
+        {(chatNote || noticeRow || imageNoticeRow || choiceNote) && (
           <motion.div
             animate={{ opacity: 1 }}
             className="shrink-0 overflow-hidden"
@@ -1426,6 +1554,7 @@ export const PromptInput = ({
             >
               {chatNote}
               {noticeRow}
+              {imageNoticeRow}
               {choiceNote}
             </div>
           </motion.div>
@@ -1437,8 +1566,10 @@ export const PromptInput = ({
         enabled={isActiveTab}
         note="Drop to attach to your message"
         onChatDropped={onChatDropped}
+        onFilePathDropped={(filePath) => void attachFileAt(filePath)}
         onFilesDropped={processFiles}
         onFoldersDropped={attachFolders}
+        onLinkDropped={(url) => promptEditorRef.current?.insertText(url)}
         ownChat={id}
       >
         <ComposerFrame
@@ -1490,7 +1621,8 @@ export const PromptInput = ({
                     />
                   )}
 
-                {!dictating && (
+                {!dictating && isElsewhere && modelElsewhere}
+                {!dictating && !isElsewhere && (
                   <ModelPicker
                     align="end"
                     choice={modelChoice}
@@ -1498,6 +1630,19 @@ export const PromptInput = ({
                     disabled={isLoading}
                     errors={modelsErrors}
                     hasShortcut
+                    images={{
+                      finds: (query) =>
+                        findsImageModels(imageModel.picker.models, query),
+                      panel: ({ lead: tabs, onClose, query }) => (
+                        <ImageModelsPanel
+                          {...imageModel.picker}
+                          initialQuery={query}
+                          lead={tabs}
+                          onClose={onClose}
+                          onPick={imageModel.picker.onValueChange}
+                        />
+                      ),
+                    }}
                     isError={modelsIsError}
                     isLoading={modelsIsLoading}
                     models={models}

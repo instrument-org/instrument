@@ -8,6 +8,7 @@ import { getChatAgentStatus } from "../get-chat-agent-status";
 import { sessionOfChat } from "../record-folders";
 import { writingChatRecords } from "../records/chat-records";
 import { liveView } from "../records/views";
+import { type WorkspaceActorRef } from "../../machines/workspace";
 import { getWorkspaceActorRef } from "../workspace-actor-ref";
 import { listChildTasks } from "./children";
 import { latestStepIn } from "./step-label";
@@ -53,6 +54,32 @@ export function isWorking(chatId: ChatId, sessionId?: StoreId.Session) {
       (actor) =>
         (sessionId === undefined || actor.sessionId === sessionId) &&
         actor.tags.includes("agent.alive"),
+    )
+  );
+}
+
+/**
+ * Whether an agent of the record other than `sessionId`'s is alive: the chat
+ * while a task works, or another task, any of which may write in the work
+ * folder they share. None is, where a session runs with no workspace around
+ * it.
+ */
+export function isOtherSessionWorking(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+) {
+  let workspaceRef: WorkspaceActorRef;
+  try {
+    workspaceRef = getWorkspaceActorRef();
+  } catch {
+    return false;
+  }
+  const status = getChatAgentStatus({ id: chatId, workspaceRef });
+  return (
+    status.isOk() &&
+    status.value.sessionActors.some(
+      (actor) =>
+        actor.sessionId !== sessionId && actor.tags.includes("agent.alive"),
     )
   );
 }

@@ -196,6 +196,27 @@ const threeGroups = async (/** @type {any} */ h, /** @type {string} */ up) => {
   h.after(() => h.oneGroup());
 };
 
+/**
+ * threeGroups with a fourth group of Zendesk and Intercom pricing split side by side
+ * (⌘N, then New Tab in Split), the SOC 2 quotes chat's group pinned, and the pricing
+ * chat's group up again, for ⌘K to list the others under Open tabs.
+ */
+const cmdkGroups = async (/** @type {any} */ h) => {
+  const { omnibar, press } = h.app.words;
+  await threeGroups(h, h.chats.pricing);
+  await press("Meta+n");
+  await omnibar.go("https://www.zendesk.com/pricing");
+  await press("Alt+Meta+n");
+  await omnibar.go("https://www.intercom.com/pricing");
+  await wait(800);
+  const soc2 = await h.app.rpc("workspace.chats.byId", { id: h.chats.soc2 });
+  await h.app.words.group(soc2.title).menu("Pin Tab Group");
+  h.after(() => h.app.words.group(soc2.title).menu("Unpin Tab Group"));
+  const { title } = await h.app.rpc("workspace.chats.byId", { id: h.chats.pricing });
+  await h.app.words.group(title).open();
+  await wait(600);
+};
+
 /** Names the group up through its sidebar row's Name Tab Group, as a person does. */
 const nameUpGroup = async (/** @type {any} */ h, /** @type {string} */ name) => {
   await h.app.click({ selector: 'nav[aria-label="Tab groups"] [data-group-row][data-up]' }, "group row", { button: "right" });
@@ -585,6 +606,51 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await h.app.words.press("Meta+k");
       await wait(500);
+    },
+  },
+  "cmdk-groups": {
+    about: "⌘K over the pricing chat with four tab groups open and nothing typed: Open tabs lists the others as their sidebar rows (the SOC 2 quotes pinned, the board update, Zendesk and Intercom pricing split side by side) and All Tabs, then Recent chats, This chat and the commands.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      await cmdkGroups(h);
+      await h.app.words.press("Meta+k");
+      await wait(600);
+    },
+  },
+  "cmdk-search": {
+    about: "⌘K over the Q3 board update chat with \"pricing\" typed, the pricing chat in no group, pricing-comparison.html among the files opened lately, and Zendesk and Intercom pricing split in a group of their own: rows found under Top result (Intercom pricing, with Switch to tab), Projects, Files, Open tabs, Chats and Web, the web search row just past the list's foot.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      const { omnibar, press } = h.app.words;
+      await h.bookmarksBar(false);
+      await h.bookmarks();
+      await h.chatAlone(h.chats.board);
+      h.after(() => h.oneGroup());
+      // As Files tells history of a file the person stayed on.
+      await h.app.rpc("history.noteFileOpened", { path: path.join(h.folder, "pricing-comparison.html") });
+      await press("Meta+n");
+      await omnibar.go("https://www.zendesk.com/pricing");
+      await press("Alt+Meta+n");
+      await omnibar.go("https://www.intercom.com/pricing");
+      await wait(800);
+      const { title } = await h.app.rpc("workspace.chats.byId", { id: h.chats.board });
+      await h.app.words.group(title).open();
+      await wait(600);
+      await press("Meta+k");
+      await wait(400);
+      await h.app.type("pricing");
+      await wait(1200);
+    },
+  },
+  "cmdk-switch-to-tab": {
+    about: "cmdk-groups with \"intercom\" typed: Intercom pricing, open in the split pages' group, is the top result with that group's name and its Switch to tab button, then the pricing chat's group under Open tabs and the web search row.",
+    themes: ["light"],
+    run: async (h) => {
+      await cmdkGroups(h);
+      await h.app.words.press("Meta+k");
+      await wait(400);
+      await h.app.type("intercom");
+      await wait(1200);
     },
   },
   "tg-files-beside-chat": {

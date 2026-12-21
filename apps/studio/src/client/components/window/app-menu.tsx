@@ -37,6 +37,7 @@ import {
 } from "@/client/components/ui/menu-components";
 import { type OpenDestination } from "@/client/hooks/use-open-target";
 import { WindowContext } from "@/client/components/window/context";
+import { useRowMenuOpen } from "@/client/components/window/app-page-parts";
 import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { toast } from "@/client/lib/toast";
@@ -66,18 +67,23 @@ type AppMenuProps = {
  */
 type MenuScope = "account" | "all" | "page";
 
-/** The dots by an app's name on its front, opening the app's own menu. */
+/**
+ * The dots by an app's name on its front, opening the app's own menu; at the
+ * end of an account's row, a right-click on the row opens it too.
+ */
 export function AppMenuButton({
   scope = "page",
   ...props
 }: AppMenuProps & { scope?: MenuScope }) {
   const { dialog, items, onCloseAutoFocus } = useAppMenu({ ...props, scope });
+  const row = useRowMenuOpen();
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={row?.setOpen} open={row?.open}>
         <DropdownMenuTrigger asChild>
           <button
             aria-label={`More for ${props.name}`}
+            data-row-menu
             className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
             type="button"
           >

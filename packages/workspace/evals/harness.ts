@@ -1,8 +1,10 @@
 import "dotenv/config";
 import {
   aiGatewayApp,
+  type AIGatewayModel,
   AIGatewayModelURI,
-  noopModelCache,
+  fetchModelResultsForProviders,
+  type ModelCache,
   type ReasoningEffort,
 } from "@instrument-org/ai-gateway";
 import { APP_NAME, APP_NAME_SLUG } from "@instrument-org/shared";
@@ -598,6 +600,11 @@ export interface EvalCase {
    */
   installedApps?: string[];
   /**
+   * The app's Developer flags this case turns on (`isFeatureOn`). Like
+   * `apps`, one set serves every case in a run.
+   */
+  features?: Parameters<NonNullable<WorkspaceConfig["isFeatureOn"]>>[0][];
+  /**
    * This case's own token cap, over the run's (`--max-run-tokens`), for a
    * long conversation whose legitimate total is past the default. It
    * applies whether or not the run's cost can be read.
@@ -908,6 +915,12 @@ type FollowUp = FollowUpTiming &
          * sent.
          */
         actions?: CaseActions;
+        /**
+         * What changed in the workspace since the message before, done just
+         * before this one is sent: another chat or the person making a
+         * project, say, which this chat had no part in.
+         */
+        before?: () => Promise<void>;
         /** The chat's tab group as this message was sent; see `EvalCase.layout`. */
         layout?: LayoutRead;
         prompt: string;
@@ -1083,12 +1096,31 @@ export async function runEvals(
   // Shells run in the bash worker, as they do in Studio.
   setBashWorkerFactory(createTsxBashWorker);
 
+  // The ChatGPT account's catalog, read once as the app reads it at launch:
+  // its web search runs on the plan's search model, which only the catalog
+  // names, and without it the chat's own model searches instead.
+  const listedModels = new Map<string, AIGatewayModel.Type[]>();
+  const modelCache: ModelCache = {
+    read: (cacheIdentifier) => listedModels.get(cacheIdentifier),
+    write: (cacheIdentifier, listed) => {
+      listedModels.set(cacheIdentifier, listed);
+    },
+  };
+  await fetchModelResultsForProviders(
+    providerConfigs.filter((config) => config.type === "chatgpt-account"),
+    { captureException: () => undefined, modelCache },
+  );
+
   makeToolBinIn(runtimeDir);
 
   const appsConfig = {
     ...createMemoryAppsConfig(),
+    // Without answers, a `sign-in` app's card stays open, as one nobody clicks.
     ...(evals.some(
-      (evalCase) => evalCase.signInsEndAs ?? evalCase.signInsAnswerAs,
+      (evalCase) =>
+        evalCase.signInsEndAs ??
+        evalCase.signInsAnswerAs ??
+        evalCase.apps?.some((app) => app.kind === "sign-in"),
     )
       ? { oauth: cardOnlySignIns() }
       : {}),
@@ -1177,7 +1209,9 @@ export async function runEvals(
           ? { macHelperBinPath: MAC_HELPER_BIN }
           : {}),
         ...(macAppsStandInFor && { macAppsServer: macAppsStandInFor.launch }),
-        modelCache: noopModelCache,
+        modelCache,
+        isFeatureOn: (feature) =>
+          evals.some((evalCase) => evalCase.features?.includes(feature)),
         ...(evals.some((evalCase) => evalCase.approximateLocation) && {
           approximateLocation: () =>
             Promise.resolve(
@@ -2109,6 +2143,7 @@ export async function runEvals(
           write(
             `${evalPrefix(label)}${c.dim}Follow-up${steering ? " (mid-turn)" : ""}: ${followUp.prompt.slice(0, 60)}${c.reset}\n`,
           );
+          await followUp.before?.();
           const sendingAt = Date.now();
           if (followUp.actions) {
             writeActions(followUp.actions, {

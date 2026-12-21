@@ -13,7 +13,10 @@ import { ChatWrites } from "../../lib/chat-writes";
 import { cappedTitle } from "../../lib/folder-name";
 import { projectDetails } from "../../lib/chat/projects";
 import { isWorking, ownMessages } from "../../lib/chat/activity";
-import { workingElsewhere } from "../../lib/chat/tasks-elsewhere";
+import {
+  unstartedTasks,
+  workingElsewhere,
+} from "../../lib/chat/tasks-elsewhere";
 import { latestStepIn } from "../../lib/chat/step-label";
 import { taskSlices } from "../../lib/chat/task-slices";
 import { branchChat } from "../../lib/chat/branch-chat";
@@ -21,9 +24,11 @@ import { ensureChat } from "../../lib/chat/chat-records";
 import {
   chatModelChoice,
   chatModelURI,
+  setChatComputer,
   setChatModel,
   setChatModelChoice,
 } from "../../lib/chat-settings";
+import { DeviceIdSchema } from "../../schemas/device-id";
 import { ChatReads } from "../../lib/chat-reads";
 import { createWriteQueue } from "../../lib/create-write-queue";
 import { messageAtFence } from "../../lib/message-card-sends";
@@ -64,7 +69,6 @@ import { answerQuestionAsk, declineSignInAsk } from "../../lib/chat/drive-asks";
 import { openAsksOf, openAsksUntil } from "../../lib/chat/open-asks";
 import { AskSchema, SignInAskSchema } from "../../schemas/chat-state";
 import { computerName, signInOfCall, thisDevice } from "../../lib/chat/asks";
-import { DeviceIdSchema } from "../../schemas/device-id";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { recordChanges } from "../../lib/record-changes";
 import {
@@ -91,6 +95,7 @@ import { chatRoutes } from "./chat";
 import { message } from "./message";
 import { base, toORPCError } from "../base";
 import { atMoment, distinct, liveRead, where } from "../live-read";
+import { turnElsewhereRoutes } from "./turn-elsewhere";
 import { publisher } from "../publisher";
 import {
   chatNextMessages,
@@ -122,11 +127,17 @@ const ChildTaskSchema = ChatTaskSchema.extend({
   /** The label of its newest step of its own, when it gave one. */
   step: z.string().optional(),
   /**
-   * Whether a stop has something to end: an agent at work, or a wait on a
-   * card it ran into, which the stop takes it off.
+   * Whether a stop has something to end: an agent at work, here or on
+   * another computer, or a wait on a card it ran into, which the stop
+   * takes it off.
    */
   stoppable: z.boolean(),
-  /** Whether an agent of its is at work. */
+  /**
+   * It was asked of another computer and its log is not here: it has not
+   * started there, or not yet. Nothing of it opens.
+   */
+  unstarted: z.literal(true).optional(),
+  /** Whether an agent of its is at work, or it waits to start on another computer. */
   working: z.boolean(),
 });
 
@@ -135,14 +146,29 @@ export type ChildTask = z.output<typeof ChildTaskSchema>;
 /** The tasks a chat created, newest activity first. */
 async function childTasks(id: ChatId): Promise<ChildTask[]> {
   const tasks = await listChildTasks(id);
-  return await Promise.all(tasks.map((task) => childTaskRow(id, task)));
+  const rows = await Promise.all(tasks.map((task) => childTaskRow(id, task)));
+  const unstarted = (await unstartedTasks(id)).map(
+    ({ task, ...standing }) =>
+      ({
+        ...task,
+        ...standing,
+        slices: [],
+        // What a card says while the task waits to start there.
+        ...(standing.working && { step: standing.status.line }),
+        unstarted: true,
+      }) satisfies ChildTask,
+  );
+  return [...rows, ...unstarted].sort(
+    (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
+  );
 }
 
 /** One task's row, read from its own transcript and the chat's cards. */
 async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
   const ref = { sessionId: task.id, chatId: id };
   const running = isWorking(id, task.id);
-  // Another computer's task is at work there and stops only there.
+  // Another computer's task is at work there, and its Stop asks that
+  // computer to stop it.
   const working = running || (await workingElsewhere(id, task.id));
   const messages = await ownMessages(ref);
   const step = latestStepIn(messages);
@@ -151,7 +177,7 @@ async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
     slices: taskSlices(messages),
     status: await taskStatus({ ...ref, isRunning: working }),
     ...(step ? { step } : {}),
-    stoppable: running || (await openAsksOf(id, task.id)).length > 0,
+    stoppable: working || (await openAsksOf(id, task.id)).length > 0,
     working,
   };
 }
@@ -211,6 +237,7 @@ async function* liveChildTasks(
               status: _status,
               step: _step,
               stoppable: _stoppable,
+              unstarted: _unstarted,
               working: _working,
               ...task
             } = row;
@@ -606,6 +633,21 @@ const setChatModelRoute = base
       if (chosen.isErr()) {
         throw toORPCError(chosen.error, errors);
       }
+    }
+  });
+
+/**
+ * Keeps the computer the person picked for the chat's messages, which its
+ * composer opens on from then on; `null` is whichever computer the chat is
+ * open on.
+ */
+const setChatComputerRoute = base
+  .input(z.object({ device: DeviceIdSchema.nullable(), id: ChatIdSchema }))
+  .output(z.void())
+  .handler(async ({ errors, input }) => {
+    const set = await setChatComputer(input.id, input.device);
+    if (set.isErr()) {
+      throw toORPCError(set.error, errors);
     }
   });
 
@@ -1285,6 +1327,7 @@ const settleRatingCardRoute = base
 
 export const chats = {
   ...chatRoutes,
+  askAgain: turnElsewhereRoutes.askAgain,
   answerQuestion: answerQuestionRoute,
   declineSignIn: declineSignInRoute,
   feedbackPicture: feedbackPictureRoute,
@@ -1306,16 +1349,19 @@ export const chats = {
     tasks: liveChildTasksRoute,
     taskTitles: liveTaskTitlesRoute,
     ticks: liveTicksRoute,
+    turnElsewhere: turnElsewhereRoutes.liveTurnElsewhere,
   },
   changeSchedule: changeScheduleRoute,
   scheduleComputer: scheduleComputerRoute,
   ofSession: chatOfSessionRoute,
   read: readChatRoute,
   rename: renameChatRoute,
+  runHere: turnElsewhereRoutes.runHere,
   sendPrompt: sendPromptRoute,
   restoreFileVersion: restoreFileVersionRoute,
   retitle: retitleChatRoute,
   session: chatSessionRoute,
+  setComputer: setChatComputerRoute,
   setModel: setChatModelRoute,
   setProject: setChatProjectRoute,
   star: starChatRoute,

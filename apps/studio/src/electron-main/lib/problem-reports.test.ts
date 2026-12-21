@@ -10,6 +10,13 @@ import {
 
 import { type ChatId } from "@instrument-org/workspace/electron";
 
+import {
+  actionsFeedback,
+  chatFeedback,
+  FEEDBACK_LOG_PATH,
+  newestRecordsOnly,
+  redactedAction,
+} from "./feedback-description";
 import { type EndedSession } from "./problem-reports";
 
 // Loaded fresh for each test, so its store opens in that test's folder.
@@ -46,6 +53,19 @@ const {
   systemProxy: { uri: undefined as string | undefined },
   userData: { dir: "" },
 }));
+
+// The worker runs what it is handed here, in the test's own thread.
+vi.mock("./feedback-description", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("./feedback-description")>();
+  return {
+    ...actual,
+    describeInWorker: (
+      _start: unknown,
+      sources: Parameters<typeof actual.describeFeedbackSources>[0],
+    ) => actual.describeFeedbackSources(sources),
+  };
+});
 
 vi.mock("./exception-store", () => ({
   listExceptionEvents: () => stored.events,
@@ -297,6 +317,51 @@ describe("problem reports", () => {
       kind: "hang",
       title: "Instrument didn't close properly",
     });
+  });
+
+  it("puts a window that crashed in Help once a launch for each kind of crash", () => {
+    const windowEvent = (module: string) => ({
+      ...crashEvent(),
+      fingerprint: `window-${module}`,
+    });
+    const crash = (module: string) => {
+      reports.recordWindowCrash({
+        dump: {
+          at: 1_000,
+          exceptionCode: "0x80000003",
+          module,
+          pid: 4242,
+          processType: "renderer",
+        },
+        event: windowEvent(module),
+        reason: "crashed",
+      });
+    };
+
+    crash("Electron Framework");
+    crash("Electron Framework");
+    crash("libGLESv2.dylib");
+
+    const pending = reports.listPendingProblems();
+    expect(
+      pending.map(({ count, fingerprint }) => ({ count, fingerprint })),
+    ).toEqual([
+      { count: 1, fingerprint: "crash:window-Electron Framework" },
+      { count: 1, fingerprint: "crash:window-libGLESv2.dylib" },
+    ]);
+    expect(pending[0]).toMatchObject({
+      kind: "crash",
+      title:
+        "A window crashed (crashed, renderer process, 0x80000003 in Electron Framework)",
+      version: "2.0.5",
+      windowOnly: true,
+    });
+    expect(pending[0]?.details).toContain(
+      "windowCrashed: crashed, renderer process, 0x80000003 in Electron Framework",
+    );
+    expect(pending[0]?.events?.[0]?.fingerprint).toBe(
+      "window-Electron Framework",
+    );
   });
 
   it("keeps a launch that stopped while starting with its own steps as the details", () => {
@@ -642,7 +707,7 @@ describe("feedback", () => {
       seq: 1,
       t: "part",
     });
-    const chat = reports.chatFeedback({
+    const chat = chatFeedback({
       files: [
         file(
           "state.dev_AAAAAAAA.json",
@@ -704,7 +769,7 @@ describe("feedback", () => {
         ),
       ].join("\n") + "\n";
     const offer = (maxBytes: number) =>
-      reports.chatFeedback({
+      chatFeedback({
         files: [
           file(`${OWN}.dev_AAAAAAAA.jsonl`, log(OWN, 40)),
           file(`${TASK}.dev_AAAAAAAA.jsonl`, log(TASK, 40)),
@@ -766,8 +831,7 @@ describe("feedback", () => {
     ].join("\n");
 
     expect(
-      reports
-        .newestRecordsOnly(log)
+      newestRecordsOnly(log)
         .split("\n")
         .map((line) => (line.startsWith("{") ? JSON.parse(line).seq : line)),
     ).toEqual([undefined, 4, 5, "not a record", ""]);
@@ -777,7 +841,7 @@ describe("feedback", () => {
     const tasks = ["B", "C", "D"].map(
       (letter) => `ses_01JB2W000000000000000000${letter}${letter}`,
     );
-    const chat = reports.chatFeedback({
+    const chat = chatFeedback({
       files: [OWN, ...tasks].map((session) =>
         file(`${session}.dev_AAAAAAAA.jsonl`),
       ),
@@ -877,11 +941,11 @@ describe("feedback", () => {
     const sent = input([
       item("chat", [{ content: chat, path: `chat/${OWN}.dev_AAAAAAAA.jsonl` }]),
       item("errors", [], [crashEvent()]),
-      item("log", [{ content: log, path: reports.FEEDBACK_LOG_PATH }]),
+      item("log", [{ content: log, path: FEEDBACK_LOG_PATH }]),
     ]);
 
     const trimmed = sent.files?.find(
-      (each) => each.path === reports.FEEDBACK_LOG_PATH,
+      (each) => each.path === FEEDBACK_LOG_PATH,
     )?.content;
     expect(Buffer.byteLength(JSON.stringify(sent))).toBeLessThanOrEqual(
       2_000_000,
@@ -906,9 +970,7 @@ describe("feedback", () => {
     const sent = input([
       item("chat", [{ content: "y".repeat(500_000), path: "chat/a.jsonl" }]),
       item("errors", [], [1, 2, 3, 4, 5].map(huge)),
-      item("log", [
-        { content: "z\n".repeat(1000), path: reports.FEEDBACK_LOG_PATH },
-      ]),
+      item("log", [{ content: "z\n".repeat(1000), path: FEEDBACK_LOG_PATH }]),
     ]);
 
     expect(sent.files?.map((each) => each.path)).toEqual(["chat/a.jsonl"]);
@@ -940,8 +1002,7 @@ describe("feedback", () => {
         url: "https://accounts.example.com/reset?token=k39fz#done",
       },
     ];
-    expect(reports.actionsFeedback(actions, redactor)?.files)
-      .toMatchInlineSnapshot(`
+    expect(actionsFeedback(actions, redactor)?.files).toMatchInlineSnapshot(`
         [
           {
             "content": "{"at":"2026-11-05T22:18:00.000Z","kind":"folder","path":"a folder"}
@@ -953,7 +1014,7 @@ describe("feedback", () => {
           },
         ]
       `);
-    expect(reports.actionsFeedback([], redactor)).toBeUndefined();
+    expect(actionsFeedback([], redactor)).toBeUndefined();
   });
 
   it.each([
@@ -1001,15 +1062,13 @@ describe("feedback", () => {
   ] as const)("keeps how %o was done and not what on", (fields, kept) => {
     const at = "2026-11-05T22:18:00.000Z";
     expect(
-      reports.redactedAction({ at, ...fields } as Parameters<
-        typeof reports.redactedAction
-      >[0]),
+      redactedAction({ at, ...fields } as Parameters<typeof redactedAction>[0]),
     ).toMatchObject(kept);
   });
 
   it("drops the name a project had before a rename", () => {
     expect(
-      reports.redactedAction({
+      redactedAction({
         at: "2026-11-05T22:18:00.000Z",
         did: "renamed",
         from: "Garden",
@@ -1036,7 +1095,7 @@ describe("feedback", () => {
     ["C:\\Users\\windows-user\\Dr. Patel records\\report.pdf", "a .pdf file"],
   ])("names %s as %s, with none of its name", (filePath, kind) => {
     expect(
-      reports.redactedAction({
+      redactedAction({
         at: "2026-11-05T22:18:00.000Z",
         kind: "file",
         path: filePath,
@@ -1051,8 +1110,8 @@ describe("feedback", () => {
       message: `${index} ${"x".repeat(200)}`,
     }));
     const content =
-      reports.actionsFeedback(actions, { deep: (value) => value })?.files[0]
-        ?.content ?? "";
+      actionsFeedback(actions, { deep: (value) => value })?.files[0]?.content ??
+      "";
     expect(Buffer.byteLength(content)).toBeLessThanOrEqual(256 * 1024);
     expect(content.split("\n").at(-2)).toContain('"1999 x');
     expect(content).not.toContain('"0 x');

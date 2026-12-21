@@ -114,6 +114,9 @@ const EXTENSION_KIND_LABELS: Record<string, string> = {
   eml: "Email message",
   excalidraw: "Excalidraw drawing",
   epub: "E-book",
+  fodg: "OpenDocument drawing",
+  fodp: "OpenDocument presentation",
+  fodt: "OpenDocument text",
   geojson: "GeoJSON data",
   gml: "XML data",
   gz: "Gzip archive",
@@ -132,10 +135,14 @@ const EXTENSION_KIND_LABELS: Record<string, string> = {
   ndjson: "JSON data",
   numbers: "Numbers spreadsheet",
   odf: "OpenDocument formula",
+  odg: "OpenDocument drawing",
   odp: "OpenDocument presentation",
   ods: "OpenDocument spreadsheet",
   odt: "OpenDocument text",
   odw: "OpenDocument text",
+  otg: "OpenDocument drawing",
+  otp: "OpenDocument presentation",
+  ott: "OpenDocument text",
   pages: "Pages document",
   parquet: "Parquet data",
   pot: "PowerPoint template",
@@ -255,7 +262,7 @@ export function getFileKindLabel({
 // Prose is `text` and everything else is `code`, which is the difference between
 // the reading typeface at a measure and monospace at full width. A license or a
 // changelog is read; a Makefile's tabs and columns are load-bearing.
-const NAMED_FILE_TYPES: Record<string, FileType> = {
+export const NAMED_FILE_TYPES: Record<string, FileType> = {
   ".babelrc": "code",
   ".bash_profile": "code",
   ".bashrc": "code",
@@ -310,11 +317,13 @@ const NAMED_FILE_TYPES: Record<string, FileType> = {
 // text/code fallbacks so `.csv` does not land in the syntax highlighter.
 //
 // The legacy binary formats are deliberate: `@extend-ai/react-pptx` decodes
-// `.ppt` compound documents, and `@extend-ai/react-xlsx` falls back to a
-// reduced path for `.xls` when it detects OLE magic bytes. Both render less
-// than their OOXML equivalents but more than the "preview unavailable" card,
-// and a hard parse failure still degrades to it. `.doc` is absent because
-// `@extend-ai/react-docx` reads OOXML only.
+// `.ppt` compound documents, `@extend-ai/react-docx` reads `.doc`, and
+// `@extend-ai/react-xlsx` falls back to a reduced path for `.xls` when it
+// detects OLE magic bytes. They render less than their OOXML equivalents but
+// more than the "preview unavailable" card, and a hard parse failure still
+// degrades to it. So do the templates and slideshows, which are the same
+// containers under another extension, and OpenDocument text, presentations
+// and drawings, which the Word and PowerPoint engines read view-only.
 export const DOCUMENT_EXTENSIONS: Record<string, FileType> = {
   // Illustrator's PDF-compatible saves contain artwork the PDF engine can
   // render directly. Older PostScript files still reach the fallback card
@@ -326,10 +335,17 @@ export const DOCUMENT_EXTENSIONS: Record<string, FileType> = {
   // get used for unrelated formats; those still reach the fallback card,
   // because opening one fails on the header rather than rendering nonsense.
   db: "sqlite",
+  doc: "docx",
   docm: "docx",
   docx: "docx",
+  dot: "docx",
+  dotm: "docx",
+  dotx: "docx",
   // JSON underneath, drawn on a live canvas rather than shown as its text.
   excalidraw: "excalidraw",
+  fodg: "pptx",
+  fodp: "pptx",
+  fodt: "docx",
   ipynb: "notebook",
   jsonl: "jsonl",
   // The iWork formats are zip containers around Apple's own IWA payload, which
@@ -339,11 +355,23 @@ export const DOCUMENT_EXTENSIONS: Record<string, FileType> = {
   key: "iwork",
   ndjson: "jsonl",
   numbers: "iwork",
+  odg: "pptx",
+  odp: "pptx",
+  odt: "docx",
+  otg: "pptx",
+  otp: "pptx",
+  ott: "docx",
   pages: "iwork",
   parquet: "parquet",
   // PDF was detected by mime type alone, which left a `.pdf` arriving without
   // one falling through to the fallback card.
   pdf: "pdf",
+  pot: "pptx",
+  potm: "pptx",
+  potx: "pptx",
+  pps: "pptx",
+  ppsm: "pptx",
+  ppsx: "pptx",
   ppt: "pptx",
   pptm: "pptx",
   pptx: "pptx",
@@ -354,8 +382,12 @@ export const DOCUMENT_EXTENSIONS: Record<string, FileType> = {
   sqlite3: "sqlite",
   tsv: "csv",
   xls: "xlsx",
+  xlsb: "xlsx",
   xlsm: "xlsx",
   xlsx: "xlsx",
+  xlt: "xlsx",
+  xltm: "xlsx",
+  xltx: "xlsx",
   // Only zip. The other archive formats in the kind-label table (7z, rar, tar
   // and the compressed tarballs) are different containers that this reader
   // cannot open, and they keep their labeled download card.
@@ -365,9 +397,7 @@ export const DOCUMENT_EXTENSIONS: Record<string, FileType> = {
 // The media a browser can decode, by extension, so a card drawn from a path
 // alone still knows to reach for a thumbnail.
 //
-// `ts` is deliberately absent. It is a registered video extension (MPEG
-// transport stream) and a TypeScript file everywhere it actually turns up here,
-// so it belongs to the code table instead.
+// `ts` and `mts` are absent: see `CODE_OR_VIDEO_EXTENSIONS`.
 export const MEDIA_EXTENSIONS: Record<string, FileType> = {
   aac: "audio",
   avif: "image",
@@ -421,12 +451,22 @@ export const TRIED_MEDIA_EXTENSIONS: Record<string, FileType> = {
   mkv: "video",
   mpeg: "video",
   mpg: "video",
-  mts: "video",
   qt: "video",
   weba: "audio",
   wma: "audio",
   wmv: "video",
 };
+
+/**
+ * Extensions that name both a video (an MPEG transport stream) and a source
+ * file (TypeScript). By name they are code, which is what they almost always
+ * are here; a viewer with the file at hand reads its first bytes, and one that
+ * is not text is a video.
+ */
+export const CODE_OR_VIDEO_EXTENSIONS: ReadonlySet<string> = new Set([
+  "mts",
+  "ts",
+]);
 
 export function getFileType({
   filename,
@@ -627,9 +667,27 @@ function isMarkdown({
   );
 }
 
-function isMarkupFile(filename: string): boolean {
-  return /\.(?:rst|rest|adoc|asciidoc|textile|org|wiki|mediawiki|creole)$/i.test(
-    filename.toLowerCase(),
+/** Plain text and lightweight markup other than Markdown, read as text. */
+export const PLAIN_TEXT_EXTENSIONS = [
+  "adoc",
+  "asciidoc",
+  "creole",
+  "log",
+  "mediawiki",
+  "org",
+  "rest",
+  "rst",
+  "text",
+  "textile",
+  "txt",
+  "wiki",
+] as const;
+
+function hasPlainTextExtension(filename: string): boolean {
+  const extension = filename.toLowerCase().split(".").at(-1) ?? "";
+  return (
+    filename.includes(".") &&
+    PLAIN_TEXT_EXTENSIONS.some((plain) => plain === extension)
   );
 }
 
@@ -640,17 +698,11 @@ function isReadableText({
   filename: string;
   mimeType?: string;
 }): boolean {
-  const lowerFilename = filename.toLowerCase();
-  const hasNoExtension = !lowerFilename.includes(".");
-  const isTextFile =
-    lowerFilename.endsWith(".txt") ||
-    lowerFilename.endsWith(".text") ||
-    lowerFilename.endsWith(".log");
+  const hasNoExtension = !filename.includes(".");
 
   return (
-    isTextFile ||
+    hasPlainTextExtension(filename) ||
     (hasNoExtension && mimeType === "text/plain") ||
-    isMarkdown({ filename, mimeType }) ||
-    isMarkupFile(filename)
+    isMarkdown({ filename, mimeType })
   );
 }

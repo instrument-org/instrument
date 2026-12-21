@@ -24,7 +24,7 @@ const NOT_AVAILABLE = "This site can’t be reached";
 const PAGE_NOT_WORKING = "This page isn’t working";
 
 /** Chromium's net error codes the notice has words of its own for. */
-const NET_ERRORS: Record<
+export const NET_ERRORS: Record<
   number,
   { heading: string; summary: (host: string, url: string) => string }
 > = {

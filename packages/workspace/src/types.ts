@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { type ApproximateLocation } from "./schemas/approximate-location";
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 
@@ -25,6 +26,7 @@ import { type DeviceId } from "./lib/records/device-id";
 import { type SkillFeature } from "./lib/skill-features";
 import { type MemoryLevel } from "./machines/page-lifetime";
 import { type BrowserSite } from "./schemas/browser-site";
+import { type CloudService } from "./schemas/cloud-service";
 import { type ChatId } from "./schemas/chat-id";
 import { type SessionMessageDataPart } from "./schemas/session/message-data-part";
 import { type AbsolutePath, type WorkspaceDir } from "./schemas/paths";
@@ -457,6 +459,12 @@ export interface WorkspaceConfig {
   macosPromptOnScreen?: () => Promise<boolean>;
   getAIProviderConfigs: GetProviderConfigs;
   /**
+   * The model a new chat starts on, as Settings › Default model has it: what
+   * a turn another computer asks of this one runs on when the ask names no
+   * model. Absent, such a turn has none.
+   */
+  defaultModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
+  /**
    * The image model every chat makes images with, as Settings › Image model
    * has it: a model on one connection. With none stored, the host stores the
    * one `firstImageModelURI` picks from the connections that make images,
@@ -764,6 +772,18 @@ export interface WorkspaceConfig {
    * only, without reading it, and answers once asked. Absent, nothing asks.
    */
   requestDownload?: (file: string) => Promise<void>;
+  /**
+   * The cloud service syncing the folder a path is in (`cloudServiceOf` on
+   * this computer), which `filePresence` asks to tell a file not delivered
+   * yet from one that is gone. Absent, no folder is taken for a synced one.
+   */
+  cloudServiceOf?: (file: string) => CloudService | undefined;
+  /**
+   * Whether a file is on this computer by name only, read from its own flag
+   * (macOS's `SF_DATALESS`) without downloading it, given the stats a look
+   * just read. Absent, its block count alone tells (`keptByNameOnly`).
+   */
+  isDataless?: (file: string, stats: Stats) => boolean;
   trashItem: (path: AbsolutePath) => Promise<void>;
   /**
    * Moves a thing to the Trash where Undo can put it back, answering the id

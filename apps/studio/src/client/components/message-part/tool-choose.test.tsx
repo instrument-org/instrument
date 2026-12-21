@@ -4,11 +4,21 @@ import {
   type ChooseQuestion,
   StoreId,
 } from "@instrument-org/workspace/client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "../../../tests/render";
-import { QuestionCard, ToolChoose } from "./tool-choose";
+import {
+  forgetQuestionCardDraftsAtom,
+  QuestionCard,
+  ToolChoose,
+} from "./tool-choose";
 
 const ONE: ChooseQuestion[] = [
   {
@@ -45,6 +55,15 @@ const partId = StoreId.newPartId();
 const sessionId = StoreId.newSessionId();
 
 const chatId = ChatIdSchema.parse("test-task");
+
+/** The card's words as a screen reader has them, without the marks it hides. */
+function spoken(container: HTMLElement) {
+  const copy = container.cloneNode(true) as HTMLElement;
+  for (const hidden of copy.querySelectorAll("[aria-hidden]")) {
+    hidden.remove();
+  }
+  return copy.textContent;
+}
 
 describe("ToolChoose", () => {
   // The questions go up by the composer once the turn is over; drawn here as
@@ -142,7 +161,9 @@ describe("ToolChoose", () => {
     const { container } = withAsks([], { asked: true, inReply: true });
 
     await waitFor(() => {
-      expect(container.textContent).toBe("Which one?Answered in your reply");
+      expect(spoken(container)).toBe(
+        "Which one?ReactVueAnswered in your reply",
+      );
     });
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
   });
@@ -187,6 +208,38 @@ describe("ToolChoose", () => {
     });
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
     expect(container.textContent).not.toContain("No answer");
+  });
+});
+
+describe("QuestionCard of an ask", () => {
+  // Each render a fresh store, as a reloaded window starts with.
+  const card = (askId: string) => {
+    const { container, store } = renderWithProviders(
+      <QuestionCard
+        askId={askId}
+        onAnswer={vi.fn()}
+        questions={ONE}
+        status="open"
+      />,
+    );
+    return {
+      own: () =>
+        within(container).getByLabelText<HTMLInputElement>("Your own answer"),
+      store,
+    };
+  };
+
+  it("keeps the person's own answer through a reload until the answer is taken", () => {
+    fireEvent.change(card("ask-1").own(), { target: { value: "Svelte" } });
+
+    const reloaded = card("ask-1");
+    expect(reloaded.own().value).toBe("Svelte");
+    expect(card("ask-2").own().value).toBe("");
+
+    act(() => {
+      reloaded.store.set(forgetQuestionCardDraftsAtom, "ask-1");
+    });
+    expect(card("ask-1").own().value).toBe("");
   });
 });
 
@@ -396,19 +449,22 @@ describe("QuestionCard once answered", () => {
   it.each([
     {
       output: { replies: [{ skipped: true as const }] },
-      text: "Which one?Skipped",
+      text: "Which one?SkippedReactVue",
     },
-    { output: { replies: [{ picked: ["Vue"] }] }, text: "Which one?Vue" },
+    {
+      output: { replies: [{ picked: ["Vue"] }] },
+      text: "Which one?ReactPicked: Vue",
+    },
     {
       output: { replies: [{ picked: ["Vue", "Solid, if it's ready"] }] },
-      text: "Which one?Vue, “Solid, if it's ready”",
+      text: "Which one?ReactPicked: VueYour own answer: Solid, if it's ready",
     },
     {
       output: { note: "Why not.", replies: [{ picked: ["Vue"] }] },
-      text: "Which one?VueWhy not.",
+      text: "Which one?ReactPicked: VueWhy not.",
     },
   ])(
-    "draws $output whole, with nothing to open or click",
+    "draws $output with every choice in place and nothing to open or click",
     ({ output, text }) => {
       const { container } = renderWithProviders(
         <QuestionCard
@@ -418,15 +474,35 @@ describe("QuestionCard once answered", () => {
           status="closed"
         />,
       );
-      expect(container.textContent).toBe(text);
+      expect(spoken(container)).toBe(text);
       expect(screen.queryAllByRole("button")).toHaveLength(0);
       expect(container.querySelectorAll("input, textarea")).toHaveLength(0);
     },
   );
 
+  it("keeps a picked choice's description and drops the others'", () => {
+    const { container } = renderWithProviders(
+      <QuestionCard
+        onAnswer={vi.fn()}
+        output={{ replies: [{ picked: ["Vue"] }] }}
+        questions={[
+          {
+            ...ONE[0]!,
+            choices: [
+              { description: "Most of the team knows it", label: "React" },
+              { description: "Smaller bundle", label: "Vue" },
+            ],
+          },
+        ]}
+        status="closed"
+      />,
+    );
+    expect(spoken(container)).toBe("Which one?ReactPicked: VueSmaller bundle");
+  });
+
   // A reply that grades the answers (a quiz) reads against what was asked,
   // which a header like "Q2" does not say.
-  it("puts each question's own words over its answer, a skipped one as skipped", () => {
+  it("puts each question's own words over its choices, a skipped one as skipped", () => {
     const { container } = renderWithProviders(
       <QuestionCard
         onAnswer={vi.fn()}
@@ -442,9 +518,9 @@ describe("QuestionCard once answered", () => {
         status="closed"
       />,
     );
-    expect(
-      [...container.querySelectorAll("p")].map((line) => line.textContent),
-    ).toEqual(["Which one?", "Skipped", "Where should it run?", "Fly"]);
+    expect(spoken(container)).toBe(
+      "Which one?SkippedReactVueWhere should it run?Picked: FlyRender",
+    );
   });
 
   it("says a card closed by a typed reply was answered in it, once, under its questions", () => {
@@ -456,8 +532,8 @@ describe("QuestionCard once answered", () => {
         status="closed"
       />,
     );
-    expect(container.textContent).toBe(
-      "Which one?Which host?Answered in your reply",
+    expect(spoken(container)).toBe(
+      "Which one?ReactVueWhich host?ReactVueAnswered in your reply",
     );
   });
 
@@ -465,7 +541,7 @@ describe("QuestionCard once answered", () => {
     const { container } = renderWithProviders(
       <QuestionCard onAnswer={vi.fn()} questions={ONE} status="ended" />,
     );
-    expect(container.textContent).toBe("Which one?No answer");
+    expect(spoken(container)).toBe("Which one?No answerReactVue");
   });
 
   // Records an earlier build wrote in the one-question shape carry no header.
@@ -478,7 +554,7 @@ describe("QuestionCard once answered", () => {
         status="closed"
       />,
     );
-    expect(container.textContent).toBe("Which one?Vue");
+    expect(spoken(container)).toBe("Which one?ReactPicked: Vue");
   });
 
   it("draws an answer on its way as given, with nothing left to click", () => {

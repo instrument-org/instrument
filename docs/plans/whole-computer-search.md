@@ -1,6 +1,6 @@
 # Plan: find a file anywhere on the computer by name, for the person and the agent
 
-Status: open. Built: steps 1 and 2, for Files only; the rest is not started.
+Status: open. Built: steps 1 and 2, for Files only. Step 3 was tried and set aside (below); the rest is not started.
 
 ## What we want
 
@@ -32,7 +32,9 @@ What an index of the app's own, tried and set aside, would add instead: a copy o
 
 1. **macOS route.** Add a main-process route that runs Spotlight for the typed words with no folder named, caps the result count, and returns name, path, kind and date modified. Measure it on the VM before and after allowing Documents, as the finding did.
 2. **Files.** From the home folder or the top of the disk, fill in the guarded folders the walk steps over with the route's matches from them. Those are exactly the folders macOS has allowed. Built, in `apps/studio/src/electron-main/lib/spotlight-matches.ts`.
-3. **Command menu.** Add a Files section that uses the route.
+3. **Command menu.** Add a Files section that uses the route. Tried with Spotlight over the home folder and iCloud Drive, matching names by word starts, with hidden, Library, package and build folders dropped, and set aside after use:
+   - It finds by name alone, so typing a folder's name (Wireframes) finds none of the files in it, which is what a person expects.
+   - Source files from folders a drop list didn't name (a Go module cache) still came up. Any list of folders to drop chases each person's tools.
 4. **The agent.** Expose the route as a read-only command that returns paths, filtered by the agent's read rules.
 5. **Windows.** Query Windows Search's `SYSTEMINDEX` through one open connection, with the same result shape.
 6. **Linux.** Its indexers (GNOME's LocalSearch, KDE's Baloo) are often off, so Linux keeps the folder walk and has no whole-computer search until one is chosen.

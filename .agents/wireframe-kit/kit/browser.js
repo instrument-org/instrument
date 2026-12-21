@@ -176,10 +176,10 @@ const BOOKMARKS_FIELD = { chip: `<i class="ph ph-bookmarks-simple text-[14px]"><
  * bookmark" for one just made), Name and Folder, Remove and Done. Placed in the
  * window's pixels.
  */
-const starCard = ({ site = "intercom", title = "Edit bookmark", name = "Intercom pricing", folder = "Competitors", left = 468, top = 47 } = {}) =>
+const starCard = ({ site = "intercom", title = "Edit bookmark", name = "Intercom pricing", folder = "Competitors", left = 468, top = 47, ...at } = {}) =>
   popover(
     `<div class="flex flex-col gap-4"><div class="flex items-center gap-2 text-sm font-semibold"><span class="grid size-4 place-items-center">${SITES[site].mark("size-3.5 text-[7px]")}</span>${title}</div><div class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-[13px]"><span class="text-muted-foreground">Name</span>${textField({ value: name, h: 8, focus: true })}<span class="text-muted-foreground">Folder</span>${selectBox(folder, { icon: "folder-simple" })}</div><div class="flex justify-end gap-2">${button("Remove", { tone: "outline", size: "sm" })}${button("Done", { tone: "brand", size: "sm" })}</div></div>`,
-    { left, top, w: 320, p: 4 },
+    { left, top, ...at, w: 320, p: 4 },
   );
 
 /**
@@ -188,7 +188,7 @@ const starCard = ({ site = "intercom", title = "Edit bookmark", name = "Intercom
  * the page under their count, and Ad blocking settings. Placed in the window's pixels
  * by its `left` and `top`.
  */
-const adBlockCard = ({ site = "intercom.com", on = true, blocked = ["doubleclick.net", "googletagmanager.com", "facebook.net"], left = 500, top = 48 } = {}) =>
+const adBlockCard = ({ site = "intercom.com", on = true, blocked = ["doubleclick.net", "googletagmanager.com", "facebook.net"], left = 500, top = 48, ...at } = {}) =>
   popover(
     `<div class="text-sm"><div class="flex items-center gap-3 px-4 pt-3.5 pb-3">${shieldMark(on, "size-7")}<div class="min-w-0 flex-1"><div class="font-medium">Block ads and trackers</div><div class="truncate text-xs text-muted-foreground">${site}</div></div>${toggle(on)}</div>${
       on && blocked.length
@@ -197,7 +197,7 @@ const adBlockCard = ({ site = "intercom.com", on = true, blocked = ["doubleclick
           ? `<div class="mx-3 mb-1.5 rounded-lg border border-border px-3 py-2.5 text-[13px] text-muted-foreground">Blocking stays on for other sites.</div>`
           : ""
     }<div class="px-1.5 pb-1.5"><div class="flex h-9 items-center gap-3 rounded-md px-2.5"><i class="ph ph-gear-six text-[16px] text-muted-foreground"></i><span class="flex-1">Ad blocking settings</span><i class="ph ph-caret-right text-[12px] text-muted-foreground/70"></i></div></div></div>`,
-    { left, top, w: 320, p: 0 },
+    { left, top, ...at, w: 320, p: 0 },
   );
 
 /** The card over a page that stopped answering (browser-page-hang.tsx), centered on it: This page isn’t responding, Wait and Reload. An `over` for pageSide. */
@@ -232,7 +232,7 @@ const pageGlow = ({ waiting = false, chip = true } = {}) =>
  * the Bookmarks submenu (bookmarks-submenu.tsx) out to its left. Placed by its `left`
  * and `top` in the window's pixels.
  */
-const pageMenu = ({ left = 1042, top = 88, bookmarks = false, chatPage = true } = {}) =>
+const pageMenu = ({ left = 1042, top = 88, bookmarks = false, chatPage = true, ...at } = {}) =>
   menu(
     [
       ...(chatPage ? [{ icon: "browsers", label: "Open in Browser Tab" }, "rule"] : []),
@@ -255,7 +255,7 @@ const pageMenu = ({ left = 1042, top = 88, bookmarks = false, chatPage = true } 
       { icon: "arrow-clockwise", label: "Hard Reload" },
       { icon: "terminal-window", label: "Developer Tools" },
     ],
-    { left, top, w: 224 },
+    { left, top, ...at, w: 224 },
   ) +
   (bookmarks
     ? menu(

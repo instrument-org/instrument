@@ -39,7 +39,7 @@ import {
   openPlans,
   openWebsitePage,
 } from "@/client/lib/billing-website";
-import { feedbackReport } from "@/client/lib/problem-reports";
+import { contactReport } from "@/client/lib/problem-reports";
 import { type ModelAction, type ModelNotice } from "@/client/lib/model-status";
 import { readChoice } from "@/client/lib/model-choice";
 import { cn } from "@/client/lib/utils";
@@ -76,6 +76,7 @@ import {
   type PointerEvent,
   type RefObject,
   type SyntheticEvent,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -98,6 +99,7 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
+import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 /**
@@ -138,8 +140,10 @@ export function ModelPicker({
   disabled = false,
   errors,
   hasShortcut = false,
+  images,
   isError = false,
   isLoading = false,
+  isOtherComputer = false,
   look = "composer",
   models,
   modelURI,
@@ -163,8 +167,27 @@ export function ModelPicker({
   errors?: ListError[];
   /** Answers Choose Model's chord, so the tooltip shows its keys: the composer's picker, not Settings'. */
   hasShortcut?: boolean;
+  /**
+   * The composer's Images tab beside Chat, for the image model every chat
+   * makes images with. The panel opens on Chat each time.
+   */
+  images?: {
+    /** Whether a search finds any image model, which a Chat search that finds no chat model then offers. */
+    finds: (query: string) => boolean;
+    /** The tab's panel: `lead` (the tabs) before its search, and `query` to open on. */
+    panel: (tab: {
+      lead: React.ReactNode;
+      onClose: () => void;
+      query: string;
+    }) => React.ReactNode;
+  };
   isError?: boolean;
   isLoading?: boolean;
+  /**
+   * Lists another computer's models, through that computer's connections:
+   * no Add a provider and no account's usage, which are this computer's.
+   */
+  isOtherComputer?: boolean;
   /** How the button looks: a quiet word in a chat's composer, or a select, as Settings' dropdowns are. */
   look?: "composer" | "select";
   models?: AIGatewayModel.Type[];
@@ -191,6 +214,18 @@ export function ModelPicker({
   const [open, setOpen] = useState(false);
   const isOpen = openProp ?? open;
   const panelRef = useRef<HTMLDivElement>(null);
+  // The tab shown, and the search Images opens on when a Chat search sent it.
+  const [tab, setTab] = useState<{ query?: string; shows: PickerTab }>(
+    CHAT_TAB,
+  );
+  // Each opening starts on Chat, whatever tab the last one closed on.
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setTab(CHAT_TAB);
+    }
+  }
 
   const closePopover = () => {
     setOpen(false);
@@ -214,6 +249,7 @@ export function ModelPicker({
   // Nothing connected yet: the panel is only a way to connect something, with
   // no search or provider rail around an empty list.
   const isEmpty =
+    !isOtherComputer &&
     !isLoading &&
     !isError &&
     !models?.length &&
@@ -284,6 +320,16 @@ export function ModelPicker({
         <CaretDownIcon className="size-3 shrink-0 @max-[12rem]/composer:hidden" />
       )}
     </>
+  );
+
+  // Only where both tabs can show: with no chat model the panel is only a way to connect one.
+  const tabs = images && !isEmpty && (
+    <PickerTabs
+      onChange={(shows) => {
+        setTab({ shows });
+      }}
+      shows={tab.shows}
+    />
   );
 
   return (
@@ -363,6 +409,14 @@ export function ModelPicker({
         )}
       </span>
       <PickerPanelFrame align={align} isEmpty={isEmpty} ref={panelRef}>
+        {isOpen &&
+          images &&
+          tab.shows === "images" &&
+          images.panel({
+            lead: tabs,
+            onClose: closePopover,
+            query: tab.query ?? "",
+          })}
         {isOpen && isEmpty && (
           <NoModelsYet
             onAddProvider={() => {
@@ -371,10 +425,12 @@ export function ModelPicker({
             }}
           />
         )}
-        {isOpen && !isEmpty && (
+        {isOpen && !isEmpty && tab.shows === "chat" && (
           <PickerPanel
             errors={errors ?? []}
             isError={isError}
+            isOtherComputer={isOtherComputer}
+            lead={tabs}
             models={models ?? []}
             modelURI={modelURI}
             notice={notice}
@@ -393,6 +449,15 @@ export function ModelPicker({
               onValueChange(model.uri);
               closePopover();
             }}
+            onSearchImages={
+              images &&
+              ((query) =>
+                images.finds(query)
+                  ? () => {
+                      setTab({ query, shows: "images" });
+                    }
+                  : undefined)
+            }
             rowChoices={
               onChoiceChange && {
                 choice,
@@ -411,6 +476,47 @@ export function ModelPicker({
         )}
       </PickerPanelFrame>
     </Popover>
+  );
+}
+
+type PickerTab = "chat" | "images";
+
+const CHAT_TAB = { shows: "chat" } as const;
+
+/**
+ * Chat and Images at the head of the composer's panel. The panel's list
+ * answers the arrow keys and Return wherever the focus is in it, so the tabs
+ * keep their keys to themselves, all but Escape, which closes the panel.
+ */
+function PickerTabs({
+  onChange,
+  shows,
+}: {
+  onChange: (shows: PickerTab) => void;
+  shows: PickerTab;
+}) {
+  return (
+    <Tabs
+      className="shrink-0"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") {
+          event.stopPropagation();
+        }
+      }}
+      onValueChange={(value) => {
+        onChange(value === "images" ? "images" : "chat");
+      }}
+      value={shows}
+    >
+      <TabsList className="h-8 rounded-xl bg-black/[0.04] p-0.5 dark:bg-white/[0.06]">
+        <TabsTrigger className="rounded-[10px] px-3 text-[13px]" value="chat">
+          Chat
+        </TabsTrigger>
+        <TabsTrigger className="rounded-[10px] px-3 text-[13px]" value="images">
+          Images
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 }
 
@@ -482,6 +588,8 @@ type RowLevels = RowChoices & {
 function PickerPanel({
   errors,
   isError,
+  isOtherComputer,
+  lead,
   models,
   modelURI,
   notice,
@@ -489,11 +597,15 @@ function PickerPanel({
   onAddProvider,
   onOpenLink,
   onPick,
+  onSearchImages,
   rowChoices,
   selectedModel,
 }: {
   errors: ListError[];
   isError: boolean;
+  isOtherComputer: boolean;
+  /** Before the search: the composer's tabs. */
+  lead?: React.ReactNode;
   models: AIGatewayModel.Type[];
   modelURI?: AIGatewayModelURI.Type;
   notice?: ModelNotice | null;
@@ -502,6 +614,8 @@ function PickerPanel({
   /** Closes the panel as a link in it opens a page. */
   onOpenLink: () => void;
   onPick: (model: AIGatewayModel.Type) => void;
+  /** For a search, what opens Images on it, where the search finds image models there. */
+  onSearchImages?: (query: string) => (() => void) | undefined;
   /** Lets a row choose its model's level and Fast. */
   rowChoices?: RowChoices;
   selectedModel?: AIGatewayModel.Type;
@@ -558,6 +672,7 @@ function PickerPanel({
   );
   const scrollRef = useRef<HTMLDivElement>(null);
   const engaged = usePanelEngaged();
+  const detailsCards = useDetailsCards();
 
   const { data: billingStatus } = useBillingStatus();
   const heldBack = modelsHeldBack(billingStatus, new Date());
@@ -567,6 +682,7 @@ function PickerPanel({
     group.members.some((entry) => entry.id === openId),
   );
   const searching = query.trim().length > 0;
+  const searchImages = searching ? onSearchImages?.(query) : undefined;
   const rows: PickerRow[] = searching
     ? rowsForSearch({
         models: heldBack
@@ -606,6 +722,9 @@ function PickerPanel({
       {...engaged}
       label="Search models"
       onKeyDown={(event) => {
+        if (!movesHighlight(event.nativeEvent)) {
+          detailsCards.showForKeys(undefined);
+        }
         if (event.key !== "ArrowRight" || !rowChoices) {
           return;
         }
@@ -626,9 +745,22 @@ function PickerPanel({
           setLevelsFor(uri ?? undefined);
         }
       }}
+      onKeyUp={(event) => {
+        if (movesHighlight(event.nativeEvent)) {
+          detailsCards.showForKeys(
+            event.currentTarget
+              .querySelector('[data-slot="command-item"][data-selected="true"]')
+              ?.getAttribute("data-value") ?? undefined,
+          );
+        }
+      }}
+      onPointerMove={() => {
+        detailsCards.showForKeys(undefined);
+      }}
       shouldFilter={false}
     >
       <PickerSearch
+        lead={lead}
         onValueChange={setQuery}
         placeholder="Search models"
         ref={searchRef}
@@ -639,7 +771,7 @@ function PickerPanel({
           chosenConnection={chosenConnection}
           chosenName={chosenName}
           groups={groups}
-          onAddProvider={onAddProvider}
+          onAddProvider={isOtherComputer ? undefined : onAddProvider}
           onOpen={(id) => {
             setOpenId(id);
             setQuery("");
@@ -698,7 +830,15 @@ function PickerPanel({
                       : "This provider lists no models"
                   }
                 >
-                  <AddProviderButton onClick={onAddProvider} />
+                  {searchImages ? (
+                    <Button onClick={searchImages} size="sm" variant="outline">
+                      Search in Images
+                    </Button>
+                  ) : (
+                    !isOtherComputer && (
+                      <AddProviderButton onClick={onAddProvider} />
+                    )
+                  )}
                 </EmptyMessage>
               ) : heldBack &&
                 !searching &&
@@ -719,6 +859,7 @@ function PickerPanel({
                 />
               ) : (
                 <VirtualRows
+                  detailsCards={detailsCards}
                   offer={offer}
                   onAction={onAction}
                   onOpenLink={onOpenLink}
@@ -744,7 +885,8 @@ function PickerPanel({
             </CommandList>
           </div>
           {listsOurModels && <OurModelsPrivacy onOpenLink={onOpenLink} />}
-          {!searching &&
+          {!isOtherComputer &&
+            !searching &&
             opened &&
             !opened.failed &&
             !opened.missing &&
@@ -775,7 +917,8 @@ export function ProviderRail({
   chosenConnection: string | undefined;
   chosenName: null | string | undefined;
   groups: RailGroup<RailEntry>[];
-  onAddProvider: () => void;
+  /** Ends the rail with Add a provider, where given. */
+  onAddProvider?: () => void;
   /** Opens a connection's list, by its id. */
   onOpen: (id: string | undefined) => void;
   /** The entry whose list shows, none while a search does. */
@@ -851,14 +994,16 @@ export function ProviderRail({
           );
         })}
         <span className="flex-1" />
-        <button
-          className="flex min-h-8 items-center gap-2.5 rounded-xl px-2 text-left text-sm text-muted-foreground hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06]"
-          onClick={onAddProvider}
-          type="button"
-        >
-          <PlusIcon className="size-4 shrink-0" />
-          Add a provider
-        </button>
+        {onAddProvider && (
+          <button
+            className="flex min-h-8 items-center gap-2.5 rounded-xl px-2 text-left text-sm text-muted-foreground hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06]"
+            onClick={onAddProvider}
+            type="button"
+          >
+            <PlusIcon className="size-4 shrink-0" />
+            Add a provider
+          </button>
+        )}
       </nav>
     </div>
   );
@@ -892,24 +1037,27 @@ export function usePanelEngaged() {
   };
 }
 
-/** The search over the panel's rail and list. */
+/** The search over the panel's rail and list, with `lead` before it (the composer's tabs). */
 export function PickerSearch({
+  lead,
   onValueChange,
   placeholder,
   ref,
   value,
 }: {
+  lead?: React.ReactNode;
   onValueChange: (value: string) => void;
   placeholder: string;
   ref?: RefObject<HTMLDivElement | null>;
   value: string;
 }) {
   return (
-    <div className="shrink-0 border-b p-2" ref={ref}>
+    <div className="flex shrink-0 items-center gap-2 border-b p-2" ref={ref}>
+      {lead}
       <CommandInput
         autoFocus
         className="h-8 py-0"
-        containerClassName="h-8 rounded-xl bg-black/[0.04] px-2.5 dark:bg-white/[0.06]"
+        containerClassName="h-8 min-w-0 flex-1 rounded-xl bg-black/[0.04] px-2.5 dark:bg-white/[0.06]"
         onValueChange={onValueChange}
         placeholder={placeholder}
         value={value}
@@ -1008,12 +1156,15 @@ function stopEvent(event: SyntheticEvent) {
 
 /**
  * A Claude account's session and weekly limits under its models, side by
- * side, each with how much is used and when it resets. Holds its height
- * while the first read is out, and shows nothing when the read fails.
+ * side, each with how much is used and when it resets. An account reports
+ * only the limits its plan has, so the first read keeps the band's height
+ * with nothing drawn, and a later opening shows the last read while the next
+ * one is out. Shows nothing when the read fails.
  */
 function ClaudeUsage({ accountId }: { accountId: string }) {
   const usage = useQuery({
     ...rpcClient.claudeAccount.usage.queryOptions({ input: { accountId } }),
+    gcTime: Infinity,
     staleTime: CLAUDE_USAGE_STALE_MS,
   });
   if (usage.isError) {
@@ -1028,7 +1179,12 @@ function ClaudeUsage({ accountId }: { accountId: string }) {
     return null;
   }
   return (
-    <div className="mx-3 mb-2 flex shrink-0 gap-5 border-t px-1.5 pt-2.5 pb-1">
+    <div
+      className={cn(
+        "mx-3 mb-2 flex shrink-0 gap-5 border-t px-1.5 pt-2.5 pb-1",
+        usage.isPending && "invisible",
+      )}
+    >
       {limits.map(({ name, window }) => {
         const used = window && Math.min(100, Math.round(window.used));
         return (
@@ -1121,6 +1277,7 @@ function OurModelsPrivacy({ onOpenLink }: { onOpenLink: () => void }) {
 }
 
 function VirtualRows({
+  detailsCards,
   offer,
   onAction,
   onOpenLink,
@@ -1131,6 +1288,7 @@ function VirtualRows({
   scrollRef,
   selectedModel,
 }: {
+  detailsCards: DetailsCards;
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
   onOpenLink: () => void;
@@ -1275,6 +1433,7 @@ function VirtualRows({
             ) : (
               <ModelRow
                 chosen={selectedModel?.uri === row.model.uri}
+                detailsCards={detailsCards}
                 offer={selectedModel?.uri === row.model.uri ? offer : undefined}
                 onAction={onAction}
                 onOpenLink={onOpenLink}
@@ -1423,8 +1582,96 @@ function AutoOnly({
   );
 }
 
+/** How long the pointer or the keys rest on a row before its details card opens. */
+const DETAILS_OPEN_DELAY_MS = 300;
+/** How long after a card closes the next row's opens at once. */
+const DETAILS_WARM_MS = 500;
+
+/** The keys that move the list's highlight, after which its row shows its card. */
+function movesHighlight(event: KeyboardEvent) {
+  const letter = event.ctrlKey ? event.key : undefined;
+  return (
+    ["ArrowDown", "ArrowUp", "End", "Home"].includes(event.key) ||
+    (letter !== undefined && ["j", "k", "n", "p"].includes(letter))
+  );
+}
+
+type DetailsCards = ReturnType<typeof useDetailsCards>;
+
+/**
+ * When the list's rows show their details cards: the row the pointer rests
+ * on, or the row the arrow keys stopped on. The first card waits, and while
+ * one is open or just closed the next opens at once, as tooltips do, so
+ * moving down the list keeps a card up.
+ */
+function useDetailsCards() {
+  const [warm, setWarm] = useState(false);
+  // The row the keys stopped on, once its wait is over.
+  const [keyedFor, setKeyedFor] = useState<string>();
+  const hoveredFor = useRef<string>(undefined);
+  const cooling = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const keyWait = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(cooling.current);
+      clearTimeout(keyWait.current);
+    },
+    [],
+  );
+  const cool = () => {
+    clearTimeout(cooling.current);
+    cooling.current = setTimeout(() => {
+      setWarm(false);
+    }, DETAILS_WARM_MS);
+  };
+  const open = () => {
+    clearTimeout(cooling.current);
+    setWarm(true);
+  };
+  return {
+    keyedFor,
+    /** A row's card opened or closed under the pointer, or was dismissed. */
+    onOpenChange: (uri: string, isOpen: boolean) => {
+      if (isOpen) {
+        hoveredFor.current = uri;
+        open();
+        return;
+      }
+      if (keyedFor === uri) {
+        setKeyedFor(undefined);
+      }
+      // The card left behind closes after the next one opened.
+      if (hoveredFor.current === uri) {
+        hoveredFor.current = undefined;
+        cool();
+      }
+    },
+    openDelay: warm ? 0 : DETAILS_OPEN_DELAY_MS,
+    /** The row the keys stopped on, or none once the pointer or another key takes over. */
+    showForKeys: (uri: string | undefined) => {
+      clearTimeout(keyWait.current);
+      if (uri === undefined) {
+        if (keyedFor !== undefined) {
+          setKeyedFor(undefined);
+          cool();
+        }
+      } else if (warm) {
+        setKeyedFor(uri);
+        open();
+      } else {
+        setKeyedFor(undefined);
+        keyWait.current = setTimeout(() => {
+          setKeyedFor(uri);
+          open();
+        }, DETAILS_OPEN_DELAY_MS);
+      }
+    },
+  };
+}
+
 function ModelRow({
   chosen,
+  detailsCards,
   offer,
   onAction,
   onOpenLink,
@@ -1433,6 +1680,7 @@ function ModelRow({
   rowLevels,
 }: {
   chosen: boolean;
+  detailsCards: DetailsCards;
   /** On the chosen row, the newer release to switch to, beside what replaced it. */
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
@@ -1447,8 +1695,17 @@ function ModelRow({
   // recommends says so on its row, as Auto does.
   const recommended =
     isOurOwnModel(model) && model.tags.includes("recommended");
+  const [hovered, setHovered] = useState(false);
   return (
-    <HoverCard closeDelay={100} openDelay={500}>
+    <HoverCard
+      closeDelay={100}
+      onOpenChange={(open) => {
+        setHovered(open);
+        detailsCards.onOpenChange(model.uri, open);
+      }}
+      open={hovered || detailsCards.keyedFor === model.uri}
+      openDelay={detailsCards.openDelay}
+    >
       <HoverCardTrigger asChild>
         <CommandItem
           data-chosen={chosen || undefined}
@@ -1519,13 +1776,6 @@ function ModelRow({
           </span>
           {rowLevels && model.choices && (
             <>
-              <span
-                aria-hidden
-                className="hidden shrink-0 text-muted-foreground group-data-[selected=true]/row:flex"
-                data-levels
-              >
-                <ShortcutKeys accelerator="Right" />
-              </span>
               <ModelChoiceMenu
                 choice={chosen ? rowLevels.choice : undefined}
                 model={model}
@@ -1539,7 +1789,12 @@ function ModelRow({
                 }}
                 open={rowLevels.openFor === model.uri}
                 side="bottom"
-                tooltip="Change effort and speed"
+                tooltip={
+                  <span className="flex items-center gap-2">
+                    Change effort and speed
+                    <ShortcutKeys accelerator="Right" aria-hidden />
+                  </span>
+                }
               >
                 <button
                   aria-label={`Change effort and speed for ${model.name.trim()}`}
@@ -1723,9 +1978,7 @@ function actOnPlan(action: NoticeAction) {
       break;
     }
     case "contact": {
-      openReportDialog(
-        feedbackReport({ surface: "usage-limit", tag: "other" }),
-      );
+      openReportDialog(contactReport(action));
       break;
     }
     case "update-card": {

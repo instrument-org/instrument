@@ -82,7 +82,8 @@ import {
   catalogSignInKind,
   catalogWayIn,
   offersAnotherAccount,
-  connectedElsewhere,
+  computersConnectedOn,
+  connectedElsewhereClauses,
   catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
@@ -109,6 +110,8 @@ import {
   appCatalogChanges,
   appChanged,
   appListChanges,
+  DeviceIdSchema,
+  signInsOn,
   unsendableKey,
   ChatIdSchema,
   findAppIcon,
@@ -214,6 +217,11 @@ const AppListItemBaseSchema = z.object({
    * isn't here, as words: "connected on Sam's MacBook Air as sam@example.com".
    */
   elsewhere: z.string().optional(),
+  /**
+   * The workspace's other computers the app is connected on while it isn't
+   * here, by name ("Mac Studio"), for Ready to set up.
+   */
+  connectedOn: z.array(z.string()).optional(),
   /** API base URL, MCP server URL, or the package a local server runs from. */
   endpoint: z.string(),
   hasCredential: z.boolean(),
@@ -431,7 +439,8 @@ const list = base.output(AppListSchema).handler(async () => {
     apps,
     await appConnectionStore.list(),
   );
-  const elsewhere = await connectedElsewhere(apps);
+  const computers = await computersConnectedOn(apps);
+  const elsewhere = connectedElsewhereClauses(computers);
   const items = await Promise.all(
     apps.map(async (app) => {
       const connection = connections[app.slug];
@@ -446,7 +455,12 @@ const list = base.output(AppListSchema).handler(async () => {
         credentialOrigin: credentialOrigin(app.manifest),
         ...(elsewhereClause === undefined
           ? {}
-          : { elsewhere: elsewhereClause }),
+          : {
+              connectedOn: (computers.get(app.slug) ?? []).map(
+                ({ computer }) => computer,
+              ),
+              elsewhere: elsewhereClause,
+            }),
         hasCredential: getAppCredentials(app.slug).length > 0,
         keys: shownKeys(app.slug, app.manifest),
         ...(app.neverConnected && { neverConnected: true }),
@@ -550,6 +564,53 @@ const live = {
       read: () => call(list, {}, { context, signal }),
     });
   }),
+  /**
+   * Where each of the workspace's apps stands on another of its computers,
+   * as that computer last published it: its status there, the account, and
+   * whether it stands for the app's setup as it is here (`current`), since
+   * one on an earlier setup may be for another site. Apps not in the
+   * workspace's store are left out.
+   */
+  signInsOn: base
+    .input(z.object({ device: DeviceIdSchema }))
+    .output(
+      eventIterator(
+        z.array(
+          z.object({
+            account: z.string().optional(),
+            current: z.boolean(),
+            slug: z.string(),
+            status: z.string(),
+          }),
+        ),
+      ),
+    )
+    .handler(async function* ({ input, signal }) {
+      yield* liveRead({
+        changes: [appListChanges(signal)],
+        read: async () => {
+          const [{ apps }, standings] = await Promise.all([
+            listApps(),
+            signInsOn(input.device),
+          ]);
+          return apps.flatMap((app) => {
+            const standing = standings.get(app.slug);
+            return standing
+              ? [
+                  {
+                    ...(standing.account === undefined
+                      ? {}
+                      : { account: standing.account }),
+                    current: standing.manifestHash === app.manifestHash,
+                    slug: app.slug,
+                    status: standing.status,
+                  },
+                ]
+              : [];
+          });
+        },
+      });
+    }),
   /**
    * The directory: what the product knows how to reach before anyone
    * connects it, each service with the icon the build ships for it, if any.

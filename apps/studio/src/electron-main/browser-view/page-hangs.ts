@@ -58,6 +58,11 @@ interface Guest {
    * would answer.
    */
   ping: () => Promise<unknown>;
+  /**
+   * Logs where the page's main thread is stuck, read once per watch when the
+   * page first counts as not responding.
+   */
+  readStack: () => Promise<void>;
   /** What Reload does for a page stuck this way. */
   reload: () => void;
 }
@@ -70,6 +75,8 @@ interface Watch extends Guest {
   pinging: boolean;
   /** When the person last pressed or typed in the page. */
   pressedAt: number;
+  /** Whether its stack was read, which one watch does once. */
+  stackRead: boolean;
   targetId: BrowserTargetId;
   timer: ReturnType<typeof setTimeout> | undefined;
 }
@@ -104,6 +111,10 @@ export function createPageHangs(onChange: () => void) {
       }
       watch.hung = true;
       onChange();
+      if (!watch.stackRead) {
+        watch.stackRead = true;
+        void watch.readStack();
+      }
     }, PAGE_HANG_MS);
   };
 
@@ -175,17 +186,18 @@ export function createPageHangs(onChange: () => void) {
         hung: false,
         pinging: false,
         pressedAt: Date.now(),
+        stackRead: false,
         targetId,
         timer: undefined,
       };
       watches.set(guestId, started);
       ping(started);
     },
-    /** Reload on the card: what the guest does for a stuck page. */
+    /** Reload on the dialog: what the guest does for a stuck page. */
     reload(targetId: BrowserTargetId) {
       hungWatchOf(targetId)?.reload();
     },
-    /** Wait on the card: the page gets its time again, and the card comes back if it still does not answer. */
+    /** Wait on the dialog: the page gets its time again, and the dialog comes back if it still does not answer. */
     wait(targetId: BrowserTargetId) {
       const watch = hungWatchOf(targetId);
       if (!watch) {

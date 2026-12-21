@@ -15,7 +15,11 @@ import {
   type AskAnswer,
   type AskRecord,
 } from "../../schemas/ask";
-import { type TaskAsk } from "../../schemas/task-ask";
+import {
+  type DeviceAnswer,
+  type DeviceAnswerGiven,
+  type DeviceAsk,
+} from "../../schemas/device-ask";
 import {
   type ChecklistTick,
   type FoldedTick,
@@ -231,7 +235,9 @@ interface PendingSession {
   sites?: Queued<string[]>;
   stopped?: Queued<NonNullable<FoldedSession["stopped"]>>;
   asks: Map<string, Queued<AskRecord>>;
-  taskAsks: Map<string, Queued<TaskAsk>>;
+  deviceAsks: Map<string, Queued<DeviceAsk>>;
+  /** By ticket, in the order they were queued. */
+  deviceAnswers: Map<number, DeviceAnswerGiven>;
   /** By ticket, in the order they were queued. */
   answers: Map<number, AskAnswer>;
   /** By item (`tickKey`), the newest standing. */
@@ -817,11 +823,11 @@ export class ChatRecords {
     });
   }
 
-  /** A task this device asks another computer to run, whole, as it has it now. */
-  taskAsk(
+  /** Something this device asks another device to do, whole, as it has it now. */
+  deviceAsk(
     chatId: ChatId,
     sessionId: StoreId.Session,
-    task: TaskAsk,
+    ask: DeviceAsk,
   ): Promise<void> {
     return this.#with(chatId, (chat) => {
       const at = this.#now();
@@ -829,14 +835,37 @@ export class ChatRecords {
         at,
         changed: () => recordChanged(chat.id, "session"),
         hold: (session, ticket) => {
-          session.taskAsks.set(task.id, { ticket, value: task });
+          session.deviceAsks.set(ask.id, { ticket, value: ask });
           return (held) => {
-            if (held.taskAsks.get(task.id)?.ticket === ticket) {
-              held.taskAsks.delete(task.id);
+            if (held.deviceAsks.get(ask.id)?.ticket === ticket) {
+              held.deviceAsks.delete(ask.id);
             }
           };
         },
-        record: () => ({ t: "taskAsk", at, task }),
+        record: () => ({ t: "deviceAsk", at, ask }),
+      });
+    });
+  }
+
+  /** This device's answer to an ask that names it, written once, before it acts. */
+  deviceAnswer(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    answer: DeviceAnswer,
+  ): Promise<void> {
+    return this.#with(chatId, (chat) => {
+      const at = this.#now();
+      const value: DeviceAnswerGiven = { ...answer, at, device: this.device };
+      return this.#log(chat, sessionId, {
+        at,
+        changed: () => recordChanged(chat.id, "session"),
+        hold: (session, ticket) => {
+          session.deviceAnswers.set(ticket, value);
+          return (held) => {
+            held.deviceAnswers.delete(ticket);
+          };
+        },
+        record: () => ({ t: "deviceAnswer", at, ...answer }),
       });
     });
   }
@@ -1755,7 +1784,8 @@ function pendingOf(chat: OpenChat, sessionId: StoreId.Session): PendingSession {
     messages: new Map(),
     parts: new Map(),
     retracted: new Map(),
-    taskAsks: new Map(),
+    deviceAnswers: new Map(),
+    deviceAsks: new Map(),
     ticks: new Map(),
   };
   chat.pending.set(sessionId, session);
@@ -1795,7 +1825,8 @@ function isQueued(session: PendingSession): boolean {
     settings: session.settings.size > 0,
     sites: session.sites !== undefined,
     stopped: session.stopped !== undefined,
-    taskAsks: session.taskAsks.size > 0,
+    deviceAnswers: session.deviceAnswers.size > 0,
+    deviceAsks: session.deviceAsks.size > 0,
     ticks: session.ticks.size > 0,
   } satisfies Record<Exclude<keyof PendingSession, "at">, boolean>;
   return Object.values(queued).some(Boolean);
@@ -2139,7 +2170,7 @@ function overlaid(
     ...(queued.sites && { sites: queued.sites.value }),
     ...(queued.stopped && { stopped: queued.stopped.value }),
     ...asksOverlaid(session, queued),
-    ...taskAsksOverlaid(session, queued),
+    ...deviceAsksOverlaid(session, queued),
     ...ticksOverlaid(session, queued),
     ...cardEditsOverlaid(session, queued),
     updatedAt: new Date(Math.max(session.updatedAt.getTime(), queued.at)),
@@ -2165,19 +2196,25 @@ function asksOverlaid(
   };
 }
 
-/** A session's task asks with this device's queued ones over them. */
-function taskAsksOverlaid(
+/** A session's device asks and answers with this device's queued ones over them. */
+function deviceAsksOverlaid(
   session: FoldedSession,
   queued: PendingSession,
-): Pick<FoldedSession, "taskAsks"> {
-  if (queued.taskAsks.size === 0) {
+): Pick<FoldedSession, "deviceAnswers" | "deviceAsks"> {
+  if (queued.deviceAsks.size === 0 && queued.deviceAnswers.size === 0) {
     return {};
   }
-  const asks = new Map((session.taskAsks ?? []).map((ask) => [ask.id, ask]));
-  for (const { value } of queued.taskAsks.values()) {
+  const asks = new Map((session.deviceAsks ?? []).map((ask) => [ask.id, ask]));
+  for (const { value } of queued.deviceAsks.values()) {
     asks.set(value.id, value);
   }
-  return { taskAsks: [...asks.values()] };
+  return {
+    deviceAnswers: [
+      ...(session.deviceAnswers ?? []),
+      ...queued.deviceAnswers.values(),
+    ],
+    deviceAsks: [...asks.values()],
+  };
 }
 
 /** A session's ticks with this device's queued ones over them. */
@@ -2225,6 +2262,8 @@ function withSetting(
       return { ...settings, archived: setting };
     case "choice":
       return { ...settings, choice: setting };
+    case "computer":
+      return { ...settings, computer: setting };
     case "model":
       return { ...settings, model: setting };
     case "starred":

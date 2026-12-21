@@ -1,4 +1,5 @@
 import { pageStandsAlone } from "@instrument-org/shared/page-hosts";
+import { type Dirent } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -39,6 +40,64 @@ function isTheWork(file: string): boolean {
     !isSystemClutter(name) &&
     !file.split(/[/\\]/).some((segment) => SKIPPED.has(segment))
   );
+}
+
+/**
+ * How a cache directory tag starts (https://bford.info/cachedir/), the file
+ * cargo, uv, pytest, mypy, ruff and npm put in what they can make again, on
+ * every system.
+ */
+const CACHE_TAG_SIGNATURE = "Signature: 8a477f597d28d172789f06886806bc55";
+
+/** How much of a folder's `.gitignore` is read to tell whether it ignores everything. */
+const GITIGNORE_BYTES = 4096;
+
+/** The first `bytes` of a file as text, or nothing where it can't be read. */
+async function readStart(file: string, bytes: number) {
+  let handle: fs.FileHandle | undefined;
+  try {
+    handle = await fs.open(file, "r");
+    const buffer = Buffer.alloc(bytes);
+    const { bytesRead } = await handle.read(buffer, 0, bytes, 0);
+    return buffer.toString("utf8", 0, bytesRead);
+  } catch {
+    return undefined;
+  } finally {
+    await handle?.close();
+  }
+}
+
+/**
+ * Whether a folder says of itself that it can be made again: a cache
+ * directory tag, or a `.gitignore` whose one rule is `*`, which venvs and the
+ * Python tools' caches write under a comment line. Its files are no one's
+ * work, so a look passes over them, as it does `node_modules`.
+ */
+async function isRemade(
+  folder: string,
+  entries: readonly Dirent[],
+): Promise<boolean> {
+  const has = (name: string) =>
+    entries.some((entry) => entry.isFile() && entry.name === name);
+  if (has("CACHEDIR.TAG")) {
+    const start = await readStart(
+      path.join(folder, "CACHEDIR.TAG"),
+      CACHE_TAG_SIGNATURE.length,
+    );
+    if (start === CACHE_TAG_SIGNATURE) {
+      return true;
+    }
+  }
+  if (has(".gitignore")) {
+    const rules = (
+      (await readStart(path.join(folder, ".gitignore"), GITIGNORE_BYTES)) ?? ""
+    )
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line !== "" && !line.startsWith("#"));
+    return rules.length === 1 && rules[0] === "*";
+  }
+  return false;
 }
 
 /** How many files a look at one folder reads before it stops. */
@@ -98,6 +157,11 @@ async function addFolder(root: string, snapshot: FolderSnapshot) {
     const entries = await fs
       .readdir(folder, { withFileTypes: true })
       .catch(() => []);
+    // A place the command named is looked at whatever it is; below it, a
+    // folder that can be made again is passed over.
+    if (folder !== root && (await isRemade(folder, entries))) {
+      continue;
+    }
     for (const entry of entries) {
       if (read >= FILES_PER_FOLDER) {
         snapshot.isPartial = true;
@@ -352,7 +416,7 @@ function sharedPlacesNamed(
     .map((place) => path.resolve(place))
     .filter(
       (place) =>
-        !pathIsWithin(place, workFolder) &&
+        (shared.includes(workFolder) || !pathIsWithin(place, workFolder)) &&
         shared.some((folder) => pathIsWithin(place, folder)) &&
         isTheWork(place),
     );
@@ -369,7 +433,7 @@ function sharedPlacesNamed(
 export interface CallWatch {
   before: FolderSnapshot;
   home: string | undefined;
-  /** What the look compares: the work folder and what the command names. */
+  /** What the look compares: the work folder, unless shared, and what the command names. */
   places: readonly string[];
   startedAtMs: number;
   variables: Readonly<Record<string, string>>;
@@ -381,19 +445,23 @@ export interface CallWatch {
  * what the places the command names in the Files folder and the project's
  * folder hold. Those two are shared with every chat, its tasks, the person
  * and the sync engine, so a change there is the call's only where the call's
- * own words point; the work folder is the chat's alone, so all of it is
- * compared.
+ * own words point. The work folder is compared whole while the call's session
+ * is the only one at work in it; while another of the chat's sessions works
+ * there too, it is shared the same way.
  */
 export async function watchCall({
   command,
   filesFolder,
   home,
+  isWorkFolderShared = false,
   projectFolder,
   workFolder,
 }: {
   command: string;
   filesFolder: string | undefined;
   home: string | undefined;
+  /** Whether another of the chat's sessions is at work in the work folder. */
+  isWorkFolderShared?: boolean;
   projectFolder: string | undefined;
   workFolder: string;
 }): Promise<CallWatch> {
@@ -406,11 +474,13 @@ export async function watchCall({
       [FOLDER_VARIABLES.project]: projectFolder,
     }),
   };
-  const shared = [filesFolder, projectFolder].filter(
-    (folder) => folder !== undefined,
-  );
+  const shared = [
+    isWorkFolderShared ? workFolder : undefined,
+    filesFolder,
+    projectFolder,
+  ].filter((folder) => folder !== undefined);
   const places = [
-    workFolder,
+    ...(isWorkFolderShared ? [] : [workFolder]),
     ...sharedPlacesNamed(command, { home, shared, variables, workFolder }),
   ];
   return {

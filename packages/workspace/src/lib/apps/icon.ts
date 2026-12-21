@@ -1,6 +1,3 @@
-import path from "node:path";
-
-import { readBytes } from "../workspace-files";
 import { type AppSlug } from "./manifest";
 import { readAppIcon, writeAppIcon } from "./store";
 
@@ -9,10 +6,9 @@ import { readAppIcon, writeAppIcon } from "./store";
  * kept in the apps store beside the app. The agent authors it (a mark drawn
  * for a service whose site has none worth showing, a local server with no
  * Mac app, or one the user asked for) and `instrument app icon` sets it after
- * checking it draws well. SVG first, since it is sharp at every size; an
- * earlier build's app folder kept it as one of these files.
+ * checking it draws well. SVG first, since it is sharp at every size.
  */
-export const APP_ICON_FILE_NAMES = ["icon.svg", "icon.png"] as const;
+const APP_ICON_FILE_NAMES = ["icon.svg", "icon.png"] as const;
 
 /** Drawn up to 64px on a 2x screen, so smaller goes soft. */
 const MIN_PNG_SIZE = 128;
@@ -71,28 +67,6 @@ export function checkAppIcon(
     return { fileName: "icon.svg" };
   }
   return { error: "the file is neither a PNG nor an SVG." };
-}
-
-/**
- * An icon file an earlier build kept in an app's folder, when it has one: what
- * the launch takes into the store with the app.
- */
-export async function readIconInFolder(
-  appDir: string,
-): Promise<undefined | { bytes: Buffer; fileName: IconFileName }> {
-  for (const fileName of APP_ICON_FILE_NAMES) {
-    try {
-      return {
-        bytes: await readBytes(path.join(appDir, fileName), {
-          ownFolder: path.dirname(appDir),
-        }),
-        fileName,
-      };
-    } catch {
-      // Not this one.
-    }
-  }
-  return undefined;
 }
 
 /** The app's own icon, when it has one. */

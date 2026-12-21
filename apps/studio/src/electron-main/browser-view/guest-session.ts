@@ -35,12 +35,15 @@ import {
   originOf,
 } from "./page-capture";
 import { listenForPageEdits } from "./page-edits";
+import { listenForUnusedPageChords } from "./unused-page-chords";
 import { pageCertificates } from "./page-certificates";
 import { pageIdentities } from "./page-identity";
 import { watchPageMedia } from "./page-media";
+import { watchBusyPage } from "./busy-pages";
 import { listenForPictureInPicture } from "./page-picture-in-picture";
 import { listenForPageSize } from "./page-size";
 import { refusePasskeys } from "./passkey-policy";
+import { withCallStacksOn } from "./page-stack";
 import {
   confineLocalPagesToTheirFolder,
   refuseLocalFilesIn,
@@ -103,6 +106,7 @@ export function configureGuestSession(profileDir: string): Session {
     (record) => {
       pageIdentities.follow(record.contents);
       watchPageMedia(record);
+      watchBusyPage(record);
       dropScreenSharesOnLeave(record.contents);
       record.contents.on("did-create-window", (window) => {
         registerExtensionWindow(window);
@@ -274,13 +278,14 @@ export function configureGuestSession(profileDir: string): Session {
   enableContentBlocking(guestSession, (id) => guests.isAdBlockExempt(id));
   refusePasskeys(guestSession, (details) => {
     noteHumanCheckResponse(details);
-    return cspResponse(details);
+    return withCallStacksOn(details, cspResponse(details));
   });
   shareScreensFrom(guestSession);
   routeGuestDownloads(guestSession, guests, { askHeld: askSaveWhileHeld });
   enableBrowserExtensions(guestSession, extensionsDirOf(profileDir));
   listenForPageCapture();
   listenForPageEdits();
+  listenForUnusedPageChords();
   listenForPictureInPicture();
   listenForPageSize();
   const preferences = getWorkspacePreferences();

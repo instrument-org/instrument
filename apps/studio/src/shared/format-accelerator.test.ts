@@ -111,6 +111,7 @@ describe("formatAcceleratorFor", () => {
         "pictureZoomOut: ⌘ -  /  Ctrl -  /  Ctrl -",
         "pictureFit: ⌘ 0  /  Ctrl 0  /  Ctrl 0",
         "picturePan: ↑↓←→  /  ↑↓←→  /  ↑↓←→",
+        "allTabs: ⇧ ⌘ A  /  Ctrl Shift A  /  Ctrl Shift A",
         "back: ⌘ [  /  Alt ←  /  Alt ←",
         "bookmarkAllTabs: ⇧ ⌘ D  /  Ctrl Shift D  /  Ctrl Shift D",
         "bookmarkTab: ⌘ D  /  Ctrl D  /  Ctrl D",

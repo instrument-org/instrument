@@ -30,6 +30,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A task cannot look at what it drew](a-task-cannot-look-at-what-it-drew.md): harness gap fixed in 95af4cfc3 (`hasNoWindow`;
 - [A copier started from Terminal or SSH cannot ask iCloud to download](a-terminal-launched-copier-cannot-ask-icloud-to-download.md): open, affects testing only.
 - [A thumbnail request nobody wants is still drawn](a-thumbnail-request-nobody-wants-is-still-drawn.md): contained, checked 2026-10-27.
+- [A context or prop value the React Compiler cannot keep renders everything that reads it](a-value-the-react-compiler-cannot-keep.md): open, recorded 2026-12-19.
 - [A window stuck above other apps that macOS reports as normal](a-window-stuck-above-other-apps.md): open, seen twice, on 2.1.0-beta.22 (macOS 27.0) and 3.0.10-beta.0 (macOS 27.0.1, 2026-12-10), and not reproduced.
 - [Acting on another device through file sync: claims, at most once, and what it means for sends to other computers](acting-on-another-device-through-file-sync.md): research.
 - [Admin asks added values that older builds drop](admin-asks-added-values-older-builds-drop.md): open, checked 2026-11-28.
@@ -93,6 +94,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The macOS folder ask holds a listing and a read, not a write](macos-folder-ask-holds-listings-not-writes.md): observed on macOS 27 with installed signed builds, first with a beta and since with a preview probed as the app itself (its binary run as Node from a launchd...
 - [A folder opened from the panel is not a Files & Folders grant](macos-folder-grants-open-panel-vs-prompt.md): open, working as macOS designs it.
 - [The main log is sized for today's volume, not the volume we are about to add](main-log-retention-and-transport.md): partly addressed.
+- [The main process redoes whole-chat work for every record a turn writes](main-process-redoes-whole-chat-work-per-record.md): open.
 - [Markdown that is mostly tables](markdown-that-is-mostly-tables.md): fixed for the two quadratic costs, checked 2026-10-02.
 - [Splitting media out of tool results](multipart-tool-results-and-the-split.md): partly retired.
 - [Non-Anthropic models get no cache breakpoints](non-anthropic-models-get-no-cache-breakpoints.md): resolved 2026-09-10, no code change: the gate is right and stays.
@@ -112,6 +114,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Sandboxd deadlocks at 64 approvals in flight, and the app could send 64](sandboxd-deadlocks-at-64-approvals.md): contained: Node's file thread pool is 16 (`apps/studio/src/electron-main/thread-pool.ts`) and reads of workspace files are capped at 8 open at once (`package...
 - [The search backend returns more per result than we forwarded](search-result-fields-we-discard.md): fixed for what was fixable.
 - [A site recipe saved as a skill carries over, without a budget](site-recipes-carry-over-as-skills.md): measured 2026-11-28 on Claude Haiku 5.5, three runs an arm on a stand-in site and one pair on a real one.
+- [Small runtime costs that were measured and left](small-runtime-costs-measured-and-left.md): open.
 - [Why the spell checker is `typos` and not `cspell`](spelling-check-cost-versus-signal.md): resolved.
 - [Spotlight answers only for folders the asking app can read](spotlight-search-follows-folder-permissions.md): open.
 - [Syncing a data folder through third-party file sync: upper bound and painful truths](syncing-a-data-folder-through-file-sync.md): research.

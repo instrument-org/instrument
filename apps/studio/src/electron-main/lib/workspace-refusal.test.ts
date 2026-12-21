@@ -13,7 +13,23 @@ import {
   WORKSPACE_FORMAT_VERSION,
 } from "./workspaces";
 
-vi.mock("./dataless", () => ({ isDataless: vi.fn(() => false) }));
+/** The cloud service the test says syncs every folder, or none. */
+const syncedBy = vi.hoisted(() => ({
+  service: undefined as "dropbox" | "icloud-drive" | undefined,
+}));
+
+vi.mock("./dataless", async () => {
+  const { filePresenceSync } =
+    await import("@instrument-org/workspace/workspace-files");
+  return {
+    isDataless: vi.fn(() => false),
+    presenceOfSync: (file: string) =>
+      filePresenceSync(file, {
+        cloudServiceOf: () => syncedBy.service,
+        isDataless: () => false,
+      }),
+  };
+});
 
 let root: string;
 let userDataDir: string;
@@ -31,6 +47,7 @@ afterEach(() => {
   }
   fs.rmSync(root, { force: true, recursive: true });
   vi.mocked(isDataless).mockReset().mockReturnValue(false);
+  syncedBy.service = undefined;
 });
 
 function at(dir: string, pinned = false): ResolvedWorkspace {
@@ -82,6 +99,30 @@ describe("inspectWorkspaceFolder", () => {
     // Its .instrument there without a record: opened quietly, the record
     // written again.
     fs.mkdirSync(workspaceLayout(emptied).dataDir);
+    expect(
+      inspectWorkspaceFolder({ userDataDir, workspace: at(emptied) }),
+    ).toBeUndefined();
+  });
+
+  it("waits in a synced folder for what hasn't arrived, never opening it as new", () => {
+    syncedBy.service = "dropbox";
+    const syncing = { kind: "lost", reason: "syncing" };
+    expect(
+      inspectWorkspaceFolder({
+        userDataDir,
+        workspace: at(path.join(root, "Coming")),
+      }),
+    ).toEqual(syncing);
+    const emptied = path.join(root, "Emptied");
+    fs.mkdirSync(emptied);
+    expect(
+      inspectWorkspaceFolder({ userDataDir, workspace: at(emptied) }),
+    ).toEqual(syncing);
+    fs.mkdirSync(workspaceLayout(emptied).dataDir);
+    expect(
+      inspectWorkspaceFolder({ userDataDir, workspace: at(emptied) }),
+    ).toEqual(syncing);
+    writeWorkspaceIdentity(emptied, identity(WORKSPACE_FORMAT_VERSION));
     expect(
       inspectWorkspaceFolder({ userDataDir, workspace: at(emptied) }),
     ).toBeUndefined();

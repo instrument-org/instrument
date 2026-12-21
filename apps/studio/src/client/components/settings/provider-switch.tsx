@@ -23,13 +23,15 @@ export function useProviderSwitch() {
   const { data: disabled } = useQuery(
     rpcClient.providerConfig.live.disabled.experimental_liveOptions(),
   );
-  const setEnabled = useMutation(
+  // Taken apart, since the result is a new object every render and `mutate`
+  // is the same function throughout.
+  const { mutate: saveEnabled } = useMutation(
     rpcClient.providerConfig.setEnabled.mutationOptions(),
   );
   return {
     isOff: (id: string) => disabled?.some((entry) => entry === id) ?? false,
     setEnabled: (id: AIProviderConfigId, enabled: boolean) => {
-      setEnabled.mutate({ enabled, id });
+      saveEnabled({ enabled, id });
     },
   };
 }

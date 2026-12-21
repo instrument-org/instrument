@@ -60,7 +60,7 @@ async function staged() {
     verify: () => Promise.resolve(),
   });
   port.configureFeed();
-  const check = await port.checkForUpdates({ download: true });
+  const check = await port.checkForUpdates({ asked: false, download: true });
   await check?.downloadPromise;
   return port;
 }

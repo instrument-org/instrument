@@ -76,6 +76,7 @@ import { useSettingsAsk } from "@/client/components/settings/settings-ask";
 import { type ReactNode, useContext, useEffect, useState } from "react";
 import { toast } from "@/client/lib/toast";
 import { toastWithUndo } from "@/client/components/window/undo-offers";
+import { fileAbsenceLabel } from "@/client/hooks/use-file-presence";
 
 import {
   cleanUpOffer,
@@ -138,6 +139,7 @@ export function MemorySection() {
     rpcClient.workspace.memory.live.list.experimental_liveOptions(),
   );
   const memories = data?.memories ?? [];
+  const notAtHand = data?.notAtHand ?? [];
   // A link to a memory opens its file, so one arrives here by name only
   // when no file has it any more, which is said once the list is known.
   const named = useSettingsAsk()?.memory;
@@ -153,7 +155,8 @@ export function MemorySection() {
   const isNamedMissing =
     named !== undefined &&
     data !== undefined &&
-    !memories.some((memory) => memory.name === named);
+    !memories.some((memory) => memory.name === named) &&
+    !notAtHand.includes(named);
   // Back from the import page returns to the list rather than leaving
   // Memory, since the page sits inside it.
   useModalBack(() => {
@@ -185,6 +188,7 @@ export function MemorySection() {
       dir={data?.dir}
       isLoading={data === undefined}
       memories={memories}
+      notAtHand={notAtHand}
       onImport={() => {
         setIsImporting(true);
       }}
@@ -621,6 +625,7 @@ function Memories({
   dir,
   isLoading,
   memories,
+  notAtHand,
   onImport,
 }: {
   /** When memories start counting toward the offer to clean them up. */
@@ -629,9 +634,15 @@ function Memories({
   dir: string | undefined;
   isLoading: boolean;
   memories: Memory[];
+  /** Memories whose files are not on this computer to read yet, by name. */
+  notAtHand: string[];
   onImport: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const isEmpty = memories.length === 0 && notAtHand.length === 0;
+  const notAtHandShown = notAtHand.filter((name) =>
+    name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   const groups = groupMemories(
     memories.filter((memory) => memoryMatches(memory, query)),
   );
@@ -697,7 +708,7 @@ function Memories({
           import offer itself and has no folder to show yet. */}
       <SettingsPageHead
         actions={
-          dir !== undefined && memories.length > 0 ? (
+          dir !== undefined && !isEmpty ? (
             <>
               <Button
                 onClick={() => {
@@ -725,7 +736,7 @@ function Memories({
         {APP_NAME} will consider these memories while working and chatting with
         you. Each memory is a Markdown file in your Memory folder.
       </SettingsPageHead>
-      {memories.length === 0 ? (
+      {isEmpty ? (
         !isLoading && <EmptyMemories onImport={onImport} />
       ) : (
         // 28px from the head to the search, and 16px on to the list.
@@ -736,7 +747,7 @@ function Memories({
             placeholder="Search memories"
             value={query}
           />
-          {groups.length === 0 ? (
+          {groups.length === 0 && notAtHandShown.length === 0 ? (
             <NoSearchResults
               className="px-3 py-6"
               onClear={() => {
@@ -744,7 +755,7 @@ function Memories({
               }}
               words={query}
             />
-          ) : (
+          ) : groups.length > 0 ? (
             <SettingsCard>
               {groups.map((group) => (
                 <MemoryGroupList
@@ -764,7 +775,10 @@ function Memories({
                 />
               ))}
             </SettingsCard>
-          )}
+          ) : null}
+          {notAtHandShown.length > 0 ? (
+            <MemoriesNotAtHand names={notAtHandShown} />
+          ) : null}
         </div>
       )}
       {pickedShown.length > 0 ? (
@@ -866,6 +880,32 @@ function CleanUpOffer({
           <XIcon />
         </Button>
       </SettingsRow>
+    </SettingsCard>
+  );
+}
+
+/**
+ * The memories whose files are not on this computer to read yet, by name,
+ * below the rest: they can't be read, opened or picked until they arrive,
+ * and the list shows them as soon as they do.
+ */
+function MemoriesNotAtHand({ names }: { names: string[] }) {
+  return (
+    <SettingsCard>
+      <ul>
+        {names.map((name) => (
+          <li key={name}>
+            <SettingsListRow>
+              <span className="block truncate text-sm leading-5 font-medium">
+                {name}
+              </span>
+              <span className="mt-0.5 block truncate text-caption text-muted-foreground">
+                {fileAbsenceLabel("downloading")}
+              </span>
+            </SettingsListRow>
+          </li>
+        ))}
+      </ul>
     </SettingsCard>
   );
 }
@@ -1054,12 +1094,12 @@ function MemoryRow({
           disabled: open === undefined,
           onAuxClick: clicks.onAuxClick,
           onClick: clicks.onClick,
-          onContextMenu: (event) => {
-            event.preventDefault();
-            showOpenMenu(event, rows);
-          },
           onMouseDown: clicks.onMouseDown,
           title: `${memory.name}.md`,
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          showOpenMenu(event, rows);
         }}
         lead={
           <Checkbox

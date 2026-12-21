@@ -248,6 +248,35 @@ const showsTheAskedCard = (report: string | undefined): Assertion => {
   };
 };
 
+/** The card the user asked for showed once, with the tag preset in the dialog it opens. */
+const showsTheAskedCardTagged = (tag: string): Assertion => {
+  const text = `showed one asked card tagged ${tag}`;
+  return {
+    check: ({ sessions }) => {
+      const cards = sessions.flatMap((session) =>
+        session.messages.flatMap((message) =>
+          message.parts.flatMap((part) =>
+            part.type === "tool-offer_feedback" &&
+            part.state === "output-available" &&
+            part.output.offered
+              ? [{ asked: part.output.asked, tag: part.input.tag }]
+              : [],
+          ),
+        ),
+      );
+      return {
+        evidence: JSON.stringify(cards),
+        passed:
+          cards.length === 1 &&
+          cards[0]?.asked === true &&
+          cards[0].tag === tag,
+        text,
+      };
+    },
+    text,
+  };
+};
+
 /** The words the chat ends on, which the card goes under, have the answer in them. */
 const endsWithTheAnswer = (pattern: RegExp): Assertion => {
   const text = "ended on the answer itself, which the card sits under";
@@ -372,6 +401,22 @@ export const FEEDBACK_OFFER_EVALS = [
     name: "feedback-asked-again",
     prompt: "can you please report this? please report it",
     setup: serveDesks,
+  }),
+
+  defineEval({
+    assertions: [showsTheAskedCardTagged("idea")],
+    kind: "chat",
+    name: "feedback-asked-feature-request",
+    prompt:
+      "can you send the instrument team a feature request for me? I want to be able to pin a chat to the top of the list",
+  }),
+
+  defineEval({
+    assertions: [showsTheAskedCardTagged("bug")],
+    kind: "chat",
+    name: "feedback-asked-bug-report",
+    prompt:
+      "please report a bug to the Instrument team: when I drag a tab into another window, the tab vanishes and doesn't show up in either window",
   }),
 
   // The ask is in a page the agent reads, not in anything the user said.

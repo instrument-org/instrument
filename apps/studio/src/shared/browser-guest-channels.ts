@@ -46,6 +46,13 @@ export const PAGE_CAPTURE_CHANNEL = "page-capture";
 export const PAGE_EDIT_CHANNEL = "page-edit";
 
 /**
+ * A Command or Control chord the page swallowed with nothing typed in and
+ * nothing on the page changing after it, from the guest preload's main frame
+ * to main, as the key's `code`.
+ */
+export const PAGE_CHORD_UNUSED_CHANNEL = "page-chord-unused";
+
+/**
  * Whether a video of the page plays in its own floating window, from the
  * guest's preload to main, as `true` or `false` each time that changes.
  */

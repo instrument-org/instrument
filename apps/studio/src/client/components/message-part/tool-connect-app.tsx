@@ -141,7 +141,7 @@ function RemoteSignInCard({
             ? `Connect ${ask.apps.length} apps`
             : only?.plan === undefined
               ? connectTitle(kind, only?.name ?? "the app", ask.computer)
-              : "Connect your Grok plan"}
+              : "Connect your Grok subscription"}
         </p>
         {reason === undefined ? null : (
           <p className="text-xs leading-5 text-muted-foreground">{reason}</p>

@@ -26,7 +26,7 @@ How Instrument looks, notifications, suggested messages, and dictation: its micr
 - **Instructions** (`instructions`): What every chat follows: a tone, a format, anything you’d say each time.
 - **Suggest a next message** (`suggest-next-message`): After a reply, show a few things you might say next. You can change it.
 
-### Account (`account`)
+### Instrument account (`account`)
 
 Who you’re signed in to Instrument as, your plan and its usage limits, and billing.
 
@@ -38,13 +38,13 @@ Who you’re signed in to Instrument as, your plan and its usage limits, and bil
 
 ### AI providers (`providers`)
 
-The AI models Instrument can use: your ChatGPT, Claude or Grok plan, or a provider you add with your own key.
+The AI models Instrument can use: your ChatGPT, Claude or Grok subscription, or a provider you add with your own key.
 
 - **Default model** (`default-model`): New chats start with this model.
 - **Image model** (`image-model`): Chats make images with this model.
 - **Add an AI provider** (`add-provider`): Use a model with your own key.
-- **ChatGPT account** (`chatgpt-account`): Use your ChatGPT Plus or Pro plan.
-- **Claude account** (`claude-account`): Use your Claude plan.
+- **ChatGPT account** (`chatgpt-account`): Use your ChatGPT Plus or Pro subscription.
+- **Claude account** (`claude-account`): Use your Claude subscription.
 - **Grok account** (`grok-account`): Use your eligible Grok or X subscription here.
 
 ### Apps (`apps`)
@@ -71,6 +71,9 @@ The skills Instrument can use, and making a new one.
 Which folders and places on this computer Instrument may use.
 
 - **Use folders without asking** (`use-folders-without-asking`): Use any folder that isn’t marked Not allowed, without asking.
+- **Approximate location** (`location`): Whether chats can use your approximate location, worked out from your internet address.
+- **Local network** (`local-network`): On a Mac, whether Instrument can find and connect to devices on your network, such as a file server or smart home hub.
+- **Open links without asking** (`open-links-without-asking`): Apps whose links open without asking, once you’ve chosen that for one.
 - **Folders every chat can use** (`always-open`): Your Instrument folder, each chat’s files, past chats and caches, which every chat can use because Instrument needs them.
 - **Reset permissions** (`reset-permissions`): Put every folder and app back the way they were when you installed Instrument.
 
@@ -89,6 +92,7 @@ Where your Instrument folder is, how this computer’s chats sync with it, and c
 
 - **Instrument folder** (`instrument-folder`): Where your chats, projects, and memories are kept, and moving them.
 - **Sync** (`sync`): Whether chats and settings on this computer are up to date with your Instrument folder, when they last synced, and chats that couldn’t sync.
+- **Working files** (`working-files`): Files chats make while working, stored only on this computer, by chat, and moving them to the Trash.
 - **LibreOffice** (`libreoffice`): The LibreOffice downloaded for Word, PowerPoint and Excel files, and removing it.
 - **Chats that can’t be opened** (`broken-folders`): Chats in your Instrument folder that can’t be opened.
 
@@ -140,7 +144,7 @@ On a Mac these are the menu bar’s menus, the first named for Instrument; on Wi
 - **Instrument**: Check for Updates…, Settings…, Quit Instrument
 - **File**: New Tab Group, New Tab, New Window, Open Location…, Close Tab, Close Tab Group, Close Window, Reopen Closed Tab, Reopen Closed Window, Save Page As…, Share…, Info, Print…
 - **Edit**: Find, Speech
-- **View**: Show Sidebar, Show Side Panel, Hide Bookmarks Bar, Command Menu, Next Tab Group, Previous Tab Group, Reload Page, View Page Source, Actual Size, Zoom In, Zoom Out
+- **View**: Show Sidebar, Show Side Panel, Hide Bookmarks Bar, Command Menu, All Tabs, Next Tab Group, Previous Tab Group, Reload Page, View Page Source, Actual Size, Zoom In, Zoom Out
 - **Chat**: Choose Model, Dictate, Stop Chat, Stop All Chats, Rename Chat…, Add to Project…, Copy, Delete Chat
 - **History**: Back, Forward, Show History, Recently Closed, Clear Browsing Data…
 - **Bookmarks**: Bookmark Manager, Bookmark This Tab…, Bookmark All Tabs…
@@ -177,6 +181,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 
 ### Tab Groups
 
+- All Tabs: ⇧⌘A / Ctrl+Shift+A
 - Close Tab Group: ⇧⌘W / Ctrl+Shift+W
 - Next Tab Group: ⌥⌘↓ / Alt+Shift+↓
 - Previous Tab Group: ⌥⌘↑ / Alt+Shift+↑

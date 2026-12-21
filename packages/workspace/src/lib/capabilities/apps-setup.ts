@@ -186,7 +186,7 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
                       ? `none: ${APP_NAME} has no way into ${way.name} in this build, so tell the user that rather than looking for another way in.`
                       : `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ask with ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which the user allows on the card once the steps below are done.`
                     : isXApp({ type: "web", url: way.url })
-                      ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok plan; the rest of X is worked on its site in a tab)`
+                      ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok subscription; the rest of X is worked on its site in a tab)`
                       : `${start} --web ${way.url}  (on the web: ${besides ? "" : "no other way in works from here yet, so "}the user signs in on the site in ${APP_NAME}'s browser and it is worked in a tab)`;
   const keySurface =
     way.kind === "mcp" || way.kind === "api"

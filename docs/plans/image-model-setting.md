@@ -1,6 +1,6 @@
 # The image model is a setting
 
-Status: open. Steps 1 to 5 are built: the catalog, the setting and its runtime, the Settings row and picker, and which model made it, and the API serves Instrument's lineup. Where the image model appears in the composer's model picker is undecided and left out; everything else below is agreed.
+Status: open. Steps 1 to 6 are built: the catalog, the setting and its runtime, the Settings row and picker, which model made it, the composer's Images tab and the newer-version offer, and the API serves Instrument's lineup. What is under Later is not.
 
 ## Why
 
@@ -57,9 +57,14 @@ One image model for the workspace, chosen in Settings like the Default model, an
 3. The setting, its first-time value, reset on removal, and the runtime with the fallback deleted.
 4. Settings row and picker.
 5. Which model made it: Worked row badge, summary fact, script step facts.
+6. The composer's Images tab and the offer of a newer version.
+
+### In the composer
+
+- The composer's model picker has Chat and Images tabs beside its search, and opens on Chat every time. Images is the Settings picker's panel with no description line over it; a pick there sets the image model and leaves the panel open, where a chat pick closes it. A Chat search that finds only image models offers Search in Images, which takes the words along.
+- A pinned image model that a newer one on the same connection replaced (`replacedBy` in the catalog, set by hand in `image-capabilities.ts`) is offered as a chat model's is: the composer note in the chat model note's words, only in a chat that has made an image and only while the chat model has no note; Older versions and Latest in the picker; a line with Switch under the Settings row. The dismissal is the chat offer's own (`dismissalKey.modelOffer`), so dismissing it anywhere dismisses it everywhere.
 
 ## Later
 
-- Where the image model shows in the composer's model picker.
 - Several image models switched on, the person naming one in a message ("use Grok for this").
 - The agent asking the person to sign in to a provider account through the apps sign-in, as it does for an app.

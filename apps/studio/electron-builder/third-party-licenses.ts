@@ -272,7 +272,12 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: packageVersion,
   },
   {
-    files: ["LICENSE", "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES"],
+    files: [
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md",
+      "THIRD_PARTY_LICENSES",
+      { from: "dist/Office-Font-Licenses.txt", to: "Office-Font-Licenses.txt" },
+    ],
     id: "react-pptx",
     license: () => "MIT",
     name: "@extend-ai/react-pptx",
@@ -281,7 +286,12 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: packageVersion,
   },
   {
-    files: ["LICENSE"],
+    // The wasm shipped is the package's own build of Duke sheets, whose
+    // license it carries beside its bundle.
+    files: [
+      "LICENSE",
+      { from: "dist/duke-sheets-LICENSE.txt", to: "duke-sheets-LICENSE.txt" },
+    ],
     id: "react-xlsx",
     license: () => "MIT",
     name: "@extend-ai/react-xlsx",

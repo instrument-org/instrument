@@ -664,7 +664,7 @@ function describeForProvider(
   if (classification === "auth") {
     return {
       detail:
-        "Sign in again to keep using your ChatGPT plan, or switch to another model.",
+        "Sign in again to keep using your ChatGPT subscription, or switch to another model.",
       summary: "Signed out of ChatGPT",
     };
   }

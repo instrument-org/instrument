@@ -3,7 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { findComputer, listComputers } from "./computers";
+import {
+  findComputer,
+  listComputers,
+  otherDeviceUsesWorkspace,
+} from "./computers";
 import { DeviceIdSchema } from "./records/device-id";
 
 const HERE = DeviceIdSchema.parse("dev_AAAAAAAA");
@@ -121,5 +125,24 @@ describe("findComputer", () => {
     expect(
       findComputer([...computers, { ...computers[1]!, device: OLD }], "Studio"),
     ).toMatchObject({ error: expect.stringContaining("by its id") });
+  });
+});
+
+describe("otherDeviceUsesWorkspace", () => {
+  it("says no while this computer is alone, and yes from the first other device on", async () => {
+    await fs.rm(path.join(devicesDir, PHONE), { recursive: true });
+    await fs.rm(path.join(devicesDir, OLD), { recursive: true });
+    const options = { devicesDir, thisDevice: HERE };
+    expect(await otherDeviceUsesWorkspace(options)).toBe(false);
+
+    await device(STUDIO, {
+      name: "Studio",
+      platform: "darwin",
+      seenAt: new Date().toISOString(),
+    });
+    expect(await otherDeviceUsesWorkspace(options)).toBe(true);
+
+    await fs.rm(path.join(devicesDir, STUDIO), { recursive: true });
+    expect(await otherDeviceUsesWorkspace(options)).toBe(true);
   });
 });

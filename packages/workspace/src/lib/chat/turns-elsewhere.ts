@@ -1,0 +1,601 @@
+import {
+  type AIGatewayModel,
+  type AIGatewayModelURI,
+  fetchModel,
+  type ModelChoice,
+} from "@instrument-org/ai-gateway";
+import { ulid } from "ulid";
+
+import { type ChatId } from "../../schemas/chat-id";
+import { type DeviceId } from "../../schemas/device-id";
+import {
+  askOfKind,
+  type DeviceAsk,
+  type DeviceAskState,
+} from "../../schemas/device-ask";
+import { type SessionMessage } from "../../schemas/session/message";
+import { StoreId } from "../../schemas/store-id";
+import { type Stopper } from "../../schemas/stop-notice";
+import { type WorkspaceActorRef } from "../../machines/workspace";
+import { ChatReads } from "../chat-reads";
+import { ChatWrites } from "../chat-writes";
+import {
+  chatModelURI,
+  setChatModel,
+  setChatModelChoice,
+} from "../chat-settings";
+import { TypedError } from "../errors";
+import { isUntitledChatSessionTitle } from "../generate-session-title";
+import { getCurrentDate } from "../get-current-date";
+import { createWriteQueue } from "../create-write-queue";
+import { computerNotesMessage } from "../new-message";
+import { sessionOfChat } from "../record-folders";
+import { updateSessionTitle } from "../update-session-title";
+import { getWorkspaceConfig } from "../workspace-config";
+import { nameChat } from "./chat-name";
+import { type TakenBack } from "./take-back";
+import {
+  deviceAskStates,
+  GIVE_UP_MS,
+  type ListedModelRef,
+  turnEndedAt,
+} from "./tasks-elsewhere";
+
+/**
+ * The chat's turn for a message, run on another of the person's computers:
+ * the computer the person sent from writes the message into the chat's
+ * records itself and a `deviceAsk` of kind `turn` naming the other
+ * computer, which answers it (`deviceAnswer`), then adds the notes about
+ * itself and runs the turn. The asking computer reads how it goes from the
+ * answer and the reply as they arrive.
+ */
+
+/** A turn ask with its payload. */
+type TurnAsk = NonNullable<ReturnType<typeof askOfKind<"turn">>>;
+
+/** Asks another computer to run the chat's turn for a message already written here. */
+export async function askTurnElsewhere({
+  chatId,
+  choice,
+  device,
+  message,
+  model,
+}: {
+  chatId: ChatId;
+  choice?: ModelChoice | undefined;
+  device: DeviceId;
+  message: StoreId.Message;
+  model?: ListedModelRef | undefined;
+}): Promise<string> {
+  const chatSessionId = sessionOfChat(chatId);
+  if (chatSessionId === undefined) {
+    throw new Error(`Chat ${chatId} has no session`);
+  }
+  const id = ulid();
+  const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
+    at: getCurrentDate(),
+    device,
+    from: getWorkspaceConfig().deviceId,
+    id,
+    kind: "turn",
+    turn: {
+      message,
+      ...(model ? { model } : {}),
+      ...(choice ? { choice } : {}),
+    },
+  });
+  if (written.isErr()) {
+    throw written.error;
+  }
+  chatsWithTurnAsks.add(chatId);
+  return id;
+}
+
+/** The turn asks of a chat, each with where it stands. */
+async function turnAskStates(
+  chatId: ChatId,
+): Promise<{ ask: TurnAsk; state: DeviceAskState }[]> {
+  const chatSessionId = sessionOfChat(chatId);
+  if (chatSessionId === undefined) {
+    return [];
+  }
+  return (await deviceAskStates(chatId, chatSessionId)).flatMap((state) => {
+    const ask = askOfKind(state.ask, "turn");
+    return ask ? [{ ask, state }] : [];
+  });
+}
+
+/** Takes a turn ask back, so the computer it named no longer runs it. */
+export async function withdrawTurnAsk(
+  chatId: ChatId,
+  askId: string,
+): Promise<DeviceAsk | undefined> {
+  const chatSessionId = sessionOfChat(chatId);
+  const found = (await turnAskStates(chatId)).find(
+    ({ ask }) => ask.id === askId,
+  );
+  if (chatSessionId === undefined || !found || found.ask.withdrawn) {
+    return found?.ask;
+  }
+  const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
+    ...found.ask,
+    withdrawn: true,
+  });
+  if (written.isErr()) {
+    throw written.error;
+  }
+  return found.ask;
+}
+
+/** The chats this process asked another computer to run a turn in, which the clock checks. */
+const chatsWithTurnAsks = new Set<ChatId>();
+
+/** The chats whose turn asks the clock checks, each dropped once none waits on an answer. */
+export function watchedTurnAsks(): ChatId[] {
+  return [...chatsWithTurnAsks];
+}
+
+/**
+ * Takes back the turn asks this computer made in a chat that have gone
+ * unanswered for `GIVE_UP_MS`: the other computer no longer takes them, and
+ * the message waits for the person to run it here or ask again.
+ */
+export async function giveUpTurnAsks(
+  chatId: ChatId,
+  now = getCurrentDate(),
+): Promise<void> {
+  const here = getWorkspaceConfig().deviceId;
+  let open = false;
+  for (const { ask, state } of await turnAskStates(chatId)) {
+    if (ask.from !== here || state.status !== "pending") {
+      continue;
+    }
+    if (now.getTime() - ask.at.getTime() >= GIVE_UP_MS) {
+      await withdrawTurnAsk(chatId, ask.id);
+    } else {
+      open = true;
+    }
+  }
+  if (!open) {
+    chatsWithTurnAsks.delete(chatId);
+  }
+}
+
+/** Where the chat's newest turn asked of another computer stands, for the chat's end. */
+export type TurnElsewhere = {
+  askId: string;
+  /** When it was asked, by the asking computer's clock. */
+  at: Date;
+  device: DeviceId;
+  message: StoreId.Message;
+  model?: ListedModelRef;
+  /** Why it was refused, for `refused`. */
+  reason?: string;
+  status:
+    | "refused"
+    | "running"
+    | "stopping"
+    /** Taken back by the give-up time with no answer. */
+    | "unanswered"
+    | "waiting";
+};
+
+/**
+ * The newest turn this computer asked another one to run in a chat, while
+ * it has something to say: waiting for an answer, running there (or being
+ * stopped), refused, or given up on with no answer. Nothing once the reply
+ * ended, once the message was taken back, or once it ran here.
+ */
+export async function turnElsewhere(
+  chatId: ChatId,
+): Promise<TurnElsewhere | undefined> {
+  const chatSessionId = sessionOfChat(chatId);
+  if (chatSessionId === undefined) {
+    return undefined;
+  }
+  const here = getWorkspaceConfig().deviceId;
+  const asks = await turnAskStates(chatId);
+  const newest = asks.findLast(({ ask }) => ask.from === here);
+  if (!newest) {
+    return undefined;
+  }
+  const { ask, state } = newest;
+  const history = await ChatReads.history({ chatId, sessionId: chatSessionId });
+  if (history.isErr()) {
+    return undefined;
+  }
+  const messages = history.value.messages;
+  const at = messages.findIndex(({ id }) => id === ask.turn.message);
+  // Taken back with Undo send: the message is gone.
+  if (at === -1) {
+    return undefined;
+  }
+  const after = messages.slice(at);
+  // A reply, or the notes Run here started its turn with.
+  const answered = after.some(
+    (message) =>
+      message.role === "assistant" ||
+      (message.role === "user" && message.metadata.turnAsk === ask.id),
+  );
+  const fields = {
+    askId: ask.id,
+    at: ask.at,
+    device: ask.device,
+    message: ask.turn.message,
+    ...(ask.turn.model ? { model: ask.turn.model } : {}),
+  };
+  if (state.status === "taken") {
+    const session = await ChatReads.session({
+      chatId,
+      sessionId: chatSessionId,
+    });
+    const stopped =
+      session.isOk() && session.value.stoppedBy
+        ? { at: session.value.updatedAt ?? session.value.createdAt }
+        : undefined;
+    if (turnEndedAt(after, stopped) !== undefined) {
+      return undefined;
+    }
+    const stopping = (await deviceAskStates(chatId, chatSessionId)).some(
+      (each) =>
+        each.status === "pending" &&
+        askOfKind(each.ask, "stop")?.stop.ask === ask.id,
+    );
+    return { ...fields, status: stopping ? "stopping" : "running" };
+  }
+  // Run here, or anything else answered it: the chat goes on as usual.
+  if (answered) {
+    return undefined;
+  }
+  if (state.status === "refused") {
+    return {
+      ...fields,
+      ...(state.reason ? { reason: state.reason } : {}),
+      status: "refused",
+    };
+  }
+  if (
+    state.status === "withdrawn" ||
+    getCurrentDate().getTime() - ask.at.getTime() >= GIVE_UP_MS
+  ) {
+    return { ...fields, status: "unanswered" };
+  }
+  return { ...fields, status: "waiting" };
+}
+
+/** Asks the computer running the chat's own turn to stop it. */
+export async function askTurnStopElsewhere(
+  chatId: ChatId,
+  by: Stopper,
+): Promise<boolean> {
+  const chatSessionId = sessionOfChat(chatId);
+  const turn = await turnElsewhere(chatId);
+  if (chatSessionId === undefined || turn?.status !== "running") {
+    return false;
+  }
+  const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
+    at: getCurrentDate(),
+    device: turn.device,
+    from: getWorkspaceConfig().deviceId,
+    id: ulid(),
+    kind: "stop",
+    stop: { ask: turn.askId, by, session: chatSessionId },
+  });
+  if (written.isErr()) {
+    throw written.error;
+  }
+  return true;
+}
+
+/**
+ * The model a turn asks for, through a connection of this computer of the
+ * same kind that lists it, from the lists this computer has cached (the ones
+ * its own `models.json` was written from); none where it has no such
+ * connection or none lists the model.
+ */
+export async function modelForListed(
+  listed: ListedModelRef,
+): Promise<AIGatewayModel.Type | undefined> {
+  const config = getWorkspaceConfig();
+  for (const each of config.getAIProviderConfigs()) {
+    if (each.type !== listed.provider) {
+      continue;
+    }
+    const model = config.modelCache
+      .read(each.cacheIdentifier)
+      ?.find(
+        (cached) => cached.canonicalId === listed.id && !cached.restricted,
+      );
+    if (!model) {
+      continue;
+    }
+    const found = await fetchModel({
+      captureException: config.captureException,
+      configs: config.getAIProviderConfigs(),
+      modelCache: config.modelCache,
+      modelRoutes: config.modelRoutes,
+      modelURI: model.uri,
+    });
+    if (found.ok) {
+      return found.value;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Runs the chat's turn on this computer for a message already in its
+ * records that names nothing of this computer: on another computer's ask,
+ * or with Run here after one. Every id written here sorts after the
+ * message; the chat's model setting here becomes `model`; the notes about
+ * this computer go in a text-less message after it, which starts the turn;
+ * and a chat with no title yet is named from the message.
+ */
+export async function runTurnForMessage({
+  chatId,
+  choice,
+  message,
+  model,
+  notes: written,
+  turnAsk,
+  workspaceRef,
+}: {
+  chatId: ChatId;
+  /** What was chosen for the model with it, when anything was. */
+  choice?: ModelChoice | undefined;
+  message: SessionMessage.UserWithParts;
+  model: AIGatewayModel.Type;
+  /** The notes a run cut off before its turn started wrote, which start it now. */
+  notes?: SessionMessage.UserWithParts | undefined;
+  /** The turn ask it runs for, which its notes name. */
+  turnAsk?: string;
+  workspaceRef: WorkspaceActorRef;
+}): Promise<void> {
+  const sessionId = message.metadata.sessionId;
+  StoreId.noteMessageRead(message.id);
+  const modelSet = await setChatModel(chatId, model.uri);
+  if (modelSet.isErr()) {
+    throw modelSet.error;
+  }
+  if (choice) {
+    const chosen = await setChatModelChoice(chatId, choice);
+    if (chosen.isErr()) {
+      throw chosen.error;
+    }
+  }
+  const notes =
+    written ??
+    (await computerNotesMessage({
+      asked: message,
+      chatId,
+      ...(turnAsk ? { turnAsk } : {}),
+    }));
+  if (!written) {
+    const saved = await ChatWrites.saveMessageWithParts(notes, chatId);
+    if (saved.isErr()) {
+      throw saved.error;
+    }
+  }
+  workspaceRef.send({
+    type: "addMessage",
+    value: { id: chatId, message: notes, model, saved: true, sessionId },
+  });
+  const session = await ChatReads.session({ chatId, sessionId });
+  if (session.isOk() && isUntitledChatSessionTitle(session.value.title)) {
+    void (async () => {
+      const title = await nameChat({
+        chatId,
+        message,
+        model,
+        workspaceConfig: getWorkspaceConfig(),
+      });
+      if (title.isOk()) {
+        await updateSessionTitle({ chatId, sessionId, title: title.value });
+      }
+    })().catch((error: unknown) => {
+      getWorkspaceConfig().captureException(error);
+    });
+  }
+}
+
+/** The newest turn ask this computer made in a chat, with where it stands. */
+async function newestTurnAskFromHere(
+  chatId: ChatId,
+): Promise<{ ask: TurnAsk; state: DeviceAskState } | undefined> {
+  const here = getWorkspaceConfig().deviceId;
+  return (await turnAskStates(chatId)).findLast(({ ask }) => ask.from === here);
+}
+
+/**
+ * Undo send on a message waiting for another computer to answer: the ask
+ * taken back, the message out of the records as a retraction every device
+ * reads, and the draft it was sent from answered for the window to give
+ * back. `sent` once that computer took it; nothing when no ask from here
+ * waits on the message, or it came from no draft.
+ */
+export async function takeBackAskedTurn(
+  chatId: ChatId,
+  messageId: StoreId.Message,
+): Promise<TakenBack | "sent" | undefined> {
+  const chatSessionId = sessionOfChat(chatId);
+  const newest = await newestTurnAskFromHere(chatId);
+  if (chatSessionId === undefined || newest?.ask.turn.message !== messageId) {
+    return undefined;
+  }
+  if (newest.state.status === "taken") {
+    return "sent";
+  }
+  const history = await ChatReads.history({ chatId, sessionId: chatSessionId });
+  const message = history.isOk()
+    ? history.value.messages.find(({ id }) => id === messageId)
+    : undefined;
+  const draftId =
+    message?.role === "user" ? message.metadata.fromDraft : undefined;
+  if (draftId === undefined) {
+    return undefined;
+  }
+  await withdrawTurnAsk(chatId, newest.ask.id);
+  // A take that reached here meanwhile leaves the message where it is.
+  if ((await newestTurnAskFromHere(chatId))?.state.status === "taken") {
+    return "sent";
+  }
+  const retracted = await ChatWrites.retract(chatId, chatSessionId, [
+    messageId,
+  ]);
+  return retracted.isOk() ? { draftIds: [draftId] } : undefined;
+}
+
+/** One Run here at a time per chat, so a second press finds the first one's turn begun. */
+const runsHereInOrder = createWriteQueue();
+
+/**
+ * Run here: the newest turn this computer asked another one to run in a
+ * chat, taken back and run on this computer instead, on the model it asked
+ * for where this computer lists it, otherwise on the chat's model here.
+ * False when there is none to run, it was taken there, or its turn has
+ * begun.
+ */
+export async function runAskedTurnHere({
+  chatId,
+  workspaceRef,
+}: {
+  chatId: ChatId;
+  workspaceRef: WorkspaceActorRef;
+}): Promise<boolean> {
+  return await runsHereInOrder(chatId, () =>
+    runAskedTurnHereNow({ chatId, workspaceRef }),
+  );
+}
+
+async function runAskedTurnHereNow({
+  chatId,
+  workspaceRef,
+}: {
+  chatId: ChatId;
+  workspaceRef: WorkspaceActorRef;
+}): Promise<boolean> {
+  const chatSessionId = sessionOfChat(chatId);
+  const newest = await newestTurnAskFromHere(chatId);
+  if (
+    chatSessionId === undefined ||
+    newest === undefined ||
+    newest.state.status === "taken"
+  ) {
+    return false;
+  }
+  await withdrawTurnAsk(chatId, newest.ask.id);
+  const history = await ChatReads.history({ chatId, sessionId: chatSessionId });
+  if (history.isErr()) {
+    throw history.error;
+  }
+  const messages = history.value.messages;
+  const at = messages.findIndex(({ id }) => id === newest.ask.turn.message);
+  const message = messages[at];
+  // Anything after the message is its turn begun: the notes that start it
+  // here, or a reply.
+  if (message?.role !== "user" || messages.length > at + 1) {
+    return false;
+  }
+  const model =
+    (newest.ask.turn.model && (await modelForListed(newest.ask.turn.model))) ??
+    (await chatModelHere(chatId));
+  if (!model) {
+    throw new TypedError.NotFound("No model on this computer runs this chat");
+  }
+  await runTurnForMessage({
+    chatId,
+    ...(newest.ask.turn.choice ? { choice: newest.ask.turn.choice } : {}),
+    message,
+    model,
+    turnAsk: newest.ask.id,
+    workspaceRef,
+  });
+  return true;
+}
+
+/** The chat's model setting, as this computer runs it. */
+async function chatModelHere(
+  chatId: ChatId,
+): Promise<AIGatewayModel.Type | undefined> {
+  return await modelHere(await chatModelURI(chatId));
+}
+
+/** This computer's default model, which a turn asked with no model runs on. */
+export async function defaultModelHere(): Promise<
+  AIGatewayModel.Type | undefined
+> {
+  return await modelHere(await getWorkspaceConfig().defaultModelURI?.());
+}
+
+async function modelHere(
+  uri: AIGatewayModelURI.Type | undefined,
+): Promise<AIGatewayModel.Type | undefined> {
+  if (uri === undefined) {
+    return undefined;
+  }
+  const config = getWorkspaceConfig();
+  const found = await fetchModel({
+    captureException: config.captureException,
+    configs: config.getAIProviderConfigs(),
+    modelCache: config.modelCache,
+    modelRoutes: config.modelRoutes,
+    modelURI: uri,
+  });
+  return found.ok ? found.value : undefined;
+}
+
+/**
+ * Try again: the newest turn this computer asked another one to run in a
+ * chat, refused or given up on, asked of the same computer once more, on
+ * `model` where the person chose another. False when there is none to ask
+ * again.
+ */
+export async function askTurnAgain({
+  chatId,
+  model,
+}: {
+  chatId: ChatId;
+  model?: ListedModelRef;
+}): Promise<boolean> {
+  const newest = await newestTurnAskFromHere(chatId);
+  if (newest === undefined || newest.state.status === "taken") {
+    return false;
+  }
+  if (newest.state.status === "pending") {
+    await withdrawTurnAsk(chatId, newest.ask.id);
+  }
+  const listed = model ?? newest.ask.turn.model;
+  await askTurnElsewhere({
+    chatId,
+    ...(newest.ask.turn.choice ? { choice: newest.ask.turn.choice } : {}),
+    device: newest.ask.device,
+    message: newest.ask.turn.message,
+    ...(listed ? { model: listed } : {}),
+  });
+  return true;
+}
+
+/** The turn asks whose end this process has heard, so each is heard once. */
+const heardEnds = new Set<string>();
+
+/**
+ * Whether a turn this computer asked another to run in a chat has newly
+ * ended, as the records that arrived say: taken there, and the chat's turn
+ * after its message over. Each ask's end is said once per process.
+ */
+export async function askedTurnEnded(chatId: ChatId): Promise<boolean> {
+  const chatSessionId = sessionOfChat(chatId);
+  const newest = await newestTurnAskFromHere(chatId);
+  if (
+    chatSessionId === undefined ||
+    newest?.state.status !== "taken" ||
+    heardEnds.has(newest.ask.id)
+  ) {
+    return false;
+  }
+  if ((await turnElsewhere(chatId)) !== undefined) {
+    return false;
+  }
+  heardEnds.add(newest.ask.id);
+  return true;
+}

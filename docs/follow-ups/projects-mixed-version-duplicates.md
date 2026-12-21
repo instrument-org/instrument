@@ -1,6 +1,6 @@
 # Whether a second computer's projects fold cleanly after 3.0
 
-**Status:** open · **Check after:** 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for a week · **Last checked:** never
+**Status:** resolved 2026-12-20: the fold worked on a synced workspace · **Check after:** 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for a week · **Last checked:** 2026-12-19
 
 ## What we're waiting to learn
 
@@ -30,3 +30,5 @@ A workspace the team syncs across two Macs: `find <workspace>/Projects -name .in
 - **Neither seen:** move the date once, then close as not recurring.
 
 ## Result
+
+Checked 2026-12-19 on a workspace synced across three computers, all on 3.x. No project marker is left in `Projects/`, no `Projects: left` warning appears in the main log, and no two live projects share a folder. 15 retired records name another project as their `legacyId`, which is the fold doing its work.

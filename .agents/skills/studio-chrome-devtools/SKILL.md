@@ -300,6 +300,19 @@ Build in a worktree of your own, since a build replaces the `out/` every dev ins
 
 It prints, per mark, each build's median, quartiles and range in ms from spawning Electron, and the paired difference of launches taken side by side, with how many pairs B won. The marks: `main entry` (the main bundle starts), `app ready`, `bootstrapPrimaryInstance`, `restoreAppWindows`, a window's `on screen` (when it comes up, or would, since the launch holds it off screen), `ready-to-show` (its first layout), `first render` and `chat list read` from its page, and `first contentful paint`. A new `logBootMark` shows up on its own. The paired quartiles of an A/A run on a busy machine sit within about 20 ms, so a paired difference inside that is noise; `--json <file>` keeps every launch's readings. A build without a preview name would register the installed app's link scheme with the system, so the script refuses one. It measures timings only: counts are what a check can gate on, never these.
 
+## Driving a production build
+
+A time a person would feel (app-feel, tab-feel, browser-feel, a frame) is read on a production build: a dev run's renderer is unminified React with the dev server's modules, and a tab group switch has read about 1.6 times as slow as on the same build (85 vs 54 ms to its first visible change, p50). A count (commits, components, RPC) comes out the same in both, so a dev run answers those. `boot --built <out folder>` runs a build in place of the dev server, with everything else a boot does: the fixture, the stand-in model, off screen, `stop` and every other command.
+
+```bash
+INSTRUMENT_PREVIEW_NAME=feel pnpm --filter @instrument-org/studio build      # in a worktree of your own
+cp -cR apps/studio/out .tmp/release-out                                      # a dev boot writes over out/main and out/preload
+scripts/studio-drive boot --purpose "feel release" --workspace documents --as release --built .tmp/release-out
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/app-feel.mjs --allow-reload --quiet --workspace documents --as release --args '{"out":"<folder>"}'
+```
+
+Build in a worktree of your own, since a build replaces the `out/` every dev instance of the checkout runs from, and with a preview name, which keeps `window.__studioDrive` in the build and a scheme of its own (boot refuses a build without one). Electron runs the folder unpackaged, with this checkout's dependencies and resources beside it, so the app counts it as development and keeps it off screen; never launch a packaged `.app` for this, which asks for the keychain on the person's screen. Main and the renderer are the build's bytes, and nothing restarts it when the app asks to (a workspace switch). Boot it beside a dev instance (`--as`) and alternate the runs (A B B A), so load on the machine falls on both; app-feel's `rows.jsonl` keeps each rep's times for pooling the runs.
+
 ## Measuring a web page against Chrome
 
 How a page feels in the in-app browser is timed from what a person does in it, and against Chrome on the same computer: `browser-feel.mjs` drives one tab of either over its debugging port, on test pages it serves itself and three sites.
@@ -333,6 +346,17 @@ A page is discarded by ending its guest (`workspace.browser.close`), which leave
 The resize rows count, over every frame, how often the guest's box was not its slot's box and by how many px, and how often the page up and the parked pages were resized. A second pass under the perf probe (`counts`, which needs `--allow-reload`) gives commits, fibers, RPC messages and guest restyles per action, the numbers to compare across computers. Timings on a fast Mac understate a laptop: the `taskpolicy -c background` boot keeps the app's every process on the efficiency cores, which is the pair to read them against. `tabs`, `rounds` and `slowRounds` shorten a run, and `pictures: false` turns the screencast off to see what it costs.
 
 To find where an action's time goes, pass `only` (the actions to run, by their names in the table) and `trace` (a folder): each action then runs under the CPU profiler and the folder gets `readings-<tabs>.json`, every reading with a timeline of its inputs, each guest's restyles and each picture of the pane in ms from the input, beside its `.cpuprofile`. A page `parked` before the next is `placed` is a bare pane for the time between. In the profile, `sendSync` is the window waiting on the main process, which a `<webview>`'s `getURL`, `getTitle`, `canGoBack` and `getZoomFactor` each do.
+
+## Measuring how the window answers input
+
+`app-feel.mjs` times one interaction at a time against the budgets in `app-feel-budgets.json` (a key in a text field ≤ 33 ms to the frame showing it, any press ≤ 50 ms, a tab, tab group or new tab's first visible change ≤ 100 ms and last ≤ 200 ms at p95, ≤ 2% frames dropped in motion and never two in a row, a drag's pointer move ≤ 35 ms p50 and ≤ 65 ms p95 to the frame showing it): a composer keystroke, ⌘T, ⌘W, ⌘1 and ⌘2, a tab switch, a group switch to a chat, to a task with its chat in a second tab and to a page hidden over 5 s, the side panel, ⌘K opened and typed into, a stand-in reply streaming with keys typed into it, a send timed from Return to the stand-in's request and the reply's first word (with the chat alone and with an article up beside it, and the RPC requests on the way, which is where reading the page shows), and dragging a tab, the split's divider and the sidebar's edge. Each runs `reps` times (10, or `APP_FEEL_REPS`) at full speed and with the window's renderers and helpers on the efficiency cores (`taskpolicy -b` by the PIDs under the instance's browser process, put back after), then under the perf probe for components rendered. `-b` is Darwin's background band, which throttles as well as moving to the efficiency cores, and it takes the GPU process too, so that pass is a heavily loaded laptop's worst case, with most frames dropped: compare its rows with each other and across changes, not against the full-speed budgets.
+
+```bash
+scripts/studio-drive boot --purpose "app feel" --workspace documents
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/app-feel.mjs --allow-reload --quiet --workspace documents --args '{"out":"<folder>"}'
+```
+
+It writes `rows.jsonl` (one row per step and cores, p50/p95/max) and `table.md` to `out`. Latency is Chromium's `EventLatency` from a trace, input to presentation; first and settled change come from a CDP screencast diffed frame to frame, with `settledBoxes` saying where on screen each rep's last change was; dropped frames are the app renderer's `PipelineReporter` states. A chord the window takes in main (⌘T, ⌘W, ⌘1, the side panel) never reaches the page, so those rows time from a mark the page puts down in the same evaluation that asks main to press it through its `before-input-event` chords, and have no latency. `keepPictures` writes a step's first rep's frames to `out`, for what the window showed on the way. Input goes over CDP and `sendInputEvent`, past the system's event queue. Its header has the args (`only`, `cores`, `keepTraces` for the raw traces). The window's own field log of slow interactions is the same measure in real use (`docs/follow-ups/slow-frames.md`).
 
 ## Checking for flicker
 

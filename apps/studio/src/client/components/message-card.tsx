@@ -38,6 +38,7 @@ import {
   isSendablePrompt,
   type MessageDraft,
   type MessageKind,
+  messageCopiesIn,
   messageFenceOf,
   messageSentAt,
   parseMessage,
@@ -66,12 +67,14 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { atom, useAtom } from "jotai";
+import { z } from "zod";
 
 import {
   useEditMessageCard,
   useMessageCardEdits,
 } from "@/client/hooks/use-message-card-edits";
+import { useKeptById } from "@/client/lib/kept-by-id";
+import { keptAtom } from "@/client/lib/kept-state";
 
 import { MarkdownChatContext } from "./markdown-chat-context";
 import {
@@ -87,7 +90,11 @@ import {
   type MessageEdit,
 } from "./reply-blocks/message-edits";
 import { ReplyPartContext } from "./reply-part-context";
-import { MessageEditSourcesContext } from "./transcript/message-edit-sources";
+import {
+  MessageEditSourcesContext,
+  RevisedMessagesContext,
+  revisedMessageKey,
+} from "./transcript/message-edit-sources";
 import { chatListed } from "./window/chat-list-query";
 import { useListedChat } from "./window/chat-tab-menu";
 import { projectColor } from "./window/project-colors";
@@ -377,13 +384,19 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * A message that is a new version of earlier text (`edit`) tints its new
  * words while the card is pointed at, or always where nothing points, each
  * saying what it replaced; its ⋯ keeps the tint on and copies the original.
+ * A card that a later card in the chat replaces (`RevisedMessagesContext`)
+ * folds to one line, Earlier version, until it is opened, so only the newest
+ * version offers Send; a card already sent, or being sent, stays whole.
  */
 export function MessageCard({
+  copy = 0,
   edit,
   file,
   isStreaming = false,
   message: revised,
 }: {
+  /** How many cards that read the same come before this one in its reply. */
+  copy?: number;
   edit?: MessageEdit;
   /** The file the message lives in, when it has one, opened from the head. */
   file?: { name: string; open: () => void };
@@ -392,6 +405,8 @@ export function MessageCard({
 }) {
   const [showsChanges, setShowsChanges] = useState(false);
   const [showsOriginal, setShowsOriginal] = useState(false);
+  const [isOpened, setIsOpened] = useState(false);
+  const revisedMessages = useContext(RevisedMessagesContext);
   const part = useContext(ReplyPartContext);
   const sends = useContext(MessageCardSendsContext);
   const { chatId } = useContext(MarkdownChatContext);
@@ -403,14 +418,14 @@ export function MessageCard({
     : isPrompt
       ? promptFenceOf(part.text, revised.body)
       : sends && isAgentSendable(revised)
-        ? messageFenceOf(part.text, revised.body)
+        ? messageFenceOf(part.text, revised, copy)
         : undefined;
   const card =
     part && fence !== undefined
       ? { fence, partId: part.metadata.id }
       : undefined;
   const key = card && messageCardKey(card);
-  const [draft, setDraft] = useCardDraft(key);
+  const [draft, setDraft] = useKeptById(cardDraftsAtom, key);
   // Once Send is pressed, the card shows what it sent.
   const lastSend = card && !isPrompt ? sends?.lastSend(card) : undefined;
   const promptSent =
@@ -457,6 +472,18 @@ export function MessageCard({
     editKind !== undefined &&
     !(isPrompt ? promptSent : messageSentAt(part?.metadata ?? {}, card.fence));
   const isEditing = editable && draft !== undefined;
+  const isSent = isPrompt
+    ? promptSent !== undefined
+    : lastSend !== undefined ||
+      (card !== undefined &&
+        messageSentAt(part?.metadata ?? {}, card.fence) !== undefined);
+  const isFolded =
+    settled &&
+    !isOpened &&
+    !isEditing &&
+    !isSending &&
+    !isSent &&
+    revisedMessages.has(revisedMessageKey(revised));
   const setEdited = (next: MessageWords) => {
     if (key === undefined || !card || !chatId || !editKind) {
       return;
@@ -531,6 +558,23 @@ export function MessageCard({
       : message.via
         ? `${message.via} ${kind.label.toLowerCase()}`
         : kind.label;
+
+  if (isFolded) {
+    return (
+      <button
+        className="not-prose my-2 flex w-full min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-left text-xs text-muted-foreground shadow-xs first:mt-0 last:mb-0 hover:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0"
+        onClick={() => {
+          setIsOpened(true);
+        }}
+        type="button"
+      >
+        {kind.icon}
+        <span className="shrink-0">Earlier version</span>
+        <span className="min-w-0 flex-1 truncate">{message.body}</span>
+        <span className="shrink-0">Show</span>
+      </button>
+    );
+  }
 
   return (
     <div
@@ -1029,28 +1073,29 @@ function InlineField({
  * The words in each card's open edit form, by card key. Kept outside the card
  * because a reply that finishes arriving is drawn again as one document, which
  * mounts its cards afresh, and an edit begun once a card's fence closed would
- * otherwise close with the rest of the reply still streaming in.
+ * otherwise close with the rest of the reply still streaming in. Kept with
+ * the window's layout, so words typed into an open form are still there after
+ * the window reloads, a renderer crash included, though only Done saves them
+ * to the chat.
  */
-const cardDraftsAtom = atom<Readonly<Record<string, MessageWords>>>({});
-
-/** What a card's edit form shows while it is open, or nothing. */
-function useCardDraft(
-  key: string | undefined,
-): [MessageWords | undefined, (draft: MessageWords | undefined) => void] {
-  const [drafts, setDrafts] = useAtom(cardDraftsAtom);
-  const setDraft = (draft: MessageWords | undefined) => {
-    if (key === undefined) {
-      return;
-    }
-    setDrafts((all) => {
-      const rest = Object.fromEntries(
-        Object.entries(all).filter(([each]) => each !== key),
-      );
-      return draft ? { ...rest, [key]: draft } : rest;
-    });
-  };
-  return [key === undefined ? undefined : drafts[key], setDraft];
-}
+const cardDraftsAtom = keptAtom<Readonly<Record<string, MessageWords>>>(
+  "layout",
+  "message-card-edit-forms.v1",
+  {},
+  (value, initial) =>
+    z
+      .record(
+        z.string(),
+        z.object({
+          bcc: z.string().optional(),
+          body: z.string(),
+          cc: z.string().optional(),
+          subject: z.string().optional(),
+          to: z.string().optional(),
+        }),
+      )
+      .safeParse(value).data ?? initial,
+);
 
 /**
  * A ```message fence in a reply, drawn as the card while it streams in. Once
@@ -1060,15 +1105,26 @@ function useCardDraft(
 export function MessageFence({
   code,
   isArriving,
+  textBefore,
 }: {
   code: string;
   isArriving: boolean;
+  /** The reply's rendered text in front of the fence. */
+  textBefore: () => string;
 }) {
   const sources = useContext(MessageEditSourcesContext);
   const message = parseMessage(code);
   const edit =
     sources && !isArriving ? findMessageEdit(message.body, sources) : undefined;
-  return <MessageCard edit={edit} isStreaming={isArriving} message={message} />;
+  const copy = isArriving ? 0 : messageCopiesIn(textBefore(), message);
+  return (
+    <MessageCard
+      copy={copy}
+      edit={edit}
+      isStreaming={isArriving}
+      message={message}
+    />
+  );
 }
 
 /**

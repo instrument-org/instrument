@@ -115,7 +115,7 @@ One thing the sweep did not have: the three repos have drifted apart on exactly 
 - **AI SDK v7.** Done in `241d44b06`.
 - **`arctic`** is gone: sign-in runs Google's flow on the API ([sign-in-through-the-api.md](sign-in-through-the-api.md)).
 - **`electron-store` 10 to 11** drags `conf` to 15, which still declares the loose `set(key: string, value: unknown)` overload our patch removes. The bump re-creates the patch rather than retiring it, so pair it with a decision about whether the patch still earns its keep.
-- **`tokenx` 1 to 2** recalibrates the estimator, which shifts every threshold tuned against the old one. Relevant to [context-compaction.md](context-compaction.md).
+- **`tokenx` 1 to 2** recalibrates the estimator. It shifts no compaction threshold: compaction works from the token counts providers report, and `tokenx` only sizes skill files.
 
 ## The patches, and why one of them outlived its fix by a week
 

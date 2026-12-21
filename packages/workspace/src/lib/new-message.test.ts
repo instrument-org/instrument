@@ -15,8 +15,9 @@ import { closeAsksOf, recordAsk } from "./chat/asks";
 import { chatGrants } from "./chat/grants";
 import { ChatWrites } from "./chat-writes";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
-import { newMessage } from "./new-message";
+import { computerNotesMessage, newMessage } from "./new-message";
 import { isTypedByUser } from "./typed-by-user";
+import { viewContextModelNote } from "../model-text/notes/view-context-model-text";
 
 const modelURI = AIGatewayModelURI.Schema.parse(
   "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -189,4 +190,332 @@ it("tells memory on a chat's message and never on a task's", async () => {
   } finally {
     await forgetMemory(memoryDir(), "units");
   }
+});
+
+// Pins a local send's message whole, ids and times aside, so moving the
+// notes about this computer out of the person's own parts changes nothing a
+// send from this computer writes.
+it("writes a local send's parts in the same order with the same data", async () => {
+  createMockChatConfig(ChatIdSchema.parse("new-message-whole"));
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), "whole-"));
+  const notes = path.join(outside, "notes.txt");
+  await fs.writeFile(notes, "the notes");
+  await saveMemory(memoryDir(), {
+    name: "replies",
+    text: "Prefers short replies.",
+  });
+
+  const message = (
+    await newMessage({
+      asks: {
+        asks: [
+          {
+            file: { name: "notes.txt", path: notes },
+            instruction: "Shorten this",
+            target: "whole file",
+          },
+        ],
+      },
+      chatId,
+      files: [
+        {
+          filename: "notes.txt",
+          mimeType: "text/plain",
+          path: AbsolutePathSchema.parse(notes),
+          size: 9,
+        },
+      ],
+      modelURI,
+      prompt: "Summarize these with [$writing](skill:writing)",
+      sessionId,
+      suggestions: { lines: ["Make it shorter"] },
+      viewing: { file: { name: "notes.txt", path: notes }, screen: "file" },
+    })
+  )._unsafeUnwrap();
+  if (!message || !("role" in message)) throw new Error("expected a message");
+
+  const stable = JSON.parse(
+    JSON.stringify(message.parts)
+      .replaceAll(outside, "<outside>")
+      .replaceAll(message.id, "<message>")
+      .replaceAll(sessionId, "<session>"),
+    (key, value: unknown) =>
+      ["at", "createdAt", "id", "modifiedAt", "sentAt", "told"].includes(key)
+        ? "<varies>"
+        : // The file's path, as the host spells it and as the shell does
+          // (`/c/...` on Windows), comes out as one placeholder.
+          ["agentPath", "filePath", "path"].includes(key) &&
+            typeof value === "string" &&
+            value.includes(path.basename(outside))
+          ? `<outside>/${path.basename(value.replaceAll("\\", "/"))}`
+          : value,
+  ) as unknown;
+  expect(stable).toMatchInlineSnapshot(`
+    [
+      {
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "text": "Summarize these with [$writing](skill:writing)",
+        "type": "text",
+      },
+      {
+        "data": {
+          "names": [
+            "writing",
+          ],
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-skillMentions",
+      },
+      {
+        "data": {
+          "lines": [
+            "Make it shorter",
+          ],
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-suggestions",
+      },
+      {
+        "data": {
+          "file": {
+            "agentPath": "<outside>/notes.txt",
+            "name": "notes.txt",
+            "path": "<outside>/notes.txt",
+          },
+          "screen": "file",
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-viewContext",
+      },
+      {
+        "data": {
+          "asks": [
+            {
+              "file": {
+                "name": "notes.txt",
+                "path": "<outside>/notes.txt",
+              },
+              "instruction": "Shorten this",
+              "target": "whole file",
+            },
+          ],
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-asks",
+      },
+      {
+        "data": {
+          "files": [
+            {
+              "agentPath": "<outside>/notes.txt",
+              "filePath": "<outside>/notes.txt",
+              "filename": "notes.txt",
+              "mimeType": "text/plain",
+              "modifiedAt": "<varies>",
+              "size": 9,
+            },
+          ],
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-attachments",
+      },
+      {
+        "data": {
+          "forgotten": [],
+          "memories": [
+            {
+              "at": "<varies>",
+              "name": "replies",
+              "text": "Prefers short replies.",
+            },
+          ],
+          "more": 0,
+          "sentAt": "<varies>",
+          "tells": "whole",
+          "told": "<varies>",
+        },
+        "metadata": {
+          "createdAt": "<varies>",
+          "id": "<varies>",
+          "messageId": "<message>",
+          "sessionId": "<session>",
+        },
+        "type": "data-memory",
+      },
+    ]
+  `);
+});
+
+it("writes only what the person chose for another computer, which adds its own notes after", async () => {
+  createMockChatConfig(ChatIdSchema.parse("new-message-elsewhere"));
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), "elsewhere-"));
+  const notes = path.join(outside, "notes.txt");
+  await fs.writeFile(notes, "the notes");
+  await saveMemory(memoryDir(), {
+    name: "replies",
+    text: "Prefers short replies.",
+  });
+
+  const message = (
+    await newMessage({
+      chatId,
+      elsewhere: true,
+      files: [
+        {
+          filename: "notes.txt",
+          mimeType: "text/plain",
+          path: AbsolutePathSchema.parse(notes),
+          size: 9,
+        },
+      ],
+      modelURI,
+      prompt: "Summarize these",
+      sessionId,
+      viewing: { file: { name: "notes.txt", path: notes }, screen: "file" },
+    })
+  )._unsafeUnwrap();
+  if (!message || !("role" in message)) throw new Error("expected a message");
+
+  expect(message.parts.map(({ type }) => type)).toEqual([
+    "text",
+    "data-attachments",
+  ]);
+  expect(
+    message.parts.find((part) => part.type === "data-attachments")?.data,
+  ).toMatchObject({
+    files: [{ filePath: `attachments/${message.id}/notes.txt` }],
+  });
+  expect(await chatGrants(chatId)).toEqual([]);
+
+  await ChatWrites.saveMessageWithParts(message, chatId);
+  const after = await computerNotesMessage({ asked: message, chatId });
+  expect(after.parts.map(({ type }) => type)).toContain("data-memory");
+  expect(after.parts.map(({ type }) => type)).not.toContain("text");
+});
+
+it("carries the chats and pages put on a message to the computer that runs it", async () => {
+  createMockChatConfig(ChatIdSchema.parse("new-message-elsewhere-links"));
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const page = "https://example.com/pricing";
+
+  const message = (
+    await newMessage({
+      chatId,
+      elsewhere: true,
+      modelURI,
+      prompt: "Compare these",
+      sessionId,
+      viewing: {
+        attached: [
+          {
+            id: "2026-12-01-garden-plans-ab12",
+            kind: "chat",
+            title: "Garden plans",
+          },
+          { kind: "page", title: "Pricing", url: page },
+          { items: [{ kind: "file", path: "/tmp/notes.txt" }], kind: "paths" },
+        ],
+        page: { title: "Pricing", url: page },
+        screen: "browser",
+      },
+    })
+  )._unsafeUnwrap();
+  if (!message || !("role" in message)) throw new Error("expected a message");
+
+  const viewing = message.parts.find(
+    (part) => part.type === "data-viewContext",
+  )?.data;
+  expect(viewing).toEqual({
+    attached: [
+      {
+        id: "2026-12-01-garden-plans-ab12",
+        kind: "chat",
+        title: "Garden plans",
+      },
+      { kind: "page", title: "Pricing", url: page },
+    ],
+    links: [
+      {
+        title: "Garden plans",
+        url: "instrument://chat/2026-12-01-garden-plans-ab12",
+      },
+      { title: "Pricing", url: page },
+    ],
+    screen: "conversation",
+  });
+  if (!viewing) throw new Error("expected the view context");
+  const told = viewContextModelNote(viewing, (at) => at);
+  expect(told).toContain("They attached the chat [Garden plans]");
+  expect(told).toContain(`"Pricing" at ${page}`);
+});
+
+it("measures the gap on another computer's notes from the message before the person's", async () => {
+  createMockChatConfig(ChatIdSchema.parse("new-message-elsewhere-gap"));
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const said = (createdAt: Date, text: string) => {
+    const id = StoreId.newMessageId();
+    return {
+      id,
+      metadata: { createdAt, sessionId },
+      parts: [
+        {
+          metadata: {
+            createdAt,
+            id: StoreId.newPartId(),
+            messageId: id,
+            sessionId,
+          },
+          text,
+          type: "text" as const,
+        },
+      ],
+      role: "user" as const,
+    };
+  };
+  const earlier = said(new Date(Date.now() - 2 * 60 * 60 * 1000), "Hi");
+  await ChatWrites.saveMessageWithParts(earlier, chatId);
+  const asked = said(new Date(), "Summarize the notes");
+  await ChatWrites.saveMessageWithParts(asked, chatId);
+
+  const notes = await computerNotesMessage({ asked, chatId });
+
+  expect(
+    notes.parts.find((part) => part.type === "data-messageGap")?.data,
+  ).toEqual({ minutes: 120 });
 });

@@ -2,7 +2,7 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { chatGone } from "../chat-gone";
 import { installedRecordsCopier } from "../local-records/held-copies";
 import { recordChanged, recordMessageChanged } from "../record-changes";
-import { resolveChat } from "../record-folders";
+import { resolveChat, sessionOfChat } from "../record-folders";
 import { type Arrival, RecordArrivals } from "./arrivals";
 import { writingChatRecords } from "./chat-records";
 import { type DeviceId } from "./device-id";
@@ -80,6 +80,12 @@ export async function startRecordArrivals({
     onArrival: takeArrival,
     onGone: takeGone,
     ...(onError && { onError }),
+    // A chat the copier brought in after the index was read: the copier
+    // starts before the index loads and does not hold it up.
+    unread: (name) => {
+      const chat = ChatIdSchema.safeParse(name);
+      return chat.success && sessionOfChat(chat.data) === undefined;
+    },
   });
   running = arrivals;
   await arrivals.start();

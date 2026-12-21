@@ -3,6 +3,7 @@ import {
   PAGE_CAPTURE_DEVICES_CHANNEL,
   PAGE_CAPTURE_PAUSE_CHANNEL,
   PAGE_CAPTURE_STOP_CHANNEL,
+  PAGE_CHORD_UNUSED_CHANNEL,
   PAGE_DIALOG_CHANNEL,
   PAGE_EDIT_CHANNEL,
   PAGE_EDGE_CHANNEL,
@@ -12,6 +13,7 @@ import {
   PAGE_REMOTE_CHANNEL,
   type PageRemoteMessage,
 } from "@/shared/browser-guest-channels";
+import { osConventionsFor } from "@/shared/os-conventions";
 /**
  * The preload of every browser guest, run in each frame of its page, frames
  * from other sites included. What it reports of a page (capture, a floating
@@ -631,6 +633,57 @@ function reportPictureInPicture() {
   document.addEventListener("leavepictureinpicture", tell, { capture: true });
 }
 
+/**
+ * How long the page has to change after a chord it swallowed before it
+ * counts as unused: an editor's bold shows within the frame.
+ */
+const UNUSED_CHORD_WAIT_MS = 100;
+
+/**
+ * Tells main when the page swallowed a Command or Control chord pressed
+ * outside anything typed in, with no text selected, and nothing on the page
+ * changed in the moment after: the page has a handler for the chord and no
+ * use for it there, as Notion keeps ⌘B everywhere. Main runs the window's
+ * chord for it where that chord's row says so (`unused-page-chords.ts`).
+ * Whether the page swallowed it is read once the key has been through every
+ * listener, so a page stopping it from reaching others hides nothing. A
+ * change inside a shadow root goes unseen.
+ */
+function reportUnusedChords() {
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        !event.isTrusted ||
+        event.repeat ||
+        event.isComposing ||
+        !event[osConventionsFor(process.platform).commandKey] ||
+        isTyping(event.composedPath()[0] ?? null) ||
+        !(document.getSelection()?.isCollapsed ?? true)
+      ) {
+        return;
+      }
+      let changed = false;
+      const observer = new MutationObserver(() => {
+        changed = true;
+      });
+      observer.observe(document, {
+        attributes: true,
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+      setTimeout(() => {
+        observer.disconnect();
+        if (event.defaultPrevented && !changed) {
+          ipcRenderer.send(PAGE_CHORD_UNUSED_CHANNEL, event.code);
+        }
+      }, UNUSED_CHORD_WAIT_MS);
+    },
+    { capture: true },
+  );
+}
+
 sizeWindowAsPage();
 reportCapture();
 reportEdits();
@@ -638,5 +691,6 @@ reportPictureInPicture();
 handDialogsToWindow();
 if (isMainFrame) {
   handKeysToWindow();
+  reportUnusedChords();
   offerGuide();
 }

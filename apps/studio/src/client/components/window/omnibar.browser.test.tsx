@@ -749,3 +749,91 @@ describe("the web's rows", () => {
     ]);
   });
 });
+
+// Chrome's rich autocompletion: a page picked here before for words these
+// start has the rest of its title written in, its address muted after it.
+describe("a page picked before for longer words", () => {
+  const DOCS = "https://docs.google.com/document/u/0/";
+  it("has its title written in ahead of the caret, and opens on Return", async () => {
+    answers.set("history.live.recent", [
+      { at: Date.now() - 60 * 60 * 1000, title: "Google Docs", url: DOCS },
+    ]);
+    answers.set("history.fieldPicks", [
+      {
+        at: Date.now() - 60 * 60 * 1000,
+        picked: `page:${DOCS}`,
+        typed: "goog",
+      },
+    ]);
+    await renderInBrowser(
+      <div className="relative flex h-7 w-96 items-center">
+        <Omnibar location={{ kind: "newTab" }} />
+      </div>,
+    );
+    const field = page.getByRole("combobox");
+
+    await userEvent.type(field, "goo");
+
+    await expect.element(field).toHaveValue("google Docs");
+    const box = field.element() as HTMLInputElement;
+    expect([box.selectionStart, box.selectionEnd]).toEqual([3, 11]);
+    const address = shownAddressAfter(box);
+    expect(address?.textContent).toBe("docs.google.com/document/u/0");
+    expect(address?.hidden).toBe(false);
+    // Starting where the title ends, its own padding the gap.
+    expect(
+      Math.abs(
+        (address?.getBoundingClientRect().left ?? 0) -
+          (box.getBoundingClientRect().left + measureText(box, "google Docs")),
+      ),
+    ).toBeLessThan(1);
+
+    // The caret moved to the end keeps the title, and Return its page.
+    await userEvent.keyboard("{End}");
+    await expect.element(field).toHaveValue("google Docs");
+    await userEvent.keyboard("{Enter}");
+    expect(openedPages.mock.calls).toEqual([[DOCS]]);
+  });
+
+  it("is not written in once a letter is taken away", async () => {
+    answers.set("history.live.recent", [
+      { at: Date.now() - 60 * 60 * 1000, title: "Google Docs", url: DOCS },
+    ]);
+    answers.set("history.fieldPicks", [
+      {
+        at: Date.now() - 60 * 60 * 1000,
+        picked: `page:${DOCS}`,
+        typed: "goog",
+      },
+    ]);
+    await renderInBrowser(<Omnibar location={{ kind: "newTab" }} />);
+    const field = page.getByRole("combobox");
+
+    await userEvent.type(field, "goo");
+    await expect.element(field).toHaveValue("google Docs");
+    await userEvent.keyboard("{Backspace}");
+
+    await expect.element(field).toHaveValue("goo");
+    expect(shownAddressAfter(field.element())).toBeNull();
+  });
+});
+
+/** The address the field shows muted after a title written in. */
+function shownAddressAfter(box: Element) {
+  return (
+    box.parentElement?.querySelector<HTMLElement>(
+      ":scope > span[aria-hidden]",
+    ) ?? null
+  );
+}
+
+/** How wide the words are in the field's own type. */
+function measureText(box: Element, words: string) {
+  const context = document.createElement("canvas").getContext("2d");
+  const style = getComputedStyle(box);
+  if (!context) {
+    return 0;
+  }
+  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  return context.measureText(words).width;
+}

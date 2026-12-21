@@ -486,22 +486,27 @@ describe("reading every draft", () => {
   });
 
   it.runIf(process.platform === "darwin")(
-    "waits for a file kept in the cloud only, off the main thread",
+    "passes over a file kept in the cloud only without reading it, until it is here",
     async () => {
       const made = makeDraftFolder({ draft: draft(), rootDir, timeZone: ZONE });
       const stat = fs.promises.stat;
       // Contents and no blocks on disk: a file only in the cloud.
-      vi.spyOn(fs.promises, "stat").mockImplementation(async (file) =>
-        Object.assign(await stat(file), { blocks: 0 }),
-      );
+      const inCloud = vi
+        .spyOn(fs.promises, "stat")
+        .mockImplementation(async (file) =>
+          Object.assign(await stat(file), { blocks: 0 }),
+        );
       const readSync = vi.spyOn(fs, "readFileSync");
       const opened = vi.spyOn(fs.promises, "open");
 
+      expect(await readDrafts(rootDir)).toEqual([]);
+      expect(opened).not.toHaveBeenCalled();
+      expect(readSync).not.toHaveBeenCalled();
+
+      inCloud.mockRestore();
       expect((await readDrafts(rootDir)).map((entry) => entry.file)).toEqual([
         made.file,
       ]);
-      expect(openedIn(opened)).toEqual(["2026-10-14/DRAFT.md"]);
-      expect(readSync).not.toHaveBeenCalled();
     },
   );
 });
@@ -517,6 +522,13 @@ describe("what a draft's folder has that goes with it", () => {
     fs.writeFileSync(path.join(made.dir, "receipt.png"), "bytes");
     fs.mkdirSync(path.join(made.dir, "Plans"));
     expect(names(made)).toEqual(["folder:Plans", "file:receipt.png"]);
+  });
+
+  it("keeps a file iCloud Drive holds as a placeholder, by the name it stands for", () => {
+    const made = makeDraftFolder({ draft: draft(), rootDir, timeZone: ZONE });
+    fs.writeFileSync(path.join(made.dir, ".receipt.png.icloud"), "plist");
+    fs.writeFileSync(path.join(made.dir, ".DS_Store"), "");
+    expect(names(made)).toEqual(["file:receipt.png"]);
   });
 
   it.each([

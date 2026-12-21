@@ -666,7 +666,7 @@ function waitingLineFor(
 ): ReactNode {
   const flow = flows[provider];
   if (flow.phase === "checking") {
-    return `Checking your ${CONNECT_NAMES[provider]} plan`;
+    return `Checking your ${CONNECT_NAMES[provider]} subscription`;
   }
   switch (provider) {
     case "claude": {

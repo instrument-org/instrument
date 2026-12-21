@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { toast } from "@/client/lib/toast";
 import { toastList } from "@/client/lib/toast-list";
+import { holdingTimers } from "@/tests/held-timers";
 import { letGo, moveBy, pressOn } from "@/tests/pointer-drag";
 import { renderInBrowser } from "@/tests/render-browser";
 
@@ -154,8 +155,11 @@ describe("the toaster", () => {
 
   it("holds a toast's clock while the pointer is on it", async () => {
     await drawToaster();
-    toast("Copied the link", { duration: 300 });
-    await userEvent.hover(page.getByText("Copied the link"));
+    // The toast's clock could run out before the hover reaches it.
+    await holdingTimers(async () => {
+      toast("Copied the link", { duration: 300 });
+      await userEvent.hover(page.getByText("Copied the link"));
+    });
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(page.getByText("Copied the link").query()).not.toBeNull();
 

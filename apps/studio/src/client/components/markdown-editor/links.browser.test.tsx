@@ -7,10 +7,20 @@ import { userEvent } from "vitest/browser";
 
 // See openMarkdownEditor; the links plugin also asks which linked files are
 // missing, which is none of them unless a test names the files that are there.
-const disk = vi.hoisted(() => ({ files: null as null | Set<string> }));
+// A wikilink's note is where the vault lookup finds it (`vault`), or beside the file.
+const disk = vi.hoisted(() => ({
+  files: null as null | Set<string>,
+  vault: new Map<string, string>(),
+}));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: {
+      findLinked: {
+        call: ({ file, src }: { file: string; src: string }) =>
+          Promise.resolve({
+            path: disk.vault.get(src) ?? file.replace(/[^/]*$/, src),
+          }),
+      },
       missing: {
         call: ({ paths }: { paths: string[] }) =>
           Promise.resolve({
@@ -23,6 +33,7 @@ vi.mock("@/client/rpc/client", async () => ({
 
 afterEach(() => {
   disk.files = null;
+  disk.vault.clear();
 });
 
 afterEach(closeMarkdownEditors);
@@ -161,6 +172,28 @@ it("finds a link rooted at `/` under a folder above the file, as a repository's 
 
   expect(onOpenLink).toHaveBeenCalledExactlyOnceWith(
     { kind: "path", path: "/repo/apps/main.ts" },
+    "behind",
+  );
+});
+
+it("opens the note a wikilink names wherever the vault has it, and marks one it lacks", async () => {
+  disk.files = new Set(["/vault/Daily/2026-12-10.md"]);
+  disk.vault.set("2026-12-10.md", "/vault/Daily/2026-12-10.md");
+  const onOpenLink = vi.fn();
+  const view = await openMarkdownEditor("See [[2026-12-10]] and [[Gone]].\n", {
+    hostPath: "/vault/notes/today.md",
+    onOpenLink,
+  });
+  const [there, gone] = view.dom.querySelectorAll("a");
+  await vi.waitUntil(() => gone?.querySelector(".md-link-broken"));
+
+  expect(there?.textContent).toBe("2026-12-10");
+  expect(there?.querySelector(".md-link-broken")).toBeNull();
+
+  await userEvent.click(there ?? view.dom, { modifiers: ["Meta"] });
+
+  expect(onOpenLink).toHaveBeenCalledExactlyOnceWith(
+    { kind: "path", path: "/vault/Daily/2026-12-10.md" },
     "behind",
   );
 });

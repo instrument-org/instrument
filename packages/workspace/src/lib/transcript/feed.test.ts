@@ -6,6 +6,7 @@ import { StoreId } from "../../schemas/store-id";
 import {
   applyFeedEvent,
   applyOlder,
+  lastPageOf,
   lastTurnsOf,
   type TranscriptFeed,
   type TranscriptFeedEvent,
@@ -375,5 +376,24 @@ describe("paging", () => {
     expect(feed.hasOlder).toBe(false);
     expect(feed.olderTurns).toBe(0);
     expect(feed.messages).toHaveLength(session.length);
+  });
+});
+
+describe("lastPageOf", () => {
+  const session = Array.from({ length: 25 }, (_, turn) => [
+    typed(`Turn ${turn.toString()}`),
+    stored("assistant", (id) => [text(id, `Reply ${turn.toString()}`)]),
+  ]).flat();
+
+  it("keeps what a reader is first sent of a feed that read pages above it", () => {
+    const whole = lastTurnsOf(session, { turns: 25 });
+    expect(lastPageOf(whole, sessionId)).toEqual(
+      lastTurnsOf(session, { sessionId }),
+    );
+  });
+
+  it("gives back a feed of one page as it is", () => {
+    const first = lastTurnsOf(session, { sessionId });
+    expect(lastPageOf(first, sessionId)).toBe(first);
   });
 });

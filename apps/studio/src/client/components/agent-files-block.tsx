@@ -1,7 +1,7 @@
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import {
-  FILE_MISSING_LABEL,
+  fileAbsenceLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { useComputersHolding } from "@/client/hooks/use-computers-holding";
@@ -22,7 +22,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { fork } from "radashi";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 
 import { type CardVersion } from "./card-version";
 import { FileTypeIcon } from "./extend/file-system-icons";
@@ -105,6 +105,7 @@ export function AgentFilesBlock({
     <FilePathsGrid
       chatColumn={chatColumn}
       className={className}
+      isHeld={isArriving}
       paths={paths}
       pendingFilePath={pendingPath}
     />
@@ -122,6 +123,7 @@ export function AgentFilesBlock({
 export function FilePathsGrid({
   chatColumn = false,
   className,
+  isHeld = false,
   paths,
   pendingFilePath,
 }: {
@@ -129,9 +131,21 @@ export function FilePathsGrid({
   chatColumn?: boolean;
   /** Replaces the grid's own margins, for a column that spaces its rows itself. */
   className?: string;
+  /**
+   * Laid out but out of sight, as while its fence streams: each new card
+   * would re-lay the row under the pointer, so the cards load their pictures
+   * and shapes in the room they will take and show together, fading in, once
+   * it closes. Lines in the list layout never move one another and show as
+   * they come.
+   */
+  isHeld?: boolean;
   paths: string[];
   pendingFilePath?: string;
 }) {
+  const [wasHeld, setWasHeld] = useState(isHeld);
+  if (isHeld && !wasHeld) {
+    setWasHeld(true);
+  }
   const { assetVersion, chatId } = useContext(MarkdownChatContext);
   const versions = useContext(CardFileVersionsContext);
   const layout = useContext(FilesLayoutContext);
@@ -153,7 +167,9 @@ export function FilePathsGrid({
   );
   const missingLabel = (path: string) => {
     const computer = holding[path];
-    return computer === undefined ? FILE_MISSING_LABEL : `On ${computer}`;
+    return computer === undefined
+      ? fileAbsenceLabel("missing")
+      : `On ${computer}`;
   };
 
   if (
@@ -275,6 +291,10 @@ export function FilePathsGrid({
     <div
       className={cn(
         "not-prose my-4 flex flex-col gap-2 first:mt-0 last:mb-0",
+        isHeld
+          ? "invisible"
+          : wasHeld &&
+              "animate-in duration-300 fade-in-0 motion-reduce:animate-none",
         className,
       )}
     >
@@ -402,7 +422,15 @@ function FileLine({
           <VersionTag className="h-4 text-[10px]" number={number} />
         )}
         <span className="shrink-0 text-[10px] text-muted-foreground">
-          {isMissing ? missingLabel : getFileKindLabel({ filename })}
+          {presence.iCloud
+            ? fileAbsenceLabel(
+                presence.iCloud,
+                presence.service,
+                presence.percent,
+              )
+            : isMissing
+              ? missingLabel
+              : getFileKindLabel({ filename })}
         </span>
         {!isMissing && (
           <ArrowUpRightIcon className="size-3 shrink-0 text-muted-foreground" />

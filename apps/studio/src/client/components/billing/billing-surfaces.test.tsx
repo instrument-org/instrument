@@ -1124,7 +1124,7 @@ describe("the chat's billing notice", () => {
     expect(
       await screen.findByText("You’re using Claude extra usage."),
     ).toBeDefined();
-    expect(screen.getByText(/^Your plan resets at /)).toBeDefined();
+    expect(screen.getByText(/^Your usage limit resets at /)).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Manage usage" }));
     await vi.waitFor(() => {
       expect(openLink.mock.calls[0]?.[0]).toEqual({
@@ -1539,6 +1539,7 @@ describe("the chat's billing notice", () => {
     "continues a Claude plan's stopped turn on a model picked from Change model only on another account ($runs)",
     async ({ picks, runs }) => {
       platform.models = [{ params: { provider: "claude-account" } }];
+      saveDefaultModel.mockClear();
       const onContinue = vi.fn();
       renderWithProviders(
         <ChatNoteHarness
@@ -1581,6 +1582,13 @@ describe("the chat's billing notice", () => {
         await screen.findByRole("button", { name: "Change model" }),
       );
       expect(onContinue.mock.calls).toEqual(runs ? [[picks]] : []);
+      // A save is sent after the click returns.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(saveDefaultModel.mock.calls.map(([input]) => input)).toEqual(
+        runs ? [{ modelURI: picks }] : [],
+      );
     },
   );
 
@@ -1597,7 +1605,7 @@ describe("the chat's billing notice", () => {
         },
         status: 402,
       },
-      saves: true,
+      saves: { modelURI: CLAUDE, standsInFor: OURS },
       status: () =>
         onFree(undefined, { next: CHOOSE_PLAN, outcome: "trial-ended" }),
     },
@@ -1608,7 +1616,7 @@ describe("the chat's billing notice", () => {
         body: { code: "usage-limit-exceeded", window: "5h" },
         status: 429,
       },
-      saves: false,
+      saves: { modelURI: CLAUDE },
       status: () => onBasic({}, 100),
     },
     {
@@ -1623,12 +1631,12 @@ describe("the chat's billing notice", () => {
         },
         status: 402,
       },
-      saves: false,
+      saves: { modelURI: CLAUDE },
       status: () =>
         onFree(undefined, { next: CHOOSE_PLAN, outcome: "trial-ended" }),
     },
   ])(
-    "makes the model picked from Change model the default after $name ($saves)",
+    "makes the model picked from Change model the default after $name",
     async ({ defaultModel, refusal, saves, status }) => {
       platform.status = status();
       platform.defaultModel = defaultModel;
@@ -1656,9 +1664,9 @@ describe("the chat's billing notice", () => {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
-      expect(saveDefaultModel.mock.calls.map(([input]) => input)).toEqual(
-        saves ? [{ modelURI: CLAUDE, standsInFor: OURS }] : [],
-      );
+      expect(saveDefaultModel.mock.calls.map(([input]) => input)).toEqual([
+        saves,
+      ]);
     },
   );
 });

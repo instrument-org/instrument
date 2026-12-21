@@ -1,6 +1,6 @@
 import { forgetTab } from "@/client/lib/kept-by-tab";
 import { renderInBrowser } from "@/tests/render-browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { KeptScrolls } from "./kept-scrolls";
 
@@ -121,12 +121,18 @@ describe("a screen kept drawn behind another and shown again", () => {
     kept.scroller.scrollTop = 900;
     await nextFrames();
     await kept.show(false);
+    // The hold lasts a span of `performance.now()`, which a loaded run can
+    // outlast between the screen coming back and the scroll reaching it.
+    const clock = vi
+      .spyOn(performance, "now")
+      .mockReturnValue(performance.now());
     await kept.show(true);
 
     kept.scroller.scrollTop = 40;
     await nextFrames();
 
     expect(kept.scroller.scrollTop).toBe(900);
+    clock.mockRestore();
     forgetTab("tab-kept");
   });
 

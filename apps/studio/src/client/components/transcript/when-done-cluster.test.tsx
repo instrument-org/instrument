@@ -1,5 +1,5 @@
 import { renderWithProviders } from "@/tests/render";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { WhenDoneCluster } from "./when-done-cluster";
@@ -39,6 +39,29 @@ describe("WhenDoneCluster", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
+  it("keeps an open edit's words through a reload until Save or Cancel", () => {
+    // Each render a fresh store, as a reloaded window starts with.
+    const cluster = () =>
+      within(
+        renderWithProviders(
+          <WhenDoneCluster actions={actions()} messages={MESSAGES} />,
+        ).container,
+      );
+    const first = cluster();
+    fireEvent.click(first.getAllByRole("button", { name: "Edit" })[1]!);
+    fireEvent.change(first.getByRole("textbox"), {
+      target: { value: "And draft a short email" },
+    });
+
+    const reloaded = cluster();
+    expect(reloaded.getByRole("textbox")).toHaveProperty(
+      "value",
+      "And draft a short email",
+    );
+    fireEvent.keyDown(reloaded.getByRole("textbox"), { key: "Escape" });
+    expect(cluster().queryByRole("textbox")).toBeNull();
+  });
+
   it("opens an edit with the caret after the words", () => {
     renderWithProviders(
       <WhenDoneCluster actions={actions()} messages={MESSAGES} />,
@@ -72,6 +95,18 @@ describe("WhenDoneCluster", () => {
     );
 
     fireEvent.contextMenu(screen.getByText("And draft an email"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Send Now" }));
+
+    expect(given.onSendNow.mock.calls).toEqual([["b"]]);
+  });
+  it("opens a bubble's menu on a right-click of its ⋯", () => {
+    const given = actions();
+    renderWithProviders(
+      <WhenDoneCluster actions={given} messages={MESSAGES} />,
+    );
+
+    const [, second] = screen.getAllByRole("button", { name: "More" });
+    fireEvent.contextMenu(second!);
     fireEvent.click(screen.getByRole("menuitem", { name: "Send Now" }));
 
     expect(given.onSendNow.mock.calls).toEqual([["b"]]);

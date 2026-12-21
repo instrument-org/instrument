@@ -44,7 +44,9 @@ const byStart = (a: RunningItem, b: RunningItem) =>
 
 /**
  * What of a chat still runs: its working tasks, then the commands still
- * going, each oldest first. A finished task and an ended command are left out.
+ * going, each oldest first. A finished task and an ended command are left out,
+ * and so is a command of a task that is working, which its task stands for
+ * until the task finishes and leaves it running.
  */
 export function runningWorkOf(
   tasks: readonly ChildTask[],
@@ -66,8 +68,9 @@ export function runningWorkOf(
         ]
       : [],
   );
+  const workingIds = new Set(working.map((item) => item.id));
   const going = commands.flatMap((command): RunningItem[] => {
-    if (command.ranMs !== undefined) {
+    if (command.ranMs !== undefined || workingIds.has(command.sessionId)) {
       return [];
     }
     const due = dueAt(command);

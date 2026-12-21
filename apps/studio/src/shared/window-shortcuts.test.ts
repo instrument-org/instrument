@@ -28,6 +28,7 @@ describe("shortcuts kept from pages", () => {
     expect(keptFromPages(true)).toMatchInlineSnapshot(`
       {
         "app": [
+          "All Tabs",
           "Close Split",
           "Close Tab",
           "Close Tab Group",
@@ -54,6 +55,10 @@ describe("shortcuts kept from pages", () => {
         "app-passes-on": [
           "Command Menu",
         ],
+        "page-then-app": [
+          "Info",
+          "Toggle Sidebar",
+        ],
       }
     `);
   });
@@ -62,6 +67,7 @@ describe("shortcuts kept from pages", () => {
     expect(keptFromPages(false)).toMatchInlineSnapshot(`
       {
         "app": [
+          "All Tabs",
           "Close Tab",
           "Close Tab Group",
           "Close Window",
@@ -81,6 +87,9 @@ describe("shortcuts kept from pages", () => {
         ],
         "app-passes-on": [
           "Command Menu",
+        ],
+        "page-then-app": [
+          "Toggle Sidebar",
         ],
       }
     `);

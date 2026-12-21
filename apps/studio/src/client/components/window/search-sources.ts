@@ -6,7 +6,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
 import { folderNameFromPath, instrumentLinkOf } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
 import { chatListOptions } from "./chat-list-query";
@@ -29,16 +29,17 @@ import { useMinuteClock } from "./use-minute-clock";
 import { matchScreen } from "@/shared/window/window-href";
 import { useWindowTabs } from "./window-tabs";
 
-/** A file the person opened, as `useRecentFiles` lists it. */
-type RecentFile = ReturnType<typeof useRecentFiles>["files"][number];
-
 /**
  * Something the command menu and a new tab's box both find by name, with
  * what its row says after the name (`where`).
  */
 export type SearchThing =
   | { chat: Chat; kind: "chat"; where: string | undefined }
-  | { file: RecentFile; kind: "file"; where: string | undefined }
+  | {
+      file: { name: string; path: string };
+      kind: "file";
+      where: string | undefined;
+    }
   | {
       folder: { name: string; path: string };
       kind: "folder";
@@ -50,7 +51,12 @@ export type SearchThing =
       where: undefined;
     }
   | { kind: "page"; page: OfferedPage; where: string | undefined }
-  | { kind: "project"; project: Project; where: undefined };
+  | { kind: "project"; project: Project; where: undefined }
+  | {
+      kind: "screen";
+      screen: { address: string; title: string };
+      where: undefined;
+    };
 
 type NamedOf<Kind extends SearchThing["kind"]> = Named<
   Extract<SearchThing, { kind: Kind }>
@@ -63,19 +69,38 @@ type NamedOf<Kind extends SearchThing["kind"]> = Named<
  * name, the chats but the ones a group goes by and the archived ones not
  * kept as a bookmark, the projects, the
  * Files sidebar's folders, the files opened lately, and the bookmarks and
- * pages visited. A tab is found only by its group's name, so a page or file
+ * pages visited. A tab group another open window has is found too, but listed
+ * apart from this window's (`groupRows`). A bookmark is listed as what it
+ * opens: a page under the pages, a file or folder among the files and
+ * folders, one of the app's own places as itself (`screen`). A tab is found
+ * only by its group's name, so a page or file
  * open in another group is listed as itself. Pinned is what the person
  * marked: a bookmarked chat, a pinned group, a folder in the sidebar's
  * Favorites, a bookmark. Open is
  * what a tab of this window shows. Use is how lately and how often each was
  * opened (`usageOf`). A chat is also found by what its row in the chat list
- * shows besides its title (`shownBesideTitle`). Read off the disk and
- * history only while `enabled`.
+ * shows besides its title (`shownBesideTitle`). Pages older than the
+ * recent ones are found too when their title or address has every word
+ * typed. Read off the disk and history only while `enabled`.
  */
-export function useSearchSources({ enabled }: { enabled: boolean }) {
+export function useSearchSources({
+  enabled,
+  words,
+}: {
+  enabled: boolean;
+  words: string;
+}) {
   const shell = useShell();
   const now = useMinuteClock().getTime();
   const { bookmarkPages, recentPages, visited } = useKnownPages({ enabled });
+  const typedWords = words.toLowerCase().split(/\s+/).filter(Boolean);
+  const { data: pagesWithWords = [] } = useQuery({
+    ...rpcClient.history.find.queryOptions({
+      input:
+        enabled && typedWords.length > 0 ? { words: typedWords } : skipToken,
+    }),
+    placeholderData: keepPreviousData,
+  });
   // Described only while asked for: each file is looked at on the disk.
   const recentFiles = useRecentFiles({ enabled }).files;
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
@@ -90,7 +115,12 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   const chatTitles = new Map(chats.map((chat) => [chat.id, chat.title]));
   const { active: frontTab, allTabs } = useWindowTabs();
   // This window's groups, each as its row in the sidebar has it.
-  const groupRows = useOpenGroupRows({ chatTitles, enabled });
+  const everyGroupRow = useOpenGroupRows({
+    chatTitles,
+    elsewhere: true,
+    enabled,
+  });
+  const groupRows = everyGroupRow.filter((row) => !row.isElsewhere);
   const titleOfTab = useTabTitle(chatTitles);
   const projectNames = new Map(
     shell.projects.map((project) => [project.id, project.name]),
@@ -98,28 +128,58 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   const textOfChat = (chat: Chat) =>
     shownBesideTitle(chat, projectNames).join("\n");
 
-  const visitsByUrl = new Map(visited.map((page) => [page.url, page]));
+  const recentUrls = new Set(visited.map((page) => page.url));
+  const olderVisits = pagesWithWords.filter(
+    (page) => !recentUrls.has(page.url),
+  );
+  const olderPages: OfferedPage[] = olderVisits.map((page) => ({
+    at: page.at,
+    favicon: page.favicon,
+    title: page.title,
+    url: page.url,
+  }));
+  const visitsByUrl = new Map(
+    [...visited, ...olderVisits].map((page) => [page.url, page]),
+  );
   const filesByPath = new Map(recentFiles.map((file) => [file.path, file]));
   const bookmarkedUrls = new Set(bookmarkPages.map((page) => page.url));
   const bookmarkedChats = useAtomValue(bookmarkedChatsAtom);
-  // Bookmarks, then the pages visited. A file or a chat kept as a bookmark
-  // that the files or the chats already list is left to that row.
+  // Each bookmark by what it opens. A file or a chat that the files or the
+  // chats already list is left to that row.
   const listedFiles = new Set(recentFiles.map((file) => file.path));
   const listedChats = new Set<string>(chats.map((chat) => chat.id));
+  const keptFiles: { name: string; path: string }[] = [];
+  const keptFolders: { name: string; path: string }[] = [];
+  const keptScreens: { address: string; title: string }[] = [];
+  const keptPages: OfferedPage[] = [];
+  for (const page of bookmarkPages) {
+    const target = targetOfAddress(page.url);
+    if (target?.kind === "path") {
+      if (!listedFiles.has(target.path)) {
+        (target.isFolder ? keptFolders : keptFiles).push({
+          name: page.title || folderNameFromPath(target.path),
+          path: target.path,
+        });
+      }
+    } else if (target?.kind === "screen") {
+      const link = instrumentLinkOf(page.url);
+      if (!(link?.kind === "chat" && listedChats.has(link.name))) {
+        keptScreens.push({ address: page.url, title: page.title });
+      }
+    } else {
+      keptPages.push(page);
+    }
+  }
+  // Bookmarks, then the pages visited.
   const listedPages = [
-    ...bookmarkPages
-      .filter((page) => {
-        const target = targetOfAddress(page.url);
-        const link = instrumentLinkOf(page.url);
-        return !(
-          (target?.kind === "path" && listedFiles.has(target.path)) ||
-          (link?.kind === "chat" && listedChats.has(link.name))
-        );
-      })
-      .map((page) => ({ isPinned: true, page })),
+    ...keptPages.map((page) => ({ isPinned: true, page })),
     // A results page is listed as the search it made, under Web.
-    ...recentPages
-      .filter((page) => searchedWordsOf(page.url) === undefined)
+    ...[...recentPages, ...olderPages]
+      .filter(
+        (page) =>
+          searchedWordsOf(page.url) === undefined &&
+          !bookmarkedUrls.has(page.url),
+      )
       .map((page) => ({ isPinned: false, page })),
   ];
   // What a tab shows, and how it is pinned and used for it.
@@ -145,7 +205,7 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   // A group that goes by a chat is remembered as that chat, so a pick of the
   // chat holds whether or not its group is open.
   const chatsLeading = new Set<ChatId>();
-  const groups: NamedOf<"group">[] = groupRows.flatMap((row) => {
+  const groups: NamedOf<"group">[] = everyGroupRow.flatMap((row) => {
     if (row.isBlank) {
       return [];
     }
@@ -196,13 +256,19 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   }
 
   // An archived chat is found in the chat list's search, unless it is kept
-  // as a bookmark.
+  // as a bookmark: here it is only counted (`archivedChats`).
+  const isListedChat = (chat: Chat) =>
+    !chat.archived || bookmarkedChats.has(chat.id);
+  const archivedChats: Named<Chat>[] = chats
+    .filter((chat) => !isListedChat(chat))
+    .map((chat) => ({
+      id: `chat:${chat.id}`,
+      name: chat.title,
+      text: textOfChat(chat),
+      value: chat,
+    }));
   const chatsNamed: NamedOf<"chat">[] = chats
-    .filter(
-      (chat) =>
-        !chatsLeading.has(chat.id) &&
-        (!chat.archived || bookmarkedChats.has(chat.id)),
-    )
+    .filter((chat) => !chatsLeading.has(chat.id) && isListedChat(chat))
     .map((chat) => ({
       id: `chat:${chat.id}`,
       name: chat.title,
@@ -240,13 +306,21 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
     favoriteChanges,
     (path) => ({ name: folderNameFromPath(path), path }),
   );
-  const listedFolders = [
+  const sidebarFolders = [
     ...(instrumentPlace ? [{ isPinned: false, place: instrumentPlace }] : []),
     ...favoriteFolders.map((place) => ({ isPinned: true, place })),
     ...(places.data?.volumes ?? []).map((place) => ({
       isPinned: false,
       place,
     })),
+  ];
+  // Then the folders kept as bookmarks that the sidebar doesn't list.
+  const sidebarPaths = new Set(sidebarFolders.map(({ place }) => place.path));
+  const listedFolders = [
+    ...sidebarFolders,
+    ...keptFolders
+      .filter((folder) => !sidebarPaths.has(folder.path))
+      .map((place) => ({ isPinned: true, place })),
   ];
   // Two folders of one name each say which folder they are in.
   const folderNames = listedFolders.map(({ place }) => place.name);
@@ -267,13 +341,33 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
     }),
   );
 
-  const files: NamedOf<"file">[] = recentFiles.map((file) => ({
-    id: `file:${file.path}`,
-    name: file.name,
-    open: openPaths.has(file.path),
-    pinned: keptPaths.has(file.path),
-    use: usageOf({ at: file.openedAt, count: file.openCount }, now),
-    value: { file, kind: "file", where: folderNameOf(file.path) },
+  const files: NamedOf<"file">[] = [
+    ...recentFiles.map((file) => ({
+      id: `file:${file.path}`,
+      name: file.name,
+      open: openPaths.has(file.path),
+      pinned: keptPaths.has(file.path),
+      use: usageOf({ at: file.openedAt, count: file.openCount }, now),
+      value: {
+        file: { name: file.name, path: file.path },
+        kind: "file" as const,
+        where: folderNameOf(file.path),
+      },
+    })),
+    ...keptFiles.map((file) => ({
+      id: `file:${file.path}`,
+      name: file.name,
+      open: openPaths.has(file.path),
+      pinned: true,
+      value: { file, kind: "file" as const, where: folderNameOf(file.path) },
+    })),
+  ];
+
+  const screens: NamedOf<"screen">[] = keptScreens.map((screen) => ({
+    id: `screen:${screen.address}`,
+    name: screen.title,
+    pinned: true,
+    value: { kind: "screen", screen, where: undefined },
   }));
 
   const pages: NamedOf<"page">[] = listedPages.map(({ isPinned, page }) => {
@@ -297,6 +391,7 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   });
 
   return {
+    archivedChats,
     bookmarkPages,
     chatTitles,
     chats,
@@ -309,6 +404,7 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
       groups,
       pages,
       projects,
+      screens,
     },
     now,
     recentFiles,

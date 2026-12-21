@@ -272,6 +272,12 @@ export namespace SessionMessage {
      * Absent on a message that went on its own.
      */
     sentWith: StoreId.MessageSchema.optional(),
+    /**
+     * On the notes that start a turn asked of another computer, on that
+     * computer or, with Run here, on the one that asked: that ask's id, the
+     * turn begun, so it runs once.
+     */
+    turnAsk: z.string().optional(),
   });
   const SystemMetadataSchema = BaseMetadataSchema;
   const AssistantMetadataSchema = BaseMetadataSchema.extend({
@@ -1004,6 +1010,7 @@ const USER_TURN_NOTES = [
   noted("asks", ({ data }) => asksModelNote(data)),
   noted("workspaceInstructions", stated),
   noted("project", stated),
+  noted("projects", stated),
   noted("folderSkills", stated),
   memoryNote,
   noted("setupNews", ({ data }) => setupNewsModelNote(data)),

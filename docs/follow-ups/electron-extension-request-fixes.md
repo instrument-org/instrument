@@ -1,6 +1,6 @@
 # Whether Electron lets extensions block requests beside the browser's own listeners
 
-**Status:** open · **Check after:** 2026-12-18, or at the next Electron upgrade · **Last checked:** 2026-11-27
+**Status:** open · **Check after:** 2027-01-15, or at the next Electron upgrade · **Last checked:** 2026-12-19
 
 ## What we're waiting to learn
 
@@ -26,4 +26,4 @@ The two pull requests on GitHub, and the release notes of the Electron line the 
 
 ## Result
 
-Not checked yet.
+Checked 2026-12-19: electron#55700 and electron#55729 are both still open. Electron was upgraded twice since the last check, which met the trigger but brought neither fix.

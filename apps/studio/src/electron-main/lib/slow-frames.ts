@@ -1,4 +1,8 @@
 import { type SlowFrames } from "@/shared/slow-frames";
+import {
+  type SlowInteractions,
+  slowInteractionsLine,
+} from "@/shared/slow-interactions";
 
 import { createScopedLogger } from "./electron-logger";
 
@@ -18,4 +22,9 @@ export function noteSlowFrames(slow: SlowFrames) {
   log.info(
     `Slow frames: n=${slow.frames} over100=${slow.over100} total=${slow.totalMs}ms max=${slow.maxMs}ms blocking=${slow.blockingMs}ms script=${slow.namesScripts ? `${slow.scriptMs}ms` : "unnamed"} layout=${slow.layoutMs}ms other=${slow.otherMs}ms${top.length > 0 ? `; most: ${top.join(", ")}` : ""}${sampled === undefined ? "" : `; sampled: ${sampled}`}`,
   );
+}
+
+/** Logs one line for the interactions a window was slow to answer over one stretch. */
+export function noteSlowInteractions(slow: SlowInteractions) {
+  log.info(slowInteractionsLine(slow));
 }

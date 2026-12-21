@@ -43,6 +43,10 @@ export function AccountInfo() {
                 void refetch();
               }}
               title="Connection error"
+              writeup={{
+                text: `Settings › Instrument account couldn’t load the account: ${error.message}`,
+                title: "Account didn’t load",
+              }}
             >
               {error.message}
             </ContactErrorAlert>

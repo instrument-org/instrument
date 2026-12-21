@@ -34,6 +34,12 @@ export namespace AIGatewayImageModel {
     maker: z.string(),
     name: z.string(),
     params: ParamsSchema,
+    /**
+     * The canonical id of the model on the same connection that replaced this
+     * one, as a chat model's `replacedBy` names it. Absent when nothing newer
+     * is listed.
+     */
+    replacedBy: AIGatewayModelURI.CanonicalIdSchema.optional(),
     /** The model on its connection, as the setting stores it. */
     uri: AIGatewayModelURI.Schema,
   });

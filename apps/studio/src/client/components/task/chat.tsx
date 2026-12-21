@@ -35,6 +35,7 @@ import {
   failReplySendAtom,
   makeReplyAtom,
   replyInBox,
+  replyLinksAtom,
   swapInReplyAtom,
   takeBackReplyAtom,
   takeUpArrivedReplyAtom,
@@ -64,6 +65,8 @@ import {
 } from "@/client/components/draft-staging";
 import { reachModel } from "@/client/lib/model-status";
 import { createMessageOptions } from "@/client/lib/message-sends";
+import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
+import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import {
   PermissionAsksFoot,
@@ -87,6 +90,7 @@ import {
   StoreId,
   type ChatId,
   type TakenBack,
+  type TranscriptPart,
 } from "@instrument-org/workspace/client";
 import {
   skipToken,
@@ -94,7 +98,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useAtomValue, useSetAtom, useStore } from "jotai";
+import { atom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { isEqual, noop } from "radashi";
 import {
   type ComponentProps,
@@ -111,6 +115,22 @@ import { toast } from "@/client/lib/toast";
 
 import { useChatNote } from "../billing/chat-note";
 import { ComposerDraftContext } from "../composer-draft-context";
+import {
+  ComputerPicker,
+  useComputerChoice,
+  useModelPickerThere,
+} from "../computer-picker";
+import {
+  isAsleepAWhile,
+  onlyHereName,
+  onlyHereNote,
+  TurnElsewhereLine,
+  turnElsewhereNote,
+  useTurnElsewhere,
+} from "../transcript/turn-elsewhere";
+import { useWorkspaceFolder } from "@/client/lib/output-folder";
+import { getSharedNow } from "@/client/lib/relative-time";
+import { ModelPicker } from "../model-picker";
 import { PromptInput, type PromptInputRef } from "../prompt-input";
 import { RepliesWaiting } from "../replies-waiting";
 import { UnsentAskNote } from "../unsent-ask-note";
@@ -176,6 +196,9 @@ const SUBMIT_FOLLOW_TIMEOUT_MS = 5000;
 
 const NO_NEXT_STEPS: readonly string[] = [];
 
+/** What a box that writes into no chat's reply reads for its reply. */
+const noReplyLinksAtom = atom(undefined);
+
 /** The person's words when they press Send on a message card for the agent to send it. */
 const SEND_THIS: Record<
   SessionMessageDataPart.MessageSendDataPart["kind"],
@@ -188,6 +211,18 @@ const SEND_THIS: Record<
   post: "Post this",
   text: "Send this text",
 };
+
+/**
+ * The message each chat has open in its edit box, by chat id, kept with the
+ * window so a reload opens the box again with the words typed into it (kept
+ * as a transient draft's, `edit-message-box.tsx`). Removed on Cancel, once the
+ * edit is sent, and as the chat goes from the window.
+ */
+const editingMessagesAtom = keptByIdAtom(
+  WINDOW_KEPT_FILE,
+  "editing-messages.v1",
+  StoreId.MessageSchema,
+);
 
 // The composer's whole box, notes inside it and buttons included: a share of
 // the chat's height (`--conversation-height`), up to a handful of lines.
@@ -208,6 +243,7 @@ export function ChatConversation({
   composerLead,
   draftKey,
   layoutContext: givenLayoutContext,
+  keptComputer,
   selectedModelChoice: initialModelChoice,
   selectedModelURI: initialSelectedModelURI,
   onSentStored,
@@ -237,6 +273,11 @@ export function ChatConversation({
   composerLead?: ReactNode;
   /** Which draft the composer edits, and the one "Add to chat" in the transcript writes to. */
   draftKey: PromptDraftKey;
+  /**
+   * The computer kept for the chat's messages, by device id: `null` for
+   * this one, absent before the person picked one.
+   */
+  keptComputer?: string | null;
   /**
    * The chat's tab group as a message goes, and what changed in it since the
    * chat's last message; read at the press, beside `sendContext`.
@@ -274,7 +315,65 @@ export function ChatConversation({
   const promptInputRef = useRef<PromptInputRef>(null);
   // Hooks the handlers below read go above them: the compiler memoizes no
   // function that reads a value a later hook call gives.
-  const promptEditor = useAtomValue(promptDraftRefAtom(draftKey));
+  const store = useStore();
+  const promptEditorAtom = promptDraftRefAtom(draftKey);
+  // Read here only for the caret's effect below: a handler reads the editor
+  // from the store as it runs, so the handlers, and every part of the chat
+  // they are handed to, stay the same as the editor comes and goes.
+  const promptEditor = useAtomValue(promptEditorAtom);
+  // The chat's own turn asked of another computer, while it has something
+  // to say at the chat's end or over the box.
+  const turnElsewhere = useTurnElsewhere(
+    draftKey.scope === "chat" ? draftKey.chatId : undefined,
+  );
+  // A pick is the chat's computer from then on, here and on every other
+  // computer that opens the chat. This computer is kept as none, which is
+  // whichever computer the chat is open on.
+  const { mutate: keepComputer } = useMutation(
+    rpcClient.workspace.chats.setComputer.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change the computer", { cause: error });
+      },
+      scope: { id: `chat-computer:${chatId}` },
+    }),
+  );
+  // The picker opens on the computer kept for the chat, or before one was
+  // kept, the one its turn was asked of; and stays on nothing else while
+  // that turn waits or runs there.
+  const computerChoice = useComputerChoice(draftKey, {
+    ...(keptComputer !== undefined && { kept: keptComputer }),
+    onPick: (computer) => {
+      if (draftKey.scope === "chat") {
+        keepComputer({
+          device: computer.thisDevice ? null : computer.device,
+          id: chatId,
+        });
+      }
+    },
+    preferred: turnElsewhere?.device,
+    runsOn:
+      turnElsewhere?.status === "waiting" ||
+      turnElsewhere?.status === "running" ||
+      turnElsewhere?.status === "stopping"
+        ? turnElsewhere.device
+        : undefined,
+  });
+  const workspaceFolder = useWorkspaceFolder();
+  const [isComputerModelsOpen, setComputerModelsOpen] = useState(false);
+  const { isPending: isRunningHere, mutate: runHere } = useMutation(
+    rpcClient.workspace.chats.runHere.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t run this message here", { cause: error });
+      },
+    }),
+  );
+  const { mutate: askAgain } = useMutation(
+    rpcClient.workspace.chats.askAgain.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t send your message", { cause: error });
+      },
+    }),
+  );
   const messageKeysRef = useRef<MessageKeysHandle>(null);
   const quoteSelectionRef = useRef<QuoteSelectionRef>(null);
   // As text, so typing that leaves the quotes as they are draws nothing new.
@@ -288,6 +387,15 @@ export function ChatConversation({
   const [foldsOpenedByFind, setFoldsOpenedByFind] = useState<
     ReadonlySet<string>
   >(() => new Set());
+  // The set as it was while the find holds the same turns open, as it holds
+  // none when it opens with the chat, so every turn reading it stays drawn.
+  const openFoldsForFind = (turns: ReadonlySet<string>) => {
+    setFoldsOpenedByFind((was) =>
+      was.size === turns.size && [...turns].every((turn) => was.has(turn))
+        ? was
+        : turns,
+    );
+  };
   // The find card's room above the transcript moves the rows only for a
   // reader at the very top, who is the one it is there for: anywhere else
   // the scroll takes up the room's change, so what is in view stays put.
@@ -341,6 +449,27 @@ export function ChatConversation({
   >(initialSelectedModelURI);
   const [lastInitialSelectedModelURI, setLastInitialSelectedModelURI] =
     useState(initialSelectedModelURI);
+  const modelPickerThere = useModelPickerThere({
+    choice: computerChoice,
+    onPick: (picked) => {
+      // Picked from a note saying the other computer lacks the model: the
+      // message goes to it again on this one.
+      if (
+        turnElsewhere?.status === "refused" &&
+        turnElsewhere.reason === "no-model"
+      ) {
+        askAgain({
+          id: chatId,
+          model: {
+            id: picked.id,
+            name: picked.name,
+            provider: picked.provider,
+          },
+        });
+      }
+    },
+    ownURI: selectedModelURI,
+  });
 
   if (initialSelectedModelURI !== lastInitialSelectedModelURI) {
     setLastInitialSelectedModelURI(initialSelectedModelURI);
@@ -582,9 +711,21 @@ export function ChatConversation({
     latestWindow.current = appWindow;
   });
 
-  // Editing a sent message, and looking back at one's earlier versions. Both
-  // are this view's alone: nothing is kept of where it was looking.
-  const [editingMessage, setEditingMessage] = useState<StoreId.Message>();
+  // Editing a sent message, kept with the window (`editingMessagesAtom`), and
+  // looking back at one's earlier versions: nothing is kept of where it was
+  // looking.
+  const [editingMessage, setEditingMessage] = useKeptById(
+    editingMessagesAtom,
+    id,
+  );
+  // Leaving the chat closes its edit box, as its own words go with it; a
+  // reload unmounts nothing.
+  useEffect(
+    () => () => {
+      store.set(editingMessagesAtom, (all) => withKept(all, id, undefined));
+    },
+    [id, store],
+  );
   const [shownVersion, setShownVersion] = useState<ShownVersion>();
   const versionQuery = useQuery(
     rpcClient.workspace.message.version.queryOptions({
@@ -615,7 +756,7 @@ export function ChatConversation({
           modelURI: selectedModelURI,
           onCancel: () => {
             setEditingMessage(undefined);
-            promptEditor?.focus();
+            store.get(promptEditorAtom)?.focus();
           },
           onEdit: setEditingMessage,
           onModelChange: pickModel,
@@ -642,7 +783,7 @@ export function ChatConversation({
                   setEditingMessage(undefined);
                   setIsFollowingSubmit(true);
                   slideToSentRef.current();
-                  promptEditor?.focus();
+                  store.get(promptEditorAtom)?.focus();
                 },
               },
             );
@@ -723,7 +864,7 @@ export function ChatConversation({
     });
   };
 
-  const note = useChatNote({
+  const chatNote = useChatNote({
     chatId: id,
     isAgentRunning,
     messages,
@@ -758,7 +899,6 @@ export function ChatConversation({
   // The reply the box is writing into, where it is writing into a chat's:
   // the message says which draft it came from, and the draft goes once that
   // message is written.
-  const store = useStore();
   const cardEdits = useMessageCardEdits(id);
   const drafts = useAtomValue(draftsAtom);
   const boxes = useAtomValue(chatBoxesAtom);
@@ -773,6 +913,11 @@ export function ChatConversation({
   const { moveTo: moveAsks } = useStagedAskActions();
   const takeUpBox = useSetAtom(takeUpBoxAtom);
   const boxChat = draftKey.scope === "chat" ? draftKey.chatId : undefined;
+  // What the box's handlers read of its reply: its id and what it names,
+  // which a write of its words leaves as they were.
+  const replyLinks = useAtomValue(
+    boxChat === undefined ? noReplyLinksAtom : replyLinksAtom(boxChat),
+  );
   // The box writes into the reply it first shows, whatever arrives after.
   useLayoutEffect(() => {
     if (boxChat !== undefined) {
@@ -783,6 +928,59 @@ export function ChatConversation({
     draftKey.scope === "chat"
       ? replyInBox(drafts, boxes, draftKey.chatId)
       : undefined;
+  const isRunningElsewhere =
+    turnElsewhere?.status === "running" || turnElsewhere?.status === "stopping";
+  // A message left for another computer while this one runs the chat would
+  // start a second turn there, so it runs here until the chat is at rest.
+  const sendsOn = isChatRunning ? undefined : computerChoice.sendsOn;
+  // The model it runs on there, out of what that computer lists.
+  const modelThere = sendsOn === undefined ? undefined : modelPickerThere.model;
+  const elsewhereComputer = computerChoice.computers.find(
+    (device) => device.device === turnElsewhere?.device,
+  );
+  const elsewhereName =
+    (turnElsewhere && computerChoice.nameOf(turnElsewhere.device)) ??
+    "the other computer";
+  const isElsewhereAsleep = isAsleepAWhile(elsewhereComputer, getSharedNow());
+  // A file or folder the box takes that is only on this computer, which
+  // another computer can't be sent.
+  const onlyHere =
+    sendsOn === undefined || workspaceFolder === undefined
+      ? undefined
+      : onlyHereName(replyDraft, workspaceFolder);
+  const note =
+    (onlyHere !== undefined &&
+      onlyHereNote({
+        fileName: onlyHere,
+        name: computerChoice.nameOf(sendsOn ?? "") ?? "the other computer",
+        onRunHere: () => {
+          if (computerChoice.here !== undefined) {
+            computerChoice.pick(computerChoice.here);
+          }
+        },
+      })) ||
+    (turnElsewhere &&
+      turnElsewhereNote({
+        asleep: isElsewhereAsleep,
+        // The picker over the box lists that computer's models.
+        canChooseModel:
+          computerChoice.sendsOn === turnElsewhere.device &&
+          (modelPickerThere.pickerProps.models?.length ?? 0) > 0,
+        isRunningHere,
+        name: elsewhereName,
+        onChooseModel: () => {
+          setComputerModelsOpen(true);
+        },
+        onRunHere: () => {
+          runHere({ id: chatId });
+        },
+        onTryAgain: () => {
+          askAgain({ id: chatId });
+        },
+        turn: turnElsewhere,
+      })) ||
+    chatNote;
+  const boxReplyId = replyDraft?.id;
   // What was pasted into a reply goes into that draft's own folder, so it
   // outlasts a relaunch and is the one copy the chat is sent.
   const staging = useDraftStaging({
@@ -793,8 +991,8 @@ export function ChatConversation({
       if (draftKey.scope !== "chat") {
         return undefined;
       }
-      if (replyDraft) {
-        return replyDraft.id;
+      if (boxReplyId !== undefined) {
+        return boxReplyId;
       }
       // A paste can arrive before any words have settled into a reply, and
       // it is on disk the moment it arrives, so the reply is made for it.
@@ -827,8 +1025,9 @@ export function ChatConversation({
       items: itemsOf(picked),
       prompt: picked.words,
     });
-    promptEditor?.focus();
-    promptEditor?.moveCaretToEnd();
+    const editor = store.get(promptEditorAtom);
+    editor?.focus();
+    editor?.moveCaretToEnd();
   };
   /**
    * Messages the Stop or Undo send took back: the drafts they were sent from
@@ -908,8 +1107,9 @@ export function ChatConversation({
         items: itemsOf(taken.draft),
         prompt: [taken.draft, ...joined].map(({ words }) => words).join("\n"),
       });
-      promptEditor?.focus();
-      promptEditor?.moveCaretToEnd();
+      const editor = store.get(promptEditorAtom);
+      editor?.focus();
+      editor?.moveCaretToEnd();
     }
   };
   // A reply started for this chat elsewhere (another window, another device)
@@ -1000,6 +1200,38 @@ export function ChatConversation({
       }
     : undefined;
 
+  // Ahead of the handlers that read them: with this state hook between
+  // them and `lastSends`, the compiler keeps none of those handlers.
+  // A card's Send, from the press until the message it sent is stored: the
+  // card, and how many messages the transcript had then.
+  const [pressedCard, setPressedCard] = useState<{
+    after: number;
+    key: string;
+  }>();
+  // The card the person's newest message asked the agent to send, which
+  // stays being sent while that turn runs.
+  const askedCard = messages
+    .findLast((message) => message.role === "user")
+    ?.parts.find(
+      (
+        part,
+      ): part is Extract<
+        SessionMessagePart.Type,
+        { type: "data-messageSend" }
+      > => part.type === "data-messageSend",
+    )?.data.card;
+  // What the person pressed Send on, by card, the newest of each.
+  const lastSends = new Map(
+    messages.flatMap((message) =>
+      message.role === "user"
+        ? message.parts.flatMap((part) =>
+            part.type === "data-messageSend"
+              ? [[messageCardKey(part.data.card), part.data] as const]
+              : [],
+          )
+        : [],
+    ),
+  );
   /**
    * What goes with a message as on screen, with the question up on the card
    * over the box, which the message may answer by a choice's number, and the
@@ -1109,36 +1341,6 @@ export function ChatConversation({
     });
   };
 
-  // A card's Send, from the press until the message it sent is stored: the
-  // card, and how many messages the transcript had then.
-  const [pressedCard, setPressedCard] = useState<{
-    after: number;
-    key: string;
-  }>();
-  // The card the person's newest message asked the agent to send, which
-  // stays being sent while that turn runs.
-  const askedCard = messages
-    .findLast((message) => message.role === "user")
-    ?.parts.find(
-      (
-        part,
-      ): part is Extract<
-        SessionMessagePart.Type,
-        { type: "data-messageSend" }
-      > => part.type === "data-messageSend",
-    )?.data.card;
-  // What the person pressed Send on, by card, the newest of each.
-  const lastSends = new Map(
-    messages.flatMap((message) =>
-      message.role === "user"
-        ? message.parts.flatMap((part) =>
-            part.type === "data-messageSend"
-              ? [[messageCardKey(part.data.card), part.data] as const]
-              : [],
-          )
-        : [],
-    ),
-  );
   // Through the send too, so the turn does not read as finished between its
   // message being stored and its session starting.
   const isTranscriptRunning =
@@ -1455,10 +1657,26 @@ export function ChatConversation({
       attachmentsLead={
         <>
           {asks?.pills}
-          {replyDraft && <DraftLinkChips draft={replyDraft} />}
+          {replyLinks && (
+            <DraftLinkChips
+              draftId={replyLinks.draftId}
+              links={replyLinks.links}
+            />
+          )}
         </>
       }
       autoFocus={takesCaret}
+      besidePlus={
+        draftKey.scope === "chat" && (
+          <ComputerPicker
+            choice={computerChoice}
+            disabled={isChatRunning}
+            onReturnFocus={() => {
+              promptEditor?.focus();
+            }}
+          />
+        )
+      }
       // `/project` opens the project picker in the head over the chat.
       commands={
         tabId === undefined
@@ -1482,10 +1700,28 @@ export function ChatConversation({
       hasAttachmentsLead={
         asks?.pills != null || draftLinksOf(replyDraft).length > 0
       }
+      hasMadeImage={messages.some((message) => message.parts.some(madeImage))}
       id={id}
       isLoading={isSending}
       lead={composerLead}
       modelChoice={modelChoice}
+      modelElsewhere={
+        sendsOn !== undefined && draftKey.scope === "chat" ? (
+          <ModelPicker
+            {...modelPickerThere.pickerProps}
+            align="end"
+            className="min-w-0 shrink"
+            disabled={isSending}
+            hasShortcut
+            onClose={() => {
+              setComputerModelsOpen(false);
+              promptEditor?.focus();
+            }}
+            onOpenChange={setComputerModelsOpen}
+            open={isComputerModelsOpen}
+          />
+        ) : undefined
+      }
       modelURI={selectedModelURI}
       note={note}
       onChatDropped={
@@ -1514,7 +1750,11 @@ export function ChatConversation({
       }}
       // Stop reaches the chat's own turn and every task it started, so it is
       // offered while any of them is working.
-      {...(isChatRunning && { onEscape: stop, onStop: stop })}
+      // and while its turn runs on another computer, which it stops there.
+      {...((isChatRunning || isRunningElsewhere) && {
+        onEscape: stop,
+        onStop: stop,
+      })}
       onUpFromEmpty={() => {
         messageKeysRef.current?.enterFromBox();
       }}
@@ -1562,7 +1802,7 @@ export function ChatConversation({
           slideToSentRef.current();
         }
         const taken = asks?.take();
-        const links = outgoing === undefined ? [] : draftLinksOf(replyDraft);
+        const links = outgoing === undefined ? [] : (replyLinks?.links ?? []);
         // Drawn before what goes with it is read: reading a page can take a
         // moment, and the send is only stored once that is in.
         const dropPending = sendsWhenDone
@@ -1583,6 +1823,21 @@ export function ChatConversation({
                 id,
                 ...(interrupt && { interrupt }),
                 ...(sendsWhenDone && { whenDone: sendsWhenDone }),
+                ...(sendsOn !== undefined && {
+                  runOn: {
+                    ...(computerChoice.modelChoice && {
+                      choice: computerChoice.modelChoice,
+                    }),
+                    device: sendsOn,
+                    ...(modelThere && {
+                      model: {
+                        id: modelThere.id,
+                        name: modelThere.name,
+                        provider: modelThere.provider,
+                      },
+                    }),
+                  },
+                }),
                 ...(layout ? { layout } : {}),
                 modelChoice: chosen ?? null,
                 modelURI,
@@ -1754,6 +2009,23 @@ export function ChatConversation({
                                     isLookingBack ? undefined : { isWaiting }
                                   }
                                   chatId={chatId}
+                                  elsewhere={
+                                    turnElsewhere && !isLookingBack
+                                      ? {
+                                          line: (
+                                            <TurnElsewhereLine
+                                              asleep={isElsewhereAsleep}
+                                              name={elsewhereName}
+                                              turn={turnElsewhere}
+                                            />
+                                          ),
+                                          ...(turnElsewhere.status ===
+                                            "waiting" && {
+                                            waiting: turnElsewhere.message,
+                                          }),
+                                        }
+                                      : undefined
+                                  }
                                   hasOlder={
                                     messagesQuery.data?.hasOlder ?? false
                                   }
@@ -1846,7 +2118,7 @@ export function ChatConversation({
                 onClose={() => {
                   promptInputRef.current?.focus();
                 }}
-                onFoldsToOpen={setFoldsOpenedByFind}
+                onFoldsToOpen={openFoldsForFind}
                 onOpenChange={setFindOpen}
                 open={isFindOpen}
                 sessionId={selectedSessionId}
@@ -2009,6 +2281,14 @@ function TranscriptStream({
     <TranscriptScrollContext value={releaseAutoScroll}>
       <Transcript {...props} />
     </TranscriptScrollContext>
+  );
+}
+
+/** Whether a part is an image made, by the image tool or by a script. */
+function madeImage(part: TranscriptPart) {
+  return (
+    (part.type === "step" && (part.imageModels?.length ?? 0) > 0) ||
+    (part.type === "data-stepFacts" && (part.data.imageModels?.length ?? 0) > 0)
   );
 }
 

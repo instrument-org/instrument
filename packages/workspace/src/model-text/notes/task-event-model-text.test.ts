@@ -45,7 +45,7 @@ describe("taskEventModelNote", () => {
             /Users/sam/Instrument/report.md
             \`\`\`
         It left running in the background: bg_1 \`rg -l --hidden --glob '!**/.git/**' --glob '!**/node_modules/**' --glob '!**/Li…\` (7 minutes), bg_2 \`node work/server.js\` (1 minute). Stop what the user does not need with \`instrument task stop ses_01K4M7V0A7T2B9S6QH4Z3X1C5D <bg id>\`, or all of it with \`instrument task stop ses_01K4M7V0A7T2B9S6QH4Z3X1C5D --all\`; a server they are using stays.
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
       </instrument-system-note>"
     `);
   });
@@ -75,7 +75,7 @@ describe("taskEventModelNote", () => {
             The task command wouldn't start from this chat, so the work was done directly. The question card also failed to appear.
         Refused because it is a task: \`instrument task new\`, \`choose\`.
       Still open on your own card, unanswered: "Which planet is your favorite?".
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
       </instrument-system-note>"
     `);
   });
@@ -134,7 +134,7 @@ describe("taskEventModelNote", () => {
       - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Demonstrate the JavaScript runner") was stopped while locating any bundled QuickJS runtime (2 minutes of work, 40K tokens so far).
       - ses_01K4W2N8E5G0P3R7KJ6Y1T9M4F ("Audit the vault") was stopped at the 200-step limit. \`instrument task send ses_01K4W2N8E5G0P3R7KJ6Y1T9M4F\` picks it up again.
       - ses_01K4W2Q3H6D8V5C1NX0B7R2T9A ("Draft the brief") stopped with an error, "Model is busy". \`instrument task send ses_01K4W2Q3H6D8V5C1NX0B7R2T9A\` picks it up again.
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
       </instrument-system-note>"
     `);
     expect(note).not.toContain("said nothing");
@@ -173,7 +173,7 @@ describe("taskEventModelNote", () => {
       - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Optimize the cart") finished a turn. It said:
             The cart is ready.
         Its pages still open in the window: https://unscentedco.com/cart (tab ses_01M48PS7HWJZEM6M3D3PA0CS8Z), a blank page (tab ses_01M48PS7HWJZEM6M3D3PA0CS90).
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it. A result on a page is in the tab listed; \`instrument window show <id>\` it when the user has something to do there.
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it. A result on a page is in the tab listed; \`instrument window show <id>\` it when the user has something to do there.
       </instrument-system-note>"
     `);
   });
@@ -205,7 +205,7 @@ describe("taskEventModelNote", () => {
       <instrument-system-note>
       A task you created has stalled:
       - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Audit execution environment changes") has made no progress (7 minutes of work, 3271K tokens so far, 90% of them cached reads). Its steps this turn, latest last: "Scoping commits without running runtime tests", "Tracing runtime commits, entry points, and policy", "Checking whether the shell exposes worker cleanup".
-      Nobody typed anything; this note is why you are awake. Steer it with \`instrument task send <id> --now\`, or \`instrument task stop <id>\` and do the work yourself or start it again with a tighter brief.
+      Nobody typed anything; this note is why you are awake. Steer it with \`instrument task send <id> --now\`, or \`instrument task stop <id>\` and do the work yourself or start it again with a narrower brief.
       </instrument-system-note>"
     `);
   });
@@ -234,7 +234,7 @@ describe("taskEventModelNote", () => {
       <instrument-system-note>
       A task you created has stalled:
       - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Email the landlord") has made no progress (4 minutes of work). This computer was asleep from 6:11 PM to 6:28 PM; that time is not counted. Its latest step: "Drafting the email"
-      Nobody typed anything; this note is why you are awake. Steer it with \`instrument task send <id> --now\`, or \`instrument task stop <id>\` and do the work yourself or start it again with a tighter brief.
+      Nobody typed anything; this note is why you are awake. Steer it with \`instrument task send <id> --now\`, or \`instrument task stop <id>\` and do the work yourself or start it again with a narrower brief.
       </instrument-system-note>"
     `);
   });
@@ -277,7 +277,7 @@ describe("taskEventModelNote", () => {
       A task you created has stalled:
       - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Find the pnpm store") has made no progress (6 minutes of work). Its steps this turn, latest last: "bash: Searching pnpm source".
         Now: working 6m · last tool call 5m 40s ago · writing for 5m 35s: ~4.1K tokens, no tool call.
-      Nobody typed anything; this note is why you are awake. Steer it with \`instrument task send <id> --now\`, or \`instrument task stop <id>\` and do the work yourself or start it again with a tighter brief.
+      Nobody typed anything; this note is why you are awake. Steer it with \`instrument task send <id> --now\`, or \`instrument task stop <id>\` and do the work yourself or start it again with a narrower brief.
       </instrument-system-note>"
     `);
   });
@@ -335,7 +335,7 @@ describe("taskEventModelNote", () => {
       <instrument-system-note>
       A task you created has finished:
       - t1 ("Audit the vault") stopped with an error, "Timed out while reading the vault" (42 seconds of work, 12K tokens so far). \`instrument task send t1\` picks it up again.
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
       </instrument-system-note>"
     `);
   });
@@ -362,6 +362,52 @@ describe("taskEventModelNote", () => {
       <instrument-system-note>
       The user stopped a task you created:
       - t1 ("Audit the vault") was stopped by the user while reading the vault and did not finish (42 seconds of work, 12K tokens so far). Leave it stopped unless they ask for it again.
+      </instrument-system-note>"
+    `);
+  });
+  // Snapshots so review shows a change to the text the chat's model reads.
+  it("says a task asked of another computer has not started, keeping the computer's name as written", () => {
+    const note = taskEventModelNote({
+      events: [
+        {
+          ended: "MacBook has not started it yet",
+          handle: "t1",
+          sessionId: TASK_ID,
+          status: "unstarted",
+          title: "Sort the photos",
+        },
+      ],
+    });
+    expect(note).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      A task you asked another computer to run has not started:
+      - t1 ("Sort the photos") has not started: MacBook has not started it yet.
+      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only the reason above, and offer to run it here instead with \`instrument task new\` without --on when it does not need that computer and that computer did not take it. You will be told if it starts and finishes later.
+      </instrument-system-note>"
+    `);
+  });
+
+  it("says another computer took a task, with no offer to run it here", () => {
+    const note = taskEventModelNote({
+      events: [
+        {
+          ended:
+            "MacBook took it after the ask was taken back, so it runs there after all",
+          handle: "t1",
+          sessionId: TASK_ID,
+          status: "unstarted",
+          taken: true,
+          title: "Sort the photos",
+        },
+      ],
+    });
+    expect(note).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      Another computer took a task you asked it to run:
+      - t1 ("Sort the photos") is on another computer: MacBook took it after the ask was taken back, so it runs there after all.
+      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only what is above. You will be told when it finishes.
       </instrument-system-note>"
     `);
   });

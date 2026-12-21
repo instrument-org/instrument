@@ -27,7 +27,7 @@ const DECISION_MODELS = new Map<
   [
     "openrouter",
     {
-      models: ["~typesafe/jev-latest", "typesafe/jev-1.13"],
+      models: ["~typesafe/jev-latest", "typesafe/jev-1.16"],
       path: "systemone",
     },
   ],

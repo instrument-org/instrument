@@ -2,9 +2,10 @@ import { APP_NAME } from "@instrument-org/shared";
 
 import {
   APP_COMMAND,
-  GOOGLE_ACCOUNTS_HERE,
+  googleAccountsHere as googleAccountsLine,
   READ_THE_GUIDE_FIRST,
   WEB_ACCOUNT_NOT_NAMED,
+  WEB_APPS_UNCHECKED,
 } from "../../model-text/commands/app-command";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
@@ -19,6 +20,7 @@ import {
   type AppConnection,
   describeConnection,
   isConnected,
+  webSignInUnchecked,
 } from "./connection";
 import { connectedElsewhere } from "./elsewhere";
 import { connectionsAsMacosSays } from "./mac-app";
@@ -63,6 +65,12 @@ export async function buildAppsContextText(): Promise<string> {
   const googleListed = apps.some(
     (app) => googleAccountsClause(app, googleAccounts) !== "",
   );
+  // What a web app not checked here may mean, said once for every row
+  // marked so.
+  const webUnchecked = apps.some(
+    (app) =>
+      app.manifest.type === "web" && webSignInUnchecked(connections[app.slug]),
+  );
   // Websites are counted, since naming hundreds of them in every chat buys
   // one lookup each. A password manager goes unnamed: it is the user's
   // extension in the browser, with nothing for a chat to set up.
@@ -83,7 +91,7 @@ export async function buildAppsContextText(): Promise<string> {
 
   const lines = [
     rows.length > 0
-      ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}\n${READ_THE_GUIDE_FIRST}${webUnnamed ? `\n${WEB_ACCOUNT_NOT_NAMED}` : ""}${googleListed ? `\n${GOOGLE_ACCOUNTS_HERE}` : ""}`
+      ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}\n${READ_THE_GUIDE_FIRST}${webUnchecked ? `\n${WEB_APPS_UNCHECKED}` : ""}${webUnnamed ? `\n${WEB_ACCOUNT_NOT_NAMED}` : ""}${googleListed ? `\n${googleAccountsLine(googleAccounts)}` : ""}`
       : `No apps are connected yet. An app is a service you reach with the \`${APP_COMMAND.name}\` command once it is set up with it.`,
     `The directory (\`${APP_COMMAND.name} catalog <words>\`) knows these services and how they are reached: ${known}.${websites > 0 ? ` It also lists ${websites} websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`${APP_COMMAND.name} catalog <name>\`: its row sets it up as an app worked in the browser.` : ""}${xSearchHint(apps)}`,
     ...(installed.length > 0
@@ -202,9 +210,9 @@ function googleAccountsHere(
 
 /**
  * The end of a Google web app's row when the user has several Google
- * accounts here and the app may open any of them: which they are, and, for
- * a site whose address picks none (no `accountHome`), that it opens as
- * whichever its menu last picked.
+ * accounts here and the app may open any of them: that mark, the accounts
+ * themselves named once under the list, and, for a site whose address picks
+ * none (no `accountHome`), that it opens as whichever its menu last picked.
  */
 function googleAccountsClause(app: AppInfo, accounts: string[]): string {
   if (accounts.length === 0 || app.manifest.type !== "web") {
@@ -219,7 +227,7 @@ function googleAccountsClause(app: AppInfo, accounts: string[]): string {
   ) {
     return "";
   }
-  return `, the user's Google accounts here: ${accounts.join(", ")}${entry.accountHome === undefined ? ", its address picks no account" : ""}`;
+  return `, any Google account here${entry.accountHome === undefined ? ", its address picks no account" : ""}`;
 }
 
 /**
@@ -236,7 +244,7 @@ function xSearchHint(apps: AppInfo[]): string {
   );
   return entry === undefined
     ? ""
-    : ` Searching X and reading its threads is ${APP_NAME}'s own, on the user's Grok plan: set up \`${entry.slug}\` from the directory, then \`${APP_COMMAND.name} tools ${entry.slug}\`.`;
+    : ` Searching X and reading its threads is ${APP_NAME}'s own, on the user's Grok subscription: set up \`${entry.slug}\` from the directory, then \`${APP_COMMAND.name} tools ${entry.slug}\`.`;
 }
 
 /**
@@ -266,7 +274,7 @@ export function appStanding(
   const plan = grokPlanSignedIn()
     ? "signed in"
     : "not signed in on this computer";
-  return `search through the Grok plan (${plan}) · ${new URL(manifest.url).host} ${standing}`;
+  return `search through the Grok subscription (${plan}) · ${new URL(manifest.url).host} ${standing}`;
 }
 
 /** Where an app not connected here is connected on another computer, as the end of its line. */

@@ -23,7 +23,12 @@ import { noop } from "radashi";
 
 import { printPage } from "@/electron-main/lib/print-file";
 
-import { downloadFromPage, saveAsFromPage } from "./downloads";
+import {
+  downloadFromPage,
+  type MenuDownloadRequest,
+  saveAsFromPage,
+  saveVideoFrameFromPage,
+} from "./downloads";
 import { log } from "./log";
 import { savePageWithDialog } from "./save-page";
 import { isFileUrl, isHttpUrl, pageAddressOfLink } from "./window-open-policy";
@@ -409,11 +414,11 @@ function linkItems(
         return;
       }
       case "download": {
-        downloadFromPage(guest, url);
+        downloadFromPage(guest, url, menuDownloadRequest(params, url));
         return;
       }
       case "downloadAs": {
-        saveAsFromPage(guest, url);
+        saveAsFromPage(guest, url, menuDownloadRequest(params, url));
         return;
       }
       case "bookmark": {
@@ -479,15 +484,111 @@ function spellingItems(
   ];
 }
 
+// What Chromium sends for an image it fetches (`ImageAcceptHeader`).
+const IMAGE_ACCEPT =
+  "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8";
+
+/**
+ * The request a download from the page's menu sends, as Chrome's
+ * `ExecSaveAs` and `ExecSaveLinkAs` make it: the frame's address as the
+ * Referer, cut down by its referrer policy (`CreateReferrer`), an image's
+ * Accept, and the link's `download` name. Electron's `downloadURL` sends no
+ * Referer of its own, so a site that checks it (a hotlink guard, a signed
+ * media address) would answer with an error page instead of the file.
+ */
+export function menuDownloadRequest(
+  params: Pick<
+    ContextMenuParams,
+    "frameURL" | "pageURL" | "referrerPolicy" | "suggestedFilename"
+  >,
+  url: string,
+  { image = false }: { image?: boolean } = {},
+): MenuDownloadRequest {
+  const referrer = referrerFor(
+    url,
+    params.frameURL || params.pageURL,
+    params.referrerPolicy.policy,
+  );
+  return {
+    headers: {
+      ...(referrer === undefined ? {} : { Referer: referrer }),
+      ...(image ? { Accept: IMAGE_ACCEPT } : {}),
+    },
+    suggestedFilename: params.suggestedFilename,
+  };
+}
+
+// The Referer a request to `target` from a document at `from` carries under
+// `policy`, as the Referrer Policy spec has it (Chromium's
+// `Referrer::SanitizeForRequest`): none from a page that isn't on the web,
+// never the address's fragment or credentials, and Chromium's default,
+// strict-origin-when-cross-origin, for `default`.
+function referrerFor(
+  target: string,
+  from: string,
+  policy: ContextMenuParams["referrerPolicy"]["policy"],
+): string | undefined {
+  const source = URL.parse(from);
+  const destination = URL.parse(target);
+  if (
+    !source ||
+    !destination ||
+    (source.protocol !== "https:" && source.protocol !== "http:")
+  ) {
+    return undefined;
+  }
+  source.hash = "";
+  source.username = "";
+  source.password = "";
+  const full = source.href;
+  const origin = `${source.origin}/`;
+  const sameOrigin = source.origin === destination.origin;
+  const downgrade =
+    source.protocol === "https:" && destination.protocol !== "https:";
+  switch (policy) {
+    case "no-referrer": {
+      return undefined;
+    }
+    case "unsafe-url": {
+      return full;
+    }
+    case "origin": {
+      return origin;
+    }
+    case "same-origin": {
+      return sameOrigin ? full : undefined;
+    }
+    case "strict-origin": {
+      return downgrade ? undefined : origin;
+    }
+    case "no-referrer-when-downgrade": {
+      return downgrade ? undefined : full;
+    }
+    default: {
+      return sameOrigin ? full : downgrade ? undefined : origin;
+    }
+  }
+}
+
 const MEDIA_NOUNS = { audio: "Audio", image: "Image", video: "Video" };
 
 // What a browser offers over an image, a video or an audio player, in its
 // order, below the items for a link the media sits in.
 function mediaItems(
   guest: WebContents,
-  { hasImageContents, mediaType, srcURL, x, y }: ContextMenuParams,
+  params: ContextMenuParams,
   places: GuestLinkPlaces,
 ): MenuItemConstructorOptions[] {
+  const { hasImageContents, mediaFlags, mediaType, srcURL, x, y } = params;
+  // A canvas, or a picture whose address is too long a `data:` one for the
+  // menu to carry, has only its pixels, as Chrome's `AppendCanvasItems`
+  // offers them.
+  if (
+    mediaType === "canvas" ||
+    (mediaType === "image" && srcURL === "" && hasImageContents)
+  ) {
+    return drawnImageItems(guest, params);
+  }
   if (
     !srcURL ||
     (mediaType !== "image" && mediaType !== "video" && mediaType !== "audio")
@@ -505,10 +606,27 @@ function mediaItems(
       label: `Open ${noun} in New Tab`,
     });
   }
+  // Chrome's order for a video: the frame's save before the video's, the
+  // frame's copy before the address's.
+  if (mediaType === "video") {
+    items.push({
+      click: () => {
+        saveVideoFrameFromPage(guest, x, y);
+      },
+      label: "Save Video Frame As…",
+    });
+  }
   items.push({
     click: () => {
-      saveAsFromPage(guest, srcURL);
+      saveAsFromPage(
+        guest,
+        srcURL,
+        menuDownloadRequest(params, srcURL, { image: mediaType === "image" }),
+      );
     },
+    // A stream a page feeds the player piece by piece (a MediaSource
+    // `blob:` address) has no file to save, so a browser dims the row.
+    enabled: mediaFlags.canSave,
     label: `Save ${noun} As…`,
   });
   if (mediaType === "image") {
@@ -518,6 +636,14 @@ function mediaItems(
       },
       enabled: hasImageContents,
       label: "Copy Image",
+    });
+  }
+  if (mediaType === "video") {
+    items.push({
+      click: () => {
+        guest.copyVideoFrameAt(x, y);
+      },
+      label: "Copy Video Frame",
     });
   }
   items.push(
@@ -530,4 +656,67 @@ function mediaItems(
     { type: "separator" },
   );
   return items;
+}
+
+// Save Image As… and Copy Image over a picture that has only its pixels.
+// Chrome saves one with `SaveImageAt`, which Electron doesn't expose, so the
+// page hands over the pixels as a `data:` address, which goes the way any
+// Save Image As… does. Only in the page's top frame, where the menu's point
+// is the document's; a canvas whose pixels came from another site refuses
+// to hand them over, and the save does nothing.
+function drawnImageItems(
+  guest: WebContents,
+  { frame, x, y }: ContextMenuParams,
+): MenuItemConstructorOptions[] {
+  return [
+    ...(frame !== null && frame.parent === null
+      ? [
+          {
+            click: () => {
+              const zoom = guest.getZoomFactor();
+              void frame
+                .executeJavaScript(
+                  pixelsAtScript(Math.round(x / zoom), Math.round(y / zoom)),
+                )
+                .then((dataURL: unknown) => {
+                  if (typeof dataURL === "string") {
+                    saveAsFromPage(guest, dataURL);
+                  }
+                })
+                .catch((error: unknown) => {
+                  log.warn("Couldn't read the picture to save", error);
+                });
+            },
+            label: "Save Image As…",
+          },
+        ]
+      : []),
+    {
+      click: () => {
+        guest.copyImageAt(x, y);
+      },
+      label: "Copy Image",
+    },
+    { type: "separator" },
+  ];
+}
+
+// The picture at a point of the page as a PNG `data:` address: a canvas's
+// pixels, or a picture's own `data:` address; null for anything else or a
+// canvas another site's pixels taint.
+function pixelsAtScript(x: number, y: number) {
+  return `(() => {
+    const element = document.elementFromPoint(${x}, ${y});
+    if (element instanceof HTMLCanvasElement) {
+      try {
+        return element.toDataURL("image/png");
+      } catch {
+        return null;
+      }
+    }
+    if (element instanceof HTMLImageElement && element.src.startsWith("data:")) {
+      return element.src;
+    }
+    return null;
+  })()`;
 }

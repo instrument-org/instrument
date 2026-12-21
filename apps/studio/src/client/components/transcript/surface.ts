@@ -8,7 +8,8 @@ export interface TaskCardFacts {
   failed: boolean;
   /**
    * The chat has no such task: a branch's copy of a card whose task stayed
-   * with the chat it came from. Its card is finished and opens nothing.
+   * with the chat it came from. Its card is at rest, wears no mark, and opens
+   * nothing.
    */
   gone?: boolean;
   /**
@@ -23,7 +24,12 @@ export interface TaskCardFacts {
   /** What it is doing now. */
   step?: string;
   stoppable: boolean;
-  title: string;
+  /** A stop ended it, before it started or while it worked, rather than its finishing. */
+  stopped?: boolean;
+  /** Its title; absent for one the chat has no such task of, which its call names. */
+  title?: string;
+  /** It was asked of another computer and has no log here, so nothing of it opens. */
+  unstarted?: boolean;
   /** It stopped on something the person has to answer, which its line names. */
   waiting?: boolean;
   working: boolean;

@@ -1,19 +1,18 @@
-import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { useRestartToUpdate } from "@/client/components/update-status-indicator";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useAtomValue } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 /**
- * A check the person ran, followed in one toast while this window's sidebar
- * is put away, since the sidebar's top row is where its pills show. Only the
- * window it was asked from shows it (`askedHere`), whether by the command
- * menu, the app menu or Settings. The check before a restart (a `checking`
- * straight after `downloaded`) is the restart's, which says what it needs to
- * itself.
+ * A check the person ran, followed in one toast whether or not the sidebar
+ * and its update pill are showing: the command menu's, the app menu's or an
+ * `update` link's, which brings the window up with the person's eyes on it.
+ * Only the window it was asked from shows it (`askedHere`); a check whose
+ * own place shows it (Settings, What's new, the pill) notes no window. The
+ * check before a restart (a `checking` straight after `downloaded`) is the
+ * restart's, which says what it needs to itself.
  */
 export function UpdateCheckToast() {
   // Without the download's progress, so a tick draws nothing.
@@ -27,7 +26,6 @@ export function UpdateCheckToast() {
         version: "updateInfo" in full ? full.updateInfo?.version : undefined,
       },
   });
-  const isSidebarOpen = useAtomValue(sidebarOpenAtom);
   const { restart } = useRestartToUpdate(status?.type);
   const check = useMutation(
     rpcClient.preferences.checkForUpdates.mutationOptions(),
@@ -47,8 +45,7 @@ export function UpdateCheckToast() {
         next.type === "checking" &&
         next.notifyUser &&
         next.askedHere &&
-        before !== "downloaded" &&
-        !isSidebarOpen
+        before !== "downloaded"
       ) {
         toastId.current = toast.loading("Checking for updates…");
       }

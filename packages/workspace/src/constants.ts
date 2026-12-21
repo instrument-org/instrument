@@ -51,6 +51,11 @@ export const FOLDER_VARIABLES = {
   work: "INSTRUMENT_WORK",
   workspaceSkills: "INSTRUMENT_WORKSPACE_SKILLS",
 } as const;
+/**
+ * The variable the agent's shell sets to its chat's id, so a command that
+ * names a chat (`instrument chats project`) can name this one.
+ */
+export const CHAT_VARIABLE = "INSTRUMENT_CHAT";
 export const TASKS_DIR_NAME = "tasks";
 // A chat's SQLite store, every session in it, in its record folder.
 export const CHAT_DB_FILE_NAME = "chat.db";
@@ -125,14 +130,6 @@ export const MEMORY_FOLDER_NAME = "Memory";
  * a chat can leave a skill behind for the chats after it.
  */
 export const SKILLS_FOLDER_NAME = "Skills";
-
-/**
- * Where earlier builds kept the person's apps, at the workspace's top level:
- * a folder per app named for it, each with the `APP.md` that said what it
- * was. Apps are in the apps store now (`lib/apps/store.ts`), and only the
- * launch that takes these folders in reads it (`lib/app-folders-to-store.ts`).
- */
-export const APPS_FOLDER_NAME = "Apps";
 
 /**
  * Where the work agents made for the person is kept, at the top of their

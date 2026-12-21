@@ -12,7 +12,7 @@ import { SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { StopperSchema } from "../../schemas/stop-notice";
 import { StoreId } from "../../schemas/store-id";
-import { TaskAskSchema } from "../../schemas/task-ask";
+import { DeviceAnswerSchema, DeviceAskSchema } from "../../schemas/device-ask";
 import { DEVICE_ID_PATTERN, DeviceIdSchema } from "./device-id";
 import { GENERATION_PATTERN } from "./file-names";
 
@@ -23,7 +23,8 @@ import { GENERATION_PATTERN } from "./file-names";
  * A log (`<session>.<device>.jsonl`) holds one session's records from one
  * device and starts with a `session` header; a settings file
  * (`settings.<device>.jsonl`) holds every per-chat value one device set
- * (a session's title, star, archive, unread, project, the chat's model) and
+ * (a session's title, star, archive, unread, project, the chat's model and
+ * computer) and
  * has no header. `seq` counts up from 0 within a file. Dates are ISO strings on
  * disk and `Date`s once read, and a field that is `undefined` is left out.
  */
@@ -188,14 +189,20 @@ const LogRecordSchema = z.discriminatedUnion("t", [
     ask: AskRecordSchema,
   }),
   z.object({
-    t: z.literal("taskAsk"),
+    t: z.literal("deviceAsk"),
     ...envelope,
     /**
-     * A task the chat asked another computer to run, whole, as the asking
-     * computer last wrote it, in the chat's own session's log; the newest
-     * record of a task stands.
+     * An action the asking device asks another of the person's devices to
+     * carry out, whole, as it last wrote it, in the chat's own session's
+     * log; the newest record of an ask stands.
      */
-    task: TaskAskSchema,
+    ask: DeviceAskSchema,
+  }),
+  z.object({
+    t: z.literal("deviceAnswer"),
+    ...envelope,
+    /** The named device's answer to a `deviceAsk`; the log's device is the one that answered. */
+    ...DeviceAnswerSchema.shape,
   }),
   z.object({
     t: z.literal("answer"),
@@ -272,6 +279,11 @@ const SettingRecordSchema = z.discriminatedUnion("field", [
    * no schedule.
    */
   settingSchema("schedule", ScheduleSchema.nullable()),
+  /**
+   * The computer the person picked for the chat's messages, set on the
+   * chat's own session; `null` is whichever computer the chat is open on.
+   */
+  settingSchema("computer", DeviceIdSchema.nullable()),
 ]);
 
 export type SettingRecord = z.output<typeof SettingRecordSchema>;

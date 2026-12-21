@@ -1,5 +1,5 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
-import { feedbackReport } from "@/client/lib/problem-reports";
+import { contactReport } from "@/client/lib/problem-reports";
 import { BrandMark } from "@/client/components/brand-mark";
 import { BrowserHandoffButton } from "@/client/components/browser-handoff-button";
 import { ConnectButton } from "@/client/components/connect-button";
@@ -319,9 +319,7 @@ function AccountNoticePage({
           className="mt-8 h-10 px-5 text-base"
           onClick={() => {
             if (step.action?.kind === "contact") {
-              openReportDialog(
-                feedbackReport({ surface: "usage-limit", tag: "other" }),
-              );
+              openReportDialog(contactReport(step.action));
             } else {
               openAccount();
             }

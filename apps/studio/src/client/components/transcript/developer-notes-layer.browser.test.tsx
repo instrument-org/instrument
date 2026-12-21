@@ -181,6 +181,9 @@ async function restingPlace(hasLayer: boolean) {
       expect(document.querySelector("[data-dn=stack]")).not.toBeNull();
     });
   }
+  // The scroller takes its end for the frame it opens in, and a row arriving
+  // in that frame is part of the opening rather than a send.
+  await nextFrame();
   send();
   await vi.waitFor(() => {
     expect(isSliding()).toBe(true);

@@ -134,7 +134,7 @@ export function About({
   );
 
   const handleCheckForUpdates = () => {
-    checkForUpdatesMutation.mutate();
+    checkForUpdatesMutation.mutate({ inline: true });
   };
 
   const lastChecked = preferences?.lastUpdateCheck

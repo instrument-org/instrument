@@ -1,22 +1,27 @@
 import { AttachedItemPreview } from "@/client/components/attached-item-preview";
 import { AppLinkIcon } from "@/client/components/inline-link";
 import { updateDraftAtom } from "@/client/drafts/store";
-import { type Draft } from "@/shared/drafts";
 import { chatAddressOf, instrumentLinkOf } from "@instrument-org/shared";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { useSetAtom } from "jotai";
 import { useContext } from "react";
 
-import { draftLinksOf } from "@/shared/window/draft-links";
+import { type DraftLink } from "@/shared/window/draft-links";
 import { ShellContext } from "./shell-context";
 import { chatHref } from "@/shared/window/window-href";
 
 /** The pages, apps and chats a draft names, as chips in its composer, each taken off the draft by its x. */
-export function DraftLinkChips({ draft }: { draft: Draft }) {
+export function DraftLinkChips({
+  draftId,
+  links,
+}: {
+  draftId: string;
+  links: DraftLink[];
+}) {
   const shell = useContext(ShellContext);
   const updateDraft = useSetAtom(updateDraftAtom);
-  return draftLinksOf(draft).map((item) => {
+  return links.map((item) => {
     const url = item.kind === "chat" ? chatAddressOf(item.chat) : item.url;
     const label =
       item.kind === "chat" ? (shell?.chatTitles.get(item.chat) ?? url) : url;
@@ -41,7 +46,7 @@ export function DraftLinkChips({ draft }: { draft: Draft }) {
         }
         onRemove={() => {
           updateDraft({
-            id: draft.id,
+            id: draftId,
             update: ({ context, ...rest }) => {
               const left = (context ?? []).filter((each) =>
                 each.kind === "chat"

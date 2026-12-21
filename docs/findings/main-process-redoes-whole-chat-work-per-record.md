@@ -1,0 +1,45 @@
+# The main process redoes whole-chat work for every record a turn writes
+
+**Status:** open. The menu symbols are kept by name; the per-record work is measured and unchanged.
+
+## Context
+
+The agent runs in Electron's main process, and so does everything that reads a chat for the window. A turn in a long chat costs the main process about twice the CPU of the same turn in a short one, and typing and pasting wait on that thread.
+
+## What we found
+
+One stand-in turn (12 tool steps and a 500-word reply, about 13 s, about 92 records written), production build on a Mac Studio, developer mode on. Short is a chat of about 500 record lines, long one of about 5,500 (300 turns).
+
+| Main process, CPU seconds per turn | Short | Long |
+| --- | --- | --- |
+| All threads, 3 runs | 1.42 to 1.62 | 2.58 to 2.86 |
+| Main thread alone | 0.89 to 0.96 | 1.84 to 1.91 |
+
+About 80% of the growth is on the main JavaScript thread. The call counts are the same at both lengths; each call walks 10 to 30 times as many items. From CPU profiles of the main thread, two per length, in ms per turn:
+
+| Work | Where | Short | Long | Runs |
+| --- | --- | --- | --- | --- |
+| Queued writes laid over the fold: a new message map, a copy of `writtenBy` and a sort of every message | `withPending` and `overlaid` in [chat-records.ts](../../packages/workspace/src/lib/records/chat-records.ts) | 16 | 209 | On every read of the chat while any write of it is queued, about 11 per record written. `listChildTasks` ([children.ts](../../packages/workspace/src/lib/chat/children.ts)) is the largest caller, 74 of the 209 |
+| Developer notes for the whole session | `developerNotesWithBodies` in [developer-notes.ts](../../packages/workspace/src/lib/transcript/developer-notes.ts) | 19 | 198 | Developer mode only, every 400 ms while a reply streams |
+| The model request: the whole history rebuilt, a promise per part | [prepare-model-messages.ts](../../packages/workspace/src/lib/prepare-model-messages.ts) | 20 | 144 | Once per step. Mostly the price of the request |
+| Garbage collection | | 41 | 145 | Follows the rows around it |
+| Transcript views filtered and merged from every message | `conversationView`, `stepsView`, `mergeViews` in [views.ts](../../packages/workspace/src/lib/records/views.ts) | 23 | 119 | Each transcript read |
+| The chat's digest for its sidebar row, from scratch | `digestOf` in [chats.ts](../../packages/workspace/src/lib/chat/chats.ts); [workspace-index.ts](../../packages/workspace/src/lib/workspace-index.ts) keeps none while the chat has writes queued | 11 | 93 | Once per record written |
+| The session built again from its records: every message sorted, every part regrouped | `#build` in [fold.ts](../../packages/workspace/src/lib/records/fold.ts), after `#changed` drops what was built | 11 | 79 | Once per record written |
+| The chat's whole log read and parsed from disk to find which drafts it has | `draftMessagesIn` in [send.ts](../../packages/workspace/src/lib/drafts/send.ts) | 7 | 42 | Per send |
+
+The rows the app chooses to redo (the overlay, the views, the digest, the fold and the draft read) are about 470 ms of the 980 ms the main thread grows by. With those flat and developer mode off, the long chat's turn would cost the main thread about 1.1 to 1.2 CPU-s, near the short one's; that is a sum of profile rows, not a measured run.
+
+One cost did not grow with the chat. Each rebuild of the application menu took about 33 ms of the main thread, nearly all of it `nativeImage.createMenuSymbol` called again for every row, 76 calls for 66 names with the developer menu shown. [symbol.ts](../../apps/studio/src/electron-main/menus/symbol.ts) makes each name's image once and every menu built after shares it. Over the 22 s profiled around one turn, the rebuilds took 196 to 205 ms before (production build) and 11 to 12 ms with the images kept (development build), two profiles each. In the running app every icon row has a template image, none empty, so macOS tints one shared image per row for the theme and for a disabled row.
+
+A window focus rebuilds the menu twice: [menus/index.ts](../../apps/studio/src/electron-main/menus/index.ts) listens to Electron's `browser-window-focus` and to the window's own `window.focus-changed`, which an app window publishes on focus and on close. A blur rebuilds it once. With the images kept a rebuild is about 1 ms in an isolated process, so the second one is left: the app's event can arrive before the window in front is recorded, and the window's event also covers a close.
+
+Not established: the scaling is read from two lengths and the code, not a third point; a real model writes records at a different rate than the stand-in; the 0.2 CPU-s of growth off the main thread is unattributed; nothing was run on efficiency cores.
+
+## What might resolve it
+
+- **The overlay.** Keep the last overlaid chat, keyed on the fold's chat object and a count that moves whenever the queue does. A missed bump would serve a stale read on the path every reader trusts, so the count belongs where the queue is changed.
+- **The fold.** Append to the built session when the new record is the newest part or message of this device, and rebuild only for an edit, a retraction or another device's record. This is the code the format rests on; the fold's sequence tests would run against both paths.
+- **The digest.** Compute it at turn boundaries and on a trailing timer while a turn runs. The row's last reply time, file count and message count would then lag mid-turn.
+- **The views.** Most of the cost goes with the two above, since the sorts and copies would run over kept arrays.
+- **Drafts on send.** Answer from the fold already in memory when the chat is open.

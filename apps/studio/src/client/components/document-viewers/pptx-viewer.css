@@ -30,3 +30,12 @@
 .pptx-viewer .rpv-status--error span {
   color: var(--muted-foreground);
 }
+
+/* A bullet is an inline-block as wide as its paragraph's hanging indent, and
+   the paragraph wraps as `pre-wrap`. PowerPoint's default second-level bullet,
+   an en dash and the no-break space after it, comes out a pixel wider than its
+   30px indent, and would break onto a line of its own above the text. Not
+   scoped to the viewer's class: the rail's thumbnails render outside it. */
+[data-rpv-bullet] {
+  white-space: nowrap;
+}

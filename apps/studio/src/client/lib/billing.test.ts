@@ -661,6 +661,27 @@ describe("nextStep", () => {
       ]
     `);
   });
+
+  it("gives a Contact support the notice it was on, for the feedback", () => {
+    const step = nextStep(
+      {
+        blocked: "models",
+        notice: blocked("limit-reached", CONTACT, { resetsAt }),
+        otherModelCan: false,
+        tier: "paid",
+      },
+      NOW,
+    );
+    expect(step.action?.writeup).toMatchInlineSnapshot(`
+      {
+        "text": "You’ve reached your plan’s limit for now.
+      It resets tomorrow at 9:12 AM.
+
+      Reason: limit-reached",
+        "title": "You’ve reached your plan’s limit for now",
+      }
+    `);
+  });
 });
 
 describe("stopLineText", () => {

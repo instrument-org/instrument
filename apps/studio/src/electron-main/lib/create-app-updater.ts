@@ -76,6 +76,14 @@ export interface UpdaterEvents {
   progress: (progress: ProgressInfo) => void;
 }
 
+/**
+ * The header a check the person asked for carries to the release feed. The
+ * rollout Worker in front of the `latest` feeds answers a check with it with
+ * the newest release, whatever share of copies a gradual rollout has reached
+ * so far: a person who asks for an update gets it.
+ */
+export const ASKED_CHECK_HEADER = "x-update-asked";
+
 // The slice of electron-updater this module drives. Narrow on purpose: it is the
 // seam tests replace, and every member is a real side effect on a process-wide
 // singleton.
@@ -85,7 +93,10 @@ export interface UpdaterPort {
   cancelDownload?: () => void;
   // `download` gates electron-updater's auto-download for this check alone; see
   // `runCheck` for why a check is not always allowed to fetch what it finds.
+  // `asked` is a check the person asked for, which the port marks to the
+  // feed with `ASKED_CHECK_HEADER`.
   checkForUpdates: (options: {
+    asked: boolean;
     download: boolean;
   }) => Promise<null | UpdateCheckResult>;
   // Re-applied before every check so a release-channel change takes effect
@@ -305,7 +316,9 @@ export function createAppUpdater({
       (downloadAsked || downloadsAutomatically());
     checking += 1;
     const result = await updater
-      .checkForUpdates({ download: autoDownload })
+      // `notify` is set only by a check the person asked for
+      // (`checkForUpdates({ notify: true })`) or the restart they pressed.
+      .checkForUpdates({ asked: notify, download: autoDownload })
       .finally(() => {
         checking -= 1;
       });

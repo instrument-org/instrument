@@ -42,6 +42,8 @@ import { $prose, $view } from "@milkdown/kit/utils";
 
 import { installBlockHandle } from "./block-handle";
 import { calloutsPlugin, NEW_CALLOUT_MARKER } from "./callouts";
+import { highlightMark, highlightSyntax } from "./highlight";
+import { wikilinkMark, wikilinkSyntax } from "./wikilinks";
 import { installBlockMenu } from "./block-menu";
 import {
   codeBlockInfo,
@@ -99,6 +101,8 @@ export interface EditorSessionOptions {
   findImageSrc: (src: string) => Promise<string> | string;
   /** Where a picture in the file's HTML is read from. */
   resolveSrc: (src: string) => string;
+  /** Shows the file without editing it: nothing can be typed, and nothing is written back. */
+  readOnly?: boolean;
   root: HTMLElement;
 }
 
@@ -194,7 +198,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
   const scheduleSave = saves.schedule;
 
   async function save() {
-    if (!disk) {
+    if (!disk || options.readOnly) {
       return;
     }
     flushDomObserver(view());
@@ -431,7 +435,12 @@ export async function createEditorSession(options: EditorSessionOptions) {
     });
   const htmlView = $view(htmlSchema.node, () => renderHtml);
   const htmlContainerPlugin = $prose(() => htmlStructurePlugin());
-  const links = linksPlugin({ folder, open: options.onOpenLink, root });
+  const links = linksPlugin({
+    folder,
+    hostPath,
+    open: options.onOpenLink,
+    root,
+  });
 
   /**
    * The places staged asks point at, tinted, each with its number at its
@@ -606,11 +615,12 @@ export async function createEditorSession(options: EditorSessionOptions) {
       [Crepe.Feature.AI]: false,
       [Crepe.Feature.ImageBlock]: false,
       [Crepe.Feature.TopBar]: false,
+      ...(options.readOnly ? { [Crepe.Feature.Placeholder]: false } : {}),
     },
     root,
   });
   crepe = editor;
-  configureMarkdown(editor);
+  configureMarkdown(editor.editor);
   // A file pasted or dropped in is put beside the file and linked by its
   // relative path; Crepe's own uploader links a picture as a `blob:` address,
   // which is gone once the page reloads, and drops anything else.
@@ -634,9 +644,18 @@ export async function createEditorSession(options: EditorSessionOptions) {
     .use(nearCaretPlugin)
     .use(links)
     .use(linkFoldsPlugin())
+    .use(highlightSyntax)
+    .use(highlightMark)
+    .use(wikilinkSyntax)
+    .use(wikilinkMark)
     .use(calloutsPlugin)
     .use(askMarksPlugin);
   await editor.create();
+  if (options.readOnly) {
+    editor.setReadonly(true);
+    // The stylesheet leaves out what only editing uses: the block handle.
+    root.dataset.readOnly = "";
+  }
   editor.editor.action((ctx) => {
     viewRef = ctx.get(editorViewCtx);
     parser = ctx.get(parserCtx);

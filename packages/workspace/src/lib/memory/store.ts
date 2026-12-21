@@ -9,21 +9,18 @@ import { type AbsolutePath } from "../../schemas/paths";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { MEMORY_FOLDER_NAME } from "../../constants";
 import { ChatIdSchema } from "../../schemas/chat-id";
-import { type DeviceId } from "../../schemas/device-id";
 import { ownFolder } from "../own-file";
 import { rewriteFileSync } from "../rewrite-file";
 import {
   FileNotAtHand,
   nameBehindPlaceholder,
   readTextPromptly,
-  readWithin,
 } from "../workspace-files";
 import { utcStamp } from "../utc-stamp";
 import { chatIdNamedBy, splitFrontMatter } from "@instrument-org/shared";
 
 import { isRecord } from "../is-record";
 import { getWorkspaceConfig } from "../workspace-config";
-import { workspaceLayout } from "../workspace-layout";
 import {
   type MemoryRecord,
   readMemoryRecords,
@@ -400,8 +397,7 @@ function isMemoryFileName(name: string): boolean {
 /**
  * One memory: the file's text, with the chat and the moment its record
  * names. A file with no record (one the person wrote, or renamed) is dated
- * by the file, unless front matter an earlier build wrote says otherwise,
- * which the launch takes into the store (`moveMemoryFrontMatterToStore`).
+ * by the file, unless front matter an earlier build wrote says otherwise.
  * Throws {@link FileNotAtHand} for a file not read within `withinMs`, or
  * kept in the cloud only.
  */
@@ -532,44 +528,6 @@ function isOwnKey(front: Record<string, unknown> | undefined, key: string) {
   return OWN_KEYS.has(key) || (isBetaFront(front) && BETA_KEYS.has(key));
 }
 
-/** What the first betas' front matter says, its session turned into the chat it was in where that chat is still here. */
-async function recordInBetaFront(
-  front: Record<string, unknown> | undefined,
-  chatOfSession: (session: string) => Promise<string | undefined>,
-): Promise<MemoryRecord | undefined> {
-  if (!isBetaFront(front)) {
-    return undefined;
-  }
-  const chat =
-    typeof front?.thread === "string"
-      ? await chatOfSession(front.thread)
-      : undefined;
-  return recordInFront({
-    ...(chat ? { chat } : {}),
-    updated: front?.at,
-  });
-}
-
-/** How long the workspace folder's chats may take to list for a first beta's thread. */
-const FOLDER_CHATS_MS = 5000;
-
-/** Each session's chat, read from the names of the chats' log files. */
-async function sessionChats(
-  chatsDir: string,
-): Promise<(session: string) => string | undefined> {
-  const map = new Map<string, string>();
-  for (const chat of await fs.readdir(chatsDir).catch(() => [])) {
-    for (const name of await fs
-      .readdir(path.join(chatsDir, chat))
-      .catch(() => [])) {
-      if (name.startsWith("ses_") && name.endsWith(".jsonl")) {
-        map.set(name.split(".")[0] ?? name, chat);
-      }
-    }
-  }
-  return (session) => map.get(session);
-}
-
 /**
  * Front matter in what the file held that this build does not know, so a
  * correction keeps it. A file with none, or one nobody can parse, has
@@ -580,97 +538,4 @@ function othersIn(held: string | undefined): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(front ?? {}).filter(([key]) => !isOwnKey(front, key)),
   );
-}
-
-/** What the launch did to the memory files, for the boot log. */
-export interface MemoryFrontMatterMoved {
-  /** A line per memory whose front matter went into the store. */
-  done: string[];
-  /** Each file left as it was, with why. */
-  left: { reason: string; where: string }[];
-}
-
-/**
- * Takes the front matter earlier builds wrote into each memory file (the
- * `chat` it was learned in and when it was `updated`) into the memory store,
- * and writes the file back as the memory's text alone, under any front
- * matter of anyone else's. A file left with neither text nor anyone else's
- * front matter is deleted.
- *
- * Every launch, since a build before this one, on another computer sharing
- * the workspace, writes front matter back; a file with none is read and left
- * alone. What a file says is taken as of when the file was last written, so
- * a memory saved since, on any device, outranks it.
- */
-export async function moveMemoryFrontMatterToStore(
-  rootDir: string,
-  device: DeviceId,
-  /** Where the chats are read: the local copy in the app. */
-  chatsDir: string = workspaceLayout(rootDir).chatsDir,
-): Promise<MemoryFrontMatterMoved> {
-  const settled: MemoryFrontMatterMoved = { done: [], left: [] };
-  const dir = path.join(rootDir, MEMORY_FOLDER_NAME);
-  let names: string[];
-  try {
-    names = await fs.readdir(dir);
-  } catch {
-    return settled;
-  }
-  // A thread is looked for in the local copy, then, where the copier has
-  // not yet brought its chat in, by name in the workspace folder.
-  const folderChatsDir = workspaceLayout(rootDir).chatsDir;
-  let local: Promise<(session: string) => string | undefined> | undefined;
-  let inFolder: Promise<(session: string) => string | undefined> | undefined;
-  const chatOfSession = async (session: string) => {
-    const found = (await (local ??= sessionChats(chatsDir)))(session);
-    if (found !== undefined || chatsDir === folderChatsDir) {
-      return found;
-    }
-    inFolder ??= readWithin(
-      sessionChats(folderChatsDir),
-      FOLDER_CHATS_MS,
-      () => new Error("The workspace folder's chats took too long to list"),
-    );
-    return (await inFolder)(session);
-  };
-  for (const fileName of names.filter(isMemoryFileName).toSorted()) {
-    const filePath = path.join(dir, fileName);
-    try {
-      const stat = await fs.stat(filePath);
-      if (!stat.isFile()) {
-        continue;
-      }
-      const raw = await readTextPromptly(filePath, MEMORY_READ_MS);
-      const { front, text } = splitMemoryFile(raw);
-      if (!front || !Object.keys(front).some((key) => isOwnKey(front, key))) {
-        continue;
-      }
-      const record = recordInFront(front) ??
-        (await recordInBetaFront(front, chatOfSession)) ?? {
-          updated: utcStamp(stat.mtime),
-        };
-      await writeMemoryRecords(
-        dir,
-        [{ at: stat.mtime.getTime(), fileName, record }],
-        device,
-      );
-      if (!text && Object.keys(othersIn(raw)).length === 0) {
-        await fs.rm(filePath, { force: true });
-      } else {
-        rewriteFileSync(filePath, (held) => {
-          const now = held === undefined ? undefined : splitMemoryFile(held);
-          return memoryFile({
-            body: now?.text || text,
-            others: othersIn(held ?? raw),
-          });
-        });
-      }
-      settled.done.push(
-        `took ${fileName}'s front matter into the memory store`,
-      );
-    } catch (error) {
-      settled.left.push({ reason: String(error), where: filePath });
-    }
-  }
-  return settled;
 }

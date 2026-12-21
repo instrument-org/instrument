@@ -6,7 +6,13 @@ import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 import { XIcon } from "@phosphor-icons/react/X";
+import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
+import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
+import { useAtomValue, useStore } from "jotai";
+import { selectAtom } from "jotai/utils";
+import { isEqual } from "radashi";
 import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
 
 import { Button } from "../ui/button";
 import {
@@ -41,6 +47,24 @@ const OUTLINE =
   "border-[oklch(from_var(--color-brand-500)_0.75_0.07_h)] dark:border-[oklch(from_var(--color-brand-500)_0.45_0.07_h)]";
 
 /**
+ * The words typed into each waiting message open in place, by its id, kept
+ * with the window so a reload, a renderer crash included, opens it again with
+ * them. Removed on Save and Cancel, and as the edit goes any other way.
+ */
+const editsAtom = keptByIdAtom(
+  WINDOW_KEPT_FILE,
+  "when-done-edits.v1",
+  z.string(),
+);
+
+/** The ids of the waiting messages with words kept, drawn again only as the list changes. */
+const keptEditIdsAtom = selectAtom(
+  editsAtom,
+  (all) => Object.keys(all),
+  isEqual,
+);
+
+/**
  * The messages the person sent to go once the agent is done, at the chat's
  * end: outlined and unfilled, since nothing has read them, packed together
  * under one Sends when done, since they go to the agent together.
@@ -53,17 +77,26 @@ export function WhenDoneCluster({
   messages: readonly WhenDoneMessage[];
 }) {
   const [editing, setEditing] = useState<string>();
+  const keptEditIds = useAtomValue(keptEditIdsAtom);
+  const open =
+    editing ?? messages.find((message) => keptEditIds.includes(message.id))?.id;
+  const store = useStore();
+  const close = (id: string) => {
+    store.set(editsAtom, (all) => withKept(all, id, undefined));
+    setEditing(undefined);
+  };
   return (
     <div className="flex flex-col" data-slot="when-done">
       {messages.map((message) =>
-        editing === message.id ? (
+        open === message.id ? (
           <EditWhenDone
+            id={message.id}
             key={message.id}
             onCancel={() => {
-              setEditing(undefined);
+              close(message.id);
             }}
             onSave={(prompt) => {
-              setEditing(undefined);
+              close(message.id);
               if (prompt.trim() !== "" && prompt !== message.prompt) {
                 actions.onEdit(message.id, prompt.trim());
               }
@@ -140,6 +173,10 @@ function WhenDoneBubble({
             <button
               aria-label="More"
               className={SHARED.messageFooterButton}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                setMenuOpen(true);
+              }}
               type="button"
             >
               <DotsThreeIcon size={MESSAGE_FOOTER_ICON_SIZE} weight="bold" />
@@ -202,15 +239,27 @@ function WhenDoneBubble({
 
 /** One waiting message open in place, as Edit message opens a sent one. */
 function EditWhenDone({
+  id,
   onCancel,
   onSave,
   prompt,
 }: {
+  id: string;
   onCancel: () => void;
   onSave: (prompt: string) => void;
   prompt: string;
 }) {
-  const [words, setWords] = useState(prompt);
+  const [kept, keep] = useKeptById(editsAtom, id);
+  const [words, setWords] = useState(kept ?? prompt);
+  // Gone with the message once it is sent, or with the chat; a reload
+  // unmounts nothing.
+  const store = useStore();
+  useEffect(
+    () => () => {
+      store.set(editsAtom, (all) => withKept(all, id, undefined));
+    },
+    [id, store],
+  );
   const boxRef = useRef<HTMLTextAreaElement>(null);
   // Opens with the caret after the words, to add to them.
   useEffect(() => {
@@ -224,6 +273,7 @@ function EditWhenDone({
         className="max-w-[80%]"
         onChange={(event) => {
           setWords(event.target.value);
+          keep(event.target.value);
         }}
         onKeyDown={(event) => {
           if (event.key === "Escape") {

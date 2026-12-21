@@ -3,7 +3,7 @@ import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import path from "node:path";
 
-import { isDataless } from "./dataless";
+import { isDataless, presenceOfSync } from "./dataless";
 import { pathWithin } from "./path-identity";
 import {
   type ResolvedWorkspace,
@@ -55,7 +55,9 @@ const RETRY_WAIT_MS = 200;
  *   was read;
  * - `no-records`: the folder is there with no `.instrument/` in it, so what
  *   the app kept there was taken out. It opens as a new workspace there, and
- *   Help says so.
+ *   Help says so. In a folder a cloud service syncs, a folder or record not
+ *   there may not have arrived yet, which is `lost` for `syncing`: setup
+ *   waits for it rather than writing a new record over the one on its way.
  *
  * One pinned for the process is the pin's to place, and is made where it
  * isn't; one whose record is there but can't be read is lost like any
@@ -86,9 +88,14 @@ export function inspectWorkspaceFolder({
   const inAppData = pathWithin(workspace.path, userDataDir);
   const folder = statCode(workspace.path);
   if (folder !== undefined) {
-    return inAppData &&
+    if (
+      inAppData &&
       fs.existsSync(path.join(userDataDir, "preferences.json"))
-      ? undefined
+    ) {
+      return undefined;
+    }
+    return folder === "ENOENT" && notArrived(workspace.path)
+      ? { kind: "lost", reason: "syncing" }
       : lostFor(folder);
   }
   // Before the place is checked, which reads the record for the workspace's
@@ -117,9 +124,15 @@ export function inspectWorkspaceFolder({
     return newerThanThis(read, workspace);
   }
   if (read.code === "ENOENT") {
-    return inAppData || fs.existsSync(dataDir)
-      ? undefined
-      : { kind: "no-records" };
+    if (inAppData) {
+      return undefined;
+    }
+    // In a folder a cloud service syncs, a record not here may only not have
+    // arrived yet, and opening would write a new one over it.
+    if (notArrived(record)) {
+      return { kind: "lost", reason: "syncing" };
+    }
+    return fs.existsSync(dataDir) ? undefined : { kind: "no-records" };
   }
   // The read itself asks the cloud service for the file, and a failed ask
   // leaves it in the cloud.
@@ -127,6 +140,31 @@ export function inspectWorkspaceFolder({
     return { kind: "lost", reason: "cloud" };
   }
   return lostFor(read.code);
+}
+
+/**
+ * Whether nothing is at `at` in a folder a cloud service syncs, which can't
+ * tell what it hasn't delivered yet from what doesn't exist
+ * (`filePresence`). A failure to look says nothing either way.
+ */
+function notArrived(at: string): boolean {
+  try {
+    return presenceOfSync(at).kind === "not-arrived";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the workspace in `dir`, or its record, hasn't arrived yet in a
+ * folder a cloud service syncs (`notArrived`): what setup waits on for a
+ * folder lost for `syncing`.
+ */
+export function isStillSyncing(dir: string): boolean {
+  return (
+    notArrived(dir) ||
+    notArrived(path.join(workspaceLayout(dir).dataDir, "workspace.json"))
+  );
 }
 
 /** The record's text, or the code its read failed with. */

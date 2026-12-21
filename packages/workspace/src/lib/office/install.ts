@@ -15,11 +15,12 @@ import {
 import { runtimeLayout } from "../runtime-dir";
 import { getWorkspaceConfig } from "../workspace-config";
 import { windowsSystemProgram } from "../windows-system-program";
+import { downloadPinned } from "../pinned-download";
 import {
   atLeastPinnedMajor,
   type OfficeArtifact,
   officeArtifact,
-  officeDownloadUrl,
+  officeDownloadUrls,
   OFFICE_VERSION,
 } from "./manifest";
 import {
@@ -30,7 +31,6 @@ import {
 import {
   findSoffice,
   macSignatureProblem,
-  sha256Of,
   unpackDebTarball,
   unpackDmg,
   unpackMsi,
@@ -358,17 +358,17 @@ async function downloadAndUnpack(
     progress(
       `Downloading LibreOffice ${OFFICE_VERSION} (${megabytes} MB), once for this computer…`,
     );
-    await downloadFile(officeDownloadUrl(artifact), download, (bytes) => {
-      progress(
-        `  ${Math.floor((bytes / artifact.bytes) * 100)}% of ${megabytes} MB`,
-      );
+    await downloadPinned({
+      file: download,
+      onTenth: (bytes) => {
+        progress(
+          `  ${Math.floor((bytes / artifact.bytes) * 100)}% of ${megabytes} MB`,
+        );
+      },
+      sha256: artifact.sha256,
+      timeoutMs: DOWNLOAD_TIMEOUT_MS,
+      urls: officeDownloadUrls(artifact),
     });
-    const sum = await sha256Of(download);
-    if (sum !== artifact.sha256) {
-      throw new Error(
-        `the download's SHA-256 is ${sum}, not the pinned ${artifact.sha256}`,
-      );
-    }
     progress("Unpacking…");
     if (artifact.file.endsWith(".dmg")) {
       await unpackDmg(download, staging);
@@ -409,46 +409,6 @@ async function downloadAndUnpack(
   } finally {
     await fs.rm(download, { force: true });
     await fs.rm(staging, { force: true, recursive: true });
-  }
-}
-
-/** Streams `url` to `file`, reporting each further tenth of it. */
-async function downloadFile(
-  url: string,
-  file: string,
-  onTenth: (bytes: number) => void,
-): Promise<void> {
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
-  }).catch((error: unknown) => {
-    throw new Error(
-      `could not reach downloadarchive.documentfoundation.org (${error instanceof Error ? (error.cause instanceof Error ? error.cause.message : error.message) : String(error)})`,
-    );
-  });
-  if (!response.ok || !response.body) {
-    throw new Error(`the download failed with HTTP ${response.status}`);
-  }
-  const total = Number(response.headers.get("content-length")) || 0;
-  let received = 0;
-  let tenth = 0;
-  const reader = response.body.getReader();
-  const handle = await fs.open(file, "w");
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      await handle.write(value);
-      received += value.length;
-      const now = total > 0 ? Math.floor((received / total) * 10) : 0;
-      if (now > tenth && now < 10) {
-        tenth = now;
-        onTenth(received);
-      }
-    }
-  } finally {
-    await handle.close();
   }
 }
 

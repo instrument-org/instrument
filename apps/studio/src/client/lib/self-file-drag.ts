@@ -72,9 +72,21 @@ export function trackSelfFileDrag(
   carried = paths.length > 0 ? new Set(paths) : null;
   carriedSince = startedAt;
   carriedSeen = startedAt;
-  if (carried) {
-    listenForEnd();
-  }
+  listenForEnd();
+}
+
+const endedListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` once a drag this app handed to the OS is heard to have
+ * ended, let go or canceled: by the first pointer event after it, or by the
+ * window's focus changing. A drop that ends it here first is not heard.
+ */
+export function whenSelfFileDragEnds(listener: () => void) {
+  endedListeners.add(listener);
+  return () => {
+    endedListeners.delete(listener);
+  };
 }
 
 // What this app's own drag carries, for a drop to tell it from the same
@@ -98,17 +110,21 @@ const CARRIED_FOR_MS = 30_000;
 let carriedSeen = 0;
 
 function listenForEnd() {
+  const ended = () => {
+    endOwnFileDrag();
+    for (const listener of endedListeners) {
+      listener();
+    }
+  };
   const end = () => {
     if (Date.now() - carriedSince < END_GRACE_MS) {
       return;
     }
-    endOwnFileDrag();
+    ended();
   };
   // The window losing or taking focus means the drag went to another app,
   // or the person came back from one: either way it is over.
-  const leave = () => {
-    endOwnFileDrag();
-  };
+  const leave = ended;
   const stop = () => {
     window.removeEventListener("pointermove", end, { capture: true });
     window.removeEventListener("pointerdown", end, { capture: true });

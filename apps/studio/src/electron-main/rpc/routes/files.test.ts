@@ -129,6 +129,23 @@ vi.mock("node:os", async (importOriginal) => {
   return { ...real, default: { ...real, homedir }, homedir };
 });
 
+// The folder iCloud Drive syncs, which a test sets.
+const synced = vi.hoisted(() => ({ folder: "/nowhere/synced" }));
+vi.mock(import("@/electron-main/lib/dataless"), async (importOriginal) => {
+  const real = await importOriginal();
+  const { filePresence } =
+    await import("@instrument-org/workspace/workspace-files");
+  return {
+    ...real,
+    presenceOf: (file: string) =>
+      filePresence(file, {
+        cloudServiceOf: (at) =>
+          at.startsWith(synced.folder) ? "icloud-drive" : undefined,
+        isDataless: () => false,
+      }),
+  };
+});
+
 // The folder the workspace is kept in, which a test sets.
 const workspace = vi.hoisted(() => ({ folder: "/nowhere/workspace" }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
@@ -146,11 +163,31 @@ beforeEach(async () => {
 afterEach(async () => {
   closedFolders.length = 0;
   workspace.folder = "/nowhere/workspace";
+  synced.folder = "/nowhere/synced";
   fakeHome.path = "/nowhere/home";
   protection.block = undefined;
   protection.letThrough.length = 0;
   listed.projects = [];
   await fs.rm(dir, { force: true, recursive: true });
+});
+
+it("calls a linked file missing only where no cloud service may still bring it, when asked to", async () => {
+  synced.folder = path.join(dir, "iCloud");
+  const here = path.join(dir, "here.md");
+  await fs.writeFile(here, "");
+  const paths = [
+    here,
+    path.join(dir, "gone.md"),
+    path.join(synced.folder, "coming.md"),
+  ];
+
+  expect(
+    await call(files.missing, { onItsWayIsThere: true, paths }, options),
+  ).toEqual({ missing: [path.join(dir, "gone.md")] });
+  // Asked whether something is there now, one on its way is not.
+  expect(await call(files.missing, { paths }, options)).toEqual({
+    missing: [path.join(dir, "gone.md"), path.join(synced.folder, "coming.md")],
+  });
 });
 
 it("neither reads nor writes the app's own data", async () => {
@@ -369,6 +406,36 @@ it("lets only one of two writers holding the same version write", async () => {
   expect(results.filter((r) => r.ok)).toHaveLength(1);
   expect(lost).toMatchObject({ content: winner, ok: false });
   expect(await fs.readFile(file, "utf8")).toBe(winner);
+});
+
+it("writes a binary edit only over the version it read", async () => {
+  const file = path.join(dir, "budget.xlsx");
+  await fs.writeFile(file, Buffer.from([1, 2, 3]));
+  const version = await call(files.bytesVersion, { path: file }, options);
+  await fs.writeFile(file, Buffer.from([1, 2, 4]));
+
+  const refused = await call(
+    files.writeBytes,
+    { baseVersion: version, data: new Blob([new Uint8Array([9])]), path: file },
+    options,
+  );
+  expect(refused).toEqual({
+    ok: false,
+    version: await call(files.bytesVersion, { path: file }, options),
+  });
+  expect([...(await fs.readFile(file))]).toEqual([1, 2, 4]);
+
+  const written = await call(
+    files.writeBytes,
+    {
+      baseVersion: refused.version,
+      data: new Blob([new Uint8Array([9])]),
+      path: file,
+    },
+    options,
+  );
+  expect(written.ok).toBe(true);
+  expect([...(await fs.readFile(file))]).toEqual([9]);
 });
 
 // "café" in Windows-1252: the é is one byte, 0xE9, which is not UTF-8.

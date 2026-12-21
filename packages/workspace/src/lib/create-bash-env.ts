@@ -15,7 +15,7 @@ import {
 } from "just-bash";
 import { dedent } from "radashi";
 
-import { FOLDER_VARIABLES } from "../constants";
+import { CHAT_VARIABLE, FOLDER_VARIABLES } from "../constants";
 import { type MountedFolder } from "../schemas/mounted-folder";
 import { type StoreId } from "../schemas/store-id";
 import { TOOL_NAMES } from "../tools/name";
@@ -88,6 +88,9 @@ import {
   SOFFICE_COMMAND,
 } from "../model-text/commands/office-command";
 import { downloadedOffice } from "./office/install";
+import { createDarklineCommand } from "./shell-commands/darkline";
+import { DARKLINE_COMMAND } from "../model-text/commands/darkline-command";
+import { downloadedDarkline } from "./darkline/install";
 import {
   createFfprobeCommand,
   FFPROBE_COMMAND,
@@ -263,7 +266,7 @@ function osascriptRefusal(): string {
  * would hand code to a system daemon to run later outside the sandbox, which
  * the Seatbelt profile also denies as an operation (`job-creation`).
  */
-const SCHEDULING_COMMANDS = [
+export const SCHEDULING_COMMANDS = [
   "launchctl",
   "crontab",
   "at",
@@ -274,10 +277,11 @@ const SCHEDULING_COMMANDS = [
 ] as const;
 
 /** A scheduling command's platforms, where it is not on every one. */
-const SCHEDULING_PLATFORMS: Partial<Record<string, NodeJS.Platform[]>> = {
-  launchctl: ["darwin"],
-  schtasks: ["win32"],
-};
+export const SCHEDULING_PLATFORMS: Partial<Record<string, NodeJS.Platform[]>> =
+  {
+    launchctl: ["darwin"],
+    schtasks: ["win32"],
+  };
 
 /** What the agent hears for a scheduling command it tries to run. */
 function schedulingRefusal(name: string): string {
@@ -561,6 +565,12 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
     scripting: NODE_COMMAND.scripting,
   },
   {
+    description: DARKLINE_COMMAND.description,
+    factory: ({ chatId }) => createDarklineCommand(chatId),
+    listInDescription: true,
+    name: DARKLINE_COMMAND.name,
+  },
+  {
     description: OFFICE_COMMAND.description,
     factory: ({ chatId }) => createOfficeCommand(chatId),
     listInDescription: true,
@@ -682,6 +692,7 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
 const COMMAND_PROGRAMS: Record<string, (chatId: ChatId) => string | undefined> =
   {
     [AGENT_BROWSER_COMMAND.name]: agentBrowserPath,
+    [DARKLINE_COMMAND.name]: () => downloadedDarkline()?.program,
     [FFMPEG_COMMAND.name]: () => FFMPEG_PATH,
     [FFPROBE_COMMAND.name]: () => FFPROBE_PATH,
     [GIT_COMMAND.name]: () => gitBinaryPath(),
@@ -1189,6 +1200,7 @@ export async function createLocalBashEnv({
       // The home the rules hold, so `~` in the shell is the folder its
       // native commands call home, rather than just-bash's default of `/`.
       HOME: shellPath(rules.home),
+      [CHAT_VARIABLE]: chatId,
       ...folderVariables(layout, loadedSkillDir, projects.filedFolder),
       NO_COLOR: "1",
       PATH: SHELL_PATH,

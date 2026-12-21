@@ -66,21 +66,14 @@ function run(events: GestureEvent[]) {
 }
 
 describe("pressing a row", () => {
-  it("selects an unselected row on the click, and waits for nothing", () => {
-    expect(run([mousePress("a", UNSELECTED)]).effects).toEqual([]);
+  it("selects an unselected row on the way down, and waits for nothing", () => {
+    const pressed = run([mousePress("a", UNSELECTED)]);
+    expect(pressed.effects).toEqual([
+      { mode: null, path: "a", type: "select" },
+    ]);
     const { effects, state } = run([mousePress("a", UNSELECTED), click("a")]);
     expect(effects).toEqual([{ mode: null, path: "a", type: "select" }]);
     expect(state).toBe(GESTURE_IDLE);
-  });
-
-  it("selects nothing for a press that turns into a drag, which has no click", () => {
-    const { effects } = run([
-      mousePress("a", UNSELECTED),
-      { type: "interrupt" },
-      mousePress("b", UNSELECTED),
-      click("b"),
-    ]);
-    expect(effects).toEqual([{ mode: null, path: "b", type: "select" }]);
   });
 
   it("selects on the click for a touch, not the press", () => {

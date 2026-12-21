@@ -3,6 +3,8 @@ import { createStore } from "jotai";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { trackSelfFileDrag } from "@/client/lib/self-file-drag";
+
 import { seedWindowTabsAtom } from "../window-tabs";
 import { useContentDrag } from "./content-drag";
 import { currentDrag, type DropTarget, useDropTarget } from "./session";
@@ -95,6 +97,7 @@ function pageTakingDrops(frame: HTMLIFrameElement) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   document.body.replaceChildren();
 });
 
@@ -236,4 +239,54 @@ it("moves the tab whose address field a link was dragged from, rather than openi
   );
 
   expect(onLand).toHaveBeenCalledWith("tab:tab-2", side);
+});
+
+it("ends the drag at once when a drag this window started is canceled, and the next one starts fresh", async () => {
+  const screen = await renderInBrowser(
+    <Window answer="native" onLand={vi.fn()} />,
+  );
+  const source = screen.getByText("Example").element();
+  const link = new DataTransfer();
+  source.dispatchEvent(
+    new DragEvent("dragstart", { bubbles: true, dataTransfer: link }),
+  );
+  document.body.dispatchEvent(
+    new DragEvent("dragenter", { bubbles: true, dataTransfer: link }),
+  );
+  document.body.dispatchEvent(
+    new DragEvent("dragover", { bubbles: true, dataTransfer: link }),
+  );
+  expect(currentDrag()?.held.kind).toBe("link");
+
+  // Escape: the system ends the drag and the source hears only this.
+  source.dispatchEvent(
+    new DragEvent("dragend", { bubbles: true, dataTransfer: link }),
+  );
+  expect(currentDrag()).toBeUndefined();
+
+  const files = new DataTransfer();
+  files.items.add(new File(["a"], "a.txt"));
+  document.body.dispatchEvent(
+    new DragEvent("dragenter", { bubbles: true, dataTransfer: files }),
+  );
+  expect(currentDrag()?.held.kind).toBe("files");
+});
+
+// A file drag goes through main, so the window hears of its end, Escape
+// included, only as the pointer comes back to it.
+it("ends a file drag this window handed to the system at the first pointer event after it", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  await renderInBrowser(<Window answer="native" onLand={vi.fn()} />);
+  trackSelfFileDrag([]);
+  const files = new DataTransfer();
+  files.items.add(new File(["a"], "a.mp4"));
+  document.body.dispatchEvent(
+    new DragEvent("dragenter", { bubbles: true, dataTransfer: files }),
+  );
+  expect(currentDrag()?.held.kind).toBe("files");
+
+  vi.setSystemTime(Date.now() + 500);
+  window.dispatchEvent(new PointerEvent("pointermove"));
+
+  expect(currentDrag()).toBeUndefined();
 });

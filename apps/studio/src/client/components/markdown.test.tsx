@@ -6,7 +6,6 @@ import {
   type ImageSourceKind,
   MARKDOWN_IMAGE_KINDS,
   UNTRUSTED_FILE_IMAGE_KINDS,
-  UNTRUSTED_TASK_FILE_IMAGE_KINDS,
 } from "@/client/lib/image-policy";
 import { renderWithProviders } from "@/tests/render";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
@@ -771,6 +770,28 @@ describe("Markdown fences", () => {
 // What the transform does to a tree has its own tests; these are about the
 // attribute surviving the trip through the rehype pipeline and out of
 describe("Markdown images", () => {
+  // jsdom loads no pictures, so this reads the room a web picture holds
+  // before its bytes come and gives up once they have; the heights themselves
+  // need a layout engine.
+  it("holds a web picture's room in a chat until it loads, and not in a document", () => {
+    const url = "https://raw.githubusercontent.com/o/r/main/harbor.png";
+    renderMarkdown(`![Harbor](${url})`);
+    const picture = screen.getByRole("img", { name: "Harbor" });
+
+    expect(picture.classList.contains("aspect-3/2")).toBe(true);
+    expect(picture.style.maxHeight).toBe("400px");
+
+    fireEvent.load(picture);
+
+    expect(picture.classList.contains("aspect-3/2")).toBe(false);
+    expect(picture.style.maxHeight).toBe("400px");
+
+    renderWithProviders(<Markdown markdown={`![Map](${url})`} />);
+    expect(
+      screen.getByRole("img", { name: "Map" }).classList.contains("aspect-3/2"),
+    ).toBe(false);
+  });
+
   it("names the picture of a chat file that could not be drawn, rather than breaking", () => {
     const { container } = renderMarkdown("![The chart](output/chart.png)");
 
@@ -1356,17 +1377,6 @@ describe("Markdown math", () => {
       { timeout: RAW_HTML_TIMEOUT },
     );
   });
-
-  it.each([
-    ["escaped brackets alone on a line", "\\[Insert name\\]", "[Insert name]"],
-    ["single dollars", "Solve $x + 1 = 3$ first.", "Solve $x + 1 = 3$ first."],
-  ])("leaves %s in a document as written", (_case, markdown, text) => {
-    const { container } = renderWithProviders(
-      <Markdown documentUrl={ROOT_DOCUMENT_URL} markdown={markdown} />,
-    );
-
-    expect(container.querySelector("p")?.textContent).toBe(text);
-  });
 });
 
 describe("Markdown table shape", () => {
@@ -1791,145 +1801,10 @@ describe("Markdown image sources", () => {
   });
 });
 
-/**
- * Where a relative image source in a `.md` file lands.
- *
- * A file sits in a directory, so its images mean what a browser would mean by
- * them: resolved against the document's own URL rather than joined from the
- * chat's folder. The exact URL is the assertion, because a chart beside a report in
- * `output/` is precisely the case a join from the root gets wrong while still
- * producing a URL that looks right.
- */
-function chatFileImageSources(markdown: string, documentUrl: string): string[] {
-  const { container } = renderWithProviders(
-    <Markdown
-      documentUrl={documentUrl}
-      imageKinds={UNTRUSTED_TASK_FILE_IMAGE_KINDS}
-      markdown={markdown}
-    />,
-  );
-  return [...container.querySelectorAll("img")]
-    .map((image) => image.getAttribute("src"))
-    .filter((src) => src !== null);
-}
-
-// A report the agent wrote at the top of the task, and one it wrote in the
-// folder it put its output in, each read from where it is on the computer.
-// The second is what tells the two joins apart.
+// A task's folder as the computer has it.
 const TASK_ROOT = `${FILE_BASE}/Users/casey/tasks/a-task`;
-const ROOT_DOCUMENT_URL = `${TASK_ROOT}/report.md`;
-const NESTED_DOCUMENT_URL = `${TASK_ROOT}/output/report.md`;
 
-describe("Markdown images in a chat's own file", () => {
-  it.each([
-    ["a bare name", "chart.png", `${TASK_ROOT}/chart.png`],
-    ["an explicit ./", "./chart.png", `${TASK_ROOT}/chart.png`],
-    ["a subfolder", "figures/chart.png", `${TASK_ROOT}/figures/chart.png`],
-  ])(
-    "resolves %s beside a file at the root of the chat's folder",
-    (_case, src, resolved) => {
-      expect(chatFileImageSources(`![a](${src})`, ROOT_DOCUMENT_URL)).toEqual([
-        resolved,
-      ]);
-    },
-  );
-
-  it.each([
-    ["a bare name", "chart.png", `${TASK_ROOT}/output/chart.png`],
-    ["an explicit ./", "./chart.png", `${TASK_ROOT}/output/chart.png`],
-    [
-      "a bare subfolder",
-      "charts/plot.png",
-      `${TASK_ROOT}/output/charts/plot.png`,
-    ],
-    [
-      "an explicit ./ subfolder",
-      "./charts/plot.png",
-      `${TASK_ROOT}/output/charts/plot.png`,
-    ],
-    [
-      "a climb to a sibling",
-      "../figures/chart.png",
-      `${TASK_ROOT}/figures/chart.png`,
-    ],
-  ])("resolves %s beside a file in a subfolder", (_case, src, resolved) => {
-    expect(chatFileImageSources(`![a](${src})`, NESTED_DOCUMENT_URL)).toEqual([
-      resolved,
-    ]);
-  });
-
-  // A climb runs out at the disk's own root rather than walking past it, and
-  // however deep the `../` chain, what comes out is still a file on this
-  // computer read through the same channel: a picture the reader is shown,
-  // never bytes the document gets to read.
-  it("cannot climb off the channel", () => {
-    expect(
-      chatFileImageSources(
-        "![a](../../../../../../../etc/passwd.png)",
-        NESTED_DOCUMENT_URL,
-      ),
-    ).toEqual([`${FILE_BASE}/etc/passwd.png`]);
-  });
-
-  it("draws an Obsidian image embed beside the file at its width, and leaves a note embed as text", () => {
-    const { container } = renderWithProviders(
-      <Markdown
-        documentUrl={NESTED_DOCUMENT_URL}
-        imageKinds={UNTRUSTED_TASK_FILE_IMAGE_KINDS}
-        markdown={"![[Pasted image 1.png|300]]\n\n![[Some Note]]\n"}
-      />,
-    );
-    const images = [...container.querySelectorAll("img")];
-    expect(
-      images.map((image) => [image.getAttribute("src"), image.width]),
-    ).toEqual([[`${TASK_ROOT}/output/Pasted%20image%201.png`, 300]]);
-    expect(container.textContent).toContain("![[Some Note]]");
-  });
-
-  // A source spelled with backslashes is the one that does not resolve to the
-  // path it looks like: the URL parser reads a leading backslash as the start
-  // of an authority, so `\evil.test/p.png` against an http base is that host.
-  // Two things keep it on the file's own origin -- the pipeline percent-encodes
-  // the backslash before it is resolved, and the resolved origin is compared
-  // against the document's -- and the assertion is on the outcome, which is
-  // what has to hold whichever of them is doing the work.
-  it.each([
-    [
-      "a leading backslash",
-      "\\evil.test/p.png",
-      `${TASK_ROOT}/output/%5Cevil.test/p.png`,
-    ],
-    [
-      "a backslash after a slash",
-      "/\\evil.test/p.png",
-      `${FILE_BASE}/%5Cevil.test/p.png`,
-    ],
-  ])("keeps %s on the file's own origin", (_case, src, resolved) => {
-    expect(chatFileImageSources(`![a](${src})`, NESTED_DOCUMENT_URL)).toEqual([
-      resolved,
-    ]);
-  });
-
-  // The file is still prose someone else may have written, and an absolute
-  // source in it is a host of that author's choosing. Over a loopback host
-  // that is every port on this machine, which resolves to the
-  // same shape a relative path does and is not the same question.
-  it.each([
-    ["a loopback service", "http://x.localhost:11434/probe", /x\.localhost/],
-    [
-      "a remote host",
-      "https://raw.githubusercontent.com/o/r/main/p.png",
-      /raw\.githubusercontent\.com/,
-    ],
-  ])("draws nothing for %s named in the file", (_case, src, host) => {
-    expect(chatFileImageSources(`![a](${src})`, NESTED_DOCUMENT_URL)).toEqual(
-      [],
-    );
-    // Offered as a click out to the system browser, and fetched by nothing
-    // here: the chip names the host and opening it is the reader's own act.
-    expect(screen.getByRole("button", { name: host })).toBeTruthy();
-  });
-
+describe("Markdown images in a message", () => {
   // A message sits in no directory, so its relative source is a path in the
   // task's terms, placed on the computer through the task's own layout.
   it("places a message's relative source through the task", () => {
@@ -1938,6 +1813,14 @@ describe("Markdown images in a chat's own file", () => {
     expect(container.querySelector("img")?.getAttribute("src")).toBe(
       `${TASK_ROOT}/output/chart.png`,
     );
+  });
+
+  it("strikes only between `~~`, so `H~2~O` is text", () => {
+    const { container } = renderMarkdown("H~2~O, ~~not 2~~.");
+
+    expect(
+      [...container.querySelectorAll("del")].map((del) => del.textContent),
+    ).toEqual(["not 2"]);
   });
 });
 
@@ -2055,107 +1938,6 @@ describe("Markdown while a message is still arriving", () => {
  * A file's YAML front matter, which without a parser for it reads as markdown:
  * the closing `---` underlines every line above it into one heading.
  */
-describe("Markdown front matter in a chat's own file", () => {
-  const FRONT_MATTER = [
-    "---",
-    "title: Field notes",
-    "tags: [a, b]",
-    "draft: false",
-    "---",
-    "",
-    "# Notes",
-  ].join("\n");
-
-  const panelOf = (container: HTMLElement) => {
-    const panel = container.querySelector<HTMLDetailsElement>(
-      "details[data-slot=front-matter]",
-    );
-    return {
-      open: panel?.open,
-      rows: [...(panel?.querySelectorAll("dt") ?? [])].map((key) => [
-        key.textContent,
-        key.nextElementSibling?.textContent,
-      ]),
-      summary: panel?.querySelector("summary")?.textContent,
-    };
-  };
-
-  // Closed, named by its title, and counted: a transcript's two dozen keys
-  // are one line until asked for.
-  it("folds a file's front matter into a panel of its properties", () => {
-    const { container } = renderWithProviders(
-      <Markdown documentUrl={ROOT_DOCUMENT_URL} markdown={FRONT_MATTER} />,
-    );
-
-    expect(panelOf(container)).toEqual({
-      open: false,
-      rows: [
-        ["title", "Field notes"],
-        ["tags", '["a","b"]'],
-        ["draft", "false"],
-      ],
-      summary: "Field notes3 properties",
-    });
-    expect(
-      [...container.querySelectorAll("h1, h2")].map((h) => h.textContent),
-    ).toEqual(["Notes"]);
-  });
-
-  it("heads the panel with a count when nothing names the file", () => {
-    const { container } = renderWithProviders(
-      <Markdown
-        documentUrl={ROOT_DOCUMENT_URL}
-        markdown={"---\nsessionId: ses_1\n---\n\nBody."}
-      />,
-    );
-
-    expect(panelOf(container).summary).toBe("Properties1 property");
-  });
-
-  // A document holding raw HTML goes through the sanitize pass, which prefixes
-  // the panel's id like any other; the panel has to come out the other side.
-  it("survives the sanitize pass a document with raw HTML goes through", async () => {
-    const { container } = renderWithProviders(
-      <Markdown
-        documentUrl={ROOT_DOCUMENT_URL}
-        markdown={`${FRONT_MATTER}\n\n<div>raw</div>`}
-      />,
-    );
-
-    await waitFor(
-      () => {
-        expect(container.querySelector("div > div")?.textContent).toBe("raw");
-      },
-      { timeout: RAW_HTML_TIMEOUT },
-    );
-    expect(panelOf(container).rows).toHaveLength(3);
-  });
-
-  it("keeps front matter that is not a mapping as the yaml it is", () => {
-    const { container } = renderWithProviders(
-      <Markdown
-        documentUrl={ROOT_DOCUMENT_URL}
-        markdown={"---\n- a\n- b\n---\n\nBody."}
-      />,
-    );
-
-    expect(container.querySelector("details")).toBeNull();
-    expect(container.querySelector("pre")?.textContent).toBe("- a\n- b");
-    expect(container.querySelector("h2")).toBeNull();
-  });
-
-  // A reply that opens with a rule is a reply that opens with a rule; only a
-  // file has front matter.
-  it("leaves a message alone", () => {
-    const { container } = renderMarkdown(FRONT_MATTER);
-
-    expect(container.querySelector("details")).toBeNull();
-    expect(container.querySelector("h2")?.textContent).toContain(
-      "title: Field notes",
-    );
-  });
-});
-
 describe("Markdown file chips", () => {
   const CHIP = "Wrote [`notes.md`](output/notes.md).";
 

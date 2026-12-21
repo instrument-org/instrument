@@ -25,7 +25,7 @@ import {
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
-import { feedbackReport } from "@/client/lib/problem-reports";
+import { contactReport } from "@/client/lib/problem-reports";
 import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import { extraUsageNoteText, extraUsageRun } from "@/client/lib/extra-usage";
 import {
@@ -314,9 +314,7 @@ export function useChatNote({
         break;
       }
       case "contact": {
-        openReportDialog(
-          feedbackReport({ chatId, surface: "usage-limit", tag: "other" }),
-        );
+        openReportDialog(contactReport(action, chatId));
         break;
       }
       case "continue": {
@@ -390,22 +388,17 @@ export function useChatNote({
                     if (providerOf(picked) !== OUR_MODELS.providerType) {
                       setDismissed(key);
                       onContinue?.(picked);
-                      // A new chat on our models would stop the same way
-                      // until the account changes, so it opens on the pick,
-                      // after a trial only until a plan starts.
-                      if (
-                        billing.kind === "blocked" &&
-                        (billing.outcome === "trial-ended" ||
-                          billing.outcome === "access-revoked") &&
-                        providerOf(defaultModelURI) === OUR_MODELS.providerType
-                      ) {
-                        saveDefaultModel({
-                          modelURI: picked,
-                          ...(billing.outcome === "trial-ended" && {
+                      // New chats open on the pick, as on any pick in a
+                      // chat; after a trial, only until a plan starts.
+                      saveDefaultModel({
+                        modelURI: picked,
+                        ...(billing.kind === "blocked" &&
+                          billing.outcome === "trial-ended" &&
+                          providerOf(defaultModelURI) ===
+                            OUR_MODELS.providerType && {
                             standsInFor: defaultModelURI,
                           }),
-                        });
-                      }
+                      });
                     }
                   }
                 : undefined
@@ -460,6 +453,10 @@ export function useChatNote({
               }
               setDismissed(key);
               onContinue?.(picked);
+              // New chats open on the pick, as on any pick in a chat.
+              if (picked) {
+                saveDefaultModel({ modelURI: picked });
+              }
             }}
             onDismiss={() => {
               setDismissed(key);

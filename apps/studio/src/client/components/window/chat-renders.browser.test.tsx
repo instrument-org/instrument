@@ -5,15 +5,20 @@ import {
   applyFeedEvent,
   type ChatId,
   ChatIdSchema,
+  lastTurnsOf,
   type TranscriptFeed,
-  transcriptMessage,
 } from "@instrument-org/workspace/client";
-import { expect, it } from "vitest";
+import { noop } from "radashi";
+import { expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { transcriptFeedOptions } from "@/client/components/transcript/use-transcript-feed";
 import { chatBoxWordsKey } from "@/client/drafts/chat-box";
-import { flushWords, hasWaitingWords } from "@/client/drafts/settle-words";
+import {
+  flushWords,
+  hasWaitingWords,
+  WORDS_SETTLE_MS,
+} from "@/client/drafts/settle-words";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import {
   buildFrames,
@@ -44,6 +49,9 @@ const FILE = "src/client/components/window/chat-renders.browser.test.tsx";
 
 const HOUR_MS = 3_600_000;
 const START = Date.UTC(2026, 0, 5, 9);
+
+/** Longer than the test, for a timer the test runs by hand. */
+const HELD_MS = 600_000;
 
 const SHORT = 5;
 const LONG = 40;
@@ -98,6 +106,9 @@ function framesOf(turns: number): Frame[] {
   return frames;
 }
 
+/** The turns each seeded chat shows, by chat: the last page the feed sends of it. */
+const turnsSent = new Map<ChatId, number>();
+
 /** Puts a chat where the window reads it, and hands back its reply's updates, each sent to the window when called. */
 function seedChat(id: ChatId, turns: number) {
   const frames = framesOf(turns);
@@ -140,20 +151,18 @@ function seedChat(id: ChatId, turns: number) {
     {},
   );
   const feedKey = transcriptFeedOptions({ id, sessionId }).queryKey;
+  // What the feed sends: the session's last page, never the turns above it,
+  // which would draw again every turn the window let go of while hidden.
   const show = (frame: Frame) => {
-    const messages = frame.messages.flatMap((message) => {
-      const light = transcriptMessage(message);
-      return light ? [light] : [];
-    });
+    const page = lastTurnsOf(frame.messages, { sessionId });
+    turnsSent.set(
+      id,
+      page.messages.filter((message) => message.role === "user").length,
+    );
     sharedQueryClient.setQueryData(
       feedKey,
       (current: TranscriptFeed | undefined) =>
-        applyFeedEvent(current, {
-          hasOlder: false,
-          kind: "reset",
-          messages,
-          olderTurns: 0,
-        }),
+        applyFeedEvent(current, { kind: "reset", ...page }),
     );
   };
   // From the frame the reply first shows in.
@@ -189,20 +198,21 @@ function turnsShown() {
   return { all: all.size, drawn: all.size - boxed.size };
 }
 
-/** Fails unless the tab up shows the chat seeded with `turns`. */
-function expectShown(id: ChatId, turns: number) {
+/** Fails unless the tab up shows the turns the feed sent of chat `id`. */
+function expectShown(id: ChatId) {
   const shown = turnsShown().all;
+  const sent = turnsSent.get(id) ?? 0;
   expect(
     shown,
-    `${id} shows ${shown.toString()} turns, not its ${(turns + 1).toString()}: the chat did not open, so nothing after this measures it.`,
-  ).toBe(turns + 1);
+    `${id} shows ${shown.toString()} turns, not the ${sent.toString()} sent of it: the chat did not open, so nothing after this measures it.`,
+  ).toBe(sent);
 }
 
 /** Opens a chat seeded with `seedChat` in the group up. */
-async function open(id: ChatId, turns: number) {
+async function open(id: ChatId) {
   window.__studioDrive?.goto(`/chats/${id}`);
   await settled();
-  expectShown(id, turns);
+  expectShown(id);
 }
 
 /** Brings up the group showing the chat seeded with `turns`, by its row in the sidebar. */
@@ -216,7 +226,7 @@ async function bringUp(id: ChatId, turns: number) {
   }
   await userEvent.click(row);
   await settled();
-  expectShown(id, turns);
+  expectShown(id);
 }
 
 /**
@@ -241,14 +251,29 @@ async function measure(id: ChatId, updates: (() => void)[]) {
   // The first key into the empty box makes the chat's draft; the next one
   // changes it.
   const typed: Renders[] = [];
-  for (const key of "ab") {
-    typed.push(
-      await rendersOf(async () => {
-        await userEvent.keyboard(key);
-        await expect.poll(() => hasWaitingWords(words)).toBe(true);
-        flushWords(words);
-      }),
+  // The settle timer is set but never runs here: a keypress round trip on a
+  // loaded runner outlasts it, and the words it wrote were then gone before
+  // the test could see them waiting.
+  const { setTimeout: setRealTimeout } = globalThis;
+  const timers = vi
+    .spyOn(globalThis, "setTimeout")
+    .mockImplementation((run, delay, ...rest) =>
+      delay === WORDS_SETTLE_MS
+        ? setRealTimeout(noop, HELD_MS)
+        : setRealTimeout(run, delay, ...rest),
     );
+  try {
+    for (const key of "ab") {
+      typed.push(
+        await rendersOf(async () => {
+          await userEvent.keyboard(key);
+          await expect.poll(() => hasWaitingWords(words)).toBe(true);
+          flushWords(words);
+        }),
+      );
+    }
+  } finally {
+    timers.mockRestore();
   }
   return { streamed, typed };
 }
@@ -261,10 +286,10 @@ it("costs a streamed update and a keystroke the same however many turns are abov
   // measured, so the window around them is the same for both.
   const shortUpdates = seedChat(shortId, SHORT);
   const longUpdates = seedChat(longId, LONG);
-  await open(shortId, SHORT);
+  await open(shortId);
   runWindowCommand("newChat");
   await settled();
-  await open(longId, LONG);
+  await open(longId);
   await bringUp(shortId, SHORT);
   const shortDrawn = turnsShown().drawn;
   const short = await measure(shortId, shortUpdates);

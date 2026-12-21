@@ -19,6 +19,7 @@ import {
   wrapNativeCommand,
 } from "./native-sandbox";
 import { pathIsWithin } from "./path-is-within";
+import { DOWNLOAD_MIRROR_URL } from "./pinned-download";
 import { runProgram } from "./program-runner";
 import { runtimeLayout } from "./runtime-dir";
 import { uvBuildEnvFor } from "./tool-isolation-env";
@@ -278,7 +279,22 @@ async function installManagedPython() {
   return result.exitCode === 0 ? result : runPythonInstall(["--reinstall"]);
 }
 
+/**
+ * The install from Instrument's mirror of the Python builds, then, when that
+ * fails, from where uv takes them itself: uv tries no other host after a
+ * mirror it is given.
+ */
 async function runPythonInstall(flags: string[]) {
+  const mirrored = await runPythonInstallFrom(flags, {
+    UV_PYTHON_INSTALL_MIRROR: `${DOWNLOAD_MIRROR_URL}/python-build-standalone`,
+  });
+  return mirrored.exitCode === 0 ? mirrored : runPythonInstallFrom(flags, {});
+}
+
+async function runPythonInstallFrom(
+  flags: string[],
+  mirror: Record<string, string>,
+) {
   const spawned = withInstallerClosed(getUvBinPath(), [
     "python",
     "install",
@@ -295,6 +311,7 @@ async function runPythonInstall(flags: string[]) {
     env: {
       ...inheritedEnv(),
       ...uvBuildEnvFor(getWorkspaceConfig().runtimeDir),
+      ...mirror,
     },
     file: spawned.file,
   });

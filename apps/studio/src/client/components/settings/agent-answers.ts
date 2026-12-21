@@ -69,6 +69,8 @@ export const SETTING_ANSWERS = {
   "keep-history": READ_ONLY,
   "keep-running": READ_ONLY,
   libreoffice: { not: "deletes, which `instrument settings` never does" },
+  "local-network": PERMISSION,
+  location: PERMISSION,
   "memory-folder": NO_SWITCH,
   "memory-import": {
     not: "an import the person starts in a chat of its own; the agent saves memories with `instrument memory`",
@@ -80,6 +82,7 @@ export const SETTING_ANSWERS = {
   "offer-feedback": "offer-feedback",
   "open-at-login": READ_ONLY,
   "open-source": NO_SWITCH,
+  "open-links-without-asking": PERMISSION,
   plan: SIGN_IN,
   "release-channel": DEVELOPER,
   "reset-permissions": PERMISSION,
@@ -97,6 +100,9 @@ export const SETTING_ANSWERS = {
   theme: "theme",
   "use-folders-without-asking": PERMISSION,
   version: NO_SWITCH,
+  "working-files": {
+    not: "moves files to the Trash, which `instrument settings` never does",
+  },
   workspaces: DEVELOPER,
   zoom: "zoom",
 } as const satisfies Record<SettingId, AgentAnswer<ChangeableSettingId>>;

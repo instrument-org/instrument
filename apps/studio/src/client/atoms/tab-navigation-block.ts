@@ -3,9 +3,9 @@ import { atom, getDefaultStore } from "jotai";
 /** The window's close chords: Cmd+W, Shift+Cmd+W and Close Split's. */
 export type CloseChord = "closeGroup" | "closeSplit" | "closeTab";
 
-/** What a hold runs when the person presses `chord` while it is up. */
+/** What a hold runs when the person presses `chord` while it is up: a close chord, or Reopen Closed Tab's. */
 export interface ChordAnswer {
-  chord: CloseChord;
+  chord: CloseChord | "reopenTab";
   run: () => void;
 }
 
@@ -15,12 +15,11 @@ export interface ChordAnswer {
  * `useWindowCommands` keeps the tab chords and history off the tab behind:
  * Cmd+W asks only the innermost hold to close, Cmd+T closes them
  * all and opens the window's new tab, and the rest wait. A hold that names
- * a close chord in `answer` runs it on that chord instead. See
- * `useHoldWindow`.
+ * a chord in `answers` runs it on that chord instead. See `useHoldWindow`.
  */
 export const windowHoldsAtom = atom<
   readonly {
-    answer?: ChordAnswer;
+    answers?: readonly ChordAnswer[];
     close?: () => boolean | void;
     key?: object;
     ancestors?: readonly object[];

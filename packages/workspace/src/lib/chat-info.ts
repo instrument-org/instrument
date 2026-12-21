@@ -11,7 +11,7 @@ import { TypedError } from "./errors";
 import { getChatDirTimestamps } from "./chat-dir-timestamps";
 import { isChatId } from "./is-chat-id";
 import { chatDir, chatIds, resolveChat, sessionOfChat } from "./record-folders";
-import { chatModelChoice, chatModelURI } from "./chat-settings";
+import { chatComputer, chatModelChoice, chatModelURI } from "./chat-settings";
 import { ChatReads } from "./chat-reads";
 import { shownTitle } from "./chat/shown-title";
 import { writingChatRecords } from "./records/chat-records";
@@ -74,8 +74,10 @@ async function readChatInfo({ dir }: { dir: ChatDir }) {
   const title = await chatTitle(parsed.data);
   const modelURI = await chatModelURI(parsed.data);
   const modelChoice = await chatModelChoice(parsed.data);
+  const computer = await chatComputer(parsed.data);
   const info: ChatInfo = {
     ...(await chatTimestamps(parsed.data, dir)),
+    ...(computer !== undefined && { computer }),
     id: parsed.data,
     ...(modelChoice ? { modelChoice } : {}),
     ...(modelURI ? { modelURI } : {}),

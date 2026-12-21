@@ -12,8 +12,19 @@ export function PlaybackHotkeys({
       <Hotkey disabled={disabled} keys="Space" action="togglePaused" />
       <Hotkey disabled={disabled} keys="k" action="togglePaused" />
       <Hotkey disabled={disabled} keys="m" action="toggleMuted" />
-      <Hotkey disabled={disabled} keys="ArrowRight" action="seekStep" />
-      <Hotkey disabled={disabled} keys="ArrowLeft" action="seekStep" />
+      {/* YouTube's steps: 5 s on the arrows, 10 s on J and L. */}
+      <Hotkey
+        disabled={disabled}
+        keys="ArrowRight"
+        action="seekStep"
+        value={5}
+      />
+      <Hotkey
+        disabled={disabled}
+        keys="ArrowLeft"
+        action="seekStep"
+        value={-5}
+      />
       <Hotkey disabled={disabled} keys="l" action="seekStep" />
       <Hotkey disabled={disabled} keys="j" action="seekStep" />
       <Hotkey disabled={disabled} keys="ArrowUp" action="volumeStep" />

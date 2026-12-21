@@ -340,7 +340,10 @@ export function AssistantMessagesFooter({
             )}
         </div>
 
-        {sources.length > 0 && (
+        {/* Only while open: closed, Radix still mounts the content's box and
+            reads its computed style and size, which every turn pays as a long
+            chat's turns mount. */}
+        {sources.length > 0 && isExpanded && (
           <CollapsibleContent>
             <div className="mt-2 space-y-2 pl-1">
               {sources.map((source) => {

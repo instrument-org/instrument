@@ -20,9 +20,9 @@ const PICKER_CONNS = [
 const PICKED = "bg-accent text-accent-foreground";
 const pickedCheck = `<i class="ph ph-check text-[16px]"></i>`;
 
-/** The picker's popover placed in a window frame, `left`/`top` in the window's pixels. */
-const pickerPop = (inner, { left = 0, top = 0 } = {}) => `
-  <div class="absolute z-50 flex flex-col overflow-hidden rounded-[20px] border border-border bg-popover text-foreground shadow-xl" style="left:${left}px;top:${top}px;width:${PICKER_W}px;height:${PICKER_H}px">${inner}</div>`;
+/** The picker's popover in a window frame, opening from the model trigger by `anchor` (`side: "top"` over the composer) or placed by `left` and `top` (placeAt). */
+const pickerPop = (inner, { left = 0, top = 0, ...at } = {}) => `
+  <div class="absolute z-50 flex flex-col overflow-hidden rounded-[20px] border border-border bg-popover text-foreground shadow-xl" ${placeAt({ left, top, ...at }, `width:${PICKER_W}px;height:${PICKER_H}px`)}>${inner}</div>`;
 
 /** The picker alone, filling a PICKER_W x PICKER_H frame, for a frame about what is inside it. */
 const pickerCrop = (inner) =>

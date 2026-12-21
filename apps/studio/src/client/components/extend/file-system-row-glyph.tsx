@@ -106,7 +106,7 @@ function RowGlyphPicture({ entry }: { entry: RowGlyphEntry }) {
     );
   }
   // The picture is sized by its own shape, so until it has loaded it is
-  // drawn at no size and its hairline and white ground show as a speck; the
+  // drawn at no size and its hairline shows as a speck; the
   // type icon stands in until then.
   const loaded = loadedSrc === src || loadedRowThumbnails.has(src);
   return (
@@ -123,7 +123,7 @@ function RowGlyphPicture({ entry }: { entry: RowGlyphEntry }) {
       <img
         alt=""
         className={cn(
-          "max-h-4 max-w-4 rounded-[1.5px] bg-white object-contain shadow-[0_0_0_0.5px_color-mix(in_oklab,var(--color-foreground)_35%,transparent)]",
+          "max-h-4 max-w-4 rounded-[1.5px] object-contain shadow-[0_0_0_0.5px_color-mix(in_oklab,var(--color-foreground)_35%,transparent)]",
           !loaded && "invisible absolute",
         )}
         draggable={false}

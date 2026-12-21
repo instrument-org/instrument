@@ -6,8 +6,19 @@ import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
 import { chatNotesAtom } from "@/client/atoms/chat-notes";
+import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
+import { createDraftAtom } from "@/client/drafts/store";
+import { InstrumentGlyph } from "@/client/components/wordmark";
+import { AddressMark } from "@/client/components/window/app-chip";
+import { useTabsAtom } from "@/client/components/window/window-tabs";
+import { draftOfTab } from "@/shared/window/tab-model";
+import { newChatHref } from "@/shared/window/window-href";
+import { ulid } from "ulid";
+import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import {
+  commandMenuAllTabsAtom,
   commandMenuOpenAtom,
+  commandMenuTabActionsAtom,
   commandMenuMovingTabAtom,
   commandMenuPageAtom,
 } from "@/client/atoms/command-menu";
@@ -28,7 +39,10 @@ import {
   FileSystemFolderGlyph,
   FileTypeIcon,
 } from "@/client/components/extend/file-system-icons";
-import { settingsTabTitle } from "@/client/components/settings/settings-index";
+import {
+  SETTINGS_INDEX,
+  settingsTabTitle,
+} from "@/client/components/settings/settings-index";
 import { useSettingsTabs } from "@/client/components/settings/use-settings-tabs";
 import { fileHref, folderHref, missingPathHref } from "@/shared/computer-href";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
@@ -42,6 +56,7 @@ import {
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { AppIcon } from "@/client/components/window/app-icon";
+import { AllTabsMenu } from "@/client/components/window/command-menu-all-tabs";
 import {
   type AppsBySlug,
   useAppsBySlug,
@@ -147,6 +162,8 @@ import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { BugIcon } from "@phosphor-icons/react/Bug";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { ArrowsInIcon } from "@phosphor-icons/react/ArrowsIn";
+import { ArchiveIcon } from "@phosphor-icons/react/Archive";
+import { StarIcon } from "@phosphor-icons/react/Star";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { CodeIcon } from "@phosphor-icons/react/Code";
@@ -159,10 +176,11 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { MoonIcon } from "@phosphor-icons/react/Moon";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SunIcon } from "@phosphor-icons/react/Sun";
+import { TabsIcon } from "@phosphor-icons/react/Tabs";
 import { WrenchIcon } from "@phosphor-icons/react/Wrench";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -191,12 +209,17 @@ import {
   SwitchToTabButton,
 } from "@/client/components/window/switch-to-tab";
 import { chatPickMakesGroup } from "@/shared/window/beside-chat";
+import { TabMark } from "./row-half";
+import { useRecentlyClosed } from "./window-space-menu";
 
 /**
  * Rows per kind past which a search stops listing, the same three the
  * address field shows, so every kind's best fits above the fold.
  */
 const PER_KIND_SHOWN = 3;
+
+/** The closes a search looks through, newest first: the ones History's menu lists. */
+const MOST_CLOSED_LISTED = 10;
 /**
  * The tab groups listed before anything is typed, in the sidebar's order and
  * leaving out the one up: the rest are found by name.
@@ -247,18 +270,22 @@ function rangesWithin(ranges: null | number[], start: number, length: number) {
 
 const COMMAND_MENU_PLACEHOLDER = "Search or type an address";
 const MOVE_TAB_PLACEHOLDER = "Move tab to tab group";
+const ALL_TABS_PLACEHOLDER = "Search tabs";
+const TAB_ACTIONS_PLACEHOLDER = "Search actions";
 
 type Item = {
   chord?: ShortcutAccelerator;
   detail?: string | undefined;
   /** What a row ends with: a chat's marks and the day it was last talked to, or when a page was last visited. */
   ending?: ReactNode;
-  /** The project the row's group wears as a badge, as its sidebar row does outside a well. */
-  groupBadge?: Project | undefined;
+  /** The project the row's group names under its title, as its sidebar row does outside a well. */
+  groupShownProject?: Project | undefined;
   /** The tab group the row is drawn as, as the sidebar draws it, in place of its icon and label. */
   groupRow?: OpenGroupRow;
   /** Whether the row is the group on screen. */
   isHere?: boolean;
+  /** Whether what the row opens is kept as a bookmark, which its end marks with the chat list's star. */
+  isBookmarked?: boolean;
   /** Whether the row hands the Command Menu's chord to the page the menu was called up over, which Return never picks first. */
   isPageChord?: true;
   /** Whether a chat's icon wears the unread dot, as in a tab. */
@@ -381,8 +408,15 @@ export function useCommandMenuRows({
   const appWindow = useContext(WindowContext);
   const features = useAtomValue(featuresAtom);
   // Read only while the menu is up, which is mounted in every window.
-  const sources = useSearchSources({ enabled: active });
+  const sources = useSearchSources({ enabled: active, words });
+  const recentlyClosed = useRecentlyClosed();
   const { bookmarkPages, chats, chatTitles, recentPages } = sources;
+  const bookmarkedChats = useAtomValue(bookmarkedChatsAtom);
+  const keptPaths = useAtomValue(keptPathsAtom);
+  const bookmarkedUrls = new Set(bookmarkPages.map((page) => page.url));
+  const createDraft = useSetAtom(createDraftAtom);
+  const tabsAtom = useTabsAtom();
+  const store = useStore();
   const picks = useSearchPicks({ enabled: active });
   const showChatGroup = useShowChatGroup();
   const { allTabs, select: selectTab } = useWindowTabs();
@@ -428,6 +462,7 @@ export function useCommandMenuRows({
   const isStripHidden = useAtomValue(developerStripHiddenAtom);
   const pageBehind = useAtomValue(commandMenuPageAtom);
   const [isChatNotesOn, setIsChatNotesOn] = useAtom(chatNotesAtom);
+  const setAllTabs = useSetAtom(commandMenuAllTabsAtom);
   const setReleaseChannel = useMutation(
     rpcClient.preferences.setReleaseChannel.mutationOptions(),
   );
@@ -458,7 +493,9 @@ export function useCommandMenuRows({
     chats,
     closeGroups,
     developerMode,
-    openPage,
+    openPage: (url) => {
+      openPage(url, "newTab");
+    },
     tab: frontTab,
   });
   // A tab alone in its group draws no strip, so splitting it leads its actions.
@@ -473,7 +510,25 @@ export function useCommandMenuRows({
     label,
     run,
   }));
+  // Every tab group in a list, in place of these rows (`AllTabsMenu`): the
+  // menu stays up for it.
+  const allTabsRow: Omit<Item, "ranges" | "type">[] =
+    sources.groupRows.length > 0
+      ? [
+          {
+            chord: WINDOW_SHORTCUTS.allTabs.accelerator,
+            icon: <TabsIcon />,
+            id: "all-tabs",
+            label: WINDOW_SHORTCUTS.allTabs.label,
+            leavesItself: true,
+            run: () => {
+              setAllTabs(true);
+            },
+          },
+        ]
+      : [];
   const commands: Omit<Item, "ranges" | "type">[] = [
+    ...allTabsRow,
     {
       chord: WINDOW_SHORTCUTS.newChat.accelerator,
       icon: <TabGroupIcon />,
@@ -821,7 +876,8 @@ export function useCommandMenuRows({
   // Settings sidebar lists, but General, which is the Settings row itself.
   // A part named as one of the app's own pages says it is Settings', since
   // Apps alone is the Apps page and History the History page.
-  const settingsTabs = useSettingsTabs().filter((tab) => tab !== "General");
+  const shownSettingsTabs = useSettingsTabs();
+  const settingsTabs = shownSettingsTabs.filter((tab) => tab !== "General");
   const pageNames = new Set(ownPages.map((page) => page.label));
   const settingsRows = settingsTabs.map((tab) => ({
     detail: "Settings",
@@ -834,6 +890,38 @@ export function useCommandMenuRows({
       openSettings({ tab });
     },
   }));
+
+  // Each row of Settings, beside its page's name, found once the words have three letters and each
+  // starts a word of its title, so a short or partial word doesn't bring up
+  // a row of every page. It opens Settings at the row.
+  const typedWords = words.toLowerCase().split(/\s+/).filter(Boolean);
+  const hasThreeLetters = typedWords.join("").length >= 3;
+  const startsWordsOf = (title: string) => {
+    const titleWords = title.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    return typedWords.every((word) =>
+      titleWords.some((titleWord) => titleWord.startsWith(word)),
+    );
+  };
+  const settingsEntryRows = !hasThreeLetters
+    ? []
+    : SETTINGS_INDEX.filter(
+        (entry) =>
+          shownSettingsTabs.includes(entry.tab) &&
+          (developerMode || !("developerOnly" in entry && entry.developerOnly)),
+      )
+        .filter((entry) => startsWordsOf(entry.title))
+        .map((entry) => ({
+          detail: settingsTabTitle(entry.tab),
+          icon: <ScreenMark name="settings" />,
+          id: `setting-${entry.id}`,
+          label: entry.title,
+          run: () => {
+            openSettings({
+              setting: "mark" in entry ? entry.mark : entry.id,
+              tab: entry.tab,
+            });
+          },
+        }));
 
   // The debug pages' index, for a developer: each page is picked there.
   const debugIndex: Omit<Item, "ranges" | "type">[] = developerMode
@@ -906,6 +994,33 @@ export function useCommandMenuRows({
         place,
       );
     })();
+  };
+  // A chat started with the words, as a new tab's box starts one: in a tab
+  // group of its own, sent on the default model. With no default model
+  // yet, the words wait in the new chat's box.
+  const startChatItem: Item = {
+    icon: <InstrumentGlyph className="size-3.5" />,
+    id: "start-chat",
+    label: "Start a chat",
+    ranges: null,
+    run: () => {
+      const createdAt = Date.now();
+      const id = ulid();
+      createDraft({ createdAt, id, updatedAt: createdAt, words });
+      openScreen(newChatHref(id), "newGroup");
+      const tab = store
+        .get(tabsAtom)
+        .tabs.find((each) => draftOfTab(each) === id);
+      const modelURI = shell.defaultModelURI;
+      if (tab !== undefined && modelURI !== undefined) {
+        shell.startChat(
+          id,
+          { modelChoice: shell.defaultModelChoice, modelURI, prompt: words },
+          tab.id,
+        );
+      }
+    },
+    type: "item",
   };
   const webSearchItem: Item = {
     icon: <MagnifyingGlassIcon />,
@@ -1021,6 +1136,45 @@ export function useCommandMenuRows({
       // copy: neil
       label: "Open tabs",
     },
+    // The tabs and tab groups closed lately, as History's menu lists them,
+    // found by the same rule as Settings' rows. A chat closed by itself is
+    // found as the chat.
+    {
+      entries: hasThreeLetters
+        ? recentlyClosed
+            .slice(0, MOST_CLOSED_LISTED)
+            .filter(
+              (entry) =>
+                !(entry.tabCount === 1 && chatOfTab(entry.tab) !== undefined) &&
+                startsWordsOf(titleOfTab(entry.tab)),
+            )
+            .map(
+              (entry): Named<ItemOf> => ({
+                id: `closed:${entry.id}`,
+                name: titleOfTab(entry.tab),
+                value: (ranges) => ({
+                  detail:
+                    entry.tabCount > 1 ? `${entry.tabCount} tabs` : undefined,
+                  icon: (
+                    <TabMark
+                      appsBySlug={appsBySlug}
+                      chatTitles={chatTitles}
+                      tab={entry.tab}
+                    />
+                  ),
+                  id: `closed:${entry.id}`,
+                  label: titleOfTab(entry.tab),
+                  ranges,
+                  run: () => {
+                    shell.reopenClosed(entry.id);
+                  },
+                  type: "item",
+                }),
+              }),
+            )
+        : [],
+      label: "Recently closed",
+    },
     // The sidebar's folders and the files opened lately.
     {
       entries: thingsOf([...sources.named.folders, ...sources.named.files]),
@@ -1070,6 +1224,7 @@ export function useCommandMenuRows({
     },
     {
       entries: [
+        ...thingsOf(sources.named.screens),
         ...[...ownPages, ...debugIndex].map(
           (page): Named<ItemOf> => ({
             id: page.id,
@@ -1121,6 +1276,18 @@ export function useCommandMenuRows({
         value: (ranges) => ({ ...command, ranges, type: "item" }),
       })),
       label: "Commands",
+    },
+    // After the commands, so words that name a command and a setting both
+    // still put the command first.
+    {
+      entries: settingsEntryRows.map(
+        (row): Named<ItemOf> => ({
+          id: row.id,
+          name: row.label,
+          value: (ranges) => ({ ...row, ranges, type: "item" }),
+        }),
+      ),
+      label: "Settings",
     },
   ];
   // Each kind's matches, each ready to be made its row: one that notes the
@@ -1182,7 +1349,7 @@ export function useCommandMenuRows({
       ? rememberedPick(picks.log, words, sources.now)
       : undefined,
   });
-  const named: { items: Item[]; label: string }[] = [
+  const foundSections: { items: Item[]; label: string }[] = [
     ...(ordered.promoted
       ? [{ items: [ordered.promoted.entry.value()], label: "Top result" }]
       : []),
@@ -1191,6 +1358,47 @@ export function useCommandMenuRows({
       label: section.label,
     })),
   ];
+  // The archived chats the words find are counted after the chats, as the
+  // chat list counts what its filter keeps out, and its search lists them.
+  const archivedCount = isSearch
+    ? findNamed(sources.archivedChats, folded).length
+    : 0;
+  const archivedItem: Item = {
+    icon: <ArchiveIcon />,
+    id: "archived-chats",
+    label:
+      archivedCount === 1
+        ? "1 archived chat"
+        : `${archivedCount.toLocaleString()} archived chats`,
+    ranges: null,
+    run: () => {
+      showChatsInPanel({ place: "archived", search: words });
+    },
+    type: "item",
+  };
+  const kindOrder = searched.map((kind) => kind.label);
+  const chatsAt = foundSections.findIndex(
+    (section) => section.label === "Chats",
+  );
+  const afterChats = foundSections.findIndex(
+    (section) => kindOrder.indexOf(section.label) > kindOrder.indexOf("Chats"),
+  );
+  const named =
+    archivedCount === 0
+      ? foundSections
+      : chatsAt === -1
+        ? foundSections.toSpliced(
+            afterChats === -1 ? foundSections.length : afterChats,
+            0,
+            {
+              items: [archivedItem],
+              label: "Chats",
+            },
+          )
+        : foundSections.with(chatsAt, {
+            items: [...(foundSections[chatsAt]?.items ?? []), archivedItem],
+            label: "Chats",
+          });
 
   // The chats this window's groups have a tab on.
   const openChats = new Set(
@@ -1242,10 +1450,19 @@ export function useCommandMenuRows({
       ? [
           { items: pageChordItems, label: "" },
           {
-            items: sources.groupRows
-              .filter((row) => row.entry.group !== frontTab?.group)
-              .slice(0, GROUPS_SHOWN)
-              .map((row) => groupItem(row, `group:${row.entry.group}`)),
+            // All tabs under them is the way to the rest, and to each one's
+            // tabs.
+            items: [
+              ...sources.groupRows
+                .filter((row) => row.entry.group !== frontTab?.group)
+                .slice(0, GROUPS_SHOWN)
+                .map((row) => groupItem(row, `group:${row.entry.group}`)),
+              ...allTabsRow.map((row) => ({
+                ...row,
+                ranges: null,
+                type: "item" as const,
+              })),
+            ],
             // copy: neil
             label: "Open tabs",
           },
@@ -1344,7 +1561,12 @@ export function useCommandMenuRows({
           ...((address === undefined ||
             (address.kind === "page" && address.doubt === "host")) &&
           isSearchWords(words)
-            ? [{ items: [webSearchItem, ...pastSearchItems], label: "" }]
+            ? [
+                {
+                  items: [webSearchItem, ...pastSearchItems, startChatItem],
+                  label: "",
+                },
+              ]
             : []),
         ];
 
@@ -1395,6 +1617,7 @@ export function useCommandMenuRows({
           detail: thing.where,
           icon: <FolderMark path={thing.folder.path} />,
           id: `folder:${thing.folder.path}`,
+          isBookmarked: keptPaths.has(thing.folder.path),
           label: thing.folder.name,
           navigates: true,
           ranges,
@@ -1409,6 +1632,31 @@ export function useCommandMenuRows({
       }
       case "project": {
         return projectItem(thing.project, ranges);
+      }
+      // One of the app's own places kept as a bookmark, opened as its
+      // bookmark opens it.
+      case "screen": {
+        const { title } = thing.screen;
+        const kept = thing.screen.address;
+        return {
+          icon: <AddressMark address={kept} />,
+          id,
+          isBookmarked: true,
+          label: title,
+          navigates: true,
+          ranges,
+          run: (place) => {
+            openAddressBy(kept, undefined, {
+              openPage: (url) => {
+                openPage(url, place);
+              },
+              openScreen: (href) => {
+                openScreen(href, place);
+              },
+            });
+          },
+          type: "item",
+        };
       }
     }
   }
@@ -1436,6 +1684,7 @@ export function useCommandMenuRows({
         ),
       icon: <PageFavicon favicon={page.favicon} url={page.url} />,
       id: `page:${page.url}`,
+      isBookmarked: bookmarkedUrls.has(page.url),
       label: page.title || bareAddress(page.url),
       navigates: true,
       ranges,
@@ -1455,6 +1704,7 @@ export function useCommandMenuRows({
       detail: folderNameOf(file.path),
       icon: <FileTypeIcon fileName={file.name} />,
       id: `file:${file.path}`,
+      isBookmarked: keptPaths.has(file.path),
       isFileName: true,
       label: file.name,
       navigates: true,
@@ -1489,6 +1739,7 @@ export function useCommandMenuRows({
         openIn?.name ??
         project?.name ??
         (chat.archived ? "Archived" : undefined),
+      isBookmarked: bookmarkedChats.has(chat.id),
       isUnread: chat.unread,
       isWorking: isAtWork(chat),
       ending: <ChatEnding appsBySlug={appsBySlug} chat={chat} now={now} />,
@@ -1534,7 +1785,8 @@ export function useCommandMenuRows({
       label: row.name,
       ranges: row.name === row.title ? (found?.ranges ?? null) : null,
       run: () => {
-        if (found) {
+        // Another window's group comes up there as it was left.
+        if (found && !row.isElsewhere) {
           selectTab(row.lead.id);
         }
         shell.showGroup(group, here === undefined ? {} : { from: here });
@@ -1593,7 +1845,7 @@ export function useCommandMenuRows({
             }
             return [
               {
-                groupBadge: target.badge,
+                groupShownProject: target.shownProject,
                 groupRow: row,
                 icon: null,
                 id: `move-to:${row.entry.group}`,
@@ -1841,30 +2093,29 @@ function useSelection({
  * the keys: the arrows move the row picked and Return runs it.
  */
 function CommandMenuField({
+  activeId,
   className,
   containerClassName,
   listId,
+  onKeyDown,
   onValueChange,
   placeholder,
   ref,
-  rows,
-  selection,
   value,
 }: {
+  /** The row picked in the list the field drives, by its element's id. */
+  activeId: string | undefined;
   className?: string;
   containerClassName?: string;
-  /** The list the field drives, which names the row picked. */
+  /** The list the field drives. */
   listId: string;
+  /** The field's keys: the arrows move the pick, Return runs it. */
+  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
   onValueChange: (value: string) => void;
   placeholder: string;
   ref?: Ref<HTMLInputElement>;
-  rows: Row[];
-  selection: Selection;
   value: string;
 }) {
-  const at = rows.findIndex(
-    (row) => row.type === "item" && row.id === selection.id,
-  );
   return (
     // The glass and the words start where a row's icon and name do.
     <div
@@ -1872,13 +2123,16 @@ function CommandMenuField({
     >
       <MagnifyingGlassIcon className="size-4 shrink-0 text-muted-foreground" />
       <input
-        aria-activedescendant={at === -1 ? undefined : `${listId}-${at}`}
+        aria-activedescendant={activeId}
         aria-autocomplete="list"
         aria-label={placeholder}
         aria-controls={listId}
         aria-expanded
         autoComplete="off"
         autoCorrect="off"
+        // The field of every tab group's list takes the place of the menu's
+        // own, and each takes the keyboard as it comes.
+        autoFocus
         className={cn(
           "h-full w-full min-w-0 bg-transparent text-[15px] outline-hidden placeholder:text-muted-foreground/70",
           className,
@@ -1886,7 +2140,7 @@ function CommandMenuField({
         onChange={(event) => {
           onValueChange(event.currentTarget.value);
         }}
-        onKeyDown={selection.onKeyDown}
+        onKeyDown={onKeyDown}
         onPaste={(event) => {
           const address = pastedAddressInField(
             event.currentTarget,
@@ -1966,12 +2220,12 @@ function CommandMenuList({
 
 /** A tab group in the list, as its row in the sidebar (`GroupRowLines`). */
 function GroupRowText({
-  badge,
+  shownProject,
   isHere,
   ranges,
   row,
 }: {
-  badge: Project | undefined;
+  shownProject: Project | undefined;
   isHere: boolean;
   ranges: null | number[];
   row: OpenGroupRow;
@@ -1980,8 +2234,15 @@ function GroupRowText({
   const own = useWindowTabs().groupOwn[row.entry.group];
   return (
     <GroupRowLines
-      badge={badge}
+      shownProject={shownProject}
       chatTitles={chatTitles}
+      end={
+        row.isElsewhere ? (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            Other window
+          </span>
+        ) : undefined
+      }
       held={own?.lead}
       isOnScreen={isHere}
       name={own?.name}
@@ -2026,8 +2287,8 @@ export function CommandMenu({
   openScreen,
   showTab,
 }: {
-  /** Closes the tab groups named, asking first when that stops a chat in them. */
-  closeGroups: (groups: string[], keep?: string) => void;
+  /** Closes the tab groups named, asking first when that stops a chat in them; `chord` is the close chord pressed. */
+  closeGroups: (groups: string[], keep?: string, chord?: CloseChord) => void;
   /** Opens a page where a pick goes (`PickPlace`). */
   openPage: (url: string, place: PickPlace) => void;
   /** Opens a screen of the app's own where a pick goes (`ScreenPlace`). */
@@ -2039,6 +2300,8 @@ export function CommandMenu({
   // Where a pick made now would go by the keys held, which the picked row says.
   const held = useHeldPickPlace(open);
   const movingTab = useAtomValue(commandMenuMovingTabAtom);
+  const [allTabs, setAllTabs] = useAtom(commandMenuAllTabsAtom);
+  const store = useStore();
   const [search, setSearch] = useState("");
   const listId = useId();
 
@@ -2077,6 +2340,9 @@ export function CommandMenu({
     showTab,
     words: search.trim(),
   });
+  const pickedAt = rows.findIndex(
+    (row) => row.type === "item" && row.id === selection.id,
+  );
 
   return (
     <Dialog
@@ -2098,8 +2364,21 @@ export function CommandMenu({
       <DialogContent
         // Held by its top, so the field stays put as the list under it grows
         // and shrinks.
-        className="top-[12%] translate-y-0 overflow-hidden rounded-2xl p-0"
-        maxWidth="40rem"
+        className="top-[12%] translate-y-0 overflow-hidden rounded-2xl p-0 motion-safe:transition-[max-width] motion-safe:ease-out"
+        // Every tab group with the one picked beside the list takes more room.
+        maxWidth={allTabs ? "60rem" : "40rem"}
+        // Over the actions of the tab picked in All Tabs, Escape goes back
+        // to its tab groups. Read as it is pressed, so a chord that has
+        // just closed the menu is not held up by it.
+        onEscapeKeyDown={(event) => {
+          if (
+            store.get(commandMenuOpenAtom) &&
+            store.get(commandMenuTabActionsAtom)
+          ) {
+            event.preventDefault();
+            store.set(commandMenuTabActionsAtom, false);
+          }
+        }}
         // Once it is out of sight, so the list does not visibly empty first
         // and the next opening does not start from the last one's rows.
         onExitComplete={() => {
@@ -2108,29 +2387,57 @@ export function CommandMenu({
         showCloseButton={false}
       >
         <div className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground">
-          <CommandMenuField
-            containerClassName="h-13"
-            listId={listId}
-            onValueChange={setSearch}
-            placeholder={
-              movingTab === undefined
-                ? COMMAND_MENU_PLACEHOLDER
-                : MOVE_TAB_PLACEHOLDER
-            }
-            rows={rows}
-            selection={selection}
-            value={search}
-          />
-          <CommandMenuList
-            className="max-h-[min(30rem,calc(100vh/var(--content-zoom)-132px))]"
-            held={held}
-            isBang={isBang}
-            itemClassName="py-2"
-            listId={listId}
-            rows={rows}
-            selection={selection}
-            words={words}
-          />
+          {allTabs ? (
+            <AllTabsMenu
+              back={() => {
+                setAllTabs(false);
+              }}
+              close={close}
+              closeGroups={closeGroups}
+              field={({ isActions, ...field }) => (
+                <CommandMenuField
+                  containerClassName="h-13"
+                  listId={listId}
+                  placeholder={
+                    isActions ? TAB_ACTIONS_PLACEHOLDER : ALL_TABS_PLACEHOLDER
+                  }
+                  {...field}
+                />
+              )}
+              listId={listId}
+              showTab={showTab}
+            />
+          ) : (
+            <>
+              <CommandMenuField
+                activeId={
+                  pickedAt === -1
+                    ? undefined
+                    : `${listId}-${pickedAt.toString()}`
+                }
+                containerClassName="h-13"
+                listId={listId}
+                onKeyDown={selection.onKeyDown}
+                onValueChange={setSearch}
+                placeholder={
+                  movingTab === undefined
+                    ? COMMAND_MENU_PLACEHOLDER
+                    : MOVE_TAB_PLACEHOLDER
+                }
+                value={search}
+              />
+              <CommandMenuList
+                className="max-h-[min(30rem,calc(100vh/var(--content-zoom)-132px))]"
+                held={held}
+                isBang={isBang}
+                itemClassName="py-2"
+                listId={listId}
+                rows={rows}
+                selection={selection}
+                words={words}
+              />
+            </>
+          )}
         </div>
       </DialogContent>
     </Dialog>
@@ -2255,7 +2562,7 @@ function ResultRows({
                 >
                   {row.groupRow ? (
                     <GroupRowText
-                      badge={row.groupBadge}
+                      shownProject={row.groupShownProject}
                       isHere={row.isHere === true}
                       ranges={row.ranges}
                       row={row.groupRow}
@@ -2304,6 +2611,7 @@ function ResultRows({
                       ) : row.switchTo ? (
                         <SwitchToTabButton
                           isKeyed={isPicked && selection.isSwitchKeyed}
+                          isLit={isPicked}
                           onPress={(event) => {
                             runItem(row, pickPlaceOf(event), {
                               by: "click",
@@ -2314,6 +2622,14 @@ function ResultRows({
                       ) : (
                         row.ending
                       )}
+                      {row.isBookmarked ? (
+                        <StarIcon
+                          aria-label="Bookmarked"
+                          className="size-4 text-warning-500"
+                          role="img"
+                          weight="fill"
+                        />
+                      ) : null}
                       {row.chord === undefined ? null : (
                         <CommandShortcut className="pl-2 font-normal text-muted-foreground/80">
                           {formatAcceleratorText(row.chord)}

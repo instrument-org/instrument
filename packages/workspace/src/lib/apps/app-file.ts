@@ -10,15 +10,8 @@ import {
  * An app as an earlier build's `APP.md` held it, and as the apps store holds
  * it now (`store.ts`): its `id`, the manifest, the keys this build does not
  * read, and the guide. The file was plain YAML front matter holding the
- * manifest over the guide; the launch takes each one into the store
- * (`lib/app-folders-to-store.ts`), and nothing writes one.
+ * manifest over the guide, and nothing writes one.
  */
-
-/** Where earlier builds kept the person's apps, a folder each at the workspace's top level. */
-export { APPS_FOLDER_NAME } from "../../constants";
-
-/** The file in each app's folder that said what the app was. */
-export const APP_FILE_NAME = "APP.md";
 
 /**
  * The manifest keys this build reads: what the app is and where it is, then

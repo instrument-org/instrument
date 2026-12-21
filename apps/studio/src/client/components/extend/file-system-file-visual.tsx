@@ -85,10 +85,11 @@ export function FileVisual({
       )}
       file={{ name: file.name, type: file.contentType ?? "" }}
       previewAspectRatio={resolvedAspectRatio}
-      // Previews are drawn on white, as a page is. The white is the image's
-      // own backing so it arrives with the image; on the box it would sit
-      // under the loading placeholder and show through as the image fades in.
-      previewClassName={cn(!isIcon && "[&>img]:bg-white", previewClassName)}
+      // No backing behind the image: an opaque picture never needs one, and
+      // one painted a frame ahead of its picture flashes as a blank tile.
+      // What shows through a transparent picture is the box's own fill, as
+      // in the Finder.
+      previewClassName={previewClassName}
       previewContent={
         previewUrl ? undefined : (generic ?? <FileGenericPreview file={file} />)
       }

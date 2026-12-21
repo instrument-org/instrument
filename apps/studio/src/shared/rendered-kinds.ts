@@ -14,7 +14,8 @@ export type RenderedKind =
   | "page"
   | "picture"
   | "table"
-  | "text";
+  | "text"
+  | "workbook";
 
 const PAGE_EXTENSIONS = new Set(["htm", "html"]);
 /**
@@ -63,6 +64,12 @@ const CODE_EXTENSIONS = new Set([
 
 /** Delimited data, set as the viewer's table. */
 const TABLE_EXTENSIONS = new Set(["csv", "tsv"]);
+/**
+ * Spreadsheets whose cells are read from the package (`workbook-head.ts`) and
+ * set as a table: Quick Look sets a sheet in Times, scaled to its height and
+ * cut mid-column, and Windows has a picture only where Office saved one.
+ */
+const WORKBOOK_EXTENSIONS = new Set(["xlsm", "xlsx"]);
 /** Plain text, set as the viewer reads it: in the reading typeface, never highlighted. */
 const TEXT_EXTENSIONS = new Set(["log", "txt"]);
 
@@ -74,6 +81,7 @@ export const RENDERED_EXTENSIONS: ReadonlySet<string> = new Set([
   ...CODE_EXTENSIONS,
   ...TABLE_EXTENSIONS,
   ...TEXT_EXTENSIONS,
+  ...WORKBOOK_EXTENSIONS,
 ]);
 
 /** A file's extension, lowercased; empty for none. */
@@ -103,6 +111,9 @@ export function renderedKindOf(hostPath: string): RenderedKind | undefined {
   }
   if (TEXT_EXTENSIONS.has(extension)) {
     return "text";
+  }
+  if (WORKBOOK_EXTENSIONS.has(extension)) {
+    return "workbook";
   }
   return;
 }

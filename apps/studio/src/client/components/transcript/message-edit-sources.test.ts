@@ -6,7 +6,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { expect, it } from "vitest";
 
-import { keptEditSources } from "./message-edit-sources";
+import { keptEditSources, keptRevisedMessages } from "./message-edit-sources";
 
 const sessionId = StoreId.newSessionId();
 let clock = 0;
@@ -107,4 +107,71 @@ it("keeps a turn's sources while they read the same", () => {
   const next = after && keptEditSources(kept, [after]).get(after.id);
   expect(first).toBeDefined();
   expect(next).toBe(first);
+});
+
+const slack = (to: string, body: string) =>
+  `\`\`\`message\n---\nmessage: chat\nto: ${to}\nvia: Slack\n---\n${body}\n\`\`\``;
+
+it("names each unsent message a later card to the same recipient replaces", () => {
+  const messages = [
+    said("user", "Ask the garden club whether the plot fees cover water."),
+    said(
+      "assistant",
+      slack(
+        "Garden Club",
+        "Do the yearly plot fees cover the water we use from the shared tap? I'm planning my beds for spring.",
+      ),
+    ),
+    said("user", "just ask, no backstory"),
+    said(
+      "assistant",
+      slack("Garden Club", "Is water included in what we pay for our plots?"),
+    ),
+    said("user", "mention the drought rules"),
+    said(
+      "assistant",
+      slack(
+        "Garden Club",
+        "Is water included in what we pay for our plots? The city's drought rules start in May.",
+      ),
+    ),
+    said("user", "ask Pat too"),
+    said(
+      "assistant",
+      slack(
+        "Pat",
+        "Hi Pat, is water included in what we pay for our plots? The city's drought rules start in May.",
+      ),
+    ),
+    said("user", "write a caption for the seedling sale photo"),
+    said(
+      "assistant",
+      "```message\nmessage: other\n\nFresh seedlings, half off this weekend.\n```",
+    ),
+    said("user", "and one for the compost workshop"),
+    said(
+      "assistant",
+      "```message\nmessage: other\n\nLearn to compost at the shed on Saturday morning.\n```",
+    ),
+  ];
+  const turns = turnsOf(messages, { isRunning: false, sessionId });
+  const kept = { current: new Set<string>() };
+  const revised = keptRevisedMessages(
+    kept,
+    turns,
+    keptEditSources(new Map(), turns),
+  );
+  expect([...revised]).toMatchInlineSnapshot(`
+    [
+      "chat
+    Garden Club
+    Do the yearly plot fees cover the water we use from the shared tap? I'm planning my beds for spring.",
+      "chat
+    Garden Club
+    Is water included in what we pay for our plots?",
+    ]
+  `);
+  expect(
+    keptRevisedMessages(kept, turns, keptEditSources(new Map(), turns)),
+  ).toBe(revised);
 });

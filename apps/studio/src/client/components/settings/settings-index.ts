@@ -260,13 +260,13 @@ export const SETTINGS_INDEX = [
     title: "Add an AI provider",
   },
   {
-    detail: "Use your ChatGPT Plus or Pro plan.",
+    detail: "Use your ChatGPT Plus or Pro subscription.",
     id: "chatgpt-account",
     tab: "Providers",
     title: "ChatGPT account",
   },
   {
-    detail: "Use your Claude plan.",
+    detail: "Use your Claude subscription.",
     id: "claude-account",
     tab: "Providers",
     title: "Claude account",
@@ -282,6 +282,26 @@ export const SETTINGS_INDEX = [
     id: "use-folders-without-asking",
     tab: "Permissions",
     title: "Use folders without asking",
+  },
+  {
+    detail:
+      "Whether chats can use your approximate location, worked out from your internet address.",
+    id: "location",
+    tab: "Permissions",
+    title: "Approximate location",
+  },
+  {
+    detail: `On a Mac, whether ${APP_NAME} can find and connect to devices on your network, such as a file server or smart home hub.`,
+    id: "local-network",
+    tab: "Permissions",
+    title: "Local network",
+  },
+  {
+    detail:
+      "Apps whose links open without asking, once you’ve chosen that for one.",
+    id: "open-links-without-asking",
+    tab: "Permissions",
+    title: "Open links without asking",
   },
   {
     detail: `Your Instrument folder, each chat’s files, past chats and caches, which every chat can use because ${APP_NAME} needs them.`,
@@ -314,6 +334,13 @@ export const SETTINGS_INDEX = [
     id: "sync",
     tab: "Storage",
     title: "Sync",
+  },
+  {
+    detail:
+      "Files chats make while working, stored only on this computer, by chat, and moving them to the Trash",
+    id: "working-files",
+    tab: "Storage",
+    title: "Working files",
   },
   {
     detail: "Switch between, make, and delete workspaces.",
@@ -440,7 +467,7 @@ export const SETTINGS_PAGES: Record<
     detail: `Who you’re signed in to ${APP_NAME} as, your plan and its usage limits, and billing.`,
   },
   Providers: {
-    detail: `The AI models ${APP_NAME} can use: your ChatGPT, Claude or Grok plan, or a provider you add with your own key.`,
+    detail: `The AI models ${APP_NAME} can use: your ChatGPT, Claude or Grok subscription, or a provider you add with your own key.`,
   },
   Apps: {
     detail: `The services ${APP_NAME} works in for you, and connecting another.`,

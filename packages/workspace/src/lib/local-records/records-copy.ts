@@ -537,6 +537,21 @@ export class RecordsCopy implements DevicesCopy {
     return this.#enqueue(() => this.#takeIn(this.#kinds, group));
   }
 
+  /**
+   * Takes in each group with a file whose download failed, as a look does:
+   * one whose bytes are here now is read, and one still kept by name only
+   * is asked for again. Nothing tells the copy when a download the service
+   * finished late lands, so this is how it is taken in between looks.
+   */
+  async takeInNotDownloaded(): Promise<void> {
+    const groups = new Set(
+      [...this.#notDownloaded].map((file) => file.split("/")[0] ?? file),
+    );
+    for (const group of groups) {
+      await this.#enqueue(() => this.#takeIn(this.#kinds, group));
+    }
+  }
+
   /** Sends every file of one group the folder lacks some of; for a watch on the local copy that names the group. */
   sendGroup(group: string): Promise<void> {
     return this.#enqueue(async () => {

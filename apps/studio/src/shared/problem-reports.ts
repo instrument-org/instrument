@@ -175,7 +175,7 @@ export type ChatFeedbackDescription = {
 export type FeedbackDescription = {
   /**
    * What the person did in the app in the half hour before, when they did
-   * anything; the one part they may leave out.
+   * anything; a part they may take out, as they may the chat.
    */
   actions?: FeedbackItem;
   /** The chat the feedback is about. */
@@ -203,6 +203,8 @@ export const PendingProblemSchema = z.object({
   title: z.string(),
   /** Whether the app stopped before it opened, rather than in use. */
   whileStarting: z.boolean().optional(),
+  /** Whether only a window crashed, the app running on. */
+  windowOnly: z.boolean().optional(),
   /** The build the problem happened in, which a report names in place of this one. */
   version: z.string().optional(),
 });

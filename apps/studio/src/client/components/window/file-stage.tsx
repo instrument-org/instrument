@@ -2,6 +2,7 @@ import { type FileSystemFileItem } from "@/client/components/extend/file-system-
 import { getFileType } from "@/shared/get-file-type";
 import { cn } from "@/client/lib/utils";
 import { PlayIcon } from "@phosphor-icons/react/Play";
+import { AudioLinesIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { FileThumbnail } from "./file-thumbnail";
@@ -10,18 +11,24 @@ import { fileTabOf } from "./finder-actions";
 /** A page's width over its height, the shape a document's picture is drawn in. */
 const PAGE_ASPECT = 0.78;
 
-// The player (Video.js and its skin) loads the first time a video is played
-// here, not with the columns.
+// The players (Video.js and its skins) load the first time a video is played
+// or a sound is selected here, not with the columns.
 const VideoPlayer = lazy(() =>
   import("../media-player").then((module) => ({
     default: module.VideoPlayer,
   })),
 );
+const AudioPlayer = lazy(() =>
+  import("../media-player").then((module) => ({
+    default: module.AudioPlayer,
+  })),
+);
 
 /**
  * What the columns' preview draws above a file's name and details. A video
- * is `playable` in the preview of one file: its picture with a play button,
- * as the Finder's column preview has, never starting by itself.
+ * or a sound is `playable` in the preview of one file: a video as its picture
+ * with a play button, as the Finder's column preview has, and a sound as its
+ * picture over a player; neither starts by itself.
  */
 export function renderFileStage(
   file: FileSystemFileItem,
@@ -46,6 +53,44 @@ export function renderFileStage(
       />
     );
   }
+  const media =
+    playable && tab && file.url ? mediaKindOf(file, tab.name) : null;
+  if (tab && file.url && media === "sound") {
+    return (
+      <StageSound key={tab.hostPath} name={tab.name} src={file.url}>
+        {file.previewImageUrl ? (
+          <StagePicture
+            fallbackAspect={1}
+            placeholder={file.previewImageUrl}
+            src={largerPicture(file.previewImageUrl)}
+          />
+        ) : null}
+      </StageSound>
+    );
+  }
+  if (tab && file.url && media === "video") {
+    return (
+      <StageVideo hostPath={tab.hostPath} key={tab.hostPath} src={file.url}>
+        {file.previewImageUrl ? (
+          <StagePicture
+            fallbackAspect={16 / 9}
+            placeholder={file.previewImageUrl}
+            src={largerPicture(file.previewImageUrl)}
+          />
+        ) : (
+          // A video the system draws no picture of (a WebM) shows its own
+          // first frame.
+          <video
+            className="w-full rounded-xl bg-black shadow-sm ring-1 ring-border"
+            muted
+            playsInline
+            preload="metadata"
+            src={`${file.url}#t=0.1`}
+          />
+        )}
+      </StageVideo>
+    );
+  }
   // An app's icon at the size the grid already holds, which
   // is more than the pane draws it at, and bare.
   if (tab && file.previewImageUrl && file.previewIsIcon) {
@@ -55,31 +100,13 @@ export function renderFileStage(
   // draws it, by the system, larger: the one picture of a
   // file wherever it is shown.
   if (tab && file.previewImageUrl) {
-    const larger = new URL(file.previewImageUrl);
-    larger.searchParams.set("thumbnail", "1024");
-    if (
-      playable &&
-      file.url &&
-      getFileType({ filename: tab.name, mimeType: file.contentType }) ===
-        "video"
-    ) {
-      return (
-        <StageVideo hostPath={tab.hostPath} key={tab.hostPath} src={file.url}>
-          <StagePicture
-            fallbackAspect={16 / 9}
-            placeholder={file.previewImageUrl}
-            src={larger.href}
-          />
-        </StageVideo>
-      );
-    }
     return (
       <StagePicture
         fallbackAspect={
           file.contentType?.startsWith("image/") ? 4 / 3 : PAGE_ASPECT
         }
         placeholder={file.previewImageUrl}
-        src={larger.href}
+        src={largerPicture(file.previewImageUrl)}
       />
     );
   }
@@ -96,6 +123,83 @@ export function renderFileStage(
       url={file.url}
       version={file.updatedAt}
     />
+  );
+}
+
+/** The system's picture of a file at the size the preview pane draws it. */
+function largerPicture(previewImageUrl: string) {
+  const larger = new URL(previewImageUrl);
+  larger.searchParams.set("thumbnail", "1024");
+  return larger.href;
+}
+
+/**
+ * Whether a file plays as a video or a sound. A WebM is typed a video by its
+ * name; the listing types one with no picture as a sound
+ * (`use-listed-items.ts`), which its content type says.
+ */
+function mediaKindOf(file: FileSystemFileItem, name: string) {
+  const type = getFileType({ filename: name, mimeType: file.contentType });
+  if (
+    type === "audio" ||
+    (type === "video" && file.contentType?.startsWith("audio/"))
+  ) {
+    return "sound";
+  }
+  return type === "video" ? "video" : null;
+}
+
+/**
+ * The columns' players are marked `data-stage-player`: each plays from its
+ * own button, and Space beside them is Quick Look's alone (`togglePlayerIn`).
+ */
+
+/**
+ * A sound in the columns' preview: its picture (cover art, where the system
+ * has one, else the sound mark the player draws) over the List view's sound player, which waits for a press. Keyed
+ * per file by the caller.
+ */
+function StageSound({
+  children,
+  name,
+  src,
+}: {
+  children: React.ReactNode;
+  name: string;
+  src: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <div className="flex flex-col gap-3">
+      {children ?? (
+        <span className="mx-auto grid size-24 place-items-center rounded-2xl bg-muted text-muted-foreground">
+          <AudioLinesIcon className="size-10" />
+        </span>
+      )}
+      {broken ? null : (
+        <div
+          className="w-full"
+          data-stage-player
+          onDoubleClick={(event) => {
+            event.stopPropagation();
+          }}
+        >
+          <Suspense fallback={null}>
+            <AudioPlayer
+              autoPlay={false}
+              compact
+              name={name}
+              onError={() => {
+                setBroken(true);
+              }}
+              src={src}
+              // The columns keep the keyboard, whose arrows walk the folder.
+              takesKeyboard={false}
+            />
+          </Suspense>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -124,6 +228,7 @@ function StageVideo({
       <div
         className="w-full overflow-hidden rounded-xl bg-black shadow-sm ring-1 ring-border"
         data-stage-playing
+        data-stage-player
         onDoubleClick={(event) => {
           event.stopPropagation();
         }}
@@ -137,6 +242,8 @@ function StageVideo({
               setBroken(true);
             }}
             src={src}
+            // The columns keep the keyboard, whose arrows walk the folder.
+            takesKeyboard={false}
           />
         </Suspense>
       </div>

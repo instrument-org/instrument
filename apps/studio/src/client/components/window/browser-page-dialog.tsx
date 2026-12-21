@@ -13,7 +13,7 @@ import {
 } from "@/shared/window-shortcuts";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useLayoutEffect, useState } from "react";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 /** The oldest dialog a tab's page is waiting on, or null. */
@@ -28,7 +28,7 @@ export function useGuestPageDialog(
 
 /**
  * A page's own dialog over its tab, the way a browser shows one, with the
- * page in view under it (`PageDialogOver` places it).
+ * page in view under it (`OverPage` places it).
  */
 function PageDialogSheet({
   dialog,
@@ -157,26 +157,26 @@ function PageDialogSheet({
 }
 
 /**
- * A page's dialog over the page, put in front from the window's top over
- * the box it is placed in. A page a screen draws (Files) sits in the
- * screen's own stack (`Bare` in `group-item.tsx`) while the page itself is
- * drawn over the window, so a dialog in the screen's stack would be under it.
- * Out of `ZoomRoot`, it takes the window's zoom itself, and covers only
- * what shows of the page where a scroller cuts it. Shown only while
- * its panel is (`isVisible`), and keeps what was typed into a prompt
- * while hidden.
+ * What the panel shows over its page (the page's own dialog, the question
+ * over a page that stopped answering), put in front from the window's top
+ * over the box it is placed in, so the page stays in view under it. A page
+ * a screen draws (Files) sits in the screen's own stack (`Bare` in
+ * `group-item.tsx`) while the page itself is drawn over the window, so
+ * anything in the screen's stack would be under it. Out of `ZoomRoot`, it
+ * takes the window's zoom itself, and covers only what shows of the page
+ * where a scroller cuts it. Shown only while its panel is (`isVisible`).
  *
  * In a floating host (Quick Look) it is drawn in place instead. The host is a
  * modal dialog, which takes presses and the keyboard from everything outside
  * it, a portal on the window's top included, and the panel parks the page
- * while its dialog is up, so nothing covers the dialog there.
+ * while it is up, so nothing covers it there.
  */
-export function PageDialogOver({
-  dialog,
+export function OverPage({
+  children,
   inFloatingHost = false,
   isVisible,
 }: {
-  dialog: PageDialog;
+  children: ReactNode;
   /** Whether the page's panel is in a floating host (`layer` on `BrowserPanel`). */
   inFloatingHost?: boolean;
   isVisible: boolean;
@@ -188,7 +188,6 @@ export function PageDialogOver({
     top: number;
     width: number;
   }>(null);
-  const [text, setText] = useState(dialog.defaultValue ?? "");
   const zoomStyle = useAppZoomStyle();
   useLayoutEffect(() => {
     if (!place || !isVisible || inFloatingHost) {
@@ -238,9 +237,7 @@ export function PageDialogOver({
     };
   }, [place, isVisible, inFloatingHost]);
   if (inFloatingHost) {
-    return isVisible ? (
-      <PageDialogSheet dialog={dialog} setText={setText} text={text} />
-    ) : null;
+    return isVisible ? children : null;
   }
   return (
     <div aria-hidden className="absolute inset-0" ref={setPlace}>
@@ -257,11 +254,32 @@ export function PageDialogOver({
             }}
           >
             <div className="absolute inset-0" style={zoomStyle}>
-              <PageDialogSheet dialog={dialog} setText={setText} text={text} />
+              {children}
             </div>
           </div>,
           document.body,
         )}
     </div>
+  );
+}
+
+/**
+ * A page's dialog over the page (`OverPage` places it), which keeps what
+ * was typed into a prompt while its panel is hidden.
+ */
+export function PageDialogOver({
+  dialog,
+  inFloatingHost,
+  isVisible,
+}: {
+  dialog: PageDialog;
+  inFloatingHost?: boolean;
+  isVisible: boolean;
+}) {
+  const [text, setText] = useState(dialog.defaultValue ?? "");
+  return (
+    <OverPage inFloatingHost={inFloatingHost} isVisible={isVisible}>
+      <PageDialogSheet dialog={dialog} setText={setText} text={text} />
+    </OverPage>
   );
 }

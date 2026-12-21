@@ -39,18 +39,22 @@ function answer() {
 
 /** The files a cloud download was asked for, by path. */
 function downloadsAsked() {
-  return sharedQueryClient
-    .getQueryCache()
-    .findAll({ queryKey: rpcClient.files.downloadFromCloud.key() })
-    .map((query) => {
-      // An oRPC key: the route's path, then what it was called with.
-      const [, options] = query.queryKey as [
-        unknown,
-        { input?: { path?: string } },
-      ];
-      return options.input?.path;
-    })
-    .toSorted();
+  return (
+    sharedQueryClient
+      .getQueryCache()
+      .findAll({ queryKey: rpcClient.files.downloadFromCloud.key() })
+      .map((query) => {
+        // An oRPC key: the route's path, then what it was called with.
+        const [, options] = query.queryKey as [
+          unknown,
+          { input?: { path?: string } },
+        ];
+        return options.input?.path;
+      })
+      // A tab with no file to show keeps a disabled download query, never asked.
+      .filter((path) => path !== undefined)
+      .toSorted()
+  );
 }
 
 const row = (path: string) =>
@@ -75,7 +79,7 @@ async function press(node: Element) {
   await settled();
 }
 
-it("downloads the files either side of the one in Quick Look", async () => {
+it("downloads the file in Quick Look and the files either side of it", async () => {
   await renderAppWindow();
   getDefaultStore().set(computerFolderViewsAtom, {
     [folderViewKey(ROOT, "", window.api.homeDir)]: {
@@ -105,6 +109,10 @@ it("downloads the files either side of the one in Quick Look", async () => {
   );
 
   await vi.waitFor(() => {
-    expect(downloadsAsked()).toEqual([`${ROOT}/a.pdf`, `${ROOT}/c.txt`]);
+    expect(downloadsAsked()).toEqual([
+      `${ROOT}/a.pdf`,
+      `${ROOT}/b.md`,
+      `${ROOT}/c.txt`,
+    ]);
   });
 });

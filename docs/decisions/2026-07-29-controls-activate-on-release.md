@@ -20,11 +20,13 @@ The felt problem was real, but it had two other causes, both since fixed on thei
 
 Controls activate on release, which is the browser default. There is no activation policy, no `activation` prop, and no helper.
 
-Press activation stays exactly where the platform puts it, and in every case it is already there without code of ours:
+Press activation stays where the platform puts it: on controls that pick or switch what is shown, as tabs, menus and the Finder's rows do, and never on a `<button>`:
 
 | Control                                               | Mechanism                             |
 | ----------------------------------------------------- | ------------------------------------- |
 | Tab strip items                                       | `onPointerDown` on the `Reorder.Item` |
+| Tab group rows in the sidebar                         | `onPointerDown` in `group-sidebar.tsx` |
+| Files rows, selecting (opening stays on double-click) | `file-system-gestures.ts`             |
 | Dropdown menu, popover, select, context menu triggers | Radix, internally                     |
 | Radix Tabs                                            | Radix, internally                     |
 

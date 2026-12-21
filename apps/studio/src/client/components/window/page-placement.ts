@@ -94,11 +94,14 @@ interface SideEntry extends SideFacts {
 
 /**
  * The window's one owner of where its pages are drawn. Sides register their
- * page element (from its ref, as it mounts) and their facts (from a layout
- * effect); every registration works out `placePages` again and moves the
- * stage and each side's own element where it says, only where a parent
- * differs, so it is the same however often it runs. What the window draws
- * from it (`view`) is read through `subscribe`, told at each change.
+ * page element (from its ref, as it mounts, and its cleanup) and their facts
+ * (from a layout effect); every registration works out `placePages` again
+ * and moves the stage and each side's own element where it says, only where
+ * a parent differs, so it is the same however often it runs. What the window
+ * draws from it (`view`) is read through `subscribe`, told only when it
+ * changes: its readers draw inside the commit that told them, so a side
+ * drawn again by that, with nothing about it changed, tells them nothing
+ * and the commits end there.
  */
 class PagePlacer {
   /** The element the window's page is drawn in for the window's life. */
@@ -128,13 +131,27 @@ class PagePlacer {
     this.apply();
   };
 
-  /** A side's page element, from its ref: the element as it mounts, null as it goes. */
-  setHost(key: string, element: HTMLElement | null) {
+  /** A side's page element, from its ref as the element mounts. */
+  setHost(key: string, element: HTMLElement) {
     const entry = this.entries.get(key);
     if (entry?.host === element) {
       return;
     }
     this.entries.set(key, { facts: entry?.facts, host: element });
+    this.apply();
+  }
+
+  /**
+   * A side's page element gone, from its ref's cleanup: nothing changes
+   * while the side has another element up, whichever of the two React
+   * reached first.
+   */
+  dropHost(key: string, element: HTMLElement) {
+    const entry = this.entries.get(key);
+    if (entry?.host !== element) {
+      return;
+    }
+    this.entries.set(key, { facts: entry.facts, host: null });
     this.apply();
   }
 

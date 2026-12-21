@@ -20,17 +20,17 @@ import {
   LazySqliteViewer,
   LazyXlsxViewer,
 } from "@/client/lib/document-viewers";
-import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
+import { copyFile, downloadFile } from "@/client/lib/file-actions";
 import { getLanguageFromFilePath } from "@/client/lib/file-extension-to-language";
 import { textToShow } from "@/shared/text-encoding";
 import { flushFileWrites } from "@/client/lib/file-flush";
 import {
+  CODE_OR_VIDEO_EXTENSIONS,
   type FileType,
   getFileType,
   looksLikeText,
   TEXT_SNIFF_BYTES,
 } from "@/shared/get-file-type";
-import { useFileImageKinds } from "@/client/hooks/use-file-image-kinds";
 import {
   fileRowWords,
   hasFilesView,
@@ -87,12 +87,10 @@ import { FileLoading } from "./file-loading";
 import { FilePreviewFallback } from "./file-preview-fallback";
 import { ShowInFolderIcon } from "./icons/reveal-in-folder";
 import { ImageViewer } from "./image-viewer";
-import { MarkdownDocument } from "./markdown-outline";
 import { DrawingPicture } from "./excalidraw-editor/drawing-picture";
 import { loadExcalidraw } from "./excalidraw-editor/load-excalidraw";
 import { OpenInAppMenuItems } from "./open-in-app";
 import { OpenFileButton } from "./open-file-button";
-import { SessionMarkdown } from "./session-markdown";
 import {
   UpdatedNote,
   UpdatedNoteContext,
@@ -231,37 +229,9 @@ function FileTextError({ error }: { error: unknown }) {
   );
 }
 
-function MarkdownPreview({ hostPath, url }: { hostPath: string; url: string }) {
-  const { data, error, isLoading } = useFileText(url);
-  const imageKinds = useFileImageKinds(hostPath, { relative: true });
-
-  if (isLoading || !imageKinds) {
-    return <FileLoading />;
-  }
-
-  if (error) {
-    return <FileTextError error={error} />;
-  }
-
-  // The file's own pictures, and web images when the file carries no download
-  // mark (`fileImageKinds`), fetched by main. A relative source names no host,
-  // so it is resolved against this document's own URL and can only land where
-  // the file itself was read from. A refused source stands as an inline chip
-  // naming what it points at, which opens a web image in the browser.
-  return (
-    <SessionMarkdown
-      className="p-8"
-      documentUrl={url}
-      fileHostPath={hostPath}
-      imageKinds={imageKinds}
-      markdown={data ?? ""}
-    />
-  );
-}
-
 /**
  * A `.txt` is as likely to be a letter as a log, so it is read rather than
- * inspected: the reading typeface and the markdown preview's measure, wrapped
+ * inspected: the reading typeface and a Markdown file's measure, wrapped
  * at the viewer's width instead of running off the right edge on one line.
  *
  * `pre-wrap` is what keeps that honest. The file's own line breaks, blank lines
@@ -320,16 +290,24 @@ function useFileText(url: string) {
 }
 
 /**
- * What a file is, by its name and type, or for a file with no extension and
- * no type given, by its first bytes: text when they read as text, as a
- * `2024` or a `notes` someone wrote does. Undefined while those are read.
+ * What a file is, by its name and type, or by its first bytes where the name
+ * leaves it open: a file with no extension and no type given is text when they
+ * read as text, as a `2024` or a `notes` someone wrote does, and a `.ts` or
+ * `.mts` is code when they do and a video when they don't. Undefined while
+ * those are read.
  */
 function useFileType(file: ViewerFile): FileType | undefined {
   const named = getFileType(file);
-  const reads =
-    named === "unknown" &&
+  const extensionStart = file.filename.lastIndexOf(".");
+  const codeOrVideo =
+    named === "code" &&
     file.mimeType === undefined &&
-    file.filename.lastIndexOf(".") <= 0;
+    CODE_OR_VIDEO_EXTENSIONS.has(
+      file.filename.slice(extensionStart + 1).toLowerCase(),
+    );
+  const reads =
+    codeOrVideo ||
+    (named === "unknown" && file.mimeType === undefined && extensionStart <= 0);
   const isText = useQuery({
     enabled: reads,
     // Kept through a save, which changes the URL, so the file does not blink
@@ -346,6 +324,9 @@ function useFileType(file: ViewerFile): FileType | undefined {
   }
   if (isText.isPending) {
     return undefined;
+  }
+  if (codeOrVideo) {
+    return isText.data === true ? "code" : "video";
   }
   return isText.data === true ? "text" : named;
 }
@@ -392,6 +373,8 @@ interface ViewerContext {
   page?: ReactNode;
   /** Whether video and audio may start playing as they open. */
   autoPlay: boolean;
+  /** Whether the video or sound player takes the keyboard from the screen around it. */
+  playerTakesKeyboard: boolean;
   /** Whether video and audio stay quiet whatever else is true. */
   silent: boolean;
   wrapLines: boolean;
@@ -435,7 +418,15 @@ const AudioPlayer = lazy(() =>
  * decided once, as it opens. Keyed per file by the caller.
  */
 function MediaViewer({
-  context: { atTime, autoPlay, fallback, file, onMediaError, silent },
+  context: {
+    atTime,
+    autoPlay,
+    fallback,
+    file,
+    onMediaError,
+    playerTakesKeyboard,
+    silent,
+  },
   kind,
 }: {
   context: ViewerContext;
@@ -480,6 +471,7 @@ function MediaViewer({
             onMediaError(kind === "audio" ? "mp3" : "mp4");
           }}
           src={file.url}
+          takesKeyboard={playerTakesKeyboard}
         />
       ) : (
         <VideoPlayer
@@ -490,6 +482,7 @@ function MediaViewer({
             onMediaError("mp4");
           }}
           src={file.url}
+          takesKeyboard={playerTakesKeyboard}
         />
       )}
     </ViewerSurface>
@@ -522,6 +515,8 @@ interface ViewerEntry {
    * under the title row and then moves it a row down when the file lands.
    */
   hasToolbar: boolean;
+  /** Whether the format opens as an editor where the surface allows (`editable`). */
+  edits?: true;
   render: (context: ViewerContext) => ReactNode;
   scrolls: "container" | "self";
 }
@@ -545,6 +540,7 @@ const VIEWERS = {
   },
   code: {
     hasToolbar: false,
+    edits: true,
     render: (context) =>
       context.editable
         ? renderCodeEditor(context, "code")
@@ -553,6 +549,7 @@ const VIEWERS = {
   },
   csv: {
     hasToolbar: true,
+    edits: true,
     render: ({ editable, fallback, file }) => (
       <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
         <LazyCsvViewer
@@ -578,6 +575,7 @@ const VIEWERS = {
   },
   excalidraw: {
     hasToolbar: false,
+    edits: true,
     render: (context) =>
       context.editable ? (
         <ViewerSurface
@@ -603,6 +601,7 @@ const VIEWERS = {
   // surface around the viewer hands over the page drawn.
   html: {
     hasToolbar: false,
+    edits: true,
     render: (context) =>
       context.page ??
       (context.editable
@@ -656,30 +655,21 @@ const VIEWERS = {
   },
   markdown: {
     hasToolbar: false,
+    edits: true,
     // Keyed on the file rather than its URL: the URL carries the mtime, so a
-    // save of the file being read would reset its scroll position, while a
-    // different file should start at the top with an outline of its own.
-    render: (context) => {
-      const preview = (
-        <MarkdownDocument key={context.file.hostPath}>
-          <MarkdownPreview
-            hostPath={context.file.hostPath}
-            url={context.file.url}
-          />
-        </MarkdownDocument>
-      );
-      return context.editable ? (
-        <Suspense fallback={<FileLoading />}>
-          <MarkdownEditor
-            hostPath={context.file.hostPath}
-            key={context.file.hostPath}
-            readOnlyView={preview}
-          />
-        </Suspense>
-      ) : (
-        preview
-      );
-    },
+    // save of the file being read would start the editor over, while a
+    // different file should start at the top with an outline of its own. A
+    // file that can't be edited here, a look at it or a past version of it,
+    // is the same editor, read-only.
+    render: (context) => (
+      <Suspense fallback={<FileLoading />}>
+        <MarkdownEditor
+          hostPath={context.file.hostPath}
+          key={context.file.hostPath}
+          readOnly={!context.editable}
+        />
+      </Suspense>
+    ),
     scrolls: "self",
   },
   notebook: {
@@ -748,6 +738,7 @@ const VIEWERS = {
   },
   text: {
     hasToolbar: false,
+    edits: true,
     render: (context) =>
       context.editable ? (
         renderCodeEditor(context, "text")
@@ -788,16 +779,28 @@ const VIEWERS = {
   },
   xlsx: {
     hasToolbar: true,
-    render: ({ fallback, file }) => (
+    edits: true,
+    render: ({ editable, fallback, file }) => (
       <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
         <AskSelection path={file.hostPath}>
-          <LazyXlsxViewer filename={file.filename} url={file.url} />
+          <LazyXlsxViewer
+            editable={editable}
+            filename={file.filename}
+            hostPath={file.hostPath}
+            url={file.url}
+          />
         </AskSelection>
       </ViewerSurface>
     ),
     scrolls: "self",
   },
 } satisfies Record<FileType, ViewerEntry>;
+
+/** Whether a file of this type opens as an editor in its own tab. */
+export function opensAsEditor(fileType: FileType): boolean {
+  const viewer: ViewerEntry = VIEWERS[fileType];
+  return viewer.edits === true;
+}
 
 /**
  * A file that is text under the covers shown as that text, in the code
@@ -865,7 +868,7 @@ function renderPdf({ atPage, fallback, file }: ViewerContext) {
  * as its text, for the menu's way back from the source; absent for a file
  * whose only view is its text, or whose view is not text.
  */
-function richViewName(
+export function richViewName(
   fileType: FileType,
   filename: string,
   hasPage: boolean,
@@ -918,6 +921,7 @@ export function FileViewer({
   onLeaveSource,
   page,
   pageMenu,
+  playerTakesKeyboard = true,
   silent = false,
 }: {
   /** The page a PDF opens at, as a link to a page in it names. */
@@ -982,6 +986,12 @@ export function FileViewer({
   page?: ReactNode;
   /** The page's own items for the menu, while `page` is drawn: its zoom, Print and the rest a browser offers. */
   pageMenu?: ReactNode;
+  /**
+   * Whether a video or a sound's player takes the keyboard from the screen
+   * around it, so its keys answer without a click. Off beside a folder's
+   * rows, whose keys walk the folder.
+   */
+  playerTakesKeyboard?: boolean;
   /** Set where video and audio must never play sound, such as a thumbnail. */
   silent?: boolean;
 }) {
@@ -1050,6 +1060,7 @@ export function FileViewer({
       fileType === "excalidraw" ||
       fileType === "markdown" ||
       fileType === "text" ||
+      (fileType === "xlsx" && /\.xlsx$/i.test(filename)) ||
       (fileType === "html" && page === undefined));
   const updated = useUpdatedNote();
   const { mark: markUpdated } = updated;
@@ -1123,14 +1134,11 @@ export function FileViewer({
 
   const handleCopy = async () => {
     try {
-      await copyFileToClipboard({
-        hostPath,
-        isImage: fileType === "image",
-      });
+      await copyFile(file);
       // The menu is gone by now, so the toast says what was copied.
       toast.success(`Copied ${filename}`);
     } catch {
-      // copyFileToClipboard already toasts on error
+      // copyFile already toasts on error
     }
   };
 
@@ -1185,6 +1193,7 @@ export function FileViewer({
     },
     ...(page === undefined ? {} : { page }),
     autoPlay,
+    playerTakesKeyboard,
     silent,
     wrapLines,
   };

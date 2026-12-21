@@ -6,7 +6,12 @@ import { type Stopper, StopperSchema } from "../../schemas/stop-notice";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type Session } from "../../schemas/session";
 import { StoreId } from "../../schemas/store-id";
-import { type TaskAsk } from "../../schemas/task-ask";
+import {
+  deviceAskOfTask,
+  type TaskAsk,
+  type TaskAskFields,
+  taskAskOf,
+} from "../../schemas/task-ask";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { createWriteQueue } from "../create-write-queue";
@@ -98,23 +103,31 @@ export function addChildTask(
 }
 
 /**
- * Asks another computer to run a task of the chat: the `taskAsk` record in
- * the chat's own session's log, under the next handle the chat has not
- * given, which that computer starts the task under. Returns the ask.
+ * Asks another computer to run a task of the chat: a `deviceAsk` of kind
+ * `task` in the chat's own session's log, under the next handle the chat
+ * has not given, which that computer answers and starts the task under.
+ * Returns the ask.
  */
 export function askTask(
   chatId: ChatId,
-  fields: Omit<TaskAsk, "handle" | "withdrawn">,
+  fields: TaskAskFields,
 ): Promise<TaskAsk> {
   return taskStarts(chatId, async () => {
     const parentId = sessionOfChat(chatId);
     if (!parentId) {
       throw new Error(`${chatId} is not a chat.`);
     }
-    const ask = { ...fields, handle: await nextHandle(chatId, parentId) };
-    const written = await ChatWrites.taskAsk(chatId, parentId, ask);
+    const asked = deviceAskOfTask({
+      ...fields,
+      handle: await nextHandle(chatId, parentId),
+    });
+    const written = await ChatWrites.deviceAsk(chatId, parentId, asked);
     if (written.isErr()) {
       throw written.error;
+    }
+    const ask = taskAskOf({ ask: asked, status: "pending" });
+    if (!ask) {
+      throw new Error("a task ask reads back as a task.");
     }
     return ask;
   });
@@ -129,10 +142,15 @@ async function nextHandle(
   chatId: ChatId,
   chatSessionId: StoreId.Session,
 ): Promise<string> {
-  const asked = await ChatReads.taskAsks({ chatId, sessionId: chatSessionId });
+  const asked = await ChatReads.deviceAsks({
+    chatId,
+    sessionId: chatSessionId,
+  });
   const given = [
     ...(await listChildTasks(chatId)).map(({ handle }) => handle),
-    ...(asked.isOk() ? asked.value.map(({ handle }) => handle) : []),
+    ...(asked.isOk()
+      ? asked.value.flatMap((state) => taskAskOf(state)?.handle ?? [])
+      : []),
   ].flatMap((handle) => {
     const number = /^t(\d+)$/.exec(handle)?.[1];
     return number === undefined ? [] : [Number(number)];

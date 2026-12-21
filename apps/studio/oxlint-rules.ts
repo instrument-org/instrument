@@ -1389,11 +1389,13 @@ const RATCHET_SCHEMA = [
 
 /**
  * Sync calls that read a file's contents, by the name `node:fs` gives them,
- * and the repo's wrappers over them. On a file a sync service keeps by name
+ * the repo's wrappers over them, and `nativeImage.createFromPath`, which
+ * reads the picture where it is. On a file a sync service keeps by name
  * only, each one blocks the calling thread until the file downloads.
  */
 const SYNC_CONTENT_READS = new Set([
   "appendFileSync",
+  "createFromPath",
   "openSync",
   "readFileSync",
   "readJsonRecordSync",
@@ -1757,6 +1759,140 @@ const noReadErrorAsMissing = defineRule({
         "Every error of this {{name}} is answered as if the file were missing ({{count}} here, {{allowed}} recorded). A file that is there and failed to read (busy, denied, a cloud copy still downloading) then reads as empty, and a write after it puts the default over what was there. Answer the default only for ENOENT and rethrow the rest. A best-effort read nothing writes back (a cache, a preview) takes `// oxlint-disable-next-line studio/no-read-error-as-missing -- <why>`.",
       fewer:
         "This file has {{count}} reads answered as missing on any error where {{allowed}} are recorded. Lower its count under studio/no-read-error-as-missing in the package's .oxlintrc.json, or drop the entry at none.",
+    },
+    schema: RATCHET_SCHEMA,
+    type: "problem",
+  },
+});
+
+/**
+ * The readers `workspace-files.ts` gives that wait as long as the file takes:
+ * on a file a cloud service keeps by name only, or one a stuck sync engine
+ * never brings down, that can be hours. `CachedReads` is one of them unless
+ * made with a time limit (`withinMs`).
+ */
+const UNBOUNDED_WORKSPACE_READS = new Set([
+  "CachedReads",
+  "readBytes",
+  "readHead",
+  "readLinesFrom",
+  "readText",
+]);
+
+/**
+ * A read of a file under the workspace that waits for as long as the file
+ * takes, where the person or the agent may be waiting on it. Told by where
+ * the reader comes from (`workspace-files.ts`), so a reader of that name
+ * from anywhere else is left alone. The reads from before the rule are a
+ * ratchet.
+ */
+const noUnboundedWorkspaceRead = defineRule({
+  create(context) {
+    const found = ratchet(context, "no-unbounded-workspace-read");
+    // Local names of the unbounded readers, to the name the module gives them.
+    const readers = new Map<string, string>();
+    const isHome = /(?:^|\/)workspace-files\.ts$/.test(
+      context.filename.replaceAll("\\", "/"),
+    );
+    const check = (node: ESTree.Node, callee: ESTree.Node) => {
+      const name =
+        callee.type === "Identifier" ? readers.get(callee.name) : undefined;
+      if (name !== undefined && !isHome) {
+        found.add("unbounded", node, { name });
+      }
+    };
+    return {
+      CallExpression(node) {
+        check(node, node.callee);
+      },
+      ImportDeclaration(node) {
+        if (!/(?:^|\/)workspace-files(?:\.ts)?$/.test(node.source.value)) {
+          return;
+        }
+        for (const specifier of node.specifiers) {
+          if (
+            specifier.type === "ImportSpecifier" &&
+            specifier.imported.type === "Identifier" &&
+            UNBOUNDED_WORKSPACE_READS.has(specifier.imported.name)
+          ) {
+            readers.set(specifier.local.name, specifier.imported.name);
+          }
+        }
+      },
+      NewExpression(node) {
+        // `CachedReads` given its options reads with a time limit (`withinMs`).
+        if (node.arguments.length < 2) {
+          check(node, node.callee);
+        }
+      },
+      "Program:exit": found.report,
+    };
+  },
+  meta: {
+    messages: {
+      fewer:
+        "This file has {{count}} workspace reads with no time limit where {{allowed}} are recorded. Lower its count under studio/no-unbounded-workspace-read in the package's .oxlintrc.json, or drop the entry at none.",
+      unbounded:
+        "{{name}} waits for as long as the file takes ({{count}} here, {{allowed}} recorded), and a file a cloud service keeps by name only, or one a stuck sync engine never brings down, can take hours, holding whatever waits on it. Read with readPromptly or readTextPromptly (workspace-files.ts), which answer FileNotAtHand for a file still in the cloud, and show or say that it is. A reader nothing waits on (a migration, the records copier, a background sweep) takes `// oxlint-disable-next-line studio/no-unbounded-workspace-read -- <why>`.",
+    },
+    schema: RATCHET_SCHEMA,
+    type: "problem",
+  },
+});
+
+/**
+ * Words a screen says of a file, folder or chat that isn't there: `Missing`
+ * (`FILE_MISSING_LABEL`), “Can’t find “…”” and “Couldn’t find “…”” of a
+ * name, “no longer exists”, “is missing”.
+ */
+const ABSENCE_WORDS =
+  /^Missing$|\b(?:Can|Couldn)[’']t find “|\bno longer exists\b|\bis missing\b/;
+
+/**
+ * A screen that calls a file, folder or chat missing on its own: in a folder a
+ * cloud service syncs, what isn't here may only not have arrived yet, and
+ * only the shared presence (`use-file-presence.ts`, `window/not-found.tsx`)
+ * tells the two apart. Told by the words, since a verdict is what the person
+ * reads, and by `FILE_MISSING_LABEL` used outside its home. The places from
+ * before the rule are a ratchet.
+ */
+const missingFromPresence = defineRule({
+  create(context) {
+    const found = ratchet(context, "missing-from-presence");
+    const check = (node: ESTree.Node, text: string) => {
+      if (ABSENCE_WORDS.test(text.trim())) {
+        found.add("ownVerdict", node);
+      }
+    };
+    return {
+      Identifier(node) {
+        if (
+          node.name === "FILE_MISSING_LABEL" &&
+          node.parent.type !== "ImportSpecifier"
+        ) {
+          found.add("ownVerdict", node);
+        }
+      },
+      JSXText(node) {
+        check(node, node.value.replaceAll(/\s+/g, " "));
+      },
+      Literal(node) {
+        if (typeof node.value === "string") {
+          check(node, node.value);
+        }
+      },
+      "Program:exit": found.report,
+      TemplateElement(node) {
+        check(node, node.value.cooked ?? node.value.raw);
+      },
+    };
+  },
+  meta: {
+    messages: {
+      fewer:
+        "This file has {{count}} missing verdicts of its own where {{allowed}} are recorded. Lower its count under studio/missing-from-presence in apps/studio/.oxlintrc.json, or drop the entry at none.",
+      ownVerdict:
+        "This calls something missing on its own ({{count}} here, {{allowed}} recorded). In a folder a cloud service syncs, a file, folder or chat that isn't here may not have arrived yet, and calling it gone is wrong for hours. Take the words from the shared presence: fileAbsenceLabel (hooks/use-file-presence.ts) for a card, the components in window/not-found.tsx for a screen. Words about something no cloud service brings (a device, a setting) take `// oxlint-disable-next-line studio/missing-from-presence -- <why>`.",
     },
     schema: RATCHET_SCHEMA,
     type: "problem",
@@ -2728,6 +2864,7 @@ export default definePlugin({
     "curly-apostrophes": curlyApostrophes,
     "disable-with-reason": disableWithReason,
     "float-outside-tab": floatOutsideTab,
+    "missing-from-presence": missingFromPresence,
     "no-bare-windows-program": noBareWindowsProgram,
     "no-chmod-denial-on-windows": noChmodDenialOnWindows,
     "no-doubled-edge": noDoubledEdge,
@@ -2741,6 +2878,7 @@ export default definePlugin({
     "no-pointer-hold-attribute": noPointerHoldAttribute,
     "no-raw-anchor": noRawAnchor,
     "no-read-error-as-missing": noReadErrorAsMissing,
+    "no-unbounded-workspace-read": noUnboundedWorkspaceRead,
     "no-real-wait": noRealWait,
     "no-raw-webview": noRawWebview,
     "no-router-link": noRouterLink,

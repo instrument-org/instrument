@@ -624,11 +624,11 @@ describe("connect_app for X", () => {
     expect(await readConnection("x")).toBeUndefined();
     expect(ConnectApp.toModelOutput({ input: INPUT, output, toolCallId: "1" }))
       .toMatchInlineSnapshot(`
-      {
-        "type": "text",
-        "value": "A card asking the user to sign in to their Grok plan, which X's search runs on, is in the conversation: it opens the sign-in in the window's browser. Your turn ended on it: you will be woken with a note when they have signed in or declined, and \`instrument app call x\` searches then. Do not poll.",
-      }
-    `);
+        {
+          "type": "text",
+          "value": "A card asking the user to sign in to their Grok subscription, which X's search runs on, is in the conversation: it opens the sign-in in the window's browser. Your turn ended on it: you will be woken with a note when they have signed in or declined, and \`instrument app call x\` searches then. Do not poll.",
+        }
+      `);
   });
 
   it("asks for X's site where no search has needed the plan", async () => {

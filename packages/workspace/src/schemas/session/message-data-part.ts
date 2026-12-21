@@ -78,6 +78,7 @@ export namespace SessionMessageDataPart {
     "toolResultsCleared",
     "chatContext",
     "project",
+    "projects",
     "projectMentions",
     "ratingCard",
     "requestFailure",
@@ -254,6 +255,7 @@ export namespace SessionMessageDataPart {
     // The line the print card folds to once it is answered.
     printAnswer: { author: "app", cadence: "event", shown: "always" },
     project: { author: "any", cadence: "state", shown: "dev" },
+    projects: { author: "any", cadence: "state", shown: "dev" },
     // The card the question was asked on shows the answer.
     questionAnswer: { author: "app", cadence: "event", shown: "hidden" },
     // The card asking how the chat went, for the person alone.
@@ -1369,6 +1371,25 @@ export namespace SessionMessageDataPart {
            */
           status: z.enum(["done", "error", "overdue", "unstarted"]),
           /**
+           * On an unstarted event, that the other computer took the ask and
+           * so starts the task there, even when the ask was taken back here
+           * before its answer arrived.
+           */
+          taken: z.literal(true).optional(),
+          /**
+           * For a task another computer was asked to run, what came of it
+           * there that the note's line names, with that computer's name:
+           * it runs there after the ask was taken back here, a stop asked
+           * of it stopped it before it started, found it already finished,
+           * or was not carried out. Kept whatever a newer build writes.
+           */
+          elsewhere: z
+            .object({
+              computer: z.string(),
+              outcome: z.string(),
+            })
+            .optional(),
+          /**
            * Set when the turn did not finish because something stopped it.
            * `person`: the person stopped the task, from its page or the
            * chat's task list, and it is not the chat's to start again unless
@@ -2388,6 +2409,17 @@ export namespace SessionMessageDataPart {
   export type MemoryDataPart = z.output<typeof MemoryDataPartSchema>;
 
   /**
+   * The names of the user's projects, retired ones left out, on every user
+   * message sent in a chat. State cadence, so the list is told once and
+   * again whenever a project is added, renamed or removed.
+   */
+  const ProjectsDataPartSchema = z.object({
+    names: z.array(z.string()),
+  });
+
+  export type ProjectsDataPart = z.output<typeof ProjectsDataPartSchema>;
+
+  /**
    * The project the chat is filed under, on every user message sent in a chat:
    * its name, mark, and the line saying what goes there, or `null` for none.
    * State cadence, so a chat filed once is told once.
@@ -2501,6 +2533,11 @@ export namespace SessionMessageDataPart {
     file: z.string(),
     /** Absent when the file is missing or empty, including after removal. */
     instructions: z.string().optional(),
+    /**
+     * The file is there and wasn't on this computer to read in time (a cloud
+     * service still bringing it down), so what it says is not known.
+     */
+    notAtHand: z.literal(true).optional(),
   });
 
   export type WorkspaceInstructionsDataPart = z.output<
@@ -2571,6 +2608,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.chatChanges]: ChatChangesDataPartSchema,
     [NameSchema.enum.chatContext]: ChatContextDataPartSchema,
     [NameSchema.enum.project]: ProjectDataPartSchema,
+    [NameSchema.enum.projects]: ProjectsDataPartSchema,
     [NameSchema.enum.ratingCard]: RatingCardDataPartSchema,
     [NameSchema.enum.requestFailure]: RequestFailureDataPartSchema,
     [NameSchema.enum.requestNote]: RequestNoteDataPartSchema,

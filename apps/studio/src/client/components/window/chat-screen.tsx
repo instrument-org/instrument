@@ -9,6 +9,7 @@ import {
 } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
+import { ChatAbsence } from "@/client/components/window/not-found";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { ChatSessionProvider } from "@/client/hooks/use-chat-session";
 import { createMessageOptions } from "@/client/lib/message-sends";
@@ -39,6 +40,7 @@ import { askedFromChat, type OpenAsk } from "./open-ask";
 import { asksPart } from "@/shared/window/asks-part";
 import { useComposerAsks, useStagedAskActions } from "./staged-asks";
 import { useChatOnScreen } from "./use-chat-on-screen";
+import { useChatSyncWait } from "./use-chat-sync-wait";
 import { useReadOnView } from "./use-read-on-view";
 import { useStaysMissing } from "./use-stays-missing";
 
@@ -103,8 +105,11 @@ export function ChatScreen(props: ChatScreenProps) {
     }),
   );
   const sessionId = listedSessionId ?? chat.data?.sessionId;
+  const hasNoRecord = chat.data !== undefined && !sessionId;
+  // A chat still on its way from iCloud Drive is waited for, never gone.
+  const syncWait = useChatSyncWait({ chatId: props.chatId, hasNoRecord });
   const isGone = useStaysMissing({
-    isMissing: chat.data !== undefined && !sessionId,
+    isMissing: hasNoRecord && syncWait === undefined,
     isThere: Boolean(sessionId),
   });
   // The chat as it was while it was here, for the notice if it goes.
@@ -133,14 +138,12 @@ export function ChatScreen(props: ChatScreenProps) {
   useEffect(() => {
     goneElsewhere();
   }, [isGone]);
+  if (!sessionId && (syncWait === "waiting" || syncWait === "not-synced")) {
+    return <ChatAbsence onClose={props.onGone} stage={syncWait} />;
+  }
   if (!sessionId) {
     return isGone ? (
-      <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-        <p className="select-text">This chat no longer exists.</p>
-        <Button onClick={props.onGone} size="sm" variant="outline">
-          Close
-        </Button>
-      </div>
+      <ChatAbsence onClose={props.onGone} stage="gone" />
     ) : (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
         <Spinner className="size-5" />
@@ -181,7 +184,10 @@ function ChatScreenOfRecord({
   });
   const [defaultModelURI, , , defaultModelChoice] = useDefaultModelURI();
   const openFile = useContext(FileOpenContext);
-  const createMessage = useMutation(createMessageOptions());
+  // `mutate` alone: the mutation's result is a new object on every render,
+  // and the window context below, which every screen of the chat reads,
+  // would be new with it.
+  const { mutate: createMessage } = useMutation(createMessageOptions());
   // What was marked in files and moved into this chat's composer goes
   // with its next message, as pills there.
   const groupAsks = useComposerAsks({ chatId, kind: "chat" });
@@ -259,7 +265,7 @@ function ChatScreenOfRecord({
               if (!modelURI) {
                 return;
               }
-              createMessage.mutate({
+              createMessage({
                 id: chatId,
                 modelURI,
                 prompt,
@@ -323,6 +329,9 @@ function ChatScreenOfRecord({
                   // Kept past this screen's unmount, so the row in the inbox
                   // can say the chat holds a draft while it does.
                   draftKey={{ chatId, scope: "chat" }}
+                  {...(info.data?.computer !== undefined && {
+                    keptComputer: info.data.computer,
+                  })}
                   selectedModelChoice={modelChoice}
                   selectedModelURI={modelURI}
                   selectedSessionId={sessionId}

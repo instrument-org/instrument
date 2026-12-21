@@ -9,7 +9,6 @@ import {
   matchRank,
   NO_MATCH,
   rankNames,
-  stepOf,
 } from "./name-match";
 
 /**
@@ -69,33 +68,25 @@ describe("the steps", () => {
     ["2", "chapter2", "2 chapter[2]"],
     ["final", "v2final", "2 v2[final]"],
     ["4", "mp4", "2 mp[4]"],
-    ["t", "don't", "4 don'[t]"],
-    ["s", "Dana's notes", "4 Dana'[s] notes"],
+    ["t", "don't", "3 don'[t]"],
+    ["s", "Dana's notes", "3 Dana'[s] notes"],
     ["quoted", "'quoted'", "1 '[quoted]'"],
-    // 3: the leading letters of two or more words, in order.
-    ["tg", "Tab Groups", "3 [T]ab [G]roups"],
-    ["tabgr", "Tab Groups", "3 [Tab] [Gr]oups"],
-    ["gc", "Google Chrome", "3 [G]oogle [C]hrome"],
-    ["tgh", "tab-groups-hub", "3 [t]ab-[g]roups-[h]ub"],
-    ["th", "tab-groups-hub", "3 [t]ab-groups-[h]ub"],
-    ["gh", "tab-groups-hub", "3 tab-[g]roups-[h]ub"],
-    ["fm", "fuzzyMatch.ts", "3 [f]uzzy[M]atch.ts"],
     ["t g", "Tab Groups", "2 [T]ab [G]roups"],
-    ["tg home", "tab-groups-home", "3 [t]ab-[g]roups-[home]"],
-    ["tgr", "tg-groups", "3 [t]g-[gr]oups"],
-    ["tabgroups", "tab-groups", "3 [tab]-[groups]"],
-    ["v2", "version 2 notes", "3 [v]ersion [2] notes"],
-    // The first word used is the earliest that works.
-    ["ab", "b-a-b-a-b", "3 b-[a]-[b]-a-b"],
-    // 4: every typed word is inside the name in one piece.
-    ["duck", "Cyberduck", "4 Cyber[duck]"],
-    ["frames", "wireframes", "4 wire[frames]"],
-    ["tab duck", "Cyberduck tab", "4 Cyber[duck] [tab]"],
-    ["roup", "tab-groups", "4 tab-g[roup]s"],
-    ["tg", "outgoing", "4 ou[tg]oing"],
-    ["tg", "outgoing-tab-groups", "3 outgoing-[t]ab-[g]roups"],
-    ["tab groups", "tabgroups", "4 [tabgroups]"],
-    // No match.
+    // 3: every typed word is inside the name in one piece.
+    ["duck", "Cyberduck", "3 Cyber[duck]"],
+    ["frames", "wireframes", "3 wire[frames]"],
+    ["tab duck", "Cyberduck tab", "3 Cyber[duck] [tab]"],
+    ["roup", "tab-groups", "3 tab-g[roup]s"],
+    ["tg", "outgoing", "3 ou[tg]oing"],
+    ["tg", "outgoing-tab-groups", "3 ou[tg]oing-tab-groups"],
+    ["tab groups", "tabgroups", "3 [tabgroups]"],
+    // No match, a name's initials and its words run together included.
+    ["tg", "Tab Groups", "none"],
+    ["gc", "Google Chrome", "none"],
+    ["fm", "fuzzyMatch.ts", "none"],
+    ["tg home", "tab-groups-home", "none"],
+    ["tabgr", "Tab Groups", "none"],
+    ["tabgroups", "tab-groups", "none"],
     ["tabgrp", "Tab Groups", "none"],
     ["tabgrp", "tab-groups-home.html", "none"],
     ["wfs", "wireframes", "none"],
@@ -117,25 +108,25 @@ describe("the steps", () => {
 describe("one wrong letter, when asked for", () => {
   it.each([
     // One letter for another.
-    ["wirefrimes", "wireframes", "5 [wireframes]"],
-    ["wirex", "wireframes", "5 [wiref]rames"],
-    ["xireframes", "wireframes", "5 [wireframes]"],
+    ["wirefrimes", "wireframes", "4 [wireframes]"],
+    ["wirex", "wireframes", "4 [wiref]rames"],
+    ["xireframes", "wireframes", "4 [wireframes]"],
     // Two neighbors swapped.
-    ["wireframse", "wireframes", "5 [wireframes]"],
-    ["iwreframes", "wireframes", "5 [wireframes]"],
+    ["wireframse", "wireframes", "4 [wireframes]"],
+    ["iwreframes", "wireframes", "4 [wireframes]"],
     // One letter too many.
-    ["wireeframes", "wireframes", "5 [wireframes]"],
-    ["wireframesx", "wireframes", "5 [wireframes]"],
+    ["wireeframes", "wireframes", "4 [wireframes]"],
+    ["wireframesx", "wireframes", "4 [wireframes]"],
+    ["wireframes", "wire-frames", "4 [wire-frames]"],
     // One left out.
-    ["wirframes", "wireframes", "5 [wireframes]"],
+    ["wirframes", "wireframes", "4 [wireframes]"],
     // Against a word start, not only the name's.
-    ["grxups", "tab-groups-home", "5 tab-[groups]-home"],
-    ["home grxups", "tab-groups-home", "5 tab-[groups]-[home]"],
-    ["cyber grxups", "Cyberduck groups", "5 [Cyber]duck [groups]"],
+    ["grxups", "tab-groups-home", "4 tab-[groups]-home"],
+    ["home grxups", "tab-groups-home", "4 tab-[groups]-[home]"],
+    ["cyber grxups", "Cyberduck groups", "4 [Cyber]duck [groups]"],
     // A better step is still what comes back.
     ["wireframes", "wireframes", "0 [wireframes]"],
-    ["duck", "Cyberduck", "4 Cyber[duck]"],
-    ["wireframes", "wire-frames", "3 [wire]-[frames]"],
+    ["duck", "Cyberduck", "3 Cyber[duck]"],
     // Under five letters, two wrong letters, two wrong words, the middle of
     // a word.
     ["wirx", "wireframes", "none"],
@@ -158,17 +149,16 @@ describe("case, accents and other scripts", () => {
     ["resume", DECOMPOSED_RESUME, `1 [${DECOMPOSED_RESUME.slice(0, 8)}].pdf`],
     ["résumé", DECOMPOSED_RESUME, `1 [${DECOMPOSED_RESUME.slice(0, 8)}].pdf`],
     ["res", DECOMPOSED_RESUME, "1 [re\u0301s]ume\u0301.pdf"],
-    ["sume", DECOMPOSED_RESUME, "4 re\u0301[sume\u0301].pdf"],
+    ["sume", DECOMPOSED_RESUME, "3 re\u0301[sume\u0301].pdf"],
     ["uber", "Über uns", "1 [Über] uns"],
     ["ecole", "notes École", "2 notes [École]"],
     ["istanbul", "İstanbul", "0 [İstanbul]"],
     ["ёлка", "Елка", "0 [Елка]"],
     ["москва", "Поездка в Москва", "2 Поездка в [Москва]"],
-    ["пм", "Поездка Москва", "3 [П]оездка [М]осква"],
     ["file", "ﬁle.txt", "1 [ﬁle].txt"],
     ["abc", "ＡＢＣ", "0 [ＡＢＣ]"],
     ["東京", "東京旅行", "1 [東京]旅行"],
-    ["旅行", "東京旅行", "4 東京[旅行]"],
+    ["旅行", "東京旅行", "3 東京[旅行]"],
     ["旅行", "東京 旅行", "2 東京 [旅行]"],
     ["plan", "東京plan", "2 東京[plan]"],
     ["が", "か", "none"],
@@ -238,34 +228,11 @@ describe("long names and long words", () => {
     expect(match?.ranges).toEqual([long.length - 5, long.length]);
   });
 
-  it("finds initials in a very long name and nothing for a near miss", () => {
+  it("finds nothing for its initials or a near miss", () => {
     const name = foldName(long);
-    expect(matchName(name, foldWords("liz"))?.ranges).toEqual([
-      0,
-      1,
-      6,
-      7,
-      long.length - 5,
-      long.length - 4,
-    ]);
+    expect(matchRank(name, foldWords("liz"))).toBe(NO_MATCH);
     expect(matchRank(name, foldWords("lizx"), true)).toBe(NO_MATCH);
     expect(matchRank(name, foldWords("zebrx zebry"), true)).toBe(NO_MATCH);
-  });
-
-  it("reads a run longer than step 3 takes as plain words", () => {
-    const typed = "a".repeat(40);
-    expect(found(typed, `${typed} b`)).toBe(`1 [${typed}] b`);
-    expect(found(typed, "a ".repeat(40))).toBe("none");
-  });
-
-  it("stays quick on a name of one letter repeated", () => {
-    const name = foldName("a ".repeat(5000));
-    expect(
-      stepOf(matchRank(name, foldWords("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))),
-    ).toBe(3);
-    expect(matchRank(name, foldWords("aaaaaaaaaaaaaaaaaaaaaaaaaaaaab"))).toBe(
-      NO_MATCH,
-    );
   });
 });
 
@@ -275,7 +242,7 @@ describe("compareMatches", () => {
   it.each([
     [
       "a remembered pick over a better step",
-      { ...base, remembered: true, step: 4 },
+      { ...base, remembered: true, step: 3 },
       { ...base, step: 0 },
     ],
     [
@@ -339,7 +306,7 @@ describe("rankNames", () => {
       "page 1",
       "chat 2",
       "file 2",
-      "deep 4",
+      "deep 3",
     ]);
   });
 
@@ -349,14 +316,14 @@ describe("rankNames", () => {
       "folder 1",
       "page 1",
       "chat 2",
-      "deep 4",
+      "deep 3",
     ]);
     expect(order("wire", { remembered: "app" })[0]).toBe("folder 1");
   });
 
   it("keeps the remembered pick when the limit cuts its step", () => {
     expect(order("wire", { limit: 2, remembered: "deep" })).toEqual([
-      "deep 4",
+      "deep 3",
       "folder 1",
     ]);
     expect(order("wire", { limit: 3 })).toEqual([
@@ -369,17 +336,17 @@ describe("rankNames", () => {
   it("tries a wrong letter only when asked", () => {
     expect(order("wireframse")).toEqual([]);
     expect(order("wireframse", { wrongLetter: true })).toEqual([
-      "folder 5",
-      "chat 5",
-      "file 5",
-      "page 5",
+      "folder 4",
+      "chat 4",
+      "file 4",
+      "page 4",
     ]);
   });
 
   it("gives each match what to draw", () => {
-    const [first] = rankNames(entries, foldWords("tg"));
+    const [first] = rankNames(entries, foldWords("tab"));
     expect(first?.entry.id).toBe("page");
-    expect(first?.ranges).toEqual([15, 16, 19, 20]);
+    expect(first?.ranges).toEqual([15, 18]);
   });
 
   it("finds nothing for nothing typed", () => {

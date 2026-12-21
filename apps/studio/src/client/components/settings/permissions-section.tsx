@@ -57,7 +57,7 @@ import { useComputerVolumes } from "@/client/components/window/computer-volumes"
 import { isInside, nameOf } from "@/shared/window/host-path";
 import { displayPath } from "@/client/lib/path-utils";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
-import { isLinux, isWindows } from "@/client/lib/utils";
+import { isLinux, isMacOS, isWindows } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
 import { SANDBOX_OFF_COPY, SANDBOX_OFF_REASONS } from "@/shared/sandbox-off";
@@ -68,6 +68,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CloudIcon } from "@phosphor-icons/react/Cloud";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { FoldersIcon } from "@phosphor-icons/react/Folders";
+import { NetworkIcon } from "@phosphor-icons/react/Network";
 import { HardDriveIcon } from "@phosphor-icons/react/HardDrive";
 import { HouseIcon } from "@phosphor-icons/react/House";
 import { ImagesIcon } from "@phosphor-icons/react/Images";
@@ -445,7 +446,7 @@ export function PermissionsSection() {
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title="Location">
-        <SettingsCard>
+        <SettingsCard {...settingAnchor("location")}>
           <SettingsRow
             description={
               <span className="flex min-w-0 items-center gap-1.5">
@@ -470,6 +471,7 @@ export function PermissionsSection() {
           </SettingsRow>
         </SettingsCard>
       </SettingsSection>
+      {isMacOS() && <LocalNetworkSection />}
       <AlwaysOpenAppLinks />
       {/* The page's foot: what no answer above changes, then starting over,
           20px under it. */}
@@ -560,7 +562,7 @@ function AlwaysOpenAppLinks() {
   }
   return (
     <SettingsSection title="Open links without asking">
-      <SettingsCard>
+      <SettingsCard {...settingAnchor("open-links-without-asking")}>
         {schemes.map((scheme) => (
           <AlwaysOpenAppLinkRow key={scheme} scheme={scheme} />
         ))}
@@ -714,6 +716,83 @@ function EveryChatCanUse({
   );
 }
 
+/**
+ * The app's answer to macOS's Local Network setting, which decides whether
+ * the browser's pages and the agent's tools reach devices on the person's
+ * network. Only macOS changes it, so the row shows the answer and leads to
+ * its pane; before anyone answered, Allow… raises the dialog on purpose.
+ * Where the answer can't be read, the row only leads to the pane.
+ */
+function LocalNetworkSection() {
+  const { data: access } = useQuery(
+    rpcClient.mac.live.localNetwork.experimental_liveOptions(),
+  );
+  const open = useMutation(
+    rpcClient.features.openPrivacySettings.mutationOptions(),
+  );
+  const ask = useMutation(rpcClient.mac.localNetwork.ask.mutationOptions());
+  if (access === undefined || access === "unsupported") {
+    return null;
+  }
+  const openSettings = (
+    <Button
+      onClick={() => {
+        open.mutate({ pane: "LocalNetwork" });
+      }}
+      size="sm"
+    >
+      {/* oxlint-disable-next-line studio/no-os-words -- shown only on a Mac */}
+      Open System Settings
+    </Button>
+  );
+  return (
+    <SettingsSection title="Local network">
+      <SettingsCard {...settingAnchor("local-network")}>
+        <SettingsRow
+          description={
+            <>
+              Find and connect to devices on your network, such as a file server
+              or smart home hub.
+              {access === "denied" && (
+                <span className="mt-1 block">
+                  <BlockedByMacos pane="LocalNetwork" />
+                </span>
+              )}
+            </>
+          }
+          lead={
+            <SettingsRowIcon>
+              <NetworkIcon />
+            </SettingsRowIcon>
+          }
+          title="Local network"
+        >
+          {access === "allowed" ? (
+            <>
+              <span className="text-sm text-muted-foreground">Allowed</span>
+              {openSettings}
+            </>
+          ) : access === "denied" ? (
+            <span className="text-sm text-muted-foreground">Off</span>
+          ) : access === "not-asked" ? (
+            <Button
+              disabled={ask.isPending}
+              onClick={() => {
+                ask.mutate({});
+              }}
+              size="sm"
+            >
+              Allow…
+            </Button>
+          ) : (
+            openSettings
+          )}
+        </SettingsRow>
+      </SettingsCard>
+    </SettingsSection>
+  );
+}
+
 /** The line under a row macOS keeps out though the person allowed it, with the way to its pane. */
 function BlockedByMacos({
   pane,
@@ -723,6 +802,7 @@ function BlockedByMacos({
     | "Calendars"
     | "Contacts"
     | "FilesAndFolders"
+    | "LocalNetwork"
     | "Media"
     | "Photos"
     | "Reminders";

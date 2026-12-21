@@ -2,6 +2,7 @@ import { visitIdOf } from "@/shared/window/tab-history";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { useGuestNavigation } from "@/client/hooks/use-guest-navigation";
 import { useHostPaths } from "@/client/hooks/use-host-paths";
+import { agentActivityOptions } from "@/client/hooks/use-target-agent-activity";
 import { type LoadStage } from "@/client/lib/load-stage";
 import { useTaskBackgroundProcesses } from "@/client/hooks/use-task-background-processes";
 import { rpcClient } from "@/client/rpc/client";
@@ -20,7 +21,7 @@ import {
   type Turn,
   workCardOf,
 } from "@instrument-org/workspace/client";
-import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { createContext, use, useState } from "react";
 
 import { useChatTasks } from "../window/child-tasks-query";
@@ -143,13 +144,7 @@ export function useTaskFacts(
   const tasks = records ? records.tasks : live.data;
   const task = tasks?.find((each) => each.id === id);
   if (tasks && !task) {
-    return {
-      failed: false,
-      gone: true,
-      stoppable: false,
-      title: "Task",
-      working: false,
-    };
+    return { failed: false, gone: true, stoppable: false, working: false };
   }
   return task && taskCardFacts(task, from);
 }
@@ -203,21 +198,15 @@ function useDriving(sessionId: StoreId.Session | undefined): {
   const pages = (isRead ? pagesOf(allTabs) : []).filter(
     (tab) => browserTargetOrNull(visitIdOf(tab)) !== null,
   );
-  const driven = useQueries({
-    combine: (results) => results.map((result) => result.data?.lastAt ?? 0),
-    queries: pages.map((tab) =>
-      rpcClient.workspace.browser.events.agentActivity.experimental_liveOptions(
-        {
-          input: {
-            targetId: browserTargetOf(visitIdOf(tab)),
-            ...(sessionId ? { sessionId } : {}),
-          },
-        },
-      ),
-    ),
+  const { data: driven } = useQuery({
+    ...agentActivityOptions(sessionId),
+    enabled: pages.length > 0,
   });
   const lastAt = new Map(
-    pages.map((tab, index) => [tab.id, driven[index] ?? 0]),
+    pages.map((tab) => [
+      tab.id,
+      driven?.[browserTargetOf(visitIdOf(tab))]?.lastAt ?? 0,
+    ]),
   );
   const tab = drivenTabOf(pages, (each) => lastAt.get(each.id) ?? 0);
   return {

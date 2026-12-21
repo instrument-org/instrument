@@ -38,10 +38,15 @@ import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { setBashWorkerFactory } from "../src/lib/bash-worker/client";
 import { createBashEnv } from "../src/lib/create-bash-env";
 import {
+  chatDir as recordChatDir,
   loadChatIndex,
   placeChat,
   resolveChat,
 } from "../src/lib/record-folders";
+import {
+  ChatRecords,
+  installChatRecords,
+} from "../src/lib/records/chat-records";
 import { prepareBundledSkills } from "../src/lib/prepare-bundled-skills";
 import { ensurePythonBase, pythonBaseDir } from "../src/lib/python-base";
 import { getSkillRuntime } from "../src/lib/skill-runtime";
@@ -242,6 +247,15 @@ setWorkspaceConfig({
   workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
 });
 await loadChatIndex();
+// Every read of a chat goes through the records a workspace puts in place as
+// it opens, which `instrument chats` reads other chats by.
+installChatRecords(
+  new ChatRecords({
+    app: getWorkspaceConfig().appVersion,
+    device: getWorkspaceConfig().deviceId,
+    dirOf: recordChatDir,
+  }),
+);
 
 // On this thread unless INSTRUMENT_BASH_WORKER=1 asks for the bash worker.
 if (process.env.INSTRUMENT_BASH_WORKER === "1") {

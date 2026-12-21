@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import { renderInBrowser } from "@/tests/render-browser";
+import { itInEachTheme } from "@/tests/themes";
 
 import { Prose } from "./prose";
 
@@ -12,9 +13,9 @@ describe("prose colors", () => {
   const colorOf = (element: Element, property: string, pseudo?: string) =>
     globalThis.getComputedStyle(element, pseudo).getPropertyValue(property);
 
-  it.each(["light", "dark"])("takes the app's tokens in %s", async (theme) => {
+  itInEachTheme("takes the app's tokens", async () => {
     const { container } = await renderInBrowser(
-      <div className={theme === "dark" ? "dark" : undefined}>
+      <>
         <span data-reference="border" className="border border-border" />
         <span data-reference="muted" className="text-muted-foreground" />
         <Prose headings="session" size="md">
@@ -38,7 +39,7 @@ describe("prose colors", () => {
             <li>ADV Skin 12</li>
           </ul>
         </Prose>
-      </div>,
+      </>,
     );
     const find = (selector: string) => {
       const element = container.querySelector(selector);

@@ -20,6 +20,8 @@ import { captureFrame } from "../browser-view/capture-frame";
 import { guests } from "../browser-view/guest-registry";
 import { confineLocalPagesToTheirFolder } from "../browser-view/local-file-policy";
 import { createScopedLogger } from "./electron-logger";
+import { FIT_TABLE_SCRIPT } from "./table-fit";
+import { type HeadCell, readWorkbookHead } from "./workbook-head";
 import { PAGE_HOSTS } from "@instrument-org/shared/page-hosts";
 import {
   extensionOf,
@@ -96,6 +98,8 @@ const HIGHLIGHT_LINE_MAX = 2000;
 const TABLE_ROWS = 40;
 /** The columns it shows; the rest are off the sheet's right edge anyway. */
 const TABLE_COLUMNS = 12;
+/** The least a table's picture is high, over its width: a landscape sheet's. */
+const SHORT_TABLE_ASPECT = 0.75;
 /** A JSON file small enough to be parsed and laid out, when it came minified. */
 const JSON_PRETTY_MAX = 2 * 1024 * 1024;
 
@@ -138,6 +142,8 @@ export async function renderPicture(
         // A load still going when the picture is taken can fail after it,
         // with nothing waiting to hear so.
       });
+      /** How much of the window is photographed, from its top. */
+      let height = viewport.height;
       const loaded = await Promise.race([
         load.then(() => true),
         sleep(LOAD_TIMEOUT_MS).then(() => false),
@@ -152,21 +158,36 @@ export async function renderPicture(
         if (kind === "page") {
           await sleep(SETTLE_MS);
         }
+        if (kind === "table" || kind === "workbook") {
+          const bottom: unknown = await Promise.race([
+            contents.executeJavaScript(FIT_TABLE_SCRIPT, true),
+            sleep(SETTLE_TIMEOUT_MS),
+          ]);
+          // A short table is photographed to its last row, no shorter than
+          // a landscape sheet, rather than at the top of an empty page.
+          if (typeof bottom === "number" && bottom > 0) {
+            height = Math.min(
+              viewport.height,
+              Math.max(Math.round(viewport.width * SHORT_TABLE_ASPECT), bottom),
+            );
+          }
+        }
       }
       if (OFFSCREEN) {
         await sleep(OFFSCREEN_SETTLE_MS);
       }
       const shot = await captureFrame(contents, {
         deadlineMs: CAPTURE_TIMEOUT_MS,
-        rect: { height: viewport.height, width: viewport.width, x: 0, y: 0 },
+        rect: { height, width: viewport.width, x: 0, y: 0 },
         rejectEmpty: true,
       });
       // Laid out in points and photographed in pixels, so on a dense display
       // the shot is twice the layout; the picture is sized to what it is for.
+      const scale = PICTURE_HEIGHT / viewport.height;
       const image = shot.resize({
-        height: PICTURE_HEIGHT,
+        height: Math.round(height * scale),
         quality: "good",
-        width: Math.round((PICTURE_HEIGHT * viewport.width) / viewport.height),
+        width: Math.round(viewport.width * scale),
       });
       return { complete: loaded, image };
     } finally {
@@ -256,12 +277,23 @@ async function documentOf(
   kind: Exclude<RenderedKind, "page" | "picture">,
   theme: "dark" | "light",
 ) {
+  if (kind === "workbook") {
+    const { rows } = await readWorkbookHead(hostPath, {
+      columns: TABLE_COLUMNS,
+      rows: TABLE_ROWS + 1,
+    });
+    // A sheet with nothing on it is left to the system, which draws its grid.
+    if (rows.length === 0) {
+      throw new Error(`${hostPath} has nothing on its first sheet`);
+    }
+    return sheet("table", workbookTableOf(rows, theme), theme);
+  }
   const { cut, text } = await readHead(hostPath);
   if (kind === "markdown") {
     // Loaded with the first document, not with the app.
-    const { marked } = await import("marked");
+    const { markdownSheetHtml } = await import("./markdown-sheet");
     const { body, fm } = splitFrontMatter(text);
-    const html = await marked.parse(body, { async: true, gfm: true });
+    const html = await markdownSheetHtml(body);
     return sheet("markdown", frontMatterPanel(fm) + html, theme);
   }
   if (kind === "table") {
@@ -414,6 +446,106 @@ function tableOf(records: string[][]) {
     .join("")}</tbody></table>`;
 }
 
+/**
+ * A sheet's first rows as the table a delimited file is set as, each cell
+ * with its own bold, italic, fill, text color and alignment, numbers to the
+ * right as a sheet sets them. Text is kept readable on its fill and on the
+ * theme's paper: a color too close to what is behind it is lightened or
+ * darkened until it reads, and a gray or black one (black text on a dark
+ * sheet, most often) is drawn in the ink that reads there instead.
+ */
+function workbookTableOf(rows: HeadCell[][], theme: "dark" | "light") {
+  const paper = theme === "dark" ? "1f1d1b" : "ffffff";
+  const body = rows
+    .map(
+      (row) =>
+        `<tr>${row
+          .map((cell) => {
+            const style: string[] = [];
+            const behind = cell.fill?.slice(1) ?? paper;
+            if (cell.fill) {
+              style.push(`background:${cell.fill}`);
+            }
+            const color = cell.color && readable(cell.color.slice(1), behind);
+            if (color) {
+              style.push(`color:#${color}`);
+            } else if (cell.fill) {
+              style.push(
+                `color:${luminance(behind) > 0.18 ? "#1c1917" : "#f5f5f4"}`,
+              );
+            }
+            if (cell.bold) {
+              style.push("font-weight:600");
+            }
+            if (cell.italic) {
+              style.push("font-style:italic");
+            }
+            const align = cell.align ?? (cell.numeric ? "right" : undefined);
+            if (align) {
+              style.push(`text-align:${align}`);
+            }
+            const attributes = [
+              cell.numeric ? ' class="num"' : "",
+              style.length > 0 ? ` style="${style.join(";")}"` : "",
+            ].join("");
+            return `<td${attributes}>${escapeHtml(cell.text)}</td>`;
+          })
+          .join("")}</tr>`,
+    )
+    .join("");
+  return `<table><tbody>${body}</tbody></table>`;
+}
+
+/** How far text must stand out from what is behind it, as WCAG asks of large text. */
+const TEXT_CONTRAST = 3;
+
+/**
+ * `color` (`rrggbb`) as it reads on `behind`: itself where it already does,
+ * moved toward white or black until it does where it has a hue to keep, and
+ * undefined for a gray, which the theme's own ink stands in for.
+ */
+function readable(color: string, behind: string): string | undefined {
+  if (contrast(color, behind) >= TEXT_CONTRAST) {
+    return color;
+  }
+  const channels = [0, 2, 4].map((at) =>
+    Number.parseInt(color.slice(at, at + 2), 16),
+  );
+  if (Math.max(...channels) - Math.min(...channels) < 48) {
+    return;
+  }
+  const toward = luminance(behind) > 0.18 ? 0 : 255;
+  for (let step = 1; step <= 10; step++) {
+    const moved = channels
+      .map((channel) =>
+        Math.round(channel + ((toward - channel) * step) / 10)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("");
+    if (contrast(moved, behind) >= TEXT_CONTRAST) {
+      return moved;
+    }
+  }
+  return;
+}
+
+/** A `rrggbb` color's relative luminance, as WCAG measures it. */
+function luminance(hex: string) {
+  const [r = 0, g = 0, b = 0] = [0, 2, 4].map((at) => {
+    const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return channel <= 0.039_28
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(one: string, other: string) {
+  const [first, second] = [luminance(one), luminance(other)];
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
 /** A sheet's colors in each theme, the app's own card and ink. */
 const SHEET_COLORS = {
   dark: `:root { color-scheme: dark; --paper: #1f1d1b; --ink: #e7e5e4; --muted: #a8a29e; --rule: #3a3734; --well: #2a2826; --link: #5ccfbf; }`,
@@ -438,6 +570,7 @@ body.markdown table { border-collapse: collapse; }
 body.markdown th, body.markdown td { border: 1px solid var(--rule); padding: 4px 10px; text-align: left; }
 body.markdown hr { border: 0; border-top: 1px solid var(--rule); margin: 1.5em 0; }
 body.markdown img { max-width: 100%; }
+body.markdown mark { background: rgba(241, 204, 142, 0.4); color: inherit; border-radius: 2px; }
 body.markdown .front-matter { display: flex; align-items: center; gap: 8px; margin: 0 0 1.2em; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--well); font-size: 0.82em; }
 body.markdown .front-matter .caret { flex: none; width: 0; height: 0; border-block: 4px solid transparent; border-left: 6px solid var(--muted); margin: 0 3px; }
 body.markdown .front-matter .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }

@@ -16,7 +16,7 @@ import {
   groupsAround,
   groupsInSidebarOrder,
   projectReadAs,
-  rowBadge,
+  rowShownProject,
   seededWellIds,
   sidebarRows,
   unpinnedWellsAfter,
@@ -424,7 +424,7 @@ describe("a window's unpinned wells", () => {
   });
 });
 
-describe("rowBadge", () => {
+describe("rowShownProject", () => {
   const chatIn = (filed?: string): TabGroup => ({
     // Only the project of the chat is read.
     chat: (filed === undefined ? {} : { project: filed }) as Extract<
@@ -466,7 +466,7 @@ describe("rowBadge", () => {
       undefined,
       undefined,
     ],
-  ])("badges %s", (_, entry, well, badge) => {
-    expect(rowBadge(entry, well, PROJECTS)?.id).toBe(badge);
+  ])("reads which project to name for %s", (_, entry, well, shownProject) => {
+    expect(rowShownProject(entry, well, PROJECTS)?.id).toBe(shownProject);
   });
 });

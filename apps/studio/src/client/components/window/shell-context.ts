@@ -1,6 +1,7 @@
 import { type Draft } from "@/shared/drafts";
 import { type FileGroup } from "@/shared/tab-groups-file";
 import { type TabId } from "@/shared/tabs";
+import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import { type AppPlace } from "@/client/atoms/window";
 import {
   type ChatId,
@@ -87,8 +88,11 @@ export interface WindowShell {
    * alone.
    */
   showGroup: (group: string, options?: { from?: string }) => void;
-  /** Closes a tab, asking first when that stops its chat. */
-  requestClose: (id: string, options?: { up?: string }) => void;
+  /** Closes a tab, asking first when that stops its chat; `chord` is the close chord pressed. */
+  requestClose: (
+    id: string,
+    options?: { chord?: CloseChord; up?: string },
+  ) => void;
   /**
    * The group of the tab a message goes from, as the chat reads it (`layoutReadOf`),
    * marking the tab as the one the chat was last sent from.

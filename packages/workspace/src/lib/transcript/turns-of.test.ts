@@ -919,7 +919,7 @@ describe("turnsOf", () => {
       );
     const endsWith = (output: object) => {
       const [end] = repliesOf(turns(output)).ends.values();
-      return end?.askedOffer?.output;
+      return end?.askedOffers?.at(-1)?.output;
     };
     const [turn] = turns({ asked: true });
     expect(turn?.rows.map((row) => row.kind)).toEqual(["activity", "text"]);
@@ -935,6 +935,35 @@ describe("turnsOf", () => {
       "text",
     ]);
     expect(endsWith({})).toBeUndefined();
+  });
+
+  it("puts every offer the person asked for in one reply at its end, in call order", () => {
+    const turns = turnsOf(
+      [
+        typed("Send these as two separate reports."),
+        message("assistant", (id) => [
+          call(
+            id,
+            "offer_feedback",
+            { summary: "first" },
+            { asked: true, offered: true },
+          ),
+          call(
+            id,
+            "offer_feedback",
+            { summary: "second" },
+            { asked: true, offered: true },
+          ),
+          said(id, "Both are ready to send."),
+        ]),
+      ],
+      { isRunning: false },
+    );
+    const [end] = repliesOf(turns).ends.values();
+    expect(end?.askedOffers?.map((part) => part.input)).toEqual([
+      { summary: "first" },
+      { summary: "second" },
+    ]);
   });
 
   it("keeps a branch's note on its last copied turn, out of the rows", () => {
@@ -1984,8 +2013,36 @@ describe("the work card", () => {
     ]);
     expect(
       rowsAt({ exitCode: 0, handOffs: [{ kind: "created", sessionId: task }] }),
-    ).toStrictEqual([{ id: step, name: undefined, sessionId: task }]);
+    ).toStrictEqual([{ id: step, name: "Price check", sessionId: task }]);
     expect(rowsAt({ exitCode: 1 })).toStrictEqual(["activity"]);
+  });
+
+  it("names a task's card from what its call tells it to do when the call gives no name", () => {
+    const named = (command: string) =>
+      turnsOf(
+        [
+          typed("Check prices"),
+          message("assistant", (id) => [
+            call(
+              id,
+              "bash",
+              { activity: "Starting a task", command },
+              undefined,
+              "input-available",
+            ),
+          ]),
+        ],
+        { isRunning: true },
+      )[0]?.rows.flatMap((row) => (row.kind === "task" ? [row.name] : []));
+    expect(
+      named(
+        "instrument task new --on 'Mac Studio' <<'EOF'\nRun the nightly build and say what it printed at the end\nEOF",
+      ),
+    ).toStrictEqual(["Run the nightly build and say what it printed at…"]);
+    // Still being typed, it has said nothing to name the task by.
+    expect(
+      named("instrument task new --on 'Mac Studio' <<'EOF'\nRun the nigh"),
+    ).toStrictEqual([undefined]);
   });
 
   it("gives way to a card asking the person", () => {

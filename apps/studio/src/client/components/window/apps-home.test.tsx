@@ -97,9 +97,15 @@ vi.mock("@/client/components/window/context", async (importOriginal) => ({
   >()),
   useWindow: () => ({ ask: served.ask }),
 }));
-vi.mock("@/client/components/window/use-connect-from-directory", () => ({
-  useConnectOnPage: () => served.connect,
-}));
+vi.mock(
+  "@/client/components/window/use-connect-from-directory",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@/client/components/window/use-connect-from-directory")
+    >()),
+    useConnectOnPage: () => served.connect,
+  }),
+);
 vi.mock("@/client/components/window/app-menu", () => ({
   AppContextMenu: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -181,6 +187,27 @@ function connected(entry: typeof figma, slug = entry.slug) {
     service: entry.slug,
     slug,
     status: "connected",
+    type: "mcp",
+  };
+}
+
+/**
+ * One of the workspace's apps, signed in on the other computers named and
+ * not on this one.
+ */
+function connectedElsewhere(
+  entry: typeof figma,
+  connectedOn: string[],
+  slug = entry.slug,
+) {
+  return {
+    authKind: "oauth",
+    connectedOn,
+    hasCredential: false,
+    name: entry.name,
+    service: entry.slug,
+    slug,
+    status: "needs-sign-in",
     type: "mcp",
   };
 }
@@ -307,6 +334,8 @@ describe("AppsHome shelves", () => {
       .filter((label) => label !== null);
     expect(labels).toMatchInlineSnapshot(`
       [
+        "[Your apps]",
+        "ChatGPT",
         "[Work & productivity]",
         "[Mail & messages]",
         "[Notes & docs]",
@@ -452,6 +481,40 @@ describe("AppsHome your apps", () => {
     );
   });
 
+  // Someone signed in only to their Claude subscription found no Claude here.
+  it("shows an AI whose plan is signed in among the usable apps, once, opening its page", async () => {
+    served.catalog = [figma, notion, chatgpt, claude];
+    served.plans = { chatgpt: true, claude: true, grok: false };
+    served.apps = [
+      { ...connected(notion), status: "needs-sign-in" },
+      connected(figma),
+      { ...connected(chatgpt), home: "https://chatgpt.com", type: "web" },
+    ];
+    const { onOpenApp, unmount } = page();
+    await screen.findByRole("button", { name: "Claude" });
+    const cells = within(
+      screen.getByRole("heading", { name: "Your apps" }).closest("section")!,
+    )
+      .getAllByRole("button")
+      .map((cell) => cell.getAttribute("aria-label"));
+    expect(cells).toEqual([
+      "Figma",
+      "ChatGPT",
+      "Claude",
+      "Notion, Needs a sign-in",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Claude" }));
+    expect(onOpenApp).toHaveBeenCalledWith("claude");
+    expect(served.opened).toEqual([]);
+    unmount();
+
+    page("yours");
+    expect(
+      await screen.findByRole("button", { name: "Open Claude" }),
+    ).toBeTruthy();
+    expect(screen.getAllByText("Claude")).toHaveLength(1);
+  });
+
   it("counts them all as the way to the rest, which is a page of its own", async () => {
     served.apps = Array.from({ length: 9 }, (_, index) => ({
       name: `App ${index}`,
@@ -560,23 +623,31 @@ describe("AppsHome ready to set up", () => {
     expect(onOpenPart).toHaveBeenCalledWith("ready");
   });
 
-  it("says which kinds of things were found", async () => {
+  it("lists the apps connected on another computer and not here first, each naming the computer", async () => {
+    served.apps = [
+      connected(costco),
+      connectedElsewhere(costco, ["Mac Studio"], "costco-2"),
+      connectedElsewhere(notion, ["Mac Studio"]),
+      connectedElsewhere(slack, ["Mac Studio", "iMac"]),
+    ];
     page();
-    expect(
-      await screen.findByText(
-        `Apps on your ${osConventions().computerKind} and sites you visit in Instrument. Set them up to use them in your chats.`,
-      ),
-    ).toBeTruthy();
+    await waitFor(async () => {
+      expect(await rows()).toEqual([
+        "Notion: Connected on Mac Studio",
+        "Slack: Connected on Mac Studio and iMac",
+        "Figma: In this browser",
+      ]);
+    });
   });
 
-  it("says only sites where only sites were found", async () => {
+  it("connects an app from another computer on its own page", async () => {
+    served.apps = [connectedElsewhere(notion, ["Mac Studio"], "notion-work")];
+    served.fromBrowser = [];
     served.onThisMac = [];
-    page();
-    expect(
-      await screen.findByText(
-        "Sites you visit in Instrument. Set them up to use them in your chats.",
-      ),
-    ).toBeTruthy();
+    const { onOpenApp } = page();
+    fireEvent.click(await screen.findByRole("button", { name: "Set up" }));
+    expect(onOpenApp).toHaveBeenCalledWith("notion-work");
+    expect(served.connect).not.toHaveBeenCalled();
   });
 
   it("folds away from its heading", async () => {

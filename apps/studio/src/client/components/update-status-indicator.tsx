@@ -654,7 +654,7 @@ function CantUpdateCard({
             <Button
               onClick={() => {
                 setOpen(false);
-                check.mutate();
+                check.mutate({ inline: true });
               }}
               size="sm"
               variant="outline"

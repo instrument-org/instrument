@@ -59,6 +59,8 @@ const SENT: [string, string][] = [
   ],
   // apps/web open page (newChatLinkFor), which emails link to
   ["a new chat's words", "instrument://new?text=Set%20up%20my%20apps"],
+  // apps/web open page (updateLinkFor), which emails link to for a fix
+  ["an update", "instrument://update?version=3.1.8"],
   // the open-in-instrument skill
   ["a file from home", "instrument://file/~/Projects/plan.html"],
   ["a folder from home", "instrument://file/~/My%20Pages/"],

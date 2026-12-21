@@ -153,3 +153,67 @@ it("lists the image models of only the connections that make images, with each f
     models: [banana],
   });
 });
+
+it("streams the image models known without reading before the fresh list, and waits when OpenRouter's was never read", async () => {
+  const configs = [
+    { apiKey: "key", cacheIdentifier: "o", id: "o", type: "openrouter" },
+    { apiKey: "key", cacheIdentifier: "g", id: "g", type: "google" },
+  ];
+  const banana = {
+    id: "gemini-3.1-flash-image",
+    maker: "google",
+    name: "Nano Banana 2",
+    params: {},
+    uri: "google/gemini-3.1-flash-image?provider=google&providerConfigId=g",
+  };
+  const flare = {
+    id: "openai/gpt-image-2.6-flare",
+    maker: "openai",
+    name: "GPT Image 2.6 Flare",
+    params: {},
+    uri: "openai/gpt-image-2.6-flare?provider=openrouter&providerConfigId=o",
+  };
+  // The fresh read passes the cache and never finishes; a read of the kept
+  // list passes nothing.
+  mocks.listImageModels.mockImplementation(
+    (_config: unknown, options?: unknown) =>
+      options
+        ? new Promise(() => {})
+        : Promise.resolve({ ok: true, value: [banana] }),
+  );
+  const streamWith = async (cached: unknown[] | undefined) => {
+    const context = {
+      workspaceConfig: {
+        captureException: vi.fn(),
+        getAIProviderConfigs: () => configs,
+        imageModelCache: { read: () => cached, write: vi.fn() },
+      },
+    } as unknown as InitialRPCContext;
+    const signal = new AbortController().signal;
+    return call(gateway.imageModels.live.list, {}, { context, signal });
+  };
+
+  const warm = await streamWith([flare]);
+  const first = await warm.next();
+  expect(first.value).toMatchObject({ models: [flare, banana] });
+  await warm.return?.();
+
+  mocks.listImageModels.mockClear();
+  const cold = await streamWith(undefined);
+  let yielded = false;
+  void cold.next().then(() => {
+    yielded = true;
+  });
+  // The fresh read starts only past the cached yield, so once it has, a
+  // cached list would already have arrived.
+  await vi.waitFor(
+    () =>
+      expect(mocks.listImageModels).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+      ),
+    { interval: 1 },
+  );
+  await Promise.resolve();
+  expect(yielded).toBe(false);
+});

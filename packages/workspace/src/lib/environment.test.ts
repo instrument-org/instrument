@@ -100,6 +100,22 @@ describe("environmentChange", () => {
       }),
     ).toEqual({ computer: "macOS (darwin 26.0.0)", timeZone: "Europe/Lisbon" });
   });
+
+  it("tells Local Network only once it is off, or no longer off", () => {
+    const off = "Local Network access is off.";
+    expect(
+      environmentChange(MAC, { ...MAC, localNetwork: "" }),
+    ).toBeUndefined();
+    expect(environmentChange(MAC, { ...MAC, localNetwork: off })).toEqual({
+      localNetwork: off,
+    });
+    expect(
+      environmentChange(
+        { ...MAC, localNetwork: off },
+        { ...MAC, localNetwork: "" },
+      ),
+    ).toEqual({ localNetwork: "" });
+  });
 });
 
 describe("lastToldEnvironment", () => {

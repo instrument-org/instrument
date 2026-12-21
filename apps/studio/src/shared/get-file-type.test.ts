@@ -17,12 +17,10 @@ describe("getFileType", () => {
     ["deck.pptm", "pptx"],
     ["model.xlsx", "xlsx"],
     ["model.xlsm", "xlsx"],
-    // Legacy binary formats the pptx/xlsx engines decode on a reduced path.
+    // Legacy binary formats the engines decode on a reduced path.
     ["deck.ppt", "pptx"],
     ["model.xls", "xlsx"],
-    // react-docx reads OOXML only, so legacy Word stays unpreviewable rather
-    // than routing to a viewer that would fail on it.
-    ["report.doc", "unknown"],
+    ["report.doc", "docx"],
     ["data.csv", "csv"],
     ["data.tsv", "csv"],
     ["scan.pdf", "pdf"],
@@ -107,9 +105,10 @@ describe("resolving from the extension alone", () => {
     ["demo-2019.AVI", "video"],
     ["take.aiff", "audio"],
     ["book.m4b", "audio"],
-    // `.ts` is a registered video extension (MPEG transport stream) and a
-    // TypeScript file everywhere it turns up here.
+    // `.ts` and `.mts` are also MPEG transport streams; by name alone they are
+    // code, and the viewer reads their first bytes.
     ["main.ts", "code"],
+    ["types.mts", "code"],
     ["main.tsx", "code"],
     ["script.py", "code"],
     ["styles.css", "code"],
@@ -227,7 +226,7 @@ describe("opensInSystemApp", () => {
     ["Installer.dmg", true],
     ["setup.pkg", true],
     ["backup.7z", true],
-    ["report.doc", true],
+    ["notes.rtf", true],
     // Shown here.
     ["photo.png", false],
     ["notes.md", false],

@@ -2,6 +2,7 @@ import { TAB_GROUPS_FILE_NAME } from "@instrument-org/shared";
 
 import { ACTIVITY_FOLDER, MONTH_FILE } from "../activity/log-file";
 import { DEVICE_FILE_NAME } from "../records/device-file";
+import { DEVICE_MODELS_FILE_NAME } from "../records/device-models-file";
 import { DEVICE_STATUS_FILE_NAME } from "../records/device-status-file";
 import { SYNCED_DOMAINS, type SyncedDomain } from "../synced-store/domains";
 import {
@@ -71,6 +72,8 @@ export const DEVICES_KINDS: readonly CopiedKind[] = [
   // Whether a computer is awake, read by a phone and by the other
   // computers' Settings.
   wholeKind(DEVICE_STATUS_FILE_NAME),
+  // The models a computer can run, read by the other devices.
+  wholeKind(DEVICE_MODELS_FILE_NAME),
   // Read only by a phone.
   wholeKind(CHAT_LIST_FILE_NAME, true),
 ];

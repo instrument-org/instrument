@@ -456,7 +456,7 @@ export function focusReplyBox(from: Element) {
  * does not honor `focus({ focusVisible: false })`. A composer keeps no mark:
  * its caret shows where the keyboard is either way.
  */
-function focusQuietly(target: HTMLElement) {
+export function focusQuietly(target: HTMLElement) {
   if (target.isContentEditable) {
     target.focus({ preventScroll: true });
     return;

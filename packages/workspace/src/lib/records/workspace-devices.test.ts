@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { DEVICE_FILE_NAME } from "./device-file";
 import { DeviceIdSchema } from "./device-id";
+import { writeDeviceModelsFile } from "./device-models-file";
 import { writeDeviceStatusFile } from "./device-status-file";
 import { listWorkspaceDevices } from "./workspace-devices";
 
@@ -32,6 +33,25 @@ function describes(id: string, file: object) {
 }
 
 describe("listWorkspaceDevices", () => {
+  it("gives each computer the models its file lists, and none where it has no file", async () => {
+    const seenAt = now.toISOString();
+    describes(here, { name: "Studio", platform: "darwin", seenAt });
+    describes(desk, { name: "Attic PC", platform: "win32", seenAt });
+    const models = [{ id: "gpt-6.3", name: "GPT 6.3", provider: "openai" }];
+    await writeDeviceModelsFile({ device: desk, devicesDir, models });
+
+    const listed = await listWorkspaceDevices({
+      device: here,
+      devicesDir,
+      now: now.getTime(),
+    });
+
+    expect(listed.map(({ models: each, name }) => ({ each, name }))).toEqual([
+      { each: undefined, name: "Studio" },
+      { each: models, name: "Attic PC" },
+    ]);
+  });
+
   it("lists this device first, then the other computers by name, each with its form and state", async () => {
     const seenAt = now.toISOString();
     describes(here, {

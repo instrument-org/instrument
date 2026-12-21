@@ -106,6 +106,40 @@ export function lastTurnsOf(
 }
 
 /**
+ * `feed` down to the page a reader is first sent, its last `TURNS_PER_PAGE`
+ * turns, with the turns it drops counted above it as `lastTurnsOf` counts
+ * them for `sessionId`. The same object when it holds no more than that.
+ */
+export function lastPageOf(
+  feed: TranscriptFeed,
+  sessionId: StoreId.Session,
+): TranscriptFeed {
+  let start = feed.messages.length;
+  let opened = 0;
+  while (start > 0 && opened < TURNS_PER_PAGE) {
+    start--;
+    const message = feed.messages[start];
+    if (message && opensTurn(message)) {
+      opened++;
+    }
+  }
+  if (start === 0) {
+    return feed;
+  }
+  const dropped = feed.messages.slice(0, start);
+  return {
+    hasOlder: true,
+    messages: feed.messages.slice(start),
+    olderTurns:
+      feed.olderTurns +
+      dropped.filter(
+        (message) =>
+          opensTurn(message) && message.metadata.sessionId === sessionId,
+      ).length,
+  };
+}
+
+/**
  * Keeps what a reader was last sent of a session, and says what moved in
  * messages that changed. Holds only those messages' light forms, so following
  * a session costs what its changes cost.

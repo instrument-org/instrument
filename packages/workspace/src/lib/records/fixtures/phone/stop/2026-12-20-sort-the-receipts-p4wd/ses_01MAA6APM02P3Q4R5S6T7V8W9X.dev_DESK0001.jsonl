@@ -1,0 +1,4 @@
+{"t":"session","seq":0,"at":"2026-12-20T17:00:05.000Z","format":1,"id":"ses_01MAA6APM02P3Q4R5S6T7V8W9X","chat":"2026-12-20-sort-the-receipts-p4wd","createdAt":"2026-12-20T17:00:00.000Z","device":"dev_DESK0001","app":"3.1.7","startedAs":"Sort the receipts by month","continues":{"dev_PHNE0001":3}}
+{"t":"deviceAnswer","seq":1,"at":"2026-12-20T17:00:05.000Z","ask":"01MAA6APM04D4D4D4D4D4D4D4D","result":"taken"}
+{"t":"message","seq":2,"at":"2026-12-20T17:00:05.000Z","message":{"id":"msg_01MAA6AVG80N0N0N0N0N0N0N0N","metadata":{"createdAt":"2026-12-20T17:00:05.000Z","sessionId":"ses_01MAA6APM02P3Q4R5S6T7V8W9X","turnAsk":"01MAA6APM04D4D4D4D4D4D4D4D"},"role":"user"}}
+{"t":"message","seq":3,"at":"2026-12-20T17:00:07.000Z","message":{"id":"msg_01MAA6AWFG0R0R0R0R0R0R0R0R","metadata":{"createdAt":"2026-12-20T17:00:06.000Z","sessionId":"ses_01MAA6APM02P3Q4R5S6T7V8W9X","modelId":"claude-sonnet-5-5","providerId":"anthropic","finishReason":"tool-calls"},"role":"assistant"}}

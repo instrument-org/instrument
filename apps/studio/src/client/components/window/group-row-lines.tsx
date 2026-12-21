@@ -16,7 +16,9 @@ import { type ReactNode, useState } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
 import { ChatMarkIcon, isAtWork } from "./chat-mark";
-import { ProjectBadge, type ProjectMarkSpec } from "./project-mark";
+import { ProjectWords } from "./chat-row";
+import { type Project } from "./chats";
+import { ProjectMark } from "./project-mark";
 import { FadeTitle } from "./fade-title";
 import {
   MediaMarkIcon,
@@ -25,6 +27,7 @@ import {
   usePageMedia,
   useSetPagesMuted,
 } from "./page-media-mark";
+import { BusyPageMark, isAnyBusy, useBusyPages } from "./page-busy-mark";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
 import { SpeakerSlashIcon } from "@phosphor-icons/react/SpeakerSlash";
 import { leadTabOf, type RowSides } from "./group-leads";
@@ -82,6 +85,10 @@ interface MarkRun {
  * on (one file open twice, a second new tab) has none. Only the first few marks are drawn, so
  * a group of many tabs still shows its title. While any chat in the group
  * works, the lead tab's mark is a spinner, whichever chat it is.
+ * A row whose lead chat is filed under a project its place in the sidebar
+ * doesn't show (`shownProject`) opens its second line with that project's
+ * name in its ink, as a chat row in the side panel names its project; a
+ * one-line row has the project's mark after the title instead.
  * A group with a name (`GroupOwn.name`) shows it on the second line as a
  * gray filled chip, set apart from a folder path without a color, which in
  * the sidebar means a project; it stands in place of the lead tab's folders,
@@ -96,7 +103,6 @@ interface MarkRun {
  * it shows.
  */
 export function GroupRowLines({
-  badge,
   chatTitles,
   close,
   end,
@@ -106,13 +112,12 @@ export function GroupRowLines({
   name,
   nameField,
   pin,
+  shownProject,
   sides,
   titleField,
   titleRanges = null,
   well,
 }: {
-  /** A project the lead tab's mark wears in its corner (`ProjectBadge`). */
-  badge?: ProjectMarkSpec | undefined;
   chatTitles: Map<ChatId, string>;
   close?: Pick<RowAction, "chord" | "label" | "run"> | undefined;
   /** What stands at the first line's end. */
@@ -128,6 +133,8 @@ export function GroupRowLines({
   nameField?: ReactNode;
   /** Whether the group is pinned, what pins or unpins it, and what its button is called where that is not the group's own pin. */
   pin?: { isPinned: boolean; label?: string; run: () => void } | undefined;
+  /** The project the lead chat is filed under, where the row's place doesn't show it (`rowShownProject`). */
+  shownProject?: Project | undefined;
   sides: RowSides;
   /** The field the person renames the lead chat in, shown in place of the title while they do. */
   titleField?: ReactNode;
@@ -151,6 +158,9 @@ export function GroupRowLines({
   // What any of the group's pages plays, at the first line's end at rest;
   // under the pointer, its speaker mutes or unmutes them all.
   const mediaMark = mediaMarkOf(media, targets);
+  // Any of the group's pages that keeps using a lot of CPU, before the
+  // speaker, at rest and under the pointer alike, so its tooltip can be read.
+  const isBusy = isAnyBusy(useBusyPages(), targets);
   const sound = soundOf(media, targets);
   const setPagesMuted = useSetPagesMuted();
   const leadLines = useRowLines(lead, chatTitles, well);
@@ -255,7 +265,9 @@ export function GroupRowLines({
   // title shimmers. Under a name the mark says it.
   const isTitleAtWork =
     !nameField && !titleField && !isNameShown && lines.tone === "work";
-  const hasSecondLine = Boolean(lines.line !== "" || otherMarks || nameField);
+  const hasSecondLine = Boolean(
+    lines.line !== "" || otherMarks || nameField || shownProject,
+  );
   return (
     <div
       className={cn(
@@ -278,11 +290,7 @@ export function GroupRowLines({
         )}
       >
         <span className="grid w-4 shrink-0 place-items-center text-foreground/65">
-          {badge === undefined ? (
-            markOf(lead)
-          ) : (
-            <ProjectBadge project={badge}>{markOf(lead)}</ProjectBadge>
-          )}
+          {markOf(lead)}
         </span>
         {titleField ?? (
           <FadeTitle
@@ -311,6 +319,9 @@ export function GroupRowLines({
             {lines.title}
             <ShimmerSweep text={lines.title} />
           </FadeTitle>
+        )}
+        {isBusy && (
+          <BusyPageMark className="-my-0.5 size-6" iconClassName="size-4" />
         )}
         {close && (
           <RowActionBar
@@ -403,6 +414,29 @@ export function GroupRowLines({
             !nameField && ONE_LINE_PART,
           )}
         >
+          {!nameField && shownProject && (
+            <>
+              <span
+                className={cn(
+                  "flex min-w-0 shrink-0 items-center gap-1 text-muted-foreground",
+                  ONE_LINE_HIDDEN,
+                )}
+              >
+                <ProjectWords project={shownProject} />
+                {(isNameShown || lines.line !== "") && (
+                  <span aria-hidden>·</span>
+                )}
+              </span>
+              <span
+                aria-label={shownProject.name}
+                className="hidden shrink-0 short:in-data-group-list:flex"
+                role="img"
+                title={shownProject.name}
+              >
+                <ProjectMark project={shownProject} size="sm" />
+              </span>
+            </>
+          )}
           {nameField ??
             (isNameShown ? (
               <span className={cn("flex min-w-0", ONE_LINE_HIDDEN)}>

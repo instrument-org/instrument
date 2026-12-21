@@ -75,13 +75,20 @@ function useFit(
   text: string,
   fit: (width: number, font: TextFont, indent: number) => string[],
   indent = 0,
+  /** Room kept free at the end of the last line, for a mark drawn there. */
+  reserve = 0,
 ) {
   const box = useRef<HTMLSpanElement>(null);
   // The lines shown, with the text and indent they were fitted for.
-  const [fitted, setFitted] = useState({ indent, lines: [text], text });
+  const [fitted, setFitted] = useState({
+    indent,
+    lines: [text],
+    reserve,
+    text,
+  });
   const refit = useEffectEvent(
     (element: HTMLElement, font: TextFont, measured: Measured) => {
-      const width = layoutWidth(element);
+      const width = layoutWidth(element) - reserve;
       // Half a pixel under the box, so a difference between the canvas and
       // the page never clips the last letter.
       const lines =
@@ -91,9 +98,10 @@ function useFit(
       setFitted((previous) =>
         previous.text === text &&
         previous.indent === indent &&
+        previous.reserve === reserve &&
         previous.lines.join("\n") === lines.join("\n")
           ? previous
-          : { indent, lines, text },
+          : { indent, lines, reserve, text },
       );
     },
   );
@@ -127,11 +135,15 @@ function useFit(
       refits.delete(afterFonts);
       stop();
     };
-  }, [text, indent]);
+  }, [text, indent, reserve]);
   return {
     box,
     lines:
-      fitted.text === text && fitted.indent === indent ? fitted.lines : [text],
+      fitted.text === text &&
+      fitted.indent === indent &&
+      fitted.reserve === reserve
+        ? fitted.lines
+        : [text],
   };
 }
 
@@ -212,32 +224,46 @@ export function MiddleTruncate({
 /** How wide a mark before a two-line name is, in CSS px: its slot's `w-3.5`, and the box's `before:pl-3.5`. */
 const LEAD_WIDTH = 14;
 
+/** How wide a mark after a two-line name is, in CSS px: its slot's `w-4.5`, and the box's `before:pr-4.5`, which leaves a gap a pointer can find. */
+const TRAIL_WIDTH = 18;
+
 /**
  * A name on at most two lines, the way the Finder labels an icon: the first
  * line as full as it gets, and the rest cut in its middle on the second.
  * `lead` is a small mark drawn at the start of the first line, as the
- * Finder draws a tag, which the first line makes room for.
+ * Finder draws a tag, which the first line makes room for; `trail` one at
+ * the end of the last, as it draws the cloud of a file not downloaded, which
+ * every line makes room for, since which line is last depends on the fit.
  */
 export function TwoLineTruncate({
   className,
   extension = false,
   lead,
   text,
+  trail,
 }: {
   className?: string;
   extension?: boolean;
   lead?: ReactNode;
   text: string;
+  trail?: ReactNode;
 }) {
+  const trailWidth = trail === undefined ? 0 : TRAIL_WIDTH;
   const { box, lines } = useFit(
     text,
     (width, font, indent) =>
       fitTwoLines(text, width, font, { extension, indent }),
     lead === undefined ? 0 : LEAD_WIDTH,
+    trailWidth,
   );
   const leadSlot = lead !== undefined && (
     <span className="inline-flex w-3.5 justify-start align-[-0.1em]">
       {lead}
+    </span>
+  );
+  const trailSlot = trail !== undefined && (
+    <span className="inline-flex w-4.5 justify-end align-[-0.1em]">
+      {trail}
     </span>
   );
   return (
@@ -245,6 +271,7 @@ export function TwoLineTruncate({
       className={cn(
         SIZED_BY_WHOLE_TEXT,
         lead !== undefined && "before:pl-3.5",
+        trail !== undefined && "before:pr-4.5",
         className,
       )}
       data-text={text}
@@ -252,7 +279,7 @@ export function TwoLineTruncate({
     >
       <span className="col-start-1 row-start-1 min-w-0">
         {lines.length === 1 ? (
-          lead === undefined ? (
+          lead === undefined && trail === undefined ? (
             <span
               className="block overflow-hidden whitespace-pre"
               data-fit-line=""
@@ -263,6 +290,7 @@ export function TwoLineTruncate({
             <span className="block overflow-hidden whitespace-pre">
               {leadSlot}
               <span data-fit-line="">{lines[0]}</span>
+              {trailSlot}
             </span>
           )
         ) : (
@@ -273,6 +301,7 @@ export function TwoLineTruncate({
             </span>
             <span aria-hidden className="block overflow-hidden whitespace-pre">
               {lines[1]}
+              {trailSlot}
             </span>
             <span className="sr-only">{text}</span>
           </>

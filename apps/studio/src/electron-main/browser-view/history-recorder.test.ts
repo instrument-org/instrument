@@ -100,6 +100,8 @@ function tab({
     advance(ms: number) {
       now += ms;
     },
+    /** The tab's clock, which stamps its visits. */
+    now: () => now,
     as(next: HistoryActor) {
       who = next;
     },
@@ -395,7 +397,7 @@ describe("history recorder", () => {
     });
     expect(
       browser.store
-        .significant(10, Date.now())
+        .significant(10, browser.now())
         .map(({ typedCount, url }) => ({ typedCount, url }))
         .toSorted((a, b) => a.url.localeCompare(b.url)),
     ).toEqual([
@@ -420,7 +422,7 @@ describe("history recorder", () => {
     ]);
     expect(
       browser.store
-        .significant(10, Date.now())
+        .significant(10, browser.now())
         .map(({ title, typedCount, url }) => ({ title, typedCount, url }))
         .toSorted((a, b) => a.url.localeCompare(b.url)),
     ).toEqual([
@@ -439,7 +441,7 @@ describe("history recorder", () => {
       redirects: ["https://mail.google.com/mail/u/0/"],
     });
     browser.store.remove("https://mail.google.com/mail/u/0/");
-    expect(browser.store.significant(10, Date.now())).toEqual([]);
+    expect(browser.store.significant(10, browser.now())).toEqual([]);
   });
 
   it("completes to no server redirect that led to a failed load", () => {
@@ -448,6 +450,6 @@ describe("history recorder", () => {
       redirects: ["https://www.gmal.test/"],
     });
     browser.failed("https://www.gmal.test/");
-    expect(browser.store.significant(10, Date.now())).toEqual([]);
+    expect(browser.store.significant(10, browser.now())).toEqual([]);
   });
 });

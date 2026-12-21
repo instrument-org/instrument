@@ -146,6 +146,7 @@ const MARK_OF_PART: Record<
   "data-permissionAnswer": "permission",
   "data-printAnswer": "file",
   "data-project": "project",
+  "data-projects": "project",
   "data-folderSkills": "skill",
   "data-questionAnswer": "question",
   "data-ratingCard": "note",
@@ -212,6 +213,7 @@ const ENVIRONMENT_NAMES: Record<string, string> = {
   computer: "Computer",
   homeFolder: "Home folder",
   imageOptions: "Image options",
+  localNetwork: "Local network",
   outputFolder: "Output folder",
   platform: "Platform",
   timeZone: "Time zone",
@@ -397,6 +399,9 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-project": {
       return named("Project", part.data.project?.name ?? "None");
+    }
+    case "data-projects": {
+      return named("Projects", part.data.names.join(", ") || "None");
     }
     case "data-folderSkills": {
       return named(

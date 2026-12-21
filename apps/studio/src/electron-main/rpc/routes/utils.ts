@@ -794,6 +794,35 @@ const showFilesPicker = base
     );
   });
 
+/**
+ * A file by its path, as a message carries it where it lies, as the open
+ * panel's are (`showFilesPicker`): what a file's tab let go on a message
+ * box attaches. Nothing for a folder or a path with nothing there.
+ */
+const fileToAttach = base
+  .input(z.object({ path: HostPathSchema }))
+  .output(
+    z
+      .object({
+        filename: z.string(),
+        mimeType: z.string(),
+        path: z.string(),
+        size: z.number(),
+      })
+      .nullable(),
+  )
+  .handler(async ({ input }) => {
+    const stats = await fs.stat(input.path).catch(() => undefined);
+    return stats?.isFile()
+      ? {
+          filename: path.basename(input.path),
+          mimeType: getMimeType(input.path),
+          path: input.path,
+          size: stats.size,
+        }
+      : null;
+  });
+
 export const utils = {
   approveWindowClose,
   browserOpenTarget,
@@ -808,6 +837,7 @@ export const utils = {
   fileManagerApp,
   fileOpenCandidates,
   fileOpenTarget,
+  fileToAttach,
   live,
   appForLink,
   forgetAlwaysOpenAppLinks,

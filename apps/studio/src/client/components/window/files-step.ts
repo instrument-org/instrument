@@ -137,7 +137,7 @@ export type FilesIntent =
       select?: string | undefined;
       type: "openFile";
     }
-  /** Another file in the tab's place in the step on screen: one the page it shows went to, whose step is the page's own. */
+  /** Another file in the tab's place in the step on screen: one the page it shows went to, whose step is the page's own, or a picture stepped to from another of its set. */
   | { file: string; select?: string | undefined; type: "followFile" };
 
 /** How a change reaches the tab's history: as a step of its own, in place of the one on screen, or not at all. */

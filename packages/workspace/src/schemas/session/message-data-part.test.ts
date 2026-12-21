@@ -19,6 +19,7 @@ describe("KINDS", () => {
         "browserStatus",
         "folderSkills",
         "project",
+        "projects",
         "viewContext",
         "workspaceInstructions",
       ]

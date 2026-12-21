@@ -182,6 +182,7 @@ new RuleTester({
     readsSync(`fs.openSync(file, flags);`, "openSync"),
     readsSync(`readJsonRecordSync(file);`, "readJsonRecordSync"),
     readsSync(`updateJsonRecordSync(file, change);`, "updateJsonRecordSync"),
+    readsSync(`nativeImage.createFromPath(hostPath);`, "createFromPath"),
     listsSync(`fs.readdirSync(dir);`, "readdirSync"),
     listsSync(
       `import fsSync from "fs"; fsSync.readdirSync(dir);`,
@@ -962,5 +963,93 @@ new RuleTester({
     `// oxlint-disable-next-line no-console -- the CLI's output\nconsole.log(1);`,
     `const a = <div>{/* oxlint-disable-next-line studio/no-raw-anchor -- an in-page anchor */}</div>;`,
     `// What a disable comment is for.\nconst b = 1;`,
+  ],
+});
+
+const unboundedRule = plugin.rules["no-unbounded-workspace-read"];
+if (!unboundedRule) {
+  throw new Error("The plugin has no studio/no-unbounded-workspace-read rule");
+}
+
+/** A read with no time limit through `name` from `workspace-files.ts`. */
+const unbounded = (code: string, name: string) => ({
+  code,
+  errors: [{ message: new RegExp(`^${name} waits`) }],
+});
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-unbounded-workspace-read", unboundedRule, {
+  invalid: [
+    unbounded(
+      `import { readText } from "./workspace-files"; await readText(file);`,
+      "readText",
+    ),
+    unbounded(
+      `import { readBytes as bytes } from "../workspace-files"; await bytes(file);`,
+      "readBytes",
+    ),
+    unbounded(
+      `import { CachedReads } from "@instrument-org/workspace/workspace-files"; const reads = new CachedReads(parse);`,
+      "CachedReads",
+    ),
+    unbounded(
+      `import { readHead, readLinesFrom } from "./workspace-files"; await readHead(file, 8); await readLinesFrom(file, 0);`,
+      "readHead",
+    ),
+  ].map((each, index) =>
+    index === 3
+      ? {
+          ...each,
+          errors: [
+            { message: /^readHead waits/ },
+            { message: /^readLinesFrom waits/ },
+          ],
+        }
+      : each,
+  ),
+  valid: [
+    `import { readTextPromptly } from "./workspace-files"; await readTextPromptly(file, 500);`,
+    `import { readText } from "./text-files"; await readText(file);`,
+    `import { CachedReads } from "./workspace-files"; const reads = new CachedReads(parse, { withinMs: 2000 });`,
+    `async function readText(file) { return file; } await readText(file);`,
+    {
+      code: `import { readText } from "./workspace-files"; await readText(file);`,
+      options: [{ "file.ts": 1 }],
+    },
+  ],
+});
+
+const presenceRule = plugin.rules["missing-from-presence"];
+if (!presenceRule) {
+  throw new Error("The plugin has no studio/missing-from-presence rule");
+}
+
+const ownVerdict = (code: string) => ({
+  code,
+  errors: [{ messageId: "ownVerdict" }],
+});
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("missing-from-presence", presenceRule, {
+  invalid: [
+    ownVerdict(
+      `import { FILE_MISSING_LABEL } from "@/client/hooks/use-file-presence"; const label = isMissing ? FILE_MISSING_LABEL : kind;`,
+    ),
+    ownVerdict(`const line = <p>This chat no longer exists.</p>;`),
+    ownVerdict("const line = `Couldn’t find “${name}”`;"),
+    ownVerdict(`const label = "Missing";`),
+    ownVerdict(`const title = "Your Instrument folder is missing";`),
+    ownVerdict(`const line = <span>Missing</span>;`),
+  ],
+  valid: [
+    `const line = "Couldn’t find a microphone";`,
+    `const line = "Missing a key";`,
+    `const label = fileAbsenceLabel(absence);`,
+    {
+      code: `const line = <p>This chat no longer exists.</p>;`,
+      options: [{ "file.tsx": 1 }],
+    },
   ],
 });

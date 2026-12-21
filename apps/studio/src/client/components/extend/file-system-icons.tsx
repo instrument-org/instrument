@@ -231,30 +231,12 @@ export function resolveFileTypeIcon(
     fileName,
     resolveFileIcon("file-tree-icon-file", fileName),
   );
-  if (icon.token !== "default" || !fallbackExtension) return centerZip(icon);
+  if (icon.token !== "default" || !fallbackExtension) return icon;
   const fallbackName = `file.${fallbackExtension}`;
-  return centerZip(
-    withMaterialIcon(
-      fallbackName,
-      resolveFileIcon("file-tree-icon-file", fallbackName),
-    ),
+  return withMaterialIcon(
+    fallbackName,
+    resolveFileIcon("file-tree-icon-file", fallbackName),
   );
-}
-/**
- * The set draws its zip 14 wide at the left of its 16, a unit left of every
- * other glyph's middle, which shows beside a centered label. Its view box
- * starts a unit left to center it, for the archives that borrow it too.
- */
-const ZIP_ICON_NAMES = new Set([
-  "file-tree-builtin-zip",
-  "file-system-icon-zip",
-]);
-function centerZip(
-  icon: ReturnType<typeof resolveFileIcon>,
-): ReturnType<typeof resolveFileIcon> {
-  return ZIP_ICON_NAMES.has(icon.name)
-    ? { ...icon, viewBox: "-1 0 16 16" }
-    : icon;
 }
 /**
  * Material's icon in place of the set's, for a file the set draws as a blank

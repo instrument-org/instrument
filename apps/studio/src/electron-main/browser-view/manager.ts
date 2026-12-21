@@ -177,6 +177,7 @@ import { serveGuides } from "./page-guides";
 import { readMemoryLevel } from "./memory-level";
 import { createSpareGuests, keepsSparePage } from "./spare-guests";
 import { isWatchedInput, pageHangs } from "./page-hangs";
+import { describeStack, readPageStack } from "./page-stack";
 import { isCapturing } from "./page-capture";
 import {
   isEdited,
@@ -215,6 +216,7 @@ import {
   takeSoundNews,
 } from "./tab-sound";
 import { stopScreencast } from "./screencast";
+import { offerChordToPage } from "./unused-page-chords";
 import {
   isSignInTab,
   noteSignInCommit,
@@ -1296,8 +1298,9 @@ function createBrowserViewManager(): BrowserViewManager {
         keysForWindow.hold(targetId, windowKeyTarget(window.webContents));
         return;
       }
+      const pageFullScreen = guests.get(guest.id)?.htmlFullScreen ?? false;
       const tabChord = runGuestChordAheadOfPage(window, input, {
-        pageFullScreen: guests.get(guest.id)?.htmlFullScreen ?? false,
+        pageFullScreen,
       });
       if (tabChord !== undefined) {
         event.preventDefault();
@@ -1309,6 +1312,7 @@ function createBrowserViewManager(): BrowserViewManager {
         }
         return;
       }
+      offerChordToPage(guest, window, input, { pageFullScreen });
       // No slot shows a parked page, so a key of the person's reaching one
       // was meant for something on screen: the keyboard was taken from them,
       // and the key goes to the window. A page just parked keeps the keyboard
@@ -1415,7 +1419,7 @@ function createBrowserViewManager(): BrowserViewManager {
         );
       }
       // A person's press or key the page takes too long to answer puts up
-      // the card that offers Wait and Reload. Reload ends the
+      // the dialog that offers Wait and Reload. Reload ends the
       // renderer, as Chrome's own Exit page does: a renderer stuck in its
       // main thread takes no reload, and every page sharing the process is
       // stuck on that same thread.
@@ -1432,6 +1436,14 @@ function createBrowserViewManager(): BrowserViewManager {
             await guest.debugger.sendCommand("Runtime.evaluate", {
               expression: "0",
             });
+          },
+          readStack: async () => {
+            const read = await readPageStack(guest);
+            log.info(
+              "stack" in read
+                ? `page not responding, stack targetId=${targetId} ${describeStack(read.stack)}`
+                : `page not responding, no stack targetId=${targetId}: ${read.why}`,
+            );
           },
           reload: () => {
             log.info(

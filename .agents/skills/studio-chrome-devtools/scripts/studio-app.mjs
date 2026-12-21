@@ -237,9 +237,14 @@ async function pickTarget(origin, page = "app") {
 
   // The window a launch shows in place of the app when it refuses the
   // workspace (workspace-refusal-window.ts): a page of its own, from a data:
-  // URL, with no renderer and no `__studioDrive` behind it.
+  // URL, with no renderer and no `__studioDrive` behind it. A launch's first
+  // window shows its shape from a data: URL too (`launch-page.ts`) until the
+  // renderer loads over it, which a production build is slow enough to show.
   const refusal = list.find(
-    (t) => t.type === "page" && t.url.startsWith("data:text/html"),
+    (t) =>
+      t.type === "page" &&
+      t.url.startsWith("data:text/html") &&
+      !t.url.includes("launch-shape"),
   );
   if (page === "refusal") {
     return refusal ?? fail("No window refusing the workspace is open.");

@@ -75,13 +75,22 @@ import {
 } from "@/electron-main/lib/folder-asks";
 import { probeMedia } from "@/electron-main/lib/media-probe";
 import { pictureSize } from "@/electron-main/lib/picture-size";
-import { downloadFromCloud } from "@/electron-main/lib/cloud-download";
-import { findImage } from "@/electron-main/lib/vault-images";
+import {
+  cloudDownloads,
+  downloadFromCloud,
+  downloadOpened,
+  onCloudDownloadsChange,
+} from "@/electron-main/lib/cloud-download";
+import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
+import { isDataless, presenceOf } from "@/electron-main/lib/dataless";
+import { iCloudFileState } from "@/electron-main/lib/icloud-file";
+import { findImage, findLinked } from "@/electron-main/lib/vault-images";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
 import {
   allowThroughProtection as allowProgramsThroughProtection,
   confirmedBlock,
+  getMimeType,
   isOurProgram,
 } from "@instrument-org/workspace/electron";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
@@ -615,24 +624,34 @@ const copyToClipboard = base
  * The files on the clipboard, every one of them, for a paste. The Mac's are
  * read through the bridge, since the Finder's Copy puts each on an item of
  * its own and Electron reads only the first; elsewhere this has none to give,
- * and the page reads the paste's own files instead.
+ * and the page reads the paste's own files instead. A file's size and type
+ * go with it for the message box, which attaches it by its path.
  */
 const clipboardFiles = base
   .output(
     z.object({
-      files: z.array(z.object({ isFolder: z.boolean(), path: z.string() })),
+      files: z.array(
+        z.object({
+          isFolder: z.boolean(),
+          mimeType: z.string(),
+          path: z.string(),
+          size: z.number(),
+        }),
+      ),
     }),
   )
   .handler(async () => {
     const paths = (await pasteboardFiles()) ?? [];
     const files = await Promise.all(
-      paths.map(async (at) => ({
-        isFolder: await fs.stat(at).then(
-          (stats) => stats.isDirectory(),
-          () => false,
-        ),
-        path: at,
-      })),
+      paths.map(async (at) => {
+        const stats = await fs.stat(at).catch(() => undefined);
+        return {
+          isFolder: stats?.isDirectory() ?? false,
+          mimeType: getMimeType(at),
+          path: at,
+          size: stats?.size ?? 0,
+        };
+      }),
     );
     return { files };
   });
@@ -753,13 +772,32 @@ const addFile = base
     return { path: added.value };
   });
 
-/** Which of `paths` name nothing on this computer, for an editor to mark the links to them. */
+/**
+ * Which of `paths` name nothing on this computer. With `onItsWayIsThere`,
+ * for an editor marking the links to them, a path a cloud service syncs is
+ * not missing while the service may still bring its file (`presenceOf`);
+ * without it, a path is missing whenever nothing is at it.
+ */
 const missing = base
-  .input(z.object({ paths: z.array(HostPathSchema).max(1000) }))
+  .input(
+    z.object({
+      onItsWayIsThere: z.boolean().optional(),
+      paths: z.array(HostPathSchema).max(1000),
+    }),
+  )
   .output(z.object({ missing: z.array(z.string()) }))
   .handler(async ({ input }) => {
-    const there = await Promise.all(input.paths.map((at) => exists(at)));
-    return { missing: input.paths.filter((_, index) => !there[index]) };
+    const gone = await Promise.all(
+      input.paths.map((at) =>
+        input.onItsWayIsThere === true
+          ? presenceOf(at).then(
+              (presence) => presence.kind === "gone",
+              () => true,
+            )
+          : exists(at).then((there) => !there),
+      ),
+    );
+    return { missing: input.paths.filter((_, index) => gone[index]) };
   });
 
 /**
@@ -1132,6 +1170,91 @@ const write = base
   });
 
 /**
+ * A short fingerprint of a file's bytes, for an editor of a binary file to say
+ * which version it read. The window takes the same digest of the bytes it
+ * fetched (`bytesVersion` in `xlsx-edit-session.ts`).
+ */
+function bytesVersionOf(bytes: Uint8Array) {
+  return createHash("sha1").update(bytes).digest("hex").slice(0, 16);
+}
+
+/**
+ * The version of a binary file on disk now, for an editor watching it to
+ * tell its own saves from someone else's writes. The app's own data is not
+ * read (`isClosed`).
+ */
+const bytesVersion = base
+  .errors({
+    FILE_NOT_FOUND: { message: "This file was moved or deleted." },
+    FORBIDDEN: { message: "This file is protected" },
+  })
+  .input(z.object({ path: HostPathSchema }))
+  .output(z.string())
+  .handler(async ({ errors, input }) => {
+    const filePath = await followAliases(input.path);
+    if (await isClosed(input.path, filePath)) {
+      throw errors.FORBIDDEN();
+    }
+    const bytes = await fs.readFile(filePath).catch((error: unknown) => {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        throw errors.FILE_NOT_FOUND();
+      }
+      throw error;
+    });
+    return bytesVersionOf(bytes);
+  });
+
+/**
+ * The person's edit to a binary file they have open, written whole, and only
+ * when the file on disk is still the version the editor read: when anything
+ * wrote in between, nothing is written and the version on disk comes back.
+ * The app's own data is not written (`isClosed`).
+ */
+const writeBytes = base
+  .errors({
+    CANNOT_WRITE: { message: "That file cannot be written to" },
+    FORBIDDEN: { message: "This file is protected" },
+  })
+  .input(
+    z.object({
+      baseVersion: z.string(),
+      data: z.instanceof(Blob),
+      path: HostPathSchema,
+    }),
+  )
+  .output(
+    z.discriminatedUnion("ok", [
+      z.object({ ok: z.literal(true), version: z.string() }),
+      z.object({ ok: z.literal(false), version: z.string() }),
+    ]),
+  )
+  .handler(async ({ errors, input }) => {
+    const filePath = await followAliases(input.path);
+    if (await isClosed(input.path, filePath)) {
+      throw errors.FORBIDDEN();
+    }
+    const bytes = new Uint8Array(await input.data.arrayBuffer());
+    try {
+      return await oneWriterAt(filePath, async () => {
+        const disk = bytesVersionOf(await fs.readFile(filePath));
+        if (disk !== input.baseVersion) {
+          return { ok: false as const, version: disk };
+        }
+        await writeWhole(filePath, bytes);
+        return { ok: true as const, version: bytesVersionOf(bytes) };
+      });
+    } catch (error) {
+      throw errors.CANNOT_WRITE({
+        message: error instanceof Error ? error.message : undefined,
+      });
+    }
+  });
+
+/**
  * A text file's contents and version, for an editor that will write it back.
  * A file in an encoding the app only reads (`decodeFileText`) comes back with
  * `saveable` false, so the editor opens it read only: `write` refuses it. The
@@ -1181,7 +1304,8 @@ const storyboard = base
   .output(StoryboardSchema.nullable())
   .handler(async ({ input, signal }) => {
     const filePath = await followAliases(input.path);
-    if (await isClosed(input.path, filePath)) {
+    // A video kept by name only would be downloaded whole to draw it.
+    if ((await isClosed(input.path, filePath)) || isDataless(filePath)) {
       return null;
     }
     return videoStoryboard(filePath, videoStoryboardDeps(), signal);
@@ -1239,7 +1363,9 @@ const probeMediaRoute = base
   )
   .handler(async ({ input, signal }) => {
     const filePath = await followAliases(input.path);
-    if (await isClosed(input.path, filePath)) {
+    // A file kept by name only would be downloaded, the whole of a video,
+    // to read its length and shape.
+    if ((await isClosed(input.path, filePath)) || isDataless(filePath)) {
       return null;
     }
     return probeMedia(filePath, signal).catch(() => null);
@@ -1257,19 +1383,59 @@ const findImageRoute = base
   .handler(async ({ input }) => ({ path: await findImage(input) }));
 
 /**
+ * The file a link in the Markdown file at `file` names, found in its
+ * Obsidian vault as Obsidian finds a note a wikilink names (`findLinked`).
+ */
+const findLinkedRoute = base
+  .input(z.object({ file: HostPathSchema, src: z.string().min(1) }))
+  .output(z.object({ path: z.string() }))
+  .handler(async ({ input }) => ({ path: await findLinked(input) }));
+
+/**
  * Downloads a file a cloud service keeps here by name only, so it is on this
  * computer by the time its tab comes up (`cloud-download.ts`). Whether it
  * downloaded.
  */
 const downloadFromCloudRoute = base
-  .input(z.object({ path: HostPathSchema }))
+  .input(
+    z.object({
+      /** Whether someone opened it, which downloads a file past the cap too (`downloadOpened`). */
+      opened: z.boolean().optional(),
+      path: HostPathSchema,
+    }),
+  )
   .output(z.boolean())
   .handler(async ({ input }) => {
     const filePath = await followAliases(input.path);
     if (await isClosed(input.path, filePath)) {
       return false;
     }
-    return downloadFromCloud(filePath);
+    return input.opened === true
+      ? downloadOpened(filePath)
+      : downloadFromCloud(filePath);
+  });
+
+/**
+ * Where a file a named cloud service syncs that is not on this computer yet
+ * stands, and the service (`icloud-file.ts`), or null for one that is here
+ * or outside such a folder.
+ */
+const iCloudFileStateRoute = base
+  .input(z.object({ path: HostPathSchema }))
+  .output(
+    z
+      .object({
+        service: CloudServiceSchema.exclude(["other"]),
+        state: z.enum(["downloading", "in-cloud", "offline", "waiting"]),
+      })
+      .nullable(),
+  )
+  .handler(async ({ input }) => {
+    const filePath = await followAliases(input.path);
+    if (await isClosed(input.path, filePath)) {
+      return null;
+    }
+    return (await iCloudFileState(filePath)) ?? null;
   });
 
 /**
@@ -1630,6 +1796,33 @@ const live = {
       signal?.removeEventListener("abort", onAbort);
     }
   }),
+  /** The cloud downloads under way whose progress the system says, each with how much is here, again as each moves on. */
+  cloudDownloads: base.handler(async function* ({ signal }) {
+    let wake: (() => void) | undefined;
+    let changed = true;
+    const stop = onCloudDownloadsChange(() => {
+      changed = true;
+      wake?.();
+    });
+    const onAbort = () => wake?.();
+    signal?.addEventListener("abort", onAbort);
+    try {
+      while (!signal?.aborted) {
+        if (changed) {
+          changed = false;
+          yield cloudDownloads();
+          continue;
+        }
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+        wake = undefined;
+      }
+    } finally {
+      stop();
+      signal?.removeEventListener("abort", onAbort);
+    }
+  }),
   /** One file on this computer, watched while something is looking at it: when it was last written, or null while it is not there. */
   info: base
     .input(
@@ -1694,7 +1887,9 @@ export const files = {
   rename,
   showInTrash,
   downloadFromCloud: downloadFromCloudRoute,
+  iCloudFileState: iCloudFileStateRoute,
   findImage: findImageRoute,
+  findLinked: findLinkedRoute,
   folderItemCount: folderItemCountRoute,
   folderListed: folderListedRoute,
   folderSize: folderSizeRoute,
@@ -1709,5 +1904,7 @@ export const files = {
   askFolder: askFolderRoute,
   searchFolder: searchFolderRoute,
   spotlightMatches: spotlightMatchesRoute,
+  bytesVersion,
   write,
+  writeBytes,
 };

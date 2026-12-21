@@ -86,7 +86,7 @@ import { useTabSteps } from "./use-tab-steps";
 import { matchScreen, type Screen } from "@/shared/window/window-href";
 import { useShell } from "./shell-context";
 import { fileHref } from "@/shared/computer-href";
-import { useWindowTabs } from "./window-tabs";
+import { useChatsUpIn, useWindowTabs } from "./window-tabs";
 
 /**
  * The thing a floating window's group has up, drawn large in the window: a
@@ -166,8 +166,13 @@ export function GroupItem({
   const targetId =
     up.kind === "page" ? browserTargetOf(visitIdOf(up)) : undefined;
   // The chat that may wait on the person in the page: the one whose agent
-  // opened it, else the chat up in its group.
-  const chatId = up.openedBy ?? windowTabs.chatUpIn(group);
+  // opened it, else the chat up in its group. Read through a hook, whose
+  // value the React Compiler knows nothing changes, so it keeps `groupTab`
+  // below as one object until a field of it changes: every screen under the
+  // tab reads it, and a new one would draw them all again on every switch,
+  // in the groups out of sight too.
+  const [chatUp] = useChatsUpIn(group);
+  const chatId = up.openedBy ?? chatUp;
   // A file tab whose viewer draws a page, which says what the agent does there
   // as a page tab does.
   const drawsPage =
@@ -786,6 +791,8 @@ function Bare({
       // Its own stack, so what a screen draws under everything (a project
       // page's wash) stays over its ground.
       className="relative isolate flex h-full flex-col bg-background"
+      // Where what the pane shows finds the row over it (`PageErrorLayout`).
+      data-tab-pane=""
       ref={anchorRef}
     >
       <PageFrameContext value={frameRef}>{head}</PageFrameContext>

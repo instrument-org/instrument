@@ -5,9 +5,11 @@ import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibili
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import {
-  FILE_MISSING_LABEL,
+  type FileAbsence,
+  fileAbsenceLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
+import { type NamedCloudService } from "@/shared/icloud-file";
 import { downloadFile } from "@/client/lib/file-actions";
 import { getFileKindLabel, getFileType } from "@/shared/get-file-type";
 import { displayPath } from "@/client/lib/path-utils";
@@ -58,33 +60,77 @@ export function FilePreviewCard({
   const { filename, mimeType } = file;
   const fileType = getFileType({ filename, mimeType });
 
-  // The card stays whatever became of the file; it is drawn as gone once the
-  // origin says so, which is asked only once the card is near the viewport.
-  const { isMissing, ref, size } = useFilePresence<HTMLDivElement>(file.url);
-
-  const card =
-    fileType === "image" ? (
-      <PictureCard file={file} onOpen={onClick} />
-    ) : fileType === "excalidraw" ? (
-      <DrawingPreviewCard
-        file={file}
-        isMissing={isMissing}
-        onClick={onClick}
-        shape={shape}
-      />
-    ) : fileType === "video" ? (
-      <VideoCard file={file} onOpen={onClick} />
-    ) : (
-      <FileRowCard
-        keepsActionsRoom={keepsActionsRoom}
-        file={file}
-        isMissing={isMissing}
-        onClick={onClick}
-        size={size}
-      />
+  // A picture or a video card asks after its own file; a row or a drawing is
+  // asked after here.
+  if (fileType === "image") {
+    return (
+      <div>
+        <PictureCard file={file} onOpen={onClick} />
+      </div>
     );
+  }
+  if (fileType === "video") {
+    return (
+      <div>
+        <VideoCard file={file} onOpen={onClick} />
+      </div>
+    );
+  }
+  return (
+    <PresentFileCard
+      file={file}
+      isDrawing={fileType === "excalidraw"}
+      keepsActionsRoom={keepsActionsRoom}
+      onClick={onClick}
+      shape={shape}
+    />
+  );
+}
 
-  return <div ref={ref}>{card}</div>;
+/**
+ * A row or drawing card with where its file stands: the card stays whatever
+ * became of the file, drawn as gone or on its way once the origin says so,
+ * which is asked only once the card is near the viewport.
+ */
+function PresentFileCard({
+  file,
+  isDrawing,
+  keepsActionsRoom,
+  onClick,
+  shape,
+}: {
+  file: ViewerFile;
+  isDrawing: boolean;
+  keepsActionsRoom?: boolean;
+  onClick: () => void;
+  shape?: MediaCardShape;
+}) {
+  const { absence, percent, ref, service, size } =
+    useFilePresence<HTMLDivElement>(file.url);
+  return (
+    <div ref={ref}>
+      {isDrawing ? (
+        <DrawingPreviewCard
+          absence={absence}
+          file={file}
+          onClick={onClick}
+          percent={percent}
+          service={service}
+          shape={shape}
+        />
+      ) : (
+        <FileRowCard
+          absence={absence}
+          file={file}
+          keepsActionsRoom={keepsActionsRoom}
+          onClick={onClick}
+          percent={percent}
+          service={service}
+          size={size}
+        />
+      )}
+    </div>
+  );
 }
 
 /**
@@ -257,19 +303,27 @@ export function UnreachableFileRowCard({
 }
 
 function FileRowCard({
+  absence,
   keepsActionsRoom,
   file,
-  isMissing,
   onClick,
+  percent,
+  service,
   size,
 }: {
+  /** Why the file isn't here, said in place of its kind; a file on its way still opens. */
+  absence?: FileAbsence;
   keepsActionsRoom?: boolean;
   file: ViewerFile;
-  isMissing?: boolean;
   onClick: () => void;
+  /** How much of a downloading file is here, 0 to 100 (`fileAbsenceLabel`). */
+  percent?: number;
+  /** The service the file is on its way from (`fileAbsenceLabel`). */
+  service: NamedCloudService;
   /** In bytes, once it is known. */
   size?: number;
 }) {
+  const isMissing = absence === "missing";
   const { filename, hostPath } = file;
   const dragProps = useFileDrag(file);
   const fileActions = useFileActionVisibility(file);
@@ -285,7 +339,7 @@ function FileRowCard({
     <div
       className={cn(
         "group relative flex items-center gap-3 overflow-hidden rounded-2xl px-3 py-3 select-none",
-        isMissing
+        absence !== undefined
           ? "bg-card opacity-60 shadow-xs dark:border dark:border-black/5"
           : "bg-card shadow-xs hover:bg-muted/40 dark:border dark:border-black/5 dark:hover:bg-muted/40",
       )}
@@ -330,10 +384,12 @@ function FileRowCard({
               <VersionTag className="h-4 text-[11px]" number={version.number} />
             )}
             <span className="truncate">
-              {isMissing ? FILE_MISSING_LABEL : getFileKindLabel(file)}
+              {absence === undefined
+                ? getFileKindLabel(file)
+                : fileAbsenceLabel(absence, service, percent)}
             </span>
           </span>
-          {size !== undefined && !isMissing && (
+          {size !== undefined && absence === undefined && (
             <span className="whitespace-pre" data-slot="file-size">
               {" · "}
               {formatByteSize(size)}
@@ -389,16 +445,24 @@ function FileRowCard({
  * canvas is where it is edited.
  */
 function DrawingPreviewCard({
+  absence,
   file,
-  isMissing,
   onClick,
+  percent,
+  service,
   shape,
 }: {
+  /** Why the file isn't here, said over the tile; a file on its way still opens. */
+  absence?: FileAbsence;
   file: ViewerFile;
-  isMissing?: boolean;
   onClick: () => void;
+  /** How much of a downloading file is here, 0 to 100 (`fileAbsenceLabel`). */
+  percent?: number;
+  /** The service the file is on its way from (`fileAbsenceLabel`). */
+  service: NamedCloudService;
   shape?: MediaCardShape;
 }) {
+  const isMissing = absence === "missing";
   const fileActions = useFileActionVisibility(file);
   const [resolveOpenTarget, setResolveOpenTarget] = useState(false);
   const openControl = useFileOpenControl(resolveOpenTarget ? file : undefined);
@@ -406,9 +470,13 @@ function DrawingPreviewCard({
 
   return (
     <MediaCardShell
-      bottomBar={isMissing ? <MissingBadge /> : undefined}
+      bottomBar={
+        absence === undefined ? undefined : (
+          <AbsenceBadge absence={absence} percent={percent} service={service} />
+        )
+      }
       canCopy={false}
-      className={cn(isMissing && "opacity-60")}
+      className={cn(absence !== undefined && "opacity-60")}
       disabled={isMissing}
       file={file}
       onClick={onClick}
@@ -456,14 +524,22 @@ function DrawingPreviewCard({
 }
 
 /**
- * What a media tile says of a file the origin no longer has, over whatever
- * the thumbnail fell back to. Always on, unlike the tile's hover chrome: it is
- * the state, not a control.
+ * What a media tile says of a file that isn't here (`fileAbsenceLabel`),
+ * over whatever the thumbnail fell back to. Always on, unlike the tile's
+ * hover chrome: it is the state, not a control.
  */
-function MissingBadge() {
+function AbsenceBadge({
+  absence,
+  percent,
+  service,
+}: {
+  absence: FileAbsence;
+  percent?: number;
+  service: NamedCloudService;
+}) {
   return (
     <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white">
-      {FILE_MISSING_LABEL}
+      {fileAbsenceLabel(absence, service, percent)}
     </div>
   );
 }

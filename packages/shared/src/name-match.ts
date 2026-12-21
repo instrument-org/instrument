@@ -9,16 +9,13 @@
  * 1. The words start the name ("wire" finds "wireframes").
  * 2. Each typed word starts a word of the name, in any order ("home tab"
  *    finds "tab-groups-home.html").
- * 3. The typed letters, read as one run without spaces, are the leading
- *    letters of two or more of the name's words, in the name's order ("tg"
- *    and "tabgr" find "Tab Groups"). Words of the name may be skipped ("th"
- *    finds "tab-groups-home").
- * 4. Every typed word is somewhere inside the name in one piece ("duck" finds
+ * 3. Every typed word is somewhere inside the name in one piece ("duck" finds
  *    "Cyberduck").
- * 5. One typed word of five letters or more is one wrong letter away from the
+ * 4. One typed word of five letters or more is one wrong letter away from the
  *    start of a word of the name. Only when the caller asks for it.
  *
- * Letters scattered through the middle of words never match.
+ * Letters scattered through the middle of words never match, and neither do
+ * a name's initials ("tg" does not find "Tab Groups").
  *
  * A word of the name starts at the name's start, after a space or any
  * punctuation, at a capital inside a word, and where letters and digits meet.
@@ -32,9 +29,8 @@ export const MATCH_STEPS = {
   exact: 0,
   startsName: 1,
   startsWords: 2,
-  initials: 3,
-  inside: 4,
-  wrongLetter: 5,
+  inside: 3,
+  wrongLetter: 4,
 } as const;
 
 /** What `matchRank` answers for a name the words do not find. */
@@ -57,8 +53,6 @@ export type FoldedName = {
 
 /** What the person typed, ready to be matched. Made by `foldWords`. */
 export type FoldedWords = {
-  /** The words with no spaces between them. */
-  run: string;
   /** The words with one space between them. */
   text: string;
   words: string[];
@@ -125,9 +119,7 @@ const IS_NUMBER = /\p{N}/u;
 const IS_MARK = /\p{M}/u;
 const IS_SPACE = /\s+/;
 
-/** Longest run step 3 reads, so its reach fits the bits of a small integer. */
-const MOST_RUN_LETTERS = 30;
-/** Shortest typed word step 5 forgives a wrong letter in. */
+/** Shortest typed word step 4 forgives a wrong letter in. */
 const FEWEST_LETTERS_FOR_WRONG_ONE = 5;
 const RANK_PER_STEP = 0x1_00_00;
 
@@ -290,13 +282,13 @@ export function foldWords(typed: string): FoldedWords {
   const words = foldText(typed)
     .split(IS_SPACE)
     .filter((word) => word !== "");
-  return { run: words.join(""), text: words.join(" "), words };
+  return { text: words.join(" "), words };
 }
 
 /**
  * How well the words find the name, as one number that is lower for a better
  * match: the step, then where the match starts. `NO_MATCH` when they do not.
- * `stepOf` and `positionOf` read it. Step 5 is tried only with `wrongLetter`.
+ * `stepOf` and `positionOf` read it. Step 4 is tried only with `wrongLetter`.
  */
 export function matchRank(
   name: FoldedName,
@@ -340,10 +332,6 @@ export function matchRank(
     if (everyWordStarts) {
       return rankOf(MATCH_STEPS.startsWords, position);
     }
-  }
-  const runStart = runIndex(name, words.run);
-  if (runStart !== -1) {
-    return rankOf(MATCH_STEPS.initials, runStart);
   }
   if (absent === 0) {
     return rankOf(MATCH_STEPS.inside, position);
@@ -428,182 +416,6 @@ function isGap(name: FoldedName, from: number, to: number): boolean {
   return true;
 }
 
-/** How many letters of the run from `at` the word at `start` begins with. */
-function sharedLength(
-  text: string,
-  start: number,
-  limit: number,
-  run: string,
-  at: number,
-): number {
-  let length = 0;
-  while (
-    length < limit &&
-    at + length < run.length &&
-    text.charCodeAt(start + length) === run.charCodeAt(at + length)
-  ) {
-    length += 1;
-  }
-  return length;
-}
-
-/**
- * Step 3. Where the first word used starts when the run is the leading
- * letters of two or more of the name's words in order, each word giving one
- * letter or more from its start; -1 otherwise. So the first typed letter
- * starts a word, and each later one either goes on with that word or starts
- * a later one.
- *
- * Read from the last word back. Bit `n` of `none`, `one` and `more` says the
- * run from its letter `n` on is spelled by no, one, or two and more of the
- * words read so far.
- */
-function runIndex(name: FoldedName, run: string): number {
-  const { starts, text } = name;
-  const size = run.length;
-  if (
-    size < 2 ||
-    size > MOST_RUN_LETTERS ||
-    starts.length < 2 ||
-    !runFits(name, run)
-  ) {
-    return -1;
-  }
-  const none = 1 << size;
-  let one = 0;
-  let more = 0;
-  let found = -1;
-  let end = text.length;
-  for (let index = starts.length - 1; index >= 0; index--) {
-    const start = starts[index] ?? 0;
-    const code = text.charCodeAt(start);
-    let addOne = 0;
-    let addMore = 0;
-    for (let at = 0; at < size; at++) {
-      if (run.charCodeAt(at) !== code) {
-        continue;
-      }
-      const length = sharedLength(text, start, end - start, run, at);
-      const reach = ((1 << length) - 1) << (at + 1);
-      if (none & reach) {
-        addOne |= 1 << at;
-      }
-      if ((one | more) & reach) {
-        addMore |= 1 << at;
-      }
-    }
-    one |= addOne;
-    more |= addMore;
-    if (addMore & 1) {
-      found = start;
-    }
-    end = start;
-  }
-  return found;
-}
-
-/**
- * Whether step 3 finds the name, read from the first word on so that a name
- * it does not find costs one comparison a word. Bit `n` of `one` and `more`
- * says the run up to its letter `n` is spelled by one, or two and more, of
- * the words read so far.
- */
-function runFits(name: FoldedName, run: string): boolean {
-  const { starts, text } = name;
-  const size = run.length;
-  const whole = 1 << size;
-  let one = 0;
-  let more = 0;
-  for (let index = 0; index < starts.length; index++) {
-    const start = starts[index] ?? 0;
-    const code = text.charCodeAt(start);
-    const limit = (starts[index + 1] ?? text.length) - start;
-    let addOne = 0;
-    let addMore = 0;
-    let left = (1 | one | more) & (whole - 1);
-    while (left !== 0) {
-      const at = 31 - Math.clz32(left);
-      left ^= 1 << at;
-      if (run.charCodeAt(at) !== code) {
-        continue;
-      }
-      const length = sharedLength(text, start, limit, run, at);
-      const reach = ((1 << length) - 1) << (at + 1);
-      if (at === 0) {
-        addOne |= reach;
-      }
-      if ((one | more) & (1 << at)) {
-        addMore |= reach;
-      }
-    }
-    one |= addOne;
-    more |= addMore;
-    if (more & whole) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * The pieces of the name step 3 matched, as pairs in the folded text: the
- * earliest words that work, each giving as many letters as it can.
- */
-function runSpans(name: FoldedName, run: string): number[] {
-  const { starts, text } = name;
-  const size = run.length;
-  if (size < 2 || size > MOST_RUN_LETTERS || starts.length < 2) {
-    return [];
-  }
-  // What the words after each word spell, as in `runIndex`.
-  const oneAfter: number[] = [];
-  const moreAfter: number[] = [];
-  const none = 1 << size;
-  let one = 0;
-  let more = 0;
-  for (let index = starts.length - 1; index >= 0; index--) {
-    oneAfter[index] = one;
-    moreAfter[index] = more;
-    const start = starts[index] ?? 0;
-    const limit = (starts[index + 1] ?? text.length) - start;
-    let addOne = 0;
-    let addMore = 0;
-    for (let at = 0; at < size; at++) {
-      const length = sharedLength(text, start, limit, run, at);
-      const reach = ((1 << length) - 1) << (at + 1);
-      if (none & reach) {
-        addOne |= 1 << at;
-      }
-      if ((one | more) & reach) {
-        addMore |= 1 << at;
-      }
-    }
-    one |= addOne;
-    more |= addMore;
-  }
-  const spans: number[] = [];
-  let at = 0;
-  for (let index = 0; index < starts.length && at < size; index++) {
-    const start = starts[index] ?? 0;
-    const limit = (starts[index + 1] ?? text.length) - start;
-    const later = (oneAfter[index] ?? 0) | (moreAfter[index] ?? 0);
-    // A second word has to follow the first one used.
-    const rest = spans.length === 0 ? later : later | none;
-    for (
-      let length = sharedLength(text, start, limit, run, at);
-      length > 0;
-      length--
-    ) {
-      if (rest & (1 << (at + length))) {
-        spans.push(start, start + length);
-        at += length;
-        break;
-      }
-    }
-  }
-  return at === size ? spans : [];
-}
-
 function sameLetters(
   text: string,
   textAt: number,
@@ -660,7 +472,7 @@ function nearLength(text: string, from: number, word: string): number {
   return -1;
 }
 
-/** Step 5. The first word start the word is one wrong letter from, or -1. */
+/** Step 4. The first word start the word is one wrong letter from, or -1. */
 function nearStart(name: FoldedName, word: string): number {
   if (word.length < FEWEST_LETTERS_FOR_WRONG_ONE) {
     return -1;
@@ -694,8 +506,6 @@ export function matchRanges(
     if (end !== -1) {
       spans.push(from, end);
     }
-  } else if (step === MATCH_STEPS.initials) {
-    spans.push(...runSpans(name, words.run));
   } else {
     for (const word of words.words) {
       const first = text.indexOf(word);

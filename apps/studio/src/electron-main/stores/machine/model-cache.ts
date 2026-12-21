@@ -73,6 +73,17 @@ const lastWrittenByIdentifier = new Map<
   { at: number; serialized: string }
 >();
 
+/** Main's readers of a list written to the cache. */
+const writtenListeners = new Set<() => void>();
+
+/** Hears each list written to the cache, until the answer is called. */
+export function onModelCacheWritten(listener: () => void): () => void {
+  writtenListeners.add(listener);
+  return () => {
+    writtenListeners.delete(listener);
+  };
+}
+
 export const diskModelCache: ModelCache = {
   read(cacheIdentifier) {
     const models = getModelCacheStore().get("models")[cacheIdentifier];
@@ -108,6 +119,10 @@ export const diskModelCache: ModelCache = {
       lastWrittenByIdentifier.set(cacheIdentifier, { at: now, serialized });
     } catch (error) {
       logger.error("Failed to write model cache", error);
+      return;
+    }
+    for (const listener of writtenListeners) {
+      listener();
     }
   },
 };

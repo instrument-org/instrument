@@ -1,5 +1,5 @@
 import { renderInBrowser } from "@/tests/render-browser";
-import { MotionGlobalConfig } from "motion/react";
+import { frameData, MotionGlobalConfig, processFrame } from "motion/react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
@@ -442,29 +442,30 @@ describe("a strip with more tabs than icons fit", () => {
       .toBe(scroller().scrollWidth - scroller().clientWidth);
     // Every frame from the close until the tab is gone: the row shrinks as the
     // tab narrows, and taking the tab away once it is nothing moves nothing.
+    // Motion's clock is stepped a frame at a time from here, so a runner that
+    // draws nothing for part of the ease still sees each frame of it.
+    MotionGlobalConfig.useManualTiming = true;
+    onTestFinished(() => {
+      MotionGlobalConfig.useManualTiming = false;
+    });
     const frames: { hasTab: boolean; scrollWidth: number }[] = [];
-    let isWatching = true;
-    const watch = () => {
-      if (!isWatching) {
-        return;
-      }
-      frames.push({
-        hasTab: document.querySelector('[data-tab-key="t11"]') !== null,
-        scrollWidth: scroller().scrollWidth,
-      });
-      requestAnimationFrame(watch);
-    };
-    requestAnimationFrame(watch);
+    let at = frameData.timestamp;
     await screen.rerender(
       <Scrolling selectedKey="t10" shown={many.slice(0, 11)} />,
     );
-    await expect
-      .poll(() => document.querySelector('[data-tab-key="t11"]'))
-      .toBeNull();
-    await new Promise((resolve) => {
-      requestAnimationFrame(resolve);
-    });
-    isWatching = false;
+    // Two seconds of frames at most, each followed by one the browser draws,
+    // so React can take the tab away once its ease ends.
+    for (let step = 0; step < 120; step++) {
+      const hasTab = document.querySelector('[data-tab-key="t11"]') !== null;
+      frames.push({ hasTab, scrollWidth: scroller().scrollWidth });
+      if (!hasTab) {
+        break;
+      }
+      processFrame((at += 1000 / 60));
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+    }
     const gone = frames.findIndex(({ hasTab }) => !hasTab);
     const before = frames[gone - 1];
     const after = frames[gone];
@@ -652,21 +653,26 @@ describe("a tab closed from under the pointer", () => {
     expect(closeOf("c").getBoundingClientRect().left).toBeCloseTo(left, 0);
 
     // Given its room back, it eases into it over frames rather than in one.
-    const released: number[] = [];
-    let isReleasing = true;
-    const watchRelease = () => {
-      released.push(widthOf("c"));
-      if (isReleasing) {
-        requestAnimationFrame(watchRelease);
-      }
-    };
-    requestAnimationFrame(watchRelease);
+    // Motion's clock is stepped a frame at a time from here, so a runner that
+    // draws nothing for the whole ease still sees each frame of it.
+    MotionGlobalConfig.useManualTiming = true;
+    onTestFinished(() => {
+      MotionGlobalConfig.useManualTiming = false;
+    });
     await userEvent.hover(page.getByTestId("away"));
-    await expect.poll(() => widthOf("c")).toBeGreaterThan(share + 10);
+    const released: number[] = [];
+    let at = frameData.timestamp;
     await expect
-      .poll(() => released.at(-1) === released.at(-2) && released.at(-1))
-      .toBeTruthy();
-    isReleasing = false;
+      .poll(
+        () => {
+          processFrame((at += 1000 / 60));
+          released.push(widthOf("c"));
+          const last = released.at(-1) ?? 0;
+          return last > share + 10 && last === released.at(-2);
+        },
+        { interval: 0 },
+      )
+      .toBe(true);
     const settled = released.at(-1) ?? 0;
     expect(
       released.filter((width) => width > share + 1 && width < settled - 1),

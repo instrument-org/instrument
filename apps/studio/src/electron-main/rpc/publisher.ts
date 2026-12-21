@@ -61,6 +61,9 @@ interface PublisherEvents {
   // A tab's page started or stopped making sound, was let play it, or a
   // video of its went into or out of its own floating window.
   "browser.media-changed": null;
+  // A tab's page started or stopped running busy, or the person chose to
+  // keep it running.
+  "browser.busy-pages-changed": null;
   // Ad blocking refused something on a tab's page, a page began, its lists
   // were fetched again, or an agent turned it off or on in a tab.
   "browser.ad-blocking-changed": null;
@@ -252,6 +255,7 @@ interface PublisherEvents {
 
 /** What one window is asked to do; see `window.command`. */
 export type WindowCommand =
+  | "allTabs"
   | "back"
   | "bookmarkAllTabs"
   | "bookmarkTab"

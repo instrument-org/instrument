@@ -30,6 +30,9 @@ export type SetupStep = z.output<typeof SetupStepSchema>;
  * - `denied`: the system won't let the app read it;
  * - `cloud`: its record is on this computer by name only, kept by a cloud
  *   service until it is read, which downloads it;
+ * - `syncing`: the folder or its record isn't there, in a folder a cloud
+ *   service syncs, which can't tell one it hasn't delivered yet from one
+ *   that is gone;
  * - `unreadable`: it's there but reading it failed for another reason;
  * - `refused`: it's somewhere no workspace can be, as an earlier build let
  *   it be.
@@ -39,6 +42,7 @@ export const LostReasonSchema = z.enum([
   "denied",
   "missing",
   "refused",
+  "syncing",
   "unreadable",
 ]);
 

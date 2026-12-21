@@ -35,6 +35,7 @@ import {
   CaptureMetaSchema,
   isSameBuild,
 } from "@/shared/captures";
+import { webContents } from "electron";
 import { z } from "zod";
 
 /**
@@ -239,6 +240,19 @@ const sendFeedback = base
     }
   });
 
+/**
+ * A picture of the window that asked, as a PNG data URL, for feedback to
+ * attach. The window hides its own dialog before asking.
+ */
+const screenshotWindow = base.handler(async ({ context }) => {
+  const contents = webContents.fromId(context.webContentsId);
+  if (!contents) {
+    throw new Error("The window to capture is gone");
+  }
+  const image = await contents.capturePage();
+  return image.toDataURL();
+});
+
 /** Takes a waiting problem out of Help without sending it. */
 const dismiss = base
   .input(z.object({ fingerprint: z.string() }))
@@ -267,6 +281,7 @@ export const problems = {
   dismiss,
   live,
   replyAddress,
+  screenshotWindow,
   send,
   sendFeedback,
   setOfferFeedback,

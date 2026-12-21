@@ -10,8 +10,10 @@ import {
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
+import { APP_BUNDLE_ID } from "@instrument-org/shared";
 import {
   imageOptionsText,
+  localNetworkText,
   NO_IMAGE_MODEL_TEXT,
   unreachableImageModelText,
 } from "../model-text/context/environment-model-text";
@@ -24,6 +26,7 @@ import {
 } from "./generate-images";
 import { getCurrentDate } from "./get-current-date";
 import { getSystemInfo } from "./get-system-info";
+import { readLocalNetworkAccess } from "./mac-local-network";
 import { baselineRecorded, partsAfter } from "./last-told";
 import { getWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
@@ -51,6 +54,7 @@ export async function currentEnvironment(
     computer: await getSystemInfo(),
     homeFolder: shellPath(os.homedir()),
     imageOptions: await imageOptions(),
+    localNetwork: localNetworkText(await readLocalNetworkAccess(APP_BUNDLE_ID)),
     outputFolder: shellPath(filesFolderPath()),
     platform: process.platform,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -141,9 +145,14 @@ export function environmentChange(
 ): EnvironmentChange | undefined {
   const change: EnvironmentChange = {};
   for (const fact of EnvironmentSchema.keyof().options) {
-    if (told[fact] !== current[fact]) {
+    if (fact !== "localNetwork" && told[fact] !== current[fact]) {
       change[fact] = current[fact];
     }
+  }
+  // A session never told about Local Network was told nothing was off.
+  const localNetwork = current.localNetwork ?? "";
+  if ((told.localNetwork ?? "") !== localNetwork) {
+    change.localNetwork = localNetwork;
   }
   return Object.keys(change).length > 0 ? change : undefined;
 }

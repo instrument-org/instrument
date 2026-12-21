@@ -5,7 +5,8 @@
 // out so every frame is as large as one picture a reader takes in at a glance allows.
 // Then it prints what that picture is too small to settle: script and console errors,
 // resources that did not load, frames that drew blank, content that reaches past a
-// frame's box or past its own, and every mark with the element it rings and where.
+// frame's box or past its own, words that wrap in a button or chip of a set height, a menu or card that sits apart from anything it could
+// open from, and every mark with the element it rings and where.
 // --frame n writes that one frame alone at true size instead, for a closer look. The PNG
 // goes to the temp folder as <page>.check.png or <page>.f<n>.png unless <out.png> says
 // where, since nothing made on the way to a page sits beside the pages.
@@ -80,7 +81,8 @@ const REPORT = `(() => {
     const s = parseFloat(frame.style.getPropertyValue("--s")) || 1;
     const rr = root.getBoundingClientRect();
     const caption = frame.closest(".tile")?.querySelector("figcaption")?.textContent.replace(/\\s+/g, " ").trim() ?? "";
-    const title = /^\\d+\\.\\s*(.*?)\\.(?:\\s|$)/.exec(caption)?.[1] ?? "";
+    // The caption leads with the frame's label, then its title in a span of its own.
+    const title = frame.closest(".tile")?.querySelector("figcaption > span > span:last-child")?.textContent.trim() ?? "";
     const all = [...root.querySelectorAll("*")].filter((el) => !el.closest(".marks") && !el.matches("i.mark"));
     const painted = all.some((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
     // Past the frame: the outermost elements whose box reaches beyond the frame's, not
@@ -130,6 +132,61 @@ const REPORT = `(() => {
       const { dx, dy } = reach(el);
       if (((o.overflowX === "visible" && dx > SLOP) || (o.overflowY === "visible" && dy > SLOP)) && !tight.some((t) => t.el.contains(el))) tight.push({ el, dx, dy });
     }
+    // Wrapped: words on two or more lines inside a box of a set height (h-8, h-[30px]),
+    // within three levels, that the lines are taller than: a label too long for its
+    // button or chip. Text that wraps where its box grows or clips is left alone.
+    const setHeight = (el) => [...el.classList].some((c) => /^h-(\\d|\\[\\d)/.test(c));
+    const wrapped = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walker.nextNode()); ) {
+      if (!n.data.trim() || n.parentElement.closest(".marks")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const lines = new Set([...range.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top / s / 4))).size;
+      if (lines < 2) continue;
+      let box = n.parentElement;
+      for (let i = 0; box && box !== root && i < 3 && !setHeight(box); i++) box = box.parentElement;
+      if (!box || box === root || !setHeight(box) || getComputedStyle(box).overflowY !== "visible") continue;
+      if (range.getBoundingClientRect().height - box.getBoundingClientRect().height > SLOP * s && !wrapped.some((w) => w.el === box)) wrapped.push({ el: box, lines });
+    }
+    // Overlays: one opened by anchor must sit beside the control that names it, and one
+    // placed by left and top (or drawn by hand) must touch something it could open from:
+    // a control, a box at most 900x72, within 12px of an edge and across from it, or
+    // under its top left corner, where a right click opens it.
+    const near = (a, b, gap) => {
+      const across = (lo1, hi1, lo2, hi2) => Math.min(hi1, hi2) - Math.max(lo1, lo2) > 0;
+      const by = (d) => d >= -SLOP * s && d <= gap * s;
+      return (across(a.left, a.right, b.left, b.right) && (by(a.top - b.bottom) || by(b.top - a.bottom))) || (across(a.top, a.bottom, b.top, b.bottom) && (by(a.left - b.right) || by(b.left - a.right)));
+    };
+    const overlays = [];
+    for (const el of root.querySelectorAll("[data-overlay], .bg-popover")) {
+      if (el.parentElement.closest("[data-overlay]") || el.closest(".marks")) continue;
+      const how = el.dataset.overlay ?? (getComputedStyle(el).position === "absolute" ? "placed" : "");
+      if (!how || how === "free") continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (how === "anchored") {
+        const name = el.dataset.anchor;
+        const control = all.find((c) => getComputedStyle(c).anchorName.split(/,\\s*/).includes("--" + name));
+        if (!control) overlays.push({ el, problem: "unnamed", name });
+        else if (!near(r, control.getBoundingClientRect(), 16)) overlays.push({ el, problem: "apart", name });
+        continue;
+      }
+      // Drawn alone at the frame's corner, or over a snapshot, whose controls are in its iframe.
+      if (Math.abs(r.left - rr.left) < 2 && Math.abs(r.top - rr.top) < 2) continue;
+      const overSnap = [...root.querySelectorAll("iframe")].some((f) => {
+        const q = f.getBoundingClientRect();
+        return q.left < r.right && r.left < q.right && q.top < r.bottom && r.top < q.bottom;
+      });
+      if (overSnap) continue;
+      const touches = all.some((c) => {
+        if (c === el || el.contains(c) || c.contains(el) || c.closest("[data-overlay]")) return false;
+        const q = c.getBoundingClientRect();
+        const under = q.left <= r.left && r.left < q.right && q.top <= r.top && r.top < q.bottom;
+        return q.width >= 6 * s && q.height >= 6 * s && q.height <= 72 * s && q.width <= 900 * s && (under || near(r, q, 12));
+      });
+      if (!touches) overlays.push({ el, problem: "floating" });
+    }
     // Marks: a ring and a pointer on one element draw as one mark, as the page draws them.
     const groups = new Map();
     for (const m of root.querySelectorAll("i.mark")) {
@@ -148,7 +205,7 @@ const REPORT = `(() => {
     // A frame of a part of frames that failed draws as an error tile saying why.
     const tile = root.querySelector("[data-wf-error] div");
     const failed = tile ? Array.from(tile.children, (p) => p.textContent.replace(/\\s+/g, " ").trim()).slice(1).join(", ") : "";
-    return { w, h, s, title, caption, painted, failed, past: strip(past), tight: strip(tight), marks, rings: root.querySelectorAll(".marks .mark-ring").length };
+    return { w, h, s, title, caption, painted, failed, past: strip(past), tight: strip(tight), wrapped: strip(wrapped), overlays: strip(overlays), marks, rings: root.querySelectorAll(".marks .mark-note").length };
   });
 })()`;
 
@@ -234,6 +291,12 @@ try {
     if (f.past.length > 3) lines.push(`${at} ${f.past.length - 3} more reach past the frame`);
     for (const t of f.tight.slice(0, 3)) lines.push(`${at} the content of ${t.el} reaches ${px(t)} of its own box, over whatever is there`);
     if (f.tight.length > 3) lines.push(`${at} ${f.tight.length - 3} more reach past their own box`);
+    for (const w of f.wrapped) lines.push(`${at} the words of ${w.el} wrap onto ${w.lines} lines in a box of a set height: widen it, shorten the words, or let the box grow`);
+    for (const o of f.overlays) {
+      if (o.problem === "unnamed") lines.push(`${at} ${o.el} opens from anchor "${o.name}", but nothing in the frame has anchor("${o.name}") in its class`);
+      else if (o.problem === "apart") lines.push(`${at} ${o.el} opens from anchor "${o.name}" but doesn't sit beside it: put the overlay in appWindow's \`over\`, or another element that holds the control too`);
+      else lines.push(`${at} ${o.el} is placed by left and top and touches nothing it could open from: open it from its control with \`anchor\`, or pass \`free: true\` where it opens at the pointer`);
+    }
     const clicks = f.marks.filter((/** @type {{ label: string }} */ m) => m.label === "click").length;
     if (clicks > 1) lines.push(`${at} ${clicks} click marks, where the kit asks for one per frame`);
     const marks = f.marks.map((/** @type {{ label: string; el: string; box: { x: number; y: number; w: number; h: number } | null; off: boolean }} */ m) =>
@@ -245,7 +308,7 @@ try {
     );
     if (marks.length) lines.push(`${at} ${marks.join("; ")}`);
     const drawn = f.marks.filter((/** @type {{ box: unknown; off: boolean }} */ m) => m.box && !m.off).length;
-    if (f.rings !== drawn) lines.push(`${at} the page drew ${f.rings} rings for ${drawn} marks`);
+    if (f.rings !== drawn) lines.push(`${at} the page drew ${f.rings} callouts for ${drawn} marks`);
   }
   for (const line of lines) console.log(line);
   const scale = frameN ? 1 : Math.round((frames.reduce((sum, f) => sum + f.s, 0) / frames.length) * 100) / 100;

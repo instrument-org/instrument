@@ -1,4 +1,5 @@
 import {
+  ASKED_CHECK_HEADER,
   createAppUpdater,
   StagedUpdateRejectedError,
   type UpdaterPort,
@@ -155,10 +156,13 @@ export function createStudioAppUpdater({
     cancelDownload: () => {
       downloadToken?.cancel();
     },
-    checkForUpdates: async ({ download }) => {
+    checkForUpdates: async ({ asked, download }) => {
       // electron-updater reads `autoDownload` synchronously while the check
       // runs, so setting it around the call is enough to scope it to this check.
+      // `requestHeaders` it reads partway into the check, after an await, so
+      // they stay as this check set them until the next check sets its own.
       autoUpdater.autoDownload = download;
+      autoUpdater.requestHeaders = asked ? { [ASKED_CHECK_HEADER]: "1" } : null;
       try {
         const result = await autoUpdater.checkForUpdates();
         downloadToken = result?.cancellationToken;

@@ -168,8 +168,10 @@ export class FarRows {
     if (rows?.size === 0) {
       this.turns.delete(state.turn);
       this.setBoxed(state.turn, false);
-    } else {
-      this.update(state.turn);
+    } else if (this.isListening) {
+      // Once a frame, not per row: a transcript going away takes its rows one
+      // by one, and asking after each turn in between lays the page out again.
+      this.recheck();
     }
   }
 
@@ -578,12 +580,11 @@ function isHeldByReader(row: HTMLElement): boolean {
     return true;
   }
   const selection = document.getSelection();
-  if (
-    selection &&
-    selection.rangeCount > 0 &&
-    !selection.isCollapsed &&
-    selection.getRangeAt(0).intersectsNode(row)
-  ) {
+  // The range's own `collapsed`, not the selection's `isCollapsed`, which
+  // Chromium answers by laying the page out.
+  const range =
+    selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+  if (range && !range.collapsed && range.intersectsNode(row)) {
     return true;
   }
   // A menu's or popover's button; a disclosure (a Worked row) opens in place.

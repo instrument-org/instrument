@@ -71,8 +71,8 @@ const cellOfAsk = new Map<string, { column: number; row: number }>();
  * keep each field's place in it, which stays under a frame's worth of work
  * well past 50,000 rows and stops doing so somewhere beyond these.
  */
-const MAX_EDITABLE_ROWS = 100_000;
-const MAX_EDITABLE_LENGTH = 16 * 1024 * 1024;
+export const MAX_EDITABLE_ROWS = 100_000;
+export const MAX_EDITABLE_LENGTH = 16 * 1024 * 1024;
 /** Cell edits kept for undo. */
 const UNDO_DEPTH = 100;
 

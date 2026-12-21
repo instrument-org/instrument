@@ -3,20 +3,27 @@ import { DEVICE_IN_USE_MS, readDeviceFile } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { getWorkspaceConfig } from "../workspace-config";
-import { type AppInfo, signInsElsewhere } from "./store";
+import { type AppInfo, type PublishedSignIn, signInsElsewhere } from "./store";
+
+/** A computer of the workspace's other ones an app is connected on. */
+export interface ConnectedOn {
+  /** The account it is signed in as there, where it says. */
+  account?: string;
+  /** The computer, named as the app names it (`computerName`). */
+  computer: string;
+}
 
 /**
- * Where each app is connected on the workspace's other computers, by slug,
- * as a clause for the app's line: "connected on Sam's MacBook Air as
- * sam@example.com". A standing counts only on the app's setup as it is now,
- * since one on an earlier setup may be for another site, and only from a
- * computer still in use: its `device.json` says it ran the app within a
- * month, or says nothing of it yet.
+ * The workspace's other computers each app is connected on, by slug. A
+ * standing counts only on the app's setup as it is now, since one on an
+ * earlier setup may be for another site, and only from a computer still in
+ * use: its `device.json` says it ran the app within a month, or says
+ * nothing of it yet.
  */
-export async function connectedElsewhere(
+export async function computersConnectedOn(
   apps: AppInfo[],
   now = Date.now(),
-): Promise<Map<string, string>> {
+): Promise<Map<string, ConnectedOn[]>> {
   const config = getWorkspaceConfig();
   const elsewhere = await signInsElsewhere(config.deviceId);
   // The local copy, which the copier takes each device's file into.
@@ -33,7 +40,7 @@ export async function connectedElsewhere(
     }
     return answer;
   };
-  const clauses = new Map<string, string>();
+  const computers = new Map<string, ConnectedOn[]>();
   for (const app of apps) {
     const on = [];
     for (const standing of elsewhere.get(app.slug) ?? []) {
@@ -48,13 +55,64 @@ export async function connectedElsewhere(
     if (on.length === 0) {
       continue;
     }
-    const where = await Promise.all(
-      on.map(
-        async (standing) =>
-          `${await computerName(standing.device)}${standing.account === undefined ? "" : ` as ${standing.account}`}`,
+    computers.set(
+      app.slug,
+      await Promise.all(
+        on.map(async (standing) => ({
+          ...(standing.account === undefined
+            ? {}
+            : { account: standing.account }),
+          computer: await computerName(standing.device),
+        })),
       ),
     );
-    clauses.set(app.slug, `connected on ${where.join(" and on ")}`);
+  }
+  return computers;
+}
+
+/**
+ * Where each app is connected on the workspace's other computers
+ * (`computersConnectedOn`), by slug, as a clause for the app's line:
+ * "connected on Sam's MacBook Air as sam@example.com".
+ */
+export function connectedElsewhereClauses(
+  computers: Map<string, ConnectedOn[]>,
+): Map<string, string> {
+  const clauses = new Map<string, string>();
+  for (const [slug, on] of computers) {
+    const where = on.map(
+      ({ account, computer }) =>
+        `${computer}${account === undefined ? "" : ` as ${account}`}`,
+    );
+    clauses.set(slug, `connected on ${where.join(" and on ")}`);
   }
   return clauses;
+}
+
+/** Where each app is connected on the workspace's other computers, as clauses (`connectedElsewhereClauses`). */
+export async function connectedElsewhere(
+  apps: AppInfo[],
+  now = Date.now(),
+): Promise<Map<string, string>> {
+  return connectedElsewhereClauses(await computersConnectedOn(apps, now));
+}
+
+/**
+ * Where each app stands on one of the workspace's other computers, as it
+ * last published (`publishSignIn`), by slug.
+ */
+export async function signInsOn(
+  device: DeviceId,
+): Promise<Map<string, PublishedSignIn>> {
+  const on = new Map<string, PublishedSignIn>();
+  for (const [slug, standings] of await signInsElsewhere(
+    getWorkspaceConfig().deviceId,
+  )) {
+    const standing = standings.find((each) => each.device === device);
+    if (standing) {
+      const { device: _device, ...rest } = standing;
+      on.set(slug, rest);
+    }
+  }
+  return on;
 }

@@ -12,6 +12,10 @@ import { type RegionInput } from "../lib/image-preview";
 import { measureImage } from "../lib/render-image";
 import { grantFolder } from "../lib/chat/grants";
 import { SANDBOX_MAX_BYTES } from "../lib/shell-fs";
+import {
+  getWorkspaceConfig,
+  setWorkspaceConfig,
+} from "../lib/workspace-config";
 import { shellPath } from "../lib/workspace-fs-layout";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
@@ -1101,5 +1105,47 @@ describe("toModelOutput", () => {
         },
       }
     `);
+  });
+});
+
+describe("a file in a synced folder", () => {
+  const coming = path.join(fixturesPath, "synced");
+  let restore = () => {};
+
+  beforeAll(async () => {
+    await fs.mkdir(coming, { recursive: true });
+    await fs.writeFile(path.join(coming, "kept.md"), "words");
+    const config = getWorkspaceConfig();
+    restore = () => {
+      setWorkspaceConfig(config);
+    };
+    setWorkspaceConfig({
+      ...config,
+      cloudServiceOf: (file) =>
+        file.startsWith(coming) ? "icloud-drive" : undefined,
+      isDataless: (file) => file === path.join(coming, "kept.md"),
+      requestDownload: vi.fn(() => Promise.resolve()),
+    });
+  });
+
+  afterAll(() => {
+    restore();
+  });
+
+  it("asks for a file kept by name only and says to come back, without reading it", async () => {
+    const result = await read({ filePath: "./synced/kept.md" });
+    expect(result._unsafeUnwrapErr().message).toBe(
+      "File `./synced/kept.md` isn't downloaded to this computer yet. iCloud Drive is downloading it now. Try again shortly.",
+    );
+    expect(getWorkspaceConfig().requestDownload).toHaveBeenCalledWith(
+      path.join(coming, "kept.md"),
+    );
+  });
+
+  it("says a file not there may not have synced yet", async () => {
+    const result = await read({ filePath: "./synced/later.md" });
+    expect(result._unsafeUnwrapErr().message).toBe(
+      "File `./synced/later.md` isn't on this computer. It's in a folder iCloud Drive syncs, and may not have synced yet.",
+    );
   });
 });

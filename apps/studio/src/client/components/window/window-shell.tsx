@@ -648,7 +648,7 @@ export function WindowShell({
                 <MenuBarActions
                   closeGroups={askToCloseGroups}
                   openPage={(url) => {
-                    openPage(url, pickAskOf("here"));
+                    openPage(url, pickAskOf("newTab"));
                   }}
                 />
               </ShellContext>

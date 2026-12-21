@@ -72,7 +72,16 @@ describe("MiddleTruncate", () => {
     if (!box || !shown) {
       return;
     }
-    expect(shown.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+    // Fitted first with the fallback font while Inter loads, and again once
+    // it has.
+    await document.fonts.ready;
+    await expect
+      .poll(
+        () =>
+          box.querySelector<HTMLElement>(":scope > span:not(.sr-only)")
+            ?.scrollWidth,
+      )
+      .toBeLessThanOrEqual(box.clientWidth);
     expect(box.clientWidth).toBeLessThanOrEqual(width);
     if (width < 400) {
       expect(shown.textContent).toContain("…");

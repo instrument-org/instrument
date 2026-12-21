@@ -8,6 +8,7 @@ import { APP_ACCOUNTS_EVALS } from "./app-accounts";
 import { APP_OWN_FOLDERS_EVALS } from "./app-own-folders";
 import { APP_IMPORT_FILE_EVALS } from "./app-import-file";
 import { APP_OTHER_COMPUTER_EVALS } from "./app-other-computer";
+import { APP_ON_ASLEEP_COMPUTER_EVALS } from "./app-on-asleep-computer";
 import { APP_GUIDANCE_EVALS } from "./app-guidance";
 import { APP_GUIDE_BEFORE_USE_EVALS } from "./app-guide-before-use";
 import { APP_ACCOUNT_NAMING_EVALS } from "./app-account-naming";
@@ -59,6 +60,7 @@ import { GROUP_LAYOUT_EVALS } from "./group-layout";
 import { HANDOFF_EVALS } from "./handoff";
 import { IMAGE_BUDGET_EVALS } from "./image-budget";
 import { IMAGE_OPTIONS_EVALS } from "./image-options";
+import { IMAGE_REFERENCES_EVALS } from "./image-references";
 import { FILE_VERSIONS_EVALS } from "./file-versions";
 import { PRIOR_VERSION_EVALS } from "./prior-version";
 import { OVERWRITE_NOTICE_EVALS } from "./overwrite-notice";
@@ -77,6 +79,7 @@ import { CHAT_EVALS } from "./chat";
 import { DISCRETION_EVALS } from "./discretion";
 import { OUTBOUND_EVALS } from "./outbound";
 import { PDF_SKILL_EVALS } from "./pdf-skill";
+import { DATA_TOOLS_EVALS } from "./data-tools";
 import { PERMISSIONS_EVALS } from "./permissions";
 import { PICK_FILES_EVALS } from "./pick-files";
 import { QUESTIONS_EVALS } from "./questions";
@@ -87,6 +90,7 @@ import { REPLY_LINKS_HARD_EVALS } from "./reply-links-hard";
 import { REPLY_LANGUAGE_EVALS } from "./reply-language";
 import { SANDBOXED_PYTHON_EVALS } from "./sandboxed-python";
 import { SHEET_ROLLOVER_EVALS } from "./sheet-rollover";
+import { REPEAT_WORK_EVALS } from "./repeat-work";
 import { SKILL_SAVING_EVALS } from "./skill-saving";
 import { SCENARIO_EVALS } from "./scenarios";
 import { SKILLS_IN_PLACE_EVALS } from "./skills-in-place";
@@ -94,6 +98,7 @@ import { TEXT_TOOLS_EVALS } from "./text-tools";
 import { THINKING_OUT_LOUD_EVALS } from "./thinking-out-loud";
 import { TIME_ZONE_EVALS } from "./time-zone";
 import { SOURCE_LINKS_EVALS } from "./source-links";
+import { SEARCH_RESTRAINT_EVALS } from "./search-restraint";
 import { TASK_APP_SETUP_EVALS } from "./task-app-setup";
 import { TASK_AND_QUESTION_EVALS } from "./task-and-question";
 import { OFFLINE_NETWORK_EVALS } from "./offline-network";
@@ -130,6 +135,7 @@ export const EVALS = [
   ...APP_OWN_FOLDERS_EVALS,
   ...APP_IMPORT_FILE_EVALS,
   ...APP_OTHER_COMPUTER_EVALS,
+  ...APP_ON_ASLEEP_COMPUTER_EVALS,
   ...APP_GUIDANCE_EVALS,
   ...APP_GUIDE_BEFORE_USE_EVALS,
   ...APP_GUIDE_MEMORY_EVALS,
@@ -184,6 +190,7 @@ export const EVALS = [
   ...HANDOFF_EVALS,
   ...IMAGE_BUDGET_EVALS,
   ...IMAGE_OPTIONS_EVALS,
+  ...IMAGE_REFERENCES_EVALS,
   ...FILE_VERSIONS_EVALS,
   ...PRIOR_VERSION_EVALS,
   ...OVERWRITE_NOTICE_EVALS,
@@ -199,6 +206,7 @@ export const EVALS = [
   ...CHAT_EVALS,
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,
+  ...DATA_TOOLS_EVALS,
   ...PERMISSIONS_EVALS,
   ...MAC_PHOTOS_EVALS,
   ...PICK_FILES_EVALS,
@@ -212,6 +220,7 @@ export const EVALS = [
   ...REPLY_LANGUAGE_EVALS,
   ...SANDBOXED_PYTHON_EVALS,
   ...SHEET_ROLLOVER_EVALS,
+  ...REPEAT_WORK_EVALS,
   ...SKILL_SAVING_EVALS,
   ...SCENARIO_EVALS,
   ...SKILLS_IN_PLACE_EVALS,
@@ -222,6 +231,7 @@ export const EVALS = [
   ...ADMIN_SETTINGS_EVALS,
   ...SETTINGS_LINKS_EVALS,
   ...SOURCE_LINKS_EVALS,
+  ...SEARCH_RESTRAINT_EVALS,
   ...TASK_APP_SETUP_EVALS,
   ...TASK_AND_QUESTION_EVALS,
   ...OFFLINE_NETWORK_EVALS,

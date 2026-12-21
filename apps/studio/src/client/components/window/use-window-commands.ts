@@ -1,9 +1,11 @@
 import { type GettingStartedGroups } from "@/shared/getting-started";
 import { type ChatId } from "@instrument-org/workspace/client";
 import {
+  commandMenuAllTabsAtom,
   type CommandMenuPage,
   commandMenuOpenAtom,
   commandMenuPageAtom,
+  commandMenuTabActionsAtom,
   openCommandMenuOverPage,
   toggleCommandMenu,
 } from "@/client/atoms/command-menu";
@@ -159,6 +161,8 @@ export function useWindowCommands(
     pageNotOpened: (host: string, why: "noAnswer" | "notKept") => void;
     /** A link from outside that is not one this build knows: said, in fixed words. `unknownNoun`: it is in the app's scheme and leads with a noun this build has no reading of. `shape`: the link without its words, for a report. */
     linkNotOpened: (unknownNoun: boolean, shape: string) => void;
+    /** A check for updates a link asked for, run as the person's own; `version` is the release the link names. */
+    checkForUpdates: (version?: string) => void;
     /** A file handed to the app from outside it: a double click, Open With, or a launch naming it; or a link naming it, with the place in its page the link named. */
     openFile: (hostPath: string, place?: string) => void;
     /** A screen by its route, from outside the app, so in no tab yet. */
@@ -281,6 +285,15 @@ export function useWindowCommands(
         event.preventDefault();
         openOrCloseCommandMenu();
       }
+      if (
+        commandKeyHeld(event) &&
+        !event.altKey &&
+        event.shiftKey &&
+        event.key.toLowerCase() === "a"
+      ) {
+        event.preventDefault();
+        openOrCloseAllTabs();
+      }
     };
     // Backspace at the rows goes back a folder where the file manager's does,
     // after the rows have had it: one that was taking back a typed name is theirs.
@@ -308,6 +321,10 @@ export function useWindowCommands(
       switch (command) {
         case "commandMenu": {
           openOrCloseCommandMenu();
+          break;
+        }
+        case "allTabs": {
+          openOrCloseAllTabs();
           break;
         }
         case "moveTabToNewWindow": {
@@ -638,6 +655,10 @@ export function useWindowCommands(
             openOrCloseCommandMenu();
             continue;
           }
+          if (command === "allTabs") {
+            openOrCloseAllTabs();
+            continue;
+          }
           if (command === "moveTabToNewWindow") {
             latest.current.moveTabToNewWindow();
             continue;
@@ -657,9 +678,11 @@ export function useWindowCommands(
             // hold (a grown draft or chat shrinks), and Cmd+T puts every hold
             // away and opens the window's new tab, as it would with none up.
             // A hold that cannot be left (a delete under way) keeps both. A
-            // hold answering a close chord of its own runs that instead.
-            const holdAnswer = holds.at(-1)?.answer;
-            if (holdAnswer?.chord === command) {
+            // hold answering a chord of its own runs that instead.
+            const holdAnswer = holds
+              .at(-1)
+              ?.answers?.find((each) => each.chord === command);
+            if (holdAnswer) {
               holdAnswer.run();
             } else if (command === "closeTab") {
               holds.at(-1)?.close?.();
@@ -742,7 +765,8 @@ export function useWindowCommands(
 /**
  * The command menu's chord: closes the menu when it is up, and opens it only
  * when no other dialog is, since the menu is a dialog of its own and two
- * would stack.
+ * would stack. Over All Tabs it lists the actions of the tab picked there,
+ * and pressed again the tab groups.
  */
 function openOrCloseCommandMenu() {
   const store = getDefaultStore();
@@ -753,8 +777,24 @@ function openOrCloseCommandMenu() {
     void safe(
       rpcClient.browser.page.passCommandMenuChord.call({ pageId: page.pageId }),
     );
+  } else if (
+    store.get(commandMenuOpenAtom) &&
+    store.get(commandMenuAllTabsAtom)
+  ) {
+    store.set(commandMenuTabActionsAtom, !store.get(commandMenuTabActionsAtom));
   } else if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
     toggleCommandMenu();
+  }
+}
+
+/** All tabs' chord: the command menu listing every tab group, opened for it where it is not up, and put away where it already lists them. */
+function openOrCloseAllTabs() {
+  const store = getDefaultStore();
+  if (store.get(commandMenuOpenAtom) && store.get(commandMenuAllTabsAtom)) {
+    store.set(commandMenuOpenAtom, false);
+  } else if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
+    store.set(commandMenuOpenAtom, true);
+    store.set(commandMenuAllTabsAtom, true);
   }
 }
 
@@ -779,6 +819,7 @@ export type GroupAsk = Omit<
 >;
 
 type AskHandlers = {
+  checkForUpdates: (version?: string) => void;
   fromOutside: (put: () => void) => void;
   linkNotOpened: (unknownNoun: boolean, shape: string) => void;
   notOpened: (count: number) => void;
@@ -811,7 +852,7 @@ function answer(
   }
 }
 
-/** Puts up a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, or a close on its closed list reopened. */
+/** Puts up a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, a close on its closed list reopened, or runs a check for updates a link asked for. */
 function put(
   handlers: AskHandlers,
   ask: RPCOutput["window"]["takePending"][number],
@@ -827,6 +868,10 @@ function put(
     }
     case "linkNotOpened": {
       handlers.linkNotOpened(ask.unknownNoun, ask.shape);
+      break;
+    }
+    case "checkForUpdates": {
+      handlers.checkForUpdates(ask.version);
       break;
     }
     case "newChat": {

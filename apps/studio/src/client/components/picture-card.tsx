@@ -2,17 +2,20 @@ import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
-import {
-  FILE_MISSING_LABEL,
-  useFilePresence,
-} from "@/client/hooks/use-file-presence";
+import { useFilePresence } from "@/client/hooks/use-file-presence";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
+import {
+  registerChatPicture,
+  useIsChatPictureShown,
+} from "@/client/lib/chat-pictures";
 import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
 import { cn } from "@/client/lib/utils";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ImageBrokenIcon } from "@phosphor-icons/react/ImageBroken";
+
+import { AbsentFileCard } from "./absent-file-card";
 import {
   createContext,
   useContext,
@@ -25,6 +28,8 @@ import {
 import { useTimedFlag } from "../hooks/use-timed-flag";
 import { CardVersionContext } from "./card-version";
 import { formatByteSize } from "./extend/file-system-format";
+import { useBringBackIntoView } from "./ui/message-scroller";
+import { useGroupTab } from "./window/group-tab";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { OpenFileButton } from "./open-file-button";
 import {
@@ -282,9 +287,21 @@ export function PictureCard({
   layoutKey?: string;
   onOpen: () => void;
 }) {
-  const { filename, hostPath, url } = file;
-  const { isMissing, pictureSize, ref, size } =
+  const { chatFile, filename, hostPath, url } = file;
+  const { absence, isMissing, percent, pictureSize, ref, service, size } =
     useFilePresence<HTMLSpanElement>(url);
+  // A chat's picture in its pane is one of the pictures a tab beside the chat
+  // steps through, and is marked while that tab shows it.
+  const chatId = chatFile?.chatId;
+  const isInGroup = useGroupTab() !== null;
+  const bringBackIntoView = useBringBackIntoView();
+  const isShownBeside = useIsChatPictureShown(
+    isInGroup ? chatId : undefined,
+    hostPath,
+  );
+  // A file still on its way from iCloud Drive takes the missing card's room
+  // and says where it stands, until it is here to draw.
+  const isAbsent = absence !== undefined;
   const [failedSrc, setFailedSrc] = useState<string>();
   const isBroken = failedSrc === url;
   const picture = usePictureShape(url);
@@ -294,7 +311,7 @@ export function PictureCard({
   const key = layoutKey ?? hostPath;
   const { inRows, slot } = usePictureSlot(
     key,
-    isMissing ? MISSING_SHAPE : isBroken ? undefined : shape,
+    isAbsent ? MISSING_SHAPE : isBroken ? undefined : shape,
   );
   const version = useContext(CardVersionContext);
   const dragProps = useFileDrag(file);
@@ -307,38 +324,30 @@ export function PictureCard({
     : inRows
       ? { width: 0 }
       : {
-          maxWidth: isMissing ? MISSING_SHAPE.width : shape?.width,
+          maxWidth: isAbsent ? MISSING_SHAPE.width : shape?.width,
           width: "100%",
         };
   const box: React.CSSProperties = slot
     ? { height: slot.height }
-    : { aspectRatio: isMissing ? PLACEHOLDER_RATIO : ratio };
+    : { aspectRatio: isAbsent ? PLACEHOLDER_RATIO : ratio };
 
   if (isStreaming && (isMissing || isBroken)) {
     return <PicturePlaceholder layoutKey={key} />;
   }
 
-  if (isMissing) {
+  if (absence !== undefined) {
     return (
-      <span
-        className="not-prose flex min-w-0 shrink-0 flex-col select-none"
-        data-slot="picture-card"
+      <AbsentFileCard
+        absence={absence}
+        service={service}
+        box={box}
+        filename={filename}
+        missingGlyph={ImageBrokenIcon}
+        outer={outer}
+        percent={percent}
         ref={ref}
-        style={outer}
-      >
-        <span
-          className="grid place-items-center rounded-xl border border-dashed border-border bg-muted/40"
-          style={box}
-        >
-          <ImageBrokenIcon className="size-5.5 text-muted-foreground/60" />
-        </span>
-        <span className="mt-1 flex h-6 min-w-0 items-center gap-1 text-xs text-muted-foreground">
-          <span className="min-w-0 truncate">{filename}</span>
-          <span className="shrink-0 whitespace-pre">
-            · {FILE_MISSING_LABEL}
-          </span>
-        </span>
-      </span>
+        slot="picture-card"
+      />
     );
   }
 
@@ -385,8 +394,22 @@ export function PictureCard({
         )}
         <button
           aria-label={`Open ${filename}`}
-          className="absolute inset-0 size-full cursor-pointer rounded-xl outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:[outline-style:solid]"
+          className={cn(
+            "absolute inset-0 size-full cursor-pointer rounded-xl outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:[outline-style:solid]",
+            isShownBeside &&
+              "outline-2 -outline-offset-2 outline-ring [outline-style:solid]",
+          )}
           onClick={onOpen}
+          ref={(element) =>
+            chatId === undefined || !isInGroup || !element
+              ? undefined
+              : registerChatPicture({
+                  bringBackIntoView,
+                  chatId,
+                  element,
+                  hostPath,
+                })
+          }
           type="button"
         />
         {version && (

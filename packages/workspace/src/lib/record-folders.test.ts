@@ -17,6 +17,10 @@ import { newChatId } from "./new-chat-id";
 import { writingChatRecords } from "./records/chat-records";
 import { logFileName, parseRecordFileName } from "./records/file-names";
 import { recordLine } from "./records/record";
+import {
+  startRecordArrivals,
+  stopRecordArrivals,
+} from "./records/take-arrivals";
 import { DEVICE_A, DEVICE_B, header } from "./records/test-records";
 import {
   chatDir,
@@ -375,6 +379,30 @@ describe("the index read before its first use", () => {
     expect(sessionOfChat(NAME)).toBe(OWN);
     expect(chatOfSession(OWN)).toBe(NAME);
     expect(reads.map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  // At launch the copier brings chats into the local copy while the index is
+  // read and before the arrivals start, which take what is there as seen.
+  it("adds a chat whose folder arrived after the index was read and before the arrivals started", async () => {
+    await loadChatIndex();
+    await writeChat(NAME);
+    const publish = vi.spyOn(publisher, "publish");
+    const config = getWorkspaceConfig();
+    const arrivals = await startRecordArrivals({
+      chatsDir: config.chatsDir,
+      device: config.deviceId,
+    });
+    try {
+      await arrivals.look([]);
+
+      expect(chatIds()).toEqual([NAME]);
+      expect(publish).toHaveBeenCalledWith("record.changed", {
+        id: NAME,
+        kind: "session",
+      });
+    } finally {
+      stopRecordArrivals();
+    }
   });
 
   // A chat a launch left on its database reads as one with nothing in it,

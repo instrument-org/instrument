@@ -60,9 +60,10 @@ interface Tab {
 
 /**
  * A tab the agent attached to. Its session opens with the page: at once for
- * a page that is up, and for one that was let go as the first command
- * reaches it, so attaching to every tab of the chat (which agent-browser
- * does as it connects) brings back no page nobody drives.
+ * a page that is up, and for one that was let go as the agent activates the
+ * tab or a command other than its liveness check reaches it, so attaching to
+ * every tab of the chat and checking each (which agent-browser does as it
+ * connects) brings back no page nobody drives.
  */
 interface Attached {
   opening?: Promise<TargetSession | undefined>;
@@ -662,7 +663,15 @@ export function handleTaskCdpClient(
     switch (method) {
       case "Target.activateTarget": {
         // Which tab the agent works in is its own business; the window keeps
-        // what the user has up.
+        // what the user has up. agent-browser activates a tab whose page did
+        // not answer its liveness check to bring the page back, as it picks
+        // that tab to work in, so a page that was let go comes back here.
+        const tabId = (params as undefined | { targetId?: unknown })?.targetId;
+        const entry =
+          typeof tabId === "string" ? attached.get(tabId) : undefined;
+        if (entry && !entry.session) {
+          void sessionOf(entry);
+        }
         answer(id, {});
         return;
       }
@@ -832,6 +841,18 @@ export function handleTaskCdpClient(
         entry.session.run(message);
         return;
       }
+      // agent-browser checks every tab it attached to this way as it
+      // connects, to start in one whose page answers, and a page that was
+      // let go answers nothing, as a discarded tab in Chrome does. Bringing
+      // each back for it would bring back every page of the chat at once.
+      if (
+        !entry.opening &&
+        browser.getTargetMeta(entry.tab.targetId) === null &&
+        isLivenessCheck(message.method, message.params)
+      ) {
+        refuse(message.id, NO_PAGE_SESSION);
+        return;
+      }
       void sessionOf(entry).then((session) => {
         if (session) {
           session.run(message);
@@ -956,15 +977,30 @@ export function isPageWork(method: string, params: unknown): boolean {
     return false;
   }
   if (method === "Runtime.evaluate") {
-    const expression = (params as undefined | { expression?: unknown })
-      ?.expression;
-    return typeof expression !== "string" || expression.trim() !== "1";
+    return !isLivenessCheck(method, params);
   }
   return (
     PAGE_COMMANDS.has(method) ||
     PAGE_DOMAINS.some((domain) => method.startsWith(domain))
   );
 }
+
+/** The `1` agent-browser evaluates in a tab to see whether its page answers. */
+function isLivenessCheck(method: string, params: unknown): boolean {
+  if (method !== "Runtime.evaluate") {
+    return false;
+  }
+  const expression = (params as undefined | { expression?: unknown })
+    ?.expression;
+  return typeof expression === "string" && expression.trim() === "1";
+}
+
+/**
+ * What a liveness check hears from a tab whose page was let go: Chrome's
+ * error for a session it no longer has, which agent-browser reads as a page
+ * that does not answer.
+ */
+const NO_PAGE_SESSION = "Session with given id not found";
 
 /** The address a `Page.frameNavigated` names. */
 function frameUrl(params: unknown): string | undefined {

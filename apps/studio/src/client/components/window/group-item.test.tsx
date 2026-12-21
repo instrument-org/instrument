@@ -43,9 +43,9 @@ vi.mock("./tab-location-row", () => ({
 }));
 
 vi.mock("./window-tabs", () => ({
+  useChatsUpIn: () => [],
   useWindowTabs: () => ({
     allTabs: [],
-    chatUpIn: () => undefined,
     startedOver: () => undefined,
     visitHref: calls.visitHref,
   }),

@@ -55,7 +55,7 @@ describe("a Grok plan signed in on this computer", () => {
       name: app.name,
     }).toMatchInlineSnapshot(`
       {
-        "guide": "Worked on the web at https://x.com, where the user signs in in Instrument's browser, and searched with Instrument's own X tools on the user's Grok plan: \`instrument app tools x\` lists them, \`instrument app call x search '{"query": "..."}'\` runs one.
+        "guide": "Worked on the web at https://x.com, where the user signs in in Instrument's browser, and searched with Instrument's own X tools on the user's Grok subscription: \`instrument app tools x\` lists them, \`instrument app call x search '{"query": "..."}'\` runs one.
       ",
         "manifest": {
           "type": "web",

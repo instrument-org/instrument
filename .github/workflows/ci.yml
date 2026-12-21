@@ -168,9 +168,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          # A landing's commit is its change merged onto main, with main as the
+          # first parent, so the step below needs that parent too.
+          fetch-depth: 2
       - uses: ./.github/actions/prepare
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+      # On a landing's run, the files it changes: a test in one of them that
+      # passes only on a retry fails the run (apps/studio/vitest.config.ts).
+      - if: startsWith(github.ref, 'refs/heads/land/')
+        name: List the files the landing changes
+        run: |
+          {
+            echo "LANDING_CHANGED_FILES<<EOF"
+            git diff --name-only HEAD^1 HEAD
+            echo "EOF"
+          } >> "$GITHUB_ENV"
       # Keyed on the Playwright version, which decides the Chromium build.
       - id: browser-version
         name: Read the Playwright version

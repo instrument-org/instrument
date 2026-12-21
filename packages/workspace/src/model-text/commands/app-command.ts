@@ -30,11 +30,20 @@ export const APPS_ARE_THE_CHATS = `Setting up and connecting apps is the chat's.
 export const APP_SETUP_IS_THE_CHATS = `only the chat sets up and changes apps, since every chat uses them. ${NAME_IT_IN_YOUR_NEEDS}`;
 
 /**
- * A web app with no sign-in recorded on this computer, in the list every
- * chat starts with and for a task: where it stands, leaving what to do about
- * it to the work that needs the app.
+ * A web app with no sign-in recorded on this computer, as its row in the list
+ * every chat starts with says it: what that may mean is said once under the
+ * list (`WEB_APPS_UNCHECKED`), however many rows it marks.
  */
-export const WEB_APP_UNMARKED = `not checked on this computer yet: the user may already be signed in on the site in ${APP_NAME}'s browser`;
+export const WEB_APP_UNCHECKED = "not checked on this computer yet";
+
+/** What a web app marked not checked may mean, said once under the list every chat starts with. */
+export const WEB_APPS_UNCHECKED = `For a web app marked ${WEB_APP_UNCHECKED}, the user may already be signed in on its site in ${APP_NAME}'s browser.`;
+
+/**
+ * The same for a task: where it stands, leaving what to do about it to the
+ * work that needs the app.
+ */
+export const WEB_APP_UNMARKED = `${WEB_APP_UNCHECKED}: the user may already be signed in on the site in ${APP_NAME}'s browser`;
 
 /**
  * The same, for the chat about to use it: nothing sees a session in the
@@ -98,13 +107,18 @@ export const READ_THE_GUIDE_FIRST = `Before first using an app, read its guide: 
 export const WEB_ACCOUNT_NOT_NAMED = `A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`${APP_COMMAND.name} account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it.`;
 
 /**
- * What the list every chat starts with asks of a Google web app it gives
- * the user's Google accounts beside, said once under it: which account a
+ * What the list every chat starts with asks of a Google web app it marks as
+ * any Google account here, said once under it after the accounts: which account a
  * change goes to is the user's to say, and a site whose address picks no
  * account writes as whichever its account menu last picked, the page and a
  * script's requests alike.
  */
-export const GOOGLE_ACCOUNTS_HERE = `A Google web app listed with the user's Google accounts may be signed in as any of them. Before a change in one whose account is not named, ask which with ${TOOL_NAMES.choose} and name it with \`${APP_COMMAND.name} account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`).`;
+export const GOOGLE_ACCOUNTS_HERE = `A Google web app marked any Google account here may be signed in as any of them. Before a change in one whose account is not named, ask which with ${TOOL_NAMES.choose} and name it with \`${APP_COMMAND.name} account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`).`;
+
+/** The user's Google accounts here, named once under the list every chat starts with, and what a row marked with them asks. */
+export function googleAccountsHere(accounts: string[]): string {
+  return `The user's Google accounts here: ${accounts.join(", ")}. ${GOOGLE_ACCOUNTS_HERE}`;
+}
 
 /**
  * How a chat names the account of an app reached through its service, or of

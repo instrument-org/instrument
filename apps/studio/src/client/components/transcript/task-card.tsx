@@ -148,7 +148,11 @@ function LiveTaskCard({
   const chat = use(LiveChatContext);
   const facts = useTaskFacts(sessionId, from);
   const isWorking = facts?.working !== false;
-  const messages = useTaskMessages(sessionId, isWorking);
+  // A task with no log here has no messages to read yet.
+  const messages = useTaskMessages(
+    sessionId,
+    isWorking && facts?.unstarted !== true,
+  );
   const now = useTicking(isWorking);
   const turn = isWorking
     ? turnsOf(messages, { isRunning: true, sessionId }).at(-1)
@@ -184,7 +188,7 @@ function LiveTaskCard({
   return (
     <TaskCardFace
       badges={turn && <Badges apps={turn.apps} sites={turn.sites} />}
-      disabled={facts?.gone === true}
+      disabled={facts?.gone === true || facts?.unstarted === true}
       easesTint={seenAs?.working === true}
       firstLine={firstLine}
       isWorking={isWorking}
@@ -195,7 +199,8 @@ function LiveTaskCard({
           <WarningIcon className="text-warning-600 size-3.5 shrink-0" />
         ) : facts?.waiting ? (
           <PauseCircleIcon className="size-3.5 shrink-0 text-muted-foreground" />
-        ) : facts?.handedOn ? null : (
+        ) : facts?.handedOn || facts?.stopped || facts?.gone ? null : (
+          // Only a task that finished wears the check.
           <CheckIcon className="size-3.5 shrink-0 text-muted-foreground" />
         )
       }
@@ -315,7 +320,8 @@ function TaskCardFace({
             </span>
             <span className="block truncate text-xs text-muted-foreground tabular-nums">
               Task
-              {title && (
+              {/* A title the first line already says is not said twice. */}
+              {title && title !== firstLine && (
                 <span
                   className={cn(
                     nameArrives && !isNameSettled && "task-name-arrival",

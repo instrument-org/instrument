@@ -18,8 +18,16 @@ export type ShortcutAccelerator = string | { darwin: string; default: string };
  * `app`: the app ahead of the page, except a page in full screen, which is
  * offered it first. `app-always`: the app, full screen too. `app-passes-on`:
  * the app, which can hand it on to the page (the Command Menu).
+ * `page-then-app`: the page first, and the app as well when the page
+ * swallowed it outside anything typed in and nothing on the page changed, as
+ * Notion keeps ⌘B everywhere (`unused-page-chords.ts`).
  */
-export type PageChordOwner = "app" | "app-always" | "app-passes-on" | "page";
+export type PageChordOwner =
+  | "app"
+  | "app-always"
+  | "app-passes-on"
+  | "page"
+  | "page-then-app";
 
 /** A chord's owner in a page, or one per platform where they differ. */
 export type InPage =

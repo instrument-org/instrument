@@ -7,7 +7,7 @@ import { getWorkspaceConfig } from "./workspace-config";
  * session started then never hears of it; one started after the flag goes
  * on lists it.
  */
-const SKILL_FEATURES: ReadonlyMap<string, SkillFeature> = new Map([
+export const SKILL_FEATURES: ReadonlyMap<string, SkillFeature> = new Map([
   ["guide-page", "guides"],
 ]);
 

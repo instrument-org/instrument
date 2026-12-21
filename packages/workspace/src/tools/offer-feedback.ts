@@ -78,13 +78,17 @@ const offerFeedbackCapability = defineCapability({
       description:
         "The ID of the problem report the user's message is about, a 12-character code such as 'abcd2345efgh', copied exactly. It files the answer with that report, so give it here whenever the message has one, even when `writeup` names it too. The team keeps the report; there is nothing to look up. Leave it out when the message has none.",
     }),
+    tag: z.enum(["bug", "slow", "idea", "other"]).optional().meta({
+      description:
+        "What the user is sending, preset on the card for them to change: bug, something broken; slow, too slow; idea, a feature request or a change to how something works; other, anything else. Leave it out when none fits.",
+    }),
     windowPicture: z.boolean().optional().meta({
       description:
         "true to attach the picture of the user's window your last `instrument window look` took while answering this message, when it shows the problem. The user sees it on the report and can take it off.",
     }),
     writeup: z.string().trim().min(1).max(FEEDBACK_WRITEUP_MAX_LENGTH).meta({
       description:
-        "Plain Markdown facts for the team, a few short lines: what you were doing, what happened (error text verbatim), what you tried, what you did instead. No apology, no guessed cause, nothing about the user the problem doesn't need.",
+        "Plain Markdown facts for the team: what you were doing, what happened (error text verbatim), what you tried, what you did instead. No apology, no guessed cause, nothing about the user the problem doesn't need.",
     }),
   }),
   name: "feedback.offer",
@@ -93,7 +97,7 @@ const offerFeedbackCapability = defineCapability({
   surfaces: {
     tool: {
       description: dedent`
-        Offer to send the Instrument team a short write-up of something broken in Instrument itself: its browser, shell, file tools, or an app connection failing in a way neither the request nor the site explains. Offer even when you found a way around it, since the team may not know. The user sees your heading and reason on a card, can read your write-up, and decides whether to send it with the chat. Not for a site that is down or refuses you, a model refusing, a missing permission, your own mistake, or anything the user did. Also the only way to send, or offer to send, the team anything the user asks you to, whatever it is about, and what a message means by the card that sends them an answer; a message block can't reach them. Set userAsked, and ask no question first, since the card is the question. The card is the whole offer, so your reply carries on with the work. It returns at once.
+        Offer to send the Instrument team a write-up of something broken in Instrument itself: its browser, shell, file tools, or an app connection failing in a way neither the request nor the site explains. Offer even when you found a way around it, since the team may not know. The user sees your heading and reason on a card, can read your write-up, and decides whether to send it with the chat. Not for a site that is down or refuses you, a model refusing, a missing permission, your own mistake, or anything the user did. Also the only way to send, or offer to send, the team anything the user asks you to, whatever it is about, and what a message means by the card that sends them an answer; a message block can't reach them. Set userAsked, and ask no question first, since the card is the question. The card is the whole offer, so your reply carries on with the work. It returns at once.
       `,
       execute: async ({ chatId, input, sessionId }) => {
         if (sessionRole(chatId, sessionId) !== "chat") {

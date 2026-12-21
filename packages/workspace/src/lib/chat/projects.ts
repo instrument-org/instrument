@@ -409,7 +409,8 @@ async function listedProject(
 /**
  * What a folder's instructions file says (`readInstructionsFile`), front
  * matter of anyone else's included, and that file's name; nothing where it
- * has none, the folder is not there, or the file cannot be read just now.
+ * has none, the folder is not there, or the file cannot be read just now,
+ * and only its name where a cloud service hasn't brought it down yet.
  */
 async function readWords(folder: string): Promise<{
   file?: string;
@@ -420,6 +421,10 @@ async function readWords(folder: string): Promise<{
     const found = await readInstructionsFile(folder);
     if (found === undefined) {
       return {};
+    }
+    // Still in the cloud: listed without what it says, never waited for.
+    if ("notAtHand" in found) {
+      return { file: path.basename(found.file) };
     }
     const stat = await fs.promises.stat(found.file);
     const read = parseProjectFile(found.text, { at: stat.mtime });

@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { AIGatewayModel } from "../schemas/model";
 import { firstSentence } from "./fetch-models/map-openrouter-shaped-model";
-import { applyServedModelDetails, modelDetailsFor } from "./model-details";
+import {
+  applyServedModelDetails,
+  modelDetailsFor,
+  servedContextLength,
+  servedPriceStep,
+} from "./model-details";
 
 function model(
   provider: string,
@@ -94,6 +99,40 @@ describe("modelDetailsFor", () => {
     expect(modelDetailsFor(model("anthropic")).description).toBe(
       SONNET.description,
     );
+  });
+});
+
+describe("servedContextLength", () => {
+  it("reads the window our API serves for an account's model", () => {
+    expect(
+      servedContextLength(model("grok-account", { providerId: "x" })),
+    ).toBe(undefined);
+    expect(servedContextLength(model("claude-account"))).toBe(
+      SONNET.contextLength,
+    );
+  });
+});
+
+describe("servedPriceStep", () => {
+  it("gives a key's model its served step, a subscription none", () => {
+    applyServedModelDetails({
+      details: {
+        anthropic: {
+          "claude-haiku-5-5": {
+            inputs: [],
+            pricing: {
+              higherPriceFromPromptTokens: 100_000,
+              input: 0.1,
+              output: 0.5,
+            },
+          },
+        },
+      },
+    });
+    const haiku = { providerId: "claude-haiku-5-5" };
+
+    expect(servedPriceStep(model("anthropic", haiku))).toBe(100_000);
+    expect(servedPriceStep(model("claude-account", haiku))).toBe(undefined);
   });
 });
 

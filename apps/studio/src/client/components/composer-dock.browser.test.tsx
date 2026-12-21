@@ -81,7 +81,10 @@ it("opens from nothing to the card's height, and folds back to nothing once it g
   watch.disconnect();
   const dock = dockOf(screen.container);
   expect(first).toBe(0);
-  expect(await heightsOf(screen.container)).toEqual([96]);
+  // The frame it opens on can come after the render has returned, under
+  // load, and then that closed frame is read here too.
+  const opening = await heightsOf(screen.container);
+  expect(opening[0] === 0 ? opening.slice(1) : opening).toEqual([96]);
   expect(dock.style.transitionDuration).toBe("240ms");
   expect(dock.style.transitionTimingFunction).toBe(
     "cubic-bezier(0.32, 0.72, 0, 1)",

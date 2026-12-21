@@ -1500,10 +1500,15 @@ export const windowWait = defineCapability({
       throw new Error(NO_WINDOW);
     }
     // By the id agents name the tab by, or its page's, which earlier builds
-    // named a tab on an HTML file by.
+    // named a tab on an HTML file by. A page of the chat's with no tab is
+    // given its tab by the show below.
+    const tabless = tablessPageNamed(tab);
     const page =
       own.pages?.find((each) => each.id === tab) ??
-      own.pages?.find((each) => each.targetId === tab);
+      own.pages?.find((each) => each.targetId === tab) ??
+      (tabless === undefined
+        ? undefined
+        : (await tablessListed(ctx)).find((each) => each.id === tabless.tabId));
     if (!page) {
       throw new Error(
         own.read?.layout.sides.some((side) =>

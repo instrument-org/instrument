@@ -4,7 +4,10 @@ import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-ic
 import { formatTimestamp } from "@/client/components/extend/file-system-format";
 import { FileViewer } from "@/client/components/file-viewer";
 import { Button } from "@/client/components/ui/button";
-import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
+import {
+  useWatchedFileGone,
+  useWatchedFileUrl,
+} from "@/client/hooks/use-watched-file-url";
 import { getFileType } from "@/shared/get-file-type";
 import { type DrawnIn } from "@/shared/kept-state";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
@@ -20,6 +23,9 @@ import { type ReactNode } from "react";
 
 import { type LookFolder } from "./look-at";
 import { useHostedPage } from "./hosted-page";
+import { useCloudDownload } from "@/client/hooks/use-cloud-downloads";
+import { ICloudFileWait } from "./not-found";
+import { useICloudFileWait } from "./use-icloud-file-wait";
 import { type PageHost } from "./page-hosts";
 
 /**
@@ -66,6 +72,7 @@ export function LookedAtFile({
   onClose,
   onOpen,
   page,
+  playerTakesKeyboard = true,
 }: {
   /** Added to the viewer's card, for a surface that draws it differently. */
   className?: string;
@@ -76,10 +83,32 @@ export function LookedAtFile({
   /** Opens the file where its folder opens files. */
   onOpen?: (tab: FileTab) => void;
   page?: ReactNode;
+  /** Whether a video or a sound's player takes the keyboard (`FileViewer`'s). */
+  playerTakesKeyboard?: boolean;
 }) {
   const fileUrl = useWatchedFileUrl(file.hostPath);
+  // A file in iCloud Drive that isn't here yet says so in place of the
+  // viewer, and shows once it lands, as its tab does.
+  const iCloudWait = useICloudFileWait({
+    hostPath: file.hostPath,
+    isMissing: useWatchedFileGone(file.hostPath),
+  });
+  const download = useCloudDownload(file.hostPath);
   if (fileUrl === undefined) {
     return null;
+  }
+  if (iCloudWait.stage) {
+    return (
+      <ICloudFileWait
+        hostPath={file.hostPath}
+        key={file.hostPath}
+        onTryAgain={iCloudWait.tryAgain}
+        percent={download?.percent}
+        service={iCloudWait.service}
+        size={download?.size}
+        stage={iCloudWait.stage}
+      />
+    );
   }
   return (
     <FileViewer
@@ -103,6 +132,7 @@ export function LookedAtFile({
       // A page's file is looked at as the page itself, live, the way the tab
       // opening it shows it.
       {...(page ? { page } : {})}
+      playerTakesKeyboard={playerTakesKeyboard}
     />
   );
 }

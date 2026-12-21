@@ -58,7 +58,6 @@ vi.mock("electron", () => ({
     getVersion: () => "0.0.0-test",
     isPackaged: false,
   },
-  shell: { trashItem: (at: string) => fs.promises.rm(at, { recursive: true }) },
 }));
 vi.mock("./electron-logger", () => {
   const log = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
@@ -118,8 +117,7 @@ it("opens no synced store on the workspace folder, and the steps over them land 
   const device = newDeviceId();
 
   // What earlier builds left for each step that writes a synced store: a
-  // 1.x project, a project of a build before 3.0, a memory's front matter,
-  // an app's folder, and a chat's folder in `Chats/`.
+  // 1.x project and a project of a build before 3.0.
   write(
     path.join(
       legacyProjectsDir(rootDir),
@@ -138,19 +136,6 @@ it("opens no synced store on the workspace folder, and the steps over them land 
     path.join(rootDir, "Projects", "Kitchen", ".instrument-project"),
     "prj_KITCHEN\n",
   );
-  write(
-    path.join(rootDir, "Memory", "roofer.md"),
-    "---\nupdated: 2026-10-22T09:00:00Z\n---\nYour roofer is Dave.\n",
-  );
-  write(
-    path.join(rootDir, "Apps", "Gmail", "APP.md"),
-    "---\nid: gmail\ntype: web\nurl: https://mail.google.com\n---\n",
-  );
-  write(
-    path.join(rootDir, "Chats", "Dishwashers", "CHAT.md"),
-    "---\ntitle: Quiet dishwashers\nchat: instrument://chat/2026-10-01-dishwashers\n---\n",
-  );
-  write(path.join(rootDir, "Chats", "Dishwashers", "notes.txt"), "Bosch\n");
 
   await runLaunchUpgrades({
     deviceId: device,
@@ -178,9 +163,6 @@ it("opens no synced store on the workspace folder, and the steps over them land 
   for (const [file, holds] of [
     ["projects.jsonl", '"home":"Projects/Kitchen"'],
     ["projects.jsonl", '"name":"Garden"'],
-    ["memory.jsonl", "roofer.md"],
-    ["apps.jsonl", "app/gmail"],
-    ["chatfoldermoves.jsonl", "Dishwashers"],
   ] as const) {
     expect(fs.readFileSync(path.join(local, file), "utf8")).toContain(holds);
     expect(

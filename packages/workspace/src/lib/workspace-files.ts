@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { type CloudService } from "../schemas/cloud-service";
 import { openOwnFileToRead } from "./own-file";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
 
@@ -180,51 +181,167 @@ export function readWithin<T>(
 }
 
 /**
- * A file of the person's that is not on this computer to read at once: kept
- * by name only by the service syncing its folder, which has been asked for
- * its download, or not read within the time given.
+ * How a file's presence is told: the service syncing the folder a path is in,
+ * and whether a file is kept by name only. Main hands the computer's own to
+ * the workspace (`WorkspaceConfig`); a test hands its own.
  */
-export class FileNotAtHand extends Error {}
+export type CloudFileChecks = {
+  cloudServiceOf: (file: string) => CloudService | undefined;
+  isDataless: (file: string, stats: fs.Stats) => boolean;
+};
+
+/** The workspace's checks where a config is set, else none of a synced folder and the block count. */
+export function cloudFileChecksHere(): CloudFileChecks {
+  const config = hasWorkspaceConfig() ? getWorkspaceConfig() : undefined;
+  return {
+    cloudServiceOf: config?.cloudServiceOf ?? (() => undefined),
+    isDataless: config?.isDataless ?? ((_file, stats) => keptByNameOnly(stats)),
+  };
+}
 
 /**
- * A file's text for a reader the person or the agent is waiting on, read
- * where it is: refused with {@link FileNotAtHand} without a read when its
- * contents are only in the cloud, after asking the service for them
- * (`requestDownload`), and refused once `withinMs` pass otherwise. A read
- * that outlasted its reader goes on, holding its thread, and until it ends
- * the file is refused at once rather than waited on again.
+ * Where a file of the person's is, told by facts read without reading its
+ * contents:
+ *
+ * - `here`: on this computer, contents and all (a folder is always here);
+ * - `in-cloud`: here by name only, its contents kept by the service syncing
+ *   its folder until something reads them (macOS's dataless flag, or iCloud
+ *   Drive's `.<name>.icloud` placeholder before macOS 14);
+ * - `not-arrived`: nothing at its path, in a folder a cloud service syncs,
+ *   which can't tell a file it hasn't delivered yet from one that doesn't
+ *   exist, so it is never taken for gone;
+ * - `gone`: nothing at its path anywhere else.
+ *
+ * Any other failure to look (denied, a disk error) is thrown: it says nothing
+ * of where the file is.
  */
-export async function readTextPromptly(
+export type FilePresence =
+  | { kind: "gone" }
+  | { kind: "here"; stats: fs.Stats }
+  | {
+      kind: "in-cloud";
+      service: CloudService | undefined;
+      /** The size its contents will have, where a stat tells it (not a placeholder). */
+      size?: number;
+    }
+  | { kind: "not-arrived"; service: CloudService };
+
+/** {@link FilePresence} of `file`, looked at off the calling thread. */
+export async function filePresence(
+  file: string,
+  checks: CloudFileChecks = cloudFileChecksHere(),
+): Promise<FilePresence> {
+  const stats = await fs.promises.stat(file).catch(absentAsNull);
+  const placeholder =
+    stats === null
+      ? await fs.promises.stat(placeholderOf(file)).catch(absentAsNull)
+      : null;
+  return presenceFrom(file, stats, placeholder !== null, checks);
+}
+
+/**
+ * {@link filePresence} on the calling thread, for a launch step that has to
+ * answer before anything else runs. A `stat` never downloads a file.
+ */
+export function filePresenceSync(
+  file: string,
+  checks: CloudFileChecks = cloudFileChecksHere(),
+): FilePresence {
+  const look = (at: string) => {
+    try {
+      return fs.statSync(at);
+    } catch (error) {
+      return absentAsNull(error);
+    }
+  };
+  const stats = look(file);
+  const placeholder = stats === null ? look(placeholderOf(file)) : null;
+  return presenceFrom(file, stats, placeholder !== null, checks);
+}
+
+/** Whether a presence is one a cloud service may still bring here: `in-cloud` or `not-arrived`. */
+export function isOnItsWay(
+  presence: FilePresence,
+): presence is Extract<FilePresence, { kind: "in-cloud" | "not-arrived" }> {
+  return presence.kind === "in-cloud" || presence.kind === "not-arrived";
+}
+
+function presenceFrom(
+  file: string,
+  stats: fs.Stats | null,
+  hasPlaceholder: boolean,
+  checks: CloudFileChecks,
+): FilePresence {
+  if (stats !== null) {
+    return checks.isDataless(file, stats)
+      ? {
+          kind: "in-cloud",
+          service: checks.cloudServiceOf(file),
+          size: stats.size,
+        }
+      : { kind: "here", stats };
+  }
+  const service = checks.cloudServiceOf(file);
+  if (hasPlaceholder) {
+    return { kind: "in-cloud", service };
+  }
+  return service === undefined
+    ? { kind: "gone" }
+    : { kind: "not-arrived", service };
+}
+
+/** Null for a path with nothing at it; any other failure is thrown. */
+function absentAsNull(error: unknown): null {
+  if (
+    error instanceof Error &&
+    "code" in error &&
+    (error.code === "ENOENT" || error.code === "ENOTDIR")
+  ) {
+    return null;
+  }
+  throw error;
+}
+
+/**
+ * A file of the person's that is not on this computer to read at once: kept
+ * by name only by the service syncing its folder, which has been asked for
+ * its download (`in-cloud`), or not read within the time given (`late`).
+ */
+export class FileNotAtHand extends Error {
+  readonly reason: "in-cloud" | "late";
+  constructor(message: string, reason: "in-cloud" | "late") {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+/**
+ * The one way to read a file of the person's that a reader the person or the
+ * agent is waiting on needs: refused with {@link FileNotAtHand} without a
+ * read when its contents are only in the cloud ({@link filePresence}), after
+ * asking the service for them (`requestDownload`), and refused once
+ * `withinMs` pass otherwise. A read that outlasted its reader goes on,
+ * holding its thread, and until it ends the file is refused at once rather
+ * than waited on again. A file with nothing at its path fails as a read of
+ * it would (ENOENT); {@link filePresence} tells whether it may still arrive.
+ */
+export async function readPromptly(
   file: string,
   withinMs: number,
-): Promise<string> {
+  checks?: CloudFileChecks,
+): Promise<Buffer> {
   const late = () =>
-    new FileNotAtHand(`${file} did not read within ${withinMs} ms`);
+    new FileNotAtHand(`${file} did not read within ${withinMs} ms`, "late");
   if (lateReads.has(file)) {
     throw late();
   }
   const started = Date.now();
-  let stats: fs.Stats;
-  try {
-    stats = await readWithin(fs.promises.stat(file), withinMs, late);
-  } catch (error) {
-    // Before macOS 14, iCloud Drive evicts a file by replacing it with a placeholder.
-    if (
-      error instanceof Error &&
-      "code" in error &&
-      error.code === "ENOENT" &&
-      (await fs.promises.stat(placeholderOf(file)).catch(() => undefined))
-    ) {
-      askForDownload(file);
-      throw new FileNotAtHand(`${file} is kept in the cloud only`);
-    }
-    throw error;
-  }
-  if (keptByNameOnly(stats)) {
+  const presence = await readWithin(filePresence(file, checks), withinMs, late);
+  if (presence.kind === "in-cloud") {
     askForDownload(file);
-    throw new FileNotAtHand(`${file} is kept in the cloud only`);
+    throw new FileNotAtHand(`${file} is kept in the cloud only`, "in-cloud");
   }
-  const reading = fs.promises.readFile(file, "utf8");
+  const reading = withHandle(file, {}, (handle) => handle.readFile());
   try {
     return await readWithin(
       reading,
@@ -240,6 +357,15 @@ export async function readTextPromptly(
   }
 }
 
+/** {@link readPromptly} as text. */
+export async function readTextPromptly(
+  file: string,
+  withinMs: number,
+  checks?: CloudFileChecks,
+): Promise<string> {
+  return (await readPromptly(file, withinMs, checks)).toString("utf8");
+}
+
 /** Files whose read outlasted `readTextPromptly`'s reader and has not ended. */
 const lateReads = new Set<string>();
 
@@ -250,7 +376,7 @@ const ASK_AGAIN_MS = 60_000;
 const askedAt = new Map<string, number>();
 
 /** Asks the service syncing the workspace for a file kept by name only, at most once a minute. */
-function askForDownload(file: string): void {
+export function askForDownload(file: string): void {
   const requestDownload = hasWorkspaceConfig()
     ? getWorkspaceConfig().requestDownload
     : undefined;
@@ -336,9 +462,20 @@ export class CachedReads<T> {
     { mtimeMs: number; size: number; value: T }
   >();
   readonly #parse: (text: string, file: string, stats: fs.Stats) => T;
+  readonly #withinMs: number | undefined;
 
-  constructor(parse: (text: string, file: string, stats: fs.Stats) => T) {
+  /**
+   * `withinMs`, for reads something the person waits on depends on: each
+   * file is read with {@link readPromptly}, so one still in the cloud, or
+   * not read in that time, is refused with {@link FileNotAtHand} rather
+   * than waited for.
+   */
+  constructor(
+    parse: (text: string, file: string, stats: fs.Stats) => T,
+    { withinMs }: { withinMs?: number } = {},
+  ) {
     this.#parse = parse;
+    this.#withinMs = withinMs;
   }
 
   /**
@@ -368,7 +505,11 @@ export class CachedReads<T> {
     }
     // Stat-ed before the read, so a change that lands during it is read
     // again next time.
-    const value = this.#parse(await readText(file, options), file, stats);
+    const text =
+      this.#withinMs === undefined
+        ? await readText(file, options)
+        : await readTextPromptly(file, this.#withinMs);
+    const value = this.#parse(text, file, stats);
     this.#cache.set(file, { mtimeMs: stats.mtimeMs, size: stats.size, value });
     return value;
   }

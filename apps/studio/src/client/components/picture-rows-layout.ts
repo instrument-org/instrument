@@ -30,7 +30,8 @@ export const PICTURE_GAP = 12;
 export const PLACEHOLDER_RATIO = 1.5;
 
 const OWN_ROW_RATIO = 2.2;
-const LONE_MAX_HEIGHT = 400;
+/** The tallest a picture alone in a reply is drawn. */
+export const LONE_MAX_HEIGHT = 400;
 /** Below this column width the set height drops, so a narrow chat still gets two to a row. */
 const NARROW_COLUMN = 560;
 

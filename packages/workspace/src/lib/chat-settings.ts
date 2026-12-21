@@ -6,6 +6,7 @@ import { errAsync, type ResultAsync } from "neverthrow";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type Schedule } from "../schemas/schedule";
+import { type DeviceId } from "../schemas/device-id";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
 import { TypedError } from "./errors";
@@ -135,5 +136,38 @@ export function setChatSchedule(
   return ChatWrites.setting(chatId, sessionId, {
     field: "schedule",
     value: schedule,
+  });
+}
+
+/**
+ * The computer the person picked for the chat's messages, by device id:
+ * `null` once they picked whichever computer the chat is open on, nothing
+ * before they picked at all.
+ */
+export async function chatComputer(
+  chatId: ChatId,
+): Promise<DeviceId | null | undefined> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return undefined;
+  }
+  const settings = await ChatReads.settings({ chatId, sessionId });
+  return settings.isOk() ? settings.value.computer?.value : undefined;
+}
+
+/** Keeps the computer the person picked for the chat's messages. The same one again writes nothing. */
+export function setChatComputer(
+  chatId: ChatId,
+  device: DeviceId | null,
+): ResultAsync<void, TypedError.NotFound | TypedError.Storage> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return errAsync(
+      new TypedError.NotFound(`Chat ${chatId} has no session of its own`),
+    );
+  }
+  return ChatWrites.setting(chatId, sessionId, {
+    field: "computer",
+    value: device,
   });
 }

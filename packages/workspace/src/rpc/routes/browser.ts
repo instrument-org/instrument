@@ -1,15 +1,19 @@
 import { eventIterator } from "@orpc/server";
+import { isEqual } from "radashi";
 import invariant from "tiny-invariant";
 import { z } from "zod";
 
-import { lastBrowserAgentActivity } from "../../lib/browser-agent-activity";
+import {
+  browserAgentActivityTargets,
+  lastBrowserAgentActivity,
+} from "../../lib/browser-agent-activity";
 import { chatWorkingIn, tabsInUse } from "../../lib/chat/driven-tabs";
 import { askWindow } from "../../lib/chat/window-tab";
-import { lastActOf, tabOfPage } from "../../lib/tab-activity";
+import { lastActOf, namedPages, tabOfPage } from "../../lib/tab-activity";
 import { openTabGuest } from "../../lib/open-tab-guest";
-import { ChatIdSchema } from "../../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
-import { BrowserTargetIdSchema } from "../../types";
+import { type BrowserTargetId, BrowserTargetIdSchema } from "../../types";
 import { base } from "../base";
 import { distinct, liveRead } from "../live-read";
 import { publisher } from "../publisher";
@@ -126,70 +130,114 @@ const presence = base
   });
 
 /**
- * Ticks while the agent is driving this chat's browser.
+ * What agents are doing in the guests, every guest at once, so a window
+ * holds one stream however many tabs it has. Per guest, `lastAt` is when an
+ * agent (or the session asked about) last sent it a command, and `chat` the
+ * chat with a turn running that used it in that turn (`chatWorkingIn`),
+ * only when no session was asked about. Read again on every agent's command
+ * in any tab and as each session finishes, so a tab loses `chat` as the
+ * turn ends.
  *
- * A counter rather than a flag, because where a stretch of agent browser work
- * ends is not a question this side can answer: the commands arrive as separate
- * tool calls seconds apart, and only whoever is drawing the result knows how
- * long a gap should still read as one piece of work. So this reports arrivals
- * and the client decides how long each one lasts. Beside it, `inUse` says
- * whether a session with a turn running used the tab in that turn, and
- * `chat` whose (`chatWorkingIn`), read again on every agent's command in any
- * tab and as each session finishes, so a tab loses it as the turn ends.
+ * `lastAt` is when commands arrive rather than whether work is under way,
+ * because where a stretch of agent browser work ends is not a question this
+ * side can answer: the commands arrive as separate tool calls seconds apart,
+ * and only whoever is drawing the result knows how long a gap should still
+ * read as one piece of work.
  *
- * Revision 0 is emitted as soon as the subscription is live, before any
- * command, so a stream that has yet to see one still yields. It also means a
- * client can tell "nothing has happened here" from its first real tick.
+ * The first message has every guest with anything to report and is marked
+ * `whole`; after it, a message has only the guests whose reading changed,
+ * a guest with neither field having nothing now. Commands come one per CDP
+ * call, unthrottled, so a message per command carries the one guest it
+ * moved rather than all of them.
  */
 const agentActivity = base
   .input(
-    z.object({
-      /** The guest asked about: a window tab, which any session of its chat drives. */
-      targetId: BrowserTargetIdSchema,
-      /** One session of its chat, to hear only of the commands that session sent it. */
-      sessionId: StoreId.SessionSchema.optional(),
-    }),
+    z
+      .object({
+        /** One session, to hear only of the commands that session sent. */
+        sessionId: StoreId.SessionSchema.optional(),
+      })
+      .optional(),
   )
   .output(
     eventIterator(
       z.object({
-        /** The chat whose running turn used the guest; only when no session was asked about and one did. */
-        chat: ChatIdSchema.optional(),
-        /** Whether a session with a turn running used the guest in that turn; only when no session was asked about. */
-        inUse: z.boolean().optional(),
-        /** When an agent (or the session asked about) last worked in the guest, in ms; absent when none has. */
-        lastAt: z.number().optional(),
-        revision: z.number(),
+        targets: z.array(
+          z.object({
+            /** The chat whose running turn used the guest; only when no session was asked about and one did. */
+            chat: ChatIdSchema.optional(),
+            /** When an agent (or the session asked about) last worked in the guest, in ms; absent when none has. */
+            lastAt: z.number().optional(),
+            /** The guest: a window tab, which any session of its chat drives. */
+            targetId: BrowserTargetIdSchema,
+          }),
+        ),
+        /** Whether this message has every guest, replacing what came before, rather than only those that changed. */
+        whole: z.boolean(),
       }),
     ),
   )
   .handler(async function* ({ input, signal }) {
-    const { sessionId, targetId } = input;
+    const sessionId = input?.sessionId;
     const read = () => {
-      const lastAt =
-        sessionId === undefined
-          ? lastBrowserAgentActivity(targetId)
-          : lastActOf(tabOfPage(targetId), sessionId);
-      const chat =
-        sessionId === undefined ? chatWorkingIn(targetId) : undefined;
-      return {
-        ...(sessionId === undefined ? { inUse: chat !== undefined } : {}),
-        ...(chat === undefined ? {} : { chat }),
-        ...(lastAt === undefined ? {} : { lastAt }),
-      };
+      const readings = new Map<
+        BrowserTargetId,
+        { chat?: ChatId; lastAt?: number }
+      >();
+      for (const targetId of new Set([
+        ...namedPages(),
+        ...browserAgentActivityTargets(),
+      ])) {
+        const lastAt =
+          sessionId === undefined
+            ? lastBrowserAgentActivity(targetId)
+            : lastActOf(tabOfPage(targetId), sessionId);
+        const chat =
+          sessionId === undefined ? chatWorkingIn(targetId) : undefined;
+        if (lastAt !== undefined || chat !== undefined) {
+          readings.set(targetId, {
+            ...(chat === undefined ? {} : { chat }),
+            ...(lastAt === undefined ? {} : { lastAt }),
+          });
+        }
+      }
+      return readings;
     };
-    let revision = 0;
-    for await (const reading of distinct(
-      liveRead({
-        changes: [
-          publisher.subscribe("browser.agentActivity", { signal }),
-          publisher.subscribe("session.done", { signal }),
-        ],
-        read,
-      }),
-    )) {
-      yield { ...reading, revision };
-      revision += 1;
+    let sent:
+      | ReadonlyMap<BrowserTargetId, { chat?: ChatId; lastAt?: number }>
+      | undefined;
+    for await (const readings of liveRead({
+      changes: [
+        publisher.subscribe("browser.agentActivity", { signal }),
+        publisher.subscribe("session.done", { signal }),
+      ],
+      read,
+    })) {
+      const before = sent;
+      sent = readings;
+      if (before === undefined) {
+        yield {
+          targets: [...readings].map(([targetId, reading]) => ({
+            ...reading,
+            targetId,
+          })),
+          whole: true,
+        };
+        continue;
+      }
+      const targets = [
+        ...[...readings]
+          .filter(
+            ([targetId, reading]) => !isEqual(before.get(targetId), reading),
+          )
+          .map(([targetId, reading]) => ({ ...reading, targetId })),
+        ...[...before.keys()]
+          .filter((targetId) => !readings.has(targetId))
+          .map((targetId) => ({ targetId })),
+      ];
+      if (targets.length > 0) {
+        yield { targets, whole: false };
+      }
     }
   });
 
@@ -242,10 +290,8 @@ const close = base
 
 export const browser = {
   close,
-  events: {
-    agentActivity,
-  },
   live: {
+    agentActivity,
     inUse,
     presence,
   },

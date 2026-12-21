@@ -121,6 +121,7 @@ const putBackWorkingFilesRoute = base
       chatId: input.chatId,
       putBack: input.putBack,
       workspaceConfig: context.workspaceConfig,
+      workspaceRef: context.workspaceRef,
     }),
   );
 

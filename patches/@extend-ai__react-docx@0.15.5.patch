@@ -1,0 +1,84 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 9525f33..619fd7e 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -40854,7 +40854,11 @@ function useDocxEditor(options = {}) {
+     });
+     setStatus("Redo");
+   }, [applyCanonicalEditorStateAction]);
++  const historyShortcuts = options.historyShortcuts !== false;
+   React9.useEffect(() => {
++    if (!historyShortcuts) {
++      return;
++    }
+     const onKeyDown = (event) => {
+       if (event.defaultPrevented) {
+         return;
+@@ -40898,7 +40902,7 @@ function useDocxEditor(options = {}) {
+     return () => {
+       window.removeEventListener("keydown", onKeyDown);
+     };
+-  }, [redo, undo]);
++  }, [historyShortcuts, redo, undo]);
+   const applyToSelectedParagraphNode = React9.useCallback(
+     (mutate) => {
+       applyModelChange((current) => {
+diff --git a/dist/index.d.cts b/dist/index.d.cts
+index 9e24cbb..97c33bd 100644
+--- a/dist/index.d.cts
++++ b/dist/index.d.cts
+@@ -1641,6 +1641,12 @@ type DocxBorderPresetState = Record<DocxBorderPreset, boolean>;
+  * imports update the controller through `editor.importDocxFile`.
+  */
+ interface UseDocxEditorOptions {
++    /**
++     * Whether Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z and Cmd/Ctrl+Y anywhere in the window undo and redo
++     * this editor. Defaults to true; a read-only viewer passes false so the keys reach the rest
++     * of the page.
++     */
++    historyShortcuts?: boolean;
+     /**
+      * Parsed document to use as the initial editor state without reading or
+      * parsing the source again.
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 9e24cbb..97c33bd 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -1641,6 +1641,12 @@ type DocxBorderPresetState = Record<DocxBorderPreset, boolean>;
+  * imports update the controller through `editor.importDocxFile`.
+  */
+ interface UseDocxEditorOptions {
++    /**
++     * Whether Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z and Cmd/Ctrl+Y anywhere in the window undo and redo
++     * this editor. Defaults to true; a read-only viewer passes false so the keys reach the rest
++     * of the page.
++     */
++    historyShortcuts?: boolean;
+     /**
+      * Parsed document to use as the initial editor state without reading or
+      * parsing the source again.
+diff --git a/dist/index.js b/dist/index.js
+index 4e0ab7c..d7717ad 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -39326,7 +39326,11 @@ function useDocxEditor(options = {}) {
+     });
+     setStatus("Redo");
+   }, [applyCanonicalEditorStateAction]);
++  const historyShortcuts = options.historyShortcuts !== false;
+   React9.useEffect(() => {
++    if (!historyShortcuts) {
++      return;
++    }
+     const onKeyDown = (event) => {
+       if (event.defaultPrevented) {
+         return;
+@@ -39370,7 +39374,7 @@ function useDocxEditor(options = {}) {
+     return () => {
+       window.removeEventListener("keydown", onKeyDown);
+     };
+-  }, [redo, undo]);
++  }, [historyShortcuts, redo, undo]);
+   const applyToSelectedParagraphNode = React9.useCallback(
+     (mutate) => {
+       applyModelChange((current) => {

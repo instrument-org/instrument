@@ -1,6 +1,6 @@
 # Whether tests still go red only on Windows after they land
 
-**Status:** open · **Check after:** 2026-11-24 · **Last checked:** 2026-11-10
+**Status:** closed 2026-12-20: no Windows-only red streak longer than two runs since 2026-12-10 · **Check after:** 2026-11-24 · **Last checked:** 2026-12-19
 
 ## What we're waiting to learn
 
@@ -33,3 +33,5 @@ The GitHub Actions API for this repo's CI workflow on main, `--log-failed` for e
 - **A new kind:** write it up in `docs/findings/` and decide there whether a fake is worth building.
 
 ## Result
+
+Checked 2026-12-19 over 1,000 CI runs on main since 2026-11-24: 71 failed on Windows shards alone. Streaks longer than two runs came on 2026-11-26, four on 2026-11-28 (up to 9 runs), two on 2026-12-02 and two on 2026-12-09 (3 and 4 runs); none since. Since 1a2bbc8af (2026-12-18) a landing runs CI, Windows included, before it reaches main, which catches this kind of failure before it lands. Main's red rate overall, mostly browser tests, is [landing-ci.md](landing-ci.md)'s question.

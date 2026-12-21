@@ -46,7 +46,7 @@ const composerChip = (t, { on = false, x = true } = {}) =>
   `<span class="inline-flex h-7 max-w-56 min-w-0 shrink-0 items-center gap-1.5 rounded-[9px] pl-1.5 text-[12.5px] text-foreground ring-1 ${x ? "pr-1" : "pr-2"} ${on ? "bg-foreground/[0.09] font-medium ring-foreground/20" : "bg-foreground/4 ring-border"}"><span class="grid size-4 shrink-0 place-items-center">${tabMark(t, "size-4 text-[8px]")}</span><span class="truncate">${tabTitle(t)}</span>${x ? `<span class="grid size-5 shrink-0 place-items-center text-muted-foreground"><i class="ph ph-x text-[12px]"></i></span>` : ""}</span>`;
 
 /** The reply box's plus menu (composer-add-menu.tsx), 288 wide from the composer's left edge: Browser and This Mac, the attach actions, then Apps and Skills with the keys that name one without the menu. */
-const plusMenu = ({ left, top, w = 288, computer = "This Mac" } = {}) =>
+const plusMenu = ({ w = 288, computer = "This Mac", ...at } = {}) =>
   menu(
     [
       [`<i class="ph ph-globe text-[15px]"></i>`, "Browser"],
@@ -59,5 +59,5 @@ const plusMenu = ({ left, top, w = 288, computer = "This Mac" } = {}) =>
       [`<i class="ph ph-shapes text-[15px]"></i>`, "Apps", kbd("@")],
       [`<i class="ph ph-cube text-[15px]"></i>`, "Skills", kbd("/")],
     ],
-    { left, top, w },
+    { ...at, w },
   );

@@ -3,6 +3,7 @@ import { isPathLike } from "@/shared/typed-path";
 import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 import { searchedWordsOf } from "@/shared/resolve-url-or-search";
 import { withoutWww } from "@instrument-org/shared";
+import { type PickLog, picksStartingWith } from "@/shared/remembered-picks";
 
 /** A page the field can offer again: one the browser showed, or a bookmark. */
 export interface KnownPage {
@@ -121,6 +122,54 @@ export function addressCompletion(typed: string, pages: KnownPage[]): string {
     sites.find((site) => site.toLowerCase().startsWith(lower)) ??
     addresses.find((address) => address.toLowerCase().startsWith(lower));
   return found ? found.slice(lower.length) : "";
+}
+
+/** How many letters the field waits for before it finishes words to a page's title, Chrome's minimum. */
+const TITLE_COMPLETION_MIN = 3;
+
+/**
+ * The rest of a page's title, or of the words typed when it was picked, for
+ * the field to write in ahead of the caret, and the page it then opens: a
+ * page picked from the field before (`picks`, whose ids are `page:<url>`)
+ * for words that go on from these. Chrome's rich autocompletion, which
+ * finishes a title only for a page picked before, never one merely visited,
+ * and only from three letters. The title comes first, then the words typed
+ * for it, then the newest pick. A page no longer among `pages` is skipped.
+ */
+export function pickedPageCompletion(
+  typed: string,
+  picks: PickLog,
+  pages: readonly KnownPage[],
+  now: number,
+): undefined | { rest: string; url: string } {
+  if (typed.trim().length < TITLE_COMPLETION_MIN || /^\s/.test(typed)) {
+    return undefined;
+  }
+  const lower = typed.toLowerCase();
+  const titles = new Map(pages.map((page) => [page.url, page.title]));
+  const picked = picksStartingWith(picks, typed, now).flatMap((pick) => {
+    const url = pick.picked.startsWith("page:")
+      ? pick.picked.slice("page:".length)
+      : undefined;
+    const title = url === undefined ? undefined : titles.get(url);
+    return url === undefined || title === undefined
+      ? []
+      : [{ title, typed: pick.typed, url }];
+  });
+  // Words that already say all of it leave nothing to write in.
+  const byTitle = picked.find(
+    ({ title }) =>
+      title.length > typed.length && title.toLowerCase().startsWith(lower),
+  );
+  if (byTitle) {
+    return { rest: byTitle.title.slice(typed.length), url: byTitle.url };
+  }
+  const byWords = picked.find(
+    (pick) => pick.typed.length > typed.length && pick.typed.startsWith(lower),
+  );
+  return byWords
+    ? { rest: byWords.typed.slice(typed.length), url: byWords.url }
+    : undefined;
 }
 
 /**

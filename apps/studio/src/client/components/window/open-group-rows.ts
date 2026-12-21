@@ -23,6 +23,8 @@ export interface OpenGroupRow {
   entry: TabGroup;
   /** Whether it is new tabs nobody has written in and nothing else. */
   isBlank: boolean;
+  /** Whether another open window has it, not this one (`elsewhere`). */
+  isElsewhere: boolean;
   /** The tab it goes by (`leadTabOf`). */
   lead: WindowTab;
   /** What it is found by: its row's title, or the words of a new chat not sent yet, which its row says in place of "New Tab" (a project's page, under the project's name). */
@@ -36,17 +38,20 @@ export interface OpenGroupRow {
  * This window's tab groups as the sidebar's rows have them: the ones the
  * sidebar shows, in its order (pinned ones first while no sidebar shows
  * any), then the ones folded away in a well. A group whose tabs are not in
- * yet is left out.
+ * yet is left out. With `elsewhere`, the groups the other open windows have
+ * come after them, in the order main lists them.
  */
 export function useOpenGroupRows({
   chatTitles,
+  elsewhere: withElsewhere = false,
   enabled,
 }: {
   chatTitles: Map<ChatId, string>;
+  elsewhere?: boolean;
   /** Whether the titles pages give themselves are read off the disk. */
   enabled: boolean;
 }): OpenGroupRow[] {
-  const { open } = useOpenGroups();
+  const { elsewhere, open } = useOpenGroups();
   const { groupOwn, layoutOf } = useWindowTabs();
   const drafts = useAtomValue(draftsAtom);
   const appsBySlug = useAppsBySlug();
@@ -61,13 +66,22 @@ export function useOpenGroupRows({
       : rows.flatMap(
           (group) => open.find((entry) => entry.group === group) ?? [],
         );
+  const otherWindows = new Set(withElsewhere ? elsewhere : []);
   const listed = [
     ...shown,
     ...inSidebarOrder(open.filter((entry) => !shown.includes(entry))),
+    ...otherWindows,
   ].flatMap((entry) => {
     const sides = rowSidesOf(layoutOf(entry.group));
     return sides
-      ? [{ entry, lead: leadTabOf(sides, groupOwn[entry.group]?.lead), sides }]
+      ? [
+          {
+            entry,
+            isElsewhere: otherWindows.has(entry),
+            lead: leadTabOf(sides, groupOwn[entry.group]?.lead),
+            sides,
+          },
+        ]
       : [];
   });
   const fileTitles = useFileTabTitles(

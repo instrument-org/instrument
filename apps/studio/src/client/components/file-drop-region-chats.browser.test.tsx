@@ -7,6 +7,11 @@ import {
 } from "@/client/components/window/drag/session";
 import { type WindowHeld } from "@/client/components/window/drag/types";
 import { useSystemDrags } from "@/client/components/window/drag/use-drag-system";
+import {
+  seedWindowTabsAtom,
+  windowTabsAtom,
+} from "@/client/components/window/window-tabs";
+import { fileHref, folderHref } from "@/shared/computer-href";
 import { renderInBrowser } from "@/tests/render-browser";
 import { chatAddressOf } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
@@ -25,12 +30,42 @@ const NOTE = "Drop to attach to your message";
 const PORTO = "2026-11-02-porto" as ChatId;
 const OWN = "2026-11-30-reply" as ChatId;
 
+const NOTES = "/Users/mac-user/Notes";
+const PLAN = `${NOTES}/plan.md`;
+const MENU = "https://example.com/menu";
+
+/** The window's tabs: a file's, a folder's, a web page's and the apps'. */
+const TABS = [
+  { group: "g", href: fileHref(PLAN), id: "tab_file", kind: "screen" },
+  { group: "g", href: folderHref(NOTES), id: "tab_folder", kind: "screen" },
+  {
+    group: "g",
+    id: "tab_page",
+    kind: "page",
+    openedAt: 0,
+    title: "Menu",
+    url: MENU,
+  },
+  { group: "g", href: "/apps", id: "tab_apps", kind: "screen" },
+] as const;
+
 /**
  * A box as a chat's composer has it, with a field to type in, inside a page
  * that leaves content to whatever under it takes it (`pageLandingOf`'s
- * "native"), and the handles a chat and a web page are dragged out by.
+ * "native"), and the handles a chat and a web page are dragged out by, the
+ * last as a web page's tab's address field.
  */
-function Box({ onChatDropped }: { onChatDropped: (chat: ChatId) => void }) {
+function Box({
+  onChatDropped,
+  onFilePathDropped,
+  onFoldersDropped,
+  onLinkDropped,
+}: {
+  onChatDropped: (chat: ChatId) => void;
+  onFilePathDropped: (path: string) => void;
+  onFoldersDropped: (folders: { path: string; type: "folder" }[]) => void;
+  onLinkDropped: (url: string) => void;
+}) {
   useSystemDrags();
   useDropTarget({
     landingAt: () => "native",
@@ -51,14 +86,22 @@ function Box({ onChatDropped }: { onChatDropped: (chat: ChatId) => void }) {
     title: "Example",
     url: "https://example.com/",
   });
+  const tabFieldDrag = useContentDrag(
+    { kind: "link", title: "Menu", url: MENU },
+    { tab: "tab_page" },
+  );
   return (
     <>
       <span {...chatDrag}>Porto trip</span>
       <span {...pageDrag}>Example</span>
+      <span {...tabFieldDrag}>Menu</span>
       <FileDropRegion
         note={NOTE}
         onChatDropped={onChatDropped}
+        onFilePathDropped={onFilePathDropped}
         onFilesDropped={vi.fn()}
+        onFoldersDropped={onFoldersDropped}
+        onLinkDropped={onLinkDropped}
         ownChat={OWN}
       >
         <textarea aria-label="Message" style={{ height: 80 }} />
@@ -69,14 +112,31 @@ function Box({ onChatDropped }: { onChatDropped: (chat: ChatId) => void }) {
 
 async function drawBox() {
   const onChatDropped = vi.fn();
-  const screen = await renderInBrowser(<Box onChatDropped={onChatDropped} />, {
-    store: getDefaultStore(),
+  const onFilePathDropped = vi.fn();
+  const onFoldersDropped = vi.fn();
+  const onLinkDropped = vi.fn();
+  getDefaultStore().set(seedWindowTabsAtom, {
+    activeByGroup: { g: "tab_file" },
+    groups: {},
+    tabs: [...TABS],
   });
+  const screen = await renderInBrowser(
+    <Box
+      onChatDropped={onChatDropped}
+      onFilePathDropped={onFilePathDropped}
+      onFoldersDropped={onFoldersDropped}
+      onLinkDropped={onLinkDropped}
+    />,
+    { store: getDefaultStore() },
+  );
   const field = screen.getByRole("textbox", { name: "Message" });
   return {
     field,
     isRingUp: () => screen.container.textContent.includes(NOTE),
     onChatDropped,
+    onFilePathDropped,
+    onFoldersDropped,
+    onLinkDropped,
     screen,
   };
 }
@@ -180,4 +240,57 @@ test("leaves a web page's link to the field, which takes its words", async () =>
 
   expect(onChatDropped).not.toHaveBeenCalled();
   expect(heard).toEqual(["https://example.com/"]);
+});
+
+/** A tab of the window, held by the pointer from its strip. */
+const stripTab = (id: string) =>
+  ({ group: "g", id, key: id, kind: "tab", side: 0 }) as const;
+
+test("attaches a file's, a folder's and a web page's tab let go on the box, under the ring, and the tabs stay where they were", async () => {
+  const {
+    field,
+    isRingUp,
+    onFilePathDropped,
+    onFoldersDropped,
+    onLinkDropped,
+  } = await drawBox();
+  const tabs = getDefaultStore().get(windowTabsAtom).tabs;
+
+  const letGoOfFile = carryInto(stripTab("tab_file"), field.element());
+  expect(currentDrag()?.landing).toEqual({
+    box: expect.any(String),
+    kind: "attach",
+    tab: "tab_file",
+  });
+  await vi.waitFor(() => {
+    expect(isRingUp()).toBe(true);
+  });
+  letGoOfFile();
+  expect(onFilePathDropped).toHaveBeenCalledWith(PLAN);
+
+  carryInto(stripTab("tab_folder"), field.element())();
+  expect(onFoldersDropped).toHaveBeenCalledWith([
+    { path: NOTES, type: "folder" },
+  ]);
+
+  carryInto(stripTab("tab_page"), field.element())();
+  expect(onLinkDropped).toHaveBeenCalledWith(MENU);
+
+  expect(getDefaultStore().get(windowTabsAtom).tabs).toEqual(tabs);
+});
+
+test("leaves a tab the box has no meaning for to the page around it", async () => {
+  const { field, isRingUp } = await drawBox();
+  carryInto(stripTab("tab_apps"), field.element());
+  expect(currentDrag()?.landing).toBeUndefined();
+  expect(isRingUp()).toBe(false);
+});
+
+test("puts a web page's link on the message when its tab is dragged by its address field, and none of its words in the field", async () => {
+  const { field, onLinkDropped, screen } = await drawBox();
+  const heard = dropsHeardBy(field.element());
+  await userEvent.dragAndDrop(screen.getByText("Menu"), field);
+
+  expect(onLinkDropped).toHaveBeenCalledWith(MENU);
+  expect(heard).toEqual([]);
 });

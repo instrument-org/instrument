@@ -9,7 +9,7 @@ import {
   groupsInSidebarOrder,
   liveProject,
   projectWellsAtom,
-  rowBadge,
+  rowShownProject,
   sidebarRows,
   unpinnedWellsAtom,
 } from "./project-wells";
@@ -20,9 +20,9 @@ import { useWindowTabs } from "./window-tabs";
 
 /** A group a tab can move to, drawn as its row in the sidebar. */
 export interface GroupToMoveTo {
-  /** The project its row wears as a badge, as a row outside a well does (`rowBadge`). */
-  badge: Project | undefined;
-  /** The project it is in: the one whose list in the sidebar it is in, else its badge's. */
+  /** The project its row names under its title, as a row outside a well does (`rowShownProject`). */
+  shownProject: Project | undefined;
+  /** The project it is in: the one whose list in the sidebar it is in, else the one its row names. */
   project: Project | undefined;
   row: OpenGroupRow;
 }
@@ -71,12 +71,12 @@ export function useGroupsToMoveTo(
     if (entry.group === group || row === undefined) {
       return [];
     }
-    const badge = rowBadge(entry, undefined, projects);
+    const shownProject = rowShownProject(entry, undefined, projects);
     const listedIn =
       entry.project === undefined
         ? undefined
         : liveProject(entry.project, projects);
-    return [{ badge, project: listedIn ?? badge, row }];
+    return [{ shownProject, project: listedIn ?? shownProject, row }];
   });
 }
 
@@ -115,10 +115,10 @@ export function useMoveTabToNewGroup() {
 
 /** A group in a list of them, as its row in the sidebar draws it. */
 export function GroupToMoveToRow({
-  badge,
+  shownProject,
   row,
   titleRanges = null,
-}: Pick<GroupToMoveTo, "badge" | "row"> & {
+}: Pick<GroupToMoveTo, "shownProject" | "row"> & {
   /** What a search matched in the title. */
   titleRanges?: null | number[];
 }) {
@@ -126,7 +126,7 @@ export function GroupToMoveToRow({
   const own = useWindowTabs().groupOwn[row.entry.group];
   return (
     <GroupRowLines
-      badge={badge}
+      shownProject={shownProject}
       chatTitles={chatTitles}
       held={own?.lead}
       isOnScreen={false}

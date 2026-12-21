@@ -46,6 +46,12 @@ function pdfOf(pages: number): string {
   return URL.createObjectURL(new Blob([body], { type: "application/pdf" }));
 }
 
+/** The end of the next scroll of `element`. */
+const scrollEnd = (element: HTMLElement) =>
+  new Promise((resolve) => {
+    element.addEventListener("scrollend", resolve, { once: true });
+  });
+
 // A click on a page put the focus on a wrapper around the scrolling viewport,
 // and the browser scrolls the focused element and its ancestors, never what
 // is inside it: Space did nothing.
@@ -69,15 +75,21 @@ it("scrolls a page down on Space once a page is clicked", async () => {
   await userEvent.click(viewport);
   // Most of a screen at a time, the way Space scrolls a page.
   const screen = viewport.clientHeight / 2;
+  // Each press scrolls smoothly, and a press while the last one is still
+  // moving can be lost to it, so each waits for the last to come to rest.
+  let settled = scrollEnd(viewport);
   await userEvent.keyboard(" ");
   await vi.waitFor(() => {
     expect(viewport.scrollTop).toBeGreaterThan(screen);
   });
+  await settled;
 
+  settled = scrollEnd(viewport);
   await userEvent.keyboard("{Shift>} {/Shift}");
   await vi.waitFor(() => {
     expect(viewport.scrollTop).toBeLessThan(screen);
   });
+  await settled;
 });
 
 // The search plugin marks which match is current but never scrolls to it, so

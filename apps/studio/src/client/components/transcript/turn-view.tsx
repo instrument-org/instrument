@@ -17,7 +17,12 @@ import {
   type TurnRow,
 } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  AnimatePresence,
+  motion,
+  useIsPresent,
+  useReducedMotion,
+} from "motion/react";
 import {
   type ComponentProps,
   memo,
@@ -61,6 +66,7 @@ import {
   ROW_GAP,
   TURN_GAP,
   useCardOpens,
+  usePinnedWhileGoing,
 } from "./card-motion";
 import {
   ActivityRowView,
@@ -263,7 +269,8 @@ export const TurnView = memo(function TurnView({
       )}
       <MessageScrollerItem
         className={cn(
-          "group/assistant-turn flex flex-col gap-2 outline-none",
+          // Relative, for a row pinned where it stood as it goes (`usePinnedWhileGoing`).
+          "group/assistant-turn relative flex flex-col gap-2 outline-none",
           isFaded && "opacity-40",
         )}
         // A turn with no message of its own that runs on from the one above
@@ -307,7 +314,7 @@ function OpenerView({
 }) {
   const { chips, files, folders, fromChat, notes, picked, text } = opener;
   const editing = use(MessageEditingContext);
-  const { onUndoSend } = use(TranscriptActionsContext);
+  const { onUndoSend, waitingElsewhere } = use(TranscriptActionsContext);
   const { message } = opener;
   if (editing?.editing === message.id) {
     return <EditMessageBox chatId={chatId} editing={editing} opener={opener} />;
@@ -335,7 +342,7 @@ function OpenerView({
     editing && !editing.isSending && !editing.shown && !isWaiting && !fromChat;
   // Only a message sent from a draft has one to give back.
   const canUndoSend =
-    isQueued &&
+    (isQueued || waitingElsewhere === message.id) &&
     onUndoSend !== undefined &&
     message.role === "user" &&
     message.metadata.fromDraft !== undefined;
@@ -570,17 +577,21 @@ function TurnBody({
       >
         {rows}
       </AnimatePresence>
-      {turn.live?.kind === "thinking" && !isHolding && (
-        <ThinkingRow
-          isSummarizing={turn.live.summarizing === true}
-          since={turn.live.since}
-          thought={
-            turn.live.thought && (
-              <StepDetail chatId={chatId} step={turn.live.thought} />
-            )
-          }
-        />
-      )}
+      <AnimatePresence initial={false}>
+        {turn.live?.kind === "thinking" && !isHolding && (
+          <ThinkingGoes key="thinking">
+            <ThinkingRow
+              isSummarizing={turn.live.summarizing === true}
+              since={turn.live.since}
+              thought={
+                turn.live.thought && (
+                  <StepDetail chatId={chatId} step={turn.live.thought} />
+                )
+              }
+            />
+          </ThinkingGoes>
+        )}
+      </AnimatePresence>
       {isLast && turn.phase !== "working" && !isHolding && <StoppedLine />}
       {/* Over the footer, so it stays where it is when the image it was for
         goes on in a turn below. */}
@@ -619,9 +630,14 @@ function TurnBody({
             key={part.metadata.id}
           />
         ))}
-      {replyEnd?.askedOffer && !isHolding && (
-        <ToolOfferFeedback chatId={chatId} part={replyEnd.askedOffer} />
-      )}
+      {!isHolding &&
+        replyEnd?.askedOffers?.map((part) => (
+          <ToolOfferFeedback
+            chatId={chatId}
+            key={part.toolCallId}
+            part={part}
+          />
+        ))}
       {replyEnd?.ratingCard && !isHolding && (
         <RatingCard chatId={chatId} part={replyEnd.ratingCard} />
       )}
@@ -806,6 +822,33 @@ function useIsFolded(turn: Turn): boolean {
       : undefined;
   const hasPassed = usePassed(foldsAt);
   return isTurnFolded(turn, hasPassed && foldsAt ? foldsAt : 0);
+}
+
+/** How long Thinking takes to fade out over what replaces it. */
+const THINKING_GOES = { duration: 0.18, ease: "easeOut" } as const;
+
+/**
+ * The Thinking row's place, which leaves the layout as the first words or
+ * the next step come in and fades out over them where it stood, so they
+ * start at once and the two cross rather than one blinking into the other.
+ */
+function ThinkingGoes({ children }: { children: ReactNode }) {
+  const isPresent = useIsPresent();
+  const isReduced = useReducedMotion();
+  const pinned = usePinnedWhileGoing<HTMLDivElement>(isPresent);
+  return (
+    // Empty for the moment before Thinking shows, which takes no row gap.
+    <motion.div
+      className="empty:hidden"
+      exit={{
+        opacity: 0,
+        transition: isReduced ? { duration: 0 } : THINKING_GOES,
+      }}
+      ref={pinned}
+    >
+      {children}
+    </motion.div>
+  );
 }
 
 /**

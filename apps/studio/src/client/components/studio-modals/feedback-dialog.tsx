@@ -12,7 +12,9 @@ import {
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
   discardFeedback,
+  forgetTypedFeedback,
   forgetUnsentFeedback,
+  keepTypedFeedback,
   keepUnsentFeedback,
 } from "@/client/lib/problem-reports";
 import { Button } from "@/client/components/ui/button";
@@ -23,7 +25,9 @@ import {
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { Skeleton } from "@/client/components/ui/skeleton";
-import { Switch } from "@/client/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
+import { AttachedItemPreview } from "@/client/components/attached-item-preview";
+import { nextPaint } from "@/client/components/captures/capture-store";
 import {
   DictationControls,
   DictationReadout,
@@ -65,7 +69,13 @@ import {
   ReportInputSchema,
 } from "@/shared/problem-reports";
 import { Input } from "@/client/components/ui/input";
-import { type Capture, captureUrl } from "@/shared/captures";
+import {
+  buildDescription,
+  type Capture,
+  type CaptureBuild,
+  captureUrl,
+  isSameBuild,
+} from "@/shared/captures";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { APP_NAME } from "@instrument-org/shared";
 import {
@@ -83,11 +93,23 @@ import {
 } from "@/client/components/window/window-tabs";
 import { type OnScreen } from "@/shared/problem-reports";
 
-import { CapturePicker, NoteWithAttachments } from "./feedback-attachments";
+import {
+  CapturePicker,
+  NoteWithAttachments,
+  type RemovedPart,
+} from "./feedback-attachments";
 import { type ExceptionEvent } from "@instrument-org/shared/exceptions";
+import { type Icon } from "@phosphor-icons/react";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
+import { BugIcon } from "@phosphor-icons/react/Bug";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
+import { HourglassIcon } from "@phosphor-icons/react/Hourglass";
+import { InfoIcon } from "@phosphor-icons/react/Info";
+import { LightbulbIcon } from "@phosphor-icons/react/Lightbulb";
+import { MegaphoneSimpleIcon } from "@phosphor-icons/react/MegaphoneSimple";
 import { MinusIcon } from "@phosphor-icons/react/Minus";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -138,6 +160,62 @@ const TAGS: readonly {
   { label: "Idea", placeholder: "What’s your idea?", tag: "idea" },
   { label: "Other", tag: "other" },
 ];
+
+/**
+ * What a write-up is called over its card and on its page, by the tag
+ * picked, with the mark beside it.
+ */
+function writeupHeading(tag: FeedbackTag | undefined): {
+  icon: Icon;
+  label: string;
+} {
+  switch (tag) {
+    case "bad": {
+      return { icon: MegaphoneSimpleIcon, label: "What went wrong" };
+    }
+    case "bug": {
+      return { icon: BugIcon, label: "What went wrong" };
+    }
+    case "good": {
+      return { icon: MegaphoneSimpleIcon, label: "What worked" };
+    }
+    case "idea": {
+      return { icon: LightbulbIcon, label: "Your idea" };
+    }
+    case "slow": {
+      return { icon: HourglassIcon, label: "What’s slow" };
+    }
+    case "okay":
+    case "other":
+    case undefined: {
+      return { icon: MegaphoneSimpleIcon, label: "Your feedback" };
+    }
+  }
+}
+
+/** A write-up's text as one run of words, its lines and list marks folded, for its card. */
+function writeupPreview(text: string) {
+  return text
+    .replace(/\s*\n+\s*(?:[-*]\s+)?/g, " ")
+    .replace(/^#+\s+/, "")
+    .trim();
+}
+
+/** A PNG data URL as a file to attach. */
+function pngFile(dataUrl: string, name: string) {
+  const bytes = Uint8Array.from(
+    atob(dataUrl.slice(dataUrl.indexOf(",") + 1)),
+    (each) => each.charCodeAt(0),
+  );
+  return new File([bytes], name, { type: "image/png" });
+}
+
+/**
+ * How long a screenshot waits after the window draws with the dialog
+ * hidden, as a developer capture waits for its thumbnail: drawn is not yet on
+ * screen, and `capturePage` copies what is on screen.
+ */
+const PRESENT_MS = 80;
 
 function readDataUrl(file: Blob) {
   return new Promise<string>((resolve, reject) => {
@@ -219,26 +297,28 @@ function chatTakenIn(images: readonly AttachedImage[]): ChatId | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
-/** A part of what goes, as the dialog lists it and its review page shows it. */
+/** A part of what goes, as the dialog shows it (a card, or a chip in the box) and its review page shows it. */
 type Part = {
   item: FeedbackItem;
   line: string;
-  /** Whether it goes, for the one part the person may leave out. */
+  /** Whether it goes, for a part the person may take out. */
   sending?: { on: boolean; set: (on: boolean) => void };
   title: string;
 };
 
-/** What goes with the note, a part each, in the order the dialog lists them. */
+/** What goes with the note, a part each, in the order the dialog shows them. */
 function partsOf({
   described,
   sendActions,
   sendChat,
+  tag,
   writeups,
   yourComputer,
 }: {
   described: FeedbackDescription | undefined;
   sendActions: NonNullable<Part["sending"]>;
   sendChat: NonNullable<Part["sending"]>;
+  tag: FeedbackTag | undefined;
   writeups: readonly FeedbackWriteup[];
   yourComputer: string;
 }): Part[] {
@@ -247,7 +327,7 @@ function partsOf({
     ...writeups.map((writeup, index) => ({
       item: writeupItem(writeup, index),
       line: writeup.title,
-      title: `${APP_NAME}’s write-up`,
+      title: writeupHeading(tag).label,
     })),
     ...(chat
       ? [
@@ -265,7 +345,7 @@ function partsOf({
             item: described.actions,
             line: `The last ${FEEDBACK_ACTIONS_MS / 60_000} minutes, without file or page names.`,
             sending: sendActions,
-            title: "Your activity",
+            title: "Recent activity",
           },
         ]
       : []),
@@ -290,14 +370,32 @@ function itemsGoing(parts: readonly Part[]) {
   );
 }
 
+/** A part's mark on its chip and in the plus's menu. */
+function PartIcon({ kind }: { kind: FeedbackItem["kind"] }) {
+  const Mark =
+    kind === "chat"
+      ? ChatCircleIcon
+      : kind === "actions"
+        ? ClockCounterClockwiseIcon
+        : InfoIcon;
+  return <Mark className="size-4" />;
+}
+
+/** A part's name on its chip: the chat by its title, out of the quotes it is listed in. */
+function chipLabel(part: Part) {
+  return part.item.kind === "chat"
+    ? part.line.replace(/^“(.*)”$/su, "$1")
+    : part.title;
+}
+
 /**
- * Feedback: the person's note and the images they attach, then what goes
- * with them, a row each (the agent's write-up, the chat when there is one,
- * what the person did in the app, and the diagnostics). View turns the
- * dialog into a page that shows each as it will be sent, a row per record.
- * Everything listed goes, except a chat the person switches off, since feedback sent while a
- * chat is open is not always about it, and what the person did in the app,
- * which goes only when they switch it on.
+ * Feedback: the agent's write-up as a card over the box, named by the tag
+ * picked, then the box as the chat's is: what goes with the note as chips at
+ * its top (the images, the chat when there is one, what the person did in the
+ * app, and the diagnostics), the note, and the plus. A card or a chip opens a
+ * page that shows its part as it will be sent. Everything shown goes; the
+ * chat and what the person did go until their chip is removed, and the plus
+ * puts them back.
  */
 export function FeedbackDialogContent({
   onClose,
@@ -330,6 +428,7 @@ export function FeedbackDialogContent({
   const { captureChat, images, note, sendActions, sendChat, tag } = draft;
   const setNote = (value: string) => {
     update({ note: value });
+    keepTypedFeedback({ ...draft, note: value });
   };
   const noteDictation = useDictatedText({
     maxLength: NOTE_MAX_LENGTH,
@@ -338,7 +437,11 @@ export function FeedbackDialogContent({
     value: note,
   });
   const canDictate = useCanDictate();
+  /** The part or image whose page is up: a part's item id, or `image:` and an image's id. */
   const [viewing, setViewing] = useState<string | null>(null);
+  /** Whether the dialog is hidden for a screenshot of the app. */
+  const [shooting, setShooting] = useState(false);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   const [imageProblems, setImageProblems] = useState<string[]>([]);
   const pickerRef = useRef<HTMLInputElement>(null);
   const [pickingCaptures, setPickingCaptures] = useState(false);
@@ -392,6 +495,21 @@ export function FeedbackDialogContent({
     const takenIn = chatTakenIn(offered.accepted);
     if (!chatId && takenIn) {
       update({ captureChat: takenIn });
+    }
+  };
+
+  const removeImage = (id: string) => {
+    const removed = images.find((image) => image.id === id);
+    const rest = images.filter((image) => image.id !== id);
+    update({ images: rest });
+    setImageProblems([]);
+    // The chat a capture brought leaves with the last capture taken in it.
+    if (
+      captureChat &&
+      removed?.capture?.meta?.chatId === captureChat &&
+      !rest.some((image) => image.capture?.meta?.chatId === captureChat)
+    ) {
+      update({ captureChat: undefined });
     }
   };
 
@@ -464,10 +582,47 @@ export function FeedbackDialogContent({
     described: described.data,
     sendActions: sendActionsSwitch,
     sendChat: sendChatSwitch,
+    tag,
     writeups: draft.writeups,
     yourComputer,
   });
   const reviewed = parts.find((part) => part.item.id === viewing);
+  const reviewedImage = images.find((image) => `image:${image.id}` === viewing);
+  const reviewing = reviewed !== undefined || reviewedImage !== undefined;
+
+  // The dialog and its dim layer leave the picture: hidden, drawn, and given
+  // a moment to reach the screen before the window is copied.
+  const takeScreenshot = async () => {
+    setShooting(true);
+    await nextPaint();
+    await new Promise((resolve) => {
+      // oxlint-disable-next-line studio/no-loose-timers -- no event says a frame is on screen; resolving late only delays the screenshot
+      setTimeout(resolve, PRESENT_MS);
+    });
+    const png = await rpcClient.problems.screenshotWindow
+      .call()
+      .catch((error: unknown) => {
+        setImageProblems([
+          error instanceof Error ? error.message : String(error),
+        ]);
+        return undefined;
+      });
+    setShooting(false);
+    noteRef.current?.focus();
+    if (!png) {
+      return;
+    }
+    const { accepted, problems } = await offerImages(images.length, [
+      pngFile(png, "Screenshot.png"),
+    ]);
+    update((current) => ({
+      images: [
+        ...current.images,
+        ...accepted.map((image) => ({ ...image, screenshot: true })),
+      ],
+    }));
+    setImageProblems(problems);
+  };
 
   // What goes once the dialog has gathered it. Send pressed before then
   // gathers it again for the toast, since closing the dialog drops this
@@ -489,6 +644,7 @@ export function FeedbackDialogContent({
         described: gathered,
         sendActions: sendActionsSwitch,
         sendChat: sendChatSwitch,
+        tag,
         writeups: draft.writeups,
         yourComputer,
       }),
@@ -523,6 +679,7 @@ export function FeedbackDialogContent({
     const sending = { ...draft, finished: true };
     setDraft(sending);
     keepUnsentFeedback(draft);
+    forgetTypedFeedback();
     onClose();
     toast.work({
       done: "Thanks! Feedback sent.",
@@ -563,7 +720,7 @@ export function FeedbackDialogContent({
   // the form, as it leaves a page inside Settings.
   useModalBack(() => {
     setViewing(null);
-  }, reviewed !== undefined);
+  }, reviewing);
 
   const replyAddress = useQuery(
     rpcClient.problems.replyAddress.queryOptions({ input: { chatId } }),
@@ -592,12 +749,17 @@ export function FeedbackDialogContent({
   // between them swaps what is inside rather than opening the dialog again.
   return (
     <DialogContent
-      className="flex flex-col gap-0 p-0"
+      className={cn(
+        "flex flex-col gap-0 p-0",
+        // At once: the content's `duration-200` would otherwise fade its
+        // visibility over the wait, and it would still be in the picture.
+        shooting && "invisible transition-none",
+      )}
       edits={isFeedbackWaiting(draft) ? "kept" : undefined}
       maxHeight={REVIEW_HEIGHT}
       maxWidth={DIALOG_WIDTH}
       onDragOver={(event) => {
-        if (reviewed) {
+        if (reviewing) {
           return;
         }
         if (event.dataTransfer.types.includes("Files")) {
@@ -606,7 +768,7 @@ export function FeedbackDialogContent({
         }
       }}
       onDrop={(event) => {
-        if (reviewed) {
+        if (reviewing) {
           return;
         }
         if (event.dataTransfer.files.length > 0) {
@@ -617,32 +779,36 @@ export function FeedbackDialogContent({
       }}
       // Escape on the review goes back to the form rather than closing.
       onEscapeKeyDown={(event) => {
-        if (reviewed) {
+        if (reviewing) {
           event.preventDefault();
           setViewing(null);
         }
       }}
       onExitComplete={onExitComplete}
       onPaste={(event) => {
-        if (reviewed) {
+        if (reviewing) {
           return;
         }
         const text = event.clipboardData.getData("text/plain");
         const files = [...event.clipboardData.items]
-          .filter((item) =>
-            shouldAttachClipboardItem({
+          .filter((item) => {
+            const file = item.getAsFile();
+            return shouldAttachClipboardItem({
               hasText: text.trim().length > 0,
+              isOnDisk:
+                file !== null && window.api.getFilePath(file).length > 0,
               item,
-            }),
-          )
+            });
+          })
           .flatMap((item) => item.getAsFile() ?? []);
         if (files.length > 0) {
           event.preventDefault();
           void addImages(files);
         }
       }}
+      overlayClassName={shooting ? "invisible" : undefined}
       showCloseButton={false}
-      style={reviewed ? { height: REVIEW_HEIGHT } : undefined}
+      style={reviewing ? { height: REVIEW_HEIGHT } : undefined}
     >
       {reviewed ? (
         <Review
@@ -651,6 +817,13 @@ export function FeedbackDialogContent({
           }}
           part={reviewed}
           readAt={described.dataUpdatedAt}
+        />
+      ) : reviewedImage ? (
+        <ImageReview
+          image={reviewedImage}
+          onBack={() => {
+            setViewing(null);
+          }}
         />
       ) : (
         <>
@@ -662,7 +835,7 @@ export function FeedbackDialogContent({
               <XIcon className="size-4" />
             </HeadButton>
           </div>
-          <div className="flex shrink-0 flex-col gap-2 px-6 pt-6 pb-5 short:gap-1 short:pt-5 short:pb-3">
+          <div className="flex shrink-0 flex-col gap-2 px-6 pt-6 pb-5">
             {/* Only the title shares a line with the corner buttons; the description runs under them. */}
             <DialogTitle className="pr-14">Send feedback</DialogTitle>
             <DialogDescription>
@@ -684,102 +857,172 @@ export function FeedbackDialogContent({
             />
           )}
 
-          <DialogBody className="mx-0 flex flex-col gap-5 short:gap-3">
-            <div className="flex shrink-0 flex-col gap-2">
-              <p className="text-[13px] font-medium text-muted-foreground">
-                What’s it about?
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {TAGS.map((each) => (
-                  <button
-                    aria-pressed={tag === each.tag}
-                    className={cn(
-                      "inline-flex h-7 items-center rounded-full px-3 text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                      tag === each.tag
-                        ? "bg-brand-600 text-white"
-                        : "border border-border bg-card text-foreground/80 hover:bg-accent",
-                    )}
-                    key={each.tag}
-                    onClick={() => {
-                      update({ tag: tag === each.tag ? undefined : each.tag });
-                    }}
-                    type="button"
-                  >
-                    {each.label}
-                  </button>
-                ))}
-              </div>
+          <DialogBody className="mx-0 flex flex-col gap-5">
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {TAGS.map((each) => (
+                <button
+                  aria-pressed={tag === each.tag}
+                  className={cn(
+                    "inline-flex h-7 items-center rounded-full px-3 text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                    tag === each.tag
+                      ? "bg-brand-600 text-white"
+                      : "border border-border bg-card text-foreground/80 hover:bg-accent",
+                  )}
+                  key={each.tag}
+                  onClick={() => {
+                    const picked = tag === each.tag ? undefined : each.tag;
+                    update({ tag: picked });
+                    keepTypedFeedback({ ...draft, tag: picked });
+                  }}
+                  type="button"
+                >
+                  {each.label}
+                </button>
+              ))}
             </div>
 
-            <NoteWithAttachments
-              build={isDeveloperMode ? build : undefined}
-              canAdd={images.length < MAX_FEEDBACK_IMAGES}
-              images={images}
-              onAddCaptures={
-                isDeveloperMode
-                  ? () => {
-                      setPickingCaptures(true);
-                    }
-                  : undefined
-              }
-              onAddImages={() => {
-                pickerRef.current?.click();
-              }}
-              onRemove={(id) => {
-                const removed = images.find((image) => image.id === id);
-                const rest = images.filter((image) => image.id !== id);
-                update({ images: rest });
-                setImageProblems([]);
-                // The chat a capture brought leaves with the last capture taken in it.
-                if (
-                  captureChat &&
-                  removed?.capture?.meta?.chatId === captureChat &&
-                  !rest.some(
-                    (image) => image.capture?.meta?.chatId === captureChat,
-                  )
-                ) {
-                  update({ captureChat: undefined });
-                }
-              }}
-              problems={imageProblems}
-              status={
-                isDictating(noteDictation.phase) ? (
-                  <DictationReadout dictation={noteDictation} />
-                ) : undefined
-              }
-              trailing={
-                canDictate || isDictating(noteDictation.phase) ? (
-                  <DictationControls
-                    className="ml-auto"
-                    dictation={noteDictation}
-                    size="sm"
+            {/* `min-h-0`: the note gives up its room before the body scrolls. */}
+            <div className="flex min-h-0 flex-col gap-2">
+              {parts.flatMap((part) =>
+                part.item.kind === "writeup" ? (
+                  <WriteupCard
+                    key={part.item.id}
+                    onOpen={() => {
+                      setViewing(part.item.id);
+                    }}
+                    tag={tag}
+                    text={part.item.files[0]?.content ?? ""}
+                    title={part.line}
                   />
-                ) : undefined
-              }
-            >
-              <Textarea
-                aria-label="Your note"
-                autoFocus
-                className="min-h-24 bg-none shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent short:min-h-12"
-                maxLength={NOTE_MAX_LENGTH}
-                onChange={(event) => {
-                  setNote(event.target.value);
-                }}
-                // Return starts a line; the command key with it sends.
-                onKeyDown={(event) => {
-                  if (takeSendKey(event) && canSend) {
-                    send();
-                  }
-                }}
-                placeholder={
-                  draft.writeups.length > 0
-                    ? "Anything to add? You can also send it as it is."
-                    : (TAGS.find((each) => each.tag === tag)?.placeholder ??
-                      "What happened, and what did you expect?")
+                ) : (
+                  []
+                ),
+              )}
+              <NoteWithAttachments
+                build={isDeveloperMode ? build : undefined}
+                canAdd={images.length < MAX_FEEDBACK_IMAGES}
+                chips={
+                  <>
+                    {images.map((image) => (
+                      <ImageChip
+                        build={isDeveloperMode ? build : undefined}
+                        image={image}
+                        key={image.id}
+                        onOpen={() => {
+                          setViewing(`image:${image.id}`);
+                        }}
+                        onRemove={() => {
+                          removeImage(image.id);
+                        }}
+                      />
+                    ))}
+                    {described.isPending
+                      ? (chatId
+                          ? ["chat", "diagnostics"]
+                          : ["diagnostics"]
+                        ).map((id) => (
+                          <Skeleton
+                            className="h-7 w-28 rounded-[9px]"
+                            key={id}
+                          />
+                        ))
+                      : parts.flatMap((part) =>
+                          part.item.kind === "writeup" ||
+                          part.sending?.on === false ? (
+                            []
+                          ) : (
+                            <AttachedItemPreview
+                              className={
+                                part.sending
+                                  ? undefined
+                                  : "text-muted-foreground"
+                              }
+                              icon={<PartIcon kind={part.item.kind} />}
+                              key={part.item.id}
+                              label={chipLabel(part)}
+                              onClick={() => {
+                                setViewing(part.item.id);
+                              }}
+                              {...(part.sending && {
+                                onRemove: () => {
+                                  part.sending?.set(false);
+                                },
+                              })}
+                              tooltip={part.line}
+                            />
+                          ),
+                        )}
+                  </>
                 }
-                value={note}
-              />
-            </NoteWithAttachments>
+                images={images}
+                onAddCaptures={
+                  isDeveloperMode
+                    ? () => {
+                        setPickingCaptures(true);
+                      }
+                    : undefined
+                }
+                onAddImages={() => {
+                  pickerRef.current?.click();
+                }}
+                onScreenshot={() => {
+                  void takeScreenshot();
+                }}
+                problems={imageProblems}
+                removed={parts.flatMap((part): RemovedPart[] =>
+                  part.sending?.on === false
+                    ? [
+                        {
+                          icon: <PartIcon kind={part.item.kind} />,
+                          id: part.item.id,
+                          label: chipLabel(part),
+                          onAdd: () => {
+                            part.sending?.set(true);
+                          },
+                        },
+                      ]
+                    : [],
+                )}
+                status={
+                  isDictating(noteDictation.phase) ? (
+                    <DictationReadout dictation={noteDictation} />
+                  ) : undefined
+                }
+                trailing={
+                  canDictate || isDictating(noteDictation.phase) ? (
+                    <DictationControls
+                      className="ml-auto"
+                      dictation={noteDictation}
+                      size="sm"
+                    />
+                  ) : undefined
+                }
+              >
+                <Textarea
+                  aria-label="Your note"
+                  autoFocus
+                  className="min-h-24 bg-none shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent short:min-h-12"
+                  maxLength={NOTE_MAX_LENGTH}
+                  onChange={(event) => {
+                    setNote(event.target.value);
+                  }}
+                  // Return starts a line; the command key with it sends.
+                  onKeyDown={(event) => {
+                    if (takeSendKey(event) && canSend) {
+                      send();
+                    }
+                  }}
+                  placeholder={
+                    draft.writeups.length > 0
+                      ? "Add a note (optional)"
+                      : (TAGS.find((each) => each.tag === tag)?.placeholder ??
+                        "What happened, and what did you expect?")
+                  }
+                  ref={noteRef}
+                  value={note}
+                />
+              </NoteWithAttachments>
+            </div>
             <input
               accept={FEEDBACK_IMAGE_TYPES.join(",")}
               className="hidden"
@@ -803,30 +1046,9 @@ export function FeedbackDialogContent({
                 room={MAX_FEEDBACK_IMAGES - images.length}
               />
             )}
-
-            <div className="flex shrink-0 flex-col gap-2">
-              <p className="text-[13px] font-medium text-muted-foreground">
-                Sent with your note
-              </p>
-              <div className="divide-y divide-border rounded-xl border border-border">
-                {described.isPending
-                  ? (chatId ? ["chat", "diagnostics"] : ["diagnostics"]).map(
-                      (id) => <PartRowLoading key={id} />,
-                    )
-                  : parts.map((part) => (
-                      <PartRow
-                        key={part.item.id}
-                        onView={() => {
-                          setViewing(part.item.id);
-                        }}
-                        part={part}
-                      />
-                    ))}
-              </div>
-            </div>
           </DialogBody>
 
-          <div className="flex shrink-0 items-center gap-2 px-6 pt-5 pb-6 short:pt-3 short:pb-4">
+          <div className="flex shrink-0 items-center gap-2 px-6 pt-5 pb-6">
             <div className="min-w-0 flex-1">
               {problem ? (
                 <p className="flex items-start gap-1.5 text-xs text-destructive">
@@ -867,9 +1089,6 @@ export function FeedbackDialogContent({
                 )
               )}
             </div>
-            <Button onClick={discard} variant="outline">
-              Cancel
-            </Button>
             {sendButton}
           </div>
         </>
@@ -933,48 +1152,154 @@ function HeadButton({
   );
 }
 
-/** A part of what goes: its name, the line saying what it is, its switch when it has one, and View. */
-function PartRow({ onView, part }: { onView: () => void; part: Part }) {
+/**
+ * A write-up over the box: its mark and name by the tag picked, its title,
+ * and the start of its text. Pressed anywhere, it opens the whole of it; it
+ * always goes, so it has no x.
+ */
+function WriteupCard({
+  onOpen,
+  tag,
+  text,
+  title,
+}: {
+  onOpen: () => void;
+  tag: FeedbackTag | undefined;
+  /** The file it goes as: its heading, then its text. */
+  text: string;
+  title: string;
+}) {
+  const { icon: Mark, label } = writeupHeading(tag);
+  const body = writeupPreview(text.replace(/^#[^\n]*\n+/, ""));
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{part.title}</p>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">{part.line}</p>
-      </div>
-      {part.sending && (
-        <Switch
-          aria-label={`Send ${part.title.toLowerCase()}`}
-          checked={part.sending.on}
-          onCheckedChange={part.sending.set}
-        />
+    <button
+      // The muted surface a step deeper under the pointer.
+      className="group flex shrink-0 cursor-pointer flex-col rounded-xl bg-muted bg-linear-to-b px-3.5 pt-2.25 pb-2.5 text-left outline-none hover:from-foreground/4 hover:to-foreground/4 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      onClick={onOpen}
+      type="button"
+    >
+      <span className="flex w-full items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <Mark className="size-3.5 shrink-0" />
+        <span className="min-w-0 truncate">{label}</span>
+        <span className="ml-auto shrink-0 text-foreground/80 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
+          Show all
+        </span>
+      </span>
+      <span className="mt-0.5 block w-full truncate text-[13px] leading-[18px] font-medium">
+        {title}
+      </span>
+      {body && (
+        // A short window keeps the one line.
+        <span className="mt-px line-clamp-2 text-[13px] leading-[17px] text-muted-foreground short:line-clamp-1">
+          {body}
+        </span>
       )}
-      <Button
-        aria-label={`View ${part.title}`}
-        onClick={onView}
-        size="sm"
-        variant="outline"
-      >
-        View
-      </Button>
-    </div>
+    </button>
   );
 }
 
-function PartRowLoading() {
+/**
+ * An image as a chip: its own picture as the mark and its file name, or
+ * Screenshot for a screenshot of the app, pressed to see it whole. In
+ * developer mode a capture's tooltip names the build that took it, and its
+ * edge is amber when that isn't the one sending.
+ */
+function ImageChip({
+  build,
+  image,
+  onOpen,
+  onRemove,
+}: {
+  build?: CaptureBuild;
+  image: AttachedImage;
+  onOpen: () => void;
+  onRemove: () => void;
+}) {
+  const meta = image.capture?.meta;
+  const other = build && meta && !isSameBuild(meta.build, build);
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <div className="min-w-0 flex-1 space-y-2">
-        <Skeleton className="h-3.5 w-40" />
-        <Skeleton className="h-3 w-64" />
+    <AttachedItemPreview
+      className={cn(other && "ring-warning-500")}
+      extension={!image.screenshot}
+      icon={<img alt="" className="size-4 object-cover" src={image.src} />}
+      label={imageName(image)}
+      onClick={onOpen}
+      onRemove={onRemove}
+      tooltip={build && meta ? buildDescription(meta.build) : undefined}
+    />
+  );
+}
+
+function imageName(image: AttachedImage) {
+  return image.screenshot ? "Screenshot" : image.name;
+}
+
+/** An attached image whole, on a page of its own. */
+function ImageReview({
+  image,
+  onBack,
+}: {
+  image: AttachedImage;
+  onBack: () => void;
+}) {
+  return (
+    <>
+      <ReviewHead onBack={onBack} title={imageName(image)} />
+      <div className="flex min-h-0 flex-1 items-center justify-center bg-muted/40 p-4">
+        <img
+          alt={imageName(image)}
+          className="max-h-full max-w-full object-contain"
+          src={image.src}
+        />
       </div>
-      <Button disabled size="sm" variant="outline">
-        View
+      <ReviewFoot onDone={onBack} />
+    </>
+  );
+}
+
+/** A review page's head: Back and its name, and `children` at its right. */
+function ReviewHead({
+  children,
+  description,
+  onBack,
+  title,
+}: {
+  children?: ReactNode;
+  description?: string;
+  onBack: () => void;
+  title: string;
+}) {
+  return (
+    <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
+      <Button aria-label="Back" onClick={onBack} size="icon-sm" variant="ghost">
+        <ArrowLeftIcon />
+      </Button>
+      <DialogTitle className="min-w-0 flex-1 truncate text-[15px]">
+        {title}
+      </DialogTitle>
+      {description && (
+        <DialogDescription className="sr-only">{description}</DialogDescription>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function ReviewFoot({ onDone }: { onDone: () => void }) {
+  return (
+    <div className="flex h-14 shrink-0 items-center justify-end gap-3 border-t border-border px-5">
+      <Button onClick={onDone} variant="outline">
+        Done
       </Button>
     </div>
   );
 }
 
-/** The review page: one part as it will be sent, under its own name. */
+/**
+ * The review page: one part as it will be sent, under its own name. A part
+ * sent as records (the chat, what the person did) reads a row per record, or
+ * Raw, its files exactly as they go.
+ */
 function Review({
   onBack,
   part,
@@ -985,24 +1310,33 @@ function Review({
   /** When what goes was read, which what the person did is read back from. */
   readAt: number;
 }) {
+  const [raw, setRaw] = useState(false);
+  const hasRecords = part.item.kind === "chat" || part.item.kind === "actions";
   return (
     <>
-      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
-        <Button
-          aria-label="Back"
-          onClick={onBack}
-          size="icon-sm"
-          variant="ghost"
-        >
-          <ArrowLeftIcon />
-        </Button>
-        <DialogTitle className="min-w-0 flex-1 truncate text-[15px]">
-          {part.title}
-        </DialogTitle>
-        <DialogDescription className="sr-only">{part.line}</DialogDescription>
-      </div>
+      <ReviewHead description={part.line} onBack={onBack} title={part.title}>
+        {hasRecords && (
+          <Tabs
+            onValueChange={(value) => {
+              setRaw(value === "raw");
+            }}
+            value={raw ? "raw" : "records"}
+          >
+            <TabsList className="h-7">
+              <TabsTrigger className="px-2 text-xs" value="records">
+                Records
+              </TabsTrigger>
+              <TabsTrigger className="px-2 text-xs" value="raw">
+                Raw
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
+      </ReviewHead>
       <div className="min-h-0 flex-1 overflow-y-auto scroll-fade-y px-3 py-2">
-        {part.item.kind === "chat" ? (
+        {hasRecords && raw ? (
+          <RawFiles item={part.item} />
+        ) : part.item.kind === "chat" ? (
           <ChatReview item={part.item} />
         ) : part.item.kind === "actions" ? (
           <ActionsReview item={part.item} readAt={readAt} />
@@ -1014,23 +1348,28 @@ function Review({
           </p>
         )}
       </div>
-      <div className="flex h-14 shrink-0 items-center gap-3 border-t border-border px-5">
-        <div className="min-w-0 flex-1">
-          {part.sending && (
-            <label className="inline-flex items-center gap-2.5 text-sm">
-              <Switch
-                checked={part.sending.on}
-                onCheckedChange={part.sending.set}
-              />
-              Send with your feedback
-            </label>
-          )}
-        </div>
-        <Button onClick={onBack} variant="outline">
-          Done
-        </Button>
-      </div>
+      <ReviewFoot onDone={onBack} />
     </>
+  );
+}
+
+/** A part's files exactly as they are sent, each under its name when there are more than one. */
+function RawFiles({ item }: { item: FeedbackItem }) {
+  return (
+    <div className="flex flex-col gap-3 py-1">
+      {item.files.map((file) => (
+        <div key={file.path}>
+          {item.files.length > 1 && (
+            <p className="truncate px-1 pb-1.5 text-xs text-muted-foreground">
+              {file.label ?? file.path.split("/").pop()}
+            </p>
+          )}
+          <pre className="rounded-lg bg-muted/60 px-4 py-3 font-mono text-[11px] leading-[17px] break-all whitespace-pre-wrap text-foreground/90 select-text">
+            {file.content}
+          </pre>
+        </div>
+      ))}
+    </div>
   );
 }
 

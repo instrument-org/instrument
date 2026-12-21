@@ -36,7 +36,7 @@ const openRouter = (
 
 export const DECISION_MODELS: DecisionModel[] = [
   // What an OpenRouter key reaches.
-  openRouter("typesafe/jev-1.13"),
+  openRouter("typesafe/jev-1.16"),
   // Workers AI directly, which is what the Instrument API calls through its
   // binding.
   {

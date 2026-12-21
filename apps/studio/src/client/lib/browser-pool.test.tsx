@@ -17,6 +17,7 @@ import {
   getAttachedTargetsSnapshot,
   getGuest,
   initBrowserPool,
+  isShownPageBlank,
   setPagePanes,
   setPaintHost,
   settlePress,
@@ -204,12 +205,16 @@ it("keeps a new guest out of sight in its slot until its first page commits", ()
   const navigate = (url: string) => {
     element()?.dispatchEvent(Object.assign(new Event("did-navigate"), { url }));
   };
+  expect(isShownPageBlank()).toBe(false);
   showOverSlot(target, inlineBounds, inline);
   expect(placement().opacity).toBe("0.001");
+  expect(isShownPageBlank()).toBe(true);
   navigate("about:blank");
   expect(placement().opacity).toBe("0.001");
+  expect(isShownPageBlank()).toBe(true);
   navigate("https://example.com/");
   expect(placement().opacity).toBe("1");
+  expect(isShownPageBlank()).toBe(false);
   setPaintHost(target, inline);
 });
 

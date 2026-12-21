@@ -11,7 +11,9 @@ import { shellPath } from "./workspace-fs-layout";
  * Only the workspace root's instructions apply to every chat and task: its
  * AGENTS.md, or its CLAUDE.md where it has none. Their bounded contents
  * travel on each new message so edits, removal, forks, and rollover are
- * interpreted from the snapshot rather than live disk reads.
+ * interpreted from the snapshot rather than live disk reads. A file a cloud
+ * service hasn't brought down yet is not waited for: the part says so
+ * (`notAtHand`), and the model is told it wasn't read.
  */
 export async function readWorkspaceInstructions(): Promise<
   SessionMessageDataPart.WorkspaceInstructionsDataPart | undefined
@@ -23,6 +25,9 @@ export async function readWorkspaceInstructions(): Promise<
       return { file: shellPath(path.join(config.rootDir, PROJECT_FILE_NAME)) };
     }
     const file = shellPath(found.file);
+    if ("notAtHand" in found) {
+      return { file, notAtHand: true };
+    }
     const instructions = instructionsInContext({
       file,
       instructions: found.text,

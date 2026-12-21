@@ -64,6 +64,7 @@ async function readIcon(): Promise<string> {
   try {
     const { default: file } =
       await import("../../client/assets/app-icon-stylized.png?asset");
+    // oxlint-disable-next-line studio/no-sync-content-read -- the app's own icon, in its bundle on local disk
     const image = nativeImage.createFromPath(file);
     return image.isEmpty()
       ? ""

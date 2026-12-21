@@ -8,7 +8,7 @@ import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { type StoreId } from "../schemas/store-id";
-import { type TaskAsk } from "../schemas/task-ask";
+import { type DeviceAnswer, type DeviceAsk } from "../schemas/device-ask";
 import { TypedError } from "./errors";
 import { isArriving } from "./records/arriving";
 import {
@@ -155,14 +155,25 @@ export namespace ChatWrites {
     );
   }
 
-  /** A task the chat asks another computer to run, whole, as this computer has it now. */
-  export function taskAsk(
+  /** Something this device asks another to do in the chat, whole, as this device has it now. */
+  export function deviceAsk(
     chatId: ChatId,
     sessionId: StoreId.Session,
-    task: TaskAsk,
+    ask: DeviceAsk,
   ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
-      wrote(writing.taskAsk(chatId, sessionId, task), undefined),
+      wrote(writing.deviceAsk(chatId, sessionId, ask), undefined),
+    );
+  }
+
+  /** This device's answer to an ask that names it, written before it acts. */
+  export function deviceAnswer(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    answer: DeviceAnswer,
+  ): ResultAsync<void, TypedError.Storage> {
+    return records(chatId).andThen((writing) =>
+      wrote(writing.deviceAnswer(chatId, sessionId, answer), undefined),
     );
   }
 

@@ -65,6 +65,27 @@ class CommentaryAnswer extends Error {
 const KEEP_ANSWER = /^keep\.?$/i;
 
 /**
+ * Whether `title` is no title: a word for nothing ("None", "(empty)",
+ * "Untitled") or a greeting ("heyo"), which a model answers in place of the
+ * empty answer the prompt asks for when the message has nothing to name.
+ */
+export function namesNothing(title: string): boolean {
+  const bare = title
+    .replaceAll(/^[\s([{<]+|[\s)\]}>.!?…]+$/g, "")
+    .toLowerCase();
+  return (
+    // oxlint-disable-next-line studio/no-word-matching -- the title model's own answer, whose code for nothing to name is the empty answer this catches a model missing
+    /^(?:nothing(?: to name)?|none|empty(?: response| answer)?|blank|null|n\/?a|untitled(?: chat)?|no (?:title|subject|name))$/.test(
+      bare,
+    ) ||
+    // oxlint-disable-next-line studio/no-word-matching -- the title model's own answer, whose code for nothing to name is the empty answer this catches a model missing
+    /^(?:h+e+y+o*|h+i+y*a*|hello+|hallo|hola|yo+|sup|howdy|test(?:ing)?|ping|good (?:morning|afternoon|evening)|what'?s up)(?:[\s,]+there)?$/.test(
+      bare,
+    )
+  );
+}
+
+/**
  * Whether `title` has a shape seen in remarks about the message: talk of
  * "the message", "the user" or the current title, or a quote opened and
  * never closed, left by a sentence that quoted the title it meant.
@@ -81,7 +102,6 @@ export function generateTitleFromUserMessage({
   laterMessages = [],
   message,
   model,
-  now = new Date(),
   otherTitles = [],
   rejected,
   reply,
@@ -100,8 +120,6 @@ export function generateTitleFromUserMessage({
   laterMessages?: readonly string[];
   message: SessionMessage.UserWithParts;
   model: AIGatewayModel.Type;
-  /** When the call is made, whose date tells a chat apart from an earlier one about the same thing. */
-  now?: Date;
   /**
    * The titles of the person's other recent chats, newest first, which the
    * title has to be told apart from in a list.
@@ -132,7 +150,6 @@ export function generateTitleFromUserMessage({
         otherTitles.length > 0
           ? [
               `Other recent chats:\n${otherTitles.map((title) => `- ${title}`).join("\n")}`,
-              `Today: ${now.toLocaleDateString("en-US", { day: "numeric", month: "long", weekday: "long" })}`,
               opening,
             ]
           : [opening];
@@ -234,6 +251,9 @@ export function generateTitleFromUserMessage({
       );
       cleanedTitle = cleanedTitle.trim();
       cleanedTitle = cleanedTitle.split("\n")[0]?.trim() ?? "";
+      if (namesNothing(cleanedTitle)) {
+        throw new UnnameableMessage(`Answered nothing: ${cleanedTitle}`);
+      }
       // The keep answer the prompt asks for, and a sentence that quotes the
       // current title ("Current title is "…"."), are both the model keeping it.
       if (
@@ -506,7 +526,9 @@ function buildSystemPrompt({
   // reasons to rename are listed and closed, and keeping is one word, so
   // keeping asks nothing of the model but the decision. It comes last, after
   // everything about writing a title, so it is what the model reads before
-  // it answers.
+  // it answers. A misspelled name is fixed apart from that list, as a keep
+  // with one word changed: listed as a reason to rename, or with its example
+  // among the rename examples, it left a title naming the wrong subject kept.
   const currentTitleSection = hasCurrentTitle
     ? `\n\n${dedent`
         <current_title>
@@ -519,6 +541,8 @@ function buildSystemPrompt({
 
         Otherwise answer with the single word KEEP and nothing else. A title that names the work keeps it even when you would have worded it differently: a shorter, sharper, or more natural wording, one more detail from the reply, a different word order, or a better fit with the rules above is never a reason to rename.
 
+        A title you would keep can still misspell a name in it, because the opening was dictated or typed in a hurry. When a later message or the reply spells a person, product, place or app in the title differently, answer with the current title with only that name spelled as they spell it, every other word as it was, in place of KEEP. A later message that is nothing but the name is that correction. "Set up Fetchly price alerts", where a later message and the reply spell it Fechly, is answered Set up Fechly price alerts.
+
         "Dinner ideas", answered with a lentil soup recipe → KEEP
         "Fixing the leaking kitchen faucet", answered with steps to replace its cartridge → KEEP
         "Photo IMG_2207", answered by reading it as a parking ticket and filling in the appeal → Parking ticket appeal
@@ -530,19 +554,21 @@ function buildSystemPrompt({
 
   // A list where every title names the same subject the same way is one
   // nobody can find anything in, and the titler cannot know what it would
-  // collide with unless it is shown. Today's date is there for the one case
-  // where nothing else tells two chats apart: the same question asked again.
+  // collide with unless it is shown. The same question asked again with
+  // nothing to set it apart keeps the plain title, which the collision path
+  // numbers ("Weather 2"): a date the model adds says only when it was asked,
+  // which the list already shows, and models garble it.
   const otherTitlesSection = withOtherTitles
     ? `${dedent`
         <other_chats>
-        The user's other recent chats are listed after "Other recent chats:", newest first, and today's date follows "Today:". The title sits beside them in a list, so it has to be told apart from them at a glance. When the work is about the same subject as one of them, keep the subject's words and add what makes this one different: what the message or the reply names (the day, the place, the file, the person), or failing that, today's date. "What's the weather?" beside an earlier "Weather" is "Weather for Friday" when the reply is about Friday, and "Weather on Wednesday, October 21" when nothing else sets it apart. When no title in the list shares the subject, the list changes nothing and the title gets no date. The list only tells titles apart and never says what the work is: a message with nothing to name, a greeting or a test, is still answered with nothing.
+        The user's other recent chats are listed after "Other recent chats:", newest first. The title sits beside them in a list, so it has to be told apart from them at a glance. When the work is about the same subject as one of them, keep the subject's words and add what makes this one different when the message or the reply names it (the day, the place, the file, the person): "What's the weather?" beside an earlier "Weather" is "Weather for Friday" when the reply is about Friday. When neither names anything that sets it apart, answer with the plain title, even one the list already has: never add today's date, the time it was asked, or a word like "second" or "again". When no title in the list shares the subject, the list changes nothing. The list only tells titles apart and never says what the work is: a message with nothing to name, a greeting or a test, is still answered with nothing.
         </other_chats>`}\n\n`
     : "";
 
   const rejectedSection = withRejected
     ? `${dedent`
         <taken>
-        Another chat is already called the name after "Taken:", which this call answered before, so it cannot be used again. Answer with a different title, one the user could tell apart from that chat in a list by what makes this work different.
+        Another chat is already called the name after "Taken:", which this call answered before, so it cannot be used again. Answer with a different title, one the user could tell apart from that chat in a list by what makes this work different. Take that difference from what the message or the reply says, a day it names included; never add today's date or a word like "second".
         </taken>`}\n\n`
     : "";
 
@@ -601,14 +627,16 @@ function buildSystemPrompt({
 
     ${laterSection}${replySection}${otherTitlesSection}${rejectedSection}<rules>
     - Specific over short. Prefer concrete nouns and the distinguishing detail -- the file, the folder, the site, the format, the number -- over a vague label that would fit a hundred other messages
-    - Specific enough to be recognized later: "Check the weather" could have been "Check the weather for Friday". A detail earns its place by telling the work apart, so a date or a time goes in only when the work is about one or another chat needs telling apart from it
+    - Specific enough to be recognized later: "Check the weather" could have been "Check the weather for Friday". A detail earns its place by telling the work apart, so a date or a time goes in only when the work is about one, or when the message or the reply names one and another chat needs telling apart from it
     - Only details the message or the reply states, and of those, none true of nearly every chat the user has, such as where they live or the current year: it tells nothing apart
     - Maximum ${MAX_TITLE_WORDS} words. It is a ceiling, not a target, but do not drop the distinguishing detail to come in under it
     - Rarely one word, and never a bare category noun ("Video", "Skill", "Data")
     - Every word earns its place: no filler, no throat-clearing
     - Single line only
     - Write it in the language the user wrote in
-    - Use sentence case. Never Start Case or Title Case
+    - Use sentence case: capitalize only the first word and proper names. Never Start Case or Title Case ("Rental search in Tucson", never "Tucson Rental Search Plan")
+    - Name what was asked, never how it turned out: the reply can say it failed or went differently, so "Set the time zone to Pacific", never "Time zone set to Pacific"
+    - Name the subject, never the skill or the steps the user asked for it to go through: a /skill-name in the message, "show me the first one", "ask me before" or "then approve" are how the work is done, not what it is about
     - No words like "task", "chat", "conversation", "inquiry", "request", or "help"
     - Return ONLY the title text in plain text format
     - No markdown, quotes, code fences, or formatting

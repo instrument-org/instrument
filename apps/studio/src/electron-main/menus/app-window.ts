@@ -74,6 +74,7 @@ interface WindowChord {
  * window's menus goes without while the rows around it have one.
  */
 const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
+  allTabs: "rectangle.stack",
   back: "chevron.backward",
   bookmarkAllTabs: "star.square.on.square",
   bookmarkTab: "star",
@@ -156,6 +157,11 @@ const COMMAND_MENU_CHORDS: WindowChord[] = [
     // menu's input from taking it, so the window takes it back first.
     window.webContents.focus();
     commandWindow(window, "commandMenu");
+  }),
+  chord("allTabs", (window) => {
+    // The window takes the keyboard back for the menu's input, as above.
+    window.webContents.focus();
+    commandWindow(window, "allTabs");
   }),
 ];
 
@@ -529,6 +535,39 @@ export function runGuestChordAheadOfPage(
       pressed.id !== undefined && KEYBOARD_TO_WINDOW.has(pressed.id),
     label: pressed.label,
   };
+}
+
+/**
+ * The chord a page with the keyboard was sent whose table row offers it to
+ * the page first and the window after (`page-then-app`), as its label and a
+ * run of it in a window; `unused-page-chords.ts` runs it once the page says
+ * it had no use for the key. A page in full screen keeps it.
+ */
+export function pageThenAppChord(
+  input: Input,
+  { pageFullScreen }: { pageFullScreen: boolean },
+): undefined | { label: string; run: (window: BrowserWindow) => void } {
+  if (
+    input.type !== "keyDown" ||
+    input.isAutoRepeat ||
+    pageFullScreen ||
+    isSetupUp()
+  ) {
+    return undefined;
+  }
+  const pressed = GUEST_CHORDS.find(
+    ({ accelerator, inPage }) =>
+      inPage === "page-then-app" &&
+      matchesAccelerator(input, accelerator, { isMac: IS_MAC }),
+  );
+  return pressed
+    ? {
+        label: pressed.label,
+        run: (window) => {
+          runPressed(window, pressed, input);
+        },
+      }
+    : undefined;
 }
 
 /** The chords that put up a box of the window's to type in. */

@@ -34,14 +34,18 @@ const log = createScopedLogger("VideoStoryboard");
  * short, no picture or no length, as ffprobe reads it) is remembered the same
  * way. A run that could not say (a binary missing, a failure, the timeout) is
  * remembered by nothing, so the next ask tries again.
- * One at a time; two players asking for one video share the run, and the run
- * stops when every player that asked for it has gone.
+ * One at a time; two players asking for one video share the run. A run still
+ * waiting its turn is dropped when every player that asked for it has gone;
+ * one ffmpeg has started on goes on for `LEFT_GRACE_MS` after that, since a
+ * pointer that crossed a card a moment ago is usually back on it.
  */
 
 /** Part of the key, so sheets made before a change to how they are made are made again. */
 const MAKING = "2";
 /** Longer than this, a run is stopped and the video gets none until it is asked again. */
 const TIMEOUT_MS = 90_000;
+/** How long a run under way goes on once every asker has gone. */
+const LEFT_GRACE_MS = 10_000;
 const KEEP = {
   bytes: 128 * 1024 * 1024,
   count: 600,
@@ -52,6 +56,8 @@ export interface StoryboardDeps {
   dir: string;
   ffmpeg: string;
   ffprobe: string;
+  /** `LEFT_GRACE_MS` unless a test passes its own. */
+  leftGraceMs?: number;
 }
 
 /** Where storyboards are kept, beside the thumbnails, and the binaries that make them. */
@@ -82,6 +88,8 @@ export async function storyboardSheet(hostPath: string, deps: StoryboardDeps) {
 
 interface Run {
   controller: AbortController;
+  /** ffmpeg has been started on it, so leaving it waits out the grace. */
+  isMaking: boolean;
   promise: Promise<null | Storyboard>;
   users: number;
 }
@@ -114,19 +122,25 @@ export async function videoStoryboard(
     const controller = new AbortController();
     const started: Run = {
       controller,
+      isMaking: false,
       promise: Promise.resolve(null),
       users: 0,
     };
     // One at a time, in the order asked; a run whose askers have all gone
     // by its turn never starts.
     started.promise = queue
-      .then(() =>
-        controller.signal.aborted
-          ? null
-          : make(hostPath, stats.mtimeMs, key, deps, controller.signal),
-      )
+      .then(() => {
+        if (controller.signal.aborted) {
+          return null;
+        }
+        started.isMaking = true;
+        return make(hostPath, stats.mtimeMs, key, deps, controller.signal);
+      })
       .finally(() => {
-        runs.delete(key);
+        // A run started after this one was given up holds the key now.
+        if (runs.get(key) === started) {
+          runs.delete(key);
+        }
       });
     queue = started.promise.catch(() => undefined);
     runs.set(key, started);
@@ -134,24 +148,48 @@ export async function videoStoryboard(
   }
   const shared = run;
   shared.users += 1;
-  const leave = () => {
-    shared.users -= 1;
-    if (shared.users === 0) {
+  const stopIfLeft = () => {
+    // A run that ended during the grace has nothing left to stop.
+    if (
+      shared.users === 0 &&
+      runs.get(key) === shared &&
+      !shared.controller.signal.aborted
+    ) {
       log.info("Stopped a storyboard nobody is waiting for");
       shared.controller.abort();
+    }
+  };
+  const leave = () => {
+    shared.users -= 1;
+    if (shared.users > 0) {
+      return;
+    }
+    if (shared.isMaking) {
+      // A new asker in the meantime joins this run rather than starting over.
+      setTimeout(stopIfLeft, deps.leftGraceMs ?? LEFT_GRACE_MS);
+    } else {
+      stopIfLeft();
     }
   };
   // An asker gone before it joined leaves at once.
   if (signal?.aborted) {
     leave();
-  } else {
-    signal?.addEventListener("abort", leave, { once: true });
+    return null;
   }
+  let onAbort = () => {};
+  const gone = new Promise<null>((resolve) => {
+    onAbort = () => {
+      leave();
+      resolve(null);
+    };
+  });
+  signal?.addEventListener("abort", onAbort, { once: true });
   try {
-    return await shared.promise;
+    // The asker that goes has its answer at once, while the run goes on.
+    return await Promise.race([shared.promise, gone]);
   } finally {
     if (!signal?.aborted) {
-      signal?.removeEventListener("abort", leave);
+      signal?.removeEventListener("abort", onAbort);
       shared.users -= 1;
     }
   }

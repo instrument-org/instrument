@@ -28,10 +28,11 @@ export async function openMarkdownEditor(
     onOpenLink = vi.fn(),
     resolveSrc = (src) => src,
     findImageSrc = resolveSrc,
+    readOnly = false,
   }: Partial<
     Pick<
       EditorSessionOptions,
-      "findImageSrc" | "hostPath" | "onOpenLink" | "resolveSrc"
+      "findImageSrc" | "hostPath" | "onOpenLink" | "readOnly" | "resolveSrc"
     >
   > = {},
 ) {
@@ -52,6 +53,7 @@ export async function openMarkdownEditor(
     onStatus: vi.fn(),
     onUnsaveable: vi.fn(),
     findImageSrc,
+    readOnly,
     renderFence: () => null,
     resolveSrc,
     root,

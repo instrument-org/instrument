@@ -219,8 +219,8 @@ function ChatHeading({
     null,
   );
   const [fieldWidth, setFieldWidth] = useState<number>();
-  // Opened by the caret or by a right-click on the title, which people reach
-  // for more readily than the small caret.
+  // Opened by the caret or by a right-click on the title or the caret, which
+  // people reach for more readily than a click on the small caret.
   const [isMenuOpen, setMenuOpen] = useState(false);
   const rename = {
     ...chatRename,
@@ -312,17 +312,19 @@ function ChatHeading({
             />
           </div>
         ) : (
-          <div className={CHAT_TITLE_GROUP}>
+          <div
+            className={CHAT_TITLE_GROUP}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setMenuOpen(true);
+            }}
+          >
             <ScheduleClock schedule={chat.schedule} />
             <ChatTitleButton
               {...titleDrag}
               arrival={titleArrival}
               className={titleClassName}
               onClick={rename.start}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                setMenuOpen(true);
-              }}
               ref={setTitleButton}
               title={chat.title}
             />
@@ -349,7 +351,7 @@ function ChatHeading({
 
 /**
  * The chat's own menu, opened from the caret after its title or a right-click
- * on the title (see `ChatMenuItems`).
+ * on either (see `ChatMenuItems`).
  */
 function ChatMenu({
   chat,

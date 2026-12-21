@@ -303,18 +303,6 @@ export const WORKSPACE_MACHINE_ENTRIES = {
   /** The Chromium profiles of the app and its browser, history, page pictures, downloads. */
   browser: "browser",
   /**
-   * The name of each chat's own folder under `Chats/` as an earlier build
-   * on this computer last knew it, by chat id: read by the launch that
-   * empties `Chats/`, which then removes it.
-   */
-  chatFolders: "chat-folders.json",
-  /**
-   * Where each folder the launch moved out of `Chats/` went, by its name
-   * there, held until the launch's steps over the synced stores write it
-   * into the `chatfoldermoves` store, which only they open.
-   */
-  chatFolderMoves: "chat-folder-moves.json",
-  /**
    * The 1.x projects the 1.x upgrade filed its chats under, held until the
    * launch's steps over the synced stores make each a project, which only
    * they open.

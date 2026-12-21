@@ -9,7 +9,7 @@ import {
 import { Slot } from "@radix-ui/react-slot";
 import { useEffect, useId, useState } from "react";
 import { renderInBrowser } from "@/tests/render-browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 async function renderRow() {
@@ -178,10 +178,6 @@ describe("ToolbarTooltipProvider", () => {
       );
     }
 
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
     it("stands beside a row and slides down to the next", async () => {
       await renderInBrowser(
         <ToolbarTooltipProvider>
@@ -263,17 +259,25 @@ describe("ToolbarTooltipProvider", () => {
 
       await userEvent.hover(page.getByRole("button", { name: "Two" }));
       await expect.element(tooltip).toMatchTextContent("Two picture");
-      await userEvent.hover(heading, { position: { x: 10, y: 10 } });
-      await expect.element(tooltip).not.toBeInTheDocument();
-      // Only now: `expect.element` moves a fake clock on with every poll.
-      vi.useFakeTimers({ toFake: ["Date"] });
-      await userEvent.hover(heading, { position: { x: 10, y: 30 } });
-      // Longer than the warm spell in all, but never that long between moves.
-      for (const y of [50, 70, 90]) {
-        vi.advanceTimersByTime(200);
-        await userEvent.hover(heading, { position: { x: 10, y } });
+      // The warm spell reads `Date.now()`, held still from before the tooltip
+      // goes and moved on only here, so it runs from its going however long
+      // the browser takes. Not Vitest's fake timers: Vitest moves those on by
+      // the real time each hover and each poll takes.
+      let now = Date.now();
+      const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+      try {
+        await userEvent.hover(heading, { position: { x: 10, y: 10 } });
+        await expect.element(tooltip).not.toBeInTheDocument();
+        await userEvent.hover(heading, { position: { x: 10, y: 30 } });
+        // Longer than the warm spell in all, but never that long between moves.
+        for (const y of [50, 70, 90]) {
+          now += 200;
+          await userEvent.hover(heading, { position: { x: 10, y } });
+        }
+        await userEvent.hover(page.getByRole("button", { name: "Three" }));
+      } finally {
+        clock.mockRestore();
       }
-      await userEvent.hover(page.getByRole("button", { name: "Three" }));
 
       await expect.element(tooltip).toMatchTextContent("Three picture");
     });

@@ -69,10 +69,12 @@ export type ProblemReportRequest = {
 /** `<ReportDialog />` at the window root reads it. */
 export const reportDialogAtom = studioModalAtom<ReportRequest>();
 
-/** An image the person attached: a picked, pasted or dropped file, or a developer capture. */
+/** An image the person attached: a picked, pasted or dropped file, a screenshot of the app, or a developer capture. */
 export type AttachedImage = {
   /** The capture it is, which says where it was taken. */
   capture?: Capture;
+  /** Whether it is a screenshot of the app taken from the dialog. */
+  screenshot?: boolean;
   file: Blob;
   id: string;
   name: string;
@@ -115,8 +117,9 @@ export type FeedbackDraft = {
   replyTo: string | undefined;
   /** The request that started it, which the dialog is open on while it shows this draft. */
   request: FeedbackRequest;
-  /** Offered, never assumed: it is about more than what is being reported. */
+  /** Whether what the person did in the app goes; on until its chip is removed. */
   sendActions: boolean;
+  /** Whether the chat goes; on until its chip is removed. */
   sendChat: boolean;
   tag: FeedbackTag | undefined;
   writeups: FeedbackWriteup[];
@@ -137,7 +140,7 @@ export function newFeedbackDraft(request: FeedbackRequest): FeedbackDraft {
     pendingPictures: [...(request.pictures ?? [])],
     replyTo: undefined,
     request,
-    sendActions: false,
+    sendActions: true,
     sendChat: true,
     tag: request.tag,
     writeups: request.writeup ? [request.writeup] : [],

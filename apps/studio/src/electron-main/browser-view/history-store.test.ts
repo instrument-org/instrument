@@ -56,6 +56,28 @@ describe("history store", () => {
     ]);
   });
 
+  it("finds the person's pages with every word in the title or address, in either case", () => {
+    const history = store();
+    const visit = (url: string, title: string, actor: "agent" | "user") => {
+      const id = history.addVisit({ actor, at: 1, transition: "link", url });
+      history.setTitle([id], title);
+    };
+    visit("https://lanterns.example/tickets", "Festival Tickets", "user");
+    visit("https://lanterns.example/map", "Festival Map", "user");
+    visit("https://kites.example/", "Festival Kites", "agent");
+
+    const urls = (words: string[]) =>
+      history.matching(words, 10).map((page) => page.url);
+    expect(urls(["festival", "LANTERNS"]).toSorted()).toEqual([
+      "https://lanterns.example/map",
+      "https://lanterns.example/tickets",
+    ]);
+    expect(urls(["festival", "tickets"])).toEqual([
+      "https://lanterns.example/tickets",
+    ]);
+    expect(urls(["kites"])).toEqual([]);
+  });
+
   it("knows the title of a page an agent opened, with or without a closing slash", () => {
     const history = store();
     const visit = history.addVisit({
@@ -322,9 +344,45 @@ describe("history store", () => {
     visit("https://once-long-ago.test/", 5);
     visit("https://lately.test/", now - HOUR);
     expect(history.significant(10, now).map((page) => page.url)).toEqual([
-      "https://lately.test/",
-      "https://often.test/",
       "https://typed.test/",
+      "https://often.test/",
+      "https://lately.test/",
+    ]);
+  });
+
+  it("counts only the last 90 days of visits toward completing, ranked before the limit", () => {
+    const history = store();
+    const DAY = 24 * HOUR;
+    const now = 200 * DAY;
+    const visit = (url: string, at: number, typed = false) =>
+      history.addVisit({
+        actor: "user",
+        at,
+        transition: typed ? "typed" : "link",
+        url,
+      });
+    // Typed often long ago, then once lately: only the late visit counts.
+    for (let n = 0; n < 40; n++) {
+      visit("https://old-favorite.test/", 10 * DAY + n, true);
+    }
+    visit("https://old-favorite.test/", now - 100 * DAY - 1);
+    visit("https://old-favorite.test/", now - 80 * DAY, true);
+    for (let n = 0; n < 3; n++) {
+      visit("https://new-favorite.test/", now - 10 * DAY + n, true);
+    }
+    // Typed only long ago: not completed at all.
+    visit("https://gone.test/", 20 * DAY, true);
+    // A crowd of pages visited lately, each newer than the favorites.
+    for (let n = 0; n < 20; n++) {
+      visit(`https://crowd.test/${n.toString()}`, now - HOUR + n);
+    }
+    const pages = history.significant(3, now);
+    expect(
+      pages.map(({ typedCount, url }) => `${url} ${typedCount.toString()}`),
+    ).toEqual([
+      "https://new-favorite.test/ 3",
+      "https://old-favorite.test/ 1",
+      "https://crowd.test/19 0",
     ]);
   });
 });

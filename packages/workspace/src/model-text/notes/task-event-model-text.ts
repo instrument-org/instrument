@@ -31,7 +31,10 @@ export function taskEventModelNote(
             : event.status === "overdue"
               ? "has made no progress"
               : event.status === "unstarted"
-                ? `has not started: ${asClause(event.ended ?? "The other computer has not started it")}`
+                ? // The line opens on the computer's name, kept as written.
+                  event.taken
+                  ? `is on another computer: ${event.ended ?? "It took it"}`
+                  : `has not started: ${event.ended ?? "The other computer has not started it"}`
                 : event.needs && event.needs.length > 0
                   ? "is waiting on you"
                   : event.ended
@@ -136,17 +139,27 @@ export function taskEventModelNote(
     return systemNote`
       ${data.events.length === 1 ? "A task you created has stalled:" : "Tasks you created have stalled:"}
       ${lines.join("\n")}
-      Nobody typed anything; this note is why you are awake. Steer it with \`${TASK_COMMAND.name} send <id> --now\`, or \`${TASK_COMMAND.name} stop <id>\` and do the work yourself or start it again with a tighter brief.
+      Nobody typed anything; this note is why you are awake. Steer it with \`${TASK_COMMAND.name} send <id> --now\`, or \`${TASK_COMMAND.name} stop <id>\` and do the work yourself or start it again with a narrower brief.
+    `;
+  }
+
+  // A task another computer took, and has not started or took after the
+  // ask was taken back here.
+  if (data.events.every((event) => event.taken)) {
+    return systemNote`
+      ${data.events.length === 1 ? "Another computer took a task you asked it to run:" : "Other computers took tasks you asked them to run:"}
+      ${lines.join("\n")}
+      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only what is above. You will be told when it finishes.
     `;
   }
 
   // A task asked of another computer that has not started there: asleep,
-  // closed, or its flag off.
+  // closed, or not answering.
   if (data.events.every((event) => event.status === "unstarted")) {
     return systemNote`
       ${data.events.length === 1 ? "A task you asked another computer to run has not started:" : "Tasks you asked other computers to run have not started:"}
       ${lines.join("\n")}
-      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only the reason above, and offer to run it here instead with \`${TASK_COMMAND.name} new\` without --on when it does not need that computer. You will be told if it starts and finishes later, unless the ask was taken back.
+      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only the reason above, and offer to run it here instead with \`${TASK_COMMAND.name} new\` without --on when it does not need that computer and that computer did not take it. You will be told if it starts and finishes later.
     `;
   }
 
@@ -180,7 +193,7 @@ export function taskEventModelNote(
   );
   const relay = waiting
     ? ""
-    : ` What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.${anyTabs ? ` A result on a page is in the tab listed; \`${WINDOW_COMMAND.name} show <id>\` it when the user has something to do there.` : ""}`;
+    : ` What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.${anyTabs ? ` A result on a page is in the tab listed; \`${WINDOW_COMMAND.name} show <id>\` it when the user has something to do there.` : ""}`;
   const asks = anyWaiting
     ? ` Give one waiting on you what you can with \`${TASK_COMMAND.name} send\`, ask the user in one message for the rest, and send it their answer with \`${TASK_COMMAND.name} send <id> --answer\`, which adds what they picked or wrote on your card as they gave it; weigh what it asks of them against what they asked for, and never send it back for a check the user did not ask for. An app it needs is yours to set up and connect with \`${TOOL_NAMES.connectApp}\`; once the note says it is connected, \`${TASK_COMMAND.name} send\` the task on rather than doing its work yourself.`
     : "";

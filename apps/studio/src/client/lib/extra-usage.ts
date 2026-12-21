@@ -53,7 +53,7 @@ export function extraUsageNoteText(
 ): { line?: string; title: string } {
   return {
     ...(run.planResetsAt && {
-      line: `Your plan resets ${resetsWhen(run.planResetsAt, now)}.`,
+      line: `Your usage limit resets ${resetsWhen(run.planResetsAt, now)}.`,
     }),
     title: "You’re using Claude extra usage.",
   };

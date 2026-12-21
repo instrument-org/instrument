@@ -131,6 +131,7 @@ export function NewTabPageList({
                       ending: (
                         <SwitchToTabButton
                           isKeyed={isLit && isSwitchKeyed}
+                          isLit={isLit}
                           onPress={() => {
                             onSwitch(row);
                           }}

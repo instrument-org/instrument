@@ -457,7 +457,7 @@
   {
     "id": 30,
     "question": "If I switch the model in this chat, do my other chats change too?",
-    "answer": "No; each chat keeps its own model, so other chats don't change. But a model picked in any chat (the picker at the bottom right of the reply box, an effort level there, or a switch on an error card) also becomes the default new chats start with. One exception: a model picked from a chat's stop note after an Instrument trial ended or access was revoked becomes the default only when that default is an Instrument model, and after an ended trial new chats go back to the Instrument model once a plan starts.",
+    "answer": "No; each chat keeps its own model, so other chats don't change. But a model picked in any chat (the picker at the bottom right of the reply box, an effort level there, a switch on an error card, or Change model on a usage limit or stop note) also becomes the default new chats start with. After an Instrument trial ends, a pick that replaced an Instrument default lasts only until a plan starts, when new chats go back to the Instrument model.",
     "readOff": [
       {
         "file": "apps/studio/src/client/hooks/use-default-model-uri.ts",

@@ -47,6 +47,7 @@ import {
 import { executeError } from "../lib/execute-error";
 import { ignoredBuildsNote } from "../model-text/commands/ignored-builds-note";
 import { lastLoadedSkillDir } from "../lib/loaded-skill";
+import { isOtherSessionWorking } from "../lib/chat/activity";
 import { sessionRole } from "../lib/chat/children";
 import { filedProjectFolder, folderReach } from "../lib/chat/folder-reach";
 import {
@@ -358,11 +359,16 @@ const bashOutputSchema = z.object({
 });
 
 /** Starts a look at the folders a chat's programs write in. */
-async function watchChatFolders(chatId: ChatId, command: string) {
+async function watchChatFolders(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  command: string,
+) {
   return watchCall({
     command,
     filesFolder: filesFolderPath(),
     home: os.homedir(),
+    isWorkFolderShared: isOtherSessionWorking(chatId, sessionId),
     projectFolder: await filedProjectFolder(chatId),
     workFolder: workDir(chatId),
   });
@@ -494,7 +500,7 @@ const bashCapability = defineCapability({
         }
         const folders = await folderReach(chatId);
         const yieldMs = clampYieldMs(input.yieldMs);
-        const watch = await watchChatFolders(chatId, input.command);
+        const watch = await watchChatFolders(chatId, sessionId, input.command);
         // What the call touched goes on record once it is over, which for one
         // moved to the background is when its process ends.
         const settleFacts = async (output = "") => {

@@ -18,6 +18,7 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   type ReactNode,
+  type SetStateAction,
   useEffect,
   useEffectEvent,
   useId,
@@ -25,8 +26,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { useSetAtom } from "jotai";
+import { atom, useSetAtom } from "jotai";
+import { z } from "zod";
 import { toast } from "@/client/lib/toast";
+import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
 
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
@@ -53,7 +56,7 @@ type ChoosePart = Extract<SessionMessagePart.ToolPart, { type: "tool-choose" }>;
 type Choice = ChooseQuestion["choices"][number];
 
 /** How long the pointer rests on a choice before the detail area follows it. */
-export const DETAIL_HOVER_REST_MS = 150;
+const DETAIL_HOVER_REST_MS = 150;
 
 /** Where the person is with one question before they send the card. */
 interface Draft {
@@ -65,6 +68,31 @@ interface Draft {
 }
 
 const EMPTY_DRAFT: Draft = { own: "", picked: [], skipped: false };
+
+/**
+ * Where the person is with each open card, by its ask's id, kept with the
+ * layout so a reload, a renderer crash included, opens the card as they left
+ * it. Removed once its answer is taken (`forgetQuestionCardDraftsAtom`).
+ */
+const questionCardDraftsAtom = keptByIdAtom(
+  "layout",
+  "question-card-drafts.v1",
+  z.array(
+    z.object({
+      own: z.string(),
+      picked: z.array(z.string()),
+      skipped: z.boolean(),
+    }),
+  ),
+);
+
+/** Lets go of where the person was with a card, once its answer is taken. */
+export const forgetQuestionCardDraftsAtom = atom(
+  null,
+  (_get, set, askId: string) => {
+    set(questionCardDraftsAtom, (all) => withKept(all, askId, undefined));
+  },
+);
 
 function replyOf(draft: Draft): SessionMessageDataPart.QuestionReply {
   const own = draft.own.trim();
@@ -101,6 +129,9 @@ function isSettled(draft: Draft) {
  * in the chat instead. Anything but open draws whole, each question over its
  * answer.
  *
+ * `askId` keeps where the person is with the card until its answer is taken;
+ * a card with none keeps it only while it is drawn.
+ *
  * `sending` is an answer on its way, drawn as given before the agent has it.
  * `place` says where an open card is among several waiting ("1 of 2").
  * `onShown` hears which question is on show, so a reply typed in the chat
@@ -110,6 +141,7 @@ function isSettled(draft: Draft) {
  * can name it.
  */
 export function QuestionCard({
+  askId,
   inReply = false,
   onAnswer,
   onShown,
@@ -119,6 +151,7 @@ export function QuestionCard({
   sending,
   status,
 }: {
+  askId?: string;
   inReply?: boolean;
   onAnswer: (output: ChooseOutput) => void;
   onShown?: (at: number) => void;
@@ -128,7 +161,18 @@ export function QuestionCard({
   sending?: ChooseOutput;
   status: "closed" | "ended" | "open";
 }) {
-  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [shownDrafts, setShownDrafts] = useState<Draft[]>([]);
+  const [keptDrafts, keepDrafts] = useKeptById(questionCardDraftsAtom, askId);
+  const drafts = askId === undefined ? shownDrafts : (keptDrafts ?? []);
+  const setDrafts = (change: SetStateAction<Draft[]>) => {
+    if (askId === undefined) {
+      setShownDrafts(change);
+      return;
+    }
+    keepDrafts((kept) =>
+      typeof change === "function" ? change(kept ?? []) : change,
+    );
+  };
   const [step, setStep] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -786,13 +830,15 @@ function revealTypedRow(list: HTMLElement) {
 }
 
 /**
- * A question that is no longer open, kept whole where it was asked: each
- * question's own words as a muted heading, its answer under it. The words
- * are the question rather than its header, since a reply that goes on to
- * discuss the answers (grading a quiz) reads against what was asked. A
- * choice picked reads as its label, the person's own words in quotes, a
- * question skipped as skipped. A card answered by a reply in the chat says
- * so once, under its questions, with no choices to read a number against.
+ * A question that is no longer open, kept whole where it was asked and drawn
+ * as the card the person answered: each question's own words, then every
+ * choice in its place with its number, so a reply that goes on to discuss
+ * the answers (grading a quiz) reads against what was there to pick. A
+ * picked choice keeps its filled mark and its description, and words the
+ * person typed sit whole in a row of their own under the pencil. The rest
+ * are bare gray numbers with nothing to press. A question skipped, or left
+ * when the card ended, says so beside it; a card answered by a reply in the
+ * chat says so once, under its questions.
  */
 function AnsweredCard({
   answer,
@@ -806,48 +852,113 @@ function AnsweredCard({
   questions: ChooseQuestion[];
 }) {
   return (
-    <div className="my-2 flex max-w-xl min-w-0 flex-col gap-3.5 rounded-2xl border border-border bg-card px-4 py-3.5">
+    <div className="my-2 flex max-w-xl min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-3">
       {questions.map((question, index) => {
         const reply = answer?.replies[index];
-        const labels = question.choices.map((choice) => choice.label);
-        const picked = reply && "picked" in reply ? reply.picked : undefined;
-        const said = inReply
+        const picked = reply && "picked" in reply ? reply.picked : [];
+        const labels = new Set(question.choices.map((choice) => choice.label));
+        const own = picked.filter((each) => !labels.has(each));
+        const isMulti = question.multiSelect === true;
+        const status = inReply
           ? undefined
-          : (picked
-              ?.map((each) => (labels.includes(each) ? each : `“${each}”`))
-              .join(", ") ??
-            (reply ? "Skipped" : ended ? "No answer" : undefined));
+          : reply && "skipped" in reply
+            ? "Skipped"
+            : !reply && ended
+              ? "No answer"
+              : undefined;
         return (
-          <div className="flex flex-col gap-0.5" key={index}>
-            <p className="text-[13px] text-pretty text-muted-foreground">
-              {question.question || question.header}
-            </p>
-            {said === undefined ? null : (
-              <p
-                className={cn(
-                  "text-sm text-pretty",
-                  picked === undefined && "text-muted-foreground",
-                )}
-              >
-                {said}
-              </p>
+          <div
+            className={cn(
+              "flex flex-col gap-1.5",
+              index > 0 && "border-t border-border pt-3",
             )}
+            key={index}
+          >
+            <div className="flex items-start gap-3 px-1">
+              <p className="min-w-0 flex-1 pt-0.5 text-sm font-medium text-pretty">
+                {question.question || question.header}
+              </p>
+              {status ? (
+                <p className="shrink-0 rounded-md bg-foreground/5 px-1.5 py-0.5 text-xs text-muted-foreground">
+                  {status}
+                </p>
+              ) : null}
+            </div>
+            <ul className="flex flex-col">
+              {question.choices.map((choice, at) => {
+                const isPicked = picked.includes(choice.label);
+                return (
+                  <li className={answeredRowClassName} key={at}>
+                    {isPicked ? (
+                      <ChoiceNumber isMulti={isMulti} isSelected>
+                        {at + 1}
+                      </ChoiceNumber>
+                    ) : (
+                      <span
+                        aria-hidden
+                        className="grid size-6 shrink-0 place-items-center text-xs text-muted-foreground/60 tabular-nums"
+                      >
+                        {at + 1}
+                      </span>
+                    )}
+                    <span className="flex min-w-0 flex-1 flex-col pt-0.5">
+                      <span
+                        className={cn(
+                          "text-pretty",
+                          !isPicked && "text-muted-foreground",
+                        )}
+                      >
+                        {isPicked ? (
+                          <span className="sr-only">Picked: </span>
+                        ) : null}
+                        {choice.label}
+                      </span>
+                      {isPicked && choice.description ? (
+                        <span className="text-xs text-pretty text-muted-foreground">
+                          {choice.description}
+                        </span>
+                      ) : null}
+                    </span>
+                  </li>
+                );
+              })}
+              {own.map((words, at) => (
+                <li className={answeredRowClassName} key={`own-${String(at)}`}>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid size-6 shrink-0 place-items-center border border-brand-600 bg-brand-600 text-brand-foreground",
+                      isMulti ? "rounded-md" : "rounded-full",
+                    )}
+                  >
+                    <PencilSimpleIcon className="size-3" />
+                  </span>
+                  <span className="min-w-0 flex-1 pt-0.5 text-pretty whitespace-pre-wrap">
+                    <span className="sr-only">Your own answer: </span>
+                    {words}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         );
       })}
       {inReply ? (
-        <p className="-mt-3 text-sm text-muted-foreground">
+        <p className="px-1 text-sm text-muted-foreground">
           Answered in your reply
         </p>
       ) : null}
       {answer?.note ? (
-        <p className="border-l-2 pl-2.5 text-xs whitespace-pre-wrap text-muted-foreground">
+        <p className="mx-1 border-l-2 pl-2.5 text-xs whitespace-pre-wrap text-muted-foreground">
           {answer.note}
         </p>
       ) : null}
     </div>
   );
 }
+
+/** A row of an answered card, spaced as the open card's rows are. */
+const answeredRowClassName = "flex items-start gap-3 px-2 py-1.5 text-sm";
 
 export function ToolChoose({
   part,
@@ -856,6 +967,7 @@ export function ToolChoose({
   part: ChoosePart;
   chatId: ChatId;
 }) {
+  const forgetDrafts = useSetAtom(forgetQuestionCardDraftsAtom);
   const answer = useMutation(
     rpcClient.workspace.chats.answerQuestion.mutationOptions({
       onError: (error) => {
@@ -939,6 +1051,7 @@ export function ToolChoose({
 
   const card = (
     <QuestionCard
+      askId={ask?.id}
       inReply={inReply}
       onAnswer={(answered) => {
         if (!ask) {
@@ -950,6 +1063,9 @@ export function ToolChoose({
           {
             onError: () => {
               setSending(undefined);
+            },
+            onSuccess: () => {
+              forgetDrafts(ask.id);
             },
           },
         );

@@ -9,6 +9,7 @@ import {
   routeModel,
 } from "@instrument-org/ai-gateway/client";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
+import { type RPCOutput } from "@/client/rpc/client";
 import {
   isSignInAccountType,
   SIGN_IN_ACCOUNT_NAMES,
@@ -104,8 +105,8 @@ export interface ModelListError {
 
 /** The key a dismissed offer is remembered by: this model, offered that one. A newer release later is a new offer. */
 export const offerKeyOf = (
-  model: AIGatewayModel.Type,
-  newer: AIGatewayModel.Type,
+  model: { uri: string },
+  newer: { canonicalId: string },
 ) => `${model.uri}>${newer.canonicalId}`;
 
 /** Every offer, set aside while the dismissals are still being read, so none shows for a moment before they are. */
@@ -315,6 +316,57 @@ export function readModelStatus({
   return models.length > 0 ? { kind: "none-chosen" } : { kind: "no-models" };
 }
 
+type ImageModel = RPCOutput["gateway"]["imageModels"]["list"]["models"][number];
+
+/** A newer release of the image model, the `newer` status of a chat model. */
+export interface ImageModelOffer {
+  model: ImageModel;
+  newer: ImageModel;
+  offerKey: string;
+}
+
+/**
+ * The image model's newer release, offered as a chat model's is: the model
+ * its `replacedBy` names on the same connection, while the offer has not been
+ * dismissed. Auto and Instrument's other models are never replaced.
+ */
+export function readImageModelOffer({
+  dismissedOffers,
+  models = [],
+  modelURI,
+}: {
+  dismissedOffers: ReadonlySet<string>;
+  models?: readonly ImageModel[];
+  modelURI: AIGatewayModelURI.Type | undefined;
+}): ImageModelOffer | undefined {
+  const model = models.find((entry) => entry.uri === modelURI);
+  const replacedBy = model?.replacedBy;
+  if (!model || !replacedBy) {
+    return undefined;
+  }
+  const connection = readModelURI(model.uri)?.providerConfigId;
+  const newer = models.find((entry) => {
+    const read = readModelURI(entry.uri);
+    return (
+      read?.canonicalId === replacedBy && read.providerConfigId === connection
+    );
+  });
+  const offerKey = offerKeyOf(model, { canonicalId: replacedBy });
+  return newer && !dismissedOffers.has(offerKey)
+    ? { model, newer, offerKey }
+    : undefined;
+}
+
+/** The image model's offer, in the chat model offer's words. */
+export function imageNoticeFor(offer: ImageModelOffer): ModelNotice {
+  return {
+    action: { kind: "switch-image", label: "Switch", uri: offer.newer.uri },
+    dismissible: true,
+    text: `A newer version of your image model is available. Switch to ${offer.newer.name.trim()}?`,
+    tone: "offer",
+  };
+}
+
 /**
  * Where to move someone whose model is gone, best first: the next release of
  * it through the same connection, the same model through any other, a next
@@ -376,7 +428,9 @@ export type ModelAction =
       kind: "sign-in";
       label: string;
     }
-  | { kind: "switch"; label: string; model: AIGatewayModel.Type };
+  | { kind: "switch"; label: string; model: AIGatewayModel.Type }
+  /** Make images with this model, the image model's newer release. */
+  | { kind: "switch-image"; label: string; uri: AIGatewayModelURI.Type };
 
 /** How a status reads wherever it is shown: one sentence, the ways forward, and whether it can be set aside. */
 export interface ModelNotice {

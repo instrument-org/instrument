@@ -571,10 +571,6 @@ url: https://drive.google.com`;
  * `webChosen`, which says why it is on the web. A web app is digested as
  * its site alone: its sign-in is the browser's cookies for that site, which
  * another address on it or another sign-in page leaves as they were.
- *
- * Takes a loose record as well as a parsed manifest, so the migration can
- * digest the manifest an older build wrote and find the approval given for
- * it (`lib/app-folders-to-store.ts`).
  */
 export function manifestHash(manifest: Record<string, unknown>): string {
   return manifest.type === "web"

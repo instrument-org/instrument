@@ -142,6 +142,39 @@ describe("listWorkingFiles", () => {
       ["Small", 10],
     ]);
   });
+
+  it("counts a file with two names in the folder once", async () => {
+    const chatId = await chatWith("Build", { "deps/lib.o": "x".repeat(500) });
+    const dir = workDir(chatId);
+    fs.mkdirSync(path.join(dir, "incremental"));
+    fs.linkSync(
+      path.join(dir, "deps/lib.o"),
+      path.join(dir, "incremental/lib.o"),
+    );
+
+    const listed = (await listWorkingFiles()).find(
+      (each) => each.chatId === chatId,
+    );
+
+    expect(listed?.bytes).toBe(500);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "leaves out what a link to a folder leads to",
+    async () => {
+      const chatId = await chatWith("Linked", { "own.md": "x".repeat(20) });
+      const outside = fs.mkdtempSync(path.join(workFoldersRoot(), "outside-"));
+      fs.mkdirSync(path.join(outside, "deep"));
+      fs.writeFileSync(path.join(outside, "deep/big.bin"), "x".repeat(900));
+      fs.symlinkSync(outside, path.join(workDir(chatId), "documents"));
+
+      const listed = (await listWorkingFiles()).find(
+        (each) => each.chatId === chatId,
+      );
+
+      expect(listed?.bytes).toBe(20);
+    },
+  );
 });
 
 describe("trashWorkingFiles", () => {
@@ -164,6 +197,7 @@ describe("trashWorkingFiles", () => {
       chatId,
       putBack: putBack ?? "",
       workspaceConfig: config,
+      workspaceRef,
     });
 
     expect(
@@ -202,8 +236,30 @@ describe("trashWorkingFiles", () => {
         chatId,
         putBack: putBack ?? "",
         workspaceConfig: config,
+        workspaceRef,
       }),
     ).rejects.toThrow("This chat has made new files since.");
     expect(fs.readdirSync(workDir(chatId))).toEqual(["new.md"]);
+  });
+
+  it("leaves the files in the Trash when the chat started working since", async () => {
+    const config = withTrash();
+    const chatId = await chatWith("Started", { "old.md": "old" });
+    const putBack = (
+      await trashWorkingFiles({ chatId, workspaceConfig: config, workspaceRef })
+    )._unsafeUnwrap().putBack;
+    fs.mkdirSync(workDir(chatId), { recursive: true });
+    running.add(chatId);
+
+    await expect(
+      putBackWorkingFiles({
+        chatId,
+        putBack: putBack ?? "",
+        workspaceConfig: config,
+        workspaceRef,
+      }),
+    ).rejects.toThrow("This chat started working");
+    // The shell's folder is still the one it is in.
+    expect(fs.readdirSync(workDir(chatId))).toEqual([]);
   });
 });

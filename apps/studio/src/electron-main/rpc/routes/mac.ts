@@ -8,8 +8,18 @@ import { getMacAppIconUrl } from "@/electron-main/lib/file-open-target";
 import { refreshNotificationsForSetup } from "@/electron-main/lib/setup-facts";
 import { showTestNotification } from "@/electron-main/lib/test-notification";
 import { stageFilesIntoDraft } from "@/electron-main/drafts/serve-drafts";
+import {
+  askForLocalNetwork,
+  localNetworkAccess,
+  localNetworkRuleChanges,
+} from "@/electron-main/lib/local-network";
 import { base } from "@/electron-main/rpc/base";
-import { appBundleId, getMimeType } from "@instrument-org/workspace/electron";
+import {
+  appBundleId,
+  distinct,
+  getMimeType,
+  liveRead,
+} from "@instrument-org/workspace/electron";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -170,4 +180,34 @@ const openApp = base
     await execFileAsync("/usr/bin/open", ["-b", input.bundleId]);
   });
 
-export const mac = { access, appIcon, choosePhotos, notifications, openApp };
+/**
+ * macOS's Local Network setting for the app: `ask` raises its dialog on
+ * purpose, for a person who answers before anything reaches the network.
+ */
+const localNetwork = {
+  ask: base.handler(() => askForLocalNetwork()),
+};
+
+const live = {
+  /** The app's Local Network answer, sent again whenever macOS rewrites its rules. */
+  localNetwork: base.handler(async function* ({ signal }) {
+    yield* distinct(
+      liveRead({
+        changes: [
+          localNetworkRuleChanges(signal ?? new AbortController().signal),
+        ],
+        read: localNetworkAccess,
+      }),
+    );
+  }),
+};
+
+export const mac = {
+  access,
+  appIcon,
+  choosePhotos,
+  live,
+  localNetwork,
+  notifications,
+  openApp,
+};

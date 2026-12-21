@@ -1,6 +1,6 @@
 # CSS zoom: mixing rect (on-screen px) with layout px
 
-**Status:** guidance, with an audit heuristic. Every site listed below is fixed, including the three once flagged as open candidates. Kept for the heuristic, which is what a new site needs. Checked 2026-10-02: `studio-command-menu.tsx`, `nav-tasks.tsx` and `welcome-modal.tsx` were deleted with the 1.x window (a73917f45); the other files named below still exist.
+**Status:** guidance, with an audit heuristic. Every first-party site listed below is fixed; three third-party sites, each minor, are open (Open, below). Kept for the heuristic, which is what a new site needs. Checked 2026-10-02: `studio-command-menu.tsx`, `nav-tasks.tsx` and `welcome-modal.tsx` were deleted with the 1.x window (a73917f45); the other files named below still exist.
 
 ## Symptom
 
@@ -33,6 +33,15 @@ Safe by contrast:
 - Values passed to a **native** scroll (`scrollIntoView`, `scrollTo({top:0})`) or a native Electron overlay are already in the space the engine expects.
 - Pointer coordinate mixing (`event.clientX - rect.left`) inside a zoomed subtree needs a `/ zoom` correction; see `studio-sidebar-rail.tsx` for the reference pattern. Placing something at that point rather than measuring from it is the same correction: `useWindowPointStyle` (`hooks/use-app-zoom.ts`) turns a window coordinate into the `left`/`top` an element inside the zoom root needs, and `window-point.browser.test.tsx` presses a real button in real Chromium to hold it.
 
+## Third-party libraries
+
+A library that maps the pointer onto its own layout makes the same mistake in code we don't own, often in dozens of places. Two fixes, chosen by whether its content should follow the app's zoom:
+
+- **Zoom it back to 1.** A box with `style={{ zoom: 1 / appZoom }}` around the library gives it an effective zoom of 1, where on-screen px and layout px agree. Its content then draws at 1x whatever the app's zoom, so it fits a canvas with a zoom control of its own: Excalidraw (`excalidraw-file-editor.tsx`) and the spreadsheet grid (`xlsx-viewer.tsx`).
+- **Hand it the conversion.** Where content should keep the app's zoom, correct the one entry point: the library's own option for converting a pointer, a drag the app runs itself with the delta over `cssZoomOf`, or a `pnpm patch`.
+
+Content inside an iframe or a `<webview>` is safe: the frame's own clientX, rects and layout px agree, and only `devicePixelRatio` rises. Parent-side math across the frame's edge is not.
+
 ## Known sites
 
 - Fixed: the transcript's scroller (scroll gap). Studio's own `ScrollOwner` (`apps/studio/src/client/components/ui/scroll-owner/`) has since replaced the third-party one, and measures only in layout offsets.
@@ -40,6 +49,19 @@ Safe by contrast:
 - Fixed: `studio-command-menu.tsx` (virtualizer, uses `offsetHeight`).
 - Fixed: `model-picker.tsx` (virtualizer, was `getBoundingClientRect().height`).
 - Fixed: `nav-tasks.tsx` (rect delta divided back to layout px before feeding the virtualizer's `scrollMargin`), `hooks/use-hash-link-scroll.ts` (rect delta over zoom before `scrollTo`), and `studio-modals/welcome-modal.tsx` (cursor deltas over zoom before the spotlight mask).
+
+- Fixed: the spreadsheet grid (`@extend-ai/react-xlsx`), zoomed back to 1 in `xlsx-viewer.tsx`. A click selected the cell a zoom-factor away.
+- Fixed: PDF text selection (`@embedpdf/plugin-interaction-manager`'s `PagePointerProvider` divides the pointer's on-screen offset by the document's scale only). `pdf-viewer.tsx` hands it the on-screen scale, the document's times the app's zoom.
+- Fixed: the data grid's column resizing (`@tanstack/table-core`'s resize handler adds the on-screen drag to a layout-px width). `data-grid.tsx` runs the drag itself with the delta over `cssZoomOf`.
+- Fixed: Radix scroll area's scrollbar drag (`@radix-ui/react-scroll-area`, the Files views): pointer offsets against `clientWidth`/`clientHeight`. A `pnpm patch` divides them by `currentCSSZoom`.
+
+### Open
+
+Found by reading `node_modules` at 125%, not seen by anyone:
+
+- `@milkdown/components` table block: the row or column drag preview is sized from rects and placed with `e.clientY + (offsetTop - rect.top)`, so it is `zoom x` too big and drifts off the pointer. The drop still lands right (rect-vs-rect hit test).
+- `prosemirror-view` `scrollRectIntoView` adds an on-screen distance to `scrollTop`, so a long jump to a selection overshoots by `(zoom - 1) x` the distance in the Markdown editor and the composer. CodeMirror divides by its scale here; ProseMirror does not. Not reproduced.
+- `@extend-ai/react-pptx`'s virtualizer `scrollMargin` adds a rect delta to `scrollTop`: a few px at most.
 
 ## References
 

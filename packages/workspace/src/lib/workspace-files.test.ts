@@ -7,11 +7,17 @@ import { icloudPlaceholder } from "../test/helpers/icloud-placeholder";
 import { withTempDir } from "../test/helpers/temp-dir";
 import {
   CachedReads,
+  type CloudFileChecks,
+  filePresence,
+  filePresenceSync,
+  FileNotAtHand,
   keptByNameOnly,
+  placeholderOf,
   placeholderFileSize,
   readBytes,
   readHead,
   readLinesFrom,
+  readPromptly,
   readText,
 } from "./workspace-files";
 
@@ -192,5 +198,113 @@ describe("reads at once", () => {
 
     expect(results.every((result) => result.status === "rejected")).toBe(true);
     await expect(readText(file)).resolves.toBe("after");
+  });
+});
+
+/** Checks where everything is in a folder `service` syncs, and `dataless` files are kept by name only. */
+function checksOf(
+  service: "dropbox" | "icloud-drive" | undefined,
+  dataless: string[] = [],
+): CloudFileChecks {
+  return {
+    cloudServiceOf: () => service,
+    isDataless: (file) => dataless.includes(file),
+  };
+}
+
+describe("filePresence", () => {
+  it.each([
+    ["a file with its contents", "here", "here", "here"],
+    ["a file kept by name only", "in-cloud", "in-cloud", "in-cloud"],
+    ["nothing at the path", "not-arrived", "gone", "not-arrived"],
+    ["a placeholder before macOS 14", "in-cloud", "in-cloud", "in-cloud"],
+  ] as const)(
+    "tells %s: %s in iCloud Drive, %s outside, %s in another service",
+    async (what, inICloud, outside, inDropbox) => {
+      const file = path.join(dir.path, "notes.md");
+      const dataless: string[] = [];
+      if (what === "a file with its contents") {
+        await fs.writeFile(file, "words");
+      } else if (what === "a file kept by name only") {
+        await fs.writeFile(file, "words");
+        dataless.push(file);
+      } else if (what === "a placeholder before macOS 14") {
+        await fs.writeFile(
+          placeholderOf(file),
+          icloudPlaceholder("notes.md", 5),
+        );
+      }
+      for (const [service, kind] of [
+        ["icloud-drive", inICloud],
+        [undefined, outside],
+        ["dropbox", inDropbox],
+      ] as const) {
+        const checks = checksOf(service, dataless);
+        expect((await filePresence(file, checks)).kind).toBe(kind);
+        expect(filePresenceSync(file, checks).kind).toBe(kind);
+      }
+    },
+  );
+
+  it("throws a failure to look that says nothing of where the file is", async () => {
+    const file = await write("locked.md", "words");
+    vi.spyOn(fsSync.promises, "stat").mockRejectedValue(
+      Object.assign(new Error("denied"), { code: "EACCES" }),
+    );
+    await expect(filePresence(file, checksOf("icloud-drive"))).rejects.toThrow(
+      "denied",
+    );
+  });
+});
+
+describe("readPromptly", () => {
+  it("refuses a file kept by name only without reading it", async () => {
+    const file = await write("kept.md", "words");
+    const open = vi.spyOn(fsSync.promises, "open");
+    const read = readPromptly(file, 1000, checksOf("dropbox", [file]));
+    await expect(read).rejects.toBeInstanceOf(FileNotAtHand);
+    await expect(read).rejects.toMatchObject({ reason: "in-cloud" });
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("reads a file that is here, and fails as a read would on one that isn't", async () => {
+    const file = await write("here.md", "words");
+    expect(
+      (await readPromptly(file, 1000, checksOf("icloud-drive"))).toString(),
+    ).toBe("words");
+    await expect(
+      readPromptly(path.join(dir.path, "none.md"), 1000, checksOf(undefined)),
+    ).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("refuses a read that outlasts its time, and the file at once until it ends", async () => {
+    const file = await write("slow.md", "words");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let finish = () => {};
+      const hanging = new Promise<Buffer>((resolve) => {
+        finish = () => resolve(Buffer.from("words"));
+      });
+      const readFile = vi.fn(() => hanging);
+      // `as`: a handle with only what the read uses.
+      vi.spyOn(fsSync.promises, "open").mockResolvedValue({
+        close: () => Promise.resolve(),
+        readFile,
+      } as unknown as fs.FileHandle);
+      const read = readPromptly(file, 500, checksOf("icloud-drive"));
+      const settled = read.catch((error: unknown) => error);
+      // Past the look at where the file is, which is real disk work.
+      await vi.waitFor(() => {
+        expect(readFile).toHaveBeenCalled();
+      });
+      await vi.advanceTimersByTimeAsync(500);
+      expect(await settled).toMatchObject({ reason: "late" });
+      await expect(
+        readPromptly(file, 500, checksOf("icloud-drive")),
+      ).rejects.toMatchObject({ reason: "late" });
+      finish();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

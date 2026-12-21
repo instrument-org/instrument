@@ -12,30 +12,30 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { cn, osConventions } from "@/client/lib/utils";
 import {
   buildDescription,
-  buildLabel,
   type Capture,
   type CaptureBuild,
   isSameBuild,
 } from "@/shared/captures";
 import { CameraIcon } from "@phosphor-icons/react/Camera";
 import { ImageIcon } from "@phosphor-icons/react/Image";
+import { MonitorIcon } from "@phosphor-icons/react/Monitor";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
-import { XIcon } from "@phosphor-icons/react/X";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 /** The least the note's field shrinks to: its `min-h-24`. */
 const NOTE_FLOOR = "6rem";
 /** The row with the plus: `size-7` and `pb-1.5`. */
 const ROW_HEIGHT = "2.125rem";
-/** One line of pictures: `h-16` and `py-1`. */
-const IMAGES_HEIGHT = "4.5rem";
+/** One line of chips: `h-7` and `pt-2.5`. */
+const CHIPS_HEIGHT = "2.375rem";
 
 /** An image in the note, and the capture it came from when it is one. */
 export type NoteImage = {
@@ -45,36 +45,53 @@ export type NoteImage = {
   src: string;
 };
 
+/** A part taken out of what goes, which the plus offers to put back. */
+export type RemovedPart = {
+  icon: ReactNode;
+  id: string;
+  label: string;
+  onAdd: () => void;
+};
+
 /**
- * The note's field with what goes with it inside: the words, then the
- * pictures, then a row with the plus that adds more and `trailing` at its
- * right. In developer mode a capture wears the build that took it, amber when
- * that isn't the build sending. The field takes the room left to it and
- * scrolls inside, while the pictures and the row below it stay in view.
+ * The note's field with what goes with it inside, as the chat's box has
+ * them: the chips at its top, the words, then a row with the plus and
+ * `trailing` at its right. The plus offers the parts taken out, a screenshot
+ * of the app and images, and in developer mode the captures; a capture from
+ * another build than the one sending is named under the field. The field
+ * takes the room left to it and scrolls inside, while the chips and the row
+ * below it stay in view.
  */
 export function NoteWithAttachments({
   build,
   canAdd,
   children,
+  chips,
   images,
   onAddCaptures,
   onAddImages,
-  onRemove,
+  onScreenshot,
   problems,
+  removed,
   status,
   trailing,
 }: {
   /** The build running, when developer mode shows captures' builds. */
   build?: CaptureBuild;
+  /** Whether there is room for another image. */
   canAdd: boolean;
   /** The note's own text field. */
   children: ReactNode;
+  /** What goes with the note, a chip each, over the words. */
+  chips: ReactNode;
   images: readonly NoteImage[];
   /** Opens the captures to pick from, in developer mode only. */
   onAddCaptures?: () => void;
   onAddImages: () => void;
-  onRemove: (id: string) => void;
+  /** Takes a screenshot of the app, once the menu is gone. */
+  onScreenshot: () => void;
   problems: readonly string[];
+  removed: readonly RemovedPart[];
   /** Shown in the row in place of the line about adding images. */
   status?: ReactNode;
   /** At the right of the row below the field. */
@@ -93,30 +110,20 @@ export function NoteWithAttachments({
       ),
     ),
   ];
-
-  const plus = (
-    <Button
-      aria-label="Add images"
-      className="size-7 rounded-full"
-      disabled={!canAdd}
-      onClick={onAddCaptures ? undefined : onAddImages}
-      size="icon"
-      variant="ghost"
-    >
-      <PlusIcon className="size-4" />
-    </Button>
-  );
+  // What a row opens, held until the menu is gone: a screenshot taken while
+  // the menu is still leaving would have it in the picture.
+  const afterMenu = useRef<(() => void) | null>(null);
 
   return (
     // The field grows with its words and gives them back when the dialog runs
-    // out of room, while the rows below it keep their height. The floor is
+    // out of room, while the rows around it keep their height. The floor is
     // spelled out because a column's item can shrink no further than its
     // laid-out height, which here is all of the words.
     <div
       // A short window's floor is the field's two lines.
       className="flex flex-col gap-2 short:[--note-floor:3rem]"
       style={{
-        minHeight: `calc(var(--note-floor, ${NOTE_FLOOR}) + ${ROW_HEIGHT}${images.length > 0 ? ` + ${IMAGES_HEIGHT}` : ""})`,
+        minHeight: `calc(var(--note-floor, ${NOTE_FLOOR}) + ${ROW_HEIGHT}${chips ? ` + ${CHIPS_HEIGHT}` : ""})`,
       }}
     >
       <div
@@ -128,64 +135,74 @@ export function NoteWithAttachments({
           "focus-within:outline-[3px] focus-within:outline-offset-0 focus-within:outline-ring/50 focus-within:[outline-style:solid] dark:focus-within:border-ring dark:focus-within:outline-ring/25",
         )}
       >
-        {children}
-        {images.length > 0 && (
-          <div className="flex shrink-0 flex-wrap gap-3 px-3 pt-1 pb-1">
-            {images.map((image) => {
-              const meta = image.capture?.meta;
-              const other = build && meta && !isSameBuild(meta.build, build);
-              return (
-                <div className="relative" key={image.id}>
-                  <img
-                    alt={image.name}
-                    className="block h-16 w-24 rounded-md border border-border bg-muted object-contain"
-                    src={image.src}
-                  />
-                  {build && meta && (
-                    <span
-                      className={cn(
-                        "absolute bottom-1 left-1 max-w-22 truncate rounded px-1 font-mono text-[10px] leading-4 text-white",
-                        other ? "bg-warning-500" : "bg-black/55",
-                      )}
-                      title={buildDescription(meta.build)}
-                    >
-                      {buildLabel(meta.build)}
-                    </span>
-                  )}
-                  <button
-                    aria-label={`Remove ${image.name}`}
-                    className="absolute -top-1.5 -right-1.5 grid size-4.5 place-items-center rounded-full bg-foreground text-background shadow-(--shadow-badge) ring-1 ring-background hover:bg-foreground/80"
-                    onClick={() => {
-                      onRemove(image.id);
-                    }}
-                    type="button"
-                  >
-                    <XIcon className="size-2.5" weight="bold" />
-                  </button>
-                </div>
-              );
-            })}
+        {chips && (
+          // A row of chips at least, and as many as fit up to the cap,
+          // scrolling once the note is down to its floor.
+          <div
+            className="flex max-h-32 min-h-9.5 flex-wrap items-start gap-2 overflow-y-auto scroll-fade-y px-2.5 pt-2.5"
+            data-slot="feedback-chips"
+          >
+            {chips}
           </div>
         )}
+        {children}
         <div className="flex shrink-0 items-center gap-1 px-1.5 pb-1.5">
-          {onAddCaptures ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>{plus}</DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuItem onSelect={onAddCaptures}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                aria-label="Add to your feedback"
+                // The chat box's plus, at the size of this row.
+                className="size-7 rounded-full bg-muted p-0 text-foreground/60 not-disabled:hover:bg-black/10 dark:not-disabled:hover:bg-white/15"
+                size="icon"
+                variant="ghost"
+              >
+                {/* oxlint-disable-next-line studio/bold-icons -- the chat box's plus, regular as it draws it */}
+                <PlusIcon className="size-4" weight="regular" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              // The chat box's menu: its width, and its corner, a row's that
+              // corner less the 4px it sits in by.
+              className="w-72 rounded-[20px] [&_[role=menuitem]]:rounded-2xl"
+              onCloseAutoFocus={(event) => {
+                const next = afterMenu.current;
+                afterMenu.current = null;
+                if (next) {
+                  event.preventDefault();
+                  next();
+                }
+              }}
+            >
+              {removed.map((part) => (
+                <DropdownMenuItem key={part.id} onSelect={part.onAdd}>
+                  {part.icon}
+                  <span className="min-w-0 flex-1 truncate">{part.label}</span>
+                </DropdownMenuItem>
+              ))}
+              {removed.length > 0 && <DropdownMenuSeparator />}
+              <DropdownMenuItem
+                disabled={!canAdd}
+                onSelect={() => {
+                  afterMenu.current = onScreenshot;
+                }}
+              >
+                <MonitorIcon />
+                Screenshot of the app
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!canAdd} onSelect={onAddImages}>
+                <ImageIcon />
+                Images from{" "}
+                {osConventions().thisComputer.replace(/^this /, "your ")}…
+              </DropdownMenuItem>
+              {onAddCaptures && (
+                <DropdownMenuItem disabled={!canAdd} onSelect={onAddCaptures}>
                   <CameraIcon />
                   Captures…
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={onAddImages}>
-                  <ImageIcon />
-                  Images from{" "}
-                  {osConventions().thisComputer.replace(/^this /, "your ")}…
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            plus
-          )}
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
           {status ??
             (images.length === 0 && (
               <span className="truncate text-xs text-muted-foreground">

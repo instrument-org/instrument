@@ -42,7 +42,7 @@ import {
  * one: the person's own connections that make images, ordered by quality as
  * of 2026-01-30, then Instrument's.
  */
-const FIRST_IMAGE_MODEL_ORDER: ImageGenerationProviderType[] = [
+export const FIRST_IMAGE_MODEL_ORDER: ImageGenerationProviderType[] = [
   "openrouter",
   "google",
   "openai",
@@ -72,9 +72,12 @@ function onConnection(
   known: KnownImageModel,
   config: ImageProviderConfig,
 ): AIGatewayImageModel.Type {
-  const { canonicalId, ...model } = known;
+  const { canonicalId, replacedBy, ...model } = known;
   return {
     ...model,
+    ...(replacedBy && {
+      replacedBy: AIGatewayModelURI.CanonicalIdSchema.parse(replacedBy),
+    }),
     uri: AIGatewayModelURI.fromModel({
       author: known.maker,
       canonicalId: AIGatewayModelURI.CanonicalIdSchema.parse(canonicalId),

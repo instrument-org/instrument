@@ -19,6 +19,8 @@ import { folderHasChildren, shownName } from "./file-system-index";
 import { FileSystemRowGlyph } from "./file-system-row-glyph";
 import {
   BookmarkedMark,
+  NotDownloadedMark,
+  isNotDownloaded,
   type FileSystemViewProps,
   MENU_TARGET_CLASSNAME,
   type RenderNameField,
@@ -56,6 +58,7 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
   grouping,
   index,
   isBookmarked,
+  download,
   isDropTarget,
   isLoading,
   marquee,
@@ -81,6 +84,7 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
   grouping: Grouping | null;
   index: FileSystemIndex;
   isBookmarked?: FileSystemViewProps["isBookmarked"];
+  download?: FileSystemViewProps["download"];
   /** Whether a drop is aimed at the folder this column lists. */
   isDropTarget: boolean;
   isLoading: boolean;
@@ -357,6 +361,14 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
                       extension={entry.kind === "file"}
                       text={shownName(entry)}
                     />
+                    {isNotDownloaded(entry) && (
+                      <NotDownloadedMark
+                        className="ml-1.5 size-3.5 self-center"
+                        {...(download === undefined
+                          ? {}
+                          : { download: () => download(entry) })}
+                      />
+                    )}
                   </span>
                   {entry.kind === "folder" &&
                   folderHasChildren(index, entry) ? (

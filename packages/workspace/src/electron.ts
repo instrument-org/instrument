@@ -18,6 +18,11 @@ export {
 } from "./lib/actions/schema";
 export { ActivityFilterSchema } from "./lib/activity/schema";
 export { noteConnection } from "./lib/connection-drops";
+export {
+  LOCAL_NETWORK_RULES_PATH,
+  type LocalNetworkAccess,
+  readLocalNetworkAccess,
+} from "./lib/mac-local-network";
 export { recordChanges } from "./lib/record-changes";
 export {
   activityCsv,
@@ -122,7 +127,11 @@ export {
   type StoredAppKey,
 } from "./lib/apps/origin-bound";
 export { checkAppSignIns } from "./lib/apps/sign-in-lost";
-export { connectedElsewhere } from "./lib/apps/elsewhere";
+export {
+  computersConnectedOn,
+  connectedElsewhereClauses,
+  signInsOn,
+} from "./lib/apps/elsewhere";
 export { publishAppSignIns } from "./lib/apps/connection";
 export { appHomeFor, appSiteFor } from "./lib/apps/site";
 export {
@@ -263,8 +272,6 @@ export { type Schedule, ScheduleSchema } from "./schemas/schedule";
 export { type Stopper } from "./schemas/stop-notice";
 export { SCHEDULED_RUN_NUDGES } from "./model-text/notes/scheduled-run-model-text";
 export { enqueueWake } from "./lib/chat/wake-queue";
-export { moveChatFoldersToFiles } from "./lib/chats-folder/move-chat-folders-to-files";
-export { recordHeldChatFolderMoves } from "./lib/chats-folder/folder-moves";
 export { type DraftsSettled, settleDrafts } from "./lib/drafts/boot";
 export {
   type DraftMessage,
@@ -275,15 +282,7 @@ export {
 } from "./lib/drafts/send";
 export { writeDataDirReadme } from "./lib/data-dir-readme";
 export { type MemoriesMoved, moveMemoriesToFolder } from "./lib/memory/move";
-export {
-  listMemories,
-  memoryDir,
-  moveMemoryFrontMatterToStore,
-} from "./lib/memory/store";
-export {
-  type AppFoldersMovedToStore,
-  moveAppFoldersToStore,
-} from "./lib/app-folders-to-store";
+export { listMemories, memoryDir } from "./lib/memory/store";
 export { type FolderMoved } from "./lib/move-out-of-data-dir";
 export { moveSkillsToFolder, type SkillsMoved } from "./lib/skills-move";
 export { settleKeyFolderCase } from "./lib/key-folder-case";
@@ -291,9 +290,7 @@ export {
   convertProjectsToProjectFiles,
   type ProjectFilesConverted,
   moveProjectsToFolder,
-  moveTopicsToProjects,
   type ProjectsMoved,
-  moveProjectFrontMatterToStore,
 } from "./lib/projects-move";
 export { chatRecords } from "./lib/records/chat-records";
 export {
@@ -326,6 +323,12 @@ export {
   writeDeviceStatusFile,
   writeDeviceStatusFileSync,
 } from "./lib/records/device-status-file";
+export {
+  isSameModelList,
+  type ListedModel,
+  readDeviceModels,
+  writeDeviceModelsFile,
+} from "./lib/records/device-models-file";
 export { readMachineId } from "./lib/records/machine-id";
 export { setWorkspaceInFront } from "./lib/in-front";
 export {
@@ -357,6 +360,7 @@ export {
 export { runtimeLayout } from "./lib/runtime-dir";
 export { ensurePythonBase } from "./lib/python-base";
 export { linkOfficeIfInstalled } from "./lib/office/run";
+export { linkDarklineIfInstalled } from "./lib/darkline/install";
 export { lastBrowserAgentActivity } from "./lib/browser-agent-activity";
 export { notePageOpenedTab } from "./lib/chat/popup-tabs";
 export {
@@ -376,6 +380,7 @@ export {
   chatSettles,
   taskAskOpens,
   turnEnds,
+  turnEndsElsewhere,
 } from "./lib/host-events";
 export {
   type Chat,

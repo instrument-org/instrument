@@ -1,6 +1,6 @@
 # Whether batched landings save more than their failures cost
 
-**Status:** open · **Check after:** 2026-12-14, after two weeks of many sessions landing at once · **Last checked:** never
+**Status:** open · **Check after:** 2027-01-05, after two weeks of landings that wait on CI · **Last checked:** 2026-12-19
 
 ## What we're waiting to learn
 
@@ -26,3 +26,7 @@ The log above on the development Mac.
 - **Waits still long with batches passing:** the checks per round are the cost; look at which step of `scripts/land-checks.sh` takes longest.
 
 ## Result
+
+Checked 2026-12-19, over the rounds since 2026-11-30. Of 955 rounds, 32 were batches and 13 of those failed (41%). Single landings fail 27% of the time on their own, so the bar above (batches failing under one in five) could never hold: a batch of two fails more often than one landing whenever either change would fail alone. Compare a batch's failure rate with the chance that at least one of its landings fails alone instead. Waits fell to an average of 19 s since 2026-12-05 (longest 351 s), from 84 s (longest 22 minutes) before.
+
+Not closed: since 1a2bbc8af (2026-12-18) every landing waits 8 to 15 minutes for CI before it queues, so a batch now saves far more than it did in this sample. Check again after two weeks of that, comparing as above. Leave `LAND_BATCH_MAX` as it is until then.

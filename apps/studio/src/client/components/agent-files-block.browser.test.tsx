@@ -303,6 +303,22 @@ test.each([
   },
 );
 
+test("keeps a streaming fence's cards out of sight and out of reach until it closes", async () => {
+  // Each card would re-lay the row as it came, moving the ones beside it out
+  // from under the pointer, so they are laid out unseen and show together.
+  const fence = "output/harbor.png\noutput/clip.mp4\noutput/desk.png";
+  const streaming = await drawFence(fence, { isArriving: true });
+
+  await expect.element(streaming.getByText("harbor.png")).not.toBeVisible();
+  expect(
+    streaming.getByRole("button", { name: "Open harbor.png" }).all(),
+  ).toHaveLength(0);
+
+  const closed = await drawFence(fence);
+
+  await expect.element(closed.getByText("desk.png")).toBeVisible();
+});
+
 test("stands videos in the pictures' rows, in the order the fence named them", async () => {
   const { container } = await drawFence(
     "output/harbor.png\noutput/clip.mp4\noutput/notes.md\noutput/desk.png",

@@ -207,7 +207,7 @@ function ConnectButtonView({
         )}
       >
         {flow.phase === "checking"
-          ? `Checking your ${name} plan`
+          ? `Checking your ${name} subscription`
           : waiting
             ? signInLink.copied && !keepsWaitingLine
               ? PASTE_SIGN_IN_LINK

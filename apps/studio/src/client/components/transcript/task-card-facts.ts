@@ -49,13 +49,29 @@ export function taskCardFacts(
     ended: task.status.summary ?? task.status.line,
     failed: task.status.kind === "failed",
     ...(task.status.kind === "waiting" && { waiting: true }),
-    ...(!task.working && {
-      ranMs: span?.ranMs ?? task.updatedAt.getTime() - task.createdAt.getTime(),
-    }),
+    ...(!task.working && ranMs(task, span?.ranMs)),
     ...(span && { startedAt: span.startedAt }),
     ...(task.step && { step: task.step }),
     stoppable: task.stoppable,
+    // A stop retires at the next turn, so one still standing ended this one.
+    ...(!task.working &&
+      task.status.kind === "done" &&
+      task.stoppedBy !== undefined && { stopped: true }),
     title: task.title,
+    ...(task.unstarted && { unstarted: true }),
     working: task.working,
   };
+}
+
+/**
+ * How long a task that is not working ran, or nothing for one that never
+ * started: one with no log here, or one whose computer could not start it,
+ * whose log ends with nothing it ran.
+ */
+function ranMs(
+  task: ChildTask,
+  sliceMs: number | undefined,
+): { ranMs: number } | undefined {
+  const ms = sliceMs ?? task.updatedAt.getTime() - task.createdAt.getTime();
+  return task.unstarted || ms === 0 ? undefined : { ranMs: ms };
 }

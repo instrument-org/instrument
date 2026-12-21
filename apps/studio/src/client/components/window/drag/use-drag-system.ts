@@ -12,6 +12,7 @@ import {
   ownFileDragInAir,
   releaseSelfFileDrag,
   sawOwnFileDrag,
+  whenSelfFileDragEnds,
 } from "@/client/lib/self-file-drag";
 import { afterNextPaint } from "@/client/lib/tab-view-state";
 import { toast } from "@/client/lib/toast";
@@ -1123,12 +1124,20 @@ export function useSystemDrags() {
     window.addEventListener("dragover", over, options);
     window.addEventListener("dragleave", leave, options);
     window.addEventListener("drop", drop, options);
+    // A drag this window started ends here too, Escape included: the system
+    // runs the drag, so the window hears no key and no leave, only this.
+    window.addEventListener("dragend", end, options);
+    // A file drag goes through main, which hears no end, so the window's
+    // `dragend` never fires for it either.
+    const stopEndedListener = whenSelfFileDragEnds(end);
     return () => {
       end();
+      stopEndedListener();
       window.removeEventListener("dragenter", enter, options);
       window.removeEventListener("dragover", over, options);
       window.removeEventListener("dragleave", leave, options);
       window.removeEventListener("drop", drop, options);
+      window.removeEventListener("dragend", end, options);
     };
   }, [store]);
 }

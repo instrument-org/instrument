@@ -2,7 +2,7 @@ import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import {
-  FILE_MISSING_LABEL,
+  fileAbsenceLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { getFileType } from "@/shared/get-file-type";
@@ -38,7 +38,8 @@ export function FilePreviewListItem({
   const fileActions = useFileActionVisibility(file);
   const hasFileActions =
     fileActions.showCopy || fileActions.showDownload || fileActions.showReveal;
-  const { isMissing, ref } = useFilePresence<HTMLButtonElement>(url);
+  const { absence, isMissing, percent, ref, service } =
+    useFilePresence<HTMLButtonElement>(url);
 
   const content =
     url && fileType === "image" ? (
@@ -58,7 +59,7 @@ export function FilePreviewListItem({
               "transition-[outline] focus-visible:outline-[3px] focus-visible:outline-offset-0 focus-visible:outline-ring/50",
               isSelected &&
                 "outline-2 outline-offset-2 outline-brand-100 dark:outline-brand-700",
-              isMissing && "opacity-60",
+              absence !== undefined && "opacity-60",
             )}
             disabled={isMissing}
             onClick={onClick}
@@ -84,12 +85,14 @@ export function FilePreviewListItem({
           collisionPadding={10}
           maxWidth="500px"
         >
-          {isMissing ? `${FILE_MISSING_LABEL}: ${hostPath}` : hostPath}
+          {absence === undefined
+            ? hostPath
+            : `${fileAbsenceLabel(absence, service, percent)}: ${hostPath}`}
         </TooltipContent>
       </Tooltip>
     ) : (
       <PreviewListItem
-        className={cn(isMissing && "opacity-60")}
+        className={cn(absence !== undefined && "opacity-60")}
         disabled={isMissing}
         dragProps={dragProps}
         icon={<FileTypeIcon className="size-5" fileName={filename} />}
@@ -98,11 +101,11 @@ export function FilePreviewListItem({
         onClick={onClick}
         ref={ref}
         rightElement={
-          isMissing ? (
+          absence === undefined ? undefined : (
             <span className="text-[10px] text-muted-foreground">
-              {FILE_MISSING_LABEL}
+              {fileAbsenceLabel(absence, service, percent)}
             </span>
-          ) : undefined
+          )
         }
         tooltipContent={hostPath}
       />

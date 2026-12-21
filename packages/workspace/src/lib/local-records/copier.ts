@@ -5,10 +5,12 @@ import { type DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import ms from "ms";
 
+import { workspaceHasOtherDevice } from "../records/device-file";
 import { type DeviceId, DeviceIdSchema } from "../records/device-id";
 import { parseRecordFileName } from "../records/file-names";
 import {
   moveUpgradeLeftovers,
+  removeOldTaskRecords,
   upgradeLeftoversDir,
 } from "../upgrade-leftovers";
 import { keptByNameOnly, placeholderOf } from "../workspace-files";
@@ -44,13 +46,18 @@ import {
  *
  * It looks at the workspace folder when it starts, when a watch there says
  * a chat or a device's file changed (only that chat), when main asks (a
- * window came forward), and every few minutes for what a watch missed. It
- * sends a chat or a device's file once a watch on the local copy says it
- * changed, however main wrote it, and every 30 seconds whatever a watch
- * missed. A file the sync service keeps
- * by name only is asked for, never read, and taken in once it is here.
+ * window came forward), and for what a watch missed every five minutes, or
+ * every minute while another device uses the workspace, whether a window is
+ * in front or not. It sends a chat or a device's file once a watch on the
+ * local copy says it changed, however main wrote it, and every 30 seconds
+ * whatever a watch missed. A file the sync service keeps by name only is
+ * asked for, never read, and taken in once it is here; one whose download
+ * failed is looked at again every 15 seconds, since nothing says when a
+ * download the service finished late lands.
  *
- * Once its first look is done, it moves what an earlier build set aside in
+ * Once its first look is done, it removes the task records splitting a
+ * chat's records set aside once they are four weeks old, there and in the
+ * machine folder, and moves the rest of what an earlier build set aside in
  * the workspace's `.instrument/.pre-chats/` into the machine folder
  * (`upgrade-leftovers.ts`).
  */
@@ -76,6 +83,10 @@ export interface CopierOptions {
 }
 
 const LOOK_EVERY_MS = ms("5 minutes");
+/** How often the whole workspace folder is looked at while another device uses it. */
+const LOOK_SHARED_EVERY_MS = ms("1 minute");
+/** How often a file whose download failed is looked at again, until it is here. */
+const RECHECK_EVERY_MS = ms("15 seconds");
 /** How often the local copy is gone over for this device's files not yet sent. */
 const PASS_EVERY_MS = ms("30 seconds");
 /** A look main asks for comes at most this often. */
@@ -214,6 +225,14 @@ export function runCopier(
   let started: Promise<void> = Promise.resolve();
   let lookedOnce = false;
   let lastLook = 0;
+  /** Whether another device uses the workspace, which stays so once seen. */
+  let otherDevice = false;
+  const lookForOtherDevice = async () => {
+    otherDevice ||= await workspaceHasOtherDevice({
+      device,
+      devicesDir: local.devicesDir,
+    }).catch(() => false);
+  };
   /** Whether a look finished since `syncedAt` was last stamped. */
   let lookedSinceSynced = false;
   const lookAtAll = async () => {
@@ -444,10 +463,25 @@ export function runCopier(
   }
   const looking = setInterval(() => {
     if (rowsRead) {
-      void lookAtAll().catch(onError);
+      void lookAtAll()
+        .then(otherDevice ? undefined : lookForOtherDevice)
+        .catch(onError);
     }
   }, options.lookEveryMs ?? LOOK_EVERY_MS);
   looking.unref();
+  const lookingShared = setInterval(() => {
+    if (rowsRead && otherDevice && Date.now() - lastLook >= ASKED_LOOK_MS) {
+      void lookAtAll().catch(onError);
+    }
+  }, LOOK_SHARED_EVERY_MS);
+  lookingShared.unref();
+  const rechecking = setInterval(() => {
+    if (rowsRead) {
+      void devices.takeInNotDownloaded().catch(onError);
+      void chats.takeInNotDownloaded().catch(onError);
+    }
+  }, RECHECK_EVERY_MS);
+  rechecking.unref();
   // What a watch on the local copy missed, or a platform whose watch of a
   // folder and everything under it is not to be relied on.
   const passing = setInterval(() => {
@@ -536,16 +570,40 @@ export function runCopier(
     .then(async () => {
       lastLook = Date.now();
       await Promise.all([devices.start(), chats.start()]);
+      await lookForOtherDevice();
       lookedOnce = true;
       await sayStatus();
+      const setAside = path.join(
+        start.folderDataDir,
+        WORKSPACE_DATA_ENTRIES.setAside,
+      );
+      const leftovers = upgradeLeftoversDir(start.machineDir);
+      const inFolder = <T>(file: string, operation: () => Promise<T>) =>
+        gate.run(file, operation, LEFTOVERS_FOLDER_MS);
+      await removeOldTaskRecords({
+        dir: leftovers,
+        inFolder: (_file, operation) => operation(),
+      }).catch(onError);
+      // Held up: the next launch carries on, and nothing is moved meanwhile,
+      // which would copy what is being removed into the machine folder.
+      const removed = await removeOldTaskRecords({ dir: setAside, inFolder })
+        .then(() => true)
+        .catch((error: unknown) => {
+          if (error instanceof FolderHeldUpError) {
+            return false;
+          }
+          onError(error);
+          return true;
+        });
+      if (!removed) {
+        return;
+      }
       await moveUpgradeLeftovers({
-        from: path.join(start.folderDataDir, WORKSPACE_DATA_ENTRIES.setAside),
-        inFolder: (file, operation) =>
-          gate.run(file, operation, LEFTOVERS_FOLDER_MS),
+        from: setAside,
+        inFolder,
         isKeptByNameOnly: isKept,
-        to: upgradeLeftoversDir(start.machineDir),
+        to: leftovers,
       }).catch((error: unknown) => {
-        // Held up: the next launch carries on.
         if (!(error instanceof FolderHeldUpError)) {
           throw error;
         }
@@ -558,6 +616,8 @@ export function runCopier(
     close: () => {
       closed = true;
       clearInterval(looking);
+      clearInterval(lookingShared);
+      clearInterval(rechecking);
       clearInterval(passing);
       clearInterval(statusTimer);
       for (const stop of stops) {

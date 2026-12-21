@@ -44,7 +44,7 @@ Each entry is the plan's title and the opening of its status.
 - [Chats delete by a mark](chats-delete-by-a-mark.md): open
 - [The user chooses where Instrument keeps files](choose-where-instrument-keeps-files.md): The step is built, as setup's first step (`9246172a7`, with the Welcome page before it from `b92123c54`).
 - [Context compaction](context-compaction.md): Phases 0 through 2 built, plus the reactive trigger from phase 4.
-- [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): Three passes landed;
+- [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): Four passes landed;
 - [Dependency work behind the PR queue](dependency-work-behind-the-pr-queue.md): Items 1 and 2 done, 3 to 5 partly.
 - [Diagnostics that work in the packaged app as they do in development](diagnostics-in-the-packaged-app.md): The first audit pass is done and its findings fixed (below), except a renderer hang's stack, which waits on a packaged build to hang on purpose;
 - [Drive Studio a sequence at a time, not a command at a time](driving-studio-in-batches.md): The session runner landed (`studio-drive.mjs run` over `.agents/skills/studio-chrome-devtools/scripts/studio-app.mjs`), with saved recipes beside it (`sweep-...
@@ -54,7 +54,7 @@ Each entry is the plan's title and the opening of its status.
 - [Move electron-chrome-extensions into the repo](fork-electron-chrome-extensions.md): Steps 1 to 5 are done: the app runs both libraries from `packages/`, and the npm releases and their patches are gone.
 - [Run the transcript scrollbar the full height of the pane](full-height-transcript-scrollbar.md): Proposed, not started: the composer is still a flex sibling below the `MessageScroller` in `task/chat.tsx`.
 - [Grouping a run of tool calls under what it is for](grouped-activities.md): In progress -- the `activity` field, the heading, and collapsing groups are built;
-- [The image model is a setting](image-model-setting.md): Steps 1 to 5 are built: the catalog, the setting and its runtime, the Settings row and picker, and which model made it, and the API serves Instrument's lineup.
+- [The image model is a setting](image-model-setting.md): Steps 1 to 6 are built: the catalog, the setting and its runtime, the Settings row and picker, which model made it, the composer's Images tab and the newer-v...
 - [Import bookmarks and extensions from another browser](import-from-another-browser.md): The Chromium reader and its bookmark ops are built (`electron-main/browser-import/`), with a developer-mode probe (`debug.browserImportProbe`) that reads eac...
 - [Incremental live transcript updates](incremental-live-transcript-updates.md): Partly overtaken.
 - [Everything visible in the Instrument folder](instrument-folder.md): Built and landed, apart from what is listed below.
@@ -78,13 +78,13 @@ Each entry is the plan's title and the opening of its status.
 - [Seeded, disposable workspaces for driving and testing Studio](seeded-test-workspaces.md): Corpus (`fixtures/workspaces/`), seeder (`pnpm workspace:seed`), recorder and `studio-drive --workspace` wiring landed, on the 2.0 chat layout.
 - [Seeded workspaces on the Windows test host](seeded-workspaces-on-windows.md): The helper side has landed;
 - [Semantic prompt composer](semantic-prompt-composer.md): Landed for skills and apps, deferred for the rest.
-- [Sends to other computers as chat records](sends-to-other-computers-as-chat-records.md): Approved direction, not started.
+- [Sends to other computers as chat records](sends-to-other-computers-as-chat-records.md): Steps 1 to 6 built;
 - [Sign in through the API, and run without one](sign-in-through-the-api.md): Sign-in through the API is built on both sides (`922527fee`), and the production build no longer requires any variable.
 - [Sign in with Apple](sign-in-with-apple.md): Planned, not started.
 - [Structure after the chat rework](structure-after-the-chat-rework.md): In progress.
 - [Tasks on your other computers](tasks-on-other-computers.md): Step 1 is built: the flag, `device.json` `form`, `status.json` once a second computer uses the folder with `takesTasks`, and Settings › Computers.
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
-- [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only;
+- [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only.
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
 - [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.5 (bumped in place from 3.0.4 by way of 3.1.2), with the contr...
 - [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed.
@@ -135,6 +135,7 @@ Each entry is the plan's title and the opening of its status.
 - [Validate the inspector before drawing it again](inspector-validation.md): Complete.
 - [Apps in the Instrument 2.0 prototype](instrument-2-0-apps.md): Landed.
 - [The Instrument 2.0 orchestrator spike](instrument-2-0-prototype.md): Overtaken by the product it prototyped.
+- [The Instrument guide knows the app's capabilities, read off the code](instrument-guide-from-code.md): Every phase is built: the trigger, the corrected claims, the Settings rows, and the four generated files (`ai.md`, `files.md`, `troubles.md`, `capabilities.m...
 - [One Mac update feed for both architectures](intel-mac-update-feed.md): Built as below, with two departures: `latest-x64-mac.yml` is the x64 leg's own `latest` feed rather than a copy of the merged one, so a pinned install reads...
 - [Link-safe host file access](link-safe-host-file-access.md): done
 - [One Python and one JavaScript, both native](native-script-runtimes.md): Completed.
@@ -168,6 +169,7 @@ Each entry is the plan's title and the opening of its status.
 - [Skills from attached folders](skills-from-attached-folders.md): A chat lists, autocompletes and loads the skills in its project's folders and the folders attached to it, read from `<folder>/.agents/skills` and `<folder>/....
 - [Skills in Studio](skills-in-studio.md): Completed.
 - [Skills mount instead of copy, and a task installs once](skills-mount-instead-of-copy.md): Landed, with a different answer for Node dependencies.
+- [Editing spreadsheets in their tab](spreadsheet-editing.md): done
 - [Switchable workspaces](switchable-workspaces.md): Landed.
 - [Tab groups prototype](tab-groups-prototype.md): done
 - [A tab has an id of its own](tab-identity.md): done

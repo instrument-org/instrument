@@ -1,11 +1,16 @@
 /**
- * Where a service ready to set up came from: picked in setup (the To set up
+ * Where a service ready to set up came from: an app of the workspace's
+ * connected on another of its computers, picked in setup (the To set up
  * list), installed on this computer, or used in this browser.
  */
-export type ReadyFrom = "browser" | "computer" | "setup";
+export type ReadyFrom = "browser" | "computer" | "elsewhere" | "setup";
 
 /** A service ready to set up, with where it was found. */
 export interface ReadyService<T> {
+  /** For one connected elsewhere, the workspace's app of the service, by slug. */
+  app?: string;
+  /** For one connected elsewhere, the computers it is connected on, by name. */
+  connectedOn?: readonly string[];
   entry: T;
   from: ReadyFrom;
   /** Drawn in place of the directory's icon: the icon of the app installed here. */
@@ -14,17 +19,23 @@ export interface ReadyService<T> {
 
 /**
  * The services ready to set up, each once, under the first place it was
- * found: picked in setup, then installed on this computer, then used in
- * this browser. One whose row the person closed is left out, unless they
- * picked it, which they did after.
+ * found: connected on another computer, then picked in setup, then
+ * installed on this computer, then used in this browser. One whose row the
+ * person closed is left out, unless they picked it, which they did after.
  */
 export function readyToSetUp<T extends { slug: string }>({
   closed,
+  connectedElsewhere = [],
   fromBrowser,
   onThisComputer,
   picked = [],
 }: {
   closed: readonly string[];
+  connectedElsewhere?: readonly {
+    app: string;
+    connectedOn: readonly string[];
+    entry: T;
+  }[];
   fromBrowser: readonly T[];
   onThisComputer: readonly { entry: T; icon?: string | undefined }[];
   picked?: readonly T[];
@@ -38,6 +49,11 @@ export function readyToSetUp<T extends { slug: string }>({
     }
   };
   const isOpen = ({ slug }: T) => !closed.includes(slug);
+  for (const { app, connectedOn, entry } of connectedElsewhere) {
+    if (isOpen(entry)) {
+      add({ app, connectedOn, entry, from: "elsewhere" });
+    }
+  }
   for (const entry of picked) {
     add({ entry, from: "setup" });
   }
@@ -53,9 +69,9 @@ export function readyToSetUp<T extends { slug: string }>({
 }
 
 /**
- * The few the first page shows: every one picked in setup, then one from
- * this computer ahead of the sites, so each kind found is seen before a
- * second of any.
+ * The few the first page shows: every one connected on another computer and
+ * every one picked in setup, then one from this computer ahead of the sites,
+ * so each kind found is seen before a second of any.
  */
 export function readyShownFirst<T>(
   ready: readonly ReadyService<T>[],
@@ -65,6 +81,7 @@ export function readyShownFirst<T>(
     ready.filter((service) => service.from === where);
   const [first, ...others] = from("computer");
   return [
+    ...from("elsewhere"),
     ...from("setup"),
     ...(first === undefined ? [] : [first]),
     ...from("browser"),

@@ -1,6 +1,6 @@
 # When the beta-only workspace migrations can be deleted
 
-**Status:** open · **Check after:** 2026-12-15, and only once a build that runs these migrations has been the newest release for four weeks · **Last checked:** never
+**Status:** resolved 2026-12-20: every tester is past the release, and the beta-only migrations are deleted (see Result) · **Last checked:** 2026-12-20
 
 ## What we're waiting to learn
 
@@ -36,4 +36,11 @@ The version on each recent problem report (the reports CLI in the `internal` ref
 
 ## Result
 
-Not yet checked.
+Checked 2026-12-20 against the problem reports database.
+
+- The migrations first shipped in 2.0.10-beta.0, and 2.0.10 was released as stable on 2026-11-20, so a build that runs them had been the newest release for four weeks.
+- Zero problem reports from a 2.x build older than 2.0.10-beta.0 since 2026-11-18, so no tester's workspace is still waiting for its conversion.
+
+The commit that closes this follow-up deletes the `Chats/` sweep (`chats-folder/` but `folder-moves.ts`, along with the machine folder's `chat-folders.json` and `chat-folder-moves.json`, which only the sweep used), `app-folders-to-store.ts`, `moveMemoryFrontMatterToStore`, `moveProjectFrontMatterToStore` and `moveTopicsToProjects`, with their tests and launch steps. `folder-moves.ts`, the `chatfoldermoves` store and the 1.x path stay.
+
+The code had moved since this was written: since 2026-12-08 the copier moves `.instrument/.pre-chats/` into the machine folder's `1.x-upgrade-leftovers/`, so `chat-task-records/` was already out of the synced folder on most computers. The copier now removes it in both places, before that move, once its folder is four weeks old by its creation time (`removeOldTaskRecords` in `upgrade-leftovers.ts`), so a fresh one from a 1.x upgrade stays.

@@ -52,8 +52,7 @@ export const FEATURE_METADATA: Record<
     title: "Guides",
   },
   other_computers: {
-    description:
-      "Let chats start tasks on your other computers, and run tasks they ask of this one.",
+    description: "Let chats start tasks on your other computers.",
     title: "Other Computers",
   },
   workspace_process: {

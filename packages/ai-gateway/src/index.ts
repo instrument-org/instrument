@@ -42,7 +42,11 @@ export { isRouterModel } from "./lib/is-router-model";
 export * from "./lib/model-cache";
 export {
   applyServedModelSettings,
+  LABELS as EFFORT_LABELS,
+  FAST_OFF,
+  FAST_OFF_OTHERWISE,
   modelChoicesFor,
+  SENDABLE as SENDABLE_EFFORTS,
   takenChoice,
 } from "./lib/model-choices";
 export { modelDetailsFor } from "./lib/model-details";

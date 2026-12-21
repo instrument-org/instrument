@@ -29,6 +29,14 @@ function useFarRows(): FarRows {
   return farRows;
 }
 
+/**
+ * Brings an element of the transcript it is in back into view
+ * (`ScrollOwner.bringBackIntoView`); undefined outside a transcript.
+ */
+function useBringBackIntoView(): ((element: HTMLElement) => void) | undefined {
+  return React.use(ScrollOwnerContext)?.bringBackIntoView;
+}
+
 /** The commands a transcript's controls reach the scroller through. */
 function useMessageScroller(): {
   armSlide: () => void;
@@ -478,7 +486,7 @@ function MessageScrollerViewport({
     <div
       aria-label="Messages"
       className={cn(
-        "isolate size-full min-h-0 min-w-0 scrollbar-thin scrollbar-color data-following-arrivals:[scrollbar-color:transparent_transparent] [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto overscroll-contain outline-none scroll-fade-none",
+        "isolate size-full min-h-0 min-w-0 scrollbar-thin scrollbar-color [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto overscroll-contain outline-none scroll-fade-none data-following-arrivals:[scrollbar-color:transparent_transparent]",
         className,
       )}
       data-slot="message-scroller-viewport"
@@ -543,6 +551,7 @@ function assignRef<T>(ref: React.Ref<T> | undefined, value: T | null) {
 
 export {
   MessageScroller,
+  useBringBackIntoView,
   useFarRows,
   useMessageScroller,
   ScrollPin,

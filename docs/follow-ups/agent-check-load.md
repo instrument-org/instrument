@@ -1,6 +1,6 @@
 # Whether queued landings and capped Stop checks keep the machine usable
 
-**Status:** open · **Check after:** 2026-12-03, after a week of many sessions working at once · **Last checked:** never
+**Status:** closed 2026-12-20: the caps cost almost nothing · **Check after:** 2026-12-03, after a week of many sessions working at once · **Last checked:** 2026-12-19
 
 ## What we're waiting to learn
 
@@ -34,3 +34,5 @@ The log above on the development Mac, and `uptime` or Activity Monitor while sev
 - **Landings queued for many minutes:** the checks per landing are the cost. Look at which step takes longest in a landing's output before changing the queue.
 
 ## Result
+
+Checked 2026-12-19 from the agent-hooks logs on a Mac in daily use. 12,866 Stop-check slots were taken and none given up; 12 waits lasted a minute or more, the longest 153 s. Turn ends with edits took a median of 14 s and 62 s at the 90th percentile over the last week. The slowest step is related tests (about 57 s at the 90th percentile), which hit the 60 s cutoff in 8% of turns; that is a question about the tests step, not the caps, and gets its own follow-up if it matters.

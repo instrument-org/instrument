@@ -210,6 +210,13 @@ export type OutsideLink =
     }
   | { kind: "new"; project?: string; words: string }
   /**
+   * A check for updates the person asked for by following a link, which an
+   * email from the team sends to get a release with a fix. `version` is the
+   * release the link names, which a copy already on it or later needs no
+   * check for.
+   */
+  | { kind: "update"; version?: string }
+  /**
    * A hosted page by its id, the label of its `<id>.instrument.page` host,
    * and the link token that leads its path.
    */
@@ -233,9 +240,16 @@ export type OutsideTab = { side?: "left" | "right" } & (
  * What a link from outside may lead with besides a noun: a file's path,
  * several (`files`, or `open`, the website's word for the same link, which
  * a reply that has seen `instrument.work/open` writes), a hosted page, and
- * the one verb.
+ * the two verbs.
  */
-const OUTSIDE_HOSTS = ["file", "files", "new", "open", "page"] as const;
+const OUTSIDE_HOSTS = [
+  "file",
+  "files",
+  "new",
+  "open",
+  "page",
+  "update",
+] as const;
 
 const isOutsideHost = (host: string): host is (typeof OUTSIDE_HOSTS)[number] =>
   OUTSIDE_HOSTS.some((each) => each === host);
@@ -287,6 +301,9 @@ const TAB_KINDS = new Set<InstrumentLinkKind>([
  */
 const PAGE_ID = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
 
+/** A release's version as an `update` link names it: `3.1.8`, or `3.2.0-beta.4`. */
+const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$/;
+
 /** A hosted page's link token: sixteen lowercase base32 characters. */
 const LINK_TOKEN = /^[a-z2-7]{16}$/;
 
@@ -296,9 +313,10 @@ const LINK_TOKEN = /^[a-z2-7]{16}$/;
  * (`instrument://files?path=<path>&path=<path>`, which Instrument's website
  * writes, and `open?path=<path>` the same), `page` a hosted page by its id and link token
  * (`instrument://page/<id>/<token>`, which the website writes for a page's
- * Open in Instrument), and `new` the one
- * verb, `instrument://new?text=<words>&project=<id>`, a new chat's draft
- * that is never sent for the person.
+ * Open in Instrument), `new`, `instrument://new?text=<words>&project=<id>`,
+ * a new chat's draft that is never sent for the person, and `update`,
+ * `instrument://update?version=<version>`, a check for updates the person
+ * asked for.
  */
 export function outsideLinkOf(url: string): OutsideLink | undefined {
   const link = instrumentLinkOf(url);
@@ -325,6 +343,13 @@ export function outsideLinkOf(url: string): OutsideLink | undefined {
   }
   if (host === "files" || host === "open") {
     return filesOf(parsed.searchParams);
+  }
+  if (host === "update") {
+    const version = parsed.searchParams.get("version") ?? undefined;
+    if (version !== undefined && !RELEASE_VERSION.test(version)) {
+      return undefined;
+    }
+    return { kind: "update", ...(version === undefined ? {} : { version }) };
   }
   if (host !== "new") {
     return undefined;

@@ -467,7 +467,7 @@ function CheckForUpdates() {
     <Button
       disabled={working}
       onClick={() => {
-        check.mutate(undefined);
+        check.mutate({ inline: true });
       }}
       size="sm"
       variant="ghost-muted"

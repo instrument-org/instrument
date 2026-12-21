@@ -181,6 +181,7 @@ describe("what the command menu lists first", () => {
         "Review the wireframes",
         "New wireframes for the phone",
         "Search the web for “wire”",
+        "Start a chat",
       ]
     `);
   });
@@ -194,6 +195,7 @@ describe("what the command menu lists first", () => {
         "# Chats",
         "New wireframes for the phone",
         "Search the web for “phone”",
+        "Start a chat",
       ]
     `);
   });
@@ -218,6 +220,7 @@ describe("what the command menu lists first", () => {
         "# Chats",
         "Review the wireframes",
         "Search the web for “wire”",
+        "Start a chat",
       ]
     `);
   });
@@ -265,6 +268,7 @@ describe("one of the app's own pages", () => {
         "# Commands",
         "Show Bookmarks Bar",
         "Search the web for “mark”",
+        "Start a chat",
       ]
     `);
   });
@@ -281,6 +285,7 @@ describe("a part of Settings", () => {
         "# Instrument",
         "AI providers",
         "Search the web for “providers”",
+        "Start a chat",
       ]
     `);
   });
@@ -296,7 +301,10 @@ describe("a part of Settings", () => {
         "Apps",
         "# Instrument",
         "Apps Settings",
+        "# Settings",
+        "Suggest apps",
         "Search the web for “apps”",
+        "Start a chat",
       ]
     `);
   });
@@ -312,7 +320,12 @@ describe("a part of Settings", () => {
         "History",
         "# Instrument",
         "History Settings",
+        "# Settings",
+        "Save history",
+        "Show history",
+        "Clear history",
         "Search the web for “history”",
+        "Start a chat",
       ]
     `);
   });
@@ -328,7 +341,10 @@ describe("sending feedback", () => {
       [
         "# Commands",
         "Send Feedback…",
+        "# Settings",
+        "Ask for feedback",
         "Search the web for “feedback”",
+        "Start a chat",
       ]
     `);
   });
@@ -343,6 +359,7 @@ describe("the debug pages", () => {
     expect(listed()).toMatchInlineSnapshot(`
       [
         "Search the web for “debug”",
+        "Start a chat",
       ]
     `);
   });
@@ -361,6 +378,7 @@ describe("a name one wrong letter away", () => {
         "Review the wireframes",
         "New wireframes for the phone",
         "Search the web for “wirefarmes”",
+        "Start a chat",
       ]
     `);
   });
@@ -374,13 +392,14 @@ describe("a name one wrong letter away", () => {
         "# Top result",
         "Farmers market plan",
         "Search the web for “farme”",
+        "Start a chat",
       ]
     `);
   });
 });
 
 describe("an archived chat", () => {
-  it("is left out of what the words find", async () => {
+  it("is counted after the chats the words find, not listed", async () => {
     shell.chats = [REVIEW, { ...PHONE, archived: true }, FARMERS];
     renderWithProviders(<MenuRows words="wireframes" />);
 
@@ -391,7 +410,9 @@ describe("an archived chat", () => {
         "wireframes",
         "# Chats",
         "Review the wireframes",
+        "1 archived chat",
         "Search the web for “wireframes”",
+        "Start a chat",
       ]
     `);
   });
@@ -466,6 +487,7 @@ describe("a chat the words are not in the title of", () => {
         "# Chats",
         "Farmers market plan",
         "Search the web for “heirloom”",
+        "Start a chat",
       ]
     `);
   });

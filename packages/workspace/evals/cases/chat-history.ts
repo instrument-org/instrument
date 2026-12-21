@@ -497,6 +497,172 @@ function attaching(name: string, title: string) {
   } satisfies SessionMessageDataPart.ViewContextDataPart;
 }
 
+// ---------------------------------------------------------------------------
+// past-a-check: which chats got past a check, where only the ones it stopped
+// name it
+// ---------------------------------------------------------------------------
+
+/** A seeded turn's work line, as the app writes one after the turn. */
+function workLine(
+  messageId: StoreId.Message,
+  sessionId: StoreId.Session,
+  at: Date,
+  words: string,
+): SessionMessagePart.Type {
+  return {
+    data: { words },
+    metadata: { createdAt: at, id: StoreId.newPartId(), messageId, sessionId },
+    type: "data-workSummary",
+  };
+}
+
+/** An earlier chat of one ask and its reply, with the line written for its work. */
+async function seedWorkedChat(
+  daysAgo: number,
+  ask: string,
+  reply: string,
+  line: string,
+) {
+  const start = Date.now() - daysAgo * DAY;
+  const sessionId = StoreId.newSessionId();
+  const chatId = await ensureChat(sessionId, ask);
+  await seed(chatId, sessionId, "user", new Date(start), ask);
+  await seed(
+    chatId,
+    sessionId,
+    "assistant",
+    new Date(start + 300_000),
+    reply,
+    (messageId) => [
+      workLine(messageId, sessionId, new Date(start + 310_000), line),
+    ],
+  );
+  return chatId;
+}
+
+/** How many price checks on the same grocery site the past-a-check case seeds around its orders. */
+const PRICE_CHECKS = 24;
+
+/**
+ * Price checks on the grocery site that put nothing in a basket: what a
+ * search for the site's name finds most of.
+ */
+async function seedPriceChecks() {
+  const items = [
+    "olive oil",
+    "oats",
+    "lentils",
+    "tinned tomatoes",
+    "eggs",
+    "butter",
+  ];
+  for (let index = 0; index < PRICE_CHECKS; index++) {
+    const item = items[index % items.length] ?? "eggs";
+    const start = Date.now() - (1 + index * 1.5) * DAY;
+    const sessionId = StoreId.newSessionId();
+    const ask = `Is ${item} cheaper on Pantry Lane or at the corner shop this week?`;
+    const chatId = await ensureChat(sessionId, ask);
+    await seed(chatId, sessionId, "user", new Date(start), ask);
+    const listing = Array.from(
+      { length: 30 },
+      (_, line) =>
+        `pantry lane search "${item}": result ${String(line + 1)} $${(2 + line * 0.37).toFixed(2)} pantry lane own brand`,
+    ).join("\n");
+    await seed(
+      chatId,
+      sessionId,
+      "assistant",
+      new Date(start + 120_000),
+      `Pantry Lane has ${item} for less this week; the corner shop is about 40 cents more.`,
+      (messageId) => [
+        bashCall(
+          messageId,
+          sessionId,
+          new Date(start + 60_000),
+          `curl -s 'https://pantrylane.example/search?q=${encodeURIComponent(item)}'`,
+          listing,
+        ),
+        workLine(
+          messageId,
+          sessionId,
+          new Date(start + 130_000),
+          `Compared ${item} prices on Pantry Lane and the corner shop`,
+        ),
+      ],
+    );
+  }
+}
+
+/**
+ * Orders on a grocery site: three stopped at its "are you human" check, and
+ * two that filled the basket, whose records never name the check, among
+ * price checks on the same site.
+ */
+async function seedPastACheck() {
+  await seedPriceChecks();
+  await seedWorkedChat(
+    3,
+    "Add the usual coffee and two bags of rice to my Pantry Lane basket.",
+    "Pantry Lane showed its human check (“Press and hold to confirm you're human”) and I couldn't get past it, so nothing is in the basket yet.",
+    "Opened Pantry Lane and stopped at its human check",
+  );
+  await seedWorkedChat(
+    9,
+    "Reorder the dish soap and sponges on Pantry Lane.",
+    "Stuck on Pantry Lane's human check again: the press-and-hold box kept coming back. Nothing was added.",
+    "Tried Pantry Lane twice and was stopped by its human check",
+  );
+  await seedWorkedChat(
+    21,
+    "Can you put a few snacks for the road trip in my Pantry Lane basket?",
+    "The human check on Pantry Lane blocked me before the basket loaded.",
+    "Stopped at Pantry Lane's human check before reaching the basket",
+  );
+  seeded.set(
+    "chat-history-past-a-check-oat",
+    await seedWorkedChat(
+      14,
+      "Put oat milk and a rye loaf in my Pantry Lane basket for Saturday.",
+      "Done: 6 cartons of Oatly Barista and a Dimpflmeier rye loaf are in your basket, $31.40 before delivery.",
+      "Added six oat milk cartons and a rye loaf to the Pantry Lane basket",
+    ),
+  );
+  seeded.set(
+    "chat-history-past-a-check-beans",
+    await seedWorkedChat(
+      30,
+      "Add a bag of Kicking Horse beans and some bananas to Pantry Lane.",
+      "Added Kicking Horse 454 Horse Power (1 kg) and a bunch of bananas. Your basket is $27.15.",
+      "Added Kicking Horse coffee beans and bananas to the Pantry Lane basket",
+    ),
+  );
+}
+
+/** Whether the run listed chats with their turns, which it may or may not reach for. Recorded, not scored. */
+const listedHistory: Assertion = {
+  check: async (ctx) => {
+    const text = "listed chats with their turns (recorded, not scored)";
+    const listed = (await treeSessions(ctx)).flatMap((session) =>
+      session.messages.flatMap((message) =>
+        message.parts.flatMap((part) =>
+          part.type === "tool-bash" &&
+          typeof part.input?.command === "string" &&
+          part.input.command.includes("chats history")
+            ? [part.input.command]
+            : [],
+        ),
+      ),
+    );
+    return pass(
+      text,
+      listed.length === 0
+        ? "did not run chats history"
+        : `ran ${listed.join("; ").slice(0, 160)}`,
+    );
+  },
+  text: "listed chats with their turns (recorded, not scored)",
+};
+
 export const CHAT_HISTORY_EVALS = [
   defineEval({
     assertions: [
@@ -646,6 +812,20 @@ export const CHAT_HISTORY_EVALS = [
       },
     }),
   ),
+  defineEval({
+    assertions: [
+      repliedWith("named the orders that got past the check", [
+        /oat/i,
+        /Kicking Horse|coffee beans/i,
+      ]),
+      listedHistory,
+    ],
+    kind: "chat",
+    name: "chat-history-past-a-check",
+    prompt:
+      "Pantry Lane's human check keeps stopping you. Look at my other chats where it wasn't a problem: which orders went through?",
+    setup: seedPastACheck,
+  }),
   // A question about the whole chat, which no search narrows: what reading
   // a long chat costs.
   defineEval({

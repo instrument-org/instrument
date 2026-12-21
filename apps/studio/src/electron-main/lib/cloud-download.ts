@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 
 import { isDataless } from "./dataless";
+import { downloadPercent, requestDownload } from "./mac-native";
 
 /**
  * The largest file downloaded before anyone looks at it. A picture or a
@@ -37,6 +38,44 @@ export function downloadFromCloud(filePath: string): Promise<boolean> {
   return download;
 }
 
+/**
+ * Files past {@link CLOUD_DOWNLOAD_MAX_BYTES} whose download someone asked
+ * for by opening them (`downloadOpened`), until they are here.
+ */
+const openedPastCap = new Set<string>();
+
+/**
+ * Asks for a file kept by name only that someone opened, as
+ * `downloadFromCloud` does, and for one past
+ * {@link CLOUD_DOWNLOAD_MAX_BYTES} too: that one through the service
+ * (`requestDownload`), so the screen waiting on it can say it is
+ * downloading, without a read holding one of the turns until it is here.
+ */
+export async function downloadOpened(filePath: string): Promise<boolean> {
+  const stats = await fs.stat(filePath).catch(() => null);
+  if (
+    stats?.isFile() !== true ||
+    stats.size <= CLOUD_DOWNLOAD_MAX_BYTES ||
+    !isDataless(filePath)
+  ) {
+    return downloadFromCloud(filePath);
+  }
+  openedPastCap.add(filePath);
+  await requestDownload(filePath).catch(() => undefined);
+  track(filePath);
+  return true;
+}
+
+/** Whether a file past the cap was opened and asked for (`downloadOpened`), while it is still not here. */
+export function isOpenedPastCap(filePath: string): boolean {
+  return openedPastCap.has(filePath);
+}
+
+/** Forgets that a file past the cap was asked for, once it is here or gone. */
+export function forgetOpenedPastCap(filePath: string): void {
+  openedPastCap.delete(filePath);
+}
+
 async function downloadIfDataless(filePath: string): Promise<boolean> {
   const stats = await fs.stat(filePath).catch(() => null);
   if (
@@ -47,6 +86,7 @@ async function downloadIfDataless(filePath: string): Promise<boolean> {
     return false;
   }
   await takeTurn();
+  track(filePath);
   try {
     const handle = await fs.open(filePath, "r");
     try {
@@ -59,6 +99,7 @@ async function downloadIfDataless(filePath: string): Promise<boolean> {
     return false;
   } finally {
     endTurn();
+    untrack(filePath);
   }
 }
 
@@ -80,4 +121,113 @@ function endTurn() {
   } else {
     downloading -= 1;
   }
+}
+
+/** How often the system is asked how far each download has got, while any is under way. */
+const PROGRESS_EVERY_MS = 500;
+/** How long a download may stand still before it is no longer followed: one the service never makes. */
+const STALLED_MS = 5 * 60 * 1000;
+
+/** A download under way and how much of the file is here, 0 to 100. */
+export interface CloudDownload {
+  path: string;
+  percent: number;
+  /** The file's whole size in bytes, which a file not yet here still reports. */
+  size?: number;
+  startedAt: number;
+}
+
+/** The downloads under way, each with when it started and when its percent last moved. */
+const followed = new Map<
+  string,
+  { movedAt: number; percent?: number; size?: number; startedAt: number }
+>();
+const progressListeners = new Set<() => void>();
+let isFollowing = false;
+
+/**
+ * The downloads under way whose progress the system has said, the files
+ * `downloadFromCloud` reads and the ones `downloadOpened` asked the service
+ * for. Only iCloud says how far one has got (`downloadPercent`), so a file
+ * another service keeps is never listed.
+ */
+export function cloudDownloads(): CloudDownload[] {
+  return [...followed].flatMap(([path, { percent, size, startedAt }]) =>
+    percent === undefined ? [] : [{ path, percent, size, startedAt }],
+  );
+}
+
+/** Calls `listener` whenever `cloudDownloads` changes; returns how to stop. */
+export function onCloudDownloadsChange(listener: () => void): () => void {
+  progressListeners.add(listener);
+  return () => {
+    progressListeners.delete(listener);
+  };
+}
+
+function changed() {
+  for (const listener of progressListeners) {
+    listener();
+  }
+}
+
+function track(filePath: string) {
+  if (!followed.has(filePath)) {
+    const now = Date.now();
+    followed.set(filePath, { movedAt: now, startedAt: now });
+  }
+  if (!isFollowing) {
+    isFollowing = true;
+    void follow();
+  }
+}
+
+function untrack(filePath: string) {
+  const was = followed.get(filePath);
+  followed.delete(filePath);
+  if (was?.percent !== undefined) {
+    changed();
+  }
+}
+
+/** Asks how far each download has got until none is under way. */
+async function follow() {
+  while (followed.size > 0) {
+    // Waiting first lets the read or the request each file was tracked for
+    // begin before Spotlight is asked about it.
+    await new Promise((resolve) => setTimeout(resolve, PROGRESS_EVERY_MS));
+    const moves = await Promise.all(
+      [...followed.keys()].map(async (filePath) => {
+        // One asked for past the cap is done once it is here, which nothing
+        // else here waits on.
+        if (!isDataless(filePath)) {
+          forgetOpenedPastCap(filePath);
+          untrack(filePath);
+          return false;
+        }
+        const percent = await downloadPercent(filePath);
+        const entry = followed.get(filePath);
+        if (!entry) {
+          return false;
+        }
+        if (percent !== undefined && percent !== entry.percent) {
+          entry.size ??= await fs.stat(filePath).then(
+            (stats) => stats.size,
+            () => undefined,
+          );
+          entry.percent = percent;
+          entry.movedAt = Date.now();
+          return true;
+        }
+        if (Date.now() - entry.movedAt > STALLED_MS) {
+          untrack(filePath);
+        }
+        return false;
+      }),
+    );
+    if (moves.includes(true)) {
+      changed();
+    }
+  }
+  isFollowing = false;
 }

@@ -13,6 +13,7 @@ import { getComputerFileUrl } from "@/client/lib/computer-file-url";
 import { fileUrlOf } from "@/shared/file-url";
 import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
 import { getFileType } from "@/shared/get-file-type";
+import { showChatPicture, useChatPictures } from "@/client/lib/chat-pictures";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { printFile } from "@/client/lib/print-file";
 import { isPrintableFile } from "@/shared/print-file";
@@ -30,13 +31,18 @@ import { type ComputerRefusal } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
+import {
+  type PictureSteps,
+  PictureStepsContext,
+} from "@/client/components/picture-steps";
 import { answerForPage } from "@/client/lib/page-chords";
+import { useCloudDownload } from "@/client/hooks/use-cloud-downloads";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { toast } from "@/client/lib/toast";
 
 import { AskTray } from "./ask-tray";
 import { ComputerPage } from "./computer-page";
-import { nearestFolderThere, NotFound } from "./not-found";
+import { ICloudFileWait, nearestFolderThere, NotFound } from "./not-found";
 import { type FolderOnScreen } from "./use-tell-folder";
 import { NotPermitted } from "./not-permitted";
 import { useWindow } from "./context";
@@ -45,6 +51,7 @@ import { ShownVersion } from "./file-versions";
 import { useGroupTab } from "./group-tab";
 import { type SettledStep } from "./files-step";
 import { useFilesStep } from "./use-files-step";
+import { useICloudFileWait } from "./use-icloud-file-wait";
 import { useUnmarkedPage } from "./use-unmarked-page";
 import {
   folderOf,
@@ -179,8 +186,10 @@ export function FilesScreen({
     relativeHostPath(rootHostPath, hostPath) ?? undefined;
   /**
    * Another file in this tab's place: the folder and the crumbs follow it.
-   * `replace` for a file the hosted page itself went to, whose step is in the
-   * page's own history and not a second time in the tab's.
+   * `replace` for a file the tab moves to within the step on screen: one the
+   * hosted page itself went to, whose step is in the page's own history and
+   * not a second time in the tab's, or a picture stepped to from another of
+   * its set, which Back passes over as Preview's steps are.
    */
   const showFile = (hostPath: string, { replace = false } = {}) => {
     go({
@@ -191,8 +200,9 @@ export function FilesScreen({
   };
   const [layout, setLayout] = useState<HTMLDivElement | null>(null);
   // Space plays and pauses the video or sound on screen wherever the keyboard
-  // is. Inside the player the key is the player's own, and it goes no further
-  // than this screen, so a dialog over it keeps its own.
+  // is, but for the columns' preview, where it is Quick Look's
+  // (`togglePlayerIn`). Inside the player the key is the player's own, and it
+  // goes no further than this screen, so a dialog over it keeps its own.
   useEffect(() => {
     if (!layout || !isActiveTab) {
       return;
@@ -270,6 +280,50 @@ export function FilesScreen({
       showVersionInPlace();
     }
   }, [version, isVersionOver]);
+  // A picture of the chat beside the tab steps through the chat's pictures
+  // in the tab's place, and the chat marks the one shown while it is on
+  // screen. Only the pictures the chat has drawn: one it has not loaded is
+  // not counted.
+  const pictureChat =
+    activeFile !== undefined &&
+    !isVersionOver &&
+    getFileType({ filename: activeFile.name }) === "image"
+      ? versionsOf
+      : undefined;
+  const chatPictures = useChatPictures(pictureChat);
+  const pictureAt =
+    activeFile === undefined ? -1 : chatPictures.indexOf(activeFile.hostPath);
+  const stepTo = (index: number) => {
+    const hostPath = chatPictures[index];
+    return hostPath === undefined
+      ? {}
+      : {
+          step: () => {
+            showFile(hostPath, { replace: true });
+          },
+        };
+  };
+  const before = stepTo(pictureAt - 1);
+  const after = stepTo(pictureAt + 1);
+  const pictureSteps: null | PictureSteps =
+    pictureAt === -1
+      ? null
+      : {
+          at: pictureAt + 1,
+          count: chatPictures.length,
+          ...(after.step ? { next: after.step } : {}),
+          ...(before.step ? { previous: before.step } : {}),
+        };
+  const shownPicture =
+    pictureSteps && isActiveTab && (groupTab?.isShown ?? true)
+      ? activeFile?.hostPath
+      : undefined;
+  useEffect(() => {
+    if (pictureChat === undefined || shownPicture === undefined) {
+      return;
+    }
+    return showChatPicture(pictureChat, shownPicture);
+  }, [pictureChat, shownPicture]);
   // A page's file is drawn as its page inside the viewer: a page of the
   // file tab's own, drawn in the tab (`drawnIn`) so no strip lists it, sent
   // to the file the tab shows and closed when the tab moves off a page's file
@@ -546,6 +600,19 @@ export function FilesScreen({
     // Once per file the tab shows, once more if it goes, and again after a
     // pick that may have let the app in.
   }, [file, isFileGone, askedAgain]);
+  const isRefused = activeFile && refused?.file === activeFile.hostPath;
+  // A file in iCloud Drive that isn't here yet says so in place of the
+  // viewer, or of Can't find, and the tab goes on watching for it.
+  const iCloudWait = useICloudFileWait({
+    hostPath: isRefused ? undefined : activeFile?.hostPath,
+    isMissing,
+  });
+  const download = useCloudDownload(activeFile?.hostPath);
+  const showFolderOfFile = (hostPath: string) => {
+    void nearestFolderThere(folderOf(hostPath)).then((there) => {
+      router.history.push(folderHref(there));
+    });
+  };
   const refusedView =
     activeFile && refused?.file === activeFile.hostPath ? (
       <NotPermitted
@@ -563,16 +630,27 @@ export function FilesScreen({
           reason: refused.reason,
         }}
       />
+    ) : activeFile && iCloudWait.stage ? (
+      <ICloudFileWait
+        hostPath={activeFile.hostPath}
+        onShowFolder={() => {
+          showFolderOfFile(activeFile.hostPath);
+        }}
+        onTryAgain={() => {
+          iCloudWait.tryAgain();
+          setAskedAgain((count) => count + 1);
+        }}
+        percent={download?.percent}
+        service={iCloudWait.service}
+        size={download?.size}
+        stage={iCloudWait.stage}
+      />
     ) : isMissing ? (
       <NotFound
         hostPath={activeFile.hostPath}
         kind="file"
         onShowFolder={() => {
-          void nearestFolderThere(folderOf(activeFile.hostPath)).then(
-            (there) => {
-              router.history.push(folderHref(there));
-            },
-          );
+          showFolderOfFile(activeFile.hostPath);
         }}
         onTryAgain={() => {
           setAskedAgain((count) => count + 1);
@@ -715,29 +793,33 @@ export function FilesScreen({
             <LinkSurface base={folderOf(activeFile.hostPath)}>
               <div className="contents" inert={isVersionOver}>
                 {refusedView ?? (
-                  <FileViewer
-                    actionsInto={isVersionOver ? null : rowMenu}
-                    // A tab opened behind waits to be looked at.
-                    autoPlay={isActiveTab}
-                    className={FULL_BLEED}
-                    editable
-                    file={viewerFile}
-                    keyboardHome
-                    key={activeFile.hostPath}
-                    {...(page === undefined ? {} : { atPage: page })}
-                    {...(time === undefined ? {} : { atTime: time })}
-                    onInfo={fileInfo.openOnFile}
-                    {...pageInSlot}
-                    {...(source
-                      ? {
-                          // The tab turns back into the page, the way it
-                          // arrives at a page's file from anywhere.
-                          onLeaveSource: () => {
-                            router.history.push(fileHref(activeFile.hostPath));
-                          },
-                        }
-                      : {})}
-                  />
+                  <PictureStepsContext value={pictureSteps}>
+                    <FileViewer
+                      actionsInto={isVersionOver ? null : rowMenu}
+                      // A tab opened behind waits to be looked at.
+                      autoPlay={isActiveTab}
+                      className={FULL_BLEED}
+                      editable
+                      file={viewerFile}
+                      keyboardHome
+                      key={activeFile.hostPath}
+                      {...(page === undefined ? {} : { atPage: page })}
+                      {...(time === undefined ? {} : { atTime: time })}
+                      onInfo={fileInfo.openOnFile}
+                      {...pageInSlot}
+                      {...(source
+                        ? {
+                            // The tab turns back into the page, the way it
+                            // arrives at a page's file from anywhere.
+                            onLeaveSource: () => {
+                              router.history.push(
+                                fileHref(activeFile.hostPath),
+                              );
+                            },
+                          }
+                        : {})}
+                    />
+                  </PictureStepsContext>
                 )}
               </div>
               {versionOver}

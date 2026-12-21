@@ -20,6 +20,7 @@ import {
   retryDownloadFrom,
   routeGuestDownloads,
   saveAsFromPage,
+  saveVideoFrameFromPage,
 } from "./downloads";
 import { type BrowserEntry, createEntry } from "./entry";
 import { type GuestRecord } from "./guest-registry";
@@ -82,13 +83,18 @@ afterEach(() => {
 });
 
 interface FakeItem extends EventEmitter {
+  canResume: () => boolean;
   cancel: ReturnType<typeof vi.fn>;
+  /** The server's Content-Disposition, empty for one that names no file. */
+  contentDisposition: string;
+  getContentDisposition: () => string;
   getFilename: () => string;
   getReceivedBytes: () => number;
   getSavePath: () => string;
   getTotalBytes: () => number;
   getURL: () => string;
   getURLChain: () => string[];
+  isPaused: () => boolean;
   /** Where the transfer is writing, which the person's own pick also sets. */
   savePath: string;
   setSaveDialogOptions: ReturnType<typeof vi.fn>;
@@ -127,13 +133,17 @@ function makeFakeItem({
 }: { filename?: string; url?: string } = {}): FakeItem {
   const emitter = new EventEmitter();
   const item: FakeItem = Object.assign(emitter, {
+    canResume: () => false,
     cancel: vi.fn(),
+    contentDisposition: "",
+    getContentDisposition: () => item.contentDisposition,
     getFilename: () => filename,
     getReceivedBytes: () => 1024,
     getSavePath: () => item.savePath,
     getTotalBytes: () => 1024,
     getURL: () => url,
     getURLChain: () => [url],
+    isPaused: () => false,
     on: emitter.on.bind(emitter),
     savePath: "",
     setSaveDialogOptions: vi.fn(),
@@ -387,6 +397,29 @@ describe("routeGuestDownloads", () => {
       expect(fs.readdirSync(home.downloads)).toEqual([]);
     });
 
+    it("gives two downloads of one name running together a name each", () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      routeGuestDownloads(session, lookupIn(entries));
+
+      const first = makeFakeItem();
+      const second = makeFakeItem();
+      trigger(first, entry);
+      trigger(second, entry);
+      expect([first.savePath, second.savePath]).toEqual([
+        path.join(home.downloads, "report.pdf"),
+        path.join(home.downloads, "report-2.pdf"),
+      ]);
+
+      // Ended with nothing written, the name is free again.
+      first.emit("done", {}, "cancelled");
+      const third = makeFakeItem();
+      trigger(third, entry);
+      expect(third.savePath).toBe(path.join(home.downloads, "report.pdf"));
+    });
+
     it("takes a numbered name when the folder already holds one", () => {
       fs.mkdirSync(home.downloads, { recursive: true });
       fs.writeFileSync(path.join(home.downloads, "report.pdf"), "");
@@ -421,10 +454,6 @@ describe("routeGuestDownloads", () => {
       expect(item.setSavePath).not.toHaveBeenCalled();
       expect(item.setSaveDialogOptions).toHaveBeenCalledWith({
         defaultPath: "report.pdf",
-      });
-      expect(listDownloads()[0]).toMatchObject({
-        filename: "report.pdf",
-        state: "progressing",
       });
     });
 
@@ -494,7 +523,7 @@ describe("routeGuestDownloads", () => {
   });
 
   describe("an image the person picked Save Image As… for", () => {
-    it("asks where it goes and lists it, even with the agent's folder set", () => {
+    it("asks where it goes and lists it once placed, even with the agent's folder set", () => {
       const entries = new Map<BrowserTargetId, BrowserEntry>();
       const entry = makeEntry();
       entry.authorizedDownloadPath = "/tmp/dl";
@@ -509,16 +538,45 @@ describe("routeGuestDownloads", () => {
       const item = makeFakeItem({ filename: "cat.jpg", url });
       trigger(item, entry);
 
-      expect(guest.downloadURL).toHaveBeenCalledWith(url);
+      expect(guest.downloadURL).toHaveBeenCalledWith(url, { headers: {} });
       expect(item.setSavePath).not.toHaveBeenCalled();
       expect(item.setSaveDialogOptions).toHaveBeenCalledWith({
         defaultPath: "cat.jpg",
       });
       expect(entry.authorizedDownloadPath).toBe("/tmp/dl");
+      // Nothing is listed while the system's question is up.
+      expect(
+        listDownloads().map((download) => download.filename),
+      ).not.toContain("cat.jpg");
+
+      const picked = path.join(home.dir, "Desktop", "cat.jpg");
+      item.savePath = picked;
+      item.emit("updated", {}, "progressing");
       expect(listDownloads()[0]).toMatchObject({
         filename: "cat.jpg",
+        path: picked,
         state: "progressing",
       });
+    });
+
+    it("lists nothing when the person cancels the question", () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      routeGuestDownloads(session, lookupIn(entries));
+      const url = "https://example.com/clip.mp4";
+      const guest = { downloadURL: vi.fn(), id: ++webContentsCounter };
+      entry.webContents = guest as unknown as WebContents;
+
+      saveAsFromPage(entry.webContents, url);
+      const item = makeFakeItem({ filename: "clip.mp4", url });
+      trigger(item, entry);
+      item.emit("done", {}, "cancelled");
+
+      expect(
+        listDownloads().map((download) => download.filename),
+      ).not.toContain("clip.mp4");
     });
 
     it("asks through the held dialog in a driven run, then saves where it answered", async () => {
@@ -578,6 +636,39 @@ describe("routeGuestDownloads", () => {
     });
   });
 
+  describe("a video frame the person picked Save Video Frame As… for", () => {
+    it("asks where the page's download of the frame goes, once", () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      routeGuestDownloads(session, lookupIn(entries));
+      const guest = { id: ++webContentsCounter, saveVideoFrameAs: vi.fn() };
+      entry.webContents = guest as unknown as WebContents;
+
+      saveVideoFrameFromPage(entry.webContents, 10, 20);
+      const frame = makeFakeItem({
+        filename: "frame.png",
+        url: "blob:https://example.com/7c1e",
+      });
+      trigger(frame, entry);
+      const later = makeFakeItem({
+        filename: "clip.png",
+        url: "blob:https://example.com/91aa",
+      });
+      trigger(later, entry);
+
+      expect(guest.saveVideoFrameAs).toHaveBeenCalledWith(10, 20);
+      expect(frame.setSaveDialogOptions).toHaveBeenCalledWith({
+        defaultPath: "frame.png",
+      });
+      expect(frame.setSavePath).not.toHaveBeenCalled();
+      expect(later.setSavePath).toHaveBeenCalledWith(
+        path.join(home.downloads, "clip.png"),
+      );
+    });
+  });
+
   describe("a link the person picked Download Linked File for", () => {
     it("lands in their Downloads folder, even with the agent's folder set", () => {
       const entries = new Map<BrowserTargetId, BrowserEntry>();
@@ -594,11 +685,58 @@ describe("routeGuestDownloads", () => {
       const item = makeFakeItem({ url });
       trigger(item, entry);
 
-      expect(guest.downloadURL).toHaveBeenCalledWith(url);
       expect(item.setSavePath).toHaveBeenCalledWith(
         path.join(home.downloads, "report.pdf"),
       );
       expect(entry.authorizedDownloadPath).toBe("/tmp/dl");
+    });
+
+    it("sends the menu's headers and saves under the link's own name", () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      routeGuestDownloads(session, lookupIn(entries));
+      const url = "https://example.com/download?id=8812";
+      const guest = { downloadURL: vi.fn(), id: ++webContentsCounter };
+      entry.webContents = guest as unknown as WebContents;
+      const headers = { Referer: "https://example.com/invoices" };
+
+      downloadFromPage(entry.webContents, url, {
+        headers,
+        suggestedFilename: "../March: invoice.pdf",
+      });
+      const item = makeFakeItem({ filename: "download", url });
+      trigger(item, entry);
+
+      expect(guest.downloadURL).toHaveBeenCalledWith(url, { headers });
+      expect(item.setSavePath).toHaveBeenCalledWith(
+        path.join(home.downloads, "March_ invoice.pdf"),
+      );
+      expect(listDownloads()[0]?.filename).toBe("March_ invoice.pdf");
+    });
+
+    it("keeps the name the server gives over the link's", () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      routeGuestDownloads(session, lookupIn(entries));
+      const url = "https://example.com/download?id=8812";
+      const guest = { downloadURL: vi.fn(), id: ++webContentsCounter };
+      entry.webContents = guest as unknown as WebContents;
+
+      downloadFromPage(entry.webContents, url, {
+        headers: {},
+        suggestedFilename: "invoice.pdf",
+      });
+      const item = makeFakeItem({ filename: "INV-8812.pdf", url });
+      item.contentDisposition = 'attachment; filename="INV-8812.pdf"';
+      trigger(item, entry);
+
+      expect(item.setSavePath).toHaveBeenCalledWith(
+        path.join(home.downloads, "INV-8812.pdf"),
+      );
     });
   });
 
@@ -1242,6 +1380,8 @@ describe("a download that was all a page's first navigation did", () => {
 
     const item = makeFakeItem();
     trigger(item, entry);
+    // The transfer reports progress while the question is still up.
+    item.emit("updated", {}, "progressing");
     expect(pageBecameDownload).not.toHaveBeenCalled();
     item.savePath = path.join(home.dir, "Desktop", "report.pdf");
     item.emit("updated", {}, "progressing");

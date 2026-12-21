@@ -18,6 +18,8 @@ export interface TranscriptActions {
   onRunAgain?: RunAgain;
   /** Takes a queued message back into the reply box; only a chat's own transcript can. */
   onUndoSend?: (messageId: StoreId.Message) => void;
+  /** The message waiting for another computer to answer, which Undo send takes back too. */
+  waitingElsewhere?: StoreId.Message;
 }
 
 export const TranscriptActionsContext = createContext<TranscriptActions>({

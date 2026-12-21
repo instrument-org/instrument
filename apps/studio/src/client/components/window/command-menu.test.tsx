@@ -8,6 +8,11 @@ import { renderWithDefaultStore, renderWithProviders } from "@/tests/render";
 import { getDefaultStore } from "jotai";
 import { installWindowStubs } from "@/tests/window-stubs";
 import { fireEvent, screen } from "@testing-library/react";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileAddressOf } from "@/shared/bookmark-address";
+import { folderHref } from "@/shared/computer-href";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useCommandMenuRows } from "./command-menu";
@@ -43,22 +48,48 @@ vi.mock("@/client/rpc/client", async () => ({
   ),
 }));
 
+// The closes each reopen asked for, by id.
+const reopened: string[] = [];
 vi.mock("@/client/components/window/shell-context", () => ({
   useShell: () => ({
     goToPlace: () => undefined,
     newGroup: () => undefined,
     newTab: () => undefined,
     projects: [],
+    reopenClosed: (id: string) => {
+      reopened.push(id);
+    },
   }),
 }));
 
+// What this window closed lately, newest first.
+const closedLately: { id: string; tab: WindowTab; tabCount: number }[] = [];
+vi.mock(
+  "@/client/components/window/window-space-menu",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@/client/components/window/window-space-menu")
+    >()),
+    useRecentlyClosed: () => closedLately,
+  }),
+);
+
+// The store's own derived atoms read its real `bookmarksAtom`, so the
+// paths kept are derived again from these.
 vi.mock("@/client/bookmarks/store", async (importOriginal) => {
   const { atom } = await import("jotai");
+  const { keptPaths } = await import("@/shared/bookmark-address");
+  const bookmarksAtom = atom([
+    { title: "Weather Radar", url: "https://radar.example.com/" },
+    {
+      title: "Tax Returns",
+      url: fileAddressOf(join(tmpdir(), "Tax Returns"), { isFolder: true }),
+    },
+  ]);
   return {
     ...(await importOriginal<typeof import("@/client/bookmarks/store")>()),
-    bookmarksAtom: atom([
-      { title: "Weather Radar", url: "https://radar.example.com/" },
-    ]),
+    bookmarksAtom,
+    keptPathsAtom: atom((get) => keptPaths(get(bookmarksAtom))),
   };
 });
 
@@ -76,7 +107,7 @@ function setPlatform(platform: NodeJS.Platform) {
 /** Every tab Settings could have, by its title, each looked for by name. */
 const SETTINGS_TITLES = [
   "General",
-  "Account",
+  "Instrument account",
   "AI providers",
   "Apps",
   "Permissions",
@@ -137,7 +168,7 @@ describe("Settings tabs in the command menu in developer mode", () => {
 
     expect(listed()).toEqual(
       [
-        "Account",
+        "Instrument account",
         "Apps Settings",
         "History Settings",
         "Developer",
@@ -150,13 +181,19 @@ describe("Settings tabs in the command menu in developer mode", () => {
 });
 
 /** The menu's rows for words, each section's label and each row a button that runs it. */
-function MenuRows({ words }: { words: string }) {
+function MenuRows({
+  openScreen = () => undefined,
+  words,
+}: {
+  openScreen?: (href: string) => void;
+  words: string;
+}) {
   const { rows } = useCommandMenuRows({
     active: true,
     closeGroups: () => undefined,
     done: (run) => run,
     openPage: () => undefined,
-    openScreen: () => undefined,
+    openScreen,
     showTab: () => undefined,
     words,
   });
@@ -166,7 +203,7 @@ function MenuRows({ words }: { words: string }) {
         row.type === "header" ? (
           <li key={`header-${index}`}>{row.label}</li>
         ) : row.type === "item" ? (
-          <li key={row.id}>
+          <li data-bookmarked={row.isBookmarked} key={row.id}>
             <button
               onClick={() => {
                 row.run();
@@ -193,6 +230,7 @@ describe("the debug pages in the command menu in developer mode", () => {
           "Top result",
           "Debug Pages",
           "Search the web for “debug”",
+          "Start a chat",
         ]
       `);
   });
@@ -268,8 +306,108 @@ describe("folders and bookmarks in the command menu", () => {
           "Web",
           "Weather Today",
           "Search the web for “weather”",
+          "Start a chat",
         ]
       `);
+  });
+});
+
+describe("a folder kept as a bookmark", () => {
+  it("is found as a folder, opening in Files, marked bookmarked", async () => {
+    const opened: string[] = [];
+    renderWithProviders(
+      <MenuRows openScreen={(href) => opened.push(href)} words="tax" />,
+    );
+
+    const row = await screen.findByRole("button", { name: "Tax Returns" });
+    expect(row.parentElement?.dataset.bookmarked).toBe("true");
+    fireEvent.click(row);
+    expect(opened).toEqual([folderHref(join(tmpdir(), "Tax Returns"))]);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent))
+      .toMatchInlineSnapshot(`
+      [
+        "Top result",
+        "Tax Returns",
+        "Search the web for “tax”",
+        "Start a chat",
+      ]
+    `);
+  });
+});
+
+describe("a page visited before the recent ones", () => {
+  it("is found under Web by the words in its title", async () => {
+    answers.set("history.find", [
+      {
+        at: 1,
+        title: "Lantern Festival Tickets",
+        typedCount: 0,
+        url: "https://lanterns.example.com/",
+        visitCount: 1,
+      },
+    ]);
+    renderWithProviders(<MenuRows words="lantern" />);
+
+    await screen.findByRole("button", { name: "Lantern Festival Tickets" });
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent))
+      .toMatchInlineSnapshot(`
+        [
+          "Top result",
+          "Lantern Festival Tickets",
+          "Search the web for “lantern”",
+          "Start a chat",
+        ]
+      `);
+    answers.delete("history.find");
+  });
+});
+
+describe("a row of Settings", () => {
+  it("is found from three letters that start a word of it, and opens Settings at it", async () => {
+    const { rerender } = renderWithDefaultStore(<MenuRows words="zo" />);
+    await screen.findByRole("button", { name: "Start a chat" });
+    expect(screen.queryByRole("button", { name: "Zoom" })).toBeNull();
+
+    rerender(<MenuRows words="zoo" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Zoom" }));
+
+    expect(getDefaultStore().get(pageRequestAtom)).toEqual({
+      settings: { setting: "zoom", tab: "General" },
+    });
+    getDefaultStore().set(pageRequestAtom, null);
+  });
+});
+
+describe("a tab group closed lately", () => {
+  it("is found by its title and reopened whole", async () => {
+    closedLately.push({
+      id: "closed-1",
+      tab: {
+        id: "tab-1",
+        kind: "page",
+        openedAt: 1,
+        title: "Garden Planting Calendar",
+        url: "https://garden.example.com/",
+      },
+      tabCount: 3,
+    });
+    renderWithProviders(<MenuRows words="planting" />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Garden Planting Calendar" }),
+    );
+    expect(reopened).toEqual(["closed-1"]);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent))
+      .toMatchInlineSnapshot(`
+        [
+          "Recently closed",
+          "Garden Planting Calendar",
+          "Search the web for “planting”",
+          "Start a chat",
+        ]
+      `);
+    closedLately.length = 0;
+    reopened.length = 0;
   });
 });
 

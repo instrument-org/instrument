@@ -12,6 +12,7 @@ import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import {
   generateTitleFromUserMessage,
   looksLikeCommentary,
+  namesNothing,
   withoutUnaskedYears,
 } from "./generate-title-from-user-message";
 import { TASK_NAME_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
@@ -210,6 +211,20 @@ describe("generateTitleFromUserMessage", () => {
       `"Failed to generate title: No title generated"`,
     );
   });
+
+  // Answers models gave for "hey" and "heyo" in place of answering nothing.
+  it.each(["Nothing", "(empty)", "heyo"])(
+    "fails without reporting for an answer of %j, as for an empty one",
+    async (answer) => {
+      const captureException = vi.fn();
+      const { generate } = setupTest(answer, { captureException });
+
+      const result = await generate(createMockMessage("heyo"));
+
+      expect(result._unsafeUnwrapErr().message).toContain("Answered nothing");
+      expect(captureException).not.toHaveBeenCalled();
+    },
+  );
 
   // Reasoning shares the output budget with the title, and a model that spends
   // all of it thinking returns nothing at all. That reads identically to the
@@ -600,6 +615,29 @@ describe("looksLikeCommentary", () => {
   });
 });
 
+describe("namesNothing", () => {
+  it.each([
+    ["Nothing", true],
+    ["(empty)", true],
+    ["empty", true],
+    ["None.", true],
+    ["N/A", true],
+    ["Untitled", true],
+    ["No title", true],
+    ["heyo", true],
+    ["Hey there!", true],
+    ["Hiii", true],
+    ["Test", true],
+    ["Nothing Phone 3 review", false],
+    ["Empty the trash on a schedule", false],
+    ["Hey Jude chords", false],
+    ["Test plan for checkout", false],
+    ["Untitled folder cleanup", false],
+  ])("%s", (title, expected) => {
+    expect(namesNothing(title)).toBe(expected);
+  });
+});
+
 describe("withoutUnaskedYears", () => {
   it.each([
     [
@@ -643,7 +681,6 @@ describe("generateTitleFromUserMessage beside other chats", () => {
       ...options,
       message: createMockMessage("What's the weather?"),
       model,
-      now: new Date(2026, 9, 21, 9),
       chatId: ChatIdSchema.parse("mock"),
       workspaceConfig: getWorkspaceConfig(),
     });
@@ -666,7 +703,7 @@ describe("generateTitleFromUserMessage beside other chats", () => {
 
   // The message comes after the list, so a greeting is still the last thing
   // the model reads before it answers.
-  it("lists the other chats and today's date ahead of the message, and the taken name after it", async () => {
+  it("lists the other chats ahead of the message, and the taken name after it", async () => {
     expect(
       await callWith({
         otherTitles: ["Weather", "Plant watering tracker app"],
@@ -682,8 +719,6 @@ describe("generateTitleFromUserMessage beside other chats", () => {
           "Other recent chats:
       - Weather
       - Plant watering tracker app
-
-      Today: Wednesday, October 21
 
       What's the weather?
 

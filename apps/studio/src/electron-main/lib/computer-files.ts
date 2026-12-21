@@ -10,8 +10,12 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
+import { CLOUD_SERVICE_HEADER, ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
 import { PICTURE_SIZE_HEADER } from "@/shared/picture-size-header";
 
+import { downloadFromCloud } from "./cloud-download";
+import { isDataless } from "./dataless";
+import { iCloudFileState } from "./icloud-file";
 import { resolveAlias } from "./mac-native";
 import { pictureSize } from "./picture-size";
 import { remoteImageResponse } from "./remote-images";
@@ -159,7 +163,7 @@ app.all("/*", async (c) => {
   c.header("Access-Control-Allow-Origin", "*");
   c.header(
     "Access-Control-Expose-Headers",
-    `Accept-Ranges, Content-Range, ${COMPUTER_FILE_REFUSAL_HEADER}, ${PICTURE_SIZE_HEADER}`,
+    `Accept-Ranges, Content-Range, ${COMPUTER_FILE_REFUSAL_HEADER}, ${ICLOUD_FILE_HEADER}, ${CLOUD_SERVICE_HEADER}, ${PICTURE_SIZE_HEADER}`,
   );
   // Forbidden rather than not found, and readable by the renderer, so the
   // file tab that asked can say the file is kept closed rather than gone.
@@ -257,8 +261,21 @@ app.all("/*", async (c) => {
     return c.body(null, 403);
   }
   // A HEAD asks whether the file is there before its card draws it, which
-  // is when a picture's size lets the card take its shape at once.
-  if (c.req.method === "HEAD") {
+  // is when a picture's size lets the card take its shape at once. A file
+  // a cloud service keeps by name only is said to be downloading, and its
+  // download started, rather than its head read, which would wait on it.
+  const cloud =
+    c.req.method === "HEAD" ? await iCloudFileState(hostPath) : undefined;
+  if (cloud !== undefined) {
+    c.header(ICLOUD_FILE_HEADER, cloud.state);
+    c.header(CLOUD_SERVICE_HEADER, cloud.service);
+    if (cloud.state === "downloading") {
+      void downloadFromCloud(hostPath);
+    }
+  } else if (c.req.method === "HEAD" && !isDataless(hostPath)) {
+    // A file kept by name only too large to download before it is opened
+    // (`CLOUD_DOWNLOAD_MAX_BYTES`) has its head left unread, which would
+    // wait on the download.
     const size = await pictureSize(hostPath);
     if (size) {
       c.header(PICTURE_SIZE_HEADER, `${size.width}x${size.height}`);
@@ -268,8 +285,10 @@ app.all("/*", async (c) => {
     filePath: hostPath,
     onFound: ({ stats }) => {
       // A caller that learned the file's mtime and names it earns an immutable
-      // answer; any other claim is unrecognized and not kept.
-      const versionMatches = c.req.query("version") === String(stats.mtimeMs);
+      // answer; any other claim is unrecognized and not kept. Nor is an
+      // answer saying the file is still downloading.
+      const versionMatches =
+        cloud === undefined && c.req.query("version") === String(stats.mtimeMs);
       c.header(
         "Cache-Control",
         versionMatches
@@ -278,7 +297,17 @@ app.all("/*", async (c) => {
       );
     },
   });
-  return result ?? c.notFound();
+  if (result) {
+    return result;
+  }
+  // A file a cloud service syncs that isn't here yet may still be on its
+  // way, which the 404 says so the card asking keeps looking.
+  const waiting = cloud ?? (await iCloudFileState(hostPath));
+  if (waiting !== undefined) {
+    c.header(ICLOUD_FILE_HEADER, waiting.state);
+    c.header(CLOUD_SERVICE_HEADER, waiting.service);
+  }
+  return c.body(null, 404);
 });
 
 export function handleComputerFileRequest(request: Request) {

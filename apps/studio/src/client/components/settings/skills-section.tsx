@@ -240,6 +240,7 @@ const BROKEN_SKILL_PROBLEMS: Record<BrokenSkill["problem"], string> = {
   "no-description": "SKILL.md has no description",
   "no-frontmatter": "SKILL.md doesn’t start with a name and description",
   "no-skill-file": "This folder has no SKILL.md",
+  "not-synced": "This folder has no SKILL.md. It may not have synced yet.",
   unparsable: "The header at the top of SKILL.md can’t be read",
   unterminated: "The header at the top of SKILL.md has no closing ---",
 };

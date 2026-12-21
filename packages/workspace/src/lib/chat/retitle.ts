@@ -26,12 +26,21 @@ const LATER_MESSAGES = 3;
 const LATER_MESSAGE_MAX = 300;
 
 /**
- * How many of the person's messages a chat gets to say what it is about,
- * counting the opening one. A chat still unnamed after that (small talk, a
- * test) keeps its opening words, so a greeting never costs a title call on
- * every turn for the rest of the chat.
+ * How many of the person's messages a named chat's settle retitle gets to
+ * succeed in, counting the opening one, before the title it has is settled
+ * as it is. A chat still on its placeholder is not settled this way: see
+ * {@link retitleOnSettle}.
  */
-export const TITLE_TRIES = 3;
+const TITLE_TRIES = 3;
+
+/**
+ * The person's latest message in each chat still on its placeholder when a
+ * settle last tried to name it. Such a chat is tried again only once they
+ * have said something since, so a greeting costs at most one title call per
+ * message they send, and a task waking the chat costs none. Kept in memory:
+ * after a restart a chat gets one more try, on its next settle.
+ */
+const triedThrough = new Map<ChatId, string>();
 
 /**
  * Names a chat again from its root, what the person said since and its
@@ -134,8 +143,9 @@ export async function retitleChat({
  * of it: a title that kept moving would be one the user loses in the list,
  * so after the first settle that names it, or once the user has named the
  * chat themselves, only the user renames it. A chat with nothing to name
- * yet is tried again on each settle until the person has sent
- * {@link TITLE_TRIES} messages, then keeps its opening words.
+ * yet (small talk, a test) is tried again on the first settle after each
+ * message the person sends, for as long as it has no name, so a real ask
+ * however late in the chat still names it.
  * Heard on `chat.settled`, so a turn that leaves something of the chat's
  * still working (a hand-off, a task's report while another runs) waits for
  * the one that settles it.
@@ -179,21 +189,35 @@ async function retitleOnSettle({
   if (session.value.titleSettledAt) {
     return;
   }
+  const asks = await asksIn(chatId, sessionId);
+  const unnamed = isUntitledChatSessionTitle(session.value.title);
+  const latest = asks.at(-1)?.id;
+  if (unnamed) {
+    if (latest === undefined || triedThrough.get(chatId) === latest) {
+      return;
+    }
+    triedThrough.set(chatId, latest);
+  }
   const title = await retitleChat({ id: chatId, keep: true, sessionId });
   if (title === undefined) {
-    if ((await asksIn(chatId, sessionId)) >= TITLE_TRIES) {
+    // A placeholder is never settled: the person's next message may be the
+    // one that says what the chat is about.
+    if (!unnamed && asks.length >= TITLE_TRIES) {
       await settleChatTitle(chatId);
     }
     return;
   }
+  triedThrough.delete(chatId);
   await settleChatTitle(chatId);
 }
 
-/** How many messages the person has sent the chat. */
+/** The messages the person has sent the chat, oldest first. */
 async function asksIn(
   chatId: ChatId,
   sessionId: StoreId.Session,
-): Promise<number> {
+): Promise<SessionMessage.UserWithParts[]> {
   const messages = await ChatReads.transcript({ chatId, sessionId });
-  return messages.isOk() ? messages.value.filter(isRoot).length : 0;
+  return messages.isOk()
+    ? alphabetical(messages.value, (message) => message.id).filter(isRoot)
+    : [];
 }

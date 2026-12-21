@@ -6,6 +6,7 @@ import {
   SettingsSearch,
   SettingsSection,
 } from "@/client/components/settings/settings-layout";
+import { settingAnchor } from "@/client/components/settings/settings-index";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
@@ -107,7 +108,7 @@ export function WorkingFilesSection() {
             value={query}
           />
         )}
-        <SettingsCard>
+        <SettingsCard {...settingAnchor("working-files")}>
           {isLoading ? (
             <p className="px-4 py-3.5 text-sm text-muted-foreground">
               Calculating sizes…
@@ -228,12 +229,12 @@ function WorkingFilesRow({
           disabled: open === undefined,
           onAuxClick: clicks.onAuxClick,
           onClick: clicks.onClick,
-          onContextMenu: (event) => {
-            event.preventDefault();
-            showOpenMenu(event, rows);
-          },
           onMouseDown: clicks.onMouseDown,
           title: row.title,
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          showOpenMenu(event, rows);
         }}
         lead={
           <Checkbox
@@ -357,7 +358,10 @@ async function putBack(
     }
   }
   if (failure !== undefined) {
-    toast.error("Couldn’t put the working files back", { cause: failure });
+    toast.error("Couldn’t put the working files back", {
+      cause: failure,
+      description: `They’re in the ${osConventions().trash}.`,
+    });
   }
   await queryClient.invalidateQueries({
     queryKey: rpcClient.workspace.storage.workingFiles.list.key(),

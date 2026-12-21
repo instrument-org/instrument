@@ -1,7 +1,7 @@
 import type { DownloadItem } from "electron";
 
 import { EventEmitter } from "node:events";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The list's saved copy, in memory; kept across a fresh import of the module,
 // which is what a relaunch looks like to it.
@@ -29,7 +29,9 @@ function makeItem(filename = "report.pdf", savePath = "") {
     emitter.emit("done", {}, "cancelled");
   });
   const item = Object.assign(emitter, {
+    canResume: () => false,
     cancel,
+    isPaused: () => false,
     getFilename: () => filename,
     getReceivedBytes: () => received,
     getSavePath: () => savePath,
@@ -52,6 +54,13 @@ function makeItem(filename = "report.pdf", savePath = "") {
     },
   };
 }
+
+// The first import transforms the module's whole graph, which under a busy
+// run outlasts a test's 5s; done once here, each test's fresh import only
+// evaluates it again.
+beforeAll(async () => {
+  await import("./download-list");
+}, 60_000);
 
 beforeEach(() => {
   saved.downloads = [];

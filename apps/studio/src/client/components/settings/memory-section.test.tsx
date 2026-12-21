@@ -1,3 +1,4 @@
+import { rightClickMenuAtom } from "@/client/components/window/right-click-menu";
 import { renderWithProviders } from "@/tests/render";
 import { ChatIdSchema, type Memory } from "@instrument-org/workspace/client";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
@@ -38,6 +39,7 @@ vi.mock("@/client/rpc/client", async () => ({
                 memory("c", 3),
                 memory("d", 4),
               ],
+              notAtHand: ["e"],
             }
           : null,
     },
@@ -84,6 +86,23 @@ describe("Memories", () => {
     expect(screen.getByText("1 selected")).toBeTruthy();
     fireEvent.change(search, { target: { value: "" } });
     expect(boxes()).toEqual([false, false, true, false]);
+  });
+
+  it("raises a memory's menu on a right-click of its ⋯", async () => {
+    const { store } = renderWithProviders(<MemorySection />);
+    await screen.findByText("Memory a");
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "More for A" }));
+
+    await waitFor(() => {
+      expect(store.get(rightClickMenuAtom)).not.toBeNull();
+    });
+  });
+
+  it("lists a memory whose file is still downloading by its name", async () => {
+    renderWithProviders(<MemorySection />);
+    const name = await screen.findByText("e");
+    expect(name.nextElementSibling?.textContent).toBe("Downloading…");
   });
 
   it("deletes the picked memories without asking, and says so with Undo", async () => {

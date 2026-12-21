@@ -95,6 +95,11 @@ export function tabOfPage(targetId: BrowserTargetId): string {
   return namedTabOfPage(targetId) ?? targetId;
 }
 
+/** The pages a command or list named the tab of, of the last `PAGES_KEPT`. */
+export function namedPages(): BrowserTargetId[] {
+  return [...tabByPage.keys()];
+}
+
 /** The tab a command or list last named a page drawing, or none where none did. */
 export function namedTabOfPage(targetId: BrowserTargetId): string | undefined {
   return tabByPage.get(targetId);

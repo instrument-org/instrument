@@ -28,6 +28,8 @@ import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
+import { PauseIcon } from "@phosphor-icons/react/Pause";
+import { PlayIcon } from "@phosphor-icons/react/Play";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { motion, useAnimate, useReducedMotion } from "motion/react";
@@ -192,6 +194,12 @@ function DownloadRow({ download }: { download: Download }) {
   const retry = useMutation(
     rpcClient.browser.downloads.retry.mutationOptions(),
   );
+  const pause = useMutation(
+    rpcClient.browser.downloads.pause.mutationOptions(),
+  );
+  const resume = useMutation(
+    rpcClient.browser.downloads.resume.mutationOptions(),
+  );
   const { path } = download;
   const running = isRunning(download);
   const openable = download.exists && path !== null;
@@ -247,6 +255,36 @@ function DownloadRow({ download }: { download: Download }) {
             </span>
           </button>
           <div className="flex shrink-0 items-center">
+            {running &&
+              !download.paused &&
+              download.state === "progressing" && (
+                <ToolbarTooltip label="Pause">
+                  <Button
+                    className="size-7"
+                    onClick={() => {
+                      pause.mutate({ id: download.id });
+                    }}
+                    size="icon-sm"
+                    variant="ghost"
+                  >
+                    <PauseIcon />
+                  </Button>
+                </ToolbarTooltip>
+              )}
+            {running && download.canResume && (
+              <ToolbarTooltip label="Resume">
+                <Button
+                  className="size-7"
+                  onClick={() => {
+                    resume.mutate({ id: download.id });
+                  }}
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <PlayIcon />
+                </Button>
+              </ToolbarTooltip>
+            )}
             {retries && (
               <ToolbarTooltip label="Try again">
                 <Button
@@ -484,6 +522,11 @@ function isRunning(download: Download) {
 
 function statusLine(download: Download): string {
   const { receivedBytes, state, totalBytes } = download;
+  if (download.paused) {
+    return totalBytes > 0
+      ? `Paused · ${formatByteSize(receivedBytes)} of ${formatByteSize(totalBytes)}`
+      : "Paused";
+  }
   if (state === "progressing") {
     return totalBytes > 0
       ? `${formatByteSize(receivedBytes)} of ${formatByteSize(totalBytes)}`

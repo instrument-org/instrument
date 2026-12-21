@@ -292,27 +292,42 @@ const SECRET_RULES: readonly SecretRule[] = [
   },
 ];
 
+const escapeRegExp = (text: string) =>
+  text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A pattern that finds any of `keywords`, in any case. */
+const keywordPattern = (keywords: readonly string[]) =>
+  new RegExp(keywords.map(escapeRegExp).join("|"), "i");
+
 /**
- * The rules as they run: keywords lowered to match the lowered text, and a
- * rule whose secret is a capture group asked for that group's place.
+ * The rules as they run: keywords as one pattern, which finds them in any
+ * case without a lowered copy of the text, and a rule whose secret is a
+ * capture group asked for that group's place.
  */
 const RULES = SECRET_RULES.map((rule) => ({
   ...rule,
-  keywords: rule.keywords.map((keyword) => keyword.toLowerCase()),
+  keywords: keywordPattern(rule.keywords),
   pattern: rule.group
     ? new RegExp(rule.pattern.source, `${rule.pattern.flags}d`)
     : rule.pattern,
 }));
+
+/** Every rule's keywords, so text with none of them is passed over at once. */
+const ANY_KEYWORD = keywordPattern(
+  SECRET_RULES.flatMap((rule) => rule.keywords),
+);
 
 /**
  * Every secret in `text`, in order, none overlapping: where one rule's match
  * overlaps an earlier one's, the earlier, then the longer, stands.
  */
 export function findSecrets(text: string): SecretMatch[] {
+  if (!ANY_KEYWORD.test(text)) {
+    return [];
+  }
   const found: SecretMatch[] = [];
-  const lower = text.toLowerCase();
   for (const rule of RULES) {
-    if (!rule.keywords.some((keyword) => lower.includes(keyword))) {
+    if (!rule.keywords.test(text)) {
       continue;
     }
     for (const match of text.matchAll(rule.pattern)) {

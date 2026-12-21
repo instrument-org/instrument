@@ -5,11 +5,48 @@
 // new inside Help (whats-new.tsx) and Extensions (extensions-page.tsx,
 // ad-blocking-extension-row.tsx). Apps and Help measured 2026-12-17 off the apps and help
 // snapshots; What's new and Extensions checked against their components the same day,
-// with no snapshot of either.
+// with no snapshot of either. The command menu's rows (command-menu.tsx, row-text.tsx,
+// switch-to-tab.tsx, chat-message-count.tsx) measured 2026-12-20 with overlays.js.
 
-/** A command row in the command menu's list (overlays.js): icon, words, a muted `where`, and the shortcut or time at the right. */
-const cmdRow = (icon, label, keys = "", { on = false, where = "", time = false } = {}) =>
-  `<div class="flex h-9 items-center gap-2 rounded-sm px-3 text-sm ${on ? "bg-accent text-accent-foreground" : ""}"><span class="flex size-4 shrink-0 items-center justify-center opacity-60">${icon.startsWith("<") ? icon : `<i class="ph ph-${icon} text-[16px]"></i>`}</span><span class="flex min-w-0 flex-1 items-center gap-2"><span class="min-w-0 truncate">${label}</span>${where ? `<span class="max-w-[40%] shrink-0 truncate text-muted-foreground">${where}</span>` : ""}</span>${keys ? `<span class="${time ? "min-w-10 text-right text-[11px] tabular-nums" : "text-xs"} ml-auto shrink-0 text-muted-foreground">${keys}</span>` : ""}</div>`;
+/**
+ * A row in the command menu's list (overlays.js; command-menu.tsx ResultRows): 36px, a
+ * 16px icon at 60%, 13px medium words in 85% ink, a muted 12px `where` after them (a
+ * chat's project or group, a page's site, a file's folder), then what the row ends with:
+ * `end` as HTML (`switchToTab()` for a page or file open in another tab), else `keys`,
+ * a shortcut in 12px gray or, with `time`, a chat's or page's time in 11px, a chat's
+ * message `count` before it. `on` is the row picked, on a faint gray; `unread` puts the
+ * green dot on the icon. `icon` is HTML or a Phosphor name, `label` may be HTML
+ * (`cmdMatch` for the words a search found).
+ */
+const cmdRow = (icon, label, keys = "", { on = false, where = "", time = false, count = 0, unread = false, end = "" } = {}) => {
+  const glyph = icon.startsWith("<") ? icon : `<i class="ph ph-${icon} text-[16px]"></i>`;
+  const mark = `<span class="flex size-4 shrink-0 items-center justify-center opacity-60">${glyph}</span>`;
+  const lead = unread
+    ? `<span class="relative flex shrink-0"><span class="flex mask-[radial-gradient(circle_5.5px_at_100%_2px,transparent_5px,black)]">${mark}</span><span class="absolute -top-0.5 -right-1 size-2 rounded-full bg-brand-500"></span></span>`
+    : mark;
+  const messages = count ? `<span class="ml-auto flex shrink-0 items-center gap-0.5 text-[11px] font-normal text-muted-foreground tabular-nums"><i class="ph ph-chats text-[13px]"></i>${count}</span>` : "";
+  const tail = end
+    ? end
+    : keys
+      ? time
+        ? `${messages}<span class="${messages ? "" : "ml-auto"} min-w-10 shrink-0 text-right text-[11px] font-normal text-muted-foreground tabular-nums">${keys}</span>`
+        : `<span class="ml-auto shrink-0 pl-2 text-xs font-normal text-muted-foreground/80">${keys}</span>`
+      : "";
+  return `<div class="flex h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] leading-5 font-medium ${on ? "bg-foreground/6 text-accent-foreground" : "text-foreground/85"}">${lead}<span class="flex min-w-0 flex-1 items-center gap-2"><span class="min-w-0 truncate">${label}</span>${where ? `<span class="max-w-[40%] shrink-0 truncate text-xs font-normal text-muted-foreground">${where}</span>` : ""}</span>${tail}</div>`;
+};
+
+/** `text` with the first run of `word` a search found in it set in semibold, as the command menu's rows show a match (fuzzy-highlight.tsx). */
+const cmdMatch = (text, word) => {
+  const at = text.toLowerCase().indexOf(word.toLowerCase());
+  return at < 0 ? text : `${text.slice(0, at)}<b class="font-semibold text-foreground">${text.slice(at, at + word.length)}</b>${text.slice(at + word.length)}`;
+};
+
+/** A command row's Switch to tab button (switch-to-tab.tsx), for `cmdRow`'s `end`: a window with its tab filled, on a gray pill. */
+const switchToTab = () =>
+  `<span class="flex shrink-0 items-center gap-1 rounded-md bg-foreground/6 px-2 py-0.5 text-xs font-normal text-foreground/80"><svg class="size-3" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"><rect height="160" rx="16" width="192" x="32" y="48"/><path d="M128 48h80a16 16 0 0 1 16 16v40h-96z" fill="currentColor" stroke="none"/></svg>Switch to tab</span>`;
+
+/** The tab group mark (tab-group-icon.tsx) New Tab Group wears: a window whose top is a strip of three tabs. */
+const TAB_GROUP_ICON = `<svg class="size-4" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"><rect height="160" rx="16" width="192" x="32" y="48"/><path d="M96 48v48M160 48v48M96 96h128"/></svg>`;
 
 /** An app's icon on its 40px plate (app-icon.tsx with `plate`): `mark` is HTML, a brand at size-6 or a letterMark. */
 const appPlate = (mark) =>

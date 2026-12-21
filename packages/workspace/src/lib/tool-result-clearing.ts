@@ -1,4 +1,5 @@
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
+import { servedPriceStep } from "@instrument-org/ai-gateway/model-details";
 import { type ModelMessage } from "ai";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -99,8 +100,13 @@ const MIN_CLEARED_INPUT_CHARACTERS = 1_000;
  */
 const PRICE_STEP_OVERRIDE_ENV_VAR = "INSTRUMENT_PRICE_STEP_OVERRIDE";
 
+/**
+ * The model's price step, from its own list or, for a key's list that carries
+ * no prices, from what our API serves (`servedPriceStep`).
+ */
 function priceStepOf(model: AIGatewayModel.Type): number | undefined {
-  const listed = model.pricing?.higherPriceFromPromptTokens;
+  const listed =
+    model.pricing?.higherPriceFromPromptTokens ?? servedPriceStep(model);
   const override = Number(process.env[PRICE_STEP_OVERRIDE_ENV_VAR]);
   if (!Number.isFinite(override) || override <= 0) {
     return listed;

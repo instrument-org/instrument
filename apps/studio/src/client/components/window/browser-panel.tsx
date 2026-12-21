@@ -95,8 +95,15 @@ import { type TypedPath } from "@/shared/typed-path";
 import { fileHref } from "@/shared/computer-href";
 import { APP_NAME, displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
-import { openReportDialog } from "@/client/atoms/report-dialog";
+import {
+  type FeedbackWriteup,
+  openReportDialog,
+} from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
+import {
+  type PageErrorAction,
+  PageErrorLayout,
+} from "@/client/components/window/page-error-layout";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
@@ -113,14 +120,17 @@ import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
+import { WifiSlashIcon } from "@phosphor-icons/react/WifiSlash";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { PageSoundButton } from "./page-media-mark";
+import { BusyPageBar, useBusyPages } from "./page-busy-mark";
+import { ShellContext } from "./shell-context";
 import { PageCaptureMark } from "@/client/components/window/page-capture-mark";
 import {
-  PageHangCard,
+  PageHangDialog,
   useGuestPageHang,
 } from "@/client/components/window/browser-page-hang";
 import { createPortal } from "react-dom";
@@ -285,6 +295,24 @@ export function BrowserPanel({
   const pageDialog = useGuestPageDialog(active ? targetId : null);
   // The page stopped answering the person, shown only while its tab is.
   const pageHang = useGuestPageHang(active && isVisible ? targetId : null);
+  // A page that keeps using a lot of CPU gets a bar as its tab is opened,
+  // which stays until the person leaves the tab, whether or not the page
+  // calms down meanwhile. A page that turns busy while it is in view gets
+  // only the mark on its tab.
+  const isBusy = useBusyPages().includes(targetId);
+  const [busyBarSeen, setBusyBarSeen] = useState({
+    isVisible: false,
+    targetId,
+  });
+  const [busyBar, setBusyBar] = useState<BrowserTargetId | null>(null);
+  if (
+    busyBarSeen.isVisible !== isVisible ||
+    busyBarSeen.targetId !== targetId
+  ) {
+    setBusyBarSeen({ isVisible, targetId });
+    setBusyBar(isVisible && isBusy ? targetId : null);
+  }
+  const shell = useContext(ShellContext);
 
   // A page under an overlay stays in view, since the dim layer stacks over it,
   // but stops being the Cmd+F target: the overlay's own host claims the single
@@ -304,11 +332,11 @@ export function BrowserPanel({
     emulatedDeviceWidth: emulatedDevice?.width,
     // A guest is drawn on the body above the window (`browser-pool.ts`), so
     // nothing this panel puts over its slot shows while it is up, whatever
-    // its z-index: it stays parked while a sheet or the hang card is over
-    // it, and, raised above its floating host, until a blank page loads. A
-    // page dialog portals onto the body a layer above the page, so the page
-    // stays in view under it, except in a floating host, which draws the
-    // dialog in place.
+    // its z-index: it stays parked while a sheet is over it, and, raised
+    // above its floating host, until a blank page loads. A page dialog and
+    // the question over a page that stopped answering portal onto the body
+    // a layer above the page (`OverPage`), so the page stays in view under
+    // them, except in a floating host, which draws them in place.
     hasLoadError: isParkedUnder(
       pageCoverOf({
         dialog: pageDialog !== null,
@@ -671,9 +699,10 @@ export function BrowserPanel({
   // A page of a chat's or a draft's opens again in a browser tab of the
   // window's own, as a copy at its address; the chat keeps its page. A
   // browser tab has Duplicate Tab in the bar for the same.
-  const group = useAtomValue(useTabsAtom()).tabs.find(
+  const thisTab = useAtomValue(useTabsAtom()).tabs.find(
     (tab) => tab.id === tabId,
-  )?.group;
+  );
+  const group = thisTab?.group;
   const openInBrowserTab =
     windowContext && group !== undefined
       ? (url: string) => {
@@ -1039,6 +1068,25 @@ export function BrowserPanel({
           </div>
         ) : null;
       })()}
+      {active && busyBar === targetId && (
+        <BusyPageBar
+          onClose={
+            shell && thisTab?.kind === "page"
+              ? () => {
+                  shell.requestClose(tabId);
+                }
+              : undefined
+          }
+          onDismiss={() => {
+            setBusyBar(null);
+          }}
+          onReload={() => {
+            guestNow()?.reload();
+          }}
+          targetId={targetId}
+          url={nav.url}
+        />
+      )}
       {active ? (
         <div className="relative flex-1" ref={slotRef}>
           <BrowserFindCard
@@ -1067,7 +1115,14 @@ export function BrowserPanel({
               key={pageDialog.id}
             />
           )}
-          {pageHang && !pageDialog && <PageHangCard targetId={targetId} />}
+          {pageHang && !pageDialog && (
+            <PageHangDialog
+              inFloatingHost={layer !== undefined}
+              isVisible={isVisible}
+              pageUrl={nav.url}
+              targetId={targetId}
+            />
+          )}
           {!blankPage && !loadError && !asking && (
             <LinkAddressBubble pageUrl={nav.url} targetId={targetId} />
           )}
@@ -1140,7 +1195,7 @@ export function BrowserPanel({
               </Button>
             </>
           ) : crashed === targetId ? (
-            <CrashedPageNotice onReload={openHere} />
+            <CrashedPageNotice onReload={openHere} url={restoreUrl} />
           ) : (
             // Most pages open well inside a beat, and a line flashed up and
             // away for them reads as a flicker rather than as progress.
@@ -1172,23 +1227,66 @@ function PageLease({ targetId }: { targetId: BrowserTargetId }) {
 }
 
 /** What the panel says over a page that crashed each time it was opened, the way a browser says it over a crashed tab. */
-function CrashedPageNotice({ onReload }: { onReload: () => void }) {
+function CrashedPageNotice({
+  onReload,
+  url,
+}: {
+  onReload: () => void;
+  /** Where the page was, which names its site. */
+  url: string | undefined;
+}) {
+  const host =
+    url === undefined ? undefined : URL.parse(url)?.host || undefined;
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-card p-6 text-center">
-      <WarningCircleIcon className="size-8 text-muted-foreground" />
-      <div className="max-w-md space-y-1.5">
-        <p className="text-base font-medium text-foreground">
-          This page keeps crashing
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Try reloading it, or come back later.
-        </p>
-      </div>
-      <Button onClick={onReload} size="sm" variant="outline">
-        Reload
-      </Button>
-    </div>
+    <PageErrorLayout
+      actions={[
+        { children: "Reload", key: "reload", onClick: onReload },
+        {
+          children: "Send feedback",
+          key: "feedback",
+          onClick: () => {
+            openReportDialog(
+              feedbackReport({
+                surface: "browser-crash",
+                tag: "bug",
+                writeup: {
+                  text: `The page on ${host ?? "an address that isn’t a URL"} kept crashing.`,
+                  title: "This page keeps crashing",
+                },
+              }),
+            );
+          },
+        },
+      ]}
+      heading="This page keeps crashing"
+      icon={WarningCircleIcon}
+    >
+      <p>
+        {host
+          ? `${host} crashed each time it opened. Try reloading the page later.`
+          : "Try reloading it, or come back later."}
+      </p>
+    </PageErrorLayout>
   );
+}
+
+/**
+ * The write-up feedback from a page that did not load goes with: the
+ * notice's heading and error code, and the host alone, since the rest of an
+ * address can carry a sign-in token.
+ */
+function loadErrorWriteup(
+  url: string,
+  copy: { code: string; heading: string } | null,
+): FeedbackWriteup {
+  const host = URL.parse(url)?.host || "an address that isn’t a URL";
+  return {
+    text: [
+      `The page on ${host} didn’t load.`,
+      ...(copy ? [copy.heading, copy.code] : []),
+    ].join("\n"),
+    title: copy?.heading ?? "This site can’t be reached",
+  };
 }
 
 /**
@@ -1242,8 +1340,14 @@ function LoadErrorNotice({
     };
   }, [isVisible, targetId]);
   const copy = failure.load ? failedLoadCopy(failure.load) : null;
+  const { data: localNetworkAccess } = useQuery({
+    ...rpcClient.mac.live.localNetwork.experimental_liveOptions(),
+    enabled: isMacOS(),
+  });
+  // A refusal it can't be while the app is allowed on the local network.
   const localNetwork =
     isMacOS() &&
+    localNetworkAccess !== "allowed" &&
     failure.load !== undefined &&
     mayBeLocalNetworkRefusal(failure.load);
   const home = window.api.homeDir;
@@ -1252,116 +1356,115 @@ function LoadErrorNotice({
       ? located
       : undefined;
   const nearest = located?.kind === "missing" ? located.nearest : undefined;
-  return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-card p-6 text-center">
-      <WarningCircleIcon className="size-8 text-muted-foreground" />
-      {missed ? (
-        <p className="max-w-sm text-sm font-medium select-text">
-          {missedPathNotice(missed, typed?.shown ?? missed.path)}
-        </p>
-      ) : located?.kind === "refused" ? (
-        <p className="max-w-sm text-sm font-medium select-text">
-          Can’t read “{typed?.shown ?? located.path}”
-        </p>
-      ) : copy ? (
-        <div className="max-w-md space-y-1.5 select-text">
-          <p className="text-base font-medium break-words">{copy.heading}</p>
-          <p className="text-sm break-words text-muted-foreground">
-            {localNetwork
-              ? `${copy.summary} If ${APP_NAME} is off in Privacy & Security › Local Network, turn it on, then reload.`
-              : copy.summary}
-          </p>
-          <p className="font-mono text-xs text-muted-foreground">{copy.code}</p>
-        </div>
-      ) : (
-        <div className="space-y-1 select-text">
-          <p className="text-sm font-medium">This site can’t be reached</p>
-          <p className="max-w-xs truncate text-xs text-muted-foreground">
-            {failure.url}
-          </p>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {nearest !== undefined && (
-          <Button
-            onClick={() => {
-              onOpenNearest(nearest);
-            }}
-            size="sm"
-            variant="outline"
-          >
-            Open “{segmentsOf(nearest).at(-1) ?? displayHostPath(nearest, home)}
-            ”
-          </Button>
-        )}
-        {located?.kind === "refused" && (
-          <Button
-            onClick={() => {
-              void showInFolder(located.path, { kind: "folder" });
-            }}
-            size="sm"
-            variant="outline"
-          >
-            {showInFolderLabel()}
-          </Button>
-        )}
-        {localNetwork && (
-          <Button
-            onClick={() => {
-              void rpcClient.features.openPrivacySettings
-                .call({ pane: "LocalNetwork" })
-                .catch((error: unknown) => {
-                  toast.error("Couldn’t open Settings", { cause: error });
-                });
-            }}
-            size="sm"
-            variant="outline"
-          >
-            Open Settings
-          </Button>
-        )}
-        {typed && (
-          <Button
-            onClick={() => {
-              onSearch(typed.typed);
-            }}
-            size="sm"
-            variant="outline"
-          >
-            Search the web
-          </Button>
-        )}
-        {!located && (
-          <Button
-            onClick={() => {
-              openReportDialog(
-                feedbackReport({ surface: "browser-error", tag: "bug" }),
-              );
-            }}
-            size="sm"
-            variant="outline"
-          >
-            Send feedback
-          </Button>
-        )}
-        <Button onClick={onRetry} size="sm" variant="outline">
-          Reload
-        </Button>
-      </div>
-    </div>
+  const actions: PageErrorAction[] = [];
+  if (nearest !== undefined) {
+    actions.push({
+      children: `Open “${segmentsOf(nearest).at(-1) ?? displayHostPath(nearest, home)}”`,
+      key: "nearest",
+      onClick: () => {
+        onOpenNearest(nearest);
+      },
+    });
+  }
+  if (located?.kind === "refused") {
+    actions.push({
+      children: showInFolderLabel(),
+      key: "show",
+      onClick: () => {
+        void showInFolder(located.path, { kind: "folder" });
+      },
+    });
+  }
+  if (localNetwork) {
+    actions.push({
+      children: "Open Settings",
+      key: "settings",
+      onClick: () => {
+        void rpcClient.features.openPrivacySettings
+          .call({ pane: "LocalNetwork" })
+          .catch((error: unknown) => {
+            toast.error("Couldn’t open Settings", { cause: error });
+          });
+      },
+    });
+  }
+  if (typed) {
+    actions.push({
+      children: "Search the web",
+      key: "search",
+      onClick: () => {
+        onSearch(typed.typed);
+      },
+    });
+  }
+  actions.push({ children: "Reload", key: "reload", onClick: onRetry });
+  if (!located) {
+    actions.push({
+      children: "Send feedback",
+      key: "feedback",
+      onClick: () => {
+        openReportDialog(
+          feedbackReport({
+            surface: "browser-error",
+            tag: "bug",
+            writeup: loadErrorWriteup(failure.url, copy),
+          }),
+        );
+      },
+    });
+  }
+  return missed ? (
+    <PageErrorLayout
+      actions={actions}
+      heading={missedPathNotice(missed, typed?.shown ?? missed.path)}
+      icon={WarningCircleIcon}
+    />
+  ) : located?.kind === "refused" ? (
+    <PageErrorLayout
+      actions={actions}
+      heading={`Can’t read “${typed?.shown ?? located.path}”`}
+      icon={WarningCircleIcon}
+    />
+  ) : copy ? (
+    <PageErrorLayout
+      actions={actions}
+      heading={copy.heading}
+      icon={
+        copy.code === "ERR_INTERNET_DISCONNECTED"
+          ? WifiSlashIcon
+          : WarningCircleIcon
+      }
+    >
+      <p>
+        {localNetwork
+          ? localNetworkAccess === "denied"
+            ? `${copy.summary} ${APP_NAME} is turned off in Privacy & Security › Local Network. Turn it on, then reload.`
+            : `${copy.summary} If ${APP_NAME} is off in Privacy & Security › Local Network, turn it on, then reload.`
+          : copy.summary}
+      </p>
+      <p className="font-mono text-xs">{copy.code}</p>
+    </PageErrorLayout>
+  ) : (
+    <PageErrorLayout
+      actions={actions}
+      heading="This site can’t be reached"
+      icon={WarningCircleIcon}
+    >
+      <p className="truncate">{failure.url}</p>
+    </PageErrorLayout>
   );
 }
 
 /**
  * Whether the panel parks its page under what covers it (`pageCoverOf`):
- * every cover but a page dialog outside a floating host, and a blank page
- * in one (see the panel's `useBrowserSlot`).
+ * every cover but a page dialog or a hang outside a floating host, and a
+ * blank page in one (see the panel's `useBrowserSlot`).
  */
 function isParkedUnder(
   cover: PageCover | undefined,
   { blankPage, isFloating }: { blankPage: boolean; isFloating: boolean },
 ): boolean {
-  if (cover === "dialog") {
+  if (cover === "dialog" || cover === "hang") {
     return isFloating;
   }
   return cover !== undefined || (isFloating && blankPage);

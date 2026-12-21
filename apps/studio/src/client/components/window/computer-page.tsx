@@ -33,6 +33,7 @@ import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { cn, osConventions } from "@/client/lib/utils";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { rpcClient } from "@/client/rpc/client";
+import { safe } from "@orpc/client";
 import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
 import { folderNameFromPath } from "@instrument-org/shared";
@@ -55,6 +56,7 @@ import {
 import { createPortal } from "react-dom";
 import { toast } from "@/client/lib/toast";
 import { drivePage } from "@/client/lib/browser-pool";
+import { skipPlayerIn } from "@/client/lib/media-players";
 
 import { useWindow } from "./context";
 import { heldThroughSlides } from "@/client/lib/page-width-hold";
@@ -88,6 +90,7 @@ import { useFolderPaste } from "./use-folder-paste";
 import { useFolderPreview } from "./use-folder-preview";
 import { useFolderSearch } from "./use-folder-search";
 import { useOpenItems } from "./use-open-items";
+import { useCloudDownloadRings } from "./use-cloud-download-rings";
 import { isExtractingItem, useZipExtractions } from "./use-zip-extractions";
 import { usePlacesSidebar } from "./use-places-sidebar";
 import { useRootNotFound } from "./use-root-not-found";
@@ -527,6 +530,7 @@ export function ComputerPage({
         return item.kind === "file" && title ? { ...item, title } : item;
       })
     : items;
+  const ringedItems = useCloudDownloadRings(titledItems);
   const { groupBy, keepLook, shown, sortBy } = useFolderLook({
     current,
     homePath,
@@ -651,6 +655,7 @@ export function ComputerPage({
     folderWidth,
     hasPreviewSpace,
     preview,
+    previewBody,
     previewPage,
     setBrowserBox,
     setPreviewBody,
@@ -982,10 +987,23 @@ export function ComputerPage({
                             isBookmarked: (item: FileSystemItem) =>
                               keptPaths.has(hostPathOfItem(item)),
                           })}
+                      download={(item) => {
+                        const hostPath = hostPathOfItem(item);
+                        if (hostPath) {
+                          void safe(
+                            // Asked for by name, so past the size downloaded
+                            // unasked too.
+                            rpcClient.files.downloadFromCloud.call({
+                              opened: true,
+                              path: hostPath,
+                            }),
+                          );
+                        }
+                      }}
                       items={
                         zipExtractions.extractingRows.length === 0
-                          ? titledItems
-                          : [...titledItems, ...zipExtractions.extractingRows]
+                          ? ringedItems
+                          : [...ringedItems, ...zipExtractions.extractingRows]
                       }
                       // A new root is a new browser; a step under the same root
                       // is handed to the one on screen.
@@ -1138,7 +1156,15 @@ export function ComputerPage({
                       onSortChange={sortBy}
                       onLeaveRoot={isRecents ? undefined : leaveRoot}
                       {...(previewPage === undefined
-                        ? {}
+                        ? hasPreviewSpace
+                          ? {
+                              // ← and → on the file skip the video or sound
+                              // the preview plays, as the player's own do.
+                              onArrowBesideFile: (
+                                direction: "left" | "right",
+                              ) => skipPlayerIn(previewBody, direction),
+                            }
+                          : {}
                         : {
                             // ← and → on the file go to its page as its own
                             // keys: a wireframe walks its frames.

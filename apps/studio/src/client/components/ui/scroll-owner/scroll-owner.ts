@@ -40,6 +40,8 @@ const SLIDE_MS = 360;
 const SLIDE_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
 /** Below this there is nothing to see move. */
 const SLIDE_MIN_PX = 4;
+/** The room left between an element brought back into view and the transcript's edge. */
+const BRING_BACK_ROOM = 24;
 /** How long after the reader's input a scroll counts as theirs. */
 const INPUT_SCROLL_MS = 300;
 /** How long the content may go without growing before an arrival counts as settled. */
@@ -291,6 +293,35 @@ export class ScrollOwner {
     }
     this.jumpTo(element, options);
     return true;
+  };
+
+  /**
+   * Brings an element of the transcript wholly out of view back into it by
+   * the least move, and leaves the reader there. One partly in view stays
+   * where it is, so what the reader just pressed never moves.
+   */
+  bringBackIntoView = (element: HTMLElement) => {
+    const viewport = this.viewport;
+    if (!viewport?.contains(element)) {
+      return;
+    }
+    const top = scrollTopOf(element, viewport);
+    const bottom = top + element.offsetHeight;
+    const from = viewport.scrollTop;
+    const height = viewport.clientHeight;
+    if (bottom > from && top < from + height) {
+      return;
+    }
+    this.stopSlide();
+    this.unpin();
+    this.mode = { kind: "keep" };
+    // Below the view, it rises to the foot, or to the top when it is taller.
+    const to =
+      top < from
+        ? top - BRING_BACK_ROOM
+        : Math.min(top - BRING_BACK_ROOM, bottom + BRING_BACK_ROOM - height);
+    this.writeScroll(Math.max(0, to));
+    this.publish();
   };
 
   /**

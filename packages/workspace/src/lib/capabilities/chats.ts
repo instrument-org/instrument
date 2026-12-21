@@ -1,5 +1,5 @@
 import ms from "ms";
-import { sleep } from "radashi";
+import { parallel, sleep } from "radashi";
 import { z } from "zod";
 
 import { FOLDER_VARIABLES, PROJECT_FILE_NAME } from "../../constants";
@@ -9,6 +9,7 @@ import {
 } from "../../model-text/commands/chats-command";
 import { type ChatId } from "../../schemas/chat-id";
 import { recordChatChange } from "../chat-changes";
+import { ChatReads } from "../chat-reads";
 import { cappedTitle } from "../folder-name";
 import {
   type Chat,
@@ -43,7 +44,12 @@ import {
 } from "../../model-text/notes/chat-state-model-text";
 import { PROJECTS_COMMAND } from "../../model-text/commands/projects-command";
 import { hasSomethingToStop, stopChat } from "../chat/stop-chat";
-import { resolveChat } from "../record-folders";
+import { clipLine } from "../chat/call-label";
+import { listChatIds } from "../chat/chat-records";
+import { shownTitleFrom } from "../chat/shown-title";
+import { resolveChat, sessionOfChat } from "../record-folders";
+import { transcriptMessage } from "../transcript/transcript-message";
+import { turnsOf } from "../transcript/turns-of";
 import { shellPath } from "../shell-path";
 import { formatAge } from "../shell-commands/task-list-output";
 import { getWorkspaceActorRef } from "../workspace-actor-ref";
@@ -448,6 +454,194 @@ ago reads as when it was last heard from: that computer may have quit or slept.`
             "\n",
           )}${omitted > 0 ? `\n${omitted} more; \`${NAME} list --all\` lists them.` : ""}`,
   where: CHATS,
+});
+
+/** How many chats `history` shows unless asked for more. */
+const HISTORY_CHATS_SHOWN = 10;
+
+/** How many turns of one chat `history` shows: the ones the words are in first, then the newest. */
+const HISTORY_TURNS_SHOWN = 12;
+
+/** How much of the user's message a turn's line shows. */
+const ASKED_SHOWN = 120;
+
+/** How many chats' records `history` reads at once. */
+const HISTORY_READ_LIMIT = 8;
+
+const HistoryTurn = z.object({
+  /** The day it began, YYYY-MM-DD. */
+  day: z.string(),
+  /** The line written for its work, where one was. */
+  did: z.string().optional(),
+  /** The user's message, clipped to one line. */
+  said: z.string().optional(),
+});
+type HistoryTurn = z.output<typeof HistoryTurn>;
+
+const HistoryChat = z.object({
+  archived: z.boolean(),
+  began: z.string(),
+  /** Its turns left out past the ones shown. */
+  hidden: z.number(),
+  id: z.string(),
+  last_activity: z.string(),
+  title: z.string(),
+  turns: z.array(HistoryTurn),
+});
+
+/**
+ * A chat as `history` reads it, from its own session alone: its title and
+ * marks, and its turns oldest first, each with the user's whole message for
+ * matching. None for a chat whose records do not read.
+ */
+async function chatHistoryOf(chatId: ChatId) {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return undefined;
+  }
+  const [session, transcript] = await Promise.all([
+    ChatReads.chatSession({ chatId, sessionId }),
+    ChatReads.transcript({ chatId, live: false, sessionId }),
+  ]);
+  if (session.isErr() || transcript.isErr()) {
+    return undefined;
+  }
+  const turns = turnsOf(
+    transcript.value.flatMap((message) => transcriptMessage(message) ?? []),
+    { isRunning: false, sessionId },
+  );
+  const lines = turns.flatMap((turn) => {
+    const text = [turn.opener, ...(turn.alsoSent ?? [])]
+      .map((opener) => opener?.text?.text ?? opener?.fromChat?.text)
+      .filter((words) => words !== undefined)
+      .join("\n\n")
+      .trim();
+    if (text === "" && turn.summary === undefined) {
+      return [];
+    }
+    return [
+      {
+        day: day(turn.startedAt.getTime()),
+        ...(turn.summary === undefined ? {} : { did: turn.summary }),
+        ...(text === "" ? {} : { said: clipLine(text, ASKED_SHOWN) }),
+        text,
+      } satisfies HistoryTurn & { text: string },
+    ];
+  });
+  const last = turns.at(-1);
+  return {
+    archived: session.value.archivedAt !== undefined,
+    createdAt: session.value.createdAt.getTime(),
+    id: chatId,
+    title: shownTitleFrom(session.value.title, lines[0]?.text ?? ""),
+    turns: lines,
+    updatedAt: Math.max(
+      (session.value.updatedAt ?? session.value.createdAt).getTime(),
+      (last?.endedAt ?? last?.startedAt)?.getTime() ?? 0,
+    ),
+  };
+}
+
+/** Whether every word is somewhere in the texts, whatever its case. */
+function hasEvery(words: readonly string[], texts: readonly string[]) {
+  const lowered = texts.map((text) => text.toLowerCase());
+  return words.every((word) => lowered.some((text) => text.includes(word)));
+}
+
+export const chatsHistory = defineCapability({
+  input: z.object({
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .default(HISTORY_CHATS_SHOWN)
+      .describe("how many chats, newest first"),
+    words: z
+      .string()
+      .optional()
+      .describe(
+        "only the chats with every word in their title, the user's messages or the lines written for their work",
+      ),
+  }),
+  name: "chats.history",
+  output: z.object({
+    chats: z.array(HistoryChat),
+    /** Matched but left out past the limit. */
+    omitted: z.number(),
+  }),
+  async run({ limit, words }, ctx) {
+    const wanted = (words ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+    const read = await parallel(
+      HISTORY_READ_LIMIT,
+      listChatIds().filter((id) => id !== ctx.chatId),
+      chatHistoryOf,
+    );
+    const matched = read
+      .filter((chat) => chat !== undefined)
+      .filter((chat) =>
+        hasEvery(wanted, [
+          chat.title,
+          ...chat.turns.flatMap((turn) => [turn.text, turn.did ?? ""]),
+        ]),
+      )
+      .toSorted((a, b) => b.updatedAt - a.updatedAt);
+    const chats = matched.slice(0, limit).map((chat) => {
+      const { turns } = chat;
+      const bearing = turns.filter((turn) =>
+        wanted.some((word) => hasEvery([word], [turn.text, turn.did ?? ""])),
+      );
+      const kept = new Set(
+        [...bearing.toReversed(), ...turns.toReversed()].slice(
+          0,
+          HISTORY_TURNS_SHOWN,
+        ),
+      );
+      return {
+        archived: chat.archived,
+        began: day(chat.createdAt),
+        hidden: turns.length - kept.size,
+        id: chat.id,
+        last_activity: day(chat.updatedAt),
+        title: chat.title,
+        turns: turns
+          .filter((turn) => kept.has(turn))
+          .map(({ text: _text, ...turn }) => turn),
+      };
+    });
+    return { chats, omitted: matched.length - chats.length };
+  },
+  summary:
+    "The user's earlier chats, newest first, each with a line per turn: what the user said and what the work did. Words narrow it to the chats with every word in their title, the user's messages or those lines.",
+  surfaces: {
+    cli: {
+      help: `A turn reads: its day, "said:" with the start of the user's message, and
+"did:" with the line written for its work, which a turn of only words has
+none of. A chat shows the turns the words are in, then its newest, up to ${HISTORY_TURNS_SHOWN}.
+Read a chat whole in its folder under $INSTRUMENT_CHATS.`,
+      positional: ["words"],
+      rest: true,
+      words: ["chats", "history"],
+    },
+    script: {},
+  },
+  text: ({ chats, omitted }) =>
+    chats.length === 0
+      ? "No chats match."
+      : `${omitted > 0 ? `${chats.length} of ${chats.length + omitted} chats` : `${chats.length} ${chats.length === 1 ? "chat" : "chats"}`}, newest first (id, began, last active, title, then its turns):\n\n${chats
+          .map(
+            (chat) =>
+              `${chat.id}  ${chat.began}  ${chat.last_activity}  ${chat.title}${chat.archived ? "  (archived)" : ""}\n${chat.turns
+                .map(
+                  (turn) =>
+                    `  ${turn.day}${turn.said === undefined ? "" : `  said: ${turn.said}`}${turn.did === undefined ? "" : `  did: ${turn.did}`}`,
+                )
+                .join(
+                  "\n",
+                )}${chat.hidden > 0 ? `\n  (${chat.hidden} more ${chat.hidden === 1 ? "turn" : "turns"})` : ""}`,
+          )
+          .join(
+            "\n\n",
+          )}${omitted > 0 ? `\n\n${omitted} more; --limit lists more.` : ""}`,
 });
 
 export const chatsRename = defineCapability({

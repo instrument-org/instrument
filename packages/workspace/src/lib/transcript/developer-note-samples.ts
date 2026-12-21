@@ -116,6 +116,7 @@ export const DATA_PART_SAMPLES = {
     name: "Every weekday at 8:00 AM",
     timeZone: "America/New_York",
   },
+  projects: { names: ["Pricing", "Garden"] },
   questionAnswer: {
     answer: { replies: [{ picked: ["Friday"] }] },
     partId: "prt_01M0000000000000000000000T",

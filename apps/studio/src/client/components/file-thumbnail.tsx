@@ -2,9 +2,8 @@ import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
 import { type FileType, getFileType } from "@/shared/get-file-type";
 import { useSeenSrc } from "@/client/lib/use-seen-src";
-import { cn } from "@/client/lib/utils";
+import { cn, tv } from "@/client/lib/utils";
 import { type ReactNode, useState } from "react";
-import { tv } from "tailwind-variants";
 
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { ImageWithFallback } from "./image-with-fallback";

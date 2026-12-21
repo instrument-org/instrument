@@ -8,6 +8,7 @@ import {
   getDownloadsStore,
 } from "@/electron-main/stores/workspace/downloads";
 import fs from "node:fs";
+import nodePath from "node:path";
 
 // How many finished downloads the list keeps before dropping the oldest, for
 // Activity to read back past what the popover shows.
@@ -85,11 +86,13 @@ function update(id: string, patch: Partial<BrowserDownload>) {
 /**
  * Puts a download on the list and follows it to the end. `savePath` is
  * where the file is being written, or null for a download with none yet:
- * one the system is asking the person where to put (`asked`), whose path
- * the list reads off the transfer once they have picked, and otherwise one
- * that failed before it began because no folder took it. `agent` marks one
- * an agent saved in its work folder, which is not the person's own.
- * Returns its id on the list.
+ * one the system is asking the person where to put (`asked`), which joins
+ * the list only once they have picked a place, as a browser's does, and
+ * never when they cancel the question; and otherwise one that failed before
+ * it began because no folder took it. `agent` marks one an agent saved in
+ * its work folder, which is not the person's own. `filename` is the name the
+ * list shows, the transfer's own without it; an asked download shows the
+ * name the person gave it. Returns its id on the list.
  */
 export function trackDownload(
   item: DownloadItem,
@@ -97,39 +100,58 @@ export function trackDownload(
   {
     agent = false,
     asked = false,
+    filename = item.getFilename(),
     origin = null,
   }: {
     agent?: boolean;
     asked?: boolean;
+    filename?: string;
     origin?: DownloadOrigin | null;
   } = {},
 ): string {
   const id = crypto.randomUUID();
-  if (origin) {
-    origins.set(id, origin);
-  }
-  const download: BrowserDownload = {
-    ...(agent ? { agent } : {}),
-    filename: item.getFilename(),
-    id,
-    path: savePath,
-    receivedBytes: 0,
-    startedAt: Date.now(),
-    state: savePath || asked ? "progressing" : "failed",
-    totalBytes: item.getTotalBytes(),
-    url: item.getURL(),
+  let listed = false;
+  const putOnList = (path: null | string) => {
+    listed = true;
+    if (origin) {
+      origins.set(id, origin);
+    }
+    const download: BrowserDownload = {
+      ...(agent ? { agent } : {}),
+      filename: asked && path ? nodePath.basename(path) : filename,
+      id,
+      path,
+      receivedBytes: 0,
+      startedAt: Date.now(),
+      state: path ? "progressing" : "failed",
+      totalBytes: item.getTotalBytes(),
+      url: item.getURL(),
+    };
+    const finished = list().filter((entry) => !running.has(entry.id));
+    const dropped = new Set(finished.slice(KEEP - 1).map((entry) => entry.id));
+    downloads = [download, ...list().filter((entry) => !dropped.has(entry.id))];
+    changed();
   };
-  const finished = list().filter((entry) => !running.has(entry.id));
-  const dropped = new Set(finished.slice(KEEP - 1).map((entry) => entry.id));
-  downloads = [download, ...list().filter((entry) => !dropped.has(entry.id))];
-  changed();
   if (!savePath && !asked) {
+    putOnList(null);
     return id;
   }
+  // The place the person picked, once the system's question is answered.
+  const placed = () => item.getSavePath() || savePath;
+  const listOncePlaced = () => {
+    if (!listed && placed()) {
+      putOnList(placed());
+    }
+    return listed;
+  };
+  listOncePlaced();
   running.set(id, item);
   item.on("updated", (_event, state) => {
+    if (!listOncePlaced()) {
+      return;
+    }
     update(id, {
-      path: item.getSavePath() || savePath,
+      path: placed(),
       receivedBytes: item.getReceivedBytes(),
       state,
       totalBytes: item.getTotalBytes(),
@@ -138,9 +160,12 @@ export function trackDownload(
   });
   item.once("done", (_event, state) => {
     running.delete(id);
+    if (!listOncePlaced()) {
+      return;
+    }
     update(id, {
       endedAt: Date.now(),
-      path: item.getSavePath() || savePath,
+      path: placed(),
       receivedBytes: item.getReceivedBytes(),
       state:
         state === "completed"
@@ -178,14 +203,18 @@ export function allDownloads(): (BrowserDownload & {
  * saying whether its file is still where it was saved.
  */
 export function listDownloads(): (BrowserDownload & {
+  canResume: boolean;
   exists: boolean;
   origin?: DownloadOrigin;
+  paused: boolean;
 })[] {
   return list()
     .slice(0, SHOWN)
     .map((download) => ({
       ...download,
       ...(origins.has(download.id) ? { origin: origins.get(download.id) } : {}),
+      canResume: running.get(download.id)?.canResume() ?? false,
+      paused: running.get(download.id)?.isPaused() ?? false,
       exists:
         download.state === "completed" &&
         download.path !== null &&
@@ -203,6 +232,19 @@ export function runningDownloadNames(): string[] {
 /** Stops a running download; its `done` takes it off the running list. */
 export function cancelDownload(id: string) {
   running.get(id)?.cancel();
+}
+
+/** Pauses a running download, as a browser's Pause does, until the person resumes it. */
+export function pauseDownload(id: string) {
+  running.get(id)?.pause();
+}
+
+/** Resumes a paused download, or one the network dropped, from where it stopped. */
+export function resumeDownload(id: string) {
+  const item = running.get(id);
+  if (item?.canResume()) {
+    item.resume();
+  }
 }
 
 /** Takes a finished download off the list. The file stays where it is. */

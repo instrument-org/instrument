@@ -53,6 +53,14 @@ export function turnEnds(signal?: AbortSignal) {
 }
 
 /**
+ * Each turn this computer asked another computer to run that ended there,
+ * until `signal` aborts.
+ */
+export function turnEndsElsewhere(signal?: AbortSignal) {
+  return publisher.subscribe("turn.endedElsewhere", { signal });
+}
+
+/**
  * Each permission card one of a chat's tasks put up while the chat is still
  * working, until `signal` aborts: a card the chat's settling would not tell
  * the person of until every other task is done. A card the chat's own

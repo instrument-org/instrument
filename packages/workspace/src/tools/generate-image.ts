@@ -109,10 +109,10 @@ export const generateImageCapability = defineCapability({
     [INPUT_PARAMS.prompt]: z.string().meta({
       description: "Detailed description of the image to generate",
     }),
-    [INPUT_PARAMS.quality]: z
-      .string()
-      .optional()
-      .meta({ description: SETTING_DESCRIPTION }),
+    [INPUT_PARAMS.quality]: z.string().optional().meta({
+      description:
+        "How much detail the image model renders. Leave it unset for medium. The values are in your system information.",
+    }),
     [INPUT_PARAMS.sourceImages]: z.array(z.string()).optional().meta({
       description: `Images the picture is made from, each a path relative to your work folder or the full path of an image in one of the user's folders: a picture to change, things to put in it, a style to follow.`,
     }),
@@ -173,9 +173,11 @@ export const generateImageCapability = defineCapability({
 
     Pasting cut-outs onto a photo with code gives a flat collage. When the user wants things in a photo's scene (in, on or behind something there), use this tool. When they call a picture you drew with code flat, fake or pasted on, make the next one with this tool; do not refine the script.
 
-    Pass every image the user gave for the picture in ${INPUT_PARAMS.sourceImages}: the photo to change, the logos or icons that go in it, a style to follow. Say in the ${INPUT_PARAMS.prompt} what each one is for, and do not describe an image you could pass.
+    Pass every image the picture should follow in ${INPUT_PARAMS.sourceImages}, whether the user gave it or you found or made it: the photo to change, the logos or icons that go in it, a style to follow, a reference you saved from the web, your own earlier picture when the new one revises it. Say in the ${INPUT_PARAMS.prompt} what each one is for, and do not describe an image you could pass.
 
     To change a picture the user has (another color, a different light, something added), pass it in ${INPUT_PARAMS.sourceImages} and write the result back to its own path: the reply keeps the earlier one, so the user can undo the change or go back to it. Save a new name only when they ask for another picture beside it.
+
+    Leave ${INPUT_PARAMS.quality} unset (medium) for every picture, rough ones included. A quick sketch, a rough idea or a draft is a look to describe in the ${INPUT_PARAMS.prompt}: low quality does not make a picture look sketched, it only blurs its detail. Ask for a higher value for fine detail, small lettering or many panels in one image, and for low only when the user asks for cheaper or faster images.
 
     The ${INPUT_PARAMS.aspectRatio}, ${INPUT_PARAMS.quality} and ${INPUT_PARAMS.background} values the selected image model takes are in your system information, or in the latest note that changed them.
   `,

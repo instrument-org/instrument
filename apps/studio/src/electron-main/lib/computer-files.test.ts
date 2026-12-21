@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
+import { CLOUD_SERVICE_HEADER, ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
 
 import {
   computerFileBase,
@@ -12,7 +13,18 @@ import {
   hostPathOfComputerFileUrl,
 } from "./computer-files";
 import { fileThumbnail } from "./file-thumbnails";
+import { isDataless } from "./dataless";
+import { iCloudFileState } from "./icloud-file";
+import { pictureSize } from "./picture-size";
 
+vi.mock("./dataless", () => ({ isDataless: vi.fn(() => false) }));
+vi.mock(import("./picture-size"), async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, pictureSize: vi.fn(original.pictureSize) };
+});
+vi.mock("./icloud-file", () => ({
+  iCloudFileState: vi.fn(() => Promise.resolve(undefined)),
+}));
 vi.mock(import("./file-thumbnails"), async (importOriginal) => ({
   ...(await importOriginal()),
   fileThumbnail: vi.fn(),
@@ -166,6 +178,43 @@ describe("handleComputerFileRequest", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Length")).toBe("15");
     expect(await response.text()).toBe("");
+  });
+
+  it("says a missing file a cloud service syncs may still be on its way, and from which", async () => {
+    vi.mocked(iCloudFileState).mockResolvedValueOnce({
+      service: "dropbox",
+      state: "waiting",
+    });
+    const response = await request(urlFor(path.join(folder, "coming.txt")), {
+      method: "HEAD",
+    });
+    expect(response.status).toBe(404);
+    expect(response.headers.get(ICLOUD_FILE_HEADER)).toBe("waiting");
+    expect(response.headers.get(CLOUD_SERVICE_HEADER)).toBe("dropbox");
+  });
+
+  it("says a file kept by name only is downloading, and lets no one keep that", async () => {
+    vi.mocked(iCloudFileState).mockResolvedValueOnce({
+      service: "icloud-drive",
+      state: "downloading",
+    });
+    const response = await request(urlFor(file, `?version=${mtimeMs}`), {
+      method: "HEAD",
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get(ICLOUD_FILE_HEADER)).toBe("downloading");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("leaves the head of a file kept by name only unread, however large", async () => {
+    vi.mocked(isDataless).mockReturnValue(true);
+    vi.mocked(pictureSize).mockClear();
+    const response = await request(urlFor(file), { method: "HEAD" });
+    expect(response.status).toBe(200);
+    expect(pictureSize).not.toHaveBeenCalled();
+    vi.mocked(isDataless).mockReturnValue(false);
+    await request(urlFor(file), { method: "HEAD" });
+    expect(pictureSize).toHaveBeenCalled();
   });
 
   it("answers a folder named like a file as there, not gone", async () => {

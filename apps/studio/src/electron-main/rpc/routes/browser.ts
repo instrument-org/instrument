@@ -8,7 +8,9 @@ import {
   cancelDownload,
   clearDownloads,
   listDownloads,
+  pauseDownload,
   removeDownload,
+  resumeDownload,
   retryDownload,
 } from "@/electron-main/browser-view/download-list";
 import { retryDownloadFrom } from "@/electron-main/browser-view/downloads";
@@ -39,6 +41,10 @@ import {
   listPageMedia,
   pageMediaChanged,
 } from "@/electron-main/browser-view/page-media";
+import {
+  keepBusyPageRunning,
+  listBusyPages,
+} from "@/electron-main/browser-view/busy-pages";
 import {
   printPageById,
   savePageAs,
@@ -296,6 +302,14 @@ const live = {
     yield* liveRead({
       changes: [publisher.subscribe("browser.media-changed", { signal })],
       read: listPageMedia,
+    });
+  }),
+  // The tabs' pages that keep using a lot of CPU, sent again whenever that
+  // changes.
+  busyPages: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [publisher.subscribe("browser.busy-pages-changed", { signal })],
+      read: listBusyPages,
     });
   }),
   // The sites with a certificate a person trusted anyway this run.
@@ -720,8 +734,14 @@ const downloads = {
   clear: base.handler(() => {
     clearDownloads();
   }),
+  pause: base.input(z.object({ id: z.string() })).handler(({ input }) => {
+    pauseDownload(input.id);
+  }),
   remove: base.input(z.object({ id: z.string() })).handler(({ input }) => {
     removeDownload(input.id);
+  }),
+  resume: base.input(z.object({ id: z.string() })).handler(({ input }) => {
+    resumeDownload(input.id);
   }),
   /** Downloads a stopped or failed one again, in the in-app browser's session. */
   retry: base.input(z.object({ id: z.string() })).handler(({ input }) => {
@@ -836,6 +856,13 @@ const waitForHungPage = base
   .input(z.object({ targetId: BrowserTargetIdSchema }))
   .handler(({ input }) => {
     pageHangs.wait(input.targetId);
+  });
+
+/** Keep running, on the bar over a busy page: its mark goes until it loads another document. */
+const keepBusyPage = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => {
+    keepBusyPageRunning(input.targetId);
   });
 
 /** Reload on a page that stopped responding, which ends its renderer. */
@@ -1300,6 +1327,7 @@ export const browser = {
   continueDespiteCertificate,
   reenableCertificateWarnings,
   pausePageCapture,
+  keepBusyPage,
   reloadHungPage,
   reloadPageForCapture,
   setPageCaptureSetting,

@@ -360,6 +360,8 @@ function answeringWindow() {
   const closed = new Set<string>();
   /** The tabs moved to a group other than the chat's, which its pages leave out. */
   const movedOut = new Set<string>();
+  /** The pages with no tab given one (`adopt`), which its pages then list, as the host stops keeping them tabless. */
+  const adopted: { id: string; url: string }[] = [];
   /** A group as the window lists it once the closed tabs are gone: the next tab on a side comes up, and a side or group left empty goes. */
   const open = <T extends LayoutSnapshot>(group: T): T => ({
     ...group,
@@ -415,6 +417,11 @@ function answeringWindow() {
       for (const id of action.tabIds) {
         movedOut.add(id);
       }
+    }
+    if (action.kind === "adopt") {
+      known.add(action.tabId);
+      adopted.push({ id: action.tabId, url: action.url });
+      tabless.forget(action.tabId);
     }
     if (action.kind === "reopenClosed") {
       // A tab back for a closed tab, two for a closed side.
@@ -490,6 +497,11 @@ function answeringWindow() {
                     url: pathToFileURL(path.join(chatFolder, "report.html"))
                       .href,
                   },
+                  ...adopted.map(({ id, url }) => ({
+                    id,
+                    title: "",
+                    url,
+                  })),
                 ].filter((page) => !movedOut.has(page.id)),
                 read: {
                   layout: open(
@@ -2194,6 +2206,61 @@ describe("window group, move, history and restore", () => {
       "
     `);
   });
+
+  it.each([
+    { owner: "this chat", shows: true },
+    { owner: "another chat", shows: false },
+  ])(
+    "gives a page with no tab of $owner its tab to wait on only when it is this chat's",
+    async ({ owner, shows }) => {
+      const signIn = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1K");
+      const config = getWorkspaceConfig();
+      setWorkspaceConfig({
+        ...config,
+        browser: {
+          ...config.browser,
+          getTargetAddress: () => "https://example.com/login",
+          listTargets: () =>
+            Promise.resolve([
+              {
+                id: browserTargetOf(signIn),
+                title: "Sign in",
+                type: "page",
+                url: "https://example.com/login",
+              },
+            ]),
+        },
+      });
+      tabless.tablessPages.keep({
+        chatId:
+          owner === "this chat" ? chatId : ChatIdSchema.parse("other-chat"),
+        tabId: signIn,
+        url: "https://example.com/login",
+      });
+
+      const result = await run(
+        {},
+        "wait",
+        signIn,
+        "--title",
+        "Confirm you're human",
+        "--reason",
+        "The site checks for a person.",
+      );
+      setWorkspaceConfig(config);
+
+      expect(result.exitCode).toBe(shows ? 0 : 1);
+      expect(raised).toHaveLength(shows ? 1 : 0);
+      expect(asked.some(({ action }) => action.kind === "adopt")).toBe(shows);
+      expect(
+        (shows ? result.stdout : result.stderr).replaceAll(signIn, "<page>"),
+      ).toContain(
+        shows
+          ? `Brought up tab <page> ("Sign in")`
+          : "no tab <page> in this chat.",
+      );
+    },
+  );
 
   it("passes on the window's refusal of an id History does not have", async () => {
     const result = await run({}, "restore", "tab_nope");

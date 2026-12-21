@@ -12,10 +12,16 @@ import path from "node:path";
 
 const log = createScopedLogger("HoverPictures");
 
-/** How wide a picture is kept: sharp at 2x on the 320px card it is shown on. */
-const WIDTH = 640;
-/** How tall one is kept at most: a side in a split is far taller than its card, which shows its top. */
-const MAX_HEIGHT = 800;
+/**
+ * How wide a picture is kept: sharp at 2x beside the command menu's list of
+ * every tab group, where a group of one side is drawn some 600px wide.
+ */
+const WIDTH = 1280;
+/**
+ * How tall one is kept at most, at that width: a side of a split whole. A
+ * hover card, which is far shorter, shows its top.
+ */
+const MAX_HEIGHT = 2560;
 const QUALITY = 80;
 
 /** How long a picture is waited for. */

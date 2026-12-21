@@ -78,20 +78,27 @@ describe("runUvCommand", () => {
 });
 
 describe("ensureManagedPython", () => {
-  it("installs the managed Python as the app, reinstalls one that fails, again after a failure, then not again", async () => {
+  it("installs the managed Python as the app, from the mirror and then uv's own hosts, reinstalls one that fails, again after a failure, then not again", async () => {
     const { runProgram } = await import("./program-runner");
     vi.mocked(runProgram).mockClear();
     vi.mocked(wrapNativeCommand).mockClear();
+    const offline = { all: "offline", exitCode: 2, stdout: "" };
+    const missingFile = {
+      all: "Python installation is missing a `_sysconfigdata_` file",
+      exitCode: 2,
+      stdout: "",
+    };
     vi.mocked(runProgram)
-      // Offline: the install and the reinstall both fail.
-      .mockResolvedValueOnce({ all: "offline", exitCode: 2, stdout: "" })
-      .mockResolvedValueOnce({ all: "offline", exitCode: 2, stdout: "" })
-      // An install with files missing, which only a reinstall repairs.
-      .mockResolvedValueOnce({
-        all: "Python installation is missing a `_sysconfigdata_` file",
-        exitCode: 2,
-        stdout: "",
-      })
+      // Offline: the install and the reinstall fail from both.
+      .mockResolvedValueOnce(offline)
+      .mockResolvedValueOnce(offline)
+      .mockResolvedValueOnce(offline)
+      .mockResolvedValueOnce(offline)
+      // An install with files missing, which only a reinstall repairs, and
+      // a mirror without the build.
+      .mockResolvedValueOnce(missingFile)
+      .mockResolvedValueOnce(missingFile)
+      .mockResolvedValueOnce({ all: "HTTP 404", exitCode: 2, stdout: "" })
       .mockResolvedValueOnce({ all: "", exitCode: 0, stdout: "" });
 
     await expect(ensureManagedPython()).resolves.toEqual({
@@ -101,8 +108,23 @@ describe("ensureManagedPython", () => {
     await expect(ensureManagedPython()).resolves.toBeUndefined();
     await expect(ensureManagedPython()).resolves.toBeUndefined();
 
-    expect(runProgram).toHaveBeenCalledTimes(4);
-    const [run] = vi.mocked(runProgram).mock.lastCall ?? [];
+    const runs = vi.mocked(runProgram).mock.calls.map(([run]) => run);
+    expect(runs).toHaveLength(8);
+    const mirror =
+      "https://releases.instrument.work/mirror/python-build-standalone";
+    expect(
+      runs.map((run) => run.env?.UV_PYTHON_INSTALL_MIRROR ?? "uv's own"),
+    ).toEqual([
+      mirror,
+      "uv's own",
+      mirror,
+      "uv's own",
+      mirror,
+      "uv's own",
+      mirror,
+      "uv's own",
+    ]);
+    const run = runs.at(-1);
     expect([run?.file, ...(run?.args ?? [])].join(" ")).toMatch(
       /python install --reinstall --no-bin --no-registry 3\.12$/,
     );

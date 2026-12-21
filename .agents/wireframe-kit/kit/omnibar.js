@@ -177,12 +177,12 @@ const addressField = (t, { url, chip, boxed = false, app, crumbs, fold = 0, inFi
  * the field, 6px under it, 36px rows, the first ("Search the web for …") lit with ↵
  * at its end. `rows` are [mark, words, hint, when] (a mark is HTML: `searchMark`, a
  * site's mark, the chat bubble; `when` a visit's time at the row's end, as "< 1 minute
- * ago"); `on` lights another row as the pointer does. Place it with `left`, `top` and
- * `w` in the window's pixels, its left and width the field's.
+ * ago"); `on` lights another row as the pointer does. Open it from the field by
+ * `anchor`, or place it by `left` and `top` (placeAt), with `w` the field's width.
  */
 const searchMark = `<i class="ph ph-magnifying-glass text-[15px] text-muted-foreground"></i>`;
-const omniMenu = (rows, { left, top, w = 620, on = -1 } = {}) => `
-  <div class="absolute z-30 overflow-hidden rounded-xl bg-popover p-1 ${FLOAT_MD}" style="left:${left}px;top:${top}px;width:${w}px">
+const omniMenu = (rows, { w = 620, on = -1, ...at } = {}) => `
+  <div class="absolute z-30 overflow-hidden rounded-xl bg-popover p-1 ${FLOAT_MD}" ${placeAt({ gap: 6, ...at }, `width:${w}px`)}>
     ${rows
       .map(
         ([m, words, hint = "", when = ""], i) =>

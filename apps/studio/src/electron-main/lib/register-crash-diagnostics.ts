@@ -5,6 +5,7 @@ import {
   formatExceptionEvent,
 } from "@instrument-org/shared/exceptions";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -30,6 +31,13 @@ import {
   readMinidump,
 } from "./minidump";
 import { createRepeatLimiter } from "./repeat-limiter";
+import {
+  asWindowRenderer,
+  createWindowCrashDiagnosis,
+  type DumpFile,
+  type WindowCrashFacts,
+  windowCrashSignature,
+} from "./window-crash";
 import { neverOpened } from "./startup-history";
 import { pastLaunches } from "./startup-stages";
 
@@ -70,7 +78,9 @@ let isWritingCrashRecord = false;
  * without an error listener turns a network change into an uncaught throw,
  * and nothing about it is a bug here. A renderer or child process that ends
  * abnormally is an event too, at level `fatal` with the `process-gone`
- * mechanism, carrying its type, name, reason and exit code.
+ * mechanism, carrying its type, name, reason and exit code. An app window's
+ * renderer that crashes also carries what its minidump and the last read of
+ * its memory say (`createWindowCrashReporter`).
  *
  * Two records cover what no JavaScript handler can see. Crashpad, which
  * `boot.ts` starts before the app loads (`startup-stages.ts`), writes a
@@ -175,8 +185,17 @@ export function registerCrashDiagnostics(app: Electron.App) {
     });
   });
 
+  const diagnoseWindowCrash = createWindowCrashReporter(app, gate);
   app.on("render-process-gone", (_event, webContents, details) => {
     if (details.reason === "clean-exit") {
+      return;
+    }
+    if (
+      !webContents.isDestroyed() &&
+      webContents.getType() === "window" &&
+      WINDOW_CRASH_REASONS.has(details.reason)
+    ) {
+      diagnoseWindowCrash(details, identifyWebContents(webContents));
       return;
     }
     logProcessGone(
@@ -415,34 +434,140 @@ function createFaultGate() {
 // wrong.
 const SIGTERM_EXIT_CODE = 15;
 
+/** The ways a window's renderer ends that leave a dump to read. */
+const WINDOW_CRASH_REASONS = new Set(["crashed", "oom"]);
+
+/**
+ * Records an app window's renderer that crashed, once what it left is
+ * found (`createWindowCrashDiagnosis`): the dump's process, exception and
+ * module and the renderer's last memory reading in the event's data, and
+ * the dump's signature as its fingerprint, so window crashes of one kind
+ * group apart from every other renderer's. The dump it read is noted as
+ * reported, so the next start does not report it again, and the crash
+ * waits in Help (`recordWindowCrash`). Nothing is read or loaded until a
+ * window crashes.
+ */
+function createWindowCrashReporter(app: Electron.App, gate: FaultGate) {
+  let diagnosis:
+    | Promise<ReturnType<typeof createWindowCrashDiagnosis>>
+    | undefined;
+  const diagnose = async (goneAt: number) => {
+    diagnosis ??= import("./process-cpu").then(({ lastProcessRead }) =>
+      createWindowCrashDiagnosis({
+        lastRead: lastProcessRead,
+        listDumps: () => listDumpFiles(app.getPath("crashDumps")),
+        mainPid: process.pid,
+        readDump: readDumpFileAsync,
+        wait: (ms) =>
+          new Promise((resolve) => {
+            setTimeout(resolve, ms);
+          }),
+      }),
+    );
+    return (await diagnosis)(goneAt);
+  };
+  return (details: { exitCode: number; reason: string }, who: string) => {
+    const goneAt = Date.now();
+    void diagnose(goneAt)
+      .catch((error: unknown): WindowCrashFacts => {
+        log.warn(
+          new Error("Could not read what a window crash left", {
+            cause: error,
+          }),
+        );
+        return {};
+      })
+      .then((facts) => {
+        if (facts.dump) {
+          noteDumpReported(app, facts.dump.path);
+        }
+        const dump = facts.dump
+          ? `; ${describeDump(asWindowRenderer(facts.dump), process.pid)}, its minidump is ${facts.dump.path}`
+          : "; no minidump found";
+        const event = logProcessGone(
+          gate,
+          details,
+          `render-process-gone ${who} reason=${details.reason} exitCode=${details.exitCode}${dump}`,
+          {
+            data: {
+              ...(facts.dump && {
+                dump: {
+                  exceptionCode: facts.dump.exceptionCode,
+                  module: facts.dump.module,
+                  processType: facts.dump.processType,
+                },
+              }),
+              dumpWaitMs: Date.now() - goneAt,
+              exitCode: details.exitCode,
+              ...(facts.memory && { memory: facts.memory }),
+              reason: details.reason,
+              webContents: who,
+            },
+            fingerprint: createHash("sha256")
+              .update(
+                `RenderProcessGone\n${windowCrashSignature(details.reason, facts)}`,
+              )
+              .digest("hex")
+              .slice(0, 32),
+            type: "RenderProcessGone",
+            value: `A window's renderer ended: ${details.reason}`,
+          },
+        );
+        if (event) {
+          void import("./problem-reports")
+            .then(({ recordWindowCrash }) => {
+              recordWindowCrash({
+                dump: facts.dump && asWindowRenderer(facts.dump),
+                event,
+                reason: details.reason,
+              });
+            })
+            .catch((error: unknown) => {
+              log.error("Could not put a window crash in Help", error);
+            });
+        }
+      });
+  };
+}
+
 function logProcessGone(
   gate: FaultGate,
   details: { exitCode: number; reason: string },
   line: string,
-  gone: { data: Record<string, unknown>; type: string; value: string },
-) {
+  gone: {
+    data: Record<string, unknown>;
+    /** In place of the one the type and words give. */
+    fingerprint?: string;
+    type: string;
+    value: string;
+  },
+): ExceptionEvent | undefined {
   if (details.reason === "killed" && details.exitCode === SIGTERM_EXIT_CODE) {
     log.info(line);
-    return;
+    return undefined;
   }
   // No stack to show: the process took its own with it. The error is made
   // here only to carry the type and the words, so its stack is dropped.
   const error = Object.assign(new Error(gone.value), { name: gone.type });
   error.stack = `${gone.type}: ${gone.value}`;
+  let recorded: ExceptionEvent | undefined;
   gate.handle(error, () => {
+    const built = buildMainExceptionEvent(error, {
+      data: gone.data,
+      handled: false,
+      level: "fatal",
+      mechanism: "process-gone",
+    });
     const event = gate.admit(
-      buildMainExceptionEvent(error, {
-        data: gone.data,
-        handled: false,
-        level: "fatal",
-        mechanism: "process-gone",
-      }),
+      gone.fingerprint ? { ...built, fingerprint: gone.fingerprint } : built,
     );
     if (event) {
       log.error(line);
       recordExceptionEvent(event);
+      recorded = event;
     }
   });
+  return recorded;
 }
 
 /**
@@ -500,6 +625,22 @@ function getSessionMarkerPath(app: Electron.App) {
 
 function getDumpsReportedPath(app: Electron.App) {
   return path.join(diagnosticsDirOf(app), "crash-dumps-reported");
+}
+
+/** The dumps a session already reported while it ran, one path a line. */
+function getDumpsReportedWhileRunningPath(app: Electron.App) {
+  return path.join(diagnosticsDirOf(app), "crash-dumps-reported-while-running");
+}
+
+/** Notes a dump reported while the app runs, for the next start to pass over. */
+function noteDumpReported(app: Electron.App, dumpPath: string) {
+  fs.promises
+    .appendFile(getDumpsReportedWhileRunningPath(app), `${dumpPath}\n`)
+    .catch((error: unknown) => {
+      log.warn(
+        new Error("Could not note a crash dump as reported", { cause: error }),
+      );
+    });
 }
 
 /** Whether `pid` is a process still running, other than this one. */
@@ -731,18 +872,26 @@ function readSessionMarker(markerPath: string): SessionMarker | undefined {
  *
  * Crashpad keeps its own database under `crashDumps` and prunes it by age and
  * size, so this only reads. The dumps stay on this computer; the log line says
- * where one is, for a report the user chooses to send.
+ * where one is, for a report the user chooses to send. A dump the last
+ * session already reported while it ran (a window's renderer crash) is
+ * passed over.
  */
 function reportNewCrashDumps(
   app: Electron.App,
   sessionPid: number | undefined,
 ): CrashDump[] {
   const reportedPath = getDumpsReportedPath(app);
+  const reportedWhileRunningPath = getDumpsReportedWhileRunningPath(app);
   try {
     const reportedUntil = fs.existsSync(reportedPath)
       ? Number(fs.readFileSync(reportedPath, "utf8").trim()) || 0
       : 0;
-    const dumps = fs
+    const reportedWhileRunning = new Set(
+      fs.existsSync(reportedWhileRunningPath)
+        ? fs.readFileSync(reportedWhileRunningPath, "utf8").split("\n")
+        : [],
+    );
+    const written = fs
       .readdirSync(app.getPath("crashDumps"), {
         recursive: true,
         withFileTypes: true,
@@ -754,6 +903,9 @@ function reportNewCrashDumps(
       })
       .filter(({ mtimeMs }) => mtimeMs > reportedUntil)
       .sort((a, b) => a.mtimeMs - b.mtimeMs);
+    const dumps = written.filter(
+      ({ dumpPath }) => !reportedWhileRunning.has(dumpPath),
+    );
     const read: CrashDump[] = [];
     for (const [index, { dumpPath, mtimeMs }] of dumps.entries()) {
       // A launch that crashed over and over left more than the report needs.
@@ -764,10 +916,12 @@ function reportNewCrashDumps(
         `A process crashed at ${new Date(mtimeMs).toISOString()} (${describeDump({ ...facts, at: mtimeMs }, sessionPid)}); its minidump is ${dumpPath}`,
       );
     }
-    const latest = dumps.at(-1);
+    const latest = written.at(-1);
     if (latest) {
       fs.writeFileSync(reportedPath, String(latest.mtimeMs));
     }
+    // Every dump it names is now behind the mark above, or pruned.
+    fs.rmSync(reportedWhileRunningPath, { force: true });
     return read;
   } catch (error) {
     // No `crashDumps` yet is the first start, not a failure.
@@ -784,6 +938,50 @@ const MAX_DUMPS_READ = 20;
 
 /** Past this a file is no minidump of ours, and is left unread. */
 const MAX_DUMP_BYTES = 64 * 1024 * 1024;
+
+/**
+ * Every minidump Crashpad has finished writing, read without blocking. One
+ * still being written is in `new/`, and moves out once whole.
+ */
+async function listDumpFiles(dumpsDir: string): Promise<DumpFile[]> {
+  const entries = await fs.promises.readdir(dumpsDir, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  const dumps = entries.filter(
+    (entry) =>
+      entry.isFile() &&
+      entry.name.endsWith(".dmp") &&
+      path.basename(entry.parentPath) !== "new",
+  );
+  const files = await Promise.all(
+    dumps.map(async (entry) => {
+      const dumpPath = path.join(entry.parentPath, entry.name);
+      try {
+        return {
+          mtimeMs: (await fs.promises.stat(dumpPath)).mtimeMs,
+          path: dumpPath,
+        };
+      } catch {
+        // Pruned since it was listed.
+        return undefined;
+      }
+    }),
+  );
+  return files.filter((file) => file !== undefined);
+}
+
+async function readDumpFileAsync(dumpPath: string): Promise<MinidumpFacts> {
+  try {
+    if ((await fs.promises.stat(dumpPath)).size > MAX_DUMP_BYTES) {
+      return {};
+    }
+    return readMinidump(await fs.promises.readFile(dumpPath));
+    // oxlint-disable-next-line studio/no-read-error-as-missing -- read for a report's details only; nothing is written back
+  } catch {
+    return {};
+  }
+}
 
 function readDumpFile(dumpPath: string): MinidumpFacts {
   try {

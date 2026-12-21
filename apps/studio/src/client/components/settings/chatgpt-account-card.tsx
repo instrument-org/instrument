@@ -43,7 +43,7 @@ export function ChatGPTAccountCard() {
           <span className="block truncate">
             {account.label}
             {account.state === "plan-disabled" ? (
-              ` · ${APP_NAME} isn’t allowed to use this plan yet`
+              ` · ${APP_NAME} isn’t allowed to use this subscription yet`
             ) : account.state === "signed-out" ? (
               <>
                 {" · "}
@@ -60,7 +60,7 @@ export function ChatGPTAccountCard() {
         ...(account.state !== "signed-in" && {
           signInAgain:
             account.state === "plan-disabled"
-              ? "Allow plan use"
+              ? "Allow subscription use"
               : "Sign in again",
         }),
       }))}

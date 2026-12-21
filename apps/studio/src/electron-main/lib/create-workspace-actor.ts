@@ -57,6 +57,7 @@ import {
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
 import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
 import { getSignedInUser } from "@/electron-main/lib/get-signed-in-user";
+import { CLOUD_FILE_CHECKS } from "@/electron-main/lib/dataless";
 import {
   finderEntries,
   macAppAccess,
@@ -97,6 +98,7 @@ import {
   ensurePythonBase,
   interruptTasksForQuit,
   killAllBackgroundProcesses,
+  linkDarklineIfInstalled,
   linkOfficeIfInstalled,
   loadChatIndex,
   localRecordsLayout,
@@ -126,6 +128,7 @@ import { writeSessionCookiesNow } from "../browser-view/session-cookies";
 import { searchWeb } from "../platform-api/web-search";
 import { pagePictures, pdfOfPage } from "./print-preview";
 import { printSilently } from "./print-silently";
+import { effectiveDefaultModelURI } from "./set-default-model";
 import { recordInstalledUpdate } from "./actions";
 import { createAppsConfig, rememberAppsReady } from "./apps";
 import { timeBootStep } from "./boot-timing";
@@ -275,6 +278,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         "runProgramsWithoutSandbox",
       ),
       getAIProviderConfigs,
+      defaultModelURI: effectiveDefaultModelURI,
       imageModelCache: diskImageModelCache,
       imageModelURI: imageModelURIForUse,
       getUser: getSignedInUser,
@@ -363,6 +367,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         ? path.join(process.resourcesPath, PACKAGED_RESOURCES.systemSkills)
         : UNPACKAGED_SYSTEM_SKILLS_DIR,
       requestDownload,
+      ...CLOUD_FILE_CHECKS,
       trashItem: (pathToTrash) => shell.trashItem(pathToTrash),
       trashItemUndoably: (at) => trashJournaled(at, { onlyById: true }),
       putBackFromTrash: putBackJournaled,
@@ -440,6 +445,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // installed, since a launch may have made the `bin/` links anew.
   linkOfficeIfInstalled().catch((error: unknown) => {
     logger.warn("Could not link soffice", error);
+  });
+  linkDarklineIfInstalled().catch((error: unknown) => {
+    logger.warn("Could not link darkline", error);
   });
 
   // The window a quit's question hangs from: none while the app runs behind

@@ -2,7 +2,6 @@ import {
   PRIVATE_FOLDER_NAME,
   SETTINGS_FILE_NAME,
 } from "@instrument-org/shared";
-import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -10,21 +9,17 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { projectRecords, projectsStore } from "./chat/project-records";
-import { readProjects, writeProject } from "./chat/legacy-projects";
+import { readProjects } from "./chat/legacy-projects";
 import {
   PROJECT_FILE_NAME,
   PROJECT_ID_FILE_NAME,
   PROJECTS_FOLDER_NAME,
 } from "./chat/project-file";
-import { folderProjectId } from "./chat/projects";
 import {
   convertProjectsToProjectFiles,
   moveProjectsToFolder,
-  moveTopicsToProjects,
-  moveProjectFrontMatterToStore,
 } from "./projects-move";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
-import { runningPlace } from "./synced-store/held-stores";
 import { workspaceLayout } from "./workspace-layout";
 
 let root: string;
@@ -283,254 +278,5 @@ describe("convertProjectsToProjectFiles", () => {
       done: [],
       left: [],
     });
-  });
-});
-
-describe("moveTopicsToProjects", () => {
-  async function writeTopic(name: string, text: string) {
-    await fs.mkdir(path.join(root, "Topics", name), { recursive: true });
-    await fs.writeFile(path.join(root, "Topics", name, "TOPIC.md"), text);
-  }
-
-  it("moves into a lowercase projects folder on a disk that doesn't tell the two apart", async () => {
-    await writeTopic("Kitchen", "---\nid: top_1\n---\n\nInduction only.\n");
-    await fs.mkdir(path.join(root, "projects", "Garden"), { recursive: true });
-    const caseInsensitive = await fs
-      .lstat(path.join(root, "PROJECTS"))
-      .then(() => true)
-      .catch(() => false);
-
-    const moved = await moveTopicsToProjects(root);
-
-    expect(moved.done).toContain(
-      caseInsensitive
-        ? "moved Topics/Kitchen to Projects/"
-        : "moved Topics/ to Projects/",
-    );
-  });
-
-  it("renames Topics to Projects, each TOPIC.md becoming the project's AGENTS.md", async () => {
-    await writeTopic("Kitchen", "---\nid: top_1\n---\n\nInduction only.\n");
-    await fs.writeFile(path.join(root, "Topics", "Kitchen", "plan.pdf"), "");
-
-    const moved = await moveTopicsToProjects(root);
-
-    expect(moved).toEqual({
-      done: [
-        "moved Topics/ to Projects/",
-        "renamed Kitchen/TOPIC.md to AGENTS.md",
-      ],
-      left: [],
-    });
-    expect(await fs.readdir(root)).toEqual([PROJECTS_FOLDER_NAME]);
-    expect(
-      (await fs.readdir(path.join(folder(), "Kitchen"))).toSorted(),
-    ).toEqual([PROJECT_FILE_NAME, "plan.pdf"]);
-    expect(await readProjects()).toMatchObject([
-      { id: "top_1", instructions: "Induction only.", name: "Kitchen" },
-    ]);
-    expect(await moveTopicsToProjects(root)).toEqual({ done: [], left: [] });
-  });
-
-  it("moves topics in beside projects already there, leaving one whose name is taken", async () => {
-    await writeTopic("Kitchen", "---\nid: top_1\n---\n");
-    await writeTopic("Trips", "---\nid: top_2\n---\n");
-    await fs.mkdir(path.join(folder(), "Trips"), { recursive: true });
-
-    const moved = await moveTopicsToProjects(root);
-
-    expect(moved.left).toEqual([
-      {
-        reason: "Projects/ already has a Trips",
-        where: path.join(root, "Topics", "Trips"),
-      },
-    ]);
-    expect((await fs.readdir(folder())).toSorted()).toEqual([
-      "Kitchen",
-      "Trips",
-    ]);
-    expect(await fs.readdir(path.join(root, "Topics"))).toEqual(["Trips"]);
-    expect(await fs.readdir(path.join(folder(), "Kitchen"))).toEqual([
-      PROJECT_FILE_NAME,
-    ]);
-  });
-
-  it("takes Topics away once only what the system left in it remains", async () => {
-    await writeTopic("Kitchen", "---\nid: top_1\n---\n");
-    await fs.writeFile(path.join(root, "Topics", ".DS_Store"), "");
-    await fs.mkdir(folder(), { recursive: true });
-    await fs.writeFile(path.join(folder(), ".DS_Store"), "");
-
-    expect(await moveTopicsToProjects(root)).toEqual({
-      done: [
-        "moved Topics/Kitchen to Projects/",
-        "renamed Kitchen/TOPIC.md to AGENTS.md",
-      ],
-      left: [],
-    });
-    expect(await fs.readdir(root)).toEqual([PROJECTS_FOLDER_NAME]);
-    expect(await moveTopicsToProjects(root)).toEqual({ done: [], left: [] });
-  });
-
-  it("keeps Topics while a hidden entry of the person's is in it", async () => {
-    await writeTopic("Kitchen", "---\nid: top_1\n---\n");
-    await fs.mkdir(path.join(root, "Topics", ".git"));
-    await fs.mkdir(folder(), { recursive: true });
-
-    await moveTopicsToProjects(root);
-    expect(await fs.readdir(path.join(root, "Topics"))).toEqual([".git"]);
-  });
-
-  it("does nothing for a workspace with no Topics folder", async () => {
-    expect(await moveTopicsToProjects(root)).toEqual({ done: [], left: [] });
-  });
-});
-
-describe("moveProjectFrontMatterToStore", () => {
-  async function writeFile(name: string, text: string, at?: Date) {
-    await fs.mkdir(path.join(folder(), name), { recursive: true });
-    const file = path.join(folder(), name, PROJECT_FILE_NAME);
-    await fs.writeFile(file, text);
-    if (at) {
-      await fs.utimes(file, at, at);
-    }
-  }
-
-  it("takes an earlier build's front matter into the store, leaving the person's words", async () => {
-    await writeFile(
-      "Kitchen",
-      "---\nid: prj_kitchen\nemoji: 🍳\ncolor: amber\nabout: Plans\ncreated: 2026-09-02T09:14:00Z\nretired: true\nprojectId: prj_old\nsortsAfter: Trips\n---\n\nInduction only.\n",
-    );
-    await writeFile(
-      "Trips",
-      "---\nid: prj_trips\ncreated: 2026-09-03T09:14:00Z\n---\n",
-    );
-    await writeFile("Garden", "Water on Sundays.\n");
-
-    const settled = await moveProjectFrontMatterToStore(runningPlace());
-
-    expect(settled).toMatchInlineSnapshot(`
-      {
-        "done": [
-          "took Trips's front matter into its record, and removed its empty AGENTS.md",
-          "took Kitchen's front matter into its record",
-        ],
-        "left": [],
-      }
-    `);
-    expect(await projectFile("Kitchen")).toMatchInlineSnapshot(`
-      "---
-      sortsAfter: Trips
-      ---
-
-      Induction only.
-      "
-    `);
-    expect(await projectFile("Garden")).toBe("Water on Sundays.\n");
-    expect(await fs.readdir(path.join(folder(), "Trips"))).toEqual([
-      PROJECT_ID_FILE_NAME,
-    ]);
-    const records = Object.fromEntries(projectRecords(await projectsStore()));
-    expect(records).toHaveProperty(folderProjectId("Garden"));
-    expect({
-      prj_kitchen: records.prj_kitchen,
-      prj_trips: records.prj_trips,
-    }).toMatchInlineSnapshot(`
-      {
-        "prj_kitchen": {
-          "about": "Plans",
-          "color": "amber",
-          "created": "2026-09-02T09:14:00Z",
-          "emoji": "🍳",
-          "legacyId": "prj_old",
-          "retired": true,
-        },
-        "prj_trips": {
-          "created": "2026-09-03T09:14:00Z",
-        },
-      }
-    `);
-    expect(await moveProjectFrontMatterToStore(runningPlace())).toEqual({
-      done: [],
-      left: [],
-    });
-  });
-
-  // An older build on another computer reads a file with no front matter as
-  // a project with an id drawn from its name, and writes that id and its own
-  // look back into the file.
-  it("absorbs what an older build writes back, keeping the record's id", async () => {
-    await writeFile(
-      "Kitchen",
-      "---\nid: prj_kitchen\ncreated: 2026-09-02T09:14:00Z\n---\n\nInduction only.\n",
-    );
-    await moveProjectFrontMatterToStore(runningPlace());
-
-    await writeFile(
-      "Kitchen",
-      "---\nid: prj_drawnfromname\nemoji: 🔪\ncreated: 2026-11-01T00:00:00Z\n---\n\nInduction only.\n",
-      new Date(Date.now() + 60_000),
-    );
-    await moveProjectFrontMatterToStore(runningPlace());
-
-    expect(projectRecords(await projectsStore()).get("prj_kitchen")).toEqual({
-      created: "2026-09-02T09:14:00Z",
-      emoji: "🔪",
-    });
-    expect(projectRecords(await projectsStore()).has("prj_drawnfromname")).toBe(
-      false,
-    );
-    expect(await projectFile("Kitchen")).toBe("Induction only.\n");
-  });
-
-  it("lets a change made in the app since the file was written outrank it", async () => {
-    await writeFile(
-      "Kitchen",
-      "---\nid: prj_kitchen\ncreated: 2026-09-02T09:14:00Z\n---\n",
-    );
-    await moveProjectFrontMatterToStore(runningPlace());
-    const [kitchen] = await readProjects();
-    expect(kitchen).toBeDefined();
-    if (kitchen) {
-      await writeProject({ ...kitchen, emoji: "🍳" });
-    }
-
-    await writeFile(
-      "Kitchen",
-      "---\nemoji: 🔪\n---\n",
-      new Date(Date.now() - 60 * 60_000),
-    );
-    await moveProjectFrontMatterToStore(runningPlace());
-
-    expect(
-      projectRecords(await projectsStore()).get("prj_kitchen")?.emoji,
-    ).toBe("🍳");
-    await expect(projectFile("Kitchen")).rejects.toThrow();
-  });
-
-  it("keeps a project's id through a rename in a file manager", async () => {
-    await writeFile(
-      "Kitchen",
-      "---\nid: prj_kitchen\ncreated: 2026-09-02T09:14:00Z\n---\n\nInduction only.\n",
-    );
-    await moveProjectFrontMatterToStore(runningPlace());
-
-    await fs.rename(
-      path.join(folder(), "Kitchen"),
-      path.join(folder(), "Cooking"),
-    );
-    await moveProjectFrontMatterToStore(runningPlace());
-
-    expect(await readProjects()).toMatchObject([
-      { id: "prj_kitchen", instructions: "Induction only.", name: "Cooking" },
-    ]);
-    expect(
-      fsSync
-        .readFileSync(
-          path.join(folder(), "Cooking", PROJECT_ID_FILE_NAME),
-          "utf8",
-        )
-        .trim(),
-    ).toBe("prj_kitchen");
   });
 });

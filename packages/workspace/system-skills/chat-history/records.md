@@ -14,8 +14,9 @@ A chat's folder holds JSON Lines files, one record per line, with `t` naming the
   - `answer`: a device's answer to the ask `ask` names, the device being the log's, in `given`: a permission's `allowed`, `always` or `declined`, a question's replies, a sign-in's Not now, the first fresh one in the logs winning, or `stopped`, a Stop that took the `askers` entries it names (each a `sessionId` and the `at` the ask gave it) off it
   - `tick`: the user ticked (`checked`) or unticked an item of a task list in a reply: the reply's text part in `part`, the item's words in `item`, and `written`, how the reply wrote it; the newest record of a `part` and `item` stands
   - `cardEdit`: the user edited a message card in a reply before sending it: the card in `card` (the reply's text part in `partId`, its place among that part's message fences in `fence`), and its words and recipients as edited in `words`, or no `words` when they put it back as written; the newest record of a card stands
-  - `taskAsk`: a task the chat asked another of the user's computers to run, whole in `task`: its session `id`, the computer's `device`, its `handle`, `title` and `brief`, and the chat's message it carries on from in `forkedAt`, written by the asking computer; that computer alone writes the task's own log, and `withdrawn` takes the ask back before it started; the newest record of a task's `id` stands
-  - A message's `role`:
+  - `deviceAsk`: something one of the user's devices asked another to do in the chat, whole in `ask`: its `id`, its `kind` (`task`: start the task in `task`, its session, `handle`, `title`, `brief` and the chat's message it carries on from in `forkedAt`; `stop`: stop the turn of the session in `stop`, started by the ask it names in `ask`; `turn`: run the chat's turn for the message in `turn`), the device it names in `device`, the one that asked in `from`, and `withdrawn` when taken back before an answer; the newest record of an ask's `id` stands
+  - `deviceAnswer`: the answer of the device a `deviceAsk` names, the device being the log's: `ask` is the ask's id, `result` `taken` or `refused`, with the refusal's `reason` (`expired`, `future`, `unknown-kind`, `ended`, `missing-file`), or on a stop taken `unstarted` when the task it stops never started there; written once before acting, the first from that device standing, and one from any other device counting for nothing
+  - A message's `role`, at `.message.role` on its `message` record, so `jq 'select(.role=="user")'` finds nothing:
     - `assistant`: you
     - `session-context`: what the app told you at the start, the same in every chat and no part of the conversation
     - `system`: a note the app added for you
@@ -23,6 +24,7 @@ A chat's folder holds JSON Lines files, one record per line, with `t` naming the
 - `settings.<device>.jsonl`: `set` records, one per change a device made to a session, the newest of each `session` and `field` standing:
   - `archived`: whether it is archived
   - `choice`: how hard that model thinks and whether it runs fast, when the user chose; `null` is the model's defaults
+  - `computer`: the computer, by device id, the user picked to run the chat's messages, set on the chat's own session; `null` is whichever computer it is open on
   - `model`: the model the chat runs on, as a model URI, set on the chat's own session
   - `starred`: whether it is starred
   - `title`: its title, in `value.text`; `value.auto` is true while the app may still rename it

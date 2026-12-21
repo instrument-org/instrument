@@ -46,19 +46,50 @@ export function isAgentSendable(
 }
 
 /**
- * Where a message with these words is among a reply's message fences,
- * counting every message fence, or nothing when none has them. Two cards
- * with the same words are the first of them.
+ * Where a message is among a reply's message fences, counting every message
+ * fence, or nothing when none reads the same. `copy` picks among fences that
+ * read alike: 0 is the first of them.
  */
-export function messageFenceOf(text: string, body: string): number | undefined {
+export function messageFenceOf(
+  text: string,
+  message: MessageDraft,
+  copy = 0,
+): number | undefined {
   let index = 0;
+  let seen = 0;
   for (const match of text.matchAll(MESSAGE_FENCE)) {
-    if (parseMessage(match.groups?.body ?? "").body === body) {
-      return index;
+    if (isSameDraft(parseMessage(match.groups?.body ?? ""), message)) {
+      if (seen === copy) {
+        return index;
+      }
+      seen += 1;
     }
     index += 1;
   }
   return undefined;
+}
+
+/** How many message fences in `text` read the same as `message`. */
+export function messageCopiesIn(text: string, message: MessageDraft): number {
+  let count = 0;
+  for (const match of text.matchAll(MESSAGE_FENCE)) {
+    if (isSameDraft(parseMessage(match.groups?.body ?? ""), message)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function isSameDraft(a: MessageDraft, b: MessageDraft): boolean {
+  return (
+    a.body === b.body &&
+    a.kind === b.kind &&
+    a.subject === b.subject &&
+    a.to === b.to &&
+    a.cc === b.cc &&
+    a.bcc === b.bcc &&
+    a.via === b.via
+  );
 }
 
 /** The message at `fence` among a reply's message fences, or nothing past the last. */

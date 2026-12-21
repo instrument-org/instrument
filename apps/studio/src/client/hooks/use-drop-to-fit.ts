@@ -83,12 +83,16 @@ export function useDropToFit({
 
     fit();
     // The row for its width, and its contents for theirs: a time that ticks
-    // over to a longer string changes what fits with the row the same size.
-    // Neither watch sees what a fit changes, so a fit never sets off another.
+    // over to a longer string, or a class that sets a detail wider, changes
+    // what fits with the row the same size. These watches, not a render, are
+    // what fit again, so a footer that renders measures nothing. Neither sees
+    // what a fit changes (a data attribute and inline style), so a fit never
+    // sets off another.
     const resizes = new ResizeObserver(fit);
     resizes.observe(rowElement);
     const mutations = new MutationObserver(fit);
     mutations.observe(rowElement, {
+      attributeFilter: ["class"],
       characterData: true,
       childList: true,
       subtree: true,
@@ -103,7 +107,7 @@ export function useDropToFit({
       mutations.disconnect();
       fonts?.removeEventListener("loadingdone", fit);
     };
-  });
+  }, [content, dropOrder, row, slot]);
 }
 
 const DROPPED = "data-dropped";

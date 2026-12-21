@@ -153,7 +153,7 @@ describe("ConnectBanner", () => {
     expect(within(card).getByText("ChatGPT website")).toBeTruthy();
     expect(
       within(card).getByText(
-        "Use your Plus or Pro plan for chats in Instrument.",
+        "Use your Plus or Pro subscription for chats in Instrument.",
       ),
     ).toBeTruthy();
     expect(mocks.setUp).not.toHaveBeenCalled();

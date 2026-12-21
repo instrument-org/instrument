@@ -1,4 +1,5 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
+import { openSettings } from "@/client/atoms/settings-modal";
 import { AccountInfo } from "@/client/components/account-info";
 import {
   SettingsCard,
@@ -22,6 +23,7 @@ import {
   freeAllowancePause,
   type HostedFeature,
   includedFeatures,
+  noticeWriteup,
   offersTrial,
   scheduledPlanChange,
   subscribedPlan,
@@ -31,6 +33,7 @@ import { openAccount, openPlans } from "@/client/lib/billing-website";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
+import { SETTINGS_SECTIONS } from "@/shared/instrument-screens";
 import { InfoIcon } from "@phosphor-icons/react/Info";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useQuery } from "@tanstack/react-query";
@@ -43,8 +46,8 @@ type Status = RPCOutput["billing"]["status"];
  * shows no price, and a date only when the plan is about to end or change.
  * Choosing, changing, keeping and paying for the plan all happen on the
  * website: the plans for an account with none, the account's page for one
- * with a subscription. A ChatGPT, Claude or Grok account is a provider, so it
- * lives in Providers, not here.
+ * with a subscription. A ChatGPT, Claude or Grok account is a provider, signed
+ * in to on AI providers, so the page ends with a row that opens it there.
  */
 // copy: neil
 const PLAN_HEADING = "Your plan";
@@ -53,10 +56,32 @@ export function AccountSection() {
   const { isSignedIn } = useBillingStatus();
   return (
     <SettingsPageBody>
-      <SettingsPageHead title="Account" />
+      <SettingsPageHead title={SETTINGS_SECTIONS.account} />
       <AccountInfo />
       {isSignedIn && <PlanAndLimits />}
+      <SubscriptionsPointer />
     </SettingsPageBody>
+  );
+}
+
+/** Where to sign in to ChatGPT, Claude or Grok, which people look for here. */
+function SubscriptionsPointer() {
+  return (
+    <SettingsCard>
+      <SettingsRow
+        description="Sign in to your own paid AI subscription."
+        title="ChatGPT, Claude and Grok"
+      >
+        <Button
+          onClick={() => {
+            openSettings({ tab: "Providers" });
+          }}
+          size="sm"
+        >
+          {SETTINGS_SECTIONS.providers}
+        </Button>
+      </SettingsRow>
+    </SettingsCard>
   );
 }
 
@@ -102,6 +127,11 @@ function PlanAndLimits() {
   return <PlanGroup status={status} />;
 }
 
+const ACCESS_REVOKED = {
+  line: `Get in touch with the ${APP_NAME} team.`,
+  title: `${APP_NAME} isn’t available on this account`,
+};
+
 function PlanGroup({ status }: { status: Status }) {
   const { data: offer } = useQuery(rpcClient.billing.offer.queryOptions());
   const now = new Date();
@@ -126,13 +156,17 @@ function PlanGroup({ status }: { status: Status }) {
             <SettingsRow
               {...settingAnchor("plan")}
               data-billing-row="access-revoked"
-              description={`Get in touch with the ${APP_NAME} team.`}
-              title={`${APP_NAME} isn’t available on this account`}
+              description={ACCESS_REVOKED.line}
+              title={ACCESS_REVOKED.title}
             >
               <Button
                 onClick={() => {
                   openReportDialog(
-                    feedbackReport({ surface: "access-revoked", tag: "other" }),
+                    feedbackReport({
+                      surface: "access-revoked",
+                      tag: "other",
+                      writeup: noticeWriteup(ACCESS_REVOKED, account.state),
+                    }),
                   );
                 }}
                 size="sm"

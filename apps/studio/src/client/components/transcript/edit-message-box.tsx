@@ -1,5 +1,8 @@
 import { type TurnOpener, type ChatId } from "@instrument-org/workspace/client";
+import { useStore } from "jotai";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+
+import { storedWordsAtom } from "@/client/atoms/prompt-value";
 
 import {
   type AttachedItem,
@@ -14,7 +17,9 @@ import { useTranscriptHostPaths } from "./transcript-data";
 /**
  * A message the person sent, open in a box like the reply box where it
  * stands, with the files that went with it. Nothing is stopped or replaced
- * until Send; Cancel and Escape put the message back.
+ * until Send; Cancel and Escape put the message back. The words typed into it
+ * are kept with the window as a transient draft's, so a reload opens it with
+ * them; its files and folders after a reload are the message's own again.
  */
 export function EditMessageBox({
   chatId,
@@ -36,6 +41,8 @@ export function EditMessageBox({
     chatId,
   );
   const words = opener.text?.text ?? "";
+  const draftKey = { id: `edit:${id}`, scope: "transient" } as const;
+  const store = useStore();
   const startWith = useEffectEvent(() => {
     ref.current?.swapIn({
       items: opener.folders.map(
@@ -45,7 +52,7 @@ export function EditMessageBox({
           type: "folder",
         }),
       ),
-      prompt: words,
+      prompt: store.get(storedWordsAtom(draftKey)) || words,
     });
     ref.current?.focusEnd();
   });
@@ -104,7 +111,7 @@ export function EditMessageBox({
             Cancel
           </Button>
         }
-        draftKey={{ id: `edit:${id}`, scope: "transient" }}
+        draftKey={draftKey}
         isLoading={editing.isSending}
         modelChoice={editing.modelChoice}
         modelURI={editing.modelURI}

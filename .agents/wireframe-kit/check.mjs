@@ -81,7 +81,8 @@ const REPORT = `(() => {
     const s = parseFloat(frame.style.getPropertyValue("--s")) || 1;
     const rr = root.getBoundingClientRect();
     const caption = frame.closest(".tile")?.querySelector("figcaption")?.textContent.replace(/\\s+/g, " ").trim() ?? "";
-    const title = /^\\d+\\.\\s*(.*?)\\.(?:\\s|$)/.exec(caption)?.[1] ?? "";
+    // The caption leads with the frame's label, then its title in a span of its own.
+    const title = frame.closest(".tile")?.querySelector("figcaption > span > span:last-child")?.textContent.trim() ?? "";
     const all = [...root.querySelectorAll("*")].filter((el) => !el.closest(".marks") && !el.matches("i.mark"));
     const painted = all.some((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
     // Past the frame: the outermost elements whose box reaches beyond the frame's, not
@@ -187,7 +188,7 @@ const REPORT = `(() => {
     // A frame of a part of frames that failed draws as an error tile saying why.
     const tile = root.querySelector("[data-wf-error] div");
     const failed = tile ? Array.from(tile.children, (p) => p.textContent.replace(/\\s+/g, " ").trim()).slice(1).join(", ") : "";
-    return { w, h, s, title, caption, painted, failed, past: strip(past), tight: strip(tight), overlays: strip(overlays), marks, rings: root.querySelectorAll(".marks .mark-ring").length };
+    return { w, h, s, title, caption, painted, failed, past: strip(past), tight: strip(tight), overlays: strip(overlays), marks, rings: root.querySelectorAll(".marks .mark-note").length };
   });
 })()`;
 
@@ -289,7 +290,7 @@ try {
     );
     if (marks.length) lines.push(`${at} ${marks.join("; ")}`);
     const drawn = f.marks.filter((/** @type {{ box: unknown; off: boolean }} */ m) => m.box && !m.off).length;
-    if (f.rings !== drawn) lines.push(`${at} the page drew ${f.rings} rings for ${drawn} marks`);
+    if (f.rings !== drawn) lines.push(`${at} the page drew ${f.rings} callouts for ${drawn} marks`);
   }
   for (const line of lines) console.log(line);
   const scale = frameN ? 1 : Math.round((frames.reduce((sum, f) => sum + f.s, 0) / frames.length) * 100) / 100;

@@ -18,11 +18,7 @@ A fix is tied to its report by the commit alone:
 
 ## Asks from outside the app
 
-When the person pastes or relays an ask from someone outside the app (a text, an email, a DM, a screenshot of a thread, something said in person), offer to file it as a report so it is tracked until the fix ships. Once they agree:
-
-```sh
-pnpm --filter @instrument/reports reports file-for "<name>" --via text|email|slack|other --contact "<number, address or thread>" --summary "<short summary>" [--tag idea|bug|...] [--filed-by <their work email>] "<their words, as written>"
-```
+When the person pastes or relays an ask from someone outside the app (a text, an email, a DM, a screenshot of a thread, something said in person), offer to file it as a report so it is tracked until the fix ships. Once they agree, file it with `reports file-for` in the `internal` reference; its usage is in that repo's `apps/reports/README.md`, under Filing an ask on someone's behalf and Diagnosing from the CLI.
 
 - It gets an ordinary `feedback:<id>`; the fix carries `Report: <fingerprint>` like any report. Who asked and how to reach them stay in the reports store: never put a name, number or "tell X" in a commit, comment or doc.
 - Its card goes to the same channel as app reports. Once a release ships the fix, the card's thread mentions whoever filed it: "<summary> shipped in <version>. Tell <name> (<channel>)." The mention finds them by `--filed-by`, or git's `user.email` when that is the work address Slack knows.

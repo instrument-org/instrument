@@ -28,7 +28,7 @@ import {
 import { guests } from "./guest-registry";
 import { log } from "./log";
 import { mediaDecision } from "./media-capture-policy";
-import { isPrivateContents } from "./private-browsing";
+import { isPrivateContents, siteInLog } from "./private-browsing";
 
 type MediaType = "audio" | "video";
 
@@ -399,7 +399,7 @@ export function handleMediaRequest(
   const decision =
     !origin || types.length === 0 ? "refuse" : mediaDecision(asked);
   log.info(
-    `media ${decision} guest=${contents.id} types=${types.join("+") || "none"} origin=${origin || "none"} grantedBefore=${String(asked.grantedBefore)} settings=${asked.settings.join("+")} shown=${String(asked.shown)} windowFocused=${String(asked.windowFocused)} inputAgoMs=${record?.userInputAt ? Date.now() - record.userInputAt : "never"}`,
+    `media ${decision} guest=${contents.id} types=${types.join("+") || "none"} origin=${siteInLog(contents, origin || "none")} grantedBefore=${String(asked.grantedBefore)} settings=${asked.settings.join("+")} shown=${String(asked.shown)} windowFocused=${String(asked.windowFocused)} inputAgoMs=${record?.userInputAt ? Date.now() - record.userInputAt : "never"}`,
   );
   if (decision === "allow") {
     grant(contents, origin, types, frameTypes, answer);

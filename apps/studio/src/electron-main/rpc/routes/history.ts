@@ -161,7 +161,12 @@ const find = base
     }),
   )
   .output(z.array(PageSchema))
-  .handler(({ input }) => getHistoryStore().matching(input.words, input.limit));
+  .handler(({ context, input }) =>
+    // A private window shows none of the history.
+    isPrivateWindowContents(context.webContentsId)
+      ? []
+      : getHistoryStore().matching(input.words, input.limit),
+  );
 
 /** Takes a page off the person's history, for "Remove from Recent Pages". */
 const remove = base

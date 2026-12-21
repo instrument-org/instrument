@@ -14,7 +14,7 @@ import { type Deps, pageIconFor, type SiteIcon } from "./site-icons";
 /**
  * The icon the page at `pageUrl` named on its last visit here, where it is
  * on `host`: its kept picture, else taken once from the address it named and
- * kept. None for a page never visited here, or one whose icon can't be had.
+ * kept, unless `deps` is read-only. None for a page never visited here, or one whose icon can't be had.
  */
 export async function recordedPageIcon(
   { host, pageUrl }: { host: string; pageUrl: string },
@@ -31,7 +31,7 @@ export async function recordedPageIcon(
     return recorded.icon;
   }
   const icon = await iconAt(recorded.iconUrl, pageUrl, deps);
-  if (icon) {
+  if (icon && !deps.readOnly) {
     keepPageIcon(recorded.iconUrl, icon, deps.now());
   }
   return icon;

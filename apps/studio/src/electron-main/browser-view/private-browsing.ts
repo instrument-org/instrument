@@ -55,6 +55,17 @@ export function isPrivateContents(
   );
 }
 
+/**
+ * A site's host or origin as a log line names it: `private` for a private
+ * page's, since the log outlives the private session and goes in reports.
+ */
+export function siteInLog(
+  contents: null | undefined | WebContents,
+  site: string,
+): string {
+  return isPrivateContents(contents) ? "private" : site;
+}
+
 /** Whether the app window with this web contents is a private window. */
 export function isPrivateWindowContents(webContentsId: number): boolean {
   const windowId = appWindowIdOf(webContentsId);

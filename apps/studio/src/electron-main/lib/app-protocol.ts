@@ -303,7 +303,9 @@ async function handlePageIconRequest({
   if (!icon || !iconUrl) {
     return new Response(null, { status: 404 });
   }
-  keepPageIcon(iconUrl, icon, Date.now());
+  if (!url.searchParams.has("private")) {
+    keepPageIcon(iconUrl, icon, Date.now());
+  }
   return new Response(new Uint8Array(icon.bytes), {
     headers: {
       // The renderer compares an icon's pixels with another copy of it

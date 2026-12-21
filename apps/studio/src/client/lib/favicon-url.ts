@@ -1,7 +1,7 @@
 import { withoutWww, APP_PROTOCOL } from "@instrument-org/shared";
 import { useSyncExternalStore } from "react";
 
-import { isPrivateWindow } from "./window-api";
+import { isPrivateWindow } from "@/shared/window-api";
 
 /**
  * A favicon for any URL, as the app keeps it: the icon that page named on its
@@ -55,12 +55,12 @@ export function siteServedIconUrl(url: string, theme: SiteIconTheme): string {
  * from. A browser tab draws this ahead of its site's icon, as Chromium does.
  */
 export function pageIconUrl(iconUrl: string, pageUrl: string): string {
-  return `${APP_PROTOCOL}://page-icon/?${new URLSearchParams({ icon: iconUrl, page: pageUrl })}`;
+  return `${APP_PROTOCOL}://page-icon/?${new URLSearchParams({ icon: iconUrl, page: pageUrl })}${privateParam()}`;
 }
 
 /**
- * What a private window adds to a site icon's address, so main reads the
- * kept copies and keeps no host the window asked about.
+ * What a private window adds to an icon's address, so main reads the kept
+ * copies and keeps nothing of what the window asked about.
  */
 function privateParam(): string {
   return isPrivateWindow() ? "&private" : "";

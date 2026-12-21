@@ -111,7 +111,11 @@ import {
 } from "./guest-security";
 import { guestCost } from "./guest-cost";
 import { configureGuestSession, guestSessionFor } from "./guest-session";
-import { isPrivateContents, isPrivateWindowContents } from "./private-browsing";
+import {
+  isPrivateContents,
+  isPrivateWindowContents,
+  siteInLog,
+} from "./private-browsing";
 import { mayGuestSleep, sleepGuest, wakeGuest } from "./guest-sleep";
 import {
   noteRestored,
@@ -1537,9 +1541,13 @@ function createBrowserViewManager(): BrowserViewManager {
         if (errorCode !== -3) {
           const url = URL.parse(validatedURL);
           log.error(
-            `did-fail-load targetId=${entry.targetId} host=${url?.host || url?.protocol || "unknown"} errorCode=${errorCode} errorDescription=${errorDescription}`,
+            `did-fail-load targetId=${entry.targetId} host=${siteInLog(guest, url?.host || url?.protocol || "unknown")} errorCode=${errorCode} errorDescription=${errorDescription}`,
           );
-          if (isMainFrame && isConnectionFailure(errorCode)) {
+          if (
+            isMainFrame &&
+            isConnectionFailure(errorCode) &&
+            !isPrivateContents(guest)
+          ) {
             void logConnectionFailureDetail({
               errorCode,
               session: guest.session,

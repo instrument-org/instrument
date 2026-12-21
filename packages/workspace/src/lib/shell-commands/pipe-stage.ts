@@ -9,8 +9,10 @@ import {
   spawn,
   type StdioOptions,
 } from "node:child_process";
+import { constants as bufferConstants } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import { constants } from "node:os";
+import path from "node:path";
 import { PassThrough, type Readable } from "node:stream";
 
 import { ensureBinPrograms } from "../bin-programs";
@@ -103,6 +105,13 @@ export interface StageOptions {
   unsandboxed?: true;
   windowsVerbatimArguments?: boolean;
 }
+
+/**
+ * The most a stage keeps of a program's stdout, and of its stderr: the longest
+ * string V8 allows, since both are decoded whole once the program ends. A
+ * program past it is stopped rather than left to fill the app's memory.
+ */
+const MAX_OUTPUT_BYTES = bufferConstants.MAX_STRING_LENGTH;
 
 type PipeHandle = { readStart(): number; readStop(): number; reading: boolean };
 
@@ -354,13 +363,21 @@ export function startPipeStage(
       live?.end();
     }
   };
-  const stderr = collect(child.stderr, live, endLive).then(decodeForDisplay);
   let isMaxBuffer = false;
+  const stopAtMax = () => {
+    isMaxBuffer = true;
+    stop.abort();
+  };
+  const stderr = collect(
+    child.stderr,
+    live,
+    endLive,
+    MAX_OUTPUT_BYTES,
+    stopAtMax,
+  ).then(decodeForDisplay);
+  const maxStdout = options.maxStdout ?? MAX_OUTPUT_BYTES;
   const collectStdout = () =>
-    collect(child.stdout, live, endLive, options.maxStdout, () => {
-      isMaxBuffer = true;
-      stop.abort();
-    });
+    collect(child.stdout, live, endLive, maxStdout, stopAtMax);
 
   let spawnError: Error | undefined;
   const exited = new Promise<number | undefined>((resolve) => {
@@ -376,7 +393,10 @@ export function startPipeStage(
       stderr,
       stdout,
     ]);
-    const out = outBytes.toString("utf8");
+    // What it wrote before being stopped is dropped: piped onward, a prefix
+    // reads as the whole output.
+    const stdoutBytes = isMaxBuffer ? Buffer.alloc(0) : outBytes;
+    const out = stdoutBytes.toString("utf8");
     await streamed;
     // A producer whose reader stopped early ends as it would on POSIX: the
     // status of SIGPIPE, and none of its complaint about the closed pipe.
@@ -401,9 +421,11 @@ export function startPipeStage(
       file,
       isMaxBuffer,
       shortMessage: spawnError?.message,
-      stderr: noted.stderr,
-      stdout: isMaxBuffer ? "" : out,
-      stdoutBytes: isMaxBuffer ? Buffer.alloc(0) : outBytes,
+      stderr: isMaxBuffer
+        ? `${path.basename(file)}: stopped after printing too much to keep. Write it to a file from the program itself, or narrow what it prints.\n`
+        : noted.stderr,
+      stdout: out,
+      stdoutBytes,
     };
   };
   if (!handsOn || !child.stdout) {
@@ -445,8 +467,8 @@ function collect(
   stream: Readable | null,
   live: PassThrough | undefined,
   onEnd: () => void,
-  max = Number.POSITIVE_INFINITY,
-  onMax?: () => void,
+  max: number,
+  onMax: () => void,
 ): Promise<Buffer> {
   if (!stream) {
     onEnd();
@@ -465,7 +487,7 @@ function collect(
       }
       size += chunk.length;
       if (size > max) {
-        onMax?.();
+        onMax();
         return;
       }
       chunks.push(chunk);

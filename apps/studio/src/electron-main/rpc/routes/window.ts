@@ -6,6 +6,7 @@ import { noteChatOnScreen } from "@/electron-main/lib/agent-completion-notificat
 import { noteDrawn as noteLoadDrawn } from "@/electron-main/lib/load-note";
 import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 import {
+  noteLayoutShifts as logLayoutShifts,
   noteSlowFrames as logSlowFrames,
   noteSlowInteractions as logSlowInteractions,
 } from "@/electron-main/lib/slow-frames";
@@ -54,6 +55,7 @@ import {
 } from "@/electron-main/stores/workspace/kept-state";
 import { RECENT_CHATS_KEY } from "@/shared/kept-state";
 import { SlowFramesSchema } from "@/shared/slow-frames";
+import { LayoutShiftsSchema } from "@/shared/layout-shifts";
 import { SlowInteractionsSchema } from "@/shared/slow-interactions";
 import {
   ChatIdSchema,
@@ -364,6 +366,11 @@ const noteSlowInteractions = base
     logSlowInteractions(input);
   });
 
+/** How the calling window's contents moved by themselves over one stretch, for the log. */
+const noteLayoutShifts = base.input(LayoutShiftsSchema).handler(({ input }) => {
+  logLayoutShifts(input);
+});
+
 /** This window's answer to a `listChat` command: the chat is in a tab group. */
 const phoneChatListed = base
   .input(z.object({ chat: ChatIdSchema }))
@@ -559,6 +566,7 @@ export const window = {
   noteCommandMenuPick,
   noteCommandsAnswered,
   noteDrawn,
+  noteLayoutShifts,
   noteMenuActions,
   noteSlowFrames,
   noteSlowInteractions,

@@ -379,6 +379,16 @@ scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/flicker.m
 
 Per action it gives the frames read, the frames with flicker, the largest area, the frames with a bare area, and each finding with the box around it and three pictures in `out`: the frame before, its worst frame and the frame after. `only` names the actions to run. It detects only: a mark meant to pulse once and settle reads as a finding, and the pictures tell which it is.
 
+## Checking for jumps on a slow computer
+
+`jumps.mjs` finds what moves or changes its words as main's answers land. A fast computer hides it, since they land together: the script holds every question the window asks main and lets them through one at a time. Run it after adding a section, a row or a line that waits on a read.
+
+```bash
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/jumps.mjs --quiet --allow-reload --workspace documents --args '{"screens":["/apps/"]}'
+```
+
+It takes about 30 seconds a screen, and looks at each twice: opened in a running window, and with the window reloaded on it. `jumps` names the route whose answer moved something, how far, and the words that moved or changed. `shifts` is what Chromium itself saw move, including a jump that is back a frame later. It reports and passes no judgment: a transcript arriving is meant to move. `finished: false` means the run hit its limit and its list is partial. A window remembers how much some sections showed last time, so the first launch of a fresh fixture jumps where later ones do not. The installed app logs `Layout shifts:` for the same thing in real use ([layout-shifts](../../../docs/follow-ups/layout-shifts.md)).
+
 ## States a dev build otherwise cannot reach
 
 Both have a control on the App states debug page (`/debug/app-states`):

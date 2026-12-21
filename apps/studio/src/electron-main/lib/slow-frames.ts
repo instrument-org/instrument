@@ -1,3 +1,4 @@
+import { type LayoutShifts, layoutShiftsLine } from "@/shared/layout-shifts";
 import { type SlowFrames } from "@/shared/slow-frames";
 import {
   type SlowInteractions,
@@ -27,4 +28,9 @@ export function noteSlowFrames(slow: SlowFrames) {
 /** Logs one line for the interactions a window was slow to answer over one stretch. */
 export function noteSlowInteractions(slow: SlowInteractions) {
   log.info(slowInteractionsLine(slow));
+}
+
+/** Logs one line for how a window's contents moved by themselves over one stretch. */
+export function noteLayoutShifts(moved: LayoutShifts) {
+  log.info(layoutShiftsLine(moved));
 }

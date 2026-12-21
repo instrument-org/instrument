@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -20,6 +20,8 @@ import {
   resolveChat,
   wasPrivateChat,
 } from "./record-folders";
+import { trashChat } from "./trash-chat";
+import { workDir } from "./work-dir";
 import { writingChatRecords } from "./records/chat-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
@@ -78,6 +80,84 @@ describe("private chats", () => {
     expect(isPrivateChat(id)).toBe(false);
     // What outlives the chat still knows it was private.
     expect(wasPrivateChat(id)).toBe(true);
+  });
+
+  describe("deleted by the person", () => {
+    const workspaceRef = {
+      getSnapshot: () => ({
+        context: { chatsBeingTrashed: [], sessionRefsByChatId: new Map() },
+      }),
+      send: () => undefined,
+    } as never;
+
+    it("go for good, never to the Trash", async () => {
+      const trashItem = vi.fn(() => Promise.resolve());
+      setWorkspaceConfig({
+        ...getWorkspaceConfig(),
+        trashItem,
+        trashItemUndoably: undefined,
+      });
+      const id = await ensureChat(StoreId.newSessionId(), "Plan a surprise", {
+        private: true,
+      });
+      const folders = [chatDir(id), workDir(id)];
+      await fs.mkdir(workDir(id), { recursive: true });
+
+      const result = await trashChat({
+        id,
+        workspaceConfig: getWorkspaceConfig(),
+        workspaceRef,
+      });
+
+      expect(result._unsafeUnwrap().putBack).toBeNull();
+      expect(trashItem).not.toHaveBeenCalled();
+      for (const folder of folders) {
+        await expect(fs.access(folder)).rejects.toThrow();
+      }
+    });
+
+    it("keep their records while the work folder will not go, for the sweep to find it by", async () => {
+      const id = await ensureChat(StoreId.newSessionId(), "Plan a surprise", {
+        private: true,
+      });
+      const work = workDir(id);
+      await fs.mkdir(work, { recursive: true });
+      const rm = fs.rm;
+      const spy = vi
+        .spyOn(fs, "rm")
+        .mockImplementation((target, options) =>
+          target === work
+            ? Promise.reject(new Error("A file in it is open"))
+            : rm(target, options),
+        );
+      vi.useFakeTimers({ toFake: ["setTimeout"] });
+      try {
+        const pending = trashChat({
+          id,
+          workspaceConfig: getWorkspaceConfig(),
+          workspaceRef,
+        });
+        let settled = false;
+        void Promise.resolve(pending).finally(() => {
+          settled = true;
+        });
+        while (!settled) {
+          await vi.advanceTimersByTimeAsync(500);
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+        expect((await pending).isErr()).toBe(true);
+      } finally {
+        vi.useRealTimers();
+        spy.mockRestore();
+      }
+      await expect(fs.access(chatDir(id))).resolves.toBeUndefined();
+
+      await sweepPrivateSession({
+        machineDir,
+        workFoldersDir: path.join(rootDir, "work"),
+      });
+      await expect(fs.access(work)).rejects.toThrow();
+    });
   });
 
   it("are swept at launch with their work folders, leaving every other work folder", async () => {

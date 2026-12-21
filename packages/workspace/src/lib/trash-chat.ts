@@ -19,7 +19,12 @@ import {
   mergePutBackAside,
   putBackAsideDir,
 } from "./local-records/chat-files";
-import { chatDir, resolveChat, sessionOfChat } from "./record-folders";
+import {
+  chatDir,
+  isPrivateChat,
+  resolveChat,
+  sessionOfChat,
+} from "./record-folders";
 import { closeAgentBrowserSessionsForSessions } from "./agent-browser-cleanup";
 import { writingChatRecords } from "./records/chat-records";
 import { ownWorkFolder, workDir } from "./work-dir";
@@ -59,20 +64,23 @@ const RETRY_DELAYS_MS = [ms("500 milliseconds"), ms("1.5 seconds")];
  * Answers what puts the chat back (`putBackChat`): the Trash's ids for its
  * records and its work folder, or null when either can't come back from
  * there. Refuses a chat already being trashed, whose first trash answers
- * that.
+ * that. A private chat is deleted for good (`deletePrivateChat`).
  */
 export function trashChat(chat: {
   id: ChatId;
   workspaceConfig: WorkspaceConfig;
   workspaceRef: WorkspaceActorRef;
 }) {
-  return removeChat({ ...chat, deletes: false });
+  return removeChat({ ...chat, deletes: isPrivateChat(chat.id) });
 }
 
 /**
- * Deletes a private chat for good, as the private session ends: what
- * `trashChat` does, with its records and its work folder deleted rather
- * than moved to the trash, and nothing of it kept in the action log.
+ * Deletes a private chat for good, as the person deletes it or the private
+ * session ends: what `trashChat` does, with its records and its work folder
+ * deleted rather than moved to the trash, and nothing of it kept in the
+ * action log. The work folder goes first, and one that will not go fails
+ * the delete and keeps the records, whose folder's name is what the launch
+ * sweep finds the work folder by.
  */
 export function deletePrivateChat(chat: {
   id: ChatId;
@@ -186,6 +194,10 @@ async function removeChat({
         const records = chatDir(chatId);
         releaseRecords = await writingChatRecords()?.refuse(id);
 
+        if (deletes && ownWork) {
+          await rmrf(work);
+        }
+
         // The records first: once they are gone the chat is, and a work
         // folder that would not follow is only files left behind. The
         // copier takes them out of the workspace folder once the local
@@ -210,15 +222,13 @@ async function removeChat({
         await chatGone(chatId);
         // A chat whose agent never ran a command has no work folder.
         let workBack: null | string | undefined;
-        if (ownWork) {
-          workBack = await (
-            deletes
-              ? rmrf(work).then(() => null)
-              : toTrash(workspaceConfig, work)
-          ).catch((error: unknown) => {
-            workspaceConfig.captureException(error);
-            return null;
-          });
+        if (ownWork && !deletes) {
+          workBack = await toTrash(workspaceConfig, work).catch(
+            (error: unknown) => {
+              workspaceConfig.captureException(error);
+              return null;
+            },
+          );
         }
 
         const putBack =

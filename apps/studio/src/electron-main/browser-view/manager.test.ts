@@ -1277,6 +1277,14 @@ describe("getBrowserViewManager", () => {
         .browser.createTarget(targetId, partition, { webContentsId: 703 })
         .catch(() => undefined);
       attachGuest(host, targetId, 7030, visited);
+      // A page of it a file took the place of comes back under its own target.
+      const as = browserTargetOf(StoreId.newTabId());
+      await managerOf().keepHistoryFor({
+        as,
+        leaving: false,
+        targetId,
+        url: "https://b.example/",
+      });
       managerOf().saveHistoriesForQuit();
 
       vi.resetModules();
@@ -1293,6 +1301,11 @@ describe("getBrowserViewManager", () => {
         .catch(() => undefined);
       const { restore } = attachGuest(next, targetId, 7040);
       expect(restore).not.toHaveBeenCalled();
+      void nextOf()
+        .browser.createTarget(as, partition, { webContentsId: 704 }, A_AND_B[1])
+        .catch(() => undefined);
+      const kept = attachGuest(next, as, 7041);
+      expect(kept.restore).not.toHaveBeenCalled();
     });
   });
 });

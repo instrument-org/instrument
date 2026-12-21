@@ -90,9 +90,11 @@ async function trashAndOfferUndo(
     return;
   }
   onDeleted?.();
-  const { putBack } = trashed;
+  const { isGone, putBack } = trashed;
   toastWithUndo(
-    `Moved “${chat.title}” to the ${osConventions().trash}`,
+    isGone
+      ? `Deleted “${chat.title}”`
+      : `Moved “${chat.title}” to the ${osConventions().trash}`,
     putBack === null
       ? null
       : {

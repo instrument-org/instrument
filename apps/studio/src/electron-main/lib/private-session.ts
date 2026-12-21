@@ -15,6 +15,8 @@ import { randomUUID } from "node:crypto";
 type Step = (partition: string) => Promise<void> | void;
 
 let current: { partition: string; started: Promise<void> } | undefined;
+/** The end steps of the sessions before, which clear folders every session uses. */
+let ended: Promise<void> = Promise.resolve();
 const startSteps: Step[] = [];
 const endSteps: Step[] = [];
 
@@ -43,8 +45,8 @@ export function privatePartition(): string {
 }
 
 /**
- * Starts the private session if none is under way, and answers once every
- * start step has run.
+ * Starts the private session if none is under way, and answers once the one
+ * before has finished ending and every start step has run.
  */
 export function privateSessionReady(): Promise<void> {
   return startPrivateSession().started;
@@ -55,7 +57,10 @@ function startPrivateSession(): { partition: string; started: Promise<void> } {
     return current;
   }
   const partition = `private-${randomUUID()}`;
-  current = { partition, started: runSteps(startSteps, partition, "start") };
+  current = {
+    partition,
+    started: ended.then(() => runSteps(startSteps, partition, "start")),
+  };
   return current;
 }
 
@@ -70,8 +75,10 @@ export async function endPrivateSession(): Promise<void> {
     return;
   }
   current = undefined;
-  await ending.started;
-  await runSteps(endSteps, ending.partition, "end");
+  ended = ending.started.then(() =>
+    runSteps(endSteps, ending.partition, "end"),
+  );
+  await ended;
 }
 
 async function runSteps(

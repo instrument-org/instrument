@@ -2123,6 +2123,9 @@ function createBrowserViewManager(): BrowserViewManager {
       guest.navigationHistory.getActiveIndex(),
       url,
     );
+    if (isPrivateTarget(targetId)) {
+      privateOfTarget.set(as, true);
+    }
     keptHistories.keep(as, history && { ...history, url });
     saveHistoriesLater();
     if (leaving) {

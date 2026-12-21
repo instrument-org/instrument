@@ -3,6 +3,7 @@ import {
   createContext,
   type ReactNode,
   useContext,
+  useId,
   useState,
 } from "react";
 import { type ExtraProps } from "react-markdown";
@@ -15,8 +16,13 @@ import {
 } from "@/client/hooks/use-checklist-ticks";
 import { MarkdownChatContext } from "../markdown-chat-context";
 
-/** The words of the task list item a box is in, as its reply wrote them. */
-const ItemWordsContext = createContext<string | undefined>(undefined);
+/**
+ * The task list item a box is in: its words, as its reply wrote them, and the
+ * id its box and its label share.
+ */
+const ItemContext = createContext<{ boxId: string; words: string } | undefined>(
+  undefined,
+);
 
 type Element = NonNullable<ExtraProps["node"]>;
 
@@ -35,12 +41,13 @@ function itemWords(node: Element | Element["children"][number]): string {
   return node.children.map(itemWords).join("");
 }
 
-/** A list item, which names its words to a task list box inside it. */
+/** A list item, which names itself to a task list box and label inside it. */
 export function ChecklistItem({
   children,
   node,
   ...props
 }: ComponentProps<"li"> & ExtraProps) {
+  const boxId = useId();
   const words =
     node && props.className?.split(" ").includes("task-list-item")
       ? itemWords(node).trim()
@@ -50,10 +57,28 @@ export function ChecklistItem({
       {words === undefined ? (
         children
       ) : (
-        <ItemWordsContext value={words}>{children}</ItemWordsContext>
+        <ItemContext value={{ boxId, words }}>{children}</ItemContext>
       )}
     </li>
   );
+}
+
+/**
+ * What a tick on the surrounding item is kept under, or undefined where the
+ * item's box is the author's mark and not the person's to tick.
+ */
+function useTickable() {
+  const item = useContext(ItemContext);
+  const { assetVersion, chatId, isStreaming } = useContext(MarkdownChatContext);
+  // A message's text part names its reply; anything else drawn in a chat
+  // (a task's brief, a file) has no reply to keep a tick with.
+  const part = StoreId.PartSchema.safeParse(assetVersion);
+  return item === undefined ||
+    chatId === undefined ||
+    !part.success ||
+    isStreaming === true
+    ? undefined
+    : { boxId: item.boxId, chatId, item: item.words, part: part.data };
 }
 
 /**
@@ -64,36 +89,33 @@ export function ChecklistBox({
   node: _node,
   ...props
 }: ComponentProps<"input"> & ExtraProps): ReactNode {
-  const item = useContext(ItemWordsContext);
-  const { assetVersion, chatId, isStreaming } = useContext(MarkdownChatContext);
-  // A message's text part names its reply; anything else drawn in a chat
-  // (a task's brief, a file) has no reply to keep a tick with.
-  const part = StoreId.PartSchema.safeParse(assetVersion);
-  if (
-    props.type !== "checkbox" ||
-    item === undefined ||
-    chatId === undefined ||
-    !part.success ||
-    isStreaming === true
-  ) {
+  const tickable = useTickable();
+  if (props.type !== "checkbox" || tickable === undefined) {
     return <input {...props} />;
   }
-  return (
-    <TickableBox
-      chatId={chatId}
-      item={item}
-      part={part.data}
-      written={props.checked === true}
-    />
+  return <TickableBox {...tickable} written={props.checked === true} />;
+}
+
+/** A task list item's words, which tick its box where the person can. */
+export function ChecklistLabel({
+  children,
+}: ComponentProps<"label"> & ExtraProps): ReactNode {
+  const tickable = useTickable();
+  return tickable === undefined ? (
+    children
+  ) : (
+    <label htmlFor={tickable.boxId}>{children}</label>
   );
 }
 
 function TickableBox({
+  boxId,
   chatId,
   item,
   part,
   written,
 }: {
+  boxId: string;
   chatId: ChatId;
   item: string;
   part: StoreId.Part;
@@ -117,6 +139,7 @@ function TickableBox({
       aria-label={item}
       checked={checked}
       data-tickable=""
+      id={boxId}
       onChange={(event) => {
         const next = event.currentTarget.checked;
         setPending({ checked: next, over: stored });

@@ -126,7 +126,11 @@ import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
 import { PictureCard, PicturePlaceholder, PictureRows } from "./picture-card";
 import { LONE_MAX_HEIGHT } from "./picture-rows-layout";
 import { MarkdownChatContext } from "./markdown-chat-context";
-import { ChecklistBox, ChecklistItem } from "./reply-blocks/checklist-item";
+import {
+  ChecklistBox,
+  ChecklistItem,
+  ChecklistLabel,
+} from "./reply-blocks/checklist-item";
 import { MermaidDiagram } from "./mermaid-diagram";
 import { MessageFence } from "./message-card";
 import { ChartBlock } from "./reply-blocks/chart-block";
@@ -139,6 +143,7 @@ import { PaletteBlock } from "./reply-blocks/palette-block";
 import { shortcutAccelerator } from "./reply-blocks/parse-shortcut";
 import { ShortcutKeys } from "./shortcut-keys";
 import { OptionsBlock } from "./reply-blocks/options-block";
+import { rehypeChecklistLabel } from "./reply-blocks/rehype-checklist-label";
 import { rehypeTableShape } from "./reply-blocks/rehype-table-shape";
 import { rehypeUnbrokenInline } from "./reply-blocks/rehype-unbroken-inline";
 import { remarkReplyAsides } from "./reply-blocks/remark-reply-asides";
@@ -333,6 +338,7 @@ const baseRehypePlugins: PluginList = [
   rehypeSlug,
   rehypeTableShape,
   rehypeUnbrokenInline,
+  rehypeChecklistLabel,
 ];
 
 const nodeText = (node: FenceNode["children"][number]): string => {
@@ -1845,6 +1851,7 @@ export const Markdown = memo(
           );
         },
         input: ChecklistBox,
+        label: ChecklistLabel,
         li: ChecklistItem,
         ol: markdownOrderedList,
         p: messageParagraph,

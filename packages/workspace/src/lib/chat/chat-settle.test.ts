@@ -22,6 +22,7 @@ import {
   startChatSettle,
   startChatUnreadOnSettle,
 } from "./chats";
+import { askActionsFor } from "./ask-actions";
 import { noteTasksInterruptedByQuit, startChatWake, wakeAskers } from "./wake";
 import { hasWakeOnItsWay } from "./wake-queue";
 
@@ -94,7 +95,7 @@ beforeAll(() => {
   });
   setWorkspaceActorRef(workspaceRef);
   startChatSettle();
-  startChatWake(workspaceRef);
+  startChatWake(workspaceRef, { askActions: askActionsFor(workspaceRef) });
   startChatUnreadOnSettle();
   publisher.subscribe("chat.settled", (settle) => {
     settles.push(settle);

@@ -45,7 +45,8 @@ import {
   turnElsewhere,
   withdrawTurnAsk,
 } from "./turns-elsewhere";
-import { askActionsFor } from "./wake";
+import { isWorking } from "./activity";
+import { askActionsFor } from "./ask-actions";
 import { chatTurnElsewhere } from "./chats";
 
 const SONNET = {
@@ -65,10 +66,10 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   fetchModel: () => Promise.resolve({ ok: true, value: RUNNABLE }) as never,
 }));
 
-// No agent runs here: the chat's turn is never this process's own.
+// No agent runs here; a case that needs the chat's turn at work says so.
 vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
-  isWorking: () => false,
+  isWorking: vi.fn(() => false),
 }));
 
 let rootDir: string;
@@ -570,6 +571,28 @@ describe("a stop naming the message whose turn it stops", () => {
     await chatWithMessageIn(chat);
     const { stopped } = await stopAsked(chat);
     expect(stopped).toEqual([chat.sessionId]);
+  });
+
+  it("marks the chat stopped, as its own Stop does, when a tool was cut off", async () => {
+    const chat = await chatWithMessage();
+    await replied(chat);
+    const sent: unknown[] = [];
+    vi.mocked(isWorking).mockReturnValueOnce(true);
+    const workspaceRef = {
+      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
+      send: (event: unknown) => sent.push(event),
+    } as unknown as WorkspaceActorRef; // all a stop asks of the actor
+
+    await askActionsFor(workspaceRef).stop(
+      chat.chatId,
+      chat.sessionId,
+      "person",
+    );
+
+    expect(sent).toMatchObject([
+      { type: "stopSessions", value: { sessionId: chat.sessionId } },
+    ]);
+    expect((await ChatReads.stopped(chat))._unsafeUnwrap()?.by).toBe("person");
   });
 
   it("leaves a later turn alone once the message's reply ended", async () => {

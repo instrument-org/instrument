@@ -19,7 +19,6 @@ import { filesNamedIn } from "../parse-files-block";
 import { needsNamedIn, withoutNeedsFences } from "../parse-needs-block";
 import { chatPageTabs, pageTabNamed } from "./chat-tabs";
 import { openAsksOf } from "./open-asks";
-import { closeAsksOf } from "./asks";
 import { otherDeviceUsesWorkspace } from "../computers";
 import { takeRoleRefusals } from "../capabilities/role-refusals";
 import { resolveChat, sessionOfChat } from "../record-folders";
@@ -48,17 +47,10 @@ import { appClosedLine, endedWithoutWords } from "./task-status";
 import { trajectorySince } from "./steps";
 import { type CallWaitMs, lastProgressAt, stallWatch } from "./stall";
 import { replacesPendingEvent } from "./wake-event";
-import {
-  enqueueWake,
-  holdWake,
-  saveFailedTurn,
-  saveNote,
-  type WakePart,
-} from "./wake-queue";
+import { enqueueWake, holdWake, saveNote, type WakePart } from "./wake-queue";
 import { WAKE_SUMMARY_MAX_LENGTH } from "./wake-summary";
 import { type ChatId } from "../../schemas/chat-id";
 import { sleepsBetween } from "../awake-clock";
-import { startAskedTask } from "../capabilities/task/fork";
 import { onChatArrival } from "../records/take-arrivals";
 import {
   type AskActions,
@@ -74,9 +66,6 @@ import {
 import {
   askedTurnEnded,
   giveUpTurnAsks,
-  defaultModelHere,
-  modelForListed,
-  runTurnForMessage,
   watchedTurnAsks,
 } from "./turns-elsewhere";
 
@@ -122,7 +111,14 @@ export function wakeChatWithTaskEvent(
  */
 export function startChatWake(
   workspaceRef: WorkspaceActorRef,
-  { callWaitMs }: { callWaitMs?: CallWaitMs } = {},
+  {
+    askActions: actions,
+    callWaitMs,
+  }: {
+    /** What this computer does for the asks other devices make of it. */
+    askActions: AskActions;
+    callWaitMs?: CallWaitMs;
+  },
 ): void {
   // One at a time, in the order the turns ended. A task's end holds its
   // chat's wake as on its way from the moment it is heard, so the chat never
@@ -150,7 +146,6 @@ export function startChatWake(
         getWorkspaceConfig().captureException(error);
       });
   });
-  const actions = askActionsFor(workspaceRef);
   // Another computer's files bring news of the tasks this one asked it to
   // run, and the asks other devices made of this one. Every computer
   // answers its own devices' asks, whichever features are on, once another
@@ -221,65 +216,6 @@ export function startChatWake(
       });
   }, STALL_CHECK_MS);
   timer.unref();
-}
-
-/**
- * What this computer does for an ask another of the person's devices made
- * of it, once it has answered it taken.
- */
-export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
-  return {
-    startTask: startAskedTask,
-    failTurn: (chatId, sessionId) =>
-      saveFailedTurn(
-        chatId,
-        sessionId,
-        new Error(
-          "The model this message asked for isn’t on the computer it was sent to.",
-        ),
-      ),
-    runTurn: (chatId, message, model, { ask, choice, notes }) =>
-      runTurnForMessage({
-        chatId,
-        choice,
-        message,
-        model,
-        notes,
-        turnAsk: ask,
-        workspaceRef,
-      }),
-    stop: async (chatId, sessionId, by) => {
-      // The computer that asked tells the chat of the stop, from the log.
-      if (isWorking(chatId, sessionId)) {
-        workspaceRef.send({
-          type: "stopSessions",
-          value: {
-            id: chatId,
-            notice: { by, wakesChat: false },
-            ...(by === "agent" ? { reason: "chat" } : {}),
-            sessionId,
-          },
-        });
-        return;
-      }
-      // A turn that ended on a card: off its cards, and a task marked stopped.
-      await closeAsksOf(chatId, sessionId);
-      if (sessionRole(chatId, sessionId) !== "task") {
-        return;
-      }
-      await noteTaskStoppedOnCard(
-        chatId,
-        sessionId,
-        workspaceRef,
-        by === "person" ? "person" : "agent",
-      );
-    },
-    stoppable: async (chatId, sessionId) =>
-      isWorking(chatId, sessionId) ||
-      (await openAsksOf(chatId, sessionId)).length > 0,
-    turnModel: async (listed) =>
-      listed ? await modelForListed(listed) : await defaultModelHere(),
-  };
 }
 
 /**

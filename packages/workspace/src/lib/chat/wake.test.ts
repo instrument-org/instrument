@@ -23,6 +23,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { leftRunning } from "./activity";
 import { childTask } from "./children";
 import { taskStatus } from "./task-status";
+import { askActionsFor } from "./ask-actions";
 import {
   noteTaskStoppedOnCard,
   noteTasksInterruptedByQuit,
@@ -84,7 +85,7 @@ beforeAll(() => {
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
-  startChatWake(workspaceRef);
+  startChatWake(workspaceRef, { askActions: askActionsFor(workspaceRef) });
 });
 
 /** A chat someone has written in, with one task. */

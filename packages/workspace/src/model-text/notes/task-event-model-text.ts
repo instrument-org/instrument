@@ -119,8 +119,7 @@ export function taskEventModelNote(
     const leave =
       event.stoppedBy === "person"
         ? ` Leave it stopped unless they ask for it again.`
-        : event.stoppedBy === "app" ||
-            (event.stoppedBy === undefined && event.resumable)
+        : event.stoppedBy === "app" || event.resumable
           ? ` \`${TASK_COMMAND.name} send ${id}\` picks it up again.`
           : "";
     return `- ${id} ("${event.title}") ${outcome}${cost}.${sleptLine(event.slept)}${leave}${steps}${summary}${inFlight}${refused}${needs}${tabs}${running}`;

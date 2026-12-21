@@ -108,7 +108,7 @@ export function closedOnAt({
       part.state === "output-error" &&
       isInterruptedByClosing(part.errorText)
     ) {
-      return part.metadata.endedAt ?? createdAt;
+      return part.metadata.endedAt;
     }
   }
   return undefined;

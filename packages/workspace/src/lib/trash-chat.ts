@@ -75,7 +75,7 @@ export function trashChat(chat: {
 }
 
 /**
- * Deletes a private chat for good, as the person deletes it or the private
+ * Deletes a private chat for good, as its only message is taken back or the private
  * session ends: what `trashChat` does, with its records and its work folder
  * deleted rather than moved to the trash, and nothing of it kept in the
  * action log. The work folder goes first, and one that will not go fails

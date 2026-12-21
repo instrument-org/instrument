@@ -882,12 +882,7 @@ const trashChatRoute = base
     }),
   )
   .output(
-    z.object({
-      at: ListedAtSchema,
-      /** Whether it was deleted for good rather than moved to the Trash, as a private chat is. */
-      isGone: z.boolean(),
-      putBack: z.string().array().nullable(),
-    }),
+    z.object({ at: ListedAtSchema, putBack: z.string().array().nullable() }),
   )
   .handler(async ({ context, errors, input }) => {
     const id = resolveChat(input.id);
@@ -896,7 +891,6 @@ const trashChatRoute = base
     }
     // Read before it goes, which takes its records with it.
     const title = input.unsent === true ? undefined : await chatTitle(id);
-    const isGone = isPrivateChat(id);
     const result = await trashChat({
       id,
       workspaceConfig: context.workspaceConfig,
@@ -906,11 +900,7 @@ const trashChatRoute = base
       throw toORPCError(result.error, errors);
     }
     recordChatChange(id, title, { did: "trashed" });
-    return {
-      at: await refreshChatRow(id),
-      isGone,
-      putBack: result.value.putBack,
-    };
+    return { at: await refreshChatRow(id), putBack: result.value.putBack };
   });
 
 /**

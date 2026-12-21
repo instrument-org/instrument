@@ -424,8 +424,7 @@ export const trashedHere = new Set<ChatId>();
  * Puts a chat in the trash with every task it started, as Delete does: the
  * row leaves the list at once and stays out until the list has it gone, and
  * the chat's session is no longer read. Answers what puts it back
- * (`chats.putBack`), or null when it can't come back, and whether it was
- * deleted for good, as a private chat is. Throws where the
+ * (`chats.putBack`), or null when it can't come back. Throws where the
  * trash refused it, the row back in the list.
  */
 export async function trashChat(queryClient: QueryClient, id: ChatId) {
@@ -442,5 +441,5 @@ export async function trashChat(queryClient: QueryClient, id: ChatId) {
   queryClient.removeQueries({
     queryKey: rpcClient.workspace.chats.session.queryKey({ input: { id } }),
   });
-  return { isGone: trashed.isGone, putBack: trashed.putBack };
+  return { putBack: trashed.putBack };
 }

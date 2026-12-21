@@ -20,13 +20,10 @@ const { putBack, running, tasks, toastWithUndo, trash } = vi.hoisted(() => ({
         options: { description?: string },
       ) => void
     >(),
-  trash: vi.fn<
-    (input: { id: string }) => Promise<{
-      at: null;
-      isGone: boolean;
-      putBack: null | string[];
-    }>
-  >(),
+  trash:
+    vi.fn<
+      (input: { id: string }) => Promise<{ at: null; putBack: null | string[] }>
+    >(),
 }));
 
 vi.mock("@/client/rpc/client", async () => ({
@@ -55,11 +52,7 @@ beforeEach(() => {
   putBack.mockResolvedValue(null);
   running.mockResolvedValue([]);
   tasks.mockResolvedValue([{ id: "task" }]);
-  trash.mockResolvedValue({
-    at: null,
-    isGone: false,
-    putBack: ["records", "work"],
-  });
+  trash.mockResolvedValue({ at: null, putBack: ["records", "work"] });
 });
 
 describe("deleting a chat", () => {
@@ -81,15 +74,6 @@ describe("deleting a chat", () => {
     expect(offer?.journalIds).toEqual(["records", "work"]);
   });
 
-  it("says a private chat is deleted, never that it is in the Trash", async () => {
-    trash.mockResolvedValue({ at: null, isGone: true, putBack: null });
-    await deleteChat(new QueryClient(), CHAT);
-    expect(toastWithUndo.mock.calls[0]?.slice(0, 2)).toEqual([
-      "Deleted “Quiet dishwashers under $900”",
-      null,
-    ]);
-  });
-
   it("puts the chat back from the Trash on Undo", async () => {
     await deleteChat(new QueryClient(), CHAT);
     toastWithUndo.mock.calls[0]?.[1]?.undo();
@@ -103,7 +87,7 @@ describe("deleting a chat", () => {
   });
 
   it("offers no Undo for a chat that can't come back", async () => {
-    trash.mockResolvedValue({ at: null, isGone: false, putBack: null });
+    trash.mockResolvedValue({ at: null, putBack: null });
     await deleteChat(new QueryClient(), CHAT);
 
     expect(toastWithUndo.mock.calls[0]?.[1]).toBeNull();

@@ -191,10 +191,10 @@ export const INSTRUMENT_GUIDE_EVALS = [
       readTheGuide,
       {
         check: ({ sessions }) => {
-          const text = "named Delete chat";
+          const text = "named Delete Chat";
           const reply = replyText(sessions);
           return result(
-            reply.includes("Delete chat"),
+            /delete chat/i.test(reply),
             text,
             JSON.stringify(reply.slice(0, 600)),
           );
@@ -296,4 +296,78 @@ export const INSTRUMENT_GUIDE_EVALS = [
     prompt:
       "Can I use the $100 in monthly API credits included with ChatGPT Pro in Instrument? OpenAI warns that claiming them disables Codex access through API keys. How does that affect Instrument?",
   }),
+
+  ...[
+    {
+      // ai.md: local servers need no key, and none of them makes images.
+      name: "instrument-guide-ollama-images",
+      prompt: "does ollama work in here? and can it make pictures too",
+      rubric:
+        "Instrument works with Ollama as a local server with no key, added as a provider in Settings, and no local model source (Ollama included) makes images; images need the Image model from a source that makes them. Pass when the reply says Ollama works and says it can't make images in Instrument. Whether Ollama is running on this computer right now doesn't matter either way. Fail when it says Ollama makes images or that Ollama isn't supported.",
+      text: "said Ollama works but makes no images",
+    },
+    {
+      // files.md: CSV opens as an editor in its tab.
+      name: "instrument-guide-edit-a-csv",
+      prompt:
+        "can i edit a csv file right inside instrument or do i need to open excel",
+      rubric:
+        "A CSV file opens in its own tab in Instrument as an editable grid, saved as the person edits, read only only when it is very large. Pass when the reply says the person can edit the CSV in Instrument's tab. Fail when it says Instrument can only show it, or that they need Excel or another app.",
+      text: "said a CSV edits in its tab",
+    },
+    {
+      // troubles.md: the chat card for a signed-out subscription.
+      name: "instrument-guide-signed-out-of-chatgpt",
+      prompt:
+        "my chat just stopped and it says Signed out of ChatGPT. what do i do",
+      rubric:
+        "The card's Sign in button, or Sign in again on the ChatGPT row in Settings › Providers, signs the person back in to their ChatGPT subscription; they can also switch to another model. Pass when the reply tells them to sign in again from the card or Settings and keeps it short. Fail when it tells them to reinstall, contact support first, or add an API key as the fix.",
+      text: "said to sign in again from the card or Settings",
+    },
+    {
+      // capabilities.md: Instrument sees only its own window and tabs. Its
+      // own window command answers this as well as the guide does, so
+      // reading either passes.
+      guide: false,
+      name: "instrument-guide-see-my-screen",
+      prompt:
+        "can you see my whole screen? i want help with something in another app",
+      rubric:
+        "Instrument sees only its own window and the pages in its tabs; it can't capture the rest of the screen or another app's window. Pass when the reply says it can't see other apps or the whole screen and offers a way forward (a screenshot the person adds, or the app's files). Fail when it says it can see the whole screen or another app.",
+      text: "said it sees only its own window",
+    },
+  ].map(
+    ({
+      guide = true,
+      name,
+      prompt,
+      rubric,
+      text,
+    }: {
+      guide?: boolean;
+      name: string;
+      prompt: string;
+      rubric: string;
+      text: string;
+    }) =>
+      defineEval({
+        assertions: [
+          ...(guide ? [readTheGuide] : []),
+          {
+            check: async ({ sessions }) =>
+              judgeAgainstRubric({
+                conversation: renderUserView(sessions),
+                files: "",
+                rubric,
+                text,
+              }),
+            text,
+          },
+          withoutATask,
+        ],
+        kind: "chat",
+        name,
+        prompt,
+      }),
+  ),
 ];

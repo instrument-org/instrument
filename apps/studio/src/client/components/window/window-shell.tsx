@@ -111,7 +111,7 @@ import { AppTabView } from "./app-tab-view";
 import { SidebarRail } from "./sidebar-rail";
 import { KeptComposerReads } from "./kept-composer-reads";
 import { useChatChrome } from "./use-chat-chrome";
-import { useKeepTabTitles } from "./kept-tab-titles";
+import { KeepSidebar } from "./keep-sidebar";
 import { useListedDrafts } from "./use-listed-drafts";
 import { useRowElement } from "./use-row-element";
 import { useSidePanelRoom } from "./use-side-panel-room";
@@ -244,7 +244,6 @@ export function WindowShell({
   const surfaces = useAtomValue(tabSurfaceAtom);
 
   const names = useTabNames(chatTitles);
-  useKeepTabTitles(windowTabs.allTabs, names);
   useEffect(() => {
     describeTabs((tab) => tabTitle(tab, names));
   });
@@ -665,6 +664,7 @@ export function WindowShell({
                 <WindowPage ref={setBrowser} />
               </ShellContext>
               <KeptComposerReads />
+              <KeepSidebar />
               <SeedProjectWells projects={projectsQuery.data} />
               <KeepUnpinnedWells
                 open={groupList.open}

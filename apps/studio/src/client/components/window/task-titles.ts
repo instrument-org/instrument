@@ -2,11 +2,10 @@ import { type ChatId, type StoreId } from "@instrument-org/workspace/client";
 import { atom, type Atom, useAtomValue } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { isEqual } from "radashi";
-import { useState } from "react";
 
 import { appTabsAtom } from "./app-tabs";
 import { useTaskTitlesOf } from "./child-tasks-query";
-import { keptTabTitles } from "./kept-tab-titles";
+import { keptSidebar } from "./kept-sidebar";
 import { tasksOfHref } from "./tab-location";
 import { type WindowTabs } from "@/shared/window/tab-model";
 import { useTabsAtom } from "./window-tabs";
@@ -20,9 +19,11 @@ type TaskOnTab = { chat: ChatId; id: StoreId.Session };
  */
 export function useTaskTitles(): Map<StoreId.Session, string> {
   const tabs = useTabsAtom();
-  const [kept] = useState(keptTabTitles);
   const read = useTaskTitlesOf(useAtomValue(tasksOnTabsAtomOf(tabs)));
-  return new Map([...kept.tasks, ...read]);
+  return new Map([
+    ...keptSidebar().tasks.map(({ id, title }) => [id, title] as const),
+    ...read,
+  ]);
 }
 
 /** One list per tabs read, shared by every row that reads it. */

@@ -1,3 +1,4 @@
+import { withoutPathQuotes } from "@/client/lib/path-text";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { type ChildTask } from "@instrument-org/workspace/client";
 
@@ -80,6 +81,13 @@ export function chatLines(
       };
     }
   }
+}
+
+/** A chat's two lines as a sidebar row says them, on this computer's system. */
+export function chatRowLines(chat: Chat | undefined, title: string): RowLines {
+  return chatLines(chat, title, (text) =>
+    withoutPathQuotes(text, window.electron.process.platform),
+  );
 }
 
 /**

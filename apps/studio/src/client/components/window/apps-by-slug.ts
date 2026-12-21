@@ -1,6 +1,8 @@
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { useQuery } from "@tanstack/react-query";
 
+import { keptApps } from "./kept-sidebar";
+
 /** The app a slug names, a command line that no list shows included. */
 export function findApp(
   list: RPCOutput["apps"]["list"] | undefined,
@@ -14,7 +16,7 @@ export function findApp(
 /** What a screen needs to draw an app it only has the slug of. */
 export type AppsBySlug = Map<string, AppOfSlug>;
 
-type AppOfSlug = {
+export type AppOfSlug = {
   /** Where the service's signed-in web app is, when the directory or the app says. */
   home?: string | undefined;
   icon?: string | undefined;
@@ -32,7 +34,8 @@ type AppOfSlug = {
 /**
  * Every app a screen can be at, by slug: the ones the workspace has, and the
  * directory's, since an app's page can be visited before it is set up. A
- * workspace app says its own name and site over the directory's.
+ * workspace app says its own name and site over the directory's. Until both
+ * are read, the apps the window's tabs stand on are as it last had them.
  */
 export function useAppsBySlug(): AppsBySlug {
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
@@ -40,6 +43,7 @@ export function useAppsBySlug(): AppsBySlug {
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
   );
   return new Map<string, AppOfSlug>([
+    ...(apps.data && catalog.data ? [] : keptApps()),
     ...(catalog.data ?? []).map(
       (entry) =>
         [

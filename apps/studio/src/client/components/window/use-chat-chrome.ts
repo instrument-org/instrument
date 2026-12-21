@@ -1,8 +1,8 @@
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { chatListOptions, chromeOfChats } from "./chat-list-query";
-import { keptTabTitles } from "./kept-tab-titles";
+import { keptSidebar } from "./kept-sidebar";
 
 /**
  * Every chat title this window has read, kept after its chat leaves the
@@ -19,7 +19,6 @@ const titlesRead = new Map<ChatId, string>();
  * it has been read.
  */
 export function useChatChrome() {
-  const [kept] = useState(keptTabTitles);
   const chrome = useQuery({
     ...chatListOptions(),
     select: chromeOfChats,
@@ -32,7 +31,7 @@ export function useChatChrome() {
   return {
     chatMarks: new Map(chrome?.marks),
     chatTitles: new Map<ChatId, string>([
-      ...kept.chats,
+      ...keptSidebar().chats.map(({ id, title }) => [id, title] as const),
       ...titlesRead,
       ...(chrome?.titles ?? []),
     ]),

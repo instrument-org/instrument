@@ -4,7 +4,6 @@ import { PageFavicon } from "@/client/components/favicon";
 import { ShimmerSweep } from "@/client/components/shimmer-sweep";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { hostPathOfFileUrl } from "@/shared/file-url";
-import { withoutPathQuotes } from "@/client/lib/path-text";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { bookmarksAtom } from "@/client/bookmarks/store";
@@ -29,12 +28,13 @@ import { type Chat } from "./chats";
 import { useTasksOf } from "./child-tasks-query";
 import { FadeTitle } from "./fade-title";
 import { useFileTabTitles } from "./file-tab-titles";
+import { keptSidebar } from "./kept-sidebar";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
 import { ScreenMark } from "./screen-mark";
 import { useProjectsById } from "./projects-by-id";
 import { RowActionBar } from "./row-action-bar";
 import {
-  chatLines,
+  chatRowLines,
   type LineTone,
   newTabLines,
   PAGE_START_LINES,
@@ -264,11 +264,14 @@ export function useRowLines(
   switch (location.kind) {
     case "chat": {
       const id = chatOfTab(tab);
-      return chatLines(
-        chats.find((each) => each.id === id),
-        location.title,
-        (text) => withoutPathQuotes(text, window.electron.process.platform),
-      );
+      const chat = chats.find((each) => each.id === id);
+      const lines = chatRowLines(chat, location.title);
+      return chat
+        ? lines
+        : {
+            ...lines,
+            ...keptSidebar().chats.find((each) => each.id === id)?.second,
+          };
     }
     case "newChat": {
       const draft = draftOfTab(tab);

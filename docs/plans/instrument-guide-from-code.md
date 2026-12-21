@@ -1,6 +1,6 @@
 # Plan: the Instrument guide knows the app's capabilities, read off the code
 
-Status: open.
+Status: done. Every phase is built: the trigger, the corrected claims, the Settings rows, and the four generated files (`ai.md`, `files.md`, `troubles.md`, `capabilities.md`), each with an eval case. Help notices are left out of `troubles.md`: their builders in `notices.ts` read electron stores, so their words are not in a shared table yet.
 
 The `instrument-guide` system skill (`packages/workspace/system-skills/instrument-guide/`) answers a person's questions about Instrument. Two of its three files are generated from the app (`reference.md` from `apps/studio/src/client/lib/product-guide.ts`, `places.md` from `product-guide-places.test.tsx`); `SKILL.md` is written by hand. An audit of the guide against the code found three problems:
 

@@ -1,6 +1,6 @@
 ---
 name: test-studio-on-mac
-description: Install, start, stop and drive Instrument preview builds on a macOS test host over SSH and loopback-only CDP, and reset a UTM macOS VM to a clean first launch. Use for macOS permission and privacy-prompt testing (Seatbelt, TCC dialogs, Automation), installed-product checks on a Mac other than the one you are on, or any request to test Studio on a Mac test machine.
+description: Install, start, stop and drive Instrument preview builds on a macOS test host over SSH and loopback-only CDP, and reset a UTM macOS VM to a clean first launch. Use for macOS permission and privacy-prompt testing (Seatbelt, TCC dialogs, Automation), installed-product checks on a Mac other than the one you are on, or any request to test Studio on a Mac test machine. To open a branch on a person's own Mac for them to try, use `scripts/studio-remote` (studio-chrome-devtools).
 ---
 
 # Test Studio on a Mac test host

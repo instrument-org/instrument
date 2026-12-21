@@ -1,6 +1,6 @@
 ---
 name: studio-chrome-devtools
-description: Use when working with Chrome DevTools against the Studio Electron app in this repo. Load this for Studio-specific connection details and page selection. Especially relevant when the user mentions Electron, `chrome-devtools`, `chrome-devtools-cli`, browser views, smoke tests, or debug routes.
+description: Use when working with Chrome DevTools against the Studio Electron app in this repo. Load this for Studio-specific connection details and page selection. Especially relevant when the user mentions Electron, `chrome-devtools`, `chrome-devtools-cli`, browser views, smoke tests, or debug routes, and when asked to boot, open, run or try a branch or commit on another Mac ("boot it on my laptop").
 ---
 
 # Studio Chrome DevTools
@@ -142,6 +142,17 @@ An instance started from a terminal answers to the terminal's macOS privacy gran
 Launching an installed or locally packaged build's window from a shell asks for the login keychain password for the installed app's `Instrument Safe Storage` item, on the person's screen, and its CDP port accepts connections but never answers until someone does. Say so before such a launch. `ELECTRON_RUN_AS_NODE=1` runs do not touch the keychain, and `gh workflow run smoke-test.yml --ref <branch>` checks a packaged launch on all three systems.
 
 Reach for a fixture when the run needs known content, a clean room when it needs an empty workspace that can talk to a model, and `INSTRUMENT_TEST_COPY=<empty dir>` when it needs a first launch on a fresh machine. Never switch the developer's instance (`workspaces.switch`) to get isolation: that restarts the window they are using.
+
+## On another Mac
+
+For a person to try a branch or commit on another Mac of theirs ("boot it on my laptop"), over SSH:
+
+```bash
+scripts/studio-remote start [<ref>] --host <ssh-host>   # HEAD by default; the same command again updates and reboots it
+scripts/studio-remote status --host <ssh-host>          # also stop, and remove, which deletes the copy
+```
+
+`$STUDIO_REMOTE_HOST` stands in for `--host`. Commits need no push; uncommitted changes stay behind. It keeps one copy per Mac, `~/.studio-remote/checkout`, so a start replaces whatever was being tried there. Studio opens on the `documents` fixture (`--workspace <fixture>` for another) with the stand-in model; `--with-sign-ins` copies that Mac's development sign-ins in for real turns. It returns once the window is on screen, and the instance has studio-drive's three-hour idle limit. For a check nobody will look at, pass `--hidden`. A permission or installed-build check belongs on a test machine: `test-studio-on-mac`.
 
 ## A module: `run` with `app`
 

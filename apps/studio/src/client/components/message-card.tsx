@@ -384,9 +384,9 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * A message that is a new version of earlier text (`edit`) tints its new
  * words while the card is pointed at, or always where nothing points, each
  * saying what it replaced; its ⋯ keeps the tint on and copies the original.
- * A card that a later card in the chat revises folds to one line, Earlier
- * version, until it is opened, so only the newest version offers Send; a
- * card already sent, or being sent, stays whole.
+ * A card that a later card in the chat replaces (`RevisedMessagesContext`)
+ * folds to one line, Earlier version, until it is opened, so only the newest
+ * version offers Send; a card already sent, or being sent, stays whole.
  */
 export function MessageCard({
   copy = 0,

@@ -112,7 +112,7 @@ it("keeps a turn's sources while they read the same", () => {
 const slack = (to: string, body: string) =>
   `\`\`\`message\n---\nmessage: chat\nto: ${to}\nvia: Slack\n---\n${body}\n\`\`\``;
 
-it("names each message a later card of the same kind to the same recipient revises", () => {
+it("names each unsent message a later card to the same recipient replaces", () => {
   const messages = [
     said("user", "Ask the garden club whether the plot fees cover water."),
     said(
@@ -122,29 +122,36 @@ it("names each message a later card of the same kind to the same recipient revis
         "Do the yearly plot fees cover the water we use from the shared tap? I'm planning my beds for spring.",
       ),
     ),
-    said("user", "shorter"),
+    said("user", "just ask, no backstory"),
     said(
       "assistant",
-      slack(
-        "Garden Club",
-        "Do the yearly plot fees cover the water from the shared tap?",
-      ),
+      slack("Garden Club", "Is water included in what we pay for our plots?"),
     ),
     said("user", "mention the drought rules"),
     said(
       "assistant",
       slack(
         "Garden Club",
-        "Do the yearly plot fees cover the water from the shared tap? The city's drought rules start in May.",
+        "Is water included in what we pay for our plots? The city's drought rules start in May.",
       ),
     ),
-    said("user", "send the same question to Pat too"),
+    said("user", "ask Pat too"),
     said(
       "assistant",
       slack(
         "Pat",
-        "Hi Pat, do the yearly plot fees cover the water from the shared tap? The city's drought rules start in May.",
+        "Hi Pat, is water included in what we pay for our plots? The city's drought rules start in May.",
       ),
+    ),
+    said("user", "write a caption for the seedling sale photo"),
+    said(
+      "assistant",
+      "```message\nmessage: other\n\nFresh seedlings, half off this weekend.\n```",
+    ),
+    said("user", "and one for the compost workshop"),
+    said(
+      "assistant",
+      "```message\nmessage: other\n\nLearn to compost at the shed on Saturday morning.\n```",
     ),
   ];
   const turns = turnsOf(messages, { isRunning: false, sessionId });
@@ -161,7 +168,7 @@ it("names each message a later card of the same kind to the same recipient revis
     Do the yearly plot fees cover the water we use from the shared tap? I'm planning my beds for spring.",
       "chat
     Garden Club
-    Do the yearly plot fees cover the water from the shared tap?",
+    Is water included in what we pay for our plots?",
     ]
   `);
   expect(

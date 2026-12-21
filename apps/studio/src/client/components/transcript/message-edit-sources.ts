@@ -24,8 +24,9 @@ export const MessageEditSourcesContext = createContext<
 
 /**
  * The messages whose cards a card in a later turn replaces, by
- * `revisedMessageKey`: a later message of the same kind to the same
- * recipients was made from it (`findMessageEdit`). Empty outside a transcript.
+ * `revisedMessageKey`: a later message of the same kind, sent the same way to
+ * the same recipient, whatever its words; or, for a message with no
+ * recipient, one made from it (`findMessageEdit`). Empty outside a transcript.
  */
 export const RevisedMessagesContext = createContext<ReadonlySet<string>>(
   new Set(),
@@ -119,16 +120,20 @@ export function keptRevisedMessages(
         known?.sources === theirs
           ? known.keys
           : messages.flatMap((message) => {
-              const original = findMessageEdit(message.body, theirs)?.original;
-              const replaced =
-                original &&
-                earlier.findLast(
+              const original =
+                message.to === undefined
+                  ? findMessageEdit(message.body, theirs)?.original
+                  : undefined;
+              return earlier
+                .filter(
                   (each) =>
-                    each.body.trim() === original.body &&
                     each.kind === message.kind &&
-                    each.to === message.to,
-                );
-              return replaced ? [revisedMessageKey(replaced)] : [];
+                    each.to === message.to &&
+                    each.via === message.via &&
+                    (message.to !== undefined ||
+                      each.body.trim() === original?.body),
+                )
+                .map(revisedMessageKey);
             });
       revisedByTurn.set(turn, { keys: found, sources: theirs });
       for (const key of found) {

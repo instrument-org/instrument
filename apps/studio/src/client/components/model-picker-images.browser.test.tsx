@@ -8,7 +8,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { findsImageModels, ImageModelsPanel } from "./image-model-picker";
+import { findsMediaModels, MediaModelsPanel } from "./media-model-picker";
 import { ModelPicker } from "./model-picker";
 
 vi.mock("@/client/rpc/client", async () => ({
@@ -74,9 +74,10 @@ function ComposerPicker() {
   return (
     <ModelPicker
       images={{
-        finds: (query) => findsImageModels(IMAGE_MODELS, query),
+        finds: (query) => findsMediaModels(IMAGE_MODELS, query),
         panel: ({ lead, onClose, query }) => (
-          <ImageModelsPanel
+          <MediaModelsPanel
+            kind="image"
             connections={[
               {
                 displayName: "Instrument",

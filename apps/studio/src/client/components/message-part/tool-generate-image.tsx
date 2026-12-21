@@ -10,7 +10,6 @@ import {
 } from "@instrument-org/workspace/client";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ImagesIcon } from "@phosphor-icons/react/Images";
-import { QuotesIcon } from "@phosphor-icons/react/Quotes";
 import { useEffect, useState } from "react";
 
 import { useHostPaths } from "../../hooks/use-host-paths";
@@ -27,6 +26,7 @@ import { IconButton } from "../icon-button";
 import { ModelMakerIcon } from "../model-maker-icon";
 import { ImageWithFallback } from "../image-with-fallback";
 import { ImageWaitBloom } from "./image-wait-bloom";
+import { PromptText } from "./prompt-text";
 import { isActiveToolPart } from "./tool-call-utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ToolCapabilityFailure } from "./tool-capability-failure";
@@ -518,20 +518,6 @@ function PreviewSkeleton() {
   return (
     <div className="flex size-full animate-pulse items-center justify-center bg-muted">
       <ImagesIcon className="size-6 text-muted-foreground/40" />
-    </div>
-  );
-}
-
-// A quiet quote glyph marks the text as the generation prompt without a
-// technical label.
-function PromptText({ prompt }: { prompt: string }) {
-  return (
-    <div className="flex items-start gap-1.5">
-      <QuotesIcon
-        className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/40"
-        weight="fill"
-      />
-      <p className="text-sm text-muted-foreground">{prompt}</p>
     </div>
   );
 }

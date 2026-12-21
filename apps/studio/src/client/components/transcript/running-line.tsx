@@ -27,9 +27,9 @@ function longestRun(items: readonly RunningItem[], now: number): number {
 
 /**
  * What of the chat still runs once its own turn has ended, as one line at the
- * chat's end: the working mark while a task works, how many tasks and
- * commands, and how long the oldest has run. Pressing it lists each one, with
- * its own Stop.
+ * chat's end: the working mark while a task works or a video is being made,
+ * how many of each, and how long the oldest has run. A video alone is named
+ * too. Pressing it lists each one, with its own Stop where it has one.
  *
  * With only commands running, the mark is a terminal window and nothing moves:
  * a job outliving its call is not the agent still at work.
@@ -38,17 +38,18 @@ export function RunningLine({ items }: { items: readonly RunningItem[] }) {
   const [isOpen, setIsOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
   const now = useTicking(true);
-  const hasTask = items.some((item) => item.kind === "task");
+  const isWorking = items.some((item) => item.kind !== "command");
+  const only = items.length === 1 ? items[0] : undefined;
   return (
     <Popover onOpenChange={setIsOpen} open={isOpen}>
       <PopoverAnchor asChild>
         <div className="self-start" ref={anchor}>
           <RowLine
-            isLive={hasTask}
+            isLive={isWorking}
             isOpen={isOpen}
             label={runningWorkLabel(items)}
             mark={
-              hasTask ? (
+              isWorking ? (
                 <WorkingMark />
               ) : (
                 <TerminalWindowIcon className="size-4 text-muted-foreground" />
@@ -59,6 +60,12 @@ export function RunningLine({ items }: { items: readonly RunningItem[] }) {
             }}
             right={
               <>
+                {only?.kind === "video" && (
+                  <>
+                    <MidDot />
+                    <span className="mr-1 max-w-60 truncate">{only.title}</span>
+                  </>
+                )}
                 <MidDot />
                 {formatElapsed(longestRun(items, now))}
               </>

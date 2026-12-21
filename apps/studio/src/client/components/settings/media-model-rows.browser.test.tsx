@@ -2,7 +2,7 @@ import { renderInBrowser } from "@/tests/render-browser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { ImageModelRow } from "./image-model-row";
+import { ImageModelRow, VideoModelRow } from "./media-model-rows";
 
 const uri = (model: string, provider: string, providerConfigId: string) =>
   `${model}?provider=${provider}&providerConfigId=${providerConfigId}`;
@@ -45,7 +45,6 @@ const answers = vi.hoisted(() => ({
   call: new Map<string, unknown>(),
   query: new Map<string, unknown>(),
 }));
-const mutations = vi.hoisted(() => [] as { input: unknown; path: string }[]);
 const calls = vi.hoisted(() => [] as { input: unknown; path: string }[]);
 
 vi.mock("@/client/rpc/client", async () => ({
@@ -55,10 +54,6 @@ vi.mock("@/client/rpc/client", async () => ({
       call: (path, input) => {
         calls.push({ input, path });
         return answers.call.get(path) ?? null;
-      },
-      mutate: (path, input) => {
-        mutations.push({ input, path });
-        return { changed: true };
       },
       query: (path) => answers.query.get(path),
     },
@@ -72,10 +67,13 @@ beforeEach(() => {
   answers.call.clear();
   answers.query.clear();
   answers.call.set("providerConfig.metadata.list", []);
-  mutations.length = 0;
   calls.length = 0;
   openLogin.mockReset();
 });
+
+/** Each model saved, in order. */
+const saved = () =>
+  calls.filter(({ path }) => path.startsWith("preferences.set"));
 
 describe("ImageModelRow", () => {
   it("stores a second Grok account's model, chosen from the account menu, with that account's id", async () => {
@@ -108,7 +106,7 @@ describe("ImageModelRow", () => {
       page.getByRole("option", { name: "Grok Imagine 2.0" }),
     );
 
-    expect(mutations).toEqual([
+    expect(saved()).toEqual([
       {
         input: { modelURI: grokImagine("grok-b").uri },
         path: "preferences.setImageModelURI",
@@ -127,7 +125,7 @@ describe("ImageModelRow", () => {
     );
     await userEvent.click(page.getByRole("button", { name: "Add a provider" }));
     expect(openLogin).toHaveBeenCalledWith(
-      { imagesOnly: true },
+      { makes: "image" },
       expect.any(Function),
     );
 
@@ -203,7 +201,7 @@ describe("ImageModelRow", () => {
     await userEvent.keyboard("{Escape}");
 
     await userEvent.click(screen.getByRole("button", { name: "Switch" }));
-    expect(mutations).toEqual([
+    expect(saved()).toEqual([
       {
         input: { modelURI: nanoBanana3.uri },
         path: "preferences.setImageModelURI",
@@ -238,8 +236,61 @@ describe("ImageModelRow", () => {
     await userEvent.click(trigger);
     await userEvent.click(page.getByRole("button", { name: "Add a provider" }));
     expect(openLogin).toHaveBeenLastCalledWith(
-      { imagesOnly: true },
+      { makes: "image" },
       expect.any(Function),
     );
+  });
+});
+
+describe("VideoModelRow", () => {
+  const row = () => page.getByRole("combobox", { name: "Video model" });
+
+  it("is there only once something connected makes videos", async () => {
+    answers.query.set("gateway.videoModels.live.list", {
+      connections: [],
+      errors: [],
+      models: [],
+    });
+    await renderInBrowser(
+      <>
+        <VideoModelRow />
+        <p>Drawn</p>
+      </>,
+    );
+    await expect.element(page.getByText("Drawn")).toBeVisible();
+    expect(row().query()).toBeNull();
+  });
+
+  it("leads a long catalog with the models it recommends, and saves the one picked", async () => {
+    const video = (id: string, name: string, recommended?: true) => ({
+      id: `maker/${id}`,
+      maker: "google",
+      name,
+      params: {},
+      ...(recommended && { recommended }),
+      uri: uri(`google/${id}`, "openrouter", "or"),
+    });
+    const plain = video("plain", "Plain Video");
+    answers.query.set("gateway.videoModels.live.list", {
+      connections: [{ id: "or", type: "openrouter" }],
+      errors: [],
+      models: [plain, video("omni", "Omni", true)],
+    });
+    answers.query.set("preferences.live.videoModelURI", video("omni", "").uri);
+    await renderInBrowser(<VideoModelRow />);
+
+    await expect.element(row()).toHaveTextContent("Omni");
+    await userEvent.click(row());
+    const list = page.getByRole("listbox");
+    await expect
+      .element(list)
+      .toHaveTextContent("RecommendedOmni(chosen)More modelsPlain Video");
+    await userEvent.click(page.getByRole("option", { name: "Plain Video" }));
+    expect(saved()).toEqual([
+      {
+        input: { modelURI: plain.uri },
+        path: "preferences.setVideoModelURI",
+      },
+    ]);
   });
 });

@@ -2,7 +2,7 @@ import { type TranscriptRecords } from "@/client/components/transcript/transcrip
 
 /**
  * Records for a transcript under test, with nothing in them but what is
- * given: no tasks, commands or notes, and every path where it was named.
+ * given: no tasks, videos, commands or notes, and every path where it was named.
  */
 export function transcriptRecords(
   given: Partial<TranscriptRecords> = {},
@@ -14,6 +14,7 @@ export function transcriptRecords(
     parts: [],
     taskMessages: new Map(),
     tasks: [],
+    videos: [],
     ...given,
   };
 }

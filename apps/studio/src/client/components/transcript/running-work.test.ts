@@ -3,6 +3,7 @@ import {
   ChatIdSchema,
   StoreId,
   type TurnRow,
+  type VideoInTheMaking,
 } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
@@ -53,8 +54,15 @@ const command = (
   ...rest,
 });
 
+const video = (label: string): VideoInTheMaking => ({
+  id: StoreId.newPartId(),
+  label,
+  model: { connection: "Grok", name: "Grok Imagine Video 1.5" },
+  startedAt: minutesAgo(1),
+});
+
 describe("runningWorkOf", () => {
-  it("lists working tasks, then going commands, each oldest first", () => {
+  it("lists working tasks, then videos, then going commands, each oldest first", () => {
     const items = runningWorkOf(
       [
         task("Newer task", true, 2),
@@ -66,10 +74,12 @@ describe("runningWorkOf", () => {
         command("Ended command", 9, { ranMs: 60_000 }),
         command("Older command", 8),
       ],
+      [video("Harbor clip")],
     );
     expect(items.map((item) => item.title)).toEqual([
       "Older task",
       "Newer task",
+      "Harbor clip",
       "Older command",
       "Newer command",
     ]);
@@ -81,11 +91,11 @@ describe("runningWorkOf", () => {
     const researching = task("Research", true, 3);
     const build = command("Build", 1, { sessionId: researching.id });
     expect(
-      runningWorkOf([researching], [build]).map((item) => item.title),
+      runningWorkOf([researching], [build], []).map((item) => item.title),
     ).toEqual(["Research"]);
     const finished = { ...task("Research", false, 3), id: researching.id };
     expect(
-      runningWorkOf([finished], [build]).map((item) => item.title),
+      runningWorkOf([finished], [build], []).map((item) => item.title),
     ).toEqual(["Build"]);
   });
 
@@ -93,6 +103,7 @@ describe("runningWorkOf", () => {
     const [timer] = runningWorkOf(
       [],
       [command("2-minute timer", 1, { command: "sleep 120; say done" })],
+      [],
     );
     expect(timer?.kind === "command" && timer.dueAt).toBe(
       minutesAgo(1).getTime() + 120_000,
@@ -101,7 +112,7 @@ describe("runningWorkOf", () => {
 });
 
 describe("runningWorkLabel", () => {
-  const items = (tasks: number, commands: number) =>
+  const items = (tasks: number, commands: number, videos: number) =>
     runningWorkOf(
       Array.from({ length: tasks }, (_, at) =>
         task(`t${at.toString()}`, true, at),
@@ -109,22 +120,32 @@ describe("runningWorkLabel", () => {
       Array.from({ length: commands }, (_, at) =>
         command(`c${at.toString()}`, at),
       ),
+      Array.from({ length: videos }, (_, at) => video(`v${at.toString()}`)),
     );
 
   it.each([
-    [1, 0, "1 task running"],
-    [0, 3, "3 commands running"],
-    [2, 1, "2 tasks and a command running"],
-    [1, 2, "a task and 2 commands running"],
-  ])("%i tasks and %i commands read %s", (tasks, commands, label) => {
-    expect(runningWorkLabel(items(tasks, commands))).toBe(label);
-  });
+    [1, 0, 0, "1 task running"],
+    [0, 3, 0, "3 commands running"],
+    [2, 1, 0, "2 tasks and a command running"],
+    [0, 0, 1, "Making a video"],
+    [0, 0, 2, "Making 2 videos"],
+    [1, 2, 1, "a task, a video, and 2 commands running"],
+  ])(
+    "%i tasks, %i commands and %i videos read %s",
+    (tasks, commands, videos, label) => {
+      expect(runningWorkLabel(items(tasks, commands, videos))).toBe(label);
+    },
+  );
 });
 
 describe("runningLineItems", () => {
   const shown = task("Shown task", true, 3);
   const higher = task("Higher task", true, 5);
-  const items = runningWorkOf([higher, shown], [command("Preview", 1)]);
+  const items = runningWorkOf(
+    [higher, shown],
+    [command("Preview", 1)],
+    [video("Harbor clip")],
+  );
   const cardOf = (sessionId: StoreId.Session): TurnRow => ({
     id: sessionId,
     kind: "task",
@@ -136,13 +157,14 @@ describe("runningLineItems", () => {
     runningLineItems(items, lastRow).map((item) => item.title);
 
   it("leaves every task out when the chat ends on a working task's card", () => {
-    expect(titles(cardOf(shown.id))).toEqual(["Preview"]);
+    expect(titles(cardOf(shown.id))).toEqual(["Harbor clip", "Preview"]);
   });
 
   it("lists everything when the last card's task is not working", () => {
     expect(titles(cardOf(StoreId.newSessionId()))).toEqual([
       "Higher task",
       "Shown task",
+      "Harbor clip",
       "Preview",
     ]);
   });

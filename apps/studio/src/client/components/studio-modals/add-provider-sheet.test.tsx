@@ -1,6 +1,14 @@
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { AddProviderSheet } from "./add-provider-sheet";
 
@@ -102,7 +110,7 @@ vi.mock("@/client/rpc/client", async () => ({
             Promise.resolve(
               [
                 ["anthropic", "Anthropic", []],
-                ["google", "Google", ["imageGeneration"]],
+                ["google", "Google", ["imageGeneration", "videoGeneration"]],
                 ["openai", "OpenAI", ["imageGeneration"]],
                 ["together", "Together AI", []],
               ].map(([type, name, tags]) => ({
@@ -228,10 +236,10 @@ describe("AddProviderSheet", () => {
     });
   });
 
-  describe("for the image model", () => {
+  describe("for the image or video model", () => {
     const imageSheet = (onComplete = vi.fn()) => (
       <AddProviderSheet
-        imagesOnly
+        makes="image"
         onComplete={onComplete}
         onDone={vi.fn()}
         onInstrumentSignedIn={vi.fn()}
@@ -259,18 +267,58 @@ describe("AddProviderSheet", () => {
       });
     });
 
-    it("lists only the providers whose keys make images", async () => {
-      phases.chatgpt = "idle";
-      renderWithProviders(imageSheet());
-      fireEvent.click(await screen.findByRole("button", { name: "Add key" }));
-      fireEvent.click(screen.getByRole("combobox", { name: "Provider" }));
-      const listed = (await screen.findAllByRole("option")).map(
-        (option) => option.textContent,
-      );
-      expect(listed).toEqual([
-        expect.stringContaining("Google"),
-        expect.stringContaining("OpenAI"),
-      ]);
-    });
+    it.each([
+      { makes: "image", rows: ["instrument", "grok"] },
+      { makes: "video", rows: ["grok"] },
+    ] as const)(
+      "offers the free trial signed out only where it makes $makes",
+      async ({ makes, rows }) => {
+        phases.chatgpt = "idle";
+        account.hasToken = false;
+        onTestFinished(() => {
+          account.hasToken = true;
+        });
+        renderWithProviders(
+          <AddProviderSheet
+            makes={makes}
+            onComplete={vi.fn()}
+            onDone={vi.fn()}
+            onInstrumentSignedIn={vi.fn()}
+          />,
+        );
+        await screen.findByText("An API key");
+        expect(
+          [...document.querySelectorAll("[data-connect-row]")].map((row) =>
+            row.getAttribute("data-connect-row"),
+          ),
+        ).toEqual(rows);
+      },
+    );
+
+    it.each([
+      { listed: ["Google", "OpenAI"], makes: "image" },
+      { listed: ["Google"], makes: "video" },
+    ] as const)(
+      "lists only the providers whose keys make $makes",
+      async ({ listed, makes }) => {
+        phases.chatgpt = "idle";
+        renderWithProviders(
+          <AddProviderSheet
+            makes={makes}
+            onComplete={vi.fn()}
+            onDone={vi.fn()}
+            onInstrumentSignedIn={vi.fn()}
+          />,
+        );
+        fireEvent.click(await screen.findByRole("button", { name: "Add key" }));
+        fireEvent.click(screen.getByRole("combobox", { name: "Provider" }));
+        const options = (await screen.findAllByRole("option")).map(
+          (option) => option.textContent,
+        );
+        expect(options).toEqual(
+          listed.map((name) => expect.stringContaining(name) as string),
+        );
+      },
+    );
   });
 });

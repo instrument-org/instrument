@@ -5,14 +5,20 @@ import { connectLine } from "@/client/lib/connect-copy";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
+import { useContext } from "react";
 
 import { DisconnectSite } from "./ai-app-accounts";
 import { AccountRow, AccountsCard } from "./app-page-parts";
-import { useWindow } from "./context";
-import { usePlanSignIns } from "./plan-sign-in";
+import { useWindow, WindowContext } from "./context";
+import {
+  type PlanSignInAttempt,
+  useOptionalPlanSignIns,
+  usePlanSignIns,
+} from "./plan-sign-in";
 import { SignInButton, SignInWaitingLine } from "./sign-in-button";
 import { useSiteSignIn } from "./site-sign-in";
 import { useSetUpThenSignIn } from "./use-set-up-then-sign-in";
+import { type SignInDestinationOrLink } from "./use-sign-in-landing";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 
@@ -52,6 +58,47 @@ export function EnableGrokAccount({ id }: { id: string }) {
     >
       Enable
     </Button>
+  );
+}
+
+/**
+ * The Grok plan's sign-in, from a chat's card asking for it, which opens in a
+ * tab of the window where it can. The chat it was asked in hears how it went,
+ * the card folded or not. An account disabled in Settings is enabled instead.
+ */
+export function GrokPlanSignIn(
+  asked: Pick<PlanSignInAttempt, "askedIn" | "forApp" | "forVideo">,
+) {
+  const shell = useContext(WindowContext);
+  const signIn = useOptionalPlanSignIns()?.grok;
+  const { disabled } = useGrokPlan();
+  if (disabled !== undefined) {
+    return <EnableGrokAccount id={disabled.id} />;
+  }
+  if (shell === null || signIn === undefined) {
+    return null;
+  }
+  const isBusy = signIn.phase !== "idle";
+  const start = (where: SignInDestinationOrLink) => {
+    signIn.start({
+      accountId: undefined,
+      ...asked,
+      openPage: shell.openPage,
+      where: where === "app" && shell.browser === null ? "external" : where,
+    });
+  };
+  return (
+    <SignInButton
+      busy={isBusy}
+      canSignInHere={shell.browser !== null}
+      first="app"
+      onCancel={signIn.cancel}
+      onCopyLink={() => {
+        start("link");
+      }}
+      onStart={start}
+      waiting={isBusy}
+    />
   );
 }
 

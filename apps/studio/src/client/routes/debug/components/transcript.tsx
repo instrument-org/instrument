@@ -892,6 +892,7 @@ function Viewer({ scenario }: { scenario: Playable }) {
                         isDeveloperMode={isDeveloperMode}
                         pageTurns={scenario.pageTurns}
                         tasks={tasks}
+                        videos={scenario.videos}
                       />
                     </Profiler>
                   </ScrollRelease>
@@ -1167,6 +1168,7 @@ function FrameTranscript({
   isDeveloperMode,
   pageTurns,
   tasks,
+  videos,
 }: {
   chat: ChatId | undefined;
   /** How far the frame's dates were moved; see `clockShift` in `Viewer`. */
@@ -1178,6 +1180,7 @@ function FrameTranscript({
   isDeveloperMode: boolean;
   pageTurns: number | undefined;
   tasks: DebugTasks;
+  videos: DebugScenario["videos"];
 }) {
   const allMessages = useMemo(
     () => lightMessages(frame.messages),
@@ -1260,6 +1263,10 @@ function FrameTranscript({
       developerNotes: noteRead,
       hostPathOf: standInHostPath,
       parts,
+      videos: (videos ?? []).map((video) => ({
+        ...video,
+        startedAt: new Date(startedAgo),
+      })),
       ...taskRecordsAt({
         chat: chat ?? DEBUG_CHAT,
         frameIndex,
@@ -1289,6 +1296,7 @@ function FrameTranscript({
     startedAgo,
     taskStarts,
     tasks,
+    videos,
   ]);
   if (!sessionId) {
     return null;

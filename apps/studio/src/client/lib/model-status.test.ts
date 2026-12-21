@@ -6,7 +6,7 @@ import {
   dismissedOffersIn,
   imageNoticeFor,
   noticeFor,
-  readImageModelOffer,
+  readMediaModelOffer,
   readModelStatus,
 } from "./model-status";
 import { modelStatusScenarios as cases } from "./model-status-scenarios";
@@ -137,7 +137,7 @@ describe("dismissedOffersIn", () => {
   });
 });
 
-describe("readImageModelOffer", () => {
+describe("readMediaModelOffer", () => {
   const imageModel = (
     canonicalId: string,
     name: string,
@@ -163,7 +163,7 @@ describe("readImageModelOffer", () => {
   });
 
   it("offers what replaced the image model, in the chat model offer's words", () => {
-    const offer = readImageModelOffer({
+    const offer = readMediaModelOffer({
       dismissedOffers: new Set(),
       models: [three, two],
       modelURI: two.uri,
@@ -200,7 +200,7 @@ describe("readImageModelOffer", () => {
     },
   ])("offers nothing $state", ({ dismissed, models }) => {
     expect(
-      readImageModelOffer({
+      readMediaModelOffer({
         dismissedOffers: new Set(dismissed),
         models,
         modelURI: two.uri,

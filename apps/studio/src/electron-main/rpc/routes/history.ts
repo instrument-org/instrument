@@ -254,7 +254,8 @@ const live = {
   /**
    * The pages the address field completes to: Chromium's significant ones,
    * typed at least once, visited four times, or visited in the last three
-   * days. Newest first.
+   * days, counting the last 90 days of visits. Most typed first, then most
+   * visited, then newest.
    */
   completions: base
     .input(LimitSchema)

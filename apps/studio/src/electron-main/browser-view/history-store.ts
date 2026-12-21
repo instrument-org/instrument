@@ -142,6 +142,8 @@ export interface NewVisit {
 const SIGNIFICANT_RECENCY_MS = 3 * 24 * 60 * 60 * 1000;
 /** How many visible visits make a page significant without being typed, Chromium's rule. */
 const SIGNIFICANT_VISITS = 4;
+/** How far back the address field counts visits, as Chromium expires visits after 90 days. */
+const COMPLETION_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
 
 const SCHEMA_VERSION = 2;
 
@@ -245,6 +247,17 @@ const TRANSITIONS: readonly HistoryTransition[] = [
 
 function transitionOf(value: SQLOutputValue | undefined): HistoryTransition {
   return TRANSITIONS.find((transition) => transition === value) ?? "link";
+}
+
+function pageOf(row: Record<string, SQLOutputValue>): HistoryPage {
+  return {
+    at: Number(row.last_visit),
+    ...(typeof row.favicon === "string" ? { favicon: row.favicon } : {}),
+    title: String(row.title),
+    typedCount: Number(row.typed_count),
+    url: String(row.url),
+    visitCount: Number(row.visit_count),
+  };
 }
 
 function personPageOf(row: Record<string, SQLOutputValue>): PersonPage {
@@ -422,16 +435,7 @@ export function createHistoryStore(
         `SELECT url, title, favicon, last_visit, visit_count, typed_count FROM urls WHERE ${where} ORDER BY last_visit DESC LIMIT ?`,
       )
       .all(...parameters, limit)
-      .map(
-        (row): HistoryPage => ({
-          at: Number(row.last_visit),
-          ...(typeof row.favicon === "string" ? { favicon: row.favicon } : {}),
-          title: String(row.title),
-          typedCount: Number(row.typed_count),
-          url: String(row.url),
-          visitCount: Number(row.visit_count),
-        }),
-      );
+      .map(pageOf);
 
   return {
     /**
@@ -1034,14 +1038,31 @@ export function createHistoryStore(
     /**
      * The pages the address field completes to, Chromium's "significant"
      * rule: typed at least once, counting an address the server redirected
-     * from, or visible and visited often or lately.
+     * from, or visible and visited often or lately. Only the last 90 days of
+     * visits count, as Chromium keeps no older ones, and the pages come in
+     * the order the field ranks them (`byCompletionRank`) before `limit`
+     * cuts them, so a crowd of pages visited lately never pushes out one
+     * typed often.
      */
     significant(limit: number, now: number): HistoryPage[] {
-      return pagesWhere(
-        "(typed_count >= 1 OR (hidden = 0 AND (visit_count >= ? OR last_visit >= ?)))",
-        [SIGNIFICANT_VISITS, now - SIGNIFICANT_RECENCY_MS],
-        limit,
-      );
+      return database
+        .prepare(
+          `SELECT urls.url AS url, urls.title AS title, urls.favicon AS favicon, urls.last_visit AS last_visit,
+            count(*) FILTER (WHERE ${VISIBLE}) AS visit_count,
+            count(*) FILTER (WHERE ${COMPLETES} AND transition = 'typed') AS typed_count
+          FROM urls JOIN visits ON visits.url_id = urls.id AND visits.at >= ?
+          GROUP BY urls.id
+          HAVING typed_count >= 1 OR (urls.hidden = 0 AND (visit_count >= ? OR urls.last_visit >= ?))
+          ORDER BY typed_count DESC, visit_count DESC, urls.last_visit DESC
+          LIMIT ?`,
+        )
+        .all(
+          now - COMPLETION_WINDOW_MS,
+          SIGNIFICANT_VISITS,
+          now - SIGNIFICANT_RECENCY_MS,
+          limit,
+        )
+        .map(pageOf);
     },
 
     /**

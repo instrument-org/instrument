@@ -344,9 +344,45 @@ describe("history store", () => {
     visit("https://once-long-ago.test/", 5);
     visit("https://lately.test/", now - HOUR);
     expect(history.significant(10, now).map((page) => page.url)).toEqual([
-      "https://lately.test/",
-      "https://often.test/",
       "https://typed.test/",
+      "https://often.test/",
+      "https://lately.test/",
+    ]);
+  });
+
+  it("counts only the last 90 days of visits toward completing, ranked before the limit", () => {
+    const history = store();
+    const DAY = 24 * HOUR;
+    const now = 200 * DAY;
+    const visit = (url: string, at: number, typed = false) =>
+      history.addVisit({
+        actor: "user",
+        at,
+        transition: typed ? "typed" : "link",
+        url,
+      });
+    // Typed often long ago, then once lately: only the late visit counts.
+    for (let n = 0; n < 40; n++) {
+      visit("https://old-favorite.test/", 10 * DAY + n, true);
+    }
+    visit("https://old-favorite.test/", now - 100 * DAY - 1);
+    visit("https://old-favorite.test/", now - 80 * DAY, true);
+    for (let n = 0; n < 3; n++) {
+      visit("https://new-favorite.test/", now - 10 * DAY + n, true);
+    }
+    // Typed only long ago: not completed at all.
+    visit("https://gone.test/", 20 * DAY, true);
+    // A crowd of pages visited lately, each newer than the favorites.
+    for (let n = 0; n < 20; n++) {
+      visit(`https://crowd.test/${n.toString()}`, now - HOUR + n);
+    }
+    const pages = history.significant(3, now);
+    expect(
+      pages.map(({ typedCount, url }) => `${url} ${typedCount.toString()}`),
+    ).toEqual([
+      "https://new-favorite.test/ 3",
+      "https://old-favorite.test/ 1",
+      "https://crowd.test/19 0",
     ]);
   });
 });

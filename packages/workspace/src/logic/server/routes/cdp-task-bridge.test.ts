@@ -796,14 +796,122 @@ describe("a session's browser", () => {
 
     await command(
       "Runtime.evaluate",
-      { expression: "1" },
+      { expression: "document.title" },
       attached.result?.sessionId as string,
     );
     expect(asked.map((action) => action.kind)).toContain("restore");
     expect(sendCommand).toHaveBeenCalledWith(
       resting.targetId,
       "Runtime.evaluate",
-      { expression: "1" },
+      { expression: "document.title" },
+    );
+  });
+
+  it("brings back none of the discarded pages agent-browser attaches to and checks as it connects", async () => {
+    const resting = [tab(), tab(), tab()];
+    const { command, discards, sendCommand } = connect();
+    for (const each of resting) {
+      discards(each.targetId);
+    }
+    await command("Target.setDiscoverTargets", { discover: true });
+    const targets = await command("Target.getTargets");
+    const listed = (targets.result?.targetInfos as { targetId: string }[]).map(
+      (info) => info.targetId,
+    );
+    expect(listed).toEqual(
+      expect.arrayContaining(resting.map((each) => each.tabId)),
+    );
+
+    const checks = await Promise.all(
+      listed.map(async (targetId) => {
+        const attached = await command("Target.attachToTarget", {
+          flatten: true,
+          targetId,
+        });
+        return command(
+          "Runtime.evaluate",
+          { expression: "1", returnByValue: true },
+          attached.result?.sessionId as string,
+        );
+      }),
+    );
+
+    // Each says it has no page, which agent-browser reads as a discarded tab.
+    expect(checks.map((frame) => frame.error?.message)).toEqual([
+      "Session with given id not found",
+      "Session with given id not found",
+      "Session with given id not found",
+    ]);
+    expect(asked.map((action) => action.kind)).not.toContain("restore");
+    for (const each of resting) {
+      expect(sendCommand).not.toHaveBeenCalledWith(
+        each.targetId,
+        expect.anything(),
+        expect.anything(),
+      );
+    }
+  });
+
+  it("brings back only the discarded page agent-browser activates, once, and answers its check from that page", async () => {
+    const [picked, other] = [tab(), tab()];
+    const { command, discards, sendCommand } = connect();
+    discards(picked.targetId);
+    discards(other.targetId);
+    const sessions = new Map<string, string>();
+    for (const each of [picked, other]) {
+      const attached = await command("Target.attachToTarget", {
+        flatten: true,
+        targetId: each.tabId,
+      });
+      sessions.set(each.tabId, attached.result?.sessionId as string);
+    }
+
+    const check = () =>
+      command(
+        "Runtime.evaluate",
+        { expression: "1", returnByValue: true },
+        sessions.get(picked.tabId),
+      );
+    expect((await check()).error).toBeDefined();
+    await command("Target.activateTarget", { targetId: picked.tabId });
+
+    expect((await check()).error).toBeUndefined();
+    expect(asked.filter((action) => action.kind === "restore")).toEqual([
+      { kind: "restore", tabId: picked.tabId },
+    ]);
+    expect(sendCommand).toHaveBeenCalledWith(
+      picked.targetId,
+      "Runtime.evaluate",
+      { expression: "1", returnByValue: true },
+    );
+    expect(sendCommand).not.toHaveBeenCalledWith(
+      other.targetId,
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it("brings back a discarded page for any other command, as one agent-browser sends only to the tab it works in", async () => {
+    const resting = tab();
+    const { command, discards, sendCommand } = connect();
+    discards(resting.targetId);
+    const attached = await command("Target.attachToTarget", {
+      flatten: true,
+      targetId: resting.tabId,
+    });
+
+    const enabled = await command(
+      "Page.enable",
+      {},
+      attached.result?.sessionId as string,
+    );
+
+    expect(enabled.error).toBeUndefined();
+    expect(asked.filter((action) => action.kind === "restore")).toHaveLength(1);
+    expect(sendCommand).toHaveBeenCalledWith(
+      resting.targetId,
+      "Page.enable",
+      {},
     );
   });
 
@@ -821,8 +929,8 @@ describe("a session's browser", () => {
 
     restoreUnanswered = true;
     const refused = await Promise.all([
-      command("Runtime.evaluate", { expression: "1" }, session),
-      command("Runtime.evaluate", { expression: "2" }, session),
+      command("Runtime.evaluate", { expression: "document.title" }, session),
+      command("Runtime.evaluate", { expression: "location.href" }, session),
     ]);
     expect(refused.map((frame) => frame.error?.message)).toEqual([
       `Tab ${resting.tabId} is closed; there is no page to act on.`,

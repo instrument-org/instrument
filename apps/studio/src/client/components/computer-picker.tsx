@@ -17,6 +17,7 @@ import {
 import { getSharedNow } from "@/client/lib/relative-time";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
+import { isPrivateWindow } from "@/shared/window-api";
 import {
   AIGatewayModel,
   AIGatewayModelURI,
@@ -90,7 +91,8 @@ export interface ComputerChoice {
  * What a composer offers of the person's computers, behind the
  * `other_computers` flag: this computer and each other one that takes turns
  * (`takesTurns` in its `status.json`). With the flag off, or no other
- * computer taking turns, it offers nothing and every message runs here.
+ * computer taking turns, or in a private window, it offers nothing and every
+ * message runs here.
  */
 export function useComputerChoice(
   key: PromptDraftKey,
@@ -110,7 +112,10 @@ export function useComputerChoice(
     runsOn?: string | undefined;
   } = {},
 ): ComputerChoice {
-  const isOn = useAtomValue(featuresAtom).other_computers === true;
+  // A private chat's records stay on this computer, so no other one can
+  // answer it.
+  const isOn =
+    useAtomValue(featuresAtom).other_computers === true && !isPrivateWindow();
   const { data: devices } = useQuery(
     rpcClient.workspace.devices.live.experimental_liveOptions({
       input: isOn ? undefined : skipToken,

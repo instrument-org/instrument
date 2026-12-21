@@ -129,4 +129,21 @@ describe("a private chat's instrument", () => {
     );
     expect(forgot.exitCode).toBe(1);
   });
+
+  // Its records never leave this computer, so the other one would never
+  // hear of the task and the chat would wait on it for nothing.
+  it("refuses a task on another computer", async () => {
+    const privateChat = ChatIdSchema.parse("p-rolesplit02");
+    forgetChat(privateChat);
+    placeChat(privateChat, StoreId.newSessionId(), { private: true });
+    await mkdir(chatDir(privateChat), { recursive: true });
+
+    const asked = await shell(
+      "chat",
+      "instrument task new --on Laptop <<'EOF'\nGo.\nEOF",
+      privateChat,
+    );
+    expect(asked.exitCode).toBe(1);
+    expect(asked.stderr).toContain("a private chat stays on this computer");
+  });
 });

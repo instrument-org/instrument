@@ -41,7 +41,8 @@ A keep-if-faster loop needs one number that is the goal. Feel has none: a compon
 2. **Rank.** Order the actions by how far over budget they are at scale, weighted by how often the log shows them. Take the top five.
 3. **Investigate.** One agent per action, at most two at a time and never two measuring at once. Each records a trace, names the cause with the line that owns it, reads that line's history (`git log -L`) for an earlier attempt, and makes the smallest fix.
 4. **Prove.** Alternate builds before and after (A B B A), at least 10 runs each, in both the small and the large scene. A fix stands when its action's p95 falls by more than the spread between two runs of the same build, no other action gets worse, `flicker.mjs` finds nothing new, and the tests pass. An agent other than the one that wrote it repeats the measurement.
-5. **Report.** One page: a before and after table in ms, what was tried and dropped, and what needs a person's eye.
+5. **Prevent.** For each cause found, decide what would have caught it before it shipped: a lint rule in `apps/studio/oxlint-rules.ts`, a test that counts the work a switch or a key does as tabs are added, a type or helper that makes the slow form hard to write, or a budget on the large scene. Try each candidate on the code before the fix, where it has to fire, and on the rest of the code, where its false alarms are counted. Say so when nothing would catch it cheaply.
+6. **Report.** One page: a before and after table in ms, what was tried and dropped, which guards are worth adding and what each would have caught, and what needs a person's eye.
 
 ## Rules for the agents
 

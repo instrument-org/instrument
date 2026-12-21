@@ -120,6 +120,7 @@ function buildMenu(
     isEditable: false,
     linkText: "",
     linkURL,
+    mediaFlags: { canSave: true },
     mediaType: "none",
     pageURL: "https://example.com/post",
     misspelledWord: "",
@@ -619,6 +620,16 @@ describe("the guest context menu", () => {
       ]),
     );
     expect(labels).not.toContain("Copy Image");
+  });
+
+  it("disables Save Video As… for a stream the page feeds the player", () => {
+    const { find } = buildMenu("", {
+      mediaFlags: { canSave: false },
+      mediaType: "video",
+      srcURL: "blob:https://example.com/5f0c",
+    });
+
+    expect(find("Save Video As…")?.enabled).toBe(false);
   });
 });
 

@@ -485,7 +485,7 @@ const MEDIA_NOUNS = { audio: "Audio", image: "Image", video: "Video" };
 // order, below the items for a link the media sits in.
 function mediaItems(
   guest: WebContents,
-  { hasImageContents, mediaType, srcURL, x, y }: ContextMenuParams,
+  { hasImageContents, mediaFlags, mediaType, srcURL, x, y }: ContextMenuParams,
   places: GuestLinkPlaces,
 ): MenuItemConstructorOptions[] {
   if (
@@ -509,6 +509,9 @@ function mediaItems(
     click: () => {
       saveAsFromPage(guest, srcURL);
     },
+    // A stream a page feeds the player piece by piece (a MediaSource
+    // `blob:` address) has no file to save, so a browser dims the row.
+    enabled: mediaFlags.canSave,
     label: `Save ${noun} As…`,
   });
   if (mediaType === "image") {

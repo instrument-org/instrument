@@ -751,6 +751,7 @@ function pageMenu(params: Partial<ContextMenuParams>): Offer[][] {
       isEditable: false,
       linkText: "",
       linkURL: "",
+      mediaFlags: { canSave: true },
       mediaType: "none",
       misspelledWord: "",
       pageURL: PAGE.url,

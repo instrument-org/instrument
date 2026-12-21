@@ -486,6 +486,8 @@ const POINTER_SOURCE = String.raw`function (config) {
   // far (less in a drag), and is upright again as it lands.
   const LEAN_DEG = 30;
   const LEAN_DRAG_DEG = 15;
+  // The longest step the springs take at once: one frame at 60 a second.
+  const SPRING_STEP_MS = 17;
   // The direction from the dart's body to its tip, which points up and left.
   const TIP_AXIS = Math.atan2(-1, -1);
   // How long after typing or a key the caret keeps finding where the page
@@ -794,13 +796,18 @@ const POINTER_SOURCE = String.raw`function (config) {
       }
     }
     // Springs: the press squeezes the dart and lets it bounce back; a scroll
-    // nudges it the way the page went.
-    const t = dt / 1000;
+    // nudges it the way the page went. A slow frame is taken in steps: in one
+    // step of 47 ms or more the press spring overshoots further each frame,
+    // and the dart grows without end.
     const target = s.leaving ? 0.6 : s.pressed ? 0.82 : 1;
-    s.scaleV += (-700 * (s.scale - target) - 26 * s.scaleV) * t;
-    s.scale += s.scaleV * t;
-    s.nudgeV += (-300 * s.nudge - 21 * s.nudgeV) * t;
-    s.nudge += s.nudgeV * t;
+    const steps = Math.ceil(dt / SPRING_STEP_MS);
+    const t = dt / steps / 1000;
+    for (let i = 0; i < steps; i++) {
+      s.scaleV += (-700 * (s.scale - target) - 26 * s.scaleV) * t;
+      s.scale += s.scaleV * t;
+      s.nudgeV += (-300 * s.nudge - 21 * s.nudgeV) * t;
+      s.nudge += s.nudgeV * t;
+    }
     body.style.transform = "translate(" + (s.x + fx) + "px, " + (s.y + fy + s.nudge * s.size) + "px)";
     pose.style.transform = "rotate(" + (turn + tilt) + "deg) scale(" + s.scale + ")";
     placeTag();

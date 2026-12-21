@@ -126,6 +126,17 @@ describe("titleLabel", () => {
     // The site's name alone is what a page behind a sign-in answers with.
     ["Notion", "https://app.notion.com/p/d2344fda0d8a", undefined],
     ["Reddit", "https://www.reddit.com/r/espresso/", undefined],
+    ["X", "https://x.com/acme/status/1", undefined],
+    [
+      '(1) Acme on X: "Mix flour first" / X',
+      "https://x.com/acme/status/1",
+      'Acme on X: "Mix flour first"',
+    ],
+    [
+      "(500) Days of Summer - Wikipedia",
+      "https://en.wikipedia.org/wiki/500_Days_of_Summer",
+      "(500) Days of Summer",
+    ],
   ])("labels %s", (title, href, label) => {
     expect(titleLabel(title, href)).toBe(label);
   });

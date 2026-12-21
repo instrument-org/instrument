@@ -14,11 +14,14 @@ import {
 import { opensAsEditor, richViewName } from "@/client/components/file-viewer";
 import { UNSAVEABLE_TEXT_NOTE } from "@/client/components/read-only-note";
 import {
+  CODE_OR_VIDEO_EXTENSIONS,
   DOCUMENT_EXTENSIONS,
   fileKindLabel,
   type FileType,
   getFileType,
   MEDIA_EXTENSIONS,
+  NAMED_FILE_TYPES,
+  PLAIN_TEXT_EXTENSIONS,
   TRIED_MEDIA_EXTENSIONS,
 } from "@/shared/get-file-type";
 import { VIEWED_EXTENSIONS, WINDOWS_EXTENSIONS } from "@/shared/open-with";
@@ -56,6 +59,11 @@ const KIND_ORDER: FileType[] = [
  * The part of the product guide skill that says which files open in the app,
  * which open as editors, and why one opens read only, read off the tables the
  * app opens files by. A test keeps the skill's `files.md` equal to this.
+ *
+ * It says what a person sees and can do, never how the app decides: a line
+ * read from a table the app opens files by stays, since the test fails when
+ * the table changes, and a written sentence is kept only when it answers a
+ * person's question and is short.
  */
 export function productGuideFiles(): string {
   const groups = kindGroups();
@@ -88,9 +96,7 @@ function kindGroups(): KindGroup[] {
     ...Object.keys(CODE_EXTENSION_MIME_TYPES),
     ...MARKDOWN_EXTENSIONS,
     ...WINDOWS_EXTENSIONS,
-    // Plain text extensions, which no table above lists.
-    "log",
-    "text",
+    ...PLAIN_TEXT_EXTENSIONS,
   ]);
   const byType = new Map<FileType, KindGroup>();
   for (const extension of [...extensions].toSorted()) {
@@ -123,16 +129,32 @@ function dotted(extensions: string[]) {
   return extensions.map((extension) => `.${extension}`).join(" ");
 }
 
+/** Whether a kind's tab shows the page its file draws, rather than its text. */
+function showsPage(fileType: FileType) {
+  return richViewName(fileType, "file", true) === "page";
+}
+
+function namedFiles(fileType: FileType) {
+  return Object.entries(NAMED_FILE_TYPES)
+    .filter(([, type]) => type === fileType)
+    .map(([name]) => name)
+    .toSorted();
+}
+
 function whatOpensSection(groups: KindGroup[]) {
   const lines = [
     "## What opens",
     "",
-    `Each of these opens in a tab of its own in ${APP_NAME}. A file of any other kind opens in the computer’s own app for it, unless opening it would run it as a program. Each line is a kind, whether it opens as an editor or a view, and its extensions.`,
+    `Each of these opens in a tab of its own in ${APP_NAME}. Opened from Files, a file of any other kind opens in the computer’s own app for it; opened from a chat or the address field, it shows its card, with Open With. Each line is a kind, whether it opens as an editor, a view or the page it draws, and its extensions.`,
     "",
   ];
   for (const group of groups) {
     const label = fileKindLabel(group.fileType);
-    const opensAs = opensAsEditor(group.fileType) ? "editor" : "view";
+    const opensAs = showsPage(group.fileType)
+      ? "page"
+      : opensAsEditor(group.fileType)
+        ? "editor"
+        : "view";
     if (group.extensions.length > 0) {
       lines.push(`- ${label}, ${opensAs}: ${dotted(group.extensions)}`);
     }
@@ -142,16 +164,34 @@ function whatOpensSection(groups: KindGroup[]) {
       );
     }
   }
+  const named = (fileType: FileType) =>
+    `- ${fileKindLabel(fileType)}, editor: ${namedFiles(fileType).join(" ")}`;
   lines.push(
     "",
+    "Files known by their whole name, in any case, open as these; a file with no extension opens as a text file when it is text:",
+    "",
+    named("code"),
+    named("text"),
+    "",
+    `A ${dotted([...CODE_OR_VIDEO_EXTENSIONS].toSorted()).replace(" ", " or ")} file is TypeScript or a video; the file’s contents decide which.`,
+    "",
     "A file that may not play plays only when the codec inside is one Chromium decodes; when it isn’t, the tab shows the file’s card, with Open With for an app that plays it.",
+    "",
+    "An iWork document shows the preview saved inside it: its first page as a picture, with no text to select.",
+    "",
+    "Double-clicking a .zip in Files extracts it beside itself; on Windows it opens like a folder.",
     "",
   );
   return lines.join("\n");
 }
 
 function editorsSection(groups: KindGroup[]) {
-  const editors = groups.filter((group) => opensAsEditor(group.fileType));
+  const editors = groups.filter(
+    (group) => opensAsEditor(group.fileType) && !showsPage(group.fileType),
+  );
+  const pages = groups
+    .filter((group) => showsPage(group.fileType))
+    .map((group) => fileKindLabel(group.fileType));
   const withSource = groups.flatMap((group) => {
     const all = [...group.extensions, ...group.tried];
     const shown = all.filter(
@@ -170,7 +210,9 @@ function editorsSection(groups: KindGroup[]) {
     "## Editors",
     "",
     // oxlint-disable-next-line studio/no-os-words -- tells the agent the Mac's name for the preview
-    `Open as editors: ${editors.map((group) => fileKindLabel(group.fileType)).join(", ")}. A file edits only in its own tab; Quick Look and a past version of it show it read only. Everything else opens as a view only.`,
+    `Open as editors: ${editors.map((group) => fileKindLabel(group.fileType)).join(", ")}. A file edits only in its own tab; Quick Look, the preview beside a list in Files and a past version of it show it read only. Everything else opens as a view only.`,
+    "",
+    `${pages.join(", ")} opens as the page it draws, and Edit Source edits its text.`,
     "",
     `Edit Source, in the tab’s ⋯ menu, edits the text under the view of: ${withSource.join(", ")}.`,
     "",

@@ -105,9 +105,10 @@ describe("resolving from the extension alone", () => {
     ["demo-2019.AVI", "video"],
     ["take.aiff", "audio"],
     ["book.m4b", "audio"],
-    // `.ts` is a registered video extension (MPEG transport stream) and a
-    // TypeScript file everywhere it turns up here.
+    // `.ts` and `.mts` are also MPEG transport streams; by name alone they are
+    // code, and the viewer reads their first bytes.
     ["main.ts", "code"],
+    ["types.mts", "code"],
     ["main.tsx", "code"],
     ["script.py", "code"],
     ["styles.css", "code"],

@@ -262,7 +262,7 @@ export function getFileKindLabel({
 // Prose is `text` and everything else is `code`, which is the difference between
 // the reading typeface at a measure and monospace at full width. A license or a
 // changelog is read; a Makefile's tabs and columns are load-bearing.
-const NAMED_FILE_TYPES: Record<string, FileType> = {
+export const NAMED_FILE_TYPES: Record<string, FileType> = {
   ".babelrc": "code",
   ".bash_profile": "code",
   ".bashrc": "code",
@@ -397,9 +397,7 @@ export const DOCUMENT_EXTENSIONS: Record<string, FileType> = {
 // The media a browser can decode, by extension, so a card drawn from a path
 // alone still knows to reach for a thumbnail.
 //
-// `ts` is deliberately absent. It is a registered video extension (MPEG
-// transport stream) and a TypeScript file everywhere it actually turns up here,
-// so it belongs to the code table instead.
+// `ts` and `mts` are absent: see `CODE_OR_VIDEO_EXTENSIONS`.
 export const MEDIA_EXTENSIONS: Record<string, FileType> = {
   aac: "audio",
   avif: "image",
@@ -453,12 +451,22 @@ export const TRIED_MEDIA_EXTENSIONS: Record<string, FileType> = {
   mkv: "video",
   mpeg: "video",
   mpg: "video",
-  mts: "video",
   qt: "video",
   weba: "audio",
   wma: "audio",
   wmv: "video",
 };
+
+/**
+ * Extensions that name both a video (an MPEG transport stream) and a source
+ * file (TypeScript). By name they are code, which is what they almost always
+ * are here; a viewer with the file at hand reads its first bytes, and one that
+ * is not text is a video.
+ */
+export const CODE_OR_VIDEO_EXTENSIONS: ReadonlySet<string> = new Set([
+  "mts",
+  "ts",
+]);
 
 export function getFileType({
   filename,
@@ -659,9 +667,27 @@ function isMarkdown({
   );
 }
 
-function isMarkupFile(filename: string): boolean {
-  return /\.(?:rst|rest|adoc|asciidoc|textile|org|wiki|mediawiki|creole)$/i.test(
-    filename.toLowerCase(),
+/** Plain text and lightweight markup other than Markdown, read as text. */
+export const PLAIN_TEXT_EXTENSIONS = [
+  "adoc",
+  "asciidoc",
+  "creole",
+  "log",
+  "mediawiki",
+  "org",
+  "rest",
+  "rst",
+  "text",
+  "textile",
+  "txt",
+  "wiki",
+] as const;
+
+function hasPlainTextExtension(filename: string): boolean {
+  const extension = filename.toLowerCase().split(".").at(-1) ?? "";
+  return (
+    filename.includes(".") &&
+    PLAIN_TEXT_EXTENSIONS.some((plain) => plain === extension)
   );
 }
 
@@ -672,17 +698,11 @@ function isReadableText({
   filename: string;
   mimeType?: string;
 }): boolean {
-  const lowerFilename = filename.toLowerCase();
-  const hasNoExtension = !lowerFilename.includes(".");
-  const isTextFile =
-    lowerFilename.endsWith(".txt") ||
-    lowerFilename.endsWith(".text") ||
-    lowerFilename.endsWith(".log");
+  const hasNoExtension = !filename.includes(".");
 
   return (
-    isTextFile ||
+    hasPlainTextExtension(filename) ||
     (hasNoExtension && mimeType === "text/plain") ||
-    isMarkdown({ filename, mimeType }) ||
-    isMarkupFile(filename)
+    isMarkdown({ filename, mimeType })
   );
 }

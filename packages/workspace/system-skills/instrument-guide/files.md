@@ -6,7 +6,7 @@ Read one section, `sed -n '/^## Editors/,/^## /p'` on this file; the sections ar
 
 ## What opens
 
-Each of these opens in a tab of its own in Instrument. A file of any other kind opens in the computer’s own app for it, unless opening it would run it as a program. Each line is a kind, whether it opens as an editor or a view, and its extensions.
+Each of these opens in a tab of its own in Instrument. Opened from Files, a file of any other kind opens in the computer’s own app for it; opened from a chat or the address field, it shows its card, with Open With. Each line is a kind, whether it opens as an editor, a view or the page it draws, and its extensions.
 
 - Word document, view: .doc .docm .docx .dot .dotm .dotx .fodt .odt .ott
 - PowerPoint presentation, view: .fodg .fodp .odg .odp .otg .otp .pot .potm .potx .pps .ppsm .ppsx .ppt .pptm .pptx
@@ -15,9 +15,9 @@ Each of these opens in a tab of its own in Instrument. A file of any other kind 
 - PDF, view: .ai .pdf
 - iWork document, view: .key .numbers .pages
 - Markdown, editor: .markdown .md .mdown .mdx .mkd
-- HTML, editor: .htm .html
-- Text file, editor: .log .text .txt
-- Code, editor: .abap .ada .astro .bash .bat .c .cc .cjs .clj .cljs .cmake .coffee .cpp .cs .css .cts .cxx .dart .diff .docker .dockerfile .elm .env .erl .ex .exs .fish .fs .fsx .gd .gleam .glsl .gml .go .gql .graphql .groovy .h .haml .hbs .hpp .hs .hx .hxx .ini .java .jl .js .json .jsonc .jsx .kml .kt .latex .less .lisp .lock .lua .m .makefile .mjs .ml .nim .nix .objc .pas .patch .perl .php .pl .properties .proto .ps1 .pug .py .r .rb .rs .rss .sass .scala .scheme .scss .sh .sol .sql .styl .svelte .swift .tcl .tex .toml .ts .tsx .vb .vim .vue .xhtml .xml .yaml .yml .zig .zsh
+- HTML, page: .htm .html
+- Text file, editor: .adoc .asciidoc .creole .log .mediawiki .org .rest .rst .text .textile .txt .wiki
+- Code, editor: .abap .ada .astro .bash .bat .c .cc .cjs .clj .cljs .cmake .coffee .cpp .cs .css .cts .cxx .dart .diff .docker .dockerfile .elm .env .erl .ex .exs .fish .fs .fsx .gd .gleam .glsl .gml .go .gql .graphql .groovy .h .haml .hbs .hpp .hs .hx .hxx .ini .java .jl .js .json .jsonc .jsx .kml .kt .latex .less .lisp .lock .lua .m .makefile .mjs .ml .mts .nim .nix .objc .pas .patch .perl .php .pl .properties .proto .ps1 .pug .py .r .rb .rs .rss .sass .scala .scheme .scss .sh .sol .sql .styl .svelte .swift .tcl .tex .toml .ts .tsx .vb .vim .vue .xhtml .xml .yaml .yml .zig .zsh
 - JSON data, view: .jsonl .ndjson
 - Jupyter notebook, view: .ipynb
 - Parquet data, view: .parquet
@@ -27,15 +27,28 @@ Each of these opens in a tab of its own in Instrument. A file of any other kind 
 - ZIP archive, view: .zip
 - Image, view: .avif .bmp .gif .heic .heif .ico .jpeg .jpg .png .svg .tif .tiff .webp
 - Video, view: .m4v .mov .mp4 .ogv .webm
-- Video that may not play, view: .3g2 .3gp .avi .flv .m2ts .mkv .mpeg .mpg .mts .qt .wmv
+- Video that may not play, view: .3g2 .3gp .avi .flv .m2ts .mkv .mpeg .mpg .qt .wmv
 - Audio, view: .aac .flac .m4a .mp3 .oga .ogg .opus .wav
 - Audio that may not play, view: .aif .aifc .aiff .amr .caf .m4b .m4r .mka .weba .wma
 
+Files known by their whole name, in any case, open as these; a file with no extension opens as a text file when it is text:
+
+- Code, editor: .babelrc .bash_profile .bashrc .browserslistrc .dockerignore .editorconfig .eslintignore .eslintrc .gitattributes .gitconfig .gitignore .gitmodules .htaccess .inputrc .npmignore .npmrc .nvmrc .prettierignore .prettierrc .python-version .ruby-version .tool-versions .vimrc .yarnrc .zprofile .zshrc brewfile caddyfile codeowners containerfile dockerfile gemfile gnumakefile jenkinsfile justfile makefile procfile rakefile vagrantfile
+- Text file, editor: authors changelog contributing contributors copying license notice readme todo
+
+A .mts or .ts file is TypeScript or a video; the file’s contents decide which.
+
 A file that may not play plays only when the codec inside is one Chromium decodes; when it isn’t, the tab shows the file’s card, with Open With for an app that plays it.
+
+An iWork document shows the preview saved inside it: its first page as a picture, with no text to select.
+
+Double-clicking a .zip in Files extracts it beside itself; on Windows it opens like a folder.
 
 ## Editors
 
-Open as editors: Excel spreadsheet, CSV data, Markdown, HTML, Text file, Code, Excalidraw drawing. A file edits only in its own tab; Quick Look and a past version of it show it read only. Everything else opens as a view only.
+Open as editors: Excel spreadsheet, CSV data, Markdown, Text file, Code, Excalidraw drawing. A file edits only in its own tab; Quick Look, the preview beside a list in Files and a past version of it show it read only. Everything else opens as a view only.
+
+HTML opens as the page it draws, and Edit Source edits its text.
 
 Edit Source, in the tab’s ⋯ menu, edits the text under the view of: CSV data, Markdown, HTML, JSON data, Jupyter notebook, Excalidraw drawing, Image (.svg only).
 

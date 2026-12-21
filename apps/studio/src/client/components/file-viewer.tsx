@@ -25,6 +25,7 @@ import { getLanguageFromFilePath } from "@/client/lib/file-extension-to-language
 import { textToShow } from "@/shared/text-encoding";
 import { flushFileWrites } from "@/client/lib/file-flush";
 import {
+  CODE_OR_VIDEO_EXTENSIONS,
   type FileType,
   getFileType,
   looksLikeText,
@@ -289,16 +290,24 @@ function useFileText(url: string) {
 }
 
 /**
- * What a file is, by its name and type, or for a file with no extension and
- * no type given, by its first bytes: text when they read as text, as a
- * `2024` or a `notes` someone wrote does. Undefined while those are read.
+ * What a file is, by its name and type, or by its first bytes where the name
+ * leaves it open: a file with no extension and no type given is text when they
+ * read as text, as a `2024` or a `notes` someone wrote does, and a `.ts` or
+ * `.mts` is code when they do and a video when they don't. Undefined while
+ * those are read.
  */
 function useFileType(file: ViewerFile): FileType | undefined {
   const named = getFileType(file);
-  const reads =
-    named === "unknown" &&
+  const extensionStart = file.filename.lastIndexOf(".");
+  const codeOrVideo =
+    named === "code" &&
     file.mimeType === undefined &&
-    file.filename.lastIndexOf(".") <= 0;
+    CODE_OR_VIDEO_EXTENSIONS.has(
+      file.filename.slice(extensionStart + 1).toLowerCase(),
+    );
+  const reads =
+    codeOrVideo ||
+    (named === "unknown" && file.mimeType === undefined && extensionStart <= 0);
   const isText = useQuery({
     enabled: reads,
     // Kept through a save, which changes the URL, so the file does not blink
@@ -315,6 +324,9 @@ function useFileType(file: ViewerFile): FileType | undefined {
   }
   if (isText.isPending) {
     return undefined;
+  }
+  if (codeOrVideo) {
+    return isText.data === true ? "code" : "video";
   }
   return isText.data === true ? "text" : named;
 }

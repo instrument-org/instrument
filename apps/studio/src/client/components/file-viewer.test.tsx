@@ -235,6 +235,38 @@ describe("FileViewer for a file with no extension", () => {
   });
 });
 
+// A `.ts` or `.mts` is TypeScript or an MPEG transport stream, so its first
+// bytes say which.
+describe("FileViewer for a .mts file", () => {
+  const file = {
+    filename: "clip.mts",
+    hostPath: "/Users/casey/show/clip.mts",
+    url: "instrument://computer-test/Users/casey/show/clip.mts",
+  };
+  const serve = (body: BodyInit) => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(body)));
+  };
+
+  it("opens TypeScript in the code editor", async () => {
+    serve("export const answer = 42;");
+    renderWithProviders(<FileViewer editable file={file} />);
+
+    expect(await screen.findByText("code editor for clip.mts")).toBeTruthy();
+  });
+
+  it("plays a transport stream as a video", async () => {
+    serve(new Uint8Array([0x47, 0x40, 0x00, 0x10, 0x00, 0x00, 0xb0, 0x0d]));
+    // Silent, as a thumbnail, draws the video without asking the main process
+    // what it holds.
+    const { container } = renderWithProviders(
+      <FileViewer file={file} silent />,
+    );
+
+    await waitFor(() => expect(container.querySelector("video")).toBeTruthy());
+    expect(screen.queryByText("code editor for clip.mts")).toBeNull();
+  });
+});
+
 // The Files preview: the file's name and Open at the ends of the viewer's own
 // row, and no head above it.
 describe("FileViewer with its name in the row", () => {

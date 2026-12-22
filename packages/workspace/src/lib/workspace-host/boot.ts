@@ -28,12 +28,16 @@ import { serveWindowPort } from "./window-ports";
 
 /** The host's link to main, once main granted its port. */
 let mainLink: MainLink | undefined;
+/** The host process's own setup, begun once main granted its link. */
+let processSetUp: Promise<void> | undefined;
 
 /**
  * Takes a port main granted this host besides its control port, by the
  * name it was granted under: `main`, the host's calls to main, through
- * which the host's logs and process trees go to main from then on; `host`,
- * main's calls to the workspace, served at once, so the boot migrations
+ * which the host's logs and process trees go to main from then on and the
+ * process begins setting itself up, so the boot migrations main asks for
+ * before the start run with its error handlers in place; `host`, main's
+ * calls to the workspace, served at once, so the boot migrations
  * answer before the start and a call that needs the running workspace
  * answers `WorkspaceNotStartedError` until then; a shell's; or a window's.
  */
@@ -55,6 +59,10 @@ export function acceptGrant(
       setMainClient(main);
       forwardHostLogs(main);
       reportTreesToMain(main);
+      processSetUp = setUpHostProcess(main);
+      // The start awaits it and answers its failure; until then, a failure
+      // must not go unhandled.
+      processSetUp.catch(() => undefined);
       return;
     }
     case "host": {
@@ -104,13 +112,13 @@ function whenSentWhole<T extends object>(state: Snapshot<T>): Promise<void> {
  */
 export async function startInHost(): Promise<void> {
   const start = hostStart();
-  if (!start || !mainLink) {
+  if (!start || !mainLink || !processSetUp) {
     throw new Error(
       "The workspace was started before main granted the host its link",
     );
   }
   const main = mainClient();
-  await setUpHostProcess(main);
+  await processSetUp;
   const { values } = await main.hostSetup.startValues();
   await whenSentWhole(mainState);
   installCopierFromMain(main);

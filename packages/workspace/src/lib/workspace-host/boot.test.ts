@@ -35,8 +35,8 @@ import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 
 /**
  * What the boot reaches that other work serves, stood in for here: the
- * process's own setup, its logs and its process trees, which this test
- * leaves alone; the records copier, which installs main's copier client as
+ * process's own setup, which this test only notes; its logs and its
+ * process trees, which it leaves alone; the records copier, which installs main's copier client as
  * it is rather than relaying to it; and the config rows, the workspace's
  * config answered whole for `configFromMain`.
  */
@@ -49,7 +49,10 @@ const standIn = vi.hoisted(() => ({
 }));
 
 vi.mock(import("./process-setup"), () => ({
-  setUpHostProcess: () => Promise.resolve(),
+  setUpHostProcess: () => {
+    standIn.happened.push("process set up");
+    return Promise.resolve();
+  },
 }));
 vi.mock(import("./host-logs"), () => ({ forwardHostLogs: () => undefined }));
 vi.mock(import("./report-trees"), () => ({
@@ -252,9 +255,11 @@ async function bootHost(main: Main, run: number) {
 }
 
 describe("the host's boot", () => {
-  it("answers the boot migrations before the start, and a call needing the workspace as not started", async () => {
+  it("sets the process up and answers the boot migrations before the start, and a call needing the workspace as not started", async () => {
     const main = makeMain();
     const { host } = await bootHost(main, 1);
+
+    expect(standIn.happened).toEqual(["process set up"]);
 
     await expect(
       host.internal.control.bootMigrations.projectFoldersAdopted({
@@ -273,12 +278,13 @@ describe("the host's boot", () => {
     const started = start();
     await expect
       .poll(() => standIn.happened)
-      .toEqual(["start values answered"]);
+      .toEqual(["process set up", "start values answered"]);
     await settle();
     await sendMainState();
     await started;
 
     expect(standIn.happened).toEqual([
+      "process set up",
       "start values answered",
       "main state sent",
       "copier installed",

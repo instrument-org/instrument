@@ -18,17 +18,15 @@ import { type MainClient } from "./main-contract";
 
 /**
  * Sets up the host process itself before the workspace starts in it, as
- * main sets up its own: errors it would otherwise end on reported instead,
- * the certificates this computer trusts, the AI SDK's warning logger, the
- * proxy dispatcher and Claude Code's proxy (each route asked of main), the
- * html-to-markdown worker, the finder of installed apps (asked of main), and
- * the PATH programs run with, from main.
+ * main sets up its own: the certificates this computer trusts, the AI SDK's
+ * warning logger, the proxy dispatcher and Claude Code's proxy (each route
+ * asked of main), the html-to-markdown worker, the finder of installed apps
+ * (asked of main), and the PATH programs run with, from main.
  */
 export async function setUpHostProcess(main: MainClient): Promise<void> {
   // V8 keeps 10 frames by default, which an async call through the
   // workspace uses up before reaching the code that started it.
   Error.stackTraceLimit = STACK_FRAME_LIMIT;
-  reportProcessErrors(process);
   trustSystemCertificates();
   installAISDKWarningLogger();
   // Before anything here fetches. Main reads the system's proxy settings
@@ -68,16 +66,18 @@ interface ProcessEvents {
 
 /**
  * Reports an error nothing caught, and a rejection nothing handled, without
- * ending the process, as main does (`register-crash-diagnostics.ts`): with
- * a listener, Node neither ends the process on an uncaught exception nor
- * turns an unhandled rejection into one. A rejection is routine in an app
- * this size (an aborted fetch, an actor torn down mid-flight), and each one
- * ending the host would end every chat running in it.
+ * ending the process, from the host's first line (`host-main.ts`), as main
+ * does (`register-crash-diagnostics.ts`): with a listener, Node neither
+ * ends the process on an uncaught exception nor turns an unhandled
+ * rejection into one. A rejection is routine in an app this size (an
+ * aborted fetch, an actor torn down mid-flight), and each one ending the
+ * host would end every chat running in it.
  *
  * Each goes to main through the workspace's `captureException` once the
  * workspace has its config, and to this process's stderr, which main logs,
- * before then or when `captureException` throws. A network drop is the person's connection rather than a
- * bug, so it is only written to stderr, as main only logs it.
+ * before then or when `captureException` throws. A network drop is the
+ * person's connection rather than a bug, so it is only written to stderr, as
+ * main only logs it.
  */
 export function reportProcessErrors(target: ProcessEvents): void {
   for (const origin of ["uncaughtException", "unhandledRejection"] as const) {

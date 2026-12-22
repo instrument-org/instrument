@@ -5,6 +5,7 @@ import { refuseRecordsCopiesHere } from "../local-records/held-copies";
 import { acceptGrant, startInHost } from "./boot";
 import { type HostPort, serveHostPort, watchParent } from "./host";
 import { setHostStart } from "./host-start";
+import { reportProcessErrors } from "./process-setup";
 import {
   HOST_BAD_START_EXIT_CODE,
   HostPortGrantSchema,
@@ -46,6 +47,10 @@ function exitWith(code: number, why: string): never {
   process.stderr.write(`Workspace host ${process.pid}: ${why}\n`);
   process.exit(code);
 }
+
+// First, so that no error nothing catches ends the host, in the migrations
+// run before the start as anywhere else.
+reportProcessErrors(process);
 
 // What the workspace writes here goes out only through the copier main
 // started, never a copy of this process's own.

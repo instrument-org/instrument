@@ -48,10 +48,6 @@ const asked = { installedApps: [] as string[][], proxyRoutes: [] as string[] };
 let mainPath: string;
 let answeredPath: string;
 const channel = new MessageChannel();
-const listenersBefore = {
-  uncaughtException: process.listenerCount("uncaughtException"),
-  unhandledRejection: process.listenerCount("unhandledRejection"),
-};
 const savedProxyVariables = PROXY_VARIABLES.map(
   (name) => [name, process.env[name]] as const,
 );
@@ -194,15 +190,6 @@ describe("the host process's setup", () => {
   it("keeps as many stack frames as main, and logs the AI SDK's warnings itself", () => {
     expect(Error.stackTraceLimit).toBe(STACK_FRAME_LIMIT);
     expect(globalThis.AI_SDK_LOG_WARNINGS).toBeTypeOf("function");
-  });
-
-  it("listens for errors nothing caught, which keeps the process up", () => {
-    expect(process.listenerCount("uncaughtException")).toBe(
-      listenersBefore.uncaughtException + 1,
-    );
-    expect(process.listenerCount("unhandledRejection")).toBe(
-      listenersBefore.unhandledRejection + 1,
-    );
   });
 });
 

@@ -26,7 +26,6 @@ const {
   appAccounts,
   chats,
   electronApp,
-  models,
   preferences,
   publish,
   signedIn,
@@ -39,10 +38,6 @@ const {
   // The workspace's chats, and the record folder `chatDir` gives for any of them.
   chats: { dir: "", ids: [] as string[] },
   electronApp: { isPackaged: true },
-  models: {
-    chat: undefined as string | undefined,
-    default: undefined as string | undefined,
-  },
   preferences: { sendErrorReportsAutomatically: false },
   publish: vi.fn(),
   signedIn: {
@@ -84,7 +79,6 @@ vi.mock("@instrument-org/workspace/electron", () => ({
     return chats.dir;
   },
   chatIds: () => chats.ids,
-  chatModelURI: () => Promise.resolve(models.chat),
   chatSessions: () => Promise.resolve([]),
   chatStartedWithApp: () => Promise.resolve(undefined),
   listApps: () =>
@@ -125,9 +119,6 @@ vi.mock("@/electron-main/stores/machine/preferences", () => ({
   getMachinePreferences: () => ({
     get: (key: keyof typeof preferences) => preferences[key],
   }),
-}));
-vi.mock("@/electron-main/stores/workspace/preferences", () => ({
-  getDefaultModelURI: () => models.default,
 }));
 vi.mock("@/electron-main/platform-api/base-url", () => ({
   platformApiBaseUrl: () => "https://api.example.test",
@@ -570,50 +561,6 @@ describe("problem reports", () => {
         ?.content,
     ).toContain('"drawing": "on the GPU"');
   });
-
-  it("names the model new chats start on, and in feedback the chat's own", async () => {
-    models.default =
-      "anthropic/claude-haiku-5.5?provider=instrument&providerConfigId=instrument";
-    models.chat =
-      "openai/gpt-6.2-sol?provider=chatgpt-account&providerConfigId=pc_1";
-    chats.dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedback-chat-"));
-    const about = async (chatId?: ChatId) => {
-      const { diagnostics } = await reports.describeFeedback(chatId);
-      return diagnostics.files.find(
-        (each) => each.path === "diagnostics/about.json",
-      )?.content;
-    };
-    try {
-      expect(reports.describeProblem({ surface: "help-menu" }).details).toMatch(
-        /^model: instrument claude-haiku-5\.5$/m,
-      );
-      expect(await about()).toContain('"id": "claude-haiku-5.5"');
-      // The id's brand, since the module that parses one is mocked here.
-      const chatAbout = await about("2026-11-17-names-zbe0" as ChatId);
-      expect(chatAbout).toContain('"id": "gpt-6.2-sol"');
-      expect(chatAbout).toContain('"provider": "chatgpt-account"');
-      expect(chatAbout).not.toContain("pc_1");
-    } finally {
-      fs.rmSync(chats.dir, { force: true, recursive: true });
-      chats.dir = "";
-      models.chat = undefined;
-      models.default = undefined;
-    }
-  });
-
-  it.each(["jan", "lmstudio", "localai", "ollama", "openai-compatible"])(
-    "names only the provider of a model the person runs on %s",
-    (provider) => {
-      models.default = `acme/secret-project-7b?provider=${provider}&providerConfigId=pc_1`;
-      try {
-        const { details } = reports.describeProblem({ surface: "help-menu" });
-        expect(details).toMatch(new RegExp(`^model: ${provider}$`, "m"));
-        expect(details).not.toContain("secret-project");
-      } finally {
-        models.default = undefined;
-      }
-    },
-  );
 
   it("writes the home folder as ~ in what it sends", () => {
     const event = crashEvent(

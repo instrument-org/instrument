@@ -26,13 +26,6 @@ import { worktreeName } from "@/electron-main/lib/worktree-name";
 import { freezesSinceLaunch } from "@/electron-main/lib/freeze-watchdog";
 import { stallsSinceLaunch } from "@/electron-main/lib/main-thread-stalls";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
-import { hostSeamsOn, markHostSeam } from "@/electron-main/lib/workspace-host";
-import { type SeamEnd } from "@/electron-main/lib/workspace-host-supervisor";
-import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
-import {
-  HOST_PING_EVERY_MS,
-  HOST_UNANSWERED_PINGS_LIMIT,
-} from "@instrument-org/workspace/workspace-host-protocol";
 import { app, shell } from "electron";
 import path from "node:path";
 import { z } from "zod";

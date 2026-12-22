@@ -182,6 +182,7 @@ function mailPlaceErrors({
       : `Mail can't find "${account}"'s inbox. list_mailboxes with that account lists its mailboxes; pass the inbox as mailbox.`,
     9007: (said) =>
       `more than one mailbox has that name: ${said.split("\u001f").join(", ")}. Pass the one you mean by its path.`,
+    9008: "new mail kept arriving while the mailbox was read. Try again.",
   };
 }
 

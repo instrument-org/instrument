@@ -24,14 +24,16 @@ export const HOST_RESTART_LIMIT = 3;
 /**
  * Ends after which the host is never started again, since a new one would
  * end the same way: Chromium could not launch the process or found its code
- * changed on disk, the host could not read its start, it speaks another
- * protocol version (the app's files were replaced under the running app),
- * or its workspace failed to start or did not start in time.
+ * changed on disk, the host could not read its start, it is another build
+ * or speaks another protocol version (the app's files were replaced under
+ * the running app, which only relaunching the app answers), or its
+ * workspace failed to start or did not start in time.
  */
 const NEVER_RETRIED: readonly string[] = [
   "launch-failed",
   "integrity-failure",
   "bad-start",
+  "build-mismatch",
   "protocol-mismatch",
   "start-failed",
   "start-timeout",
@@ -320,10 +322,13 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       }
       clearTimeout(this.#helloTimer);
       if ("error" in message) {
+        const { code } = message.error;
         refuse(
-          message.error.code === HOST_ERROR.protocolMismatch
-            ? "protocol-mismatch"
-            : "hello-refused",
+          code === HOST_ERROR.buildMismatch
+            ? "build-mismatch"
+            : code === HOST_ERROR.protocolMismatch
+              ? "protocol-mismatch"
+              : "hello-refused",
           `refused hello: ${message.error.message}`,
         );
         return;
@@ -334,7 +339,9 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
         return;
       }
       if (result.data.run !== run) {
-        // Started with another start than this one: a build other than main's.
+        // Answered for another start than this one: the host and main read
+        // the start differently, which starting it again would repeat. The
+        // build itself is compared by the host (`HOST_ERROR.buildMismatch`).
         refuse(
           "protocol-mismatch",
           `answered hello as run ${result.data.run}, not ${run}`,

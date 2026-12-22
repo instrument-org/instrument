@@ -11,6 +11,7 @@ import { setHostStart } from "./host-start";
 import { startHostWatchdog } from "./host-watchdog";
 import { reportProcessErrors } from "./process-setup";
 import {
+  bundledBuild,
   HOST_BAD_START_EXIT_CODE,
   HostPortGrantSchema,
   type HostStart,
@@ -117,7 +118,7 @@ parentPort.on("message", ({ data, ports }) => {
     return;
   }
   serveHostPort(port, {
-    build: start.build,
+    build: bundledBuild() ?? start.build,
     nonce: grant.data.nonce,
     // Main's port closes when main ends, before the watchdog's next look.
     onClose: () => {

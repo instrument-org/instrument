@@ -5,8 +5,9 @@ import { z } from "zod";
  * (`host-main.ts`), as JSON-RPC 2.0 over a MessagePort, the envelope
  * `docs/plans/workspace-host-and-protocol.md` lays out so a command line
  * can later speak the same messages over a socket. The first call on every
- * connection is `hello`, which exchanges the protocol version and the build;
- * the host answers nothing else before it. Each side reads what the other
+ * connection is `hello`, which exchanges the protocol version and the build,
+ * refused where either is not the host's own; the host answers nothing else
+ * before it. Each side reads what the other
  * sends through these schemas and drops anything else.
  */
 
@@ -15,7 +16,10 @@ export const HOST_PROTOCOL_VERSION = 2;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
-  /** The app's version, which `hello` answers with. */
+  /**
+   * Main's build (`bundledBuild`, or the app's version where unbundled),
+   * which `hello` carries too and the host compares with its own.
+   */
   build: z.string(),
   /**
    * The app's own program (main's `process.execPath`): this process runs
@@ -229,6 +233,11 @@ export const HOST_ERROR = {
   startFailed: -32_005,
   /** The client speaks another protocol version: another build. */
   protocolMismatch: -32_001,
+  /**
+   * The client is another build than the host's own bundle, as when an
+   * update replaced the app's files under the running app.
+   */
+  buildMismatch: -32_006,
 } as const;
 
 export const HostResponseSchema = z.union([
@@ -248,3 +257,17 @@ export const HostResponseSchema = z.union([
   }),
 ]);
 export type HostResponse = z.output<typeof HostResponseSchema>;
+
+/**
+ * The build both main and the host process were bundled as, which the app's
+ * build stamps into each (`__INSTRUMENT_BUILD__`); undefined where the code
+ * runs unbundled, as in tests and the evals, where nothing can replace one
+ * side's files under the other.
+ */
+declare const __INSTRUMENT_BUILD__: string | undefined;
+
+export function bundledBuild(): string | undefined {
+  return typeof __INSTRUMENT_BUILD__ === "string"
+    ? __INSTRUMENT_BUILD__
+    : undefined;
+}

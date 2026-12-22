@@ -101,6 +101,13 @@ const resolve = {
 // A preview build's name, inlined everywhere the shared constants are bundled:
 // the renderer has no `process` to read it from, and the packaged app has no
 // build environment.
+/**
+ * This build of main and the workspace's host process, stamped into both:
+ * the host refuses a main of another build (`bundledBuild`), as an update
+ * that replaced the app's files under the running app leaves it.
+ */
+const instrumentBuild = `${(createRequire(import.meta.url)("./package.json") as { version: string }).version}+${Date.now().toString(36)}`;
+
 const previewDefine = {
   "process.env.INSTRUMENT_PREVIEW_NAME": JSON.stringify(
     process.env.INSTRUMENT_PREVIEW_NAME ?? "",
@@ -532,6 +539,7 @@ export default defineConfig(({ command }) => {
         ),
         __AGENT_BROWSER_DIR__: JSON.stringify(agentBrowserDir),
         __FFMPEG_DIR__: JSON.stringify(ffmpegDir),
+        __INSTRUMENT_BUILD__: JSON.stringify(instrumentBuild),
         __SEVEN_ZIP_DIR__: JSON.stringify(sevenZipDir),
       },
       plugins: [

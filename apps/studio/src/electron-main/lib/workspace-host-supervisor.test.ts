@@ -487,6 +487,14 @@ describe("the workspace host's supervisor", () => {
         host.end({ exitCode: null, reason: "killed" });
       },
     ],
+    [
+      "it is another build than main",
+      (host) => {
+        host.refuseHello(HOST_ERROR.buildMismatch);
+        expect(host.killed).toBe(true);
+        host.end({ exitCode: null, reason: "killed" });
+      },
+    ],
   ])("never starts a host again after %s", (_, endHost) => {
     const { last, started, supervisor } = fakeHosts();
     supervisor.start();

@@ -1,4 +1,5 @@
 import {
+  bundledBuild,
   type HostPortGrant,
   HostResponseSchema,
   type HostStart,
@@ -115,7 +116,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
   // Names the process in `app.getAppMetrics()` and `child-process-gone`,
   // which is how its end is told apart from every other process's.
   const serviceName = `Instrument Workspace ${id}`;
-  const build = app.getVersion();
+  const build = bundledBuild() ?? app.getVersion();
   /** Each run told to `onHostRun`, by its number, until its end is told. */
   const told = new Map<number, number>();
   /** The host's last ping, its event loop's longest hold since the load line last read it. */

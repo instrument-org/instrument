@@ -18,8 +18,8 @@ export interface HostPort {
 
 /**
  * Answers the requests that come over one port: `hello` first, carrying the
- * nonce the port was granted with and this protocol's version, then the
- * rest. `ping` is answered at once with what `ping` reads, and `start` once
+ * nonce the port was granted with, this protocol's version and the host's
+ * own `build`, then the rest. `ping` is answered at once with what `ping` reads, and `start` once
  * `onStart` settles, the first time only. A request that does not parse is dropped, as one from
  * another build might be.
  */
@@ -35,6 +35,7 @@ export function serveHostPort(
     ping,
     run,
   }: {
+    /** The host's own build, which `hello` has to carry. */
     build: string;
     nonce: string;
     /** The client's end went away. */
@@ -64,7 +65,11 @@ export function serveHostPort(
     }
     const request = parsed.data;
     if (request.method === "hello") {
-      const { nonce: asked, protocolVersion } = request.params;
+      const {
+        build: callerBuild,
+        nonce: asked,
+        protocolVersion,
+      } = request.params;
       if (asked !== nonce) {
         port.postMessage(
           fail(
@@ -81,6 +86,16 @@ export function serveHostPort(
             request.id,
             HOST_ERROR.protocolMismatch,
             `The host speaks protocol ${HOST_PROTOCOL_VERSION}, not ${protocolVersion}`,
+          ),
+        );
+        return;
+      }
+      if (callerBuild !== build) {
+        port.postMessage(
+          fail(
+            request.id,
+            HOST_ERROR.buildMismatch,
+            `The host is build ${build}, not ${callerBuild}`,
           ),
         );
         return;

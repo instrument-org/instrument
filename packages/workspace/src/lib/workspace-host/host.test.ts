@@ -57,7 +57,9 @@ function fakePort({
   };
 }
 
-const hello = (params: { nonce?: string; protocolVersion?: number } = {}) => ({
+const hello = (
+  params: { build?: string; nonce?: string; protocolVersion?: number } = {},
+) => ({
   id: 1,
   jsonrpc: "2.0",
   method: "hello",
@@ -89,6 +91,21 @@ describe("the workspace host's port", () => {
           run: 3,
         },
       },
+    ]);
+  });
+
+  it("refuses hello from another build than its own, and answers nothing after", () => {
+    const port = fakePort();
+    port.send(hello({ build: "1.0.1" }));
+    port.send(ping);
+    expect(port.answers).toEqual([
+      expect.objectContaining({
+        error: expect.objectContaining({ code: HOST_ERROR.buildMismatch }),
+        id: 1,
+      }),
+      expect.objectContaining({
+        error: expect.objectContaining({ code: HOST_ERROR.helloFirst }),
+      }),
     ]);
   });
 

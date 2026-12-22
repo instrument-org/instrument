@@ -201,7 +201,14 @@ export {
   stopBashWorker,
   warmBashWorker,
 } from "./lib/bash-worker/client";
-export { fromWireError, type WireError } from "./lib/bash-worker/protocol";
+export {
+  fromWireError,
+  type FromWorker,
+  GRANTED_PORT_ARGUMENT,
+  type ShellPortGrant,
+  type ToWorker,
+  type WireError,
+} from "./lib/bash-worker/protocol";
 export { CdpCommandTimeoutError } from "./lib/cdp-command-timeout-error";
 export { setHtmlToMarkdownWorkerFactory } from "./lib/html-to-markdown/convert";
 export { openTabGuest } from "./lib/open-tab-guest";
@@ -473,7 +480,10 @@ export {
   type HostLogLine,
   type LogsService,
 } from "./lib/workspace-host/main-contract/logs";
-export { type ProcessesService } from "./lib/workspace-host/main-contract/processes";
+export {
+  type HostTree,
+  type ProcessesService,
+} from "./lib/workspace-host/main-contract/processes";
 export { type SchedulesService } from "./lib/workspace-host/main-contract/schedules";
 export { type ShellService } from "./lib/workspace-host/main-contract/shell";
 export {
@@ -508,7 +518,11 @@ export {
   rethrowWireErrors,
   throwWireErrors,
 } from "./lib/workspace-host/wire-error";
-export { terminateSubprocessTree } from "./lib/subprocess-tree";
+export {
+  processExists,
+  terminateProcess,
+  terminateSubprocessTree,
+} from "./lib/subprocess-tree";
 export {
   applyMapChanges,
   type MapChanges,

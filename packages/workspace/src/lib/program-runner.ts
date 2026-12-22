@@ -1,5 +1,7 @@
 import { Worker } from "node:worker_threads";
 
+import { type SubprocessTreeObserver } from "./subprocess-tree";
+
 /** A program to run to its end, as `runProgram` takes it. */
 export interface ProgramRun {
   args: readonly string[];
@@ -33,7 +35,7 @@ const WORKER_CODE = `
 const { spawn } = require("node:child_process");
 const { parentPort } = require("node:worker_threads");
 const strip = (text) => text.replace(/\\r?\\n$/, "");
-parentPort.on("message", ({ id, run }) => {
+parentPort.on("message", ({ id, report, run }) => {
   let all = "";
   let stdout = "";
   let timedOut = false;
@@ -55,6 +57,9 @@ parentPort.on("message", ({ id, run }) => {
   } catch (error) {
     answer({ all: "", exitCode: undefined, shortMessage: String(error && error.message || error), stdout: "" });
     return;
+  }
+  if (report && child.pid !== undefined) {
+    parentPort.postMessage({ id, pid: child.pid });
   }
   const timer = run.timeoutMs === undefined ? undefined : setTimeout(() => {
     timedOut = true;
@@ -94,6 +99,19 @@ parentPort.on("message", ({ id, run }) => {
 let worker: Worker | undefined;
 let nextId = 0;
 const waiting = new Map<number, (result: ProgramResult) => void>();
+/** Told of each program the runner starts and of each that ends, where set. */
+let observer: SubprocessTreeObserver | undefined;
+/** The pid of each run under way whose start `observer` was told, by run id. */
+const told = new Map<number, number>();
+
+/**
+ * Tells `next` the pid of each program the runner starts and of each that
+ * ends: the runner's thread starts them, where nothing watching this
+ * thread's children sees them.
+ */
+export function setProgramRunnerObserver(next: SubprocessTreeObserver): void {
+  observer = next;
+}
 
 /** The runner's thread, started on first use and again after it ends. */
 function runnerThread(): Worker {
@@ -106,7 +124,22 @@ function runnerThread(): Worker {
   started.unref();
   started.on(
     "message",
-    ({ id, result }: { id: number; result: ProgramResult }) => {
+    (
+      message:
+        | { id: number; pid: number }
+        | { id: number; result: ProgramResult },
+    ) => {
+      if ("pid" in message) {
+        told.set(message.id, message.pid);
+        observer?.started(message.pid);
+        return;
+      }
+      const { id, result } = message;
+      const pid = told.get(id);
+      if (pid !== undefined) {
+        told.delete(id);
+        observer?.settled(pid);
+      }
       const settle = waiting.get(id);
       waiting.delete(id);
       if (waiting.size === 0) {
@@ -119,6 +152,9 @@ function runnerThread(): Worker {
     if (worker === started) {
       worker = undefined;
     }
+    // A program the thread started may outlive it, so its pid stays
+    // told as started.
+    told.clear();
     for (const [id, settle] of waiting) {
       waiting.delete(id);
       settle({ all: "", exitCode: undefined, shortMessage: why, stdout: "" });
@@ -150,6 +186,7 @@ export function runProgram(run: ProgramRun): Promise<ProgramResult> {
     thread.ref();
     thread.postMessage({
       id,
+      report: observer !== undefined,
       run: {
         ...run,
         args: [...run.args],

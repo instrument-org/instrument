@@ -45,6 +45,7 @@ function makeServices() {
     },
     logs: { write: notServedYet("logs.write") },
     processes: {
+      treeSettled: notServedYet("processes.treeSettled"),
       treeStarted: ({ pid }) => {
         if (pid < 0) {
           throw new Error("no such tree");
@@ -53,7 +54,10 @@ function makeServices() {
       },
     },
     schedules: { isDarkWake: notServedYet("schedules.isDarkWake") },
-    shell: { start: notServedYet("shell.start") },
+    shell: {
+      exited: notServedYet("shell.exited"),
+      start: notServedYet("shell.start"),
+    },
   };
   return { marks, services, trees };
 }
@@ -120,9 +124,9 @@ describe("main's contract with the host", () => {
     const main = mainClientOver(linked(config, services));
 
     await main.layoutMarks.write({ layoutVersion: 9 });
-    main.processes.treeStarted({ pid: 7 });
-    main.processes.treeStarted({ pid: -1 });
-    main.processes.treeStarted({ pid: 8 });
+    main.processes.treeStarted({ pid: 7, run: 1 });
+    main.processes.treeStarted({ pid: -1, run: 1 });
+    main.processes.treeStarted({ pid: 8, run: 1 });
 
     expect(marks).toEqual([{ layoutVersion: 9 }]);
     await expect.poll(() => trees).toEqual([7, 8]);
@@ -146,8 +150,8 @@ describe("main's contract with the host", () => {
 
     const change = { layoutVersion: 9 };
     await main.layoutMarks.write(change);
-    main.processes.treeStarted({ pid: -1 });
-    main.processes.treeStarted({ pid: 8 });
+    main.processes.treeStarted({ pid: -1, run: 1 });
+    main.processes.treeStarted({ pid: 8, run: 1 });
 
     expect(marks).toEqual([change]);
     expect(marks[0]).not.toBe(change);

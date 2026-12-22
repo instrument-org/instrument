@@ -35,8 +35,8 @@ import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 
 /**
  * What the boot reaches that other work serves, stood in for here: the
- * process's own setup, which this test only notes; its logs and its
- * process trees, which it leaves alone; the records copier, which installs main's copier client as
+ * process's own setup, which this test only notes; its logs, its process
+ * trees and its shells, which it leaves alone; the records copier, which installs main's copier client as
  * it is rather than relaying to it; and the config rows, the workspace's
  * config answered whole for `configFromMain`.
  */
@@ -59,6 +59,10 @@ vi.mock(import("./host-logs"), () => ({
 }));
 vi.mock(import("./report-trees"), () => ({
   reportTreesToMain: () => undefined,
+}));
+vi.mock(import("./shell-from-main"), () => ({
+  acceptShellPort: () => undefined,
+  setShellsFromMain: () => undefined,
 }));
 vi.mock(import("./copier-from-main"), () => ({
   installCopierFromMain: () => {

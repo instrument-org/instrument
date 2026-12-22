@@ -4,6 +4,7 @@ import {
   serializeError,
 } from "@instrument-org/shared/exceptions";
 import { type BashExecResult, type ExecOptions } from "just-bash";
+import { type MessagePort } from "node:worker_threads";
 
 import { type AbsolutePath, type ChatDir } from "../../schemas/paths";
 import { type ChatId } from "../../schemas/chat-id";
@@ -185,6 +186,25 @@ export type ToWorker =
   /** Whether the turn takes more originals, and the note for the agent the write earned. */
   | { answer: KeptAnswer; requestId: number; type: "keep-original-done" }
   | { seq: number; type: "chunk-ack" };
+
+/**
+ * The argument main starts the shell's process with where its client is in
+ * the workspace's host process: the shell holds what it tells its client
+ * until main grants it the port to it (`ShellPortGrant`).
+ */
+export const GRANTED_PORT_ARGUMENT = "--granted-port";
+
+/**
+ * What main posts the shell's process on the channel it started it with,
+ * beside the port the shell speaks to its client on from then on, where the
+ * client is in the workspace's host process (`shell-from-main.ts`) rather
+ * than in main. An Electron utility process gets the port in the message's
+ * own list of ports; a thread, which has no such list, gets it as `port`.
+ */
+export interface ShellPortGrant {
+  port?: MessagePort;
+  type: "shell-port";
+}
 
 /**
  * An error as it crosses to or from the worker: the shape a captured

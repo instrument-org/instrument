@@ -7,9 +7,14 @@
  */
 import { type CaptureContext } from "@instrument-org/shared";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
+import {
+  onMessagePortMessage,
+  postMessagePortMessage,
+  type SupportedMessagePort,
+} from "@orpc/client/message-port";
 import { defineCommand, latin1FromBytes } from "just-bash";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { parentPort } from "node:worker_threads";
+import { type MessagePort, parentPort } from "node:worker_threads";
 
 import { type WorkspaceConfig } from "../../types";
 import {
@@ -42,6 +47,8 @@ import { setSetupTouchForwarder } from "../setup-changes";
 import {
   fromWireError,
   type FromWorker,
+  GRANTED_PORT_ARGUMENT,
+  type ShellPortGrant,
   toWireError,
   toWireResult,
   type ToWorker,
@@ -50,15 +57,35 @@ import {
   type WorkerConfig,
 } from "./protocol";
 
+/**
+ * A channel the worker hears its client on and answers it on: the one to
+ * whoever started it, or a port main granted it (`ShellPortGrant`).
+ */
+interface WorkerChannel {
+  on(
+    listener: (
+      message: ShellPortGrant | ToWorker,
+      ports: readonly SupportedMessagePort[],
+    ) => void,
+  ): void;
+  postMessage(message: FromWorker): void;
+}
+
 // As many frames as the event the main process builds keeps.
 Error.stackTraceLimit = STACK_FRAME_LIMIT;
 
-const port = parentPort ?? utilityProcessPort();
-if (!port) {
+const parent = parentPort ? threadChannel(parentPort) : utilityProcessChannel();
+if (!parent) {
   throw new Error(
     "The bash worker entry must run in a worker thread or a utility process.",
   );
 }
+/** Whether the worker's client is in the workspace's host process, at the end of a port main grants. */
+const waitsForPort = process.argv.includes(GRANTED_PORT_ARGUMENT);
+/** Where the worker's client is, once known: whoever started it, or the port main granted. */
+let channel: undefined | WorkerChannel = waitsForPort ? undefined : parent;
+/** What the worker told its client before main granted the port to it. */
+const held: FromWorker[] = [];
 keepRecordsOnMain();
 
 // A worker's copy of the environment matches names by case, even on Windows,
@@ -149,10 +176,20 @@ setProtectionForwarder((asker, folder, programs) => {
 });
 setSubprocessTreeObserver({
   settled: (pid) => {
-    post({ id: currentExec.getStore(), pid, state: "settled", type: "tree" });
+    postTree({
+      id: currentExec.getStore(),
+      pid,
+      state: "settled",
+      type: "tree",
+    });
   },
   started: (pid) => {
-    post({ id: currentExec.getStore(), pid, state: "started", type: "tree" });
+    postTree({
+      id: currentExec.getStore(),
+      pid,
+      state: "started",
+      type: "tree",
+    });
   },
 });
 setAppCommandGate(
@@ -203,7 +240,29 @@ installProxyDispatcher({
 // Native programs the shell starts take the same proxy in their environment.
 lookUpNativeCommandProxy();
 
-port.on("message", (message: ToWorker) => {
+parent.on((message, ports) => {
+  if (message.type === "shell-port") {
+    const [granted] = ports;
+    if (granted) {
+      channel = grantedChannel(granted);
+      channel.on(hear);
+      for (const waiting of held.splice(0)) {
+        channel.postMessage(waiting);
+      }
+    }
+    return;
+  }
+  onMessage(message);
+});
+
+/** A message on a granted port; only whoever started the worker grants one. */
+function hear(message: ShellPortGrant | ToWorker) {
+  if (message.type !== "shell-port") {
+    onMessage(message);
+  }
+}
+
+function onMessage(message: ToWorker) {
   switch (message.type) {
     case "abort": {
       runs.get(message.id)?.abort();
@@ -263,15 +322,55 @@ port.on("message", (message: ToWorker) => {
       return;
     }
   }
-});
+}
+
+/** The channel of a worker thread, which gets a granted port as its message's `port`. */
+function threadChannel(port: MessagePort): WorkerChannel {
+  return {
+    on: (listener) => {
+      port.on("message", (message: ShellPortGrant | ToWorker) => {
+        const granted =
+          message.type === "shell-port" ? message.port : undefined;
+        listener(message, granted ? [granted] : []);
+      });
+    },
+    postMessage: (message) => {
+      port.postMessage(message);
+    },
+  };
+}
+
+/** The channel of a port main granted: Electron's `MessagePortMain` here, or Node's in a thread. */
+function grantedChannel(port: SupportedMessagePort): WorkerChannel {
+  return {
+    on: (listener) => {
+      onMessagePortMessage(port, (message: ToWorker) => {
+        listener(message, []);
+      });
+      // Both kinds of port hold their messages until started.
+      if (isStartable(port)) {
+        port.start();
+      }
+    },
+    postMessage: (message) => {
+      postMessagePortMessage(port, message);
+    },
+  };
+}
+
+function isStartable(
+  port: SupportedMessagePort,
+): port is SupportedMessagePort & { start(): void } {
+  return "start" in port && typeof port.start === "function";
+}
 
 /**
- * The port to main where this is an Electron utility process. Such a process
+ * The channel to main where this is an Electron utility process. Such a process
  * runs Electron's helper program, whose path is not one the shell's `node`,
  * its sandbox or the folder rules know, so it takes the app's own, which main
  * passes as the one argument.
  */
-function utilityProcessPort() {
+function utilityProcessChannel(): undefined | WorkerChannel {
   if (!("parentPort" in process) || !process.parentPort) {
     return undefined;
   }
@@ -288,13 +387,19 @@ function utilityProcessPort() {
   }
   // Electron's; its type is in electron.d.ts, which this package does not load.
   const electronPort = process.parentPort as {
-    on(event: "message", listener: (event: { data: ToWorker }) => void): void;
+    on(
+      event: "message",
+      listener: (event: {
+        data: ShellPortGrant | ToWorker;
+        ports?: SupportedMessagePort[];
+      }) => void,
+    ): void;
     postMessage(message: FromWorker): void;
   };
   return {
-    on: (event: "message", listener: (message: ToWorker) => void) => {
-      electronPort.on(event, ({ data }) => {
-        listener(data);
+    on: (listener) => {
+      electronPort.on("message", ({ data, ports }) => {
+        listener(data, ports ?? []);
       });
     },
     postMessage: (message: FromWorker) => {
@@ -308,7 +413,23 @@ function captureException(error: unknown, context?: CaptureContext) {
 }
 
 function post(message: FromWorker) {
-  port?.postMessage(message);
+  if (channel) {
+    channel.postMessage(message);
+  } else {
+    held.push(message);
+  }
+}
+
+/**
+ * Tells the client of a process tree started or settled, and main too
+ * where the client is in the host: main forked this process, so it hears
+ * the tree even once the host has died, and ends it then.
+ */
+function postTree(message: Extract<FromWorker, { type: "tree" }>) {
+  post(message);
+  if (waitsForPort) {
+    parent?.postMessage(message);
+  }
 }
 
 async function runExec({

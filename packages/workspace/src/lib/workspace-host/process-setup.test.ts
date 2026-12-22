@@ -240,7 +240,7 @@ describe("reportProcessErrors", () => {
     }
   });
 
-  it("never throws from a listener, which would end the process", () => {
+  it("writes an error the workspace could not take to stderr, and never throws from a listener", () => {
     const config = getWorkspaceConfig();
     setWorkspaceConfig({
       ...config,
@@ -248,13 +248,27 @@ describe("reportProcessErrors", () => {
         throw new Error("capture failed");
       },
     });
+    const stderr = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation(() => true);
     try {
       const target = new EventEmitter();
       reportProcessErrors(target);
       expect(() =>
         target.emit("uncaughtException", new Error("thrown")),
       ).not.toThrow();
+      expect(stderr).toHaveBeenCalledWith(
+        expect.stringContaining("uncaughtException: Error: thrown"),
+      );
+
+      stderr.mockImplementation(() => {
+        throw new Error("stderr closed");
+      });
+      expect(() =>
+        target.emit("unhandledRejection", new Error("rejected")),
+      ).not.toThrow();
     } finally {
+      stderr.mockRestore();
       setWorkspaceConfig(config);
     }
   });

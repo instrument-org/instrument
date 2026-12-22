@@ -76,7 +76,7 @@ interface ProcessEvents {
  *
  * Each goes to main through the workspace's `captureException` once the
  * workspace has its config, and to this process's stderr, which main logs,
- * before then. A network drop is the person's connection rather than a
+ * before then or when `captureException` throws. A network drop is the person's connection rather than a
  * bug, so it is only written to stderr, as main only logs it.
  */
 export function reportProcessErrors(target: ProcessEvents): void {
@@ -92,8 +92,9 @@ function reportProcessError(
   origin: "uncaughtException" | "unhandledRejection",
 ): void {
   // A listener that throws ends the process outright, so nothing here may.
+  let network = false;
   try {
-    const network = isExpectedNetworkError(error);
+    network = isExpectedNetworkError(error);
     if (!network && hasWorkspaceConfig()) {
       getWorkspaceConfig().captureException(error, {
         handled: false,
@@ -101,6 +102,10 @@ function reportProcessError(
       });
       return;
     }
+  } catch {
+    // The workspace could not take it, so it goes to stderr.
+  }
+  try {
     process.stderr.write(
       `Workspace host ${process.pid}: ${origin}${network ? " from a network failure" : ""}: ${describeError(error)}\n`,
     );

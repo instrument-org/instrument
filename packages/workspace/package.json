@@ -39,6 +39,7 @@
     "./workspace-files": "./src/lib/workspace-files.ts",
     "./workspace-host": "./src/lib/workspace-host/host-main.ts",
     "./workspace-host-protocol": "./src/lib/workspace-host/protocol.ts",
+    "./workspace-host-link": "./src/lib/workspace-host/link.ts",
     "./fixture-workspaces": "./scripts/lib/fixture-workspaces.ts",
     "./package.json": "./package.json"
   },

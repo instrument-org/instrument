@@ -9,10 +9,11 @@
 // `out/` in the same checkout keeps its files.
 //
 // The banned packages are the guard: a banned package is moved behind an
-// `import()` where it is first used rather than unbanned. Each budget sits
-// about 20% above what loads today, so it catches an accident (a large
-// package pulled into startup) and ordinary growth passes; the sizes print on
-// every run.
+// `import()` where it is first used rather than unbanned. Main also bans
+// the modules that run the workspace, which runs in its host process alone.
+// Each budget sits about 20% above what loads today, so it catches an
+// accident (a large package pulled into startup) and ordinary growth
+// passes; the sizes print on every run.
 
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -43,7 +44,19 @@ const STARTUP = {
       "htmlparser2",
       "parse5",
     ],
+    // The workspace's actor, its machine and its routers. Importing anything
+    // from the package's barrel keeps every module it re-exports that does
+    // something as it loads, so a re-export of one would load the workspace
+    // in main with no import of it there.
+    bannedModules: [
+      "packages/workspace/src/lib/workspace-host/host-router.ts",
+      "packages/workspace/src/lib/workspace-host/start-workspace-actor.ts",
+      "packages/workspace/src/machines/workspace/index.ts",
+      "packages/workspace/src/rpc/index.ts",
+    ],
     budgetBytes: 14.4 * MB,
+    moduleHint:
+      "The workspace runs in its host process alone: keep it out of what main imports from @instrument-org/workspace, re-exports included.",
   },
   // What main evaluates before its first window is up: `boot.ts` and
   // `before-ready.ts`, which settle the workspace's folders and make the
@@ -76,7 +89,13 @@ const STARTUP = {
 } satisfies Partial<
   Record<
     BundleName | `${BundleName} ${string}`,
-    { banned: string[]; budgetBytes: number; hint?: string }
+    {
+      banned: string[];
+      bannedModules?: string[];
+      budgetBytes: number;
+      hint?: string;
+      moduleHint?: string;
+    }
   >
 >;
 
@@ -86,9 +105,17 @@ export function startupProblems(
   startup: StartupBundle,
   {
     banned,
+    bannedModules = [],
     budgetBytes,
     hint = "Import it with `import()` where it is first used.",
-  }: { banned: string[]; budgetBytes: number; hint?: string },
+    moduleHint = hint,
+  }: {
+    banned: string[];
+    bannedModules?: string[];
+    budgetBytes: number;
+    hint?: string;
+    moduleHint?: string;
+  },
 ) {
   const problems: string[] = [];
   if (startup.bytes > budgetBytes) {
@@ -107,6 +134,11 @@ export function startupProblems(
   for (const pkg of banned) {
     if (loaded.has(pkg)) {
       problems.push(`${name}: ${pkg} loads at startup. ${hint}`);
+    }
+  }
+  for (const module of bannedModules) {
+    if (startup.packageModules.includes(module)) {
+      problems.push(`${name}: ${module} loads at startup. ${moduleHint}`);
     }
   }
   return problems;

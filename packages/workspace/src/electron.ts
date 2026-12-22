@@ -445,11 +445,7 @@ export { chatSessions, chatStartedWithApp, chatTitle } from "./lib/chat-info";
 export { osName } from "./lib/get-system-info";
 export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";
-export {
-  type WorkspaceEvent,
-  type WorkspaceInput,
-  workspaceMachine,
-} from "./machines/workspace";
+export { type WorkspaceEvent, type WorkspaceInput } from "./machines/workspace";
 export { type MemoryLevel } from "./machines/page-lifetime";
 export type { WorkspaceRouter } from "./rpc";
 export { isReportableRPCError, RPC_ERROR_CODES } from "./rpc/report-policy";

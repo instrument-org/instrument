@@ -5,6 +5,7 @@
 //   pnpm --filter @instrument-org/workspace same-behavior run [--out <dir>] [--only 1,5] [--keep]
 //   pnpm --filter @instrument-org/workspace same-behavior run --studio --workspace <fixture> [--out <dir>] [--only 1]
 //   pnpm --filter @instrument-org/workspace same-behavior run --studio --abba [--legs off,on] [--workspace <fixture>] [--second-workspace <fixture>] [--only 1,10,11]
+//   pnpm --filter @instrument-org/workspace same-behavior timings [--legs off,on] [--rounds 2] [--workspace <fixture>] [--out <dir>]
 //   pnpm --filter @instrument-org/workspace same-behavior compare <base dir> <head dir> [--out <diffs dir>]
 //   pnpm --filter @instrument-org/workspace same-behavior commits <base> <head> [--only 1,5]
 //
@@ -16,7 +17,8 @@
 // leaves the run's workspace in place to read. `compare` writes one diff per
 // snapshot that differs and a `report.json` saying which differ and what
 // either run broke; it exits 1 unless both match and neither broke
-// anything. `commits` runs both commits headless, one after the other, in a
+// anything. `timings` prints the timing table (`timings.ts`) from rounds of
+// ABBA boots. `commits` runs both commits headless, one after the other, in a
 // checkout of the check's own, and compares them.
 
 import "../lib/sandbox-home";
@@ -42,6 +44,7 @@ const { positionals, values } = parseArgs({
     legs: { type: "string" },
     only: { type: "string" },
     out: { type: "string" },
+    rounds: { type: "string" },
     "second-workspace": { type: "string" },
     studio: { type: "boolean" },
     workspace: { type: "string" },
@@ -192,6 +195,18 @@ switch (command) {
     );
     break;
   }
+  case "timings": {
+    const out = path.resolve(values.out ?? path.join(RUNS_DIR, ulid()));
+    const { runTimings } = await import("./timings");
+    const { table } = await runTimings({
+      legs: legsOf(values.legs ?? "off,on"),
+      out,
+      rounds: Number(values.rounds ?? "2"),
+      workspace: values.workspace ?? "documents",
+    });
+    process.stdout.write(`${table}\nWritten to ${out}\n`);
+    break;
+  }
   case "compare": {
     const [base, head] = rest;
     if (!base || !head)
@@ -219,6 +234,6 @@ switch (command) {
     break;
   }
   default: {
-    throw new Error(`No command ${command}: run, compare or commits.`);
+    throw new Error(`No command ${command}: run, timings, compare or commits.`);
   }
 }

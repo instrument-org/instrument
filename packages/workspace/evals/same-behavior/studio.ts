@@ -116,7 +116,7 @@ async function runDriver(workspace: string, args: unknown): Promise<unknown> {
   }
 }
 
-const rpc = (workspace: string, route: string, input: unknown) =>
+export const rpc = (workspace: string, route: string, input: unknown) =>
   studioDrive(workspace, ["rpc", route, JSON.stringify(input)]);
 
 /** The machine folder a workspace has in this application data (`workspaces.json`). */
@@ -165,7 +165,7 @@ interface ReadChat {
 }
 
 /** What one run against an instance left: its report, the chats it read, and its folders. */
-interface StudioRun {
+export interface StudioRun {
   places: RunPlaces;
   read: ReadChat[];
   report: RunReport;
@@ -183,7 +183,7 @@ export async function runInStudio(options: {
   return (await studioRun(options)).report;
 }
 
-async function studioRun({
+export async function studioRun({
   only,
   out,
   workspace,
@@ -355,7 +355,7 @@ const FLAG = "workspace_process";
  * with it, so it boots once without the flag to make the folder the flag
  * is written in.
  */
-async function bootLeg(
+export async function bootLeg(
   workspace: string,
   mode: LegMode,
   { fresh }: { fresh: boolean },
@@ -536,4 +536,46 @@ export async function runAbba({
       ),
     })),
   };
+}
+
+/**
+ * The boot marks of the instance that booted last from this checkout, by
+ * name, in ms from its process's start (`logBootMark`, a window's id left
+ * out of its marks' names). A development build logs to the checkout's dev
+ * log, one file per boot, the newest under `current.jsonl`.
+ */
+export function lastBootMarks(): Record<string, number> {
+  const marks: Record<string, number> = {};
+  const log = fs.readFileSync(
+    path.join(REPO_ROOT, "apps/studio/.logs/current.jsonl"),
+    "utf8",
+  );
+  for (const line of log.split("\n")) {
+    if (!line.includes('"scope":"boot"')) continue;
+    let message: unknown;
+    try {
+      message = field(JSON.parse(line), "msg");
+    } catch {
+      // A line still being written.
+      continue;
+    }
+    const mark =
+      typeof message === "string" ? /^(.+) at (\d+)ms$/.exec(message) : null;
+    if (!mark?.[1]) continue;
+    marks[mark[1].replace(/^window \S+ /, "window ")] ??= Number(mark[2]);
+  }
+  return marks;
+}
+
+/**
+ * Stops the fixture's instance, answering how long it took from the stop's
+ * signal to every process of it gone (`studio-drive stop` waits for that),
+ * and whether it had to be killed, which it is 10 s on.
+ */
+export async function stopTimed(
+  workspace: string,
+): Promise<{ forced: boolean; ms: number }> {
+  const from = Date.now();
+  const stopped = await studioDrive(workspace, ["stop"]);
+  return { forced: field(stopped, "forced") === true, ms: Date.now() - from };
 }

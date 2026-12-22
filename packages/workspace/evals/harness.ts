@@ -28,7 +28,10 @@ import {
   prepareBundledSkills,
   workspaceMachine,
 } from "../src/electron";
-import { type WorkspaceActorRef } from "../src/machines/workspace";
+import {
+  type WorkspaceActorRef,
+  type WorkspaceInput,
+} from "../src/machines/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { siteOf } from "../src/lib/apps/same-site";
 import { registerInstalledApps } from "../src/lib/apps/step-probes";
@@ -1061,6 +1064,7 @@ export async function buildEvalWorkspace(
     reasoningEffort,
     registryDir,
     runtimeDir,
+    throughMain = (input) => input,
     workspaceRootDir,
   }: {
     personFolder: string;
@@ -1068,6 +1072,13 @@ export async function buildEvalWorkspace(
     reasoningEffort?: ReasoningEffort;
     registryDir: string;
     runtimeDir: string;
+    /**
+     * The input the actor starts on, from the one built here: as it is, or
+     * as the workspace's host would have it from a main serving it.
+     */
+    throughMain?: (
+      input: WorkspaceInput,
+    ) => Promise<WorkspaceInput> | WorkspaceInput;
     workspaceRootDir: string;
   },
 ) {
@@ -1149,7 +1160,7 @@ export async function buildEvalWorkspace(
     );
     await loadChatIndex(workspaceLayout(personFolder).chatsDir);
     const actor = createActor(workspaceMachine, {
-      input: {
+      input: await throughMain({
         aiGatewayApp,
         apps: appsConfig,
         appVersion: "0.0.0-test",
@@ -1268,7 +1279,7 @@ export async function buildEvalWorkspace(
           ? {}
           : { uutilsDir: UUTILS_DIR, uutilsOutsideSandbox: true }),
         webSearch: platformSearchClient(),
-      },
+      }),
     });
 
     attachChats(actor);

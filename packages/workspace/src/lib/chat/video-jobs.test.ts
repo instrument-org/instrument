@@ -24,6 +24,7 @@ import { GenerateVideo } from "../../tools/generate-video";
 import { ChatReads } from "../chat-reads";
 import { setChatModel } from "../chat-settings";
 import { sessionOfChat } from "../record-folders";
+import { scheduledRunVerdict } from "../schedule/run-verdict";
 import { setWorkspaceActorRef } from "../workspace-actor-ref";
 import { workDir } from "../work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -206,6 +207,18 @@ describe("a video asked for", () => {
     expect(sent).toBe(1);
     expect(start).toHaveBeenCalledTimes(1);
     expect(videosInTheMaking(chatId)).toEqual([]);
+  });
+
+  it("keeps a scheduled run from being nudged until it is made", async () => {
+    await ask();
+    expect(await scheduledRunVerdict(chatId)).toMatchObject({
+      verdict: "working",
+    });
+    check.mockResolvedValue(made);
+    await over();
+    expect(await scheduledRunVerdict(chatId)).toMatchObject({
+      verdict: "stalled",
+    });
   });
 
   it("is saved under a number when its name was taken meanwhile", async () => {

@@ -368,7 +368,11 @@ export function SidePanelFloat({
   useEffect(() => {
     // Whatever in the panel takes Escape first (the search, a menu) keeps it.
     const keyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !event.isComposing
+      ) {
         close();
       }
     };

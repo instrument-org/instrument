@@ -532,6 +532,9 @@ export function MessageCard({
     }
   };
   const fieldKeys = (event: React.KeyboardEvent) => {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
     if (event.key === "Escape") {
       event.stopPropagation();
       setDraft(undefined);

@@ -62,6 +62,9 @@ export function FindRow({
             onQueryChange(event.target.value);
           }}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) {
+              return;
+            }
             if (event.key === "Enter") {
               event.preventDefault();
               if (event.shiftKey) {

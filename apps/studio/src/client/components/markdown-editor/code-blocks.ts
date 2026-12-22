@@ -322,6 +322,9 @@ function openLanguagePicker(
     render();
   });
   input.addEventListener("keydown", (e) => {
+    if (e.isComposing) {
+      return;
+    }
     switch (e.key) {
       case "ArrowDown": {
         active = Math.min(items.length - 1, active + 1);

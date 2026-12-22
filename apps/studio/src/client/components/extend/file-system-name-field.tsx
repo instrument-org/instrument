@@ -68,6 +68,7 @@ export function FileSystemNameField({
       }}
       onKeyDown={(event) => {
         event.stopPropagation();
+        if (event.nativeEvent.isComposing) return;
         if (event.key === "Enter") {
           event.preventDefault();
           onAccept(event.currentTarget.value);

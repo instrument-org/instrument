@@ -71,7 +71,7 @@ export function AskButton({
       animationFrame: reference instanceof Range,
     });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.isComposing) {
         dismiss();
       }
     };

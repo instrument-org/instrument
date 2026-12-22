@@ -650,6 +650,9 @@ function open(items: MenuItem[], anchor: Anchor, beside: Element) {
     },
   });
   const onKey = (e: KeyboardEvent) => {
+    if (e.isComposing) {
+      return;
+    }
     if (e.key === "Escape" && !document.querySelector(".md-menu.is-sub")) {
       e.preventDefault();
       e.stopPropagation();

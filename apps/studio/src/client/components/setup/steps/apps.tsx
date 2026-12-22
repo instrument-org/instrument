@@ -296,6 +296,9 @@ export function AppsStep({
               setQuery(event.target.value);
             }}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) {
+                return;
+              }
               if (event.key === "Escape" && query !== "") {
                 event.preventDefault();
                 event.stopPropagation();

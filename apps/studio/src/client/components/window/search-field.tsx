@@ -179,6 +179,9 @@ export function SearchField<T extends string>({
               onFocusChange?.(true);
             }}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) {
+                return;
+              }
               if (!isOffering && value === "" && event.key === "ArrowDown") {
                 event.preventDefault();
                 setOffering(true);

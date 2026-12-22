@@ -238,6 +238,9 @@ export function ViewerPageControl({
           setDraft(event.target.value);
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) {
+            return;
+          }
           if (event.key === "Enter") {
             commit(event.currentTarget.value);
             event.currentTarget.blur();
@@ -546,6 +549,9 @@ export function ViewerSearchField({
               onQueryChange(event.target.value);
             }}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) {
+                return;
+              }
               if (event.key === "Enter" && onStep && canStep) {
                 event.preventDefault();
                 onStep(!event.shiftKey);

@@ -55,6 +55,9 @@ export function PickList({
           }}
           // Enter takes the one row the words leave.
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) {
+              return;
+            }
             const [only, ...rest] = shown;
             if (event.key === "Enter" && only && rest.length === 0) {
               event.preventDefault();

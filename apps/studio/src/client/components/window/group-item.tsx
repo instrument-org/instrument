@@ -753,6 +753,7 @@ function AskedField({
         if (
           event.key === "Escape" &&
           !event.defaultPrevented &&
+          !event.nativeEvent.isComposing &&
           event.target instanceof HTMLInputElement &&
           event.target.value === ""
         ) {

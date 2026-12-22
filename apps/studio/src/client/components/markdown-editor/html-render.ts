@@ -676,6 +676,9 @@ export function openSourcePopover(
   };
   area.addEventListener("input", fit);
   area.addEventListener("keydown", (e) => {
+    if (e.isComposing) {
+      return;
+    }
     if (e.key === "Escape") {
       e.preventDefault();
       closeSourcePopover();

@@ -65,7 +65,7 @@ export function useFolderPaste({
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.isComposing) {
         store.set(filesCutAtom, []);
       }
     };

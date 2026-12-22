@@ -64,6 +64,7 @@ export function BarSearchField({
   };
   useFindTarget({ anchor, openFind: ask });
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter" && onSubmit) {
       event.preventDefault();
       onSubmit();

@@ -816,7 +816,7 @@ export function PromptEditor({
           return true;
         }
         const { index, menu: activeMenu } = slashMenuOf(view.state);
-        if (activeMenu) {
+        if (activeMenu && !event.isComposing) {
           const entriesNow = currentEntries(activeMenu);
           if (
             entriesNow.length > 0 &&

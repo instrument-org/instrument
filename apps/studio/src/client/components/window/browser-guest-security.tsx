@@ -49,7 +49,7 @@ export function SignInSheet({ signIn }: { signIn: GuestSignIn }) {
           "w-full max-w-sm space-y-4 rounded-xl bg-popover p-5",
         )}
         onKeyDown={(event) => {
-          if (event.key === "Escape") {
+          if (event.key === "Escape" && !event.nativeEvent.isComposing) {
             event.preventDefault();
             cancel();
           }
@@ -154,7 +154,7 @@ export function CertificatePickerSheet({
           "w-full max-w-md space-y-4 rounded-xl bg-popover p-5",
         )}
         onKeyDown={(event) => {
-          if (event.key === "Escape") {
+          if (event.key === "Escape" && !event.nativeEvent.isComposing) {
             event.preventDefault();
             cancel();
           }

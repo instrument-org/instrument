@@ -2,6 +2,8 @@ import { afterEach, expect, it } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { publisher } from "../../../rpc/publisher";
+import { ChatIdSchema } from "../../../schemas/chat-id";
+import { StoreId } from "../../../schemas/store-id";
 import { dropsBetween, resetConnectionDrops } from "../../connection-drops";
 import { simulateSandboxOff } from "../../native-sandbox";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
@@ -48,4 +50,18 @@ it("applies what main tells it of the account and the network", async () => {
   expect(dropsBetween(0, 3000)).toEqual([{ end: 2000, start: 1000 }]);
   expect((await heard).value).toEqual({ forImage: undefined });
   await signedIn.return(undefined);
+});
+
+it("wakes the sessions waiting on a video provider when main says one connected", async () => {
+  const connected = publisher.subscribe("videoProvider.connected");
+  const heard = connected.next();
+  const forSession = {
+    chatId: ChatIdSchema.parse("2026-11-27-harbor"),
+    sessionId: StoreId.newSessionId(),
+  };
+
+  await internal().inbox.post([{ forSession, type: "videoProviderConnected" }]);
+
+  expect((await heard).value).toEqual({ forSession });
+  await connected.return(undefined);
 });

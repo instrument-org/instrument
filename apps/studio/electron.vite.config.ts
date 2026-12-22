@@ -98,9 +98,6 @@ const resolve = {
   },
 };
 
-// A preview build's name, inlined everywhere the shared constants are bundled:
-// the renderer has no `process` to read it from, and the packaged app has no
-// build environment.
 /**
  * This build of main and the workspace's host process, stamped into both:
  * the host refuses a main of another build (`bundledBuild`), as an update
@@ -108,6 +105,9 @@ const resolve = {
  */
 const instrumentBuild = `${(createRequire(import.meta.url)("./package.json") as { version: string }).version}+${Date.now().toString(36)}`;
 
+// A preview build's name, inlined everywhere the shared constants are bundled:
+// the renderer has no `process` to read it from, and the packaged app has no
+// build environment.
 const previewDefine = {
   "process.env.INSTRUMENT_PREVIEW_NAME": JSON.stringify(
     process.env.INSTRUMENT_PREVIEW_NAME ?? "",

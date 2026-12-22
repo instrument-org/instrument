@@ -48,19 +48,43 @@ const said = vi.hoisted(() => {
     opened,
   };
 });
-vi.mock(import("../lib/workspace-host-client"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  // Only the activity stream is read of the host here, so the cast spares
-  // the test a whole client.
-  whenHostReady: () =>
-    Promise.resolve({
-      internal: {
-        browser: {
-          live: { agentActivity: () => Promise.resolve(said.open()) },
-        },
-      },
-    } as never),
+
+/**
+ * The running workspace's browser calls, where a test has one; none has
+ * started otherwise. `linkClosed` makes the error a call in flight on a run
+ * that ended meets, of the link the client loaded.
+ */
+const running = vi.hoisted(() => ({
+  browser: undefined as
+    | undefined
+    | { isDrivenByWorkingAgent: () => Promise<boolean> },
+  linkClosed: (): Error => new Error("The client has not loaded"),
 }));
+
+vi.mock(import("../lib/workspace-host-client"), async (importOriginal) => {
+  const original = await importOriginal();
+  const { LinkClosedError } =
+    await import("@instrument-org/workspace/workspace-host-link");
+  running.linkClosed = () => new LinkClosedError();
+  return {
+    ...original,
+    // Only the browser's calls are made of the host here.
+    hostClientNow: () =>
+      running.browser
+        ? ({ internal: { browser: running.browser } } as never)
+        : original.hostClientNow(),
+    // Only the activity stream is read of the host here, so the cast spares
+    // the test a whole client.
+    whenHostReady: () =>
+      Promise.resolve({
+        internal: {
+          browser: {
+            live: { agentActivity: () => Promise.resolve(said.open()) },
+          },
+        },
+      } as never),
+  };
+});
 vi.mock("./log", () => ({ log: { error: vi.fn(), warn: vi.fn() } }));
 
 /** The module afresh, so each test follows the activity from its own start. */
@@ -71,6 +95,7 @@ const newPage = () => browserTargetOf(StoreId.newTabId());
 beforeEach(() => {
   vi.resetModules();
   said.opened.length = 0;
+  running.browser = undefined;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -79,6 +104,14 @@ afterEach(() => {
 describe("the in-app browser's view of the agents' work", () => {
   it("answers no agent is at work before the workspace started", async () => {
     const { isDrivenByWorkingAgent } = await workspaceBrowser();
+    expect(await isDrivenByWorkingAgent(newPage())).toBe(false);
+  });
+
+  it("answers no agent is at work once the run a call was in flight on ended", async () => {
+    const { isDrivenByWorkingAgent } = await workspaceBrowser();
+    running.browser = {
+      isDrivenByWorkingAgent: () => Promise.reject(running.linkClosed()),
+    };
     expect(await isDrivenByWorkingAgent(newPage())).toBe(false);
   });
 

@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   complete: vi.fn(),
   pending: new Map<string, string>(),
   started: true,
+  /** Whether the workspace's host process stopped for good after it started, so no workspace answers. */
+  stoppedForGood: false,
   updates: new Set<string>(),
   /** Runs once while the next read of a sign-in is answered, after the host took its answer. */
   whileAnswering: undefined as undefined | (() => Promise<void>),
@@ -63,6 +65,9 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
         return Promise.resolve();
       },
       pendingSignIn: ({ state }: { state: string }) => {
+        if (mocks.stoppedForGood) {
+          return Promise.reject(new WorkspaceNotStartedError());
+        }
         const slug = mocks.pending.get(state);
         return answer(
           slug === undefined
@@ -85,6 +90,8 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
       }
       return { internal };
     },
+    isWorkspaceNotStarted: (error: unknown) =>
+      error instanceof WorkspaceNotStartedError,
     WorkspaceNotStartedError,
   };
 });
@@ -102,6 +109,7 @@ beforeEach(() => {
   mocks.updates.clear();
   mocks.pending = new Map([["waiting", "linear"]]);
   mocks.started = true;
+  mocks.stoppedForGood = false;
   mocks.whileAnswering = undefined;
   mocks.complete.mockResolvedValue({
     connected: { opensIn: "app", slug: "linear" },
@@ -280,6 +288,19 @@ describe("receiveAppCallback", () => {
 describe("receiveAppCallback before the workspace started", () => {
   it("finds no sign-in waiting", async () => {
     mocks.started = false;
+    const outcome = await receiveAppCallback(
+      new URLSearchParams("state=waiting&code=code"),
+    );
+    expect({ calls: mocks.calls, outcome }).toEqual({
+      calls: [],
+      outcome: { outcome: "expired" },
+    });
+  });
+});
+
+describe("receiveAppCallback once the workspace's host process stopped for good", () => {
+  it("finds no sign-in waiting", async () => {
+    mocks.stoppedForGood = true;
     const outcome = await receiveAppCallback(
       new URLSearchParams("state=waiting&code=code"),
     );

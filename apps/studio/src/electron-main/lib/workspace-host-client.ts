@@ -20,19 +20,33 @@ import {
   WorkspaceNotStartedError,
   type WorkspaceRPCContext,
 } from "@instrument-org/workspace/electron";
+import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { createORPCClient } from "@orpc/client";
 import ms from "ms";
 import { type Actor, createActor } from "xstate";
 
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
-import { onHostEnd } from "./workspace-host-runs";
+import { onHostEnd, onHostStoppedForGood } from "./workspace-host-runs";
 
 /**
  * Thrown by a call to the workspace made before it started: the workspace
  * package's own class, so it also arrives as itself from the host process.
  */
 export { WorkspaceNotStartedError };
+
+/**
+ * Whether `error` is what a call to the workspace meets where no workspace
+ * answers it: made before it started (`WorkspaceNotStartedError`), in the
+ * host process once its runs have stopped for good or none started in
+ * time, or in flight on a run that ended (`LinkClosedError`).
+ */
+export function isWorkspaceNotStarted(error: unknown): boolean {
+  return (
+    error instanceof WorkspaceNotStartedError ||
+    error instanceof LinkClosedError
+  );
+}
 
 let bound: WorkspaceRPCContext | undefined;
 let client: HostClient | undefined;
@@ -83,9 +97,11 @@ let linkedRun: LinkedRun | undefined;
 let startedRun: LinkedRun | undefined;
 /** Whether a run of the host process has started since launch. */
 let hostStartedOnce = false;
-/** Who waits for a run to link or to start. */
+/** Whether the supervisor stopped starting the host process for the rest of the app's run. */
+let hostStoppedForGood = false;
+/** Who waits for a run to link or to start; `take` hands them none once no run follows. */
 const runWaiters = new Set<{
-  take: (run: LinkedRun) => void;
+  take: (run: LinkedRun | undefined) => void;
   until: "linked" | "started";
 }>();
 
@@ -107,7 +123,7 @@ export function isInHostProcess(): boolean {
  * The run that has linked or started (`until`), once one has: at once
  * where one has, else when one does. Fails with `signal`'s reason where it
  * aborts first, and with `WorkspaceNotStartedError` after `waitMs` where
- * given.
+ * given, or at once where no run follows (`onHostStoppedForGood`).
  */
 async function whenRun(
   until: "linked" | "started",
@@ -118,6 +134,9 @@ async function whenRun(
     return now;
   }
   signal?.throwIfAborted();
+  if (hostStoppedForGood) {
+    throw new WorkspaceNotStartedError();
+  }
   const reached = await new Promise<LinkedRun | undefined>((resolve) => {
     const settle = (run: LinkedRun | undefined) => {
       runWaiters.delete(waiter);
@@ -320,6 +339,13 @@ onHostEnd(({ run }) => {
   endHostRun(run);
 });
 
+onHostStoppedForGood(() => {
+  hostStoppedForGood = true;
+  for (const waiter of runWaiters) {
+    waiter.take(undefined);
+  }
+});
+
 /**
  * Links main to run `run` of the host process over `client`, the
  * connection main's own calls and subscribers use, until `closed` fires or
@@ -411,8 +437,9 @@ export function hostContext(): WorkspaceRPCContext {
 /**
  * The running workspace; throws `WorkspaceNotStartedError` before it
  * started. In the host process, once a run has started, a call made
- * between runs waits for the next to start (`HOST_RUN_WAIT_MS`), and one in
- * flight on a run that ends fails.
+ * between runs waits for the next to start (`HOST_RUN_WAIT_MS`), or fails
+ * at once where no run follows, and one in flight on a run that ends fails
+ * (`isWorkspaceNotStarted` tells each apart).
  */
 export function hostClient(): HostClient {
   if (inHostProcess) {
@@ -425,6 +452,22 @@ export function hostClient(): HostClient {
     throw new WorkspaceNotStartedError();
   }
   return client;
+}
+
+/**
+ * The workspace running now, for a call that is not worth waiting for the
+ * next run: as `hostClient()`, but in the host process it throws
+ * `WorkspaceNotStartedError` between runs, and a call in flight on a run
+ * that ends fails with `LinkClosedError`.
+ */
+export function hostClientNow(): HostClient {
+  if (inHostProcess) {
+    if (!startedRun) {
+      throw new WorkspaceNotStartedError();
+    }
+    return startedRun.client;
+  }
+  return hostClient();
 }
 
 /**

@@ -11,10 +11,10 @@ import { sleep } from "radashi";
 
 import { workspaceWorkFoldersDir } from "../lib/get-workspace-folder";
 import {
-  hostClient,
+  hostClientNow,
+  isWorkspaceNotStarted,
   postToHost,
   whenHostReady,
-  WorkspaceNotStartedError,
 } from "../lib/workspace-host-client";
 import { log } from "./log";
 
@@ -127,17 +127,19 @@ export function agentDownloadsFolder(
 
 /**
  * Whether an agent with a turn running right now has driven the tab a page
- * draws; false before the workspace has started, when none can have.
+ * draws; false where no workspace answers now (`isWorkspaceNotStarted`),
+ * when none can have: before the start, and between two runs of the host
+ * process, whose turns ended with the run.
  */
 export async function isDrivenByWorkingAgent(
   targetId: BrowserTargetId,
 ): Promise<boolean> {
   try {
-    return await hostClient().internal.browser.isDrivenByWorkingAgent({
+    return await hostClientNow().internal.browser.isDrivenByWorkingAgent({
       targetId,
     });
   } catch (error) {
-    if (error instanceof WorkspaceNotStartedError) {
+    if (isWorkspaceNotStarted(error)) {
       return false;
     }
     throw error;

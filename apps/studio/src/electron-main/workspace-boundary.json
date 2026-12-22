@@ -42,6 +42,7 @@
     "KEY_FOLDER_NAMES",
     "LEGACY_TASK_DB_FILE_NAME",
     "LOCAL_NETWORK_RULES_PATH",
+    "LinkClosedError",
     "LoggedActionSchema",
     "MAX_SCREENSHOT_PIXELS",
     "MESSAGE_FENCE",

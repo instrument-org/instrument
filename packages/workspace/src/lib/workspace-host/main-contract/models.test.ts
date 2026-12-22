@@ -244,6 +244,58 @@ describe("the models service over a port", () => {
   });
 });
 
+describe("the host's own model cache and route writes", () => {
+  it("are read over main's pushes until main has applied them, then as main has them", async () => {
+    const { config } = makeConfig();
+    const state = createSnapshot<MainState>("Main's state");
+    const listed = [model("claude-opus")];
+    const elsewhere = [model("gpt")];
+    // Main pushes the list it wrote before it answers; the route it
+    // refuses comes to nothing.
+    const { host } = linked(
+      {
+        ...config,
+        modelCache: {
+          ...config.modelCache,
+          write: (cacheIdentifier, models) => {
+            state.update({
+              modelCache: {
+                ...state.current().modelCache,
+                [cacheIdentifier]: models,
+              },
+            });
+          },
+        },
+        modelRoutes: {
+          read: () => ({}),
+          remember: () => {
+            throw new Error("The route was refused");
+          },
+          unavailable: () => new Set(),
+        },
+      },
+      { state },
+    );
+
+    host.modelCache.write("openrouter-work", listed);
+    host.modelRoutes?.remember("openrouter:claude-opus", "openrouter-work");
+    // Main pushes a list of its own before it has applied either.
+    state.update({
+      modelCache: { "openrouter-home": elsewhere },
+      modelRoutes: {},
+    });
+    expect(host.modelCache.read("openrouter-home")).toEqual(elsewhere);
+    expect(host.modelCache.read("openrouter-work")).toEqual(listed);
+    expect(host.modelRoutes?.read()).toEqual({
+      "openrouter:claude-opus": "openrouter-work",
+    });
+
+    await expect.poll(() => host.modelRoutes?.read()).toEqual({});
+    expect(host.modelCache.read("openrouter-work")).toEqual(listed);
+    expect(host.modelCache.read("openrouter-home")).toEqual(elsewhere);
+  });
+});
+
 /** The host's context for its inbox: only `captureException` is read, where a message fails. */
 const inboxContext: WorkspaceRPCContext = {
   workspaceConfig: {

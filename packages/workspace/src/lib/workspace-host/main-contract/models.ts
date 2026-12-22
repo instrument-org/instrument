@@ -24,18 +24,21 @@ export const modelsRows = rowTable<WorkspaceConfig>()({
 
 /**
  * A model cache as the host has it: read from the host's copy of main's
- * state (`cached`), and written to main and to that copy at once
- * (`update`), so a read right after a write has it; main does not send the
- * write back.
+ * state (`cached`), and written to main and to that copy at once, held
+ * there until main has applied the write (`hold`), so a read right after a
+ * write has it.
  */
 function cacheFromMain<Model>({
   cached,
-  update,
+  hold,
   write,
 }: {
   cached: () => CachedModels<Model>;
-  update: (cached: CachedModels<Model>) => void;
-  write: (cacheIdentifier: string, models: Model[]) => void;
+  hold: (
+    written: (cached: CachedModels<Model>) => CachedModels<Model>,
+    applied: Promise<void>,
+  ) => void;
+  write: (cacheIdentifier: string, models: Model[]) => Promise<void>;
 }): MediaModelCache<Model> {
   return {
     read: (cacheIdentifier) => {
@@ -45,11 +48,15 @@ function cacheFromMain<Model>({
         : undefined;
     },
     write: (cacheIdentifier, models) => {
-      write(cacheIdentifier, models);
-      const { [cacheIdentifier]: _written, ...others } = cached();
-      // An empty list is a cold cache, which main reads as none.
-      update(
-        models.length > 0 ? { ...others, [cacheIdentifier]: models } : others,
+      hold(
+        (lists) => {
+          const { [cacheIdentifier]: _written, ...others } = lists;
+          // An empty list is a cold cache, which main reads as none.
+          return models.length > 0
+            ? { ...others, [cacheIdentifier]: models }
+            : others;
+        },
+        write(cacheIdentifier, models),
       );
     },
   };
@@ -58,7 +65,8 @@ function cacheFromMain<Model>({
 /**
  * The model connections, credentials and caches, as the host reaches them
  * through main: the calls and the cache and route writes over the link,
- * and the reads from the host's copy of main's state.
+ * and the reads from the host's copy of main's state, which has each write
+ * at once, held until main has applied it (`FromMain.hold`).
  */
 export function modelsFromMain(
   main: FromMain,
@@ -88,29 +96,34 @@ export function modelsFromMain(
     getUser: rows.getUser,
     imageModelCache: cacheFromMain({
       cached: () => main.state.current().imageModelCache,
-      update: (imageModelCache) => {
-        main.state.update({ imageModelCache });
+      hold: (written, applied) => {
+        main.hold(
+          (state) => ({ imageModelCache: written(state.imageModelCache) }),
+          applied,
+        );
       },
       write: rows.imageModelCache.write,
     }),
     imageModelURI: rows.imageModelURI,
     modelCache: cacheFromMain({
       cached: () => main.state.current().modelCache,
-      update: (modelCache) => {
-        main.state.update({ modelCache });
+      hold: (written, applied) => {
+        main.hold(
+          (state) => ({ modelCache: written(state.modelCache) }),
+          applied,
+        );
       },
       write: rows.modelCache.write,
     }),
     modelRoutes: {
       read: () => main.state.current().modelRoutes,
       remember: (key, providerConfigId) => {
-        rows.modelRoutes.remember(key, providerConfigId);
-        const { modelRoutes } = main.state.current();
-        if (modelRoutes[key] !== providerConfigId) {
-          main.state.update({
-            modelRoutes: { ...modelRoutes, [key]: providerConfigId },
-          });
-        }
+        main.hold(
+          (state) => ({
+            modelRoutes: { ...state.modelRoutes, [key]: providerConfigId },
+          }),
+          rows.modelRoutes.remember(key, providerConfigId),
+        );
       },
       unavailable: () => new Set(main.state.current().unavailableProviders),
     },
@@ -118,8 +131,11 @@ export function modelsFromMain(
     replaceRefusedCredential: rows.replaceRefusedCredential,
     videoModelCache: cacheFromMain({
       cached: () => main.state.current().videoModelCache,
-      update: (videoModelCache) => {
-        main.state.update({ videoModelCache });
+      hold: (written, applied) => {
+        main.hold(
+          (state) => ({ videoModelCache: written(state.videoModelCache) }),
+          applied,
+        );
       },
       write: rows.videoModelCache.write,
     }),

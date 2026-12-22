@@ -78,8 +78,9 @@ const bootMigrations = {
   /**
    * `migrateWorkspaceLayout` over the marks main keeps of how far it has
    * brought the workspace (`marks`), read before it runs, each mark kept
-   * through main's `layoutMarks.write` as its step finishes. Answers whether
-   * it finished or `failed`, the error as it crosses (`toWireError`).
+   * through main's `layoutMarks.write` in the workspace at `rootDir` as its
+   * step finishes. Answers whether it finished or `failed`, the error as it
+   * crosses (`toWireError`).
    */
   migrateWorkspaceLayout: base
     .input(
@@ -104,7 +105,7 @@ const bootMigrations = {
             marks: {
               read: () => ({ ...read, ...written }),
               write: async (change) => {
-                await mainClient().layoutMarks.write(change);
+                await mainClient().layoutMarks.write(input.rootDir, change);
                 Object.assign(written, change);
               },
             },

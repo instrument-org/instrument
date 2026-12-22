@@ -25,7 +25,7 @@ afterEach(() => {
 
 /** Main's services, noting what reached them, each other row not served. */
 function makeServices() {
-  const marks: LayoutMarks[] = [];
+  const marks: { change: LayoutMarks; rootDir: string }[] = [];
   const trees: number[] = [];
   const services: MainServices = {
     copier: notServedYetGroup("copier"),
@@ -35,8 +35,8 @@ function makeServices() {
       startValues: notServedYet("hostSetup.startValues"),
     },
     layoutMarks: {
-      write: (change) => {
-        marks.push(change);
+      write: (rootDir, change) => {
+        marks.push({ change, rootDir });
         return Promise.resolve();
       },
     },
@@ -95,12 +95,14 @@ describe("main's contract with the host", () => {
     const { marks, services, trees } = makeServices();
     const main = mainClientOver(linked(config, services));
 
-    await main.layoutMarks.write({ layoutVersion: 9 });
+    await main.layoutMarks.write("/workspace", { layoutVersion: 9 });
     main.processes.treeStarted({ pid: 7, run: 1 });
     main.processes.treeStarted({ pid: -1, run: 1 });
     main.processes.treeStarted({ pid: 8, run: 1 });
 
-    expect(marks).toEqual([{ layoutVersion: 9 }]);
+    expect(marks).toEqual([
+      { change: { layoutVersion: 9 }, rootDir: "/workspace" },
+    ]);
     await expect.poll(() => trees).toEqual([7, 8]);
     expect(captured).toEqual([
       {
@@ -121,12 +123,12 @@ describe("main's contract with the host", () => {
     });
 
     const change = { layoutVersion: 9 };
-    await main.layoutMarks.write(change);
+    await main.layoutMarks.write("/workspace", change);
     main.processes.treeStarted({ pid: -1, run: 1 });
     main.processes.treeStarted({ pid: 8, run: 1 });
 
-    expect(marks).toEqual([change]);
-    expect(marks[0]).not.toBe(change);
+    expect(marks).toEqual([{ change, rootDir: "/workspace" }]);
+    expect(marks[0]?.change).not.toBe(change);
     await expect.poll(() => trees).toEqual([8]);
     expect(captured).toEqual([new Error("no such tree")]);
   });

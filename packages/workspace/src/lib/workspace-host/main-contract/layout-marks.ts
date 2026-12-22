@@ -6,8 +6,12 @@ import { rowTable } from "./rows";
  * written as each step of the layout migration finishes.
  */
 export interface LayoutMarksService {
-  /** Keeps the marks `change` names, answering once they are kept. */
-  write(change: LayoutMarks): Promise<void>;
+  /**
+   * Keeps the marks `change` names in the `workspace.json` of the workspace
+   * at `rootDir`, the one the migration was given, answering once they are
+   * kept.
+   */
+  write(rootDir: string, change: LayoutMarks): Promise<void>;
 }
 
 /** How each of the layout marks service's functions crosses. */

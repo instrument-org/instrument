@@ -1,16 +1,15 @@
 import { type LayoutMarksService } from "@instrument-org/workspace/electron";
 
-import { getWorkspaceFolder } from "../get-workspace-folder";
 import { workspaceLayoutMarks } from "../workspaces";
 
 /**
  * Main's side of the workspace's layout marks: each one the layout
- * migration writes as its step finishes, kept in the running workspace's
- * `workspace.json` (`workspaceLayoutMarks`).
+ * migration writes as its step finishes, kept in the `workspace.json` of the
+ * workspace the migration was given (`workspaceLayoutMarks`).
  */
 export function layoutMarksService(): LayoutMarksService {
   return {
-    write: (change) =>
-      Promise.resolve(workspaceLayoutMarks(getWorkspaceFolder()).write(change)),
+    write: (rootDir, change) =>
+      Promise.resolve(workspaceLayoutMarks(rootDir).write(change)),
   };
 }

@@ -63,16 +63,16 @@ afterEach(() => {
 describe("the layout upgrade", () => {
   it("keeps the first pass's mark in main before the sweep starts, so a sweep that dies leaves it", async () => {
     const base = tempDir();
-    const kept: LayoutMarks[] = [];
-    let keptWhenSweeping: LayoutMarks[] = [];
+    const kept: { change: LayoutMarks; rootDir: string }[] = [];
+    let keptWhenSweeping: typeof kept = [];
     setMainClient(
       mainClientInProcess(
         {
           copier: notServedYetGroup("services.copier"),
           hostSetup: notServedYetGroup("services.hostSetup"),
           layoutMarks: {
-            write: (change) => {
-              kept.push(change);
+            write: (rootDir, change) => {
+              kept.push({ change, rootDir });
               return Promise.resolve();
             },
           },
@@ -99,7 +99,12 @@ describe("the layout upgrade", () => {
       workFoldersDir: path.join(base, "work"),
     });
 
-    expect(keptWhenSweeping).toEqual([{ legacyProjectsMigrated: true }]);
+    expect(keptWhenSweeping).toEqual([
+      {
+        change: { legacyProjectsMigrated: true },
+        rootDir: path.join(base, "root"),
+      },
+    ]);
     expect(answer).toEqual({
       failed: expect.objectContaining({ value: "The sweep stopped" }),
     });

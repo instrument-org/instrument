@@ -289,27 +289,21 @@ async function run(seed: number, root: string) {
 }
 
 describe("a local copy and a folder a sync engine keeps", () => {
-  it(
-    "lose no line, and fold to the same bookmarks in the folder, the local copy and the store, in every ordering",
-    async () => {
-      for (let seed = 1; seed <= SEEDS; seed++) {
-        const root = fs.mkdtempSync(path.join(dir.path, `seed-${seed}-`));
-        const result = await run(seed, root);
-        try {
-          expect(result.lost).toEqual([]);
-          expect(result.folder).toEqual(result.expected);
-          expect(result.local).toEqual(result.expected);
-          expect(result.store).toEqual(result.expected);
-        } catch (error) {
-          if (error instanceof Error) {
-            error.message = `seed ${seed}: ${error.message}`;
-          }
-          throw error;
-        } finally {
-          await result.stop();
-        }
+  // One test a seed, so each has the whole test timeout and a failure names
+  // its seed.
+  it.each(Array.from({ length: SEEDS }, (_, index) => index + 1))(
+    "lose no line, and fold to the same bookmarks in the folder, the local copy and the store, in every ordering (seed %i)",
+    async (seed) => {
+      const root = fs.mkdtempSync(path.join(dir.path, `seed-${seed}-`));
+      const result = await run(seed, root);
+      try {
+        expect(result.lost).toEqual([]);
+        expect(result.folder).toEqual(result.expected);
+        expect(result.local).toEqual(result.expected);
+        expect(result.store).toEqual(result.expected);
+      } finally {
+        await result.stop();
       }
     },
-    SEEDS * 100 + 5000,
   );
 });

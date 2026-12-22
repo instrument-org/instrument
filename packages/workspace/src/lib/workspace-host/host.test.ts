@@ -4,8 +4,15 @@ import { type HostPort, serveHostPort, watchParent } from "./host";
 import {
   HOST_ERROR,
   HOST_PROTOCOL_VERSION,
+  type HostPing,
   type HostResponse,
 } from "./protocol";
+
+const load: HostPing = {
+  eventLoopDelayMaxMs: 12,
+  heapUsedBytes: 4096,
+  inspecting: false,
+};
 
 /** A port that hands the host each message a test sends, and keeps its answers. */
 function fakePort({
@@ -37,6 +44,7 @@ function fakePort({
     onShutdown,
     onStart: onStarted,
     pid: 42,
+    ping: () => load,
     run: 3,
   });
   return {
@@ -84,7 +92,7 @@ describe("the workspace host's port", () => {
     ]);
   });
 
-  it("answers ping after hello", () => {
+  it("answers ping after hello, with how the host has been", () => {
     const port = fakePort();
     port.send(ping);
     port.send(hello());
@@ -94,7 +102,7 @@ describe("the workspace host's port", () => {
         error: expect.objectContaining({ code: HOST_ERROR.helloFirst }),
       }),
       expect.objectContaining({ id: 1 }),
-      { id: 3, jsonrpc: "2.0", result: null },
+      { id: 3, jsonrpc: "2.0", result: load },
     ]);
     expect(port.onShutdown).not.toHaveBeenCalled();
   });

@@ -4,6 +4,7 @@ import { setAppExecPath } from "../app-exec-path";
 import { refuseRecordsCopiesHere } from "../local-records/held-copies";
 import { acceptGrant, startInHost } from "./boot";
 import { type HostPort, serveHostPort, watchParent } from "./host";
+import { measureHostLoad } from "./host-load";
 import { setHostStart } from "./host-start";
 import {
   HOST_BAD_START_EXIT_CODE,
@@ -72,6 +73,8 @@ watchParent({
   parentPid: start.parentPid,
 });
 
+const readLoad = measureHostLoad();
+
 parentPort.on("message", ({ data, ports }) => {
   const grant = HostPortGrantSchema.safeParse(data);
   const [port] = ports;
@@ -103,6 +106,7 @@ parentPort.on("message", ({ data, ports }) => {
     },
     onStart: startInHost,
     pid: process.pid,
+    ping: readLoad,
     run: start.run,
   });
 });

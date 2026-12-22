@@ -241,17 +241,8 @@
     ],
     "hostClientInProcess": ["lib/workspace-host-client.ts"],
     "installRecordsCopier": ["lib/records-copier.ts"],
-    "isDrivenByWorkingAgent": [
-      "browser-view/agent-pointer.ts",
-      "browser-view/extension-open-tabs.ts",
-      "browser-view/page-dialogs.ts"
-    ],
     "isOurProgram": ["rpc/routes/files.ts"],
     "killAllBackgroundProcesses": ["lib/create-workspace-actor.ts"],
-    "lastBrowserAgentActivity": [
-      "browser-view/manager.ts",
-      "browser-view/page-edits.ts"
-    ],
     "lastScheduledRunDue": ["schedules/start-schedules.ts"],
     "linkDarklineIfInstalled": ["lib/create-workspace-actor.ts"],
     "linkOfficeIfInstalled": ["lib/create-workspace-actor.ts"],
@@ -273,13 +264,6 @@
     "moveProjectFolders": ["lib/upgrade-workspace.ts"],
     "moveProjectsToFolder": ["lib/upgrade-workspace.ts"],
     "moveSkillsToFolder": ["lib/upgrade-workspace.ts"],
-    "notePageDownload": ["browser-view/downloads.ts"],
-    "notePageOpenedTab": [
-      "browser-view/extensions.ts",
-      "browser-view/manager.ts"
-    ],
-    "notePageRefusedPicker": ["browser-view/agent-pickers.ts"],
-    "notePersonUsedTab": ["browser-view/manager.ts"],
     "openTabGuest": ["stores/workspace/tab-guests.ts"],
     "prepareBundledSkills": ["lib/create-workspace-actor.ts"],
     "projectDetails": ["getting-started/make-getting-started.ts"],

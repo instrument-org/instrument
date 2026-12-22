@@ -8,8 +8,21 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/electron-main/browser-view/manager", () => ({}));
 vi.mock("./kept-state", () => ({}));
+const openTabGuest = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock(
+  import("@instrument-org/workspace/electron"),
+  async (importOriginal) => ({ ...(await importOriginal()), openTabGuest }),
+);
+vi.mock("@/electron-main/lib/workspace-run", () => ({
+  getWorkspaceRun: () => ({
+    kind: "started",
+    workspaceConfig: { browser: {}, captureException: vi.fn() },
+    workspaceRef: { send: vi.fn() },
+  }),
+}));
 
-const { guestsToEnd, keptTabIds, NO_TAB_GUESTS } = await import("./tab-guests");
+const { guestsToEnd, keptTabIds, makeTabGuest, NO_TAB_GUESTS } =
+  await import("./tab-guests");
 
 const open = VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMF");
 const closed = VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMG");
@@ -132,5 +145,20 @@ describe("guestsToEnd", () => {
         memo: gone.memo,
       }).end,
     ).toEqual([]);
+  });
+});
+
+describe("makeTabGuest", () => {
+  it("has asked for the guest, with its window and the page to restore, by the time it returns", () => {
+    makeTabGuest({ id: open, restoreUrl: "https://example.com/" }, 7);
+
+    expect(openTabGuest).toHaveBeenCalledWith(
+      {
+        host: { webContentsId: 7 },
+        restoreUrl: "https://example.com/",
+        targetId: browserTargetOf(open),
+      },
+      expect.anything(),
+    );
   });
 });

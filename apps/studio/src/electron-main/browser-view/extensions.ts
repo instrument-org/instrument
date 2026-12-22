@@ -29,7 +29,6 @@ import { WINDOW_SHORTCUT_ALIASES } from "@/shared/window-shortcuts";
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
-  notePageOpenedTab,
   StoreId,
 } from "@instrument-org/workspace/electron";
 import {
@@ -110,6 +109,7 @@ import {
 import { setExtensionMenuItems } from "./guest-interactions";
 import { guests } from "./guest-registry";
 import { log } from "./log";
+import { notePageOpenedTab } from "./workspace-browser";
 
 /** How long a tab an extension asked for may take to mount before the ask fails. */
 const TAB_OPEN_TIMEOUT_MS = 10_000;

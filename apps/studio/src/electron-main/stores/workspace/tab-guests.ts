@@ -185,6 +185,11 @@ export function followTabsWithGuests() {
  * names by its web contents, and sends it where the open says
  * (`TabGuestOpen`). Nothing before the workspace has started, whose browser
  * the guest is; the tab's page is opened when it is shown then.
+ *
+ * The open has asked the browser for the guest by the time this returns:
+ * an agent bringing back a tab whose page was let go asks for the same
+ * guest itself right after its restore is answered, and has to find this
+ * one already on its way with its window and its kept history.
  */
 export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
   const run = getWorkspaceRun();

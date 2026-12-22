@@ -9,10 +9,7 @@ import { z } from "zod";
 import type { BrowserEntry } from "./entry";
 
 import { publisher } from "@/electron-main/rpc/publisher";
-import {
-  agentDownloadsFolder,
-  notePageDownload,
-} from "@instrument-org/workspace/electron";
+import { agentDownloadsFolder } from "@instrument-org/workspace/electron";
 
 import { type DownloadOrigin, trackDownload } from "./download-list";
 import { resumeWhenDropped } from "./download-resume";
@@ -20,6 +17,7 @@ import { markFromInternet } from "../lib/download-mark";
 import { type GuestRegistry, guests } from "./guest-registry";
 import { isAllowedLocalDownload } from "./local-file-policy";
 import { log } from "./log";
+import { notePageDownload } from "./workspace-browser";
 
 /**
  * The part of `Browser.setDownloadBehavior` an agent's downloads follow. A

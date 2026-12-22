@@ -17,6 +17,7 @@ export function preferencesInput(): Pick<
   | "mayScheduleChats"
   | "mayOfferFeedback"
   | "mayShareActions"
+  | "mayScheduleChats"
   | "maySuggestNextMessage"
   | "programsWithoutSandbox"
 > {
@@ -33,5 +34,6 @@ export function preferencesInput(): Pick<
     mayScheduleChats: () => getWorkspaceFeatures().scheduled_chats,
     maySuggestNextMessage: () =>
       getWorkspacePreferences().get("suggestNextMessage"),
+    mayScheduleChats: () => getWorkspaceFeatures().scheduled_chats,
   };
 }

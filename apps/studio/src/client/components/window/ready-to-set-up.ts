@@ -117,23 +117,31 @@ export function pickedToSetUp<T extends { slug: string }>({
 }
 
 /**
- * The words of the line under a new tab's box: the services picked in setup
- * named first, up to two, and the rest counted; with none picked, the
- * services found here named the same way, as apps the person uses.
+ * The services the line under a new tab's box is about: the ones picked in
+ * setup alone while any are left, and otherwise every one ready.
+ */
+export function setUpLineServices<T>(
+  ready: readonly ReadyService<T>[],
+): readonly ReadyService<T>[] {
+  const picked = ready.filter((service) => service.from === "setup");
+  return picked.length > 0 ? picked : ready;
+}
+
+/**
+ * The words of the line under a new tab's box, for the services it is about
+ * (`setUpLineServices`): up to two named and the rest counted, the ones
+ * found here as apps the person uses.
  */
 export function setUpLineWords(
-  ready: readonly ReadyService<{ name: string }>[],
+  services: readonly ReadyService<{ name: string }>[],
 ): string {
-  const picked = ready.filter((service) => service.from === "setup");
-  const named = (picked.length > 0 ? picked : ready)
-    .slice(0, 2)
-    .map((service) => service.entry.name);
-  const verb = picked.length > 0 ? "Finish setting up" : "Set up";
-  const more = ready.length - named.length;
+  const isPicked = services.some((service) => service.from === "setup");
+  const named = services.slice(0, 2).map((service) => service.entry.name);
+  const verb = isPicked ? "Finish setting up" : "Set up";
+  const more = services.length - named.length;
   if (more === 0) {
     return `${verb} ${named.join(" and ")}`;
   }
-  const found =
-    picked.length > 0 ? "" : more === 1 ? " app you use" : " apps you use";
+  const found = isPicked ? "" : more === 1 ? " app you use" : " apps you use";
   return `${verb} ${named.join(", ")} and ${more} more${found}`;
 }

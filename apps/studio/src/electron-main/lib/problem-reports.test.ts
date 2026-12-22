@@ -389,6 +389,48 @@ describe("problem reports", () => {
     );
   });
 
+  it("puts a workspace host process that crashed in Help once a launch for each cause, with its last lines", async () => {
+    const crash = (reason: string) =>
+      reports.recordHostCrash({
+        exitCode: null,
+        lines: [
+          "<--- Last few GCs --->",
+          "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory",
+        ],
+        reason,
+        run: 2,
+      });
+
+    await crash("oom");
+    await crash("oom");
+    await crash("unresponsive");
+
+    const pending = reports.listPendingProblems();
+    expect(
+      pending.map(({ count, fingerprint, title }) => ({
+        count,
+        fingerprint,
+        title,
+      })),
+    ).toEqual([
+      {
+        count: 1,
+        fingerprint: "crash:workspace-host:oom",
+        title: "Chats crashed (oom)",
+      },
+      {
+        count: 1,
+        fingerprint: "crash:workspace-host:unresponsive",
+        title: "Chats stopped responding",
+      },
+    ]);
+    expect(pending[0]).toMatchObject({ hostOnly: true, kind: "crash" });
+    expect(pending[0]?.details).toContain("workspaceProcessEnded: oom, run 2");
+    expect(pending[0]?.details).toContain(
+      "Last workspace process lines:\n<--- Last few GCs --->\nFATAL ERROR: Reached heap limit",
+    );
+  });
+
   it("holds back the report of a run that is still slow until the app has restarted", async () => {
     const listeners = new Map<string, () => void>();
     let compositing = "enabled";

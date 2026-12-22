@@ -48,6 +48,7 @@ import {
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
 import { getWorkspaceRun } from "./workspace-run";
+import { workspaceProcessStoppedAt } from "./workspace-host";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 
 const log = createScopedLogger("Notices");
@@ -318,6 +319,10 @@ export async function listNotices(now = Date.now()): Promise<BellNotice[]> {
   if (slowSince) {
     all.push(runningSlowlyNotice(slowSince));
   }
+  const chatsStoppedAt = workspaceProcessStoppedAt();
+  if (chatsStoppedAt) {
+    all.push(chatsStoppedNotice(chatsStoppedAt));
+  }
   const { chatsLeftBehind, diskLow, startedOver } = getNoticesStore().store;
   if (diskLow) {
     all.push(diskLowNotice(diskLow));
@@ -461,6 +466,24 @@ function runningSlowlyNotice(since: string): Omit<BellNotice, "seen"> {
     severity: "critical",
     // copy: jeremy
     title: `${APP_NAME} is running slowly`,
+  };
+}
+
+/**
+ * The notice for a workspace host process that stopped for good this run
+ * (`workspaceProcessStoppedAt`): no chat runs until the app restarts.
+ * Critical, so it toasts and stays until closed. Its report, if the host
+ * crashed, waits in Help (`recordHostCrash`).
+ */
+function chatsStoppedNotice(since: string): Omit<BellNotice, "seen"> {
+  return {
+    ...(canRelaunch() && { action: { label: "Restart", restart: true } }),
+    body: `Restart ${APP_NAME} to use your chats again.`,
+    id: `chats-stopped-${since}`,
+    kind: "slowdown",
+    publishedAt: since,
+    severity: "critical",
+    title: "Chats stopped working",
   };
 }
 

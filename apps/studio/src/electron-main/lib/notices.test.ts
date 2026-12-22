@@ -16,18 +16,21 @@ import {
   vi,
 } from "vitest";
 
-const { env, gpu, prefs, sandbox, userData, workspace } = vi.hoisted(() => ({
-  env: { version: "2.0.0-beta.58" },
-  workspace: { defaultModelURI: undefined as string | undefined },
-  gpu: { fallbackAt: undefined as string | undefined },
-  sandbox: { browser: false, off: undefined as string | undefined },
-  prefs: {
-    countActiveUsers: true,
-    releaseChannel: undefined as string | undefined,
-    runAnyway: false,
-  },
-  userData: { dir: "" },
-}));
+const { env, gpu, host, prefs, sandbox, userData, workspace } = vi.hoisted(
+  () => ({
+    env: { version: "2.0.0-beta.58" },
+    host: { stoppedAt: undefined as string | undefined },
+    workspace: { defaultModelURI: undefined as string | undefined },
+    gpu: { fallbackAt: undefined as string | undefined },
+    sandbox: { browser: false, off: undefined as string | undefined },
+    prefs: {
+      countActiveUsers: true,
+      releaseChannel: undefined as string | undefined,
+      runAnyway: false,
+    },
+    userData: { dir: "" },
+  }),
+);
 
 vi.mock("electron", () => ({
   app: {
@@ -44,6 +47,9 @@ vi.mock("./workspace-host-client", () => ({
   WorkspaceNotStartedError: class extends Error {},
 }));
 vi.mock("./gpu-drawing", () => ({ gpuFallbackAt: () => gpu.fallbackAt }));
+vi.mock("./workspace-host", () => ({
+  workspaceProcessStoppedAt: () => host.stoppedAt,
+}));
 vi.mock("./relaunch", () => ({ canRelaunch: () => true }));
 vi.mock("./chromium-sandbox", () => ({
   chromiumSandboxOff: () => sandbox.browser,
@@ -122,6 +128,7 @@ describe("notices", () => {
     sandbox.off = undefined;
     sandbox.browser = false;
     gpu.fallbackAt = undefined;
+    host.stoppedAt = undefined;
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     vi.stubEnv("MAIN_VITE_APP_API_BASE_URL", "https://api.example");
@@ -454,6 +461,19 @@ describe("notices", () => {
     gpu.fallbackAt = "2026-12-22T15:00:00.000Z";
     const [again] = await notices.listNotices();
     expect(await notices.claimNoticeToast(again?.id ?? "")).toBe(true);
+  });
+
+  it("asks for a restart once the workspace's host process stopped for good", async () => {
+    const notices = await load();
+    expect(await notices.listNotices()).toEqual([]);
+    host.stoppedAt = "2026-12-21T19:54:44.000Z";
+    const [stopped] = await notices.listNotices();
+    expect(stopped).toMatchObject({
+      action: { restart: true },
+      severity: "critical",
+      title: "Chats stopped working",
+    });
+    expect(await notices.claimNoticeToast(stopped?.id ?? "")).toBe(true);
   });
 
   it("toasts a notice the app makes itself", async () => {

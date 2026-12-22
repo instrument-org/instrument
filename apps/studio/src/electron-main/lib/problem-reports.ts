@@ -333,6 +333,57 @@ export async function recordWindowCrash({
   });
 }
 
+const hostCrashesRecorded = new Set<string>();
+
+/**
+ * Puts an end of the workspace's host process that was its own fault in
+ * Help: a crash, running out of memory, or the heartbeat's kill of a host
+ * that stopped answering. It carries the last lines the host wrote to
+ * stderr, where V8 says what it ran out of. Once a cause a launch, since
+ * the host is started again and may end the same way; Help counts the
+ * launches.
+ */
+export async function recordHostCrash({
+  exitCode,
+  lines,
+  reason,
+  run,
+}: {
+  exitCode: number | null;
+  lines: readonly string[];
+  reason: string;
+  run: number;
+}) {
+  const fingerprint = `crash:workspace-host:${reason}`;
+  if (hostCrashesRecorded.has(fingerprint)) {
+    return;
+  }
+  hostCrashesRecorded.add(fingerprint);
+  const ended = `${reason}${exitCode === null ? "" : `, code ${exitCode}`}`;
+  const { details, events } = await describeProblem({
+    found: [
+      `workspaceProcessEnded: ${ended}, run ${run}`,
+      ...(lines.length > 0
+        ? [`Last workspace process lines:\n${lines.join("\n")}`]
+        : []),
+    ],
+    surface: "crash",
+  });
+  addPendingProblem({
+    details,
+    events,
+    fingerprint,
+    hostOnly: true,
+    kind: "crash",
+    lastAt: Date.now(),
+    title:
+      reason === "unresponsive"
+        ? "Chats stopped responding"
+        : `Chats crashed (${ended})`,
+    version: app.getVersion(),
+  });
+}
+
 /**
  * Puts a run that fell back to drawing in software in Help, as a crash the
  * app ran on after, and has the notice that asks for a restart shown. Help

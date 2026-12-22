@@ -2,6 +2,7 @@ import { toWireError } from "../bash-worker/protocol";
 import {
   HOST_ERROR,
   HOST_PROTOCOL_VERSION,
+  type HostPing,
   type HostResponse,
   HostRequestSchema,
 } from "./protocol";
@@ -18,8 +19,8 @@ export interface HostPort {
 /**
  * Answers the requests that come over one port: `hello` first, carrying the
  * nonce the port was granted with and this protocol's version, then the
- * rest. `ping` is answered at once, and `start` once `onStart` settles, the
- * first time only. A request that does not parse is dropped, as one from
+ * rest. `ping` is answered at once with what `ping` reads, and `start` once
+ * `onStart` settles, the first time only. A request that does not parse is dropped, as one from
  * another build might be.
  */
 export function serveHostPort(
@@ -31,6 +32,7 @@ export function serveHostPort(
     onShutdown,
     onStart,
     pid,
+    ping,
     run,
   }: {
     build: string;
@@ -42,6 +44,8 @@ export function serveHostPort(
     /** Starts the workspace, on the first `start`. */
     onStart: () => Promise<void>;
     pid: number;
+    /** How the host has been since the ping before, which `ping` answers. */
+    ping: () => HostPing;
     /** The run this host was started as, which `hello` answers. */
     run: number;
   },
@@ -103,7 +107,7 @@ export function serveHostPort(
     }
     const { id } = request;
     if (request.method === "ping") {
-      port.postMessage({ id, jsonrpc: "2.0", result: null });
+      port.postMessage({ id, jsonrpc: "2.0", result: ping() });
       return;
     }
     if (request.method === "start") {

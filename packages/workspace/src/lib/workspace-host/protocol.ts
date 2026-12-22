@@ -119,6 +119,20 @@ export const HelloResultSchema = z.object({
 });
 export type HelloResult = z.output<typeof HelloResultSchema>;
 
+/** What `ping` answers: how the host has been since the ping before. */
+export const HostPingSchema = z.object({
+  /** The longest the host's event loop was held since the ping before, in milliseconds. */
+  eventLoopDelayMaxMs: z.number(),
+  /** The host's JavaScript heap in use, in bytes. */
+  heapUsedBytes: z.number(),
+  /**
+   * Whether the host's inspector is open (`inspector.url()`), so a debugger
+   * may hold it at a breakpoint: main counts no unanswered ping meanwhile.
+   */
+  inspecting: z.boolean(),
+});
+export type HostPing = z.output<typeof HostPingSchema>;
+
 export const HostRequestSchema = z.discriminatedUnion("method", [
   z.object({
     id: IdSchema,
@@ -132,7 +146,10 @@ export const HostRequestSchema = z.discriminatedUnion("method", [
     jsonrpc: z.literal("2.0"),
     method: z.literal("shutdown"),
   }),
-  /** Answered at once: how main tells a host that is up from one that is stuck. */
+  /**
+   * Answered at once with a `HostPing`: how main tells a host that is up
+   * from one that is stuck.
+   */
   z.object({
     id: IdSchema,
     jsonrpc: z.literal("2.0"),

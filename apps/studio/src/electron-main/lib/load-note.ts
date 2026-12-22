@@ -20,7 +20,19 @@ const drawnByWindow = new Map<
   { drawnGroups: number; keptScreens: number }
 >();
 
+/**
+ * The workspace's host process as its last ping said: its pid, its
+ * JavaScript heap, and the longest its event loop was held since the last
+ * read.
+ */
+type HostLoad = {
+  eventLoopDelayMaxMs: number;
+  heapUsedBytes: number;
+  pid: number;
+};
+
 let countGuests: () => GuestCounts = () => ({ asleep: 0, live: 0, shown: 0 });
+let readHostLoad: () => HostLoad | undefined = () => undefined;
 let countPageTabs: () => number = () => 0;
 let timer: NodeJS.Timeout | undefined;
 let lastAt = 0;
@@ -31,6 +43,11 @@ let afterStall = false;
 /** Where the guest counts come from: the browser view manager, once it is made. */
 export function countGuestsWith(count: () => GuestCounts) {
   countGuests = count;
+}
+
+/** Where the host process's load comes from: its supervisor, while one runs. */
+export function readHostLoadWith(read: () => HostLoad | undefined) {
+  readHostLoad = read;
 }
 
 /** Where the page tab count comes from: the tabs main keeps, once it follows them. */
@@ -91,10 +108,15 @@ export function noteLoadAfterStall() {
 
 /**
  * One of the app's processes: Electron's type for it, its resident memory,
- * and for a renderer, whether it draws one of the app's windows rather than
- * a page.
+ * for a renderer, whether it draws one of the app's windows rather than
+ * a page, and for a utility process, whether it is the workspace's host.
  */
-type ProcessMemory = { residentKb: number; type: string; window?: boolean };
+type ProcessMemory = {
+  host?: boolean;
+  residentKb: number;
+  type: string;
+  window?: boolean;
+};
 
 /** The memory key each of Electron's process types is summed under. */
 const MEMORY_KEYS: Record<string, string> = {
@@ -107,7 +129,10 @@ const MEMORY_KEYS: Record<string, string> = {
 /**
  * The app's memory as `key=value` words, in megabytes: resident memory summed
  * by process type, the share of the renderers' that draws the app's own
- * windows (`windowRenderersMB`, the rest being pages), the main process's footprint, which also counts what the
+ * windows (`windowRenderersMB`, the rest being pages), the share of the
+ * utility processes' that is the workspace's host (`hostMB`) with its
+ * JavaScript heap (`hostHeapMB`) and the longest its event loop was held
+ * since the line before (`hostDelayMaxMs`), the main process's footprint, which also counts what the
  * system compressed or swapped out (so a footprint well above `mainMB` is
  * main memory that has to be brought back before it is used), the system's
  * free memory and used swap, and on macOS its memory pressure level (1
@@ -116,6 +141,7 @@ const MEMORY_KEYS: Record<string, string> = {
  */
 export function describeMemory(read: {
   freeKb: number;
+  host?: { eventLoopDelayMaxMs: number; heapUsedBytes: number };
   mainFootprintKb?: number;
   pressure?: number;
   processes: readonly ProcessMemory[];
@@ -123,11 +149,15 @@ export function describeMemory(read: {
 }) {
   const residentKb = new Map<string, number>();
   let windowsKb: number | undefined;
-  for (const { residentKb: resident, type, window } of read.processes) {
+  let hostKb: number | undefined;
+  for (const { host, residentKb: resident, type, window } of read.processes) {
     const key = MEMORY_KEYS[type] ?? "otherMB";
     residentKb.set(key, (residentKb.get(key) ?? 0) + resident);
     if (type === "Tab" && window) {
       windowsKb = (windowsKb ?? 0) + resident;
+    }
+    if (host) {
+      hostKb = (hostKb ?? 0) + resident;
     }
   }
   const megabytes = (kb: number) => String(Math.round(kb / 1024));
@@ -142,6 +172,21 @@ export function describeMemory(read: {
       `windowRenderersMB=${megabytes(windowsKb)}`,
     );
   }
+  const hostWords = [
+    ...(hostKb === undefined ? [] : [`hostMB=${megabytes(hostKb)}`]),
+    ...(read.host
+      ? [
+          `hostHeapMB=${megabytes(read.host.heapUsedBytes / 1024)}`,
+          `hostDelayMaxMs=${String(Math.round(read.host.eventLoopDelayMaxMs))}`,
+        ]
+      : []),
+  ];
+  const utilityAt = words.findIndex((word) => word.startsWith("utilityMB="));
+  words.splice(
+    utilityAt === -1 ? words.length : utilityAt + 1,
+    0,
+    ...hostWords,
+  );
   if (read.mainFootprintKb !== undefined) {
     words.push(`mainFootprintMB=${megabytes(read.mainFootprintKb)}`);
   }
@@ -195,11 +240,14 @@ async function readMemory() {
       window.isDestroyed() ? [] : [window.webContents.getOSProcessId()],
     ),
   );
+  const host = readHostLoad();
   return describeMemory({
     freeKb: system.free,
+    host,
     mainFootprintKb: main?.private,
     pressure: mac?.pressure,
     processes: app.getAppMetrics().map((metric) => ({
+      host: metric.pid === host?.pid,
       residentKb: metric.memory.workingSetSize,
       type: metric.type,
       window: windowPids.has(metric.pid),

@@ -1,0 +1,197 @@
+import { EventEmitter } from "node:events";
+import path from "node:path";
+import { PassThrough } from "node:stream";
+import ms from "ms";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/** A forked host, as much of `UtilityProcessWrapper` as the code uses. */
+type FakeChild = EventEmitter & {
+  argv: string[];
+  pid: number;
+  postMessage: (message: unknown, ports: unknown[]) => void;
+  stderr: PassThrough;
+};
+
+const { children, crashes, ports, published } = vi.hoisted(() => ({
+  children: [] as FakeChild[],
+  crashes: [] as { lines: readonly string[]; reason: string; run: number }[],
+  ports: [] as (EventEmitter & {
+    close: () => void;
+    postMessage: (message: unknown) => void;
+    sent: unknown[];
+    start: () => void;
+  })[],
+  published: [] as string[],
+}));
+
+const appEvents = new EventEmitter();
+
+vi.mock("electron", async () => {
+  const { EventEmitter: Emitter } = await import("node:events");
+  const { PassThrough: Pipe } = await import("node:stream");
+  const port = () =>
+    Object.assign(new Emitter(), {
+      close: () => undefined,
+      postMessage(this: { sent: unknown[] }, message: unknown) {
+        this.sent.push(message);
+      },
+      sent: [] as unknown[],
+      start: () => undefined,
+    });
+  return {
+    app: {
+      getAppPath: () => "app",
+      getVersion: () => "1.0.0",
+      isPackaged: false,
+      off: (event: string, listener: (...args: unknown[]) => void) =>
+        appEvents.off(event, listener),
+      on: (event: string, listener: (...args: unknown[]) => void) =>
+        appEvents.on(event, listener),
+    },
+    MessageChannelMain: class {
+      port1 = port();
+      port2 = port();
+      constructor() {
+        ports.push(this.port1);
+      }
+    },
+    utilityProcess: {
+      fork: (_path: string, argv: string[]) => {
+        const child = Object.assign(new Emitter(), {
+          argv,
+          kill: () => true,
+          pid: 500 + children.length,
+          postMessage: () => undefined,
+          stderr: new Pipe(),
+        });
+        children.push(child);
+        return child;
+      },
+    },
+  };
+});
+vi.mock("@/electron-main/rpc/publisher", () => ({
+  publisher: {
+    publish: (event: string) => {
+      published.push(event);
+    },
+  },
+}));
+vi.mock("./electron-logger", () => {
+  const quiet = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
+  return { createScopedLogger: () => quiet, logger: quiet };
+});
+vi.mock("./capture-server-exception", () => ({
+  captureServerException: vi.fn(),
+}));
+vi.mock("./load-note", () => ({ readHostLoadWith: vi.fn() }));
+vi.mock("./mac-native", () => ({ macModulePath: () => undefined }));
+vi.mock("./workspace-run", () => ({
+  getLocalWorkspace: () => ({
+    id: "w1",
+    machineDir: path.join("machine", "w1"),
+  }),
+}));
+vi.mock("./problem-reports", () => ({
+  recordHostCrash: (crash: (typeof crashes)[number]) => {
+    crashes.push(crash);
+    return Promise.resolve();
+  },
+}));
+
+const { onHostEnd, onHostRun } = await import("./workspace-host-runs");
+const { startWorkspaceHost, workspaceProcessStoppedAt } =
+  await import("./workspace-host");
+
+/** The last forked host's control port and process. */
+function lastHost() {
+  const child = children.at(-1);
+  const port = ports.at(-1);
+  if (!child || !port) {
+    throw new Error("No host was forked");
+  }
+  const start = JSON.parse(child.argv[0] ?? "{}") as { run: number };
+  return {
+    /** Answers `hello` as the run it was started as. */
+    answerHello: () => {
+      const hello = port.sent.find(
+        (message) => (message as { method: string }).method === "hello",
+      ) as { id: number; params: { nonce: string } };
+      port.emit("message", {
+        data: {
+          id: hello.id,
+          jsonrpc: "2.0",
+          result: {
+            build: "1.0.0",
+            nonce: hello.params.nonce,
+            pid: child.pid,
+            protocolVersion: 2,
+            run: start.run,
+          },
+        },
+      });
+    },
+    /** Ends the process as Chromium and Node both say a crash. */
+    crash: (reason: string) => {
+      appEvents.emit("child-process-gone", undefined, {
+        exitCode: 5,
+        name: "Instrument Workspace w1",
+        reason,
+        type: "Utility",
+      });
+      child.emit("exit", 5);
+    },
+    child,
+    start,
+  };
+}
+
+describe("the workspace's host process", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // The fake hosts' pids are made up: a kill must signal no real process.
+    vi.spyOn(process, "kill").mockImplementation(() => true);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("tells each run and its end, reports each crash with the last lines the host wrote before it ended, and says once it stops for good", async () => {
+    const heard: string[] = [];
+    onHostRun(({ pid, run }) => heard.push(`run ${run} ${pid}`));
+    onHostEnd(({ reason, run }) => heard.push(`end ${run} ${reason}`));
+    const supervisor = startWorkspaceHost();
+
+    for (let host = 1; host <= 4; host++) {
+      const { answerHello, child, crash, start } = lastHost();
+      expect(start.run).toBe(host);
+      answerHello();
+      crash("oom");
+      // What the host wrote last reaches main after its exit.
+      child.stderr.end(`run ${host} out of memory\n`);
+      await vi.advanceTimersByTimeAsync(0);
+      // To the next start, before its own hello could time out.
+      await vi.advanceTimersToNextTimerAsync();
+    }
+
+    expect(heard).toEqual([
+      "run 1 500",
+      "end 1 oom",
+      "run 2 501",
+      "end 2 oom",
+      "run 3 502",
+      "end 3 oom",
+      "run 4 503",
+      "end 4 oom",
+    ]);
+    expect(crashes.map(({ lines, reason }) => [reason, lines.at(-1)])).toEqual(
+      [1, 2, 3, 4].map((run) => ["oom", `run ${run} out of memory`]),
+    );
+    await vi.advanceTimersByTimeAsync(ms("1 minute"));
+    expect(children).toHaveLength(4);
+    expect(workspaceProcessStoppedAt()).toBeDefined();
+    expect(published).toEqual(["notices.updated"]);
+    supervisor.kill();
+  });
+});

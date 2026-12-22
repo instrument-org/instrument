@@ -4,6 +4,8 @@ import {
   HOST_PROTOCOL_VERSION,
   type HelloResult,
   HelloResultSchema,
+  type HostPing,
+  HostPingSchema,
   type HostRequest,
   type HostResponse,
 } from "@instrument-org/workspace/workspace-host-protocol";
@@ -11,8 +13,8 @@ import ms from "ms";
 import { randomUUID } from "node:crypto";
 
 /**
- * How many times in a row a host that ended on its own is started again
- * before the app stops trying for the rest of the run.
+ * How many times a host that ended on its own is started again within
+ * `RESTART_WINDOW_MS` before the app stops trying for the rest of the run.
  */
 export const HOST_RESTART_LIMIT = 3;
 
@@ -34,10 +36,24 @@ export const HOST_SHUTDOWN_WAIT_MS = ms("1 second");
 
 /** How long after each end the host is started again, the last repeated. */
 const RESTART_DELAYS_MS = [ms("1 second"), ms("5 seconds"), ms("15 seconds")];
-/** A host that answered `hello` and ran this long starts the count of ends in a row over. */
-const RAN_WELL_MS = ms("5 minutes");
+/**
+ * How long an end counts toward `HOST_RESTART_LIMIT`. Counted by time
+ * rather than in a row, so something that ends the host each time it runs
+ * (a scheduled chat, a message another device queued) stops being started
+ * again even when each run lasted a while.
+ */
+const RESTART_WINDOW_MS = ms("1 hour");
 /** How long a started host has to answer `hello` before it is killed. */
 const HELLO_WAIT_MS = ms("10 seconds");
+/** How often a started workspace's host is sent `ping`. */
+const PING_EVERY_MS = ms("5 seconds");
+/**
+ * How many pings in a row go by with one unanswered before the host is
+ * killed as `unresponsive`: 30 s at one every 5 s. Counted by the pings'
+ * timer rather than the clock, so a computer that slept, or a main thread
+ * that was held, adds one late tick and not the whole time away.
+ */
+const UNANSWERED_PINGS_LIMIT = 6;
 
 /**
  * How a host process ended: Chromium's reason from `child-process-gone`
@@ -49,7 +65,7 @@ export interface HostEnd {
   reason: string;
 }
 
-/** A host the supervisor started: its port, and the process behind it. */
+/** A host the supervisor started: its control port, and the process behind it. */
 export interface HostConnection {
   /** Ends the process at once. */
   kill(): void;
@@ -61,28 +77,64 @@ export interface HostConnection {
   send(request: HostRequest): void;
 }
 
+/** A started host that answered `hello`: one run of the host process. */
+export interface SupervisedRun<C extends HostConnection> {
+  connection: C;
+  pid: number;
+  /** Which start this is, counted from 1 (`HostStart.run`). */
+  run: number;
+  /**
+   * Sends control `start`, and settles with its answer. The heartbeat
+   * starts once it is answered, either way, so a long start (the boot
+   * migrations, the workspace's own start) is never taken for a stuck host.
+   */
+  start: () => Promise<void>;
+}
+
+/** How a started host ended, and what the supervisor does next. */
+export interface SupervisedEnd extends HostEnd {
+  /**
+   * `start-again` when another run follows, `none` when the supervisor gave
+   * up for the rest of the app's run, `quit` when the quit ended it.
+   */
+  next: "none" | "quit" | "start-again";
+  /** The host's pid, where the system had started it. */
+  pid: number | undefined;
+  run: number;
+}
+
 /**
- * Keeps one workspace's host process running: starts it, says `hello` with
- * the nonce its port was granted with, starts it again when it ends on its
- * own (at most `HOST_RESTART_LIMIT` times in a row, never after an end in
- * `NEVER_RETRIED`), and at the quit asks it to shut down, waits a bounded
- * time and kills it.
+ * Keeps one workspace's host process running: starts it as the next run,
+ * says `hello` with the nonce its port was granted with and the run, pings
+ * a started workspace and kills one that stops answering, starts it again
+ * when it ends on its own (at most `HOST_RESTART_LIMIT` times within
+ * `RESTART_WINDOW_MS`, never after an end in `NEVER_RETRIED`), and at the
+ * quit asks it to shut down, waits a bounded time and kills it.
  */
-export class HostSupervisor {
+export class HostSupervisor<C extends HostConnection = HostConnection> {
   readonly #build: string;
-  readonly #connect: (nonce: string) => HostConnection;
-  #connection: HostConnection | undefined;
-  /** Ends in a row since the host last ran well. */
-  #ends = 0;
+  readonly #connect: (start: { nonce: string; run: number }) => C;
+  #connection: C | undefined;
+  /** When each host that ended on its own ended, within `RESTART_WINDOW_MS`. */
+  #endedAt: number[] = [];
   /** The host's pid, as its `hello` said, while that host runs. */
   #greetedPid: number | undefined;
+  #heartbeat: NodeJS.Timeout | undefined;
   #helloTimer: NodeJS.Timeout | undefined;
   readonly #log: { info: (line: string) => void; warn: (line: string) => void };
   readonly #makeNonce: () => string;
   #nextId = 0;
+  #nextRun = 1;
   readonly #onEnd = new Set<() => void>();
+  readonly #onPing: ((ping: HostPing, pid: number) => void) | undefined;
   readonly #restartDelaysMs: readonly number[];
   #restartTimer: NodeJS.Timeout | undefined;
+  readonly #runs:
+    | {
+        ended: (end: SupervisedEnd) => void;
+        started: (run: SupervisedRun<C>) => void;
+      }
+    | undefined;
   #stopped = false;
 
   constructor({
@@ -90,20 +142,34 @@ export class HostSupervisor {
     connect,
     log,
     makeNonce = randomUUID,
+    onPing,
     restartDelaysMs = RESTART_DELAYS_MS,
+    runs,
   }: {
     build: string;
-    /** Starts a host process and grants it a port with `nonce`. */
-    connect: (nonce: string) => HostConnection;
+    /** Starts a host process as `run` and grants it a control port with `nonce`. */
+    connect: (start: { nonce: string; run: number }) => C;
     log: { info: (line: string) => void; warn: (line: string) => void };
     makeNonce?: () => string;
+    /** Told each answer to `ping` that parses. */
+    onPing?: (ping: HostPing, pid: number) => void;
     restartDelaysMs?: readonly number[];
+    /**
+     * Told each run once it answers `hello`, and each started host once its
+     * end settles, a run's end after its start.
+     */
+    runs?: {
+      ended: (end: SupervisedEnd) => void;
+      started: (run: SupervisedRun<C>) => void;
+    };
   }) {
     this.#build = build;
     this.#connect = connect;
     this.#log = log;
     this.#makeNonce = makeNonce;
+    this.#onPing = onPing;
     this.#restartDelaysMs = restartDelaysMs;
+    this.#runs = runs;
   }
 
   /** Starts the host, where none is running and the supervisor is not stopped. */
@@ -112,16 +178,17 @@ export class HostSupervisor {
       return;
     }
     const nonce = this.#makeNonce();
-    let connection: HostConnection;
+    const run = this.#nextRun++;
+    let connection: C;
     try {
-      connection = this.#connect(nonce);
+      connection = this.#connect({ nonce, run });
     } catch (error) {
       this.#log.warn(
         `Workspace process could not be started: ${String(error)}`,
       );
       this.#ended(
         { exitCode: null, reason: "launch-failed" },
-        { pid: undefined, ranWell: false },
+        { pid: undefined, run },
       );
       return;
     }
@@ -131,6 +198,10 @@ export class HostSupervisor {
     let hello: (HelloResult & { at: number }) | undefined;
     /** Why the supervisor itself ended the process, which outranks how Chromium saw it end. */
     let endedFor: string | undefined;
+    /** What answers each request sent after `hello`, by its id, until it is answered. */
+    const answers = new Map<number, (message: HostResponse) => void>();
+    /** Told when the process ends, before `answers` is dropped. */
+    let ended: (() => void) | undefined;
     const helloId = this.#nextId++;
     const refuse = (reason: string, why: string) => {
       const { pid } = connection;
@@ -140,8 +211,71 @@ export class HostSupervisor {
       endedFor = reason;
       connection.kill();
     };
+    const ask = (
+      method: "ping" | "start",
+      answered: (message: HostResponse) => void,
+    ) => {
+      const id = this.#nextId++;
+      answers.set(id, answered);
+      connection.send({ id, jsonrpc: "2.0", method });
+    };
+    const startHeartbeat = (pid: number) => {
+      /** The ping sent and not answered yet. */
+      let waiting = false;
+      let unanswered = 0;
+      let inspecting = false;
+      this.#heartbeat = setInterval(() => {
+        if (endedFor) {
+          return;
+        }
+        if (!waiting) {
+          waiting = true;
+          ask("ping", (message) => {
+            waiting = false;
+            if (unanswered > 1) {
+              this.#log.info(
+                `Workspace process ${pid} answered a ping again after ${unanswered} unanswered`,
+              );
+            }
+            unanswered = 0;
+            const ping =
+              "result" in message
+                ? HostPingSchema.safeParse(message.result)
+                : undefined;
+            if (ping?.success) {
+              inspecting = ping.data.inspecting;
+              this.#onPing?.(ping.data, pid);
+            }
+          });
+          return;
+        }
+        // A debugger may be holding it at a breakpoint.
+        if (inspecting) {
+          return;
+        }
+        unanswered++;
+        if (unanswered >= UNANSWERED_PINGS_LIMIT) {
+          refuse(
+            "unresponsive",
+            `answered no ping in ${ms(UNANSWERED_PINGS_LIMIT * PING_EVERY_MS)}; killing it`,
+          );
+        }
+      }, PING_EVERY_MS);
+      this.#heartbeat.unref();
+    };
     connection.onMessage((message) => {
-      if (message.id !== helloId || hello || endedFor) {
+      if (endedFor) {
+        return;
+      }
+      if (message.id !== helloId) {
+        if (typeof message.id === "number") {
+          const answered = answers.get(message.id);
+          answers.delete(message.id);
+          answered?.(message);
+        }
+        return;
+      }
+      if (hello) {
         return;
       }
       clearTimeout(this.#helloTimer);
@@ -159,11 +293,51 @@ export class HostSupervisor {
         refuse("hello-refused", "answered hello for another port");
         return;
       }
+      if (result.data.run !== run) {
+        // Started with another start than this one: a build other than main's.
+        refuse(
+          "protocol-mismatch",
+          `answered hello as run ${result.data.run}, not ${run}`,
+        );
+        return;
+      }
       hello = { ...result.data, at: Date.now() };
-      this.#greetedPid = hello.pid;
+      const { pid } = hello;
+      this.#greetedPid = pid;
       this.#log.info(
-        `Workspace process ${hello.pid} answered hello in ${ms(hello.at - startedAt)} (protocol ${hello.protocolVersion}, build ${hello.build})`,
+        `Workspace process ${pid} answered hello in ${ms(hello.at - startedAt)} as run ${run} (protocol ${hello.protocolVersion}, build ${hello.build})`,
       );
+      let starting: Promise<void> | undefined;
+      this.#runs?.started({
+        connection,
+        pid,
+        run,
+        start: () => {
+          starting ??= new Promise<void>((resolve, reject) => {
+            if (endedFor || this.#connection !== connection) {
+              reject(new Error(`Workspace process ${pid} has ended`));
+              return;
+            }
+            ended = () => {
+              reject(
+                new Error(`Workspace process ${pid} ended before it started`),
+              );
+            };
+            ask("start", (answer) => {
+              ended = undefined;
+              startHeartbeat(pid);
+              if ("error" in answer) {
+                reject(
+                  new Error(answer.error.message, { cause: answer.error.data }),
+                );
+                return;
+              }
+              resolve();
+            });
+          });
+          return starting;
+        },
+      });
     });
     connection.onEnd((end) => {
       if (this.#connection !== connection) {
@@ -172,6 +346,9 @@ export class HostSupervisor {
       this.#connection = undefined;
       this.#greetedPid = undefined;
       clearTimeout(this.#helloTimer);
+      clearInterval(this.#heartbeat);
+      ended?.();
+      answers.clear();
       for (const listener of this.#onEnd) {
         listener();
       }
@@ -181,10 +358,7 @@ export class HostSupervisor {
         (end.exitCode === HOST_BAD_START_EXIT_CODE ? "bad-start" : end.reason);
       this.#ended(
         { exitCode: end.exitCode, reason },
-        {
-          pid: hello?.pid ?? connection.pid,
-          ranWell: hello !== undefined && Date.now() - hello.at >= RAN_WELL_MS,
-        },
+        { pid: hello?.pid ?? connection.pid, run },
       );
     });
     this.#helloTimer = setTimeout(() => {
@@ -210,6 +384,7 @@ export class HostSupervisor {
   async stop(waitMs = HOST_SHUTDOWN_WAIT_MS): Promise<void> {
     this.#stopped = true;
     clearTimeout(this.#restartTimer);
+    clearInterval(this.#heartbeat);
     const connection = this.#connection;
     if (!connection) {
       return;
@@ -252,35 +427,45 @@ export class HostSupervisor {
     this.#stopped = true;
     clearTimeout(this.#restartTimer);
     clearTimeout(this.#helloTimer);
+    clearInterval(this.#heartbeat);
     this.#connection?.kill();
   }
 
-  /** A host that was not stopped ended: start it again after a while, unless that would end the same way. */
-  #ended(
-    end: HostEnd,
-    ran: { pid: number | undefined; ranWell: boolean },
-  ): void {
+  /** A host ended: start it again after a while, unless the quit ended it or another would end the same way. */
+  #ended(end: HostEnd, ran: { pid: number | undefined; run: number }): void {
+    const tell = (next: SupervisedEnd["next"]) => {
+      this.#runs?.ended({ ...end, ...ran, next });
+    };
     if (this.#stopped) {
+      tell("quit");
       return;
     }
     const which = `Workspace process${ran.pid === undefined ? "" : ` ${ran.pid}`}`;
     const how = `${end.reason}${end.exitCode === null ? "" : `, code ${end.exitCode}`}`;
     if (NEVER_RETRIED.includes(end.reason)) {
       this.#log.warn(`${which} ended (${how}); not starting it again`);
+      tell("none");
       return;
     }
-    this.#ends = ran.ranWell ? 1 : this.#ends + 1;
-    if (this.#ends > HOST_RESTART_LIMIT) {
+    const now = Date.now();
+    this.#endedAt = [
+      ...this.#endedAt.filter((at) => now - at < RESTART_WINDOW_MS),
+      now,
+    ];
+    const ends = this.#endedAt.length;
+    if (ends > HOST_RESTART_LIMIT) {
       this.#log.warn(
-        `${which} ended (${how}), ${this.#ends} times in a row; not starting it again`,
+        `${which} ended (${how}), ${ends} times in ${ms(RESTART_WINDOW_MS, { long: true })}; not starting it again`,
       );
+      tell("none");
       return;
     }
     const delays = this.#restartDelaysMs;
-    const delay = delays[Math.min(this.#ends - 1, delays.length - 1)] ?? 0;
+    const delay = delays[Math.min(ends - 1, delays.length - 1)] ?? 0;
     this.#log.info(
-      `${which} ended (${how}); starting it again in ${ms(delay)}, restart ${this.#ends} of ${HOST_RESTART_LIMIT}`,
+      `${which} ended (${how}); starting it again in ${ms(delay)}, restart ${ends} of ${HOST_RESTART_LIMIT}`,
     );
+    tell("start-again");
     this.#restartTimer = setTimeout(() => {
       this.#restartTimer = undefined;
       this.start();

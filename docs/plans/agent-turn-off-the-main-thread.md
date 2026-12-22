@@ -56,7 +56,7 @@ A utility process has almost no Electron API surface. Only `net` and `systemPref
 
 ### Crosses in both directions
 
-Renderer RPC is the significant decision. Today `workspaceRouter` is merged into Studio's router and served over one MessageChannel from main. Two shapes are available. Main can proxy workspace calls to the child, keeping one endpoint at the cost of a hop on every streamed part. Or the renderer can hold a second MessagePort straight to the child, created in main with `MessageChannelMain` and transferred to both sides with a nonce-correlated handshake.
+Renderer RPC is the significant decision. Before the move, `workspaceRouter` was merged into Studio's router and served over one MessageChannel from main. Two shapes are available. Main can proxy workspace calls to the child, keeping one endpoint at the cost of a hop on every streamed part. Or the renderer can hold a second MessagePort straight to the child, created in main with `MessageChannelMain` and transferred to both sides with a nonce-correlated handshake.
 
 **Take the direct port.** The hop is exactly what we are trying to remove: a streaming turn's part updates are the highest-frequency traffic in the app, and routing them through main reintroduces the coupling this plan exists to break. Every app surveyed that does this uses the direct-port handshake.
 

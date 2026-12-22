@@ -73,6 +73,7 @@ import ReactMarkdown, {
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeSlug from "rehype-slug";
 import remarkBreaks from "remark-breaks";
+import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
 
 import { useHashLinkScroll } from "../hooks/use-hash-link-scroll";
@@ -1864,6 +1865,9 @@ export const Markdown = memo(
     const remarkPluginList = useMemo(
       () => [
         remarkGfmDoubleTilde,
+        // Bold and italics that end on Chinese, Japanese or Korean
+        // punctuation with no space after, which CommonMark reads as text.
+        remarkCjkFriendly,
         remarkBreaks,
         remarkDropBreakAfterBr,
         remarkReplyAsides,

@@ -54,7 +54,9 @@ vi.mock(import("./process-setup"), () => ({
     return Promise.resolve();
   },
 }));
-vi.mock(import("./host-logs"), () => ({ forwardHostLogs: () => undefined }));
+vi.mock(import("./host-logs"), () => ({
+  forwardHostLogs: () => () => undefined,
+}));
 vi.mock(import("./report-trees"), () => ({
   reportTreesToMain: () => undefined,
 }));

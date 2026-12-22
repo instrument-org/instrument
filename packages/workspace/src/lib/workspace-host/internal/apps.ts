@@ -1,2 +1,359 @@
+import { ORPCError, type } from "@orpc/server";
+
+import { base } from "../../../rpc/base";
+import { appSteps, stepUndoneAfterFailedCall } from "../../apps/app-steps";
+import { searchAppCatalogByMeaning } from "../../apps/catalog";
+import { recordSiteSeen, nameAppAccount } from "../../apps/connection";
+import { requireAppKeys } from "../../apps/credential-origin";
+import { computersConnectedOn, signInsOn } from "../../apps/elsewhere";
+import {
+  askMacosForBundledApp,
+  connectionsAsMacosSays,
+} from "../../apps/mac-app";
+import { isMcpManifest } from "../../apps/manifest";
+import { listMcpTools } from "../../apps/mcp/client";
+import { removeLocalServer } from "../../apps/mcp/local-server";
+import { beginMcpOAuth, pendingAppUpdate } from "../../apps/mcp/oauth-flow";
+import { withAppMcpClient } from "../../apps/mcp/run";
+import {
+  setUpAgainIfUnreachable,
+  setUpFromDirectory,
+  setUpSite,
+  switchWayIn,
+} from "../../apps/set-up";
+import {
+  AccountNameRefused,
+  addAppToWorkspace,
+  addServicesToSetUp,
+  AppRenameRefused,
+  dropServiceToSetUp,
+  loadApp,
+  removeApp,
+  renameApp,
+} from "../../apps/store";
+import { runAppTest } from "../../apps/test-app";
+import { endedAppUpdate } from "../../apps/update-connection";
+import { appCatalogChanges, appListChanges } from "../../host-events";
+
+/**
+ * Whether a tool may be pressed from the inspector: the server says it only
+ * reads, and it is not one that brings something up on the screen, which a
+ * read-only hint still allows.
+ */
+function isInspectorRead(tool: {
+  annotations?: { destructiveHint?: boolean; readOnlyHint?: boolean };
+  name: string;
+}): boolean {
+  return (
+    tool.annotations?.readOnlyHint === true &&
+    tool.annotations.destructiveHint !== true &&
+    !/(?:^|_)(?:open|show|focus|select)(?:_|$)/i.test(tool.name)
+  );
+}
+
+/**
+ * Runs `run` on a client of an MCP app for the inspector, with the keys it
+ * holds: what it answered, or why it could not, for main to tell the window
+ * and to settle the app's connection by. `slug` in an answer is the app's
+ * own, as its store reads it.
+ */
+async function withInspectorClient<T>({
+  run,
+  signal,
+  slug: rawSlug,
+}: {
+  run: Parameters<typeof withAppMcpClient<T>>[0]["run"];
+  signal: AbortSignal | undefined;
+  slug: string;
+}) {
+  const loaded = await loadApp(rawSlug);
+  if (loaded.isErr()) {
+    return { kind: "not-found" as const, message: loaded.error.message };
+  }
+  const { manifest, manifestHash, slug } = loaded.value;
+  if (!isMcpManifest(manifest)) {
+    return {
+      kind: "not-found" as const,
+      message: `${slug} is not an MCP app.`,
+    };
+  }
+  let keys: Awaited<ReturnType<typeof requireAppKeys>>;
+  try {
+    keys = await requireAppKeys(slug, manifest);
+  } catch (error) {
+    // A key that is gone from the store, or held for another address than
+    // the manifest names now, leaves the app needing a key.
+    const message = error instanceof Error ? error.message : String(error);
+    return { kind: "needs-key" as const, message, slug };
+  }
+  const result = await withAppMcpClient({
+    keys,
+    manifest,
+    manifestHash,
+    run,
+    signal,
+    slug,
+  });
+  if (result.isErr()) {
+    return {
+      authKind: manifest.auth.kind,
+      error: result.error,
+      kind: "failed" as const,
+      slug,
+    };
+  }
+  return { kind: "answered" as const, value: result.value };
+}
+
 /** The apps main lists, adds, sets up, tests and removes, and the MCP tools it calls for them. */
-export const apps = {};
+export const apps = {
+  addAppToWorkspace: base
+    .input(type<{ slug: Parameters<typeof addAppToWorkspace>[0] }>())
+    .handler(({ input }) => addAppToWorkspace(input.slug)),
+  addServicesToSetUp: base
+    .input(type<{ services: string[] }>())
+    .handler(({ input }) => addServicesToSetUp(input.services)),
+  /**
+   * Fires each time the app directory changes, until the call's signal
+   * aborts. Subscribed as it is called, so a read made after the call
+   * resolves misses no change.
+   */
+  appCatalogChanges: base.handler(({ signal }) => appCatalogChanges(signal)),
+  /**
+   * Fires each time the workspace's apps change, until the call's signal
+   * aborts. Subscribed as it is called, so a read made after the call
+   * resolves misses no change.
+   */
+  appListChanges: base.handler(({ signal }) => appListChanges(signal)),
+  /**
+   * Where the steps of an app's way stand now (`appSteps`), looked at until
+   * the call's signal aborts, else for `timeoutMs`.
+   */
+  appSteps: base
+    .input(type<{ slug: string; taken?: number[]; timeoutMs: number }>())
+    .handler(({ input, signal }) =>
+      appSteps(
+        input.slug,
+        signal ?? AbortSignal.timeout(input.timeoutMs),
+        new Set(input.taken),
+      ),
+    ),
+  askMacosForBundledApp: base
+    .input(type<{ manifest: Parameters<typeof askMacosForBundledApp>[0] }>())
+    .handler(({ input }) => askMacosForBundledApp(input.manifest)),
+  /**
+   * Starts a sign-in to an app with the workspace's OAuth store and
+   * addresses, handing back the authorization page's address, or why it
+   * could not start.
+   */
+  beginMcpOAuth: base
+    .input(
+      type<
+        Pick<
+          Parameters<typeof beginMcpOAuth>[0],
+          "opensIn" | "slug" | "updatesTo"
+        >
+      >(),
+    )
+    .handler(async ({ context, input }) => {
+      const { oauth } = context.workspaceConfig.apps;
+      if (oauth === undefined) {
+        throw new Error("This workspace has no store for app sign-ins.");
+      }
+      const result = await beginMcpOAuth({
+        ...input,
+        redirectUrl: oauth.redirectUrl(),
+        relayRedirectUrl: oauth.relayRedirectUrl,
+        relayTokenUrl: oauth.relayTokenUrl,
+        store: oauth.store,
+      });
+      return result.isOk() ? { begun: result.value } : { error: result.error };
+    }),
+  /**
+   * Runs one of an MCP app's tools for the inspector, refused unless the
+   * server marks it as a read, checked against a fresh listing on the same
+   * connection rather than trusted from the page.
+   */
+  callMcpTool: base
+    .input(
+      type<{ args: Record<string, unknown>; slug: string; tool: string }>(),
+    )
+    .handler(({ input, signal }) =>
+      withInspectorClient({
+        run: async (client) => {
+          const listed = await listMcpTools(client);
+          const tool = listed.find((entry) => entry.name === input.tool);
+          if (!tool || !isInspectorRead(tool)) {
+            throw new Error(
+              `${input.tool} is not a read the inspector may run.`,
+            );
+          }
+          const started = Date.now();
+          const result = await client.callTool({
+            arguments: input.args,
+            name: input.tool,
+          });
+          // Content blocks as the SDK hands them over: unknown past `type`.
+          const blocks = (
+            Array.isArray(result.content) ? result.content : []
+          ) as {
+            data?: string;
+            mimeType?: string;
+            text?: string;
+            type: string;
+          }[];
+          return {
+            images: blocks.flatMap((block) =>
+              block.type === "image" && block.data && block.mimeType
+                ? [`data:${block.mimeType};base64,${block.data}`]
+                : [],
+            ),
+            isError: result.isError === true,
+            ms: Date.now() - started,
+            text: blocks
+              .flatMap((block) =>
+                block.type === "text" && block.text ? [block.text] : [],
+              )
+              .join("\n"),
+          };
+        },
+        signal,
+        slug: input.slug,
+      }),
+    ),
+  computersConnectedOn: base
+    .input(type<{ apps: Parameters<typeof computersConnectedOn>[0] }>())
+    .handler(({ input }) => computersConnectedOn(input.apps)),
+  connectionsAsMacosSays: base
+    .input(
+      type<{
+        apps: Parameters<typeof connectionsAsMacosSays>[0];
+        connections: Parameters<typeof connectionsAsMacosSays>[1];
+      }>(),
+    )
+    .handler(({ input }) =>
+      connectionsAsMacosSays(input.apps, input.connections),
+    ),
+  dropServiceToSetUp: base
+    .input(type<{ service: string }>())
+    .handler(({ input }) => dropServiceToSetUp(input.service)),
+  endedAppUpdate: base
+    .input(type<{ slug: string }>())
+    .handler(({ input }) => endedAppUpdate(input.slug)),
+  /** An MCP app's tools as the inspector reads them, each with whether it may be pressed there. */
+  listMcpTools: base
+    .input(type<{ slug: string }>())
+    .handler(({ input, signal }) =>
+      withInspectorClient({
+        run: async (client) =>
+          (await listMcpTools(client)).map((tool) => ({
+            ...tool,
+            isRead: isInspectorRead(tool),
+          })),
+        signal,
+        slug: input.slug,
+      }),
+    ),
+  /** Names the account an app is signed in as; a name the app refuses is a bad request. */
+  nameAppAccount: base
+    .input(
+      type<{
+        account: string | undefined;
+        slug: Parameters<typeof nameAppAccount>[0];
+      }>(),
+    )
+    .handler(async ({ input }) => {
+      await nameAppAccount(input.slug, input.account).catch(
+        (error: unknown) => {
+          throw error instanceof AccountNameRefused
+            ? new ORPCError("BAD_REQUEST", { message: error.message })
+            : error;
+        },
+      );
+    }),
+  pendingAppUpdate: base
+    .input(type<{ slug: string }>())
+    .handler(({ input }) => pendingAppUpdate(input.slug)),
+  recordSiteSeen: base
+    .input(
+      type<{
+        seen: Parameters<typeof recordSiteSeen>[1];
+        slug: string;
+      }>(),
+    )
+    .handler(({ input }) => recordSiteSeen(input.slug, input.seen)),
+  removeApp: base
+    .input(type<{ slug: Parameters<typeof removeApp>[0] }>())
+    .handler(({ input }) => removeApp(input.slug)),
+  removeLocalServer: base
+    .input(type<{ slug: string }>())
+    .handler(({ input }) => removeLocalServer(input.slug)),
+  /** Gives an app another name; a name the app refuses is a bad request. */
+  renameApp: base
+    .input(type<{ name: string; slug: Parameters<typeof renameApp>[0] }>())
+    .handler(async ({ input }) => {
+      await renameApp(input.slug, input.name).catch((error: unknown) => {
+        throw error instanceof AppRenameRefused
+          ? new ORPCError("BAD_REQUEST", { message: error.message })
+          : error;
+      });
+    }),
+  /** The app's red/green test, until the call's signal aborts, else for `timeoutMs`. */
+  runAppTest: base
+    .input(
+      type<
+        Pick<Parameters<typeof runAppTest>[0], "slug" | "trying"> & {
+          timeoutMs: number;
+        }
+      >(),
+    )
+    .handler(({ input: { timeoutMs, ...test }, signal }) =>
+      runAppTest({ ...test, signal: signal ?? AbortSignal.timeout(timeoutMs) }),
+    ),
+  searchAppCatalogByMeaning: base
+    .input(
+      type<
+        { query: string } & Omit<
+          Parameters<typeof searchAppCatalogByMeaning>[1],
+          "signal"
+        >
+      >(),
+    )
+    .handler(({ input: { query, ...asked }, signal }) =>
+      searchAppCatalogByMeaning(query, { ...asked, signal }),
+    ),
+  setUpAgainIfUnreachable: base
+    .input(type<{ slug: Parameters<typeof setUpAgainIfUnreachable>[0] }>())
+    .handler(({ input, signal }) =>
+      setUpAgainIfUnreachable(input.slug, signal),
+    ),
+  setUpFromDirectory: base
+    .input(
+      type<
+        Pick<
+          Parameters<typeof setUpFromDirectory>[0],
+          "address" | "slug" | "way"
+        >
+      >(),
+    )
+    .handler(({ input, signal }) => setUpFromDirectory({ ...input, signal })),
+  setUpSite: base
+    .input(type<Parameters<typeof setUpSite>[0]>())
+    .handler(({ input }) => setUpSite(input)),
+  signInsOn: base
+    .input(type<{ device: Parameters<typeof signInsOn>[0] }>())
+    .handler(({ input }) => signInsOn(input.device)),
+  stepUndoneAfterFailedCall: base
+    .input(type<{ slug: string }>())
+    .handler(({ input, signal }) =>
+      stepUndoneAfterFailedCall(input.slug, signal),
+    ),
+  switchWayIn: base
+    .input(
+      type<{
+        slug: Parameters<typeof switchWayIn>[0];
+        to: Parameters<typeof switchWayIn>[1];
+      }>(),
+    )
+    .handler(({ input }) => switchWayIn(input.slug, input.to)),
+};

@@ -102,7 +102,7 @@ export const workspaceServerLogic = fromCallback<
 
       // A socket error on a listening server is otherwise an uncaught
       // exception, which ends a process with no listener for one and reaches
-      // the host's (`reportProcessErrors`) with nothing naming the server.
+      // the host's listener (`reportProcessErrors`) with nothing naming the server.
       startedServer.on("error", (error) => {
         input.workspaceConfig.captureException(
           new Error("Workspace server error", { cause: error }),

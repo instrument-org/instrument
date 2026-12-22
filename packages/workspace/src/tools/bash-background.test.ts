@@ -167,7 +167,7 @@ describe(
       await readUntil(processId, "tick", started.output);
       const readOutput = await read(processId, 400);
       expect(readOutput.output).toContain("is still running");
-      // Only what arrived since the promoting call, not the whole log again.
+      // Only what arrived since the last read, not the whole log again.
       expect(readOutput.output).toContain("tick");
 
       const killed = await kill(processId);

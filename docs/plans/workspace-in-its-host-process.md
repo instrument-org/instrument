@@ -131,6 +131,8 @@ Main makes a `MessageChannelMain` per window per host run, sends one end to the 
 
 Flip the flag's default after measurement clears it on a preview build, ship a release with the old path still there, then delete the in-process path, the `INSTRUMENT_BASH_WORKER=0` switch, and the "main thread" comments that no longer describe where code runs.
 
+With the in-process path gone, `@instrument-org/workspace/electron`, the one barrel main imports everything from today, splits into the host's contract (the routers' and main's service types, and the call that starts a host) and the pure helpers, each its own entry in the package's `exports`. Main can then import nothing else from the package, so the `exports` map is the boundary and the guard's lists go away. The wire protocol gets a version, as the protocol plan describes, since the host and its clients are then separate processes that a later build could run at different versions; the packages stay source-imported and unversioned, since they ship together in one app.
+
 ## The protections main has grown
 
 Each was added because one stall froze the window. After the move a stall costs a slow workspace instead, but the host is one thread for every chat in it, so the verdict is about that thread.

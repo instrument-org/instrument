@@ -244,7 +244,13 @@ describe("openTargetSession on a local page", () => {
   );
 
   function connect(target = targetId) {
-    const guest = { isGone: false, url: own as string | undefined };
+    const guest = {
+      isGone: false,
+      // Main's answer to the page's document fails, as it does once the
+      // link to main has closed.
+      readFails: false,
+      url: own as string | undefined,
+    };
     const sent: unknown[] = [];
     let scripts = 0;
     const events: {
@@ -285,7 +291,10 @@ describe("openTargetSession on a local page", () => {
                 sessionId: "ses_00000000018888888888888888",
               },
         getTargetAddress: () => guest.url,
-        getLoadedDocumentUrl: () => Promise.resolve(guest.url),
+        getLoadedDocumentUrl: () =>
+          guest.readFails
+            ? Promise.reject(new Error("The link to main closed"))
+            : Promise.resolve(guest.url),
         listTargets: () => Promise.resolve([]),
         sendCommand: judgingBy(() => guest.url, sendCommand),
         setAgentFileRoots,
@@ -422,6 +431,19 @@ describe("openTargetSession on a local page", () => {
       expression: "document.title",
     });
     expect(read.error).toBeUndefined();
+  });
+
+  it("refuses a command at once while the tab is outside and main cannot say where it is", async () => {
+    const { command, guest } = connect();
+    await command("Page.enable");
+    guest.url = secret;
+    // The bridge learns the tab is outside as main refuses this one.
+    await command("Runtime.evaluate", { expression: "document.title" });
+    guest.readFails = true;
+    const read = await command("Runtime.evaluate", {
+      expression: "document.title",
+    });
+    expect(read.error?.message).toContain("outside the folders you can read");
   });
 
   it("withholds the page's content events while the tab is outside", async () => {

@@ -1036,10 +1036,12 @@ export function openTargetSession({
     // opened (a link, a script setting `location`), and the person can open
     // one in a tab the agent drives. Until the tab leaves it, the agent may
     // navigate away and nothing else. A refusal is judged against main's
-    // document read again, since the one the bridge last heard can be older.
+    // document read again, since the one the bridge last heard can be older,
+    // and against that one where main could not answer (its link to this
+    // process gone), so the agent hears the refusal rather than waiting.
     const judged = !PASSES_CLOSED_FILE_GATE.test(method);
     if (judged && closedTo(frame) !== undefined) {
-      await readDocument();
+      await readDocument().catch(workspaceConfig.captureException);
     }
     const gateRefusal = judged ? closedTo(frame) : undefined;
     if (gateRefusal !== undefined) {

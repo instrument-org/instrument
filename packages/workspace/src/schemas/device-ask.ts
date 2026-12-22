@@ -162,13 +162,15 @@ export type DeviceAskState =
 /**
  * Each ask with where it stands: the first answer from the device it names
  * decides, taken over a withdrawal that came too late to stop it; answers
- * from any other device are ignored. `answers` come in log place order.
+ * from any other device are ignored. Oldest asked first, however the logs
+ * holding them were read: a device's asks can be spread over several logs.
+ * `answers` come in log place order.
  */
 export function deviceAskStates(
   asks: readonly DeviceAsk[],
   answers: readonly DeviceAnswerGiven[],
 ): DeviceAskState[] {
-  return asks.map((ask): DeviceAskState => {
+  return asks.toSorted(askedInOrder).map((ask): DeviceAskState => {
     const answer = answers.find(
       (each) =>
         each.ask === ask.id &&
@@ -190,4 +192,12 @@ export function deviceAskStates(
       ? { ask, status: "withdrawn" }
       : { ask, status: "pending" };
   });
+}
+
+function askedInOrder(a: DeviceAsk, b: DeviceAsk): number {
+  const later = a.at.getTime() - b.at.getTime();
+  if (later !== 0) {
+    return later;
+  }
+  return a.id < b.id ? -1 : 1;
 }

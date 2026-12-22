@@ -125,6 +125,36 @@ describe("an ask between devices", () => {
     });
     expect(await statesOn(asker)).toEqual([{ id: "ask-1", status: "pending" }]);
   });
+  it("lists asks in the order asked after a relaunch, when a later log of the asker sorts first by name", async () => {
+    const asker = records(DEVICE_A);
+    const runner = records(DEVICE_B);
+    await asker.startSession(CHAT, { createdAt: at(0), id: CHAT_SESSION });
+    await asker.deviceAsk(CHAT, CHAT_SESSION, ASK);
+    await runner.read(CHAT);
+    await runner.catchUp(CHAT);
+    await runner.deviceAnswer(CHAT, CHAT_SESSION, {
+      ask: "ask-1",
+      result: "taken",
+    });
+    // Having read the runner's log, the asker goes on in a second one.
+    await asker.catchUp(CHAT);
+    await asker.close(CHAT);
+    await asker.deviceAsk(CHAT, CHAT_SESSION, {
+      ...ASK,
+      at: at(3),
+      id: "ask-2",
+    });
+    expect(
+      (await fs.readdir(path.join(chatsDir, CHAT))).filter((name) =>
+        name.includes(DEVICE_A),
+      ),
+    ).toHaveLength(2);
+
+    expect(await statesOn(records(DEVICE_A))).toEqual([
+      { id: "ask-1", status: "taken" },
+      { id: "ask-2", status: "pending" },
+    ]);
+  });
 });
 
 describe("an ask as a sync engine delivers it", () => {

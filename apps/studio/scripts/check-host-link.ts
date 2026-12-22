@@ -4,8 +4,8 @@
 // its unit tests use Node's MessageChannel: binary data and a Blob arrive
 // as themselves, a stream's items arrive, an aborted call fails with its
 // signal's reason and aborts the far side, and a call in flight when the far
-// process is killed fails at once. Run
-// after changing the link:
+// process is killed fails at once. CI runs it on Linux with the first
+// browser shard; run it after changing the link:
 //
 //   pnpm --filter @instrument-org/studio check:host-link
 //

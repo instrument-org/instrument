@@ -157,7 +157,6 @@ Still to do:
 - Put the windows up while the host boots rather than after its upgrades, and find the Intel Mac's slower quit and first turn.
 - Read the host's event-loop delay under load, the seven-chat case, and input from the system's event queue during a hold, which the measurement sent through CDP.
 - Choose the copy a host crash shows: the interrupted tool and reply, "Chats stopped working" and its body, and the crash's problem titles.
-- Decide whether `check:host-link`, the port parity run, joins CI on every push.
 - Build what the measurement leaves wanting of the tooling deferred from B: `studio-drive --inspect-host`, a log reader that splits main and host lines, the seven-chat fixtures, a heap limit for the host, and main serving screencast frames, each only once a number asks for it.
 
 Deleted with the flag: the in-process path (main's start and stop of the workspace in its own process, its in-process clients of the host and of main, and the workspace router mounted on main's own) and the `INSTRUMENT_BASH_WORKER=0` switch. The workspace package's tests, evals and headless same-behavior check still run the workspace in plain Node, over ports or a test-only harness main never imports. Left: the "main thread" comments that no longer describe where code runs.

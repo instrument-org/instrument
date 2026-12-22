@@ -376,7 +376,9 @@ describe("Grok account refresh", () => {
         refresh_token: "refresh-2",
       }),
     ];
-    await grok.refreshExpiredGrokTokens("account-1");
+    await expect(grok.refreshExpiredGrokTokens("account-1")).resolves.toBe(
+      true,
+    );
     expect(account()).toMatchObject({
       accessToken: "new",
       email: "grok@example.com",
@@ -404,7 +406,9 @@ describe("Grok account refresh", () => {
 
   it("waits on nothing for another provider's config", async () => {
     seed();
-    await grok.refreshExpiredGrokTokens("some-other-config");
+    await expect(
+      grok.refreshExpiredGrokTokens("some-other-config"),
+    ).resolves.toBe(false);
     expect(requests).toEqual([]);
   });
 

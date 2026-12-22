@@ -232,7 +232,7 @@ describe("ChatGPT account refresh", () => {
         refresh_token: "refresh-2",
       }),
     );
-    await refreshed;
+    await expect(refreshed).resolves.toBe(true);
 
     expect(plan.chatGPTAccountProviderConfigs()[0]?.apiKey).toBe("access-2");
   });
@@ -255,7 +255,9 @@ describe("ChatGPT account refresh", () => {
   it("waits on nothing for a config that is not a ChatGPT account", async () => {
     seedAccount({ expiresAt: Date.now() - 1000 });
     // The token endpoint never answers, so waiting on the account would hang.
-    await plan.refreshExpiredTokens("openrouter-config");
+    await expect(plan.refreshExpiredTokens("openrouter-config")).resolves.toBe(
+      false,
+    );
 
     expect(vi.mocked(fetch)).not.toHaveBeenCalledWith(
       TOKEN_URL,

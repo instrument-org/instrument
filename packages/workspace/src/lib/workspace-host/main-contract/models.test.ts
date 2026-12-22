@@ -97,7 +97,7 @@ function makeConfig() {
     refreshExpiredCredentials: (providerConfigId) => {
       told.push({ refreshed: providerConfigId });
       apiKey = "fresh-key";
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
     replaceRefusedCredential: (_providerConfigId, refusedKey) =>
       Promise.resolve(refusedKey === "expired-key"),
@@ -338,6 +338,7 @@ describe("a credential refreshed over a port", () => {
       postPatch = () => {
         posted.push(hostInbox.inbox.post(batch));
       };
+      return true;
     };
     const arrived: LinkInterceptor = async ({ next }) => {
       const output = await next();

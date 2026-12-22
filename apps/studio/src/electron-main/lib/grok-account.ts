@@ -925,31 +925,32 @@ async function forgetAndRevoke(id: string): Promise<{ revoked: boolean }> {
  * Replace the access token of `accountId`, or of every account, if it has
  * already expired, and wait for it, so a request right after a long sleep or
  * a cold launch carries a good one. An id that names another provider's
- * config waits on nothing.
+ * config waits on nothing. Answers whether any token had expired, so a
+ * refresh was asked for.
  */
 export async function refreshExpiredGrokTokens(
   accountId?: string,
-): Promise<void> {
-  await Promise.all(
-    registrations()
-      .filter(
-        (registration) =>
-          (accountId === undefined || registration.id === accountId) &&
-          registration.refreshToken &&
-          (registration.expiresAt ?? 0) <= Date.now(),
-      )
-      .map(async (registration) => {
-        const grant = grantOf(registration.id);
-        grant.send({ type: "refreshDue" });
-        await waitFor(
-          grant,
-          (snapshot) => !snapshot.matches({ active: "refreshing" }),
-          { timeout: EXPIRED_REFRESH_WAIT_MS },
-        ).catch(() => {
-          // A refresh still running past its wait is left to finish on its own.
-        });
-      }),
+): Promise<boolean> {
+  const expired = registrations().filter(
+    (registration) =>
+      (accountId === undefined || registration.id === accountId) &&
+      registration.refreshToken &&
+      (registration.expiresAt ?? 0) <= Date.now(),
   );
+  await Promise.all(
+    expired.map(async (registration) => {
+      const grant = grantOf(registration.id);
+      grant.send({ type: "refreshDue" });
+      await waitFor(
+        grant,
+        (snapshot) => !snapshot.matches({ active: "refreshing" }),
+        { timeout: EXPIRED_REFRESH_WAIT_MS },
+      ).catch(() => {
+        // A refresh still running past its wait is left to finish on its own.
+      });
+    }),
+  );
+  return expired.length > 0;
 }
 
 /**

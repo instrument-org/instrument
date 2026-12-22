@@ -1207,12 +1207,13 @@ export const WORKSPACE_ERROR = "WORKSPACE_ERROR";
 
 /**
  * The calls main answers the host that may change what the host reads of
- * main's state with no event to say so: an account's token, which a refresh
- * writes without telling anyone (and a refresh on a timer, which the next
- * provider request's `refreshExpiredCredentials` catches). Main reads those
- * parts of its state again after answering one, and pushes what changed
- * before the answer goes out (`checkMainStateAfterAnswer`). Each is the
- * call's path in what main serves.
+ * main's state, an account's token, where the host reads the change as the
+ * answer arrives. Each answers whether it changed anything: true where a
+ * token had expired or was replaced. Main reads those parts of its state
+ * again after an answer of true or an error, and pushes what changed before
+ * the answer goes out (`checkMainStateAfterAnswer`); after false it reads
+ * nothing, so the call made before each model step costs main the token
+ * stores' reads alone. Each is the call's path in what main serves.
  */
 export const CHANGES_STATE_WITH_NO_EVENT: readonly string[] = [
   "config.refreshExpiredCredentials",

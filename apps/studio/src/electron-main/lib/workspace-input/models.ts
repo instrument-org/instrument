@@ -66,10 +66,11 @@ export function modelsInput(): Pick<
     isHostedFeatureAvailable,
     isPlatformSearchForEveryModel,
     refreshExpiredCredentials: async (providerConfigId) => {
-      await Promise.all([
+      const refreshed = await Promise.all([
         refreshExpiredTokens(providerConfigId),
         refreshExpiredGrokTokens(providerConfigId),
       ]);
+      return refreshed.some(Boolean);
     },
     replaceRefusedCredential: async (providerConfigId, refusedKey) => {
       const replaced = await Promise.all([

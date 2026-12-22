@@ -1,5 +1,6 @@
 import { getAppSession } from "@/electron-main/lib/app-session";
 import { systemRegionArguments } from "@/electron-main/lib/system-country";
+import { workspacePortArguments } from "@/electron-main/lib/workspace-process-launch";
 import { getBackgroundColor } from "@/electron-main/lib/theme-utils";
 import {
   getAppZoom,
@@ -99,6 +100,9 @@ function rendererPreferences(
     additionalArguments: [
       `--windowType=${windowType}`,
       ...systemRegionArguments(),
+      // Read by the preload before the page's first call, so a call to the
+      // workspace never goes to a process that does not run it.
+      ...workspacePortArguments(),
     ],
     backgroundThrottling,
     contextIsolation: true,

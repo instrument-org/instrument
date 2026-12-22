@@ -26,7 +26,7 @@ import { type Actor, createActor } from "xstate";
 
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
-import { onHostEnd } from "./workspace-host-runs";
+import { emitHostStarted, onHostEnd } from "./workspace-host-runs";
 
 /**
  * Thrown by a call to the workspace made before it started: the workspace
@@ -367,7 +367,8 @@ export function bindHostRun({
 
 /**
  * The host process answered control `start` for run `run`: calls through
- * `hostClient()` and `whenHostReady()` reach it from now until it ends.
+ * `hostClient()` and `whenHostReady()` reach it from now until it ends, and
+ * `onHostStarted` listeners hear of it.
  */
 export function noteHostStarted(run: number): void {
   if (linkedRun?.run !== run) {
@@ -377,6 +378,7 @@ export function noteHostStarted(run: number): void {
   hostStartedOnce = true;
   wakeRunWaiters("started", linkedRun);
   wakeStartWaiters();
+  emitHostStarted(run);
 }
 
 /**

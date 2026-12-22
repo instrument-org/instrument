@@ -6,7 +6,6 @@ import {
   pageDialogs,
 } from "@/electron-main/browser-view/page-dialogs";
 import { startAppSignInChecks } from "@/electron-main/lib/app-sign-in-check";
-import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
 import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
 import {
@@ -68,6 +67,7 @@ import { startRecordsCopier } from "./records-copier";
 import { startWorkspaceHost } from "./workspace-host";
 import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
 import { startWindowHostPorts } from "./window-host-ports";
+import { workspaceProcessThisLaunch } from "./workspace-process-launch";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
@@ -151,7 +151,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   void recordsCopier.lookedOnce().then(noteRecordsLookedOnce);
   // The workspace's own process, hosting nothing yet: only behind its
   // Developer flag, so a run without it pays no memory for one.
-  const workspaceHost = getWorkspaceFeatures().workspace_process
+  const workspaceHost = workspaceProcessThisLaunch()
     ? startWorkspaceHost()
     : undefined;
   if (workspaceHost) {

@@ -26,6 +26,7 @@ export interface HostRunEnd {
 }
 
 const runListeners = new Set<(run: HostRun) => void>();
+const startListeners = new Set<(run: number) => void>();
 const endListeners = new Set<(end: HostRunEnd) => void>();
 
 /** Calls `listener` with each run of the host process that starts; answers the unsubscribe. */
@@ -33,6 +34,17 @@ export function onHostRun(listener: (run: HostRun) => void): () => void {
   runListeners.add(listener);
   return () => {
     runListeners.delete(listener);
+  };
+}
+
+/**
+ * Calls `listener` with the number of each run of the host process whose
+ * workspace started (`noteHostStarted`); answers the unsubscribe.
+ */
+export function onHostStarted(listener: (run: number) => void): () => void {
+  startListeners.add(listener);
+  return () => {
+    startListeners.delete(listener);
   };
 }
 
@@ -58,6 +70,11 @@ function tell<T>(listeners: ReadonlySet<(value: T) => void>, value: T): void {
 /** Tells every `onHostRun` listener that `run` started. */
 export function emitHostRun(run: HostRun): void {
   tell(runListeners, run);
+}
+
+/** Tells every `onHostStarted` listener that run `run`'s workspace started. */
+export function emitHostStarted(run: number): void {
+  tell(startListeners, run);
 }
 
 /** Tells every `onHostEnd` listener that a run ended. */

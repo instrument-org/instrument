@@ -442,7 +442,10 @@ export {
   type HostClient,
   hostClientInProcess,
 } from "./lib/workspace-host/host-router";
-export { type InboxMessage } from "./lib/workspace-host/internal/inbox";
+export {
+  type InboxMessage,
+  inboxBeforeStart,
+} from "./lib/workspace-host/internal/inbox";
 export { openAsks } from "./lib/chat/open-asks";
 export { askTargetName, siteOf } from "./lib/permissions/ask-target";
 export { isInPasswordsPlace } from "./lib/permissions/places";

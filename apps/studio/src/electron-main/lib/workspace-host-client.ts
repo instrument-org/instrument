@@ -6,6 +6,7 @@ import {
   type HostClient,
   hostClientInProcess,
   type InboxMessage,
+  inboxBeforeStart,
   installRecordsCopier,
   loadChatIndex,
   registerInstalledApps,
@@ -176,10 +177,13 @@ let posting = Promise.resolve();
 /**
  * Tells the running workspace something one way. Messages told in one tick
  * go together, and each batch after the one before it, so the workspace
- * applies them in the order they were told; those told before it started
- * wait for it.
+ * applies them in the order they were told. One told before it started
+ * waits for it or is dropped, as `inboxBeforeStart` says of its type.
  */
 export function postToHost(message: InboxMessage): void {
+  if (!client && inboxBeforeStart[message.type] === "drop") {
+    return;
+  }
   waiting.push(message);
   if (flushQueued) {
     return;

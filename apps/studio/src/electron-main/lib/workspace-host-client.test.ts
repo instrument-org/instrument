@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 const posted: unknown[][] = [];
 
-vi.mock(import("@instrument-org/workspace/electron"), () => ({
+vi.mock(import("@instrument-org/workspace/electron"), async (original) => ({
+  inboxBeforeStart: (await original()).inboxBeforeStart,
   hostClientInProcess: (context) => {
     return {
       internal: {
@@ -37,10 +38,12 @@ describe("the workspace host client", () => {
     );
   });
 
-  it("holds what main tells the workspace until it starts, then sends it in order", async () => {
+  it("holds what main tells the workspace until it starts, then sends it in order, dropping what was a no-op before it", async () => {
     expect(() => hostClient()).toThrow(WorkspaceNotStartedError);
 
     postToHost({ state: {}, type: "mainState" });
+    // Published to no one before the start, so not sent at all.
+    postToHost({ type: "accountSignedIn" });
     postToHost({ changed: {}, type: "mainStateChanged" });
     await Promise.resolve();
     postToHost({ state: {}, type: "mainState" });
@@ -57,6 +60,9 @@ describe("the workspace host client", () => {
       ],
       [{ state: {}, type: "mainState" }],
     ]);
+    postToHost({ type: "accountSignedIn" });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(posted.at(-1)).toEqual([{ type: "accountSignedIn" }]);
     expect(hostClient()).toBe(await whenHostReady());
     expect(hostControl()).toBe(hostClient().internal.control);
   });

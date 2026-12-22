@@ -39,4 +39,19 @@ export const tabHostInbox = {
       },
     ).catch(captureException);
   },
+  /**
+   * The guests main's browser has up as this run starts, spares aside:
+   * registered with the window browser machine as `openTabGuest` registers
+   * one, so a page a run that ended had registered still sleeps, is
+   * discarded and is closed for memory in this one. Registering one twice,
+   * or one already gone, does nothing.
+   */
+  registerTabGuests: (
+    { targetIds }: { targetIds: BrowserTargetId[] },
+    { workspaceRef },
+  ) => {
+    for (const targetId of targetIds) {
+      workspaceRef.send({ type: "registerBrowserTarget", value: { targetId } });
+    }
+  },
 } satisfies InboxHandlers;

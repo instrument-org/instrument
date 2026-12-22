@@ -52,6 +52,7 @@ export type InboxMessage = {
  * | `notePersonUsedTab`         | drop         | Threw, reading the workspace config, and noted nothing              |
  * | `openTabGuest`              | drop         | Main tells only a started run, and waits for the next between runs  |
  * | `programSearchPath`         | wait         | The PATH programs run with, which the start reads                   |
+ * | `registerTabGuests`         | drop         | Main tells each run once it has started                             |
  * | `scheduledChatsResume`      | drop         | No schedule runs before the start, so there is nothing to wake      |
  * | `applyServedAppCatalog`     | wait         | The served directory was used whether the workspace had started     |
  * | `mainState`                 | wait         | Main's state the host reads, which it has none of until this        |
@@ -70,6 +71,7 @@ export const inboxBeforeStart = {
   notePersonUsedTab: "drop",
   openTabGuest: "drop",
   programSearchPath: "wait",
+  registerTabGuests: "drop",
   scheduledChatsResume: "drop",
   setWorkspaceInFront: "wait",
   videoProviderConnected: "drop",

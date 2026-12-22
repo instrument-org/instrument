@@ -85,6 +85,7 @@ export function ReplyBlockquote({
         className,
       )}
       data-alert={alert}
+      dir={props.dir}
     >
       <div
         className={cn(

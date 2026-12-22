@@ -1068,6 +1068,17 @@ body {
     font-style: normal;
   }
 
+  /* Inside a Hebrew or Arabic block, code reads from the left and a table's
+     columns run from it. */
+  [dir="rtl"] :is(code, pre) {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  [dir="rtl"] table {
+    direction: ltr;
+  }
+
   blockquote:not(:where(.not-prose *)) p::before,
   blockquote:not(:where(.not-prose *)) p::after {
     content: none;
@@ -2389,7 +2400,8 @@ code[data-stream-frame=""] {
    column, and a tinted head. Separate borders, since collapsed ones cannot
    follow a radius: the table draws the frame, and each cell the rule after it
    and the one below it. An options table keeps its rules between rows
-   alone. */
+   alone. Columns run from the left whichever way a
+   cell's words do, so the rules and corners name their sides. */
 .markdown-table-frame > table:not([data-stack="options"]) {
   --table-radius: calc(var(--radius) - 2px);
   --table-head-tint: color-mix(in srgb, var(--foreground) 4%, transparent);
@@ -2402,7 +2414,7 @@ code[data-stream-frame=""] {
   & :is(th, td) {
     border: 0;
     border-bottom: 1px solid var(--border);
-    border-inline-end: 1px solid var(--border);
+    border-right: 1px solid var(--border);
   }
 
   /* Typography sets the outer cells flush with the text, which a frame
@@ -2413,7 +2425,7 @@ code[data-stream-frame=""] {
 
   & :is(th, td):last-child {
     padding-inline-end: 0.5714286em;
-    border-inline-end: 0;
+    border-right: 0;
   }
 
   /* Typography gives a head cell no top padding, which the tint shows as
@@ -2430,19 +2442,19 @@ code[data-stream-frame=""] {
   /* The corner cells follow the frame, inside its 1px, so the head's tint
      stops at the curve. */
   & > :first-child > tr:first-child > :first-child {
-    border-start-start-radius: calc(var(--table-radius) - 1px);
+    border-top-left-radius: calc(var(--table-radius) - 1px);
   }
 
   & > :first-child > tr:first-child > :last-child {
-    border-start-end-radius: calc(var(--table-radius) - 1px);
+    border-top-right-radius: calc(var(--table-radius) - 1px);
   }
 
   & > :last-child > tr:last-child > :first-child {
-    border-end-start-radius: calc(var(--table-radius) - 1px);
+    border-bottom-left-radius: calc(var(--table-radius) - 1px);
   }
 
   & > :last-child > tr:last-child > :last-child {
-    border-end-end-radius: calc(var(--table-radius) - 1px);
+    border-bottom-right-radius: calc(var(--table-radius) - 1px);
   }
 }
 

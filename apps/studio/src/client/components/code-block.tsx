@@ -270,6 +270,8 @@ export const MarkdownCodeBlock = ({
     <div
       className="group/block-toolbar relative isolate"
       data-stream-block={streamBlockFade}
+      // Code reads from the left inside a Hebrew or Arabic list too.
+      dir="ltr"
     >
       {/* Out of the flow, which is not only about overlaying the code: the
           block's own margin collapses out of this wrapper, and an in-flow

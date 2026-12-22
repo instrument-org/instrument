@@ -8,6 +8,7 @@ import {
   Slice,
 } from "prosemirror-model";
 
+import { codeLinesIn } from "./prompt-editor-code";
 import { addressNode, linkOfNode, promptSchema } from "./prompt-editor-model";
 
 // Words that come into the box whole (a paste, a draft, a message put back)
@@ -87,8 +88,8 @@ function lineOf(paragraph: ProseMirrorNode) {
 
 /**
  * The document with each address and path that comes in as a token made an
- * address node. `paths: false` leaves paths as words, for a paste still
- * waiting to learn whether its path is on the disk.
+ * address node, except in code. `paths: false` leaves paths as words, for a
+ * paste still waiting to learn whether its path is on the disk.
  */
 export function withAddresses(
   doc: ProseMirrorNode,
@@ -96,8 +97,9 @@ export function withAddresses(
   options?: { paths?: boolean },
 ): ProseMirrorNode {
   const children: ProseMirrorNode[] = [];
-  doc.forEach((child) => {
-    if (child.type !== promptSchema.nodes.paragraph) {
+  const code = codeLinesIn(doc);
+  doc.forEach((child, _offset, index) => {
+    if (child.type !== promptSchema.nodes.paragraph || code[index]) {
       children.push(child);
       return;
     }

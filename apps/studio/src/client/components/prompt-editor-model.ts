@@ -5,6 +5,7 @@ import {
   projectMentionToken,
   splitAppMentions,
 } from "@/client/lib/app-mention";
+import { messageLines } from "@/client/lib/message-lines";
 import { type SkillTextSegment, splitSkillText } from "@/client/lib/skill-text";
 import { SKILL_TOKEN_CLASS_NAME } from "@/client/lib/skill-tokens";
 import {
@@ -26,7 +27,6 @@ import {
 } from "@instrument-org/shared/dictated-text";
 import {
   pastedTextToken,
-  splitPastedText,
   utf8ByteLength,
 } from "@instrument-org/shared/pasted-text";
 import {
@@ -269,11 +269,11 @@ export function promptDocFromPastedText(
 
   return promptSchema.nodes.doc.create(
     null,
-    paragraphsOf(value, (line) =>
-      splitSkillText(line).flatMap(
+    paragraphsOf(value, (line, isCode) =>
+      (isCode ? splitSkillMention(line) : splitSkillText(line)).flatMap(
         (segment: SkillTextSegment): ProseMirrorNode[] => {
           if (segment.type === "text") {
-            return markedTextNodes(segment.text);
+            return markedTextNodes(segment.text, isCode);
           }
           const name =
             segment.type === "skill"
@@ -291,28 +291,40 @@ export function promptDocFromPastedText(
 }
 
 /**
- * The text as paragraphs: each line's nodes from `lineNodes`, and each paste
- * as one token where it stands, however many lines it has.
+ * The text as paragraphs: each line's nodes from `lineNodes`, which is told
+ * whether the line is code, and each paste as one token where it stands,
+ * however many lines it has.
  */
 function paragraphsOf(
   value: string,
-  lineNodes: (line: string) => ProseMirrorNode[],
+  lineNodes: (line: string, isCode: boolean) => ProseMirrorNode[],
 ) {
-  const lines: ProseMirrorNode[][] = [[]];
-  for (const segment of splitPastedText(value)) {
-    if (segment.type === "pasted") {
-      lines.at(-1)?.push(pastedNode(segment.text));
-      continue;
-    }
-    segment.text.split("\n").forEach((line, index) => {
-      if (index > 0) {
-        lines.push([]);
-      }
-      lines.at(-1)?.push(...lineNodes(line));
-    });
-  }
-  return lines.map((nodes) =>
-    promptSchema.nodes.paragraph.create(null, Fragment.from(nodes)),
+  return messageLines(value).map(({ code, segments }) =>
+    promptSchema.nodes.paragraph.create(
+      null,
+      Fragment.from(
+        segments.flatMap((segment) =>
+          segment.type === "pasted"
+            ? [pastedNode(segment.text)]
+            : lineNodes(segment.text, code !== undefined),
+        ),
+      ),
+    ),
+  );
+}
+
+/** Words going in among code, every character as it is. */
+export function promptDocFromCode(value: string) {
+  return promptSchema.nodes.doc.create(
+    null,
+    value
+      .split("\n")
+      .map((line) =>
+        promptSchema.nodes.paragraph.create(
+          null,
+          line === "" ? null : promptSchema.text(line),
+        ),
+      ),
   );
 }
 
@@ -358,12 +370,12 @@ export function promptDocFromText(value: string) {
 export function promptDocFromWords(value: string) {
   return promptSchema.nodes.doc.create(
     null,
-    paragraphsOf(value, (line) =>
+    paragraphsOf(value, (line, isCode) =>
       splitSkillMention(line).flatMap(
         (segment: SkillMentionSegment): ProseMirrorNode[] =>
           segment.type === "skill"
             ? [promptSchema.nodes.skill.create({ name: segment.name })]
-            : markedTextNodes(segment.text),
+            : markedTextNodes(segment.text, isCode),
       ),
     ),
   );
@@ -600,12 +612,21 @@ function textNodes(
 
 /**
  * The text of a line as nodes: its dictated runs carrying the dictated mark,
- * and its Markdown links as their words carrying the link mark.
+ * and its Markdown links as their words carrying the link mark. In code a link
+ * is only characters, an app's or a project's included.
  */
-function markedTextNodes(text: string): ProseMirrorNode[] {
+function markedTextNodes(text: string, isCode: boolean): ProseMirrorNode[] {
   return splitDictatedText(text).flatMap((segment) => {
     if (!segment.text) {
       return [];
+    }
+    if (isCode) {
+      return [
+        promptSchema.text(
+          segment.text,
+          segment.dictated ? [dictatedMark()] : null,
+        ),
+      ];
     }
     if (segment.dictated) {
       return textNodes(segment.text, [dictatedMark()]);

@@ -32,3 +32,13 @@ it("keeps quotes around words that are no path", () => {
 
   expect(container.textContent).toBe('she said "hello there" to me');
 });
+
+it("shows code as the characters sent, backticks and quotes included", () => {
+  const code = '```python\nCDLL("/usr/lib/libproc.dylib")\n\n> /release\n```';
+  const { container } = renderWithProviders(
+    <SkillMentionText text={`Run this:\n\n${code}\nThanks`} />,
+  );
+
+  expect(container.querySelector("code")?.textContent).toBe(code);
+  expect(container.querySelector("code")?.querySelector("button")).toBeNull();
+});

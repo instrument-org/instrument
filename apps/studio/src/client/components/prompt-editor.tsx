@@ -133,6 +133,7 @@ import {
   pastedBytesOf,
   pastedNode,
   pastedOfNode,
+  promptDocFromCode,
   promptDocFromPastedText,
   promptDocFromText,
   promptDocFromWords,
@@ -154,6 +155,7 @@ import {
 import { PromptLinkBar } from "./prompt-link-bar";
 import { addressToken } from "./prompt-editor-address-token";
 import { withAddresses } from "./prompt-editor-addresses";
+import { isInCode, promptCodePlugin } from "./prompt-editor-code";
 import { PromptQuote } from "./prompt-quote";
 
 // `baseKeymap` deliberately leaves history out, so undo/redo only work once the
@@ -260,6 +262,7 @@ const editorPlugins = () => [
   pastedPathsPlugin(),
   promptLinksPlugin(),
   promptListsPlugin(),
+  promptCodePlugin(),
   selectedTokensPlugin(),
   undoHistory,
   // A list item's own keys, ahead of the general ones below, each giving way
@@ -608,6 +611,16 @@ export function PromptEditor({
     text: string,
     known: ComposerSkill[],
   ) => {
+    if (isInCode(view.state)) {
+      view.dispatch(
+        view.state.tr
+          .replaceSelection(Slice.maxOpen(promptDocFromCode(text).content))
+          .scrollIntoView()
+          .setMeta("paste", true)
+          .setMeta("uiEvent", "paste"),
+      );
+      return;
+    }
     // A path waiting on the disk's answer stays words until it comes.
     const slice = Slice.maxOpen(
       withTokens(promptDocFromPastedText(text, known), {
@@ -922,6 +935,16 @@ export function PromptEditor({
           clipboardData?.getData("Text");
         if (!copied) {
           return false;
+        }
+        // Among code the words are more of it, as they are, unless they are
+        // long enough to fold.
+        if (isInCode(editorView.state) && !foldsIntoToken(copied)) {
+          pasteInto(
+            editorView,
+            copied.replaceAll(/\r\n?/g, "\n"),
+            currentSkills(),
+          );
+          return true;
         }
         // An address a terminal wrapped onto several lines pastes whole. A
         // box that opens addresses, filled by the paste, also takes off what

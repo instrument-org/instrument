@@ -6,7 +6,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { assertCrossesPort, crossPort } from "./crosses-port";
 import { hostClientInProcess } from "./host-router";
 import { applyInbox } from "./internal/inbox";
-import { mainState } from "./main-state";
+import { mainState, mainStateOf } from "./main-state";
 import { ChatIdSchema } from "../../schemas/chat-id";
 
 function context(): WorkspaceRPCContext {
@@ -114,7 +114,7 @@ describe("crossPort", () => {
 
 describe("the in-process client", () => {
   it("hands a procedure a copy of its input, as a port would", async () => {
-    const state = {};
+    const state = mainStateOf(getWorkspaceConfig());
     await hostClientInProcess(context()).internal.inbox.post([
       { state, type: "mainState" },
     ]);

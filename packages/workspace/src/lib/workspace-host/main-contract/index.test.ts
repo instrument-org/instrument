@@ -2,6 +2,7 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type WorkspaceConfig } from "../../../types";
+import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { type LayoutMarks } from "../../layout-marks";
 import { createSnapshot } from "../../snapshot";
 import { overPort, serveOnPort } from "../link";
@@ -61,11 +62,13 @@ function makeServices() {
 function makeConfig() {
   const captured: unknown[] = [];
   const config = {
+    apps: createMemoryAppsConfig(),
     captureException: (error: unknown, context?: unknown) => {
       captured.push({ context, error });
     },
   } satisfies Partial<WorkspaceConfig>;
-  // Only `captureException` is reached: no config row is served yet.
+  // Only these are reached: what main's state is read from, and
+  // `captureException`.
   return { captured, config: config as WorkspaceConfig };
 }
 
@@ -108,9 +111,6 @@ describe("main's contract with the host", () => {
     );
     expect(served.browser.isGuestAsleep).toThrow(
       "not served yet: browser.isGuestAsleep",
-    );
-    expect(served.apps.oauth?.store.getTokens).toThrow(
-      "not served yet: apps.oauth.store.getTokens",
     );
   });
 

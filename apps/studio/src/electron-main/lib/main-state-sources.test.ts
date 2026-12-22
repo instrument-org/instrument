@@ -1,6 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { fullMainState, pushMainStateChanges } from "./main-state-sources";
+// The settings, sign-in and files sources read main's stores, its apps and
+// its Mac module, which each have a test of their own.
+vi.mock("./main-state/credentials", () => ({
+  credentialsState: { changes: () => () => undefined, full: () => ({}) },
+}));
+vi.mock("./main-state/files", () => ({
+  filesState: { changes: () => () => undefined, full: () => ({}) },
+}));
+vi.mock("./main-state/preferences", () => ({
+  preferencesState: { changes: () => () => undefined, full: () => ({}) },
+}));
+
+const { fullMainState, pushMainStateChanges } =
+  await import("./main-state-sources");
 
 describe("main's state the host reads", () => {
   it("is whole from every source, and pushes nothing until a source changes", () => {

@@ -36,12 +36,10 @@ export const restingCaretPlugin = () =>
         ) {
           return DecorationSet.empty;
         }
-        // An empty box still shows its placeholder (`globals.css`).
-        const isEmpty = state.doc.content.size <= 2;
         return DecorationSet.create(state.doc, [
-          Decoration.widget(typedSelection(state).to, () => caretOf(isEmpty), {
+          Decoration.widget(typedSelection(state).to, caretOf, {
             ignoreSelection: true,
-            key: `resting-caret:${isEmpty ? "empty" : "words"}`,
+            key: "resting-caret",
           }),
         ]);
       },
@@ -53,10 +51,9 @@ export const restingCaretPlugin = () =>
     },
   });
 
-function caretOf(isEmpty: boolean) {
+function caretOf() {
   const caret = document.createElement("span");
   caret.className = "resting-caret";
   caret.setAttribute("aria-hidden", "true");
-  caret.toggleAttribute("data-empty", isEmpty);
   return caret;
 }

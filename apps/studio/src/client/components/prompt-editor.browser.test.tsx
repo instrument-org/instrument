@@ -425,6 +425,39 @@ describe("PromptEditor in a browser", () => {
     });
   });
 
+  it("carries on after the words landed, unless the person moved the caret", async () => {
+    const onChange = vi.fn();
+    const ref = createRef<PromptEditorRef>();
+    const box = (dictating: boolean) => (
+      <PromptEditor
+        {...editorProps}
+        apps={[]}
+        autoFocus
+        bounds={null}
+        defaultValue="Hello"
+        dictating={dictating}
+        onChange={onChange}
+        placeholder="Ask anything"
+        ref={ref}
+      />
+    );
+    const { rerender } = await render(box(false));
+    // The caret is before the last letter as each take starts by its chord.
+    await userEvent.keyboard("{ArrowLeft}");
+    await rerender(box(true));
+    ref.current?.appendDictation("there");
+    await rerender(box(false));
+    await userEvent.keyboard("!");
+    expect(ref.current?.getValue()).toMatch(/there\S*!$/);
+
+    await rerender(box(true));
+    await userEvent.keyboard("{ArrowLeft}");
+    ref.current?.appendDictation("friend");
+    await rerender(box(false));
+    await userEvent.keyboard("?");
+    expect(ref.current?.getValue()).toMatch(/\?\S*!.*friend\S*$/);
+  });
+
   // ProseMirror ends a line whose last node is a chip with a `<br>`, and the
   // placeholder drawn after the chips would follow it onto a second line.
   it.each([
@@ -480,11 +513,15 @@ describe("PromptEditor in a browser", () => {
       });
       await userEvent.keyboard("{Enter}");
       await vi.waitFor(() => {
-        expect(box().element().hasAttribute("data-only-tokens")).toBe(true);
+        expect(box().element().getAttribute("data-placeholder-at")).toBe(
+          "after-chips",
+        );
       });
       const oneLine = line()?.getBoundingClientRect().height ?? 0;
       await userEvent.keyboard("{Backspace}");
-      expect(box().element().hasAttribute("data-only-tokens")).toBe(true);
+      expect(box().element().getAttribute("data-placeholder-at")).toBe(
+        "after-chips",
+      );
       expect(
         line()?.querySelector("[data-href], [contenteditable=false]"),
       ).not.toBeNull();

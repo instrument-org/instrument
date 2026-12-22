@@ -83,6 +83,7 @@ import {
   keepAhead,
   pastAhead,
   takeBackOver,
+  takeOutAhead,
   writeAhead,
   writeOver,
 } from "./prompt-editor-ahead";
@@ -157,22 +158,47 @@ import { PromptQuote } from "./prompt-quote";
 
 // `baseKeymap` deliberately leaves history out, so undo/redo only work once the
 // keys are bound alongside the history plugin.
-// A box holding only chips (an app's page puts the app's in) still shows the
-// placeholder, after them (`data-only-tokens`).
+// `data-placeholder-at` says where the placeholder shows (`placeholderAt`), and
+// the stylesheet only puts it there.
 const editorAttributes = (placeholder?: string) => (state: EditorState) => ({
   "aria-label": placeholder ?? "Prompt",
   "aria-multiline": "true",
   class:
     "prompt-editor min-h-12 flex-1 whitespace-pre-wrap short:min-h-6 break-words text-[14px] leading-6 outline-none",
-  "data-placeholder": placeholder ?? "",
-  ...(placeholder && holdsOnlyTokens(state.doc)
-    ? {
-        "data-only-tokens": "",
-        style: `--prompt-placeholder: ${JSON.stringify(placeholder)}`,
-      }
-    : {}),
+  ...(placeholder && placeholderAttributes(placeholder, state)),
   role: "textbox",
 });
+
+function placeholderAttributes(
+  placeholder: string,
+  state: EditorState,
+): Record<string, string> {
+  const at = placeholderAt(state);
+  return at === undefined
+    ? {}
+    : {
+        "data-placeholder-at": at,
+        style: `--prompt-placeholder: ${JSON.stringify(placeholder)}`,
+      };
+}
+
+/**
+ * Where the box shows its placeholder: over an empty line, or after the chips
+ * of a box holding nothing else (an app's page puts the app's in). Nowhere
+ * while someone dictates, whose words show in its place.
+ */
+function placeholderAt(
+  state: EditorState,
+): "after-chips" | "start" | undefined {
+  if (dictationKey.getState(state)?.dictating) {
+    return undefined;
+  }
+  // One empty paragraph.
+  if (state.doc.content.size <= 2) {
+    return "start";
+  }
+  return holdsOnlyTokens(state.doc) ? "after-chips" : undefined;
+}
 
 /** Whether a paste puts in all the box holds: nothing but the selection is in it. */
 function fillsBox({ doc, selection }: EditorState): boolean {
@@ -1152,6 +1178,15 @@ export function PromptEditor({
     if (!view) {
       return;
     }
+    // Letters the box wrote in are not the person's, so a take starts from
+    // the words without them.
+    const own =
+      dictating && !dictationKey.getState(view.state)?.dictating
+        ? takeOutAhead(view.state)
+        : undefined;
+    if (own) {
+      view.dispatch(own);
+    }
     view.dispatch(
       view.state.tr.setMeta(dictationKey, {
         dictating,
@@ -1161,8 +1196,8 @@ export function PromptEditor({
       }),
     );
     // Follow the words being heard as they grow past what the box shows,
-    // without moving the caret.
-    if (dictating) {
+    // without moving the caret, until the person is editing elsewhere in it.
+    if (dictating && !dictationKey.getState(view.state)?.touched) {
       view.dom
         .querySelector(".dictation-landing")
         ?.scrollIntoView({ block: "nearest" });
@@ -1307,9 +1342,13 @@ export function PromptEditor({
       }
       // Its own undo step, apart from typing that just came before it.
       const tr = closeHistory(appendDictated(view.state, text));
+      // The words take the place of the ones shown as heard in the same
+      // update, so the box never shows both.
+      const shown = dictationKey.getState(view.state);
+      tr.setMeta(dictationKey, { dictating: false, words: undefined });
       // Someone typing while the words were transcribed keeps their caret;
       // otherwise it goes after the words, ready to carry on from them.
-      if (!view.hasFocus()) {
+      if (!view.hasFocus() || (shown?.dictating && !shown.touched)) {
         tr.setSelection(TextSelection.atEnd(tr.doc)).scrollIntoView();
       }
       view.dispatch(tr);

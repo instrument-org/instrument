@@ -164,25 +164,21 @@ img:not([draggable="true"]) {
   }
 }
 
-/* An empty ProseMirror paragraph is not `:empty`: the view appends a trailing
-   `<br>` hack so the block stays focusable, so match that shape too. */
-.prompt-editor:has(p:only-child:empty)::before,
-.prompt-editor:has(
-    p:only-child > br.ProseMirror-trailingBreak:only-child
-  )::before,
-.prompt-editor:has(.resting-caret[data-empty])::before {
+/* Where the placeholder shows is the editor's to say (`placeholderAt` in
+   prompt-editor.tsx). */
+.prompt-editor[data-placeholder-at="start"]::before {
   /* Overlay the first line. As a static box the pseudo-element would lay out as
      a block sibling above the paragraph, pushing the caret onto a second line. */
   position: absolute;
   top: 0;
   left: 0;
   color: var(--muted-foreground);
-  content: attr(data-placeholder);
+  content: var(--prompt-placeholder);
   pointer-events: none;
 }
 
 /* A line of chips and nothing typed: the placeholder follows them. */
-.prompt-editor[data-only-tokens] > p:only-child::after {
+.prompt-editor[data-placeholder-at="after-chips"] > p:only-child::after {
   color: var(--muted-foreground);
   content: var(--prompt-placeholder);
   pointer-events: none;
@@ -190,7 +186,7 @@ img:not([draggable="true"]) {
 
 /* A line ending in a chip gets ProseMirror's trailing `<br>`, which would put
    the placeholder after it on a second line. */
-.prompt-editor[data-only-tokens]
+.prompt-editor[data-placeholder-at="after-chips"]
   > p:only-child
   > br.ProseMirror-trailingBreak:last-child {
   display: none;

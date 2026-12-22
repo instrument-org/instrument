@@ -527,6 +527,9 @@ export function NewChatView({
   const writtenOver = useRef<string>(undefined);
   // Whether the last key pressed in the box was a letter typed.
   const letterTyped = useRef(false);
+  // While someone dictates the box is a message on its way: it finishes no
+  // address and lists no rows, and Return stops and sends.
+  const [isDictating, setDictating] = useState(false);
   const typedPath = groupTab ? typedPathHere(words) : undefined;
   const { completable, offered } = useFieldPages({
     enabled: groupTab !== null,
@@ -559,7 +562,10 @@ export function NewChatView({
     setWords(next);
     setOneLine(inputRef.current?.isOneLine() ?? true);
     const site =
-      isTypedOn && groupTab !== null && typedPathHere(next) === undefined
+      isTypedOn &&
+      !isDictating &&
+      groupTab !== null &&
+      typedPathHere(next) === undefined
         ? siteToComplete(next, completable)
         : undefined;
     setAhead(
@@ -569,7 +575,7 @@ export function NewChatView({
     );
   };
   const opens =
-    groupTab === null
+    groupTab === null || isDictating
       ? undefined
       : boxOpens({ completedSite: ahead?.url, path: typedPath, words });
   // The list under the box, until Escape puts it away for these words or the
@@ -603,7 +609,8 @@ export function NewChatView({
   // A slash or @ menu up in the box has the keys, and the list stays out of
   // the way under it.
   const [isBoxMenuOpen, setBoxMenuOpen] = useState(false);
-  const isListHidden = isListPutAway || isBoxMenuOpen || !isEditedHere;
+  const isListHidden =
+    isListPutAway || isBoxMenuOpen || isDictating || !isEditedHere;
   const pageRows =
     groupTab === null || isListHidden
       ? []
@@ -616,7 +623,7 @@ export function NewChatView({
   // The words the command key with Return searches the web for, while they
   // fit on one line and no menu up in the box has the keys.
   const searchWords =
-    groupTab === null || isBoxMenuOpen || !isOneLine
+    groupTab === null || isBoxMenuOpen || isDictating || !isOneLine
       ? undefined
       : boxSearchWords(words);
   // The line that says so, at the list's foot or under the box alone.
@@ -1244,6 +1251,7 @@ export function NewChatView({
           onWordsChange={takeWords}
           // Dictated words are written in by the editor, with no beforeinput.
           onDictatingChange={(dictating) => {
+            setDictating(dictating);
             if (dictating) {
               setEditedHere(true);
             }

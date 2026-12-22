@@ -355,7 +355,7 @@ function ChatNoteSample({
   });
   return (
     <div className="w-160 p-3">
-      {note?.render({ nudge: 0, openModelPicker: noop }) ?? (
+      {note?.render({ nudge: 0, openModelPicker: noop, pickModel: noop }) ?? (
         <p className="text-sm text-muted-foreground">No note.</p>
       )}
     </div>

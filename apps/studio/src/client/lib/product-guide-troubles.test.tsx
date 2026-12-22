@@ -220,7 +220,9 @@ function Note({
     modelURI: modelURI as AIGatewayModelURI.Type,
     onContinue: none,
   });
-  return note?.render({ nudge: 0, openModelPicker: none }) ?? null;
+  return (
+    note?.render({ nudge: 0, openModelPicker: none, pickModel: none }) ?? null
+  );
 }
 
 /** A link to the Settings row or page a request opens. */

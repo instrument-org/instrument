@@ -60,11 +60,13 @@ const MAX_RESET_WAIT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * What the reply box lends the note it draws: the flash a held send asks for,
- * and its model picker, which calls `then` with a model picked from it.
+ * its model picker, which calls `then` with a model picked from it, and
+ * `pickModel`, which puts the chat on a model picked elsewhere.
  */
 type ChatNoteContext = {
   nudge: number;
   openModelPicker: (then?: (modelURI: AIGatewayModelURI.Type) => void) => void;
+  pickModel: (modelURI: AIGatewayModelURI.Type) => void;
 };
 
 /**
@@ -644,8 +646,9 @@ function BillingNote({
   step,
 }: {
   /**
-   * Offers Add a provider, whose sheet hands on to the model picker once
-   * something connects, so the stopped turn can run on it.
+   * Offers Add a provider, whose sheet ends on picking a model: the stopped
+   * turn runs on that one, and the model picker opens only where the sheet
+   * picked none that can run.
    */
   addsProvider?: boolean;
   context: ChatNoteContext;
@@ -654,7 +657,7 @@ function BillingNote({
   name: string;
   onAct: (action: NoticeAction) => void;
   onDismiss?: () => void;
-  /** Runs the stopped turn on a model picked from the note's Change model. */
+  /** Runs the stopped turn on a model picked from Change model or Add a provider. */
   onModelPicked?: (modelURI: AIGatewayModelURI.Type) => void;
   step: NextStep;
 }) {
@@ -675,8 +678,16 @@ function BillingNote({
           {addsProvider && (
             <ReplyNoteButton
               onClick={() => {
-                openLogin(undefined, () => {
-                  context.openModelPicker(onModelPicked);
+                openLogin(undefined, (picked) => {
+                  if (
+                    picked &&
+                    providerOf(picked) !== OUR_MODELS.providerType
+                  ) {
+                    context.pickModel(picked);
+                    onModelPicked?.(picked);
+                  } else {
+                    context.openModelPicker(onModelPicked);
+                  }
                 });
               }}
             >

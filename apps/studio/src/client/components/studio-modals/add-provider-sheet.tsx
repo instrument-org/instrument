@@ -152,8 +152,8 @@ export function AddProviderSheet({
   makes?: MediaKind;
   /** Back to what opened the sheet, beside Done. */
   onBack?: () => void;
-  /** A provider connected, or a key was added. */
-  onComplete: () => void;
+  /** A provider connected, or a key was added, and the default model `picked` for new chats, if one was. */
+  onComplete: (picked?: AIGatewayModelURI.Type) => void;
   /** Closed without adding one. */
   onDone: () => void;
   /** Signed in to Instrument with Google. */
@@ -391,7 +391,15 @@ export function AddProviderSheet({
     ) : undefined;
 
   if (view.kind === "model") {
-    return <ModelView connection={view.connection} onDone={onComplete} />;
+    return (
+      <ModelView
+        connection={view.connection}
+        onSaved={onComplete}
+        onSkip={() => {
+          onComplete();
+        }}
+      />
+    );
   }
 
   if (view.kind === "media-model" && makes) {
@@ -399,7 +407,9 @@ export function AddProviderSheet({
       <MediaModelView
         kind={makes}
         media={view.media}
-        onDone={onComplete}
+        onDone={() => {
+          onComplete();
+        }}
         type={view.type}
       />
     );
@@ -766,24 +776,27 @@ function mediaModelGroups(models: MediaModel[], query: string) {
  */
 function ModelView({
   connection,
-  onDone,
+  onSaved,
+  onSkip,
 }: {
   /** What was just connected, whose models the list holds to. */
   connection?: LastConnection;
-  onDone: () => void;
+  /** The model made the default, absent when none was listed to pick. */
+  onSaved: (modelURI?: AIGatewayModelURI.Type) => void;
+  onSkip: () => void;
 }) {
   const choice = useMainModelChoice(connection);
   return (
     <SheetFrame
       footer={
         <>
-          <Button onClick={onDone} variant="ghost">
+          <Button onClick={onSkip} variant="ghost">
             Skip
           </Button>
           <DefaultButton
             disabled={choice.isLoading || choice.isSaving}
             onClick={() => {
-              choice.save(onDone);
+              choice.save(onSaved);
             }}
           >
             {choice.doneLabel("Done")}

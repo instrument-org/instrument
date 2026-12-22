@@ -10,9 +10,11 @@ const onDefault = vi.hoisted(() => vi.fn());
 // A Google sign-in that went through, Done, a field and a filled button.
 vi.mock("@/client/components/studio-modals/add-provider-sheet", () => ({
   AddProviderSheet: ({
+    onComplete,
     onDone,
     onInstrumentSignedIn,
   }: {
+    onComplete: (picked?: string) => void;
     onDone: () => void;
     onInstrumentSignedIn: (result: unknown) => void;
   }) => (
@@ -28,6 +30,14 @@ vi.mock("@/client/components/studio-modals/add-provider-sheet", () => ({
         type="button"
       >
         Sign in
+      </button>
+      <button
+        onClick={() => {
+          onComplete("picked");
+        }}
+        type="button"
+      >
+        Pick a model
       </button>
       <button onClick={onDone} type="button">
         Done
@@ -76,6 +86,18 @@ describe("LoginModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
     expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands the model picked in the sheet to what opened it", () => {
+    renderWithDefaultStore(<LoginModal />);
+    const onCompleted = vi.fn();
+
+    act(() => {
+      openLogin(undefined, onCompleted);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Pick a model" }));
+
+    expect(onCompleted.mock.calls).toEqual([["picked"]]);
   });
 
   it("does not finish the next opening with a sign-in from one left by Done", () => {

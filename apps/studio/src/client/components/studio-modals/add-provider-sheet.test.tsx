@@ -1,5 +1,10 @@
 import { pageRequestAtom } from "@/client/atoms/page-requests";
 import { renderWithProviders } from "@/tests/render";
+import {
+  AIGatewayModel,
+  AIGatewayModelURI,
+} from "@instrument-org/ai-gateway/schemas";
+import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { ORPCError } from "@orpc/client";
 import { fireEvent, screen } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
@@ -110,6 +115,8 @@ const gateway = vi.hoisted(() => ({
   create: vi.fn(
     (_: unknown): Promise<unknown> => Promise.resolve({ id: "new" }),
   ),
+  models: [] as unknown[],
+  setDefaultModelURI: vi.fn(() => Promise.resolve({ changed: true })),
   setVideoModelURI: vi.fn(() => Promise.resolve()),
   videoModels: [] as unknown[],
 }));
@@ -156,6 +163,16 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     gateway: {
+      models: {
+        live: {
+          list: {
+            experimental_liveOptions: () => ({
+              queryFn: () => Promise.resolve({ models: gateway.models }),
+              queryKey: ["models"],
+            }),
+          },
+        },
+      },
       videoModels: {
         list: {
           call: () =>
@@ -178,7 +195,13 @@ vi.mock("@/client/rpc/client", async () => ({
         },
       },
     },
-    preferences: { setVideoModelURI: { call: gateway.setVideoModelURI } },
+    preferences: {
+      live: { storedDefaultModelURI: live("default", null) },
+      setDefaultModelURI: {
+        mutationOptions: () => ({ mutationFn: gateway.setDefaultModelURI }),
+      },
+      setVideoModelURI: { call: gateway.setVideoModelURI },
+    },
     claudeAccount: { live: { status: live("claude", { kind: "signed-out" }) } },
     grokAccount: {
       live: {
@@ -449,6 +472,57 @@ describe("AddProviderSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(row("Google"));
     expect(screen.getByRole("textbox", { name: "Name" })).toBeTruthy();
+  });
+
+  it.each([
+    { button: "Done", name: "the one made the default" },
+    { button: "Skip", name: "none" },
+  ])("ends on the model picked for chats: $name", async ({ button }) => {
+    const params = {
+      provider: "google" as const,
+      providerConfigId: AIProviderConfigIdSchema.parse("new"),
+    };
+    const canonicalId = AIGatewayModel.CanonicalIdSchema.parse("omni");
+    const uri = AIGatewayModelURI.fromModel({
+      author: "google",
+      canonicalId,
+      params,
+    });
+    gateway.models = [
+      AIGatewayModel.Schema.parse({
+        author: "google",
+        canonicalId,
+        features: [],
+        name: "Omni",
+        params,
+        providerId: "omni",
+        providerName: "Google",
+        tags: [],
+        uri,
+      }),
+    ];
+    onTestFinished(() => {
+      gateway.models = [];
+    });
+    const onComplete = vi.fn();
+    renderWithProviders(
+      <AddProviderSheet
+        onComplete={onComplete}
+        onDone={vi.fn()}
+        onInstrumentSignedIn={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /^Google/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "API key" }), {
+      target: { value: "test-key" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await screen.findByRole("radio");
+    fireEvent.click(screen.getByRole("button", { name: button }));
+
+    await vi.waitFor(() => {
+      expect(onComplete.mock.calls).toEqual([button === "Done" ? [uri] : []]);
+    });
   });
 
   describe("OpenRouter", () => {

@@ -1,4 +1,5 @@
 import { type MediaKind } from "@/client/lib/media-kind";
+import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import {
   loginModalAtom,
   type LoginModalProps,
@@ -61,9 +62,9 @@ export function LoginModal() {
   // finishing. Every opening is a new state, so one left any other way
   // (dismissed, or replaced by another modal) cannot finish the next.
   const signedInFor = useRef<typeof state>(null);
-  const complete = () => {
+  const complete = (picked?: AIGatewayModelURI.Type) => {
     signedInFor.current = null;
-    state?.onCompleted?.();
+    state?.onCompleted?.(picked);
     setState(null);
   };
   const close = () => {
@@ -118,7 +119,7 @@ function LoginModalContent({
   /** The wait on the browser shows in this dialog's place. */
   isBehindWait: boolean;
   isOpen: boolean;
-  onComplete: () => void;
+  onComplete: (picked?: AIGatewayModelURI.Type) => void;
   onDismiss: () => void;
   onExitComplete: () => void;
   onSignedIn: () => void;
@@ -188,7 +189,9 @@ function LoginModalContent({
                 }
               : undefined
           }
-          onFinish={onComplete}
+          onFinish={() => {
+            onComplete();
+          }}
           result={signedIn.result}
         />
       ) : (
@@ -302,7 +305,7 @@ function SignInFromPage({
   makes?: MediaKind;
   instrumentOnly: boolean;
   onBack?: () => void;
-  onComplete: () => void;
+  onComplete: (picked?: AIGatewayModelURI.Type) => void;
   onDismiss: () => void;
   onSignedIn: (from: "log-in" | "sheet", result: ConnectResult) => void;
   onTyped: (hasTyped: boolean) => void;

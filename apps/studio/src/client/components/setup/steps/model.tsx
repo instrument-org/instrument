@@ -12,7 +12,10 @@ import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { connectionsOf } from "@/client/lib/model-picker-rows";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { type AIGatewayModel } from "@instrument-org/ai-gateway/client";
+import {
+  type AIGatewayModel,
+  type AIGatewayModelURI,
+} from "@instrument-org/ai-gateway/client";
 import { holdsBackModels } from "@/shared/billing-account";
 import { OUR_MODELS } from "@instrument-org/shared";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
@@ -192,8 +195,8 @@ export function useMainModelChoice(connection?: LastConnection) {
       ? models.find((candidate) => candidate.uri === chosen)
       : undefined;
 
-  /** Makes the one picked the default, then `onDone`. */
-  const save = (onDone: () => void) => {
+  /** Makes the one picked the default, then `onDone` with it. */
+  const save = (onDone: (saved?: AIGatewayModelURI.Type) => void) => {
     const model = [...(current ? [current] : []), ...models].find(
       (candidate) => candidate.uri === chosen,
     );
@@ -203,7 +206,14 @@ export function useMainModelChoice(connection?: LastConnection) {
       return;
     }
     setHasSaved(true);
-    saveDefault({ modelURI: model.uri }, { onSuccess: onDone });
+    saveDefault(
+      { modelURI: model.uri },
+      {
+        onSuccess: () => {
+          onDone(model.uri);
+        },
+      },
+    );
   };
 
   return {

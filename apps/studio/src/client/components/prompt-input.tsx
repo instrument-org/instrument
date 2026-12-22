@@ -734,13 +734,10 @@ export const PromptInput = ({
         signInAgain.waiting(notice.action.account)
       ? { ...notice, action: { ...notice.action, label: "Cancel" } }
       : notice;
-  const addProvider = () => {
-    openLogin();
-  };
   const handleModelAction = (action: ModelAction) => {
     switch (action.kind) {
       case "add-provider": {
-        addProvider();
+        openLogin();
         break;
       }
       case "choose": {
@@ -831,6 +828,7 @@ export const PromptInput = ({
             setAfterNotePick(then && { onPick: then });
             setPickerOpen(true);
           },
+          pickModel: changeModel,
         })
       : undefined;
   // Having no provider yet is a quiet note, yet a send has nothing to run on
@@ -1649,7 +1647,20 @@ export const PromptInput = ({
                     modelURI={reached.uri}
                     notice={modelNotice}
                     onAction={handleModelAction}
-                    onAddProvider={addProvider}
+                    onAddProvider={() => {
+                      // Opened from a note, the picker is choosing what this
+                      // chat goes on with, so the sheet's pick answers that.
+                      openLogin(
+                        undefined,
+                        afterNotePick &&
+                          ((picked) => {
+                            if (picked && picked !== reached.uri) {
+                              changeModel(picked);
+                              afterNotePick.onPick(picked);
+                            }
+                          }),
+                      );
+                    }}
                     onChoiceChange={onModelChoiceChange}
                     onChoiceClosed={() => {
                       promptEditorRef.current?.focus();

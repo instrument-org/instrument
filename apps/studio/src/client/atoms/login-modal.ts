@@ -1,6 +1,7 @@
 import type { AfterSignInPage } from "@/client/lib/connect-answers";
 import type { MediaKind } from "@/client/lib/media-kind";
 import type { ConnectResult } from "@/client/hooks/use-connect-flow";
+import type { AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 
 import { studioModalAtom } from "@/client/atoms/studio-modal";
 import { getDefaultStore } from "jotai";
@@ -26,12 +27,15 @@ export interface LoginModalProps {
   reason?: "dictation" | "search";
 }
 
+type OnLoginCompleted = (picked?: AIGatewayModelURI.Type) => void;
+
 interface LoginModalState {
   // Each opening's own, so one that replaces another starts from its first page.
   id: number;
   // Called when the user finishes the flow (logs in / adds a provider), not on
-  // dismiss.
-  onCompleted?: () => void;
+  // dismiss. `picked` is the default model chosen in the sheet, absent when
+  // that step was skipped or never shown.
+  onCompleted?: OnLoginCompleted;
   props?: LoginModalProps;
 }
 
@@ -54,7 +58,10 @@ export function completeLogin(state: unknown) {
   }
 }
 
-export function openLogin(props?: LoginModalProps, onCompleted?: () => void) {
+export function openLogin(
+  props?: LoginModalProps,
+  onCompleted?: OnLoginCompleted,
+) {
   opened += 1;
   getDefaultStore().set(loginModalAtom, { id: opened, onCompleted, props });
 }

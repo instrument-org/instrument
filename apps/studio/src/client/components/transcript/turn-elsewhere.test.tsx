@@ -48,7 +48,15 @@ function buttons(
     onTryAgain: () => {},
     turn,
   });
-  render(<>{note?.render({ nudge: 0, openModelPicker: () => {} })}</>);
+  render(
+    <>
+      {note?.render({
+        nudge: 0,
+        openModelPicker: () => {},
+        pickModel: () => {},
+      })}
+    </>,
+  );
   return screen.queryAllByRole("button").map((button) => button.textContent);
 }
 

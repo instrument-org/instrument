@@ -445,6 +445,7 @@ export {
   hostClientInProcess,
 } from "./lib/workspace-host/host-router";
 export {
+  type InboxBatch,
   type InboxMessage,
   inboxBeforeStart,
 } from "./lib/workspace-host/internal/inbox";

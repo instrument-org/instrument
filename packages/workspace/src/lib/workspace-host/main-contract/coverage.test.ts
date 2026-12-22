@@ -6,6 +6,7 @@ import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { StoreId } from "../../../schemas/store-id";
 import { type WorkspaceConfig } from "../../../types";
 import { createSnapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
@@ -352,11 +353,26 @@ function hostConfigOverPort(reached: Set<string>) {
   return { failures, host, mainConfig };
 }
 
-/** Calls `member` with no arguments, answering how it failed, if it did. */
-async function failureOf(member: unknown): Promise<unknown> {
+/**
+ * The arguments of the functions the host reads its arguments in, to hold
+ * the write over its copy of main's state until main applies the notice.
+ */
+const ARGUMENTS: Partial<Record<keyof typeof FUNCTIONS, unknown[]>> = {
+  "imageModelCache.write": ["cache", []],
+  "modelCache.write": ["cache", []],
+  "tablessPages.keep": [{ chatId: "chat", tabId: StoreId.newTabId() }],
+  "videoModelCache.write": ["cache", []],
+};
+
+/** Calls `member` with `args`, answering how it failed, if it did. */
+async function failureOf(
+  member: unknown,
+  args: unknown[] = [],
+): Promise<unknown> {
   try {
-    // Every function of the config takes calls with its arguments left out.
-    await (member as () => unknown)();
+    // Every other function of the config takes calls with its arguments
+    // left out.
+    await (member as (...args: unknown[]) => unknown)(...args);
     return undefined;
   } catch (error) {
     return error;
@@ -398,7 +414,7 @@ describe("the workspace config as the host has it from main", () => {
     );
     expect(missing).toEqual([]);
     const calls = Object.keys(FUNCTIONS).map((at) =>
-      failureOf(memberAt(host, at)),
+      failureOf(memberAt(host, at), ARGUMENTS[at as keyof typeof FUNCTIONS]),
     );
 
     const crossing = Object.entries(FUNCTIONS).flatMap(([at, crossed]) =>

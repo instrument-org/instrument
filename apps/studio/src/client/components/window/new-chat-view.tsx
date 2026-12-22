@@ -1342,6 +1342,7 @@ export function NewChatView({
             onOpen={() => {
               windowTabs.visitHref(tabId, `${APPS_HREF}?show=ready`);
             }}
+            tabId={tabId}
           />
         )}
       </div>

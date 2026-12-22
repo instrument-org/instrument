@@ -109,6 +109,7 @@ export function seatbeltHelperPath(): string | undefined {
  */
 interface MacCalls {
   appForBundleId: [bundleId: string];
+  appLastOpened: [bundleId: string];
   appWindows: [bundleId: string];
   automationStatus: [bundleId: string, request: string];
   bundleIdentifier: [];
@@ -928,6 +929,23 @@ export async function appForBundleId(
     bundleId,
   );
   return answer?.appPath;
+}
+
+/**
+ * When the app with `bundleId` was last opened, in epoch milliseconds, by
+ * the date Spotlight keeps with it, or now while it runs; nothing asks for
+ * permission. Undefined when macOS has no date for it, off macOS, and in a
+ * build without the module.
+ */
+export async function appLastOpened(
+  bundleId: string,
+): Promise<number | undefined> {
+  const answer = await ask(
+    "appLastOpened",
+    z.object({ openedAt: z.number().optional() }),
+    bundleId,
+  );
+  return answer?.openedAt;
 }
 
 /**

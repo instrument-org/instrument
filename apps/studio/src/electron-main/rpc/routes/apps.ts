@@ -12,6 +12,7 @@ import {
   APP_ICON_SIZE,
   getInstalledMacApps,
   getMacAppIconUrl,
+  macAppsOpenedSince,
 } from "@/electron-main/lib/file-open-target";
 import { directoryIconFor } from "@/electron-main/lib/directory-icons";
 import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
@@ -773,6 +774,18 @@ const onThisMac = base
       }),
     );
   });
+
+/**
+ * The directory's services, by slug, whose app for macOS is installed here
+ * and was opened in the last week. Empty off macOS.
+ */
+const openedOnThisMac = base.output(z.array(z.string())).handler(async () => {
+  const opened = await macAppsOpenedSince(
+    catalogMacBundleIds(),
+    Date.now() - 7 * 24 * 60 * 60 * 1000,
+  ).catch(() => new Set<string>());
+  return catalogEntriesOnThisMac(opened).map(({ slug }) => slug);
+});
 
 /**
  * What the banner over a page offers to add, when it offers anything
@@ -2102,6 +2115,7 @@ export const apps = {
   markWebSignedIn,
   measureIcons,
   onThisMac,
+  openedOnThisMac,
   readyToSetUpClosed,
   read,
   remove,

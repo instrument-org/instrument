@@ -89,42 +89,41 @@ describe("pickedToSetUp", () => {
   });
 });
 
+describe("setUpLineServices", () => {
+  it("puts picks first and leaves out an app installed here and not used lately", () => {
+    const ready = readyToSetUp({
+      closed: [],
+      connectedElsewhere: [
+        { app: "asana", connectedOn: ["Laptop"], entry: entry("asana") },
+      ],
+      fromBrowser: [entry("linear")],
+      onThisComputer: [{ entry: entry("slack") }, { entry: entry("zoom") }],
+      picked: [entry("gmail")],
+    });
+    expect(named(setUpLineServices(ready, { usedLately: ["slack"] }))).toEqual([
+      "gmail (setup)",
+      "asana (elsewhere)",
+      "slack (computer)",
+      "linear (browser)",
+    ]);
+  });
+});
+
 describe("setUpLineWords", () => {
-  const service = (name: string, from: "browser" | "computer" | "setup") => ({
+  const service = (name: string, from: "browser" | "setup") => ({
     entry: { name },
     from,
   });
   it.each([
     {
-      ready: [service("Gmail", "setup"), service("Notion", "setup")],
+      services: [service("Gmail", "setup"), service("Notion", "setup")],
       words: "Finish setting up Gmail and Notion",
     },
     {
-      ready: [
-        service("Gmail", "setup"),
-        service("Slack", "computer"),
-        service("Linear", "browser"),
-      ],
-      words: "Finish setting up Gmail",
+      services: [service("Gmail", "setup"), service("Linear", "browser")],
+      words: "Set up Gmail and Linear",
     },
-    {
-      ready: [
-        service("Slack", "computer"),
-        service("Figma", "computer"),
-        service("Linear", "browser"),
-      ],
-      words: "Set up Slack, Figma and 1 more app you use",
-    },
-    {
-      ready: [
-        service("Slack", "computer"),
-        service("Figma", "computer"),
-        service("Linear", "browser"),
-        service("Asana", "browser"),
-      ],
-      words: "Set up Slack, Figma and 2 more apps you use",
-    },
-  ])("$words", ({ ready, words }) => {
-    expect(setUpLineWords(setUpLineServices(ready))).toBe(words);
+  ])("$words", ({ services, words }) => {
+    expect(setUpLineWords(services)).toBe(words);
   });
 });

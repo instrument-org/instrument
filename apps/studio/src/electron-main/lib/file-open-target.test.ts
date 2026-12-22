@@ -83,6 +83,8 @@ interface MacAnswers {
 
 const macCalls: MacCall[] = [];
 let macAnswers: MacAnswers;
+/** When each app was last opened, by bundle id, for the ones with a date. */
+const lastOpened: Record<string, number> = {};
 
 function macCall(kind: MacKind, arg: string): Promise<unknown> {
   macCalls.push({ arg, kind });
@@ -91,6 +93,7 @@ function macCall(kind: MacKind, arg: string): Promise<unknown> {
 
 vi.mock("./mac-native", () => ({
   appForBundleId: (bundleId: string) => macCall("bundle", bundleId),
+  appLastOpened: (bundleId: string) => Promise.resolve(lastOpened[bundleId]),
   defaultApp: (target: string) => macCall("target", target),
   fileIcon: (appPath: string) => macCall("icon", appPath),
   openWithApps: (filePath: string) => macCall("candidates", filePath),
@@ -1077,6 +1080,23 @@ describe("installed Mac apps", () => {
         "com.example.missing",
       ]),
     ).toEqual(new Set(["com.example.installed"]));
+  });
+
+  it("names those opened since a time, leaving out one with no date", async () => {
+    macAnswers.bundle = (bundleId) =>
+      Promise.resolve(`/Applications/${bundleId}.app`);
+    Object.assign(lastOpened, {
+      "com.example.daily": 200,
+      "com.example.old": 99,
+    });
+    const { macAppsOpenedSince } = await importModule();
+
+    expect(
+      await macAppsOpenedSince(
+        ["com.example.daily", "com.example.old", "com.example.undated"],
+        100,
+      ),
+    ).toEqual(new Set(["com.example.daily"]));
   });
 });
 

@@ -4,6 +4,7 @@ import {
   type HostStart,
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { APP_FLAVOR } from "@instrument-org/shared";
+import { publisher } from "@/electron-main/rpc/publisher";
 import {
   app,
   MessageChannelMain,
@@ -16,7 +17,7 @@ import { createScopedLogger, logger } from "./electron-logger";
 import { readHostLoadWith } from "./load-note";
 import { macModulePath } from "./mac-native";
 import { emitHostEnd, emitHostRun } from "./workspace-host-runs";
-import { followHostStderr } from "./workspace-host-stderr";
+import { followHostStderr, lastHostLines } from "./workspace-host-stderr";
 import {
   type HostConnection,
   type HostEnd,
@@ -33,6 +34,30 @@ const hostLog = createScopedLogger("workspaceHost");
  * gone, the other is waited for: the reason comes only with the second.
  */
 const GONE_SETTLE_MS = 200;
+
+/**
+ * Ends that are the host's fault rather than the quit's or the system's,
+ * each put in Help as a problem to report: a crash, running out of memory,
+ * and the heartbeat's kill of a host that stopped answering.
+ */
+const FAULTS: ReadonlySet<string> = new Set([
+  "abnormal-exit",
+  "crashed",
+  "oom",
+  "unresponsive",
+]);
+
+/** When the supervisor stopped starting the host for the rest of the app's run. */
+let stoppedAt: string | undefined;
+
+/**
+ * When the host stopped for good this run, having ended more times than
+ * the supervisor starts it again (`HOST_RESTART_LIMIT`), or in a way that
+ * starting it again would repeat: Help's notice asks for a restart.
+ */
+export function workspaceProcessStoppedAt(): string | undefined {
+  return stoppedAt;
+}
 
 /** A forked host: its control connection, and the grant of more ports to it. */
 type ForkedHost = HostConnection & {
@@ -80,6 +105,13 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
     if (pid !== undefined) {
       told.delete(end.run);
       emitHostEnd({ pid, reason: end.reason, run: end.run });
+    }
+    if (FAULTS.has(end.reason)) {
+      recordFault(end);
+    }
+    if (end.next === "none") {
+      stoppedAt = new Date().toISOString();
+      publisher.publish("notices.updated", null);
     }
   };
   const host = new HostSupervisor({
@@ -131,6 +163,23 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
   });
   host.start();
   return host;
+}
+
+/** Puts a host's end in Help, with the last lines it wrote, once per cause a launch. */
+function recordFault(end: SupervisedEnd) {
+  const lines = lastHostLines();
+  void import("./problem-reports")
+    .then(({ recordHostCrash }) =>
+      recordHostCrash({
+        exitCode: end.exitCode,
+        lines,
+        reason: end.reason,
+        run: end.run,
+      }),
+    )
+    .catch((error: unknown) => {
+      logger.error("Could not put the workspace process's end in Help", error);
+    });
 }
 
 function forkHost({

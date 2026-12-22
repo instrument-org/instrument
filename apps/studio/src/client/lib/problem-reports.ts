@@ -213,6 +213,9 @@ export function problemTitle(problem: PendingProblem): string {
   if (problem.windowOnly) {
     return "A window crashed";
   }
+  if (problem.hostOnly) {
+    return "Chats stopped working";
+  }
   return problem.kind === "crash"
     ? `${APP_NAME} quit unexpectedly`
     : `${APP_NAME} didn’t close properly`;

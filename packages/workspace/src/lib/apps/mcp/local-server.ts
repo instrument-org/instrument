@@ -19,6 +19,7 @@ import { appProgramPath } from "../app-program";
 import { appProgramLaunch } from "../catalog";
 import { type LocalMcpAppManifest } from "../manifest";
 import { workspaceMachineDir } from "../../workspace-machine-dir";
+import { appExecPath } from "../../app-exec-path";
 
 /** How a local server is started: what to run, with what, in what environment. */
 export interface LocalServerLaunch {
@@ -109,7 +110,7 @@ export async function prepareLocalServer({
   const searchPath = programSearchPath();
   return ok({
     args: [installed.value, ...(manifest.args ?? [])],
-    command: process.execPath,
+    command: appExecPath(),
     env: {
       ...getWorkspaceConfig().nodeExecEnv,
       ...(searchPath ? { PATH: searchPath } : {}),

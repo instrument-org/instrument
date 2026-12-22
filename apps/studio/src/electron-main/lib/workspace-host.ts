@@ -48,6 +48,7 @@ export function startWorkspaceHost(): HostSupervisor {
         serviceName,
         start: {
           build,
+          execPath: process.execPath,
           parentPid: process.pid,
           workspaceMachineDir: machineDir,
         },

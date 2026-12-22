@@ -46,6 +46,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { base } from "../base";
 import { PermissionDecisionSchema } from "../../schemas/ask";
+import { appExecPath } from "../../lib/app-exec-path";
 
 const PermissionsViewSchema = z.object({
   /**
@@ -400,7 +401,7 @@ const allowThroughProtectionRoute = base
       });
     }
     const outcome = await allowThroughProtection([
-      ...new Set([...(ask.programs ?? []), process.execPath]),
+      ...new Set([...(ask.programs ?? []), appExecPath()]),
     ]);
     if (outcome === "allowed") {
       await retryAsk(input.id, input.askId, context.workspaceRef);

@@ -1,5 +1,6 @@
 import ms from "ms";
 
+import { setAppExecPath } from "../app-exec-path";
 import { refuseRecordsCopiesHere } from "../local-records/held-copies";
 import { type HostPort, serveHostPort, watchParent } from "./host";
 import {
@@ -51,6 +52,7 @@ const start = readStart();
 if (!start) {
   exitWith(HOST_BAD_START_EXIT_CODE, "its start could not be read");
 }
+setAppExecPath(start.execPath);
 if (!("parentPort" in process)) {
   exitWith(HOST_BAD_START_EXIT_CODE, "not started as a utility process");
 }

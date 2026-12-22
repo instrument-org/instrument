@@ -17,6 +17,7 @@ import { appEnv, spellings } from "./host";
 import { type MxcLaunch, mxcVerdict, sandboxStateDir } from "./mxc-canary";
 import { type ProbeResult } from "./probe";
 import { type NativeReach } from "./reach";
+import { appExecPath } from "../app-exec-path";
 
 /**
  * Whether MXC holds the native commands this process starts: Windows, the
@@ -455,7 +456,7 @@ export function mxcFilesystemPolicy(
 function mxcAppFolders(): string[] {
   // `resourcesPath` is Electron's; Node has none.
   const resources = (process as { resourcesPath?: string }).resourcesPath;
-  return [path.dirname(process.execPath), ...(resources ? [resources] : [])];
+  return [path.dirname(appExecPath()), ...(resources ? [resources] : [])];
 }
 
 /**

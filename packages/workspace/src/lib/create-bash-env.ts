@@ -195,6 +195,7 @@ import { roleLayout } from "./session-layout";
 import { SANDBOX_MAX_BYTES, shellFs } from "./shell-fs";
 import { keepOriginal } from "./chat/turn-originals";
 import { type KeepOriginal } from "./original-keeping-fs";
+import { appExecPath } from "./app-exec-path";
 
 /**
  * Lines, records, and JSON values one command may hold, against just-bash's
@@ -698,7 +699,7 @@ const COMMAND_PROGRAMS: Record<string, (chatId: ChatId) => string | undefined> =
     [FFMPEG_COMMAND.name]: () => FFMPEG_PATH,
     [FFPROBE_COMMAND.name]: () => FFPROBE_PATH,
     [GIT_COMMAND.name]: () => gitBinaryPath(),
-    [NODE_COMMAND.name]: () => process.execPath,
+    [NODE_COMMAND.name]: () => appExecPath(),
     [PNPM_COMMAND.name]: () => getWorkspaceConfig().pnpmBinPath,
     [PYTHON_COMMAND.name]: pythonProgram,
     [PYTHON3_COMMAND.name]: pythonProgram,

@@ -2,6 +2,7 @@ import path from "node:path";
 
 import { FOLDER_VARIABLES } from "../constants";
 import { AbsolutePathSchema } from "../schemas/paths";
+import { appExecPath } from "./app-exec-path";
 import { writeRuntimeFile } from "./capabilities/runtime-file";
 import { PYTHON_BASE_PTH_FILE, pythonBaseDir } from "./python-base";
 import { runtimeLayout } from "./runtime-dir";
@@ -70,7 +71,7 @@ export async function ensureBinPrograms(): Promise<void> {
     base: pythonBaseDir(),
     basePth: PYTHON_BASE_PTH_FILE,
     bin,
-    node: process.execPath,
+    node: appExecPath(),
     nodeEnv: nodeExecEnv,
     pnpm: pnpmBinPath,
     // What `runPnpmCommand` gives the shell's `pnpx`.
@@ -123,7 +124,7 @@ function posixLauncher(
     ...Object.entries(nodeEnv).map(
       ([key, value]) => `export ${key}=${quote(value)}`,
     ),
-    `exec ${quote(process.execPath)} ${quote(script)} ${name} "$@"`,
+    `exec ${quote(appExecPath())} ${quote(script)} ${name} "$@"`,
     "",
   ].join("\n");
 }
@@ -141,7 +142,7 @@ function windowsLauncher(
     ...Object.entries(nodeEnv).map(
       ([key, value]) => `SET "${key}=${literal(value)}"`,
     ),
-    `"${literal(process.execPath)}" "${literal(script)}" ${name} %*`,
+    `"${literal(appExecPath())}" "${literal(script)}" ${name} %*`,
     "EXIT /B %ERRORLEVEL%",
     "",
   ].join("\r\n");

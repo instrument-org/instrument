@@ -1,0 +1,36 @@
+// land: every landing. It reads source as text, which `vitest related` cannot
+// trace to the change that breaks it, so scripts/land.sh always runs it.
+// turn end: packages/workspace/src/**/*.ts with execPath
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { expect, it } from "vitest";
+
+const SRC = path.resolve(import.meta.dirname, "..");
+
+/**
+ * A read of `process.execPath`, outside a line that is only a comment. The
+ * shell's worker sets it to the app's program (`bash-worker/entry.ts`), which
+ * is a write and so not one.
+ */
+const READS_EXEC_PATH = /\bprocess\.execPath\b(?!\s*=[^=])/;
+
+it("reads the app's own program only through appExecPath", () => {
+  const readers = readdirSync(SRC, { recursive: true })
+    .map((file) => String(file).split(path.sep).join("/"))
+    .filter(
+      (file) =>
+        /\.(ts|tsx|mts)$/.test(file) &&
+        !/\.test\.tsx?$/.test(file) &&
+        !file.startsWith("test/") &&
+        file !== "lib/app-exec-path.ts",
+    )
+    .filter((file) =>
+      readFileSync(path.join(SRC, file), "utf8")
+        .split("\n")
+        .some(
+          (line) =>
+            !/^\s*(\/\/|\/?\*)/.test(line) && READS_EXEC_PATH.test(line),
+        ),
+    );
+  expect(readers).toEqual([]);
+});

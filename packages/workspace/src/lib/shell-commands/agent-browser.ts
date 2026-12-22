@@ -1359,9 +1359,10 @@ export function createAgentBrowserCommand({
       AGENT_BROWSER_SESSION_NAME: undefined,
       AGENT_BROWSER_SOCKET_DIR,
       AGENT_BROWSER_STATE: undefined,
-      // The daemon spawns the provider plugin via process.execPath. In
-      // packaged builds that is the Electron binary, which this var makes
-      // behave as plain node. Inert for the Rust CLI and for Chrome.
+      // The daemon spawns the provider plugin with the app's own program
+      // (`appExecPath`). In packaged builds that is the Electron binary,
+      // which this var makes behave as plain node. Inert for the Rust CLI
+      // and for Chrome.
       ELECTRON_RUN_AS_NODE: pluginRegistry ? "1" : undefined,
       // The workspace's own sink instead of the host home.
       HOME: homeDir,

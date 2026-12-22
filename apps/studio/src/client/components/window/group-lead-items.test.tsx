@@ -128,6 +128,7 @@ describe("a tab group row's menu, led by the tab it is named for", () => {
         "Mark as Unread",
         "Add to Bookmarks",
         "Rename",
+        "Schedule…",
         "Project",
         "Export as Markdown…",
         "Copy",

@@ -234,8 +234,8 @@ describe("the command menu's actions for the tab in front", () => {
         "Rename",
         "Add to Bookmarks",
         "Add to Project…",
+        "Schedule…",
         "Archive",
-        "Delete Chat",
         "New Tab Group",
         "New Tab",
         "Settings",
@@ -290,13 +290,13 @@ describe("the command menu's actions for the tab in front", () => {
   });
 
   it.each([
-    ["Add to Project…", "project"],
-    ["Delete Chat", "delete"],
-  ])("asks the chat's own head for %s", async (label, ask) => {
+    ["Add to Project…", "", "Add to Project…", "project"],
+    ["Delete Chat", "delete", "Delete Chat · This chat", "delete"],
+  ])("asks the chat's own head for %s", async (_action, words, label, ask) => {
     front.tab = CHAT_TAB;
     const asked = vi.fn();
     const unlist = listChatHead("chat-tab", asked);
-    renderWithProviders(<MenuRows words="" />);
+    renderWithProviders(<MenuRows words={words} />);
 
     fireEvent.click(await screen.findByRole("button", { name: label }));
     unlist();

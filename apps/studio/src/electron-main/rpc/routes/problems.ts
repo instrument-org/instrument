@@ -101,7 +101,12 @@ const describe = base
     if (input.condition) {
       const { fingerprint, found } = describeCondition(input.condition);
       return {
-        ...describeProblem({ accounts, found, people, surface: input.surface }),
+        ...(await describeProblem({
+          accounts,
+          found,
+          people,
+          surface: input.surface,
+        })),
         fingerprint,
       };
     }
@@ -109,7 +114,12 @@ const describe = base
       ? findExceptionEvent(input.exception)
       : undefined;
     return {
-      ...describeProblem({ accounts, lead, people, surface: input.surface }),
+      ...(await describeProblem({
+        accounts,
+        lead,
+        people,
+        surface: input.surface,
+      })),
       fingerprint: lead ? `error:${lead.fingerprint}` : undefined,
     };
   });

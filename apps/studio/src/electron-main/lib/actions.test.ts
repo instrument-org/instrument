@@ -3,13 +3,21 @@ import { describe, expect, it, vi } from "vitest";
 const recorded = vi.hoisted((): unknown[] => []);
 const workspace = vi.hoisted(() => ({ running: true }));
 
-vi.mock("@instrument-org/workspace/electron", async (original) => ({
-  ...(await original<object>()),
-  recordAction: (action: unknown) => {
-    if (workspace.running) {
-      recorded.push(action);
+vi.mock("./workspace-host-client", () => ({
+  hostClient: () => {
+    if (!workspace.running) {
+      throw new Error("The workspace was asked for before it started");
     }
-    return workspace.running;
+    return {
+      internal: {
+        activity: {
+          recordAction: ({ action }: { action: unknown }) => {
+            recorded.push(action);
+            return Promise.resolve(true);
+          },
+        },
+      },
+    };
   },
 }));
 

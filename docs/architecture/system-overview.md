@@ -34,7 +34,7 @@ Dependencies point downward; nothing lower imports anything higher.
 
 ## Runtime topology
 
-Three kinds of OS process matter: Electron **main**, a **renderer** per window, and the workspace's **host process**, an Electron utility process with the workspace's actor, server and chats, which reaches main for the parts of its config main has (**Boot**, below). Main keeps the windows, the browser and the app's own routes; the renderer is UI only.
+Three kinds of OS process matter: Electron **main**, a **renderer** per window, and the workspace's **host process**, an Electron utility process with the workspace's actor, server and chats, which reaches main for the parts of its config main has (**Boot**, below). Main keeps the windows, the browser and the app's own routes; the renderer is UI only. What crosses between main and the host, and why each part lives where it does, is in [workspace-host.md](workspace-host.md).
 
 ```
  renderer (React 19, TanStack Router)
@@ -100,5 +100,6 @@ An optional `AGENTS.md` at the workspace root, or its `CLAUDE.md` where it has n
 - [ai-gateway.md](ai-gateway.md) — model proxy and model library.
 - [agent-sandbox.md](agent-sandbox.md) — how tool access is contained.
 - [in-app-browser.md](in-app-browser.md) — the one browser in the app, which the user drives and a chat and its tasks can drive too.
+- [workspace-host.md](workspace-host.md): the workspace's host process, its ports and what crosses them.
 - [`packages/workspace/AGENTS.md`](../../packages/workspace/AGENTS.md) — RPC, tools, agents, machines, server.
 - [`apps/studio/AGENTS.md`](../../apps/studio/AGENTS.md) — renderer, windows, RPC surface, where things live.

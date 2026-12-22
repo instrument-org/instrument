@@ -16,15 +16,11 @@ import {
   startQuit,
 } from "@/electron-main/lib/quit";
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
-import {
-  FINISH_BEFORE_LEAVING_MS,
-  finishBeforeLeaving,
-} from "@/electron-main/windows/finish-before-leaving";
+import { finishBeforeLeaving } from "@/electron-main/windows/finish-before-leaving";
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
 import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedules";
 import { is } from "@electron-toolkit/utils";
 import {
-  BACKGROUND_PROCESS_TEARDOWN_MS,
   type DeviceId,
   fromWireError,
   localRecordsLayout,
@@ -63,12 +59,16 @@ import {
 } from "./get-workspace-folder";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
+import { quitMachine } from "./quit-machine";
+import { jobNamesOf, quitPrompt } from "./quit-prompt";
 import {
-  BROWSER_SESSIONS_CLOSE_MS,
-  PAGES_CLOSE_MS,
-  quitMachine,
-} from "./quit-machine";
-import { quitPrompt, runningJobNames } from "./quit-prompt";
+  askRunningWorkspace,
+  QUIT_FLUSH_MS,
+  QUIT_QUESTION_MS,
+  QUIT_TEARDOWN_MS,
+  readWorkspaceWork,
+  workspaceQuitStages,
+} from "./quit-workspace";
 import { runningDownloadNames } from "@/electron-main/browser-view/download-list";
 import { armQuitWatchdog } from "./quit-watchdog";
 import { setMainPlace } from "./main-place";
@@ -88,7 +88,6 @@ import {
   onHostStarted,
   onHostStoppedForGood,
 } from "./workspace-host-runs";
-import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
 import { startWindowHostPorts } from "./window-host-ports";
 import { workspaceProcessThisLaunch } from "./workspace-process-launch";
 import { noteRecordsLookedOnce } from "./setup-facts";
@@ -96,6 +95,7 @@ import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
 import {
   hostClient,
+  hostClientNow,
   postToHost,
   startHost,
   startHostShell,
@@ -114,28 +114,6 @@ import { tabHostInput } from "./workspace-input/tab-host";
 import { telemetryInput } from "./workspace-input/telemetry";
 import { trashInput } from "./workspace-input/trash";
 
-/**
- * What quit teardown allows the skills watcher on top of the slowest thing it
- * waits for. Enough that a background process taking its whole grace period
- * does not spend the watcher's budget as well.
- */
-const QUIT_TEARDOWN_SLACK_MS = ms("2 seconds");
-/** How long the records copier gets at the quit to send what was just written. */
-const QUIT_FLUSH_MS = ms("1 second");
-// Killing background processes is the slowest step, and its bound is derived
-// rather than restated here: a hand-picked number would go quietly wrong the
-// next time the termination grace moves. A logout or shutdown waits on it too,
-// and systemd gives a stopping session 90 s by default before it kills what is
-// left.
-const QUIT_TEARDOWN_MS =
-  FINISH_BEFORE_LEAVING_MS +
-  STOP_AGENTS_FOR_QUIT_MS +
-  BROWSER_SESSIONS_CLOSE_MS +
-  PAGES_CLOSE_MS +
-  BACKGROUND_PROCESS_TEARDOWN_MS +
-  QUIT_TEARDOWN_SLACK_MS +
-  QUIT_FLUSH_MS +
-  HOST_SHUTDOWN_WAIT_MS;
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
 export async function createWorkspaceActor(deviceId: DeviceId) {
@@ -338,22 +316,28 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     return response === 1;
   };
 
-  const countRunningAgents = async () => {
-    const { count } =
-      await hostClient().workspace.chats.agentStatus.aliveAgentCount();
-    return count;
-  };
-
   // Warn before stopping the chats at work and the jobs chats left running,
   // and, for a quit a person started, before scheduled chats stop running
   // here.
-  // Fails open so a count error never blocks quitting. A chat waiting on the
-  // person is not counted: its question is still there at the next launch.
+  // Fails open so a count error never blocks quitting, nor a workspace that
+  // does not answer in time. A chat waiting on the person is not counted:
+  // its question is still there at the next launch.
   const confirmQuitWithRunningWork = async (): Promise<boolean> => {
     let chatCount = 0;
+    let jobNames: string[] = [];
     try {
-      ({ count: chatCount } =
-        await hostClient().workspace.chats.agentStatus.aliveChatCount());
+      const [chats, jobs] = await Promise.all([
+        askRunningWorkspace(hostClientNow, (workspace, signal) =>
+          workspace.workspace.chats.agentStatus.aliveChatCount(undefined, {
+            signal,
+          }),
+        ),
+        askRunningWorkspace(hostClientNow, (workspace, signal) =>
+          workspace.internal.control.quit.runningJobs(undefined, { signal }),
+        ),
+      ]);
+      chatCount = chats?.count ?? 0;
+      jobNames = jobNamesOf(jobs ?? []);
     } catch (error) {
       captureServerException(error);
       return true;
@@ -362,8 +346,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     const prompt = quitPrompt({
       chatCount,
       downloadNames: runningDownloadNames(),
-      jobNames: await runningJobNames(),
-      scheduledCount: isQuitByPerson() ? await scheduledChatsQuitStops() : 0,
+      jobNames,
+      scheduledCount: isQuitByPerson()
+        ? await scheduledChatsQuitStops(AbortSignal.timeout(QUIT_QUESTION_MS))
+        : 0,
     });
     if (!prompt) {
       return true;
@@ -389,6 +375,27 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
 
     return response === 1;
   };
+
+  const quitStages = workspaceQuitStages({
+    capture: captureServerException,
+    host: hostClientNow,
+    // The workspace's records are on this computer already, and the next
+    // launch's copier sends what this one had not, so the copier gets a
+    // moment to send what was just written, this device's last tab groups
+    // and closed status among it, and is then ended: a write the sync
+    // service holds up never holds up the quit.
+    sendRecords: () =>
+      sendRecordsAndStop(
+        recordsCopier,
+        [writeTabGroupsFileNow, writeDeviceStatusClosed],
+        QUIT_FLUSH_MS,
+      ),
+    // Asked to shut down, given a moment, then killed.
+    stopHostProcess: () => workspaceHost?.stop() ?? Promise.resolve(),
+    warn: (message, error) => {
+      logger.warn(message, error);
+    },
+  });
 
   startQuit(
     quitMachine.provide({
@@ -455,9 +462,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
               quitAsksAgain = 0;
             });
         }),
-        closeBrowserSessions: fromPromise(() =>
-          hostClient().internal.control.quit.closeBrowserSessions(),
-        ),
+        closeBrowserSessions: fromPromise(quitStages.closeBrowserSessions),
         closePages: fromPromise(() => browserViewManager.closePagesForQuit()),
         finishWindows: fromPromise(() => {
           browserViewManager.saveHistoriesForQuit();
@@ -465,37 +470,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
             getAppWindows().map((window) => window.webContents),
           );
         }),
-        stopAgents: fromPromise(() =>
-          hostClient()
-            .internal.control.quit.stopAgents()
-            .catch((error: unknown) => {
-              captureServerException(error);
-            }),
-        ),
-        stopServices: fromPromise(async () => {
-          const { quit } = hostClient().internal.control;
-          // Agent-started servers and watchers outlive the turn that started
-          // them, so quitting is what ends them, then the shell's process and
-          // the look at another device's records.
-          await quit.stopServices();
-          // Last, so what the agents wrote as they stopped is on disk: every
-          // chat's records are landed and synced before the process goes.
-          await quit.disposeRecords().catch((error: unknown) => {
-            captureServerException(error);
-          });
-          // The workspace's records are on this computer already, and the
-          // next launch's copier sends what this one had not, so the copier
-          // gets a moment to send what was just written, this device's last
-          // tab groups and closed status among it, and is then ended: a
-          // write the sync service holds up never holds up the quit.
-          await sendRecordsAndStop(
-            recordsCopier,
-            [writeTabGroupsFileNow, writeDeviceStatusClosed],
-            QUIT_FLUSH_MS,
-          );
-          // Asked to shut down, given a moment, then killed.
-          await workspaceHost?.stop(HOST_SHUTDOWN_WAIT_MS);
-        }),
+        stopAgents: fromPromise(quitStages.stopAgents),
+        stopServices: fromPromise(quitStages.stopServices),
       },
       delays: {
         agentsStop: STOP_AGENTS_FOR_QUIT_MS,
@@ -503,13 +479,12 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       },
     }),
     {
-      // Throws when the agents cannot be counted, which a quit nobody asked
-      // for reads as busy.
+      // Throws when the agents cannot be counted, or the workspace does not
+      // answer in time, which a quit nobody asked for reads as busy.
       runningWork: async () => ({
-        agents: await countRunningAgents(),
+        ...(await readWorkspaceWork(hostClientNow)),
         dictating: isDictationInProgress(),
         downloads: runningDownloadNames().length,
-        jobs: (await runningJobNames()).length,
       }),
     },
   );

@@ -213,7 +213,9 @@ const quit = {
   /**
    * Agent-started servers and watchers ended, since they outlive the turn
    * that started them, then the shell's process and the watch on another
-   * device's chat records.
+   * device's chat records. Answers within `BACKGROUND_PROCESS_TEARDOWN_MS`,
+   * the one grace period every job's stop races, which main's call to it
+   * at the quit is bounded by.
    */
   stopServices: base.handler(async () => {
     await killAllBackgroundProcesses().catch(noop);

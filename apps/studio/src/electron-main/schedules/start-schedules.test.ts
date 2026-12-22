@@ -1,5 +1,23 @@
-import { type ChatId, type DeviceId } from "@instrument-org/workspace/electron";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type ChatId,
+  type DeviceId,
+  type HostClient,
+} from "@instrument-org/workspace/electron";
+import {
+  overPort,
+  serveOnPort,
+} from "@instrument-org/workspace/workspace-host-link";
+import { os } from "@orpc/server";
+import { MessageChannel } from "node:worker_threads";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 /** The power-save blockers held now, by id. */
 const held = new Set<number>();
@@ -40,9 +58,25 @@ const told: Told[] = [];
 let wake: (() => void) | undefined;
 const startedAs: DeviceId[] = [];
 
+/** A run of the host process over a node port, its thread held: it answers nothing. */
+const hostPorts = new MessageChannel();
+serveOnPort(
+  {
+    internal: {
+      schedules: {
+        listChats: os.handler(() => new Promise<never>(() => undefined)),
+      },
+    },
+  },
+  hostPorts.port1,
+  {},
+);
+const heldHost = overPort<HostClient>(hostPorts.port2).client;
+
 const client = {
   internal: {
     schedules: {
+      listChats: heldHost.internal.schedules.listChats,
       runs: () =>
         Promise.resolve(
           (async function* () {
@@ -75,7 +109,8 @@ vi.mock("../lib/workspace-host-client", () => ({
 
 const { emitHostEnd } = await import("../lib/workspace-host-runs");
 const { isScheduledRunUnderWay } = await import("./runs-under-way");
-const { startSchedules } = await import("./start-schedules");
+const { scheduledChatsQuitStops, startSchedules } =
+  await import("./start-schedules");
 
 const HERE = "dev_7Q2M4K9X" as DeviceId;
 const NEWS = "2026-12-01-morning-news" as ChatId;
@@ -93,6 +128,10 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+afterAll(() => {
+  hostPorts.port1.close();
 });
 
 describe("main's side of the scheduled runs", () => {
@@ -115,5 +154,20 @@ describe("main's side of the scheduled runs", () => {
     emitHostEnd({ pid: 4242, reason: "crashed", run: 1 });
 
     expect([held.size, isScheduledRunUnderWay(NEWS)]).toEqual([0, false]);
+  });
+
+  it("counts none for the quit once its deadline passes while the host does not answer", async () => {
+    startSchedules({ deviceId: HERE, revealChat: vi.fn() });
+    const deadline = new AbortController();
+    let count: number | undefined;
+    void scheduledChatsQuitStops(deadline.signal).then((answer) => {
+      count = answer;
+    });
+    await settle();
+    expect(count).toBe(undefined);
+
+    deadline.abort();
+    await settle();
+    expect(count).toBe(0);
   });
 });

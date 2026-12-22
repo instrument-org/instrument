@@ -1,7 +1,5 @@
 import { APP_NAME } from "@instrument-org/shared";
 
-import { hostClient } from "./workspace-host-client";
-
 /** Jobs or downloads named one per line before the rest are counted. */
 const NAMED_MAX = 5;
 
@@ -9,12 +7,14 @@ const NAMED_MAX = 5;
 const COMMAND_PREVIEW_MAX = 60;
 
 /**
- * What each job still running in any chat is called: the agent's own label
- * for the call that started it, or the start of its command when it wrote
- * none.
+ * What each job still running in any chat (`quit.runningJobs`) is called:
+ * the agent's own label for the call that started it, or the start of its
+ * command when it wrote none.
  */
-export async function runningJobNames(): Promise<string[]> {
-  return (await hostClient().internal.control.quit.runningJobs()).map(
+export function jobNamesOf(
+  jobs: readonly { command: string; explanation?: string }[],
+): string[] {
+  return jobs.map(
     ({ command, explanation }) =>
       explanation?.trim() ||
       (command.length > COMMAND_PREVIEW_MAX

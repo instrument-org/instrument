@@ -45,6 +45,12 @@ describe("Masker", () => {
     );
   });
 
+  it("masks the pids a background job's output lists, so two runs' jobs read the same", () => {
+    const line = (pid: number) =>
+      new Masker(masks).line(JSON.stringify({ output: { pids: [pid] } }));
+    expect(line(87_937)).toBe(line(95_124));
+  });
+
   it("tells two ids apart that differ", () => {
     const masker = new Masker(masks);
     expect(

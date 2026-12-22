@@ -1,0 +1,189 @@
+import { type HostClient } from "@instrument-org/workspace/electron";
+import {
+  overPort,
+  serveOnPort,
+} from "@instrument-org/workspace/workspace-host-link";
+import { os } from "@orpc/server";
+import { MessageChannel } from "node:worker_threads";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createActor, fromPromise } from "xstate";
+
+import { quitMachine } from "./quit-machine";
+
+const channels: MessageChannel[] = [];
+
+beforeEach(() => {
+  // Only the timers: the ports' messages cross on the real event loop.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  // AbortSignal.timeout runs on a timer of Node's own, which fake timers
+  // do not reach.
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    setTimeout(() => {
+      controller.abort(new DOMException("The call timed out", "TimeoutError"));
+    }, ms);
+    return controller.signal;
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  for (const channel of channels.splice(0)) {
+    channel.port1.close();
+  }
+});
+
+/** Main's side of the quit afresh, reaching the workspace in its host process. */
+async function inHostProcess() {
+  vi.resetModules();
+  const client = await import("./workspace-host-client");
+  const quit = await import("./quit");
+  const stages = await import("./quit-workspace");
+  client.reachHostProcess();
+  return { ...client, ...quit, ...stages };
+}
+
+/** Run `run` of the host process over a node port, its thread held: it answers nothing. */
+function heldRun(run: number) {
+  const channel = new MessageChannel();
+  channels.push(channel);
+  const held = os.handler(() => new Promise<never>(() => undefined));
+  serveOnPort(
+    {
+      internal: {
+        control: {
+          quit: {
+            closeBrowserSessions: held,
+            disposeRecords: held,
+            runningJobs: held,
+            stopAgents: held,
+            stopServices: held,
+          },
+        },
+        inbox: { post: held },
+      },
+      workspace: {
+        chats: { agentStatus: { aliveAgentCount: held } },
+      },
+    },
+    channel.port1,
+    {},
+  );
+  const { client, closed } = overPort<HostClient>(channel.port2);
+  return {
+    bind: { client, closed, run, state: {} as never },
+    end: () => {
+      channel.port1.close();
+    },
+  };
+}
+
+/** Lets messages cross the node ports, and their answers come back. */
+async function settle(): Promise<void> {
+  for (let turn = 0; turn < 10; turn++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+/** What quitting now would stop, read as the idle restart reads it. */
+function readWork(host: Awaited<ReturnType<typeof inHostProcess>>) {
+  host.startQuit(quitMachine, {
+    runningWork: async () => ({
+      ...(await host.readWorkspaceWork(host.hostClientNow)),
+      dictating: false,
+      downloads: 0,
+    }),
+  });
+  let read: string | undefined;
+  void host.readRunningWork().then((work) => {
+    read = work;
+  });
+  return () => read;
+}
+
+describe("what quitting would stop, with the workspace in its host process", () => {
+  it("is unknown while the host does not answer", async () => {
+    const host = await inHostProcess();
+    const run = heldRun(1);
+    void host.bindHostRun(run.bind);
+    host.noteHostStarted(1);
+
+    const read = readWork(host);
+    await settle();
+    expect(read()).toBe(undefined);
+    await vi.advanceTimersByTimeAsync(host.QUIT_QUESTION_MS);
+    await settle();
+    expect(read()).toBe("unknown");
+  });
+
+  it("is nothing once the host has ended, and nothing runs to stop", async () => {
+    const host = await inHostProcess();
+    const run = heldRun(1);
+    void host.bindHostRun(run.bind);
+    host.noteHostStarted(1);
+    run.end();
+    await settle();
+
+    const read = readWork(host);
+    await settle();
+    expect(read()).toBe("idle");
+  });
+});
+
+describe("the quit, with the workspace in its host process", () => {
+  it("sends the records and stops the host before its deadline while the host does not answer", async () => {
+    const host = await inHostProcess();
+    const run = heldRun(1);
+    void host.bindHostRun(run.bind);
+    host.noteHostStarted(1);
+    const done: string[] = [];
+    const capture = vi.fn();
+    const stages = host.workspaceQuitStages({
+      capture,
+      host: host.hostClientNow,
+      sendRecords: () => {
+        done.push("records sent");
+        return Promise.resolve();
+      },
+      stopHostProcess: () => {
+        done.push("host stopped");
+        return Promise.resolve();
+      },
+      warn: () => undefined,
+    });
+    const quit = createActor(
+      quitMachine.provide({
+        actions: {
+          announce: (_, { stage }) => {
+            done.push(stage);
+          },
+          exit: () => {
+            done.push("exit");
+          },
+        },
+        actors: {
+          closeBrowserSessions: fromPromise(stages.closeBrowserSessions),
+          stopAgents: fromPromise(stages.stopAgents),
+          stopServices: fromPromise(stages.stopServices),
+        },
+        delays: { teardown: host.QUIT_TEARDOWN_MS },
+      }),
+    ).start();
+
+    quit.send({ type: "unattendedQuitRequested" });
+    await vi.advanceTimersByTimeAsync(host.QUIT_TEARDOWN_MS - 1);
+
+    expect(done).toEqual([
+      "started",
+      "stopping agents",
+      "tearing down browser views",
+      "records sent",
+      "host stopped",
+      "services settled",
+      "exiting",
+      "exit",
+    ]);
+    expect(capture).not.toHaveBeenCalled();
+  });
+});

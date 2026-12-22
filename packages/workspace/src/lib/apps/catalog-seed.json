@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-22T00:36:36.000Z",
-  "entriesHash": "68fba677df645483",
+  "revision": "2026-12-22T22:04:40.000Z",
+  "entriesHash": "5433745a99a9f9cb",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -11737,11 +11737,25 @@
       "slug": "heygen",
       "name": "HeyGen",
       "tagline": "Videos, avatars, and credits.",
-      "benefit": "find your videos and check your credits",
-      "description": "HeyGen makes videos with AI avatars: a signed-in person has their rendered videos in Projects, their avatars, and their credit usage, generation history, and plan. Reached on the web: the user signs in to heygen.com in Instrument's browser.",
+      "benefit": "make videos with avatars and find ones you’ve made",
+      "description": "Make avatar videos, voiceovers, translations and clips, and find the videos and avatars on the account.",
       "domain": "heygen.com",
-      "authMethods": [],
-      "interfaces": [],
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "HeyGen MCP server",
+          "endpoint": "https://mcp.heygen.com/mcp/v1/",
+          "auth": "oauth",
+          "limits": "Works on every HeyGen plan and spends the same credits as the site. Publishing to social media, two-person conversations and third-party video models need a paid plan."
+        }
+      ],
       "home": "https://app.heygen.com",
       "signIn": "https://app.heygen.com/login",
       "category": "design",
@@ -11750,7 +11764,8 @@
         "Which videos have I made in HeyGen?",
         "How many credits do I have left?",
         "Which avatars are on my account?"
-      ]
+      ],
+      "docsUrl": "https://help.heygen.com/en/articles/18991499-what-is-heygen-mcp-and-how-to-use-it"
     },
     {
       "slug": "higgsfield",
@@ -18432,14 +18447,28 @@
       ]
     },
     {
-      "authMethods": [],
-      "interfaces": [],
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Porkbun MCP server",
+          "endpoint": "https://mcp.porkbun.com/mcp/no-purchases",
+          "auth": "oauth",
+          "limits": "Cannot buy or charge anything: registering, renewing and transferring domains, turning auto-renew on or off, adding credit and new hosting are done on porkbun.com. Mailboxes, email forwarding and SSL private keys are there too."
+        }
+      ],
       "tier": "listed",
       "slug": "porkbun",
       "name": "Porkbun",
       "tagline": "Domains, DNS, and renewals.",
       "benefit": "check your domains, DNS, and renewal dates",
-      "description": "Porkbun is a domain registrar. A signed-in customer has their domains with expiration dates and auto-renew, DNS records, nameservers, and URL forwarding. Reached on the web: the user signs in to porkbun.com in Instrument's browser.",
+      "description": "See and manage domains, DNS records, nameservers, URL forwarding and hosting on a Porkbun account.",
       "domain": "porkbun.com",
       "home": "https://porkbun.com/account/domainsSpeedy",
       "signIn": "https://porkbun.com/account/login",
@@ -18448,7 +18477,9 @@
         "Which of my domains expire soon?",
         "What are the DNS records for my domain?",
         "Which domains don't auto-renew?"
-      ]
+      ],
+      "docsUrl": "https://porkbun.com/mcp",
+      "registryName": "com.porkbun/mcp"
     },
     {
       "slug": "poshmark",
@@ -23550,11 +23581,16 @@
       "examples": [
         "What is on my Today list?",
         "Add a to-do to call the dentist tomorrow",
-        "Move this to my Someday list"
+        "Help me sort my Inbox into projects"
       ],
-      "description": "Things on this Mac, worked through scripts Instrument has for it. Things opens when a chat uses it, and macOS asks once whether Instrument may control it.",
+      "description": "Things on this Mac: to-dos, projects, areas, headings, checklists and tags.",
       "domain": "culturedcode.com",
       "authMethods": [
+        {
+          "type": "app",
+          "label": "Things on this computer",
+          "note": "No sign-in: the Things app has the to-dos, and its own server works in them. Things asks once whether to allow AI apps."
+        },
         {
           "type": "automation",
           "label": "Things on this Mac",
@@ -23562,6 +23598,29 @@
         }
       ],
       "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "Things MCP server",
+          "bundleId": "com.culturedcode.ThingsMac",
+          "program": "Contents/MacOS/thingscli",
+          "args": [
+            "mcp"
+          ],
+          "teamId": "JLMPQHK86H",
+          "limits": "Needs Things 3.26 or later, opened at least once. The first time a chat reads or changes something, Things asks the person to allow AI apps on this Mac; that choice is in Things’s Settings › Advanced. DeleteItems is for good: to move something to the Trash, set trashed with CreateOrUpdateItems.",
+          "steps": [
+            {
+              "text": "Install Things 3.26 or later, and open it once.",
+              "check": {
+                "app": "com.culturedcode.ThingsMac"
+              },
+              "action": {
+                "open": "https://culturedcode.com/things/"
+              },
+              "label": "Get Things"
+            }
+          ]
+        },
         {
           "format": "app-scripts",
           "name": "Things",

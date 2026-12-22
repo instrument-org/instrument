@@ -1035,6 +1035,9 @@ export async function answerAsksHere(
       throw error;
     }
   };
+  // An earlier message still waits for its files, so no later one is
+  // answered before it: the person's messages run in the order sent.
+  let earlierTurnWaits = false;
   for (const state of states) {
     if (state.ask.device !== here || state.status === "refused") {
       continue;
@@ -1082,8 +1085,9 @@ export async function answerAsksHere(
       );
       if (age >= TAKE_MS) {
         await refuse(message ? "expired" : "missing-file");
-      } else if (!message) {
+      } else if (earlierTurnWaits || !message) {
         // The copier brings the files a message took along apart from the log.
+        earlierTurnWaits = true;
         chatsToLookAgain.add(chatId);
       } else {
         if (await actions.turnModel(turn.turn.model)) {

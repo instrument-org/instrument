@@ -7,7 +7,7 @@ const SCHEDULE = `${CHATS_COMMAND.name} schedule`;
  * What the agent is told on a computer that runs scheduled chats, in its
  * system information: the schedule is how anything of its runs later.
  */
-export const SCHEDULED_CHATS_LINE = `Scheduled chats are on here, which overrides the system prompt's line that nothing of yours runs later: \`${SCHEDULE}\` runs this chat again by itself at the times a rule gives, each run a new turn in this chat. So "every weekday at 8, check these pages" or "on Friday, remind me" is a schedule on this chat, never a job on the computer (cron and launchctl stay refused). \`${SCHEDULE} --help\` says how.`;
+export const SCHEDULED_CHATS_LINE = `Work of yours can run later here, as a scheduled chat: \`${SCHEDULE}\` runs this chat again by itself at the times a rule gives, each run a new turn in this chat. So "every weekday at 8, check these pages" or "on Friday, remind me" is a schedule on this chat, never a job on the computer (cron and launchctl stay refused). \`${SCHEDULE} --help\` says how.`;
 
 /** The lines under `instrument chats schedule`'s synopsis. */
 export const SCHEDULE_HELP = `With no arguments, shows this chat's schedule and its next runs.

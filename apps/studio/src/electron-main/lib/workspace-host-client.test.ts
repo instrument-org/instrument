@@ -4,6 +4,7 @@ const posted: unknown[][] = [];
 
 vi.mock(import("@instrument-org/workspace/electron"), async (original) => ({
   inboxBeforeStart: (await original()).inboxBeforeStart,
+  WorkspaceNotStartedError: (await original()).WorkspaceNotStartedError,
   hostClientInProcess: (context) => {
     return {
       internal: {

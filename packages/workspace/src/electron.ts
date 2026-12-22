@@ -452,6 +452,7 @@ export {
   applyMapChanges,
   type MapChanges,
 } from "./lib/workspace-host/map-changes";
+export { WorkspaceNotStartedError } from "./lib/workspace-not-started-error";
 export { openAsks } from "./lib/chat/open-asks";
 export { askTargetName, siteOf } from "./lib/permissions/ask-target";
 export { isInPasswordsPlace } from "./lib/permissions/places";

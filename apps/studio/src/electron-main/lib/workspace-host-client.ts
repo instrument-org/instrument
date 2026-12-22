@@ -15,6 +15,7 @@ import {
   warmBashWorker,
   type WorkspaceInput,
   workspaceMachine,
+  WorkspaceNotStartedError,
   type WorkspaceRPCContext,
 } from "@instrument-org/workspace/electron";
 import { type Actor, createActor } from "xstate";
@@ -22,13 +23,11 @@ import { type Actor, createActor } from "xstate";
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
 
-/** Thrown by a call to the workspace made before it started. */
-export class WorkspaceNotStartedError extends Error {
-  constructor() {
-    super("The workspace was asked for before it started");
-    this.name = "WorkspaceNotStartedError";
-  }
-}
+/**
+ * Thrown by a call to the workspace made before it started: the workspace
+ * package's own class, so it also arrives as itself from the host process.
+ */
+export { WorkspaceNotStartedError };
 
 let bound: WorkspaceRPCContext | undefined;
 let client: HostClient | undefined;

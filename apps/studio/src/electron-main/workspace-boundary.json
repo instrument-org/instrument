@@ -54,6 +54,7 @@
     "VisitIdSchema",
     "WORKSPACE_LAYOUT_VERSION",
     "WebSearchResponseSchema",
+    "WorkspaceNotStartedError",
     "addressOnThisComputer",
     "allowThroughProtection",
     "appBundleId",

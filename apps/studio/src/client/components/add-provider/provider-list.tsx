@@ -1,4 +1,5 @@
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
+import { EnableProvider } from "@/client/components/settings/provider-switch";
 import { Button } from "@/client/components/ui/button";
 import {
   InputGroup,
@@ -22,6 +23,7 @@ import { group } from "radashi";
 import { type ReactNode } from "react";
 
 import { modelsLine, OTHER_SERVER, wordList } from "./provider-words";
+import { type AddedProvider } from "./use-add-provider";
 
 /** A subscription's row, with the words a search finds it by. */
 export interface SubscriptionRow {
@@ -33,22 +35,29 @@ export interface SubscriptionRow {
  * Every provider the person can add, in the sheet and in setup: the
  * subscriptions they may have, the providers that take a key, and the servers
  * that run models of their own. One added already says so on its own row,
- * which still opens, to add another.
+ * which still opens, to add another. One disabled in Settings is enabled on
+ * its row instead, unless another of its kind works.
  */
 export function ProviderList({
   configs,
+  isOff,
   makes,
   onConnect,
+  onEnabled,
   onOpen,
   query = "",
   subscriptions = [],
 }: {
   /** The keys and servers added already. */
   configs: ClientAIProviderConfig[];
+  /** Whether this one is disabled in Settings. */
+  isOff: (id: string) => boolean;
   /** Only the providers that make these, each with the models it makes them with. */
   makes?: MediaKind;
   /** Connect on a local server that isn't added yet. */
   onConnect: (type: AIProviderType) => void;
+  /** One that was disabled works again. */
+  onEnabled: (enabled: AddedProvider) => Promise<void> | void;
   onOpen: (type: AIProviderType) => void;
   query?: string;
   /** None where the page before has offered them. */
@@ -58,13 +67,30 @@ export function ProviderList({
   const isFound = finderOf(query);
   const rows = addableProviders
     .filter((provider) => !makes || provider.mediaModels[makes])
-    .map((provider) => ({
-      isLocal: isLocal(provider),
-      line: lineOf(provider, { configs, makes }),
-      name:
-        provider.type === "openai-compatible" ? OTHER_SERVER : provider.name,
-      provider,
-    }));
+    .flatMap((provider) => {
+      const added = configs.filter(({ type }) => type === provider.type);
+      const isDisabled = added.every(({ id }) => isOff(id));
+      const isServer = provider.type === "openai-compatible";
+      const row = {
+        isAdded: added.length > 0,
+        isLocal: isLocal(provider),
+        line: lineOf(provider, { added: isDisabled ? [] : added, makes }),
+        name: isServer ? OTHER_SERVER : provider.name,
+        off: undefined,
+        provider,
+      };
+      const offRow = (config: ClientAIProviderConfig) => ({
+        ...row,
+        line: "Disabled",
+        name: isServer ? config.displayName || provider.name : provider.name,
+        off: config,
+      });
+      if (!isDisabled || !added[0]) {
+        return [row];
+      }
+      // Servers are different places, so each has its own row to enable it on.
+      return isServer ? [...added.map(offRow), row] : [offRow(added[0])];
+    });
   const { keys = [], local = [] } = group(rows, (row) =>
     row.isLocal ? "local" : "keys",
   );
@@ -92,15 +118,15 @@ export function ProviderList({
             ].join(" "),
           ),
         )
-        .map(({ line, name, provider }) => {
-          const isAdded = configs.some(({ type }) => type === provider.type);
+        .map(({ isAdded, line, name, off, provider }) => {
           const connects =
             !isAdded &&
             !provider.requiresAPIKey &&
             provider.type !== "openai-compatible";
           return (
             <ProviderRow
-              key={provider.type}
+              isOff={off !== undefined}
+              key={off?.id ?? provider.type}
               line={line}
               mark={
                 <AIProviderIcon
@@ -110,33 +136,45 @@ export function ProviderList({
                 />
               }
               name={name}
-              {...(connects
+              {...(off
                 ? {
                     end: (
-                      <Button
-                        aria-label={`Connect ${name}`}
-                        onClick={() => {
-                          onConnect(provider.type);
-                        }}
-                        size="sm"
-                      >
-                        Connect
-                      </Button>
+                      <EnableProvider
+                        id={off.id}
+                        name={name}
+                        onEnabled={() =>
+                          onEnabled({ id: off.id, type: off.type })
+                        }
+                      />
                     ),
                   }
-                : {
-                    end: (
-                      <>
-                        {isAdded && provider.type !== "openai-compatible" && (
-                          <Added>Added</Added>
-                        )}
-                        <CaretRightIcon className="size-3.5 text-muted-foreground" />
-                      </>
-                    ),
-                    onClick: () => {
-                      onOpen(provider.type);
-                    },
-                  })}
+                : connects
+                  ? {
+                      end: (
+                        <Button
+                          aria-label={`Connect ${name}`}
+                          onClick={() => {
+                            onConnect(provider.type);
+                          }}
+                          size="sm"
+                        >
+                          Connect
+                        </Button>
+                      ),
+                    }
+                  : {
+                      end: (
+                        <>
+                          {isAdded && provider.type !== "openai-compatible" && (
+                            <Added>Added</Added>
+                          )}
+                          <CaretRightIcon className="size-3.5 text-muted-foreground" />
+                        </>
+                      ),
+                      onClick: () => {
+                        onOpen(provider.type);
+                      },
+                    })}
             />
           );
         }),
@@ -202,6 +240,7 @@ export function ProviderRows({ children }: { children: ReactNode }) {
 export function ProviderRow({
   below,
   end,
+  isOff = false,
   line,
   mark,
   name,
@@ -211,6 +250,8 @@ export function ProviderRow({
   below?: ReactNode;
   "data-connect-row"?: string;
   end: ReactNode;
+  /** Disabled: the mark and the words gray, and the button stays as it is. */
+  isOff?: boolean;
   line?: ReactNode;
   mark: ReactNode;
   name: ReactNode;
@@ -230,7 +271,10 @@ export function ProviderRow({
       <span className="flex shrink-0 items-center gap-3">{end}</span>
     </>
   );
-  const className = "flex min-h-14 w-full items-center gap-3 px-4 py-2";
+  const className = cn(
+    "flex min-h-14 w-full items-center gap-3 px-4 py-2",
+    isOff && "*:not-last:opacity-50 *:not-last:grayscale",
+  );
   return onClick ? (
     <button
       {...props}
@@ -272,14 +316,12 @@ function isLocal({ requiresAPIKey, type }: AddableProvider) {
 function lineOf(
   provider: AddableProvider,
   {
-    configs,
+    added,
     makes,
-  }: { configs: ClientAIProviderConfig[]; makes: MediaKind | undefined },
+  }: { added: ClientAIProviderConfig[]; makes: MediaKind | undefined },
 ): string | undefined {
   if (provider.type === "openai-compatible") {
-    const names = configs
-      .filter(({ type }) => type === provider.type)
-      .map((config) => config.displayName || provider.name);
+    const names = added.map((config) => config.displayName || provider.name);
     return names.length > 0
       ? `${wordList.format(new Set(names))} added`
       : "Any server that works with the OpenAI API";

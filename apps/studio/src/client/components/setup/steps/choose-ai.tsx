@@ -4,7 +4,11 @@ import {
   ProviderSearch,
 } from "@/client/components/add-provider/provider-list";
 import { ADD_PROVIDER_TITLES } from "@/client/components/add-provider/provider-words";
-import { useAddProvider } from "@/client/components/add-provider/use-add-provider";
+import {
+  type AddedProvider,
+  useAddProvider,
+} from "@/client/components/add-provider/use-add-provider";
+import { useProviderSwitch } from "@/client/components/settings/provider-switch";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { BrandMark } from "@/client/components/brand-mark";
@@ -181,6 +185,7 @@ export function ChooseAI({
   const { data: providerConfigs } = useQuery(
     rpcClient.providerConfig.live.list.experimental_liveOptions(),
   );
+  const { isOff, isRead: isSwitchRead } = useProviderSwitch();
   // Kept here, so Back from a provider's page finds the list as it was.
   const [providerQuery, setProviderQuery] = useState("");
   const openKey = () => {
@@ -188,6 +193,15 @@ export function ChooseAI({
     hold();
     setKeyFrom(page);
     setPage({ kind: "key" });
+  };
+
+  const keyWorks = async ({ id, type }: AddedProvider) => {
+    if (type === "openrouter" && (await hasNoCredits(id))) {
+      setPage({ kind: "no-credits", providerId: id });
+      return;
+    }
+    noteConnection({ kind: "key", providerConfigId: id });
+    onDone();
   };
 
   const leaveWait = (provider: PlanProvider) => {
@@ -303,7 +317,9 @@ export function ChooseAI({
       case "key": {
         return (
           <KeyPage
-            configs={providerConfigs}
+            configs={isSwitchRead ? providerConfigs : undefined}
+            isOff={isOff}
+            onEnabled={keyWorks}
             onBack={() => {
               setPage(keyFrom);
             }}
@@ -325,14 +341,7 @@ export function ChooseAI({
                 providerConfigs?.some(({ type }) => type === page.type) ?? false
               }
               key={page.type}
-              onAdded={async ({ id, type }) => {
-                if (type === "openrouter" && (await hasNoCredits(id))) {
-                  setPage({ kind: "no-credits", providerId: id });
-                  return;
-                }
-                noteConnection({ kind: "key", providerConfigId: id });
-                onDone();
-              }}
+              onAdded={keyWorks}
               onBack={() => {
                 setPage({ kind: "key" });
               }}
@@ -914,14 +923,18 @@ async function hasNoCredits(providerId: AIProviderConfigId) {
  */
 function KeyPage({
   configs,
+  isOff,
   onBack,
+  onEnabled,
   onOpen,
   onQuery,
   query,
 }: {
   /** The keys and servers added already, once read. */
   configs: ClientAIProviderConfig[] | undefined;
+  isOff: (id: string) => boolean;
   onBack: () => void;
+  onEnabled: (enabled: AddedProvider) => Promise<void>;
   onOpen: (type: AIProviderType, connectsNow: boolean) => void;
   onQuery: (query: string) => void;
   query: string;
@@ -939,6 +952,8 @@ function KeyPage({
           {configs && (
             <ProviderList
               configs={configs}
+              isOff={isOff}
+              onEnabled={onEnabled}
               onConnect={(type) => {
                 onOpen(type, true);
               }}

@@ -77,6 +77,16 @@ const videoModel = (id: string, providerConfigId = "new") => ({
   name: `Model ${id}`,
   uri: `google/${id}?provider=google&providerConfigId=${providerConfigId}`,
 });
+/** The keys and servers added already, the Grok accounts signed in, and which of them are disabled. */
+const saved = vi.hoisted(() => ({
+  configs: [
+    { displayName: "Google", id: "k1", type: "google" },
+    { displayName: "Mac Studio", id: "k2", type: "openai-compatible" },
+  ],
+  disabled: [] as string[],
+  grok: [] as { email: string; id: string; label: string; state: string }[],
+  setEnabled: vi.fn((_: unknown) => Promise.resolve()),
+}));
 const gateway = vi.hoisted(() => ({
   create: vi.fn(
     (_: unknown): Promise<unknown> => Promise.resolve({ id: "new" }),
@@ -126,7 +136,11 @@ vi.mock("@/client/rpc/client", async () => ({
           call: () =>
             Promise.resolve({
               connections: [
-                { id: "k1", type: "google" },
+                {
+                  firstModelURI: videoModel("a", "k1").uri,
+                  id: "k1",
+                  type: "google",
+                },
                 {
                   firstModelURI: videoModel("a").uri,
                   id: "new",
@@ -141,7 +155,16 @@ vi.mock("@/client/rpc/client", async () => ({
     },
     preferences: { setVideoModelURI: { call: gateway.setVideoModelURI } },
     claudeAccount: { live: { status: live("claude", { kind: "signed-out" }) } },
-    grokAccount: { live: { status: live("grok", { accounts: [] }) } },
+    grokAccount: {
+      live: {
+        status: {
+          experimental_liveOptions: () => ({
+            queryFn: () => Promise.resolve({ accounts: saved.grok }),
+            queryKey: ["grok"],
+          }),
+        },
+      },
+    },
     providerConfig: {
       create: {
         mutationOptions: () => ({ mutationFn: gateway.create }),
@@ -183,10 +206,19 @@ vi.mock("@/client/rpc/client", async () => ({
         },
       },
       live: {
-        list: live("keys", [
-          { displayName: "Google", id: "k1", type: "google" },
-          { displayName: "Mac Studio", id: "k2", type: "openai-compatible" },
-        ]),
+        disabled: {
+          experimental_liveOptions: () => ({
+            queryFn: () => Promise.resolve(saved.disabled),
+            queryKey: ["disabled"],
+          }),
+        },
+        list: live("keys", saved.configs),
+      },
+      setEnabled: {
+        mutationOptions: (options: object) => ({
+          ...options,
+          mutationFn: saved.setEnabled,
+        }),
       },
     },
   }),
@@ -319,6 +351,102 @@ describe("AddProviderSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(row("Google"));
     expect(screen.getByRole("textbox", { name: "Name" })).toBeTruthy();
+  });
+
+  describe("disabled in Settings", () => {
+    afterEach(() => {
+      saved.disabled = [];
+      saved.grok = [];
+      saved.setEnabled.mockClear();
+      gateway.setVideoModelURI.mockClear();
+      gateway.videoModels = [];
+      plans.grok = false;
+      said.mockClear();
+    });
+
+    it("enables a key on its row and goes on as adding it does", async () => {
+      saved.disabled = ["k1"];
+      gateway.videoModels = [videoModel("a", "k1"), videoModel("b", "k1")];
+      renderWithProviders(
+        <AddProviderSheet
+          makes="video"
+          onComplete={vi.fn()}
+          onDone={vi.fn()}
+          onInstrumentSignedIn={vi.fn()}
+        />,
+      );
+      const enable = await screen.findByRole("button", {
+        name: "Enable Google",
+      });
+      expect(screen.getByText("Disabled")).toBeTruthy();
+      expect(screen.queryByText("Added")).toBeNull();
+      fireEvent.click(enable);
+      expect(await screen.findByText("Choose a video model")).toBeTruthy();
+      expect(saved.setEnabled.mock.calls[0]?.[0]).toEqual({
+        enabled: true,
+        id: "k1",
+      });
+    });
+
+    it("counts a provider as disabled only when every one of its keys is", async () => {
+      saved.disabled = ["k1"];
+      saved.configs.push({ displayName: "Work", id: "k3", type: "google" });
+      onTestFinished(() => {
+        saved.configs.pop();
+      });
+      renderWithProviders(sheet);
+      expect((await screen.findByText("Added")).closest("button")).toBe(
+        row("Google"),
+      );
+      expect(screen.queryByText("Disabled")).toBeNull();
+    });
+
+    it("gives a disabled server a row of its own beside adding another", async () => {
+      saved.disabled = ["k2"];
+      renderWithProviders(sheet);
+      expect(
+        await screen.findByRole("button", { name: "Enable Mac Studio" }),
+      ).toBeTruthy();
+      expect(row("Another server").textContent).not.toContain("Mac Studio");
+    });
+
+    it("enables a subscription whose accounts are all disabled", async () => {
+      plans.grok = true;
+      saved.grok = ["a@example.com", "b@example.com"].map((email, index) => ({
+        email,
+        id: `g${index}`,
+        label: email,
+        state: "signed-in",
+      }));
+      saved.disabled = ["g0"];
+      const { unmount } = renderWithProviders(sheet);
+      expect(
+        await screen.findByText("Connected as b@example.com"),
+      ).toBeTruthy();
+      unmount();
+
+      saved.disabled = ["g0", "g1"];
+      const onComplete = vi.fn();
+      renderWithProviders(
+        <AddProviderSheet
+          makes="video"
+          onComplete={onComplete}
+          onDone={vi.fn()}
+          onInstrumentSignedIn={vi.fn()}
+        />,
+      );
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Enable Grok" }),
+      );
+      await vi.waitFor(() => {
+        expect(onComplete).toHaveBeenCalledTimes(1);
+      });
+      expect(saved.setEnabled.mock.calls[0]?.[0]).toEqual({
+        enabled: true,
+        id: "g0",
+      });
+      expect(said).toHaveBeenCalledWith("Grok enabled", expect.anything());
+    });
   });
 
   describe("for the image or video model", () => {

@@ -2,6 +2,7 @@ import { type MediaKind } from "@/client/lib/media-kind";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import {
   type AIProviderConfigId,
+  AIProviderConfigIdSchema,
   type AIProviderType,
   APP_NAME,
 } from "@instrument-org/shared";
@@ -19,6 +20,10 @@ import {
   ProviderTile,
   SheetFrame,
 } from "@/client/components/add-provider/sheet-frame";
+import {
+  EnableProvider,
+  useProviderSwitch,
+} from "@/client/components/settings/provider-switch";
 import {
   type AddedProvider,
   useAddProvider,
@@ -111,7 +116,8 @@ type View =
 /**
  * The Add a provider sheet: the paid subscriptions people bring (ChatGPT,
  * Claude, Grok), the providers that take a key, and local models, each row
- * marked when it is connected already. A plan connects right in its row,
+ * marked when it is connected already, or with Enable when it is disabled in
+ * Settings, which ends the sheet as adding it does. A plan connects right in its row,
  * through the same flow as setup; an answer other than ready takes the sheet
  * over, in setup's words, with the other providers beside it and a way to
  * try again. Signed out of Instrument, its free trial is offered too, and its
@@ -151,7 +157,8 @@ export function AddProviderSheet({
     instrument: useInstrumentConnect({ takesSignedIn: true }),
   };
   const connected = useConnectedPlans();
-  const connectedAs = useConnectedAccounts();
+  const { isOff, isRead: isSwitchRead } = useProviderSwitch();
+  const accounts = useConnectedAccounts(isOff);
   const { data: hasToken } = useQuery(
     rpcClient.auth.live.hasToken.experimental_liveOptions(),
   );
@@ -166,6 +173,7 @@ export function AddProviderSheet({
   // than a row at a time, or as one provider and then another.
   const rowsReady =
     connected !== undefined &&
+    isSwitchRead &&
     providerConfigs !== undefined &&
     hasToken !== undefined;
   const [view, setView] = useState<View>({ kind: "list" });
@@ -211,16 +219,33 @@ export function AddProviderSheet({
     onComplete();
   };
 
-  const providerAdded = async ({ id, type }: AddedProvider) => {
+  const keyWorks = async ({ id, type }: AddedProvider, said: string) => {
     if (makes) {
       const name = providerMetadataMap.get(type)?.name ?? type;
-      await chooseMediaModel(makes, { id, type }, `${name} key added`);
+      await chooseMediaModel(makes, { id, type }, `${name} ${said}`);
       return;
     }
     setView({
       kind: "model",
       connection: { kind: "key", providerConfigId: id },
     });
+  };
+
+  const providerAdded = (added: AddedProvider) => keyWorks(added, "key added");
+
+  const accountEnabled = async (
+    provider: PlanProvider,
+    id: AIProviderConfigId,
+  ) => {
+    if (makes) {
+      await chooseMediaModel(
+        makes,
+        { id, type: `${provider}-account` },
+        `${CONNECT_NAMES[provider]} enabled`,
+      );
+      return;
+    }
+    setView({ kind: "model", connection: { kind: "sign-in", provider } });
   };
 
   const settle = (provider: ConnectProvider, result: ConnectResult) => {
@@ -261,36 +286,49 @@ export function AddProviderSheet({
     });
   };
 
-  const rowFor = (provider: ConnectProvider, title?: string) => (
-    <ConnectRow
-      connectedAs={
-        provider !== "instrument" && connected?.[provider]
-          ? (connectedAs[provider] ?? "Connected")
-          : undefined
-      }
-      flow={flows[provider]}
-      offerCopy={offerCopy}
-      key={provider}
-      onCancel={flows[provider].cancel}
-      onStart={() => {
-        connect(provider);
-      }}
-      provider={provider}
-      title={title}
-      waitingLine={waitingLineFor(provider, flows)}
-      below={
-        provider === "claude" &&
-        flows.claude.phase === "signing-in" &&
-        flows.claude.status?.signingIn &&
-        flows.claude.status.signInLink && (
-          <ClaudeSignInCode
-            className="-mt-1 pr-4 pb-3 pl-15"
-            link={flows.claude.status.signInLink}
-          />
-        )
-      }
-    />
-  );
+  const rowFor = (provider: ConnectProvider, title?: string) => {
+    const account =
+      provider !== "instrument" && connected?.[provider]
+        ? accounts[provider]
+        : undefined;
+    const offId = account?.offId;
+    return (
+      <ConnectRow
+        connectedAs={account && (account.line ?? "Connected")}
+        enable={
+          provider !== "instrument" &&
+          offId && (
+            <EnableProvider
+              id={offId}
+              name={CONNECT_NAMES[provider]}
+              onEnabled={() => accountEnabled(provider, offId)}
+            />
+          )
+        }
+        flow={flows[provider]}
+        offerCopy={offerCopy}
+        key={provider}
+        onCancel={flows[provider].cancel}
+        onStart={() => {
+          connect(provider);
+        }}
+        provider={provider}
+        title={title}
+        waitingLine={waitingLineFor(provider, flows)}
+        below={
+          provider === "claude" &&
+          flows.claude.phase === "signing-in" &&
+          flows.claude.status?.signingIn &&
+          flows.claude.status.signInLink && (
+            <ClaudeSignInCode
+              className="-mt-1 pr-4 pb-3 pl-15"
+              link={flows.claude.status.signInLink}
+            />
+          )
+        }
+      />
+    );
+  };
   // Instrument's plans make images and no videos.
   const offersInstrument = makes !== "video";
   const trialRow =
@@ -436,10 +474,12 @@ export function AddProviderSheet({
       {rowsReady && (
         <ProviderList
           configs={providerConfigs}
+          isOff={isOff}
           makes={makes}
           onConnect={(type) => {
             setView({ connectsNow: true, kind: "provider", type });
           }}
+          onEnabled={(enabled) => keyWorks(enabled, "enabled")}
           onOpen={(type) => {
             setView({ kind: "provider", type });
           }}
@@ -709,10 +749,13 @@ function ReturningView({
 
 /**
  * Each plan's connected account, for its row to say: its email, or how many
- * when there are several. Changing one is Settings' job, which the row's
- * Manage opens.
+ * when there are several, leaving out those disabled in Settings. With every
+ * one of them disabled, `offId` is the first, to enable. Changing one is
+ * Settings' job, which the row's Manage opens.
  */
-function useConnectedAccounts(): Record<PlanProvider, string | undefined> {
+function useConnectedAccounts(
+  isOff: (id: string) => boolean,
+): Record<PlanProvider, { line?: string; offId?: AIProviderConfigId }> {
   const { data: chatgpt } = useQuery(
     rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
   );
@@ -722,34 +765,45 @@ function useConnectedAccounts(): Record<PlanProvider, string | undefined> {
   const { data: grok } = useQuery(
     rpcClient.grokAccount.live.status.experimental_liveOptions(),
   );
-  const accountsLine = (
-    accounts: { email?: string | null; label: string; state: string }[],
+  const standing = (
+    signedIn: { email?: string | null; id: string; label?: string }[],
   ) => {
-    const signedIn = accounts.filter(
-      (account) => account.state === "signed-in",
-    );
-    if (signedIn.length > 1) {
-      return `${signedIn.length} accounts connected`;
+    const [only, ...others] = signedIn.filter(({ id }) => !isOff(id));
+    if (!only) {
+      const off = signedIn[0];
+      return off ? { offId: AIProviderConfigIdSchema.parse(off.id) } : {};
     }
-    const only = signedIn[0];
-    return only && `Connected as ${only.email ?? only.label}`;
+    const name = only.email ?? only.label;
+    return {
+      line:
+        others.length > 0
+          ? `${others.length + 1} accounts connected`
+          : name && `Connected as ${name}`,
+    };
   };
   return {
-    chatgpt: accountsLine(chatgpt?.accounts ?? []),
-    claude:
-      claude?.kind === "signed-in"
-        ? claude.email
-          ? `Connected as ${claude.email}`
-          : "Connected"
-        : undefined,
-    grok: accountsLine(grok?.accounts ?? []),
+    chatgpt: standing(
+      (chatgpt?.accounts ?? []).filter(({ state }) => state === "signed-in"),
+    ),
+    // An account Claude gives no email for is labeled with its own name.
+    claude: standing(
+      (claude?.accounts ?? []).flatMap((account) =>
+        account.kind === "signed-in"
+          ? [{ email: account.email, id: account.id }]
+          : [],
+      ),
+    ),
+    grok: standing(
+      (grok?.accounts ?? []).filter(({ state }) => state === "signed-in"),
+    ),
   };
 }
 
-/** A plan's row: its mark and plans, and Sign in, Manage, or the wait. */
+/** A plan's row: its mark and plans, and Sign in, Manage, Enable, or the wait. */
 function ConnectRow({
   below,
   connectedAs,
+  enable,
   flow,
   offerCopy,
   onCancel,
@@ -761,6 +815,8 @@ function ConnectRow({
   below?: ReactNode;
   /** The connected account, in place of the plans, as "Connected as …". */
   connectedAs?: string;
+  /** Its Enable button, while it is disabled in Settings. */
+  enable?: ReactNode;
   flow: ConnectFlow<void>;
   /** What Instrument's own row says. */
   offerCopy: OfferCopy;
@@ -777,7 +833,9 @@ function ConnectRow({
       below={below}
       data-connect-row={provider}
       end={
-        connectedAs ? (
+        enable ? (
+          enable
+        ) : connectedAs ? (
           <Button
             onClick={() => {
               openSettings({ tab: "Providers" });
@@ -799,8 +857,11 @@ function ConnectRow({
           </BrowserHandoffButton>
         )
       }
+      isOff={!!enable}
       line={
-        connectedAs ? (
+        enable ? (
+          "Disabled"
+        ) : connectedAs ? (
           <Added>{connectedAs}</Added>
         ) : flow.waiting ? (
           waitingLine

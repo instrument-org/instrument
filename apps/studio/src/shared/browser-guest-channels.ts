@@ -22,6 +22,12 @@ export const PAGE_EDGE_CHANNEL = "page-edge";
 export const PAGE_LAYER_CHANNEL = "page-layer";
 
 /**
+ * A page drew its first text or picture (Chromium's first contentful paint),
+ * from the guest preload's main frame to the window, with nothing on it.
+ */
+export const PAGE_DRAWN_CHANNEL = "page-drawn";
+
+/**
  * The window driving a local page while the keyboard stays beside it, from
  * the window to the guest (`PageRemoteMessage`): a key handed to the page,
  * a scroll by a screen, or closing what the page has open.

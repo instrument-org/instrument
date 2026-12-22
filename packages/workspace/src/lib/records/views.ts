@@ -188,9 +188,10 @@ export function liveView(
 }
 
 /**
- * Views of one session as one transcript: messages by id, each with the
- * parts every view gave it by part id, a later view's part and message
- * standing over an earlier one's.
+ * Views of one session as one transcript: messages in the order the views
+ * give them, one a later view adds by its id, each with the parts every
+ * view gave it by part id, a later view's part and message standing over an
+ * earlier one's.
  */
 export function mergeViews(
   ...views: SessionMessage.WithParts[][]
@@ -215,7 +216,37 @@ export function mergeViews(
       ),
     });
   }
-  return [...merged.values()].toSorted((a, b) => byId(a.id, b.id));
+  const [first = [], ...rest] = views;
+  return rest
+    .reduce(
+      (order, view) => mergedOrder(order, view),
+      first.map(({ id }) => id),
+    )
+    .flatMap((id) => merged.get(id) ?? []);
+}
+
+/** `order` with the messages of `view` it has none of, each put in by its id. */
+function mergedOrder(
+  order: StoreId.Message[],
+  view: readonly SessionMessage.WithParts[],
+): StoreId.Message[] {
+  const placed = new Set(order);
+  const added = view.map(({ id }) => id).filter((id) => !placed.has(id));
+  if (added.length === 0) {
+    return order;
+  }
+  const next: StoreId.Message[] = [];
+  let at = 0;
+  for (const id of added) {
+    // Past the last message before it, so one above another out of id order
+    // stays with it.
+    const before = order.findLastIndex((each) => each < id);
+    for (; at <= before; at++) {
+      next.push(...order.slice(at, at + 1));
+    }
+    next.push(id);
+  }
+  return [...next, ...order.slice(at)];
 }
 
 /**

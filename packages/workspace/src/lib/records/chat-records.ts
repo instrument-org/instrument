@@ -70,6 +70,7 @@ import {
   type SessionHeader,
 } from "./record";
 import { type Unsequenced } from "./record-writer";
+import { inRunOrder } from "./run-order";
 import { sessionOf } from "./session-of";
 import { newestTurnOf, type SessionStop, standingStop } from "./standing-stop";
 
@@ -2189,7 +2190,11 @@ function overlaid(
     settings = withSetting(settings, value);
   }
   const { stopped: _stopped, ...rest } = session;
-  const ordered = [...messages.values()].toSorted((a, b) => byId(a.id, b.id));
+  const asked = deviceAsksOverlaid(session, queued);
+  const ordered = inRunOrder(
+    [...messages.values()].toSorted((a, b) => byId(a.id, b.id)),
+    { deviceAsks: asked.deviceAsks ?? session.deviceAsks, writtenBy },
+  );
   const stops = [
     ...(session.stops ?? []).filter(
       (stop) => !queued.stopped || stop.device !== device,
@@ -2206,7 +2211,7 @@ function overlaid(
     ...(stopped && { stopped }),
     ...(stops.length > 0 && { stops }),
     ...asksOverlaid(session, queued),
-    ...deviceAsksOverlaid(session, queued),
+    ...asked,
     ...ticksOverlaid(session, queued),
     ...cardEditsOverlaid(session, queued),
     updatedAt: new Date(Math.max(session.updatedAt.getTime(), queued.at)),

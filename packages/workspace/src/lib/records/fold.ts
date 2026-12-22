@@ -25,6 +25,7 @@ import {
   readLog,
   readSettings,
 } from "./read-records";
+import { inRunOrder } from "./run-order";
 import { type SessionStop, standingStop } from "./standing-stop";
 import {
   type LogRecord,
@@ -87,7 +88,11 @@ export interface FoldedSession {
   handle?: string;
   id: StoreId.Session;
   settings: FoldedSettings;
-  /** The session's own messages, oldest first, each with its parts. */
+  /**
+   * The session's own messages, oldest first, each with its parts; what a
+   * computer wrote for a message since asked of another goes above that
+   * one's (`inRunOrder`).
+   */
   messages: SessionMessage.WithParts[];
   /**
    * What each edited message and everything after it was, by that message's
@@ -815,8 +820,14 @@ function folded(
   session: SessionState,
   settings: SettingState,
 ): FoldedSession {
-  const { earlierVersions, messages, replacedBaselines, writtenBy } =
-    messagesOf(session);
+  const {
+    earlierVersions,
+    messages: byId,
+    replacedBaselines,
+    writtenBy,
+  } = messagesOf(session);
+  const deviceAsks = [...session.deviceAsks.values()].map(({ value }) => value);
+  const messages = inRunOrder(byId, { deviceAsks, writtenBy });
   const rollover = rolloverOf(session);
   const stops = [...session.stops.values()]
     .toSorted((a, b) => compare(a.place, b.place))
@@ -844,9 +855,7 @@ function folded(
     ...(session.asks.size > 0 && {
       asks: [...session.asks.values()].map(({ value }) => value),
     }),
-    ...(session.deviceAsks.size > 0 && {
-      deviceAsks: [...session.deviceAsks.values()].map(({ value }) => value),
-    }),
+    ...(deviceAsks.length > 0 && { deviceAsks }),
     ...(session.deviceAnswers.length > 0 && {
       deviceAnswers: session.deviceAnswers
         .toSorted((a, b) => compare(a.place, b.place))

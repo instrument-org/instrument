@@ -651,8 +651,15 @@ const liveFeed = base
         }
         const messages = changed.value;
         const found = new Set(messages.map(({ id }) => id));
+        const ids = messages.some(({ id }) => projection.isNew(id))
+          ? await ChatReads.messageIds({
+              chatId: input.id,
+              sessionId: input.sessionId,
+            })
+          : undefined;
         const event = projection.update({
           changed: messages,
+          ...(ids?.isOk() ? { ids: ids.value } : {}),
           removed: [
             ...batch.removed,
             ...[...batch.updated].filter((id) => !found.has(id)),

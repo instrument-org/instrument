@@ -42,6 +42,12 @@ export type TranscriptFeedEvent =
   | ({ kind: "reset" } & TranscriptFeed)
   | {
       kind: "change";
+      /**
+       * The order of the messages sent so far, where a new one does not go by
+       * its id: a computer the message was moved from wrote it late, and it
+       * goes above the newer computer's (`inRunOrder`).
+       */
+      order?: StoreId.Message[];
       patches: PartPatch[];
       removed: StoreId.Message[];
       upserted: TranscriptMessage[];
@@ -168,19 +174,25 @@ export class TranscriptProjection {
 
   /**
    * What moved, given what `touched` holds now (`changed`) and which are gone.
-   * Nothing when none of it shows.
+   * Nothing when none of it shows. `ids` is the session's order, for
+   * messages not sent yet (`isNew`).
    */
   update({
     changed,
+    ids = [],
     removed,
     writtenOn,
   }: {
     changed: readonly SessionMessage.WithParts[];
+    ids?: readonly StoreId.Message[];
     removed: readonly StoreId.Message[];
     writtenOn?: WrittenOnByMessage;
   }): TranscriptFeedEvent | undefined {
     const patches: PartPatch[] = [];
     const upserted: TranscriptMessage[] = [];
+    const added = new Set(
+      changed.map(({ id }) => id).filter((id) => this.isNew(id)),
+    );
     for (const message of changed) {
       const next = transcriptMessage(message, writtenOn?.get(message.id));
       if (!next) {
@@ -197,9 +209,28 @@ export class TranscriptProjection {
     for (const id of removed) {
       this.sent.delete(id);
     }
-    return upserted.length === 0 && patches.length === 0 && removed.length === 0
-      ? undefined
-      : { kind: "change", patches, removed: [...removed], upserted };
+    if (upserted.length === 0 && patches.length === 0 && removed.length === 0) {
+      return undefined;
+    }
+    const order = ids.filter((id) => this.sent.has(id));
+    const isOutOfPlace = order.some((id, index) => {
+      const next = order[index + 1];
+      return (
+        next !== undefined && next < id && (added.has(id) || added.has(next))
+      );
+    });
+    return {
+      kind: "change",
+      ...(isOutOfPlace ? { order } : {}),
+      patches,
+      removed: [...removed],
+      upserted,
+    };
+  }
+
+  /** Whether the reader has not been sent a message yet. */
+  isNew(id: StoreId.Message): boolean {
+    return !this.sent.has(id);
   }
 }
 
@@ -317,9 +348,25 @@ export function applyFeedEvent(
   }
   return {
     hasOlder: current?.hasOlder ?? false,
-    messages,
+    messages: event.order ? inOrder(messages, event.order) : messages,
     olderTurns: current?.olderTurns ?? 0,
   };
+}
+
+/** Messages in the order given; one it does not name stays after the one it follows. */
+function inOrder(
+  messages: readonly TranscriptMessage[],
+  order: readonly StoreId.Message[],
+): TranscriptMessage[] {
+  const places = new Map(order.map((id, index) => [id, index]));
+  let last = -1;
+  return messages
+    .map((message) => {
+      last = places.get(message.id) ?? last;
+      return { message, place: last };
+    })
+    .toSorted((a, b) => a.place - b.place)
+    .map(({ message }) => message);
 }
 
 /**

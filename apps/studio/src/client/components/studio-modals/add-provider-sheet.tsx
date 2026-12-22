@@ -946,7 +946,10 @@ function ConnectRow({
         ) : connectedAs ? (
           <Button
             onClick={() => {
-              openSettings({ tab: "Providers" });
+              openSettings({
+                setting: `${provider}-account`,
+                tab: "Providers",
+              });
             }}
             size="sm"
             variant="ghost"

@@ -407,6 +407,7 @@ function MediaPanel({
               onChoose={setOpenId}
               onOpenLink={onOpenLink}
               openId={openId}
+              provider={openedGroup.provider}
             />
           )}
           <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto scroll-fade-y">

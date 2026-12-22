@@ -54,6 +54,7 @@ import {
   readModelURI,
 } from "@instrument-org/ai-gateway/client";
 import {
+  type AIProviderType,
   APP_NAME,
   APP_URL,
   CHATGPT_ACCOUNT_PROVIDER_CONFIG,
@@ -790,6 +791,7 @@ function PickerPanel({
               }}
               onOpenLink={onOpenLink}
               openId={openId}
+              provider={openedGroup.provider}
             />
           )}
           <div
@@ -1093,11 +1095,14 @@ export function AccountMenu({
   onChoose,
   onOpenLink,
   openId,
+  provider,
 }: {
   accounts: RailEntry[];
   onChoose: (id: string) => void;
   onOpenLink: () => void;
   openId: string | undefined;
+  /** The plan's account type, which names its row in Settings. */
+  provider: AIProviderType;
 }) {
   const openSettings = useOpenSettings();
   const opened = accounts.find((account) => account.id === openId);
@@ -1139,7 +1144,7 @@ export function AccountMenu({
             <DropdownMenuItem
               onSelect={() => {
                 onOpenLink();
-                openSettings({ tab: "Providers" });
+                openSettings({ setting: provider, tab: "Providers" });
               }}
             >
               <PlusIcon />

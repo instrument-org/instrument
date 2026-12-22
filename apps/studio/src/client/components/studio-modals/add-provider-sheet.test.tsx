@@ -1,6 +1,8 @@
+import { pageRequestAtom } from "@/client/atoms/page-requests";
 import { renderWithProviders } from "@/tests/render";
 import { ORPCError } from "@orpc/client";
 import { fireEvent, screen } from "@testing-library/react";
+import { getDefaultStore } from "jotai";
 import {
   afterEach,
   beforeEach,
@@ -266,6 +268,10 @@ describe("AddProviderSheet", () => {
     expect(row("Google").textContent).toContain("Added");
     expect(row("Anthropic").textContent).not.toContain("Added");
     expect(row("Another server").textContent).toContain("Mac Studio added");
+    fireEvent.click(screen.getByRole("button", { name: "Manage" }));
+    expect(getDefaultStore().get(pageRequestAtom)).toMatchObject({
+      settings: { setting: "chatgpt-account" },
+    });
     plans.chatgpt = false;
   });
 

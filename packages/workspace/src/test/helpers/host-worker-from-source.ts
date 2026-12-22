@@ -119,31 +119,44 @@ export async function startHostWorker({
     interceptors: [rethrowWireErrors],
   });
 
-  const hello = await Promise.race([
-    control("hello", {
-      build: start.build,
-      client: "test",
-      nonce,
-      protocolVersion: HOST_PROTOCOL_VERSION,
-    }),
-    endedEarly,
-  ]);
-  await host.internal.inbox.post({
-    messages: [{ state: mainStateOf(config), type: "mainState" }],
-    seq: 1,
-  });
+  const closePorts = () => {
+    for (const { port1, port2 } of Object.values(channels)) {
+      port1.close();
+      port2.close();
+    }
+  };
+
+  let hello: unknown;
+  try {
+    hello = await Promise.race([
+      control("hello", {
+        build: start.build,
+        client: "test",
+        nonce,
+        protocolVersion: HOST_PROTOCOL_VERSION,
+      }),
+      endedEarly,
+    ]);
+    await host.internal.inbox.post({
+      messages: [{ state: mainStateOf(config), type: "mainState" }],
+      seq: 1,
+    });
+  } catch (error) {
+    // The caller has no `stop` until this returns.
+    await worker.terminate();
+    closePorts();
+    throw error;
+  }
 
   return {
     hello,
     host,
     start: () => control("start"),
     stop: async () => {
-      await control("shutdown");
+      // A thread that has already ended answers nothing.
+      await Promise.race([control("shutdown"), exited]);
       const code = await exited;
-      for (const { port1, port2 } of Object.values(channels)) {
-        port1.close();
-        port2.close();
-      }
+      closePorts();
       return code;
     },
   };

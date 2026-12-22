@@ -31,6 +31,7 @@ import {
   DocumentChangedError,
   type JudgedDocument,
   StoreId,
+  USE_MARK_RETRY_MS,
 } from "@instrument-org/workspace/electron";
 import {
   type PageWords,
@@ -547,6 +548,14 @@ const describeTabScript = (guestId: number) => `(() => {
 
 function createBrowserViewManager(): BrowserViewManager {
   const entries = new Map<BrowserTargetId, BrowserEntry>();
+  /**
+   * When the workspace was last told the person used each page, so input in
+   * a page already told of reads no opener and tells nothing, as the
+   * workspace read the opener only for a tab whose use was not on record.
+   * Told again once `USE_MARK_RETRY_MS` has passed, when the workspace tries
+   * a mark that failed again, and forgotten as the page goes.
+   */
+  const personUseToldAt = new Map<BrowserTargetId, number>();
   // The agent's overlay over each popup that has one, placed with it.
   const popupOverlays = new Map<
     BrowserTargetId,
@@ -1261,7 +1270,7 @@ function createBrowserViewManager(): BrowserViewManager {
         );
       }
       if (isPersonUse(type, byAgent)) {
-        notePersonUsedTab(targetId, keptOpenerOfTab(targetId));
+        notePersonUsedPage(targetId);
       }
       if (byPerson && type === "mouseDown") {
         // A press takes the page's keyboard even where the window fires no
@@ -2329,6 +2338,21 @@ function createBrowserViewManager(): BrowserViewManager {
     }
 
     return Promise.resolve(targets);
+  }
+
+  /** Tells the workspace the person used the page `targetId`, unless it was told lately (`personUseToldAt`). */
+  function notePersonUsedPage(targetId: BrowserTargetId) {
+    const toldAt = personUseToldAt.get(targetId);
+    if (toldAt !== undefined && Date.now() - toldAt < USE_MARK_RETRY_MS) {
+      return;
+    }
+    personUseToldAt.set(targetId, Date.now());
+    if (toldAt === undefined) {
+      onTargetDestroyed(targetId, () => {
+        personUseToldAt.delete(targetId);
+      });
+    }
+    notePersonUsedTab(targetId, keptOpenerOfTab(targetId));
   }
 
   function onTargetDestroyed(

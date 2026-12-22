@@ -18,17 +18,15 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import * as _ from "radashi";
 import { ulid } from "ulid";
-import { createActor } from "xstate";
 
 import type { Session } from "../src/schemas/session";
 
-import { attachChats } from "../src/lib/chat/attach";
+import { startWorkspaceActor } from "../src/lib/workspace-host/start-workspace-actor";
 import { prepareBundledSkills } from "../src/lib/prepare-bundled-skills";
 import {
   type WorkspaceActorRef,
   type WorkspaceInput,
   workspaceConfigOf,
-  workspaceMachine,
 } from "../src/machines/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { siteOf } from "../src/lib/apps/same-site";
@@ -91,10 +89,7 @@ import {
   connectMacApp,
   macAppsStandIn,
 } from "../src/test/helpers/mac-apps-launch";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../src/lib/workspace-config";
+import { getWorkspaceConfig } from "../src/lib/workspace-config";
 import { setAdminRunner } from "../src/lib/permissions/run-as-admin";
 import { ActionLog, actionsDir } from "../src/lib/actions/log";
 import { type Action, type HistoryAction } from "../src/lib/actions/schema";
@@ -1286,14 +1281,10 @@ export async function buildEvalWorkspace(
         : { uutilsDir: UUTILS_DIR, uutilsOutsideSandbox: true }),
       webSearch: platformSearchClient(),
     });
-    const config = workspaceConfigOf(input);
-    setWorkspaceConfig(config);
-    const actor = createActor(workspaceMachine, {
-      input: { aiGatewayApp, config },
+    const { workspaceRef: actor } = await startWorkspaceActor({
+      aiGatewayApp,
+      config: workspaceConfigOf(input),
     });
-
-    attachChats(actor);
-    actor.start();
     // Awaited, unlike the app's: a case's first command may read them. A run
     // launching beside another can lose the swap into the shared runtime's
     // `skills/` to it, which leaves the other's copy of the same skills, so a

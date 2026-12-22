@@ -65,13 +65,9 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { list } from "radashi";
 import { ulid } from "ulid";
-import { createActor } from "xstate";
 
-import { attachChats } from "../src/lib/chat/attach";
-import { loadChatIndex } from "../src/lib/record-folders";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
-import { workspaceLayout } from "../src/lib/workspace-layout";
-import { workspaceConfigOf, workspaceMachine } from "../src/machines/workspace";
+import { startWorkspaceActor } from "../src/lib/workspace-host/start-workspace-actor";
+import { workspaceConfigOf } from "../src/machines/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { ensureChat } from "../src/lib/chat/chat-records";
 import { renameChat } from "../src/lib/chat/chats";
@@ -762,7 +758,6 @@ async function modelFor(uri: string, workspaceConfig: WorkspaceConfig) {
 async function bootWorkspace(rootDir: string): Promise<WorkspaceConfig> {
   const providerConfigs = buildProviderConfigs();
   const machineDir = path.join(rootDir, EVAL_MACHINE_DIR_NAME);
-  await loadChatIndex(workspaceLayout(rootDir).chatsDir);
   const config = workspaceConfigOf({
     apps: createMemoryAppsConfig(),
     appVersion: "0.0.0-test",
@@ -787,17 +782,11 @@ async function bootWorkspace(rootDir: string): Promise<WorkspaceConfig> {
     workFoldersDir: path.join(machineDir, "work"),
     workspaceMachineDir: machineDir,
   });
-  setWorkspaceConfig(config);
-  const actor = createActor(workspaceMachine, {
-    input: { aiGatewayApp, config },
+  const { workspaceConfig } = await startWorkspaceActor({
+    aiGatewayApp,
+    config,
   });
-  attachChats(actor);
-  actor.start();
-  const snapshot = actor.getSnapshot();
-  if (snapshot.status === "error") {
-    throw snapshot.error;
-  }
-  return snapshot.context.config;
+  return workspaceConfig;
 }
 
 /** Opens a chat with `prompt` the way a send does: its folder, then its first message. */

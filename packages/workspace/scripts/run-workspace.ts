@@ -14,13 +14,10 @@ import { execa } from "execa";
 import path from "node:path";
 import readline from "node:readline";
 import { ulid } from "ulid";
-import { createActor } from "xstate";
 
 import { type ChatId } from "../src/client";
-import { workspaceConfigOf, workspaceMachine } from "../src/machines/workspace";
-import { loadChatIndex } from "../src/lib/record-folders";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
-import { workspaceLayout } from "../src/lib/workspace-layout";
+import { workspaceConfigOf } from "../src/machines/workspace";
+import { startWorkspaceActor } from "../src/lib/workspace-host/start-workspace-actor";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { defaultTaskName } from "../src/lib/default-task-name";
 import { claimWorkFolders } from "../src/lib/work-folders";
@@ -115,7 +112,6 @@ const registryDir = env.APP_REGISTRY_DIR_PATH
   ? path.resolve(env.APP_REGISTRY_DIR_PATH)
   : path.resolve("../../registry");
 const rootDir = path.resolve("../../../workspace.local");
-await loadChatIndex(workspaceLayout(rootDir).chatsDir);
 const config = workspaceConfigOf({
   apps: createMemoryAppsConfig(),
   appVersion: "0.0.0-test",
@@ -151,48 +147,48 @@ const config = workspaceConfigOf({
   ),
   webSearch: unavailableWebSearchClient,
 });
-setWorkspaceConfig(config);
-const actor = createActor(workspaceMachine, {
-  input: { aiGatewayApp, config },
-  inspect(event) {
-    switch (event.type) {
-      case "@xstate.action": {
-        if (
-          !event.action.type.startsWith("xstate.") &&
-          event.action.type !== "actions"
-        ) {
-          console.log("action", event.action.type);
-        }
-
-        break;
-      }
-      case "@xstate.event": {
-        if (!event.event.type.startsWith("xstate.")) {
-          if (event.event.type === "taskEvent.tool-call-request-delta") {
-            // Just log a single period per event with write not log
-            process.stdout.write(".");
-            return;
+const { workspaceRef: actor } = await startWorkspaceActor(
+  { aiGatewayApp, config },
+  {
+    inspect(event) {
+      switch (event.type) {
+        case "@xstate.action": {
+          if (
+            !event.action.type.startsWith("xstate.") &&
+            event.action.type !== "actions"
+          ) {
+            console.log("action", event.action.type);
           }
-          if (event.event.type.toLowerCase().includes("heartbeat")) {
-            // Too verbose to log
-            return;
-          }
-          console.log(
-            "event",
-            event.event.type,
-            "value" in event.event ? event.event.value : event.event,
-          );
-        }
 
-        break;
+          break;
+        }
+        case "@xstate.event": {
+          if (!event.event.type.startsWith("xstate.")) {
+            if (event.event.type === "taskEvent.tool-call-request-delta") {
+              // Just log a single period per event with write not log
+              process.stdout.write(".");
+              return;
+            }
+            if (event.event.type.toLowerCase().includes("heartbeat")) {
+              // Too verbose to log
+              return;
+            }
+            console.log(
+              "event",
+              event.event.type,
+              "value" in event.event ? event.event.value : event.event,
+            );
+          }
+
+          break;
+        }
+        default: {
+          break;
+        }
       }
-      default: {
-        break;
-      }
-    }
+    },
   },
-});
-actor.start();
+);
 
 const rl = readline.createInterface({
   input: process.stdin,

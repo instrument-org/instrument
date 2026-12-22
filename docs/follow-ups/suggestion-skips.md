@@ -18,7 +18,7 @@ The app's `main.log` on a computer used daily, and the `activity` table in the m
 
 ## What each answer means
 
-- **Mostly "no window shows the chat":** working as meant; the person was elsewhere when the reply finished. Consider asking when the chat is next shown instead of at the settle, if that is often right after.
+- **Mostly "no window shows the chat, and no phone does":** working as meant; the person was elsewhere when the reply finished, and no phone has used the workspace. Consider asking when the chat is next shown instead of at the settle, if that is often right after.
 - **Mostly "a card or question waits on the person":** check that those cards really are open; a card left open in the records would block suggestions for good.
 - **Mostly "the model answered NONE":** the instruction declines too often; loosen it with an eval case beside it.
 - **Mostly "every line the model wrote was left out":** the filters in `next-message.ts` reject lines people would want.

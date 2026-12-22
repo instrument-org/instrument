@@ -16,6 +16,7 @@ import { ChatWrites } from "../chat-writes";
 import { CHAT_LIST_FILE_NAME } from "../local-records/device-files";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { sessionOfChat } from "../record-folders";
+import { DEVICE_FILE_NAME } from "../records/device-file";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { startChatListFile } from "./chat-list-file";
@@ -177,8 +178,8 @@ async function agentSays(chatId: ChatId, sessionId: StoreId.Session) {
   return id;
 }
 
-/** A chat a window shows, with a reply it has settled on. */
-async function settledChat() {
+/** A chat with a reply it has settled on, which a window shows unless told not to. */
+async function settledChat({ inWindow = true } = {}) {
   const chatId = await chatFor(StoreId.newSessionId());
   await writtenIn(chatId);
   const sessionId = sessionOfChat(chatId);
@@ -186,7 +187,9 @@ async function settledChat() {
     throw new Error("The chat has no session");
   }
   const reply = await agentSays(chatId, sessionId);
-  stop.signal.addEventListener("abort", watchNextMessage(chatId));
+  if (inWindow) {
+    stop.signal.addEventListener("abort", watchNextMessage(chatId));
+  }
   return {
     chatId,
     reply,
@@ -209,6 +212,38 @@ it("writes the suggestions into the chat's row as they land, naming the reply", 
     after: reply,
     messages: ["Yes, save it", "Compare them"],
   });
+});
+
+it("suggests for a chat no window shows once a phone uses the workspace", async () => {
+  const { reply, settles } = await settledChat({ inWindow: false });
+  const phone = path.join(runningDevicesFolder().devicesDir, "dev_P40NE111");
+  fs.mkdirSync(phone, { recursive: true });
+  fs.writeFileSync(
+    path.join(phone, DEVICE_FILE_NAME),
+    JSON.stringify({ name: "A phone", platform: "ios" }),
+  );
+  await followed();
+
+  settles();
+  await untilWritten(() => suggested() !== undefined);
+
+  expect(suggested()?.after).toBe(reply);
+});
+
+it("asks nothing for a chat neither a window nor a phone shows", async () => {
+  const { settles } = await settledChat({ inWindow: false });
+  const said = vi.spyOn(console, "info").mockReturnValue();
+  vi.mocked(generateText).mockClear();
+
+  settles();
+  await vi.waitFor(() => {
+    expect(said).toHaveBeenCalledWith(
+      expect.stringContaining("shows no suggestions: no window"),
+    );
+  });
+
+  expect(generateText).not.toHaveBeenCalled();
+  said.mockRestore();
 });
 
 it("takes them out once the person writes again", async () => {

@@ -25,6 +25,8 @@ import { ChatReads } from "../chat-reads";
 import { prepareModelMessages, TRANSIENT } from "../prepare-model-messages";
 import { turnRequest } from "../turn-request";
 import { isAnthropic } from "../is-anthropic";
+import { runningDevicesFolder } from "../local-records/held-copies";
+import { workspaceHasPhone } from "../records/device-file";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type Chat, chatIsWorking } from "./chats";
 import { withoutInlineThinking } from "../without-inline-thinking";
@@ -106,7 +108,8 @@ const EVERY_CHAT = Symbol("every chat");
 /**
  * Counts a window showing the chat's box (every chat's, with none named, as
  * an eval stands in for one) until the returned call takes it away. A chat
- * no window shows is asked nothing: its suggestion would go unseen.
+ * no window shows is asked for only where a phone uses the workspace, which
+ * may show it: elsewhere its suggestion would go unseen.
  */
 export function watchNextMessage(chatId?: ChatId): () => void {
   const key = chatId ?? EVERY_CHAT;
@@ -123,6 +126,14 @@ export function watchNextMessage(chatId?: ChatId): () => void {
 
 function watched(chatId: ChatId): boolean {
   return watchers.has(chatId) || watchers.has(EVERY_CHAT);
+}
+
+/** Whether anyone may see the chat's suggestions: in a window here, or on a phone. */
+async function maySeeSuggestions(chatId: ChatId): Promise<boolean> {
+  return (
+    watched(chatId) ||
+    (await workspaceHasPhone(runningDevicesFolder().devicesDir))
+  );
 }
 
 /** Whether the person lets chats suggest a next message, read fresh each time. */
@@ -233,10 +244,6 @@ export function startNextMessageSuggestions(): void {
         noteNoSuggestions(settle.id, "the turn was stopped");
         continue;
       }
-      if (!watched(settle.id)) {
-        noteNoSuggestions(settle.id, "no window shows the chat");
-        continue;
-      }
       // Not awaited: one chat's call never holds another's.
       void suggestOnSettle(settle, token).catch((error: unknown) => {
         getWorkspaceConfig().captureException(error, { area: "next-message" });
@@ -255,6 +262,10 @@ async function suggestOnSettle(
   },
   token: symbol,
 ): Promise<void> {
+  if (!(await maySeeSuggestions(chatId))) {
+    noteNoSuggestions(chatId, "no window shows the chat, and no phone does");
+    return;
+  }
   if ((await openAsksUntil(chatId)).asks.length > 0) {
     noteNoSuggestions(chatId, "a card or question waits on the person");
     return;

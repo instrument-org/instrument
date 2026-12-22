@@ -220,25 +220,15 @@
     "allowThroughProtection": ["rpc/routes/files.ts"],
     "attachChats": ["lib/workspace-host-client.ts"],
     "bundledMacApp": ["rpc/routes/apps.ts"],
-    "chatIsWorking": ["schedules/start-schedules.ts"],
-    "chatSchedule": ["schedules/start-schedules.ts"],
-    "chatSettles": ["schedules/start-schedules.ts"],
-    "computerName": ["tray/tray.ts"],
     "computerPlaces": ["lib/system-sidebar.ts"],
     "confirmedBlock": ["rpc/routes/files.ts"],
     "describeLocalLaunch": ["rpc/routes/apps.ts"],
-    "enqueueWake": ["schedules/start-schedules.ts"],
     "hostClientInProcess": ["lib/workspace-host-client.ts"],
     "installRecordsCopier": ["lib/workspace-host-client.ts"],
     "isOurProgram": ["rpc/routes/files.ts"],
-    "lastScheduledRunDue": ["schedules/start-schedules.ts"],
-    "listChats": ["schedules/start-schedules.ts"],
-    "liveChatList": ["tray/tray.ts"],
     "loadChatIndex": ["lib/workspace-host-client.ts"],
     "openTabGuest": ["stores/workspace/tab-guests.ts"],
-    "recordChanges": ["schedules/start-schedules.ts"],
     "registerInstalledApps": ["lib/workspace-host-client.ts"],
-    "scheduledRunVerdict": ["schedules/start-schedules.ts"],
     "setBashWorkerFactory": ["lib/workspace-host-client.ts"],
     "setHtmlToMarkdownWorkerFactory": ["lib/workspace-host-client.ts"],
     "videoProviderConnected": [
@@ -256,7 +246,6 @@
     "lib/workspace-run.ts",
     "rpc/context.ts",
     "rpc/initialize.ts",
-    "schedules/start-schedules.ts",
     "stores/workspace/tab-guests.ts"
   ]
 }

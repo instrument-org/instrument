@@ -214,7 +214,7 @@ export function startWorkspace(): Promise<void> {
     });
     // Chats this computer runs on a schedule, each run a turn of its own.
     timeBootStepSync("startSchedules", () => {
-      startSchedules({ deviceId, revealChat, workspaceRef });
+      startSchedules({ deviceId, revealChat });
     });
     timeBootStepSync("startTray", () => {
       startTray({ deviceId, revealChat });

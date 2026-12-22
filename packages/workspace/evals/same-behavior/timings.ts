@@ -13,6 +13,8 @@
 // - first part: scenario 1's prompt sent to the first part of its reply.
 // - stop to idle: scenario 5's Stop to the chat reading idle.
 // - quit to exit: the instance's stop signal to its last process gone.
+// - quit mid-turn to exit: the same, with a turn running and a job in the
+//   background (scenario 9), on the instance booted again after that quit.
 // - memory: main's and the host's working sets after the scripted turns
 //   (`debug.processMemory`), the host absent with the flag off.
 
@@ -26,6 +28,7 @@ import {
   type LegMode,
   rpc,
   stopTimed,
+  studioDrive,
   studioRun,
 } from "./studio";
 
@@ -47,6 +50,8 @@ interface LegTimings {
   mainMB?: number;
   mode: LegMode;
   quitForced: boolean;
+  quitMidTurnForced?: boolean;
+  quitMidTurnMs?: number;
   quitMs: number;
   stopToIdleMs?: number;
 }
@@ -56,6 +61,7 @@ const ROWS = [
   ["first part (ms)", "firstPartMs"],
   ["stop to idle (ms)", "stopToIdleMs"],
   ["quit to exit (ms)", "quitMs"],
+  ["quit mid-turn to exit (ms)", "quitMidTurnMs"],
   ["main working set (MB)", "mainMB"],
   ["host working set (MB)", "hostMB"],
 ] as const;
@@ -92,7 +98,7 @@ async function timeLeg({
 }): Promise<LegTimings> {
   await bootLeg(workspace, mode, { fresh: true });
   const launchMs = lastBootMarks()[LAUNCH_MARK];
-  let quit: { forced: boolean; ms: number } | undefined;
+  let stopped = false;
   try {
     const run = await studioRun({
       only: [1, 5],
@@ -102,19 +108,32 @@ async function timeLeg({
     const memory = memoryOf(await rpc(workspace, "debug.processMemory", {}));
     const timingsOf = (id: number) =>
       run.report.scenarios.find((scenario) => scenario.id === id)?.timings;
-    quit = await stopTimed(workspace);
+    const quit = await stopTimed(workspace);
+    // Scenario 9 quits the instance it runs on and boots it again.
+    await studioDrive(workspace, ["boot", "--purpose", "same-behavior"]);
+    const midTurn = (
+      await studioRun({
+        only: [9],
+        out: path.join(out, label, "quit"),
+        workspace,
+      })
+    ).report.scenarios[0];
+    await stopTimed(workspace);
+    stopped = true;
     return {
       firstPartMs: timingsOf(1)?.firstPartMs,
       label,
       launchMs,
       mode,
       quitForced: quit.forced,
+      quitMidTurnForced: midTurn?.findings.quit?.forced,
+      quitMidTurnMs: midTurn?.timings.quitToExitMs,
       quitMs: quit.ms,
       stopToIdleMs: timingsOf(5)?.stopToIdleMs,
       ...memory,
     };
   } finally {
-    if (!quit) await stopTimed(workspace);
+    if (!stopped) await stopTimed(workspace);
   }
 }
 
@@ -163,7 +182,10 @@ function tableOf(legs: readonly LegTimings[]): string {
           .join(" | ")} |`,
     ),
   ];
-  const forced = legs.filter((leg) => leg.quitForced).map((leg) => leg.label);
+  const forced = legs.flatMap((leg) => [
+    ...(leg.quitForced ? [leg.label] : []),
+    ...(leg.quitMidTurnForced ? [`${leg.label} (mid-turn)`] : []),
+  ]);
   if (forced.length > 0) {
     lines.push("", `Killed after 10 s on quit: ${forced.join(", ")}`);
   }

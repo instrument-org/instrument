@@ -30,12 +30,33 @@ interface WorkspaceSwitchFindings {
   leftOfFirst: string[];
 }
 
+/** What has to hold when the app quits mid-turn and boots again. */
+export interface QuitFindings {
+  /** Whether the background job the turn started was gone once the app was. */
+  backgroundGone: boolean;
+  /** Whether the app had to be killed, which `studio-drive stop` does 10 s on. */
+  forced: boolean;
+  /** Whether the open turn read back settled on the next boot. */
+  interrupted: boolean;
+  /** The app's processes, its host's among them, still running once it quit. */
+  leftRunning: string[];
+  /**
+   * Whether this computer's status reads closed, in the local copy and in
+   * the workspace folder. Only the local copy's is held to: a stop of the
+   * app's process group signals the records copier too, which ends before
+   * the quit's last send, so the workspace folder's is read, not held to.
+   */
+  statusClosed: { local: boolean; workspace: boolean };
+}
+
 /** What has to hold of one scenario's run, whatever the other run did. */
 export interface ScenarioFindings {
   duplicates: string[];
   foreignDevice: string[];
   /** What a scenario that crashes the host found around the crash. */
   hostCrash?: HostCrashFindings;
+  /** What a scenario that quits the app mid-turn found (Studio). */
+  quit?: QuitFindings;
   /** What stopping one workspace and booting another found (Studio). */
   workspaceSwitch?: WorkspaceSwitchFindings;
   /** Processes the turn started that were still running once it settled. */
@@ -241,6 +262,7 @@ export function brokenOf(findings: ScenarioFindings): string[] {
       ? [`left running: ${findings.leftOver.join("; ")}`]
       : []),
     ...(findings.hostCrash ? hostCrashBroken(findings.hostCrash) : []),
+    ...(findings.quit ? quitBroken(findings.quit) : []),
     ...(findings.workspaceSwitch
       ? [
           ...(findings.workspaceSwitch.firstUnchanged
@@ -273,5 +295,22 @@ function hostCrashBroken(found: HostCrashFindings): string[] {
       ? ["the background process outlived the crash"]
       : []),
     ...(found.nextMessage ? [] : [`no reply to the message after ${after}`]),
+  ];
+}
+
+/** What a quit mid-turn broke. */
+function quitBroken(found: QuitFindings): string[] {
+  return [
+    ...(found.forced ? ["the quit did not finish and was killed"] : []),
+    ...(found.interrupted
+      ? []
+      : ["the open turn did not read back settled after the quit"]),
+    ...(found.backgroundGone ? [] : ["the background job outlived the quit"]),
+    ...(found.leftRunning.length > 0
+      ? [`left running after the quit: ${found.leftRunning.join("; ")}`]
+      : []),
+    ...(found.statusClosed.local
+      ? []
+      : ["the local copy's status was not written closed"]),
   ];
 }

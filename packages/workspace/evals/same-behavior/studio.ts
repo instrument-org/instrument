@@ -34,16 +34,19 @@ import { startModelStub } from "../../../../.agents/skills/studio-chrome-devtool
 import { systemTmpdir } from "../lib/eval-tmpdir";
 import {
   field,
+  isRunning,
   listOf,
   processesOf,
   type ScenarioRun,
   settledProcesses,
+  turnSettled,
 } from "./driver";
 import { Masker } from "./normalize";
 import { scenarios } from "./scenarios";
 import { commitHere, REPO_ROOT, servePages } from "./headless";
 import {
   bothSpellings,
+  type QuitFindings,
   type RunPlaces,
   type RunReport,
   snapshotOf,
@@ -59,7 +62,7 @@ const STUDIO_DRIVE = path.join(
 const DRIVER = path.join(import.meta.dirname, "driver.ts");
 
 /** One studio-drive command against the fixture's instance, answering what it printed as JSON. */
-async function studioDrive(
+export async function studioDrive(
   workspace: string,
   args: string[],
 ): Promise<unknown> {
@@ -271,7 +274,10 @@ export async function studioRun({
       const answered = await runDriver(workspace, { modelURI, scenario });
       // What the driver's default export answered, crossed as JSON.
       const run = answered as ScenarioRun;
-      const leftOver = await settledProcesses(before, undefined, watched);
+      // A quit's processes are looked for once the app is gone.
+      const leftOver = scenario.quitOnceRunning
+        ? []
+        : await settledProcesses(before, undefined, watched);
       places.masks.places.push({
         path: run.chatId,
         token: `<chat:${scenario.name}>`,
@@ -293,6 +299,9 @@ export async function studioRun({
         places.deviceId = settings?.split(".")[1] ?? "";
         places.masks.deviceId = places.deviceId;
       }
+      const quit = scenario.quitOnceRunning
+        ? await quitMidTurn(workspace, run, { places, userDataDir })
+        : undefined;
       const messages = await rpc(workspace, "workspace.message.list", {
         id: run.chatId,
         sessionId: run.sessionId,
@@ -317,6 +326,22 @@ export async function studioRun({
           leftOver: leftOver.map((each) => masker.text(each)),
           timedOut: run.timedOut,
           ...(run.hostCrash && { hostCrash: run.hostCrash }),
+          ...(quit && {
+            quit: {
+              ...quit,
+              interrupted: turnSettled(
+                await rpc(workspace, "workspace.chats.byId", {
+                  id: run.chatId,
+                }),
+                listOf(
+                  Array.isArray(messages)
+                    ? messages
+                    : field(messages, "messages"),
+                ),
+              ),
+              leftRunning: quit.leftRunning.map((each) => masker.text(each)),
+            },
+          }),
         },
         id: scenario.id,
         name: scenario.name,
@@ -341,6 +366,58 @@ export async function studioRun({
     report,
     userDataDir,
     writtenDirs: [...places.chatsDirs, ...places.devicesDirs],
+  };
+}
+
+/** Whether this computer's `status.json` in the devices folder reads closed. */
+function statusClosed(devicesDir: string, deviceId: string): boolean {
+  const file = path.join(devicesDir, deviceId, "status.json");
+  if (!fs.existsSync(file)) return false;
+  const status: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+  return field(status, "state") === "closed";
+}
+
+/**
+ * Scenario 9, a quit mid-turn: with the turn's background job started and
+ * its next `bash` call running, stops the instance as a signal does,
+ * timing it to every process gone, and looks for what of the app outlived
+ * it: its processes (the host's among them), the background job, and this
+ * computer's status left open, in the local copy and, the copier's last
+ * send, in the workspace folder. Then boots the instance again, in the
+ * mode it was in, to read the chat back. A job still running is ended by
+ * its pid, since this run's turn started it.
+ */
+async function quitMidTurn(
+  workspace: string,
+  run: ScenarioRun,
+  { places, userDataDir }: { places: RunPlaces; userDataDir: string },
+): Promise<Omit<QuitFindings, "interrupted">> {
+  const stopped = await stopTimed(workspace);
+  run.timings.quitToExitMs = stopped.ms;
+  const leftRunning = processesOf(undefined, [userDataDir])
+    // Electron's crash reporter outlives the app on a timer of its own.
+    .filter((each) => !each.command.includes("chrome_crashpad_handler"))
+    .map((each) => each.command);
+  const { backgroundPid } = run;
+  const backgroundGone =
+    backgroundPid !== undefined && !isRunning(backgroundPid);
+  if (backgroundPid !== undefined && isRunning(backgroundPid)) {
+    process.kill(backgroundPid, "SIGTERM");
+  }
+  const [localDevices, workspaceDevices] = places.devicesDirs;
+  const closed = {
+    local:
+      localDevices !== undefined && statusClosed(localDevices, places.deviceId),
+    workspace:
+      workspaceDevices !== undefined &&
+      statusClosed(workspaceDevices, places.deviceId),
+  };
+  await studioDrive(workspace, ["boot", "--purpose", "same-behavior"]);
+  return {
+    backgroundGone,
+    forced: stopped.forced,
+    leftRunning,
+    statusClosed: closed,
   };
 }
 

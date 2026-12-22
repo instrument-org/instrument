@@ -40,6 +40,12 @@ export interface Scenario {
   scripts: Record<string, StubReply[]>;
   /** Stops the chat once a `bash` call of the turn has started. */
   stopOnceRunning?: boolean;
+  /**
+   * Quits the app once the turn's background job has started and its next
+   * `bash` call is running (Studio's own quit, as `studio-drive stop` sends
+   * it), then boots it again and reads the chat back.
+   */
+  quitOnceRunning?: boolean;
 }
 
 const bash = (command: string, extra: Record<string, unknown> = {}) => ({
@@ -179,6 +185,25 @@ export function scenarios(places: ScenarioPlaces): Scenario[] {
           "Done waiting.",
         ],
         "host-crash-after": ["Back again."],
+      },
+    },
+    // Last, since it quits the instance and boots it again.
+    {
+      id: 9,
+      modes: ["studio"],
+      name: "quit",
+      prompt: "[sb:quit] Start a job in the background, then wait.",
+      quitOnceRunning: true,
+      scripts: {
+        quit: [
+          bash('node -e "setInterval(() => {}, 1000)" &'),
+          bash('echo "background pid $(jobs -p)"'),
+          {
+            text: "Waiting now.",
+            ...bash("sleep 60", { yieldMs: 120_000 }),
+          },
+          "Done waiting.",
+        ],
       },
     },
   ];

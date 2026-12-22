@@ -118,12 +118,16 @@ export interface HostCrashFindings {
 }
 
 export interface ScenarioRun {
+  /** The job a scenario that quits the app started in the background, by the pid it printed. */
+  backgroundPid?: number;
   chatId: string;
   hostCrash?: HostCrashFindings;
   sessionId: string;
   timings: {
     /** From the prompt's send to the first part of the reply. */
     firstPartMs?: number;
+    /** From the quit's signal mid-turn to every process of the app gone. */
+    quitToExitMs?: number;
     /** From `session.stop` to the chat reading idle. */
     stopToIdleMs?: number;
     turnMs: number;
@@ -202,6 +206,28 @@ export async function runScenario(
     };
   }
 
+  if (scenario.quitOnceRunning) {
+    // The quit is the runner's: the driver runs inside the app it ends.
+    let backgroundPid: number | undefined;
+    while (Date.now() < deadline) {
+      const messages = await listMessages(client, chatId, sessionId);
+      timings.firstPartMs ??= hasReplyPart(messages)
+        ? Date.now() - sentAt
+        : undefined;
+      backgroundPid = backgroundPidOf(messages);
+      if (backgroundPid !== undefined && bashRunning(messages)) break;
+      await sleep(50);
+    }
+    timings.turnMs = Date.now() - sentAt;
+    return {
+      backgroundPid,
+      chatId,
+      sessionId,
+      timedOut: Date.now() >= deadline,
+      timings,
+    };
+  }
+
   if (scenario.stopOnceRunning) {
     while (Date.now() < deadline) {
       const messages = await listMessages(client, chatId, sessionId);
@@ -245,7 +271,7 @@ export async function runScenario(
 }
 
 /** Whether the process is still running, as `kill -0` answers. */
-function isRunning(pid: number) {
+export function isRunning(pid: number) {
   try {
     process.kill(pid, 0);
     return true;
@@ -323,15 +349,7 @@ async function crashOnceRunning(
   await waitForIdle(client, chatId, { deadline, sessionId, timings });
   const settled = await listMessages(client, chatId, sessionId);
   const row = await client.call("chats.byId", { id: chatId });
-  const interrupted =
-    field(row, "working") !== true &&
-    !settled.some((message) =>
-      partsOf(message).some(
-        (part) =>
-          String(field(part, "type")).startsWith("tool-") &&
-          field(part, "state") === "input-available",
-      ),
-    );
+  const interrupted = turnSettled(row, settled);
   const reaped = backgroundPid !== undefined && !isRunning(backgroundPid);
   if (backgroundPid !== undefined && isRunning(backgroundPid)) {
     process.kill(backgroundPid, "SIGTERM");
@@ -435,6 +453,23 @@ function hasReplyPart(messages: unknown[]) {
   return messages.some(
     (message) =>
       field(message, "role") === "assistant" && partsOf(message).length > 0,
+  );
+}
+
+/**
+ * Whether the chat's turn settled: the chat no longer working, and no tool
+ * call of it left running.
+ */
+export function turnSettled(row: unknown, messages: unknown[]) {
+  return (
+    field(row, "working") !== true &&
+    !messages.some((message) =>
+      partsOf(message).some(
+        (part) =>
+          String(field(part, "type")).startsWith("tool-") &&
+          field(part, "state") === "input-available",
+      ),
+    )
   );
 }
 

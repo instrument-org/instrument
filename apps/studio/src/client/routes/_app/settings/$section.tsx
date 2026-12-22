@@ -9,6 +9,7 @@ import {
 } from "@/client/components/settings/settings-href";
 import { settingsTabOfSection } from "@/client/components/settings/settings-index";
 import { SettingsPage } from "@/client/components/settings/settings-page";
+import { useAddressSearch } from "@/client/hooks/use-address-search";
 import { isSettingsSection } from "@/shared/instrument-screens";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
@@ -52,6 +53,9 @@ function SettingsRoute() {
       search: ({ q }) => (q ? { q } : {}),
     });
   });
+  const [words, setWords] = useAddressSearch(search.q ?? "", (q) => {
+    void navigate({ replace: true, search: q ? { q } : {} });
+  });
   const tab: SettingsTab = isSettingsSection(section)
     ? settingsTabOfSection(section)
     : "General";
@@ -59,12 +63,7 @@ function SettingsRoute() {
     <SettingsAskContext value={ask}>
       <SettingsPage
         ask={ask}
-        onSearch={(q) => {
-          void navigate({
-            replace: true,
-            search: q ? { q } : {},
-          });
-        }}
+        onSearch={setWords}
         onSection={(next) => {
           void navigate({
             params: { section: next.toLowerCase() },
@@ -72,7 +71,7 @@ function SettingsRoute() {
             to: "/settings/$section",
           });
         }}
-        q={search.q ?? ""}
+        q={words}
         section={tab}
       />
     </SettingsAskContext>

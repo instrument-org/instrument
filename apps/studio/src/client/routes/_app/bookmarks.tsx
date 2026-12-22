@@ -1,4 +1,5 @@
 import { BookmarksPage } from "@/client/components/bookmarks/bookmarks-page";
+import { useAddressSearch } from "@/client/hooks/use-address-search";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -21,12 +22,8 @@ export const Route = createFileRoute("/_app/bookmarks")({
 function BookmarksRoute() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  return (
-    <BookmarksPage
-      onSearch={(q) => {
-        void navigate({ replace: true, search: q ? { q } : {} });
-      }}
-      q={search.q ?? ""}
-    />
-  );
+  const [q, setQ] = useAddressSearch(search.q ?? "", (next) => {
+    void navigate({ replace: true, search: next ? { q: next } : {} });
+  });
+  return <BookmarksPage onSearch={setQ} q={q} />;
 }

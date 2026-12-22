@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   discarded: [] as string[],
+  mayRunInBackground: true,
   publish: undefined as (() => void) | undefined,
   targets: [] as { asleep: boolean; id: string }[],
 }));
@@ -49,6 +50,9 @@ vi.mock("@/electron-main/lib/quit", () => ({
   isQuitApproved: () => false,
   quitsWithLastWindow: () => false,
 }));
+vi.mock("@/electron-main/tray/keeps-running", () => ({
+  mayRunInBackground: () => state.mayRunInBackground,
+}));
 vi.mock("@/electron-main/lib/urls", () => ({ pageHostURL: () => "" }));
 vi.mock("@/electron-main/windows/app-window", () => ({
   getAppWindows: () => [],
@@ -78,6 +82,7 @@ describe("the window out of sight", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     state.discarded = [];
+    state.mayRunInBackground = true;
     servePageHost();
     pageHostId();
   });
@@ -95,6 +100,14 @@ describe("the window out of sight", () => {
     expect(state.discarded).toEqual([]);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(state.discarded).toEqual(["a", "b"]);
+  });
+
+  it("keeps its pages where the app doesn't run in the background", async () => {
+    state.mayRunInBackground = false;
+    state.targets = [{ asleep: true, id: "a" }];
+    await targetsChanged();
+    await vi.advanceTimersByTimeAsync(40 * 60_000);
+    expect(state.discarded).toEqual([]);
   });
 
   it("waits again while a page there is awake", async () => {

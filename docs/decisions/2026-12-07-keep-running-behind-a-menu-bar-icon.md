@@ -14,6 +14,7 @@ The design was settled over the menu bar wireframe rounds of 2026-11-14 (final p
 
 ## Decision
 
+- **With scheduled chats.** The icon, Keep running and Open at login come with the Scheduled Chats feature, since its runs are what need the app running; without it the app closes and quits as before.
 - **A setting, on by default.** Settings › General › Keep running in the menu bar (the system tray off macOS).
 - **What puts the app away.** With it on, Cmd+Q on macOS, and Quit in the app menu, put the windows away as they are and leave the chats working. Closing the last window leaves the app running on every platform. The icon's Quit is the quit, and asks about running work as every quit does.
 - **A close still stops its window's chats.** Closing a window stops the chats at work in it, asking first, as before: the work that keeps going is what Quit put away, never a side effect of a close.

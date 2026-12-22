@@ -2,7 +2,12 @@ import { GROK_CONNECT_COPY } from "@/client/lib/connect-copy";
 import { type SettingsTab } from "@/client/atoms/settings-modal";
 import { joinFuzzyFields } from "@/client/lib/join-fuzzy-fields";
 import { APP_NAME } from "@instrument-org/shared";
-import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
+import {
+  FEATURE_METADATA,
+  type FeatureName,
+  FeatureNameSchema,
+  type Features,
+} from "@/shared/features";
 import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 import {
   isSettingsSection,
@@ -23,6 +28,8 @@ export type SettingsEntry = {
   detail?: string;
   /** A row that is drawn only in developer mode, on a page everyone sees. */
   developerOnly?: true;
+  /** A row that is drawn only while a feature flag is on. */
+  feature?: FeatureName;
   /** The row's `data-setting` mark, which a jump scrolls to and lights. */
   id: string;
   /**
@@ -35,6 +42,17 @@ export type SettingsEntry = {
   tab: SettingsTab;
   title: string;
 };
+
+/** Whether a page draws the entry's row, by developer mode and the flags on. */
+export function drawsEntry(
+  entry: SettingsEntry,
+  { developerMode, features }: { developerMode: boolean; features?: Features },
+): boolean {
+  return (
+    (developerMode || entry.developerOnly !== true) &&
+    (entry.feature === undefined || features?.[entry.feature] === true)
+  );
+}
 
 /**
  * The rows every page draws, in the order they appear. A row a page draws
@@ -97,12 +115,14 @@ export const SETTINGS_INDEX = [
   },
   {
     detail: `Keep ${APP_NAME} running behind its icon in the menu bar or system tray with every window closed.`,
+    feature: "scheduled_chats",
     id: "keep-running",
     tab: "General",
     title: "Keep running in the menu bar",
   },
   {
     detail: `Open ${APP_NAME} when you log in to this computer.`,
+    feature: "scheduled_chats",
     id: "open-at-login",
     tab: "General",
     title: "Open at login",

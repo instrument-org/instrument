@@ -222,7 +222,8 @@ function NextMessageSuggestions() {
 /**
  * Whether the app keeps running behind its menu bar or tray icon once its
  * windows are gone, and whether the system opens it at login, as the
- * system itself has it.
+ * system itself has it. Shown with the Scheduled Chats feature, which both
+ * come with.
  */
 function Background() {
   const queryClient = useQueryClient();
@@ -258,6 +259,9 @@ function Background() {
     }),
   );
   const { trayPlace } = osConventions();
+  if (!features.scheduled_chats) {
+    return null;
+  }
   return (
     <SettingsSection title="Background">
       <SettingsCard>
@@ -281,11 +285,7 @@ function Background() {
           />
         </SettingsSwitchRow>
         <SettingsSwitchRow
-          description={
-            features.scheduled_chats
-              ? `Scheduled chats run only while ${APP_NAME} is running.`
-              : undefined
-          }
+          description={`Scheduled chats run only while ${APP_NAME} is running.`}
           title="Open at login"
           {...settingAnchor("open-at-login")}
         >

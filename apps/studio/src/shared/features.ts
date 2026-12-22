@@ -68,7 +68,7 @@ export const FEATURE_METADATA: Record<
   },
   scheduled_chats: {
     description:
-      "Let a chat's agent put the chat on a schedule, and run scheduled chats on this computer.",
+      "Let a chat's agent put the chat on a schedule, and run scheduled chats on this computer. Adds the menu bar or tray icon that keeps the app running with its windows closed, and Open at login.",
     title: "Scheduled Chats",
   },
 };

@@ -1,6 +1,6 @@
 # Scheduled chats
 
-A scheduled chat is an ordinary chat with a `schedule` setting. Each run is a turn in that chat, started the way any wake starts one, so the chat is the run history and a follow-up is a reply. The design and what is still to build are in [the plan](../plans/scheduled-chats.md). The whole feature sits behind the Scheduled Chats feature flag (`scheduled_chats` in `apps/studio/src/shared/features.ts`): with it off, the command is unavailable, the scheduler starts nothing, and none of the UI below shows.
+A scheduled chat is an ordinary chat with a `schedule` setting. Each run is a turn in that chat, started the way any wake starts one, so the chat is the run history and a follow-up is a reply. The design and what is still to build are in [the plan](../plans/scheduled-chats.md). The whole feature sits behind the Scheduled Chats feature flag (`scheduled_chats` in `apps/studio/src/shared/features.ts`): with it off, the command is unavailable, the scheduler starts nothing, none of the UI below shows, and the app has no menu bar or tray icon, Keep running or Open at login ([windows.md](windows.md#running-with-no-window)).
 
 ## The setting
 

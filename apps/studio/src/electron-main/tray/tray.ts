@@ -3,7 +3,10 @@ import { isQuitApproved, requestQuitByPerson } from "@/electron-main/lib/quit";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { countScheduledHere } from "@/electron-main/schedules/scheduled-here";
 import { getMachineState } from "@/electron-main/stores/machine/state";
-import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
+import {
+  getWorkspaceFeatures,
+  getWorkspacePreferences,
+} from "@/electron-main/stores/workspace/preferences";
 import {
   getAppWindows,
   openAppNewChat,
@@ -54,6 +57,8 @@ import workingBlack2x from "../../../resources/menu-bar/working-black@2x.png?ass
 import workingWhite from "../../../resources/menu-bar/working-white.png?asset";
 import workingWhite2x from "../../../resources/menu-bar/working-white@2x.png?asset";
 
+import { keepsRunning, mayRunInBackground } from "./keeps-running";
+import { opensAtLogin, setOpensAtLogin } from "./login-item";
 import { trayGuidOf } from "./tray-guid";
 import { trayHostPresent, watchTrayHost } from "./tray-host";
 import {
@@ -637,8 +642,8 @@ function watchWindow(window: BrowserWindow) {
  * chats that need the person and those at work, starts a new chat, brings
  * the app back and quits it, and keeps the app running with its windows
  * gone: Cmd+Q on a Mac puts them away, and closing the last one leaves the
- * app running everywhere. Follows the setting, so turning it off takes the
- * icon away and brings back what Quit put away. Called once the workspace
+ * app running everywhere. Follows the setting and the Scheduled Chats
+ * feature it comes with, so turning either off takes the icon away and brings back what Quit put away. Called once the workspace
  * has started, since the menu reads its chats.
  */
 export function startTray({
@@ -658,7 +663,7 @@ export function startTray({
         },
   );
   const apply = () => {
-    if (getMachinePreferences().get("keepRunning")) {
+    if (keepsRunning()) {
       showTray();
     } else {
       hideTray();
@@ -669,9 +674,26 @@ export function startTray({
       showDock();
     }
   };
-  getMachinePreferences().onDidChange("keepRunning", () => {
+  const changed = () => {
     apply();
     syncDock();
+  };
+  getMachinePreferences().onDidChange("keepRunning", changed);
+  let mayRun = mayRunInBackground();
+  getWorkspacePreferences().onDidChange("features", () => {
+    const may = mayRunInBackground();
+    if (may === mayRun) {
+      return;
+    }
+    mayRun = may;
+    // Its switch goes with the feature, so what it set would be left with
+    // nothing in the app to undo it.
+    if (!may && opensAtLogin()) {
+      setOpensAtLogin(false).catch((error: unknown) => {
+        log.warn("Could not stop opening at login", error);
+      });
+    }
+    changed();
   });
   nativeTheme.on("updated", () => {
     shownIcon = undefined;

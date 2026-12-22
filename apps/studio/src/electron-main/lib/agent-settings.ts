@@ -7,6 +7,7 @@ import {
 } from "@/electron-main/stores/workspace/kept-state";
 import {
   AgentCompletionNotificationModeSchema,
+  getWorkspaceFeatures,
   getWorkspacePreferences,
   WorkspacePreferencesSchema,
 } from "@/electron-main/stores/workspace/preferences";
@@ -326,7 +327,15 @@ async function settingOf(id: AgentSettingId): Promise<AppSetting> {
 
 /** The app's settings as `instrument settings` reads and sets them. */
 export const agentSettings: AppSettings = {
-  list: () => Promise.all(IDS.map(settingOf)),
+  list: () => {
+    const features = getWorkspaceFeatures();
+    return Promise.all(
+      IDS.filter((id) => {
+        const setting = AGENT_SETTINGS[id];
+        return !("feature" in setting) || features[setting.feature];
+      }).map(settingOf),
+    );
+  },
   set: async (id, value) => {
     if (!isId(id)) {
       throw new Error(`no setting "${id}".`);

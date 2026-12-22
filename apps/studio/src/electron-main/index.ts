@@ -36,11 +36,11 @@ import {
   setupStillAsks,
 } from "@/electron-main/lib/setup-state";
 import { startIdleRestart } from "@/electron-main/lib/idle-restart";
-import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import {
-  keepAutostartCurrent,
-  wasOpenedAtLogin,
-} from "@/electron-main/tray/login-item";
+  keepsRunning,
+  waitsFromLogin,
+} from "@/electron-main/tray/keeps-running";
+import { keepAutostartCurrent } from "@/electron-main/tray/login-item";
 import { settleDock } from "@/electron-main/tray/tray";
 import { trayHostPresent } from "@/electron-main/tray/tray-host";
 import {
@@ -418,15 +418,17 @@ async function bootstrapPrimaryInstance() {
   // its window back as it was left, without taking focus, and says so when
   // the restart happened in view.
   const relaunchMarker = takeRelaunchMarker();
-  const openedAtLogin = wasOpenedAtLogin();
+  const isPlaced = getWorkspaceRun().kind === "placed";
+  const openedAtLogin = isPlaced && waitsFromLogin();
   // Asked of the desktop only where a window may stay hidden: on Linux one
   // with no tray would leave nothing to bring it back with.
-  const keepsRunning =
+  const hasIcon =
+    isPlaced &&
     (openedAtLogin || relaunchMarker !== undefined) &&
-    getMachinePreferences().get("keepRunning") &&
+    keepsRunning() &&
     (await trayHostPresent());
   const relaunchView = relaunchViewOf({
-    keepsRunning,
+    keepsRunning: hasIcon,
     marker: relaunchMarker,
     now: Date.now(),
     platform: process.platform,
@@ -437,12 +439,11 @@ async function bootstrapPrimaryInstance() {
   // A launch the system made at login puts no window up: its windows wait
   // behind the Dock or the menu bar or tray icon for the person to ask, or
   // minimized where nothing else would bring them back.
-  const viewAtLogin =
-    openedAtLogin && getWorkspaceRun().kind === "placed"
-      ? process.platform === "darwin" || keepsRunning
-        ? "hidden"
-        : "minimized"
-      : undefined;
+  const viewAtLogin = openedAtLogin
+    ? process.platform === "darwin" || hasIcon
+      ? "hidden"
+      : "minimized"
+    : undefined;
   if (viewAtLogin) {
     logger.info(`Opened at login, window ${viewAtLogin}`);
   }

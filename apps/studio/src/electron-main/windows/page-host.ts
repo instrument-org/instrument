@@ -4,6 +4,7 @@ import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { loadWindowURL } from "@/electron-main/lib/load-window-url";
 import { isQuitApproved, quitsWithLastWindow } from "@/electron-main/lib/quit";
 import { pageHostURL } from "@/electron-main/lib/urls";
+import { mayRunInBackground } from "@/electron-main/tray/keeps-running";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getAppWindows } from "@/electron-main/windows/app-window";
 import { keptGroupedTabs } from "@/electron-main/stores/workspace/kept-state";
@@ -175,8 +176,12 @@ function closeWhenIdle() {
  * window shows it, and nothing there is seen. A page that wakes (an agent's
  * command) starts the wait again. Each tab keeps its address and history,
  * and its page loads again when a window shows it, as after any discard.
+ * Only where the app may run in the background, which leaves pages there long.
  */
 function reclaimWhenAsleep() {
+  if (!mayRunInBackground()) {
+    return;
+  }
   const open = host;
   const targets =
     open === null || open.isDestroyed()

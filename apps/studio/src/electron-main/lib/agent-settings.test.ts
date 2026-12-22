@@ -19,6 +19,9 @@ vi.mock("@/electron-main/stores/workspace/preferences", async () => {
       "unfocused",
       "never",
     ]),
+    getWorkspaceFeatures: () => ({
+      scheduled_chats: workspace.get("scheduled_chats") === true,
+    }),
     getWorkspacePreferences: () => workspace,
     WorkspacePreferencesSchema: z.object({
       theme: z.enum(["light", "dark", "system"]),
@@ -54,6 +57,15 @@ beforeEach(() => {
 });
 
 describe("agentSettings", () => {
+  it("lists Keep running and Open at login only with scheduled chats on", async () => {
+    expect(await valueOf("keep-running")).toBeUndefined();
+    expect(await valueOf("open-at-login")).toBeUndefined();
+    workspace.set("scheduled_chats", true);
+    machine.set("keepRunning", true);
+    expect(await valueOf("keep-running")).toMatchObject({ value: "on" });
+    expect(await valueOf("open-at-login")).toMatchObject({ value: "off" });
+  });
+
   it.each([
     ["theme", "Dark", "dark", "Dark"],
     ["zoom", "125", "125%", "125%"],

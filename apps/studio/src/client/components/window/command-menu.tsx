@@ -41,6 +41,7 @@ import {
   FileTypeIcon,
 } from "@/client/components/extend/file-system-icons";
 import {
+  drawsEntry,
   SETTINGS_INDEX,
   settingsTabTitle,
 } from "@/client/components/settings/settings-index";
@@ -908,7 +909,7 @@ export function useCommandMenuRows({
     : SETTINGS_INDEX.filter(
         (entry) =>
           shownSettingsTabs.includes(entry.tab) &&
-          (developerMode || !("developerOnly" in entry && entry.developerOnly)),
+          drawsEntry(entry, { developerMode, features }),
       )
         .filter((entry) => startsWordsOf(entry.title))
         .map((entry) => ({

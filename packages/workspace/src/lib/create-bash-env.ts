@@ -158,6 +158,7 @@ import { createRgCommand, RG_COMMAND } from "./shell-commands/rg";
 import { createWindowCommand } from "./shell-commands/window";
 import { WINDOW_COMMAND } from "../model-text/commands/window-command";
 import { TASK_COMMAND } from "../model-text/commands/task-command";
+import { SCHEDULED_CHATS_LINE } from "../model-text/commands/schedule-command";
 import { createTaskCommand } from "./shell-commands/task";
 import {
   createUvCommand,
@@ -862,6 +863,9 @@ export function computerCommandsText(): string {
       : "",
     unavailableReason(locationGet, "chat") === undefined
       ? LOCATION_COMMAND.computerLine
+      : "",
+    getWorkspaceConfig().mayScheduleChats?.() === true
+      ? SCHEDULED_CHATS_LINE
       : "",
     unavailableReason(computersList, "chat") === undefined
       ? COMPUTERS_COMMAND.computerLine

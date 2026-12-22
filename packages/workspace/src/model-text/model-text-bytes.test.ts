@@ -66,6 +66,7 @@ import * as locationModelText from "./commands/location-model-text";
 import * as memoryCommand from "./commands/memory-command";
 import * as messageCommand from "./commands/message-command";
 import * as officeCommand from "./commands/office-command";
+import * as scheduleCommand from "./commands/schedule-command";
 import * as taskCommand from "./commands/task-command";
 import * as windowCommand from "./commands/window-command";
 import * as xGuide from "./guides/x-guide";
@@ -78,6 +79,7 @@ import * as tabSound from "./notes/tab-sound-model-text";
 import * as taskEvent from "./notes/task-event-model-text";
 import * as undoneChanges from "./notes/undone-changes-model-text";
 import { DATA_PART_SAMPLES } from "../lib/transcript/developer-note-samples";
+import * as runCheckInstructions from "./request/run-check-instructions";
 import * as summaryInstruction from "./request/summary-instruction";
 import * as viewContext from "./notes/view-context-model-text";
 import {
@@ -256,6 +258,8 @@ const MODULES = {
   stoppedToolCall,
   systemNote,
   tabSound,
+  runCheckInstructions,
+  scheduleCommand,
   taskCommand,
   summaryInstruction,
   taskEvent,
@@ -714,6 +718,26 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       skillChanges: skillChanges.skillChangesModelNote({
         created: ["pdf"],
         updated: ["slides"],
+      }),
+      scheduleStopped: undoneChanges.scheduleStoppedModelNote({
+        by: "person",
+        changes: [
+          {
+            after: null,
+            before: {
+              name: "Every weekday at 8:00 AM",
+              paused: false,
+              rule: {
+                recurrenceRules: [{ frequency: "daily" }],
+                start: "2026-12-07T08:00:00",
+                timeZone: "America/New_York",
+              },
+              runsOn: DeviceIdSchema.parse("dev_0123ABCD"),
+            },
+            chat: ChatIdSchema.parse("2026-11-10-trip-a1b2"),
+            field: "schedule",
+          },
+        ],
       }),
       undoneChats: undoneChanges.undoneChatsModelNote({
         changes: [

@@ -4,14 +4,18 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
+import { featuresAtom } from "@/client/atoms/features";
+import { hasRunLeft } from "@/client/lib/schedule-times";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { chatAddressOf } from "@instrument-org/shared";
 import { GitBranchIcon } from "@phosphor-icons/react/GitBranch";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { useMutation } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
 import {
   type ComponentProps,
   type ReactNode,
@@ -32,6 +36,7 @@ import {
   useChatActions,
   useChatBookmarkChord,
 } from "./chat-actions";
+import { useScheduleInBox } from "./schedule-in-box";
 import { type ChatHeadAsk, listChatHead } from "./chat-head-requests";
 import { useDropToFit } from "../../hooks/use-drop-to-fit";
 import { ChatCrumb, HEAD_DROPS } from "./chat-crumb";
@@ -143,6 +148,26 @@ export function ChatHeader({
  */
 function layoutWidthOf(element: HTMLElement | null) {
   return element?.offsetWidth;
+}
+
+/**
+ * The clock before the title while the chat's schedule has a run left,
+ * dimmed while it is paused. On its own so reading the clock leaves the
+ * head's render pure.
+ */
+function ScheduleClock({ schedule }: { schedule: Chat["schedule"] }) {
+  const isOn = useAtomValue(featuresAtom).scheduled_chats;
+  if (!isOn || !hasRunLeft(schedule, Date.now())) {
+    return null;
+  }
+  return (
+    <ClockIcon
+      className={cn(
+        "mr-1 size-4 shrink-0 self-center",
+        schedule.paused ? "text-foreground/30" : "text-foreground/65",
+      )}
+    />
+  );
 }
 
 /**
@@ -297,6 +322,7 @@ function ChatHeading({
               setMenuOpen(true);
             }}
           >
+            <ScheduleClock schedule={chat.schedule} />
             <ChatTitleButton
               {...titleDrag}
               arrival={titleArrival}
@@ -423,7 +449,12 @@ export function ChatMenuItems({
         (action) => action.id !== "bookmark" && action.id !== "remove-bookmark",
       )
     : groups.marks;
-  const [rename, remove] = chatHeadActions({ onDelete, onRename });
+  const scheduleFor = useScheduleInBox();
+  const [rename, remove, schedule] = chatHeadActions({
+    onDelete,
+    onRename,
+    schedule: chat.archived ? undefined : scheduleFor?.(chat),
+  });
   const stop = useMutation(rpcClient.workspace.session.stop.mutationOptions());
   const item = (action: RowAction) => (
     <menu.Item
@@ -456,6 +487,7 @@ export function ChatMenuItems({
       {marks.map(item)}
       <menu.Separator />
       {rename && item(rename)}
+      {schedule && item(schedule)}
       {projectMenu && (
         <ProjectMenuItems
           chosen={chat.project}

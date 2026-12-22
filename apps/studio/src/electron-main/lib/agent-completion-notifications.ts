@@ -17,6 +17,7 @@ import {
   type WorkspaceConfig,
   askTargetName,
   chatSettles,
+  chatTitle,
   isInPasswordsPlace,
   openAsks,
   siteOf,
@@ -25,6 +26,7 @@ import {
   workspaceRouter,
 } from "@instrument-org/workspace/electron";
 import { call, type InferRouterOutputs } from "@orpc/server";
+import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";
 import { sleep } from "radashi";
@@ -372,6 +374,9 @@ export function startAgentCompletionNotifications({
     if (!settleIsNews(settle)) {
       return;
     }
+    // Asked before any read: the scheduler finishes the run once it has
+    // checked how it went. A run notifies with the app in front too.
+    const scheduled = isScheduledRunUnderWay(id);
     // Whether the app is in front is asked last, once the reads below are
     // done: on Windows the answer costs a process start.
     const mayShow = canShowAgentCompletionNotification({
@@ -437,7 +442,12 @@ export function startAgentCompletionNotifications({
     const chat = await chatOf({ context, id });
 
     const inFront = await isAppInFront();
-    if (!canShowAgentCompletionNotification({ canRevealChat, inFront })) {
+    if (
+      !canShowAgentCompletionNotification({
+        canRevealChat,
+        inFront: inFront && !scheduled,
+      })
+    ) {
       return;
     }
 
@@ -449,7 +459,7 @@ export function startAgentCompletionNotifications({
         actions: folderActions({ askId: card.id, context, id }),
       }),
       body: notice.body,
-      chat: { id, overApp: inFront },
+      chat: { id, overApp: inFront, run: scheduled },
       onClick: () => {
         revealChat(id);
       },
@@ -676,6 +686,35 @@ export function notificationText(reply: string): string {
   return stripMarkdown(words).replaceAll(/\s+/g, " ").trim();
 }
 
+/**
+ * Tells the person a chat's scheduled run stopped short of what its schedule
+ * is for, after nudging it on didn't help.
+ */
+export async function notifyRunStalled({
+  id,
+  revealChat,
+}: {
+  id: ChatId;
+  revealChat: (id: ChatId) => void;
+}) {
+  const inFront = await isAppInFront();
+  if (
+    !canShowAgentCompletionNotification({ canRevealChat: () => true, inFront })
+  ) {
+    return;
+  }
+  const title = await chatTitle(id).catch(() => undefined);
+  presentNotification({
+    body: "Scheduled run stopped before it finished",
+    chat: { id, overApp: inFront, run: true },
+    onClick: () => {
+      revealChat(id);
+    },
+    sound: "ask",
+    title: title ?? "Scheduled chat",
+  });
+}
+
 function canShowAgentCompletionNotification({
   canRevealChat,
   inFront,
@@ -734,8 +773,12 @@ function presentNotification({
   /** Buttons, and what pressing the one at an index does. */
   actions?: { labels: string[]; onAction: (index: number) => void };
   body: string | undefined;
-  /** The chat it is about, and whether the app was in front as it went up. */
-  chat?: { id: ChatId; overApp: boolean };
+  /**
+   * The chat it is about, whether the app was in front as it went up, and
+   * whether it is about a scheduled run, which takes the place of the chat's
+   * earlier run's (`createChatNotifications`).
+   */
+  chat?: { id: ChatId; overApp: boolean; run?: boolean };
   onClick?: () => void;
   /** Which sound a Mac plays; other systems play their own. */
   sound: keyof typeof NOTIFICATION_SOUNDS;
@@ -760,6 +803,7 @@ function presentNotification({
           notification.close();
         },
         overApp: chat.overApp,
+        ...(chat.run === true && { run: true }),
       })
     : undefined;
   notification.once("click", () => {

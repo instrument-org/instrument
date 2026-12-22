@@ -15,6 +15,7 @@ export function preferencesInput(): Pick<
   | "isFeatureOn"
   | "mayKeepHistory"
   | "mayOfferFeedback"
+  | "mayScheduleChats"
   | "mayShareActions"
   | "maySuggestNextMessage"
   | "programsWithoutSandbox"
@@ -31,5 +32,6 @@ export function preferencesInput(): Pick<
     mayKeepHistory: keepsHistory,
     maySuggestNextMessage: () =>
       getWorkspacePreferences().get("suggestNextMessage"),
+    mayScheduleChats: () => getWorkspaceFeatures().scheduled_chats,
   };
 }

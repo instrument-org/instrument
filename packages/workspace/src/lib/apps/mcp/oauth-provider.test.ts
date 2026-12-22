@@ -439,12 +439,13 @@ describe("mcpSignInClient", () => {
           serverUrl,
         }),
       ).toMatchInlineSnapshot(`
-      {
-        "clientId": "registered-slack-client",
-        "redirectUrl": "https://api.example/oauth/slack/callback",
-        "statePrefix": "49200",
-      }
-    `);
+        {
+          "clientId": "registered-slack-client",
+          "redirectUrl": "https://api.example/oauth/slack/callback",
+          "scope": "canvases:read canvases:write channels:history channels:read channels:write chat:write emoji:read files:read files:write groups:history groups:read groups:write im:history im:read im:write lists:read lists:write mpim:history mpim:read mpim:write reactions:read reactions:write search:read.files search:read.im search:read.mpim search:read.private search:read.public search:read.users todos:read todos:write users:read users:read.email",
+          "statePrefix": "49200",
+        }
+      `);
     },
   );
 

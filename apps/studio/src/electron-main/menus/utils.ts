@@ -8,6 +8,7 @@ import { WINDOW_MENU_SHORTCUTS } from "@/shared/window-shortcuts";
 import { SUPPORT_URL } from "@instrument-org/shared";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
+import { quitFromAppMenu } from "@/electron-main/tray/tray-up";
 import {
   app,
   BrowserWindow,
@@ -90,8 +91,15 @@ function appRows() {
           { isMac: IS_MAC },
         ),
       }),
-      // Electron names it Exit on Windows and Quit on Linux.
-      role: "quit" as const,
+      // Asks first, and on a Mac leaves the app running behind its menu bar
+      // icon while that is up (`quitFromAppMenu`). Named as Electron's quit
+      // role names it: Exit on Windows, Quit on Linux.
+      click: quitFromAppMenu,
+      label: IS_MAC
+        ? `Quit ${app.getName()}`
+        : process.platform === "win32"
+          ? "Exit"
+          : "Quit",
     },
     settings: { ...shortcutMenuItem("settings"), ...menuSymbol("gear") },
     update: updateMenuItem(updateReady),

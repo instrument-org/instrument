@@ -700,6 +700,21 @@ async function modelErrors() {
         "cut-off",
       ),
     )}`,
+    `- The process that runs chats crashed and restarted mid-reply, the window open throughout: ${await seen(
+      card(
+        reply(
+          {
+            appClosed: true,
+            kind: "aborted",
+            message: "closed",
+            reason: "unknown",
+            restarted: true,
+          },
+          OURS,
+        ),
+        "cut-off",
+      ),
+    )}`,
     `- Instrument quit or crashed while a task was running: ${await seen(
       <TaskEventNote
         data={{

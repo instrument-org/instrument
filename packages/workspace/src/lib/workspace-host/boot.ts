@@ -1,23 +1,45 @@
+import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import { type SupportedMessagePort } from "@orpc/client/message-port";
 
+import { localRecordsLayout } from "../local-records/local-layout";
+import { type Snapshot } from "../snapshot";
 import { installCopierFromMain } from "./copier-from-main";
+import { hostCallContext, setHostContext } from "./host-context";
 import { forwardHostLogs } from "./host-logs";
+import { hostRouter } from "./host-router";
+import { hostStart } from "./host-start";
 import { awaitInboxSeq } from "./inbox-barrier";
-import { overPort } from "./link";
+import { overPort, serveOnPort } from "./link";
 import { mainClient, setMainClient } from "./main-client";
-import { mainClientOver, mainLinkOver } from "./main-contract";
-import { notServedYet } from "./not-served-yet";
+import {
+  configFromMain,
+  mainClientOver,
+  type MainLink,
+  mainLinkOver,
+} from "./main-contract";
+import { mainState } from "./main-state";
 import { setUpHostProcess } from "./process-setup";
 import { type HostPortGrant } from "./protocol";
 import { reportTreesToMain } from "./report-trees";
 import { acceptShellPort } from "./shell-from-main";
-import { rethrowWireErrors } from "./wire-error";
+import { startWorkspaceActor } from "./start-workspace-actor";
+import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { serveWindowPort } from "./window-ports";
+
+/** The host's link to main, once main granted its port. */
+let mainLink: MainLink | undefined;
+/** The host process's own setup, begun once main granted its link. */
+let processSetUp: Promise<void> | undefined;
 
 /**
  * Takes a port main granted this host besides its control port, by the
- * name it was granted under (H1-host-boot): `main`, the host's calls to
- * main; `host`, main's calls to the workspace; a shell's; or a window's.
+ * name it was granted under: `main`, the host's calls to main, through
+ * which the host's logs and process trees go to main from then on and the
+ * process begins setting itself up, so the boot migrations main asks for
+ * before the start run with its error handlers in place; `host`, main's
+ * calls to the workspace, served at once, so the boot migrations
+ * answer before the start and a call that needs the running workspace
+ * answers `WorkspaceNotStartedError` until then; a shell's; or a window's.
  */
 export function acceptGrant(
   grant: Exclude<HostPortGrant, { name: "control" }>,
@@ -28,15 +50,25 @@ export function acceptGrant(
       const { client } = overPort(port, {
         interceptors: [rethrowWireErrors, awaitInboxSeq],
       });
-      setMainClient(
-        mainClientOver(
-          mainLinkOver(client, (error) => {
-            process.stderr.write(
-              `Workspace host ${process.pid}: notices to main failed: ${String(error)}\n`,
-            );
-          }),
-        ),
-      );
+      mainLink = mainLinkOver(client, (error) => {
+        process.stderr.write(
+          `Workspace host ${process.pid}: notices to main failed: ${String(error)}\n`,
+        );
+      });
+      const main = mainClientOver(mainLink);
+      setMainClient(main);
+      forwardHostLogs(main);
+      reportTreesToMain(main);
+      processSetUp = setUpHostProcess(main);
+      // The start awaits it and answers its failure; until then, a failure
+      // must not go unhandled.
+      processSetUp.catch(() => undefined);
+      return;
+    }
+    case "host": {
+      serveOnPort(hostRouter, port, hostCallContext(), {
+        interceptors: [throwWireErrors],
+      });
       return;
     }
     case "shell": {
@@ -48,21 +80,56 @@ export function acceptGrant(
       return;
     }
     default: {
-      notServedYet(`boot.${grant.name}`)();
+      grant satisfies never;
     }
   }
 }
 
+/** Settles once `state` has been sent whole. */
+function whenSentWhole<T extends object>(state: Snapshot<T>): Promise<void> {
+  return new Promise((resolve) => {
+    const stop = state.subscribe(() => {
+      stop();
+      resolve();
+    });
+    try {
+      // Throws until the value is sent whole.
+      state.current();
+    } catch {
+      return;
+    }
+    stop();
+    resolve();
+  });
+}
+
 /**
- * Starts the workspace in this process, on control `start`
- * (H1-host-boot): the process set up, its logs and process trees reported
- * to main, the records copier over main, then the workspace's actor.
+ * Starts the workspace in this process, on control `start`: the process
+ * set up, then, with main's start values and once main's state has arrived
+ * whole, the records copier over main and the workspace's actor on the
+ * config main serves. Calls on the ports this host serves reach that
+ * workspace from then on.
  */
 export async function startInHost(): Promise<void> {
+  const start = hostStart();
+  if (!start || !mainLink || !processSetUp) {
+    throw new Error(
+      "The workspace was started before main granted the host its link",
+    );
+  }
   const main = mainClient();
-  await setUpHostProcess(main);
-  forwardHostLogs(main);
-  reportTreesToMain(main);
+  await processSetUp;
+  const { values } = await main.hostSetup.startValues();
+  await whenSentWhole(mainState);
   installCopierFromMain(main);
-  notServedYet("boot.start")();
+  const fromMain = configFromMain({ main: mainLink, start, state: mainState });
+  setHostContext(
+    await startWorkspaceActor({
+      buildInput: () => ({ ...fromMain, ...values, aiGatewayApp }),
+      captureException: (error) => {
+        fromMain.captureException(error);
+      },
+      chatsDir: localRecordsLayout(values.workspaceMachineDir).chatsDir,
+    }),
+  );
 }

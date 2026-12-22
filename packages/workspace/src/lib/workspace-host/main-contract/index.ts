@@ -31,7 +31,7 @@ import { noticeHandlers, rowsFromMain, rowTable, serveRows } from "./rows";
 import { type SchedulesService, schedulesRows } from "./schedules";
 import { type ShellService, shellRows } from "./shell";
 import { tabHostFromMain, tabHostRows } from "./tab-host";
-import { telemetryFromMain, telemetryRows } from "./telemetry";
+import { captureFromHost, telemetryFromMain, telemetryRows } from "./telemetry";
 import { trashFromMain, trashRows } from "./trash";
 
 /**
@@ -114,8 +114,10 @@ function serveMain({
 
 /**
  * What main serves the host for the workspace config it built, and for its
- * services where given: each config row calls `config`'s own function, and
- * a notice that fails is captured through `config.captureException`.
+ * services where given: each config row calls `config`'s own function, but
+ * for an exception the host captured, which is rebuilt from how it crossed
+ * (`captureFromHost`). A notice that fails is captured through
+ * `config.captureException`.
  */
 export function serveConfigAsMain(
   config: WorkspaceConfig,
@@ -128,7 +130,10 @@ export function serveConfigAsMain(
         data: { row: notice.row },
       });
     },
-    config,
+    config: {
+      ...config,
+      captureException: captureFromHost(config.captureException),
+    },
     ...(services && { services }),
   });
 }

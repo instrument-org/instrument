@@ -49,7 +49,9 @@ const GONE_SETTLE_MS = 200;
 /**
  * Ends that are the host's fault rather than the quit's or the system's,
  * each put in Help as a problem to report: a crash, running out of memory,
- * and the heartbeat's kill of a host that stopped answering.
+ * and the heartbeat's kill of a host that stopped answering. An end after
+ * which no run follows is put there too, whatever its reason, a host that
+ * never started among them (`NEVER_RETRIED`).
  */
 const FAULTS: ReadonlySet<string> = new Set([
   "abnormal-exit",
@@ -155,7 +157,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
       told.delete(end.run);
       emitHostEnd({ pid, reason: end.reason, run: end.run });
     }
-    if (FAULTS.has(end.reason)) {
+    if (FAULTS.has(end.reason) || end.next === "none") {
       recordFault(end);
     }
     if (end.next === "none") {

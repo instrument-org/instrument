@@ -124,6 +124,19 @@ function lastHost() {
   }
   const start = JSON.parse(child.argv[0] ?? "{}") as { run: number };
   return {
+    /** Refuses `hello` with the error `code`. */
+    refuseHello: (code: number) => {
+      const hello = port.sent.find(
+        (message) => (message as { method: string }).method === "hello",
+      ) as { id: number };
+      port.emit("message", {
+        data: {
+          error: { code, message: "another build" },
+          id: hello.id,
+          jsonrpc: "2.0",
+        },
+      });
+    },
     /** Answers `hello` as the run it was started as. */
     answerHello: () => {
       const hello = port.sent.find(
@@ -228,6 +241,24 @@ describe("the workspace's host process", () => {
     const supervisor = startWorkspaceHost();
 
     expect(() => startWorkspaceHost()).toThrow(/already been started/);
+    expect(children).toHaveLength(1);
+    supervisor.kill();
+  });
+
+  it("puts a host that never started in Help, as it does a crash", async () => {
+    const { HOST_ERROR } =
+      await import("@instrument-org/workspace/workspace-host-protocol");
+    const { startWorkspaceHost, workspaceProcessStoppedAt } = await load();
+    const supervisor = startWorkspaceHost();
+    const { child, refuseHello } = lastHost();
+
+    // The app's files were replaced under it: no run follows.
+    refuseHello(HOST_ERROR.buildMismatch);
+    child.emit("exit", 9);
+    await vi.advanceTimersByTimeAsync(ms("1 second"));
+
+    expect(workspaceProcessStoppedAt()).toBeDefined();
+    expect(crashes.map(({ reason }) => reason)).toEqual(["build-mismatch"]);
     expect(children).toHaveLength(1);
     supervisor.kill();
   });

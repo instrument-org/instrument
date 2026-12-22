@@ -99,11 +99,6 @@ describe("the layout upgrade", () => {
       workFoldersDir: path.join(base, "work"),
     });
 
-    console.log(
-      "ANSWER",
-      Object.keys((answer as { failed: object }).failed),
-      JSON.stringify(answer).slice(-200),
-    );
     expect(keptWhenSweeping).toEqual([{ legacyProjectsMigrated: true }]);
     expect(answer).toEqual({
       failed: expect.objectContaining({ value: "The sweep stopped" }),

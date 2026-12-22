@@ -49,6 +49,7 @@
     "eval:chat-titles": "node --disable-warning=ExperimentalWarning --import tsx evals/chat-titles.ts",
     "eval:decision": "node --disable-warning=ExperimentalWarning --import tsx evals/decision/cli.ts",
     "fix:lint": "oxlint --type-aware --fix",
+    "script:agent-usage-report": "node scripts/agent-usage-report.ts",
     "script:chatgpt-account-token": "tsx scripts/chatgpt-account-token.ts",
     "script:check-download-mirror": "tsx scripts/check-download-mirror.ts",
     "script:clt-shim-audit": "cross-env NODE_ENV=development node --import tsx scripts/clt-shim-audit.ts",

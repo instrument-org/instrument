@@ -478,11 +478,20 @@ export {
   type MainStateSource,
 } from "./lib/workspace-host/main-state";
 export { type BrowserState } from "./lib/workspace-host/main-state/browser";
-export { type CredentialsState } from "./lib/workspace-host/main-state/credentials";
-export { type FilesState } from "./lib/workspace-host/main-state/files";
+export {
+  type CredentialsState,
+  credentialsStateOf,
+} from "./lib/workspace-host/main-state/credentials";
+export {
+  type FilesState,
+  filesStateOf,
+} from "./lib/workspace-host/main-state/files";
 export { type HostedState } from "./lib/workspace-host/main-state/hosted";
 export { type ModelsState } from "./lib/workspace-host/main-state/models";
-export { type PreferencesState } from "./lib/workspace-host/main-state/preferences";
+export {
+  type PreferencesState,
+  preferencesStateOf,
+} from "./lib/workspace-host/main-state/preferences";
 export {
   tabHostReads,
   type TabHostState,

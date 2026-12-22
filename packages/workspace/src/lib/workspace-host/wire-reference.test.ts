@@ -1,5 +1,5 @@
 // turn end, regenerating: packages/workspace/src/lib/workspace-host/**/*.ts, packages/workspace/src/rpc/**/*.ts
-import { resolveContractProcedures } from "@orpc/server";
+import { type AnyRouter, resolveContractProcedures } from "@orpc/server";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -20,7 +20,7 @@ const REFERENCE = path.resolve(
 );
 
 /** Every procedure of `router` by its dotted path, in order. */
-async function procedurePaths(router: object): Promise<string[]> {
+async function procedurePaths(router: AnyRouter): Promise<string[]> {
   const paths: string[] = [];
   await resolveContractProcedures({ path: [], router }, ({ path: at }) => {
     paths.push(at.join("."));

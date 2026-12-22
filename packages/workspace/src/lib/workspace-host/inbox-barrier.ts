@@ -36,6 +36,11 @@ function isStampedErrorData(value: unknown): value is StampedErrorData {
   );
 }
 
+/** Whether `error` is an `ORPCError`, its code and data read as plain values. */
+function isORPCError(error: unknown): error is ORPCError<string, unknown> {
+  return error instanceof ORPCError;
+}
+
 /** `error` with `data` in place of its own, every other field kept. */
 function withData(error: ORPCError<string, unknown>, data: unknown) {
   return new ORPCError(error.code, {
@@ -59,7 +64,7 @@ export function stampInboxSeq(postedSeq: () => number): LinkInterceptor {
     answer,
   });
   const stampError = (error: unknown): unknown =>
-    error instanceof ORPCError
+    isORPCError(error)
       ? withData(error, {
           [AT_SEQ]: postedSeq(),
           data: error.data,
@@ -92,7 +97,7 @@ async function afterItsBatch(value: unknown): Promise<unknown> {
 
 /** `error` as main gave it, once this process's inbox has applied the batch it was stamped with. */
 async function errorAfterItsBatch(error: unknown): Promise<unknown> {
-  if (!(error instanceof ORPCError) || !isStampedErrorData(error.data)) {
+  if (!isORPCError(error) || !isStampedErrorData(error.data)) {
     return error;
   }
   await whenInboxApplied(error.data[AT_SEQ]);

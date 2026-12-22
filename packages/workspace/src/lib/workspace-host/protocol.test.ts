@@ -22,7 +22,7 @@ describe("the protocol file", () => {
       imports.filter(
         (statement) =>
           !statement.startsWith("import type ") &&
-          !/from "zod";$/.test(statement),
+          !statement.endsWith(' from "zod";'),
       ),
     ).toEqual([]);
   });

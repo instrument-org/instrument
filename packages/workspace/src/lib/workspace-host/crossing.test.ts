@@ -179,16 +179,19 @@ describe("rows main serves the host", () => {
       load(): Promise<number>;
       note(text: string): void;
     }
-    // @ts-expect-error A value answered at once is read from main's state, never called.
-    void ({ flag: "call" } as const satisfies RowTable<Shapes>);
-    // @ts-expect-error A promise is waited on, never told one way.
-    void ({ load: "notice" } as const satisfies RowTable<Shapes>);
-    // @ts-expect-error A stream's items cross one by one, never as one answer.
-    void ({ events: "call" } as const satisfies RowTable<Shapes>);
-    // @ts-expect-error What `note` answers is nothing to wait for.
-    void ({ note: "call" } as const satisfies RowTable<Shapes>);
-    // @ts-expect-error A table names only what the functions' owner has.
-    void ({ gone: "call" } as const satisfies RowTable<Shapes>);
+    const refused = [
+      // @ts-expect-error A value answered at once is read from main's state, never called.
+      { flag: "call" } as const satisfies RowTable<Shapes>,
+      // @ts-expect-error A promise is waited on, never told one way.
+      { load: "notice" } as const satisfies RowTable<Shapes>,
+      // @ts-expect-error A stream's items cross one by one, never as one answer.
+      { events: "call" } as const satisfies RowTable<Shapes>,
+      // @ts-expect-error What `note` answers is nothing to wait for.
+      { note: "call" } as const satisfies RowTable<Shapes>,
+      // @ts-expect-error A table names only what the functions' owner has.
+      { gone: "call" } as const satisfies RowTable<Shapes>,
+    ];
+    expect(refused).toHaveLength(5);
     expect({
       events: "stream",
       load: "call",

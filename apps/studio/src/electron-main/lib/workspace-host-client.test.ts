@@ -216,11 +216,13 @@ describe("main's link to each run of the host process", () => {
     const second = hostRun(2);
     void host.bindHostRun(second.bind);
     await settle();
-    const firstBatch = second.batches[0]?.messages.map(({ type }) => type);
+    const firstBatch = second.batches[0]?.messages.map(
+      (message) => message.type,
+    );
     expect(new Set(firstBatch)).toEqual(
       new Set(
-        Object.entries(INBOX).flatMap(([type, { eachRun }]) =>
-          eachRun === "first" || eachRun === "again" ? [type] : [],
+        Object.entries(INBOX).flatMap(([messageType, { eachRun }]) =>
+          eachRun === "first" || eachRun === "again" ? [messageType] : [],
         ),
       ),
     );

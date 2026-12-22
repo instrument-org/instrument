@@ -405,11 +405,14 @@ export function useCommandMenuRows({
   // folders the way Settings' rows do; the ones Instrument ships have no
   // folder to open.
   const skillList = useQuery(
-    rpcClient.workspace.skill.list.queryOptions({ enabled: active }),
+    rpcClient.workspace.skill.list.queryOptions({
+      enabled: active,
+      // Kept while the menu is closed, so an opening has the skills at once.
+      gcTime: Number.POSITIVE_INFINITY,
+    }),
   );
   const appWindow = useContext(WindowContext);
   const features = useAtomValue(featuresAtom);
-  // Read only while the menu is up, which is mounted in every window.
   const sources = useSearchSources({ enabled: active, words });
   const recentlyClosed = useRecentlyClosed();
   const { bookmarkPages, chats, chatTitles, recentPages } = sources;
@@ -2287,13 +2290,8 @@ function ChatEnding({
   );
 }
 
-/** The window's command menu (Cmd+K), over whatever is on screen. */
-export function CommandMenu({
-  closeGroups,
-  openPage,
-  openScreen,
-  showTab,
-}: {
+/** What the window does with what the command menu picks. */
+type CommandMenuPicks = {
   /** Closes the tab groups named, asking first when that stops a chat in them; `chord` is the close chord pressed. */
   closeGroups: (groups: string[], keep?: string, chord?: CloseChord) => void;
   /** Opens a page where a pick goes (`PickPlace`). */
@@ -2302,54 +2300,21 @@ export function CommandMenu({
   openScreen: (href: string, place: ScreenPlace) => void;
   /** Brings a tab of this window up with the keyboard, its group on screen. */
   showTab: (tab: WindowTab) => void;
-}) {
+};
+
+/**
+ * The window's command menu (Cmd+K), over whatever is on screen. Every
+ * window has one, closed nearly always, so what lists its rows is in
+ * `CommandMenuBody`, which is there only while the menu is on screen.
+ */
+export function CommandMenu(picks: CommandMenuPicks) {
   const [open, setOpen] = useAtom(commandMenuOpenAtom);
-  // Where a pick made now would go by the keys held, which the picked row says.
-  const held = useHeldPickPlace(open);
-  const movingTab = useAtomValue(commandMenuMovingTabAtom);
-  const [allTabs, setAllTabs] = useAtom(commandMenuAllTabsAtom);
+  const allTabs = useAtomValue(commandMenuAllTabsAtom);
   const store = useStore();
-  const [search, setSearch] = useState("");
-  const listId = useId();
-
-  // Each opening starts empty, however the last one closed, and even where it
-  // is still on its way out; so does the list of groups to move a tab to.
-  const [wasOpen, setWasOpen] = useState(open);
-  const [wasMoving, setWasMoving] = useState(movingTab);
-  if (open !== wasOpen || movingTab !== wasMoving) {
-    setWasOpen(open);
-    setWasMoving(movingTab);
-    if (open) {
-      setSearch("");
-    }
-  }
-
   const close = () => {
     setOpen(false);
   };
   useModalBack(close, open);
-
-  const { isBang, rows, selection, words } = useCommandMenuRows({
-    active: open,
-    closeGroups,
-    // A row's action, run once the menu is out of the way.
-    done: (run) => (place) => {
-      close();
-      run(place);
-    },
-    openPage: (url, place = "here") => {
-      openPage(url, place);
-    },
-    openScreen: (href, place = "here") => {
-      openScreen(href, place);
-    },
-    movingTab,
-    showTab,
-    words: search.trim(),
-  });
-  const pickedAt = rows.findIndex(
-    (row) => row.type === "item" && row.id === selection.id,
-  );
 
   return (
     <Dialog
@@ -2386,68 +2351,120 @@ export function CommandMenu({
             store.set(commandMenuTabActionsAtom, false);
           }
         }}
-        // Once it is out of sight, so the list does not visibly empty first
-        // and the next opening does not start from the last one's rows.
-        onExitComplete={() => {
-          setSearch("");
-        }}
         showCloseButton={false}
       >
-        <div className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground">
-          {allTabs ? (
-            <AllTabsMenu
-              back={() => {
-                setAllTabs(false);
-              }}
-              close={close}
-              closeGroups={closeGroups}
-              field={({ isActions, ...field }) => (
-                <CommandMenuField
-                  containerClassName="h-13"
-                  listId={listId}
-                  placeholder={
-                    isActions ? TAB_ACTIONS_PLACEHOLDER : ALL_TABS_PLACEHOLDER
-                  }
-                  {...field}
-                />
-              )}
-              listId={listId}
-              showTab={showTab}
-            />
-          ) : (
-            <>
-              <CommandMenuField
-                activeId={
-                  pickedAt === -1
-                    ? undefined
-                    : `${listId}-${pickedAt.toString()}`
-                }
-                containerClassName="h-13"
-                listId={listId}
-                onKeyDown={selection.onKeyDown}
-                onValueChange={setSearch}
-                placeholder={
-                  movingTab === undefined
-                    ? COMMAND_MENU_PLACEHOLDER
-                    : MOVE_TAB_PLACEHOLDER
-                }
-                value={search}
-              />
-              <CommandMenuList
-                className="max-h-[min(30rem,calc(100vh/var(--content-zoom)-132px))]"
-                held={held}
-                isBang={isBang}
-                itemClassName="py-2"
-                listId={listId}
-                rows={rows}
-                selection={selection}
-                words={words}
-              />
-            </>
-          )}
-        </div>
+        <CommandMenuBody close={close} open={open} {...picks} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The command menu's field and rows, from its opening until it has faded out. */
+function CommandMenuBody({
+  close,
+  closeGroups,
+  open,
+  openPage,
+  openScreen,
+  showTab,
+}: CommandMenuPicks & {
+  close: () => void;
+  /** False while the menu fades out. */
+  open: boolean;
+}) {
+  // Where a pick made now would go by the keys held, which the picked row says.
+  const held = useHeldPickPlace(open);
+  const movingTab = useAtomValue(commandMenuMovingTabAtom);
+  const [allTabs, setAllTabs] = useAtom(commandMenuAllTabsAtom);
+  const [search, setSearch] = useState("");
+  const listId = useId();
+
+  // Each opening starts empty, even where the last one is still on its way
+  // out; so does the list of groups to move a tab to.
+  const [wasOpen, setWasOpen] = useState(open);
+  const [wasMoving, setWasMoving] = useState(movingTab);
+  if (open !== wasOpen || movingTab !== wasMoving) {
+    setWasOpen(open);
+    setWasMoving(movingTab);
+    if (open) {
+      setSearch("");
+    }
+  }
+
+  const { isBang, rows, selection, words } = useCommandMenuRows({
+    active: open,
+    closeGroups,
+    // A row's action, run once the menu is out of the way.
+    done: (run) => (place) => {
+      close();
+      run(place);
+    },
+    openPage: (url, place = "here") => {
+      openPage(url, place);
+    },
+    openScreen: (href, place = "here") => {
+      openScreen(href, place);
+    },
+    movingTab,
+    showTab,
+    words: search.trim(),
+  });
+  const pickedAt = rows.findIndex(
+    (row) => row.type === "item" && row.id === selection.id,
+  );
+
+  return (
+    <div className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground">
+      {allTabs ? (
+        <AllTabsMenu
+          back={() => {
+            setAllTabs(false);
+          }}
+          close={close}
+          closeGroups={closeGroups}
+          field={({ isActions, ...field }) => (
+            <CommandMenuField
+              containerClassName="h-13"
+              listId={listId}
+              placeholder={
+                isActions ? TAB_ACTIONS_PLACEHOLDER : ALL_TABS_PLACEHOLDER
+              }
+              {...field}
+            />
+          )}
+          listId={listId}
+          showTab={showTab}
+        />
+      ) : (
+        <>
+          <CommandMenuField
+            activeId={
+              pickedAt === -1 ? undefined : `${listId}-${pickedAt.toString()}`
+            }
+            containerClassName="h-13"
+            listId={listId}
+            onKeyDown={selection.onKeyDown}
+            onValueChange={setSearch}
+            placeholder={
+              movingTab === undefined
+                ? COMMAND_MENU_PLACEHOLDER
+                : MOVE_TAB_PLACEHOLDER
+            }
+            value={search}
+          />
+          <CommandMenuList
+            className="max-h-[min(30rem,calc(100vh/var(--content-zoom)-132px))]"
+            held={held}
+            isBang={isBang}
+            itemClassName="py-2"
+            listId={listId}
+            rows={rows}
+            selection={selection}
+            words={words}
+          />
+        </>
+      )}
+    </div>
   );
 }
 

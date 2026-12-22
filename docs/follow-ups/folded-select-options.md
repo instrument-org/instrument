@@ -1,6 +1,6 @@
 # Whether agents choose from a closed select's folded options as well as from option lines
 
-**Status:** open · **Check after:** 2026-12-15, or at the next agent-browser upgrade · **Last checked:** never
+**Status:** closed 2026-12-22: agents choose from the folded line and rarely look for more · **Check after:** 2026-12-15, or at the next agent-browser upgrade · **Last checked:** 2026-12-22
 
 ## What we're waiting to learn
 
@@ -39,4 +39,4 @@ The primary Mac's workspace records under `.instrument/chats/`, read-only, for c
 
 ## Result
 
-Not checked yet.
+Checked 2026-12-22 on one computer's real chats. 64 bash results in 35 sessions had a folded line. In the calls after them, 3 selects by name succeeded and none failed, no call read the options a second time, and one call named a ref the page did not have. Most folded lines were on pages where nothing needed choosing, so the successes are few, but none of the signs of trouble showed up. Both folds stay. The tests that pin the installed binary's snapshot still cover an upgrade.

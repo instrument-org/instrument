@@ -1,6 +1,6 @@
 # How often a discarded page is come back to, and how many tabs people keep
 
-**Status:** open · **Check after:** 2026-12-19, after about two weeks on a beta that logs page discards and returns · **Last checked:** never
+**Status:** open · **Check after:** 2027-01-12, after about three weeks on builds that leave discarded and sleeping pages alone when an agent's browser connects · **Last checked:** 2026-12-22
 
 ## What we're waiting to learn
 
@@ -29,4 +29,13 @@ The installed app's main log on the primary Mac, the laptop and the test hosts, 
 
 ## Result
 
-Not checked yet. One data point for the memory budget, 2026-12-14, 3.1.1 on an Intel MacBook Pro (i7-8559U, 16 GB) with a VM taking much of its memory: an agent opened six sites (Wikipedia, GitHub, BBC, YouTube, Amazon, The New York Times) as page tabs, and the load line went from `renderersMB=386` to `1944` with `guestsLive=2 guestsAsleep=5`, about 270 MB a page. Free memory sat at 22 to 80 MB the whole time while macOS reported `memoryPressure=1` (normal), so the shorter low-memory clock would not have started there; a budget keyed to the system's pressure level would not have either.
+Checked 2026-12-22 over the main logs of five people's computers, about two weeks for the two who use it most.
+
+- **Low memory does most of it.** Of 312 discards, 257 were `memory-low` and 1 `memory-critical`; the 4 and 6 hour clocks made 54.
+- **About a third come back.** 110 returns in the same run: 86 after a `memory-low` discard, 24 after a clock. On the computer with the most, 32 of 38 `memory-low` returns were the person showing the page, and half of the 38 came more than 77 minutes later. Few came back within ten minutes.
+- **Agent returns are overstated.** On another, 34 of 43 `memory-low` returns were an agent's command, and half of the 43 came within 23 minutes. Builds before b10e04051 loaded discarded pages again whenever an agent's browser connected, so part of those were nobody asking for the page.
+- **`pageTabs` is not small:** a median of 16 to 30 on the three busiest, at most 56.
+
+So these computers run short of memory often, and a budget would decide most discards. What is left is how often an agent really comes back to a page, which only builds with that fix can show.
+
+One data point for the memory budget, 2026-12-14, 3.1.1 on an Intel MacBook Pro (i7-8559U, 16 GB) with a VM taking much of its memory: an agent opened six sites (Wikipedia, GitHub, BBC, YouTube, Amazon, The New York Times) as page tabs, and the load line went from `renderersMB=386` to `1944` with `guestsLive=2 guestsAsleep=5`, about 270 MB a page. Free memory sat at 22 to 80 MB the whole time while macOS reported `memoryPressure=1` (normal), so the shorter low-memory clock would not have started there; a budget keyed to the system's pressure level would not have either.

@@ -136,7 +136,7 @@ export { makeHeldLegacyProjects } from "./lib/migrate-legacy-tasks";
 export { type ChatRecordsSplit } from "./lib/split-chat-records";
 export { projectFoldersAdopted } from "./lib/chat/project-folders-file";
 export { listProjects } from "./lib/chat/projects";
-export { STOP_AGENTS_FOR_QUIT_MS } from "./lib/chat/stop-for-quit";
+export { STOP_AGENTS_FOR_QUIT_MS } from "./machines/stop-failsafe";
 export { readRefusalOf } from "./lib/read-refusal";
 export { appBundleId } from "./lib/permissions/apps";
 export {

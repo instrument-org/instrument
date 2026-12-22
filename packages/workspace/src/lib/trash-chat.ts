@@ -27,7 +27,7 @@ import { ownWorkFolder, workDir } from "./work-dir";
 import { listChildTasks } from "./chat/children";
 import { closeChatTabs } from "./chat/tab-cap";
 import { forgetSessions } from "./tab-activity";
-import { STOP_FAILSAFE_MS } from "../machines/session";
+import { STOP_FAILSAFE_MS } from "../machines/stop-failsafe";
 
 /**
  * How long the trash waits for the chat's sessions to end once told to

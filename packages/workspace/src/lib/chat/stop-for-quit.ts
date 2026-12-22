@@ -1,19 +1,12 @@
-import ms from "ms";
 import { fork, sleep } from "radashi";
 import { waitFor } from "xstate";
 
-import { STOP_FAILSAFE_MS } from "../../machines/session";
+import { STOP_FAILSAFE_MS } from "../../machines/stop-failsafe";
 import { type WorkspaceActorRef } from "../../machines/workspace";
 import { type StopNotice } from "../../schemas/stop-notice";
 import { sessionRole } from "./children";
 import { videoRequestsAnswered } from "./video-jobs";
 import { noteTasksInterruptedByQuit } from "./wake";
-
-/**
- * How long a quit gives its agents to stop: past the failsafe that tears
- * down one that will not, with room for the cut-off turn it then writes.
- */
-export const STOP_AGENTS_FOR_QUIT_MS = STOP_FAILSAFE_MS + ms("1 second");
 
 const QUIT_NOTICE = { by: "app", wakesChat: false } satisfies StopNotice;
 

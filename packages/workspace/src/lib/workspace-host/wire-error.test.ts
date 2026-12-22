@@ -2,9 +2,8 @@ import { ORPCError, os, type RouterClient } from "@orpc/server";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { SignInNeededError } from "../apps/api-oauth";
-import { type ApiAppManifest } from "../apps/manifest";
-import { SignInAgainError } from "../apps/mcp/tool-auth";
+import { SignInAgainError } from "../apps/mcp/sign-in-again-error";
+import { SignInNeededError } from "../apps/sign-in-needed-error";
 import { toWireError } from "../bash-worker/protocol";
 import { CdpCommandTimeoutError } from "../cdp-command-timeout-error";
 import { DocumentChangedError } from "../document-changed-error";
@@ -21,13 +20,6 @@ import {
   toCrossingWireError,
 } from "./wire-error";
 
-const manifest: ApiAppManifest = {
-  auth: { kind: "none" },
-  test: { path: "/ok" },
-  type: "api",
-  url: "https://api.example.com",
-};
-
 /** One of each class in `CROSSING_ERRORS`, as the code that throws it makes it. */
 const MADE: { [Key in keyof typeof CROSSING_ERRORS]: () => Error } = {
   CdpCommandTimeoutError: () =>
@@ -37,7 +29,8 @@ const MADE: { [Key in keyof typeof CROSSING_ERRORS]: () => Error } = {
   FolderHeldUpError: () => new FolderHeldUpError("chats/a1"),
   SignInAgainError: () =>
     new SignInAgainError("Sign in to the app again", "refresh-refused"),
-  SignInNeededError: () => new SignInNeededError({ manifest, slug: "pantry" }),
+  SignInNeededError: () =>
+    new SignInNeededError({ slug: "pantry", webUrl: "https://example.com" }),
   SubprocessTreeTerminationError: () => new SubprocessTreeTerminationError(42),
   "TypedError.APICall": () =>
     new TypedError.APICall("The service refused", { responseBody: "no" }),

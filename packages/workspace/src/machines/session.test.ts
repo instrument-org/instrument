@@ -61,12 +61,8 @@ import {
   setWorkspaceConfig,
 } from "../lib/workspace-config";
 import { TOOLS } from "../tools/all";
-import {
-  sessionMachine,
-  type SessionMachineParentEvent,
-  STOP_FAILSAFE_MS,
-} from "./session";
-import { REQUEST_ABORT_BACKSTOP_MS } from "./agent";
+import { sessionMachine, type SessionMachineParentEvent } from "./session";
+import { REQUEST_ABORT_BACKSTOP_MS, STOP_FAILSAFE_MS } from "./stop-failsafe";
 import { type WorkspaceActorRef } from "./workspace";
 
 vi.mock(import("ulid"));

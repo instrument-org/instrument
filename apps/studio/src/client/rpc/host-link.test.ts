@@ -1,7 +1,7 @@
 import { createORPCClient } from "@orpc/client";
 import { os, type RouterClient } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/message-port";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   HostLink,
@@ -43,6 +43,7 @@ const router = {
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
+  vi.useRealTimers();
   for (const { port1, port2 } of channels.splice(0)) {
     port1.close();
     port2.close();
@@ -131,6 +132,66 @@ describe("HostLink", () => {
       value: "snapshot from run 2",
     });
     expect(second.run.calls).toEqual(["live"]);
+    await stream.return(undefined);
+  });
+
+  it("keeps a subscription waiting for the next run's port past the wait for a call", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const link = new HostLink({ waitMs: 1000 });
+    const client = clientOver(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    const stream = await client.workspace.live();
+    await stream.next();
+    const reading = stream.next();
+    const closed = new Promise((resolve) => {
+      first.pagePort.addEventListener("close", resolve);
+    });
+
+    first.end();
+    await closed;
+    await vi.advanceTimersByTimeAsync(5000);
+    const second = hostRun(2);
+    link.usePort(second.pagePort);
+
+    await expect(reading).resolves.toEqual({
+      done: false,
+      value: "snapshot from run 2",
+    });
+    await stream.return(undefined);
+  });
+
+  it("calls a subscription again on the port after one that closed before answering it", async () => {
+    const link = new HostLink();
+    const client = clientOver(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    const stream = await client.workspace.live();
+    await stream.next();
+    const reading = stream.next();
+    let sent: () => void = () => undefined;
+    const posted = new Promise<void>((resolve) => {
+      sent = resolve;
+    });
+
+    first.end();
+    // A run that ends before it answers the call made again on its port.
+    link.usePort({
+      addEventListener: () => undefined,
+      close: () => undefined,
+      postMessage: () => {
+        sent();
+      },
+      start: () => undefined,
+    });
+    await posted;
+    const third = hostRun(3);
+    link.usePort(third.pagePort);
+
+    await expect(reading).resolves.toEqual({
+      done: false,
+      value: "snapshot from run 3",
+    });
     await stream.return(undefined);
   });
 

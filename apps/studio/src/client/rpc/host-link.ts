@@ -9,8 +9,7 @@ import { RPCLink } from "@orpc/client/message-port";
 
 /**
  * How long a call waits for a port to the workspace's host process before it
- * fails: longer than a launch takes to start the workspace, and than the
- * host takes to start again after its longest wait between restarts.
+ * fails. A stream called again after its port closed waits with no limit.
  */
 const HOST_PORT_WAIT_MS = 60_000;
 
@@ -55,7 +54,8 @@ function isStream(value: unknown): value is AsyncIterator<unknown, unknown> {
  * flight on a port that closed or was replaced fails with
  * `LinkClosedError` and is never made again, since calls are not
  * idempotent, while a stream the workspace answers with, each a
- * subscription, is called again on the next port and goes on from there.
+ * subscription, is called again on the next port that stays open until it
+ * answers, however long that port takes to arrive, and goes on from there.
  */
 export class HostLink implements ClientLink<ClientContext> {
   #current: Connection | undefined;
@@ -119,10 +119,16 @@ export class HostLink implements ClientLink<ClientContext> {
       : output;
   }
 
-  /** The current port's connection, once one is open that is not `closed`, waiting up to `waitMs`. */
+  /**
+   * The current port's connection, once one is open that is not `closed`,
+   * waiting up to `waitMs` (with no limit where that is `Infinity`).
+   */
   async #connection(
     signal: AbortSignal | undefined,
-    closed?: Connection,
+    {
+      closed,
+      waitMs = this.#waitMs,
+    }: { closed?: Connection; waitMs?: number } = {},
   ): Promise<Connection> {
     for (;;) {
       const current = this.#current;
@@ -143,9 +149,12 @@ export class HostLink implements ClientLink<ClientContext> {
         const onAbort = () => {
           settle(false);
         };
-        const timer = setTimeout(() => {
-          settle(false);
-        }, this.#waitMs);
+        const timer =
+          waitMs === Number.POSITIVE_INFINITY
+            ? undefined
+            : setTimeout(() => {
+                settle(false);
+              }, waitMs);
         this.#waiters.add(wake);
         signal?.addEventListener("abort", onAbort, { once: true });
       });
@@ -202,15 +211,16 @@ export class HostLink implements ClientLink<ClientContext> {
           ) {
             throw error;
           }
-          const next = await this.#connection(
-            options.signal,
+          const again = await this.#callAgain(
             reading.connection,
+            path,
+            input,
+            options,
           );
-          const output = await this.#callOn(next, path, input, options);
-          if (!isStream(output)) {
-            return output;
+          if (!isStream(again.output)) {
+            return again.output;
           }
-          reading = { connection: next, stream: output };
+          reading = { connection: again.connection, stream: again.output };
           continue;
         }
         if (result.done) {
@@ -222,6 +232,36 @@ export class HostLink implements ClientLink<ClientContext> {
       // Stops the stream where the reader stopped first; one that ended or
       // failed has stopped already.
       await reading.stream.return?.();
+    }
+  }
+
+  /**
+   * The call made again on the first open port after `closed` that stays
+   * open until it answers. The wait for each port has no limit, since a
+   * host's restart can outlast `waitMs`; the caller's signal ends it.
+   */
+  async #callAgain(
+    closed: Connection,
+    path: readonly string[],
+    input: unknown,
+    options: ClientOptions<ClientContext>,
+  ): Promise<{ connection: Connection; output: unknown }> {
+    for (let after = closed; ;) {
+      const connection = await this.#connection(options.signal, {
+        closed: after,
+        waitMs: Number.POSITIVE_INFINITY,
+      });
+      try {
+        return {
+          connection,
+          output: await this.#callOn(connection, path, input, options),
+        };
+      } catch (error) {
+        if (!(error instanceof LinkClosedError) || options.signal?.aborted) {
+          throw error;
+        }
+        after = connection;
+      }
     }
   }
 }

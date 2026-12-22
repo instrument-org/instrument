@@ -253,6 +253,7 @@ property theIds : {}
 property theSubjects : {}
 property theSenders : {}
 property theReads : {}
+property theDates : {}
 `;
 
 /** Mail's scripts, by what each does. */
@@ -352,18 +353,62 @@ on run argv
 			set theBox to inbox
 		end if
 		set my theIds to id of messages of theBox
-		if unreadOnly then set my theReads to read status of messages of theBox
-	end tell
-	if unreadOnly and (count of my theReads) is not (count of my theIds) then error number 9008
-	set out to {}
-	repeat with i from 1 to count of my theIds
-		if (count of out) is theLimit then exit repeat
-		if not unreadOnly or not (item i of my theReads) then
-			set end of out to my summaryLine(my findMessage(item i of my theIds))
+		delay 0.1
+		set my theDates to date received of messages of theBox
+		if unreadOnly then
+			delay 0.1
+			set my theReads to read status of messages of theBox
 		end if
+	end tell
+	set total to count of my theIds
+	if (count of my theDates) is not total or (unreadOnly and (count of my theReads) is not total) then error number 9008
+	set out to {}
+	repeat with k in my newestPlaces(theLimit, unreadOnly)
+		set end of out to my summaryLine(my findMessage(item k of my theIds))
 	end repeat
 	return my joined(out, RS)
 end run
+
+-- The places of the newest messages, newest first. Mail gives a mailbox
+-- newest first, but its inbox one account after another, so the list is
+-- read as runs that are each in order, and the newest of their heads taken.
+on newestPlaces(theLimit, unreadOnly)
+	set total to count of my theDates
+	if total is 0 then return {}
+	set heads to {1}
+	set ends to {}
+	repeat with k from 2 to total
+		if item k of my theDates > item (k - 1) of my theDates then
+			set end of ends to k - 1
+			set end of heads to k
+		end if
+	end repeat
+	set end of ends to total
+	set places to {}
+	repeat while (count of places) < theLimit
+		set best to 0
+		repeat with r from 1 to count of heads
+			set k to item r of heads
+			if unreadOnly then
+				repeat while k is not greater than (item r of ends) and item k of my theReads
+					set k to k + 1
+				end repeat
+				set item r of heads to k
+			end if
+			if k is not greater than (item r of ends) then
+				if best is 0 then
+					set best to r
+				else if item k of my theDates > item (item best of heads) of my theDates then
+					set best to r
+				end if
+			end if
+		end repeat
+		if best is 0 then exit repeat
+		set end of places to item best of heads
+		set item best of heads to (item best of heads) + 1
+	end repeat
+	return places
+end newestPlaces
 `,
   mailboxes: `${MAIL_HELPERS}
 on run argv
@@ -407,13 +452,16 @@ on run argv
 end run
 `,
   // Mail may download each one from the server and does nothing else until it
-  // arrives, so each is an event of its own and a slow one ends the run.
+  // arrives, so each is an event of its own, and a slow one or many that add
+  // up end the run.
   messageIds: `${MAIL_HELPERS}
 on run argv
 	set out to {}
 	set answering to true
+	set startedAt to current date
 	repeat with i from 1 to count of argv
 		set theMessageId to ""
+		if (current date) - startedAt > 10 then set answering to false
 		if answering then
 			try
 				with timeout of 5 seconds

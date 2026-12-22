@@ -187,12 +187,18 @@ describe("runHostWatchdog", () => {
       expect(notes()).not.toEqual([]);
     });
     beat();
+    // Notes from before the beat can hold a stack of this thread idle.
+    const before = notes().length;
     spinForTheWatchdog(1_000);
+    const stackNote = () =>
+      notes()
+        .slice(before)
+        .find(({ stack }) => stack);
     await vi.waitFor(() => {
-      expect(notes().at(-1)?.stack).toBeDefined();
+      expect(stackNote()).toBeDefined();
     });
 
-    expect(notes().at(-1)?.stack).toMatchObject({
+    expect(stackNote()?.stack).toMatchObject({
       frames: expect.arrayContaining([
         expect.stringMatching(
           /^spinForTheWatchdog \(host-thread-watch\.test\.ts:/,

@@ -37,8 +37,16 @@ import {
 } from "@/electron-main/lib/setup-state";
 import { startIdleRestart } from "@/electron-main/lib/idle-restart";
 import {
+  keepsRunning,
+  waitsFromLogin,
+} from "@/electron-main/tray/keeps-running";
+import { keepAutostartCurrent } from "@/electron-main/tray/login-item";
+import { settleDock } from "@/electron-main/tray/tray";
+import { trayHostPresent } from "@/electron-main/tray/tray-host";
+import {
   idleRestartTimings,
   relaunchViewOf,
+  type RelaunchView,
 } from "@/electron-main/lib/idle-restart-policy";
 import {
   canRelaunch,
@@ -168,6 +176,12 @@ import { testCopy } from "@instrument-org/workspace/test-copy";
  */
 let filesTogether: ((hostPath: string) => void) | undefined;
 
+/**
+ * How this launch puts its windows up, when not as usual: as an automatic
+ * restart left them, or waiting off screen after a launch at login.
+ */
+let launchView: RelaunchView | undefined;
+
 // Everything handed over from outside goes through the launch, which keeps
 // any window from opening before boot has restored the workspace's
 // (`windows/launch.ts`).
@@ -196,6 +210,10 @@ const launch = startLaunch(
         comeBackAsLeft(undefined);
       }
       restoreAppWindows({ personAsked });
+      // Windows waiting off screen leave the app its menu bar icon alone.
+      if (!personAsked && launchView === "hidden") {
+        settleDock();
+      }
     },
   },
   { refused: getWorkspaceRefusal() !== undefined },
@@ -400,7 +418,17 @@ async function bootstrapPrimaryInstance() {
   // its window back as it was left, without taking focus, and says so when
   // the restart happened in view.
   const relaunchMarker = takeRelaunchMarker();
+  const isPlaced = getWorkspaceRun().kind === "placed";
+  const openedAtLogin = isPlaced && waitsFromLogin();
+  // Asked of the desktop only where a window may stay hidden: on Linux one
+  // with no tray would leave nothing to bring it back with.
+  const hasIcon =
+    isPlaced &&
+    (openedAtLogin || relaunchMarker !== undefined) &&
+    keepsRunning() &&
+    (await trayHostPresent());
   const relaunchView = relaunchViewOf({
+    keepsRunning: hasIcon,
     marker: relaunchMarker,
     now: Date.now(),
     platform: process.platform,
@@ -408,7 +436,20 @@ async function bootstrapPrimaryInstance() {
   if (relaunchView) {
     logger.info(`Back from an automatic restart, window ${relaunchView}`);
   }
-  comeBackAsLeft(relaunchView);
+  // A launch the system made at login puts no window up: its windows wait
+  // behind the Dock or the menu bar or tray icon for the person to ask, or
+  // minimized where nothing else would bring them back.
+  const viewAtLogin = openedAtLogin
+    ? process.platform === "darwin" || hasIcon
+      ? "hidden"
+      : "minimized"
+    : undefined;
+  if (viewAtLogin) {
+    logger.info(`Opened at login, window ${viewAtLogin}`);
+  }
+  launchView = relaunchView ?? viewAtLogin;
+  comeBackAsLeft(launchView);
+  void keepAutostartCurrent().catch(captureServerException);
   // Detect whether the app was updated since the last launch so Help can
   // say so.
   await timeBootStep("checkRecentVersionBump", () => {

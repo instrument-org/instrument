@@ -13,6 +13,7 @@ import { TypedError } from "./errors";
 import { pathExists } from "./path-exists";
 import { forgetChatPermissions } from "./permissions/rules";
 import { chatGone } from "./chat-gone";
+import { recordChanged } from "./record-changes";
 import { installedRecordsCopier } from "./local-records/held-copies";
 import {
   finishPutBackAsides,
@@ -213,7 +214,7 @@ export async function trashChat({
 /**
  * Puts a chat `trashChat` took back from the Trash: its records, then its
  * work folder, by the ids it answered, and the index finds it again, so it
- * is listed with its tasks. What it was allowed stays forgotten, and asks
+ * is listed with its tasks and says it changed. What it was allowed stays forgotten, and asks
  * again. A folder of the chat made again meanwhile is merged into the one
  * put back, and where a file differs the one put back is kept in
  * `asides/`. Throws with why when its records can't come back; a work
@@ -270,7 +271,11 @@ export async function putBackChat({
       workspaceConfig.captureException(error);
     });
   }
-  resolveChat(id);
+  // Said changed, as a chat's folder arriving by sync is, so what follows
+  // chats by their changes (the scheduler among them) reads it again.
+  if (resolveChat(id) !== undefined) {
+    recordChanged(id, "session");
+  }
 }
 
 /**

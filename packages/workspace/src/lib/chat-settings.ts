@@ -5,6 +5,7 @@ import {
 import { errAsync, type ResultAsync } from "neverthrow";
 
 import { type ChatId } from "../schemas/chat-id";
+import { type Schedule } from "../schemas/schedule";
 import { type DeviceId } from "../schemas/device-id";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
@@ -96,6 +97,50 @@ export function setChatModel(
   return ChatWrites.setting(chatId, sessionId, {
     field: "model",
     value: modelURI,
+  });
+}
+
+/**
+ * The chat's schedule and when it was set, from the `schedule` setting on
+ * the chat's own session, and whether the chat is archived, which runs none;
+ * nothing for a chat with none. Rejects when the
+ * settings can't be read, which says nothing of whether there is one.
+ */
+export async function chatSchedule(
+  chatId: ChatId,
+): Promise<{ archived: boolean; at: Date; schedule: Schedule } | undefined> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return undefined;
+  }
+  const settings = await ChatReads.settings({ chatId, sessionId });
+  if (settings.isErr()) {
+    throw settings.error;
+  }
+  const { archived, schedule: setting } = settings.value;
+  return setting?.value
+    ? {
+        archived: archived?.value === true,
+        at: setting.at,
+        schedule: setting.value,
+      }
+    : undefined;
+}
+
+/** Sets when the chat runs by itself, or takes its schedule off with `null`. */
+export function setChatSchedule(
+  chatId: ChatId,
+  schedule: null | Schedule,
+): ResultAsync<void, TypedError.NotFound | TypedError.Storage> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return errAsync(
+      new TypedError.NotFound(`Chat ${chatId} has no session of its own`),
+    );
+  }
+  return ChatWrites.setting(chatId, sessionId, {
+    field: "schedule",
+    value: schedule,
   });
 }
 

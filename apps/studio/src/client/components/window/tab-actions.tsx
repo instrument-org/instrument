@@ -35,6 +35,7 @@ import { PrinterIcon } from "@phosphor-icons/react/Printer";
 import { StarIcon } from "@phosphor-icons/react/Star";
 
 import { chatHeadActions, useChatActionsFor } from "./chat-actions";
+import { useScheduleInBox } from "./schedule-in-box";
 import { askChatHead } from "./chat-head-requests";
 import { type Chat } from "./chats";
 import { liveProject } from "./project-wells";
@@ -141,6 +142,7 @@ export function useFrontTabActions({
   title: string;
 }): undefined | { actions: TabAction[]; kind: "chat" | "file" | "page" } {
   const chatActionsFor = useChatActionsFor();
+  const scheduleFor = useScheduleInBox();
   const tabActionsFor = useTabActionsFor();
   const projects =
     useQuery(rpcClient.workspace.projects.list.queryOptions()).data ?? [];
@@ -180,6 +182,7 @@ export function useFrontTabActions({
         onDelete: ask("delete"),
         onProject: ask("project"),
         onRename: ask("rename"),
+        schedule: scheduleFor?.(chat),
       }),
     ];
     return {
@@ -292,6 +295,7 @@ const CHAT_ORDER = [
   "bookmark",
   "remove-bookmark",
   "project",
+  "schedule",
   "archive",
   "unarchive",
   "delete",

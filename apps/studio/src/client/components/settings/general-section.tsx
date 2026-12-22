@@ -1,4 +1,5 @@
 import { DictationSettings } from "@/client/components/settings/dictation-settings";
+import { featuresAtom } from "@/client/atoms/features";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
   SettingsCard,
@@ -21,7 +22,7 @@ import {
 } from "@/client/components/ui/select";
 import { StateArrival } from "@/client/components/state-arrival";
 import { ZoomStepper } from "@/client/components/zoom-controls";
-import { osConventions } from "@/client/lib/utils";
+import { isLinux, isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { BellSimpleIcon } from "@phosphor-icons/react/BellSimple";
@@ -34,6 +35,7 @@ import {
 } from "@/shared/search-engines";
 import { useEditWorkspaceInstructions } from "@/client/hooks/use-edit-workspace-instructions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
 import { useEffect } from "react";
 import { toast } from "@/client/lib/toast";
 
@@ -57,6 +59,7 @@ export function GeneralSection() {
       </SettingsSection>
       <BrowserSearch />
       <Notifications />
+      <Background />
       <SettingsSection title="Chats">
         <SettingsCard>
           <WorkspaceInstructions />
@@ -213,6 +216,89 @@ function NextMessageSuggestions() {
         }}
       />
     </SettingsSwitchRow>
+  );
+}
+
+/**
+ * Whether the app keeps running behind its menu bar or tray icon once its
+ * windows are gone, and whether the system opens it at login, as the
+ * system itself has it. Shown with the Scheduled Chats feature, which both
+ * come with.
+ */
+function Background() {
+  const queryClient = useQueryClient();
+  const features = useAtomValue(featuresAtom);
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  const openAtLogin = useQuery(
+    rpcClient.preferences.openAtLogin.queryOptions(),
+  );
+  // Asked each time the section shows: a tray can come and go with the
+  // desktop's extensions.
+  const trayHost = useQuery({
+    ...rpcClient.preferences.trayHost.queryOptions(),
+    enabled: isLinux(),
+    staleTime: 0,
+  });
+  const onError = (error: Error) => {
+    toast.error("Couldn’t change that setting", { cause: error });
+  };
+  const setKeepRunning = useMutation(
+    rpcClient.preferences.setKeepRunning.mutationOptions({ onError }),
+  );
+  const setOpenAtLogin = useMutation(
+    rpcClient.preferences.setOpenAtLogin.mutationOptions({
+      onError,
+      onSuccess: (opens) => {
+        queryClient.setQueryData(
+          rpcClient.preferences.openAtLogin.queryKey(),
+          opens,
+        );
+      },
+    }),
+  );
+  const { trayPlace } = osConventions();
+  if (!features.scheduled_chats) {
+    return null;
+  }
+  return (
+    <SettingsSection title="Background">
+      <SettingsCard>
+        <SettingsSwitchRow
+          description={
+            isMacOS()
+              ? `When you quit, your chats keep working and the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
+              : trayHost.data === false
+                ? `This desktop has no system tray, so closing the last window quits ${APP_NAME}.`
+                : `When you close the last window, the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
+          }
+          title={`Keep running in ${trayPlace}`}
+          {...settingAnchor("keep-running")}
+        >
+          <Switch
+            checked={preferences?.keepRunning !== false}
+            disabled={setKeepRunning.isPending}
+            onCheckedChange={(enabled) => {
+              setKeepRunning.mutate({ enabled });
+            }}
+          />
+        </SettingsSwitchRow>
+        <SettingsSwitchRow
+          description={`Scheduled chats run only while ${APP_NAME} is running.`}
+          title="Open at login"
+          {...settingAnchor("open-at-login")}
+        >
+          <Switch
+            checked={openAtLogin.data === true}
+            disabled={openAtLogin.isPending || setOpenAtLogin.isPending}
+            onCheckedChange={(enabled) => {
+              setOpenAtLogin.mutate({ enabled });
+            }}
+          />
+        </SettingsSwitchRow>
+      </SettingsCard>
+    </SettingsSection>
   );
 }
 

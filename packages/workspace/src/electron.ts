@@ -237,6 +237,7 @@ export { adoptProjectFolders } from "./lib/chat/adopt-project-folders";
 export { restoreProjectNames } from "./lib/chat/restore-project-names";
 export { projectFoldersAdopted } from "./lib/chat/project-folders-file";
 export { attachChats } from "./lib/chat/attach";
+export { nextMessageSettingChanged } from "./lib/chat/next-message";
 export {
   createProject,
   listProjects,

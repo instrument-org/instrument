@@ -335,6 +335,7 @@
     "moveSkillsToFolder": ["lib/upgrade-workspace.ts"],
     "nameAppAccount": ["rpc/routes/apps.ts"],
     "nativeSandboxOff": ["lib/notices.ts"],
+    "nextMessageSettingChanged": ["lib/create-workspace-actor.ts"],
     "noteConnection": ["lib/network-status.ts"],
     "notePageDownload": ["browser-view/downloads.ts"],
     "notePageOpenedTab": [

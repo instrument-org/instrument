@@ -109,6 +109,7 @@ import {
   setHtmlToMarkdownWorkerFactory,
   setWorkspaceInFront,
   startRecordArrivals,
+  nextMessageSettingChanged,
   STOP_AGENTS_FOR_QUIT_MS,
   stopAgentsForQuit,
   stopRecordArrivals,
@@ -386,6 +387,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     },
   });
   attachChats(actor);
+  getWorkspacePreferences().onDidChange(
+    "suggestNextMessage",
+    nextMessageSettingChanged,
+  );
   await timeBootStep("actor.start", () => actor.start());
 
   const snapshot = actor.getSnapshot();

@@ -26,7 +26,7 @@ import { prepareModelMessages, TRANSIENT } from "../prepare-model-messages";
 import { turnRequest } from "../turn-request";
 import { isAnthropic } from "../is-anthropic";
 import { getWorkspaceConfig } from "../workspace-config";
-import { chatIsWorking } from "./chats";
+import { type Chat, chatIsWorking } from "./chats";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { openAsksUntil } from "./open-asks";
 
@@ -73,8 +73,19 @@ const SUGGESTION_MAX_CHARS = 120;
 /** The most suggestions shown under a reply. */
 const SUGGESTIONS_MAX = 3;
 
-/** What this computer suggested each chat's person send next, likeliest first. */
-const suggestions = new Map<ChatId, readonly string[]>();
+/** The messages suggested for a chat, and the reply they follow. */
+export interface NextMessages {
+  /** The id of the reply they follow, the chat's last when they were made. */
+  after: StoreId.Message;
+  /** Up to `SUGGESTIONS_MAX` of them, likeliest first. */
+  messages: readonly string[];
+}
+
+/**
+ * What this computer suggested each chat's person send next, and when the
+ * newest message it was made from was written, in ms.
+ */
+const suggestions = new Map<ChatId, NextMessages & { newestAt: number }>();
 
 /** Each chat's latest settle, so an ask a later settle overtook says nothing. */
 const latestSettle = new Map<ChatId, symbol>();
@@ -139,7 +150,41 @@ export async function chatNextMessages(
     suggestions.delete(chatId);
     return [];
   }
-  return standing;
+  return standing.messages;
+}
+
+/**
+ * The suggestions standing for a chat as its row has it, for the row another
+ * device reads (`chat-list-file.ts`): none while it works, once the person
+ * has written since, or with the setting off.
+ */
+export function nextMessagesOfRow({
+  id,
+  lastUserMessageAt,
+  working,
+}: Pick<Chat, "id" | "lastUserMessageAt" | "working">):
+  | NextMessages
+  | undefined {
+  const standing = suggestions.get(id);
+  if (
+    !standing ||
+    working ||
+    lastUserMessageAt > standing.newestAt ||
+    !maySuggest()
+  ) {
+    return undefined;
+  }
+  return { after: standing.after, messages: standing.messages };
+}
+
+/**
+ * Has every reader of the standing suggestions read them again, once the
+ * person turns the setting (`maySuggestNextMessage`) on or off.
+ */
+export function nextMessageSettingChanged(): void {
+  for (const id of suggestions.keys()) {
+    publisher.publish("chat.nextMessage", { id });
+  }
 }
 
 /**
@@ -169,7 +214,8 @@ function noteNoSuggestions(chatId: ChatId, why: string) {
  * the provider's cache serves all of it but the instruction. Nothing is
  * asked when the person stopped the turn, a card or question waits on them,
  * or the reply failed; the model answers nothing when no next message is
- * plain. Kept in memory on this computer, as what it shows at the moment.
+ * plain. Kept in memory on this computer, as what it shows at the moment, and
+ * written into its `chat-list.json` for a phone (`nextMessagesOfRow`).
  */
 export function startNextMessageSuggestions(): void {
   void (async () => {
@@ -324,7 +370,13 @@ async function suggestOnSettle(
     noteNoSuggestions(chatId, "a later turn overtook them");
     return;
   }
-  suggestions.set(chatId, lines);
+  suggestions.set(chatId, {
+    after: reply.id,
+    messages: lines,
+    newestAt: Math.max(
+      ...transcript.value.map(({ metadata }) => metadata.createdAt.getTime()),
+    ),
+  });
   publisher.publish("chat.nextMessage", { id: chatId });
 }
 

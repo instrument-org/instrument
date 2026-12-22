@@ -151,6 +151,11 @@ const NOTIFICATION_MODES = [
     triggerLabel: "Not focused",
     value: "unfocused",
   },
+  {
+    menuLabel: "Only when a chat needs you",
+    triggerLabel: "Needs you",
+    value: "needs-you",
+  },
   { menuLabel: "Never", triggerLabel: "Never", value: "never" },
 ] as const;
 

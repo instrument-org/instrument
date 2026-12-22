@@ -20,10 +20,12 @@ import {
 import Store from "@/electron-main/stores/store";
 import { z } from "zod";
 
-// "unfocused" notifies only when Instrument is not the active window.
+// "unfocused" notifies only when Instrument is not the active window, and
+// "needs-you" then only of a chat that waits on the person or broke off.
 export const AgentCompletionNotificationModeSchema = z.enum([
   "always",
   "unfocused",
+  "needs-you",
   "never",
 ]);
 

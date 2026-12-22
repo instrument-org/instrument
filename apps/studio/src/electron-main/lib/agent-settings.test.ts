@@ -17,6 +17,7 @@ vi.mock("@/electron-main/stores/workspace/preferences", async () => {
     AgentCompletionNotificationModeSchema: z.enum([
       "always",
       "unfocused",
+      "needs-you",
       "never",
     ]),
     getWorkspaceFeatures: () => ({

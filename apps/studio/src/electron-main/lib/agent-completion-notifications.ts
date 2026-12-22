@@ -243,6 +243,28 @@ export function phoneNotice({
   return body === undefined ? undefined : { body, kind: "done" };
 }
 
+/**
+ * What the notification says when only chats that need the person are told
+ * of (`needs-you`): what it says otherwise where that tells of a card, or that
+ * the chat's turn broke off, which may have left no words. None for a chat
+ * that finished.
+ */
+export function needsYouNotice({
+  notice,
+  status,
+}: {
+  /** What a settled chat's notification says otherwise. */
+  notice: ReturnType<typeof settledNotice>;
+  status: Chat["status"] | undefined;
+}): ReturnType<typeof settledNotice> {
+  if (notice?.card) {
+    return notice;
+  }
+  return status === "failed" || status === "limited"
+    ? { body: "Stopped before it finished" }
+    : undefined;
+}
+
 export function shouldShowAgentCompletionNotification({
   canRevealChat,
   isAppWindowFocused,
@@ -429,17 +451,26 @@ export function startAgentCompletionNotifications({
     if (fromPhone && cardToAnswer(asks) === undefined) {
       return;
     }
-    const notice = settledNotice({
+    const settled = settledNotice({
       asks,
       body,
       offered,
       platform: process.platform,
     });
+    const onlyNeedsYou =
+      getWorkspacePreferences().get("agentCompletionNotifications") ===
+      "needs-you";
+    if (settled === undefined && !onlyNeedsYou) {
+      return;
+    }
+    const chat = await chatOf({ context, id });
+    const notice = onlyNeedsYou
+      ? needsYouNotice({ notice: settled, status: chat?.status })
+      : settled;
     if (notice === undefined) {
       return;
     }
     const { card } = notice;
-    const chat = await chatOf({ context, id });
 
     const inFront = await isAppInFront();
     if (

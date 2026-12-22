@@ -9,6 +9,7 @@ import {
   cardsAtRest,
   cardToAnswer,
   finalReplyText,
+  needsYouNotice,
   notificationText,
   phoneNotice,
   settledNotice,
@@ -271,6 +272,33 @@ describe("settledNotice", () => {
       settled([folderAsk()], { body: "Done.", offered: ["ask-1"] }),
     ).toEqual({ body: "Done." });
   });
+});
+
+describe("needsYouNotice", () => {
+  const reply = { body: "The report is ready." };
+  const waiting = { ...reply, card: { buttons: false, id: "ask-1" } };
+
+  it("tells of a card, and nothing of a chat that finished", () => {
+    expect(needsYouNotice({ notice: waiting, status: "waiting" })).toBe(
+      waiting,
+    );
+    expect(needsYouNotice({ notice: reply, status: "idle" })).toBeUndefined();
+  });
+
+  it("says nothing more of a card a notification told of already", () => {
+    expect(
+      needsYouNotice({ notice: reply, status: "waiting" }),
+    ).toBeUndefined();
+  });
+
+  it.each(["failed", "limited"] as const)(
+    "tells of a %s chat, even one that said nothing",
+    (status) => {
+      expect(needsYouNotice({ notice: undefined, status })).toEqual({
+        body: "Stopped before it finished",
+      });
+    },
+  );
 });
 
 describe("cardsAtRest", () => {

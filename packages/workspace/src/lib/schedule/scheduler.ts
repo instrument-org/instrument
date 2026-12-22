@@ -90,8 +90,12 @@ export interface SchedulerDeps {
   readSchedule: (chatId: ChatId) => Promise<ScheduledChat | undefined>;
   /** Starts the run's turn in the chat; settles once the turn is under way. */
   startRun: (chatId: ChatId, part: ScheduledRunPart) => Promise<void>;
-  /** How the run that just settled ended, when that can be told. */
-  verdict: (chatId: ChatId) => Promise<RunVerdict | undefined>;
+  /**
+   * How the run that just settled ended, when that can be told; `cutOff`
+   * for a run taken up from a run of the workspace's host process that
+   * ended, which ended whatever the run had started.
+   */
+  verdict: (chatId: ChatId, cutOff: boolean) => Promise<RunVerdict | undefined>;
 }
 
 /** A chat the scheduler times, and the run times it has dealt with. */
@@ -361,7 +365,16 @@ export function createScheduler(deps: SchedulerDeps) {
     run?.release();
   }
 
-  async function settled(chatId: ChatId, by?: Stopper) {
+  /**
+   * Checks how a run whose chat settled ended, and nudges it on or lets it
+   * go; `cutOff` for a run taken up from a run of the host process that
+   * ended.
+   */
+  async function checkRun(
+    chatId: ChatId,
+    by: Stopper | undefined,
+    cutOff: boolean,
+  ) {
     const run = running.get(chatId);
     if (!run) {
       return;
@@ -376,7 +389,7 @@ export function createScheduler(deps: SchedulerDeps) {
     // The run ended while its check was read (its chat went, or the person
     // stopped it), or its chat settled again, which has a check of its own.
     const isPast = () => running.get(chatId) !== run || run.checks !== check;
-    const verdict = await deps.verdict(chatId).catch(() => undefined);
+    const verdict = await deps.verdict(chatId, cutOff).catch(() => undefined);
     if (isPast()) {
       return;
     }
@@ -414,8 +427,9 @@ export function createScheduler(deps: SchedulerDeps) {
      * Starts timing every schedule there is, and takes up the runs of
      * `cutOff`, the chats whose run was under way in a run of the
      * workspace's host process that ended: each as a run whose chat just
-     * settled, so one that stopped short is nudged on, its nudges counted
-     * from where it was, and one that finished is let go.
+     * settled, its check told it was cut off, so one that stopped short is
+     * nudged on, its nudges counted from where it was, and one that
+     * finished is let go.
      */
     async start(cutOff: readonly ChatId[] = []) {
       for (const chat of await deps.listSchedules()) {
@@ -446,7 +460,7 @@ export function createScheduler(deps: SchedulerDeps) {
       );
       for (const chatId of takenUp) {
         if (chatId !== undefined) {
-          void settled(chatId).catch((error: unknown) => {
+          void checkRun(chatId, undefined, true).catch((error: unknown) => {
             deps.log(`Could not settle ${chatId}'s run: ${String(error)}`);
           });
         }
@@ -495,7 +509,9 @@ export function createScheduler(deps: SchedulerDeps) {
       );
     },
     /** The chat came to rest: a run of it is over, or nudged on. */
-    settled,
+    settled(chatId: ChatId, by?: Stopper) {
+      return checkRun(chatId, by, false);
+    },
     /** Something of the chat was written, which a run under way counts as alive. */
     wrote(chatId: ChatId) {
       const run = running.get(chatId);

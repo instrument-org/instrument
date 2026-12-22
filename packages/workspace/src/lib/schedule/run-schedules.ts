@@ -122,7 +122,8 @@ export function startScheduler({
         part: { data: part, type: "data-scheduledRun" },
         workspaceRef,
       }),
-    verdict: async (chatId) => (await scheduledRunVerdict(chatId))?.verdict,
+    verdict: async (chatId, isCutOff) =>
+      (await scheduledRunVerdict(chatId, { cutOff: isCutOff }))?.verdict,
   });
   scheduler = started;
 

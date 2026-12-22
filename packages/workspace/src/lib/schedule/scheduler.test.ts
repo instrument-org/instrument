@@ -46,6 +46,8 @@ function harness({
   lastRunDue?: number;
 } = {}) {
   const started: { chatId: ChatId; part: ScheduledRunPart }[] = [];
+  /** Whether each check of a settled run was told the run was cut off. */
+  const checks: boolean[] = [];
   const state = {
     darkWake: false,
     lastRunPart: undefined as ScheduledRunPart | undefined,
@@ -80,7 +82,10 @@ function harness({
       started.push({ chatId, part });
       return Promise.resolve();
     },
-    verdict: () => Promise.resolve(state.verdict),
+    verdict: (_chatId, cutOff) => {
+      checks.push(cutOff);
+      return Promise.resolve(state.verdict);
+    },
   };
   const scheduler = createScheduler(deps);
   const runs = () =>
@@ -90,7 +95,7 @@ function harness({
       ...(part.due === undefined ? {} : { due: iso(part.due) }),
       ...(part.skipped ? { skipped: part.skipped.map(iso) } : {}),
     }));
-  return { awake, deps, runs, scheduler, state };
+  return { awake, checks, deps, runs, scheduler, state };
 }
 
 beforeEach(() => {
@@ -316,6 +321,24 @@ describe("the scheduler", () => {
       0,
       false,
     ]);
+  });
+
+  it("tells the check of a run a host process that ended cut off that it was, and its nudge's that it was not", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { checks, scheduler, state } = harness({
+      lastRunDue: at("08:00:00"),
+    });
+    state.verdict = "stalled";
+    state.lastRunPart = {
+      by: "schedule",
+      due: at("08:00:00"),
+      name: "Every hour",
+      timeZone: "America/New_York",
+    };
+    await scheduler.start([NEWS]);
+    await vi.advanceTimersByTimeAsync(0);
+    await scheduler.settled(NEWS);
+    expect(checks).toEqual([true, false]);
   });
 
   it("lists the chat in the sidebar only when its run ended waiting on the person", async () => {

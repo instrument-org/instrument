@@ -22,6 +22,15 @@ describe("readRunVerdict", () => {
       readRunVerdict("Waiting on the person.\nThe run looks waiting to me."),
     ).toBeUndefined();
   });
+
+  it("reads working as stalled for a run cut off, whose commands ended with the host process", () => {
+    const answer =
+      "The reply says the export is running and it will report back.\nworking";
+    expect([
+      readRunVerdict(answer)?.verdict,
+      readRunVerdict(answer, { cutOff: true })?.verdict,
+    ]).toEqual(["working", "stalled"]);
+  });
 });
 
 const sessionId = StoreId.newSessionId();

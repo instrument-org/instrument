@@ -44,6 +44,12 @@ export const quitMachine = setup({
     announce: (_, _params: { stage: string }) => {},
     /** Ends the process off the main thread if teardown outlives its deadline. */
     armWatchdog: () => {},
+    /**
+     * Has the workspace's process supervisor start no run from here: one that
+     * ends during the teardown is the quit's, and a run started then would
+     * set its own work going mid-quit.
+     */
+    stopHostRestarts: () => {},
     reportAgentsStopTimeout: () => {},
     reportBrowserSessionsTimeout: () => {},
     teardownBrowserViews: () => {},
@@ -146,6 +152,7 @@ export const quitMachine = setup({
       entry: [
         { params: { stage: "started" }, type: "announce" },
         "armWatchdog",
+        "stopHostRestarts",
       ],
       onDone: {
         actions: {

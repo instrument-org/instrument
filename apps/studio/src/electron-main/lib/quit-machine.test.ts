@@ -36,6 +36,7 @@ function createHarness({
   stopServices?: () => Promise<void>;
 } = {}) {
   const calls: string[] = [];
+  let hostRestartsStopped = 0;
   const approveSpy = vi.fn(approve);
   const stopServicesSpy = vi.fn(stopServices);
   const actor = createActor(
@@ -46,6 +47,9 @@ function createHarness({
         reportBrowserSessionsTimeout: () =>
           calls.push("browser sessions timed out"),
         reveal: () => calls.push("reveal"),
+        stopHostRestarts: () => {
+          hostRestartsStopped += 1;
+        },
         teardownBrowserViews: () => calls.push("teardown browser views"),
       },
       actors: {
@@ -63,6 +67,7 @@ function createHarness({
     actor,
     approve: approveSpy,
     calls,
+    hostRestartsStopped: () => hostRestartsStopped,
     send: (
       type:
         | "approvalRequested"
@@ -224,6 +229,22 @@ describe("quit machine", () => {
     expect(h.approve).toHaveBeenCalledOnce();
     expect(h.stopServices).toHaveBeenCalledOnce();
     expect(h.calls.filter((call) => call === "exit")).toHaveLength(1);
+  });
+
+  it("stops the workspace process's restarts as the teardown begins, and not on a canceled quit", async () => {
+    const canceled = createHarness({ approve: () => Promise.resolve(false) });
+    canceled.send("approvalRequested");
+    await vi.runAllTimersAsync();
+    expect(canceled.hostRestartsStopped()).toBe(0);
+
+    const finishing = deferred();
+    const h = createHarness({ finishWindows: () => finishing.promise });
+    h.send("quitRequested");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.hostRestartsStopped()).toBe(1);
+    finishing.resolve();
+    await vi.runAllTimersAsync();
+    expect(h.hostRestartsStopped()).toBe(1);
   });
 
   it("has the windows finish what they put off before anything closes", async () => {

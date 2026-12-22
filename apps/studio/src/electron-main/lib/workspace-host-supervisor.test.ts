@@ -261,6 +261,30 @@ describe("the workspace host's supervisor", () => {
     ]);
   });
 
+  it("starts no run once the quit has begun, a restart already waiting included", () => {
+    const { last, runs, started, supervisor } = fakeHosts();
+    supervisor.start();
+    last().answerHello();
+    last().end(crashed);
+    supervisor.quitting();
+    vi.advanceTimersByTime(PAST_EVERY_DELAY);
+    expect(started).toHaveLength(1);
+
+    const second = fakeHosts();
+    second.supervisor.start();
+    second.last().answerHello();
+    second.supervisor.quitting();
+    second.last().end(crashed);
+    vi.advanceTimersByTime(PAST_EVERY_DELAY);
+    expect(second.started).toHaveLength(1);
+    expect([...runs, ...second.runs]).toEqual([
+      "run 1",
+      "end 1 crashed start-again",
+      "run 1",
+      "end 1 crashed quit",
+    ]);
+  });
+
   it("tells the last end that no other host follows", () => {
     const { last, runs, supervisor } = fakeHosts();
     supervisor.start();

@@ -495,6 +495,16 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   }
 
   /**
+   * The quit has begun: an end from here is told as the quit's, and no run
+   * is started again, while the running host is left for the quit's stages
+   * to stop its work and for `stop` to end it.
+   */
+  quitting(): void {
+    this.#stopped = true;
+    clearTimeout(this.#restartTimer);
+  }
+
+  /**
    * Stops starting the host for the rest of the app's run, as after an end
    * no new run would help, saying `why`: ends the running host, its end told
    * as `reason` with no other following, or, between runs, starts no next

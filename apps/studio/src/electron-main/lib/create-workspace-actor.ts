@@ -401,6 +401,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           );
         },
         reveal: ensureForegroundWindowVisible,
+        stopHostRestarts: () => {
+          workspaceHost.quitting();
+        },
         teardownBrowserViews: () => {
           browserViewManager.teardown();
         },

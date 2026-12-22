@@ -46,7 +46,7 @@ export function useGrokPlan({ enabled = true }: { enabled?: boolean } = {}) {
 }
 
 /** Enables a Grok account disabled in Settings, which X's search runs on again. */
-export function EnableGrokAccount({ id }: { id: string }) {
+function EnableGrokAccount({ id }: { id: string }) {
   const providerSwitch = useProviderSwitch();
   return (
     <Button

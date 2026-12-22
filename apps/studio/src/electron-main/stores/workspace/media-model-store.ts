@@ -52,13 +52,13 @@ export function mediaModelStore({
   };
 
   return {
-    clear(): void {
+    clear: (): void => {
       opened().delete(key);
     },
-    get(): AIGatewayModelURI.Type | undefined {
+    get: (): AIGatewayModelURI.Type | undefined => {
       return AIGatewayModelURI.Schema.safeParse(opened().get(key)).data;
     },
-    set(modelURI: AIGatewayModelURI.Type): void {
+    set: (modelURI: AIGatewayModelURI.Type): void => {
       opened().set(key, modelURI);
     },
   };

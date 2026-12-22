@@ -101,7 +101,7 @@ beforeEach(async () => {
 });
 
 /** Goes on with what the file holds, as a launch does, without its waits. */
-function launch(checkMs = () => 5) {
+function launch(checkMs = () => 0) {
   return startVideoJobs({ checkMs, wakeMs: 5 });
 }
 

@@ -121,7 +121,7 @@ export async function startInHost(): Promise<void> {
   await processSetUp;
   const { values } = await main.hostSetup.startValues();
   await whenSentWhole(mainState);
-  installCopierFromMain(main);
+  installCopierFromMain(main, values);
   const fromMain = configFromMain({ main: mainLink, start, state: mainState });
   setHostContext(
     await startWorkspaceActor({

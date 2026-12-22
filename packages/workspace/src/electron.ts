@@ -456,7 +456,10 @@ export {
   type MainServices,
   serveConfigAsMain,
 } from "./lib/workspace-host/main-contract";
-export { type CopierService } from "./lib/workspace-host/main-contract/copier";
+export {
+  type CopierService,
+  copierServiceOf,
+} from "./lib/workspace-host/main-contract/copier";
 export {
   type HostSetupService,
   type StartValues,

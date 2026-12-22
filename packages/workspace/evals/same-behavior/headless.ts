@@ -1,6 +1,13 @@
 // Mode H of the same-behavior check: the real actor in this process, built
 // as the evals build it (`buildEvalWorkspace`), with a scripted model on
-// loopback, driven through the host client main reaches the workspace with.
+// loopback and main's records copier, driven through the host client main
+// reaches the workspace with.
+//
+// With EVAL_HOST_LINK=port, every link the workspace's host has crosses a
+// node MessageChannel, still in this process: the harness's config is served
+// as main serves its own and read back as the host reads it
+// (`configThroughMain`), the records copier is reached through main's client
+// of it, and the workspace router is called over a port.
 
 import {
   type AIGatewayProviderConfig,
@@ -13,6 +20,8 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { MessageChannel } from "node:worker_threads";
+import { pick } from "radashi";
 
 import { startModelStub } from "../../../../.agents/skills/studio-chrome-devtools/scripts/drive/model-stub.mjs";
 import {
@@ -23,9 +32,32 @@ import {
   turnEnds,
   turnEndsElsewhere,
 } from "../../src/lib/host-events";
+import { CopierClient } from "../../src/lib/local-records/copier-client";
+import { copierInThisProcess } from "../../src/lib/local-records/copier-process";
+import { installRecordsCopier } from "../../src/lib/local-records/held-copies";
 import { localRecordsLayout } from "../../src/lib/local-records/local-layout";
-import { hostClientInProcess } from "../../src/lib/workspace-host/host-router";
+import { loadChatIndex } from "../../src/lib/record-folders";
+import { installCopierFromMain } from "../../src/lib/workspace-host/copier-from-main";
+import {
+  type HostClient,
+  hostClientInProcess,
+  hostRouter,
+} from "../../src/lib/workspace-host/host-router";
+import {
+  LinkClosedError,
+  overPort,
+  serveOnPort,
+} from "../../src/lib/workspace-host/link";
+import { copierServiceOf } from "../../src/lib/workspace-host/main-contract/copier";
+import { type StartValues } from "../../src/lib/workspace-host/main-contract/host-setup";
+import { notServedYetGroup } from "../../src/lib/workspace-host/not-served-yet";
+import {
+  rethrowWireErrors,
+  throwWireErrors,
+} from "../../src/lib/workspace-host/wire-error";
 import { workspaceLayout } from "../../src/lib/workspace-layout";
+import { type WorkspaceInput } from "../../src/machines/workspace";
+import { configThroughMain } from "../../src/test/helpers/config-through-main";
 import { buildEvalWorkspace, type EvalWorkspace } from "../harness";
 import { systemTmpdir } from "../lib/eval-tmpdir";
 import { EVAL_MACHINE_DIR_NAME } from "../lib/run-record";
@@ -122,6 +154,142 @@ function hearHostEvents(signal: AbortSignal) {
   };
 }
 
+/** Whether every link the workspace's host has crosses a port (EVAL_HOST_LINK=port). */
+const OVER_PORTS = process.env.EVAL_HOST_LINK === "port";
+
+/** How long a run's records copier is given to send what is left once its workspace stops. */
+const COPIER_FLUSH_MS = 5000;
+
+/** The input's values main hands the host as it starts it (`StartValues`). */
+const START_VALUE_NAMES = Object.keys({
+  appVersion: true,
+  deviceId: true,
+  knownFolders: true,
+  legacyTasks: true,
+  macAppsServer: true,
+  macHelperBinPath: true,
+  mxcExecPath: true,
+  nativeSandbox: true,
+  nodeExecEnv: true,
+  outputDir: true,
+  pnpmBinPath: true,
+  reasoningEffort: true,
+  registryDir: true,
+  rootDir: true,
+  runtimeDir: true,
+  seatbeltHelperPath: true,
+  systemSkillsDir: true,
+  tempFolders: true,
+  userDataDir: true,
+  uutilsDir: true,
+  uutilsOutsideSandbox: true,
+  uvBinPath: true,
+  workFoldersDir: true,
+  workspaceDbFile: true,
+  workspaceMachineDir: true,
+} satisfies Record<keyof StartValues, true>) as (keyof StartValues)[];
+
+/**
+ * The input the harness built, with main's records copier started over its
+ * workspace, as the app starts one, and the chat index read from the local
+ * copy the actor then keeps its chats in. In this process the workspace's
+ * copier is main's client itself. Over ports it is the host's, reaching
+ * main's client through main: the input is served as main serves its
+ * config, with the copier among main's services, and handed back as the
+ * host would have it. Either is installed before the actor opens anything.
+ * What a stop closes goes in `closing`, and each batch of notices that
+ * fails to post while its link is open goes in `noticeFailures`.
+ */
+function inputWithCopier(
+  closing: (() => Promise<void> | void)[],
+  noticeFailures: unknown[],
+) {
+  return async (input: WorkspaceInput): Promise<WorkspaceInput> => {
+    const device = input.deviceId;
+    const folderDataDir = workspaceLayout(input.rootDir).dataDir;
+    const machineDir = input.workspaceMachineDir;
+    const copier = new CopierClient({
+      connect: () => copierInThisProcess({ device, folderDataDir, machineDir }),
+      device,
+      folderDataDir,
+      machineDir,
+    });
+    copier.start();
+    const stopCopier = () => copier.flushThenStop(COPIER_FLUSH_MS);
+    if (!OVER_PORTS) {
+      const uninstall = installRecordsCopier(copier);
+      closing.push(async () => {
+        await stopCopier();
+        uninstall();
+      });
+      await loadChatIndex(localRecordsLayout(machineDir).chatsDir);
+      return input;
+    }
+    const fromMain = configThroughMain(input, {
+      failed: (error) => {
+        // A notice said as a stop closes the link has nowhere to go.
+        if (error instanceof LinkClosedError) {
+          return;
+        }
+        console.error("Notices to main failed", error);
+        noticeFailures.push(error);
+      },
+      // The harness starts no process of the host's own, so the copier is
+      // the one service the workspace reaches.
+      services: {
+        copier: copierServiceOf(() => copier),
+        hostSetup: notServedYetGroup("services.hostSetup"),
+        layoutMarks: notServedYetGroup("services.layoutMarks"),
+        logs: notServedYetGroup("services.logs"),
+        processes: notServedYetGroup("services.processes"),
+        schedules: notServedYetGroup("services.schedules"),
+        shell: notServedYetGroup("services.shell"),
+      },
+    });
+    installCopierFromMain(fromMain.main, {
+      deviceId: device,
+      rootDir: input.rootDir,
+      workspaceMachineDir: machineDir,
+    });
+    closing.push(async () => {
+      await stopCopier();
+      fromMain.close();
+    });
+    await loadChatIndex(localRecordsLayout(machineDir).chatsDir);
+    return {
+      ...fromMain.config,
+      ...pick(input, START_VALUE_NAMES),
+      aiGatewayApp: input.aiGatewayApp,
+    };
+  };
+}
+
+/**
+ * A client of the workspace router over `context`: in this process, or,
+ * over ports, served on one end of a node MessageChannel and called from
+ * the other, the channel closed with the run's other links.
+ */
+function routerClientOf(
+  context: Parameters<typeof hostClientInProcess>[0],
+  closing: (() => Promise<void> | void)[],
+): CheckClient {
+  if (!OVER_PORTS) {
+    return routerCheckClient(hostClientInProcess(context).workspace);
+  }
+  const channel = new MessageChannel();
+  serveOnPort(hostRouter, channel.port2, context, {
+    interceptors: [throwWireErrors],
+  });
+  const { client } = overPort<HostClient>(channel.port1, {
+    interceptors: [rethrowWireErrors],
+  });
+  closing.push(() => {
+    channel.port1.close();
+    channel.port2.close();
+  });
+  return routerCheckClient(client.workspace);
+}
+
 export const commitHere = async () =>
   (
     await execa("git", ["rev-parse", "HEAD"], { cwd: REPO_ROOT, reject: false })
@@ -176,20 +344,34 @@ export async function runHeadless({
   const modelURI = listed?.isOk() ? listed.value[0]?.uri : undefined;
   if (!modelURI) throw new Error("The scripted model was not listed.");
 
+  // What stops the copier of the workspace started last, and closes its links over ports.
+  const closing: (() => Promise<void> | void)[] = [];
+  // Notices that did not reach main over a port, which fail the run.
+  const noticeFailures: unknown[] = [];
+  const closeLinks = async () => {
+    for (const close of closing.splice(0)) {
+      await close();
+    }
+  };
+  if (OVER_PORTS) {
+    process.stderr.write("Every link of the workspace's host over ports\n");
+  }
   const start = () =>
     buildEvalWorkspace([], {
       personFolder: workspaceRootDir,
       providerConfigs: [providerConfig],
       registryDir: resolveRegistryDir(),
       runtimeDir: sharedRuntimeDir(),
+      throughMain: inputWithCopier(closing, noticeFailures),
       workspaceRootDir,
     });
   const clientOf = (workspace: EvalWorkspace): CheckClient =>
-    routerCheckClient(
-      hostClientInProcess({
+    routerClientOf(
+      {
         workspaceConfig: workspace.actor.getSnapshot().context.config,
         workspaceRef: workspace.actor,
-      }).workspace,
+      },
+      closing,
     );
 
   let workspace = await start();
@@ -281,6 +463,7 @@ export async function runHeadless({
     // chat as the one that wrote it did.
     workspace.stop();
     await workspace.closeBrowsers();
+    await closeLinks();
     workspace = await start();
     client = clientOf(workspace);
     for (const before of read) {
@@ -296,6 +479,7 @@ export async function runHeadless({
     hearing.abort();
     workspace.stop();
     await workspace.closeBrowsers();
+    await closeLinks();
     await stub.close();
     await pages.close();
     if (keep) {
@@ -306,5 +490,10 @@ export async function runHeadless({
     }
   }
   writeJSON(path.join(out, "report.json"), report);
+  if (noticeFailures.length > 0) {
+    throw new Error(
+      `${noticeFailures.length} batch(es) of notices did not reach main over the port`,
+    );
+  }
   return report;
 }

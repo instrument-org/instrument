@@ -14,6 +14,7 @@ import {
 } from "../../test/helpers/agent-browser-runs";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
+import { configOverPort } from "../../test/helpers/config-over-port";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import {
   type BrowserTargetId,
@@ -30,6 +31,18 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAgentBrowserCommand } from "./agent-browser";
 
 vi.mock("execa");
+// The pages the chat's records count each command as having been on.
+const visited: string[][] = [];
+vi.mock(import("../browser-state"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    recordVisitedHosts: (visit) => {
+      visited.push(visit.urls);
+      return original.recordVisitedHosts(visit);
+    },
+  };
+});
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
   return { ...actual, spawn: vi.fn(actual.spawn) };
@@ -736,5 +749,54 @@ describe("a page behind the chat", () => {
     stop();
 
     expect(asked).toEqual([tabId]);
+  });
+});
+
+describe("the sites a command's tabs were on", () => {
+  it("counts each tab main read the page of, past one main could not read across the link", async () => {
+    const [gone, kept] = [StoreId.newTabId(), StoreId.newTabId()];
+    const [gonePage, keptPage] = [browserTargetOf(gone), browserTargetOf(kept)];
+    live.add(gonePage);
+    live.add(keptPage);
+    for (const [tabId, targetId] of [
+      [gone, gonePage],
+      [kept, keptPage],
+    ] as const) {
+      // Later than the command's start, as an act during it is.
+      noteTabCommand(
+        { tabId, targetId },
+        { chatId: CHAT_ID, sessionId: TASK_SESSION },
+        Date.now() + 600_000,
+      );
+    }
+    const captured: unknown[] = [];
+    const config = getWorkspaceConfig();
+    const fromMain = configOverPort({
+      browser: {
+        ...config.browser,
+        getLoadedDocumentUrl: (targetId) =>
+          targetId === gonePage
+            ? Promise.reject(new Error("The page went away"))
+            : Promise.resolve("https://example.org/"),
+      },
+      captureException: (error) => captured.push(error),
+    });
+    setWorkspaceConfig({
+      ...config,
+      browser: {
+        ...config.browser,
+        getLoadedDocumentUrl: fromMain.browser.getLoadedDocumentUrl,
+      },
+      captureException: (error) => captured.push(error),
+    });
+    visited.length = 0;
+
+    const result = await run(["snapshot", "-i"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(visited).toEqual([["https://example.org/"]]);
+    expect(captured).toEqual([
+      expect.objectContaining({ message: "The page went away" }),
+    ]);
   });
 });

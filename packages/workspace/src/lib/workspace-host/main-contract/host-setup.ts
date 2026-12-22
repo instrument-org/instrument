@@ -5,7 +5,8 @@ import { rowTable } from "./rows";
 /**
  * The plain values the workspace starts with, which main reads where it
  * runs: which app and device it runs as, its folders, and the programs it
- * runs.
+ * runs. `reasoningEffort` and `tempFolders` are set by scripts and evals
+ * that start a workspace, never by the app.
  */
 export type StartValues = Pick<
   WorkspaceInput,
@@ -20,11 +21,13 @@ export type StartValues = Pick<
   | "nodeExecEnv"
   | "outputDir"
   | "pnpmBinPath"
+  | "reasoningEffort"
   | "registryDir"
   | "rootDir"
   | "runtimeDir"
   | "seatbeltHelperPath"
   | "systemSkillsDir"
+  | "tempFolders"
   | "userDataDir"
   | "uutilsDir"
   | "uutilsOutsideSandbox"

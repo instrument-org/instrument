@@ -20,7 +20,10 @@ import {
 import { MOCK_WORKSPACE_ROOT } from "./helpers/mock-workspace-root";
 import { refuseRealBrowsers } from "./helpers/refuse-real-browsers";
 import { refuseOverOpenDatabasesLikeWindows } from "./helpers/windows-file-locks";
-import { setWorkspaceConfig } from "../lib/workspace-config";
+import {
+  getWorkspaceConfig,
+  setWorkspaceConfig,
+} from "../lib/workspace-config";
 import { workspaceLayout } from "../lib/workspace-layout";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { unavailableWebSearchClient } from "../schemas/web-search";
@@ -136,7 +139,26 @@ setWorkspaceConfig({
 // leave every snapshot of an id unmocked.
 let testRecords: import("../lib/records/chat-records").ChatRecords | undefined;
 
+// With EVAL_HOST_LINK=port, every test reaches the config's functions as the
+// workspace's host does: served by a main over a port and read back
+// (`config-through-main.ts`). Set in a hook, as the records are, since what
+// it imports reaches `store-id`. The link is never closed: a call a test
+// leaves waiting stays waiting, as it does in process, where closing it
+// would fail it. A member a test sets itself (`setWorkspaceConfig`) is
+// reached in process.
+
 beforeAll(async () => {
+  if (process.env.EVAL_HOST_LINK === "port") {
+    const { configThroughMain } = await import("./helpers/config-through-main");
+    const config = getWorkspaceConfig();
+    const fromMain = configThroughMain(config, {
+      // A batch of notices that fails to post fails the test file.
+      failed: (error) => {
+        throw error;
+      },
+    });
+    setWorkspaceConfig({ ...config, ...fromMain.config });
+  }
   const [{ ChatRecords, installChatRecords }, { chatDir }] = await Promise.all([
     import("../lib/records/chat-records"),
     import("../lib/record-folders"),

@@ -29,7 +29,9 @@ export interface TabHostState {
  * it: every chat's asks go to the window `windowForChat` names for none,
  * and no chat has a tab.
  */
-export function tabHostStateOf(config: WorkspaceConfig): TabHostState {
+export function tabHostStateOf(
+  config: Pick<WorkspaceConfig, "tablessPages" | "windowForChat">,
+): TabHostState {
   const frontWindow = config.windowForChat?.(undefined);
   return {
     tabs: {

@@ -1,26 +1,11 @@
-import { MessageChannel } from "node:worker_threads";
 import { onTestFinished } from "vitest";
 
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
-import { overPort, serveOnPort } from "../../lib/workspace-host/link";
-import {
-  configFromMain,
-  type ConfigFromMain,
-  mainLinkOver,
-  serveConfigAsMain,
-} from "../../lib/workspace-host/main-contract";
+import { type ConfigFromMain } from "../../lib/workspace-host/main-contract";
 import { type FromMain } from "../../lib/workspace-host/main-contract/from-main";
-import {
-  type MainState,
-  mainStateOf,
-} from "../../lib/workspace-host/main-state";
-import {
-  rethrowWireErrors,
-  throwWireErrors,
-} from "../../lib/workspace-host/wire-error";
-import { createSnapshot } from "../../lib/snapshot";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type WorkspaceConfig } from "../../types";
+import { configThroughMain } from "./config-through-main";
 
 /** What main has, as the host is told it, where a test does not say otherwise. */
 const EVERY_CAPABILITY: FromMain["start"] = {
@@ -48,28 +33,13 @@ export function configOverPort(
     browser: getWorkspaceConfig().browser,
     ...config,
   } as WorkspaceConfig;
-  const channel = new MessageChannel();
-  onTestFinished(() => {
-    channel.port1.close();
-    channel.port2.close();
-  });
-  serveOnPort(
-    serveConfigAsMain(served),
-    channel.port2,
-    {},
-    { interceptors: [throwWireErrors] },
-  );
-  const { client } = overPort(channel.port1, {
-    interceptors: [rethrowWireErrors],
-  });
-  const state = createSnapshot<MainState>("Main's state");
-  state.set(mainStateOf(served));
-  return configFromMain({
+  const { close, config: fromMain } = configThroughMain(served, {
     // A batch of notices that fails to post fails the test.
-    main: mainLinkOver(client, (error) => {
+    failed: (error) => {
       throw error;
-    }),
+    },
     start: { ...EVERY_CAPABILITY, ...start },
-    state,
   });
+  onTestFinished(close);
+  return fromMain;
 }

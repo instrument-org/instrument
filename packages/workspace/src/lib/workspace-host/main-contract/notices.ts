@@ -9,13 +9,29 @@ export interface Notice {
 }
 
 /**
+ * Whether `error` is a message refused before it was sent, for holding a
+ * value no structured clone carries (a function, a class's instance of the
+ * runtime's own): Node's port throws a `DataCloneError`, and V8's
+ * serializer under Electron's an `Error` saying the same.
+ */
+function isCloneFailure(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "DataCloneError" ||
+      /could not be cloned/.test(error.message))
+  );
+}
+
+/**
  * The host's side of the notice lane: notices said in one tick go to main
  * as one batch, posted once the batch before it has been answered, so main
  * applies them in the order they were said. `say` returns at once, as the
  * synchronous function each notice stands for does, with a promise that
  * settles once main has applied the batch the notice went in, or once
  * posting it failed; it never rejects. A batch that fails to post goes to
- * `failed`, and the next batch still posts.
+ * `failed`, and the next batch still posts. A batch refused for a notice no
+ * message can carry was never sent, so its notices are then posted one at a
+ * time, in order, and only the ones refused alone go to `failed`.
  */
 export function noticeLane({
   failed,
@@ -43,7 +59,17 @@ export function noticeLane({
       try {
         await post(notices);
       } catch (error) {
-        failed(error);
+        if (notices.length === 1 || !isCloneFailure(error)) {
+          failed(error);
+          return;
+        }
+        for (const one of notices) {
+          try {
+            await post([one]);
+          } catch (alone) {
+            failed(alone);
+          }
+        }
       }
     });
     gathering = { applied, notices };

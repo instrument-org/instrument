@@ -365,6 +365,8 @@ describe("catalogEntryOfferedAt", () => {
     // A password manager is added as its extension, never on its site.
     ["https://my.1password.com/", undefined],
     ["https://vault.bitwarden.com/", undefined],
+    ["https://acme.lightning.force.com/lightning/page/home", "salesforce"],
+    ["https://app.datadoghq.eu/monitors", "datadog"],
     ["https://www.zendesk.com/login/", "zendesk"],
     // Any company's help center for its own customers.
     ["https://acme.zendesk.com/hc/en-us", undefined],

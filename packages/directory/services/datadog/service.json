@@ -5,6 +5,16 @@
   "benefit": "search logs and check your monitors",
   "description": "Datadog's MCP server searches logs, metrics, traces, monitors, dashboards, hosts, and incidents, and writes notebooks. This server is for organizations on the US1 site (app.datadoghq.com). Every other site has its own at mcp.<site>/v1/mcp, such as mcp.datadoghq.eu/v1/mcp, and the government sites have none. The website works for every site: its sign-in page has a menu to pick one.",
   "domain": "datadoghq.com",
+  "addresses": [
+    "https://us3.datadoghq.com",
+    "https://us5.datadoghq.com",
+    "https://ap1.datadoghq.com",
+    "https://ap2.datadoghq.com",
+    "https://uk1.datadoghq.com",
+    "https://app.datadoghq.eu",
+    "https://app.ddog-gov.com",
+    "https://us2.ddog-gov.com"
+  ],
   "authMethods": [
     {
       "type": "oauth2",

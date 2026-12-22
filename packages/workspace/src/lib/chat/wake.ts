@@ -68,6 +68,7 @@ import {
   giveUpTurnAsks,
   watchedTurnAsks,
 } from "./turns-elsewhere";
+import { watchForSleep } from "./wake-hold";
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
@@ -140,6 +141,7 @@ export function startChatWake(
       });
   };
   answerAsksInTurn = answerAsks;
+  watchForSleep();
   // One look on its way per chat, the newest asked for.
   const looks = new Map<ChatId, NodeJS.Timeout>();
   const actions: AskActions = {

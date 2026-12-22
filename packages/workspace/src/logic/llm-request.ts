@@ -2,6 +2,7 @@ import type { ModelMessage, TextStreamPart, ToolSet } from "ai";
 import { err } from "neverthrow";
 import { omit } from "radashi";
 
+import { heldAfterWake } from "../lib/chat/wake-hold";
 import {
   activityTelemetry,
   connectionFor,
@@ -125,6 +126,8 @@ export const llmRequestLogic = fromPromise<
     SessionMessage.AbortReasonSchema.catch("unknown").parse(
       stop?.aborted ? stop.reason : undefined,
     );
+  await heldAfterWake(input.chatId, signal);
+
   // The first write that failed for lack of disk space. Once set, every later
   // write would fail the same way, so part saves stop, the stream loop ends
   // the request with a `disk-full` error, and the condition is reported once

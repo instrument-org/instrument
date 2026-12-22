@@ -47,7 +47,7 @@ import { quitsWithLastWindow } from "./quit";
 import { adoptFinderViewOnce } from "./finder-view";
 import { logWorkspacePlace } from "./workspace-cloud";
 import { startRun } from "./workspace-run";
-import { hostClient } from "./workspace-host-client";
+import { hostClient, hostContext } from "./workspace-host-client";
 import { startSchedules } from "../schedules/start-schedules";
 import { startTray } from "../tray/tray";
 
@@ -80,11 +80,7 @@ export function startWorkspace(): Promise<void> {
     // under it.
     const deviceId = await timeBootStep("chooseDeviceId", chooseLaunchDeviceId);
     void logWorkspacePlace();
-    const {
-      actor: workspaceRef,
-      recordsCopier,
-      workspaceConfig,
-    } = await timeBootStep("createWorkspaceActor", () =>
+    const { recordsCopier } = await timeBootStep("createWorkspaceActor", () =>
       createWorkspaceActor(deviceId),
     );
     // Written in the local copy, which the actor's start set up.
@@ -219,9 +215,9 @@ export function startWorkspace(): Promise<void> {
     timeBootStepSync("startTray", () => {
       startTray({ deviceId, revealChat });
     });
-    timeBootStepSync("startRun", () =>
-      startRun({ workspaceConfig, workspaceRef }),
-    );
+    timeBootStepSync("startRun", () => {
+      startRun(hostContext());
+    });
   })().catch((error: unknown) => {
     starting = undefined;
     throw error;

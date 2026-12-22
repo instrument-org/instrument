@@ -71,6 +71,7 @@ import {
   postToHost,
   startHost,
   startHostShell,
+  stopHost,
 } from "./workspace-host-client";
 import { appCredentialsInput } from "./workspace-input/app-credentials";
 import { browserInput } from "./workspace-input/browser";
@@ -139,7 +140,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     ? startWorkspaceHost()
     : undefined;
 
-  const { actor, workspaceConfig } = await startHost({
+  await startHost({
     buildInput: () => ({
       ...startValuesInput({ deviceId, inAppData, rootDir }),
       ...browserInput(getBrowserViewManager()),
@@ -313,7 +314,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           armQuitWatchdog(QUIT_TEARDOWN_MS + QUIT_WATCHDOG_SLACK_MS);
         },
         exit: () => {
-          actor.stop();
+          stopHost();
           // Where teardown ran out before the host shut down. Were this
           // thread stuck, the quit watchdog ends main and the host's own
           // watch on main ends it.
@@ -458,9 +459,5 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     requestQuit();
   });
 
-  return {
-    actor,
-    recordsCopier,
-    workspaceConfig,
-  };
+  return { recordsCopier };
 }

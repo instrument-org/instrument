@@ -16,7 +16,7 @@ import {
   workspaceMachine,
   type WorkspaceRPCContext,
 } from "@instrument-org/workspace/electron";
-import { createActor } from "xstate";
+import { type Actor, createActor } from "xstate";
 
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
@@ -29,6 +29,7 @@ export class WorkspaceNotStartedError extends Error {
   }
 }
 
+let bound: WorkspaceRPCContext | undefined;
 let client: HostClient | undefined;
 let markReady: () => void = () => undefined;
 const ready = new Promise<void>((resolve) => {
@@ -42,8 +43,21 @@ const ready = new Promise<void>((resolve) => {
  * one that failed (`startWorkspace`) binds the workspace it started.
  */
 export function bindHost(context: WorkspaceRPCContext): void {
+  bound = context;
   client = hostClientInProcess(context);
   markReady();
+}
+
+/**
+ * The context of the workspace running in this process, for main's own
+ * handler of the windows' workspace calls (`startRun`); throws
+ * `WorkspaceNotStartedError` before it started.
+ */
+export function hostContext(): WorkspaceRPCContext {
+  if (!bound) {
+    throw new WorkspaceNotStartedError();
+  }
+  return bound;
 }
 
 /** The running workspace; throws `WorkspaceNotStartedError` before it started. */
@@ -135,9 +149,18 @@ export async function startHost({
     throw error;
   }
 
-  const workspaceConfig = snapshot.context.config;
-  bindHost({ workspaceConfig, workspaceRef: actor });
-  return { actor, workspaceConfig };
+  started = actor;
+  bindHost({ workspaceConfig: snapshot.context.config, workspaceRef: actor });
+}
+
+let started: Actor<typeof workspaceMachine> | undefined;
+
+/**
+ * Stops the workspace's actor `startHost` started, as the last of the quit
+ * before the app exits. Nothing where none started.
+ */
+export function stopHost(): void {
+  started?.stop();
 }
 
 /** Settles with the running workspace once it has started. */

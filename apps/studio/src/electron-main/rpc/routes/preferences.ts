@@ -1,7 +1,4 @@
-import {
-  allowProgramsWithoutSandbox,
-  liveRead,
-} from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/electron";
 import { showAgentCompletionTestNotification } from "@/electron-main/lib/agent-completion-notifications";
 import {
   notificationSettingsTarget,
@@ -28,6 +25,7 @@ import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
 import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
 import { isNewerVersion } from "@/electron-main/lib/update-status";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { opensAtLogin, setOpensAtLogin } from "@/electron-main/tray/login-item";
 import { trayHostPresent } from "@/electron-main/tray/tray-host";
 import {
@@ -169,9 +167,11 @@ const removeFavoritePlace = base
  */
 const setRunProgramsWithoutSandbox = base
   .input(z.object({ enabled: z.boolean() }))
-  .handler(({ input }) => {
+  .handler(async ({ input }) => {
     getMachinePreferences().set("runProgramsWithoutSandbox", input.enabled);
-    allowProgramsWithoutSandbox(input.enabled);
+    await hostClient().internal.settings.allowProgramsWithoutSandbox({
+      allowed: input.enabled,
+    });
     publisher.publish("notices.updated", null);
   });
 

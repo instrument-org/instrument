@@ -32,16 +32,14 @@ import {
   type WebsiteWaitPlace,
 } from "@/shared/website-wait";
 import { APP_DOMAIN, LEGACY_APP_DOMAIN } from "@instrument-org/shared";
-import {
-  accountSignedIn,
-  type MediaSession,
-} from "@instrument-org/workspace/electron";
+import { type MediaSession } from "@instrument-org/workspace/electron";
 import { createAuthClient } from "better-auth/client";
 import { app } from "electron";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 
 import { captureServerException } from "../lib/capture-server-exception";
+import { postToHost } from "../lib/workspace-host-client";
 
 /** The auth client of the platform API at `baseUrl`. */
 function authClientFor(baseUrl: string) {
@@ -223,7 +221,7 @@ export async function signInSocial({
     // someone who came in on a plan or a key keeps the model they picked.
     void setDefaultModel({ replacing: "nothing" });
     // A chat that asked for an image nothing else could make goes on with it.
-    accountSignedIn(forImage);
+    postToHost({ forImage, type: "accountSignedIn" });
     return { email, ...(next && { next }), outcome: "signed-in" };
   });
   let isOnWeb = false;

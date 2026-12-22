@@ -17,13 +17,13 @@ import {
 } from "@/electron-main/lib/notices";
 import { getNoticesStore } from "@/electron-main/stores/machine/notices";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
-import { simulateSandboxOff } from "@instrument-org/workspace/electron";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import {
   DEV_INSTANCE_COLORS,
   isDevInstanceColor,
 } from "@/shared/dev-instance-colors";
 import { worktreeName } from "@/electron-main/lib/worktree-name";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { app, shell } from "electron";
 import path from "node:path";
 import { z } from "zod";
@@ -32,7 +32,7 @@ import { browserImportProbe } from "./browser-import-probe";
 import { drive } from "./drive";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 
-const systemInfo = devOnly.handler(async ({ context }) => {
+const systemInfo = devOnly.handler(async () => {
   const pnpmVersionValue = await pnpmVersion();
   return [
     {
@@ -45,7 +45,7 @@ const systemInfo = devOnly.handler(async ({ context }) => {
     },
     {
       title: "Workspace Root",
-      value: context.workspaceConfig.rootDir,
+      value: getWorkspaceFolder(),
     },
   ];
 });
@@ -178,7 +178,7 @@ const trigger = {
   // started over. What only the service or a signed-in account can make is a
   // sample: the default model's account signed out, what's new and an
   // announcement. The sandbox stays reported off until the app restarts.
-  fillBell: devOnly.handler(() => {
+  fillBell: devOnly.handler(async () => {
     const now = Date.now();
     const at = (minutesAgo: number) =>
       new Date(now - minutesAgo * 60_000).toISOString();
@@ -210,7 +210,9 @@ const trigger = {
     noteInstallFailed({ from: app.getVersion(), to: "99.0.0" });
     noteChatsLeftBehind(3);
     noteStartedOver(getWorkspaceFolder());
-    simulateSandboxOff("no-seatbelt");
+    await hostClient().internal.settings.simulateSandboxOff({
+      off: "no-seatbelt",
+    });
     simulateChromiumSandboxOff(true);
     getNoticesStore().set("notices", [
       {
@@ -273,8 +275,8 @@ const trigger = {
           .optional(),
       }),
     )
-    .handler(({ input }) => {
-      simulateSandboxOff(input.off);
+    .handler(async ({ input }) => {
+      await hostClient().internal.settings.simulateSandboxOff(input);
       publisher.publish("notices.updated", null);
     }),
 };

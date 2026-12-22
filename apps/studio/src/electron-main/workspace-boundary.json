@@ -214,14 +214,12 @@
     "@instrument-org/workspace/html-to-markdown-worker?nodeWorker": [
       "lib/create-workspace-actor.ts"
     ],
-    "accountSignedIn": ["auth/client.ts"],
     "actionLog": ["rpc/routes/activity.ts"],
     "activityCsv": ["rpc/routes/activity.ts"],
     "addAppToWorkspace": ["rpc/routes/apps.ts"],
     "addServicesToSetUp": ["rpc/routes/apps.ts"],
     "adoptProjectFolders": ["lib/upgrade-workspace.ts"],
     "agentDownloadsFolder": ["browser-view/downloads.ts"],
-    "allowProgramsWithoutSandbox": ["rpc/routes/preferences.ts"],
     "allowThroughProtection": ["rpc/routes/files.ts"],
     "appCatalogChanges": ["rpc/routes/apps.ts"],
     "appChanged": [
@@ -324,8 +322,6 @@
     "moveProjectsToFolder": ["lib/upgrade-workspace.ts"],
     "moveSkillsToFolder": ["lib/upgrade-workspace.ts"],
     "nameAppAccount": ["rpc/routes/apps.ts"],
-    "nativeSandboxOff": ["lib/notices.ts"],
-    "noteConnection": ["lib/network-status.ts"],
     "notePageDownload": ["browser-view/downloads.ts"],
     "notePageOpenedTab": [
       "browser-view/extensions.ts",
@@ -382,7 +378,6 @@
     "settleKeyFolderCase": ["lib/upgrade-workspace.ts"],
     "settleWorkspaceDb": ["lib/upgrade-workspace.ts"],
     "signInsOn": ["rpc/routes/apps.ts"],
-    "simulateSandboxOff": ["rpc/routes/debug.ts"],
     "stopBashWorker": ["lib/create-workspace-actor.ts"],
     "startRecordArrivals": ["lib/create-workspace-actor.ts"],
     "stepUndoneAfterFailedCall": ["rpc/routes/apps.ts"],
@@ -415,7 +410,6 @@
     "rpc/context.ts",
     "rpc/initialize.ts",
     "rpc/routes/apps.ts",
-    "rpc/routes/debug.ts",
     "rpc/routes/gateway.ts",
     "schedules/start-schedules.ts",
     "stores/workspace/tab-guests.ts"

@@ -34,15 +34,13 @@ import {
   diskSpaceOf,
   isLowOnSpace,
 } from "@instrument-org/workspace/disk-space";
-import {
-  nativeSandboxOff,
-  type SandboxOff,
-} from "@instrument-org/workspace/electron";
+import { type SandboxOff } from "@instrument-org/workspace/electron";
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 
 import { createScopedLogger } from "./electron-logger";
+import { hostClient, WorkspaceNotStartedError } from "./workspace-host-client";
 import { gpuFallbackAt } from "./gpu-drawing";
 import { canRelaunch } from "./relaunch";
 import {
@@ -281,8 +279,26 @@ export function startNotices() {
   });
 }
 
+/**
+ * Why no system sandbox holds the agent's programs, if none does. Before the
+ * workspace starts nothing has run a command, so nothing is reported.
+ */
+async function sandboxOff(): Promise<SandboxOff | undefined> {
+  let host;
+  try {
+    host = hostClient();
+  } catch (error) {
+    if (error instanceof WorkspaceNotStartedError) {
+      return undefined;
+    }
+    throw error;
+  }
+  return host.internal.settings.sandboxOff();
+}
+
 /** The notices Help shows: not dismissed and not past their end. */
-export function listNotices(now = Date.now()): BellNotice[] {
+export async function listNotices(now = Date.now()): Promise<BellNotice[]> {
+  const off = await sandboxOff();
   const { installFailed, marks, notices } = getNoticesStore().store;
   const all: Omit<BellNotice, "seen">[] = notices
     .filter((notice) => !notice.id.startsWith(STUCK_BUILD_PREFIX))
@@ -290,7 +306,6 @@ export function listNotices(now = Date.now()): BellNotice[] {
   if (installFailed && installFailed.from === app.getVersion()) {
     all.push(installFailedNotice(installFailed));
   }
-  const off = nativeSandboxOff();
   if (off === "windows") {
     all.push(windowsSandboxOffNotice());
   } else if (off) {
@@ -454,14 +469,14 @@ function runningSlowlyNotice(since: string): Omit<BellNotice, "seen"> {
  * of the report, and the fingerprint that makes every report of the same
  * cause one problem.
  */
-export function describeCondition(condition: Condition): {
+export async function describeCondition(condition: Condition): Promise<{
   fingerprint: string;
   found: string[];
-} {
+}> {
   switch (condition) {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- one condition so far; the switch takes the next
     case "sandbox-off": {
-      const off = nativeSandboxOff() ?? "none";
+      const off = (await sandboxOff()) ?? "none";
       return {
         fingerprint: `condition:sandbox-off:${off}`,
         found: [
@@ -785,9 +800,9 @@ export function markNoticesSeen(ids: string[]) {
  * as the service's do. Saying yes records it, so each notice toasts once,
  * ever.
  */
-export function claimNoticeToast(id: string): boolean {
+export async function claimNoticeToast(id: string): Promise<boolean> {
+  const notice = (await listNotices()).find((n) => n.id === id);
   const { marks } = getNoticesStore().store;
-  const notice = listNotices().find((n) => n.id === id);
   if (
     !notice ||
     notice.severity === "info" ||

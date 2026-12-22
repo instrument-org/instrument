@@ -99,7 +99,7 @@ const describe = base
   .handler(async ({ input }) => {
     const { accounts, people } = await reportAccounts();
     if (input.condition) {
-      const { fingerprint, found } = describeCondition(input.condition);
+      const { fingerprint, found } = await describeCondition(input.condition);
       return {
         ...describeProblem({ accounts, found, people, surface: input.surface }),
         fingerprint,

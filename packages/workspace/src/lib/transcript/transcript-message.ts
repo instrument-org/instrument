@@ -1,6 +1,7 @@
 import {
   HANDOFF_NOTES_FOLDER_NAME,
   isInterruptedByClosing,
+  isInterruptedByRestart,
 } from "../../constants";
 import { withoutWww, MARKDOWN_EXTENSIONS } from "@instrument-org/shared";
 import { z } from "zod";
@@ -88,6 +89,8 @@ export interface StepPart {
   processId?: string;
   /** It put up a card for the person to answer, which ends the turn on it. */
   putsUpCard?: true;
+  /** What closed on the call (`appClosed`) was chats restarting, with the app open throughout. */
+  restarted?: true;
   shows?: StepShows;
   /** The sites a search came back from or a page read reached, which its row shows. */
   sites?: string[];
@@ -419,6 +422,8 @@ function toolStep(
     ...(part.state === "output-error" &&
       isInterruptedByClosing(part.errorText) && { appClosed: true as const }),
     ...(putsUpCard && { putsUpCard }),
+    ...(part.state === "output-error" &&
+      isInterruptedByRestart(part.errorText) && { restarted: true as const }),
     ...(sentTasks.length > 0 && { sentTasks }),
     ...(shows && { shows }),
     ...(sites.length > 0 && { sites }),

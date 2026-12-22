@@ -2,6 +2,7 @@ import { renderWithProviders } from "@/tests/render";
 import { OUR_MODELS } from "@instrument-org/shared";
 import {
   ChatIdSchema,
+  RESTARTED_TOOL_CALL_ERROR_TEXT,
   type SessionMessage,
 } from "@instrument-org/workspace/client";
 import { fireEvent, screen } from "@testing-library/react";
@@ -225,6 +226,39 @@ describe("MessageError", () => {
       expect(screen.getByText(expected)).not.toBeNull();
     },
   );
+
+  it("says chats restarted on a reply whose call a restart cut off", () => {
+    const message = {
+      id: "msg_test",
+      metadata: { createdAt: new Date(), sessionId: "ses_test" },
+      parts: [
+        {
+          errorText: RESTARTED_TOOL_CALL_ERROR_TEXT,
+          input: { command: "sleep 90" },
+          state: "output-error",
+          toolCallId: "call_1",
+          type: "tool-bash",
+        },
+      ],
+      role: "assistant",
+    } as unknown as SessionMessage.Assistant;
+    renderWithProviders(
+      <TooltipProvider>
+        <MessageError
+          chatId={ChatIdSchema.parse("2026-10-29-model-error")}
+          draws="cut-off"
+          isAgentRunning={false}
+          isLastMessage
+          message={message}
+          onRunAgain={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    expect(
+      screen.getByText("Chats restarted before this reply finished."),
+    ).not.toBeNull();
+  });
 
   it("keeps the provider's own text out of the transcript", () => {
     const { container } = renderError({});

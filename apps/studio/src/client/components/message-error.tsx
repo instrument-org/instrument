@@ -11,6 +11,7 @@ import {
 import {
   type ChatId,
   describeMessageError,
+  isRestartedOn,
   type SessionMessage,
 } from "@instrument-org/workspace/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -175,7 +176,9 @@ export function MessageError({
   if (draws === "cut-off") {
     return (
       <AppClosedLine
-        isRestart={error?.kind === "aborted" && error.restarted === true}
+        // A transcript's reply carries its parts, which this prop's type
+        // leaves out; a call a restart cut off is read from them.
+        isRestart={isRestartedOn({ parts: [], ...message })}
         onContinue={
           isAgentRunning || chatStatus === "stopped" || !onRunAgain
             ? undefined

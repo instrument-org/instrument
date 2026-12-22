@@ -133,12 +133,12 @@ export function isRestartedOn({
   if (error) {
     return error.kind === "aborted" && error.restarted === true;
   }
-  return parts.some(
-    (part) =>
-      part.type !== "step" &&
-      isToolPart(part) &&
-      part.state === "output-error" &&
-      isInterruptedByRestart(part.errorText),
+  return parts.some((part) =>
+    part.type === "step"
+      ? part.restarted === true
+      : isToolPart(part) &&
+        part.state === "output-error" &&
+        isInterruptedByRestart(part.errorText),
   );
 }
 

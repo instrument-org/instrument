@@ -2441,7 +2441,7 @@ exports[`the exported text constants > diskSpace 1`] = `{}`;
 
 exports[`the exported text constants > environmentModelText 1`] = `
 {
-  "ADD_PROVIDER_LINK": "[add a provider](instrument://settings/providers)",
+  "ADD_PROVIDER_LINK": "[add a provider](instrument://settings/video-model)",
   "IMAGE_MODEL_SETTING_LINK": "[Image model](instrument://settings/image-model)",
   "NO_IMAGE_MODEL_TEXT": "Nothing connected makes images, so no image model is set. The user adds one at [Image model](instrument://settings/image-model).",
   "NO_VIDEO_MODEL_TEXT": "Nothing connected makes videos yet. Call it all the same when the user wants one: that shows them a card to sign in from.",

@@ -1290,7 +1290,7 @@ export const scenarios: DebugScenario[] = [
       ...ASKS_FOR_CLIP,
       videoUnavailable(TREE_CLIP),
       prose(
-        "I need a video model to make this. If you pay for Grok, sign in and I’ll make the clip. You can also [add a provider](instrument://settings/providers) such as Google or OpenRouter.",
+        "I need a video model to make this. If you pay for Grok, sign in and I’ll make the clip. You can also [add a provider](instrument://settings/video-model) such as Google or OpenRouter.",
       ),
     ],
   },

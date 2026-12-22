@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { forgetApps, seedApp } from "../../../test/helpers/seed-app";
+import { getAppCatalog, resetServedAppCatalog } from "../../apps/catalog";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../host-router";
 
@@ -56,14 +57,26 @@ describe("the app connections main records through the host", () => {
       },
     });
   });
+});
 
-  it("answers whether a served app catalog was used", async () => {
+describe("the served app catalog main tells the host", () => {
+  it("is used in the host's copy of the directory", async () => {
+    const linear = getAppCatalog().filter(({ slug }) => slug === "linear");
     const { internal } = hostClientInProcess(context());
-
-    expect(
-      await internal.appConnections.applyServedAppCatalog({
-        document: { entries: [] },
-      }),
-    ).toBe("unreadable");
+    try {
+      await internal.inbox.post([
+        {
+          document: {
+            entries: linear,
+            entriesHash: "served",
+            revision: "2999-01-01T00:00:00Z",
+          },
+          type: "applyServedAppCatalog",
+        },
+      ]);
+      expect(getAppCatalog()).toEqual(linear);
+    } finally {
+      resetServedAppCatalog();
+    }
   });
 });

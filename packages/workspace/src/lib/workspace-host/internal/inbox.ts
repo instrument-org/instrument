@@ -43,11 +43,13 @@ export type InboxMessage = {
  * | `notePageOpenedTab`         | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePageRefusedPicker`     | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePersonUsedTab`         | drop         | Threw, reading the workspace config, and noted nothing              |
+ * | `applyServedAppCatalog`     | wait         | The served directory was used whether the workspace had started     |
  * | `mainState`                 | wait         | Main's state the host reads, which it has none of until this        |
  * | `mainStateChanged`          | wait         | Changes to `mainState`, which apply only after it                   |
  */
 export const inboxBeforeStart = {
   accountSignedIn: "drop",
+  applyServedAppCatalog: "wait",
   lookAgainAtBundledMacApps: "drop",
   mainState: "wait",
   mainStateChanged: "wait",

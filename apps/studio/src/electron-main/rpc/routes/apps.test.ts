@@ -2,8 +2,9 @@ import { call, os } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  appCatalogChanges,
+  applyServedAppCatalog,
   describeLocalLaunch,
+  getAppCatalog,
 } from "@instrument-org/workspace/electron";
 
 import { type InitialRPCContext } from "../context";
@@ -25,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   ),
   cancelMcpOAuth: vi.fn((_state: string) => Promise.resolve()),
   captureServerException: vi.fn(),
+  /** Whether the workspace has started, which `hostClient` needs. */
+  started: true,
   /** Directory entries whose card details throw, by slug. */
   cardThrows: new Set<string>(),
   finishSignInCookies: vi.fn(() => Promise.resolve<object[]>([])),
@@ -175,8 +178,6 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
       },
     },
     apps: {
-      appCatalogChanges: (_input: undefined, options: Options) =>
-        Promise.resolve(appCatalogChanges(options?.signal)),
       askMacosForBundledApp: () => Promise.resolve(undefined),
       beginMcpOAuth: mocks.beginMcpOAuth,
       callMcpTool: mocks.inspectorAnswer,
@@ -197,7 +198,14 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
     },
     chatInfo: { waitInChat: vi.fn(() => Promise.resolve()) },
   };
-  return { hostClient: () => ({ internal }) };
+  return {
+    hostClient: () => {
+      if (!mocks.started) {
+        throw new Error("The workspace was asked for before it started");
+      }
+      return { internal };
+    },
+  };
 });
 
 // Nothing of the context is read on these paths.
@@ -218,6 +226,7 @@ afterEach(() => {
   mocks.apps.clear();
   mocks.standing.clear();
   mocks.cardThrows.clear();
+  mocks.started = true;
 });
 
 /** An app in the apps store, as `instrument app new` leaves one. */
@@ -798,6 +807,39 @@ describe("live.catalog", () => {
       expect.objectContaining({ data: { slug: "github" } }),
     );
   });
+});
+
+describe("the directory before the workspace starts", () => {
+  it.each(["catalog", "catalogMarks"] as const)(
+    "answers %s from main's copy, again when a served copy is used",
+    async (route) => {
+      mocks.started = false;
+      const builtIn = getAppCatalog();
+      const read = await call(apps.live[route], undefined, options);
+      const first = (await read.next()).value as { slug: string }[];
+      expect(first.map(({ slug }) => slug)).toContain("linear");
+
+      const next = read.next();
+      const served = (entries: unknown[]) =>
+        applyServedAppCatalog({
+          entries,
+          entriesHash: "served",
+          revision: "2999-01-01T00:00:00Z",
+        });
+      try {
+        expect(served(builtIn.filter(({ slug }) => slug === "linear"))).toBe(
+          "used",
+        );
+        const { value } = await next;
+        await read.return(undefined);
+        expect((value as { slug: string }[]).map(({ slug }) => slug)).toEqual([
+          "linear",
+        ]);
+      } finally {
+        served(builtIn);
+      }
+    },
+  );
 });
 
 describe("live.catalogMarks", () => {

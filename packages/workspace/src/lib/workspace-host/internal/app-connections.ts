@@ -1,18 +1,13 @@
 import { type } from "@orpc/server";
 
-import { applyServedAppCatalog } from "../../apps/catalog";
 import { publishAppSignIns, recordConnection } from "../../apps/connection";
 import { completeMcpOAuth } from "../../apps/mcp/oauth-flow";
 import { checkAppSignIns } from "../../apps/sign-in-lost";
 import { grokPlanSignedInHere, grokPlanSwitchedOnHere } from "../../apps/x-app";
 import { base } from "../../../rpc/base";
 
-/** How main records an app's sign-ins and connections, and the served app catalog. */
+/** How main records an app's sign-ins and connections. */
 export const appConnections = {
-  /** Uses the app directory our API served, answering whether it was used. */
-  applyServedAppCatalog: base
-    .input(type<{ document: unknown }>())
-    .handler(({ input }) => applyServedAppCatalog(input.document)),
   /** Asks each connected app whether its sign-in still holds; answers the ones that lost it. */
   checkAppSignIns: base.handler(() => checkAppSignIns()),
   /**

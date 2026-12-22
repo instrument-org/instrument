@@ -33,7 +33,7 @@ import {
 } from "../../apps/store";
 import { runAppTest } from "../../apps/test-app";
 import { endedAppUpdate } from "../../apps/update-connection";
-import { appCatalogChanges, appListChanges } from "../../host-events";
+import { appListChanges } from "../../host-events";
 
 /**
  * Whether a tool may be pressed from the inspector: the server says it only
@@ -113,12 +113,6 @@ export const apps = {
   addServicesToSetUp: base
     .input(type<{ services: string[] }>())
     .handler(({ input }) => addServicesToSetUp(input.services)),
-  /**
-   * Fires each time the app directory changes, until the call's signal
-   * aborts. Subscribed as it is called, so a read made after the call
-   * resolves misses no change.
-   */
-  appCatalogChanges: base.handler(({ signal }) => appCatalogChanges(signal)),
   /**
    * Fires each time the workspace's apps change, until the call's signal
    * aborts. Subscribed as it is called, so a read made after the call

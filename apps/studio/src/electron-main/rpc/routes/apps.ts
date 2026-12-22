@@ -1,5 +1,8 @@
 import { APP_NAME } from "@instrument-org/shared";
-import { liveRead } from "@instrument-org/workspace/electron";
+import {
+  appCatalogChanges,
+  liveRead,
+} from "@instrument-org/workspace/electron";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { openExternal } from "@/electron-main/lib/open-external";
@@ -574,15 +577,12 @@ const live = {
   /**
    * The directory: what the product knows how to reach before anyone
    * connects it, each service with the icon the build ships for it, if any.
-   * Read again only when a served copy changes it.
+   * Read from main's own copy, which answers before the workspace starts,
+   * again only when a served copy changes it.
    */
   catalog: base.handler(async function* ({ signal }) {
     yield* liveRead({
-      changes: [
-        await hostClient().internal.apps.appCatalogChanges(undefined, {
-          signal,
-        }),
-      ],
+      changes: [appCatalogChanges(signal)],
       read: readCatalog,
     });
   }),
@@ -596,11 +596,7 @@ const live = {
    */
   catalogMarks: base.handler(async function* ({ signal }) {
     yield* liveRead({
-      changes: [
-        await hostClient().internal.apps.appCatalogChanges(undefined, {
-          signal,
-        }),
-      ],
+      changes: [appCatalogChanges(signal)],
       read: () =>
         Promise.all(
           getAppCatalog().map(async (entry) => {

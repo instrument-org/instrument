@@ -1,8 +1,8 @@
 import { APP_NAME } from "@instrument-org/shared";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { openLogin } from "@/client/atoms/login-modal";
+import { manageProvider } from "@/client/atoms/manage-provider-modal";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
-import { AIProviderEditDialog } from "@/client/components/ai-provider-edit-dialog";
 import { ProviderConfigListItem } from "@/client/components/provider-config-list-item";
 import { ChatGPTAccountCard } from "@/client/components/settings/chatgpt-account-card";
 import { ClaudeAccountCard } from "@/client/components/settings/claude-account-card";
@@ -26,11 +26,9 @@ import { Button } from "@/client/components/ui/button";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { reachModel } from "@/client/lib/model-status";
 import { rpcClient } from "@/client/rpc/client";
-import { type ClientAIProviderConfig } from "@/shared/schemas/provider";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import { useState } from "react";
 
 /**
  * Settings › AI providers: the model new chats start with, then the paid
@@ -43,9 +41,6 @@ export function ProvidersSection() {
   );
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const providerSwitch = useProviderSwitch();
-
-  const [selectedConfig, setSelectedConfig] =
-    useState<ClientAIProviderConfig | null>(null);
 
   return (
     <SettingsPageBody>
@@ -98,7 +93,7 @@ export function ProvidersSection() {
                 metadata={providerMetadataMap.get(config.type)}
                 off={providerSwitch.isOff(config.id)}
                 onConfigure={() => {
-                  setSelectedConfig(config);
+                  manageProvider(config);
                 }}
                 onSetEnabled={(enabled) => {
                   providerSwitch.setEnabled(config.id, enabled);
@@ -108,21 +103,6 @@ export function ProvidersSection() {
           </SettingsCard>
         )}
       </SettingsSection>
-
-      {selectedConfig && (
-        <AIProviderEditDialog
-          config={selectedConfig}
-          onOpenChange={(open) => {
-            if (!open) {
-              setSelectedConfig(null);
-            }
-          }}
-          onSuccess={() => {
-            setSelectedConfig(null);
-          }}
-          open={Boolean(selectedConfig)}
-        />
-      )}
     </SettingsPageBody>
   );
 }

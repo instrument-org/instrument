@@ -415,6 +415,7 @@ function MediaPanel({
                 <FailedConnection
                   error={opened.failed}
                   isOurs={opened.isOurs}
+                  onOpenLink={onOpenLink}
                   onRetry={onRetry}
                 />
               ) : isError ? (

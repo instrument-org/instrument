@@ -26,7 +26,7 @@ For a subscription, Sign in opens its sign-in in the browser, and its row in Set
 
 - Subscription signed out: **Signed out of <provider>** Sign in again to keep using your <provider> subscription, or switch to another model. [Sign in, Try again, Change model, Details]
 - Instrument account signed out, on a reply to Instrument's models that failed: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Sign in, Try again, Change model]
-- Own key refused: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [[Edit AI providers](instrument://settings/providers), Try again, Change model, Details]
+- Own key refused: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Replace key, Try again, Change model, Details]
 - No key: **No API key** No usable API key was found for this model. Check the model's provider settings. <the provider's words> [[Edit AI providers](instrument://settings/providers), Try again, Change model, Details]
 
 ## Usage limits

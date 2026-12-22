@@ -138,14 +138,20 @@ function reply(
   {
     createdAt = NOW,
     extraUsage,
-  }: { createdAt?: Date; extraUsage?: { planResetsAt: number } } = {},
+    savedKey,
+  }: {
+    createdAt?: Date;
+    extraUsage?: { planResetsAt: number };
+    /** The saved key it ran on, while the person still has it. */
+    savedKey?: string;
+  } = {},
 ) {
   return {
     id: "msg_stopped",
     metadata: {
       aiGatewayModel: {
         name: "<model>",
-        params: { provider },
+        params: { provider, providerConfigId: savedKey },
         uri: `model?provider=${provider}`,
       },
       createdAt,
@@ -484,12 +490,16 @@ function planLimitsAndReturns() {
 }
 
 async function signedOut() {
+  const savedKey = "saved-key";
+  rpc.answers["providerConfig.live.list"] = [
+    { id: savedKey, maskedApiKey: "sk-…3kQ9", type: OWN_KEY },
+  ];
   return [
     ...(await perSubscription("Subscription signed out", (provider) =>
       seen(card(reply(refused("auth", { statusCode: 401 }), provider))),
     )),
     `- Instrument account signed out, on a reply to Instrument's models that failed: ${await seen(card(reply(refused("auth", { statusCode: 401 }), OURS)))}`,
-    `- Own key refused: ${await seen(card(reply(refused("auth", { statusCode: 401 }), OWN_KEY)))}`,
+    `- Own key refused: ${await seen(card(reply(refused("auth", { statusCode: 401 }), OWN_KEY, { savedKey })))}`,
     `- No key: ${await seen(card(reply({ kind: "api-key", message: "<the provider's words>" }, OWN_KEY)))}`,
   ];
 }

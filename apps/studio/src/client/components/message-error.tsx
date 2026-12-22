@@ -28,6 +28,7 @@ import {
 
 import { openReportDialog } from "../atoms/report-dialog";
 import { openLogin } from "@/client/atoms/login-modal";
+import { manageProvider } from "@/client/atoms/manage-provider-modal";
 import { useOpenSettings } from "./window/use-open-settings";
 import {
   type OnlineRetry,
@@ -289,6 +290,11 @@ export function MessageError({
     onRunAgain,
     openSettings,
     provider,
+    replaceKey: failedConnection?.maskedApiKey
+      ? () => {
+          manageProvider(failedConnection, { replacesKey: true });
+        }
+      : undefined,
     logIn:
       provider === OUR_MODELS.providerType && hasToken === false
         ? () => {
@@ -736,6 +742,7 @@ function errorActions({
   onRunAgain,
   openSettings,
   provider,
+  replaceKey,
   canSignIn,
 }: {
   /** Opens the chat's model picker, where another model might get past it. */
@@ -751,6 +758,8 @@ function errorActions({
   onRunAgain: (() => void) | undefined;
   openSettings: ReturnType<typeof useOpenSettings>;
   provider: string | undefined;
+  /** Opens the saved key the turn ran on, with the field for a new one ready. */
+  replaceKey: (() => void) | undefined;
 }): (ErrorAction | typeof SIGN_IN)[] {
   const tryAgain = onRunAgain
     ? [
@@ -800,7 +809,13 @@ function errorActions({
     }
     return canSignIn
       ? [SIGN_IN, ...tryAgain, ...changeModel]
-      : [providerSettings, ...tryAgain, ...changeModel];
+      : [
+          replaceKey
+            ? { label: "Replace key", onClick: replaceKey }
+            : providerSettings,
+          ...tryAgain,
+          ...changeModel,
+        ];
   }
   return [...tryAgain, ...changeModel];
 }

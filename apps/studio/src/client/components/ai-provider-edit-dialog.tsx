@@ -30,6 +30,8 @@ interface AIProviderEditDialogProps {
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
   open: boolean;
+  /** Starts on the field for a new key, for one that stopped working. */
+  replacesKey?: boolean;
 }
 
 export function AIProviderEditDialog({
@@ -37,12 +39,13 @@ export function AIProviderEditDialog({
   onOpenChange,
   onSuccess,
   open,
+  replacesKey = false,
 }: AIProviderEditDialogProps) {
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const providerMetadata = providerMetadataMap.get(config.type);
   const [apiKey, setAPIKey] = useState("");
   // A saved key shows masked until Replace opens a field for the new one.
-  const [replacingKey, setReplacingKey] = useState(false);
+  const [replacingKey, setReplacingKey] = useState(replacesKey);
   const [displayName, setDisplayName] = useState(config.displayName || "");
   const [errorMessage, setErrorMessage] = useState<null | string>(null);
   // A new key the provider turned away, which can be saved anyway, as a new

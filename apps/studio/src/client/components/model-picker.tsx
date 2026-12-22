@@ -26,6 +26,7 @@ import {
   rowsForSearch,
 } from "@/client/lib/model-picker-rows";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
+import { manageProvider } from "@/client/atoms/manage-provider-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import {
   autoIncludedLine,
@@ -801,6 +802,7 @@ function PickerPanel({
                 <FailedConnection
                   error={opened.failed}
                   isOurs={opened.isOurs}
+                  onOpenLink={onOpenLink}
                   onRetry={() => {
                     onAction({ kind: "retry", label: "Try again" });
                   }}
@@ -1868,13 +1870,20 @@ function MissingConnection({
 export function FailedConnection({
   error,
   isOurs,
+  onOpenLink,
   onRetry,
 }: {
   error: ListError;
   isOurs: boolean;
+  /** Closes the picker, whose panel would sit over what opens. */
+  onOpenLink: () => void;
   onRetry: () => void;
 }) {
   const openSettings = useOpenSettings();
+  const { data: saved } = useQuery({
+    ...rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    select: (configs) => configs.find(({ id }) => id === error.config.id),
+  });
   return (
     <EmptyMessage
       detail={error.message}
@@ -1888,6 +1897,9 @@ export function FailedConnection({
           onClick={() => {
             if (isOurs) {
               openSettings({ tab: "General" });
+            } else if (saved) {
+              onOpenLink();
+              manageProvider(saved);
             } else {
               openSettings({ tab: "Providers" });
             }
@@ -1895,7 +1907,7 @@ export function FailedConnection({
           size="sm"
           variant="outline"
         >
-          {isOurs ? "Check account" : "Edit AI providers"}
+          {isOurs ? "Check account" : saved ? "Manage" : "Edit AI providers"}
         </Button>
       </div>
     </EmptyMessage>

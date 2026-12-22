@@ -321,7 +321,7 @@ export {
   moveProjectsToFolder,
   type ProjectsMoved,
 } from "./lib/projects-move";
-export { chatRecords } from "./lib/records/chat-records";
+export { chatRecords, refuseChatRecordsHere } from "./lib/records/chat-records";
 export {
   chooseDeviceId,
   type DeviceId,
@@ -372,9 +372,11 @@ export {
 export { type SyncedDomain } from "./lib/synced-store/domains";
 export {
   closeHeldStores,
+  refuseHeldStoresHere,
   storeFolders,
   storeFoldersInCopy,
 } from "./lib/synced-store/held-stores";
+export { refuseWorkspaceConfigHere } from "./lib/workspace-config";
 export {
   installedRecordsCopier,
   installRecordsCopier,

@@ -18,15 +18,18 @@ let here: DeviceId | undefined;
 /**
  * How many scheduled chats a quit stops: this computer's with a run still
  * to come, while scheduled chats are switched on. None before they start,
- * and none when the chats can't be read, so a count never holds up a quit.
+ * and none when the chats can't be read before `signal` aborts, so a count
+ * never holds up a quit.
  */
-export async function scheduledChatsQuitStops(): Promise<number> {
+export async function scheduledChatsQuitStops(
+  signal: AbortSignal,
+): Promise<number> {
   if (here === undefined || !getWorkspaceFeatures().scheduled_chats) {
     return 0;
   }
   try {
     return countScheduledHere(
-      await hostClient().internal.schedules.listChats(),
+      await hostClient().internal.schedules.listChats(undefined, { signal }),
       here,
       Date.now(),
     );

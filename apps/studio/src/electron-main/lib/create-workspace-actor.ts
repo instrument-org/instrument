@@ -64,6 +64,7 @@ import { jobNamesOf, quitPrompt } from "./quit-prompt";
 import {
   askRunningWorkspace,
   QUIT_FLUSH_MS,
+  QUIT_QUESTION_MS,
   QUIT_TEARDOWN_MS,
   readWorkspaceWork,
   workspaceQuitStages,
@@ -346,7 +347,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       chatCount,
       downloadNames: runningDownloadNames(),
       jobNames,
-      scheduledCount: isQuitByPerson() ? await scheduledChatsQuitStops() : 0,
+      scheduledCount: isQuitByPerson()
+        ? await scheduledChatsQuitStops(AbortSignal.timeout(QUIT_QUESTION_MS))
+        : 0,
     });
     if (!prompt) {
       return true;

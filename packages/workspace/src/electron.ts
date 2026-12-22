@@ -70,8 +70,13 @@ export {
 } from "./lib/chat/sign-in-wake";
 export { chatWorkingIn, isDrivenByWorkingAgent } from "./lib/chat/driven-tabs";
 export {
+  emptyLeftOnPage,
+  frameAutoAttach,
+  type LeftOnPage,
+  noteLeftOnPage,
   RELEASED_ON_LEAVING,
   TEARDOWN_RESETS,
+  undoLeftOnPage,
 } from "./logic/server/routes/cdp-bridge";
 export { isPageWork } from "./logic/server/routes/cdp-task-bridge";
 export {

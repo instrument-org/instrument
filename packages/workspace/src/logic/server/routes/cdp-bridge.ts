@@ -239,7 +239,7 @@ const PASSES_CLOSED_FILE_GATE =
  * letting it run. Turning it off carries no filter, which the browser refuses
  * ("Target filter should be empty when disabling auto-attach").
  */
-function frameAutoAttach(
+export function frameAutoAttach(
   autoAttach: boolean,
 ): Protocol.Target.SetAutoAttachRequest {
   const base = { autoAttach, flatten: true, waitForDebuggerOnStart: false };
@@ -335,17 +335,17 @@ const UNDONE_ON_LEAVING: Record<string, [string, Record<string, unknown>]> = {
  * that reads a password field as it is typed, say), a binding the page can
  * call, a setting in `UNDONE_ON_LEAVING`.
  */
-interface LeftOnPage {
+export interface LeftOnPage {
   bindings: Set<string>;
   changed: Set<string>;
   scripts: Set<string>;
 }
 
-function emptyLeftOnPage(): LeftOnPage {
+export function emptyLeftOnPage(): LeftOnPage {
   return { bindings: new Set(), changed: new Set(), scripts: new Set() };
 }
 
-function noteLeftOnPage(
+export function noteLeftOnPage(
   left: LeftOnPage,
   method: string,
   params: unknown,
@@ -390,7 +390,9 @@ function noteLeftOnPage(
 }
 
 /** The commands that take back what a connection left on its page. */
-function undoLeftOnPage(left: LeftOnPage): [string, Record<string, unknown>][] {
+export function undoLeftOnPage(
+  left: LeftOnPage,
+): [string, Record<string, unknown>][] {
   return [
     ...[...left.scripts].map(
       (identifier): [string, Record<string, unknown>] => [

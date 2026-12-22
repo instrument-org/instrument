@@ -1152,7 +1152,7 @@ describe("getBrowserViewManager", () => {
       void manager.browser
         .createTarget(targetId, partition, { webContentsId: 1471 })
         .catch(() => undefined);
-      const { calls, guest } = quietGuest(host, targetId, 14701);
+      const { calls, guest, sendCommand } = quietGuest(host, targetId, 14701);
       const closing = new AbortController();
       const linked = manager.browserOverLink(closing.signal);
       const work = path.join(os.tmpdir(), "linked-agent", "work");
@@ -1175,6 +1175,22 @@ describe("getBrowserViewManager", () => {
       )[Symbol.asyncIterator]();
       const ended = events.next();
       await linked.sendCommand(targetId, "Page.startScreencast", {});
+      await linked.sendCommand(
+        targetId,
+        "Page.addScriptToEvaluateOnNewDocument",
+        { source: "void 0" },
+      );
+      await linked.sendCommand(
+        targetId,
+        "Security.setIgnoreCertificateErrors",
+        { ignore: true },
+      );
+      await linked.sendCommand(
+        targetId,
+        "Runtime.addBinding",
+        { name: "toAgent" },
+        "frame-session",
+      );
       await linked.setAgentFileRoots(targetId, [work]);
       // A page being cast stays awake.
       linked.sleepGuest(targetId);
@@ -1183,14 +1199,28 @@ describe("getBrowserViewManager", () => {
         mayLeave: mayLeave(),
       }).toEqual({ asleep: false, mayLeave: false });
       calls.length = 0;
+      sendCommand.mockClear();
 
       closing.abort();
       await vi.advanceTimersByTimeAsync(0);
 
       await expect(ended).resolves.toEqual({ done: true, value: undefined });
-      expect(calls).toEqual(
-        [...RELEASED_ON_LEAVING, ...TEARDOWN_RESETS].map(([method]) => method),
+      const putBack = [...RELEASED_ON_LEAVING, ...TEARDOWN_RESETS].map(
+        ([method]) => method,
       );
+      const sentTo = (frameSession?: string) =>
+        sendCommand.mock.calls
+          .filter((call) => Reflect.get(call, 2) === frameSession)
+          .map(([method]) => method);
+      expect({ frame: sentTo("frame-session"), page: sentTo() }).toEqual({
+        frame: [...putBack, "Runtime.removeBinding"],
+        page: [
+          ...putBack,
+          "Page.removeScriptToEvaluateOnNewDocument",
+          "Security.setIgnoreCertificateErrors",
+          "Target.setAutoAttach",
+        ],
+      });
       manager.browser.sleepGuest(targetId);
       expect({
         asleep: manager.browser.isGuestAsleep(targetId),

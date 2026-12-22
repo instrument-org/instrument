@@ -29,10 +29,15 @@ import {
   BrowserTargetIdSchema,
   createEventStream,
   DocumentChangedError,
+  emptyLeftOnPage,
+  frameAutoAttach,
   type JudgedDocument,
+  type LeftOnPage,
+  noteLeftOnPage,
   RELEASED_ON_LEAVING,
   StoreId,
   TEARDOWN_RESETS,
+  undoLeftOnPage,
   USE_MARK_RETRY_MS,
 } from "@instrument-org/workspace/electron";
 import {
@@ -2743,7 +2748,12 @@ function createBrowserViewManager(): BrowserViewManager {
     // What the link started on each page that outlives its calls.
     const casting = new Set<BrowserTargetId>();
     const confined = new Set<BrowserTargetId>();
-    const driven = new Set<BrowserTargetId>();
+    // What the link's commands left on each page it drove, and on each of
+    // the page's frames it sent one, by the frame's session.
+    const driven = new Map<
+      BrowserTargetId,
+      { frames: Map<string, LeftOnPage>; page: LeftOnPage }
+    >();
     closed.addEventListener(
       "abort",
       () => {
@@ -2759,18 +2769,32 @@ function createBrowserViewManager(): BrowserViewManager {
             entry.agentFileRoots = null;
           }
         }
-        for (const targetId of driven) {
+        for (const [targetId, { frames, page }] of driven) {
           if (!entries.has(targetId)) {
             continue;
           }
-          for (const [method, params] of [
-            ...RELEASED_ON_LEAVING,
-            ...TEARDOWN_RESETS,
-          ]) {
-            void sendToGuest(targetId, method, params, undefined, {
-              byAgent: false,
-            }).catch(noop);
+          const putBack = (left: LeftOnPage, frameSession?: string) => {
+            for (const [method, params] of [
+              ...RELEASED_ON_LEAVING,
+              ...TEARDOWN_RESETS,
+              ...undoLeftOnPage(left),
+            ]) {
+              void sendToGuest(targetId, method, params, frameSession, {
+                byAgent: false,
+              }).catch(noop);
+            }
+          };
+          putBack(page);
+          for (const [frameSession, left] of frames) {
+            putBack(left, frameSession);
           }
+          void sendToGuest(
+            targetId,
+            "Target.setAutoAttach",
+            frameAutoAttach(false),
+            undefined,
+            { byAgent: false },
+          ).catch(noop);
         }
         log.info(
           `browser link closed screencasts=${String(casting.size)} confined=${String(confined.size)} driven=${String(driven.size)}`,
@@ -2802,7 +2826,16 @@ function createBrowserViewManager(): BrowserViewManager {
         frameSession?: string,
         judged?: JudgedDocument,
       ) => {
-        driven.add(targetId);
+        const leftOnTarget = driven.get(targetId) ?? {
+          frames: new Map<string, LeftOnPage>(),
+          page: emptyLeftOnPage(),
+        };
+        driven.set(targetId, leftOnTarget);
+        let left = leftOnTarget.page;
+        if (frameSession !== undefined) {
+          left = leftOnTarget.frames.get(frameSession) ?? emptyLeftOnPage();
+          leftOnTarget.frames.set(frameSession, left);
+        }
         if (method === "Page.startScreencast") {
           casting.add(targetId);
         }
@@ -2810,7 +2843,26 @@ function createBrowserViewManager(): BrowserViewManager {
           casting.delete(targetId);
         }
         return answered(
-          browser.sendCommand(targetId, method, params, frameSession, judged),
+          browser
+            .sendCommand(targetId, method, params, frameSession, judged)
+            .then((result) => {
+              if (!closed.aborted) {
+                noteLeftOnPage(left, method, params, result);
+                return result;
+              }
+              // Answered after the link closed, so what the close put back
+              // left this one's out.
+              const late = emptyLeftOnPage();
+              noteLeftOnPage(late, method, params, result);
+              if (entries.has(targetId)) {
+                for (const [undo, undoParams] of undoLeftOnPage(late)) {
+                  void sendToGuest(targetId, undo, undoParams, frameSession, {
+                    byAgent: false,
+                  }).catch(noop);
+                }
+              }
+              return result;
+            }),
         );
       }) satisfies BrowserConfig["sendCommand"],
       setAgentFileRoots: (targetId, roots) => {

@@ -31,19 +31,16 @@ import {
   noteHostStarted,
   postedInboxSeq,
   postToHost,
-  reachHostProcess,
   withheldChats,
 } from "./workspace-host-client";
 import { type HostRun } from "./workspace-host-runs";
 
 /**
- * Has main reach the workspace in its host process from here on, as the
- * Workspace Process flag says, before the host is forked: main refuses the
- * chats' records, the workspace's synced stores and its config, which are
- * the host's alone, and its calls reach the workspace a run of the host at a
- * time (`reachHostProcess`). What main reads itself of the person's files
- * and the output folder, for its drafts and its checks of places, comes from
- * the values it hands the workspace for them.
+ * Readies main for the workspace's host process, before the host is forked:
+ * main refuses the chats' records, the workspace's synced stores and its
+ * config, which are the host's alone. What main reads itself of the
+ * person's files and the output folder, for its drafts and its checks of
+ * places, comes from the values it hands the workspace for them.
  */
 export function prepareMainForHostProcess({
   cloudServiceOf,
@@ -59,7 +56,6 @@ export function prepareMainForHostProcess({
   refuseWorkspaceConfigHere();
   setFileChecksHere({ cloudServiceOf, isDataless, requestDownload });
   setOutputFolderHere(outputDir ?? instrumentFolderUnchosen());
-  reachHostProcess();
 }
 
 /**

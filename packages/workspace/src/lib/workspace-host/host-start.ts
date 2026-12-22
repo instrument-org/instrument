@@ -8,8 +8,8 @@ export function setHostStart(next: HostStart): void {
 }
 
 /**
- * What this host process was started with, or undefined where the
- * workspace runs in main's own process.
+ * What this host process was started with, or undefined where no host
+ * process runs the workspace, as in the package's tests and evals.
  */
 export function hostStart(): HostStart | undefined {
   return start;

@@ -59,7 +59,6 @@ export {
 } from "./lib/apps/on-this-mac";
 export { appSteps, stepUndoneAfterFailedCall } from "./lib/apps/app-steps";
 export { wayOfApp } from "./lib/apps/app-way";
-export { registerInstalledApps } from "./lib/apps/step-probes";
 export { type AppSetting, type AppSettings } from "./lib/app-settings";
 export { type AppEvent, appChanged } from "./lib/apps/changed";
 export { parseRecordFileName } from "./lib/records/file-names";
@@ -203,13 +202,7 @@ export {
   killAllBackgroundProcesses,
   listRunningBackgroundProcesses,
 } from "./lib/background-processes";
-export {
-  type BashWorker,
-  type BashWorkerFactory,
-  setBashWorkerFactory,
-  stopBashWorker,
-  warmBashWorker,
-} from "./lib/bash-worker/client";
+export { stopBashWorker } from "./lib/bash-worker/client";
 export {
   fromWireError,
   type FromWorker,
@@ -219,7 +212,6 @@ export {
   type WireError,
 } from "./lib/bash-worker/protocol";
 export { CdpCommandTimeoutError } from "./lib/cdp-command-timeout-error";
-export { setHtmlToMarkdownWorkerFactory } from "./lib/html-to-markdown/convert";
 export { createTabGuestTarget, openTabGuest } from "./lib/open-tab-guest";
 export {
   runningScriptAskedFor,
@@ -454,29 +446,23 @@ export { osName } from "./lib/get-system-info";
 export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";
 export {
-  type WorkspaceActorRef,
   type WorkspaceEvent,
   type WorkspaceInput,
   workspaceMachine,
 } from "./machines/workspace";
 export { type MemoryLevel } from "./machines/page-lifetime";
-export { router as workspaceRouter } from "./rpc";
+export type { WorkspaceRouter } from "./rpc";
 export { isReportableRPCError, RPC_ERROR_CODES } from "./rpc/report-policy";
-export {
-  type HostClient,
-  hostClientInProcess,
-} from "./lib/workspace-host/host-router";
+export { type HostClient } from "./lib/workspace-host/host-router";
 export {
   type InboxBatch,
   type InboxMessage,
   inboxBeforeStart,
 } from "./lib/workspace-host/internal/inbox";
 export { stampInboxSeq } from "./lib/workspace-host/inbox-barrier";
-export { setMainClient } from "./lib/workspace-host/main-client";
 export {
   type ConfigFromMain,
   type MainClient,
-  mainClientInProcess,
   type MainServices,
   serveConfigAsMain,
 } from "./lib/workspace-host/main-contract";
@@ -534,11 +520,7 @@ export {
   tabHostReads,
   type TabHostState,
 } from "./lib/workspace-host/main-state/tab-host";
-export {
-  notServedYet,
-  notServedYetGroup,
-} from "./lib/workspace-host/not-served-yet";
-export { startWorkspaceActor } from "./lib/workspace-host/start-workspace-actor";
+export { notServedYet } from "./lib/workspace-host/not-served-yet";
 export {
   rethrowWireErrors,
   throwWireErrors,
@@ -557,7 +539,6 @@ export { openAsks } from "./lib/chat/open-asks";
 export { askTargetName, siteOf } from "./lib/permissions/ask-target";
 export { isInPasswordsPlace } from "./lib/permissions/places";
 export { type Ask } from "./schemas/chat-state";
-export type { WorkspaceRPCContext } from "./rpc/base";
 export { distinct, liveRead, where } from "./rpc/live-read";
 export {
   type AbsolutePath,

@@ -4,10 +4,8 @@ import {
   copierInThisProcess,
   type DeviceId,
   installRecordsCopier,
-  mainClientInProcess,
-  notServedYetGroup,
-  setMainClient,
 } from "@instrument-org/workspace/electron";
+import { hostRunInThisProcess } from "@instrument-org/workspace/host-run-in-this-process";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
@@ -16,13 +14,18 @@ import {
   upgradeWorkspace,
   upgradeWorkspaceStores,
 } from "@/electron-main/lib/upgrade-workspace";
+import { bindHostRun } from "@/electron-main/lib/workspace-host-client";
+
+/** The number of the last run `runLaunchUpgrades` linked, so the end of one never ends the next. */
+let runs = 0;
 
 /**
- * A launch's upgrades as `createWorkspaceActor` runs them: main's layout
- * marks set for the workspace to reach, those over the workspace folder,
- * then the copier (in this process), then those over the
+ * A launch's upgrades as `createWorkspaceActor` runs them, against a run of
+ * the workspace's host served in this process (`hostRunInThisProcess`) that
+ * main links to and that reaches main's layout marks: those over the
+ * workspace folder, then the copier (in this process), then those over the
  * synced stores once it has looked, and what they wrote sent on to the
- * workspace folder. The copier is stopped after.
+ * workspace folder. The copier and the run are stopped after.
  */
 export async function runLaunchUpgrades({
   deviceId,
@@ -33,44 +36,45 @@ export async function runLaunchUpgrades({
   inAppData: boolean;
   rootDir: string;
 }): Promise<void> {
-  setMainClient(
-    mainClientInProcess(
-      {
-        copier: notServedYetGroup("services.copier"),
-        hostSetup: notServedYetGroup("services.hostSetup"),
-        layoutMarks: layoutMarksService(),
-        logs: notServedYetGroup("services.logs"),
-        processes: notServedYetGroup("services.processes"),
-        schedules: notServedYetGroup("services.schedules"),
-        shell: notServedYetGroup("services.shell"),
-      },
-      (error) => {
-        throw error;
-      },
-    ),
+  const host = hostRunInThisProcess(
+    { layoutMarks: layoutMarksService() },
+    (error) => {
+      throw error;
+    },
   );
-  await upgradeWorkspace({ deviceId, inAppData, rootDir });
-  const machineDir = workspaceMachineDir();
-  const folderDataDir = workspaceLayout(rootDir).dataDir;
-  const copier = new CopierClient({
-    connect: () =>
-      copierInThisProcess(
-        { device: deviceId, folderDataDir, machineDir },
-        { sendDelayMs: 0, steadyMs: 0, watch: false },
-      ),
-    device: deviceId,
-    folderDataDir,
-    machineDir,
+  await bindHostRun({
+    client: host.client,
+    closed: host.closed,
+    run: (runs += 1),
+    // `as`: the upgrades read none of main's state.
+    state: {} as never,
   });
-  const uninstall = installRecordsCopier(copier);
-  copier.start();
   try {
-    await upgradeWorkspaceStores({ deviceId, records: copier, rootDir });
-    await copier.settled();
+    await upgradeWorkspace({ deviceId, inAppData, rootDir });
+    const machineDir = workspaceMachineDir();
+    const folderDataDir = workspaceLayout(rootDir).dataDir;
+    const copier = new CopierClient({
+      connect: () =>
+        copierInThisProcess(
+          { device: deviceId, folderDataDir, machineDir },
+          { sendDelayMs: 0, steadyMs: 0, watch: false },
+        ),
+      device: deviceId,
+      folderDataDir,
+      machineDir,
+    });
+    const uninstall = installRecordsCopier(copier);
+    copier.start();
+    try {
+      await upgradeWorkspaceStores({ deviceId, records: copier, rootDir });
+      await copier.settled();
+    } finally {
+      // The stores were held on this copier, which goes with them.
+      await closeHeldStores();
+      uninstall();
+      copier.stop();
+    }
   } finally {
-    // The stores were held on this copier, which goes with them.
-    await closeHeldStores();
-    uninstall();
-    copier.stop();
+    host.close();
   }
 }

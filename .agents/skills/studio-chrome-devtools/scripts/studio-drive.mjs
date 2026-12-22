@@ -105,7 +105,7 @@
 // flag that takes effect only after a restart. The flag keeps its last
 // setting across boots that do not name it.
 //
-//   node studio-drive.mjs boot --purpose "host process" --workspace documents --feature workspace_process
+//   node studio-drive.mjs boot --purpose "run cards" --workspace documents --feature run_cards
 //
 // `--clean-room <name>` boots a blank workspace instead, as a second process on
 // the developer's own application data pinned with INSTRUMENT_WORKSPACE: the

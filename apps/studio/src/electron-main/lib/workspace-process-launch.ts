@@ -1,4 +1,3 @@
-import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import {
   WORKSPACE_PORT_ARGUMENT,
   WORKSPACE_PORT_CHANNEL,
@@ -6,19 +5,6 @@ import {
 import { ipcMain, type WebContents } from "electron";
 
 import { logger } from "./electron-logger";
-
-let thisLaunch: boolean | undefined;
-
-/**
- * Whether this launch runs the workspace in its host process: the Developer
- * flag Workspace Process as first read this launch, so every window and the
- * workspace agree on where `workspace.*` calls go however the flag changes
- * before the next launch.
- */
-export function workspaceProcessThisLaunch(): boolean {
-  thisLaunch ??= getWorkspaceFeatures().workspace_process;
-  return thisLaunch;
-}
 
 /** A window's page's ask for its port to the workspace, with the nonce its preload gave the page. */
 type WorkspacePortAsk = (contents: WebContents, nonce: string) => void;
@@ -56,13 +42,9 @@ function listenForAsks(): void {
 /**
  * The arguments a window's preload is started with to reach the workspace
  * in its host process (`WORKSPACE_PORT_ARGUMENT`), with main listening for
- * the window's ask from then on; none where this launch runs the workspace
- * in main's own process.
+ * the window's ask from then on.
  */
 export function workspacePortArguments(): string[] {
-  if (!workspaceProcessThisLaunch()) {
-    return [];
-  }
   listenForAsks();
   return [WORKSPACE_PORT_ARGUMENT];
 }

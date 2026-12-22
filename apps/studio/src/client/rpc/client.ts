@@ -1,7 +1,7 @@
 import { OFFER_SNAPSHOT_OPTIONS } from "@/client/lib/billing-offer-snapshot";
 import { countCall } from "@/client/lib/calls-in-flight";
 import { captureException } from "@/client/lib/capture-exception";
-import { type router } from "@/electron-main/rpc/routes";
+import { type WindowRouter } from "@/electron-main/rpc/routes";
 import { WORKSPACE_PORT_WANTED } from "@/shared/workspace-port";
 import {
   type ClientContext,
@@ -55,14 +55,13 @@ clientPort.addEventListener("close", () => {
 });
 
 /**
- * Where this launch runs the workspace in its host process, `workspace.*`
- * goes there over a port of its own, which the preload hands this page for
- * each run of the host, and the rest to main; elsewhere everything goes to
- * main. A port to the host closing never reloads the page: the next run's
- * port takes its place.
+ * `workspace.*` goes to the workspace's host process over a port of its
+ * own, which the preload hands this page for each run of the host, and the
+ * rest to main. A port to the host closing never reloads the page: the next
+ * run's port takes its place.
  */
 function pageLink(main: ClientLink<ClientContext>): ClientLink<ClientContext> {
-  // Absent outside Electron.
+  // Absent outside Electron, where everything goes to `main`.
   const nonce = "api" in window ? window.api.workspacePortNonce : undefined;
   if (nonce === undefined) {
     return main;
@@ -78,9 +77,7 @@ function pageLink(main: ClientLink<ClientContext>): ClientLink<ClientContext> {
   return routeWorkspaceToHost({ host, main });
 }
 
-const baseClient: RouterClient<typeof router> = createORPCClient(
-  pageLink(link),
-);
+const baseClient: RouterClient<WindowRouter> = createORPCClient(pageLink(link));
 
 // A request only a server can answer waits out being offline, unlike one this
 // computer answers (`local-rpc-defaults.ts`): trying could only replace what
@@ -162,5 +159,5 @@ export const rpcClient = createTanstackQueryUtils(baseClient, {
   },
 });
 
-export type RPCInput = InferRouterInputs<typeof router>;
-export type RPCOutput = InferRouterOutputs<typeof router>;
+export type RPCInput = InferRouterInputs<WindowRouter>;
+export type RPCOutput = InferRouterOutputs<WindowRouter>;

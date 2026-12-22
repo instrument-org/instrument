@@ -11,7 +11,6 @@ import path from "node:path";
 import { logger } from "./electron-logger";
 import { workspaceMachineDir } from "./get-workspace-folder";
 import { recordsCopierLauncherPath } from "./mac-native";
-import { installHostRecordsCopier } from "./workspace-host-client";
 import { workspaceDbFileOf } from "./workspaces";
 
 /** The copier's entry, built beside the main process's own (`electron.vite.config.ts`). */
@@ -62,7 +61,6 @@ export function startRecordsCopier({
       logger.info(`Records copier: ${message}`);
     },
   });
-  installHostRecordsCopier(client);
   logSyncMilestones(client);
   client.start();
   return client;

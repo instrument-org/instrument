@@ -84,6 +84,7 @@
     "@instrument-org/directory": "workspace:*",
     "@instrument-org/shared": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.1",
+    "@orpc/client": "catalog:",
     "@orpc/server": "catalog:",
     "@types/ws": "^8.18.1",
     "@vscode/ripgrep": "^1.18.0",

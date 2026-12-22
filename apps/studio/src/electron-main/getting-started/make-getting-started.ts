@@ -9,7 +9,6 @@ import {
   setupStillAsks,
 } from "@/electron-main/lib/setup-state";
 import { changeProjectWells } from "@/electron-main/stores/workspace/kept-state";
-import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import { listGettingStarted } from "@/electron-main/windows/app-window";
 import { type Draft, type DraftOp } from "@/shared/drafts";
 import { projectWellCommand } from "@/shared/project-wells";
@@ -189,7 +188,6 @@ async function make(
   }
   const { device } = place;
   const groups = groupsForPicks({
-    scheduledChats: getWorkspaceFeatures().scheduled_chats,
     toSetUp: await hostClient().internal.appStore.listServicesToSetUp(),
   });
   const project = await projectFor(previous?.project, groups, refresh);

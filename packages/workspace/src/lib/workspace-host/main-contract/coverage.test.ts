@@ -158,7 +158,6 @@ const FUNCTIONS = {
   macosPromptOnScreen: "row",
   mayKeepHistory: "mirror",
   mayOfferFeedback: "mirror",
-  mayScheduleChats: "mirror",
   mayShareActions: "mirror",
   maySuggestNextMessage: "mirror",
   "modelCache.read": "mirror",

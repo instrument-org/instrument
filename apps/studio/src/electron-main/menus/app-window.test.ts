@@ -69,7 +69,6 @@ function submenuRows(
 const NO_WINDOW_ACTIONS = {
   canMerge: false,
   canReopenClosed: false,
-  hasScheduledChats: false,
   isAnswered: () => true,
   mergeAll: () => {},
   offered: new Map(),
@@ -503,33 +502,27 @@ describe("a window chord from the menu", () => {
     expect(publish).not.toHaveBeenCalled();
   });
 
-  it("lists New Scheduled Chat… under New Tab Group only while scheduled chats are on", async () => {
+  it("lists New Scheduled Chat… under New Tab Group", async () => {
     vi.resetModules();
     const { createAppWindowMenu } = await import("./app-window");
     const opened: string[] = [];
-    const fileRows = (hasScheduledChats: boolean) =>
-      createAppWindowMenu({
-        ...NO_WINDOW_ACTIONS,
-        hasScheduledChats,
-        openNewScheduledChat: () => opened.push("scheduled chat"),
-      })
-        .flatMap((menu) =>
-          menu.label === "File" && Array.isArray(menu.submenu)
-            ? menu.submenu
-            : [],
-        )
-        .flatMap((item) => (item.visible === false ? [] : [item.label]));
+    const menu = createAppWindowMenu({
+      ...NO_WINDOW_ACTIONS,
+      openNewScheduledChat: () => opened.push("scheduled chat"),
+    });
+    const fileRows = menu
+      .flatMap((each) =>
+        each.label === "File" && Array.isArray(each.submenu)
+          ? each.submenu
+          : [],
+      )
+      .flatMap((item) => (item.visible === false ? [] : [item.label]));
 
-    expect(fileRows(true).slice(0, 2)).toEqual([
+    expect(fileRows.slice(0, 2)).toEqual([
       "New Tab Group",
       "New Scheduled Chat…",
     ]);
-    expect(fileRows(false)).not.toContain("New Scheduled Chat…");
-    const click = createAppWindowMenu({
-      ...NO_WINDOW_ACTIONS,
-      hasScheduledChats: true,
-      openNewScheduledChat: () => opened.push("scheduled chat"),
-    })
+    const click = menu
       .flatMap((menu) => (Array.isArray(menu.submenu) ? menu.submenu : []))
       .find((item) => item.label === "New Scheduled Chat…")?.click as
       | ((item: unknown, window: unknown, event: unknown) => void)
@@ -694,7 +687,6 @@ describe("a tab chord sent to a page", () => {
     createAppWindowMenu({
       canMerge: false,
       canReopenClosed: false,
-      hasScheduledChats: false,
       isAnswered: () => true,
       mergeAll: () => {},
       offered: new Map(),

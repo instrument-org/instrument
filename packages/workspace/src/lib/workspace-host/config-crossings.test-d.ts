@@ -98,7 +98,6 @@ const SYNCHRONOUS = {
   lookUpSentLinkTitles: "notice",
   mayKeepHistory: "snapshot",
   mayOfferFeedback: "snapshot",
-  mayScheduleChats: "snapshot",
   mayShareActions: "snapshot",
   maySuggestNextMessage: "snapshot",
   "modelCache.read": "snapshot",

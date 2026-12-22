@@ -561,7 +561,7 @@ export function useCommandMenuRows({
           },
         ]
       : []),
-    ...(appWindow && features.scheduled_chats
+    ...(appWindow
       ? [
           {
             icon: <ClockIcon />,
@@ -1747,8 +1747,7 @@ export function useCommandMenuRows({
       ending: <ChatEnding appsBySlug={appsBySlug} chat={chat} now={now} />,
       icon:
         chatStateIcon(chat) ??
-        (features.scheduled_chats &&
-        hasRunLeft(chat.schedule, now.getTime()) ? (
+        (hasRunLeft(chat.schedule, now.getTime()) ? (
           <ClockIcon />
         ) : (
           <ChatCircleIcon />

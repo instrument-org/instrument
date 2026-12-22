@@ -10,7 +10,6 @@ const defaultFeatures: Features = {
   guides: false,
   other_computers: false,
   run_cards: false,
-  scheduled_chats: false,
 };
 
 async function listen(

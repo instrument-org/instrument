@@ -865,9 +865,7 @@ export function computerCommandsText(): string {
     unavailableReason(locationGet, "chat") === undefined
       ? LOCATION_COMMAND.computerLine
       : "",
-    getWorkspaceConfig().mayScheduleChats?.() === true
-      ? SCHEDULED_CHATS_LINE
-      : "",
+    SCHEDULED_CHATS_LINE,
     unavailableReason(computersList, "chat") === undefined
       ? COMPUTERS_COMMAND.computerLine
       : "",

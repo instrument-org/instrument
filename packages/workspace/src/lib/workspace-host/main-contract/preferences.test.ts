@@ -72,7 +72,6 @@ describe("the person's settings and flags the host reaches through main", () => 
     const main = mainConfig({
       isFeatureOn: (feature) => flags.has(feature),
       mayKeepHistory: () => keepsHistory,
-      mayScheduleChats: () => flags.has("scheduled_chats"),
       programsWithoutSandbox: true,
     });
     const { host, state } = hostConfigOf(main);
@@ -80,17 +79,14 @@ describe("the person's settings and flags the host reaches through main", () => 
     expect(host.isFeatureOn?.("run_cards")).toBe(true);
     expect(host.isFeatureOn?.("other_computers")).toBe(false);
     expect(host.mayKeepHistory?.()).toBe(false);
-    expect(host.mayScheduleChats?.()).toBe(false);
     expect(host.programsWithoutSandbox).toBe(true);
 
     flags.add("other_computers");
-    flags.add("scheduled_chats");
     keepsHistory = true;
     state.update(preferencesStateOf(main));
 
     expect(host.isFeatureOn?.("other_computers")).toBe(true);
     expect(host.mayKeepHistory?.()).toBe(true);
-    expect(host.mayScheduleChats?.()).toBe(true);
   });
 
   it("answers what main's config leaves out as the workspace reads it absent", () => {
@@ -98,7 +94,6 @@ describe("the person's settings and flags the host reaches through main", () => 
 
     expect(host.isFeatureOn?.("guides")).toBe(false);
     expect(host.mayOfferFeedback?.()).toBe(true);
-    expect(host.mayScheduleChats?.()).toBe(false);
     expect(host.mayShareActions?.()).toBe(true);
     expect(host.maySuggestNextMessage?.()).toBe(true);
     expect(host.mayKeepHistory?.()).toBe(true);

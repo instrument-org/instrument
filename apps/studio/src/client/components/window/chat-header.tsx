@@ -4,7 +4,6 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
-import { featuresAtom } from "@/client/atoms/features";
 import { hasRunLeft } from "@/client/lib/schedule-times";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -15,7 +14,6 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { useMutation } from "@tanstack/react-query";
-import { useAtomValue } from "jotai";
 import {
   type ComponentProps,
   type ReactNode,
@@ -156,8 +154,7 @@ function layoutWidthOf(element: HTMLElement | null) {
  * head's render pure.
  */
 function ScheduleClock({ schedule }: { schedule: Chat["schedule"] }) {
-  const isOn = useAtomValue(featuresAtom).scheduled_chats;
-  if (!isOn || !hasRunLeft(schedule, Date.now())) {
+  if (!hasRunLeft(schedule, Date.now())) {
     return null;
   }
   return (
@@ -453,7 +450,7 @@ export function ChatMenuItems({
   const [rename, remove, schedule] = chatHeadActions({
     onDelete,
     onRename,
-    schedule: chat.archived ? undefined : scheduleFor?.(chat),
+    schedule: chat.archived ? undefined : scheduleFor(chat),
   });
   const stop = useMutation(rpcClient.workspace.session.stop.mutationOptions());
   const item = (action: RowAction) => (

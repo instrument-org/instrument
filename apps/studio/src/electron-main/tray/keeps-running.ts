@@ -1,15 +1,23 @@
+import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
-import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
+import {
+  onHasScheduledChatsChange,
+  readHasScheduledChats,
+  writeHasScheduledChats,
+} from "@/electron-main/stores/workspace/state";
 
-import { wasOpenedAtLogin } from "./login-item";
+import { opensAtLogin, setOpensAtLogin, wasOpenedAtLogin } from "./login-item";
+
+const log = createScopedLogger("tray");
 
 /**
  * Whether the app may run behind its menu bar or tray icon and open at
- * login: both come with the Scheduled Chats feature, whose runs need the app
- * running, and with it off the app has no icon and quits as it closes.
+ * login: only while the workspace has a scheduled chat, paused ones
+ * included, whose runs need the app running. As its chats were last read
+ * (`noteScheduledChats`), so a launch knows before it reads them.
  */
 export function mayRunInBackground(): boolean {
-  return getWorkspaceFeatures().scheduled_chats;
+  return readHasScheduledChats();
 }
 
 /** Whether the app keeps running behind its icon once its windows are gone. */
@@ -23,4 +31,22 @@ export function keepsRunning(): boolean {
  */
 export function waitsFromLogin(): boolean {
   return wasOpenedAtLogin() && mayRunInBackground();
+}
+
+/**
+ * Notes whether the workspace has a scheduled chat, as its chats are read.
+ * As the last one goes, the app stops opening at login, which is for them.
+ */
+export function noteScheduledChats(has: boolean): void {
+  if (!has && mayRunInBackground() && opensAtLogin()) {
+    setOpensAtLogin(false).catch((error: unknown) => {
+      log.warn("Could not stop opening at login", error);
+    });
+  }
+  writeHasScheduledChats(has);
+}
+
+/** Calls `listener` each time the app comes to run in the background or stops. */
+export function onMayRunInBackgroundChange(listener: () => void): void {
+  onHasScheduledChatsChange(listener);
 }

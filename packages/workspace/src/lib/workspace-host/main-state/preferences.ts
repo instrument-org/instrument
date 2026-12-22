@@ -10,7 +10,6 @@ type PreferencesConfig = Pick<
   | "isFeatureOn"
   | "mayKeepHistory"
   | "mayOfferFeedback"
-  | "mayScheduleChats"
   | "mayShareActions"
   | "maySuggestNextMessage"
   | "programsWithoutSandbox"
@@ -29,7 +28,6 @@ export interface PreferencesState {
     hasAppSettings: boolean;
     mayKeepHistory: boolean;
     mayOfferFeedback: boolean;
-    mayScheduleChats: boolean;
     mayShareActions: boolean;
     maySuggestNextMessage: boolean;
     /** The config's `programsWithoutSandbox`, read where the host's config is built. */
@@ -55,7 +53,6 @@ export function preferencesStateOf(
       hasAppSettings: config.appSettings !== undefined,
       mayKeepHistory: config.mayKeepHistory?.() ?? true,
       mayOfferFeedback: config.mayOfferFeedback?.() ?? true,
-      mayScheduleChats: config.mayScheduleChats?.() ?? false,
       mayShareActions: config.mayShareActions?.() ?? true,
       maySuggestNextMessage: config.maySuggestNextMessage?.() ?? true,
       programsWithoutSandbox: config.programsWithoutSandbox === true,
@@ -72,7 +69,6 @@ export function preferencesReads(state: {
     | "isFeatureOn"
     | "mayKeepHistory"
     | "mayOfferFeedback"
-    | "mayScheduleChats"
     | "mayShareActions"
     | "maySuggestNextMessage"
   >
@@ -82,7 +78,6 @@ export function preferencesReads(state: {
     isFeatureOn: (feature) => now().features[feature],
     mayKeepHistory: () => now().mayKeepHistory,
     mayOfferFeedback: () => now().mayOfferFeedback,
-    mayScheduleChats: () => now().mayScheduleChats,
     mayShareActions: () => now().mayShareActions,
     maySuggestNextMessage: () => now().maySuggestNextMessage,
   };

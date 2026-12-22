@@ -56,7 +56,6 @@ function harness({
   const awake = { held: 0 };
   const deps: SchedulerDeps = {
     deviceId: THIS_DEVICE,
-    enabled: () => true,
     holdAwake: () => {
       awake.held += 1;
       return () => {
@@ -489,15 +488,6 @@ describe("the scheduler", () => {
     deps.isWorking = read;
     await vi.advanceTimersByTimeAsync(ms("2 minutes"));
     expect(runs()).toHaveLength(1);
-  });
-
-  it("starts nothing on Run Now while scheduled chats are off", async () => {
-    vi.setSystemTime(at("08:30:00"));
-    const { deps, runs, scheduler } = harness({ lastRunDue: at("08:00:00") });
-    await scheduler.start();
-    deps.enabled = () => false;
-    expect(await scheduler.runNow(NEWS)).toBe(false);
-    expect(runs()).toEqual([]);
   });
 
   it("doesn't nudge a chat the person got working while its run was checked", async () => {

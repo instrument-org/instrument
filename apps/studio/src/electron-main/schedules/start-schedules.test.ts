@@ -44,8 +44,12 @@ vi.mock("../lib/capture-server-exception", () => ({
 vi.mock("../lib/electron-logger", () => ({
   createScopedLogger: () => ({ error: vi.fn(), warn: vi.fn() }),
 }));
-vi.mock("../stores/workspace/preferences", () => ({
-  getWorkspaceFeatures: () => ({ scheduled_chats: true }),
+/** Whether anything is scheduled, each time main noted it. */
+const noted = vi.hoisted((): boolean[] => []);
+vi.mock("../tray/keeps-running", () => ({
+  noteScheduledChats: (has: boolean) => {
+    noted.push(has);
+  },
 }));
 vi.mock("../windows/app-window", () => ({ listChatFromPhone: vi.fn() }));
 
@@ -56,6 +60,9 @@ type Told =
 /** What the workspace's scheduler says, as the test tells it. */
 const told: Told[] = [];
 let wake: (() => void) | undefined;
+/** Whether anything is scheduled, as the test has the workspace say. */
+const scheduled: boolean[] = [];
+let wakeScheduled: (() => void) | undefined;
 const startedAs: DeviceId[] = [];
 
 /** A run of the host process over a node port, its thread held: it answers nothing. */
@@ -77,6 +84,21 @@ const client = {
   internal: {
     schedules: {
       listChats: heldHost.internal.schedules.listChats,
+      liveHasScheduledChats: () =>
+        Promise.resolve(
+          (async function* () {
+            for (;;) {
+              const next = scheduled.shift();
+              if (next !== undefined) {
+                yield next;
+                continue;
+              }
+              await new Promise<void>((resolve) => {
+                wakeScheduled = resolve;
+              });
+            }
+          })(),
+        ),
       runs: () =>
         Promise.resolve(
           (async function* () {
@@ -154,6 +176,16 @@ describe("main's side of the scheduled runs", () => {
     emitHostEnd({ pid: 4242, reason: "crashed", run: 1 });
 
     expect([held.size, isScheduledRunUnderWay(NEWS)]).toEqual([0, false]);
+  });
+
+  it("notes whether anything is scheduled each time the workspace says", async () => {
+    startSchedules({ deviceId: HERE, revealChat: vi.fn() });
+    await settle();
+    scheduled.push(true, false);
+    wakeScheduled?.();
+    await settle();
+
+    expect(noted).toEqual([true, false]);
   });
 
   it("counts none for the quit once its deadline passes while the host does not answer", async () => {

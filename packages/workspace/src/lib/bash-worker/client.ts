@@ -227,11 +227,7 @@ export function createRemoteBash(
           instance.post({
             bashEnv: omit(options, ["remainingYieldMs"]),
             command,
-            config: {
-              ...pick(getWorkspaceConfig(), WORKER_CONFIG_KEYS),
-              schedulesChats:
-                getWorkspaceConfig().mayScheduleChats?.() === true,
-            },
+            config: pick(getWorkspaceConfig(), WORKER_CONFIG_KEYS),
             execOptions,
             id,
             chat: chatId ? { dir: chatDir(chatId), id: chatId } : undefined,

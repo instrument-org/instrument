@@ -6,7 +6,6 @@ export const FeatureNameSchema = z.enum([
   "guides",
   "other_computers",
   "run_cards",
-  "scheduled_chats",
 ]);
 export type FeatureName = z.output<typeof FeatureNameSchema>;
 
@@ -59,11 +58,6 @@ export const FEATURE_METADATA: Record<
     description:
       "Let chats put up a card that runs a command they prepared when you press Run.",
     title: "Run Cards",
-  },
-  scheduled_chats: {
-    description:
-      "Let a chat's agent put the chat on a schedule, and run scheduled chats on this computer. Adds the menu bar or tray icon that keeps the app running with its windows closed, and Open at login.",
-    title: "Scheduled Chats",
   },
 };
 

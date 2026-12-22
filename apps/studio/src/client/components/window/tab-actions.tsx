@@ -182,7 +182,7 @@ export function useFrontTabActions({
         onDelete: ask("delete"),
         onProject: ask("project"),
         onRename: ask("rename"),
-        schedule: scheduleFor?.(chat),
+        schedule: scheduleFor(chat),
       }),
     ];
     return {

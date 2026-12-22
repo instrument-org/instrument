@@ -25,7 +25,6 @@ export function preferencesFromMain(
   | "isFeatureOn"
   | "mayKeepHistory"
   | "mayOfferFeedback"
-  | "mayScheduleChats"
   | "mayShareActions"
   | "maySuggestNextMessage"
   | "programsWithoutSandbox"

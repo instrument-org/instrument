@@ -28,16 +28,14 @@ vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 // The real look, watched for the folder it is given.
-vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => {
-    const real = await importOriginal();
-    return {
-      ...real,
-      whenWorkspaceHasPhone: vi.fn(real.whenWorkspaceHasPhone),
-    };
-  },
-);
+vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@instrument-org/workspace/electron")>();
+  return {
+    ...real,
+    whenWorkspaceHasPhone: vi.fn(real.whenWorkspaceHasPhone),
+  };
+});
 
 const HERE = DeviceIdSchema.parse("dev_AAAAAAAA");
 

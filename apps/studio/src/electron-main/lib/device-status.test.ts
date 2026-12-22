@@ -23,13 +23,12 @@ vi.mock(
       },
     }) as never,
 );
-vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    readDarkWake: () => Promise.resolve(undefined),
-  }),
-);
+vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@instrument-org/workspace/electron")
+  >()),
+  readDarkWake: () => Promise.resolve(undefined),
+}));
 // The model listing is its own test; here it would load the key store.
 vi.mock(import("./device-models"), () => ({ startDeviceModels: vi.fn() }));
 

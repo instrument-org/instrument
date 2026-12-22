@@ -117,27 +117,25 @@ vi.mock(import("node:child_process"), async (importOriginal) => ({
 vi.mock("@/electron-main/lib/capture-server-exception", () => ({
   captureServerException: mocks.captureServerException,
 }));
-vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => {
-    const actual = await importOriginal();
-    return {
-      ...actual,
-      catalogOtherWays: (
-        entry: Parameters<typeof actual.catalogOtherWays>[0],
-      ) => {
-        if (mocks.cardThrows.has(entry.slug)) {
-          throw new Error(`${entry.slug} cannot be read`);
-        }
-        return actual.catalogOtherWays(entry);
-      },
-      // What the workspace says to its lists and the chat, which has no
-      // workspace to say it to here.
-      appChanged: mocks.appChanged,
-      recordConnection: mocks.recordConnection,
-    };
-  },
-);
+vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@instrument-org/workspace/electron")>();
+  return {
+    ...actual,
+    catalogOtherWays: (
+      entry: Parameters<typeof actual.catalogOtherWays>[0],
+    ) => {
+      if (mocks.cardThrows.has(entry.slug)) {
+        throw new Error(`${entry.slug} cannot be read`);
+      }
+      return actual.catalogOtherWays(entry);
+    },
+    // What the workspace says to its lists and the chat, which has no
+    // workspace to say it to here.
+    appChanged: mocks.appChanged,
+    recordConnection: mocks.recordConnection,
+  };
+});
 // The running workspace, which this test has none of: its apps store, the
 // sign-ins waiting on the person, and what it does to the apps, as main
 // asks for them.

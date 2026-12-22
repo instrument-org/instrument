@@ -171,9 +171,9 @@ export const computerListColumnWidthsAtom = keptAtom<
   Partial<Record<FileSystemListColumn, number>>
 >("view", "computer-list-column-widths.v1", {});
 
-/** How wide the columns view's columns are, in CSS px, dragged at any column's right edge. */
+/** How wide the columns view's columns open, in CSS px, set by dragging a column's right edge with Option held, as in the Finder. */
 export const computerColumnWidthAtom = keptAtom<number>(
   "view",
-  "computer-column-width.v1",
+  "computer-column-width.v2",
   240,
 );

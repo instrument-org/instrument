@@ -65,13 +65,14 @@ export function ResizeHandle({
   left?: number;
   max?: number;
   min?: number;
-  onReset?: () => void;
+  /** A double-click, with the keys held during it. */
+  onReset?: (press: { altKey: boolean }) => void;
   /** An unclamped width asked for, with the pointer's client x for a drag. */
   onResize: (width: number, clientX?: number) => void;
   /** A drag or key press is over and did not let go early: keep what was applied. */
   onResizeEnd?: () => void;
-  /** Before the first width: the moment to stop whatever animates it. */
-  onResizeStart?: () => void;
+  /** Before the first width, with the keys held at the press: the moment to stop whatever animates it. */
+  onResizeStart?: (press: { altKey: boolean }) => void;
   value?: number;
   variant?: "grip" | "line";
 }) {
@@ -127,7 +128,7 @@ export function ResizeHandle({
     }
     const handle = event.currentTarget;
     const { clientX: startX, pointerId } = event;
-    onResizeStart?.();
+    onResizeStart?.({ altKey: event.altKey });
     const startWidth = getWidth();
     handle.setPointerCapture(pointerId);
 
@@ -211,7 +212,7 @@ export function ResizeHandle({
       return;
     }
     event.preventDefault();
-    onResizeStart?.();
+    onResizeStart?.({ altKey: event.altKey });
     onResize(next);
     onResizeEnd?.();
   }

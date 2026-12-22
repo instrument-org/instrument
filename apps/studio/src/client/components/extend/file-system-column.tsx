@@ -2,6 +2,7 @@ import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { ResizeHandle } from "@/client/components/resize-handle";
 import { DROP_LOOK } from "@/client/components/window/drag/tone";
 import { Spinner } from "@/client/components/ui/spinner";
+import { fontOf, layoutWidth, textWidth } from "@/client/lib/middle-truncate";
 import { cn } from "@/client/lib/utils";
 import { ChevronRight } from "lucide-react";
 import * as React from "react";
@@ -52,6 +53,52 @@ const HEADING_UNITS = 5;
 export const COLUMN_WIDTH_DEFAULT = 240;
 const COLUMN_WIDTH_MIN = 160;
 const COLUMN_WIDTH_MAX = 640;
+const clampColumnWidth = (width: number) =>
+  Math.round(Math.min(COLUMN_WIDTH_MAX, Math.max(COLUMN_WIDTH_MIN, width)));
+// What a row takes beside its name: the column's padding and border, the
+// row's own padding, and the icon with its gap; then each mark it can have.
+const ROW_CHROME = 2 * COLUMN_PADDING + 1 + 2 * 8 + 16 + 8;
+const BOOKMARK_ROOM = 12 + 4; // size-3 mr-1
+const CLOUD_ROOM = 14 + 6; // size-3.5 ml-1.5
+const CHEVRON_ROOM = 14 + 8; // size-3.5 gap-2
+/**
+ * The width that shows every name in a column whole, within the bounds a
+ * drag has. Only the rows in view are drawn, so the widest is found by the
+ * canvas and that one alone is laid out, which a font's alternate letters
+ * can make wider. `drawnName` is any row's name, for the font.
+ */
+export function fittingColumnWidth(
+  entries: readonly FileSystemEntry[],
+  drawnName: Element,
+  {
+    index,
+    isBookmarked,
+  }: {
+    index: FileSystemIndex;
+    isBookmarked?: FileSystemViewProps["isBookmarked"];
+  },
+) {
+  const font = fontOf(drawnName);
+  let widest = { name: "", room: 0, total: 0 };
+  for (const entry of entries) {
+    const name = shownName(entry);
+    const room =
+      (isBookmarked?.(entry) ? BOOKMARK_ROOM : 0) +
+      (isNotDownloaded(entry) ? CLOUD_ROOM : 0) +
+      (entry.kind === "folder" && folderHasChildren(index, entry)
+        ? CHEVRON_ROOM
+        : 0);
+    const total = textWidth(name, font) + room;
+    if (total > widest.total) widest = { name, room, total };
+  }
+  const probe = document.createElement("span");
+  probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
+  probe.textContent = widest.name;
+  drawnName.append(probe);
+  const nameWidth = layoutWidth(probe);
+  probe.remove();
+  return clampColumnWidth(Math.ceil(nameWidth + widest.room) + ROW_CHROME);
+}
 export const FileSystemColumn = React.memo(function FileSystemColumn({
   draggable,
   entries,
@@ -65,10 +112,12 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
   menuTargetChildPath,
   onFolderHover,
   onItemContextMenu,
+  onFit,
   onOpen,
   onResize,
   onSelect,
   ownFolder,
+  path,
   renamingChildPath,
   renderNameField,
   rowGestures,
@@ -93,10 +142,15 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
   onFolderHover?: (folderPath: string) => void;
   onItemContextMenu?: (item: FileSystemItem, event: React.MouseEvent) => void;
   onOpen: (entry: FileSystemEntry) => void;
-  onResize: (width: number) => void;
+  /** Asks for the width that fits this column's names, or each open column's own. */
+  onFit: (columnPath: string, isForAll: boolean) => void;
+  /** Sets this column's width, or every column's. */
+  onResize: (columnPath: string, width: number, isForAll: boolean) => void;
   onSelect: FileSystemViewProps["onSelect"];
   /** The folder this column lists, selected by a press past its rows; null for the first column. */
   ownFolder: FolderEntry | null;
+  /** The path of the folder this column lists. */
+  path: string;
   renamingChildPath: null | string;
   renderNameField: RenderNameField;
   rowGestures: RowGestures;
@@ -110,6 +164,7 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
   width: number;
 }) {
   const columnRef = React.useRef<HTMLDivElement | null>(null);
+  const isResizingAllRef = React.useRef(false);
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   // Grouped, each group stands under its heading, the first at the top of
   // the column, as the Finder's columns do; a column of one group has none.
@@ -391,21 +446,22 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
           </div>
         )}
       </InlineScrollArea2>
-      {/* The edge that drags: every column follows, since the width is one. */}
+      {/* The edge drags this column, and with Option held every column; a
+          double-click fits it, or each of them, to the names, as in the
+          Finder. */}
       <ResizeHandle
         className="right-0 translate-x-1/2"
         // As shown, which the cap can make narrower than the width set.
         getWidth={() => columnRef.current?.offsetWidth ?? width}
         grows="right"
-        onReset={() => {
-          onResize(COLUMN_WIDTH_DEFAULT);
+        onReset={({ altKey }) => {
+          onFit(path, altKey);
         }}
         onResize={(next) => {
-          onResize(
-            Math.round(
-              Math.min(COLUMN_WIDTH_MAX, Math.max(COLUMN_WIDTH_MIN, next)),
-            ),
-          );
+          onResize(path, clampColumnWidth(next), isResizingAllRef.current);
+        }}
+        onResizeStart={({ altKey }) => {
+          isResizingAllRef.current = altKey;
         }}
       />
     </div>

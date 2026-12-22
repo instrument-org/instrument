@@ -4,7 +4,6 @@ import {
   createInstructionsFile,
   instructionsFileIn,
 } from "../../lib/instructions-file";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { base } from "../base";
 
 /**
@@ -14,8 +13,8 @@ import { base } from "../base";
  */
 const fileRoute = base
   .output(z.object({ path: z.string().nullable() }))
-  .handler(async () => ({
-    path: (await instructionsFileIn(getWorkspaceConfig().rootDir)) ?? null,
+  .handler(async ({ context }) => ({
+    path: (await instructionsFileIn(context.workspaceConfig.rootDir)) ?? null,
   }));
 
 /**
@@ -24,8 +23,8 @@ const fileRoute = base
  */
 const createRoute = base
   .output(z.object({ path: z.string() }))
-  .handler(async () => ({
-    path: await createInstructionsFile(getWorkspaceConfig().rootDir),
+  .handler(async ({ context }) => ({
+    path: await createInstructionsFile(context.workspaceConfig.rootDir),
   }));
 
 export const instructions = { create: createRoute, file: fileRoute };

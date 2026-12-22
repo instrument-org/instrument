@@ -23,6 +23,8 @@ import {
   isDevInstanceColor,
 } from "@/shared/dev-instance-colors";
 import { worktreeName } from "@/electron-main/lib/worktree-name";
+import { freezesSinceLaunch } from "@/electron-main/lib/freeze-watchdog";
+import { stallsSinceLaunch } from "@/electron-main/lib/main-thread-stalls";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { app, shell } from "electron";
 import path from "node:path";
@@ -356,6 +358,30 @@ const host = {
     }),
 };
 
+/**
+ * How much main's thread was held since launch: the freezes the watchdog saw
+ * it come back from, and the stalls the stall monitor logged.
+ */
+const mainStalls = devOnly.handler(() => ({
+  freezes: freezesSinceLaunch(),
+  stalls: stallsSinceLaunch(),
+}));
+
+/**
+ * Each of the app's processes and its working set in kilobytes, as
+ * `app.getAppMetrics()` has them: main is the `Browser` one, and a utility
+ * process is named by the `serviceName` it was forked with (the workspace's
+ * host is `Instrument Workspace <id>`).
+ */
+const processMemory = devOnly.handler(() =>
+  app.getAppMetrics().map((metric) => ({
+    name: metric.name,
+    pid: metric.pid,
+    type: metric.type,
+    workingSetKb: metric.memory.workingSetSize,
+  })),
+);
+
 async function openFolder(folderPath: string) {
   const errorMessage = await openPathOnComputer(folderPath);
   if (errorMessage) {
@@ -393,8 +419,10 @@ export const debug = {
   getAppEnvironment,
   getQuitGuardForced,
   host,
+  mainStalls,
   openUserDataFolder,
   openWorkspaceFolder,
+  processMemory,
   setQuitGuardForced,
   systemInfo,
   toggleDevTools,

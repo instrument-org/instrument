@@ -8,9 +8,11 @@ vi.mock("./electron-logger", () => ({
 
 const {
   collectedBetween,
+  createHoldTally,
   describeMeasures,
   describeStall,
   noteAppInFront,
+  stallsSinceLaunch,
   trackRPCForStalls,
   watchMainThreadStalls,
 } = await import("./main-thread-stalls");
@@ -158,6 +160,50 @@ it("leaves out the time the whole process was held, each hold once", () => {
       ],
     ]
   `);
+});
+
+it("tallies each stall it logs since launch, and no time the process was held", () => {
+  const thread = fakeThread();
+  let held = 0;
+  measureHoldsWith(() => held);
+  const before = stallsSinceLaunch();
+  watchMainThreadStalls({
+    onStall: () => {},
+    onTick: () => 0,
+    stackOf: () => undefined,
+  });
+  vi.advanceTimersByTime(200);
+
+  // A 600 ms stall, then one of 2 s.
+  thread.lag = 600;
+  vi.advanceTimersByTime(100);
+  vi.advanceTimersByTime(1_500);
+  thread.lag += 2_000;
+  vi.advanceTimersByTime(100);
+  vi.advanceTimersByTime(1_500);
+  // A late tick that was all sleep, and one too short to be a stall.
+  held = 60_000;
+  thread.lag += 60_000;
+  vi.advanceTimersByTime(100);
+  vi.advanceTimersByTime(1_500);
+  thread.lag += 50;
+  vi.advanceTimersByTime(100);
+  vi.advanceTimersByTime(1_500);
+
+  // Earlier tests' stalls are in the tally too, the longest of them as well.
+  const after = stallsSinceLaunch();
+  expect({
+    count: after.count - before.count,
+    totalMs: after.totalMs - before.totalMs,
+  }).toEqual({ count: 2, totalMs: 2_600 });
+});
+
+it("keeps the longest hold of a tally", () => {
+  const tally = createHoldTally();
+  tally.add(600.4);
+  tally.add(2_000);
+  tally.add(300);
+  expect(tally.read()).toEqual({ count: 3, longestMs: 2_000, totalMs: 2_900 });
 });
 
 it("adds up the garbage collection inside a stall, major collections apart", () => {

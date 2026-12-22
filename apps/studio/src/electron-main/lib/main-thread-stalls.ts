@@ -20,6 +20,30 @@ const HOLD_SETTLED_MS = 1_500;
 /** How far back garbage collections are remembered for a stall to be read against. */
 const COLLECTIONS_KEPT_MS = 60_000;
 
+/** How many times something held the main thread since launch, how long in all, and the longest once. */
+export type HoldTally = { count: number; longestMs: number; totalMs: number };
+
+/** A tally to add each hold's length to as it is logged, and read back. */
+export function createHoldTally() {
+  const tally: HoldTally = { count: 0, longestMs: 0, totalMs: 0 };
+  return {
+    add: (ms: number) => {
+      tally.count += 1;
+      tally.totalMs += Math.round(ms);
+      tally.longestMs = Math.max(tally.longestMs, Math.round(ms));
+    },
+    read: (): HoldTally => ({ ...tally }),
+  };
+}
+
+/** Every stall logged since launch (`watchMainThreadStalls`). */
+const stalls = createHoldTally();
+
+/** The stalls logged since launch: how many, how long in all, and the longest. */
+export function stallsSinceLaunch(): HoldTally {
+  return stalls.read();
+}
+
 /** RPC procedures in flight now, by call, so two calls of one path count twice. */
 const running = new Map<symbol, string>();
 /**
@@ -141,6 +165,7 @@ export function watchMainThreadStalls({
           `Main thread stalled for ${Math.round(stalled)}ms`,
           `${during}; ${measures}; ${describeStack(stackOf(beats))}`,
         );
+        stalls.add(stalled);
         onStall();
       }
     }, HOLD_SETTLED_MS);

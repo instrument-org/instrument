@@ -293,6 +293,8 @@ It drives nothing, so it is safe while someone is at the machine. Read `stallsOv
 
 A packaged build refuses `--inspect` (a fuse), and `NODE_OPTIONS=--cpu-prof` writes nothing. Profile its launch with Chromium's own tracing instead: `--trace-startup=devtools.timeline,v8,v8.execute,disabled-by-default-v8.cpu_profiler,toplevel --trace-startup-file=<file> --trace-startup-duration=10`, whose CPU samples cover main's JS too, named but without script URLs. The file is Perfetto protobuf unless `--trace-startup-format=json`; read it with `uv run --with perfetto python` and `TraceProcessor`.
 
+To see what a held workspace does to the app, `scripts/host-hold-demo.mjs` boots a fixture with the Workspace Process flag off and then on, holds the thread the workspace runs on for 12 s through `debug.host.hold` mid-turn, and prints for each how long main was frozen and stalled (`debug.mainStalls`, since launch), how long a call to main took to answer during the hold, and whether the turn finished: `node .agents/skills/studio-chrome-devtools/scripts/host-hold-demo.mjs [--seconds 12] [--legs off,on]`. `debug.host.crash` ends the host as a crash does, refused with the flag off.
+
 To measure at a real workspace's scale, boot against a copy of it. `cp -cR` makes an instant copy-on-write clone of an Application Support `workspace` folder into a directory of your own, and `boot` hands its environment to the app, so `INSTRUMENT_TEST_COPY=<that directory> SKIP_ONBOARDING=true scripts/studio-drive boot …` opens the copy's `workspace/`. A copy has no provider credentials, so it measures the app, not a model turn.
 
 ## Measuring a launch

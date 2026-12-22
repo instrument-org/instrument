@@ -6,7 +6,7 @@ import {
   type AIGatewayEnv,
   type AIGatewayModelURI,
   type GetProviderConfigs,
-  type HostedLimiter,
+  type HostedLane,
   type ImageModelCache,
   type ModelCache,
   type ModelRoutes,
@@ -355,6 +355,32 @@ export interface WindowCamera {
     | undefined
     | { documents: string[]; fields: WindowBox[]; hasFrameField: boolean }
   >;
+}
+
+/**
+ * The hosted limiter (`HostedLimiter`) as the workspace reaches it: a request
+ * acquires a lease, which it releases when it ends.
+ */
+export interface HostedLeases {
+  /**
+   * Resolves once the request may go out, with the lease it holds. Rejects
+   * with the signal's reason if `signal` aborts first, which takes it out of
+   * the queue.
+   */
+  acquire(
+    request: {
+      /** The queue it waits in: the chat's session, or "" for none. */
+      key: string;
+      /** `agent` (the default) is paced under the per-minute limit. */
+      lane?: HostedLane;
+    },
+    options?: { signal?: AbortSignal },
+  ): Promise<{ lease: string }>;
+  /**
+   * Frees the lease's slot; `refusal` is the code our platform refused the
+   * request with, if it did (`HostedRelease`).
+   */
+  release(ended: { lease: string; refusal?: string }): void;
 }
 
 export interface WorkspaceConfig {
@@ -738,9 +764,10 @@ export interface WorkspaceConfig {
   }) => Promise<SessionMessageDataPart.GuideStepDataPart | undefined>;
   /**
    * Paces the model proxy's requests to our own platform under what it
-   * admits at once and a minute, shared with the app's other hosted calls.
+   * admits at once and a minute, shared with the app's other hosted calls
+   * (`HostedLimiter`), by lease.
    */
-  hostedLimiter?: HostedLimiter;
+  hostedLimiter?: HostedLeases;
   /** Told about each hosted request our platform refused (no plan, a spent window). */
   reportPlatformRefusal?: ReportPlatformRefusal;
   registryDir: AbsolutePath;

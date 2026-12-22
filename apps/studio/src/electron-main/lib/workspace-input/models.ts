@@ -18,7 +18,10 @@ import {
   isHostedFeatureAvailable,
   isPlatformSearchForEveryModel,
 } from "@/electron-main/lib/hosted-features";
-import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
+import {
+  hostedLeases,
+  hostedLimiter,
+} from "@/electron-main/lib/hosted-limiter";
 import { imageModelURIForUse } from "@/electron-main/lib/image-model";
 import { effectiveDefaultModelURI } from "@/electron-main/lib/set-default-model";
 import { videoModelURIForUse } from "@/electron-main/lib/video-model";
@@ -62,7 +65,7 @@ export function modelsInput(): Pick<
       ...workspaceModelRoutes,
       unavailable: unavailableProviderConfigIds,
     },
-    hostedLimiter,
+    hostedLimiter: hostedLeases(hostedLimiter),
     isHostedFeatureAvailable,
     isPlatformSearchForEveryModel,
     refreshExpiredCredentials: async (providerConfigId) => {

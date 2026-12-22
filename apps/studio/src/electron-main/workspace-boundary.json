@@ -214,10 +214,8 @@
     "@instrument-org/workspace/html-to-markdown-worker?nodeWorker": [
       "lib/create-workspace-actor.ts"
     ],
-    "accountSignedIn": ["auth/client.ts"],
     "adoptProjectFolders": ["lib/upgrade-workspace.ts"],
     "agentDownloadsFolder": ["browser-view/downloads.ts"],
-    "allowProgramsWithoutSandbox": ["rpc/routes/preferences.ts"],
     "allowThroughProtection": ["rpc/routes/files.ts"],
     "attachChats": ["lib/create-workspace-actor.ts"],
     "bundledMacApp": ["rpc/routes/apps.ts"],
@@ -275,8 +273,6 @@
     "moveProjectFolders": ["lib/upgrade-workspace.ts"],
     "moveProjectsToFolder": ["lib/upgrade-workspace.ts"],
     "moveSkillsToFolder": ["lib/upgrade-workspace.ts"],
-    "nativeSandboxOff": ["lib/notices.ts"],
-    "noteConnection": ["lib/network-status.ts"],
     "notePageDownload": ["browser-view/downloads.ts"],
     "notePageOpenedTab": [
       "browser-view/extensions.ts",
@@ -306,7 +302,6 @@
     "setWorkspaceInFront": ["lib/create-workspace-actor.ts"],
     "settleKeyFolderCase": ["lib/upgrade-workspace.ts"],
     "settleWorkspaceDb": ["lib/upgrade-workspace.ts"],
-    "simulateSandboxOff": ["rpc/routes/debug.ts"],
     "stopBashWorker": ["lib/create-workspace-actor.ts"],
     "startRecordArrivals": ["lib/create-workspace-actor.ts"],
     "stopAgentsForQuit": ["lib/create-workspace-actor.ts"],
@@ -328,14 +323,11 @@
     "writeDataDirReadme": ["lib/upgrade-workspace.ts"]
   },
   "readsRunningWorkspace": [
-    "lib/account-check.ts",
     "lib/create-workspace-actor.ts",
     "lib/start-workspace.ts",
     "lib/workspace-run.ts",
     "rpc/context.ts",
     "rpc/initialize.ts",
-    "rpc/routes/debug.ts",
-    "rpc/routes/gateway.ts",
     "schedules/start-schedules.ts",
     "stores/workspace/tab-guests.ts"
   ]

@@ -125,13 +125,11 @@ describe("readAccountCheckFailure", () => {
 });
 
 describe("checkAccountWithRequest", () => {
-  const workspaceConfig = {
+  const config = {
     captureException: vi.fn(),
     getAIProviderConfigs: () => [],
     modelCache: { get: vi.fn(), set: vi.fn() },
-  } as unknown as Parameters<
-    typeof checkAccountWithRequest
-  >[0]["workspaceConfig"];
+  } as unknown as Parameters<typeof checkAccountWithRequest>[0]["config"];
   const modelURI = "ours/test" as Parameters<
     typeof checkAccountWithRequest
   >[0]["modelURI"];
@@ -139,7 +137,7 @@ describe("checkAccountWithRequest", () => {
   it("answers ready for any reply", async () => {
     generateText.mockResolvedValue({ text: "OK" });
     await expect(
-      checkAccountWithRequest({ modelURI, workspaceConfig }),
+      checkAccountWithRequest({ config, modelURI }),
     ).resolves.toEqual({ state: "ready" });
     expect(generateText).toHaveBeenCalledWith(
       expect.objectContaining({ maxRetries: 0 }),
@@ -157,9 +155,9 @@ describe("checkAccountWithRequest", () => {
     );
     const controller = new AbortController();
     const check = checkAccountWithRequest({
+      config,
       modelURI,
       signal: controller.signal,
-      workspaceConfig,
     });
     await vi.waitFor(() => {
       expect(generateText).toHaveBeenCalled();

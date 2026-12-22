@@ -39,20 +39,21 @@ export type AccountCheck =
  */
 export async function checkAccountWithRequest({
   modelURI,
+  config,
   signal,
-  workspaceConfig,
 }: {
   modelURI: AIGatewayModelURI.Type;
-  signal?: AbortSignal;
-  workspaceConfig: Pick<
+  /** What the request reads its connection and models from. */
+  config: Pick<
     WorkspaceConfig,
     "captureException" | "getAIProviderConfigs" | "modelCache"
   >;
+  signal?: AbortSignal;
 }): Promise<AccountCheck> {
   const model = await fetchAISDKModel({
-    captureException: workspaceConfig.captureException,
-    configs: workspaceConfig.getAIProviderConfigs(),
-    modelCache: workspaceConfig.modelCache,
+    captureException: config.captureException,
+    configs: config.getAIProviderConfigs(),
+    modelCache: config.modelCache,
     modelURI,
     workspaceServerURL: getWorkspaceServerURL(),
   });
@@ -70,7 +71,7 @@ export async function checkAccountWithRequest({
       telemetry: activityTelemetry({
         connection: parsed.ok
           ? connectionFor(
-              workspaceConfig.getAIProviderConfigs(),
+              config.getAIProviderConfigs(),
               parsed.value.params.providerConfigId,
             )
           : undefined,

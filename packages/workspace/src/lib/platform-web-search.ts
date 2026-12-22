@@ -54,8 +54,13 @@ export function platformWebSearch({
     let lease: string | undefined;
     try {
       lease = (await limiter?.acquire({ key: sessionId }, { signal }))?.lease;
-    } catch {
-      return WEB_SEARCH_CANCELED;
+    } catch (error) {
+      // The wait rejects with the signal's reason once it aborts; a failure
+      // of the call to main, such as its link closing, is not a cancel.
+      if (signal.aborted) {
+        return WEB_SEARCH_CANCELED;
+      }
+      throw error;
     }
     let refusal: string | undefined;
     try {

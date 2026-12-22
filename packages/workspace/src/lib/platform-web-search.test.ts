@@ -121,6 +121,20 @@ describe("platformWebSearch", () => {
     `);
   });
 
+  it("fails a search whose wait for a slot failed with no cancel", async () => {
+    acquire.mockRejectedValue(new Error("The link to main closed."));
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    await expect(
+      searchWeb({
+        input: { query: "weather" },
+        sessionId: "ses_1",
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toThrow("The link to main closed.");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("requires an Instrument account before making a request", async () => {
     sent = undefined;
     const fetchSpy = vi.spyOn(globalThis, "fetch");

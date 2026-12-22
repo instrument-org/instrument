@@ -87,8 +87,9 @@ function startFailure(run: number, error: unknown): Error {
  * `config` makes for it and main's `services` over a port of its own, each
  * answer stamped with the last inbox batch main posted the run after main's
  * state is checked again where the call may have changed it with no event
- * (`state.checkAfterAnswer`), so a change the call made is posted first; grants it that port and the one main's calls to the
- * workspace go over; links it with all of main's state (`bindHostRun`),
+ * (`state.checkAfterAnswer`), so a change the call made is posted first;
+ * grants it that port and the one main's calls to the workspace go over;
+ * links it with all of main's state (`bindHostRun`),
  * and from the first run on pushes each change to that state; then starts
  * it, the first run once the launch's upgrades are done (`startRuns`), a
  * later one at once, told first the chats main keeps out of the list, and

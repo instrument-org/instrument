@@ -1,7 +1,7 @@
 import {
   CHAT_DB_FILE_NAME,
   type ChatConversion,
-  convertWorkspaceChats,
+  type convertWorkspaceChats,
   type DeviceId,
   entryExists,
   moveEntrySync,
@@ -10,6 +10,7 @@ import {
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import path from "node:path";
 
+import { hostControl } from "./workspace-host-client";
 import {
   readWorkspaceIdentityToChange,
   WORKSPACE_FORMAT_VERSION,
@@ -69,14 +70,20 @@ export interface ChatRecordsConverted {
  */
 export async function convertChatRecords({
   appVersion,
-  convert = convertWorkspaceChats,
+  convert = (chatsDir, { app, deviceId }) =>
+    hostControl().bootMigrations.convertWorkspaceChats({
+      app,
+      chatsDir,
+      deviceId,
+    }),
   deviceId,
   machineDir,
   rootDir,
 }: {
   appVersion: string;
   /**
-   * The conversion itself, which the workspace package owns and tests. A seam
+   * The conversion itself (`convertWorkspaceChats`), which the workspace
+   * package owns and tests, reached through the workspace's host. A seam
    * so that what the app does around it -- what it sets aside, what it marks,
    * what it leaves for the next launch -- is tested against each outcome the
    * conversion can report rather than against a folder built to produce one.

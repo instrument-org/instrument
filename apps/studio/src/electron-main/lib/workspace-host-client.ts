@@ -1,10 +1,21 @@
+import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
 import {
+  attachChats,
+  type CopierClient,
   type HostClient,
   hostClientInProcess,
   type InboxMessage,
+  installRecordsCopier,
+  loadChatIndex,
+  registerInstalledApps,
+  setHtmlToMarkdownWorkerFactory,
+  type WorkspaceInput,
+  workspaceMachine,
   type WorkspaceRPCContext,
 } from "@instrument-org/workspace/electron";
+import { createActor } from "xstate";
 
+import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
 
 /** Thrown by a call to the workspace made before it started. */
@@ -38,6 +49,82 @@ export function hostClient(): HostClient {
     throw new WorkspaceNotStartedError();
   }
   return client;
+}
+
+/**
+ * What a call made before the workspace started reaches in place of its
+ * context: reading either throws `WorkspaceNotStartedError`.
+ */
+const notStarted: WorkspaceRPCContext = {
+  get workspaceConfig(): never {
+    throw new WorkspaceNotStartedError();
+  },
+  get workspaceRef(): never {
+    throw new WorkspaceNotStartedError();
+  },
+};
+
+let beforeStart: HostClient | undefined;
+
+/**
+ * The host's control group (`internal.control`): starting the workspace and
+ * its boot migrations, which answer from before the workspace has started.
+ * A call that needs the running workspace before then throws
+ * `WorkspaceNotStartedError`.
+ */
+export function hostControl(): HostClient["internal"]["control"] {
+  return (client ?? (beforeStart ??= hostClientInProcess(notStarted))).internal
+    .control;
+}
+
+/**
+ * Hands the workspace the records copier main started, before anything
+ * opens a chat or a synced store: what the workspace writes in the local
+ * copy reaches the workspace folder through it.
+ */
+export function installHostRecordsCopier(copier: CopierClient): void {
+  installRecordsCopier(copier);
+}
+
+/**
+ * Starts the workspace in this process and connects main to it
+ * (`bindHost`): the html-to-markdown thread and the finder of installed
+ * apps it uses, then its chat index from `chatsDir`, then its actor on the
+ * input `buildInput` makes once the index is read. Throws, reported, where
+ * the actor fails to start.
+ */
+export async function startHost({
+  buildInput,
+  chatsDir,
+  findInstalledApps,
+}: {
+  buildInput: () => WorkspaceInput;
+  chatsDir: string;
+  findInstalledApps: (bundleIds: string[]) => Promise<ReadonlySet<string>>;
+}) {
+  // Pages web_fetch reads turn into Markdown in a thread, under a time limit.
+  setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
+  registerInstalledApps(findInstalledApps);
+  // Read before the actor publishes the workspace config, which every use of
+  // the chat index needs, so each one after it answers from memory.
+  await timeBootStep("loadChatIndex", () => loadChatIndex(chatsDir));
+
+  const actor = createActor(workspaceMachine, { input: buildInput() });
+  attachChats(actor);
+  await timeBootStep("actor.start", () => actor.start());
+
+  const snapshot = actor.getSnapshot();
+  if (snapshot.status === "error") {
+    const error = new Error("Failed to create workspace actor", {
+      cause: snapshot.error,
+    });
+    captureServerException(error);
+    throw error;
+  }
+
+  const workspaceConfig = snapshot.context.config;
+  bindHost({ workspaceConfig, workspaceRef: actor });
+  return { actor, workspaceConfig };
 }
 
 /** Settles with the running workspace once it has started. */

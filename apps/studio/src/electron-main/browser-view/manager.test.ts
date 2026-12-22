@@ -4,9 +4,7 @@ import {
   type BrowserTargetId,
   browserTargetOf,
   DocumentChangedError,
-  RELEASED_ON_LEAVING,
   StoreId,
-  TEARDOWN_RESETS,
 } from "@instrument-org/workspace/electron";
 import { type WebContents } from "electron";
 import { EventEmitter } from "node:events";
@@ -1205,20 +1203,17 @@ describe("getBrowserViewManager", () => {
       await vi.advanceTimersByTimeAsync(0);
 
       await expect(ended).resolves.toEqual({ done: true, value: undefined });
-      const putBack = [...RELEASED_ON_LEAVING, ...TEARDOWN_RESETS].map(
-        ([method]) => method,
-      );
       const sentTo = (frameSession?: string) =>
         sendCommand.mock.calls
           .filter((call) => Reflect.get(call, 2) === frameSession)
           .map(([method]) => method);
       expect({ frame: sentTo("frame-session"), page: sentTo() }).toEqual({
-        frame: [...putBack, "Runtime.removeBinding"],
+        frame: ["Runtime.removeBinding"],
+        // First, since it waits on no wake.
         page: [
-          ...putBack,
+          "Target.setAutoAttach",
           "Page.removeScriptToEvaluateOnNewDocument",
           "Security.setIgnoreCertificateErrors",
-          "Target.setAutoAttach",
         ],
       });
       manager.browser.sleepGuest(targetId);
@@ -1226,6 +1221,28 @@ describe("getBrowserViewManager", () => {
         asleep: manager.browser.isGuestAsleep(targetId),
         mayLeave: mayLeave(),
       }).toEqual({ asleep: true, mayLeave: true });
+    });
+
+    it("keeps a page asleep as its frames stop being watched, and wakes it for a command the page answers", async () => {
+      const host = hostWith(1482);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1482 })
+        .catch(() => undefined);
+      quietGuest(host, targetId, 14802);
+      manager.browser.sleepGuest(targetId);
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+
+      void manager.browser
+        .sendCommand(targetId, "Target.setAutoAttach", { autoAttach: false })
+        .catch(() => undefined);
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+
+      void manager.browser
+        .sendCommand(targetId, "Runtime.evaluate", { expression: "1" })
+        .catch(() => undefined);
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(false);
     });
 
     it("tells what watches the guests after a link's navigation and capture holds, not after its other commands", async () => {

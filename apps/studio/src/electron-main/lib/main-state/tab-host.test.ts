@@ -94,6 +94,31 @@ describe("main's state of each chat's window and tab", () => {
     stop();
   });
 
+  it("tells a change against the tabs last read whole, so a run sent them mid-change hears the change undone", async () => {
+    const pushed: unknown[] = [];
+    const stop = tabHostState.changes((changed) => pushed.push(changed));
+
+    state.frontWindow = 2;
+    windowsChanged();
+    const sentWhole = tabHostState.full();
+    state.frontWindow = 1;
+    windowsChanged();
+    await Promise.resolve();
+
+    expect(sentWhole.tabs.frontWindow).toBe(2);
+    expect(pushed).toEqual([
+      {
+        tabs: {
+          frontWindow: 1,
+          tabOfChat: {},
+          tabless: [],
+          windowOfChat: {},
+        },
+      },
+    ]);
+    stop();
+  });
+
   it("reads again on the kept values the tabs are read from, and on no other", async () => {
     const stop = tabHostState.changes(() => undefined);
     const readAfter = async (change: () => void) => {

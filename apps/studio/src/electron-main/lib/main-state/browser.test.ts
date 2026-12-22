@@ -90,6 +90,22 @@ describe("main's state of the in-app browser views", () => {
     stop();
   });
 
+  it("tells a change against the views last read whole, so a run sent them mid-change hears the change undone", async () => {
+    const pushed: unknown[] = [];
+    const stop = browserState.changes((changed) => pushed.push(changed));
+
+    manager.pageTabs = 2;
+    guestsChanged();
+    const sentWhole = browserState.full();
+    manager.pageTabs = 1;
+    guestsChanged();
+    await Promise.resolve();
+
+    expect(sentWhole.pageTabCount).toBe(2);
+    expect(pushed).toEqual([{ pageTabCount: 1 }]);
+    stop();
+  });
+
   it("reads the guests again as a page says a person entered something, and on a clock", async () => {
     const stop = browserState.changes(() => undefined);
     const readAfter = async (change: () => void) => {

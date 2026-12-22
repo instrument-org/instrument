@@ -1,10 +1,5 @@
 import { BrowserWindow, session } from "electron";
-import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { pathToFileURL } from "node:url";
-
-import { pagePictures } from "./print-preview";
 
 /**
  * Printing with no dialog on Windows, where the agent's `printers` commands
@@ -15,9 +10,6 @@ import { pagePictures } from "./print-preview";
 
 /** How long a page has to load and lay out before printing gives up. */
 const PAGE_LOAD_TIMEOUT_MS = 20_000;
-
-/** How sharp a PDF's pages print, drawn as pictures: as a laser prints text. */
-const PDF_PRINT_DPI = 300;
 
 /** Microns per point, the unit Electron takes a custom paper size in. */
 const MICRONS_PER_POINT = 25_400 / 72;
@@ -54,35 +46,6 @@ function pageRangesOf(pages: string): { from: number; to: number }[] {
   });
 }
 
-/**
- * A page that prints a PDF's pages as pictures, each the size of its page:
- * Chromium's own PDF viewer prints a PDF scaled to the printable area, and
- * a page of pictures prints at its size like any other page.
- */
-async function pageOfPdf(pdfPath: string, folder: string): Promise<string> {
-  const pictures = await pagePictures(
-    new Uint8Array(await fs.readFile(pdfPath)),
-    PDF_PRINT_DPI,
-  );
-  const first = pictures[0];
-  if (!first) {
-    throw new Error("The PDF has no pages");
-  }
-  const pages = await Promise.all(
-    pictures.map(async (picture, index) => {
-      const name = `page-${index + 1}.png`;
-      await fs.writeFile(path.join(folder, name), picture.png);
-      return `<img src="${name}" style="width:${picture.width}pt;height:${picture.height}pt">`;
-    }),
-  );
-  const html = path.join(folder, "pages.html");
-  await fs.writeFile(
-    html,
-    `<!doctype html><meta charset="utf-8"><title>${path.basename(pdfPath)}</title><style>@page { size: ${first.width}pt ${first.height}pt; margin: 0; } html, body { margin: 0; } img { display: block; break-after: page; }</style>${pages.join("")}`,
-  );
-  return html;
-}
-
 export async function printSilently(job: {
   copies: number;
   file: string;
@@ -91,7 +54,6 @@ export async function printSilently(job: {
   printer: string;
   sides?: "long" | "one" | "short";
 }): Promise<void> {
-  const folder = await fs.mkdtemp(path.join(os.tmpdir(), "instrument-print-"));
   const window = new BrowserWindow({
     focusable: false,
     show: false,
@@ -111,9 +73,6 @@ export async function printSilently(job: {
   });
   let timer: NodeJS.Timeout | undefined;
   try {
-    const page = /\.pdf$/i.test(job.file)
-      ? await pageOfPdf(job.file, folder)
-      : job.file;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
         reject(new Error("The page didn’t load in time"));
@@ -121,7 +80,7 @@ export async function printSilently(job: {
     });
     await Promise.race([
       (async () => {
-        await window.loadURL(pathToFileURL(page).href);
+        await window.loadURL(pathToFileURL(job.file).href);
         await contents.executeJavaScript(
           "document.fonts.ready.then(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))))",
         );
@@ -159,6 +118,5 @@ export async function printSilently(job: {
   } finally {
     clearTimeout(timer);
     window.destroy();
-    await fs.rm(folder, { force: true, recursive: true });
   }
 }

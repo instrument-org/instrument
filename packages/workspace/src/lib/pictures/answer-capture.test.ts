@@ -1,0 +1,210 @@
+import type { Protocol } from "devtools-protocol";
+
+import { describe, expect, it, vi } from "vitest";
+
+import { type BrowserConfig, type BrowserTargetId } from "../../types";
+import { answerCapture } from "./answer-capture";
+import { type Bitmap, decodePng, encodePng } from "./png";
+
+const TARGET = "target-1" as BrowserTargetId;
+
+/** A bitmap whose every row is one opaque gray, the next one down a step lighter, from `first`. */
+function rowsFrom(width: number, height: number, first: number): Bitmap {
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      data.set([first + y, first + y, first + y, 255], (y * width + x) * 4);
+    }
+  }
+  return { data, height, width };
+}
+
+/** The first byte of each row's first pixel. */
+function rowValues({ data, height, width }: Bitmap) {
+  return Array.from({ length: height }, (_row, y) => data[y * width * 4]);
+}
+
+function captureOf(frame: Bitmap = rowsFrom(2, 2, 1)) {
+  return {
+    frame: vi.fn(() => Promise.resolve(frame)),
+    hold: vi.fn(() => Promise.resolve({ pageZoom: 1 })),
+    printToPDF: vi.fn(() => Promise.resolve(new Uint8Array([37, 80, 68, 70]))),
+    release: vi.fn(),
+  } satisfies NonNullable<BrowserConfig["capture"]>;
+}
+
+const asked = (
+  capture: ReturnType<typeof captureOf>,
+  method: string,
+  params: unknown,
+  send: (method: string, params: unknown) => Promise<unknown> = () =>
+    Promise.reject(new Error("nothing sent")),
+  frameSession?: string,
+) =>
+  answerCapture({
+    capture,
+    frameSession,
+    judged: { url: "https://a.example/" },
+    method,
+    params,
+    send,
+    targetId: TARGET,
+  });
+
+describe("answerCapture", () => {
+  it("encodes the viewport main reads as the PNG asked for, judged against the page's document", async () => {
+    const capture = captureOf(rowsFrom(3, 2, 40));
+
+    const { data } = (await asked(capture, "Page.captureScreenshot", {
+      format: "png",
+    })) as Protocol.Page.CaptureScreenshotResponse;
+
+    const image = decodePng(Buffer.from(data, "base64"));
+    expect({
+      judged: capture.frame.mock.calls[0],
+      rows: rowValues(image),
+      size: [image.width, image.height],
+    }).toEqual({
+      judged: [TARGET, { url: "https://a.example/" }],
+      rows: [40, 41],
+      size: [3, 2],
+    });
+  });
+
+  it("encodes the viewport as a JPEG when asked for one", async () => {
+    const { data } = (await asked(captureOf(), "Page.captureScreenshot", {
+      format: "jpeg",
+      quality: 50,
+    })) as Protocol.Page.CaptureScreenshotResponse;
+
+    expect([...Buffer.from(data, "base64").subarray(0, 3)]).toEqual([
+      0xff, 0xd8, 0xff,
+    ]);
+  });
+
+  it("answers a print with the bytes main printed", async () => {
+    const capture = captureOf();
+
+    await expect(
+      asked(capture, "Page.printToPDF", { landscape: true }),
+    ).resolves.toEqual({ data: Buffer.from("%PDF").toString("base64") });
+    expect(capture.printToPDF.mock.calls[0]).toEqual([
+      TARGET,
+      { landscape: true },
+      { url: "https://a.example/" },
+    ]);
+  });
+
+  it("sends a clip within the viewport on as asked", async () => {
+    const send = vi.fn(() => Promise.resolve({ data: "sent" }));
+    const params = { clip: { height: 1, scale: 1, width: 1, x: 0, y: 0 } };
+
+    await expect(
+      asked(captureOf(), "Page.captureScreenshot", params, send),
+    ).resolves.toEqual({ data: "sent" });
+    expect(send.mock.calls).toEqual([["Page.captureScreenshot", params]]);
+  });
+
+  it("refuses a capture or print sent to a frame", async () => {
+    await expect(
+      asked(captureOf(), "Page.printToPDF", {}, undefined, "frame-session"),
+    ).rejects.toThrow("works on the whole tab");
+  });
+
+  it("joins a page taller than the viewport from pieces taken while main holds it, and lets go after", async () => {
+    const capture = captureOf();
+    const send = vi.fn((method: string, params: unknown) => {
+      if (method === "Page.getLayoutMetrics") {
+        return Promise.resolve({
+          cssContentSize: { height: 5, width: 2, x: 0, y: 0 },
+          cssLayoutViewport: { clientHeight: 2, clientWidth: 2 },
+        });
+      }
+      const { clip } = params as Protocol.Page.CaptureScreenshotRequest;
+      return Promise.resolve({
+        data: encodePng(
+          rowsFrom(clip?.width ?? 0, clip?.height ?? 0, clip?.y ?? 0),
+        ).toString("base64"),
+      });
+    });
+
+    const { data } = (await asked(
+      capture,
+      "Page.captureScreenshot",
+      { captureBeyondViewport: true, format: "png" },
+      send,
+    )) as Protocol.Page.CaptureScreenshotResponse;
+
+    expect({
+      held: capture.hold.mock.calls.length,
+      released: capture.release.mock.calls.length,
+      rows: rowValues(decodePng(Buffer.from(data, "base64"))),
+    }).toEqual({ held: 1, released: 1, rows: [0, 1, 2, 3, 4] });
+  });
+
+  it("takes the pieces where the page's zoom draws them", async () => {
+    const capture = captureOf();
+    capture.hold.mockResolvedValue({ pageZoom: 0.5 });
+    const send = vi.fn((method: string) =>
+      Promise.resolve(
+        method === "Page.getLayoutMetrics"
+          ? { cssLayoutViewport: { clientHeight: 1600, clientWidth: 2560 } }
+          : { data: encodePng(rowsFrom(250, 150, 0)).toString("base64") },
+      ),
+    );
+
+    await asked(
+      capture,
+      "Page.captureScreenshot",
+      {
+        captureBeyondViewport: true,
+        clip: { height: 300, scale: 1, width: 500, x: 100, y: 1900 },
+      },
+      send,
+    );
+
+    expect(send.mock.calls[1]).toEqual([
+      "Page.captureScreenshot",
+      {
+        captureBeyondViewport: true,
+        clip: { height: 150, scale: 1, width: 250, x: 50, y: 950 },
+      },
+    ]);
+  });
+
+  it("refuses a page that reports no size, holding nothing", async () => {
+    const capture = captureOf();
+
+    await expect(
+      asked(
+        capture,
+        "Page.captureScreenshot",
+        { captureBeyondViewport: true },
+        () => Promise.resolve({}),
+      ),
+    ).rejects.toThrow("The page did not report its size");
+    expect(capture.hold).not.toHaveBeenCalled();
+  });
+
+  it("lets go of the page when a piece fails", async () => {
+    const capture = captureOf();
+    const send = vi.fn((method: string) =>
+      method === "Page.getLayoutMetrics"
+        ? Promise.resolve({
+            cssContentSize: { height: 5, width: 2, x: 0, y: 0 },
+            cssLayoutViewport: { clientHeight: 2, clientWidth: 2 },
+          })
+        : Promise.reject(new Error("not drawn")),
+    );
+
+    await expect(
+      asked(
+        capture,
+        "Page.captureScreenshot",
+        { captureBeyondViewport: true },
+        send,
+      ),
+    ).rejects.toThrow("not drawn");
+    expect(capture.release.mock.calls).toEqual([[TARGET]]);
+  });
+});

@@ -3,7 +3,7 @@ import { type PrintSettings } from "../../schemas/print-settings";
 import { writeOwnWorkFile } from "../work-dir";
 import { type ReachedPath } from "../workspace-fs-layout";
 import { cardPdfPath } from "./print-job";
-import { prepare, printing, sizeName } from "./prepare";
+import { pagePicturesOf, prepare, sizeName } from "./prepare";
 import { describePrinter, listPrinters } from "./printers";
 
 /**
@@ -46,7 +46,7 @@ export async function printCardPreview(
   };
 }> {
   const prepared = await prepare({ ...settings, copies: 1 }, file);
-  const pictures = await printing().pagePictures(prepared.pdf, CARD_DPI);
+  const pictures = await pagePicturesOf(prepared.pdf, CARD_DPI);
   const { printer } = prepared;
   return {
     pageCount: pictures.length,

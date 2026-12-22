@@ -222,7 +222,6 @@ export {
   cdpMethodsHandled,
   isKnownCdpMethod,
 } from "./lib/cdp-methods";
-export { MAX_SCREENSHOT_PIXELS } from "./lib/shell-commands/agent-browser-screenshot-cut";
 export { FFMPEG_PATH, FFPROBE_PATH } from "./lib/ffmpeg";
 export { SEVEN_ZIP_PATH } from "./lib/seven-zip";
 export { findAvailableName } from "./lib/find-available-name";
@@ -387,6 +386,7 @@ export {
   type SyncedOp,
 } from "./lib/synced-store/synced-record";
 export { runtimeLayout } from "./lib/runtime-dir";
+export { type Bitmap } from "./lib/pictures/png";
 export { ensurePythonBase } from "./lib/python-base";
 export { linkOfficeIfInstalled } from "./lib/office/run";
 export { linkDarklineIfInstalled } from "./lib/darkline/install";
@@ -580,7 +580,6 @@ export {
   type TabSound,
   type TabSoundNews,
   type WindowCamera,
-  type WindowMask,
   type BrowserTarget,
   type BrowserTargetId,
   BrowserTargetIdSchema,

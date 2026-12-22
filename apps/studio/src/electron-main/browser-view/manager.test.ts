@@ -1228,6 +1228,40 @@ describe("getBrowserViewManager", () => {
       }).toEqual({ asleep: true, mayLeave: true });
     });
 
+    it("keeps a page a link holds for a capture busy until the link lets go or closes", async () => {
+      const host = hostWith(1491);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1491 })
+        .catch(() => undefined);
+      quietGuest(host, targetId, 14901);
+      const closing = new AbortController();
+      const linked = manager.browserOverLink(closing.signal);
+      // The manager's own link always has its capture rows.
+      const capture = linked.capture!;
+      const busy = () => manager.browser.isGuestBusy(targetId);
+
+      await capture.hold(targetId);
+      await capture.hold(targetId);
+      const heldTwice = busy();
+      capture.release(targetId);
+      const heldOnce = busy();
+      // A release the link never held lets go of nothing.
+      capture.release(targetId);
+      capture.release(targetId);
+      const released = busy();
+      await capture.hold(targetId);
+      closing.abort();
+
+      expect({ closed: busy(), heldOnce, heldTwice, released }).toEqual({
+        closed: false,
+        heldOnce: true,
+        heldTwice: true,
+        released: false,
+      });
+    });
+
     describe("keeping a spare guest for the next page tab", () => {
       beforeEach(() => {
         spareKeeping.on = true;

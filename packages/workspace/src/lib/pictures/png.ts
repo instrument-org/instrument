@@ -1,0 +1,203 @@
+import zlib from "node:zlib";
+
+/**
+ * An image's pixels as Chromium hands them over (`nativeImage.toBitmap`):
+ * four bytes each, blue, green, red and alpha, with the colors premultiplied
+ * by the alpha, rows from the top.
+ */
+export interface Bitmap {
+  data: Uint8Array;
+  height: number;
+  width: number;
+}
+
+const SIGNATURE = Uint8Array.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+]);
+
+/** PNG's color types this codec reads and writes: gray, RGB, gray with alpha, RGBA. */
+const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 4: 2, 6: 4 };
+
+/** How hard zlib works on a PNG's rows: what Chromium's encoder uses. */
+const COMPRESSION_LEVEL = 6;
+
+/** A PNG's size, read from its header alone; undefined for bytes that are not a PNG. */
+export function pngSize(
+  png: Uint8Array,
+): undefined | { height: number; width: number } {
+  if (png.byteLength < 24 || !SIGNATURE.every((byte, at) => png[at] === byte)) {
+    return undefined;
+  }
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  return { height: view.getUint32(20), width: view.getUint32(16) };
+}
+
+/**
+ * A bitmap as a PNG: RGB where every pixel is opaque, as Chromium writes a
+ * page's picture, and RGBA otherwise. Each row is filtered by its
+ * difference from the row above, which on a page's flat colors and text
+ * leaves zlib long runs to work with.
+ */
+export function encodePng({ data, height, width }: Bitmap): Buffer {
+  let opaque = true;
+  for (let at = 3; at < data.length; at += 4) {
+    if (data[at] !== 0xff) {
+      opaque = false;
+      break;
+    }
+  }
+  const channels = opaque ? 3 : 4;
+  const stride = width * channels;
+  // Each row as PNG keeps it: red, green, blue (and alpha), colors no longer
+  // premultiplied.
+  const rows = Buffer.alloc((stride + 1) * height);
+  const line = new Uint8Array(stride);
+  const above = new Uint8Array(stride);
+  for (let y = 0; y < height; y += 1) {
+    let from = y * width * 4;
+    for (let x = 0, to = 0; x < width; x += 1, from += 4) {
+      const alpha = data[from + 3] ?? 0xff;
+      const blue = data[from] ?? 0;
+      const green = data[from + 1] ?? 0;
+      const red = data[from + 2] ?? 0;
+      if (alpha === 0xff || alpha === 0) {
+        line[to++] = red;
+        line[to++] = green;
+        line[to++] = blue;
+      } else {
+        line[to++] = Math.min(0xff, Math.round((red * 0xff) / alpha));
+        line[to++] = Math.min(0xff, Math.round((green * 0xff) / alpha));
+        line[to++] = Math.min(0xff, Math.round((blue * 0xff) / alpha));
+      }
+      if (!opaque) {
+        line[to++] = alpha;
+      }
+    }
+    const start = y * (stride + 1);
+    // Filter 2, "up": each byte less the one above it.
+    rows[start] = 2;
+    for (let at = 0; at < stride; at += 1) {
+      rows[start + 1 + at] = ((line[at] ?? 0) - (above[at] ?? 0)) & 0xff;
+    }
+    above.set(line);
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = opaque ? 2 : 6;
+  return Buffer.concat([
+    SIGNATURE,
+    chunk("IHDR", header),
+    chunk("IDAT", zlib.deflateSync(rows, { level: COMPRESSION_LEVEL })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+function chunk(type: string, body: Uint8Array): Buffer {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(body.byteLength, 0);
+  head.write(type, 4, "latin1");
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(zlib.crc32(body, zlib.crc32(head.subarray(4))), 0);
+  return Buffer.concat([head, body, crc]);
+}
+
+/**
+ * A PNG's pixels (`Bitmap`). Reads what a browser's screenshot is written
+ * as: eight bits a channel, not interlaced, gray or RGB with or without
+ * alpha. Throws on anything else, and on bytes that are not a whole PNG.
+ */
+export function decodePng(png: Uint8Array): Bitmap {
+  const size = pngSize(png);
+  if (!size) {
+    throw new Error("Not a PNG");
+  }
+  const bytes = Buffer.from(png.buffer, png.byteOffset, png.byteLength);
+  const { height, width } = size;
+  const depth = bytes[24];
+  const colorType = bytes[25] ?? -1;
+  const interlace = bytes[28];
+  const channels = CHANNELS[colorType];
+  if (depth !== 8 || interlace !== 0 || channels === undefined) {
+    throw new Error(
+      `A PNG of bit depth ${String(depth)}, color type ${String(colorType)} and interlace ${String(interlace)} can't be read`,
+    );
+  }
+  const compressed: Uint8Array[] = [];
+  for (let at = 8; at + 8 <= bytes.length;) {
+    const length = bytes.readUInt32BE(at);
+    const type = bytes.toString("latin1", at + 4, at + 8);
+    if (type === "IDAT") {
+      compressed.push(bytes.subarray(at + 8, at + 8 + length));
+    }
+    if (type === "IEND") {
+      break;
+    }
+    at += 12 + length;
+  }
+  const rows = zlib.inflateSync(Buffer.concat(compressed));
+  const stride = width * channels;
+  if (rows.length < (stride + 1) * height) {
+    throw new Error("The PNG ends early");
+  }
+  const data = new Uint8Array(width * height * 4);
+  let previous = new Uint8Array(stride);
+  let line = new Uint8Array(stride);
+  for (let y = 0; y < height; y += 1) {
+    const start = y * (stride + 1);
+    const filter = rows[start];
+    for (let at = 0; at < stride; at += 1) {
+      const raw = rows[start + 1 + at] ?? 0;
+      const left = at >= channels ? (line[at - channels] ?? 0) : 0;
+      const up = previous[at] ?? 0;
+      const upLeft = at >= channels ? (previous[at - channels] ?? 0) : 0;
+      line[at] =
+        (raw +
+          (filter === 1
+            ? left
+            : filter === 2
+              ? up
+              : filter === 3
+                ? (left + up) >> 1
+                : filter === 4
+                  ? paeth(left, up, upLeft)
+                  : 0)) &
+        0xff;
+    }
+    let to = y * width * 4;
+    for (let x = 0; x < width; x += 1, to += 4) {
+      const from = x * channels;
+      const gray = channels < 3;
+      const red = line[from] ?? 0;
+      const green = gray ? red : (line[from + 1] ?? 0);
+      const blue = gray ? red : (line[from + 2] ?? 0);
+      const alpha =
+        channels === 2 || channels === 4
+          ? (line[from + channels - 1] ?? 0xff)
+          : 0xff;
+      data[to] = premultiplied(blue, alpha);
+      data[to + 1] = premultiplied(green, alpha);
+      data[to + 2] = premultiplied(red, alpha);
+      data[to + 3] = alpha;
+    }
+    [previous, line] = [line, previous];
+  }
+  return { data, height, width };
+}
+
+function premultiplied(color: number, alpha: number): number {
+  return alpha === 0xff ? color : Math.round((color * alpha) / 0xff);
+}
+
+function paeth(left: number, up: number, upLeft: number): number {
+  const estimate = left + up - upLeft;
+  const toLeft = Math.abs(estimate - left);
+  const toUp = Math.abs(estimate - up);
+  const toUpLeft = Math.abs(estimate - upLeft);
+  return toLeft <= toUp && toLeft <= toUpLeft
+    ? left
+    : toUp <= toUpLeft
+      ? up
+      : upLeft;
+}

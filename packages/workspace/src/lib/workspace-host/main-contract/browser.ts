@@ -8,6 +8,12 @@ import { rowsFromMain, rowTable } from "./rows";
 /** The in-app browser: the rows main serves the host, by their place in the config. */
 export const browserRows = rowTable<WorkspaceConfig>()({
   browser: {
+    capture: {
+      frame: "call",
+      hold: "call",
+      printToPDF: "call",
+      release: "notice",
+    },
     closeTarget: "call",
     contentBlocking: "call",
     createTarget: "call",
@@ -61,6 +67,14 @@ export function browserFromMain(
     main.say,
   );
   return {
+    capture: {
+      frame: browser.capture.frame,
+      hold: browser.capture.hold,
+      printToPDF: browser.capture.printToPDF,
+      release: (...args) => {
+        void browser.capture.release(...args);
+      },
+    },
     closeTarget: browser.closeTarget,
     contentBlocking: browser.contentBlocking,
     createTarget: browser.createTarget,

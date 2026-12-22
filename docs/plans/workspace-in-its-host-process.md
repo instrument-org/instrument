@@ -61,7 +61,7 @@ Rule: state that changes rarely is pushed as a snapshot the receiving side reads
 
 ### Objects shared by reference
 
-Closures passed as arguments (`notePersonUsedTab(targetId, () => keptOpenerOfTab(...))`, `openTabGuest`'s `register`, `registerInstalledApps(findInstalledMacApps)`, `startRecordArrivals({ onError })`, the browser `subscribeEvents` and `onTargetDestroyed` listeners) become values or event subscriptions. `windowCamera.capture` returns a `masked(mask) => Buffer` function, which becomes a second call carrying the mask. The `hostedLimiter` is shared with main's other hosted calls, so acquire and release become a two-step call that carries the abort signal. A call can come back into the host on its way out (`disconnectApp` calls `appChanged`), so neither side may hold a lock across a call.
+Closures passed as arguments (`notePersonUsedTab(targetId, () => keptOpenerOfTab(...))`, `openTabGuest`'s `register`, `registerInstalledApps(findInstalledMacApps)`, `startRecordArrivals({ onError })`, the browser `subscribeEvents` and `onTargetDestroyed` listeners) become values or event subscriptions. `windowCamera.capture` names the frame it took, and a second call (`windowCamera.frame`) answers that frame's pixels, which the host blanks. The `hostedLimiter` is shared with main's other hosted calls, so acquire and release become a two-step call that carries the abort signal. A call can come back into the host on its way out (`disconnectApp` calls `appChanged`), so neither side may hold a lock across a call.
 
 ### Process-wide state
 
@@ -87,7 +87,7 @@ Closures passed as arguments (`notePersonUsedTab(targetId, () => keptOpenerOfTab
 
 ### Large payloads
 
-CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, page pictures, app icons, the activity CSV and feedback pictures. Posting the buffers as they are makes that a copy, not an encode. If screencast frames show up in measurement, the alternative is main serving the CDP WebSocket itself so only the address crosses; do not build it ahead of a number.
+CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, app icons, the activity CSV and feedback pictures. Posting the buffers as they are makes that a copy, not an encode. Main does only what it alone can to a picture: a page's viewport and a window's frame cross as their pixels (`toBitmap`), a printed page as the PDF's bytes, and a capture larger than the viewport as the debugger's pieces while main holds the page awake (`BrowserConfig.capture`). The host's picture worker (`packages/workspace/src/lib/pictures/`) encodes, joins and blanks them and draws a PDF's pages, and the bridge answers agent-browser in base64 (`answerCapture`). Screencast frames are still encoded in main. If they show up in measurement, the alternative is main serving the CDP WebSocket itself so only the address crosses; do not build it ahead of a number.
 
 ### Quit, crash and processes the agent started
 

@@ -6,9 +6,9 @@ import { ABOVE_REPLY_BOX } from "../screen-words";
 import { recordPrint } from "../chat/asks";
 import {
   inches,
+  pagePicturesOf,
   pickedPages,
   prepare,
-  printing,
   printingBridge,
   settingsLine,
   shrinksWholePages,
@@ -217,7 +217,7 @@ export const printersPreview = defineCapability({
       options,
       await ctx.readableFile(options.file),
     );
-    const pictures = await printing().pagePictures(prepared.pdf, PREVIEW_DPI);
+    const pictures = await pagePicturesOf(prepared.pdf, PREVIEW_DPI);
     const folder = previewFolder(ctx);
     await emptyOwnWorkFolder(folder);
     const base = path.basename(options.file).replace(/\.[^.]+$/, "");

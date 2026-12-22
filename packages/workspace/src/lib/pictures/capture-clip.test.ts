@@ -3,25 +3,28 @@ import type { Protocol } from "devtools-protocol";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  type Bitmap,
   cappedClip,
   captureClip,
   clipAtZoom,
-  drawPiece,
-  type ImageCodec,
   viewportPiecesOf,
-} from "./element-screenshot";
+} from "./capture-clip";
+import { drawPiece, joinPieces, type PiecesToJoin } from "./join-pieces";
+import { type Bitmap, encodePng } from "./png";
 
 const VIEWPORT = { clientHeight: 800, clientWidth: 1280 };
 
 /** A bitmap of one value per pixel, so a joined image reads as a grid of names. */
 function filled(width: number, height: number, value: number): Bitmap {
-  return { data: Buffer.alloc(width * height * 4, value), height, width };
+  return {
+    data: new Uint8Array(width * height * 4).fill(value),
+    height,
+    width,
+  };
 }
 
 /** A bitmap whose every row is filled with the next value, from `first`. */
 function rowsFrom(width: number, height: number, first: number): Bitmap {
-  const data = Buffer.alloc(width * height * 4);
+  const data = new Uint8Array(width * height * 4);
   for (let y = 0; y < height; y++) {
     data.fill(first + y, y * width * 4, (y + 1) * width * 4);
   }
@@ -206,39 +209,35 @@ describe("drawPiece", () => {
 });
 
 describe("captureClip", () => {
-  /** A codec whose PNG is a bitmap's own JSON. */
-  const codec: ImageCodec = {
-    decode: (png) => {
-      const { first, height, width } = JSON.parse(png.toString()) as {
-        first: number;
-        height: number;
-        width: number;
-      };
-      return rowsFrom(width, height, first);
-    },
-    encode: (bitmap, format, quality) =>
-      Buffer.from(
+  /** Joins the pieces as the picture worker does, answering the image as its grid and what it was asked to be. */
+  const join = (
+    pieces: PiecesToJoin,
+    format: string | undefined,
+    quality: number | undefined,
+  ) =>
+    Promise.resolve(
+      new TextEncoder().encode(
         JSON.stringify({
           format,
-          grid: grid(bitmap),
+          grid: grid(joinPieces(pieces)),
           quality: quality ?? null,
         }),
       ),
-  };
+    );
 
   /**
    * A guest whose page is one pixel wide and a pixel per `unit` of height,
-   * each row of pixels holding its own place in the page.
+   * each row of pixels holding its own place in the page, as PNGs.
    */
   function guest(unit: number) {
     return vi.fn((request: Protocol.Page.CaptureScreenshotRequest) =>
       Promise.resolve({
-        data: Buffer.from(
-          JSON.stringify({
-            first: (request.clip?.y ?? 0) / unit,
-            height: (request.clip?.height ?? 0) / unit,
-            width: 1,
-          }),
+        data: encodePng(
+          rowsFrom(
+            1,
+            (request.clip?.height ?? 0) / unit,
+            (request.clip?.y ?? 0) / unit,
+          ),
         ).toString("base64"),
       }),
     );
@@ -262,7 +261,7 @@ describe("captureClip", () => {
     const send = vi.fn().mockResolvedValue({ data: "AS-TAKEN" });
 
     await expect(
-      captureClip({ codec, request, send, viewport: VIEWPORT }),
+      captureClip({ join, request, send, viewport: VIEWPORT }),
     ).resolves.toEqual({ data: "AS-TAKEN" });
     expect(send.mock.calls).toEqual([[request]]);
   });
@@ -272,7 +271,7 @@ describe("captureClip", () => {
 
     const result = await gridOf(
       captureClip({
-        codec,
+        join,
         request: {
           captureBeyondViewport: true,
           clip: { height: 2000, scale: 1, width: 512, x: 20, y: 1000 },
@@ -321,7 +320,7 @@ describe("captureClip", () => {
     // clip as twice what the guest captures it as.
     const result = await gridOf(
       captureClip({
-        codec,
+        join,
         pageZoom: 0.5,
         request: {
           captureBeyondViewport: true,
@@ -357,7 +356,7 @@ describe("captureClip", () => {
 
     const result = await gridOf(
       captureClip({
-        codec,
+        join,
         maxPixels: 6,
         request: {
           captureBeyondViewport: true,

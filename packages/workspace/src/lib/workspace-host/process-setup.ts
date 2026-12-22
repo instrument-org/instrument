@@ -6,6 +6,8 @@ import tls from "node:tls";
 import { registerInstalledApps } from "../apps/step-probes";
 import { setHtmlToMarkdownWorkerFactory } from "../html-to-markdown/convert";
 import createHtmlToMarkdownWorker from "../html-to-markdown/worker?nodeWorker";
+import { setPictureWorkerFactory } from "../pictures/run-job";
+import createPictureWorker from "../pictures/worker?nodeWorker";
 import { installAISDKWarningLogger } from "../log-ai-sdk-warnings";
 import { adoptProgramSearchPath } from "../login-shell-path";
 import {
@@ -42,6 +44,8 @@ export async function setUpHostProcess(main: MainClient): Promise<void> {
   setClaudeCodeSystemProxy(lastKnownInstalledProxyFor);
   // Pages web_fetch reads turn into Markdown in a thread, under a time limit.
   setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
+  // Pictures are encoded, joined and drawn in a thread of their own.
+  setPictureWorkerFactory(createPictureWorker);
   registerInstalledApps(
     async (bundleIds) => new Set(await main.hostSetup.installedApps(bundleIds)),
   );

@@ -7,6 +7,7 @@ import { sessionLayout } from "../session-layout";
 import { shellPath } from "../shell-path";
 import { type ReachedPath, reachedPath } from "../workspace-fs-layout";
 import { workDir, writeOwnWorkFile } from "../work-dir";
+import { withPageOfPdf } from "../pictures/page-of-pdf";
 import { type PreparedJob, prepare, printing, settingsLine } from "./prepare";
 import {
   cancelJob,
@@ -91,11 +92,11 @@ export async function sendPrint(
   await writeOwnWorkFile(pdf, prepared.pdf);
   if (process.platform === "win32") {
     return {
-      id: await sendOnWindows(
-        /\.html?$/i.test(file) ? file : pdf,
-        prepared,
-        settings,
-      ),
+      id: /\.html?$/i.test(file)
+        ? await sendOnWindows(file, prepared, settings)
+        : await withPageOfPdf(prepared.pdf, path.basename(pdf), (page) =>
+            sendOnWindows(page, prepared, settings),
+          ),
       line: settingsLine(prepared, settings),
       printerLabel: prepared.printer.label,
     };
@@ -117,8 +118,8 @@ export async function sendPrint(
 /**
  * Prints on Windows through Electron's own print, which lays each page on
  * the paper at its size, answering the job Windows lists for it. A page is
- * printed from its HTML file and a PDF from the PDF, each as Chromium draws
- * it. A job Windows no longer lists by the time it is looked for has gone to
+ * printed from its HTML file and a PDF from a page of its pages' pictures
+ * (`withPageOfPdf`). A job Windows no longer lists by the time it is looked for has gone to
  * the printer whole, so it is named by when it went, and reads as printed.
  */
 async function sendOnWindows(

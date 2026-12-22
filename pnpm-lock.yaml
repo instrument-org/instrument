@@ -997,6 +997,9 @@ importers:
 
   packages/workspace:
     dependencies:
+      '@embedpdf/pdfium':
+        specifier: ^2.15.1
+        version: 2.15.1
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)

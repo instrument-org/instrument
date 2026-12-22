@@ -24,6 +24,8 @@ import { type StoredAppKey } from "./lib/apps/origin-bound";
 import { type FinderEntry } from "./lib/chat/finder-entries";
 import { type SentFromDraft } from "./lib/drafts/send-from-folder";
 import { type DeviceId } from "./lib/records/device-id";
+import { type WindowPixels } from "./lib/pictures/masked-window";
+import { type Bitmap } from "./lib/pictures/png";
 import { type SkillFeature } from "./lib/skill-features";
 import { type MemoryLevel } from "./machines/page-lifetime";
 import { type BrowserSite } from "./schemas/browser-site";
@@ -70,6 +72,41 @@ export interface TabSound {
 export type TabSoundNews = "mutedByPerson" | "startedMuted" | "unmutedByPerson";
 
 export interface BrowserConfig {
+  /**
+   * What only the app can do toward a picture or a PDF of a guest, which
+   * the CDP bridge turns into the answers to `Page.captureScreenshot` and
+   * `Page.printToPDF` (`answerCapture`): the app takes the picture or prints
+   * the PDF, and the workspace encodes, joins and writes them. Unset where
+   * no app is behind the browser (tests, the eval harness), where those
+   * commands go to `sendCommand` as any other does.
+   */
+  capture?: {
+    /**
+     * What the guest shows now, as its pixels, taken from its surface with
+     * the agent's pointer hidden; a guest the window does not show is made
+     * to draw. `judged` is as `sendCommand` takes it.
+     */
+    frame: (
+      targetId: BrowserTargetId,
+      judged?: JudgedDocument,
+    ) => Promise<Bitmap>;
+    /**
+     * Keeps the guest awake and the agent's pointer hidden while a capture
+     * is taken a piece at a time, until as many `release`s; answers the
+     * page's zoom, which the pieces are measured under.
+     */
+    hold: (targetId: BrowserTargetId) => Promise<{ pageZoom: number }>;
+    /**
+     * The page as a PDF, printed as `Page.printToPDF`'s params ask, with
+     * the agent's pointer hidden. `judged` is as `sendCommand` takes it.
+     */
+    printToPDF: (
+      targetId: BrowserTargetId,
+      params: unknown,
+      judged?: JudgedDocument,
+    ) => Promise<Uint8Array>;
+    release: (targetId: BrowserTargetId) => void;
+  };
   closeTarget: (targetId: BrowserTargetId) => Promise<void>;
   createTarget: (
     targetId: BrowserTargetId,
@@ -357,14 +394,9 @@ export interface WorkspaceAppsConfig {
   };
 }
 
-/** What of a window's picture is blanked; the rest is shown as drawn. */
-export interface WindowMask {
-  blanked: WindowBox[];
-}
-
-/** A frame of a window, kept where it was taken until it is blanked (`WindowCamera.masked`). */
+/** A frame of a window, kept where it was taken until it is given (`WindowCamera.frame`). */
 interface WindowFrame {
-  /** Names the frame to `WindowCamera.masked`. */
+  /** Names the frame to `WindowCamera.frame`. */
   frameId: string;
   /** Where the mouse pointer is, as fractions of the window's width and height; undefined when it is outside the window. */
   pointer?: { x: number; y: number };
@@ -377,11 +409,11 @@ export interface WindowCamera {
    */
   capture: (window: number) => Promise<undefined | WindowFrame>;
   /**
-   * The frame `capture` named `frameId` as a PNG, with every part the mask
-   * names blanked and the pointer drawn where it is. Each frame is blanked
-   * once; undefined for one blanked already or let go of unblanked.
+   * The frame `capture` named `frameId`, as its pixels, which the workspace
+   * blanks, draws the pointer on and encodes (`maskedWindow`). Each frame
+   * is given once; undefined for one given already or let go of.
    */
-  masked: (frameId: string, mask: WindowMask) => Promise<Buffer | undefined>;
+  frame: (frameId: string) => Promise<undefined | WindowPixels>;
   /**
    * What a page's guest shows: the document of every frame in it, as the
    * main process saw each load, where its main frame's password, one-time
@@ -639,33 +671,16 @@ export interface WorkspaceConfig {
   browserHasSiteData?: (addresses: readonly string[]) => Promise<boolean>;
   /**
    * What the `printers` commands need of the app: Chromium to turn a page
-   * into the PDF it prints, and PDFium to show each page as a picture.
-   * Absent where no app is behind the workspace.
+   * into the PDF it prints, and on Windows to print a page. Absent where no
+   * app is behind the workspace.
    */
   printing?: {
     /** A page as the PDF Chromium prints from it: its CSS page size, no margins of Chromium's own. */
     pdfOfPage: (hostPath: string) => Promise<Uint8Array>;
     /**
-     * Each page of a PDF as a PNG at `dpi`, with its size in points, whether
-     * anything on it is in color, and the box around everything drawn on it
-     * (points from its top left corner; absent on a blank page).
-     */
-    pagePictures: (
-      pdf: Uint8Array,
-      dpi: number,
-    ) => Promise<
-      {
-        color: boolean;
-        height: number;
-        ink?: { bottom: number; left: number; right: number; top: number };
-        png: Uint8Array;
-        width: number;
-      }[]
-    >;
-    /**
-     * Prints an HTML page or a PDF on Windows with no dialog, through
-     * Chromium, each page laid on the paper at its size (`paper` in points),
-     * resolving once Windows has the job.
+     * Prints an HTML page on Windows with no dialog, through Chromium, each
+     * page laid on the paper at its size (`paper` in points), resolving once
+     * Windows has the job.
      */
     printSilently: (job: {
       copies: number;

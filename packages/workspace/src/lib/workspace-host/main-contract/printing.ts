@@ -5,7 +5,7 @@ import { rowsFromMain, rowTable } from "./rows";
 
 /** Printing: the rows main serves the host, by their place in the config. */
 export const printingRows = rowTable<WorkspaceConfig>()({
-  printing: { pagePictures: "call", pdfOfPage: "call", printSilently: "call" },
+  printing: { pdfOfPage: "call", printSilently: "call" },
 });
 
 /** Printing, as the host reaches it through main: a PDF's bytes cross as they are. */

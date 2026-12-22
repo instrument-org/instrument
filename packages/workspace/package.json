@@ -82,6 +82,7 @@
     "turbo:test": "turbo run test test:ci"
   },
   "dependencies": {
+    "@embedpdf/pdfium": "^2.15.1",
     "@hono/node-server": "^2.1.11",
     "@instrument-org/ai-gateway": "workspace:*",
     "@instrument-org/directory": "workspace:*",

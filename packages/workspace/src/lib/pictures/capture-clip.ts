@@ -1,23 +1,8 @@
 import type { Protocol } from "devtools-protocol";
 
-import { MAX_SCREENSHOT_PIXELS } from "@instrument-org/workspace/electron";
-
-/** An image's pixels, four bytes each, rows from the top. */
-export interface Bitmap {
-  data: Buffer;
-  height: number;
-  width: number;
-}
-
-/** Turns a PNG into its pixels and pixels into the format a capture asked for. */
-export interface ImageCodec {
-  decode: (png: Buffer) => Bitmap;
-  encode: (
-    bitmap: Bitmap,
-    format: Protocol.Page.CaptureScreenshotRequest["format"],
-    quality: number | undefined,
-  ) => Buffer;
-}
+import { MAX_SCREENSHOT_PIXELS } from "../shell-commands/agent-browser-screenshot-cut";
+import { type PiecesToJoin, placedSize } from "./join-pieces";
+import { pngSize } from "./png";
 
 type Clip = Protocol.Page.Viewport;
 
@@ -116,62 +101,34 @@ export function viewportPiecesOf(
 }
 
 /**
- * Copies a piece into an image at a place in it, from `skip` pixels in from
- * the piece's left and top, leaving out what falls outside the image.
- * Answers how many pixels of the piece it had to place, each way.
- */
-export function drawPiece(
-  image: Bitmap,
-  piece: Bitmap,
-  {
-    left,
-    skip,
-    top,
-  }: { left: number; skip: { x: number; y: number }; top: number },
-) {
-  const size = {
-    height: Math.max(0, piece.height - skip.y),
-    width: Math.max(0, piece.width - skip.x),
-  };
-  const pixels = Math.min(size.width, image.width - left);
-  const lines = Math.min(size.height, image.height - top);
-  if (pixels <= 0) {
-    return size;
-  }
-  for (let line = 0; line < lines; line++) {
-    const from = ((skip.y + line) * piece.width + skip.x) * 4;
-    piece.data.copy(
-      image.data,
-      ((top + line) * image.width + left) * 4,
-      from,
-      from + pixels * 4,
-    );
-  }
-  return size;
-}
-
-/**
  * Captures a clip that lies anywhere in the document, an element or the
  * whole page, without scrolling it. A `<webview>` guest draws a clip beyond
  * the viewport correctly only up to the viewport's own size, and past that
  * repeats the first viewport's worth, so a larger clip is taken a viewport
- * at a time and each piece copied into one image as it arrives. The guest
- * lays the page out once, at the scroll position it is at, and each capture
- * moves only what is drawn, so an element fixed to the viewport is in the
- * image once, where that scroll position puts it.
+ * at a time, each piece a PNG the guest's debugger answers, and the pieces
+ * are joined into one image (`join`). The guest lays the page out once, at
+ * the scroll position it is at, and each capture moves only what is drawn,
+ * so an element fixed to the viewport is in the image once, where that
+ * scroll position puts it. Only the pieces' sizes are read here, from their
+ * headers: decoding, joining and encoding are `join`'s.
  *
  * The image is at most `maxPixels` on either side: a clip that would come
  * out larger is cut there, from its top left corner.
  */
 export async function captureClip({
-  codec,
+  join,
   maxPixels = MAX_SCREENSHOT_PIXELS,
   pageZoom = 1,
   request: asked,
   send,
   viewport: laidOut,
 }: {
-  codec: ImageCodec;
+  /** Joins the pieces into one image in the format and quality asked, answering it encoded. */
+  join: (
+    pieces: PiecesToJoin,
+    format: Protocol.Page.CaptureScreenshotRequest["format"],
+    quality: number | undefined,
+  ) => Promise<Uint8Array>;
   maxPixels?: number;
   /** The page's zoom, which the clip and the viewport are measured under. */
   pageZoom?: number;
@@ -198,7 +155,12 @@ export async function captureClip({
       clip,
       format: "png",
     })) as Protocol.Page.CaptureScreenshotResponse;
-    return codec.decode(Buffer.from(data, "base64"));
+    const png = Buffer.from(data, "base64");
+    const size = pngSize(png);
+    if (!size) {
+      throw new Error("The page's capture was not a PNG");
+    }
+    return { png, ...size };
   };
   // The first piece says how many pixels a unit of the clip comes out as,
   // which the device's scale and the page's zoom decide between them.
@@ -209,13 +171,14 @@ export async function captureClip({
   };
   const capped = cappedClip(request.clip, pixelsPerUnit, maxPixels);
   const rows = viewportPiecesOf(capped, viewport);
-  let image: Bitmap | undefined;
+  const pieces: PiecesToJoin["pieces"] = [];
+  let size: undefined | { height: number; width: number };
   let top = 0;
   for (const row of rows) {
-    const taken: { bitmap: Bitmap; skip: Piece["skip"] }[] = [];
+    const taken: { piece: typeof first; skip: Piece["skip"] }[] = [];
     for (const { clip, skip } of row) {
       taken.push({
-        bitmap:
+        piece:
           clip.width === firstClip.width &&
           clip.height === firstClip.height &&
           clip.x === firstClip.x &&
@@ -230,7 +193,7 @@ export async function captureClip({
     }
     // As wide as the first row came out, and as tall as the rows could come
     // out with each rounded up, which the end cuts back to what they did.
-    image ??= blank({
+    size ??= {
       height: Math.min(
         maxPixels,
         Math.ceil(capped.height * pixelsPerUnit.y) + rows.length,
@@ -238,39 +201,34 @@ export async function captureClip({
       width: Math.min(
         maxPixels,
         taken.reduce(
-          (sum, { bitmap, skip }) => sum + Math.max(0, bitmap.width - skip.x),
+          (sum, { piece, skip }) => sum + placedSize(piece, skip).width,
           0,
         ),
       ),
-    });
+    };
     let left = 0;
     let rowHeight = 0;
-    for (const { bitmap, skip } of taken) {
-      const placed = drawPiece(image, bitmap, { left, skip, top });
+    for (const { piece, skip } of taken) {
+      pieces.push({ left, png: piece.png, skip, top });
+      const placed = placedSize(piece, skip);
       left += placed.width;
       rowHeight = placed.height;
     }
     top += rowHeight;
   }
-  if (!image) {
+  if (!size) {
     return await send(request);
   }
-  const height = Math.min(image.height, top);
+  const joined = await join(
+    { height: Math.min(size.height, top), pieces, width: size.width },
+    request.format,
+    request.quality,
+  );
   return {
-    data: codec
-      .encode(
-        {
-          data: image.data.subarray(0, image.width * height * 4),
-          height,
-          width: image.width,
-        },
-        request.format,
-        request.quality,
-      )
-      .toString("base64"),
+    data: Buffer.from(
+      joined.buffer,
+      joined.byteOffset,
+      joined.byteLength,
+    ).toString("base64"),
   } satisfies Protocol.Page.CaptureScreenshotResponse;
-}
-
-function blank({ height, width }: { height: number; width: number }): Bitmap {
-  return { data: Buffer.alloc(width * height * 4), height, width };
 }

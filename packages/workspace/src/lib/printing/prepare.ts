@@ -1,6 +1,8 @@
 import path from "node:path";
 
 import { PRINTERS_COMMAND } from "../../model-text/commands/printers-command";
+import { pdfiumWasmPath } from "../pictures/pdfium-wasm";
+import { runPictureJob } from "../pictures/run-job";
 import { readReachedFile } from "../reached-fs";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 import { type ReachedPath } from "../workspace-fs-layout";
@@ -59,6 +61,15 @@ export function printingBridge() {
   }
   const config = getWorkspaceConfig();
   return "printing" in config ? config.printing : undefined;
+}
+
+/**
+ * Each page of a PDF as a PNG at `dpi`, with its size in points, whether
+ * anything on it is in color, and the box around everything drawn on it
+ * (`pagePictures`), drawn by PDFium in the picture worker.
+ */
+export function pagePicturesOf(pdf: Uint8Array, dpi: number) {
+  return runPictureJob("pages", { dpi, pdf, wasmPath: pdfiumWasmPath() });
 }
 
 export function printing() {

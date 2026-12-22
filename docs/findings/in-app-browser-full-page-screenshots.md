@@ -24,7 +24,7 @@ The in-app browser is an Electron `<webview>` guest, and its **compositor surfac
 
 ## What works: one capture per viewport's worth, none of them scrolled
 
-Every attempt above asked the guest for one image larger than its surface. The guest does draw a `captureBeyondViewport` clip correctly wherever it lies in the document, without scrolling, as long as the clip is no larger than the viewport: Chromium moves what is drawn under the surface for that one capture and puts it back. So the gateway cuts the page into viewport-sized clips, captures each, and copies them into one bitmap (`apps/studio/src/electron-main/browser-view/element-screenshot.ts`). The same path serves `screenshot <selector>` for an element larger than the viewport.
+Every attempt above asked the guest for one image larger than its surface. The guest does draw a `captureBeyondViewport` clip correctly wherever it lies in the document, without scrolling, as long as the clip is no larger than the viewport: Chromium moves what is drawn under the surface for that one capture and puts it back. So the gateway cuts the page into viewport-sized clips, captures each, and copies them into one bitmap (`packages/workspace/src/lib/pictures/capture-clip.ts`). The same path serves `screenshot <selector>` for an element larger than the viewport.
 
 This is not scroll-and-stitch, and does not have its problem. The page is never scrolled, so it is laid out once, at the scroll position it is at, for every piece: a `position: fixed` header is in the image once, where that scroll position puts it, and a sticky element is where it is stuck now. Nothing is hidden and no overlap is trimmed by comparing pixels. `scrollY` and the visible view are the same after the capture as before.
 

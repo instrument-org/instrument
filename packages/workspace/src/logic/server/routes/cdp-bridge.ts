@@ -7,6 +7,10 @@ import { noteBrowserAgentActivity } from "../../../lib/browser-agent-activity";
 import { watchBrowserEvents } from "../../../lib/browser-events";
 import { DocumentChangedError } from "../../../lib/document-changed-error";
 import {
+  answerCapture,
+  isAnsweredCapture,
+} from "../../../lib/pictures/answer-capture";
+import {
   agentPathOfFileUrl,
   isLocalAddress,
 } from "../../../lib/local-page-address";
@@ -675,11 +679,8 @@ export function openTargetSession({
     (connectionsByTarget.get(targetId) ?? 0) + 1,
   );
 
-  /**
-   * Sends a command to the page, or to one of its frames by its session;
-   * with `judged`, only while the page's main frame has that document.
-   */
-  const toGuest = (
+  /** Sends a command to the guest's debugger, as `toGuest` does one it does not answer itself. */
+  const sendCommand = (
     method: string,
     params: unknown,
     frameSession: string | undefined,
@@ -701,6 +702,33 @@ export function openTargetSession({
             params,
             frameSession,
           );
+
+  /**
+   * Sends a command to the page, or to one of its frames by its session;
+   * with `judged`, only while the page's main frame has that document. A
+   * capture or print of the page is answered here from what main gives
+   * (`answerCapture`), where main gives it.
+   */
+  const toGuest = (
+    method: string,
+    params: unknown,
+    frameSession: string | undefined,
+    judged?: JudgedDocument,
+  ) => {
+    const { capture } = workspaceConfig.browser;
+    return capture && isAnsweredCapture(method)
+      ? answerCapture({
+          capture,
+          frameSession,
+          judged,
+          method,
+          params,
+          send: (sent, sentParams) =>
+            sendCommand(sent, sentParams, undefined, judged),
+          targetId,
+        })
+      : sendCommand(method, params, frameSession, judged);
+  };
 
   /**
    * Lets go of a pause the agent set up before the page or frame got

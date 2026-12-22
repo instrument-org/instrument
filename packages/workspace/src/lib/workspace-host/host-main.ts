@@ -1,5 +1,6 @@
 import ms from "ms";
 
+import { refuseRecordsCopiesHere } from "../local-records/held-copies";
 import { type HostPort, serveHostPort, watchParent } from "./host";
 import {
   HOST_BAD_START_EXIT_CODE,
@@ -41,6 +42,10 @@ function exitWith(code: number, why: string): never {
   process.stderr.write(`Workspace host ${process.pid}: ${why}\n`);
   process.exit(code);
 }
+
+// What the workspace writes here goes out only through the copier main
+// started, never a copy of this process's own.
+refuseRecordsCopiesHere();
 
 const start = readStart();
 if (!start) {

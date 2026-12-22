@@ -10,6 +10,8 @@ import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { GaugeIcon } from "@phosphor-icons/react/Gauge";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
+import { PageStrip } from "./page-strip";
+
 /** The tabs' pages that keep using a lot of CPU, as main last said. */
 export function useBusyPages(): readonly BrowserTargetId[] {
   const { data } = useQuery(
@@ -94,39 +96,43 @@ export function BusyPageBar({
     rpcClient.browser.keepBusyPage.mutationOptions(),
   );
   return (
-    <div
-      className="flex h-10 shrink-0 items-center gap-2 border-b border-warning-300/60 bg-warning-50 pr-2 pl-3 text-sm dark:border-warning-500/30 dark:bg-warning-500/10"
+    <PageStrip
+      actions={
+        <>
+          {onClose && (
+            <Button onClick={onClose} size="xs" variant="brand">
+              Close tab
+            </Button>
+          )}
+          <Button
+            onClick={() => {
+              onReload();
+              onDismiss();
+            }}
+            size="xs"
+            variant="ghost-muted"
+          >
+            Reload
+          </Button>
+          <Button
+            onClick={() => {
+              keepRunning.mutate({ targetId });
+              onDismiss();
+            }}
+            size="xs"
+            variant="ghost-muted"
+          >
+            Keep running
+          </Button>
+        </>
+      }
+      className="border-warning-300/60 bg-warning-50 dark:border-warning-500/30 dark:bg-warning-500/10"
+      icon={
+        <GaugeIcon className={cn("size-4 shrink-0", BUSY_INK)} weight="bold" />
+      }
       role="status"
     >
-      <GaugeIcon className={cn("size-4 shrink-0", BUSY_INK)} weight="bold" />
-      <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-        {siteOf(url)} is using significant energy
-      </span>
-      <Button
-        onClick={() => {
-          keepRunning.mutate({ targetId });
-          onDismiss();
-        }}
-        size="sm"
-        variant="ghost"
-      >
-        Keep running
-      </Button>
-      <Button
-        onClick={() => {
-          onReload();
-          onDismiss();
-        }}
-        size="sm"
-        variant="ghost"
-      >
-        Reload
-      </Button>
-      {onClose && (
-        <Button onClick={onClose} size="sm" variant="brand">
-          Close tab
-        </Button>
-      )}
-    </div>
+      {siteOf(url)} is using significant energy
+    </PageStrip>
   );
 }

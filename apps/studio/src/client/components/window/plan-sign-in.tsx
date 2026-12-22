@@ -30,7 +30,7 @@ import {
 } from "react";
 
 import { WindowContext, type WindowContextValue } from "./context";
-import { PAGE_STRIP } from "./page-strip";
+import { PageStrip } from "./page-strip";
 import { type SignInDestinationOrLink } from "./use-sign-in-landing";
 import { useShowAppPage } from "./use-show-app-page";
 import { useWindowTabs } from "./window-tabs";
@@ -325,40 +325,40 @@ export function PlanSignInBar({ tabId }: { tabId: string }) {
   }
   const signIn = signIns[provider];
   const name = CONNECT_NAMES[provider];
-  const bar = PAGE_STRIP;
   if (signIn.phase === "checking") {
     return (
-      <div className={bar} role="status">
-        <Spinner className="size-4" />
-        <span className="min-w-0 flex-1 truncate">
-          Checking your {name} subscription.
-        </span>
-      </div>
+      <PageStrip icon={<Spinner className="size-4" />} role="status">
+        Checking your {name} subscription.
+      </PageStrip>
     );
   }
   if (signIn.phase === "idle" && signIn.outcome?.kind === "ready") {
     return (
-      <div className={bar} role="status">
-        <CheckIcon
-          className="size-4 shrink-0 text-brand-600 dark:text-brand-400"
-          weight="bold"
-        />
-        <span className="min-w-0 flex-1 truncate">
-          Your {name} subscription is connected.
-        </span>
-        <Button
-          className="min-w-14"
-          onClick={signIn.finish}
-          size="xs"
-          variant="brand"
-        >
-          Done
-        </Button>
-      </div>
+      <PageStrip
+        actions={
+          <Button
+            className="min-w-14"
+            onClick={signIn.finish}
+            size="xs"
+            variant="brand"
+          >
+            Done
+          </Button>
+        }
+        icon={
+          <CheckIcon
+            className="size-4 shrink-0 text-brand-600 dark:text-brand-400"
+            weight="bold"
+          />
+        }
+        role="status"
+      >
+        Your {name} subscription is connected.
+      </PageStrip>
     );
   }
   return provider === "grok" && signIn.phase === "signing-in" ? (
-    <GrokCodeBar className={bar} />
+    <GrokCodeBar />
   ) : null;
 }
 
@@ -370,24 +370,25 @@ export function usePendingGrokCode() {
   return data?.pending;
 }
 
-function GrokCodeBar({ className }: { className: string }) {
+function GrokCodeBar() {
   const pending = usePendingGrokCode();
   if (!pending || pending.verificationUri.includes(pending.userCode)) {
     return null;
   }
   return (
-    <div className={className}>
-      <InstrumentGlyph
-        className="shrink-0 text-brand-600 dark:text-brand-400"
-        size={16}
-      />
-      <span className="min-w-0 flex-1 truncate">
-        Enter{" "}
-        <span className="font-mono font-medium select-all">
-          {pending.userCode}
-        </span>{" "}
-        on this page.
-      </span>
-    </div>
+    <PageStrip
+      icon={
+        <InstrumentGlyph
+          className="shrink-0 text-brand-600 dark:text-brand-400"
+          size={16}
+        />
+      }
+    >
+      Enter{" "}
+      <span className="font-mono font-medium select-all">
+        {pending.userCode}
+      </span>{" "}
+      on this page.
+    </PageStrip>
   );
 }

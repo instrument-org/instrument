@@ -517,10 +517,11 @@ export function GroupItem({
               <>
                 <SiteSignInBar tabId={up.id} />
                 <PlanSignInBar tabId={up.id} />
-                <SkillOffer tabId={up.id} url={up.url}>
-                  <ConnectBanner tabId={up.id} url={up.url} />
-                </SkillOffer>
-                <PageWaitBanner askingChat={chatId} tab={up} />
+                <PageWaitBanner askingChat={chatId} tab={up}>
+                  <SkillOffer tabId={up.id} url={up.url}>
+                    <ConnectBanner tabId={up.id} url={up.url} />
+                  </SkillOffer>
+                </PageWaitBanner>
               </>,
             )}
           </>

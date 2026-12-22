@@ -28,7 +28,7 @@ import { SITE_APP_CHIP_ARRIVED } from "./app-chip";
 import { isUsableApp, isUsableOnSite } from "./app-website";
 import { signsInFirst } from "./apps-home";
 import { AppIcon } from "./app-icon";
-import { PAGE_STRIP } from "./page-strip";
+import { PageStrip } from "./page-strip";
 import { signInsDueAtom } from "./use-connect-from-directory";
 import { useShowAppPage } from "./use-show-app-page";
 import { WebsiteAndPlan } from "./website-and-plan";
@@ -204,15 +204,46 @@ function WaitingAppStrip({
       waiting.connection?.error !== undefined);
   const action = isSignedOut ? "Reconnect" : "Connect";
   return (
-    <div className={PAGE_STRIP}>
-      <span className="flex shrink-0">
-        <AppIcon
-          className="size-4.5 rounded-[4px] p-0"
-          icon={waiting.icon}
-          name={waiting.name}
-          site={waiting.site}
-        />
-      </span>
+    <PageStrip
+      actions={
+        <>
+          <Button
+            className="min-w-16"
+            onClick={() => {
+              if (signsIn) {
+                setSignInsDue((current) =>
+                  new Map(current).set(waiting.slug, "app"),
+                );
+              }
+              showAppPage(waiting.slug);
+            }}
+            size="xs"
+            variant="brand"
+          >
+            {action}
+          </Button>
+          <Button
+            onClick={() => {
+              setHidden((current) => new Map(current).set(tabId, host));
+            }}
+            size="xs"
+            variant="ghost-muted"
+          >
+            Not now
+          </Button>
+        </>
+      }
+      icon={
+        <span className="flex shrink-0">
+          <AppIcon
+            className="size-4.5 rounded-[4px] p-0"
+            icon={waiting.icon}
+            name={waiting.name}
+            site={waiting.site}
+          />
+        </span>
+      }
+    >
       <OfferLine
         sentence={
           isSignedOut
@@ -223,33 +254,7 @@ function WaitingAppStrip({
           isSignedOut ? `Reconnect ${waiting.name}` : `Connect ${waiting.name}`
         }
       />
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          onClick={() => {
-            setHidden((current) => new Map(current).set(tabId, host));
-          }}
-          size="xs"
-          variant="ghost-muted"
-        >
-          Not now
-        </Button>
-        <Button
-          className="min-w-16"
-          onClick={() => {
-            if (signsIn) {
-              setSignInsDue((current) =>
-                new Map(current).set(waiting.slug, "app"),
-              );
-            }
-            showAppPage(waiting.slug);
-          }}
-          size="xs"
-          variant="brand"
-        >
-          {action}
-        </Button>
-      </div>
-    </div>
+    </PageStrip>
   );
 }
 
@@ -478,73 +483,79 @@ function Banner({
     "Add"
   );
   return (
-    <div className={PAGE_STRIP} ref={stripRef}>
-      <span className="flex shrink-0" ref={iconRef}>
-        <AppIcon
-          className="size-4.5 rounded-[4px] p-0"
-          icon={offer.icon}
-          name={offer.name}
-          site={offer.site}
-        />
-      </span>
+    <PageStrip
+      actions={
+        <>
+          {plan !== undefined && plans?.[plan] !== true && !isPressed ? (
+            <Popover onOpenChange={setAsking} open={isAsking}>
+              <PopoverTrigger asChild>
+                <Button className="min-w-16" size="xs" variant="brand">
+                  Add
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="center" className="w-90 p-0">
+                <WebsiteAndPlan
+                  benefit={offer.benefit}
+                  name={offer.name}
+                  onSignIn={() => {
+                    setAsking(false);
+                  }}
+                  provider={plan}
+                  website={
+                    <Button
+                      className="min-w-16"
+                      disabled={busy}
+                      onClick={() => {
+                        setAsking(false);
+                        press();
+                      }}
+                      size="xs"
+                      variant="brand"
+                    >
+                      Add
+                    </Button>
+                  }
+                />
+              </PopoverContent>
+            </Popover>
+          ) : (
+            <Button
+              className="min-w-16"
+              disabled={busy && !isPressed}
+              onClick={isPressed ? undefined : press}
+              size="xs"
+              variant="brand"
+            >
+              {addLabel}
+            </Button>
+          )}
+          <Button
+            disabled={isPressed}
+            onClick={hide}
+            size="xs"
+            variant="ghost-muted"
+          >
+            Not now
+          </Button>
+        </>
+      }
+      icon={
+        <span className="flex shrink-0" ref={iconRef}>
+          <AppIcon
+            className="size-4.5 rounded-[4px] p-0"
+            icon={offer.icon}
+            name={offer.name}
+            site={offer.site}
+          />
+        </span>
+      }
+      ref={stripRef}
+    >
       <OfferLine
         sentence={addOfferLine(offer.name)}
         short={`Add ${offer.name} to your apps`}
       />
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          disabled={isPressed}
-          onClick={hide}
-          size="xs"
-          variant="ghost-muted"
-        >
-          Not now
-        </Button>
-        {plan !== undefined && plans?.[plan] !== true && !isPressed ? (
-          <Popover onOpenChange={setAsking} open={isAsking}>
-            <PopoverTrigger asChild>
-              <Button className="min-w-16" size="xs" variant="brand">
-                Add
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-90 p-0">
-              <WebsiteAndPlan
-                benefit={offer.benefit}
-                name={offer.name}
-                onSignIn={() => {
-                  setAsking(false);
-                }}
-                provider={plan}
-                website={
-                  <Button
-                    className="min-w-16"
-                    disabled={busy}
-                    onClick={() => {
-                      setAsking(false);
-                      press();
-                    }}
-                    size="xs"
-                    variant="brand"
-                  >
-                    Add
-                  </Button>
-                }
-              />
-            </PopoverContent>
-          </Popover>
-        ) : (
-          <Button
-            className="min-w-16"
-            disabled={busy && !isPressed}
-            onClick={isPressed ? undefined : press}
-            size="xs"
-            variant="brand"
-          >
-            {addLabel}
-          </Button>
-        )}
-      </div>
-    </div>
+    </PageStrip>
   );
 }
 
@@ -553,33 +564,41 @@ function Banner({
  * and only its short form ("Add <name> to your apps") where it doesn't, so
  * no sentence is cut short.
  * The sentence stays laid out, unseen, while the short line shows, so the
- * strip knows when it fits again.
+ * strip knows when it fits again. It is measured against the room the strip
+ * has for words, since their own slot is only as wide as what it shows.
  */
 function OfferLine({ sentence, short }: { sentence: string; short: string }) {
-  const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
   const [whole, setWhole] = useState<HTMLSpanElement | null>(null);
   const [fits, setFits] = useState(true);
   useLayoutEffect(() => {
-    if (!slot || !whole) {
+    const slot = whole?.parentElement;
+    const row = slot?.parentElement;
+    if (!whole || !slot || !row) {
       return;
     }
-    // Both on-screen px under the same zoom, so the zoom cancels out.
+    // All on-screen px under the same zoom, so the zoom cancels out.
     const measure = () => {
-      setFits(
-        whole.getBoundingClientRect().width <=
-          slot.getBoundingClientRect().width,
-      );
+      const first = row.firstElementChild?.getBoundingClientRect();
+      const last = row.lastElementChild?.getBoundingClientRect();
+      if (first === undefined || last === undefined) {
+        return;
+      }
+      const spare =
+        row.getBoundingClientRect().width - (last.right - first.left);
+      const room = slot.getBoundingClientRect().width + spare;
+      // Half a pixel for the rounding of the widths added up.
+      setFits(whole.getBoundingClientRect().width <= room + 0.5);
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(slot);
+    observer.observe(row);
     observer.observe(whole);
     return () => {
       observer.disconnect();
     };
-  }, [slot, whole]);
+  }, [whole]);
   return (
-    <span className="relative min-w-0 flex-1 truncate" ref={setSlot}>
+    <>
       <span
         aria-hidden={fits ? undefined : true}
         className={fits ? undefined : "invisible absolute"}
@@ -588,6 +607,6 @@ function OfferLine({ sentence, short }: { sentence: string; short: string }) {
         {sentence}
       </span>
       {fits ? null : <span>{short}</span>}
-    </span>
+    </>
   );
 }

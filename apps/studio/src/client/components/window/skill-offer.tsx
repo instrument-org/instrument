@@ -17,7 +17,7 @@ import { atom, useAtom } from "jotai";
 import { type ReactNode, useContext, useState } from "react";
 
 import { WindowContext } from "./context";
-import { PAGE_STRIP } from "./page-strip";
+import { PageStrip } from "./page-strip";
 
 /** An offer as shown, with whether skills it names were left out as already added. */
 type ShownOffer = Offer & { someAdded?: boolean };
@@ -221,42 +221,43 @@ function SkillStrip({
     </Button>
   );
   return (
-    <div className={PAGE_STRIP}>
-      <CubeIcon className="size-4 shrink-0 text-foreground/70" />
-      <span className="min-w-0 flex-1 truncate">
-        {isOne
-          ? `Add the “${only.name}” skill`
-          : skills.length > 1
-            ? offer.someAdded === true
-              ? `${skills.length} skills you don’t have in ${offer.from}`
-              : `${skills.length} skills in ${offer.from}`
-            : `Skills from ${offer.from}`}
-      </span>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button onClick={onHide} size="xs" variant="ghost-muted">
-          Not now
-        </Button>
-        {skills.length > 1 ? (
-          <Popover onOpenChange={setListOpen} open={isListOpen}>
-            <PopoverTrigger asChild>{addButton}</PopoverTrigger>
-            <PopoverContent
-              align="end"
-              className="flex w-80 flex-col p-0 pt-1.5 text-sm"
-              maxHeight="24rem"
-            >
-              <SkillList
-                offer={offer}
-                onAdd={(chosen) => {
-                  setListOpen(false);
-                  onAdd(chosen);
-                }}
-              />
-            </PopoverContent>
-          </Popover>
-        ) : (
-          addButton
-        )}
-      </div>
-    </div>
+    <PageStrip
+      actions={
+        <>
+          {skills.length > 1 ? (
+            <Popover onOpenChange={setListOpen} open={isListOpen}>
+              <PopoverTrigger asChild>{addButton}</PopoverTrigger>
+              <PopoverContent
+                align="center"
+                className="flex w-80 flex-col p-0 pt-1.5 text-sm"
+                maxHeight="24rem"
+              >
+                <SkillList
+                  offer={offer}
+                  onAdd={(chosen) => {
+                    setListOpen(false);
+                    onAdd(chosen);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          ) : (
+            addButton
+          )}
+          <Button onClick={onHide} size="xs" variant="ghost-muted">
+            Not now
+          </Button>
+        </>
+      }
+      icon={<CubeIcon className="size-4 shrink-0 text-foreground/70" />}
+    >
+      {isOne
+        ? `Add the “${only.name}” skill`
+        : skills.length > 1
+          ? offer.someAdded === true
+            ? `${skills.length} skills you don’t have in ${offer.from}`
+            : `${skills.length} skills in ${offer.from}`
+          : `Skills from ${offer.from}`}
+    </PageStrip>
   );
 }

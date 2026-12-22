@@ -255,6 +255,38 @@ describe("the models service over a port", () => {
     host.modelCache.write("openrouter-home", []);
     expect(host.modelCache.read("openrouter-home")).toBeUndefined();
   });
+
+  it("tells main a list equal to the one it has at most once a day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { config, told } = makeConfig();
+      const { host } = linked(config);
+      const listed = () => [model("claude-opus")];
+      const sent = () =>
+        told.filter((one) => Object.hasOwn(one as object, "modelCache"));
+
+      host.modelCache.write("openrouter-work", listed());
+      host.modelCache.write("openrouter-work", listed());
+      // Main has this one in its cache already.
+      host.modelCache.write("openrouter-home", [model("claude-sonnet")]);
+      vi.setSystemTime(Date.now() + 23 * 60 * 60 * 1000);
+      host.modelCache.write("openrouter-work", listed());
+      await vi.waitFor(() => {
+        expect(sent()).toEqual([
+          { modelCache: "openrouter-work", models: 1 },
+          { modelCache: "openrouter-home", models: 1 },
+        ]);
+      });
+
+      vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+      host.modelCache.write("openrouter-work", listed());
+      await vi.waitFor(() => {
+        expect(sent()).toHaveLength(3);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("the host's own model cache and route writes", () => {

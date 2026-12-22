@@ -10,7 +10,11 @@ import { useState } from "react";
 export async function hasNoCredits(providerId: AIProviderConfigId) {
   const result = await rpcClient.providerConfig.credits
     .call({ id: providerId })
-    .catch(() => undefined);
+    .catch(() => {
+      // Nothing to say: the key was accepted, and credits that can't be read
+      // are no reason to stop.
+      return undefined;
+    });
   return result !== undefined && result.credits.remaining <= 0;
 }
 

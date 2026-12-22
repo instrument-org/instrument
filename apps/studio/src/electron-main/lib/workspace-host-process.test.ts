@@ -41,12 +41,12 @@ const tracked = vi.hoisted((): string[] => []);
 vi.mock("./main-thread-stalls", () => ({
   trackRPCForStalls: ({
     next,
-    path,
+    path: rpcPath,
   }: {
     next: () => Promise<unknown>;
     path: readonly string[];
   }) => {
-    tracked.push(path.join("."));
+    tracked.push(rpcPath.join("."));
     return next();
   },
 }));

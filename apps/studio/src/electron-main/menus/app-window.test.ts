@@ -523,7 +523,7 @@ describe("a window chord from the menu", () => {
       "New Scheduled Chat…",
     ]);
     const click = menu
-      .flatMap((menu) => (Array.isArray(menu.submenu) ? menu.submenu : []))
+      .flatMap((each) => (Array.isArray(each.submenu) ? each.submenu : []))
       .find((item) => item.label === "New Scheduled Chat…")?.click as
       | ((item: unknown, window: unknown, event: unknown) => void)
       | undefined;

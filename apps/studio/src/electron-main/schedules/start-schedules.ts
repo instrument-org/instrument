@@ -6,7 +6,7 @@ import { createScopedLogger } from "../lib/electron-logger";
 import { followHost } from "../lib/follow-host";
 import { hostClient, postToHost } from "../lib/workspace-host-client";
 import { onHostEnd } from "../lib/workspace-host-runs";
-import { getWorkspaceFeatures } from "../stores/workspace/preferences";
+import { noteScheduledChats } from "../tray/keeps-running";
 import { listChatFromPhone } from "../windows/app-window";
 import { answerRunsUnderWay } from "./runs-under-way";
 import { countScheduledHere } from "./scheduled-here";
@@ -17,14 +17,13 @@ let here: DeviceId | undefined;
 
 /**
  * How many scheduled chats a quit stops: this computer's with a run still
- * to come, while scheduled chats are switched on. None before they start,
- * and none when the chats can't be read before `signal` aborts, so a count
- * never holds up a quit.
+ * to come. None before they start, and none when the chats can't be read
+ * before `signal` aborts, so a count never holds up a quit.
  */
 export async function scheduledChatsQuitStops(
   signal: AbortSignal,
 ): Promise<number> {
-  if (here === undefined || !getWorkspaceFeatures().scheduled_chats) {
+  if (here === undefined) {
     return 0;
   }
   try {
@@ -61,7 +60,9 @@ function noteRunsUnderWay(chatIds: readonly ChatId[]): void {
  * awake while a run is under way, until the run of the workspace's host
  * process it was under way in ends; tells the person of a run that stalled
  * after every nudge; lists the chat of a run that ended waiting on them in
- * the sidebar; and tells the scheduler when the computer wakes.
+ * the sidebar; and tells the scheduler when the computer wakes. Follows
+ * whether the workspace has a scheduled chat, which the app runs in the
+ * background for (`noteScheduledChats`).
  */
 export function startSchedules({
   deviceId,
@@ -94,6 +95,11 @@ export function startSchedules({
       },
       what: "the scheduled runs",
     },
+  );
+  followHost(
+    (host, signal) =>
+      host.internal.schedules.liveHasScheduledChats(undefined, { signal }),
+    { each: noteScheduledChats, what: "whether any chat is scheduled" },
   );
   // A run under way in a run of the host process that ended is over.
   onHostEnd(() => {

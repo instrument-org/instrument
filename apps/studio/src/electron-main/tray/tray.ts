@@ -6,10 +6,6 @@ import { getMachinePreferences } from "@/electron-main/stores/machine/preference
 import { countScheduledHere } from "@/electron-main/schedules/scheduled-here";
 import { getMachineState } from "@/electron-main/stores/machine/state";
 import {
-  getWorkspaceFeatures,
-  getWorkspacePreferences,
-} from "@/electron-main/stores/workspace/preferences";
-import {
   getAppWindows,
   openAppNewScheduledChat,
   openAppScreen,
@@ -48,8 +44,7 @@ import workingBlack2x from "../../../resources/menu-bar/working-black@2x.png?ass
 import workingWhite from "../../../resources/menu-bar/working-white.png?asset";
 import workingWhite2x from "../../../resources/menu-bar/working-white@2x.png?asset";
 
-import { keepsRunning, mayRunInBackground } from "./keeps-running";
-import { opensAtLogin, setOpensAtLogin } from "./login-item";
+import { keepsRunning, onMayRunInBackgroundChange } from "./keeps-running";
 import { trayGuidOf } from "./tray-guid";
 import { trayHostPresent, watchTrayHost } from "./tray-host";
 import {
@@ -202,18 +197,14 @@ function buildMenu(sections: TraySection[]): Menu {
     ...(sections.length > 0
       ? [...sections.flatMap(sectionRows), { type: "separator" } as const]
       : []),
-    ...(getWorkspaceFeatures().scheduled_chats
-      ? [
-          {
-            click: () => {
-              comeBack();
-              openAppNewScheduledChat();
-              comeForward();
-            },
-            label: IS_MAC ? "New Scheduled Chat…" : "New Scheduled Chat",
-          },
-        ]
-      : []),
+    {
+      click: () => {
+        comeBack();
+        openAppNewScheduledChat();
+        comeForward();
+      },
+      label: IS_MAC ? "New Scheduled Chat…" : "New Scheduled Chat",
+    },
     { click: openInstrument, label: `Open ${APP_NAME}` },
     {
       click: () => {
@@ -237,11 +228,11 @@ function buildMenu(sections: TraySection[]): Menu {
 }
 
 /**
- * What the menu reads of scheduled chats while they are switched on: this
- * computer, the names of the others as they come in, and the time now.
+ * What the menu reads of scheduled chats: this computer, the names of the
+ * others as they come in, and the time now.
  */
 function schedules(): TraySchedules | undefined {
-  if (here === undefined || !getWorkspaceFeatures().scheduled_chats) {
+  if (here === undefined) {
     return undefined;
   }
   return {
@@ -251,11 +242,9 @@ function schedules(): TraySchedules | undefined {
   };
 }
 
-/** How many chats this computer runs on a schedule, while scheduled chats are switched on. */
+/** How many chats this computer runs on a schedule. */
 function scheduledHere(): number {
-  return here !== undefined && schedules() !== undefined
-    ? countScheduledHere(chats, here, Date.now())
-    : 0;
+  return here !== undefined ? countScheduledHere(chats, here, Date.now()) : 0;
 }
 
 /** The menu for the chats as they stand. */
@@ -603,11 +592,14 @@ function watchWindow(window: BrowserWindow) {
 
 /**
  * Starts the menu bar icon (the tray icon off the Mac), which lists the
- * chats at work and the scheduled ones, brings the app back and quits it, and keeps the app running with its windows
- * gone: Cmd+Q on a Mac puts them away, and closing the last one leaves the
- * app running everywhere. Follows the setting and the Scheduled Chats
- * feature it comes with, so turning either off takes the icon away and brings back what Quit put away. Called once the workspace
- * has started, since the menu reads its chats.
+ * chats at work and the scheduled ones, brings the app back and quits it,
+ * and keeps the app running with its windows gone: Cmd+Q on a Mac puts them
+ * away, and closing the last one leaves the app running everywhere. Up
+ * while Keep running is on and the workspace has a scheduled chat
+ * (`keepsRunning`), following both, so turning the setting off or the last
+ * scheduled chat going takes the icon away and brings back what Quit put
+ * away. Called once the workspace has started, since the menu reads its
+ * chats.
  */
 export function startTray({
   deviceId,
@@ -642,22 +634,7 @@ export function startTray({
     syncDock();
   };
   getMachinePreferences().onDidChange("keepRunning", changed);
-  let mayRun = mayRunInBackground();
-  getWorkspacePreferences().onDidChange("features", () => {
-    const may = mayRunInBackground();
-    if (may === mayRun) {
-      return;
-    }
-    mayRun = may;
-    // Its switch goes with the feature, so what it set would be left with
-    // nothing in the app to undo it.
-    if (!may && opensAtLogin()) {
-      setOpensAtLogin(false).catch((error: unknown) => {
-        log.warn("Could not stop opening at login", error);
-      });
-    }
-    changed();
-  });
+  onMayRunInBackgroundChange(changed);
   nativeTheme.on("updated", () => {
     shownIcon = undefined;
     refresh();

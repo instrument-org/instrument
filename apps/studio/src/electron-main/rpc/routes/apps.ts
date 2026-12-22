@@ -1,5 +1,9 @@
 import { APP_NAME } from "@instrument-org/shared";
-import { liveRead } from "@instrument-org/workspace/electron";
+import {
+  appCatalogChanges,
+  fromWireError,
+  liveRead,
+} from "@instrument-org/workspace/electron";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { openExternal } from "@/electron-main/lib/open-external";
@@ -574,15 +578,12 @@ const live = {
   /**
    * The directory: what the product knows how to reach before anyone
    * connects it, each service with the icon the build ships for it, if any.
-   * Read again only when a served copy changes it.
+   * Read from main's own copy, which answers before the workspace starts,
+   * again only when a served copy changes it.
    */
   catalog: base.handler(async function* ({ signal }) {
     yield* liveRead({
-      changes: [
-        await hostClient().internal.apps.appCatalogChanges(undefined, {
-          signal,
-        }),
-      ],
+      changes: [appCatalogChanges(signal)],
       read: readCatalog,
     });
   }),
@@ -596,11 +597,7 @@ const live = {
    */
   catalogMarks: base.handler(async function* ({ signal }) {
     yield* liveRead({
-      changes: [
-        await hostClient().internal.apps.appCatalogChanges(undefined, {
-          signal,
-        }),
-      ],
+      changes: [appCatalogChanges(signal)],
       read: () =>
         Promise.all(
           getAppCatalog().map(async (entry) => {
@@ -1085,7 +1082,7 @@ async function inspectorAnswer<A extends InspectorAnswer>({
       // stays as it is and the page shows what the server said.
       if (error.reason === "forbidden") {
         throw new ORPCError("FORBIDDEN", {
-          cause: error.cause,
+          cause: error.cause && fromWireError(error.cause),
           message: error.message,
         });
       }
@@ -1101,7 +1098,7 @@ async function inspectorAnswer<A extends InspectorAnswer>({
       // known as a network failure: the page offers a retry, and nothing is
       // captured as a fault.
       throw errors.API_ERROR({
-        cause: error.cause,
+        cause: error.cause && fromWireError(error.cause),
         message: error.message,
       });
     }
@@ -1219,7 +1216,7 @@ const startOAuth = base
       // Carried as the cause so a sign-in that could not start because the
       // network is down is not captured as a fault.
       throw errors.API_ERROR({
-        cause: result.error.cause,
+        cause: result.error.cause && fromWireError(result.error.cause),
         message: result.error.message,
       });
     }
@@ -1274,7 +1271,7 @@ const startUpdate = base
         slug,
       });
       throw errors.API_ERROR({
-        cause: result.error.cause,
+        cause: result.error.cause && fromWireError(result.error.cause),
         message: result.error.message,
       });
     }

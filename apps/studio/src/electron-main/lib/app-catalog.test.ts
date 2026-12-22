@@ -3,9 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { apply, on, userData } = vi.hoisted(() => ({
+const { apply, on, posted, userData } = vi.hoisted(() => ({
   apply: vi.fn<(document: unknown) => "older" | "unreadable" | "used">(),
   on: vi.fn<(event: string, listener: () => void) => void>(),
+  posted: vi.fn<(message: unknown) => void>(),
   userData: { dir: "" },
 }));
 
@@ -18,17 +19,10 @@ vi.mock("@/electron-main/platform-api/headers", () => ({
 vi.mock("@/electron-main/stores/workspace/session", () => ({
   getSessionStore: () => ({ onDidChange: vi.fn() }),
 }));
-vi.mock("./workspace-host-client", () => ({
-  whenHostReady: () =>
-    Promise.resolve({
-      internal: {
-        appConnections: {
-          applyServedAppCatalog: ({ document }: { document: unknown }) =>
-            Promise.resolve(apply(document)),
-        },
-      },
-    }),
+vi.mock("@instrument-org/workspace/electron", () => ({
+  applyServedAppCatalog: apply,
 }));
+vi.mock("./workspace-host-client", () => ({ postToHost: posted }));
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }),
 }));
@@ -64,6 +58,7 @@ describe("app catalog", () => {
     fetchMock.mockReset();
     apply.mockReset();
     on.mockReset();
+    posted.mockReset();
   });
 
   it("keeps a copy it used and asks with its ETag after", async () => {
@@ -78,6 +73,10 @@ describe("app catalog", () => {
       "https://api.example/apps/catalog",
     );
     expect(apply).toHaveBeenCalledWith(served);
+    expect(posted).toHaveBeenCalledWith({
+      document: served,
+      type: "applyServedAppCatalog",
+    });
     expect(sentEtag(1)).toBe('"r1"');
   });
 
@@ -90,6 +89,7 @@ describe("app catalog", () => {
     await fetchAppCatalog();
 
     expect(sentEtag(1)).toBeNull();
+    expect(posted).not.toHaveBeenCalled();
   });
 
   it("uses the kept copy at launch before asking", async () => {
@@ -102,8 +102,8 @@ describe("app catalog", () => {
     const { startAppCatalog } = await load();
     fetchMock.mockReturnValueOnce(new Promise(() => {}));
     startAppCatalog();
-    await new Promise((resolve) => setImmediate(resolve));
 
+    // In main's own copy at once, before the workspace starts.
     expect(apply).toHaveBeenCalledWith(served);
     expect(apply.mock.invocationCallOrder[0]).toBeLessThan(
       fetchMock.mock.invocationCallOrder.at(-1) ?? 0,

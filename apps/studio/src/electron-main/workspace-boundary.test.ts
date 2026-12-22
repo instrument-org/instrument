@@ -16,7 +16,10 @@ import boundary from "./workspace-boundary.json";
  * from the workspace package:
  *
  * - `pure`: reads nothing of the running workspace, so either process can
- *   import it. A new import of one is fine anywhere.
+ *   import it. A new import of one is fine anywhere. The app directory is
+ *   one: each process keeps a copy of its own, with its own change event,
+ *   and main uses a served copy in its copy before telling the host
+ *   (`lib/app-catalog.ts`).
  * - `reaches`: reads or changes the running workspace (its config, synced
  *   stores, chat records, publisher, actor, or module state the workspace
  *   writes), with the files that import it. A file not listed fails.

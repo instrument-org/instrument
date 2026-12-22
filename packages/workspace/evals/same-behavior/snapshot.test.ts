@@ -68,3 +68,36 @@ it("reads the activity log the same whichever of two sessions' requests ended fi
   );
   expect(second.logs).toEqual(first.logs);
 });
+
+it("masks the device of a run whose scenarios wrote no chat", () => {
+  const devicesDir = fs.mkdtempSync(path.join(os.tmpdir(), "same-behavior-"));
+  made.push(devicesDir);
+  fs.mkdirSync(path.join(devicesDir, "dev_B"));
+  fs.writeFileSync(path.join(devicesDir, "dev_B", "apps.jsonl"), "");
+  // The device that seeded the fixture's chats, which wrote no store.
+  fs.mkdirSync(path.join(devicesDir, "dev_S"));
+  fs.writeFileSync(path.join(devicesDir, "dev_S", "device.json"), "{}");
+  const { logs } = storesOf({
+    chatsDirs: [],
+    deviceId: "",
+    devicesDirs: [devicesDir],
+    masks: { deviceId: "", places: [{ path: devicesDir, token: "<devices>" }] },
+    workFoldersDir: devicesDir,
+  });
+  expect(Object.keys(logs)).toEqual([
+    path.join("<devices>", "<device>", "apps.jsonl"),
+  ]);
+});
+
+it("leaves out the activity of a chat whose records differ between runs by design", () => {
+  const places = runWithActivity([
+    JSON.stringify({ chat: "chat_kept", id: "a", purpose: "chat" }),
+    JSON.stringify({ chat: "chat_crashed", id: "b", purpose: "chat" }),
+  ]);
+  const { logs } = storesOf(places, { leftOut: ["chat_crashed"] });
+  expect(
+    Object.values(logs)
+      .flat()
+      .map((line) => (JSON.parse(line) as { chat: string }).chat),
+  ).toEqual(["chat_kept"]);
+});

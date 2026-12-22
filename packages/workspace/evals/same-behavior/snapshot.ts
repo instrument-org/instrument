@@ -197,9 +197,59 @@ function inOrderOfContent(lines: readonly string[], masks: Masks): string[] {
     .map(({ line }) => line);
 }
 
-/** Every synced store's device log, masked, and the lines of them written twice or by another device. */
-export function storesOf(places: RunPlaces) {
-  const masker = new Masker(places.masks);
+/**
+ * The one device that wrote a synced store's log in `devicesDirs`, or ""
+ * where none or several did: the device of a run whose scenarios wrote no
+ * chat to read it from (scenario 11 alone). A fixture's seeder leaves only
+ * its `device.json`.
+ */
+function onlyDeviceIn(devicesDirs: readonly string[]): string {
+  const devices = new Set(
+    devicesDirs.flatMap((dir) =>
+      fs.existsSync(dir)
+        ? fs
+            .readdirSync(dir, { withFileTypes: true })
+            .filter(
+              (entry) =>
+                entry.isDirectory() &&
+                entry.name.startsWith("dev_") &&
+                fs
+                  .readdirSync(path.join(dir, entry.name))
+                  .some((file) => file.endsWith(".jsonl")),
+            )
+            .map((entry) => entry.name)
+        : [],
+    ),
+  );
+  const [only] = devices;
+  return devices.size === 1 && only !== undefined ? only : "";
+}
+
+/** The chat an activity line was written for, where it names one. */
+function chatOfLine(line: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(line);
+    return typeof parsed === "object" && parsed !== null && "chat" in parsed
+      ? parsed.chat
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Every synced store's device log, masked, and the lines of them written
+ * twice or by another device. The activity of the chats in `leftOut`, whose
+ * records differ between runs by design (`crashHostOnceRunning`), is left
+ * out of the logs compared.
+ */
+export function storesOf(
+  places: RunPlaces,
+  { leftOut = [] }: { leftOut?: readonly string[] } = {},
+) {
+  const deviceId = places.deviceId || onlyDeviceIn(places.devicesDirs);
+  const masks = { ...places.masks, deviceId };
+  const masker = new Masker(masks);
   const files = places.devicesDirs
     .flatMap(walk)
     .filter((file) => file.endsWith(".jsonl"))
@@ -212,10 +262,13 @@ export function storesOf(places: RunPlaces) {
     // requests of two sessions running at once (a chat and its task) land
     // in either order: its lines are compared in order of what they say.
     const compared = file.includes(`${path.sep}activity${path.sep}`)
-      ? inOrderOfContent(lines, places.masks)
+      ? inOrderOfContent(
+          lines.filter((line) => !leftOut.includes(String(chatOfLine(line)))),
+          masks,
+        )
       : lines;
     logs[masker.text(file)] = compared.map((line) => masker.line(line));
-    const found = logFindings(lines, { deviceId: places.deviceId });
+    const found = logFindings(lines, { deviceId });
     broken.push(
       ...[...found.duplicates, ...found.foreignDevice].map((line) =>
         masker.line(line),

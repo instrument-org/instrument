@@ -235,6 +235,8 @@ export async function studioRun({
     stores: [],
   };
   const read: ReadChat[] = [];
+  /** Chats whose records differ between runs by design, read and never compared. */
+  const leftOut: string[] = [];
   const places: RunPlaces = {
     chatsDirs: [
       path.join(machineDir, "records", "chats"),
@@ -350,8 +352,11 @@ export async function studioRun({
       writeSnapshot(out, scenario, snapshot, {
         compared: !scenario.crashHostOnceRunning,
       });
+      if (scenario.crashHostOnceRunning) {
+        leftOut.push(run.chatId);
+      }
     }
-    const stores = storesOf(places);
+    const stores = storesOf(places, { leftOut });
     report.stores = stores.broken;
     writeJSON(path.join(out, "stores.json"), stores.logs);
   } finally {

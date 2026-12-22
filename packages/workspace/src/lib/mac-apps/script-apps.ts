@@ -778,7 +778,7 @@ export const NOTES_APP: MacAppDefinition = {
           await runScript(
             context,
             NOTES_SCRIPTS.search,
-            [input.query, account, folder, String(limit)],
+            [input.query, account, folder],
             notesPlaceErrors(account, folder),
           ),
         );

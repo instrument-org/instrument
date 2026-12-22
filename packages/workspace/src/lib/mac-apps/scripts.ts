@@ -856,10 +856,19 @@ on run argv
 	return theLine & US & theText
 end run
 `,
+  // Notes takes a whole folder's names or texts in one event quickly, but a
+  // whose filter's time grows with how many notes it finds, so the matching
+  // is done here. The lists are properties since a list in a variable is
+  // copied each time an item is taken from it.
   search: `${NOTES_HELPERS}
+property theIds : {}
+property theNames : {}
+property theTexts : {}
+property theDates : {}
+property theLocks : {}
+
 on run argv
 	set theQuery to item 1 of argv
-	set theLimit to (item 4 of argv) as integer
 	set theFolders to my searchedFolders(item 2 of argv, item 3 of argv)
 	set out to {}
 	set failed to {}
@@ -867,21 +876,59 @@ on run argv
 		set theFolder to item i of theFolders
 		set thePath to my folderPath(theFolder)
 		set accountName to my accountOf(theFolder)
-		tell application id "com.apple.Notes"
-			try
-				set found to (every note of theFolder whose name contains theQuery or plaintext contains theQuery)
-			on error number errorNumber
-				set found to {}
-				if errorNumber is not -1728 then set end of failed to accountName & " › " & thePath
-			end try
-		end tell
-		repeat with k from 1 to count of found
-			if k > theLimit then exit repeat
-			set end of out to my noteLine(item k of found, thePath, accountName)
-		end repeat
+		try
+			set out to out & my matchesIn(theFolder, theQuery, thePath, accountName)
+		on error number errorNumber
+			if errorNumber is not -1728 then set end of failed to accountName & " › " & thePath
+		end try
 	end repeat
 	return my recordsAndFailed(out, failed)
 end run
+
+-- The lines of a folder's notes whose name or text has the words. A note
+-- added or removed between the reads puts them out of step, so the folder is
+-- read again.
+on matchesIn(theFolder, theQuery, thePath, accountName)
+	repeat 3 times
+		tell application id "com.apple.Notes"
+			set my theIds to id of every note of theFolder
+			set my theNames to name of every note of theFolder
+			try
+				set my theTexts to plaintext of every note of theFolder
+			on error errorText number errorNumber
+				if errorNumber is -1712 then error errorText number errorNumber
+				set my theTexts to my textsOneByOne()
+			end try
+			set my theDates to modification date of every note of theFolder
+			set my theLocks to password protected of every note of theFolder
+			set idsAfter to id of every note of theFolder
+		end tell
+		if idsAfter is my theIds and (count of my theTexts) is (count of my theIds) then
+			set out to {}
+			repeat with k from 1 to count of my theIds
+				if (item k of my theNames) contains theQuery or my str(item k of my theTexts) contains theQuery then
+					set end of out to (item k of my theIds) & US & (item k of my theNames) & US & thePath & US & accountName & US & my iso(item k of my theDates) & US & ((item k of my theLocks) as text)
+				end if
+			end repeat
+			return out
+		end if
+	end repeat
+	error number 9020
+end matchesIn
+
+-- The text of each of theIds, for a folder with a note whose text can't be
+-- read, which is left empty so it still matches by name.
+on textsOneByOne()
+	set out to {}
+	repeat with k from 1 to count of my theIds
+		set theText to ""
+		try
+			tell application id "com.apple.Notes" to set theText to my str(plaintext of note id (item k of my theIds))
+		end try
+		set end of out to theText
+	end repeat
+	return out
+end textsOneByOne
 `,
 } as const;
 

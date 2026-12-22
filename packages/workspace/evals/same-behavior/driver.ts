@@ -502,21 +502,7 @@ export function processesOf(
   rootPid: number | undefined,
   places: readonly string[],
 ): ProbedProcess[] {
-  const listed = execFileSync("ps", ["-A", "-o", "pid=,ppid=,command="], {
-    encoding: "utf8",
-  });
-  const rows = listed.split("\n").flatMap((line) => {
-    const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/);
-    return match
-      ? [
-          {
-            command: match[3] ?? "",
-            pid: Number(match[1]),
-            ppid: Number(match[2]),
-          },
-        ]
-      : [];
-  });
+  const rows = processRows();
   const under = new Set(rootPid === undefined ? [] : [rootPid]);
   for (let grew = true; grew;) {
     grew = false;
@@ -534,9 +520,50 @@ export function processesOf(
         row.pid !== process.pid &&
         (under.has(row.pid) ||
           places.some((place) => row.command.includes(place))) &&
-        !row.command.startsWith("ps "),
+        !row.command.startsWith("ps ") &&
+        !row.command.includes(WINDOWS_LISTING),
     )
     .map(({ command, pid }) => ({ command, pid }));
+}
+
+/** What lists every process on Windows, which has no `ps`. */
+const WINDOWS_LISTING =
+  "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress";
+
+/** Every process on this computer, with its parent and its command line. */
+function processRows(): (ProbedProcess & { ppid: number })[] {
+  if (process.platform === "win32") {
+    const listed = execFileSync(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_LISTING],
+      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+    );
+    // One process comes as an object rather than a list of one.
+    const parsed: unknown = JSON.parse(listed);
+    return (Array.isArray(parsed) ? parsed : [parsed]).flatMap((row) => {
+      const pid = field(row, "ProcessId");
+      const ppid = field(row, "ParentProcessId");
+      const command = field(row, "CommandLine");
+      return typeof pid === "number" && typeof ppid === "number"
+        ? [{ command: typeof command === "string" ? command : "", pid, ppid }]
+        : [];
+    });
+  }
+  const listed = execFileSync("ps", ["-A", "-o", "pid=,ppid=,command="], {
+    encoding: "utf8",
+  });
+  return listed.split("\n").flatMap((line) => {
+    const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/);
+    return match
+      ? [
+          {
+            command: match[3] ?? "",
+            pid: Number(match[1]),
+            ppid: Number(match[2]),
+          },
+        ]
+      : [];
+  });
 }
 
 /**

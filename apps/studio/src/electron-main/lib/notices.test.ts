@@ -40,12 +40,25 @@ vi.mock("electron", () => ({
   },
 }));
 // The real check probes this computer's sandbox, which differs by machine.
-vi.mock("./workspace-host-client", () => ({
-  hostClient: () => ({
-    internal: { settings: { sandboxOff: () => Promise.resolve(sandbox.off) } },
-  }),
-  WorkspaceNotStartedError: class extends Error {},
-}));
+// Once the host process stopped for good, no workspace answers it.
+vi.mock("./workspace-host-client", () => {
+  class WorkspaceNotStartedError extends Error {}
+  return {
+    hostClient: () => ({
+      internal: {
+        settings: {
+          sandboxOff: () =>
+            host.stoppedAt === undefined
+              ? Promise.resolve(sandbox.off)
+              : Promise.reject(new WorkspaceNotStartedError()),
+        },
+      },
+    }),
+    isWorkspaceNotStarted: (error: unknown) =>
+      error instanceof WorkspaceNotStartedError,
+    WorkspaceNotStartedError,
+  };
+});
 vi.mock("./gpu-drawing", () => ({ gpuFallbackAt: () => gpu.fallbackAt }));
 vi.mock("./workspace-host", () => ({
   workspaceProcessStoppedAt: () => host.stoppedAt,

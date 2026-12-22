@@ -24,7 +24,7 @@ import {
 } from "@instrument-org/workspace/electron";
 import {
   hostClient,
-  WorkspaceNotStartedError,
+  isWorkspaceNotStarted,
 } from "@/electron-main/lib/workspace-host-client";
 
 // Whether the workspace has booted, so its apps can be read: the sign-in
@@ -256,9 +256,20 @@ export async function receiveAppCallback(
     return { outcome: "expired" };
   }
   const { appConnections, appSignIns } = host.internal;
-  // Read before the flow is torn down, which forgets it.
-  const pending =
-    state === undefined ? undefined : await appSignIns.pendingSignIn({ state });
+  let pending;
+  try {
+    // Read before the flow is torn down, which forgets it.
+    pending =
+      state === undefined
+        ? undefined
+        : await appSignIns.pendingSignIn({ state });
+  } catch (error) {
+    if (isWorkspaceNotStarted(error)) {
+      // No workspace answers, so no sign-in waits on this.
+      return { outcome: "expired" };
+    }
+    throw error;
+  }
   const slug = pending?.slug;
   const settle = pending?.isUpdate === true ? settleUpdate : settleConnection;
   // The sign-in's pages in the window's browser end with this one: where
@@ -330,7 +341,7 @@ function startedHost() {
   try {
     return hostClient();
   } catch (error) {
-    if (error instanceof WorkspaceNotStartedError) {
+    if (isWorkspaceNotStarted(error)) {
       return undefined;
     }
     throw error;

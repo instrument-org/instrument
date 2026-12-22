@@ -16,7 +16,11 @@ import path from "node:path";
 import { createScopedLogger, logger } from "./electron-logger";
 import { readHostLoadWith } from "./load-note";
 import { macModulePath } from "./mac-native";
-import { emitHostEnd, emitHostRun } from "./workspace-host-runs";
+import {
+  emitHostEnd,
+  emitHostRun,
+  emitHostStoppedForGood,
+} from "./workspace-host-runs";
 import { followHostStderr, lastHostLines } from "./workspace-host-stderr";
 import {
   type HostConnection,
@@ -113,6 +117,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
     }
     if (end.next === "none") {
       stoppedAt = new Date().toISOString();
+      emitHostStoppedForGood();
       publisher.publish("notices.updated", null);
     }
   };

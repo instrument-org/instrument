@@ -99,7 +99,8 @@ vi.mock("./problem-reports", () => ({
   },
 }));
 
-const { onHostEnd, onHostRun } = await import("./workspace-host-runs");
+const { onHostEnd, onHostRun, onHostStoppedForGood } =
+  await import("./workspace-host-runs");
 const { startWorkspaceHost, workspaceProcessStoppedAt } =
   await import("./workspace-host");
 
@@ -161,6 +162,7 @@ describe("the workspace's host process", () => {
     const heard: string[] = [];
     onHostRun(({ pid, run }) => heard.push(`run ${run} ${pid}`));
     onHostEnd(({ reason, run }) => heard.push(`end ${run} ${reason}`));
+    onHostStoppedForGood(() => heard.push("stopped for good"));
     const supervisor = startWorkspaceHost();
 
     for (let host = 1; host <= 4; host++) {
@@ -184,6 +186,7 @@ describe("the workspace's host process", () => {
       "end 3 oom",
       "run 4 503",
       "end 4 oom",
+      "stopped for good",
     ]);
     expect(crashes.map(({ lines, reason }) => [reason, lines.at(-1)])).toEqual(
       [1, 2, 3, 4].map((run) => ["oom", `run ${run} out of memory`]),

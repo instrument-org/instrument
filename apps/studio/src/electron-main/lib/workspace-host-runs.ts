@@ -27,6 +27,7 @@ export interface HostRunEnd {
 
 const runListeners = new Set<(run: HostRun) => void>();
 const endListeners = new Set<(end: HostRunEnd) => void>();
+const stoppedForGoodListeners = new Set<(stopped: null) => void>();
 
 /** Calls `listener` with each run of the host process that starts; answers the unsubscribe. */
 export function onHostRun(listener: (run: HostRun) => void): () => void {
@@ -41,6 +42,17 @@ export function onHostEnd(listener: (end: HostRunEnd) => void): () => void {
   endListeners.add(listener);
   return () => {
     endListeners.delete(listener);
+  };
+}
+
+/**
+ * Calls `listener` once the supervisor stops starting the host process for
+ * the rest of the app's run; answers the unsubscribe.
+ */
+export function onHostStoppedForGood(listener: () => void): () => void {
+  stoppedForGoodListeners.add(listener);
+  return () => {
+    stoppedForGoodListeners.delete(listener);
   };
 }
 
@@ -63,4 +75,9 @@ export function emitHostRun(run: HostRun): void {
 /** Tells every `onHostEnd` listener that a run ended. */
 export function emitHostEnd(end: HostRunEnd): void {
   tell(endListeners, end);
+}
+
+/** Tells every `onHostStoppedForGood` listener that no run of the host process follows. */
+export function emitHostStoppedForGood(): void {
+  tell(stoppedForGoodListeners, null);
 }

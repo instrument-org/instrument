@@ -321,6 +321,40 @@ describe("main's link to each run of the host process", () => {
     await expect(call).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
   });
 
+  it("fails a call made between runs at once once no run follows, and one waiting already", async () => {
+    const host = await inHostProcess();
+    const first = hostRun(1);
+    host.bindHostRun(first.bind);
+    host.noteHostStarted(1);
+    first.end();
+    await settle();
+    const waiting = host.hostClient().internal.chats.listProjects();
+    const linking = host.hostControl().bootMigrations.withholdChats({
+      folders: [],
+    });
+
+    host.emitHostStoppedForGood();
+    await expect(waiting).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
+    await expect(linking).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
+    await expect(
+      host.hostClient().internal.chats.listProjects(),
+    ).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
+  });
+
+  it("tells a call no workspace answered apart from one that failed", async () => {
+    const host = await inHostProcess();
+    // The link's own, as the client loaded it afresh.
+    const link = await import("@instrument-org/workspace/workspace-host-link");
+
+    expect(
+      host.isWorkspaceNotStarted(new host.WorkspaceNotStartedError()),
+    ).toBe(true);
+    expect(host.isWorkspaceNotStarted(new link.LinkClosedError())).toBe(true);
+    expect(host.isWorkspaceNotStarted(new Error("The search failed"))).toBe(
+      false,
+    );
+  });
+
   it("numbers each run's batches from 1, a tick's messages in one, and stamps answers with the last", async () => {
     const host = await inHostProcess();
     const first = hostRun(1);

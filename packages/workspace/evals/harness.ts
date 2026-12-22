@@ -27,6 +27,7 @@ import { prepareBundledSkills } from "../src/lib/prepare-bundled-skills";
 import {
   type WorkspaceActorRef,
   type WorkspaceInput,
+  workspaceConfigOf,
   workspaceMachine,
 } from "../src/machines/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
@@ -90,7 +91,10 @@ import {
   connectMacApp,
   macAppsStandIn,
 } from "../src/test/helpers/mac-apps-launch";
-import { getWorkspaceConfig } from "../src/lib/workspace-config";
+import {
+  getWorkspaceConfig,
+  setWorkspaceConfig,
+} from "../src/lib/workspace-config";
 import { setAdminRunner } from "../src/lib/permissions/run-as-admin";
 import { ActionLog, actionsDir } from "../src/lib/actions/log";
 import { type Action, type HistoryAction } from "../src/lib/actions/schema";
@@ -1072,8 +1076,9 @@ export async function buildEvalWorkspace(
     registryDir: string;
     runtimeDir: string;
     /**
-     * The input the actor starts on, from the one built here: as it is, or
-     * as the workspace's host would have it from a main serving it.
+     * The input the workspace's config is built from, from the one built
+     * here: as it is, or as the workspace's host would have it from a main
+     * serving it.
      */
     throughMain?: (
       input: WorkspaceInput,
@@ -1158,130 +1163,133 @@ export async function buildEvalWorkspace(
       _.unique(evals.flatMap((evalCase) => evalCase.macApps?.refused ?? [])),
     );
     await loadChatIndex(workspaceLayout(personFolder).chatsDir);
-    const actor = createActor(workspaceMachine, {
-      input: await throughMain({
-        aiGatewayApp,
-        apps: appsConfig,
-        appVersion: "0.0.0-test",
-        // No window, so a task starts a browser of its own; the stand-in
-        // answers for the window's tabs the conversation names.
-        browser: sharedChrome
-          ? sharedChrome.browser(createStubBrowserConfig())
-          : standInWindow.browser({
-              ...createStubBrowserConfig(),
-              hasNoWindow: true,
-            }),
-        // What the shared Chrome keeps, as the app reads its own browser's
-        // profile: its cookies, and every stand-in site and page a case
-        // serves on loopback, each standing for a real site the user may be
-        // signed in to.
-        ...(sharedChrome && {
-          browserHasSiteData: async (addresses: readonly string[]) => {
-            const kept = new Set(
-              [
-                ...(await sharedChrome.cookieDomains()),
-                ...Object.keys(sites),
-                "127.0.0.1",
-              ].map((domain) => siteOf(domain.replace(/^\./, ""))),
-            );
-            const wanted = addresses.flatMap((address) => {
-              const url = URL.parse(address);
-              return url?.hostname ? [siteOf(url.hostname)] : [];
-            });
-            return wanted.length === 0 || wanted.some((site) => kept.has(site));
-          },
-        }),
-        captureException: (...args: unknown[]) => {
-          console.error("captureException", ...args);
+    const input = await throughMain({
+      aiGatewayApp,
+      apps: appsConfig,
+      appVersion: "0.0.0-test",
+      // No window, so a task starts a browser of its own; the stand-in
+      // answers for the window's tabs the conversation names.
+      browser: sharedChrome
+        ? sharedChrome.browser(createStubBrowserConfig())
+        : standInWindow.browser({
+            ...createStubBrowserConfig(),
+            hasNoWindow: true,
+          }),
+      // What the shared Chrome keeps, as the app reads its own browser's
+      // profile: its cookies, and every stand-in site and page a case
+      // serves on loopback, each standing for a real site the user may be
+      // signed in to.
+      ...(sharedChrome && {
+        browserHasSiteData: async (addresses: readonly string[]) => {
+          const kept = new Set(
+            [
+              ...(await sharedChrome.cookieDomains()),
+              ...Object.keys(sites),
+              "127.0.0.1",
+            ].map((domain) => siteOf(domain.replace(/^\./, ""))),
+          );
+          const wanted = addresses.flatMap((address) => {
+            const url = URL.parse(address);
+            return url?.hostname ? [siteOf(url.hostname)] : [];
+          });
+          return wanted.length === 0 || wanted.some((site) => kept.has(site));
         },
-        deviceId: newDeviceId(),
-        getAIProviderConfigs: () => providerConfigs,
-        ...(evals.some((evalCase) => evalCase.noVideoProvider) && {
-          videoModelURI: () => Promise.resolve(undefined),
-        }),
-        ...(evals.some((evalCase) => evalCase.noImageProvider) && {
-          imageModelURI: () => Promise.resolve(undefined),
-        }),
-        // The Mac helper as a checkout builds it (`pnpm --filter
-        // @instrument-org/studio build:mac-helper`), so a run reaches
-        // Calendar, Reminders, and Contacts the way the app does; without
-        // it the agent has no way into them, as a build without it has none.
-        ...(process.platform === "darwin" && fs.existsSync(SEATBELT_LAUNCHER)
-          ? { seatbeltHelperPath: SEATBELT_LAUNCHER }
-          : {}),
-        ...(process.platform === "darwin" && fs.existsSync(MAC_HELPER_BIN)
-          ? { macHelperBinPath: MAC_HELPER_BIN }
-          : {}),
-        ...(macAppsStandInFor && { macAppsServer: macAppsStandInFor.launch }),
-        modelCache,
-        isFeatureOn: (feature) =>
-          evals.some((evalCase) => evalCase.features?.includes(feature)),
-        ...(evals.some((evalCase) => evalCase.approximateLocation) && {
-          approximateLocation: () =>
-            Promise.resolve(
-              evals.find((evalCase) => evalCase.approximateLocation)
-                ?.approximateLocation,
-            ),
-        }),
-        windowCamera: standInWindow.camera,
-        tablessPages: standInWindow.tablessPages,
-        readPersonHistory: readSeededHistory,
-        // Where the request log is indexed, as the app keeps it, for a case
-        // that seeds requests or what the user did: `instrument activity`
-        // lists the requests from it, the run's own among them.
-        ...(evals.some(
-          (evalCase) =>
-            evalCase.requests !== undefined || evalCase.actions !== undefined,
-        )
-          ? {
-              workspaceDbFile: AbsolutePathSchema.parse(
-                path.join(
-                  workspaceRootDir,
-                  EVAL_MACHINE_DIR_NAME,
-                  "workspace.db",
-                ),
-              ),
-            }
-          : {}),
-        ...(evals.some((evalCase) => evalCase.nativeSandbox)
-          ? { nativeSandbox: true }
-          : {}),
-        nodeExecEnv: {},
-        ...(reasoningEffort ? { reasoningEffort } : {}),
-        // A workspace the person picked, which is what makes its top level
-        // theirs: its Files folder is then where finished work goes, as it
-        // is for anyone who picked where their Instrument folder is kept. Without this a run measures the
-        // fallback, and nothing measures what the prompt tells the agent.
-        outputDir: personFolder,
-        pnpmBinPath: PNPM_BIN,
-        registryDir,
-        rootDir: personFolder,
-        runtimeDir,
-        // Inside the run's own folder, so a saved run keeps the chats' work
-        // folders beside their records (`buildReportWorkspaceConfig`).
-        userDataDir: path.join(workspaceRootDir, EVAL_MACHINE_DIR_NAME),
-        workspaceMachineDir: path.join(workspaceRootDir, EVAL_MACHINE_DIR_NAME),
-        workFoldersDir: path.join(
-          workspaceRootDir,
-          EVAL_MACHINE_DIR_NAME,
-          "work",
-        ),
-        systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
-        // The app moves it to the system's Trash; a run's workspace is thrown
-        // away whole, so here it goes at once. A rejection would fail every
-        // `memory forget` an agent runs.
-        trashItem: (target) =>
-          fs.promises.rm(target, { force: true, recursive: true }),
-        uvBinPath: await uvInItsOwnFolder(
-          path.join(workspaceRootDir, EVAL_MACHINE_DIR_NAME, "uv-bin"),
-        ),
-        // The uutils Studio vendors, so the shell's GNU text commands are the
-        // app's; EVAL_BUILTINS_ONLY=1 leaves them the shell's own, to compare.
-        ...(process.env.EVAL_BUILTINS_ONLY === "1" || !fs.existsSync(UUTILS_DIR)
-          ? {}
-          : { uutilsDir: UUTILS_DIR, uutilsOutsideSandbox: true }),
-        webSearch: platformSearchClient(),
       }),
+      captureException: (...args: unknown[]) => {
+        console.error("captureException", ...args);
+      },
+      deviceId: newDeviceId(),
+      getAIProviderConfigs: () => providerConfigs,
+      ...(evals.some((evalCase) => evalCase.noVideoProvider) && {
+        videoModelURI: () => Promise.resolve(undefined),
+      }),
+      ...(evals.some((evalCase) => evalCase.noImageProvider) && {
+        imageModelURI: () => Promise.resolve(undefined),
+      }),
+      // The Mac helper as a checkout builds it (`pnpm --filter
+      // @instrument-org/studio build:mac-helper`), so a run reaches
+      // Calendar, Reminders, and Contacts the way the app does; without
+      // it the agent has no way into them, as a build without it has none.
+      ...(process.platform === "darwin" && fs.existsSync(SEATBELT_LAUNCHER)
+        ? { seatbeltHelperPath: SEATBELT_LAUNCHER }
+        : {}),
+      ...(process.platform === "darwin" && fs.existsSync(MAC_HELPER_BIN)
+        ? { macHelperBinPath: MAC_HELPER_BIN }
+        : {}),
+      ...(macAppsStandInFor && { macAppsServer: macAppsStandInFor.launch }),
+      modelCache,
+      isFeatureOn: (feature) =>
+        evals.some((evalCase) => evalCase.features?.includes(feature)),
+      ...(evals.some((evalCase) => evalCase.approximateLocation) && {
+        approximateLocation: () =>
+          Promise.resolve(
+            evals.find((evalCase) => evalCase.approximateLocation)
+              ?.approximateLocation,
+          ),
+      }),
+      windowCamera: standInWindow.camera,
+      tablessPages: standInWindow.tablessPages,
+      readPersonHistory: readSeededHistory,
+      // Where the request log is indexed, as the app keeps it, for a case
+      // that seeds requests or what the user did: `instrument activity`
+      // lists the requests from it, the run's own among them.
+      ...(evals.some(
+        (evalCase) =>
+          evalCase.requests !== undefined || evalCase.actions !== undefined,
+      )
+        ? {
+            workspaceDbFile: AbsolutePathSchema.parse(
+              path.join(
+                workspaceRootDir,
+                EVAL_MACHINE_DIR_NAME,
+                "workspace.db",
+              ),
+            ),
+          }
+        : {}),
+      ...(evals.some((evalCase) => evalCase.nativeSandbox)
+        ? { nativeSandbox: true }
+        : {}),
+      nodeExecEnv: {},
+      ...(reasoningEffort ? { reasoningEffort } : {}),
+      // A workspace the person picked, which is what makes its top level
+      // theirs: its Files folder is then where finished work goes, as it
+      // is for anyone who picked where their Instrument folder is kept. Without this a run measures the
+      // fallback, and nothing measures what the prompt tells the agent.
+      outputDir: personFolder,
+      pnpmBinPath: PNPM_BIN,
+      registryDir,
+      rootDir: personFolder,
+      runtimeDir,
+      // Inside the run's own folder, so a saved run keeps the chats' work
+      // folders beside their records (`buildReportWorkspaceConfig`).
+      userDataDir: path.join(workspaceRootDir, EVAL_MACHINE_DIR_NAME),
+      workspaceMachineDir: path.join(workspaceRootDir, EVAL_MACHINE_DIR_NAME),
+      workFoldersDir: path.join(
+        workspaceRootDir,
+        EVAL_MACHINE_DIR_NAME,
+        "work",
+      ),
+      systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
+      // The app moves it to the system's Trash; a run's workspace is thrown
+      // away whole, so here it goes at once. A rejection would fail every
+      // `memory forget` an agent runs.
+      trashItem: (target) =>
+        fs.promises.rm(target, { force: true, recursive: true }),
+      uvBinPath: await uvInItsOwnFolder(
+        path.join(workspaceRootDir, EVAL_MACHINE_DIR_NAME, "uv-bin"),
+      ),
+      // The uutils Studio vendors, so the shell's GNU text commands are the
+      // app's; EVAL_BUILTINS_ONLY=1 leaves them the shell's own, to compare.
+      ...(process.env.EVAL_BUILTINS_ONLY === "1" || !fs.existsSync(UUTILS_DIR)
+        ? {}
+        : { uutilsDir: UUTILS_DIR, uutilsOutsideSandbox: true }),
+      webSearch: platformSearchClient(),
+    });
+    const config = workspaceConfigOf(_.omit(input, ["aiGatewayApp"]));
+    setWorkspaceConfig(config);
+    const actor = createActor(workspaceMachine, {
+      input: { aiGatewayApp: input.aiGatewayApp, config },
     });
 
     attachChats(actor);

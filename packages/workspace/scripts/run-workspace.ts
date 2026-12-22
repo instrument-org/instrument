@@ -17,8 +17,9 @@ import { ulid } from "ulid";
 import { createActor } from "xstate";
 
 import { type ChatId } from "../src/client";
-import { workspaceMachine } from "../src/machines/workspace";
+import { workspaceConfigOf, workspaceMachine } from "../src/machines/workspace";
 import { loadChatIndex } from "../src/lib/record-folders";
+import { setWorkspaceConfig } from "../src/lib/workspace-config";
 import { workspaceLayout } from "../src/lib/workspace-layout";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { defaultTaskName } from "../src/lib/default-task-name";
@@ -115,43 +116,44 @@ const registryDir = env.APP_REGISTRY_DIR_PATH
   : path.resolve("../../registry");
 const rootDir = path.resolve("../../../workspace.local");
 await loadChatIndex(workspaceLayout(rootDir).chatsDir);
-const actor = createActor(workspaceMachine, {
-  input: {
-    aiGatewayApp,
-    apps: createMemoryAppsConfig(),
-    appVersion: "0.0.0-test",
-    browser: createStubBrowserConfig(),
-    captureException: (...args: unknown[]) => {
-      console.error("captureException", args);
-    },
-    deviceId: newDeviceId(),
-    getAIProviderConfigs: () => PROVIDER_CONFIGS,
-    modelCache: noopModelCache,
-    nodeExecEnv: {},
-    nativeSandbox: true,
-    pnpmBinPath: await execa({ reject: false })`which pnpm`.then(
-      (result) => result.stdout.trim() || "pnpm",
-    ),
-    registryDir,
-    // Sibling directory to monorepo to avoid using same pnpm and git
-    rootDir,
-    runtimeDir: path.resolve("../../../workspace.local/runtime"),
-    userDataDir: path.resolve("../../../workspace.local/machine"),
-    workspaceMachineDir: path.resolve("../../../workspace.local/machine"),
-    // Settled as a launch settles them: in the home folder's data folder, or
-    // under INSTRUMENT_DATA_HOME.
-    workFoldersDir: claimWorkFolders({
-      label: () => "workspace-local",
-      machineDir: path.resolve("../../../workspace.local/machine"),
-      workspaceId: () => undefined,
-    }).workFoldersDir,
-    systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
-    trashItem: () => Promise.reject(new Error("Not implemented")),
-    uvBinPath: await execa({ reject: false })`which uv`.then(
-      (result) => result.stdout.trim() || "uv",
-    ),
-    webSearch: unavailableWebSearchClient,
+const config = workspaceConfigOf({
+  apps: createMemoryAppsConfig(),
+  appVersion: "0.0.0-test",
+  browser: createStubBrowserConfig(),
+  captureException: (...args: unknown[]) => {
+    console.error("captureException", args);
   },
+  deviceId: newDeviceId(),
+  getAIProviderConfigs: () => PROVIDER_CONFIGS,
+  modelCache: noopModelCache,
+  nodeExecEnv: {},
+  nativeSandbox: true,
+  pnpmBinPath: await execa({ reject: false })`which pnpm`.then(
+    (result) => result.stdout.trim() || "pnpm",
+  ),
+  registryDir,
+  // Sibling directory to monorepo to avoid using same pnpm and git
+  rootDir,
+  runtimeDir: path.resolve("../../../workspace.local/runtime"),
+  userDataDir: path.resolve("../../../workspace.local/machine"),
+  workspaceMachineDir: path.resolve("../../../workspace.local/machine"),
+  // Settled as a launch settles them: in the home folder's data folder, or
+  // under INSTRUMENT_DATA_HOME.
+  workFoldersDir: claimWorkFolders({
+    label: () => "workspace-local",
+    machineDir: path.resolve("../../../workspace.local/machine"),
+    workspaceId: () => undefined,
+  }).workFoldersDir,
+  systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
+  trashItem: () => Promise.reject(new Error("Not implemented")),
+  uvBinPath: await execa({ reject: false })`which uv`.then(
+    (result) => result.stdout.trim() || "uv",
+  ),
+  webSearch: unavailableWebSearchClient,
+});
+setWorkspaceConfig(config);
+const actor = createActor(workspaceMachine, {
+  input: { aiGatewayApp, config },
   inspect(event) {
     switch (event.type) {
       case "@xstate.action": {

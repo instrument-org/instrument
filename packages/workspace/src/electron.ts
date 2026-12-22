@@ -253,6 +253,7 @@ export {
   chatForAgentText,
 } from "./lib/chat/chat-for-agent";
 export { watchFolder } from "./lib/folder-watch";
+export { watch } from "./lib/watcher-worker/client";
 export { osName } from "./lib/get-system-info";
 export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";

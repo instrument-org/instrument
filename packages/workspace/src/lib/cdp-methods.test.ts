@@ -56,7 +56,6 @@ describe("the table of CDP methods", () => {
         "Page.captureScreenshot",
         "Page.handleJavaScriptDialog",
         "Page.reload",
-        "Page.screencastFrameAck",
         "Page.startScreencast",
         "Page.stopScreencast",
       ]

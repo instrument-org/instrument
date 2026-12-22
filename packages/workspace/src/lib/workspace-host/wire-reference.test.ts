@@ -78,7 +78,7 @@ async function wireReference(): Promise<string> {
     "",
     "## Main port: the host calls main",
     "",
-    `${Object.keys(mainRows).length} rows (\`MAIN_ROWS\`). A \`notice\` goes one way through the notice lane, \`notices.post\`, in the order the host said it; the rest are procedures of their own. Why each lives in main is \`WhyInMain\` in \`protocol.ts\`.`,
+    `${Object.keys(mainRows).length} rows (\`MAIN_ROWS\`). A \`notice\` goes one way through the notice lane, \`notices.post\`, in the order the host said it; the rest are procedures of their own, a \`json\` one answering its answer's JSON text. Why each lives in main is \`WhyInMain\` in \`protocol.ts\`.`,
     "",
     table(
       ["Row", "Kind", "Why in main"],

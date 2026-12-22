@@ -185,6 +185,17 @@ function fromWire(answer: unknown): unknown {
     : answer;
 }
 
+/** A `json` row's answer as it crosses: its JSON text, or nothing for none. */
+function toJsonText(answer: unknown): string | undefined {
+  return answer === undefined ? undefined : JSON.stringify(answer);
+}
+
+/** A `json` row's answer from its JSON text (`toJsonText`). */
+function fromJsonText(text: unknown): unknown {
+  // The text `toJsonText` wrote, which parses to the answer it was.
+  return typeof text === "string" ? (JSON.parse(text) as unknown) : text;
+}
+
 async function* streamOf(items: AsyncIterable<unknown>) {
   yield* items;
 }
@@ -237,6 +248,9 @@ export function serveRows(
           throw new Error(`Main has no ${where.join(".")}`);
         }
         const answer = await call(...fromRowInput(input, signal));
+        if (row === "json") {
+          return toJsonText(answer);
+        }
         // An async iterable is the one answer a stream row gives.
         return row === "stream"
           ? streamOf(answer as AsyncIterable<unknown>)
@@ -317,6 +331,9 @@ function rowsAt(
           options: { signal?: AbortSignal },
         ) => Promise<unknown>;
         const answer = await call(input, { ...(signal && { signal }) });
+        if (row === "json") {
+          return fromJsonText(answer);
+        }
         return row === "stream" ? answer : fromWire(answer);
       };
     }

@@ -254,8 +254,8 @@ export const CDP_METHODS = {
   },
   "Page.removeScriptToEvaluateOnNewDocument": {},
   "Page.screencastFrameAck": {
-    main: "override",
-    why: "main drives the screencast itself, so there is nothing to acknowledge; the bridge does not count it as activity",
+    session: "override",
+    why: "the bridge paces the frames it casts itself, one at a time, so there is nothing to acknowledge; it does not count as activity",
   },
   "Page.setBypassCSP": {
     session: "wrapped",
@@ -269,11 +269,13 @@ export const CDP_METHODS = {
   },
   "Page.startScreencast": {
     main: "override",
-    why: "a guest's debugger has no screencast; main captures frames on an interval and sends them as Page.screencastFrame",
+    session: "wrapped",
+    why: "a guest's debugger has no screencast; main marks the tab cast, which keeps it awake, and the bridge takes a frame's pixels from main on an interval, one at a time (`capture.screencastFrame`), encodes them and sends them as Page.screencastFrame on its session",
   },
   "Page.stopScreencast": {
     main: "override",
-    why: "stops main's own capture interval",
+    session: "wrapped",
+    why: "stops the bridge's frames, and main's keeping the tab awake for them",
   },
   "Preload.disable": {},
   "Preload.enable": {},
@@ -331,8 +333,8 @@ export const CDP_METHODS = {
     why: "Electron has no browser contexts",
   },
   "Target.getTargetInfo": {
-    task: "refuse",
-    why: "the task endpoint refuses a Target command it does not answer itself",
+    task: "override",
+    why: `${TARGET_TREE}; on a tab's session it describes that tab, which agent-browser's recording asks before it attaches a session of its own`,
   },
   "Target.getTargets": {
     task: "override",

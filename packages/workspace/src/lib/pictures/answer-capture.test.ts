@@ -30,6 +30,7 @@ function captureOf(frame: Bitmap = rowsFrom(2, 2, 1)) {
     hold: vi.fn(() => Promise.resolve({ pageZoom: 1 })),
     printToPDF: vi.fn(() => Promise.resolve(new Uint8Array([37, 80, 68, 70]))),
     release: vi.fn(),
+    screencastFrame: vi.fn(() => Promise.resolve(frame)),
   } satisfies NonNullable<BrowserConfig["capture"]>;
 }
 

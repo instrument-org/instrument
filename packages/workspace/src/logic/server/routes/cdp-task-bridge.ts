@@ -701,6 +701,29 @@ export function handleTaskCdpClient(
         await createTarget(id, params);
         return;
       }
+      case "Target.getTargetInfo": {
+        // The tab it names, or the tab of the session it came on, as
+        // agent-browser's recording asks before attaching a session of its
+        // own. With neither it asks about the browser, which is no target
+        // here.
+        const named = (params as undefined | { targetId?: unknown })?.targetId;
+        const tab =
+          typeof named === "string"
+            ? (await reconcile()).find((each) => each.tabId === named)
+            : [...attached.values()].find((each) =>
+                each.session
+                  ? each.session.owns(message.sessionId ?? "")
+                  : each.sessionId === message.sessionId,
+              )?.tab;
+        if (!tab) {
+          refuse(id, "No tab of this chat is that target");
+          return;
+        }
+        answer(id, {
+          targetInfo: targetInfo(tab, await liveTabTitles(browser)),
+        } satisfies Protocol.Target.GetTargetInfoResponse);
+        return;
+      }
       case "Target.getTargets": {
         const now = await reconcile();
         const titles = await liveTabTitles(browser);

@@ -1,6 +1,6 @@
 # Run the workspace in its host process
 
-Status: open. Stages A to D are built: main always runs the workspace in its host process, with no flag, and Scheduled Chats has no flag either. Left before it is done: the slower launch a 2018 Intel Mac shows with the host, the copy a host crash shows, which waits on the owner, and the open questions below. This is step 5 of [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), the step that moves the workspace actor into the utility process step 3 built, plus what steps 6 and 7 need from it. That plan owns the direction and the survey; this one owns the build: what crosses the boundary, in what order, what happens to the protections main has grown, and how the move is measured before it becomes the default.
+Status: open. Stages A to D are built: main always runs the workspace in its host process, with no flag, and Scheduled Chats has no flag either. Left before it is done: the slower launch a 2018 Intel Mac shows with the host, the copy a host crash shows, which waits on the owner. This is step 5 of [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), the step that moves the workspace actor into the utility process step 3 built, plus what steps 6 and 7 need from it. That plan owns the direction and the survey; this one owns the build: what crosses the boundary, in what order, what happens to the protections main has grown, and how the move is measured before it becomes the default.
 
 ## Why
 
@@ -87,7 +87,7 @@ Closures passed as arguments (`notePersonUsedTab(targetId, () => keptOpenerOfTab
 
 ### Large payloads
 
-CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, app icons, the activity CSV and feedback pictures. Posting the buffers as they are makes that a copy, not an encode. Main does only what it alone can to a picture: a page's viewport and a window's frame cross as their pixels (`toBitmap`), a printed page as the PDF's bytes, and a capture larger than the viewport as the debugger's pieces while main holds the page awake (`BrowserConfig.capture`). The host's picture worker (`packages/workspace/src/lib/pictures/`) encodes, joins and blanks them and draws a PDF's pages, and the bridge answers agent-browser in base64 (`answerCapture`). Screencast frames (`agent-browser record`) are still encoded in main, a PNG every 100 ms while a recording runs. Their cost is the encode, which main pays however the frame then reaches agent-browser, so main serving the CDP WebSocket itself would not lower it. Answering them as pixels saves main only what `toPNG` costs past `toBitmap`, about 20 ms a frame on a page of text at 2x and about 150 ms on one of random pixels, for about 15 MB a frame across the port.
+CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, app icons, the activity CSV and feedback pictures. Posting the buffers as they are makes that a copy, not an encode. Main does only what it alone can to a picture: a page's viewport and a window's frame cross as their pixels (`toBitmap`), a printed page as the PDF's bytes, and a capture larger than the viewport as the debugger's pieces while main holds the page awake (`BrowserConfig.capture`). The host's picture worker (`packages/workspace/src/lib/pictures/`) encodes, joins and blanks them and draws a PDF's pages, and the bridge answers agent-browser in base64 (`answerCapture`). Screencast frames (`agent-browser record`) cross as pixels too: the bridge asks main for one every 100 ms (`capture.screencastFrame`) and encodes it in the picture worker while main takes the next, one taken at a time and at most two waiting to be sent (`startScreencast` in `lib/pictures/screencast.ts`). Main still reads each frame's pixels (`toBitmap`), about 30 ms at 2x, and posts about 15 MB across the port; what it no longer pays is the PNG past that, which is little on a page of text and about 150 ms a frame on one of random pixels. A recording gets as many frames as the worker encodes, so fewer than before on a page whose PNG is slow.
 
 ### Quit, crash and processes the agent started
 
@@ -143,7 +143,7 @@ Scheduled Chats loses its flag with it. The `schedule` command and the scheduler
 
 Also built in this stage:
 
-- **The browser work main did for the agent.** Page captures are encoded and PDF pages rasterized in the host; main sends pixels. Screencast frames are still encoded in main (open questions).
+- **The browser work main did for the agent.** Page captures and screencast frames are encoded and PDF pages rasterized in the host; main sends pixels.
 - **The config the actor runs on.** The process that runs the workspace builds its config once (`workspaceConfigOf`), publishes it and starts the actor on that same object, so in the host `getWorkspaceConfig()`, the actor's context and every route's context are one object, and the workspace machine never publishes one. The model gateway is passed beside the config, not in it. The getter itself stays: ending it touches about 430 files ([the plan for it](#the-workspace-config-after-the-split)), and no AsyncLocalStorage store carries config, so that half had nothing to remove.
 - **A host that ends.** A tool, a reply or a task a host crash cut off reads as interrupted when chats restarted, a stop reason of its own (`restarted`), not the quit's; a scheduled run it cut off is taken up by the next run. Windows are told at once when no run will follow, the launch's upgrades run again when the host ends under them, the quit starts no run once it has begun, a wait the Mac slept through is waited again, and an answer of main's that errors waits behind the inbox like any other. The chat index's version (`INDEX_VERSION`) moved to 33 with it, since a build from before reads a task a host crash cut off as the app closing and keeps the chat's digest without `restartedOn`, and the row's value cannot always tell its line apart from a real app close: a build from before and one from after on one computer each rebuild the index from the records when they find the other's.
 - **What main imports.** The barrel loads none of the actor, machines, routers or shell, a lint rule and the startup check hold that, and main takes the contract's types from the protocol entry.
@@ -157,7 +157,7 @@ Still to do:
 - Measure launch and quit on the Intel Mac again, and find its slower first turn.
 - Read the host's event-loop delay under load, the seven-chat case, and input from the system's event queue during a hold, which the measurement sent through CDP.
 - Choose the copy a host crash shows: the interrupted tool and reply, "Chats stopped working" and its body, and the crash's problem titles.
-- Build what the measurement leaves wanting of the tooling deferred from B: the seven-chat fixtures and main serving screencast frames, each only once a number asks for it. The host's heap is capped at 2 GB (`HOST_HEAP_LIMIT_MB`), its inspector opens in a development run with `studio-drive boot --inspect-host <port>`, and its log lines are under the `workspaceHost` scope.
+- Build what the measurement leaves wanting of the tooling deferred from B: the seven-chat fixtures, only once a number asks for it. The host's heap is capped at 2 GB (`HOST_HEAP_LIMIT_MB`), its inspector opens in a development run with `studio-drive boot --inspect-host <port>`, and its log lines are under the `workspaceHost` scope.
 
 Deleted with the flag: the in-process path (main's start and stop of the workspace in its own process, its in-process clients of the host and of main, and the workspace router mounted on main's own) and the `INSTRUMENT_BASH_WORKER=0` switch. The workspace package's tests, evals and headless same-behavior check still run the workspace in plain Node, over ports or a test-only harness main never imports.
 
@@ -230,10 +230,6 @@ Every comparison of stages B and C ran the same build twice with the Workspace P
 A development build answers most of these. A preview build is needed for what only a packaged, signed app shows: folder access without `disclaim`, the asar and code signing, Windows Defender scanning the host, the host's name in Activity Monitor, the stack sampler with the inspect fuse off, and absolute numbers.
 
 Tooling built with stage B: the host's watchdog and stall monitor, the host's memory and event-loop delay in the load line, the hold and crash seams (`debug.host.hold`, `debug.host.crash`, development and preview builds only), the same-behavior runner, comparing rounds of one build, and `launch-ab.mjs` taking a Labs flag per side. The rest of the tooling waits in stage D.
-
-## Open questions
-
-- Whether screencast frames cross as pixels for the picture worker to encode, as a viewport capture does, given the trade above.
 
 ## Related
 

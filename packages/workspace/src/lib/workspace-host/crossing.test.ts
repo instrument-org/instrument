@@ -8,9 +8,10 @@ import { overPort, serveOnPort } from "./link";
 import { type Notice, type RowTable } from "./protocol";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 
-/** A config of the shapes main's rows take: calls, a stream, bytes, signals, a group and a notice. */
+/** A config of the shapes main's rows take: calls, an answer as JSON text, a stream, bytes, signals, a group and a notice. */
 interface Toy {
   add(a: number, b: number): Promise<number>;
+  answer(found: boolean): Promise<undefined | { nodes: { name: string }[] }>;
   bytes(): Promise<Buffer>;
   count(to: number, signal: AbortSignal): Promise<AsyncIterable<number>>;
   group: { echo(value: string): Promise<string> };
@@ -22,6 +23,7 @@ interface Toy {
 
 const toyRows = {
   add: "call",
+  answer: "json",
   bytes: "call",
   count: "stream",
   group: { echo: "call" },
@@ -42,6 +44,10 @@ function makeToy() {
     });
   const toy: Toy = {
     add: (a, b) => Promise.resolve(a + b),
+    answer: (found) =>
+      Promise.resolve(
+        found ? { nodes: [{ name: "Heading" }, { name: "Link" }] } : undefined,
+      ),
     bytes: () => Promise.resolve(Buffer.from([1, 2, 3])),
     count: (to, signal) => {
       signals.push(signal);
@@ -118,6 +124,21 @@ describe("rows main serves the host", () => {
     expect(bytes).toEqual(await toy.bytes());
   });
 
+  it("answers a json row through its answer's JSON text", async () => {
+    const { toy } = makeToy();
+    const { rows } = overAPort(toy);
+    // `serveRows` answers any router, whose client no procedure types.
+    const served = createRouterClient(serveRows(toyRows, toy)) as unknown as {
+      answer: (input: { args: unknown[]; signals: [] }) => Promise<unknown>;
+    };
+
+    expect(await served.answer({ args: [true], signals: [] })).toBe(
+      JSON.stringify(await toy.answer(true)),
+    );
+    expect(await rows.answer(true)).toEqual(await toy.answer(true));
+    expect(await rows.answer(false)).toBeUndefined();
+  });
+
   it("streams what the function yields, and aborts it with the call's signal", async () => {
     const { signals, toy } = makeToy();
     const { rows } = overAPort(toy);
@@ -188,15 +209,18 @@ describe("rows main serves the host", () => {
       { events: "call" } as const satisfies RowTable<Shapes>,
       // @ts-expect-error What `note` answers is nothing to wait for.
       { note: "call" } as const satisfies RowTable<Shapes>,
+      // @ts-expect-error A stream's items are no one answer to write as JSON text.
+      { events: "json" } as const satisfies RowTable<Shapes>,
       // @ts-expect-error A table names only what the functions' owner has.
       { gone: "call" } as const satisfies RowTable<Shapes>,
     ];
-    expect(refused).toHaveLength(5);
+    expect(refused).toHaveLength(6);
     expect({
       events: "stream",
       load: "call",
       note: "notice",
     } as const satisfies RowTable<Shapes>).toBeDefined();
+    expect({ load: "json" } as const satisfies RowTable<Shapes>).toBeDefined();
   });
 
   it("answers the same in process", async () => {

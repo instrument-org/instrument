@@ -44,7 +44,7 @@ export function mayGuestSleep(
     // on it, as a sign-in's is.
     entry.popupView === null &&
     !fullScreen &&
-    entry.screencastInterval === null &&
+    !entry.screencasting &&
     !busy
   );
 }

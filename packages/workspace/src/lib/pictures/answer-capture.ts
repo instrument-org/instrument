@@ -18,7 +18,7 @@ export function isAnsweredCapture(method: string): boolean {
 }
 
 /** A bitmap encoded as a capture asks: a JPEG for `jpeg`, else a PNG, each off this thread. */
-async function encoded(
+export async function encodeCapture(
   bitmap: Bitmap,
   format: Protocol.Page.CaptureScreenshotRequest["format"],
   quality: number | undefined,
@@ -28,7 +28,7 @@ async function encoded(
     : await runPictureJob("png", bitmap, { handOver: [bitmap.data] });
 }
 
-const base64Of = (bytes: Uint8Array) =>
+export const base64Of = (bytes: Uint8Array) =>
   Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString(
     "base64",
   );
@@ -101,7 +101,11 @@ export async function answerCapture({
     try {
       return await captureClip({
         join: async (pieces, format, quality) =>
-          await encoded(await runPictureJob("join", pieces), format, quality),
+          await encodeCapture(
+            await runPictureJob("join", pieces),
+            format,
+            quality,
+          ),
         pageZoom,
         request: { ...asked, clip },
         send: (request) => send("Page.captureScreenshot", request),
@@ -118,6 +122,6 @@ export async function answerCapture({
   // ask for.
   const frame = await capture.frame(targetId, judged);
   return {
-    data: base64Of(await encoded(frame, asked.format, asked.quality)),
+    data: base64Of(await encodeCapture(frame, asked.format, asked.quality)),
   } satisfies Protocol.Page.CaptureScreenshotResponse;
 }

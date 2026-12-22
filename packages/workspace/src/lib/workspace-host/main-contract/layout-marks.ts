@@ -3,14 +3,14 @@ import { rowTable } from "./rows";
 
 /**
  * The workspace's layout marks, which main keeps in `workspace.json`,
- * written as each step of the layout migration finishes (L1-layout-marks).
+ * written as each step of the layout migration finishes.
  */
 export interface LayoutMarksService {
-  /** Writes the marks `change` names. */
+  /** Keeps the marks `change` names, answering once they are kept. */
   write(change: LayoutMarks): Promise<void>;
 }
 
-/** How each of the layout marks service's functions crosses (L1-layout-marks). */
+/** How each of the layout marks service's functions crosses. */
 export const layoutMarksRows = rowTable<LayoutMarksService>()({
   write: "call",
 });

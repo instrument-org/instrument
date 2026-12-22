@@ -612,22 +612,18 @@ async function upgradeAppDataLayout(
 ): Promise<{ settled: boolean; swept: boolean }> {
   try {
     const migrationStartedAt = performance.now();
-    const marks = workspaceLayoutMarks(rootDir);
-    const { marks: marked, ...migrated } =
-      await hostControl().bootMigrations.migrateWorkspaceLayout({
-        machineDir: workspaceMachineDir(),
-        filesDir: path.join(
-          unchosenOutputFolder(getUserDataDir()),
-          FILES_FOLDER_NAME,
-        ),
-        marks: marks.read(),
-        rootDir,
-        workFoldersDir: workspaceWorkFoldersDir(),
-      });
-    // The marks it wrote, kept whether or not it finished.
-    if (Object.keys(marked).length > 0) {
-      marks.write(marked);
-    }
+    // Each mark it writes is kept as its step finishes, through main's
+    // `layoutMarks` service.
+    const migrated = await hostControl().bootMigrations.migrateWorkspaceLayout({
+      machineDir: workspaceMachineDir(),
+      filesDir: path.join(
+        unchosenOutputFolder(getUserDataDir()),
+        FILES_FOLDER_NAME,
+      ),
+      marks: workspaceLayoutMarks(rootDir).read(),
+      rootDir,
+      workFoldersDir: workspaceWorkFoldersDir(),
+    });
     if ("failed" in migrated) {
       throw fromWireError(migrated.failed);
     }

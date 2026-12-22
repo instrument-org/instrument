@@ -499,7 +499,10 @@ export {
   tabHostReads,
   type TabHostState,
 } from "./lib/workspace-host/main-state/tab-host";
-export { notServedYet } from "./lib/workspace-host/not-served-yet";
+export {
+  notServedYet,
+  notServedYetGroup,
+} from "./lib/workspace-host/not-served-yet";
 export { startWorkspaceActor } from "./lib/workspace-host/start-workspace-actor";
 export {
   rethrowWireErrors,

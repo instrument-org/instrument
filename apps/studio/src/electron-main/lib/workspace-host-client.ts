@@ -447,6 +447,22 @@ export function hostClient(): HostClient {
 }
 
 /**
+ * The workspace running now, for a call that is not worth waiting for the
+ * next run: as `hostClient()`, but in the host process it throws
+ * `WorkspaceNotStartedError` between runs, and a call in flight on a run
+ * that ends fails with `LinkClosedError`.
+ */
+export function hostClientNow(): HostClient {
+  if (inHostProcess) {
+    if (!startedRun) {
+      throw new WorkspaceNotStartedError();
+    }
+    return startedRun.client;
+  }
+  return hostClient();
+}
+
+/**
  * What a call made before the workspace started reaches in place of its
  * context: reading either throws `WorkspaceNotStartedError`.
  */

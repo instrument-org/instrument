@@ -40,7 +40,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { createScopedLogger } from "./electron-logger";
-import { hostClient, isWorkspaceNotStarted } from "./workspace-host-client";
+import { hostClientNow, isWorkspaceNotStarted } from "./workspace-host-client";
 import { gpuFallbackAt } from "./gpu-drawing";
 import { canRelaunch } from "./relaunch";
 import {
@@ -282,12 +282,13 @@ export function startNotices() {
 
 /**
  * Why no system sandbox holds the agent's programs, if none does. Where no
- * workspace answers (`isWorkspaceNotStarted`) nothing is reported: before
- * it starts, nothing has run a command.
+ * workspace answers now (`isWorkspaceNotStarted`) nothing is reported:
+ * before it starts, nothing has run a command, and between two runs of the
+ * host process Help does not wait for the next.
  */
 async function sandboxOff(): Promise<SandboxOff | undefined> {
   try {
-    return await hostClient().internal.settings.sandboxOff();
+    return await hostClientNow().internal.settings.sandboxOff();
   } catch (error) {
     if (isWorkspaceNotStarted(error)) {
       return undefined;

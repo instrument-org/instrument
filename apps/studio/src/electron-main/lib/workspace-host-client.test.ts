@@ -341,6 +341,21 @@ describe("main's link to each run of the host process", () => {
     ).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
   });
 
+  it("fails a call that does not wait for the next run at once between runs", async () => {
+    const host = await inHostProcess();
+    expect(() => host.hostClientNow()).toThrow(host.WorkspaceNotStartedError);
+    const first = hostRun(1);
+    host.bindHostRun(first.bind);
+    host.noteHostStarted(1);
+    expect(await host.hostClientNow().internal.chats.listProjects()).toBe(
+      "run 1",
+    );
+
+    first.end();
+    await settle();
+    expect(() => host.hostClientNow()).toThrow(host.WorkspaceNotStartedError);
+  });
+
   it("tells a call no workspace answered apart from one that failed", async () => {
     const host = await inHostProcess();
     // The link's own, as the client loaded it afresh.

@@ -69,10 +69,10 @@ vi.mock(import("../lib/workspace-host-client"), async (importOriginal) => {
   return {
     ...original,
     // Only the browser's calls are made of the host here.
-    hostClient: () =>
+    hostClientNow: () =>
       running.browser
         ? ({ internal: { browser: running.browser } } as never)
-        : original.hostClient(),
+        : original.hostClientNow(),
     // Only the activity stream is read of the host here, so the cast spares
     // the test a whole client.
     whenHostReady: () =>

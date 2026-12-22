@@ -44,7 +44,7 @@ vi.mock("electron", () => ({
 vi.mock("./workspace-host-client", () => {
   class WorkspaceNotStartedError extends Error {}
   return {
-    hostClient: () => ({
+    hostClientNow: () => ({
       internal: {
         settings: {
           sandboxOff: () =>

@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { cookieSitesOf } from "./browsing-data";
 
-vi.mock("@instrument-org/workspace/electron", () => ({
-  getBrowserSessionDir: vi.fn(),
+vi.mock("@/electron-main/lib/main-place", () => ({
+  browserSessionDir: vi.fn(),
 }));
 vi.mock("./guest-session", () => ({ configureGuestSession: vi.fn() }));
 vi.mock("./session-cookies", () => ({ forgetSessionCookies: vi.fn() }));

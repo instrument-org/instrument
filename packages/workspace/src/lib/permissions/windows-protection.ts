@@ -210,15 +210,16 @@ export function pathsTouch(a: string, b: string): boolean {
 /**
  * Whether `program` is one of the app's: the app itself or a program it
  * ships (both under its install folder), one it set up in its runtime
- * folder (Python, a skill's environment), or one the call just ran.
+ * folder (`runtimeDir`: Python, a skill's environment), or one the call
+ * just ran.
  */
 export function isOurProgram(
   program: string,
   {
     installDir = nodePath.dirname(process.execPath),
     ran = [],
-    runtimeDir = getWorkspaceConfig().runtimeDir,
-  }: { installDir?: string; ran?: readonly string[]; runtimeDir?: string } = {},
+    runtimeDir,
+  }: { installDir?: string; ran?: readonly string[]; runtimeDir: string },
 ): boolean {
   const folded = fold(program);
   return (
@@ -236,11 +237,14 @@ export function isOurProgram(
 export async function awaitOurBlocks({
   path,
   ran,
+  runtimeDir = getWorkspaceConfig().runtimeDir,
   since,
   waitMs = BLOCK_EVENT_WAIT_MS,
 }: {
   path?: string;
   ran?: readonly string[];
+  /** The app's runtime folder (`isOurProgram`), the running workspace's when not given. */
+  runtimeDir?: string;
   since: Date;
   waitMs?: number;
 }): Promise<ProtectionBlock[]> {
@@ -249,7 +253,7 @@ export async function awaitOurBlocks({
   for (;;) {
     const ours = (await blocksSince(since)).filter(
       (block) =>
-        isOurProgram(block.program, { ran }) &&
+        isOurProgram(block.program, { ran, runtimeDir }) &&
         (path === undefined || pathsTouch(block.path, path)),
     );
     if (ours.length > 0 || Date.now() >= deadline) {
@@ -263,16 +267,18 @@ export async function awaitOurBlocks({
  * What kept a write by the app itself out of `target` since `since`: the
  * folder the protection guards and the programs it blocked there, once the
  * log names one of ours touching it. Nothing when the protection does not
- * block, off Windows, or when the log names nothing of ours.
+ * block, off Windows, or when the log names nothing of ours. `runtimeDir` is
+ * the app's runtime folder (`isOurProgram`).
  */
 export async function confirmedBlock(
   target: string,
   since: Date,
+  { runtimeDir }: { runtimeDir: string },
 ): Promise<undefined | { folder: string; programs: string[] }> {
   if (!(await protectionBlocks())) {
     return undefined;
   }
-  const blocks = await awaitOurBlocks({ path: target, since });
+  const blocks = await awaitOurBlocks({ path: target, runtimeDir, since });
   const [first] = blocks;
   if (first === undefined) {
     return undefined;

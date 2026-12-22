@@ -24,9 +24,11 @@ vi.mock(
   async (importOriginal) => ({
     ...(await importOriginal()),
     readDarkWake: () => Promise.resolve(undefined),
-    runningDevicesFolder: () => ({ devicesDir: folder.devicesDir }) as never,
   }),
 );
+vi.mock(import("./main-place"), () => ({
+  mainDevicesFolder: () => ({ devicesDir: folder.devicesDir }) as never,
+}));
 // The model listing is its own test; here it would load the key store.
 vi.mock(import("./device-models"), () => ({ startDeviceModels: vi.fn() }));
 

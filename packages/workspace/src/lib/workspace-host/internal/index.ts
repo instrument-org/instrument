@@ -9,6 +9,7 @@ import { chats } from "./chats";
 import { control } from "./control";
 import { events } from "./events";
 import { inbox } from "./inbox";
+import { projects } from "./projects";
 import { settings } from "./settings";
 
 /**
@@ -27,5 +28,6 @@ export const hostInternalRouter = {
   control,
   events,
   inbox,
+  projects,
   settings,
 };

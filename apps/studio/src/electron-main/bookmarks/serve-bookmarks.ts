@@ -12,9 +12,11 @@ import {
   type DeviceId,
   openSyncedStore,
   readOtherDevicePlaces,
-  runningDevicesFolder,
-  storeFolders,
 } from "@instrument-org/workspace/electron";
+import {
+  mainDevicesFolder,
+  mainStoreFolders,
+} from "@/electron-main/lib/main-place";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { BrowserWindow, ipcMain } from "electron";
 import os from "node:os";
@@ -76,7 +78,7 @@ async function readPlaces(device: DeviceId, rootDir: string): Promise<void> {
     ...(
       await readOtherDevicePlaces({
         device,
-        devicesDir: runningDevicesFolder().devicesDir,
+        devicesDir: mainDevicesFolder().devicesDir,
       })
     ).values(),
   ];
@@ -153,7 +155,7 @@ async function open(device: DeviceId): Promise<void> {
   const rootDir = getWorkspaceFolder();
   const layout = workspaceLayout(rootDir);
   const synced = await openSyncedStore({
-    ...storeFolders("bookmarks", { device, rootDir }),
+    ...mainStoreFolders("bookmarks"),
     device,
     domain: "bookmarks",
     onError: (error) => {

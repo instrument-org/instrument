@@ -31,14 +31,17 @@ vi.mock("electron", () => ({
     },
   },
 }));
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@instrument-org/workspace/electron")
-  >()),
-  runningDevicesFolder: () => workspaceLayout(main.folder),
-}));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   getWorkspaceFolder: () => main.folder,
+}));
+// The workspace's own devices folder, with no local copy between.
+vi.mock("@/electron-main/lib/main-place", () => ({
+  mainDevicesFolder: () => ({
+    devicesDir: workspaceLayout(main.folder).devicesDir,
+  }),
+  mainStoreFolders: () => ({
+    devicesDir: workspaceLayout(main.folder).devicesDir,
+  }),
 }));
 vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },

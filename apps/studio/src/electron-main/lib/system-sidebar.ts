@@ -1,4 +1,7 @@
-import { computerPlaces } from "@instrument-org/workspace/electron";
+import {
+  computerPlaces,
+  instrumentFolderUnchosen,
+} from "@instrument-org/workspace/electron";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -12,6 +15,19 @@ import { logger } from "@/electron-main/lib/electron-logger";
 import { powerShellArgs, runHelper } from "./file-open-target/helper-process";
 import { finderFavorites } from "./mac-native";
 import { windowsPowerShell } from "./windows-system-program";
+import { hostClient } from "./workspace-host-client";
+import { getWorkspaceRun } from "./workspace-run";
+
+/**
+ * The places the Files sidebar lists by default: as the running workspace
+ * lists them once it has started, and before that (a first launch, before
+ * setup places the workspace) in the home folder, by their names.
+ */
+async function defaultPlaces() {
+  return getWorkspaceRun().kind === "started"
+    ? hostClient().workspace.computer.places()
+    : computerPlaces({ outputDir: instrumentFolderUnchosen() });
+}
 
 /**
  * The folders the system's own file manager pins to its sidebar, in its
@@ -100,7 +116,7 @@ export async function adoptSystemSidebarOnce(): Promise<void> {
     if (system === undefined) {
       return;
     }
-    const { favorites } = await computerPlaces();
+    const { favorites } = await defaultPlaces();
     // A GTK bookmarks file lists only the folders the person added, so a
     // default it leaves out was not removed there, and none is removed.
     const defaults =

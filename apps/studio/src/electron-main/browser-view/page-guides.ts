@@ -16,7 +16,6 @@ import {
   takeWaiting,
 } from "./guide-progress";
 import { log } from "./log";
-import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
 import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import { quotesOf } from "@/shared/message-quotes";
 import {
@@ -43,9 +42,9 @@ import {
   type SessionMessageDataPart,
   isSyncedFileName,
   openSyncedStore,
-  storeFolders,
   type SyncedStore,
 } from "@instrument-org/workspace/electron";
+import { mainStoreFolders } from "@/electron-main/lib/main-place";
 import { withoutUnseen } from "@instrument-org/shared";
 import { ipcMain, type WebContents } from "electron";
 import { createHash } from "node:crypto";
@@ -187,7 +186,7 @@ export function serveGuides({
       return Promise.reject(new Error("The workspace is not open yet"));
     }
     progress ??= openSyncedStore({
-      ...storeFolders("guides", { device, rootDir: getWorkspaceFolder() }),
+      ...mainStoreFolders("guides"),
       device,
       domain: "guides",
       onError: (error) => {
@@ -221,8 +220,7 @@ export function serveGuides({
         return false;
       }
       progressWasOnDisk ??= progressOnDisk(
-        storeFolders("guides", { device, rootDir: getWorkspaceFolder() })
-          .devicesDir,
+        mainStoreFolders("guides").devicesDir,
       );
       if (!(await progressWasOnDisk)) {
         return false;

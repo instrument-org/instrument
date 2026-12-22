@@ -111,16 +111,30 @@ vi.mock(
         return Promise.resolve("allowed" as const);
       },
       confirmedBlock: () => Promise.resolve(protection.block),
-      // The app's install and runtime folders, as a Windows install has them.
-      isOurProgram: (program: string) =>
+      // The app's install folder, as a Windows install has it.
+      isOurProgram: (
+        program: string,
+        where: Parameters<typeof real.isOurProgram>[1],
+      ) =>
         real.isOurProgram(program, {
+          ...where,
           installDir: String.raw`C:\Users\windows-user\AppData\Local\Instrument\current`,
-          runtimeDir: String.raw`C:\Users\windows-user\.instrument\runtime`,
         }),
-      listProjects: () => Promise.resolve(listed.projects),
     };
   },
 );
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: {
+      chats: { listProjects: () => Promise.resolve(listed.projects) },
+    },
+  }),
+}));
+
+// The app's runtime folder, as a Windows install has it.
+vi.mock("@/electron-main/lib/runtime-dir", () => ({
+  getRuntimeDir: () => String.raw`C:\Users\windows-user\.instrument\runtime`,
+}));
 
 // The home folder, a folder of the test's own, so a refusal that failed
 // would change that one and never the developer's.

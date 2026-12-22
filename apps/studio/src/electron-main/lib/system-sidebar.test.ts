@@ -12,14 +12,39 @@ import {
   quickAccessFolders,
 } from "./system-sidebar";
 
-const { computer, stored } = vi.hoisted(() => ({
+const { computer, running, stored } = vi.hoisted(() => ({
   /** The places the computer lists under Favorites by default. */
   computer: { favorites: [] as { kind: string; name: string; path: string }[] },
+  /** The running workspace, once it has started, with the places it lists. */
+  running: {
+    favorites: [] as { kind: string; name: string; path: string }[],
+    started: false,
+  },
   /** The machine preferences, in memory. */
   stored: new Map<string, unknown>(),
 }));
 vi.mock("@instrument-org/workspace/electron", () => ({
   computerPlaces: () => Promise.resolve(computer),
+  instrumentFolderUnchosen: () => "/nowhere/Instrument",
+}));
+vi.mock("./workspace-run", () => ({
+  getWorkspaceRun: () => ({
+    kind: running.started ? "started" : "unplaced",
+  }),
+}));
+vi.mock("./workspace-host-client", () => ({
+  hostClient: () => ({
+    workspace: {
+      computer: {
+        places: () =>
+          Promise.resolve({ favorites: running.favorites, volumes: [] }),
+      },
+    },
+  }),
+}));
+// The Finder pins nothing.
+vi.mock("./mac-native", () => ({
+  finderFavorites: () => Promise.resolve([]),
 }));
 vi.mock("../stores/machine/preferences", () => ({
   getMachinePreferences: () => ({
@@ -138,5 +163,44 @@ describe("adoptSystemSidebarOnce on Linux", () => {
       "Downloads",
     ]);
     expect(stored.get("systemSidebarAdopted")).toBe(true);
+  });
+});
+
+describe("adoptSystemSidebarOnce on a Mac", () => {
+  const platform = process.platform;
+  const folder = (name: string) => ({
+    kind: "folder",
+    name,
+    path: `/nowhere/${name}`,
+  });
+
+  beforeEach(() => {
+    computer.favorites = [folder("Pictures")];
+    running.favorites = [folder("Documents")];
+    stored.clear();
+    stored.set("favoriteChanges", NO_FAVORITE_CHANGES);
+    Object.defineProperty(process, "platform", { value: "darwin" });
+  });
+
+  afterEach(() => {
+    running.started = false;
+    Object.defineProperty(process, "platform", { value: platform });
+  });
+
+  it("takes the defaults the Finder leaves out from the running workspace once it has started", async () => {
+    running.started = true;
+    await adoptSystemSidebarOnce();
+
+    expect(stored.get("favoriteChanges")).toMatchObject({
+      removed: ["/nowhere/Documents"],
+    });
+  });
+
+  it("takes them from the home folder before the workspace starts", async () => {
+    await adoptSystemSidebarOnce();
+
+    expect(stored.get("favoriteChanges")).toMatchObject({
+      removed: ["/nowhere/Pictures"],
+    });
   });
 });

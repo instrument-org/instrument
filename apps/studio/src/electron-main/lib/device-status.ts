@@ -4,12 +4,12 @@ import {
   type DeviceStatus,
   isSameDeviceStatus,
   readDarkWake,
-  runningDevicesFolder,
   whenWorkspaceHasOtherDevice,
   whenWorkspaceHasPhone,
   writeDeviceStatusFile,
   writeDeviceStatusFileSync,
 } from "@instrument-org/workspace/electron";
+import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import { app, powerMonitor } from "electron";
 
 import { startDeviceModels } from "./device-models";
@@ -30,7 +30,7 @@ let closeStatus: (() => void) | undefined;
 /** Answers true once a phone has used the open workspace. */
 export function whenPhoneUsesWorkspace(): Promise<boolean> {
   return whenWorkspaceHasPhone({
-    devicesDir: runningDevicesFolder().devicesDir,
+    devicesDir: mainDevicesFolder().devicesDir,
   });
 }
 
@@ -65,7 +65,7 @@ export function startDeviceStatus({
   countBusy: () => Promise<number>;
   deviceId: DeviceId;
 }): void {
-  const { devicesDir } = runningDevicesFolder();
+  const { devicesDir } = mainDevicesFolder();
   let status: DeviceStatus = {
     app: app.getVersion(),
     busy: 0,

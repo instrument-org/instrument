@@ -230,15 +230,9 @@
     "convertChatSettingsFiles": ["lib/upgrade-workspace.ts"],
     "convertProjectsToProjectFiles": ["lib/upgrade-workspace.ts"],
     "convertWorkspaceChats": ["lib/convert-chat-records.ts"],
-    "createProject": ["getting-started/make-getting-started.ts"],
     "describeLocalLaunch": ["rpc/routes/apps.ts"],
     "enqueueWake": ["schedules/start-schedules.ts"],
     "ensurePythonBase": ["lib/create-workspace-actor.ts"],
-    "getBrowserSessionDir": [
-      "browser-view/browsing-data.ts",
-      "browser-view/guest-session.ts",
-      "rpc/routes/browser.ts"
-    ],
     "hostClientInProcess": ["lib/workspace-host-client.ts"],
     "installRecordsCopier": ["lib/records-copier.ts"],
     "isOurProgram": ["rpc/routes/files.ts"],
@@ -247,13 +241,7 @@
     "linkDarklineIfInstalled": ["lib/create-workspace-actor.ts"],
     "linkOfficeIfInstalled": ["lib/create-workspace-actor.ts"],
     "listChats": ["schedules/start-schedules.ts"],
-    "listProjects": [
-      "getting-started/make-getting-started.ts",
-      "lib/outside-links.ts",
-      "rpc/routes/files.ts"
-    ],
     "listRunningBackgroundProcesses": ["lib/quit-prompt.ts"],
-    "listServicesToSetUp": ["getting-started/make-getting-started.ts"],
     "liveChatList": ["tray/tray.ts"],
     "loadChatIndex": ["lib/create-workspace-actor.ts"],
     "lookAgainAtBundledMacApps": ["lib/create-workspace-actor.ts"],
@@ -266,20 +254,11 @@
     "moveSkillsToFolder": ["lib/upgrade-workspace.ts"],
     "openTabGuest": ["stores/workspace/tab-guests.ts"],
     "prepareBundledSkills": ["lib/create-workspace-actor.ts"],
-    "projectDetails": ["getting-started/make-getting-started.ts"],
     "projectFoldersAdopted": ["lib/upgrade-workspace.ts"],
     "recordChanges": ["schedules/start-schedules.ts"],
     "registerInstalledApps": ["lib/create-workspace-actor.ts"],
     "renameChatDatabases": ["lib/upgrade-workspace.ts"],
     "restoreProjectNames": ["lib/upgrade-workspace.ts"],
-    "runningDevicesFolder": [
-      "bookmarks/serve-bookmarks.ts",
-      "drafts/serve-drafts.ts",
-      "getting-started/make-getting-started.ts",
-      "lib/device-status.ts",
-      "lib/launch-device-id.ts",
-      "windows/tab-groups-file.ts"
-    ],
     "scheduledRunVerdict": ["schedules/start-schedules.ts"],
     "setBashWorkerFactory": ["lib/create-workspace-actor.ts"],
     "setHtmlToMarkdownWorkerFactory": ["lib/create-workspace-actor.ts"],
@@ -290,12 +269,6 @@
     "startRecordArrivals": ["lib/create-workspace-actor.ts"],
     "stopAgentsForQuit": ["lib/create-workspace-actor.ts"],
     "stopRecordArrivals": ["lib/create-workspace-actor.ts"],
-    "storeFolders": [
-      "bookmarks/serve-bookmarks.ts",
-      "browser-view/page-guides.ts",
-      "getting-started/make-getting-started.ts"
-    ],
-    "updateProject": ["getting-started/make-getting-started.ts"],
     "videoProviderConnected": [
       "lib/video-provider-watch.ts",
       "rpc/routes/grok-account.ts"

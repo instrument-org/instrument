@@ -86,6 +86,7 @@ import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import { isDataless, presenceOf } from "@/electron-main/lib/dataless";
 import { iCloudFileState } from "@/electron-main/lib/icloud-file";
 import { findImage, findLinked } from "@/electron-main/lib/vault-images";
+import { getRuntimeDir } from "@/electron-main/lib/runtime-dir";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
 import {
@@ -104,10 +105,8 @@ import {
 } from "@/shared/instrument-folders";
 import { moveFavorites } from "@/shared/favorite-places";
 import { StoryboardSchema } from "@/shared/video-storyboard";
-import {
-  listProjects,
-  resolveThroughAliases,
-} from "@instrument-org/workspace/electron";
+import { resolveThroughAliases } from "@instrument-org/workspace/electron";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { eventIterator, ORPCError } from "@orpc/server";
 import { clipboard, ClipboardItem, shell, webContents } from "electron";
 import { createHash, randomUUID } from "node:crypto";
@@ -260,7 +259,9 @@ async function writeOrBlock<T>(
   try {
     return { ok: true, value: await write() };
   } catch (error) {
-    const blocked = await confirmedBlock(target, since).catch(() => undefined);
+    const blocked = await confirmedBlock(target, since, {
+      runtimeDir: getRuntimeDir(),
+    }).catch(() => undefined);
     return blocked ? { blocked, ok: false } : { error, ok: false };
   }
 }
@@ -512,8 +513,9 @@ function placeRoute(op: "copy" | "move") {
         fileSystemOps({ leftovers: placingLeftovers, trash: trashAndLocate }),
       );
       const protection = outcome.failure
-        ? ((await confirmedBlock(input.folder, since).catch(() => undefined)) ??
-          null)
+        ? ((await confirmedBlock(input.folder, since, {
+            runtimeDir: getRuntimeDir(),
+          }).catch(() => undefined)) ?? null)
         : null;
       for (const each of outcome.placed) {
         if (each.how === "moved") {
@@ -864,7 +866,7 @@ async function judgedProjectFolder(projectId: string) {
         ? undefined
         : "Instrument suggests new projects’ folders here, so it stays where it is."),
     key: pathKey,
-    projects: await listProjects(),
+    projects: await hostClient().internal.chats.listProjects(),
   });
 }
 
@@ -1863,7 +1865,9 @@ const allowThroughProtection = base
       process.platform === "win32"
         ? await allowProgramsThroughProtection([
             ...new Set([
-              ...input.programs.filter((program) => isOurProgram(program)),
+              ...input.programs.filter((program) =>
+                isOurProgram(program, { runtimeDir: getRuntimeDir() }),
+              ),
               process.execPath,
             ]),
           ])

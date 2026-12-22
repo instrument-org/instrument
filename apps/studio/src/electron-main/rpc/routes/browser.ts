@@ -80,8 +80,8 @@ import {
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
-  getBrowserSessionDir,
 } from "@instrument-org/workspace/electron";
+import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { log } from "@/electron-main/browser-view/log";
 import { app, Menu, nativeTheme } from "electron";
 import { z } from "zod";
@@ -746,11 +746,7 @@ const downloads = {
   /** Downloads a stopped or failed one again, in the in-app browser's session. */
   retry: base.input(z.object({ id: z.string() })).handler(({ input }) => {
     retryDownload(input.id, (url, from) =>
-      retryDownloadFrom(
-        configureGuestSession(getBrowserSessionDir()),
-        url,
-        from,
-      ),
+      retryDownloadFrom(configureGuestSession(browserSessionDir()), url, from),
     );
   }),
 };
@@ -1076,7 +1072,7 @@ const searchSuggestions = base
     if (!preferences.get("suggestSearches")) {
       return { searches: [], sites: [] };
     }
-    return suggestSearches(configureGuestSession(getBrowserSessionDir()), {
+    return suggestSearches(configureGuestSession(browserSessionDir()), {
       engine: preferences.get("searchEngine"),
       locale: app.getLocale(),
       query: input.query,

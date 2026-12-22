@@ -1,3 +1,4 @@
+import { type MainState } from "@instrument-org/workspace/electron";
 import { describe, expect, it, vi } from "vitest";
 
 const posted: unknown[][] = [];
@@ -29,6 +30,11 @@ const {
   WorkspaceNotStartedError,
 } = await import("./workspace-host-client");
 
+/** Main's state, as little of it as there can be. */
+const state: MainState = {
+  tabs: { tabOfChat: {}, tabless: [], windowOfChat: {} },
+};
+
 describe("the workspace host client", () => {
   it("answers the host's control group before the workspace starts, where its context is not read", () => {
     const before = hostControl() as unknown as {
@@ -42,12 +48,12 @@ describe("the workspace host client", () => {
   it("holds what main tells the workspace until it starts, then sends it in order, dropping what was a no-op before it", async () => {
     expect(() => hostClient()).toThrow(WorkspaceNotStartedError);
 
-    postToHost({ state: {}, type: "mainState" });
+    postToHost({ state, type: "mainState" });
     // Published to no one before the start, so not sent at all.
     postToHost({ type: "accountSignedIn" });
     postToHost({ changed: {}, type: "mainStateChanged" });
     await Promise.resolve();
-    postToHost({ state: {}, type: "mainState" });
+    postToHost({ state, type: "mainState" });
     await new Promise((resolve) => setImmediate(resolve));
     expect(posted).toEqual([]);
 
@@ -56,10 +62,10 @@ describe("the workspace host client", () => {
     await new Promise((resolve) => setImmediate(resolve));
     expect(posted).toEqual([
       [
-        { state: {}, type: "mainState" },
+        { state, type: "mainState" },
         { changed: {}, type: "mainStateChanged" },
       ],
-      [{ state: {}, type: "mainState" }],
+      [{ state, type: "mainState" }],
     ]);
     postToHost({ type: "accountSignedIn" });
     await new Promise((resolve) => setImmediate(resolve));

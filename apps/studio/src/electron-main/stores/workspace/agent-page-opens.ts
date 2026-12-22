@@ -9,6 +9,7 @@ import { chatOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
 import {
   type ChatId,
+  ChatIdSchema,
   StoreId,
   type WindowTabRequest,
 } from "@instrument-org/workspace/electron";
@@ -137,6 +138,40 @@ export function groupsWorkedIn(
     return isOpen;
   }
   return (group) => isOpen(group) || isInClosedWindow(group);
+}
+
+/**
+ * The tab each chat's agent works from (`workingTabOf` among the groups it
+ * works in, `groupsWorkedIn`), by its id, for every chat with a tab in a
+ * group.
+ */
+export function workingTabsOf(
+  tabs: readonly WindowTab[],
+  lists: {
+    isInClosedWindow: (group: string) => boolean;
+    isOpen: (group: string) => boolean;
+  },
+): Record<string, string> {
+  const working: Record<string, string> = {};
+  for (const tab of tabs) {
+    const chat = ChatIdSchema.safeParse(
+      tab.kind === "screen" && tab.group !== undefined
+        ? chatOfAddress(tab.href)
+        : undefined,
+    );
+    if (!chat.success || Object.hasOwn(working, chat.data)) {
+      continue;
+    }
+    const workingTab = workingTabOf(
+      tabs,
+      chat.data,
+      groupsWorkedIn(tabs, chat.data, lists),
+    );
+    if (workingTab !== undefined) {
+      working[chat.data] = workingTab.id;
+    }
+  }
+  return working;
 }
 
 /**

@@ -268,8 +268,9 @@ async function installNodePackage({
 
   const { nodeExecEnv, pnpmBinPath, runtimeDir } = getWorkspaceConfig();
   // pnpm ships as a script for node to run, and the node that runs it is the
-  // one this process is: the same way every other install in the app goes out
-  // (see run-pnpm.ts), and the reason no `node` has to be on PATH.
+  // app's own program (`appExecPath`): the same way every other install in
+  // the app goes out (see run-pnpm.ts), and the reason no `node` has to be on
+  // PATH.
   const result = await execa(
     pnpmBinPath,
     ["add", manifest.package, "--ignore-workspace"],
@@ -297,6 +298,7 @@ async function installNodePackage({
       },
       node: true,
       nodeOptions: [],
+      nodePath: appExecPath(),
       reject: false,
       timeout: INSTALL_TIMEOUT_MS,
     },

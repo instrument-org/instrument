@@ -14,6 +14,12 @@ const SRC = path.resolve(import.meta.dirname, "..");
  */
 const READS_EXEC_PATH = /\bprocess\.execPath\b(?!\s*=[^=])/;
 
+/**
+ * execa's `node` option, and `execaNode`, which runs `process.execPath`
+ * unless `nodePath` names the program.
+ */
+const RUNS_AS_NODE = /\bnode:\s*true\b|\bexecaNode\(/;
+
 it("reads the app's own program only through appExecPath", () => {
   const readers = readdirSync(SRC, { recursive: true })
     .map((file) => String(file).split(path.sep).join("/"))
@@ -24,13 +30,16 @@ it("reads the app's own program only through appExecPath", () => {
         !file.startsWith("test/") &&
         file !== "lib/app-exec-path.ts",
     )
-    .filter((file) =>
-      readFileSync(path.join(SRC, file), "utf8")
+    .filter((file) => {
+      const lines = readFileSync(path.join(SRC, file), "utf8")
         .split("\n")
-        .some(
-          (line) =>
-            !/^\s*(\/\/|\/?\*)/.test(line) && READS_EXEC_PATH.test(line),
-        ),
-    );
+        .filter((line) => !/^\s*(\/\/|\/?\*)/.test(line));
+      return lines.some(
+        (line) =>
+          READS_EXEC_PATH.test(line) ||
+          (RUNS_AS_NODE.test(line) &&
+            !lines.some((other) => /\bnodePath\b/.test(other))),
+      );
+    });
   expect(readers).toEqual([]);
 });

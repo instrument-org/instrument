@@ -9,6 +9,7 @@ import { AbsolutePathSchema } from "../../../schemas/paths";
 import { createMockChatConfig } from "../../../test/helpers/mock-chat-config";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
+import { setAppExecPath } from "../../app-exec-path";
 import { programEnv, setProgramSearchPath } from "../../program-search-path";
 import { runtimeLayout } from "../../runtime-dir";
 import { AppManifestSchema } from "../manifest";
@@ -117,6 +118,28 @@ describe("prepareLocalServer", () => {
         env: expect.objectContaining({ [pathKey]: searchPath }),
       }),
     );
+  });
+
+  // In the workspace's host process, `process.execPath` is Electron's helper
+  // program, so execa's own default for `node` would start that.
+  it("installs and starts a node server with the app's own program", async () => {
+    if (manifest.type !== "mcp-local") {
+      throw new Error("Expected a local app's manifest");
+    }
+    const appProgram = path.join(root, "Instrument");
+    setAppExecPath(appProgram);
+    try {
+      const prepared = await prepareLocalServer({ manifest, slug: "drafts" });
+
+      expect(prepared.isOk() && prepared.value.command).toBe(appProgram);
+      expect(execa).toHaveBeenCalledWith(
+        getWorkspaceConfig().pnpmBinPath,
+        expect.anything(),
+        expect.objectContaining({ node: true, nodePath: appProgram }),
+      );
+    } finally {
+      setAppExecPath(process.execPath);
+    }
   });
 
   // A program inside another app runs outside every sandbox, so only one

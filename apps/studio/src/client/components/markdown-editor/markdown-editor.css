@@ -472,10 +472,14 @@ textarea.md-input {
   margin-top: 0;
   margin-bottom: 0;
 }
+/* What follows a heading, a quote or a rule is found by the class each carries
+   (`configureMarkdown`), and what follows anything by `:not(:first-child)`.
+   `h1 + *` and `* + *` would have Chromium restyle everything in the parent of
+   any element inserted anywhere in the window (`styles/sibling-rules.browser.test.tsx`). */
 /* Between paragraphs, most of a line: clearly more than the leading, so a
    paragraph reads as one thing, and less than a blank line, so the page does
    not come apart into strips. */
-.md-editor .milkdown .ProseMirror > * + * {
+.md-editor .milkdown .ProseMirror > :where(:not(:first-child)) {
   margin-top: 1.25em;
 }
 /* Around a figure (a table, code, a quote), a little more. */
@@ -485,7 +489,7 @@ textarea.md-input {
   > :where(
     .milkdown-table-block,
     .milkdown-code-block,
-    blockquote,
+    .md-quote,
     .md-html-block-p
   )
   + *,
@@ -550,13 +554,17 @@ textarea.md-input {
   margin-top: 2em;
 }
 /* Below: in em of the block that follows. */
-.md-editor .milkdown .ProseMirror > :where(h1) + * {
+.md-editor .milkdown .ProseMirror > :where(h1.md-heading) + * {
   margin-top: 1.25em;
 }
-.md-editor .milkdown .ProseMirror > :where(h2) + * {
+.md-editor .milkdown .ProseMirror > :where(h2.md-heading) + * {
   margin-top: 1em;
 }
-.md-editor .milkdown .ProseMirror > :where(h3, h4, h5, h6) + * {
+.md-editor
+  .milkdown
+  .ProseMirror
+  > :where(h3.md-heading, h4.md-heading, h5.md-heading, h6.md-heading)
+  + * {
   margin-top: 0.625em;
 }
 .md-editor
@@ -696,8 +704,7 @@ textarea.md-input {
   .ProseMirror
   .milkdown-list-item-block
   .content-dom
-  > *
-  + * {
+  > :where(:not(:first-child)) {
   margin-top: 0.25em;
 }
 /* Items written with a blank line between them (`data-spread`) keep most of
@@ -717,14 +724,13 @@ textarea.md-input {
   > .list-item
   > .children
   > .content-dom
-  > *
-  + *,
+  > :where(:not(:first-child)),
 .md-editor
   .milkdown
   .ProseMirror
   .milkdown-list-item-block
   .content-dom
-  > :where(.milkdown-table-block, .milkdown-code-block, blockquote)
+  > :where(.milkdown-table-block, .milkdown-code-block, .md-quote)
   + *,
 .md-editor
   .milkdown
@@ -760,7 +766,7 @@ textarea.md-input {
 .md-editor .milkdown .ProseMirror blockquote::before {
   display: none;
 }
-.md-editor .milkdown .ProseMirror blockquote > * + * {
+.md-editor .milkdown .ProseMirror blockquote > :where(:not(:first-child)) {
   margin-top: 0.75em;
 }
 
@@ -835,7 +841,7 @@ textarea.md-input {
   background: var(--border);
   margin-block: 2.5em;
 }
-.md-editor .milkdown .ProseMirror > hr + * {
+.md-editor .milkdown .ProseMirror > hr:where(.md-rule) + * {
   margin-top: 0;
 }
 

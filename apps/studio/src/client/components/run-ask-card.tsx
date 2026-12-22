@@ -339,7 +339,7 @@ export function RunAnswerNote({
       : undefined,
   ].filter((note) => note !== undefined);
   return (
-    <div className="my-1" data-run-note={data.ask}>
+    <div className="my-1" data-prose-block data-run-note={data.ask}>
       <RowLine
         isOpen={isOpen}
         label={data.title}

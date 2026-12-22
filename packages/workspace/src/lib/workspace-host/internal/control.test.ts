@@ -4,7 +4,14 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
+import { ChatIdSchema } from "../../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../../schemas/paths";
+import { StoreId } from "../../../schemas/store-id";
+import { createMockChatConfig } from "../../../test/helpers/mock-chat-config";
+import {
+  promoteBackgroundProcess,
+  startBackgroundRun,
+} from "../../background-processes";
 import { stopRecordArrivals } from "../../records/take-arrivals";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../host-router";
@@ -84,4 +91,48 @@ it("tells main of each error noticing another device's chat records meets", asyn
   stop.abort();
 
   expect(first.value).toMatchObject({ code: "ENOTDIR" });
+});
+
+/**
+ * A job running in a chat until it is stopped, as a command the agent sent
+ * to the background is.
+ */
+function startJob(command: string, explanation?: string) {
+  const chatId = ChatIdSchema.parse("01kquitjobs00000000000000");
+  createMockChatConfig(chatId);
+  const handle = startBackgroundRun({
+    callerSignal: new AbortController().signal,
+    command,
+    explanation,
+    run: ({ signal }) =>
+      new Promise((_, reject) => {
+        signal.addEventListener("abort", () => {
+          reject(new Error("aborted"));
+        });
+      }),
+  });
+  const promoted = promoteBackgroundProcess({
+    chatId,
+    handle,
+    sessionId: StoreId.newSessionId(),
+  });
+  if ("error" in promoted) {
+    throw new Error(promoted.error);
+  }
+}
+
+describe("the quit", () => {
+  it("names each job still running, for the quit's question, until the services stop", async () => {
+    startJob("node server.js", "Serve the site");
+    startJob("tail -f build.log");
+
+    expect(await control().quit.runningJobs()).toEqual([
+      { command: "node server.js", explanation: "Serve the site" },
+      { command: "tail -f build.log" },
+    ]);
+
+    await control().quit.stopServices();
+
+    expect(await control().quit.runningJobs()).toEqual([]);
+  });
 });

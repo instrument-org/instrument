@@ -1,7 +1,15 @@
 import { EventPublisher, type } from "@orpc/server";
+import { noop } from "radashi";
 
 import { base } from "../../../rpc/base";
+import { closeAllAgentBrowserSessions } from "../../agent-browser-cleanup";
+import {
+  killAllBackgroundProcesses,
+  listRunningBackgroundProcesses,
+} from "../../background-processes";
+import { stopBashWorker } from "../../bash-worker/client";
 import { adoptProjectFolders } from "../../chat/adopt-project-folders";
+import { stopAgentsForQuit } from "../../chat/stop-for-quit";
 import { projectFoldersAdopted } from "../../chat/project-folders-file";
 import { restoreProjectNames } from "../../chat/restore-project-names";
 import { linkDarklineIfInstalled } from "../../darkline/install";
@@ -28,9 +36,13 @@ import {
 import { ensurePythonBase } from "../../python-base";
 import { withholdChats } from "../../record-folders";
 import { convertChatSettingsFiles } from "../../records/convert/convert-chat-settings";
+import { chatRecords } from "../../records/chat-records";
 import { convertWorkspaceChats } from "../../records/convert/convert-chat";
 import { type DeviceId } from "../../records/device-id";
-import { startRecordArrivals } from "../../records/take-arrivals";
+import {
+  startRecordArrivals,
+  stopRecordArrivals,
+} from "../../records/take-arrivals";
 import { settleWorkspaceDb } from "../../settle-workspace-db";
 import { moveSkillsToFolder } from "../../skills-move";
 import { type WorkspacePlace } from "../../synced-store/held-stores";
@@ -171,5 +183,45 @@ const start = {
   }),
 };
 
+/**
+ * The workspace's part of the quit, each step one of the quit's stages and
+ * run in their order: the agents stop while everything they use still
+ * works, then their browser sessions close, then the services stop and, last,
+ * the chat records are disposed.
+ */
+const quit = {
+  /** Every agent browser session the workspace opened, closed (`closeAllAgentBrowserSessions`). */
+  closeBrowserSessions: base.handler(() => closeAllAgentBrowserSessions()),
+  /**
+   * Every chat's records landed and synced (`chatRecords().dispose`), so
+   * what the agents wrote as they stopped is on disk before the app goes.
+   */
+  disposeRecords: base.handler(() => chatRecords().dispose()),
+  /**
+   * The command and the agent's own label of each job still running in any
+   * chat, oldest first (`listRunningBackgroundProcesses`).
+   */
+  runningJobs: base.handler(() =>
+    listRunningBackgroundProcesses().map(({ command, explanation }) => ({
+      command,
+      ...(explanation === undefined ? {} : { explanation }),
+    })),
+  ),
+  /** Every agent at work stopped (`stopAgentsForQuit`). */
+  stopAgents: base.handler(({ context }) =>
+    stopAgentsForQuit(context.workspaceRef),
+  ),
+  /**
+   * Agent-started servers and watchers ended, since they outlive the turn
+   * that started them, then the shell's process and the watch on another
+   * device's chat records.
+   */
+  stopServices: base.handler(async () => {
+    await killAllBackgroundProcesses().catch(noop);
+    stopBashWorker();
+    stopRecordArrivals();
+  }),
+};
+
 /** Starting the workspace, its boot migrations, and stopping it at the quit. */
-export const control = { bootMigrations, start };
+export const control = { bootMigrations, quit, start };

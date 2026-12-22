@@ -50,7 +50,7 @@ import { z } from "zod";
 
 import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
 import { mainDevicesFolder } from "./main-place";
-import { hostClient } from "./workspace-host-client";
+import { hostClient, isWorkspaceNotStarted } from "./workspace-host-client";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
 import { describeGpuDrawing, gpuFallbackAt } from "./gpu-drawing";
@@ -575,15 +575,16 @@ async function reportKnownValues({
   } catch {
     // No user record for this process's uid, as in some containers.
   }
-  let chats: string[] = [];
+  let chats: string[] | undefined;
   try {
     chats = await hostClient().internal.activity.chatIds();
   } catch {
-    // No workspace open yet, as on a report from setup.
+    // No workspace open yet, as on a report from setup, or none answering:
+    // chats stopped, or a run of the host process ended mid-report.
   }
   return {
     ...extra,
-    chatIds: chats,
+    ...(chats ? { chatIds: chats } : { chatIdsUnread: true }),
     computers: [os.hostname(), ...workspaceComputerNames()],
     home: os.homedir(),
     login,
@@ -900,11 +901,18 @@ export async function describeFeedback(
   const host = hostClient().internal;
   const [{ accounts, people }, memories, actions] = await Promise.all([
     reportAccounts(),
-    host.activity.memoryDir().then(listMemories),
+    // None while chats are stopped, when a report is most likely about that.
+    host.activity.memoryDir().then(listMemories, (error: unknown) => {
+      if (isWorkspaceNotStarted(error)) {
+        return [];
+      }
+      throw error;
+    }),
     recentActions(),
   ]);
   const drawing = describeGpuDrawing();
   const model = reportModel(chatId && (await chatModelOf(chatId)));
+  const chat = chatId && (await chatOfFeedback(chatId));
   return describeInWorker(createFeedbackWorker, {
     about: {
       app: { version: app.getVersion(), packaged: app.isPackaged },
@@ -927,12 +935,7 @@ export async function describeFeedback(
       },
     },
     actions,
-    chat: chatId && {
-      dir: await host.activity.chatDir({ chatId }),
-      id: chatId,
-      sessions: await host.activity.chatSessions({ chatId }),
-      startedWith: await host.chatInfo.chatStartedWithApp({ chatId }),
-    },
+    chat,
     events: listExceptionEvents()
       .toSorted((a, b) => b.lastAt - a.lastAt)
       .slice(0, MAX_REPORT_EVENTS)
@@ -948,6 +951,28 @@ export async function describeFeedback(
     ),
     thisComputer: osConventionsFor(process.platform).thisComputer,
   });
+}
+
+/**
+ * Where feedback finds the chat it is about; none while no run of the
+ * workspace answers, as while chats are stopped, when the rest of the
+ * report still goes.
+ */
+async function chatOfFeedback(chatId: ChatId) {
+  const host = hostClient().internal;
+  try {
+    return {
+      dir: await host.activity.chatDir({ chatId }),
+      id: chatId,
+      sessions: await host.activity.chatSessions({ chatId }),
+      startedWith: await host.chatInfo.chatStartedWithApp({ chatId }),
+    };
+  } catch (error) {
+    if (isWorkspaceNotStarted(error)) {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 /** The model a chat runs on; none for a chat with no model set, or before a workspace runs. */

@@ -19,7 +19,7 @@ import {
 const { env, gpu, host, prefs, sandbox, userData, workspace } = vi.hoisted(
   () => ({
     env: { version: "2.0.0-beta.58" },
-    host: { stoppedAt: undefined as string | undefined },
+    host: { held: false, stoppedAt: undefined as string | undefined },
     workspace: { defaultModelURI: undefined as string | undefined },
     gpu: { fallbackAt: undefined as string | undefined },
     sandbox: { browser: false, off: undefined as string | undefined },
@@ -47,10 +47,20 @@ vi.mock("./workspace-host-client", () => {
     hostClientNow: () => ({
       internal: {
         settings: {
-          sandboxOff: () =>
-            host.stoppedAt === undefined
-              ? Promise.resolve(sandbox.off)
-              : Promise.reject(new WorkspaceNotStartedError()),
+          sandboxOff: (
+            _input: undefined,
+            options?: { signal?: AbortSignal },
+          ) =>
+            host.held
+              ? // A run whose thread is held answers nothing until the call is let go.
+                new Promise((_resolve, reject) => {
+                  options?.signal?.addEventListener("abort", () => {
+                    reject(new Error("The call was let go"));
+                  });
+                })
+              : host.stoppedAt === undefined
+                ? Promise.resolve(sandbox.off)
+                : Promise.reject(new WorkspaceNotStartedError()),
         },
       },
     }),
@@ -654,6 +664,20 @@ describe("notices", () => {
         title: "Programs the agent runs can reach all your files",
       },
     ]);
+  });
+
+  it("lists the notices without the sandbox's after a short wait on a run that answers nothing", async () => {
+    const notices = await load();
+    host.held = true;
+    vi.useFakeTimers();
+    try {
+      const listed = notices.listNotices();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(await listed).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+      host.held = false;
+    }
   });
 
   it("describes what it found about the sandbox for a report, one problem per cause", async () => {

@@ -223,6 +223,7 @@ async function bootHost(
     hasCamera: true,
     hasPersonHistory: true,
     hasWindow: true,
+    launchedAt: 0,
     parentPid: process.pid,
     run,
     seams: false,

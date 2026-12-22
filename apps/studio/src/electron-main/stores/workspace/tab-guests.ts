@@ -3,6 +3,7 @@ import { joinTabGroups } from "@/shared/window/tab-members";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { browserSessionDir } from "@/electron-main/lib/main-place";
+import { onHostStarted } from "@/electron-main/lib/workspace-host-runs";
 import {
   isHostRunStarted,
   postToHost,
@@ -201,6 +202,30 @@ function openOf(
     targetId,
     ...(guest.url === undefined || guest.isLoaded ? {} : { url: guest.url }),
   };
+}
+
+/**
+ * Tells each run of the workspace's host process, as it starts, every guest
+ * main's browser has up but its spares (`listTargets`), to register as it
+ * registers one a tab opens (`registerTabGuests`): a run that starts after
+ * another ended hears of no guest otherwise, so the pages that stayed up
+ * through the restart would never sleep, be discarded or be closed for
+ * memory.
+ */
+export function registerGuestsWithEachRun() {
+  onHostStarted(() => {
+    void getBrowserViewManager()
+      .browser.listTargets()
+      .then((targets) => {
+        const targetIds = targets.flatMap((target) => {
+          const id = parseBrowserTargetId(target.id);
+          return id === null ? [] : [id];
+        });
+        if (targetIds.length > 0 && isHostRunStarted()) {
+          postToHost({ targetIds, type: "registerTabGuests" });
+        }
+      });
+  });
 }
 
 /**

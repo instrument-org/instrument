@@ -19,6 +19,7 @@ export {
   type KeyFolderName,
   PROJECT_FILE_NAME,
   PROJECTS_FOLDER_NAME,
+  RESTARTED_TOOL_CALL_ERROR_TEXT,
   SKILLS_FOLDER_NAME,
   TOOL_EXPLANATION_PARAM_NAME,
 } from "./constants";
@@ -110,6 +111,7 @@ export {
   type ListedAt,
 } from "./lib/chat/chat-list-events";
 export { joinedMidTurn, MID_TURN_NOTE } from "./lib/chat/mid-turn";
+export { isRestartedOn } from "./lib/chat/wake-event";
 export type { TakenBack } from "./lib/chat/take-back";
 export {
   type ActivityLine,

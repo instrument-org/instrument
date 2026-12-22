@@ -155,6 +155,40 @@ describe("HostLink", () => {
     await stream.return(undefined);
   });
 
+  it("calls a subscription again on the port after one that closed before answering it", async () => {
+    const link = new HostLink();
+    const client = clientOver(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    const stream = await client.workspace.live();
+    await stream.next();
+    const reading = stream.next();
+    let sent: () => void = () => undefined;
+    const posted = new Promise<void>((resolve) => {
+      sent = resolve;
+    });
+
+    first.end();
+    // A run that ends before it answers the call made again on its port.
+    link.usePort({
+      addEventListener: () => undefined,
+      close: () => undefined,
+      postMessage: () => {
+        sent();
+      },
+      start: () => undefined,
+    });
+    await posted;
+    const third = hostRun(3);
+    link.usePort(third.pagePort);
+
+    await expect(reading).resolves.toEqual({
+      done: false,
+      value: "snapshot from run 3",
+    });
+    await stream.return(undefined);
+  });
+
   it("moves calls to a port that takes the place of one still open", async () => {
     const link = new HostLink();
     const client = clientOver(link);

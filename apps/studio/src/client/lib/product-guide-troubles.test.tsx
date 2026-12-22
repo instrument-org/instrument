@@ -700,11 +700,42 @@ async function modelErrors() {
         "cut-off",
       ),
     )}`,
+    `- The process that runs chats crashed and restarted mid-reply, the window open throughout: ${await seen(
+      card(
+        reply(
+          {
+            appClosed: true,
+            kind: "aborted",
+            message: "closed",
+            reason: "unknown",
+            restarted: true,
+          },
+          OURS,
+        ),
+        "cut-off",
+      ),
+    )}`,
     `- Instrument quit or crashed while a task was running: ${await seen(
       <TaskEventNote
         data={{
           events: [
             {
+              sessionId: "ses_01K4M7V0A7T2B9S6QH4Z3X1C5D" as StoreId.Session, // branded; the note only keys on it
+              status: "done",
+              stoppedBy: "app",
+              title: "<task>",
+            },
+          ],
+        }}
+        onContinue={none}
+      />,
+    )}`,
+    `- The process that runs chats crashed and restarted while a task was running, the window open throughout: ${await seen(
+      <TaskEventNote
+        data={{
+          events: [
+            {
+              restarted: true,
               sessionId: "ses_01K4M7V0A7T2B9S6QH4Z3X1C5D" as StoreId.Session, // branded; the note only keys on it
               status: "done",
               stoppedBy: "app",

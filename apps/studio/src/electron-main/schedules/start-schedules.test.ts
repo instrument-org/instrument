@@ -55,7 +55,9 @@ vi.mock("../windows/app-window", () => ({ listChatFromPhone: vi.fn() }));
 
 type Told =
   | { chatIds: ChatId[]; type: "underWay" }
-  | { chatId: ChatId; type: "stalled" | "waiting" };
+  | { chatId: ChatId; type: "stalled" | "waiting" }
+  /** The stream ends, as its run of the host process did. */
+  | { type: "end" };
 
 /** What the workspace's scheduler says, as the test tells it. */
 const told: Told[] = [];
@@ -64,6 +66,8 @@ let wake: (() => void) | undefined;
 const scheduled: boolean[] = [];
 let wakeScheduled: (() => void) | undefined;
 const startedAs: DeviceId[] = [];
+/** The runs each start was told to take up. */
+const tookUp: ChatId[][] = [];
 
 /** A run of the host process over a node port, its thread held: it answers nothing. */
 const hostPorts = new MessageChannel();
@@ -104,6 +108,9 @@ const client = {
           (async function* () {
             for (;;) {
               const next = told.shift();
+              if (next?.type === "end") {
+                return;
+              }
               if (next) {
                 yield next;
                 continue;
@@ -114,8 +121,15 @@ const client = {
             }
           })(),
         ),
-      start: ({ deviceId }: { deviceId: DeviceId }) => {
+      start: ({
+        cutOff,
+        deviceId,
+      }: {
+        cutOff: ChatId[];
+        deviceId: DeviceId;
+      }) => {
         startedAs.push(deviceId);
+        tookUp.push(cutOff);
         return Promise.resolve();
       },
     },
@@ -157,7 +171,7 @@ afterAll(() => {
 });
 
 describe("main's side of the scheduled runs", () => {
-  it("holds the computer awake while a run is under way, until it ends or its run of the host process does", async () => {
+  it("holds the computer awake while a run is under way, until it ends or its run of the host process does, and has the next run take that run up", async () => {
     startSchedules({ deviceId: HERE, revealChat: vi.fn() });
     await settle();
     expect(startedAs).toEqual([HERE]);
@@ -176,6 +190,11 @@ describe("main's side of the scheduled runs", () => {
     emitHostEnd({ pid: 4242, reason: "crashed", run: 1 });
 
     expect([held.size, isScheduledRunUnderWay(NEWS)]).toEqual([0, false]);
+
+    // The next run's stream opens, and its scheduler starts.
+    tell({ type: "end" });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(tookUp).toEqual([[], [NEWS]]);
   });
 
   it("notes whether anything is scheduled each time the workspace says", async () => {

@@ -37,7 +37,7 @@ const {
   // The accounts the workspace's apps are signed in as; apps are not ready while it is empty.
   appAccounts: [] as string[],
   // The workspace's chats, and the record folder `chatDir` gives for any of them.
-  chats: { dir: "", ids: [] as string[] },
+  chats: { dir: "", ids: [] as string[], stopped: false },
   electronApp: { isPackaged: true },
   models: {
     chat: undefined as string | undefined,
@@ -79,35 +79,47 @@ vi.mock("./exception-store", () => ({
 vi.mock("@instrument-org/workspace/electron", () => ({
   listMemories: () => Promise.resolve([]),
 }));
-// The running workspace, as the host client answers for it.
+/** What every call to the workspace meets while chats are stopped. */
+class ChatsStoppedError extends Error {}
+// The running workspace, as the host client answers for it; while
+// `chats.stopped`, no run answers any call.
 vi.mock("./workspace-host-client", () => ({
   hostClient: () => ({
-    internal: {
-      activity: {
-        chatDir: () => {
-          if (!chats.dir) {
-            return Promise.reject(new Error("No chat in this test"));
-          }
-          return Promise.resolve(chats.dir);
+    internal: chats.stopped
+      ? stoppedHost()
+      : {
+          activity: {
+            chatDir: () => {
+              if (!chats.dir) {
+                return Promise.reject(new Error("No chat in this test"));
+              }
+              return Promise.resolve(chats.dir);
+            },
+            chatIds: () => Promise.resolve(chats.ids),
+            chatSessions: () => Promise.resolve([]),
+            memoryDir: () => Promise.resolve("/no-memory"),
+            readActions: () => Promise.resolve([]),
+          },
+          appStore: {
+            listApps: () =>
+              Promise.resolve({
+                apps: appAccounts.map((account) => ({ manifest: { account } })),
+              }),
+          },
+          chatInfo: {
+            chatModelURI: () => Promise.resolve(models.chat),
+            chatStartedWithApp: () => Promise.resolve(undefined),
+          },
         },
-        chatIds: () => Promise.resolve(chats.ids),
-        chatSessions: () => Promise.resolve([]),
-        memoryDir: () => Promise.resolve("/no-memory"),
-        readActions: () => Promise.resolve([]),
-      },
-      appStore: {
-        listApps: () =>
-          Promise.resolve({
-            apps: appAccounts.map((account) => ({ manifest: { account } })),
-          }),
-      },
-      chatInfo: {
-        chatModelURI: () => Promise.resolve(models.chat),
-        chatStartedWithApp: () => Promise.resolve(undefined),
-      },
-    },
   }),
+  isWorkspaceNotStarted: (error: unknown) => error instanceof ChatsStoppedError,
 }));
+
+/** Every group's every call rejecting as no run answers it. */
+function stoppedHost(): unknown {
+  const call = () => Promise.reject(new ChatsStoppedError());
+  return new Proxy({}, { get: () => new Proxy(call, { get: () => call }) });
+}
 
 // `now` is who is known without asking, `later` who asking adds.
 vi.mock("@/electron-main/lib/apps", () => ({
@@ -657,6 +669,22 @@ describe("problem reports", () => {
       chats.dir = "";
       models.chat = undefined;
       models.default = undefined;
+    }
+  });
+
+  it("describes feedback while chats are stopped, leaving out what only a run of the workspace reads", async () => {
+    chats.stopped = true;
+    try {
+      const { diagnostics } = await reports.describeFeedback(
+        "2026-11-17-names-zbe0" as ChatId,
+      );
+      expect(
+        diagnostics.files.some(
+          (each) => each.path === "diagnostics/about.json",
+        ),
+      ).toBe(true);
+    } finally {
+      chats.stopped = false;
     }
   });
 

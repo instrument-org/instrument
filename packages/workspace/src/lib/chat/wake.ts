@@ -32,6 +32,7 @@ import { closeAgentBrowserSessionsForSessions } from "../agent-browser-cleanup";
 import { processStopsSettled } from "../background-processes";
 import { getWorkspaceConfig } from "../workspace-config";
 import { isWorking, latestStep, leftRunning, ownMessages } from "./activity";
+import { latestStepIn } from "./step-label";
 import { appWakeNote } from "../chat-app-changes";
 import { listChatIds } from "./chat-records";
 import {
@@ -43,7 +44,12 @@ import {
 } from "./children";
 import { stepInFlight } from "./in-flight";
 import { cutForNote, lastAssistantText } from "./latest-session";
-import { appClosedLine, endedWithoutWords } from "./task-status";
+import {
+  appClosedLine,
+  endedByRestart,
+  endedWithoutWords,
+  restartedLine,
+} from "./task-status";
 import { trajectorySince } from "./steps";
 import { type CallWaitMs, lastProgressAt, stallWatch } from "./stall";
 import { replacesPendingEvent } from "./wake-event";
@@ -433,16 +439,24 @@ function isOpenCall(part: SessionMessagePart.ToolPart): boolean {
   return part.state === "input-available" || part.state === "input-streaming";
 }
 
-/** What the chat is told about one task the quit cut off. */
+/**
+ * What the chat is told about one task the app's closing cut off, or chats
+ * restarting: a run of the workspace's host process that ended while the app
+ * stayed open.
+ */
 async function interruptedEvent(task: ChatTask): Promise<TaskEvent> {
   const ref = { sessionId: task.id, chatId: task.chatId };
   const usage = await getUsageSummary(task.chatId, { sessionId: task.id });
   const running = leftRunning(task.id);
+  const messages = await ownMessages(ref);
+  const step = latestStepIn(messages);
+  const restarted = endedByRestart(messages);
   return {
     activeMs: usage.activeMs,
     cachedTokens: usage.inputTokenDetails.cacheReadTokens,
-    ended: appClosedLine(await latestStep(ref)),
+    ended: restarted ? restartedLine(step) : appClosedLine(step),
     handle: task.handle,
+    ...(restarted && { restarted: true as const }),
     ...(running.length > 0 ? { running } : {}),
     sessionId: task.id,
     status: "done",

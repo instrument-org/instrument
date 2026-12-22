@@ -158,6 +158,7 @@ export async function startInHost(): Promise<void> {
         ...values,
         aiGatewayApp,
         captureException: withCallBreadcrumbs(fromMain.captureException),
+        launchedAt: start.launchedAt,
       }),
       chatsDir: localRecordsLayout(values.workspaceMachineDir).chatsDir,
     }),

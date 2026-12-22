@@ -62,7 +62,8 @@ function isStream(value: unknown): value is AsyncIterator<unknown, unknown> {
  * flight on a port that closed or was replaced fails with
  * `LinkClosedError` and is never made again, since calls are not
  * idempotent, while a stream the workspace answers with, each a
- * subscription, is called again on the next port and goes on from there.
+ * subscription, is called again on the next port that stays open until it
+ * answers, however long that port takes to arrive, and goes on from there.
  */
 export class HostLink implements ClientLink<ClientContext> {
   #current: Connection | undefined;
@@ -206,15 +207,16 @@ export class HostLink implements ClientLink<ClientContext> {
           ) {
             throw error;
           }
-          const next = await this.#connection(
-            options.signal,
+          const again = await this.#callAgain(
             reading.connection,
+            path,
+            input,
+            options,
           );
-          const output = await this.#callOn(next, path, input, options);
-          if (!isStream(output)) {
-            return output;
+          if (!isStream(again.output)) {
+            return again.output;
           }
-          reading = { connection: next, stream: output };
+          reading = { connection: again.connection, stream: again.output };
           continue;
         }
         if (result.done) {
@@ -226,6 +228,32 @@ export class HostLink implements ClientLink<ClientContext> {
       // Stops the stream where the reader stopped first; one that ended or
       // failed has stopped already.
       await reading.stream.return?.();
+    }
+  }
+
+  /**
+   * The call made again on the first open port after `closed` that stays
+   * open until it answers.
+   */
+  async #callAgain(
+    closed: Connection,
+    path: readonly string[],
+    input: unknown,
+    options: ClientOptions<ClientContext>,
+  ): Promise<{ connection: Connection; output: unknown }> {
+    for (let after = closed; ;) {
+      const connection = await this.#connection(options.signal, after);
+      try {
+        return {
+          connection,
+          output: await this.#callOn(connection, path, input, options),
+        };
+      } catch (error) {
+        if (!(error instanceof LinkClosedError) || options.signal?.aborted) {
+          throw error;
+        }
+        after = connection;
+      }
     }
   }
 }

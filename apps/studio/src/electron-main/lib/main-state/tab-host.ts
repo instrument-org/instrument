@@ -13,11 +13,9 @@ import {
   chatWindows,
   onAppWindowsChanged,
 } from "@/electron-main/windows/app-window";
-import {
-  type MainStateSource,
-  type TabHostState,
-} from "@instrument-org/workspace/electron";
-import { isEqual } from "radashi";
+import { type TabHostState } from "@instrument-org/workspace/electron";
+
+import { readOnChange } from "./read-on-change";
 
 /** Which window and tab each chat works in, and the tabless pages, as main reads them now. */
 function tabsNow(): TabHostState["tabs"] {
@@ -46,32 +44,10 @@ function isReadForTabs(file: KeptFile, key: string) {
  * Main's state of which window and tab each chat works in, and the tabless
  * pages, as the host reads it: read again once the windows or the kept tabs
  * change, as many changes as come in one go read once, and pushed when it
- * reads otherwise than it last did.
+ * reads otherwise than it was last sent.
  */
-export const tabHostState: MainStateSource<TabHostState> = {
-  changes: (push) => {
-    let sent = tabsNow();
-    let isQueued = false;
-    let isStopped = false;
-    const pushChanged = () => {
-      isQueued = false;
-      if (isStopped) {
-        return;
-      }
-      const tabs = tabsNow();
-      if (!isEqual(tabs, sent)) {
-        sent = tabs;
-        push({ tabs });
-      }
-    };
-    // Queued as the change is made, the read runs before any later step of
-    // the call that made it, so the push goes out ahead of its answer.
-    const readSoon = () => {
-      if (!isQueued) {
-        isQueued = true;
-        queueMicrotask(pushChanged);
-      }
-    };
+export const tabHostState = readOnChange<TabHostState>({
+  onChange: (readSoon) => {
     const stops = [
       onAppWindowsChanged(readSoon),
       onKeptStateSet((file, key) => {
@@ -81,11 +57,10 @@ export const tabHostState: MainStateSource<TabHostState> = {
       }),
     ];
     return () => {
-      isStopped = true;
       for (const stop of stops) {
         stop();
       }
     };
   },
-  full: () => ({ tabs: tabsNow() }),
-};
+  read: () => ({ tabs: tabsNow() }),
+});

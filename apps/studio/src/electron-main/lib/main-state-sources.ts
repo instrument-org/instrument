@@ -64,18 +64,20 @@ function checkMainState(): void {
 /**
  * Main's interceptor on each answer it gives a run of the host, inside
  * `stampInboxSeq`: once a call in `CHANGES_STATE_WITH_NO_EVENT` is
- * answered, checks main's state (`checkMainState`), so what the call
- * changed with no event is pushed before the answer is stamped, and the
- * host reads it once the answer arrives. Every other call, and every
- * notice batch, goes on unchecked.
+ * answered or fails, checks main's state (`checkMainState`), so what the
+ * call changed with no event is pushed before the answer or error is
+ * stamped, and the host reads it once that arrives. Every other call, and
+ * every notice batch, goes on unchecked.
  */
 export const checkMainStateAfterAnswer: ServedCallInterceptor = async ({
   next,
   path,
 }) => {
-  const output = await next();
-  if (CHANGES_STATE_WITH_NO_EVENT.includes(path.join("."))) {
-    checkMainState();
+  try {
+    return await next();
+  } finally {
+    if (CHANGES_STATE_WITH_NO_EVENT.includes(path.join("."))) {
+      checkMainState();
+    }
   }
-  return output;
 };

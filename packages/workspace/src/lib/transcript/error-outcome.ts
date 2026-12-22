@@ -10,7 +10,7 @@ export interface ErrorOutcome {
   cause: string;
   /**
    * - `card`: its row, saying what happened.
-   * - `cut-off`: a line saying the app closed on the reply, with Continue.
+   * - `cut-off`: a line saying the app closed or chats restarted on the reply, with Continue.
    * - `online-retry`: a row that draws only the notice of a retry waiting on the
    *   computer coming back, and nothing once there isn't one.
    * - `nothing`: a row that draws nothing, keeping the turn's shape.
@@ -100,7 +100,7 @@ export function errorOutcomeOf(
   if (error.kind === "aborted") {
     if (error.appClosed) {
       return {
-        cause: "The app closed",
+        cause: error.restarted ? "Chats restarted" : "The app closed",
         draws: isLastMessage && !isLive ? "cut-off" : "none",
       };
     }

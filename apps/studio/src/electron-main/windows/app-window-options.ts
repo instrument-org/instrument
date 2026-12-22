@@ -101,8 +101,9 @@ function rendererPreferences(
       `--windowType=${windowType}`,
       ...systemRegionArguments(),
       // Read by the preload before the page's first call, so a call to the
-      // workspace never goes to a process that does not run it.
-      ...workspacePortArguments(),
+      // workspace never goes to a process that does not run it. The window
+      // out of sight mounts only pages, which call nothing of the workspace.
+      ...(windowType === "app" ? workspacePortArguments() : []),
     ],
     backgroundThrottling,
     contextIsolation: true,

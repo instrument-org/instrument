@@ -1,6 +1,7 @@
 import { originOf } from "@/shared/window/window-tab";
 import { titleAtNavigation } from "@/shared/window/tab-model";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
+import { guardNavigation } from "@/electron-main/lib/guard-navigation";
 import { loadWindowURL } from "@/electron-main/lib/load-window-url";
 import { isQuitApproved, quitsWithLastWindow } from "@/electron-main/lib/quit";
 import { pageHostURL } from "@/electron-main/lib/urls";
@@ -139,6 +140,10 @@ function makePageHost() {
       host = null;
     }
   });
+  // Its page is the app's, with the preload's routes to main: it opens no
+  // other window and goes nowhere else.
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  guardNavigation(window.webContents);
   getBrowserViewManager().bindHost(window.webContents, { isHidden: true });
   loadWindowURL(window.webContents, pageHostURL());
   // Made for a page that may yet not come.

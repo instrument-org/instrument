@@ -26,7 +26,13 @@ const manager = vi.hoisted(() => {
       ),
       getTargetAddress: () => fake.address,
       getTargetMeta: () => ({ partitionDir: "" }),
+      /** Every guest up but the spares. */
+      listTargets: () =>
+        Promise.resolve(
+          fake.listed.map((id) => ({ id, title: "", type: "page", url: "" })),
+        ),
     },
+    listed: [] as string[],
     /** The manager telling its listeners a guest changed. */
     guestsChanged: () => {
       for (const listener of changed) {
@@ -65,14 +71,27 @@ const host = vi.hoisted(() => {
       }),
   };
 });
+const runs = vi.hoisted(() => ({ started: new Set<() => void>() }));
+vi.mock("@/electron-main/lib/workspace-host-runs", () => ({
+  onHostStarted: (listener: () => void) => {
+    runs.started.add(listener);
+    return () => runs.started.delete(listener);
+  },
+}));
 vi.mock("@/electron-main/lib/workspace-host-client", () => ({
   isHostRunStarted: () => host.started,
   postToHost: host.postToHost,
   whenHostReady: host.whenHostReady,
 }));
 
-const { guestArrived, guestsToEnd, keptTabIds, makeTabGuest, NO_TAB_GUESTS } =
-  await import("./tab-guests");
+const {
+  guestArrived,
+  guestsToEnd,
+  keptTabIds,
+  makeTabGuest,
+  NO_TAB_GUESTS,
+  registerGuestsWithEachRun,
+} = await import("./tab-guests");
 
 const open = VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMF");
 const closed = VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMG");
@@ -271,5 +290,23 @@ describe("makeTabGuest", () => {
     manager.guestsChanged();
     await arrived;
     expect(isArrived).toBe(true);
+  });
+});
+
+describe("registerGuestsWithEachRun", () => {
+  it("tells each run that starts every guest up but the spares, as one that ended had them", async () => {
+    registerGuestsWithEachRun();
+    const up = browserTargetOf(open);
+    manager.listed = [up];
+    host.started = true;
+    host.postToHost.mockClear();
+    for (const started of runs.started) {
+      started();
+    }
+    await new Promise(setImmediate);
+    expect(host.postToHost).toHaveBeenCalledExactlyOnceWith({
+      targetIds: [up],
+      type: "registerTabGuests",
+    });
   });
 });

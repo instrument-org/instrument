@@ -2,6 +2,7 @@ import { renderWithProviders } from "@/tests/render";
 import { OUR_MODELS } from "@instrument-org/shared";
 import {
   ChatIdSchema,
+  RESTARTED_TOOL_CALL_ERROR_TEXT,
   type SessionMessage,
 } from "@instrument-org/workspace/client";
 import { fireEvent, screen } from "@testing-library/react";
@@ -144,7 +145,7 @@ function renderError({
 }: {
   canChooseModel?: boolean;
   canRunAgain?: boolean;
-  draws?: "card" | "nothing" | "online-retry";
+  draws?: "card" | "cut-off" | "nothing" | "online-retry";
   error?: MessageErrorData;
   isAgentRunning?: boolean;
   isLastMessage?: boolean;
@@ -197,6 +198,66 @@ describe("MessageError", () => {
 
     expect(screen.getByText("Couldn’t continue")).not.toBeNull();
     expect(screen.getByText("The chat has no model chosen.")).not.toBeNull();
+  });
+
+  it.each([
+    {
+      expected: "Instrument closed before this reply finished.",
+      restarted: false,
+    },
+    {
+      expected: "Chats restarted before this reply finished.",
+      restarted: true,
+    },
+  ])(
+    "says $expected on a reply cut off with restarted $restarted",
+    ({ expected, restarted }) => {
+      renderError({
+        draws: "cut-off",
+        error: {
+          appClosed: true,
+          kind: "aborted",
+          message: "Aborted",
+          reason: "unknown",
+          ...(restarted && { restarted: true }),
+        },
+      });
+
+      expect(screen.getByText(expected)).not.toBeNull();
+    },
+  );
+
+  it("says chats restarted on a reply whose call a restart cut off", () => {
+    const message = {
+      id: "msg_test",
+      metadata: { createdAt: new Date(), sessionId: "ses_test" },
+      parts: [
+        {
+          errorText: RESTARTED_TOOL_CALL_ERROR_TEXT,
+          input: { command: "sleep 90" },
+          state: "output-error",
+          toolCallId: "call_1",
+          type: "tool-bash",
+        },
+      ],
+      role: "assistant",
+    } as unknown as SessionMessage.Assistant;
+    renderWithProviders(
+      <TooltipProvider>
+        <MessageError
+          chatId={ChatIdSchema.parse("2026-10-29-model-error")}
+          draws="cut-off"
+          isAgentRunning={false}
+          isLastMessage
+          message={message}
+          onRunAgain={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    expect(
+      screen.getByText("Chats restarted before this reply finished."),
+    ).not.toBeNull();
   });
 
   it("keeps the provider's own text out of the transcript", () => {

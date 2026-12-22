@@ -5,6 +5,7 @@ import { ipcMain, type MessagePortMain, type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 
 import { recordPersonAction } from "../lib/actions";
+import { getAppSession } from "../lib/app-session";
 import { breadcrumbRPC } from "../lib/breadcrumbs";
 import { captureServerException } from "../lib/capture-server-exception";
 import { trackRPCForStalls } from "../lib/main-thread-stalls";
@@ -84,6 +85,17 @@ ipcMain.on("start-orpc-server", (event) => {
   // quietly hand embedded content a channel to the main process.
   if (event.senderFrame !== event.sender.mainFrame) {
     logger.scope("rpc").error("Ignoring RPC port from a subframe");
+    return;
+  }
+  // The app's own windows alone, never a page in a tab: those are `webview`
+  // contents, and the app's windows share the app's session.
+  if (
+    event.sender.getType() !== "window" ||
+    event.sender.session !== getAppSession()
+  ) {
+    logger
+      .scope("rpc")
+      .error("Ignoring RPC port from outside the app's windows");
     return;
   }
 

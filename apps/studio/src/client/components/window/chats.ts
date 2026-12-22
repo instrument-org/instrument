@@ -274,11 +274,16 @@ const PAYMENT_FAILED = "Stopped: payment didn’t go through";
 /** Said once the app closed on the chat's work, which is not an error. */
 const INTERRUPTED = "Interrupted when the app closed";
 
+/** Said once chats restarted on the chat's work, with the window open throughout. */
+const RESTARTED = "Interrupted when chats restarted";
+
 /** What a chat says whose turn stopped short without an error, by what stopped it. */
 export function stoppedForText(chat: Pick<Chat, "stoppedFor">) {
   switch (chat.stoppedFor) {
     case "closing":
       return INTERRUPTED;
+    case "restarted":
+      return RESTARTED;
     case "payment":
       return PAYMENT_FAILED;
     case "plan":

@@ -47,6 +47,7 @@ import { captureServerException } from "./capture-server-exception";
 import { followHost } from "./follow-host";
 import { isDictationInProgress } from "./dictation-in-progress";
 import { logger } from "./electron-logger";
+import { installPythonBaseInEachRun } from "./install-python-base";
 import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
@@ -77,7 +78,6 @@ import {
 import {
   onHostEnd,
   onHostRun,
-  onHostStarted,
   onHostStoppedForGood,
 } from "./workspace-host-runs";
 import { startWindowHostPorts } from "./window-host-ports";
@@ -229,25 +229,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       .catch((error: unknown) => {
         logger.warn("Could not remove the former runtime folders", error);
       });
-    // In the background too, so the first chart or spreadsheet a chat makes
-    // finds its packages already there. Until it lands, `python` has what
-    // `pip` installed; offline, the next chat's first Python use tries again.
-    // A run that ends mid-install fails the call (`LinkClosedError`); the
-    // next run's start installs again.
-    const installPythonBase = () => {
-      start
-        .ensurePythonBase()
-        .then((failure) => {
-          if (failure) {
-            logger.warn("Could not install the base Python packages", failure);
-          }
-        })
-        .catch((error: unknown) => {
-          logger.warn("Could not install the base Python packages", error);
-        });
-    };
-    installPythonBase();
-    onHostStarted(installPythonBase);
+    installPythonBaseInEachRun();
     // The `soffice` a script finds on its PATH, where LibreOffice is
     // installed, since a launch may have made the `bin/` links anew.
     start.linkOfficeIfInstalled().catch((error: unknown) => {

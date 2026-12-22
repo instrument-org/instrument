@@ -174,8 +174,10 @@ export function serveHostRuns<P extends SupportedMessagePort>({
             // calls of main's own routes.
             ({ next, path }) =>
               trackRPCForStalls({ next, path: ["host", ...path] }),
-            throwWireErrors,
+            // Outside `throwWireErrors`, so an error is stamped as the
+            // `ORPCError` that carries it.
             stampInboxSeq(() => postedInboxSeq(run.run)),
+            throwWireErrors,
             state.checkAfterAnswer,
           ],
         },

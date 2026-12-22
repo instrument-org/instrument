@@ -177,6 +177,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
           hasCamera: true,
           hasPersonHistory: true,
           hasWindow: true,
+          launchedAt: performance.timeOrigin,
           nativeModulePath: macModulePath(),
           parentPid: process.pid,
           run,

@@ -16,8 +16,10 @@ export const ChatStateSchema = z.object({
   latest: z.string().optional(),
   starred: z.boolean(),
   status: ChatStatusSchema,
-  /** What stopped its turn, while `status` is `limited` or the app closed on it, as `Chat` says it. */
-  stopped_for: z.enum(["closing", "payment", "plan", "usage"]).optional(),
+  /** What stopped its turn, while `status` is `limited` or the app closed or chats restarted on it, as `Chat` says it. */
+  stopped_for: z
+    .enum(["closing", "payment", "plan", "restarted", "usage"])
+    .optional(),
   unread: z.boolean(),
   /** Whether anything of it still moves, its tasks included, whatever its status. */
   working: z.boolean(),

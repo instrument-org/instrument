@@ -1,4 +1,7 @@
-import { isInterruptedByClosing } from "../../constants";
+import {
+  isInterruptedByClosing,
+  isInterruptedByRestart,
+} from "../../constants";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
@@ -51,6 +54,18 @@ export function isStopNote(message: NoteLike): boolean {
 /** Whether a message is the note naming the tasks the app's closing cut off. */
 export function isAppClosedNote(message: NoteLike): boolean {
   return namesOnlyTasksStoppedBy(message, ["app"]);
+}
+
+/** Whether a message is that note (`isAppClosedNote`) for chats restarting, with the app open throughout. */
+export function isRestartNote(message: NoteLike): boolean {
+  return (
+    isAppClosedNote(message) &&
+    message.parts.every(
+      (part) =>
+        part.type === "data-taskEvent" &&
+        part.data.events.every((event) => event.restarted === true),
+    )
+  );
 }
 
 function namesOnlyTasksStoppedBy(
@@ -112,6 +127,31 @@ export function closedOnAt({
     }
   }
   return undefined;
+}
+
+/**
+ * Whether what closed on a reply (`closedOnAt`) was chats restarting, a run
+ * of the workspace's host process ending while the app stayed open, rather
+ * than the app closing.
+ */
+export function isRestartedOn({
+  metadata: { error },
+  parts,
+  role,
+}: ReplyLike): boolean {
+  if (role !== "assistant") {
+    return false;
+  }
+  if (error) {
+    return error.kind === "aborted" && error.restarted === true;
+  }
+  return parts.some((part) =>
+    part.type === "step"
+      ? part.restarted === true
+      : isToolPart(part) &&
+        part.state === "output-error" &&
+        isInterruptedByRestart(part.errorText),
+  );
 }
 
 /**

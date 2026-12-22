@@ -40,9 +40,9 @@ function pushChanged<T extends object>(
  * A service's part of main's state, read whole by `read`: read again once
  * `onChange` hears a change (as many changes as come in one go read once,
  * before any later step of the call that made them), and pushed field by
- * field where it reads otherwise than it was last sent. `readChecked`
- * reads the fields whose sources may change with no event, which `check`
- * reads again at once.
+ * field where it reads otherwise than it was last sent. `readChecked`,
+ * where given, reads the fields whose sources may change with no event,
+ * which `check` reads again at once.
  */
 export function readOnChange<T extends object>({
   onChange,
@@ -51,7 +51,7 @@ export function readOnChange<T extends object>({
 }: {
   onChange: (readSoon: () => void) => () => void;
   read: () => T;
-  readChecked: () => Partial<T>;
+  readChecked?: () => Partial<T>;
 }): MainStateReadOnChange<T> {
   const subscribers = new Set<Subscriber<T>>();
   return {
@@ -77,7 +77,7 @@ export function readOnChange<T extends object>({
       };
     },
     check: () => {
-      if (subscribers.size === 0) {
+      if (subscribers.size === 0 || !readChecked) {
         return;
       }
       const now = readChecked();

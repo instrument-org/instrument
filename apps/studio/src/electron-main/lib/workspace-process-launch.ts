@@ -2,6 +2,7 @@ import {
   WORKSPACE_PORT_ARGUMENT,
   WORKSPACE_PORT_CHANNEL,
 } from "@/shared/workspace-port";
+import { appWindowIdOf } from "@/electron-main/windows/app-window-ids";
 import { ipcMain, type WebContents } from "electron";
 
 import { logger } from "./electron-logger";
@@ -21,11 +22,18 @@ function listenForAsks(): void {
   listening = true;
   ipcMain.on(WORKSPACE_PORT_CHANNEL.ask, (event, nonce: unknown) => {
     // A port to the workspace answers the whole workspace router, so only
-    // the window's own page gets one, never a frame inside it.
+    // an app window's own page gets one: never a frame inside it, a page in
+    // a tab, or the window out of sight that mounts pages.
     if (event.senderFrame !== event.sender.mainFrame) {
       logger
         .scope("rpc")
         .error("Ignoring a workspace port ask from a subframe");
+      return;
+    }
+    if (appWindowIdOf(event.sender.id) === undefined) {
+      logger
+        .scope("rpc")
+        .error("Ignoring a workspace port ask from outside an app window");
       return;
     }
     if (typeof nonce !== "string") {

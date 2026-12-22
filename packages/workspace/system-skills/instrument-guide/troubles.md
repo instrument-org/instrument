@@ -90,7 +90,9 @@ On Instrument's models, as shown here, a card offers Send a report; on any other
 - Model not on the plan: **<model> isn’t available** Your plan doesn’t include <model>. [Switch to Auto, Send a report]
 - Usage check down: **Usage check unavailable** Instrument couldn’t check your usage just now. Try again in a moment. [Try again, Change model, Send a report]
 - Instrument quit or crashed mid-reply: “Instrument closed before this reply finished.” [Continue]
+- The process that runs chats crashed and restarted mid-reply, the window open throughout: “Chats restarted before this reply finished.” [Continue]
 - Instrument quit or crashed while a task was running: **Interrupted when the app closed: <task>** [Continue]
+- The process that runs chats crashed and restarted while a task was running, the window open throughout: **Interrupted when chats restarted: <task>** [Continue]
 
 ## Offline
 

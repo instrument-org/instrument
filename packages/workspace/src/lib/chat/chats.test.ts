@@ -1061,6 +1061,13 @@ describe("listChats", () => {
       status: "failed",
       stoppedFor: "closing",
     },
+    {
+      appClosed: true,
+      reason: "unknown",
+      restarted: true,
+      status: "failed",
+      stoppedFor: "restarted",
+    },
     { reason: "manual", status: "idle" },
     { reason: undefined, status: "idle" },
   ] as const)(
@@ -1080,6 +1087,7 @@ describe("listChats", () => {
               message: "Aborted",
               ...(reason ? { reason } : {}),
               ...("appClosed" in rest && { appClosed: rest.appClosed }),
+              ...("restarted" in rest && { restarted: rest.restarted }),
             },
             finishReason: "aborted",
             finishedAt: at(2),
@@ -1695,6 +1703,42 @@ describe("listChats", () => {
       vi.setSystemTime(at(3).getTime() + 5000);
       const [carded] = await listChats();
       expect(carded?.status).toBe("waiting");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says chats restarted on its tasks where the note says the app stayed open", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const chatId = await freshChat();
+      const sessionId = await session(chatId, "Groceries", 1);
+      await userSays(chatId, sessionId, "make me a grocery list", 1);
+      await agentSays(chatId, sessionId, "A task is on it.", {
+        commands: ["instrument task new 'Count the lines'"],
+        minute: 2,
+      });
+      await noteSays(sessionId, 3, (metadata) => ({
+        data: {
+          events: [
+            {
+              ended: "Chats restarted while counting",
+              handle: "t1",
+              restarted: true,
+              sessionId: StoreId.newSessionId(),
+              status: "done",
+              stoppedBy: "app",
+              title: "Count the lines",
+            },
+          ],
+        },
+        metadata,
+        type: "data-taskEvent",
+      }));
+
+      vi.setSystemTime(at(3).getTime() + 5000);
+      const [restarted] = await listChats();
+      expect(restarted?.stoppedFor).toBe("restarted");
     } finally {
       vi.useRealTimers();
     }

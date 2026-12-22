@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { RESTARTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
 import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
@@ -771,6 +772,81 @@ describe("a task a crash cut off", () => {
       </instrument-system-note>",
       ]
     `);
+  });
+
+  it("says chats restarted, in the note and the task's line, where the sweep found it cut off with the app open", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const chatSession = sessionOfChat(chatId) ?? taskSession;
+    // The call as the next run's sweep settles it.
+    const messageId = StoreId.newMessageId();
+    const now = new Date();
+    await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        metadata: {
+          createdAt: now,
+          finishReason: "tool-calls",
+          modelId: "glm-5.3-flash",
+          providerId: "openai-compatible",
+          sessionId: taskSession,
+        },
+        parts: [
+          {
+            errorText: RESTARTED_TOOL_CALL_ERROR_TEXT,
+            input: {
+              activity: "Counting to a million",
+              command: "python count.py",
+              yieldMs: 30_000,
+              explanation: "Count",
+            },
+            metadata: {
+              createdAt: now,
+              endedAt: now,
+              id: StoreId.newPartId(),
+              messageId,
+              sessionId: taskSession,
+            },
+            state: "output-error",
+            toolCallId: "call_1",
+            type: "tool-bash",
+          },
+        ],
+        role: "assistant",
+      },
+      chatId,
+    );
+
+    publisher.publish("sessions.cutOff", {
+      id: chatId,
+      sessionIds: [taskSession],
+    });
+
+    await vi.waitFor(async () => {
+      expect(await notesIn(chatId)).toHaveLength(1);
+    }, 5000);
+    const notes = (
+      await ChatReads.transcript({ chatId, sessionId: chatSession })
+    )
+      ._unsafeUnwrap()
+      .flatMap((message) => message.parts)
+      .flatMap((part) => (part.type === "data-taskEvent" ? [part.data] : []));
+    expect(notes.map((data) => data.events[0]?.restarted)).toEqual([true]);
+    expect(notes.map(taskEventModelNote)).toMatchInlineSnapshot(`
+      [
+        "
+      <instrument-system-note>
+      Chats restarted while a task you created was working: the process that runs them crashed and started again, with the app open throughout.
+      - t1 ("Audit the vault") did not finish: chats restarted while counting to a million (1 second of work, 0 tokens so far). \`instrument task send t1\` picks it up again.
+      Pick up what the user still wants before starting anything over.
+      </instrument-system-note>",
+      ]
+    `);
+    expect(
+      await taskStatus({ chatId, isRunning: false, sessionId: taskSession }),
+    ).toEqual({
+      kind: "failed",
+      line: "Chats restarted while counting to a million",
+    });
   });
 
   it("says nothing of a task whose turn a stop already ended", async () => {

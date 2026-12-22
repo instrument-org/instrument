@@ -49,6 +49,7 @@ function fakeHosts() {
             nonce,
             pid,
             protocolVersion: HOST_PROTOCOL_VERSION,
+            run: 1,
           },
         });
       },

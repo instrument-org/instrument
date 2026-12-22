@@ -11,7 +11,7 @@ import { z } from "zod";
  */
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 1;
+export const HOST_PROTOCOL_VERSION = 2;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -23,8 +23,28 @@ export const HostStartSchema = z.object({
    * name in its rules (`appExecPath`).
    */
   execPath: z.string(),
+  /** Whether main answers the config's `answerTabAsk`. */
+  canAnswerTabAsks: z.boolean(),
+  /** Whether main answers the config's `windowCamera`. */
+  hasCamera: z.boolean(),
+  /** Whether main answers the config's `readPersonHistory`. */
+  hasPersonHistory: z.boolean(),
+  /** Whether main answers the config's `windowForChat`: whether there are windows. */
+  hasWindow: z.boolean(),
+  /**
+   * The Mac's own module (`instrument-mac.node`), where main loads it from;
+   * absent off macOS and in a build without it.
+   */
+  nativeModulePath: z.string().optional(),
   /** The main process, whose end the host watches for (`watchParent`). */
   parentPid: z.number().int(),
+  /**
+   * Which of main's starts of a host this is, counted from 1: what `hello`
+   * answers, so main can tell a run that ended from the next.
+   */
+  run: z.number().int().positive(),
+  /** Whether the development seams (holding and crashing the host) answer. */
+  seams: z.boolean(),
   /** The workspace's machine folder: the one workspace this process hosts. */
   workspaceMachineDir: z.string(),
 });
@@ -38,15 +58,45 @@ export const HOST_BAD_START_EXIT_CODE = 78;
 
 /**
  * What main sends the host on its parent port, with one end of a
- * `MessageChannelMain` transferred beside it: the nonce the first `hello` on
- * that port has to carry, so only the client main gave the port to speaks on
- * it.
+ * `MessageChannelMain` transferred beside it, named for what the port
+ * carries:
+ *
+ * - `control`: these messages, with the nonce the first `hello` on that
+ *   port has to carry, so only the client main gave the port to speaks on
+ *   it.
+ * - `main`: the host's calls to main.
+ * - `host`: main's calls to the running workspace.
+ * - `shell`: one of the agent's shell processes, which main forked.
+ * - `window`: one window's calls to the running workspace, with the window
+ *   named by its `webContents` id.
  */
-export const HostPortGrantSchema = z.object({
-  nonce: z.string(),
-  t: z.literal("port"),
-});
+export const HostPortGrantSchema = z.discriminatedUnion("name", [
+  z.object({
+    name: z.literal("control"),
+    nonce: z.string(),
+    t: z.literal("port"),
+  }),
+  z.object({ name: z.literal("main"), t: z.literal("port") }),
+  z.object({ name: z.literal("host"), t: z.literal("port") }),
+  z.object({ name: z.literal("shell"), t: z.literal("port") }),
+  z.object({
+    name: z.literal("window"),
+    t: z.literal("port"),
+    webContentsId: z.number().int(),
+  }),
+]);
 export type HostPortGrant = z.output<typeof HostPortGrantSchema>;
+
+/**
+ * What main posts to a page beside its window's port to the running
+ * workspace: the nonce the page was given through its preload, and the run
+ * the port belongs to.
+ */
+export type WindowPortMessage = {
+  nonce: string;
+  run: number;
+  type: "workspace-port";
+};
 
 const IdSchema = z.union([z.string(), z.number()]);
 
@@ -64,6 +114,8 @@ export const HelloResultSchema = z.object({
   /** The host's own process, as the operating system names it. */
   pid: z.number().int(),
   protocolVersion: z.number().int(),
+  /** The run the host was started as (`HostStart.run`). */
+  run: z.number().int(),
 });
 export type HelloResult = z.output<typeof HelloResultSchema>;
 
@@ -80,6 +132,18 @@ export const HostRequestSchema = z.discriminatedUnion("method", [
     jsonrpc: z.literal("2.0"),
     method: z.literal("shutdown"),
   }),
+  /** Answered at once: how main tells a host that is up from one that is stuck. */
+  z.object({
+    id: IdSchema,
+    jsonrpc: z.literal("2.0"),
+    method: z.literal("ping"),
+  }),
+  /** Starts the workspace, answered once it has started; a second is refused. */
+  z.object({
+    id: IdSchema,
+    jsonrpc: z.literal("2.0"),
+    method: z.literal("start"),
+  }),
 ]);
 export type HostRequest = z.output<typeof HostRequestSchema>;
 
@@ -89,6 +153,10 @@ export const HOST_ERROR = {
   badNonce: -32_002,
   /** A call other than `hello` came first. */
   helloFirst: -32_003,
+  /** `start` came after one before it; `data` is nothing. */
+  startedAlready: -32_004,
+  /** The workspace did not start; `data` is the error, as it crosses (`toWireError`). */
+  startFailed: -32_005,
   /** The client speaks another protocol version: another build. */
   protocolMismatch: -32_001,
 } as const;

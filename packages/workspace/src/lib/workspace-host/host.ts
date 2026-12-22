@@ -1,3 +1,4 @@
+import { toWireError } from "../bash-worker/protocol";
 import {
   HOST_ERROR,
   HOST_PROTOCOL_VERSION,
@@ -17,8 +18,9 @@ export interface HostPort {
 /**
  * Answers the requests that come over one port: `hello` first, carrying the
  * nonce the port was granted with and this protocol's version, then the
- * rest. A request that does not parse is dropped, as one from another build
- * might be.
+ * rest. `ping` is answered at once, and `start` once `onStart` settles, the
+ * first time only. A request that does not parse is dropped, as one from
+ * another build might be.
  */
 export function serveHostPort(
   port: HostPort,
@@ -27,7 +29,9 @@ export function serveHostPort(
     nonce,
     onClose,
     onShutdown,
+    onStart,
     pid,
+    run,
   }: {
     build: string;
     nonce: string;
@@ -35,10 +39,15 @@ export function serveHostPort(
     onClose: () => void;
     /** Called once the answer to `shutdown` is sent. */
     onShutdown: () => void;
+    /** Starts the workspace, on the first `start`. */
+    onStart: () => Promise<void>;
     pid: number;
+    /** The run this host was started as, which `hello` answers. */
+    run: number;
   },
 ): void {
   let greeted = false;
+  let started = false;
   const fail = (
     id: number | string,
     code: number,
@@ -76,7 +85,13 @@ export function serveHostPort(
       port.postMessage({
         id: request.id,
         jsonrpc: "2.0",
-        result: { build, nonce, pid, protocolVersion: HOST_PROTOCOL_VERSION },
+        result: {
+          build,
+          nonce,
+          pid,
+          protocolVersion: HOST_PROTOCOL_VERSION,
+          run,
+        },
       });
       return;
     }
@@ -86,7 +101,38 @@ export function serveHostPort(
       );
       return;
     }
-    port.postMessage({ id: request.id, jsonrpc: "2.0", result: null });
+    const { id } = request;
+    if (request.method === "ping") {
+      port.postMessage({ id, jsonrpc: "2.0", result: null });
+      return;
+    }
+    if (request.method === "start") {
+      if (started) {
+        port.postMessage(
+          fail(id, HOST_ERROR.startedAlready, "The workspace was started"),
+        );
+        return;
+      }
+      started = true;
+      onStart().then(
+        () => {
+          port.postMessage({ id, jsonrpc: "2.0", result: null });
+        },
+        (error: unknown) => {
+          port.postMessage({
+            error: {
+              code: HOST_ERROR.startFailed,
+              data: toWireError(error),
+              message: "The workspace did not start",
+            },
+            id,
+            jsonrpc: "2.0",
+          });
+        },
+      );
+      return;
+    }
+    port.postMessage({ id, jsonrpc: "2.0", result: null });
     onShutdown();
   });
   port.on("close", onClose);

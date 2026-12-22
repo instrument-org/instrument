@@ -8,7 +8,9 @@ import {
 } from "./protocol";
 
 /** A port that hands the host each message a test sends, and keeps its answers. */
-function fakePort() {
+function fakePort({
+  onStart = () => Promise.resolve(),
+}: { onStart?: () => Promise<void> } = {}) {
   const answers: HostResponse[] = [];
   let deliver: (event: { data: unknown }) => void = () => undefined;
   const port: HostPort = {
@@ -27,16 +29,20 @@ function fakePort() {
     start: () => undefined,
   };
   const onShutdown = vi.fn();
+  const onStarted = vi.fn(onStart);
   serveHostPort(port, {
     build: "1.0.0",
     nonce: "granted",
     onClose: () => undefined,
     onShutdown,
+    onStart: onStarted,
     pid: 42,
+    run: 3,
   });
   return {
     answers,
     onShutdown,
+    onStarted,
     send: (data: unknown) => {
       deliver({ data });
     },
@@ -56,9 +62,11 @@ const hello = (params: { nonce?: string; protocolVersion?: number } = {}) => ({
   },
 });
 const shutdown = { id: 2, jsonrpc: "2.0", method: "shutdown" };
+const ping = { id: 3, jsonrpc: "2.0", method: "ping" };
+const start = (id: number) => ({ id, jsonrpc: "2.0", method: "start" });
 
 describe("the workspace host's port", () => {
-  it("answers hello with its pid and the nonce the port was granted with", () => {
+  it("answers hello with its pid, its run and the nonce the port was granted with", () => {
     const port = fakePort();
     port.send(hello());
     expect(port.answers).toEqual([
@@ -70,9 +78,73 @@ describe("the workspace host's port", () => {
           nonce: "granted",
           pid: 42,
           protocolVersion: HOST_PROTOCOL_VERSION,
+          run: 3,
         },
       },
     ]);
+  });
+
+  it("answers ping after hello", () => {
+    const port = fakePort();
+    port.send(ping);
+    port.send(hello());
+    port.send(ping);
+    expect(port.answers).toEqual([
+      expect.objectContaining({
+        error: expect.objectContaining({ code: HOST_ERROR.helloFirst }),
+      }),
+      expect.objectContaining({ id: 1 }),
+      { id: 3, jsonrpc: "2.0", result: null },
+    ]);
+    expect(port.onShutdown).not.toHaveBeenCalled();
+  });
+
+  it("starts the workspace on the first start only, answering it once started", async () => {
+    let started: () => void = () => undefined;
+    const port = fakePort({
+      onStart: () =>
+        new Promise((resolve) => {
+          started = resolve;
+        }),
+    });
+    port.send(hello());
+    port.send(start(4));
+    port.send(start(5));
+    expect(port.onStarted).toHaveBeenCalledOnce();
+    expect(port.answers.slice(1)).toEqual([
+      expect.objectContaining({
+        error: expect.objectContaining({ code: HOST_ERROR.startedAlready }),
+        id: 5,
+      }),
+    ]);
+    started();
+    await vi.waitFor(() => {
+      expect(port.answers.slice(2)).toEqual([
+        { id: 4, jsonrpc: "2.0", result: null },
+      ]);
+    });
+    expect(port.onShutdown).not.toHaveBeenCalled();
+  });
+
+  it("answers a start that failed with the error as it crosses", async () => {
+    const port = fakePort({
+      onStart: () => Promise.reject(new Error("No workspace folder")),
+    });
+    port.send(hello());
+    port.send(start(4));
+    await vi.waitFor(() => {
+      expect(port.answers.slice(1)).toEqual([
+        {
+          error: {
+            code: HOST_ERROR.startFailed,
+            data: expect.objectContaining({ value: "No workspace folder" }),
+            message: "The workspace did not start",
+          },
+          id: 4,
+          jsonrpc: "2.0",
+        },
+      ]);
+    });
   });
 
   it.each([

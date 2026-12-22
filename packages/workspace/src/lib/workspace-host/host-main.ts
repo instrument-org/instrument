@@ -13,8 +13,9 @@ import {
 /**
  * The workspace's host process: an Electron utility process the main
  * process forks for one workspace (`workspace-host.ts` in Studio), with the
- * start as its one argument. It hosts nothing yet; it answers `hello` and
- * `shutdown` on the port main grants it, and ends when main does.
+ * start as its one argument. It hosts nothing yet; it answers `hello`,
+ * `ping`, `start` and `shutdown` on the control port main grants it, and
+ * ends when main does.
  *
  * Plain Node otherwise: nothing here or below it imports Electron, which
  * the main build's guard enforces (`electron-builder/no-electron-in-workspace.ts`).
@@ -71,7 +72,8 @@ watchParent({
 parentPort.on("message", ({ data, ports }) => {
   const grant = HostPortGrantSchema.safeParse(data);
   const [port] = ports;
-  if (!grant.success || !port) {
+  // The control port is the one this process serves yet.
+  if (!grant.success || grant.data.name !== "control" || !port) {
     return;
   }
   serveHostPort(port, {
@@ -87,6 +89,9 @@ parentPort.on("message", ({ data, ports }) => {
         process.exit(0);
       });
     },
+    // Nothing is hosted here yet, so there is nothing to start.
+    onStart: () => Promise.resolve(),
     pid: process.pid,
+    run: start.run,
   });
 });

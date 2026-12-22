@@ -545,9 +545,18 @@ export class TrashNoPermissionError extends Error {
   override name = "TrashNoPermissionError";
 }
 
+/**
+ * The Mac's own module (`instrument-mac.node`) this process loads, for the
+ * workspace's host process to load too. Undefined off macOS and in a build
+ * without it.
+ */
+export function macModulePath(): string | undefined {
+  return bridgeFile(MAC_BRIDGE_FILES.module);
+}
+
 function loadModule(): MacModule | null {
   if (macModule === undefined) {
-    const file = bridgeFile(MAC_BRIDGE_FILES.module);
+    const file = macModulePath();
     // `as`: a native module's exports are untyped; the shape is FUNCTIONS in
     // addon.m, and every answer is parsed by `ask` before it is trusted.
     macModule = file

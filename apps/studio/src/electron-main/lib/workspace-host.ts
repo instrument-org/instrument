@@ -3,10 +3,12 @@ import {
   HostResponseSchema,
   type HostStart,
 } from "@instrument-org/workspace/workspace-host-protocol";
+import { APP_FLAVOR } from "@instrument-org/shared";
 import { app, MessageChannelMain, utilityProcess } from "electron";
 import path from "node:path";
 
 import { logger } from "./electron-logger";
+import { macModulePath } from "./mac-native";
 import {
   type HostConnection,
   type HostEnd,
@@ -48,8 +50,16 @@ export function startWorkspaceHost(): HostSupervisor {
         serviceName,
         start: {
           build,
+          canAnswerTabAsks: true,
           execPath: process.execPath,
+          hasCamera: true,
+          hasPersonHistory: true,
+          hasWindow: true,
+          nativeModulePath: macModulePath(),
           parentPid: process.pid,
+          run: 1,
+          // The gate of main's own freeze on a signal (`freezeMainOnSignal`).
+          seams: !app.isPackaged || APP_FLAVOR.kind === "preview",
           workspaceMachineDir: machineDir,
         },
       }),
@@ -93,7 +103,10 @@ function forkHost({
     },
   );
   const { port1: port, port2 } = new MessageChannelMain();
-  child.postMessage({ nonce, t: "port" } satisfies HostPortGrant, [port2]);
+  child.postMessage(
+    { name: "control", nonce, t: "port" } satisfies HostPortGrant,
+    [port2],
+  );
 
   const ended = new Set<(end: HostEnd) => void>();
   let isEnded = false;

@@ -5,7 +5,8 @@
  * `WORKSPACE_PORT_WANTED` once it listens for a port, the preload asks main
  * on `WORKSPACE_PORT_CHANNEL.ask` with the nonce it gave the page, and main
  * sends a port on `WORKSPACE_PORT_CHANNEL.port` for each run of the host,
- * which the preload hands the page with `window.postMessage`.
+ * and word there once no run follows, which the preload hands the page with
+ * `window.postMessage`.
  */
 export const WORKSPACE_PORT_ARGUMENT = "--workspacePort";
 

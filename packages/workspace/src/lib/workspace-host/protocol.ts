@@ -88,15 +88,15 @@ export const HostPortGrantSchema = z.discriminatedUnion("name", [
 export type HostPortGrant = z.output<typeof HostPortGrantSchema>;
 
 /**
- * What main posts to a page beside its window's port to the running
- * workspace: the nonce the page was given through its preload, and the run
- * the port belongs to.
+ * What main posts to a page about its window's port to the running
+ * workspace, with the nonce the page was given through its preload: a port
+ * for a run, posted beside it with the run it belongs to
+ * (`workspace-port`), or word that no run of the host process follows, so
+ * no port will (`workspace-stopped`).
  */
-export type WindowPortMessage = {
-  nonce: string;
-  run: number;
-  type: "workspace-port";
-};
+export type WindowPortMessage =
+  | { nonce: string; run: number; type: "workspace-port" }
+  | { nonce: string; type: "workspace-stopped" };
 
 const IdSchema = z.union([z.string(), z.number()]);
 

@@ -7,18 +7,23 @@ import {
 } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 
-/**
- * How long a call waits for a port to the workspace's host process before it
- * fails: longer than a launch takes to start the workspace, and than the
- * host takes to start again after its longest wait between restarts.
- */
-const HOST_PORT_WAIT_MS = 60_000;
-
 /** What a call in flight on a port to the host meets when the port closes, as when the host's run ends. */
 export class LinkClosedError extends Error {
   constructor() {
     super("The process at the other end of the link went away");
     this.name = "LinkClosedError";
+  }
+}
+
+/**
+ * What a call to the workspace meets once main said no run of its host
+ * process follows (`HostLink.stop`): it fails at once, and nothing gains
+ * from making it again.
+ */
+export class WorkspaceStoppedError extends Error {
+  constructor() {
+    super("No run of the workspace’s process follows");
+    this.name = "WorkspaceStoppedError";
   }
 }
 
@@ -50,7 +55,9 @@ function isStream(value: unknown): value is AsyncIterator<unknown, unknown> {
 /**
  * A link to the workspace in its host process over the port main sent this
  * page for the host's current run (`usePort`). A call made before a port
- * arrives waits for one, and fails after `waitMs` where none does. A port
+ * arrives waits for one, for as long as main may still send one: once main
+ * says no run follows (`stop`), it and every call after fail with
+ * `WorkspaceStoppedError`, as does a stream whose port closed. A port
  * that arrives for a new run takes the place of the one before: a call in
  * flight on a port that closed or was replaced fails with
  * `LinkClosedError` and is never made again, since calls are not
@@ -60,16 +67,15 @@ function isStream(value: unknown): value is AsyncIterator<unknown, unknown> {
 export class HostLink implements ClientLink<ClientContext> {
   #current: Connection | undefined;
   readonly #interceptors: HostLinkInterceptor[];
-  readonly #waitMs: number;
-  /** Who waits for a port. */
+  /** Whether main said no run follows, and no port has arrived since. */
+  #stopped = false;
+  /** Who waits for a port, or for word that none follows. */
   readonly #waiters = new Set<() => void>();
 
   constructor({
     interceptors = [],
-    waitMs = HOST_PORT_WAIT_MS,
-  }: { interceptors?: HostLinkInterceptor[]; waitMs?: number } = {}) {
+  }: { interceptors?: HostLinkInterceptor[] } = {}) {
     this.#interceptors = interceptors;
-    this.#waitMs = waitMs;
   }
 
   /** Makes calls over `port` from now on, in place of the port before. */
@@ -80,6 +86,7 @@ export class HostLink implements ClientLink<ClientContext> {
     });
     const before = this.#current;
     this.#current = { closed, link: new RPCLink({ port }), port };
+    this.#stopped = false;
     port.start();
     if (before) {
       // Aborted here as well as on its `close` event: Chromium fires that
@@ -87,6 +94,16 @@ export class HostLink implements ClientLink<ClientContext> {
       before.closed.abort(new LinkClosedError());
       before.port.close();
     }
+    this.#wakeWaiters();
+  }
+
+  /** Main said no run of the host process follows: every call waiting for a port, and each one after, fails. */
+  stop(): void {
+    this.#stopped = true;
+    this.#wakeWaiters();
+  }
+
+  #wakeWaiters(): void {
     for (const wake of this.#waiters) {
       wake();
     }
@@ -119,7 +136,7 @@ export class HostLink implements ClientLink<ClientContext> {
       : output;
   }
 
-  /** The current port's connection, once one is open that is not `closed`, waiting up to `waitMs`. */
+  /** The current port's connection, once one is open that is not `closed`, waiting until one is or main says none follows. */
   async #connection(
     signal: AbortSignal | undefined,
     closed?: Connection,
@@ -130,31 +147,18 @@ export class HostLink implements ClientLink<ClientContext> {
         return current;
       }
       signal?.throwIfAborted();
-      const arrived = await new Promise<boolean>((resolve) => {
-        const settle = (value: boolean) => {
-          this.#waiters.delete(wake);
-          clearTimeout(timer);
-          signal?.removeEventListener("abort", onAbort);
-          resolve(value);
-        };
-        const wake = () => {
-          settle(true);
-        };
-        const onAbort = () => {
-          settle(false);
-        };
-        const timer = setTimeout(() => {
-          settle(false);
-        }, this.#waitMs);
-        this.#waiters.add(wake);
-        signal?.addEventListener("abort", onAbort, { once: true });
-      });
-      if (!arrived) {
-        signal?.throwIfAborted();
-        throw new Error(
-          "No port to the workspace’s process arrived in time for the call",
-        );
+      if (this.#stopped) {
+        throw new WorkspaceStoppedError();
       }
+      await new Promise<void>((resolve) => {
+        const settle = () => {
+          this.#waiters.delete(settle);
+          signal?.removeEventListener("abort", settle);
+          resolve();
+        };
+        this.#waiters.add(settle);
+        signal?.addEventListener("abort", settle, { once: true });
+      });
     }
   }
 
@@ -227,19 +231,24 @@ export class HostLink implements ClientLink<ClientContext> {
 }
 
 /**
- * The port in `event`, where it is the preload's handover of one to the
- * workspace's host process: posted by this page's own window (a frame
- * inside the page posting to it is the source itself), and carrying the
- * nonce the preload gave this page.
+ * What `event` says of this page's port to the workspace's host process,
+ * where it is the preload's handover of main's word: posted by this page's
+ * own window (a frame inside the page posting to it is the source itself),
+ * and carrying the nonce the preload gave this page. A port for a run of the
+ * host, or `stopped` once no run follows.
  */
 export function hostPortOf(
   event: { data: unknown; ports: readonly MessagePort[]; source: unknown },
   { nonce, window }: { nonce: string; window: unknown },
-): MessagePort | undefined {
-  if (event.source !== window || !isWindowPortMessage(event.data)) {
+): MessagePort | "stopped" | undefined {
+  if (
+    event.source !== window ||
+    !isWindowPortMessage(event.data) ||
+    event.data.nonce !== nonce
+  ) {
     return undefined;
   }
-  return event.data.nonce === nonce ? event.ports[0] : undefined;
+  return event.data.type === "workspace-stopped" ? "stopped" : event.ports[0];
 }
 
 function isWindowPortMessage(data: unknown): data is WindowPortMessage {
@@ -247,7 +256,7 @@ function isWindowPortMessage(data: unknown): data is WindowPortMessage {
     typeof data === "object" &&
     data !== null &&
     "type" in data &&
-    data.type === "workspace-port" &&
+    (data.type === "workspace-port" || data.type === "workspace-stopped") &&
     "nonce" in data &&
     typeof data.nonce === "string"
   );

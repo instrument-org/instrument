@@ -140,4 +140,26 @@ describe("windowHostPorts", () => {
     expect(run.granted).toEqual([]);
     expect(window.posted).toEqual([]);
   });
+
+  it("tells every window, and each that asks after, that no run follows", () => {
+    const windows = portsForWindows();
+    const open = windowContents(7);
+    windows.asked(open, "nonce-7");
+    const run = hostRun(1);
+    windows.linked(run);
+    windows.started(1);
+    windows.ended(1);
+
+    windows.stoppedForGood();
+    const later = windowContents(8);
+    windows.asked(later, "nonce-8");
+
+    expect(open.posted.map(({ message }) => message)).toEqual([
+      { nonce: "nonce-7", run: 1, type: "workspace-port" },
+      { nonce: "nonce-7", type: "workspace-stopped" },
+    ]);
+    expect(later.posted).toEqual([
+      { message: { nonce: "nonce-8", type: "workspace-stopped" }, ports: [] },
+    ]);
+  });
 });

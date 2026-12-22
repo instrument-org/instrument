@@ -8,6 +8,7 @@ import {
   hostPortOf,
   LinkClosedError,
   routeWorkspaceToHost,
+  WorkspaceStoppedError,
 } from "./host-link";
 
 /** What one run of the host was asked. */
@@ -82,12 +83,32 @@ describe("HostLink", () => {
     await expect(answer).resolves.toEqual({ input: "early", run: 1 });
   });
 
-  it("fails a call no port arrives for in time", async () => {
-    const client = clientOver(new HostLink({ waitMs: 1 }));
+  it("fails a call waiting for a port, and each one after, once main says no run follows", async () => {
+    const link = new HostLink();
+    const client = clientOver(link);
+    const waiting = client.workspace.echo("waiting");
 
-    await expect(client.workspace.echo("alone")).rejects.toThrow(
-      "No port to the workspace’s process arrived in time for the call",
+    link.stop();
+
+    await expect(waiting).rejects.toBeInstanceOf(WorkspaceStoppedError);
+    await expect(client.workspace.echo("after")).rejects.toBeInstanceOf(
+      WorkspaceStoppedError,
     );
+  });
+
+  it("fails a subscription whose port closed once main says no run follows", async () => {
+    const link = new HostLink();
+    const client = clientOver(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    const stream = await client.workspace.live();
+    await stream.next();
+    const reading = stream.next();
+
+    first.end();
+    link.stop();
+
+    await expect(reading).rejects.toBeInstanceOf(WorkspaceStoppedError);
   });
 
   it("fails a call in flight when its port closes, and never makes it again", async () => {
@@ -203,6 +224,19 @@ describe("hostPortOf", () => {
         { nonce: "nonce-1", window: page },
       ),
     ).toBe(port);
+  });
+
+  it("reads main's word that no run follows", () => {
+    expect(
+      hostPortOf(
+        {
+          data: { nonce: "nonce-1", type: "workspace-stopped" },
+          ports: [],
+          source: page,
+        },
+        { nonce: "nonce-1", window: page },
+      ),
+    ).toBe("stopped");
   });
 
   it.each([

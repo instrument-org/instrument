@@ -11,6 +11,7 @@ import {
   onHostEnd,
   onHostRun,
   onHostStarted,
+  onHostStoppedForGood,
 } from "./workspace-host-runs";
 
 /** The part of a window's `webContents` its ports are made for. */
@@ -34,7 +35,8 @@ type RunGrants<P> = {
  * as `window` with the window's `webContents` id, the other to the window's
  * page with the nonce its preload gave the page. A window that asks again,
  * as a page that loads again does, is given a port for its new page; one
- * that is destroyed is given none again.
+ * that is destroyed is given none again. Once no run follows, every window,
+ * and each that asks after, is told so in place of a port.
  */
 export function windowHostPorts<P>({
   makeChannel,
@@ -47,6 +49,7 @@ export function windowHostPorts<P>({
   >();
   const runs = new Map<number, RunGrants<P>>();
   let started: RunGrants<P> | undefined;
+  let stopped = false;
 
   const give = (
     window: { contents: WindowContents<P>; nonce: string },
@@ -68,6 +71,20 @@ export function windowHostPorts<P>({
     );
   };
 
+  const tellStopped = (window: {
+    contents: WindowContents<P>;
+    nonce: string;
+  }) => {
+    window.contents.postMessage(
+      WORKSPACE_PORT_CHANNEL.port,
+      {
+        nonce: window.nonce,
+        type: "workspace-stopped",
+      } satisfies WindowPortMessage,
+      [],
+    );
+  };
+
   return {
     /** A window's page asked for its port, with the nonce its preload gave it. */
     asked(contents: WindowContents<P>, nonce: string): void {
@@ -84,6 +101,8 @@ export function windowHostPorts<P>({
       }
       if (started) {
         give(window, started);
+      } else if (stopped) {
+        tellStopped(window);
       }
     },
     /** Run `run` of the host process ended: no window is given a port to it again. */
@@ -106,6 +125,13 @@ export function windowHostPorts<P>({
       started = reached;
       for (const window of windows.values()) {
         give(window, reached);
+      }
+    },
+    /** No run of the host process follows: every window is told so. */
+    stoppedForGood(): void {
+      stopped = true;
+      for (const window of windows.values()) {
+        tellStopped(window);
       }
     },
   };
@@ -137,5 +163,8 @@ export function startWindowHostPorts(): void {
   });
   onHostEnd(({ run }) => {
     windowPorts.ended(run);
+  });
+  onHostStoppedForGood(() => {
+    windowPorts.stoppedForGood();
   });
 }

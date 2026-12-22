@@ -58,7 +58,8 @@ clientPort.addEventListener("close", () => {
  * `workspace.*` goes to the workspace's host process over a port of its
  * own, which the preload hands this page for each run of the host, and the
  * rest to main. A port to the host closing never reloads the page: the next
- * run's port takes its place.
+ * run's port takes its place, or main's word that none follows fails the
+ * calls waiting for one.
  */
 function pageLink(main: ClientLink<ClientContext>): ClientLink<ClientContext> {
   // Absent outside Electron, where everything goes to `main`.
@@ -69,7 +70,9 @@ function pageLink(main: ClientLink<ClientContext>): ClientLink<ClientContext> {
   const host = new HostLink({ interceptors: [countCall] });
   window.addEventListener("message", (event) => {
     const port = hostPortOf(event, { nonce, window });
-    if (port) {
+    if (port === "stopped") {
+      host.stop();
+    } else if (port) {
       host.usePort(port);
     }
   });

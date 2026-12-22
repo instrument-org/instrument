@@ -30,7 +30,8 @@ type PageWindow = {
 
 /**
  * Hands the page each port main sends it to the workspace's host process,
- * with what main said beside it (`WindowPortMessage`), which carries `nonce`:
+ * and main's word that no run follows, with what main said
+ * (`WindowPortMessage`), which carries `nonce`:
  * the one this preload gave the page, so the page can tell the preload's
  * handover from anything else posted to it. Main is asked once the page says
  * it listens (`WORKSPACE_PORT_WANTED`), and only by the page itself: a frame

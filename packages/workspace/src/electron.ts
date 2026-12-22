@@ -446,6 +446,10 @@ export {
   hostClientInProcess,
 } from "./lib/workspace-host/host-router";
 export { type InboxMessage } from "./lib/workspace-host/internal/inbox";
+export {
+  applyMapChanges,
+  type MapChanges,
+} from "./lib/workspace-host/map-changes";
 export { openAsks } from "./lib/chat/open-asks";
 export { askTargetName, siteOf } from "./lib/permissions/ask-target";
 export { isInPasswordsPlace } from "./lib/permissions/places";

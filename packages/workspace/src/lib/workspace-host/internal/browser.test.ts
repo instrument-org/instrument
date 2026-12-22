@@ -6,6 +6,7 @@ import { browserTargetOf } from "../../../types";
 import { noteBrowserAgentActivity } from "../../browser-agent-activity";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../host-router";
+import { applyMapChanges } from "../map-changes";
 
 const noted = vi.hoisted(() => ({
   notePageDownload: vi.fn(),
@@ -47,6 +48,11 @@ function browser() {
 }
 
 const newPage = () => browserTargetOf(StoreId.newTabId());
+
+const nextTask = () =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -97,7 +103,7 @@ describe("what main asks the host of the in-app browser", () => {
     expect(noted.isDrivenByWorkingAgent).toHaveBeenCalledWith(page);
   });
 
-  it("streams every guest's last agent activity, then again on each change", async () => {
+  it("streams every guest's last agent activity, then the guests whose activity changed", async () => {
     const earlier = newPage();
     noteBrowserAgentActivity(earlier);
     const controller = new AbortController();
@@ -106,12 +112,40 @@ describe("what main asks the host of the in-app browser", () => {
     });
 
     const first = (await activity.next()).value;
-    expect(new Map(first).has(earlier)).toBe(true);
+    expect(first?.whole).toBe(true);
+    expect(new Map(first?.entries).has(earlier)).toBe(true);
 
     const later = newPage();
     noteBrowserAgentActivity(later);
     const next = (await activity.next()).value;
-    expect([...new Map(next).keys()].slice(-2)).toEqual([earlier, later]);
+    expect(next?.whole).toBe(false);
+    expect(next?.entries).toEqual([[later, expect.any(Number)]]);
     controller.abort();
+  });
+
+  // Electron tells main of a navigation an agent's command started as an
+  // event on a later task than the command, whose activity main must have
+  // by then for the history to count the navigation as the agent's.
+  it("brings a copy kept from the stream up to date before a task after an agent's command", async () => {
+    const copy = new Map<string, number>();
+    const controller = new AbortController();
+    const activity = await browser().browser.live.agentActivity(undefined, {
+      signal: controller.signal,
+    });
+    const followed = (async () => {
+      for await (const changes of activity) {
+        applyMapChanges(copy, changes);
+      }
+    })();
+    await nextTask();
+    const page = newPage();
+
+    const commandAt = Date.now();
+    noteBrowserAgentActivity(page);
+    await nextTask();
+
+    expect(copy.get(page)).toBeGreaterThanOrEqual(commandAt);
+    controller.abort();
+    await followed;
   });
 });

@@ -1,9 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 
 const recorded = vi.hoisted((): unknown[] => []);
-const workspace = vi.hoisted(() => ({ running: true }));
+const captured = vi.hoisted((): unknown[] => []);
+const workspace = vi.hoisted((): { failure?: Error; running: boolean } => ({
+  running: true,
+}));
 
-vi.mock("./workspace-host-client", () => ({
+vi.mock("./capture-server-exception", () => ({
+  captureServerException: (error: unknown) => {
+    captured.push(error);
+  },
+}));
+
+vi.mock("./workspace-host-client", async (original) => ({
+  ...(await original<typeof import("./workspace-host-client")>()),
   hostClient: () => {
     if (!workspace.running) {
       throw new Error("The workspace was asked for before it started");
@@ -12,6 +22,9 @@ vi.mock("./workspace-host-client", () => ({
       internal: {
         activity: {
           recordAction: ({ action }: { action: unknown }) => {
+            if (workspace.failure) {
+              return Promise.reject(workspace.failure);
+            }
             recorded.push(action);
             return Promise.resolve(true);
           },
@@ -23,9 +36,12 @@ vi.mock("./workspace-host-client", () => ({
 
 vi.mock("./dev-file-logger", () => ({ writeDevLogEntry: () => {} }));
 
+import { WorkspaceNotStartedError } from "@instrument-org/workspace/electron";
+
 import {
   noteInstalledUpdate,
   recordInstalledUpdate,
+  recordPersonAction,
   windowActionOf,
 } from "./actions";
 
@@ -57,6 +73,16 @@ describe("an update found before any workspace runs", () => {
       kind: "update",
       to: "2.0.15",
     });
+  });
+});
+
+describe("an action once no run of the workspace's process follows", () => {
+  it("reports nothing", async () => {
+    workspace.failure = new WorkspaceNotStartedError();
+    recordPersonAction({ kind: "screen", name: "Settings › General" });
+    await new Promise((resolve) => setImmediate(resolve));
+    workspace.failure = undefined;
+    expect(captured).toEqual([]);
   });
 });
 

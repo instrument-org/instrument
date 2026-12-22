@@ -1,6 +1,9 @@
 import { isExpectedNetworkError } from "@instrument-org/shared";
 import { ORPCError, ValidationError } from "@orpc/server";
 
+import { LinkClosedError } from "../lib/workspace-host/link";
+import { WorkspaceNotStartedError } from "../lib/workspace-not-started-error";
+
 /**
  * What each RPC error code means for reporting, for every procedure in Studio's
  * router and the workspace router it mounts. A code is `expected` when it is
@@ -78,11 +81,18 @@ function isClassifiedCode(code: string): code is keyof typeof RPC_ERROR_CODES {
  *
  * An expected code is never recorded. A fault is, unless what it wraps is the
  * person's network (offline, DNS, a timeout) or a platform API route that
- * failed on the server, which reports its own errors. A code missing from the
- * table, and any error that is not an ORPCError, is a fault.
+ * failed on the server, which reports its own errors. A call that found no
+ * workspace running, or whose link closed under it as a run of the host
+ * process or main ended, met the run's end, which the supervisor tells
+ * itself. A code missing from the table, and any other error that is not an
+ * ORPCError, is a fault.
  */
 export function isReportableRPCError(error: unknown): boolean {
-  if (isExpectedNetworkError(error)) {
+  if (
+    isExpectedNetworkError(error) ||
+    error instanceof LinkClosedError ||
+    error instanceof WorkspaceNotStartedError
+  ) {
     return false;
   }
   if (!(error instanceof ORPCError)) {

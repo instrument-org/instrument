@@ -1,4 +1,5 @@
 import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/electron";
+import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const captured: unknown[] = [];
@@ -10,7 +11,8 @@ vi.mock("./capture-server-exception", () => ({
 
 /** What the host's `privateChats.live` has to say, run by run. */
 const feeds: Feed[] = [];
-vi.mock("./workspace-host-client", () => ({
+vi.mock("./workspace-host-client", async (original) => ({
+  ...(await original<typeof import("./workspace-host-client")>()),
   whenHostReady: () =>
     Promise.resolve({
       internal: {
@@ -33,8 +35,15 @@ const { followPrivateChats, isPrivateChat, onPrivateChatsForgotten } =
 
 /** One run's stream of snapshots, each sent when the test pushes it. */
 class Feed {
+  private failure: Error | undefined;
   private readonly sent: ChatId[][] = [];
   private wake: (() => void) | undefined;
+
+  /** Fails the stream with `error`, as its port closing does. */
+  fail(error: Error): void {
+    this.failure = error;
+    this.wake?.();
+  }
 
   push(ids: ChatId[]): void {
     this.sent.push(ids);
@@ -46,6 +55,9 @@ class Feed {
     signal.addEventListener("abort", stop);
     try {
       while (!signal.aborted) {
+        if (this.failure) {
+          throw this.failure;
+        }
         const next = this.sent.shift();
         if (next) {
           yield next;
@@ -135,5 +147,19 @@ describe("which chats are private, as the host says", () => {
     expect(isPrivateChat(NORMAL)).toBe(true);
     expect(captured).toEqual([]);
     stopHearing();
+  });
+
+  it("reports nothing when the run's port closes before its end is told", async () => {
+    const feed = new Feed();
+    feeds.push(feed);
+    emitHostRun({ grant, pid: 10, run: 1, start });
+    feed.push([KEPT]);
+    await settle();
+
+    feed.fail(new LinkClosedError());
+    await settle();
+    emitHostEnd({ pid: 10, reason: "crashed", run: 1 });
+
+    expect(captured).toEqual([]);
   });
 });

@@ -228,18 +228,22 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     // In the background too, so the first chart or spreadsheet a chat makes
     // finds its packages already there. Until it lands, `python` has what
     // `pip` installed; offline, the next chat's first Python use tries again.
-    const installPythonBase = () =>
-      start.ensurePythonBase().then((failure) => {
-        if (failure) {
-          logger.warn("Could not install the base Python packages", failure);
-        }
-      });
-    void installPythonBase();
-    onHostStarted(() => {
-      installPythonBase().catch((error: unknown) => {
-        logger.warn("Could not install the base Python packages", error);
-      });
-    });
+    // A run that ends mid-install fails the call (`LinkClosedError`); the
+    // next run's start installs again.
+    const installPythonBase = () => {
+      start
+        .ensurePythonBase()
+        .then((failure) => {
+          if (failure) {
+            logger.warn("Could not install the base Python packages", failure);
+          }
+        })
+        .catch((error: unknown) => {
+          logger.warn("Could not install the base Python packages", error);
+        });
+    };
+    installPythonBase();
+    onHostStarted(installPythonBase);
     // The `soffice` a script finds on its PATH, where LibreOffice is
     // installed, since a launch may have made the `bin/` links anew.
     start.linkOfficeIfInstalled().catch((error: unknown) => {

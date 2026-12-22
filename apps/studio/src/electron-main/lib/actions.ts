@@ -9,14 +9,15 @@ import { ipcMain } from "electron";
 
 import { captureServerException } from "./capture-server-exception";
 import { writeDevLogEntry } from "./dev-file-logger";
-import { hostClient } from "./workspace-host-client";
+import { hostClient, isWorkspaceNotStarted } from "./workspace-host-client";
 
 /**
  * Records one thing the person did in the app in the running workspace's
  * action log. A development run also writes it to the dev log under scope
  * `Actions`, so a reader of that log sees what the person did between the
  * main process's own lines. Answers whether a workspace had started to
- * take it. Never throws.
+ * take it. Never throws; one that finds no workspace running, as once its
+ * process stopped for good, is dropped.
  */
 export function recordPersonAction(action: ActionInput): boolean {
   writeDevLogEntry("info", [action], { scope: "Actions" });
@@ -27,7 +28,9 @@ export function recordPersonAction(action: ActionInput): boolean {
     return false;
   }
   host.internal.activity.recordAction({ action }).catch((error: unknown) => {
-    captureServerException(error);
+    if (!isWorkspaceNotStarted(error)) {
+      captureServerException(error);
+    }
   });
   return true;
 }

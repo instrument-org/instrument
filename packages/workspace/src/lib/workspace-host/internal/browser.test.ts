@@ -12,7 +12,8 @@ import { browserTargetOf } from "../../../types";
 import { noteBrowserAgentActivity } from "../../browser-agent-activity";
 import { forgetTab, noteTabCommand } from "../../tab-activity";
 import { getWorkspaceConfig } from "../../workspace-config";
-import { hostClientInProcess } from "../host-router";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
+import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
 import { applyMapChanges } from "../map-changes";
 
 const noted = vi.hoisted(() => ({
@@ -68,19 +69,21 @@ beforeEach(() => {
 describe("what main tells the host of the in-app browser", () => {
   it("reaches each note with what main said", async () => {
     const page = newPage();
-    await browser().inbox.post([
-      { keptOpener: "chat-a", targetId: page, type: "notePersonUsedTab" },
-      { targetId: page, type: "notePersonUsedTab" },
-      { from: page, tabId: "tab-b", type: "notePageOpenedTab", url: "u" },
-      {
-        from: page,
-        id: "d1",
-        path: "/d/report.csv",
-        state: "running",
-        type: "notePageDownload",
-      },
-      { from: page, picker: "print", type: "notePageRefusedPicker" },
-    ]);
+    await browser().inbox.post(
+      nextInboxBatch([
+        { keptOpener: "chat-a", targetId: page, type: "notePersonUsedTab" },
+        { targetId: page, type: "notePersonUsedTab" },
+        { from: page, tabId: "tab-b", type: "notePageOpenedTab", url: "u" },
+        {
+          from: page,
+          id: "d1",
+          path: "/d/report.csv",
+          state: "running",
+          type: "notePageDownload",
+        },
+        { from: page, picker: "print", type: "notePageRefusedPicker" },
+      ]),
+    );
 
     const used = noted.notePersonUsedTab.mock.calls;
     expect(used.map(([targetId]) => targetId)).toEqual([page, page]);

@@ -17,7 +17,7 @@ import { ulid } from "ulid";
 import { createActor } from "xstate";
 
 import { type ChatId } from "../src/client";
-import { workspaceMachine } from "../src/electron";
+import { workspaceMachine } from "../src/machines/workspace";
 import { loadChatIndex } from "../src/lib/record-folders";
 import { workspaceLayout } from "../src/lib/workspace-layout";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";

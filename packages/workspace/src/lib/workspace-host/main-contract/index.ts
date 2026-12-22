@@ -1,10 +1,8 @@
-import { mapEventIterator } from "@orpc/client";
-import { type AnyRouter, createRouterClient, os, type } from "@orpc/server";
+import { type AnyRouter, os, type } from "@orpc/server";
 
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
 import { type Snapshot } from "../../snapshot";
-import { crossPort } from "../crosses-port";
 import { type MainState } from "../main-state";
 import { browserReads } from "../main-state/browser";
 import { appCredentialsFromMain, appCredentialsRows } from "./app-credentials";
@@ -37,8 +35,7 @@ import { trashFromMain, trashRows } from "./trash";
 
 /**
  * What the host asks of main beyond the workspace config, one service per
- * file: the same in both flag states, reached in main's own process through
- * `mainClientInProcess`.
+ * file.
  */
 export interface MainServices {
   copier: CopierService;
@@ -179,54 +176,6 @@ export function mainClientOver(main: MainLink): MainClient {
     mainRows.services,
     Reflect.get(main.client as object, "services"),
     sayUnder(main, "services"),
-  );
-}
-
-/**
- * Main's services reached in main's own process, the way the host reaches
- * them over a port: through the same rows and notice lane, each input and
- * answer outside production crossing as it would to another process
- * (`crossPort`). A notice that fails goes to `captureException`.
- */
-export function mainClientInProcess(
-  implementation: MainServices,
-  captureException: (error: unknown) => void,
-): MainClient {
-  const client = createRouterClient(
-    serveMain({
-      capture: (error) => {
-        captureException(error);
-      },
-      services: implementation,
-    }),
-    {
-      interceptors:
-        process.env.NODE_ENV === "production"
-          ? []
-          : [
-              async (options) => {
-                const where = options.path.join(".");
-                const output = await options.next({
-                  ...options,
-                  input: crossPort(options.input, `The input of ${where}`),
-                });
-                return isStream(output)
-                  ? mapEventIterator(output, {
-                      error: (error) => Promise.resolve(error),
-                      value: (item) =>
-                        Promise.resolve(crossPort(item, `An item of ${where}`)),
-                    })
-                  : crossPort(output, `The answer of ${where}`);
-              },
-            ],
-    },
-  );
-  return mainClientOver(mainLinkOver(client, captureException));
-}
-
-function isStream(value: unknown): value is AsyncIteratorObject<unknown> {
-  return (
-    typeof value === "object" && value !== null && Symbol.asyncIterator in value
   );
 }
 

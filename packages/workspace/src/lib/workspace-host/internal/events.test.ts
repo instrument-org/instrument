@@ -6,7 +6,7 @@ import { ChatIdSchema } from "../../../schemas/chat-id";
 import { StoreId } from "../../../schemas/store-id";
 import { recordChanged } from "../../record-changes";
 import { getWorkspaceConfig } from "../../workspace-config";
-import { hostClientInProcess } from "../host-router";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
 function events() {
   const context: WorkspaceRPCContext = {

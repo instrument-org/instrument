@@ -65,7 +65,7 @@ let running: HostSupervisor<ForkedHost> | undefined;
  * Marks the running host as ending on purpose, by a development seam, until
  * `done` is called (`HostSupervisor.markSeam`): its end is told as `reason`,
  * which puts nothing in Help and counts toward no restart limit. Nothing
- * where no host runs, as with the Workspace Process flag off.
+ * where no host runs.
  */
 export function markHostSeam(reason: SeamEnd): () => void {
   return running?.markSeam(reason) ?? (() => undefined);
@@ -99,7 +99,7 @@ function workspaceHostPath(): string {
  * process-wide, and a process per workspace keeps a crash to its own
  * workspace (docs/plans/agent-turn-off-the-main-thread.md). Each start is
  * a run, told to `onHostRun` once it answers `hello` and to `onHostEnd` once
- * it ends. Behind the Developer flag Workspace Process.
+ * it ends.
  */
 export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
   const { id, machineDir } = getLocalWorkspace();

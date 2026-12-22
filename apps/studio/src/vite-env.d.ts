@@ -65,8 +65,6 @@ declare namespace NodeJS {
       INSTRUMENT_VELOPACK_FEED_URL: string | undefined;
       /** scripts/billing-e2e.ts: the internal repo's apps/api checkout. */
       INSTRUMENT_API_DIR: string | undefined;
-      /** `0` keeps the agent's bash interpreter on the main thread instead of its worker. */
-      INSTRUMENT_BASH_WORKER: string | undefined;
       /** Dev only: shrinks every model's context window to this many tokens. */
       INSTRUMENT_CONTEXT_LENGTH_OVERRIDE: string | undefined;
       /** Evals only: treats every model as priced higher from this many prompt tokens. */

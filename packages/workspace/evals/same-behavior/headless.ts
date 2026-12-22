@@ -3,11 +3,11 @@
 // loopback and main's records copier, driven through the host client main
 // reaches the workspace with.
 //
-// With EVAL_HOST_LINK=port, every link the workspace's host has crosses a
-// node MessageChannel, still in this process: the harness's config is served
-// as main serves its own and read back as the host reads it
-// (`configThroughMain`), the records copier is reached through main's client
-// of it, and the workspace router is called over a port.
+// Every link the workspace's host has crosses a node MessageChannel, still in
+// this process: the harness's config is served as main serves its own and
+// read back as the host reads it (`configThroughMain`), the records copier is
+// reached through main's client of it, and the workspace router is called
+// over a port.
 
 import {
   type AIGatewayProviderConfig,
@@ -34,13 +34,11 @@ import {
 } from "../../src/lib/host-events";
 import { CopierClient } from "../../src/lib/local-records/copier-client";
 import { copierInThisProcess } from "../../src/lib/local-records/copier-process";
-import { installRecordsCopier } from "../../src/lib/local-records/held-copies";
 import { localRecordsLayout } from "../../src/lib/local-records/local-layout";
 import { loadChatIndex } from "../../src/lib/record-folders";
 import { installCopierFromMain } from "../../src/lib/workspace-host/copier-from-main";
 import {
   type HostClient,
-  hostClientInProcess,
   hostRouter,
 } from "../../src/lib/workspace-host/host-router";
 import {
@@ -57,6 +55,7 @@ import {
 } from "../../src/lib/workspace-host/wire-error";
 import { workspaceLayout } from "../../src/lib/workspace-layout";
 import { type WorkspaceInput } from "../../src/machines/workspace";
+import { type WorkspaceRPCContext } from "../../src/rpc/base";
 import { configThroughMain } from "../../src/test/helpers/config-through-main";
 import { buildEvalWorkspace, type EvalWorkspace } from "../harness";
 import { systemTmpdir } from "../lib/eval-tmpdir";
@@ -154,9 +153,6 @@ function hearHostEvents(signal: AbortSignal) {
   };
 }
 
-/** Whether every link the workspace's host has crosses a port (EVAL_HOST_LINK=port). */
-const OVER_PORTS = process.env.EVAL_HOST_LINK === "port";
-
 /** How long a run's records copier is given to send what is left once its workspace stops. */
 const COPIER_FLUSH_MS = 5000;
 
@@ -192,13 +188,13 @@ const START_VALUE_NAMES = Object.keys({
 /**
  * The input the harness built, with main's records copier started over its
  * workspace, as the app starts one, and the chat index read from the local
- * copy the actor then keeps its chats in. In this process the workspace's
- * copier is main's client itself. Over ports it is the host's, reaching
- * main's client through main: the input is served as main serves its
- * config, with the copier among main's services, and handed back as the
- * host would have it. Either is installed before the actor opens anything.
- * What a stop closes goes in `closing`, and each batch of notices that
- * fails to post while its link is open goes in `noticeFailures`.
+ * copy the actor then keeps its chats in. The workspace's copier is the
+ * host's, reaching main's client through main: the input is served as main
+ * serves its config, with the copier among main's services, and handed
+ * back as the host would have it, the copier installed before the actor
+ * opens anything. What a stop closes goes in `closing`, and each batch of
+ * notices that fails to post while its link is open goes in
+ * `noticeFailures`.
  */
 function inputWithCopier(
   closing: (() => Promise<void> | void)[],
@@ -216,15 +212,6 @@ function inputWithCopier(
     });
     copier.start();
     const stopCopier = () => copier.flushThenStop(COPIER_FLUSH_MS);
-    if (!OVER_PORTS) {
-      const uninstall = installRecordsCopier(copier);
-      closing.push(async () => {
-        await stopCopier();
-        uninstall();
-      });
-      await loadChatIndex(localRecordsLayout(machineDir).chatsDir);
-      return input;
-    }
     const fromMain = configThroughMain(input, {
       failed: (error) => {
         // A notice said as a stop closes the link has nowhere to go.
@@ -265,17 +252,14 @@ function inputWithCopier(
 }
 
 /**
- * A client of the workspace router over `context`: in this process, or,
- * over ports, served on one end of a node MessageChannel and called from
- * the other, the channel closed with the run's other links.
+ * A client of the workspace router over `context`, served on one end of a
+ * node MessageChannel and called from the other, the channel closed with
+ * the run's other links.
  */
 function routerClientOf(
-  context: Parameters<typeof hostClientInProcess>[0],
+  context: WorkspaceRPCContext,
   closing: (() => Promise<void> | void)[],
 ): CheckClient {
-  if (!OVER_PORTS) {
-    return routerCheckClient(hostClientInProcess(context).workspace);
-  }
   const channel = new MessageChannel();
   serveOnPort(hostRouter, channel.port2, context, {
     interceptors: [throwWireErrors],
@@ -344,7 +328,7 @@ export async function runHeadless({
   const modelURI = listed?.isOk() ? listed.value[0]?.uri : undefined;
   if (!modelURI) throw new Error("The scripted model was not listed.");
 
-  // What stops the copier of the workspace started last, and closes its links over ports.
+  // What stops the copier of the workspace started last, and closes its links.
   const closing: (() => Promise<void> | void)[] = [];
   // Notices that did not reach main over a port, which fail the run.
   const noticeFailures: unknown[] = [];
@@ -353,9 +337,6 @@ export async function runHeadless({
       await close();
     }
   };
-  if (OVER_PORTS) {
-    process.stderr.write("Every link of the workspace's host over ports\n");
-  }
   const start = () =>
     buildEvalWorkspace([], {
       personFolder: workspaceRootDir,

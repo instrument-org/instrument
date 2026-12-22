@@ -23,11 +23,8 @@ export interface Scenario {
   /**
    * Crashes the workspace's host once the turn's background job has started
    * and its next `bash` call is running (Studio's `debug.host.crash`), then
-   * sends this prompt in the same chat.
-   * Where the crash is refused (the Workspace Process flag off), the chat is
-   * stopped there instead, as the run without a crash to hold it against.
-   * Its records differ between the two by design, so its snapshot is kept
-   * to read and never compared.
+   * sends this prompt in the same chat. Its records differ between runs by
+   * design, so its snapshot is kept to read and never compared.
    */
   crashHostOnceRunning?: { nextPrompt: string };
   /** Whether `chats.tasks` is part of what the scenario compares. */

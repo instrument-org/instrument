@@ -8,7 +8,7 @@
 //
 //   node launch-ab.mjs snapshot <name>                  # keep this checkout's apps/studio/out as <name>
 //   node launch-ab.mjs --a <build> --b <build> [--runs 10] [--workspace documents]
-//   node launch-ab.mjs --a <build> --b <build> --a-feature workspace_process=off --b-feature workspace_process
+//   node launch-ab.mjs --a <build> --b <build> --a-feature <flag>=off --b-feature <flag>
 //
 // A build is a snapshot name, an `out` folder, a checkout whose apps/studio/out
 // is built, or a git revision (built in a detached worktree of its own, cached

@@ -1,4 +1,3 @@
-import { findInstalledMacApps } from "@/electron-main/lib/file-open-target";
 import { writeTabGroupsFileNow } from "@/electron-main/windows/tab-groups-file";
 import { getAppWindows } from "@/electron-main/windows/app-window";
 import {
@@ -23,10 +22,7 @@ import { is } from "@electron-toolkit/utils";
 import {
   type DeviceId,
   fromWireError,
-  localRecordsLayout,
-  mainClientInProcess,
   type MainServices,
-  setMainClient,
   STOP_AGENTS_FOR_QUIT_MS,
   type WorkspaceInput,
 } from "@instrument-org/workspace/electron";
@@ -47,16 +43,11 @@ import { writeSessionCookiesNow } from "../browser-view/session-cookies";
 import { recordInstalledUpdate } from "./actions";
 import { rememberAppsReady } from "./apps";
 import { timeBootStep } from "./boot-timing";
-import { startBashWorker } from "./bash-worker";
 import { captureServerException } from "./capture-server-exception";
 import { followHost } from "./follow-host";
 import { isDictationInProgress } from "./dictation-in-progress";
 import { logger } from "./electron-logger";
-import {
-  getWorkspaceFolder,
-  workspaceInAppData,
-  workspaceMachineDir,
-} from "./get-workspace-folder";
+import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
 import { quitMachine } from "./quit-machine";
@@ -89,7 +80,6 @@ import {
   onHostStoppedForGood,
 } from "./workspace-host-runs";
 import { startWindowHostPorts } from "./window-host-ports";
-import { workspaceProcessThisLaunch } from "./workspace-process-launch";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
@@ -97,8 +87,6 @@ import {
   hostClient,
   hostClientNow,
   postToHost,
-  startHost,
-  startHostShell,
   stopHost,
 } from "./workspace-host-client";
 import { appCredentialsInput } from "./workspace-input/app-credentials";
@@ -140,18 +128,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     ...printingInput(),
     ...telemetryInput(),
   });
-  // The workspace's own process, only behind its Developer flag, so a run
-  // without it pays no memory for one. Forked before the launch's upgrades,
-  // whose boot migrations run in it.
-  const hostProcess = workspaceProcessThisLaunch()
-    ? startHostProcess({ buildInput, services })
-    : undefined;
-  const workspaceHost = hostProcess?.supervisor;
-  if (!hostProcess) {
-    // Before anything in the workspace reaches main's services, which it
-    // does through the same client wherever it runs.
-    setMainClient(mainClientInProcess(services, captureServerException));
-  }
+  // The workspace's own process, forked before the launch's upgrades, whose
+  // boot migrations run in it.
+  const hostProcess = startHostProcess({ buildInput, services });
+  const workspaceHost = hostProcess.supervisor;
   try {
     await timeBootStep("upgradeWorkspace", () =>
       upgradeWorkspace({ deviceId, inAppData, rootDir }),
@@ -168,13 +148,6 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     );
   }
 
-  if (!hostProcess) {
-    // Every agent shell runs in one process of its own, so neither a long
-    // walk nor running out of memory there reaches the window, unless
-    // INSTRUMENT_BASH_WORKER=0. The host process starts its own.
-    startHostShell(startBashWorker);
-  }
-
   // Before anything opens a chat or a synced store: the workspace's records
   // are read and written in the local copy, which the copier keeps in step
   // with the workspace folder.
@@ -184,22 +157,13 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // which a first launch's local copy has none of them.
   void recordsCopier.lookedOnce().then(noteRecordsLookedOnce);
 
-  let started = true;
-  if (hostProcess) {
-    // Its first run starts once main's records copier and place are set,
-    // which the workspace reaches through main.
-    started = await timeBootStep("startHostRuns", () =>
-      hostProcess.runs.startRuns(),
-    );
-    if (!started) {
-      logger.warn("The workspace process stopped before the workspace started");
-    }
-  } else {
-    await startHost({
-      buildInput,
-      chatsDir: localRecordsLayout(workspaceMachineDir()).chatsDir,
-      findInstalledApps: findInstalledMacApps,
-    });
+  // Its first run starts once main's records copier and place are set,
+  // which the workspace reaches through main.
+  const started = await timeBootStep("startHostRuns", () =>
+    hostProcess.runs.startRuns(),
+  );
+  if (!started) {
+    logger.warn("The workspace process stopped before the workspace started");
   }
   const browserViewManager = getBrowserViewManager();
   // In the background, once the copier has looked: the upgrades that write
@@ -391,7 +355,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         QUIT_FLUSH_MS,
       ),
     // Asked to shut down, given a moment, then killed.
-    stopHostProcess: () => workspaceHost?.stop() ?? Promise.resolve(),
+    stopHostProcess: () => workspaceHost.stop(),
     warn: (message, error) => {
       logger.warn(message, error);
     },
@@ -411,7 +375,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           // Where teardown ran out before the host shut down. Were this
           // thread stuck, the quit watchdog ends main and the host's own
           // watch on main ends it.
-          workspaceHost?.kill();
+          workspaceHost.kill();
           // app.exit skips everything after it, so what the windows wrote in
           // the last moments goes to disk here: the tab groups and status
           // too, where the teardown ran out before the copier's last send.

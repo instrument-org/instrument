@@ -52,10 +52,10 @@ export interface CopierClientOptions {
 }
 
 /**
- * The records copier as the workspace reaches it: main's own client of the
- * copier (`CopierClient`) where the workspace runs in main, and one that
- * reaches that client through main (`copier-from-main.ts`) where it runs in
- * its host, so the copier stays the one sender of what this device writes.
+ * The records copier as the workspace reaches it: in its host, one that
+ * reaches main's own client of the copier (`CopierClient`) through main
+ * (`copier-from-main.ts`), so the copier stays the one sender of what this
+ * device writes; in the package's tests and evals, a client of its own.
  */
 export interface RecordsCopier extends DevicesCopy {
   readonly device: DeviceId;

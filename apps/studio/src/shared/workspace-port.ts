@@ -1,7 +1,6 @@
 /**
- * How a window's page reaches the workspace in its host process, when this
- * launch runs it there (the Developer flag Workspace Process): main makes the
- * window with `WORKSPACE_PORT_ARGUMENT`, so its preload knows before the
+ * How a window's page reaches the workspace in its host process: main makes
+ * the window with `WORKSPACE_PORT_ARGUMENT`, so its preload knows before the
  * page's first call where `workspace.*` calls go. The page posts
  * `WORKSPACE_PORT_WANTED` once it listens for a port, the preload asks main
  * on `WORKSPACE_PORT_CHANNEL.ask` with the nonce it gave the page, and main

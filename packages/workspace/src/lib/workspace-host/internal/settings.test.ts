@@ -7,7 +7,8 @@ import { StoreId } from "../../../schemas/store-id";
 import { dropsBetween, resetConnectionDrops } from "../../connection-drops";
 import { simulateSandboxOff } from "../../native-sandbox";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
-import { hostClientInProcess } from "../host-router";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
+import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
 
 function internal() {
   const context: WorkspaceRPCContext = {
@@ -41,11 +42,13 @@ it("applies what main tells it of the account and the network", async () => {
   const signedIn = publisher.subscribe("account.signedIn");
   const heard = signedIn.next();
 
-  await internal().inbox.post([
-    { connected: false, at: 1000, type: "noteConnection" },
-    { connected: true, at: 2000, type: "noteConnection" },
-    { type: "accountSignedIn" },
-  ]);
+  await internal().inbox.post(
+    nextInboxBatch([
+      { connected: false, at: 1000, type: "noteConnection" },
+      { connected: true, at: 2000, type: "noteConnection" },
+      { type: "accountSignedIn" },
+    ]),
+  );
 
   expect(dropsBetween(0, 3000)).toEqual([{ end: 2000, start: 1000 }]);
   expect((await heard).value).toEqual({ forImage: undefined });
@@ -60,7 +63,9 @@ it("wakes the sessions waiting on a video provider when main says one connected"
     sessionId: StoreId.newSessionId(),
   };
 
-  await internal().inbox.post([{ forSession, type: "videoProviderConnected" }]);
+  await internal().inbox.post(
+    nextInboxBatch([{ forSession, type: "videoProviderConnected" }]),
+  );
 
   expect((await heard).value).toEqual({ forSession });
   await connected.return(undefined);

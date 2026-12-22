@@ -71,9 +71,6 @@ interface StudioApp {
   rpcFirst: (route: string, input: unknown) => Promise<unknown>;
 }
 
-/** What `debug.host.crash` refuses with where the workspace runs in main's own process. */
-const CRASH_REFUSED = "ends only a host process";
-
 /** A client over a Studio instance, whose workspace routes sit under `workspace.`. */
 export function studioCheckClient(app: StudioApp): CheckClient {
   return {
@@ -85,7 +82,7 @@ export function studioCheckClient(app: StudioApp): CheckClient {
       } catch (error) {
         // The host ends before it answers, so the call in flight fails.
         const why = error instanceof Error ? error.message : String(error);
-        return { crashed: !why.includes(CRASH_REFUSED), why };
+        return { crashed: true, why };
       }
     },
     first: (dotted, input) => app.rpcFirst(`workspace.${dotted}`, input),
@@ -100,7 +97,7 @@ export const newSessionId = () => `ses_${ulid()}`;
 
 /** What a scenario that crashes the host found around the crash. */
 export interface HostCrashFindings {
-  /** Whether the host crashed; where it was refused, the chat was stopped instead. */
+  /** Whether the host crashed; where there was no host to crash, the chat was stopped instead. */
   crashed: boolean;
   /**
    * How a call made right after the crash ended, and how long it took: it
@@ -296,8 +293,8 @@ function backgroundPidOf(messages: unknown[]): number | undefined {
 
 /**
  * Crashes the host once the turn's background job has printed its pid and a
- * `bash` call of the turn is running, or stops the chat where the crash is
- * refused, then checks what the scenario's checks ask: a call made in the
+ * `bash` call of the turn is running, or stops the chat where there is no
+ * host to crash, then checks what the scenario's checks ask: a call made in the
  * gap answers, the open turn settles, the background process the turn
  * started is gone, and a next message gets its reply. A background process
  * still running at the end is ended by its pid, since this run's turn

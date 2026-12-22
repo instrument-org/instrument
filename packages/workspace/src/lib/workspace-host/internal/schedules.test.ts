@@ -7,7 +7,7 @@ import { chatFor } from "../../../test/helpers/chat-record";
 import { setWorkspaceActorRef } from "../../workspace-actor-ref";
 import { setChatSchedule } from "../../chat-settings";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
-import { hostClientInProcess } from "../host-router";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
 // Electron's V8 has Temporal; the Node that runs the tests has none.
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });

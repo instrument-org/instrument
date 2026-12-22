@@ -5,18 +5,15 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { browserSessionDir } from "@/electron-main/lib/main-place";
 import {
   isHostRunStarted,
-  isInHostProcess,
   postToHost,
   whenHostReady,
 } from "@/electron-main/lib/workspace-host-client";
-import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
 import { type KeptFile, type TabGuestOpen } from "@/shared/kept-state";
 import {
   type BrowserTargetId,
   browserTargetOrNull,
   createTabGuestTarget,
   type InboxMessage,
-  openTabGuest,
   parseBrowserTargetId,
   type VisitId,
 } from "@instrument-org/workspace/electron";
@@ -190,60 +187,6 @@ export function followTabsWithGuests() {
   })();
 }
 
-/**
- * Makes the guest of a page tab an ask opened, mounted in the window `host`
- * names by its web contents, and sends it where the open says
- * (`TabGuestOpen`). Nothing before the workspace has started, whose browser
- * the guest is; the tab's page is opened when it is shown then.
- *
- * The open has asked the browser for the guest by the time this returns:
- * an agent bringing back a tab whose page was let go asks for the same
- * guest itself right after its restore is answered, and has to find this
- * one already on its way with its window and its kept history.
- *
- * Where the workspace runs in its host process, main makes the guest in its
- * own browser and tells the host the rest (`makeTabGuestForHost`).
- */
-export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
-  if (isInHostProcess()) {
-    makeTabGuestForHost(guest, host);
-    return;
-  }
-  const run = getWorkspaceRun();
-  const targetId = browserTargetOrNull(guest.id);
-  if (run.kind !== "started" || !run.workspaceConfig || targetId === null) {
-    return;
-  }
-  const { workspaceConfig, workspaceRef } = run;
-  const made = openTabGuest(openOf(guest, host, targetId), {
-    browser: workspaceConfig.browser,
-    captureException: workspaceConfig.captureException,
-    register: (target) => {
-      workspaceRef.send({
-        type: "registerBrowserTarget",
-        value: { targetId: target },
-      });
-    },
-  })
-    .then(() => {
-      if (guest.allowSound) {
-        getBrowserViewManager().allowSound(targetId);
-      }
-    })
-    .catch((error: unknown) => {
-      logger.warn(
-        `Could not open the page of a tab, targetId=${targetId}`,
-        error,
-      );
-    })
-    .finally(() => {
-      if (guestsOnTheWay.get(targetId) === made) {
-        guestsOnTheWay.delete(targetId);
-      }
-    });
-  guestsOnTheWay.set(targetId, made);
-}
-
 /** How the guest of `guest` opens, in the window `host` names: a page already loaded goes nowhere. */
 function openOf(
   guest: TabGuestOpen,
@@ -261,17 +204,27 @@ function openOf(
 }
 
 /**
- * `makeTabGuest` where the workspace runs in its host process: main makes
- * the guest in its own browser, in its own browser profile, and once it
- * has attached tells the started run to send it where the open says
- * (`openTabGuest`). Told after the attach, so the host never registers a
- * guest that failed to attach; and before main answers anything that
+ * Makes the guest of a page tab an ask opened, mounted in the window `host`
+ * names by its web contents, and sends it where the open says
+ * (`TabGuestOpen`). Nothing while no run of the workspace's host process
+ * has started, as before the start; the tab's page is opened when it is
+ * shown then.
+ *
+ * The open has asked the browser for the guest by the time this returns:
+ * an agent bringing back a tab whose page was let go asks for the same
+ * guest itself right after its restore is answered, and has to find this
+ * one already on its way with its window and its kept history.
+ *
+ * Main makes the guest in its own browser, in its own browser profile, and
+ * once it has attached tells the started run to send it where the open
+ * says (`openTabGuest`). Told after the attach, so the host never registers
+ * a guest that failed to attach; and before main answers anything that
  * waited on it (an agent's `createTarget` for the same tab, a window's
  * restore), which the host holds until it has applied the message. A guest
  * that attaches after its run ended is told to the next run once it has
- * started. Nothing while no run has started, as before the start.
+ * started.
  */
-function makeTabGuestForHost(guest: TabGuestOpen, host: number | undefined) {
+export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
   const targetId = browserTargetOrNull(guest.id);
   if (!isHostRunStarted() || targetId === null) {
     return;

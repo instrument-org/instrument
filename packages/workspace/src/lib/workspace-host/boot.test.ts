@@ -265,9 +265,10 @@ async function bootHost(
   /** Main's state, sent whole, as main sends it first on each run. */
   const sendMainState = () => {
     standIn.happened.push("main state sent");
-    return host.internal.inbox.post([
-      { state: mainStateOf(main.config), type: "mainState" },
-    ]);
+    return host.internal.inbox.post({
+      messages: [{ state: mainStateOf(main.config), type: "mainState" }],
+      seq: 1,
+    });
   };
   return { host, sendMainState, start: startInHost };
 }

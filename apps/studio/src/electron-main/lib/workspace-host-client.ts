@@ -1,29 +1,15 @@
-import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
 import {
-  type BashWorkerFactory,
-  type CopierClient,
   type HostClient,
-  hostClientInProcess,
   type InboxBatch,
   type InboxMessage,
   inboxBeforeStart,
-  installRecordsCopier,
   type MainState,
-  registerInstalledApps,
-  setBashWorkerFactory,
-  setHtmlToMarkdownWorkerFactory,
-  startWorkspaceActor,
-  warmBashWorker,
-  type WorkspaceActorRef,
-  type WorkspaceInput,
   WorkspaceNotStartedError,
-  type WorkspaceRPCContext,
 } from "@instrument-org/workspace/electron";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { createORPCClient } from "@orpc/client";
 import ms from "ms";
 
-import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
 import {
   emitHostStarted,
@@ -39,9 +25,10 @@ export { WorkspaceNotStartedError };
 
 /**
  * Whether `error` is what a call to the workspace meets where no workspace
- * answers it: made before it started (`WorkspaceNotStartedError`), in the
- * host process once its runs have stopped for good or none started in
- * time, or in flight on a run that ended (`LinkClosedError`).
+ * answers it: made before a run of its host process started, once its runs
+ * have stopped for good, or where none started in time
+ * (`WorkspaceNotStartedError`), or in flight on a run that ended
+ * (`LinkClosedError`).
  */
 export function isWorkspaceNotStarted(error: unknown): boolean {
   return (
@@ -50,29 +37,15 @@ export function isWorkspaceNotStarted(error: unknown): boolean {
   );
 }
 
-let bound: WorkspaceRPCContext | undefined;
-let client: HostClient | undefined;
-/** Who waits for the workspace to start (`whenHostReady`), in this process or in a run of its host process. */
+/** Who waits for a run of the host process to start (`whenHostReady`). */
 const startWaiters = new Set<() => void>();
 
-/** Wakes every `whenHostReady` waiting for the workspace to start. */
+/** Wakes every `whenHostReady` waiting for a run to start. */
 function wakeStartWaiters(): void {
   for (const wake of startWaiters) {
     wake();
   }
   startWaiters.clear();
-}
-
-/**
- * Connects main to the workspace it started, once its actor is up. Every
- * call main makes to the running workspace goes through the client this
- * makes, which reaches it in this process. A start asked for again after
- * one that failed (`startWorkspace`) binds the workspace it started.
- */
-export function bindHost(context: WorkspaceRPCContext): void {
-  bound = context;
-  client = hostClientInProcess(context);
-  wakeStartWaiters();
 }
 
 /**
@@ -93,8 +66,6 @@ interface LinkedRun {
   seq: number;
 }
 
-/** Whether main reaches the workspace in its host process (`reachHostProcess`). */
-let inHostProcess = false;
 let linkedRun: LinkedRun | undefined;
 let startedRun: LinkedRun | undefined;
 /** Whether a run of the host process has started since launch. */
@@ -110,20 +81,6 @@ const runWaiters = new Set<{
   take: (run: LinkedRun | undefined) => void;
   until: "linked" | "started";
 }>();
-
-/**
- * Has main reach the workspace in its host process from now on, a run at a
- * time (`bindHostRun`), in place of in this process (`startHost`). Called
- * as the Workspace Process flag is read, before the host is forked.
- */
-export function reachHostProcess(): void {
-  inHostProcess = true;
-}
-
-/** Whether main reaches the workspace in its host process (`reachHostProcess`). */
-export function isInHostProcess(): boolean {
-  return inHostProcess;
-}
 
 /**
  * The run that has linked or started (`until`), once one has: at once
@@ -442,81 +399,41 @@ export function postedInboxSeq(run: number): number {
 }
 
 /**
- * The context of the workspace running in this process, for main's own
- * handler of the windows' workspace calls (`startRun`); throws
- * `WorkspaceNotStartedError` before it started.
- */
-export function hostContext(): WorkspaceRPCContext {
-  if (!bound) {
-    throw new WorkspaceNotStartedError();
-  }
-  return bound;
-}
-
-/**
- * The running workspace; throws `WorkspaceNotStartedError` before it
- * started. In the host process, once a run has started, a call made
- * between runs waits for the next to start (`HOST_RUN_WAIT_MS`), or fails
- * at once where no run follows, and one in flight on a run that ends fails
- * (`isWorkspaceNotStarted` tells each apart).
+ * The running workspace, in its host process; throws
+ * `WorkspaceNotStartedError` before a run has started. Once one has, a call
+ * made between runs waits for the next to start (`HOST_RUN_WAIT_MS`), or
+ * fails at once where no run follows, and one in flight on a run that ends
+ * fails (`isWorkspaceNotStarted` tells each apart).
  */
 export function hostClient(): HostClient {
-  if (inHostProcess) {
-    if (!hostStartedOnce) {
-      throw new WorkspaceNotStartedError();
-    }
-    return startedRunClient;
-  }
-  if (!client) {
+  if (!hostStartedOnce) {
     throw new WorkspaceNotStartedError();
   }
-  return client;
+  return startedRunClient;
 }
 
 /**
  * The workspace running now, for a call that is not worth waiting for the
- * next run: as `hostClient()`, but in the host process it throws
- * `WorkspaceNotStartedError` between runs, and a call in flight on a run
- * that ends fails with `LinkClosedError`.
+ * next run: as `hostClient()`, but it throws `WorkspaceNotStartedError`
+ * between runs, and a call in flight on a run that ends fails with
+ * `LinkClosedError`.
  */
 export function hostClientNow(): HostClient {
-  if (inHostProcess) {
-    if (!startedRun) {
-      throw new WorkspaceNotStartedError();
-    }
-    return startedRun.client;
+  if (!startedRun) {
+    throw new WorkspaceNotStartedError();
   }
-  return hostClient();
+  return startedRun.client;
 }
-
-/**
- * What a call made before the workspace started reaches in place of its
- * context: reading either throws `WorkspaceNotStartedError`.
- */
-const notStarted: WorkspaceRPCContext = {
-  get workspaceConfig(): never {
-    throw new WorkspaceNotStartedError();
-  },
-  get workspaceRef(): never {
-    throw new WorkspaceNotStartedError();
-  },
-};
-
-let beforeStart: HostClient | undefined;
 
 /**
  * The host's control group (`internal.control`): starting the workspace and
  * its boot migrations, which answer from before the workspace has started.
  * A call that needs the running workspace before then throws
- * `WorkspaceNotStartedError`. In the host process each call goes to the
- * linked run, waiting for one to link.
+ * `WorkspaceNotStartedError`. Each call goes to the linked run, waiting for
+ * one to link.
  */
 export function hostControl(): HostClient["internal"]["control"] {
-  if (inHostProcess) {
-    return linkedRunControl;
-  }
-  return (client ?? (beforeStart ??= hostClientInProcess(notStarted))).internal
-    .control;
+  return linkedRunControl;
 }
 
 /** The chat folders main last asked the workspace to keep out of its chat list. */
@@ -539,80 +456,24 @@ export function withheldChats(): string[] {
 }
 
 /**
- * Hands the workspace the records copier main started, before anything
- * opens a chat or a synced store: what the workspace writes in the local
- * copy reaches the workspace folder through it.
- */
-export function installHostRecordsCopier(copier: CopierClient): void {
-  installRecordsCopier(copier);
-}
-
-/**
- * Hands the workspace the way to start the agent's shell in a process of
- * its own (`startProcess`, which main forks), and starts it ahead of the
- * first command where the shell runs in one.
- */
-export function startHostShell(startProcess: BashWorkerFactory): void {
-  setBashWorkerFactory(startProcess);
-  warmBashWorker();
-}
-
-/**
- * Starts the workspace in this process and connects main to it
- * (`bindHost`): the html-to-markdown thread and the finder of installed
- * apps it uses, then the workspace itself (`startWorkspaceActor`), on the
- * input `buildInput` makes once its chat index is read from `chatsDir`.
- * Throws, reported, where the actor fails to start.
- */
-export async function startHost({
-  buildInput,
-  chatsDir,
-  findInstalledApps,
-}: {
-  buildInput: () => WorkspaceInput;
-  chatsDir: string;
-  findInstalledApps: (bundleIds: string[]) => Promise<ReadonlySet<string>>;
-}) {
-  // Pages web_fetch reads turn into Markdown in a thread, under a time limit.
-  setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
-  registerInstalledApps(findInstalledApps);
-  const context = await startWorkspaceActor({
-    buildInput,
-    captureException: captureServerException,
-    chatsDir,
-    timeStep: timeBootStep,
-  });
-  started = context.workspaceRef;
-  bindHost(context);
-}
-
-let started: WorkspaceActorRef | undefined;
-
-/**
- * The last of the quit before the app exits: stops the workspace's actor
- * `startHost` started in this process, where one did. In the host process,
- * whose own end the quit sees to, main stops reaching the workspace: no
- * run is linked or started from here, and a call waiting for one fails at
- * once.
+ * The last of the quit before the app exits: main stops reaching the
+ * workspace, whose host process's own end the quit sees to. No run is
+ * linked or started from here, and a call waiting for one fails at once.
  */
 export function stopHost(): void {
-  if (inHostProcess) {
-    linkedRun = undefined;
-    startedRun = undefined;
-    stopWaitingForRuns();
-    return;
-  }
-  started?.stop();
+  linkedRun = undefined;
+  startedRun = undefined;
+  stopWaitingForRuns();
 }
 
 /**
- * Settles with the running workspace once it has started: in the host
- * process, with the started run's own client, which fails once that run
+ * Settles with the running workspace once a run of its host process has
+ * started: with the started run's own client, which fails once that run
  * ends, after which this settles with the next run's.
  */
 export async function whenHostReady(): Promise<HostClient> {
   for (;;) {
-    const ready = inHostProcess ? startedRun?.client : client;
+    const ready = startedRun?.client;
     if (ready) {
       return ready;
     }
@@ -622,52 +483,15 @@ export async function whenHostReady(): Promise<HostClient> {
   }
 }
 
-const waiting: InboxMessage[] = [];
-let flushQueued = false;
-let posting = Promise.resolve();
-
 /**
  * Tells the running workspace something one way. Messages told in one tick
  * go together, and each batch after the one before it, so the workspace
- * applies them in the order they were told. One told before it started
- * waits for it or is dropped, as `inboxBeforeStart` says of its type. In
- * the host process each run's batches are numbered from 1, and the host
- * applies them in that order (`tellHostRun`).
+ * applies them in the order they were told. One told before a run started
+ * waits for it or is dropped, as `inboxBeforeStart` says of its type. Each
+ * run's batches are numbered from 1, and the host applies them in that
+ * order (`tellHostRun`).
  */
 export function postToHost(message: InboxMessage): void {
   rememberForRuns(message);
-  if (inHostProcess) {
-    tellHostRun(message);
-    return;
-  }
-  if (!client && inboxBeforeStart[message.type] === "drop") {
-    return;
-  }
-  waiting.push(message);
-  if (flushQueued) {
-    return;
-  }
-  flushQueued = true;
-  queueMicrotask(() => {
-    flushQueued = false;
-    const batch = waiting.splice(0);
-    posting = posting
-      .then(async () => {
-        const host = await whenHostReady();
-        if (inHostProcess) {
-          // Told before main used the host process: what each run's first
-          // batch does not send again goes to the run like any other.
-          for (const told of batch) {
-            if (!SENT_IN_FIRST_BATCH.has(told.type)) {
-              tellHostRun(told);
-            }
-          }
-          return;
-        }
-        await host.internal.inbox.post(batch);
-      })
-      .catch((error: unknown) => {
-        captureServerException(error);
-      });
-  });
+  tellHostRun(message);
 }

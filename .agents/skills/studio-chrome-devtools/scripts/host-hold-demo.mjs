@@ -1,20 +1,18 @@
 #!/usr/bin/env node
-// Shows what holding the workspace's thread does to the app, with the
-// Workspace Process flag off and then on. For each leg it boots a disposable
-// instance of a fixture with the flag set, starts a scripted turn whose
-// model reply is held, holds the thread the workspace runs on through
-// `debug.host.hold` (main's own with the flag off, the host's with it on),
-// lets the reply go, and waits for the turn to finish. Then it stops the
-// instance.
+// Shows what holding the workspace's thread does to the app. It boots a
+// disposable instance of a fixture, starts a scripted turn whose model reply
+// is held, holds the thread the workspace runs on, its host's, through
+// `debug.host.hold`, lets the reply go, and waits for the turn to finish.
+// Then it stops the instance.
 //
-//   node host-hold-demo.mjs [--seconds 12] [--legs off,on] [--workspace documents]
+//   node host-hold-demo.mjs [--seconds 12] [--workspace documents]
 //
-// For each leg it prints the freezes main's watchdog saw it come back from
-// during the run and how long they lasted, the stalls the stall monitor
-// logged (their count and total, and the longest since launch), how long a
-// call to main made three seconds into the hold took to answer, and whether
-// the turn finished. The default 12 seconds is over main's 10 s freeze
-// threshold and under the host's heartbeat kill.
+// It prints the freezes main's watchdog saw it come back from during the
+// run and how long they lasted, the stalls the stall monitor logged (their
+// count and total, and the longest since launch), how long a call to main
+// made three seconds into the hold took to answer, and whether the turn
+// finished. The default 12 seconds is over main's 10 s freeze threshold and
+// under the host's heartbeat kill.
 
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -25,7 +23,6 @@ import { connect, sleep } from "./studio-app.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STUDIO_DRIVE = path.join(HERE, "studio-drive.mjs");
-const FLAG = "workspace_process";
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -33,12 +30,7 @@ const flag = (name, fallback) => {
   return index === -1 ? fallback : argv[index + 1];
 };
 const seconds = Number(flag("--seconds", "12"));
-const legs = flag("--legs", "off,on").split(",");
 const workspace = flag("--workspace", "documents");
-if (legs.some((leg) => leg !== "off" && leg !== "on")) {
-  console.error("host-hold-demo: --legs is a list of off and on, as off,on");
-  process.exit(1);
-}
 
 /** One studio-drive command against the fixture's instance, answering what it printed. */
 function studioDrive(args) {
@@ -48,26 +40,6 @@ function studioDrive(args) {
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
   );
   return JSON.parse(printed);
-}
-
-/**
- * Boots the fixture with the flag set. A fixture's first boot makes the
- * machine folder the flag is written in, so one that has none boots once
- * without it first.
- */
-function boot(leg) {
-  const feature = leg === "on" ? FLAG : `${FLAG}=off`;
-  const args = ["boot", "--purpose", "host hold demo", "--feature", feature];
-  try {
-    return studioDrive(args);
-  } catch (error) {
-    if (!String(error.stderr).includes("no machine folder")) {
-      throw error;
-    }
-    studioDrive(["boot", "--purpose", "host hold demo"]);
-    studioDrive(["stop"]);
-    return studioDrive(args);
-  }
 }
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -107,10 +79,7 @@ async function lastReply(app, chat, sessionId) {
     .trim();
 }
 
-/**
- * A stand-in model whose second reply waits on `hold-demo`. A hold lets go
- * once for good, so each leg starts its own.
- */
+/** A stand-in model whose second reply waits on `hold-demo`. */
 const startStub = () =>
   startModelStub([], {
     scripts: {
@@ -121,9 +90,9 @@ const startStub = () =>
     },
   });
 
-async function runLeg(leg) {
+async function holdOnce() {
   studioDrive(["stop"]);
-  boot(leg);
+  studioDrive(["boot", "--purpose", "host hold demo"]);
   const stub = await startStub();
   const app = await connect({ workspace });
   try {
@@ -164,7 +133,6 @@ async function runLeg(leg) {
         totalMs: after.freezes.totalMs - before.freezes.totalMs,
       },
       holdMs,
-      leg,
       mainAnsweredInMs: probeMs,
       reply: await lastReply(app, chat, sessionId),
       stalls: {
@@ -180,19 +148,14 @@ async function runLeg(leg) {
   }
 }
 
-const results = [];
-for (const leg of legs) {
-  console.error(`host-hold-demo: the flag ${leg}, holding for ${seconds} s`);
-  results.push(await runLeg(leg));
-}
+console.error(`host-hold-demo: holding for ${seconds} s`);
+const result = await holdOnce();
 
-console.log(JSON.stringify(results, undefined, 2));
+console.log(JSON.stringify(result, undefined, 2));
 console.log(
-  "\n| flag | main frozen | stalls (total, longest) | main answered in | turn finished |",
+  "\n| main frozen | stalls (total, longest) | main answered in | turn finished |",
 );
-console.log("| --- | --- | --- | --- | --- |");
-for (const result of results) {
-  console.log(
-    `| ${result.leg} | ${result.freezes.totalMs} ms in ${result.freezes.count} | ${result.stalls.totalMs} ms in ${result.stalls.count}, ${result.stalls.longestSinceLaunchMs} ms | ${result.mainAnsweredInMs} ms | ${result.finished ? "yes" : "no"} |`,
-  );
-}
+console.log("| --- | --- | --- | --- |");
+console.log(
+  `| ${result.freezes.totalMs} ms in ${result.freezes.count} | ${result.stalls.totalMs} ms in ${result.stalls.count}, ${result.stalls.longestSinceLaunchMs} ms | ${result.mainAnsweredInMs} ms | ${result.finished ? "yes" : "no"} |`,
+);

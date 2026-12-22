@@ -12,8 +12,6 @@ import { os, type } from "@orpc/server";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const posted: unknown[][] = [];
-
 /**
  * Main's state as main hands it to each run's link. The host here only
  * passes it along, so the tabs alone stand for all of it.
@@ -22,82 +20,13 @@ const fullState = {
   tabs: { tabOfChat: {}, tabless: [], windowOfChat: { "chat-a": 1 } },
 } satisfies Partial<MainState> as never;
 
+// Only what the client reads of the package, loaded once, here, where no
+// test's time counts it: a mocked module is kept across `vi.resetModules`.
 vi.mock(import("@instrument-org/workspace/electron"), async (original) => ({
   inboxBeforeStart: (await original()).inboxBeforeStart,
   WorkspaceNotStartedError: (await original()).WorkspaceNotStartedError,
-  hostClientInProcess: (context) => {
-    return {
-      internal: {
-        control: { context },
-        inbox: {
-          post: (batch: unknown[]) => {
-            posted.push(batch);
-            return Promise.resolve();
-          },
-        },
-      },
-    } as never;
-  },
 }));
-
-const {
-  bindHost,
-  hostClient,
-  hostControl,
-  postToHost,
-  whenHostReady,
-  WorkspaceNotStartedError,
-} = await import("./workspace-host-client");
-
-describe("the workspace host client", () => {
-  it("answers the host's control group before the workspace starts, where its context is not read", () => {
-    const before = hostControl() as unknown as {
-      context: { workspaceConfig: unknown };
-    };
-    expect(() => before.context.workspaceConfig).toThrow(
-      WorkspaceNotStartedError,
-    );
-  });
-
-  it("holds what main tells the workspace until it starts, then sends it in order, dropping what was a no-op before it", async () => {
-    expect(() => hostClient()).toThrow(WorkspaceNotStartedError);
-    // Main's state as the mocked host takes it, which never reads it.
-    const state = {} as never;
-
-    postToHost({ state, type: "mainState" });
-    // Published to no one before the start, so not sent at all.
-    postToHost({ type: "accountSignedIn" });
-    postToHost({ changed: {}, type: "mainStateChanged" });
-    await Promise.resolve();
-    postToHost({ state, type: "mainState" });
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(posted).toEqual([]);
-
-    // The mocked client never reads its context.
-    bindHost({ workspaceConfig: {} as never, workspaceRef: {} as never });
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(posted).toEqual([
-      [
-        { state, type: "mainState" },
-        { changed: {}, type: "mainStateChanged" },
-      ],
-      [{ state, type: "mainState" }],
-    ]);
-    postToHost({ type: "accountSignedIn" });
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(posted.at(-1)).toEqual([{ type: "accountSignedIn" }]);
-    expect(hostClient()).toBe(await whenHostReady());
-    expect(hostControl()).toBe(hostClient().internal.control);
-  });
-
-  it("answers the workspace a start asked for again bound", async () => {
-    bindHost({ workspaceConfig: {} as never, workspaceRef: {} as never });
-    const first = hostClient();
-    bindHost({ workspaceConfig: {} as never, workspaceRef: {} as never });
-    expect(hostClient()).not.toBe(first);
-    expect(await whenHostReady()).toBe(hostClient());
-  });
-});
+await import("@instrument-org/workspace/electron");
 
 /** Lets messages cross the node ports, and their answers come back. */
 async function settle(): Promise<void> {
@@ -169,16 +98,9 @@ async function freshClient() {
   return { ...client, ...runs };
 }
 
-/** The client afresh, reaching the workspace in its host process. */
-async function inHostProcess() {
-  const fresh = await freshClient();
-  fresh.reachHostProcess();
-  return fresh;
-}
-
 describe("main's link to each run of the host process", () => {
   it("sends each run first the full state, then what the workspace keeps in memory, then what waited for a run", async () => {
-    const host = await inHostProcess();
+    const host = await freshClient();
 
     host.postToHost({ at: 10, connected: false, type: "noteConnection" });
     host.postToHost({ at: 15, connected: false, type: "noteConnection" });
@@ -237,7 +159,7 @@ describe("main's link to each run of the host process", () => {
   });
 
   it("reaches a run's control group once it links, and its workspace once it has started", async () => {
-    const host = await inHostProcess();
+    const host = await freshClient();
 
     expect(() => host.hostClient()).toThrow(host.WorkspaceNotStartedError);
     const migrating = host.hostControl().bootMigrations.withholdChats({
@@ -263,7 +185,7 @@ describe("main's link to each run of the host process", () => {
   });
 
   it("holds a call made between runs for the next, and starts waiting for it as a run ends", async () => {
-    const host = await inHostProcess();
+    const host = await freshClient();
     const first = hostRun(1);
     void host.bindHostRun(first.bind);
     host.noteHostStarted(1);
@@ -300,7 +222,7 @@ describe("main's link to each run of the host process", () => {
   });
 
   it("fails a call made between runs once no run has started in time", async () => {
-    const host = await inHostProcess();
+    const host = await freshClient();
     const first = hostRun(1);
     void host.bindHostRun(first.bind);
     host.noteHostStarted(1);
@@ -322,7 +244,7 @@ describe("main's link to each run of the host process", () => {
   });
 
   it("fails a call made between runs at once once no run follows, and one waiting already", async () => {
-    const host = await inHostProcess();
+    const host = await freshClient();
     const first = hostRun(1);
     void host.bindHostRun(first.bind);
     host.noteHostStarted(1);
@@ -342,7 +264,7 @@ describe("main's link to each run of the host process", () => {
   });
 
   it("fails a call waiting for a run once the quit stops main reaching the host", async () => {
-    const host = await inHostProcess();
+    const host = await freshClient();
     const first = hostRun(1);
     void host.bindHostRun(first.bind);
     host.noteHostStarted(1);
@@ -367,7 +289,7 @@ describe("main's link to each run of the host process", () => {
   });
 
   it("fails a call that does not wait for the next run at once between runs", async () => {
-    const host = await inHostProcess();
+    const host = await freshClient();
     expect(() => host.hostClientNow()).toThrow(host.WorkspaceNotStartedError);
     const first = hostRun(1);
     void host.bindHostRun(first.bind);
@@ -382,7 +304,7 @@ describe("main's link to each run of the host process", () => {
   });
 
   it("tells a call no workspace answered apart from one that failed", async () => {
-    const host = await inHostProcess();
+    const host = await freshClient();
     // The link's own, as the client loaded it afresh.
     const link = await import("@instrument-org/workspace/workspace-host-link");
 
@@ -396,7 +318,7 @@ describe("main's link to each run of the host process", () => {
   });
 
   it("numbers each run's batches from 1, a tick's messages in one, and stamps answers with the last", async () => {
-    const host = await inHostProcess();
+    const host = await freshClient();
     const first = hostRun(1);
     void host.bindHostRun(first.bind);
     expect(host.postedInboxSeq(1)).toBe(1);
@@ -423,34 +345,8 @@ describe("main's link to each run of the host process", () => {
     ]);
   });
 
-  it("sends what was told before main used the host process to the first run that starts, in its own numbered batch", async () => {
-    const host = await freshClient();
-    host.postToHost({ path: "/runtime/bin", type: "programSearchPath" });
-    host.postToHost({ at: 10, connected: false, type: "noteConnection" });
-    await settle();
-    host.reachHostProcess();
-
-    const first = hostRun(1);
-    void host.bindHostRun(first.bind);
-    host.noteHostStarted(1);
-    await settle();
-    expect(first.batches).toEqual([
-      {
-        messages: [
-          { state: fullState, type: "mainState" },
-          { at: 10, connected: false, type: "noteConnection" },
-        ],
-        seq: 1,
-      },
-      {
-        messages: [{ path: "/runtime/bin", type: "programSearchPath" }],
-        seq: 2,
-      },
-    ]);
-  });
-
   it("posts a batch's number again with nothing in it where posting it failed", async () => {
-    const host = await inHostProcess();
+    const host = await freshClient();
     const first = hostRun(1);
     void host.bindHostRun(first.bind);
     host.noteHostStarted(1);

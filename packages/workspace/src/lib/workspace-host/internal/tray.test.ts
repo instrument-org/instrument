@@ -5,7 +5,7 @@ import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
 import { setWorkspaceActorRef } from "../../workspace-actor-ref";
 import { getWorkspaceConfig } from "../../workspace-config";
-import { hostClientInProcess } from "../host-router";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
 beforeEach(() => {
   // A workspace with no agent at work, which is all a chat's row reads of it.

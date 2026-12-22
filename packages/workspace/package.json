@@ -29,6 +29,7 @@
     "./program-runner": "./src/lib/program-runner.ts",
     "./records-copier": "./src/lib/local-records/copier-main.ts",
     "./bare-name-spawns": "./src/test/helpers/bare-name-spawns.ts",
+    "./host-run-in-this-process": "./src/test/helpers/host-run-in-this-process.ts",
     "./browser-target-id": "./src/schemas/browser-target-id.ts",
     "./record-file-names": "./src/lib/records/file-names.ts",
     "./report-outline": "./src/lib/report-outline.ts",

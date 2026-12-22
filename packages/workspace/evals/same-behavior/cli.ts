@@ -4,22 +4,22 @@
 //
 //   pnpm --filter @instrument-org/workspace same-behavior run [--out <dir>] [--only 1,5] [--keep]
 //   pnpm --filter @instrument-org/workspace same-behavior run --studio --workspace <fixture> [--out <dir>] [--only 1]
-//   pnpm --filter @instrument-org/workspace same-behavior run --studio --abba [--legs off,on] [--workspace <fixture>] [--second-workspace <fixture>] [--only 1,10,11]
-//   pnpm --filter @instrument-org/workspace same-behavior timings [--legs off,on] [--rounds 2] [--workspace <fixture>] [--out <dir>]
+//   pnpm --filter @instrument-org/workspace same-behavior run --studio --rounds <n> [--workspace <fixture>] [--second-workspace <fixture>] [--only 1,10,11]
+//   pnpm --filter @instrument-org/workspace same-behavior timings [--rounds 4] [--workspace <fixture>] [--out <dir>]
 //   pnpm --filter @instrument-org/workspace same-behavior compare <base dir> <head dir> [--out <diffs dir>]
 //   pnpm --filter @instrument-org/workspace same-behavior commits <base> <head> [--only 1,5]
 //
 // `run` is mode H (`headless.ts`); with `--studio` it drives the Studio
 // instance studio-drive booted from this checkout (`studio.ts`), and with
-// `--abba` as well it boots that instance itself in ABBA order, the flag as
-// `--legs` says, reads each leg back in the other mode and compares the
-// legs, exiting 1 unless all match and none broke anything. `--keep`
-// leaves the run's workspace in place to read. `compare` writes one diff per
-// snapshot that differs and a `report.json` saying which differ and what
-// either run broke; it exits 1 unless both match and neither broke
-// anything. `timings` prints the timing table (`timings.ts`) from rounds of
-// ABBA boots. `commits` runs both commits headless, one after the other, in a
-// checkout of the check's own, and compares them.
+// `--rounds` as well it boots that instance itself, fresh for each round,
+// reads each round back on a launch of its own and compares the rounds,
+// exiting 1 unless all match and none broke anything. `--keep` leaves the
+// run's workspace in place to read. `compare` writes one diff per snapshot
+// that differs and a `report.json` saying which differ and what either run
+// broke; it exits 1 unless both match and neither broke anything. `timings`
+// prints the timing table (`timings.ts`) from `--rounds` fresh boots.
+// `commits` runs both commits headless, one after the other, in a checkout
+// of the check's own, and compares them.
 
 import "../lib/sandbox-home";
 import "../../scripts/lib/test-node-env";
@@ -34,14 +34,11 @@ import { ulid } from "ulid";
 import { compareRuns } from "./compare";
 import { REPO_ROOT, runHeadless } from "./headless";
 import { brokenOf, type RunReport } from "./snapshot";
-import type { LegMode } from "./studio";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
-    abba: { type: "boolean" },
     keep: { type: "boolean" },
-    legs: { type: "string" },
     only: { type: "string" },
     out: { type: "string" },
     rounds: { type: "string" },
@@ -144,34 +141,24 @@ async function compareCommits(
 const [command = "run", ...rest] = positionals;
 const only = values.only?.split(",").map(Number);
 
-/** `--legs`: the flag on the first and last leg, then on the two between. */
-function legsOf(text: string): [LegMode, LegMode] {
-  const [a, b, ...more] = text.split(",");
-  const isMode = (mode: string | undefined): mode is LegMode =>
-    mode === "off" || mode === "on";
-  if (!isMode(a) || !isMode(b) || more.length > 0)
-    throw new Error(`--legs takes two of off and on, as off,on: ${text}`);
-  return [a, b];
-}
-
 switch (command) {
   case "run": {
     const out = path.resolve(values.out ?? path.join(RUNS_DIR, ulid()));
-    if (values.abba) {
+    if (values.rounds !== undefined) {
       if (!values.studio)
-        throw new Error("--abba runs against Studio: add --studio.");
-      const { runAbba } = await import("./studio");
-      const run = await runAbba({
-        legs: legsOf(values.legs ?? "off,on"),
+        throw new Error("--rounds runs against Studio: add --studio.");
+      const { runRounds } = await import("./studio");
+      const run = await runRounds({
         only,
         out,
+        rounds: Number(values.rounds),
         secondWorkspace: values["second-workspace"] ?? "long-chat",
         workspace: values.workspace ?? "documents",
       });
       const summary = {
-        legs: run.legs.map((leg) => ({
-          label: leg.label,
-          ...summaryOf(readReport(leg.out)),
+        rounds: run.rounds.map((round) => ({
+          label: round.label,
+          ...summaryOf(readReport(round.out)),
         })),
         verdicts: run.verdicts,
       };
@@ -199,9 +186,8 @@ switch (command) {
     const out = path.resolve(values.out ?? path.join(RUNS_DIR, ulid()));
     const { runTimings } = await import("./timings");
     const { table } = await runTimings({
-      legs: legsOf(values.legs ?? "off,on"),
       out,
-      rounds: Number(values.rounds ?? "2"),
+      rounds: Number(values.rounds ?? "4"),
       workspace: values.workspace ?? "documents",
     });
     process.stdout.write(`${table}\nWritten to ${out}\n`);

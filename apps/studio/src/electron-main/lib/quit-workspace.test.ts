@@ -35,12 +35,11 @@ afterEach(() => {
 });
 
 /** Main's side of the quit afresh, reaching the workspace in its host process. */
-async function inHostProcess() {
+async function freshQuit() {
   vi.resetModules();
   const client = await import("./workspace-host-client");
   const quit = await import("./quit");
   const stages = await import("./quit-workspace");
-  client.reachHostProcess();
   return { ...client, ...quit, ...stages };
 }
 
@@ -87,7 +86,7 @@ async function settle(): Promise<void> {
 }
 
 /** What quitting now would stop, read as the idle restart reads it. */
-function readWork(host: Awaited<ReturnType<typeof inHostProcess>>) {
+function readWork(host: Awaited<ReturnType<typeof freshQuit>>) {
   host.startQuit(quitMachine, {
     runningWork: async () => ({
       ...(await host.readWorkspaceWork(host.hostClientNow)),
@@ -104,7 +103,7 @@ function readWork(host: Awaited<ReturnType<typeof inHostProcess>>) {
 
 describe("what quitting would stop, with the workspace in its host process", () => {
   it("is unknown while the host does not answer", async () => {
-    const host = await inHostProcess();
+    const host = await freshQuit();
     const run = heldRun(1);
     void host.bindHostRun(run.bind);
     host.noteHostStarted(1);
@@ -118,7 +117,7 @@ describe("what quitting would stop, with the workspace in its host process", () 
   });
 
   it("is nothing once the host has ended, and nothing runs to stop", async () => {
-    const host = await inHostProcess();
+    const host = await freshQuit();
     const run = heldRun(1);
     void host.bindHostRun(run.bind);
     host.noteHostStarted(1);
@@ -133,7 +132,7 @@ describe("what quitting would stop, with the workspace in its host process", () 
 
 describe("the quit, with the workspace in its host process", () => {
   it("sends the records and stops the host before its deadline while the host does not answer", async () => {
-    const host = await inHostProcess();
+    const host = await freshQuit();
     const run = heldRun(1);
     void host.bindHostRun(run.bind);
     host.noteHostStarted(1);

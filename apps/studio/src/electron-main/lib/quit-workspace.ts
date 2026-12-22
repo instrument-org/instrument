@@ -114,9 +114,7 @@ export async function readWorkspaceWork(
  * - `stopServices`: the agent-started servers and watchers ended and the
  *   chat records disposed, together within the services' deadline, then,
  *   whatever they reached, the copier's last send (`sendRecords`) and the
- *   host process stopped (`stopHostProcess`). Where the workspace runs in
- *   main's own process, each call answers in its own time, as nothing
- *   there reads its deadline.
+ *   host process stopped (`stopHostProcess`).
  */
 export function workspaceQuitStages({
   capture,

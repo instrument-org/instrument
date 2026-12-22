@@ -26,11 +26,11 @@ import {
   attachChats,
   ensurePythonBase,
   prepareBundledSkills,
-  workspaceMachine,
 } from "../src/electron";
 import {
   type WorkspaceActorRef,
   type WorkspaceInput,
+  workspaceMachine,
 } from "../src/machines/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { siteOf } from "../src/lib/apps/same-site";

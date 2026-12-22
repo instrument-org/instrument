@@ -19,7 +19,7 @@ import { forgetApps, seedApp } from "../../../test/helpers/seed-app";
 import { appChanged } from "../../apps/changed";
 import { AppSlugSchema } from "../../apps/manifest";
 import { getWorkspaceConfig } from "../../workspace-config";
-import { hostClientInProcess } from "../host-router";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
 /** The model connections each question to the decision model was asked with. */
 const decisions = vi.hoisted(() => ({ configs: [] as unknown[] }));

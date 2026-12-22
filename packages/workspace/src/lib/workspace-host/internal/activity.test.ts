@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { actionLog } from "../../actions/log";
 import { getWorkspaceConfig } from "../../workspace-config";
-import { hostClientInProcess } from "../host-router";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
 function activity() {
   const context: WorkspaceRPCContext = {

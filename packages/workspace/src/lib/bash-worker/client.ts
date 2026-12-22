@@ -118,11 +118,10 @@ let stopped = false;
 
 /**
  * Whether `createBashEnv` runs the interpreter in the worker: whenever the host
- * has said how to start one, unless `INSTRUMENT_BASH_WORKER=0` keeps it on this
- * thread.
+ * has said how to start one.
  */
 export function bashWorkerEnabled(): boolean {
-  return factory !== undefined && process.env.INSTRUMENT_BASH_WORKER !== "0";
+  return factory !== undefined;
 }
 
 /**

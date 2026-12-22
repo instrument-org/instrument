@@ -33,12 +33,11 @@ export type InboxMessage = {
 
 /**
  * What main does with a message told before the workspace started: `drop`
- * it, or have it `wait`, applied once the workspace starts in main's own
- * process, and at once by a run of the host process main has linked, before
- * its start. So no `wait` message's handler may need the started workspace:
- * main's answers wait for the batches before them, and the start waits for
- * main's answers. Each message was a direct call into the workspace, and
- * keeps what that call did before the start:
+ * it, or have it `wait`, applied at once by a run of the host process main
+ * has linked, before its start. So no `wait` message's handler may need the
+ * started workspace: main's answers wait for the batches before them, and
+ * the start waits for main's answers. Each message was a direct call into
+ * the workspace, and keeps what that call did before the start:
  *
  * | Message                     | Before start | Why                                                                 |
  * | --------------------------- | ------------ | ------------------------------------------------------------------- |
@@ -260,16 +259,11 @@ export function applyInboxBatch(
 }
 
 /**
- * What main tells the host one way, in the order it said it: as a list,
- * applied at once, where the workspace runs in main's own process; as a
- * numbered batch over the host's link, applied in `seq` order.
+ * What main tells the host one way, in the order it said it: a numbered
+ * batch over the host's link, applied in `seq` order.
  */
 export const inbox = {
   post: base
-    .input(type<InboxMessage[] | InboxBatch>())
-    .handler(({ context, input }) =>
-      Array.isArray(input)
-        ? applyInbox(input, context)
-        : applyInboxBatch(input, context),
-    ),
+    .input(type<InboxBatch>())
+    .handler(({ context, input }) => applyInboxBatch(input, context)),
 };

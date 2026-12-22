@@ -1,31 +1,30 @@
-// The timing table: the Studio check's runner booted in ABBA order, each leg
-// on a freshly built fixture with the Workspace Process flag as its mode
-// says, timing what the plan measures the move by. Each row has its median,
-// quartiles, range and run count per mode. Timings are read, never gated on.
+// The timing table: the Studio check's runner booted once a round, each on
+// a freshly built fixture, timing what the plan measured the move by. Each
+// row has its median, quartiles, range and run count. Timings are read,
+// never gated on; two commits compare by a table from each.
 //
-//   pnpm --filter @instrument-org/workspace same-behavior timings [--legs off,on] [--rounds 2] [--workspace documents]
+//   pnpm --filter @instrument-org/workspace same-behavior timings [--rounds 4] [--workspace documents]
 //
 // Rows:
-// - launch: the boot marks of each leg's boot, in ms from main's start, to
+// - launch: the boot marks of each round's boot, in ms from main's start, to
 //   the first window's chat list read. A development instance's; a
-//   packaged build's launch is `launch-ab.mjs` with `--a-feature` and
-//   `--b-feature`.
+//   packaged build's launch is `launch-ab.mjs`.
 // - first part: scenario 1's prompt sent to the first part of its reply.
 // - stop to idle: scenario 5's Stop to the chat reading idle.
 // - quit to exit: the instance's stop signal to its last process gone.
 // - quit mid-turn to exit: the same, with a turn running and a job in the
 //   background (scenario 9), on the instance booted again after that quit.
 // - memory: main's and the host's working sets after the scripted turns
-//   (`debug.processMemory`), the host absent with the flag off.
+//   (`debug.processMemory`).
 
 import path from "node:path";
 
 import { field, listOf } from "./driver";
+import { commitHere } from "./headless";
 import { writeJSON } from "./snapshot";
 import {
-  bootLeg,
+  bootAgain,
   lastBootMarks,
-  type LegMode,
   rpc,
   stopTimed,
   studioDrive,
@@ -41,14 +40,13 @@ const LAUNCH_MARK = "window chat list read";
  */
 const HOST_NAME = /^Instrument Workspace /;
 
-/** One leg's readings, in ms and MB; a missing one was not measured. */
-interface LegTimings {
+/** One round's readings, in ms and MB; a missing one was not measured. */
+interface RoundTimings {
   firstPartMs?: number;
   hostMB?: number;
   label: string;
   launchMs?: number;
   mainMB?: number;
-  mode: LegMode;
   quitForced: boolean;
   quitMidTurnForced?: boolean;
   quitMidTurnMs?: number;
@@ -85,18 +83,16 @@ function memoryOf(processes: unknown) {
   };
 }
 
-async function timeLeg({
+async function timeRound({
   label,
-  mode,
   out,
   workspace,
 }: {
   label: string;
-  mode: LegMode;
   out: string;
   workspace: string;
-}): Promise<LegTimings> {
-  await bootLeg(workspace, mode, { fresh: true });
+}): Promise<RoundTimings> {
+  await bootAgain(workspace, { fresh: true });
   const launchMs = lastBootMarks()[LAUNCH_MARK];
   let stopped = false;
   try {
@@ -124,7 +120,6 @@ async function timeLeg({
       firstPartMs: timingsOf(1)?.firstPartMs,
       label,
       launchMs,
-      mode,
       quitForced: quit.forced,
       quitMidTurnForced: midTurn?.findings.quit?.forced,
       quitMidTurnMs: midTurn?.timings.quitToExitMs,
@@ -156,35 +151,28 @@ function spreadOf(values: readonly number[]) {
   };
 }
 
-/** The table, one row per reading and a column per mode, as Markdown. */
-function tableOf(legs: readonly LegTimings[]): string {
-  const modes = [...new Set(legs.map((leg) => leg.mode))];
-  const name = (mode: LegMode) =>
-    mode === "on" ? "S1 (flag on)" : "S0 (flag off)";
+/** The table, one row per reading, as Markdown, headed by the commit timed. */
+function tableOf(rounds: readonly RoundTimings[], commit: string): string {
   const cell = (values: number[]) => {
     if (values.length === 0) return "-";
     const spread = spreadOf(values);
     return `${spread.median} [${spread.p25}..${spread.p75}] (${spread.min}..${spread.max}) n=${spread.n}`;
   };
   const lines = [
-    `| reading | ${modes.map(name).join(" | ")} |`,
-    `| --- | ${modes.map(() => "---").join(" | ")} |`,
+    `| reading | ${commit.slice(0, 9)} |`,
+    "| --- | --- |",
     ...ROWS.map(
       ([label, key]) =>
-        `| ${label} | ${modes
-          .map((mode) =>
-            cell(
-              legs
-                .filter((leg) => leg.mode === mode)
-                .flatMap((leg) => (leg[key] === undefined ? [] : [leg[key]])),
-            ),
-          )
-          .join(" | ")} |`,
+        `| ${label} | ${cell(
+          rounds.flatMap((round) =>
+            round[key] === undefined ? [] : [round[key]],
+          ),
+        )} |`,
     ),
   ];
-  const forced = legs.flatMap((leg) => [
-    ...(leg.quitForced ? [leg.label] : []),
-    ...(leg.quitMidTurnForced ? [`${leg.label} (mid-turn)`] : []),
+  const forced = rounds.flatMap((round) => [
+    ...(round.quitForced ? [round.label] : []),
+    ...(round.quitMidTurnForced ? [`${round.label} (mid-turn)`] : []),
   ]);
   if (forced.length > 0) {
     lines.push("", `Killed after 10 s on quit: ${forced.join(", ")}`);
@@ -192,29 +180,22 @@ function tableOf(legs: readonly LegTimings[]): string {
   return lines.join("\n");
 }
 
-/**
- * Times `rounds` ABBA passes (`legs[0]`, `legs[1]`, `legs[1]`, `legs[0]`),
- * writing every leg's readings to `out/timings.json`.
- */
+/** Times `rounds` boots, writing every round's readings to `out/timings.json`. */
 export async function runTimings({
-  legs,
   out,
   rounds,
   workspace,
 }: {
-  legs: readonly [LegMode, LegMode];
   out: string;
   rounds: number;
   workspace: string;
 }) {
-  const [a, b] = legs;
-  const order = Array.from({ length: rounds }, () => [a, b, b, a]).flat();
-  const timed: LegTimings[] = [];
-  for (const [index, mode] of order.entries()) {
-    const label = `${index + 1}-${mode === "on" ? "S1" : "S0"}`;
-    process.stderr.write(`leg ${label}\n`);
-    timed.push(await timeLeg({ label, mode, out, workspace }));
+  const timed: RoundTimings[] = [];
+  for (let index = 0; index < rounds; index++) {
+    const label = String(index + 1);
+    process.stderr.write(`round ${label}\n`);
+    timed.push(await timeRound({ label, out, workspace }));
   }
   writeJSON(path.join(out, "timings.json"), timed);
-  return { legs: timed, table: tableOf(timed) };
+  return { rounds: timed, table: tableOf(timed, await commitHere()) };
 }

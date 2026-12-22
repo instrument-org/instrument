@@ -6,7 +6,6 @@ export const FeatureNameSchema = z.enum([
   "guides",
   "other_computers",
   "run_cards",
-  "workspace_process",
   "scheduled_chats",
 ]);
 export type FeatureName = z.output<typeof FeatureNameSchema>;
@@ -60,11 +59,6 @@ export const FEATURE_METADATA: Record<
     description:
       "Let chats put up a card that runs a command they prepared when you press Run.",
     title: "Run Cards",
-  },
-  workspace_process: {
-    description:
-      "Run the workspace in a background process of its own, apart from the app's windows. Takes effect after a restart.",
-    title: "Workspace Process",
   },
   scheduled_chats: {
     description:

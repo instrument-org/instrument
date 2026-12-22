@@ -1,10 +1,5 @@
 import { logger } from "@/electron-main/lib/electron-logger";
-import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
-import {
-  isReportableRPCError,
-  type WorkspaceActorRef,
-  type WorkspaceConfig,
-} from "@instrument-org/workspace/electron";
+import { isReportableRPCError } from "@instrument-org/workspace/electron";
 import { RPCHandler } from "@orpc/server/message-port";
 import { ipcMain, type MessagePortMain, type WebContents } from "electron";
 import { EventEmitter } from "node:events";
@@ -74,24 +69,6 @@ const handler = new RPCHandler<InitialRPCContext>(router, {
   ],
 });
 
-/**
- * A stand-in for a part of the workspace a connection made before it
- * started can't reach, which throws on any use. A first launch's window
- * connects before setup places the workspace, draws only setup, and reloads
- * once the workspace runs, so nothing it asks for reaches one of these.
- * Where the workspace runs in its host process, every window's connection
- * has them, since a window reaches the workspace over a port of its own.
- */
-function notStarted<T extends object>(): T {
-  // Typed as the part it stands in for: no route that reads one gets past
-  // its first property.
-  return new Proxy({} as T, {
-    get: () => {
-      throw new Error("The workspace was asked for before it started");
-    },
-  });
-}
-
 /** Set by `initializeRPC`; until then a window's port waits in `early`. */
 let appUpdater: AppUpdaterHandle | null = null;
 const early: { port: MessagePortMain; sender: WebContents }[] = [];
@@ -124,18 +101,12 @@ ipcMain.on("start-orpc-server", (event) => {
   connect(serverPort, event.sender.id, appUpdater);
 });
 
-/**
- * Opens the router to a window's port, with the workspace running in this
- * process in its context, or the stand-ins for a window that connects before
- * it starts or where it runs in its host process.
- */
+/** Opens main's router to a window's port. */
 function connect(
   serverPort: MessagePortMain,
   webContentsId: number,
   updater: AppUpdaterHandle,
 ) {
-  const run = getWorkspaceRun();
-
   meterRPCPayloads(serverPort, webContentsId);
   // Said whatever closed it, since the page reloading or closing looks the
   // same from here as a port lost under a page still open, which the
@@ -144,19 +115,7 @@ function connect(
     logger.scope("rpc").info(`Window ${webContentsId}'s RPC port closed`);
   });
   handler.upgrade(serverPort, {
-    context: {
-      appUpdater: updater,
-      webContentsId,
-      ...(run.kind === "started" && run.workspaceConfig
-        ? {
-            workspaceConfig: run.workspaceConfig,
-            workspaceRef: run.workspaceRef,
-          }
-        : {
-            workspaceConfig: notStarted<WorkspaceConfig>(),
-            workspaceRef: notStarted<WorkspaceActorRef>(),
-          }),
-    },
+    context: { appUpdater: updater, webContentsId },
   });
   serverPort.start();
 }

@@ -348,8 +348,7 @@ const getAppEnvironment = devOnly
 
 /**
  * The development seams of the workspace's host (`internal.debug`): holding
- * the thread the workspace runs on, which is main's own with the Workspace
- * Process flag off and the host's with it on, and crashing the host.
+ * the host's thread, which the workspace runs on, and crashing the host.
  */
 const host = {
   crash: devOnly.handler(async () => {

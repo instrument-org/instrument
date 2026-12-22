@@ -44,3 +44,6 @@ export const router = {
   projects,
   window,
 };
+
+/** The workspace's router, which each window reaches in the workspace's host process. */
+export type WorkspaceRouter = typeof router;

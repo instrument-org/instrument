@@ -945,12 +945,15 @@ export function isGuestShown(targetId: BrowserTargetId): boolean {
 }
 
 /**
- * Whether a slot shows a guest still out of sight there (`blankStart`): the
- * app is all there is to see where its first page will be.
+ * Whether a slot shows a guest whose first page has nothing to see yet: one
+ * still out of sight there (`blankStart`), or in sight and not drawn.
  */
 export function isShownPageBlank(): boolean {
   for (const pooled of pool.values()) {
-    if (pooled.lastReportedShown === true && pooled.blankStart) {
+    if (
+      pooled.lastReportedShown === true &&
+      (pooled.blankStart || !pooled.drawn)
+    ) {
       return true;
     }
   }

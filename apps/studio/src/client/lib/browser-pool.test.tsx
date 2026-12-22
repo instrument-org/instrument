@@ -217,7 +217,8 @@ it("keeps a new guest out of sight in its slot until its first page commits", ()
   expect(isShownPageBlank()).toBe(true);
   navigate("https://example.com/");
   expect(placement().opacity).toBe("1");
-  expect(isShownPageBlank()).toBe(false);
+  // In sight, and nothing in it yet.
+  expect(isShownPageBlank()).toBe(true);
   setPaintHost(target, inline);
 });
 
@@ -229,6 +230,7 @@ it("counts a guest's page as drawn once it draws, and tells whoever asked", () =
     Object.assign(new Event("ipc-message"), { channel: PAGE_DRAWN_CHANNEL }),
   );
   expect(hasDrawnPage(target)).toBe(true);
+  expect(isShownPageBlank()).toBe(false);
   expect(told).toHaveBeenCalledTimes(1);
   stopHearing();
 });

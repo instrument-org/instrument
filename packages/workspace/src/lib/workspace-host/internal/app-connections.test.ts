@@ -4,7 +4,8 @@ import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { forgetApps, seedApp } from "../../../test/helpers/seed-app";
 import { getAppCatalog, resetServedAppCatalog } from "../../apps/catalog";
 import { getWorkspaceConfig } from "../../workspace-config";
-import { hostClientInProcess } from "../host-router";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
+import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
 
 function context(): WorkspaceRPCContext {
   return {
@@ -64,16 +65,18 @@ describe("the served app catalog main tells the host", () => {
     const linear = getAppCatalog().filter(({ slug }) => slug === "linear");
     const { internal } = hostClientInProcess(context());
     try {
-      await internal.inbox.post([
-        {
-          document: {
-            entries: linear,
-            entriesHash: "served",
-            revision: "2999-01-01T00:00:00Z",
+      await internal.inbox.post(
+        nextInboxBatch([
+          {
+            document: {
+              entries: linear,
+              entriesHash: "served",
+              revision: "2999-01-01T00:00:00Z",
+            },
+            type: "applyServedAppCatalog",
           },
-          type: "applyServedAppCatalog",
-        },
-      ]);
+        ]),
+      );
       expect(getAppCatalog()).toEqual(linear);
     } finally {
       resetServedAppCatalog();

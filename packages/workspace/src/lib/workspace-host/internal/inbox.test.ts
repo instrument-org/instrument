@@ -77,7 +77,7 @@ describe("the host's inbox from main", () => {
     expect(applied).toEqual(["one", "two", "three"]);
   });
 
-  it("takes a numbered batch from main's link in order, and a list as it comes", async () => {
+  it("takes a numbered batch from main's link in order", async () => {
     const { inbox } = await freshInbox();
     const { call } = await import("@orpc/server");
     const { dropsBetween, resetConnectionDrops } =
@@ -105,16 +105,6 @@ describe("the host's inbox from main", () => {
     );
     await ended;
     expect(dropsBetween(0, 100)).toEqual([{ end: 20, start: 10 }]);
-
-    await call(
-      inbox.post,
-      [{ at: 30, connected: false, type: "noteConnection" }],
-      { context },
-    );
-    expect(dropsBetween(0, 100)).toEqual([
-      { end: 20, start: 10 },
-      { start: 30 },
-    ]);
   });
 
   it("lets a call a batch's own message makes past the barrier, which would wait on that batch", async () => {

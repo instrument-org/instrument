@@ -8,7 +8,6 @@ import { overPort, serveOnPort } from "../link";
 import { notServedYet, notServedYetGroup } from "../not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import {
-  mainClientInProcess,
   mainClientOver,
   mainLinkOver,
   type MainServices,
@@ -113,23 +112,5 @@ describe("main's contract with the host", () => {
         error: new Error("no such tree"),
       },
     ]);
-  });
-
-  it("reaches main's services in main's own process the same way, each input a copy", async () => {
-    const captured: unknown[] = [];
-    const { marks, services, trees } = makeServices();
-    const main = mainClientInProcess(services, (error) => {
-      captured.push(error);
-    });
-
-    const change = { layoutVersion: 9 };
-    await main.layoutMarks.write("/workspace", change);
-    main.processes.treeStarted({ pid: -1, run: 1 });
-    main.processes.treeStarted({ pid: 8, run: 1 });
-
-    expect(marks).toEqual([{ change, rootDir: "/workspace" }]);
-    expect(marks[0]?.change).not.toBe(change);
-    await expect.poll(() => trees).toEqual([8]);
-    expect(captured).toEqual([new Error("no such tree")]);
   });
 });

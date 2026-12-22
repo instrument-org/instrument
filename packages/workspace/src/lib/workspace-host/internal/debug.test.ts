@@ -5,28 +5,27 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { type HostStart } from "../protocol";
 
 /**
- * The debug group over a fresh copy of the modules, so each test starts in
- * main's own process (no host start) unless it sets one.
+ * The debug group over a fresh copy of the modules, in a host started with
+ * `start`.
  */
-async function debugClient(start?: Partial<HostStart>) {
+async function debugClient(start: Partial<HostStart>) {
   vi.resetModules();
   const { setHostStart } = await import("../host-start");
-  const { hostClientInProcess } = await import("../host-router");
-  if (start) {
-    setHostStart({
-      build: "0.0.0-test",
-      canAnswerTabAsks: true,
-      execPath: process.execPath,
-      hasCamera: true,
-      hasPersonHistory: true,
-      hasWindow: true,
-      parentPid: process.pid,
-      run: 1,
-      seams: true,
-      workspaceMachineDir: "machine",
-      ...start,
-    });
-  }
+  const { hostClientInProcess } =
+    await import("../../../test/helpers/host-client-in-process");
+  setHostStart({
+    build: "0.0.0-test",
+    canAnswerTabAsks: true,
+    execPath: process.execPath,
+    hasCamera: true,
+    hasPersonHistory: true,
+    hasWindow: true,
+    parentPid: process.pid,
+    run: 1,
+    seams: true,
+    workspaceMachineDir: "machine",
+    ...start,
+  });
   const context: WorkspaceRPCContext = {
     workspaceConfig: getWorkspaceConfig(),
     // Nothing here reads the actor, so the cast spares the test booting a
@@ -41,11 +40,8 @@ afterEach(() => {
 });
 
 describe("hold", () => {
-  it.each([
-    ["in main's own process", undefined],
-    ["in a host with the seams", { seams: true }],
-  ])("holds the thread for the time asked %s", async (_where, start) => {
-    const debug = await debugClient(start);
+  it("holds the thread for the time asked in a host with the seams", async () => {
+    const debug = await debugClient({ seams: true });
     let ticked = false;
     const tick = setTimeout(() => {
       ticked = true;
@@ -69,19 +65,6 @@ describe("hold", () => {
 });
 
 describe("crash", () => {
-  it("refuses in main's own process", async () => {
-    const crash = vi.fn();
-    Object.defineProperty(process, "crash", {
-      configurable: true,
-      value: crash,
-    });
-    const debug = await debugClient();
-    await expect(debug.crash()).rejects.toThrow(
-      "The crash seam ends only a host process",
-    );
-    expect(crash).not.toHaveBeenCalled();
-  });
-
   it("refuses in a host started without the seams", async () => {
     const crash = vi.fn();
     Object.defineProperty(process, "crash", {

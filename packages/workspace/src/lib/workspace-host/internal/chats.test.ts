@@ -6,7 +6,7 @@ import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
 import { recordAsk } from "../../chat/asks";
 import { getWorkspaceConfig } from "../../workspace-config";
-import { hostClientInProcess } from "../host-router";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
 function chats() {
   const context: WorkspaceRPCContext = {

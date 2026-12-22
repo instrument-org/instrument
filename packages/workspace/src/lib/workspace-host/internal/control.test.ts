@@ -16,10 +16,8 @@ import { type LayoutMarks } from "../../layout-marks";
 import { migrateLegacyTasks } from "../../migrate-legacy-tasks";
 import { stopRecordArrivals } from "../../records/take-arrivals";
 import { getWorkspaceConfig } from "../../workspace-config";
-import { hostClientInProcess } from "../host-router";
-import { setMainClient } from "../main-client";
-import { mainClientInProcess } from "../main-contract";
-import { notServedYetGroup } from "../not-served-yet";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
+import { setMainServicesOverPort } from "../../../test/helpers/main-services-over-port";
 
 // The 1.x tasks' adoption into chats is the sweep's step a test makes fail.
 vi.mock(import("../../migrate-legacy-tasks"), async (importOriginal) => ({
@@ -65,26 +63,18 @@ describe("the layout upgrade", () => {
     const base = tempDir();
     const kept: { change: LayoutMarks; rootDir: string }[] = [];
     let keptWhenSweeping: typeof kept = [];
-    setMainClient(
-      mainClientInProcess(
-        {
-          copier: notServedYetGroup("services.copier"),
-          hostSetup: notServedYetGroup("services.hostSetup"),
-          layoutMarks: {
-            write: (rootDir, change) => {
-              kept.push({ change, rootDir });
-              return Promise.resolve();
-            },
+    const closeMain = setMainServicesOverPort(
+      {
+        layoutMarks: {
+          write: (rootDir, change) => {
+            kept.push({ change, rootDir });
+            return Promise.resolve();
           },
-          logs: notServedYetGroup("services.logs"),
-          processes: notServedYetGroup("services.processes"),
-          schedules: notServedYetGroup("services.schedules"),
-          shell: notServedYetGroup("services.shell"),
         },
-        (error) => {
-          throw error;
-        },
-      ),
+      },
+      (error) => {
+        throw error;
+      },
     );
     vi.mocked(migrateLegacyTasks).mockImplementation(() => {
       keptWhenSweeping = [...kept];
@@ -108,6 +98,7 @@ describe("the layout upgrade", () => {
     expect(answer).toEqual({
       failed: expect.objectContaining({ value: "The sweep stopped" }),
     });
+    closeMain();
   });
 });
 

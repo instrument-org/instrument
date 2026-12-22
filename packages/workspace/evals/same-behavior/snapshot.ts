@@ -332,8 +332,8 @@ export function brokenOf(findings: ScenarioFindings): string[] {
 }
 
 /**
- * What a host crash scenario broke. Where the crash was refused, the chat
- * was stopped instead, so only what a stop promises is checked there.
+ * What a host crash scenario broke. Where there was no host to crash, the
+ * chat was stopped instead, so only what a stop promises is checked there.
  */
 function hostCrashBroken(found: HostCrashFindings): string[] {
   const after = found.crashed ? "the crash" : "the stop";

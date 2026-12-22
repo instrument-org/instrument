@@ -1,14 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../rpc/base";
-import { publisher } from "../../rpc/publisher";
-import { StoreId } from "../../schemas/store-id";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { getWorkspaceConfig } from "../workspace-config";
-import { assertCrossesPort, crossPort } from "./crosses-port";
-import { hostClientInProcess } from "./host-router";
+import { hostClientInProcess } from "../../test/helpers/host-client-in-process";
 import { applyInbox } from "./internal/inbox";
-import { mainState, mainStateOf } from "./main-state";
 import { ChatIdSchema } from "../../schemas/chat-id";
 
 function context(): WorkspaceRPCContext {
@@ -57,86 +53,6 @@ describe("the procedures main shares across the host's groups", () => {
         chatId: ChatIdSchema.parse("never-started"),
       }),
     ).toBe(undefined);
-  });
-});
-
-describe("assertCrossesPort", () => {
-  it.each([
-    ["a function", { onDone: () => undefined }, "onDone is a function"],
-    [
-      "a class instance",
-      { at: new (class Lease {})() },
-      "at is an instance of Lease",
-    ],
-    [
-      "an error, which the serializer has no type for",
-      { error: { cause: new TypeError("fetch failed") } },
-      "error.cause is an instance of TypeError",
-    ],
-    ["one inside a Set", new Set([() => undefined]), "[0] is a function"],
-  ])("refuses %s", (_, value, problem) => {
-    expect(() => {
-      assertCrossesPort(value, "The answer");
-    }).toThrow(`The answer can't cross to another process: ${problem}`);
-  });
-
-  it("passes plain data, binary data and the classes the serializer keeps", () => {
-    expect(() => {
-      assertCrossesPort(
-        {
-          address: new URL("https://example.com"),
-          at: new Date(0),
-          bytes: Buffer.from("icon"),
-          count: 10n,
-          file: new Blob(["icon"]),
-          list: [1, "two", null, undefined],
-          seen: new Set(["a"]),
-          tabs: new Map([["t1", { opened: new Date(0) }]]),
-        },
-        "The answer",
-      );
-    }).not.toThrow();
-  });
-});
-
-describe("crossPort", () => {
-  it("answers a copy that shares nothing, with the serializer's classes rebuilt", () => {
-    const value = {
-      at: new Date(0),
-      count: 10n,
-      tabs: new Map([["t1", { title: "Docs" }]]),
-    };
-    const crossed = crossPort(value, "The answer");
-    expect(crossed).toEqual(value);
-    expect(crossed).not.toBe(value);
-    expect(crossed.tabs.get("t1")).not.toBe(value.tabs.get("t1"));
-    expect(crossed.at).toBeInstanceOf(Date);
-  });
-});
-
-describe("the in-process client", () => {
-  it("hands a procedure a copy of its input, as a port would", async () => {
-    const state = mainStateOf(getWorkspaceConfig());
-    await hostClientInProcess(context()).internal.inbox.post([
-      { state, type: "mainState" },
-    ]);
-    expect(mainState.current()).toEqual(state);
-    expect(mainState.current()).not.toBe(state);
-  });
-
-  it("refuses an item of a stream that could not cross a port", async () => {
-    const { internal } = hostClientInProcess(context());
-    const ends = await internal.events.turnEnds();
-    const next = ends.next();
-    // An error where an id belongs.
-    publisher.publish("session.done", {
-      id: new Error("not an id") as never,
-      sessionId: StoreId.newSessionId(),
-    });
-
-    await expect(next).rejects.toThrow(
-      "An item of internal.events.turnEnds can't cross to another process: id is an instance of Error",
-    );
   });
 });
 

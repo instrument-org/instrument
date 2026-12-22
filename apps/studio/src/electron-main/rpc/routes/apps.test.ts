@@ -1,7 +1,10 @@
 import { call, os } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { describeLocalLaunch } from "@instrument-org/workspace/electron";
+import {
+  appCatalogChanges,
+  describeLocalLaunch,
+} from "@instrument-org/workspace/electron";
 
 import { type InitialRPCContext } from "../context";
 import { wayOfApp } from "@instrument-org/workspace/electron";
@@ -10,28 +13,28 @@ import { apps } from "./apps";
 
 const mocks = vi.hoisted(() => ({
   canSaveKeys: vi.fn(() => true),
-  appChanged: vi.fn(() => Promise.resolve()),
+  appChanged: vi.fn((_slug: string, _happened?: object) => Promise.resolve()),
   /** The apps store, by slug: what each app's setup says and what it is called. */
   apps: new Map<string, { manifest: Record<string, unknown>; name: string }>(),
   beginMcpOAuth: vi.fn(),
-  loadApp: vi.fn(),
   openStepsWindow: vi.fn(
     (
       _view: unknown,
       _options: { onClosed?: () => void },
     ): null | { close: () => void } => null,
   ),
-  cancelMcpOAuth: vi.fn(() => Promise.resolve()),
+  cancelMcpOAuth: vi.fn((_state: string) => Promise.resolve()),
   captureServerException: vi.fn(),
   /** Directory entries whose card details throw, by slug. */
   cardThrows: new Set<string>(),
   finishSignInCookies: vi.fn(() => Promise.resolve<object[]>([])),
+  /** What the host answers the inspector's look at an MCP app. */
+  inspectorAnswer: vi.fn(),
   oauthState: undefined as string | undefined,
   pending: new Map<string, string>(),
   updates: new Set<string>(),
   recordConnection: vi.fn(),
   recordSiteSeen: vi.fn(),
-  requireAppKeys: vi.fn(() => Promise.resolve([])),
   runAppTest: vi.fn(),
   startSignInCookies: vi.fn(),
   getAppCredentials: vi.fn((): object[] => []),
@@ -39,8 +42,9 @@ const mocks = vi.hoisted(() => ({
   setUpFromDirectory: vi.fn(),
   /** How an app stands on this computer, by slug, where a test says. */
   standing: new Map<string, "needs-approval" | "needs-steps">(),
-  stepUndoneAfterFailedCall: vi.fn(() => Promise.resolve(undefined)),
-  withAppMcpClient: vi.fn(),
+  stepUndoneAfterFailedCall: vi.fn((_slug: string, _signal?: AbortSignal) =>
+    Promise.resolve(undefined),
+  ),
 }));
 
 vi.mock("@/electron-main/rpc/base", () => ({
@@ -106,6 +110,10 @@ vi.mock(import("node:child_process"), async (importOriginal) => ({
     done(null, { stderr: "", stdout: "" });
   }) as unknown as typeof import("node:child_process").execFile,
 }));
+// The model connections, which reach the app's updater and account stores.
+vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
+  getAIProviderConfigs: () => [],
+}));
 vi.mock("@/electron-main/lib/capture-server-exception", () => ({
   captureServerException: mocks.captureServerException,
 }));
@@ -126,58 +134,80 @@ vi.mock(
       // What the workspace says to its lists and the chat, which has no
       // workspace to say it to here.
       appChanged: mocks.appChanged,
-      // The apps store of a workspace this test has none of.
-      loadApp: mocks.loadApp,
-      beginMcpOAuth: mocks.beginMcpOAuth,
-      cancelMcpOAuth: mocks.cancelMcpOAuth,
-      isPendingAppUpdate: (state: string) => mocks.updates.has(state),
-      pendingMcpOAuthSlug: (state: string) => mocks.pending.get(state),
-      readConnection: (slug: string) => {
+      recordConnection: mocks.recordConnection,
+    };
+  },
+);
+// The running workspace, which this test has none of: its apps store, the
+// sign-ins waiting on the person, and what it does to the apps, as main
+// asks for them.
+vi.mock("@/electron-main/lib/workspace-host-client", () => {
+  type Options = { signal?: AbortSignal } | undefined;
+  const internal = {
+    appSignIns: {
+      appUpdateEnded: vi.fn(() => Promise.resolve()),
+      cancelMcpOAuth: ({ state }: { state: string }) =>
+        mocks.cancelMcpOAuth(state),
+      isPendingAppUpdate: ({ state }: { state: string }) =>
+        Promise.resolve(mocks.updates.has(state)),
+      pendingMcpOAuthSlug: ({ state }: { state: string }) =>
+        Promise.resolve(mocks.pending.get(state)),
+    },
+    appStore: {
+      appChanged: ({ happened, slug }: { happened?: object; slug: string }) =>
+        happened === undefined
+          ? mocks.appChanged(slug)
+          : mocks.appChanged(slug, happened),
+      loadApp: ({ slug }: { slug: string }) => {
+        const app = mocks.apps.get(slug);
+        return Promise.resolve(
+          app
+            ? { app: { ...app, manifestHash: `hash-of-${slug}`, slug } }
+            : {
+                error: { message: `No app is "${slug}".`, reason: "not-found" },
+              },
+        );
+      },
+      readConnection: ({ slug }: { slug: string }) => {
         const status = mocks.standing.get(slug);
         return Promise.resolve(
           status === undefined ? undefined : { status, updatedAt: 1 },
         );
       },
-      recordConnection: mocks.recordConnection,
-      recordSiteSeen: mocks.recordSiteSeen,
-      requireAppKeys: mocks.requireAppKeys,
-      runAppTest: mocks.runAppTest,
+    },
+    apps: {
+      appCatalogChanges: (_input: undefined, options: Options) =>
+        Promise.resolve(appCatalogChanges(options?.signal)),
+      askMacosForBundledApp: () => Promise.resolve(undefined),
+      beginMcpOAuth: mocks.beginMcpOAuth,
+      callMcpTool: mocks.inspectorAnswer,
+      listMcpTools: mocks.inspectorAnswer,
+      recordSiteSeen: ({ seen, slug }: { seen: object; slug: string }) =>
+        mocks.recordSiteSeen(slug, seen),
+      runAppTest: (test: object) => mocks.runAppTest(test),
       // Its own tests are the workspace's; no app here was set up from an
       // older directory.
       setUpAgainIfUnreachable: () => Promise.resolve(false),
       // The directory's set-up, whose own tests are the workspace's.
       setUpFromDirectory: mocks.setUpFromDirectory,
       // The look at an app's steps, whose own tests are the workspace's.
-      stepUndoneAfterFailedCall: mocks.stepUndoneAfterFailedCall,
-      withAppMcpClient: mocks.withAppMcpClient,
-    };
-  },
-);
+      stepUndoneAfterFailedCall: (
+        { slug }: { slug: string },
+        options: Options,
+      ) => mocks.stepUndoneAfterFailedCall(slug, options?.signal),
+    },
+    chatInfo: { waitInChat: vi.fn(() => Promise.resolve()) },
+  };
+  return { hostClient: () => ({ internal }) };
+});
 
 // Nothing of the context is read on these paths.
 const options = { context: {} as unknown as InitialRPCContext };
 
 beforeEach(() => {
-  mocks.loadApp.mockImplementation((slug: string) => {
-    const app = mocks.apps.get(slug);
-    return Promise.resolve(
-      app
-        ? {
-            isErr: () => false,
-            isOk: () => true,
-            value: { ...app, manifestHash: `hash-of-${slug}`, slug },
-          }
-        : {
-            error: { message: `No app is "${slug}".`, reason: "not-found" },
-            isErr: () => true,
-            isOk: () => false,
-          },
-    );
-  });
   mocks.runAppTest.mockResolvedValue({ checks: [], passed: true, slug: "" });
   mocks.beginMcpOAuth.mockResolvedValue({
-    isErr: () => false,
-    value: { alreadyConnected: true },
+    begun: { alreadyConnected: true },
   });
 });
 
@@ -374,7 +404,6 @@ describe("startOAuth", () => {
   it("records a sign-in that could not start", async () => {
     mocks.beginMcpOAuth.mockResolvedValue({
       error: { message: "no", reason: "connect" },
-      isErr: () => true,
     });
 
     await expect(
@@ -411,7 +440,6 @@ describe("startOAuth", () => {
   it("answers a service that will not take Instrument as refused, without an error", async () => {
     mocks.beginMcpOAuth.mockResolvedValue({
       error: { message: "no", reason: "client-refused" },
-      isErr: () => true,
     });
 
     await expect(
@@ -442,9 +470,11 @@ describe("inspect", () => {
   });
 
   it("asks for the sign-in again when the server refuses it, without reading as a fault", async () => {
-    mocks.withAppMcpClient.mockResolvedValue({
+    mocks.inspectorAnswer.mockResolvedValue({
+      authKind: "oauth",
       error: { message: "needs sign-in", reason: "unauthorized" },
-      isErr: () => true,
+      kind: "failed",
+      slug: "signed-in",
     });
 
     await expect(
@@ -457,7 +487,11 @@ describe("inspect", () => {
   });
 
   it("asks for a key when the stored one is gone, without reading as a fault", async () => {
-    mocks.requireAppKeys.mockRejectedValueOnce(new Error("no key"));
+    mocks.inspectorAnswer.mockResolvedValueOnce({
+      kind: "needs-key",
+      message: "no key",
+      slug: "keyed-mcp",
+    });
 
     await expect(
       call(apps.inspect, { slug: "keyed-mcp" }, options),
@@ -466,13 +500,14 @@ describe("inspect", () => {
       error: "no key",
       status: "needs-key",
     });
-    expect(mocks.withAppMcpClient).not.toHaveBeenCalled();
   });
 
   it("keeps the sign-in when the server refuses a permission", async () => {
-    mocks.withAppMcpClient.mockResolvedValue({
+    mocks.inspectorAnswer.mockResolvedValue({
+      authKind: "oauth",
       error: { message: "HTTP 403: no API access", reason: "forbidden" },
-      isErr: () => true,
+      kind: "failed",
+      slug: "signed-in",
     });
 
     await expect(
@@ -485,9 +520,11 @@ describe("inspect", () => {
   });
 
   it("leaves a server that cannot be reached connected, and has its steps looked at", async () => {
-    mocks.withAppMcpClient.mockResolvedValue({
+    mocks.inspectorAnswer.mockResolvedValue({
+      authKind: "oauth",
       error: { message: "down", reason: "connect" },
-      isErr: () => true,
+      kind: "failed",
+      slug: "signed-in",
     });
 
     await expect(
@@ -501,15 +538,15 @@ describe("inspect", () => {
   });
 
   it("has an app's steps looked at when a read's tool refuses, and not when it answers", async () => {
-    mocks.withAppMcpClient.mockResolvedValueOnce({
-      isErr: () => false,
+    mocks.inspectorAnswer.mockResolvedValueOnce({
+      kind: "answered",
       value: { images: [], isError: false, ms: 1, text: "[]" },
     });
     await call(apps.read, { slug: "signed-in", tool: "list" }, options);
     expect(mocks.stepUndoneAfterFailedCall).not.toHaveBeenCalled();
 
-    mocks.withAppMcpClient.mockResolvedValueOnce({
-      isErr: () => false,
+    mocks.inspectorAnswer.mockResolvedValueOnce({
+      kind: "answered",
       value: { images: [], isError: true, ms: 1, text: "Not running" },
     });
     await call(apps.read, { slug: "signed-in", tool: "list" }, options);

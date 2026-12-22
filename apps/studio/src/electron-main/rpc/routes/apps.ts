@@ -18,6 +18,8 @@ import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
 import { IconLooksSchema } from "@/shared/icon-look";
 import { canSaveKeys, KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
+import { getAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
 import {
@@ -43,17 +45,10 @@ import {
   appKeySlots,
   credentialOrigin,
   appSiteFor,
-  AccountNameRefused,
   AppSlugSchema,
   appUpdate,
-  appUpdateEnded,
-  beginMcpOAuth,
   boundTo,
-  cancelMcpOAuth,
   describeLocalLaunch,
-  endedAppUpdate,
-  isPendingAppUpdate,
-  pendingAppUpdate,
   catalogEntryIconApp,
   isDesktopAppOnly,
   isOfferedOn,
@@ -64,64 +59,29 @@ import {
   catalogMacBundleIds,
   catalogKeyHelp,
   getAppCatalog,
-  isMcpManifest,
-  addAppToWorkspace,
-  addServicesToSetUp,
   APP_NAME_MAX_LENGTH,
-  AppRenameRefused,
-  dropServiceToSetUp,
-  listApps,
-  listMcpTools,
-  listServicesToSetUp,
-  loadApp,
-  nameAppAccount,
-  pendingMcpOAuthSlug,
-  removeApp,
-  removeLocalServer,
-  renameApp,
   catalogSignInKind,
   catalogWayIn,
   offersAnotherAccount,
-  computersConnectedOn,
   connectedElsewhereClauses,
   catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
-  setUpAgainIfUnreachable,
-  setUpFromDirectory,
-  setUpSite,
-  switchWayIn,
-  appSteps,
-  stepUndoneAfterFailedCall,
   wayOfApp,
-  askMacosForBundledApp,
   bundledMacApp,
-  connectionsAsMacosSays,
   macosRefusalError,
-  readConnection,
-  recordSiteSeen,
   type AppSlug,
   type AppTestReport,
-  requireAppKeys,
-  runAppTest,
-  searchAppCatalogByMeaning,
   shownAppName,
-  withAppMcpClient,
-  appCatalogChanges,
-  appChanged,
-  appListChanges,
   DeviceIdSchema,
-  signInsOn,
   unsendableKey,
   ChatIdSchema,
-  findAppIcon,
   type AppManifest,
   commandSignInFor,
   isConnected,
   isServicesOnlyApp,
   isWebAppAddress,
   isXApp,
-  waitInChat,
 } from "@instrument-org/workspace/electron";
 import { call, eventIterator, ORPCError } from "@orpc/server";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
@@ -136,14 +96,7 @@ import { z } from "zod";
 
 import { publisher } from "../publisher";
 import { recordPersonAction } from "../../lib/actions";
-import {
-  announceConnected,
-  appName,
-  appOAuthRedirectUrl,
-  appOAuthRelayUrl,
-  appOAuthTokenUrl,
-  disconnectApp,
-} from "../../lib/apps";
+import { announceConnected, appName, disconnectApp } from "../../lib/apps";
 import {
   AppStatusSchema,
   settleConnection,
@@ -272,17 +225,18 @@ const AppUpdateSchema = z.object({
 });
 
 /** The update offered on an app's page; none for one with nothing to update to. */
-function updateOf(
+async function updateOf(
   app: Parameters<typeof appUpdate>[0],
   status: z.output<typeof AppStatusSchema>,
-): { update?: z.output<typeof AppUpdateSchema> } {
+): Promise<{ update?: z.output<typeof AppUpdateSchema> }> {
   if (status !== "connected" || appUpdate(app) === undefined) {
     return {};
   }
+  const { apps } = hostClient().internal;
   return {
     update: {
-      ended: endedAppUpdate(app.slug),
-      opensIn: pendingAppUpdate(app.slug),
+      ended: await apps.endedAppUpdate({ slug: app.slug }),
+      opensIn: await apps.pendingAppUpdate({ slug: app.slug }),
     },
   };
 }
@@ -341,9 +295,11 @@ const AppListItemSchema = z.discriminatedUnion("type", [
  */
 async function iconFor(app: {
   manifest: AppManifest;
-  slug: Parameters<typeof findAppIcon>[0];
+  slug: AppSlug;
 }): Promise<{ icon?: string }> {
-  const own = await findAppIcon(app.slug).catch(() => undefined);
+  const own = await hostClient()
+    .internal.appStore.findAppIcon({ slug: app.slug })
+    .catch(() => undefined);
   const url = own
     ? await storedOwnIcon(own)
     : app.manifest.type !== "web" && app.manifest.macApp
@@ -365,18 +321,17 @@ async function iconFor(app: {
  */
 const ownIcons = new Map<string, Promise<null | string>>();
 
-function storedOwnIcon(
-  own: NonNullable<Awaited<ReturnType<typeof findAppIcon>>>,
-) {
+function storedOwnIcon(own: { bytes: Uint8Array; fileName: string }) {
   const key = `${own.fileName}:${createHash("sha256").update(own.bytes).digest("hex")}`;
   const cached = ownIcons.get(key);
   if (cached) {
     return cached;
   }
+  const bytes = Buffer.from(own.bytes);
   const pending = (
     own.fileName === "icon.svg"
-      ? storeFileOpenSvgIcon(own.bytes)
-      : storeFileOpenIcon(own.bytes.toString("base64"), APP_ICON_SIZE)
+      ? storeFileOpenSvgIcon(bytes)
+      : storeFileOpenIcon(bytes.toString("base64"), APP_ICON_SIZE)
   ).catch(() => null);
   ownIcons.set(key, pending);
   void pending.then((url) => {
@@ -435,12 +390,13 @@ const AppListSchema = z.object({
 });
 
 const list = base.output(AppListSchema).handler(async () => {
-  const { apps, invalid } = await listApps();
-  const connections = await connectionsAsMacosSays(
+  const host = hostClient().internal;
+  const { apps, invalid } = await host.appStore.listApps();
+  const connections = await host.apps.connectionsAsMacosSays({
     apps,
-    await appConnectionStore.list(),
-  );
-  const computers = await computersConnectedOn(apps);
+    connections: await appConnectionStore.list(),
+  });
+  const computers = await host.apps.computersConnectedOn({ apps });
   const elsewhere = connectedElsewhereClauses(computers);
   const items = await Promise.all(
     apps.map(async (app) => {
@@ -529,7 +485,7 @@ const list = base.output(AppListSchema).handler(async () => {
             ...(isXApp(manifest) && { plan: "grok" as const }),
             signIn: manifest.signIn ?? manifest.url,
             type: manifest.type,
-            ...updateOf(app, listed.status),
+            ...(await updateOf(app, listed.status)),
           };
         }
       }
@@ -551,7 +507,7 @@ const list = base.output(AppListSchema).handler(async () => {
     apps: items.filter(({ slug }) => !commandLines.has(slug)),
     commandLines: items.filter(({ slug }) => commandLines.has(slug)),
     invalid,
-    toSetUp: await listServicesToSetUp(),
+    toSetUp: await host.appStore.listServicesToSetUp(),
   };
 });
 
@@ -561,7 +517,9 @@ const live = {
     signal,
   }) {
     yield* liveRead({
-      changes: [appListChanges(signal)],
+      changes: [
+        await hostClient().internal.apps.appListChanges(undefined, { signal }),
+      ],
       read: () => call(list, {}, { context, signal }),
     });
   }),
@@ -587,12 +545,13 @@ const live = {
       ),
     )
     .handler(async function* ({ input, signal }) {
+      const host = hostClient().internal;
       yield* liveRead({
-        changes: [appListChanges(signal)],
+        changes: [await host.apps.appListChanges(undefined, { signal })],
         read: async () => {
           const [{ apps }, standings] = await Promise.all([
-            listApps(),
-            signInsOn(input.device),
+            host.appStore.listApps(),
+            host.apps.signInsOn({ device: input.device }),
           ]);
           return apps.flatMap((app) => {
             const standing = standings.get(app.slug);
@@ -619,7 +578,11 @@ const live = {
    */
   catalog: base.handler(async function* ({ signal }) {
     yield* liveRead({
-      changes: [appCatalogChanges(signal)],
+      changes: [
+        await hostClient().internal.apps.appCatalogChanges(undefined, {
+          signal,
+        }),
+      ],
       read: readCatalog,
     });
   }),
@@ -633,7 +596,11 @@ const live = {
    */
   catalogMarks: base.handler(async function* ({ signal }) {
     yield* liveRead({
-      changes: [appCatalogChanges(signal)],
+      changes: [
+        await hostClient().internal.apps.appCatalogChanges(undefined, {
+          signal,
+        }),
+      ],
       read: () =>
         Promise.all(
           getAppCatalog().map(async (entry) => {
@@ -714,12 +681,15 @@ async function withIcons(entries: ReturnType<typeof getAppCatalog>) {
  */
 const catalogByMeaning = base
   .input(z.object({ query: z.string() }))
-  .handler(async ({ context, input, signal }) => {
-    const meant = await searchAppCatalogByMeaning(input.query, {
-      configs: context.workspaceConfig.getAIProviderConfigs(),
-      signal,
-      activity: { purpose: "app-search", surface: "apps" },
-    });
+  .handler(async ({ input, signal }) => {
+    const meant = await hostClient().internal.apps.searchAppCatalogByMeaning(
+      {
+        activity: { purpose: "app-search", surface: "apps" },
+        configs: getAIProviderConfigs(),
+        query: input.query,
+      },
+      { signal },
+    );
     return withIcons(meant);
   });
 
@@ -791,7 +761,7 @@ const connectBannerAt = base
       .nullable(),
   )
   .handler(async ({ input }) => {
-    const { apps: present } = await listApps();
+    const { apps: present } = await hostClient().internal.appStore.listApps();
     const entry = connectBannerEntry({
       address: input.url,
       hostsShownOn: readConnectBannerHosts(),
@@ -885,9 +855,10 @@ const addSite = base
   )
   .output(z.object({ slug: z.string() }))
   .handler(async ({ input }) => {
-    const { slug } = await setUpSite(input);
-    await addAppToWorkspace(slug);
-    await appChanged(slug);
+    const host = hostClient().internal;
+    const { slug } = await host.apps.setUpSite(input);
+    await host.apps.addAppToWorkspace({ slug });
+    await host.appStore.appChanged({ slug });
     return { slug };
   });
 
@@ -950,22 +921,6 @@ async function catalogIconFor(
   return (await directoryIconFor(entry.slug)) ?? (await macAppIconFor(entry));
 }
 
-/**
- * Whether a tool may be pressed from the inspector: the server says it only
- * reads, and it is not one that brings something up on the screen, which a
- * read-only hint still allows.
- */
-function isInspectorRead(tool: {
-  annotations?: { destructiveHint?: boolean; readOnlyHint?: boolean };
-  name: string;
-}): boolean {
-  return (
-    tool.annotations?.readOnlyHint === true &&
-    tool.annotations.destructiveHint !== true &&
-    !/(?:^|_)(?:open|show|focus|select)(?:_|$)/i.test(tool.name)
-  );
-}
-
 const InspectorToolSchema = z.object({
   description: z.string(),
   isRead: z.boolean(),
@@ -988,11 +943,13 @@ const inspect = base
   .input(z.object({ slug: AppSlugSchema }))
   .output(z.array(InspectorToolSchema))
   .handler(async ({ errors, input, signal }) => {
-    const listed = await withInspectorClient({
+    const listed = await inspectorAnswer({
+      answer: await hostClient().internal.apps.listMcpTools(
+        { slug: input.slug },
+        { signal },
+      ),
       errors,
-      run: (client) => listMcpTools(client),
       signal,
-      slug: input.slug,
     });
     return listed.map((tool) => {
       const schema = (tool.inputSchema ?? {}) as {
@@ -1018,7 +975,7 @@ const inspect = base
         .toSorted((a, b) => Number(b.required) - Number(a.required));
       return {
         description: tool.description,
-        isRead: isInspectorRead(tool),
+        isRead: tool.isRead,
         name: tool.name,
         params,
         title: tool.annotations?.title,
@@ -1049,138 +1006,106 @@ const read = base
     }),
   )
   .handler(async ({ errors, input, signal }) => {
-    const answer = await withInspectorClient({
+    const answer = await inspectorAnswer({
+      answer: await hostClient().internal.apps.callMcpTool(
+        { args: input.args, slug: input.slug, tool: input.tool },
+        { signal },
+      ),
       errors,
-      run: async (client) => {
-        const listed = await listMcpTools(client);
-        const tool = listed.find((entry) => entry.name === input.tool);
-        if (!tool || !isInspectorRead(tool)) {
-          throw new Error(`${input.tool} is not a read the inspector may run.`);
-        }
-        const started = Date.now();
-        const result = await client.callTool({
-          arguments: input.args,
-          name: input.tool,
-        });
-        // Content blocks as the SDK hands them over: unknown past `type`.
-        const blocks = (
-          Array.isArray(result.content) ? result.content : []
-        ) as {
-          data?: string;
-          mimeType?: string;
-          text?: string;
-          type: string;
-        }[];
-        return {
-          images: blocks.flatMap((block) =>
-            block.type === "image" && block.data && block.mimeType
-              ? [`data:${block.mimeType};base64,${block.data}`]
-              : [],
-          ),
-          isError: result.isError === true,
-          ms: Date.now() - started,
-          text: blocks
-            .flatMap((block) =>
-              block.type === "text" && block.text ? [block.text] : [],
-            )
-            .join("\n"),
-        };
-      },
       signal,
-      slug: input.slug,
     });
     if (answer.isError) {
       // A tool that refuses may be an app no longer serving: a step undone
       // again puts the app back on its steps, and its page asks for them.
-      await stepUndoneAfterFailedCall(input.slug, signal);
+      await hostClient().internal.apps.stepUndoneAfterFailedCall(
+        { slug: input.slug },
+        { signal },
+      );
     }
     return answer;
   });
 
-async function withInspectorClient<T>({
+type InspectorAnswer = Awaited<
+  ReturnType<
+    ReturnType<typeof hostClient>["internal"]["apps"][
+      | "callMcpTool"
+      | "listMcpTools"]
+  >
+>;
+
+/**
+ * What an MCP app answered the inspector, or the error the window hears for
+ * why it could not, with the app's connection settled to match.
+ */
+async function inspectorAnswer<A extends InspectorAnswer>({
+  answer,
   errors,
-  run,
   signal,
-  slug: rawSlug,
 }: {
+  answer: A;
   errors: {
     API_ERROR: (options: { cause?: unknown; message: string }) => Error;
     NOT_FOUND: (options: { message: string }) => Error;
     UNAUTHORIZED: (options: { message: string }) => Error;
   };
-  run: Parameters<typeof withAppMcpClient>[0]["run"] extends (
-    client: infer C,
-  ) => Promise<unknown>
-    ? (client: C) => Promise<T>
-    : never;
   signal?: AbortSignal;
-  slug: string;
-}): Promise<T> {
-  const loaded = await loadApp(rawSlug);
-  if (loaded.isErr()) {
-    throw errors.NOT_FOUND({ message: loaded.error.message });
-  }
-  const { manifest, manifestHash, slug } = loaded.value;
-  if (!isMcpManifest(manifest)) {
-    throw errors.NOT_FOUND({ message: `${slug} is not an MCP app.` });
-  }
-  let keys: Awaited<ReturnType<typeof requireAppKeys>>;
-  try {
-    keys = await requireAppKeys(slug, manifest);
-  } catch (error) {
-    // A key that is gone from the store, or held for another address than
-    // the manifest names now, leaves the app needing a key: the page asks
-    // for one, and nothing is captured as a fault.
-    const message = error instanceof Error ? error.message : String(error);
-    await settleConnection(slug, {
-      error: message.slice(0, 300),
-      status: "needs-key",
-    });
-    throw errors.UNAUTHORIZED({ message });
-  }
-  const result = await withAppMcpClient({
-    keys,
-    manifest,
-    manifestHash,
-    run,
-    signal,
-    slug,
-  });
-  if (result.isErr()) {
-    // A server that refuses the sign-in or key the app holds has
-    // disconnected it (an expired or revoked sign-in), so the app says so
-    // and its page asks again, instead of reading as connected with nothing
-    // working behind it. No chat hears of it until someone writes.
-    if (result.error.reason === "unauthorized") {
-      await settleConnection(slug, {
-        error: result.error.message.slice(0, 300),
-        status: manifest.auth.kind === "oauth" ? "needs-sign-in" : "needs-key",
-      });
-      throw errors.UNAUTHORIZED({ message: result.error.message });
+}): Promise<Extract<A, { kind: "answered" }>["value"]> {
+  switch (answer.kind) {
+    case "answered": {
+      return answer.value;
     }
-    // A server that knows who is asking and refuses anyway (HTTP 403) is
-    // missing a permission on its side: the sign-in or key stands, so the app
-    // stays as it is and the page shows what the server said.
-    if (result.error.reason === "forbidden") {
-      throw new ORPCError("FORBIDDEN", {
-        cause: result.error.cause,
-        message: result.error.message,
+    case "not-found": {
+      throw errors.NOT_FOUND({ message: answer.message });
+    }
+    case "needs-key": {
+      // A key that is gone from the store, or held for another address than
+      // the manifest names now, leaves the app needing a key: the page asks
+      // for one, and nothing is captured as a fault.
+      await settleConnection(answer.slug, {
+        error: answer.message.slice(0, 300),
+        status: "needs-key",
+      });
+      throw errors.UNAUTHORIZED({ message: answer.message });
+    }
+    case "failed": {
+      const { error, slug } = answer;
+      // A server that refuses the sign-in or key the app holds has
+      // disconnected it (an expired or revoked sign-in), so the app says so
+      // and its page asks again, instead of reading as connected with nothing
+      // working behind it. No chat hears of it until someone writes.
+      if (error.reason === "unauthorized") {
+        await settleConnection(slug, {
+          error: error.message.slice(0, 300),
+          status: answer.authKind === "oauth" ? "needs-sign-in" : "needs-key",
+        });
+        throw errors.UNAUTHORIZED({ message: error.message });
+      }
+      // A server that knows who is asking and refuses anyway (HTTP 403) is
+      // missing a permission on its side: the sign-in or key stands, so the app
+      // stays as it is and the page shows what the server said.
+      if (error.reason === "forbidden") {
+        throw new ORPCError("FORBIDDEN", {
+          cause: error.cause,
+          message: error.message,
+        });
+      }
+      // A server that is not there may be an app whose step is undone again
+      // (the app quit, its setting turned off): the app goes back on its
+      // steps, and its page asks for them.
+      await hostClient().internal.apps.stepUndoneAfterFailedCall(
+        { slug },
+        { signal },
+      );
+      // Carried as the cause so a server that is not there (a desktop app's
+      // local server while the app is closed, a service that is down) is
+      // known as a network failure: the page offers a retry, and nothing is
+      // captured as a fault.
+      throw errors.API_ERROR({
+        cause: error.cause,
+        message: error.message,
       });
     }
-    // A server that is not there may be an app whose step is undone again
-    // (the app quit, its setting turned off): the app goes back on its
-    // steps, and its page asks for them.
-    await stepUndoneAfterFailedCall(slug, signal);
-    // Carried as the cause so a server that is not there (a desktop app's
-    // local server while the app is closed, a service that is down) is
-    // known as a network failure: the page offers a retry, and nothing is
-    // captured as a fault.
-    throw errors.API_ERROR({
-      cause: result.error.cause,
-      message: result.error.message,
-    });
   }
-  return result.value;
 }
 
 /**
@@ -1201,13 +1126,13 @@ async function requireShownOrigin({
   origin: string;
   slug: string;
 }): Promise<void> {
-  const loaded = await loadApp(slug);
-  if (loaded.isErr()) {
+  const loaded = await hostClient().internal.appStore.loadApp({ slug });
+  if (loaded.app === undefined) {
     throw errors.NOT_FOUND({ message: loaded.error.message });
   }
-  const current = credentialOrigin(loaded.value.manifest);
+  const current = credentialOrigin(loaded.app.manifest);
   if (current !== origin) {
-    await appChanged(slug);
+    await hostClient().internal.appStore.appChanged({ slug });
     throw errors.API_ERROR({
       message: `The app now points at ${current} instead of ${origin}. Check the new address before going on.`,
     });
@@ -1251,8 +1176,9 @@ const startOAuth = base
     // An app already set up on its site, by a press on another control drawn
     // before the window saw the change, signs in there too, whatever origin
     // the control still showed.
-    const loaded = await loadApp(input.slug);
-    if (loaded.isOk() && loaded.value.manifest.type === "web") {
+    const host = hostClient().internal;
+    const loaded = await host.appStore.loadApp({ slug: input.slug });
+    if (loaded.app !== undefined && loaded.app.manifest.type === "web") {
       return { status: "set-up-again" as const };
     }
     await requireShownOrigin({
@@ -1261,23 +1187,24 @@ const startOAuth = base
       slug: input.slug,
     });
     if (input.chatId !== undefined) {
-      await waitInChat(input.slug, input.chatId);
+      await host.chatInfo.waitInChat({
+        chatId: input.chatId,
+        slug: input.slug,
+      });
     }
-    if (await setUpAgainIfUnreachable(input.slug, signal)) {
+    if (
+      await host.apps.setUpAgainIfUnreachable({ slug: input.slug }, { signal })
+    ) {
       return { status: "set-up-again" as const };
     }
     // The callback server is what the provider sends the browser back to, so
     // it has to be up, on a port this redirect names, before the flow starts.
     await startAuthCallbackServer();
-    const result = await beginMcpOAuth({
+    const result = await host.apps.beginMcpOAuth({
       opensIn: input.opensIn,
-      redirectUrl: appOAuthRedirectUrl(),
-      relayRedirectUrl: appOAuthRelayUrl,
-      relayTokenUrl: appOAuthTokenUrl,
       slug: input.slug,
-      store: appOAuthStore,
     });
-    if (result.isErr()) {
+    if (result.error !== undefined) {
       // A sign-in that cannot start is as much news as one that finished:
       // the conversation asked for it, and is the one to say what now.
       await settleConnection(input.slug, {
@@ -1296,16 +1223,16 @@ const startOAuth = base
         message: result.error.message,
       });
     }
-    if (result.value.alreadyConnected) {
+    if (result.begun.alreadyConnected) {
       await announceConnected(input.slug);
       return { status: "connected" as const };
     }
     if (input.opensIn === "app") {
       // The window opens the page in its own browser; the pages the sign-in
       // goes through there are kept out of history until it lands.
-      expectSignIn(input.slug, result.value.authorizationUrl);
+      expectSignIn(input.slug, result.begun.authorizationUrl);
     }
-    return { status: "started" as const, url: result.value.authorizationUrl };
+    return { status: "started" as const, url: result.begun.authorizationUrl };
   });
 
 /**
@@ -1323,43 +1250,44 @@ const startUpdate = base
   )
   .output(z.object({ url: z.string() }))
   .handler(async ({ errors, input: { opensIn, slug } }) => {
-    const loaded = await loadApp(slug);
-    if (loaded.isErr()) {
+    const host = hostClient().internal;
+    const loaded = await host.appStore.loadApp({ slug });
+    if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
-    const update = appUpdate(loaded.value);
+    const update = appUpdate(loaded.app);
     if (update === undefined) {
       throw errors.API_ERROR({
-        message: `${loaded.value.name} has no update.`,
+        message: `${loaded.app.name} has no update.`,
       });
     }
     await startAuthCallbackServer();
-    const result = await beginMcpOAuth({
+    const result = await host.apps.beginMcpOAuth({
       opensIn,
-      redirectUrl: appOAuthRedirectUrl(),
-      relayRedirectUrl: appOAuthRelayUrl,
-      relayTokenUrl: appOAuthTokenUrl,
       slug,
-      store: appOAuthStore,
       updatesTo: update.manifest,
     });
-    if (result.isErr()) {
-      await appUpdateEnded(slug, "failed", result.error.message);
+    if (result.error !== undefined) {
+      await host.appSignIns.appUpdateEnded({
+        ended: "failed",
+        error: result.error.message,
+        slug,
+      });
       throw errors.API_ERROR({
         cause: result.error.cause,
         message: result.error.message,
       });
     }
-    if (result.value.alreadyConnected) {
+    if (result.begun.alreadyConnected) {
       throw errors.API_ERROR({
-        message: `${loaded.value.name} is already updated.`,
+        message: `${loaded.app.name} is already updated.`,
       });
     }
     if (opensIn === "app") {
-      expectSignIn(slug, result.value.authorizationUrl);
+      expectSignIn(slug, result.begun.authorizationUrl);
     }
-    await appChanged(slug);
-    return { url: result.value.authorizationUrl };
+    await host.appStore.appChanged({ slug });
+    return { url: result.begun.authorizationUrl };
   });
 
 /**
@@ -1372,18 +1300,21 @@ const cancelOAuth = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
     settleSignIn(input.slug);
+    const host = hostClient().internal;
     const state = await appOAuthStore.getState(input.slug);
     const waiting =
-      state !== undefined && pendingMcpOAuthSlug(state) === input.slug;
+      state !== undefined &&
+      (await host.appSignIns.pendingMcpOAuthSlug({ state })) === input.slug;
     // Read before the flow is torn down, which forgets it.
-    const isUpdate = waiting && isPendingAppUpdate(state);
+    const isUpdate =
+      waiting && (await host.appSignIns.isPendingAppUpdate({ state }));
     if (state !== undefined) {
-      await cancelMcpOAuth(state);
+      await host.appSignIns.cancelMcpOAuth({ state });
     }
     await appOAuthStore.clearTransient(input.slug);
     if (isUpdate) {
       // The app works on as it did.
-      await appChanged(input.slug);
+      await host.appStore.appChanged({ slug: input.slug });
     } else if (waiting) {
       // The user changed their mind, which nobody needs to hear about.
       await settleConnection(input.slug, { status: "needs-sign-in" });
@@ -1453,30 +1384,40 @@ const setCredential = base
       origin: input.origin,
       slug: input.slug,
     });
-    const loaded = await loadApp(input.slug);
-    if (loaded.isErr()) {
+    const host = hostClient().internal;
+    const loaded = await host.appStore.loadApp({ slug: input.slug });
+    if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
-    requireKeepable(loaded.value.manifest, input.keys);
+    requireKeepable(loaded.app.manifest, input.keys);
     if (input.chatId !== undefined) {
-      await waitInChat(input.slug, input.chatId);
+      await host.chatInfo.waitInChat({
+        chatId: input.chatId,
+        slug: input.slug,
+      });
     }
     setAppCredentials(input.slug, keptKeys(input.keys, input.origin));
-    const report = await runAppTest({
-      signal: signal ?? AbortSignal.timeout(60_000),
-      slug: input.slug,
-    });
+    const report = await host.apps.runAppTest(
+      { slug: input.slug, timeoutMs: 60_000 },
+      { signal },
+    );
     if (report.passed) {
-      await appChanged(input.slug, {
-        detail: "the key was tested and works",
-        event: "connected",
+      await host.appStore.appChanged({
+        happened: {
+          detail: "the key was tested and works",
+          event: "connected",
+        },
+        slug: input.slug,
       });
       return;
     }
     const failure = report.checks.find((check) => check.status === "fail");
-    await appChanged(input.slug, {
-      detail: failure?.detail.split("\n")[0],
-      event: "failed",
+    await host.appStore.appChanged({
+      happened: {
+        detail: failure?.detail.split("\n")[0],
+        event: "failed",
+      },
+      slug: input.slug,
     });
   });
 
@@ -1502,27 +1443,27 @@ const replaceCredential = base
   .handler(async ({ errors, input, signal }) => {
     const { key, origin, slug } = input;
     await requireShownOrigin({ errors, origin, slug });
-    const loaded = await loadApp(slug);
-    if (loaded.isErr()) {
+    const host = hostClient().internal;
+    const loaded = await host.appStore.loadApp({ slug });
+    if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
-    const { manifestHash, manifest } = loaded.value;
+    const { manifestHash, manifest } = loaded.app;
     requireKeepable(manifest, [key]);
-    const report = await runAppTest({
-      signal: signal ?? AbortSignal.timeout(60_000),
-      slug,
-      trying: [key],
-    });
+    const report = await host.apps.runAppTest(
+      { slug, timeoutMs: 60_000, trying: [key] },
+      { signal },
+    );
     if (!report.passed) {
       return { outcome: report.keyRefused ? "refused" : "failed" } as const;
     }
     // The test took a moment, and the manifest is the agent's to rewrite.
-    const now = await loadApp(slug);
-    if (now.isErr() || now.value.manifestHash !== manifestHash) {
+    const now = await host.appStore.loadApp({ slug });
+    if (now.app === undefined || now.app.manifestHash !== manifestHash) {
       return { outcome: "failed" } as const;
     }
     setAppCredentials(slug, keptKeys([key], origin));
-    await appChanged(slug);
+    await host.appStore.appChanged({ slug });
     return { outcome: "replaced" } as const;
   });
 
@@ -1534,14 +1475,18 @@ const replaceCredential = base
 const allow = base
   .input(AnsweredOnCardSchema)
   .handler(async ({ errors, input, signal }) => {
-    const loaded = await loadApp(input.slug);
-    if (loaded.isErr()) {
+    const host = hostClient().internal;
+    const loaded = await host.appStore.loadApp({ slug: input.slug });
+    if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
     if (input.chatId !== undefined) {
-      await waitInChat(input.slug, input.chatId);
+      await host.chatInfo.waitInChat({
+        chatId: input.chatId,
+        slug: input.slug,
+      });
     }
-    return allowApp(input.slug, loaded.value, signal);
+    return allowApp(input.slug, loaded.app, signal);
   });
 
 /**
@@ -1554,10 +1499,11 @@ async function allowApp(
   { manifest, manifestHash }: { manifest: AppManifest; manifestHash: string },
   signal: AbortSignal | undefined,
 ): Promise<AppTestReport> {
+  const host = hostClient().internal;
   const macApp = bundledMacApp(manifest);
   if (
     macApp !== undefined &&
-    (await askMacosForBundledApp(manifest)) === "denied"
+    (await host.apps.askMacosForBundledApp({ manifest })) === "denied"
   ) {
     const detail = macosRefusalError(macApp);
     await settleConnection(slug, { error: detail, status: "failed" });
@@ -1571,25 +1517,28 @@ async function allowApp(
     approvedManifestHash: manifestHash,
     status: "needs-approval",
   });
-  const report = await runAppTest({
+  const report = await host.apps.runAppTest(
     // An install from a registry runs the first time, so this waits on the
     // network rather than on a request to a service that is already up.
-    signal: signal ?? AbortSignal.timeout(180_000),
-    slug,
-  });
+    { slug, timeoutMs: 180_000 },
+    { signal },
+  );
   const failure = report.checks.find((check) => check.status === "fail");
   // Allowed, and the server reads a key the user has yet to give: the same
   // card asks for it, so there is nothing to tell the chat yet.
   if (failure?.name === "credential") {
     return report;
   }
-  await appChanged(slug, {
-    detail: report.passed
-      ? manifest.type === "cli"
-        ? undefined
-        : "its server was installed and started"
-      : failure?.detail.split("\n")[0],
-    event: report.passed ? "connected" : "failed",
+  await host.appStore.appChanged({
+    happened: {
+      detail: report.passed
+        ? manifest.type === "cli"
+          ? undefined
+          : "its server was installed and started"
+        : failure?.detail.split("\n")[0],
+      event: report.passed ? "connected" : "failed",
+    },
+    slug,
   });
   return report;
 }
@@ -1627,22 +1576,24 @@ const startWebSignIn = base
 const markWebSignedIn = base
   .input(AnsweredOnCardSchema)
   .handler(async ({ errors, input }) => {
-    const loaded = await loadApp(input.slug);
-    if (loaded.isErr()) {
+    const host = hostClient().internal;
+    const loaded = await host.appStore.loadApp({ slug: input.slug });
+    if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
-    const { manifest, manifestHash } = loaded.value;
+    const { manifest, manifestHash } = loaded.app;
     if (manifest.type !== "web") {
-      await recordSiteSeen(input.slug, {
-        by: "person",
-        manifest,
-        manifestHash,
-        state: "signed-in",
+      await host.apps.recordSiteSeen({
+        seen: { by: "person", manifest, manifestHash, state: "signed-in" },
+        slug: input.slug,
       });
       return;
     }
     if (input.chatId !== undefined) {
-      await waitInChat(input.slug, input.chatId);
+      await host.chatInfo.waitInChat({
+        chatId: input.chatId,
+        slug: input.slug,
+      });
     }
     // The directory's addresses too, for an app set up before it named a
     // sign-in page.
@@ -1654,7 +1605,7 @@ const markWebSignedIn = base
       ),
     );
     await settleConnection(input.slug, {
-      manifestHash: loaded.value.manifestHash,
+      manifestHash: loaded.app.manifestHash,
       ...(cookieSites.length === 0 ? {} : { signInCookieSites: cookieSites }),
       status: "connected",
     });
@@ -1705,24 +1656,24 @@ const setUp = base
     ]),
   )
   .handler(async ({ input, signal }) => {
-    const result = await setUpFromDirectory({
-      address: input.address,
-      signal,
-      slug: input.slug,
-      way: input.way,
-    });
+    const host = hostClient().internal;
+    const result = await host.apps.setUpFromDirectory(
+      { address: input.address, slug: input.slug, way: input.way },
+      { signal },
+    );
     if (result.kind === "agent") {
       return result;
     }
     if (input.add === true) {
-      await addAppToWorkspace(result.slug);
-      await dropServiceToSetUp(input.slug);
-      await appChanged(result.slug);
+      await host.apps.addAppToWorkspace({ slug: result.slug });
+      await host.apps.dropServiceToSetUp({ service: input.slug });
+      await host.appStore.appChanged({ slug: result.slug });
     }
-    const loaded = await loadApp(result.slug);
-    const standing = (await readConnection(result.slug))?.status;
-    if (loaded.isOk() && standing !== "connected") {
-      const { manifest, manifestHash, name } = loaded.value;
+    const loaded = await host.appStore.loadApp({ slug: result.slug });
+    const standing = (await host.appStore.readConnection({ slug: result.slug }))
+      ?.status;
+    if (loaded.app !== undefined && standing !== "connected") {
+      const { manifest, manifestHash, name } = loaded.app;
       // A server that runs here is allowed by a Connect pressed on a card
       // that said what runs, and only for the setup those words describe:
       // any other press leaves the go-ahead to the app's own card.
@@ -1744,10 +1695,11 @@ const setUp = base
         // and pressing Connect is that: macOS is asked and the app connected
         // now. One that waits on steps (a Mac app to install first) is asked
         // for on its card once they are done.
-        await allowApp(result.slug, loaded.value, signal);
+        await allowApp(result.slug, loaded.app, signal);
       }
     }
-    const status = (await readConnection(result.slug))?.status;
+    const status = (await host.appStore.readConnection({ slug: result.slug }))
+      ?.status;
     return { ...result, signsIn: status === "needs-sign-in" };
   });
 
@@ -1759,7 +1711,9 @@ const setUp = base
 const switchWay = base
   .input(z.object({ slug: AppSlugSchema, to: z.enum(["sign-in", "token"]) }))
   .output(z.boolean())
-  .handler(({ input }) => switchWayIn(input.slug, input.to));
+  .handler(({ input }) =>
+    hostClient().internal.apps.switchWayIn({ slug: input.slug, to: input.to }),
+  );
 
 /** The user naming the account an app is signed in as, or clearing the name. */
 const setAccount = base
@@ -1770,15 +1724,12 @@ const setAccount = base
     }),
   )
   .handler(async ({ input }) => {
-    await nameAppAccount(
-      input.slug,
-      input.account === "" ? undefined : input.account,
-    ).catch((error: unknown) => {
-      throw error instanceof AccountNameRefused
-        ? new ORPCError("BAD_REQUEST", { message: error.message })
-        : error;
+    const host = hostClient().internal;
+    await host.apps.nameAppAccount({
+      account: input.account === "" ? undefined : input.account,
+      slug: input.slug,
     });
-    await appChanged(input.slug);
+    await host.appStore.appChanged({ slug: input.slug });
   });
 
 /** The person giving an app they added another name: refused for one the directory names. */
@@ -1790,12 +1741,9 @@ const rename = base
     }),
   )
   .handler(async ({ input }) => {
-    await renameApp(input.slug, input.name).catch((error: unknown) => {
-      throw error instanceof AppRenameRefused
-        ? new ORPCError("BAD_REQUEST", { message: error.message })
-        : error;
-    });
-    await appChanged(input.slug);
+    const host = hostClient().internal;
+    await host.apps.renameApp({ name: input.name, slug: input.slug });
+    await host.appStore.appChanged({ slug: input.slug });
   });
 
 /**
@@ -1813,7 +1761,10 @@ const dismiss = base
   )
   .handler(async ({ input }) => {
     if (input.plan !== undefined) {
-      await appChanged(input.slug, { event: "declined", plan: input.plan });
+      await hostClient().internal.appStore.appChanged({
+        happened: { event: "declined", plan: input.plan },
+        slug: input.slug,
+      });
       return;
     }
     await settleConnection(input.slug, { status: "declined" });
@@ -1840,18 +1791,20 @@ const disconnect = base
 const remove = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
-    const loaded = await loadApp(input.slug);
-    const entry = loaded.isOk()
-      ? catalogEntryForApp(input.slug, loaded.value.manifest)
-      : undefined;
+    const host = hostClient().internal;
+    const loaded = await host.appStore.loadApp({ slug: input.slug });
+    const entry =
+      loaded.app !== undefined
+        ? catalogEntryForApp(input.slug, loaded.app.manifest)
+        : undefined;
     await disconnectApp(input.slug, { event: "removed" });
-    await removeApp(input.slug);
-    await removeLocalServer(input.slug);
-    await appChanged(input.slug);
+    await host.apps.removeApp({ slug: input.slug });
+    await host.apps.removeLocalServer({ slug: input.slug });
+    await host.appStore.appChanged({ slug: input.slug });
     recordPersonAction({
       did: "removed",
       kind: "app",
-      name: loaded.isOk() ? loaded.value.name : input.slug,
+      name: loaded.app !== undefined ? loaded.app.name : input.slug,
     });
     if (entry !== undefined) {
       forgetConnectBannerHosts(
@@ -1864,14 +1817,18 @@ const remove = base
 const addToSetUp = base
   .input(z.object({ services: z.array(z.string()) }))
   .handler(async ({ input }) => {
-    await addServicesToSetUp(input.services);
+    await hostClient().internal.apps.addServicesToSetUp({
+      services: input.services,
+    });
   });
 
 /** Takes a service off the To set up list, as closing its row picked in setup does. */
 const dropToSetUp = base
   .input(z.object({ service: z.string().min(1) }))
   .handler(async ({ input }) => {
-    await dropServiceToSetUp(input.service);
+    await hostClient().internal.apps.dropServiceToSetUp({
+      service: input.service,
+    });
   });
 
 /**
@@ -1891,18 +1848,21 @@ const closeReadyToSetUp = base
   .input(z.object({ service: z.string().min(1) }))
   .handler(async ({ input }) => {
     noteReadyToSetUpClosed(input.service);
-    await dropServiceToSetUp(input.service);
+    await hostClient().internal.apps.dropServiceToSetUp({
+      service: input.service,
+    });
   });
 
 /** The red/green loop, from the app's page. */
 const test = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input, signal }) => {
-    const report = await runAppTest({
-      signal: signal ?? AbortSignal.timeout(60_000),
-      slug: input.slug,
-    });
-    await appChanged(input.slug);
+    const host = hostClient().internal;
+    const report = await host.apps.runAppTest(
+      { slug: input.slug, timeoutMs: 60_000 },
+      { signal },
+    );
+    await host.appStore.appChanged({ slug: input.slug });
     return report;
   });
 
@@ -1943,10 +1903,9 @@ const steps = base
   )
   .output(z.array(AppStepSchema).optional())
   .handler(async ({ input, signal }) => {
-    const states = await appSteps(
-      input.slug,
-      signal ?? AbortSignal.timeout(60_000),
-      new Set(input.taken),
+    const states = await hostClient().internal.apps.appSteps(
+      { slug: input.slug, taken: input.taken, timeoutMs: 60_000 },
+      { signal },
     );
     return states?.map(({ index, state, step }) => {
       const { action } = step;
@@ -1977,11 +1936,13 @@ const steps = base
 const takeStep = base
   .input(z.object({ index: z.number(), slug: AppSlugSchema }))
   .handler(async ({ context, errors, input }) => {
-    const loaded = await loadApp(input.slug);
-    if (loaded.isErr()) {
+    const loaded = await hostClient().internal.appStore.loadApp({
+      slug: input.slug,
+    });
+    if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
-    const { manifest, name, slug } = loaded.value;
+    const { manifest, name, slug } = loaded.app;
     const step = wayOfApp(slug, manifest, name)?.steps[input.index];
     const action = step?.action;
     if (step === undefined || action === undefined) {
@@ -2049,7 +2010,10 @@ function showStepBeside(
       opener,
       ...(step.check && {
         watch: async () => {
-          const states = await appSteps(slug, AbortSignal.timeout(60_000));
+          const states = await hostClient().internal.apps.appSteps({
+            slug,
+            timeoutMs: 60_000,
+          });
           const state = states?.find((each) => each.index === index);
           if (!states || (state && state.state !== "done")) {
             return undefined;

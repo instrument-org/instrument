@@ -439,7 +439,10 @@ export {
   withholdChats,
 } from "./lib/record-folders";
 export { workDir } from "./lib/work-dir";
-export { outputFolderPath } from "./lib/chat/output-folder";
+export {
+  outputFolderPath,
+  setOutputFolderHere,
+} from "./lib/chat/output-folder";
 export {
   chatDeveloperDetailsText,
   chatForAgentText,

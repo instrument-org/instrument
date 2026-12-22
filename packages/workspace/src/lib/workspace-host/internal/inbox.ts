@@ -1,4 +1,5 @@
 import { type } from "@orpc/server";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { base } from "../../../rpc/base";
@@ -72,16 +73,30 @@ export const inboxBeforeStart = {
   videoProviderConnected: "drop",
 } as const satisfies Record<InboxMessage["type"], "drop" | "wait">;
 
+/** Captures a message that failed through `context`'s config, with its type. */
+function captureIn(
+  context: WorkspaceRPCContext,
+): (error: unknown, messageType: string) => void {
+  return (error, messageType) => {
+    context.workspaceConfig.captureException(error, {
+      area: "inbox",
+      data: { type: messageType },
+    });
+  };
+}
+
 /**
  * Applies `messages` to the running workspace one at a time, in the order
  * main sent them, each after the one before it has finished. Each message
  * stands alone: one that fails, or that the host has no handler for, is
- * captured with its type, and the rest still apply.
+ * captured with its type (through `context` unless `capture` is given), and
+ * the rest still apply.
  */
 export async function applyInbox(
   messages: readonly { type: string }[],
   context: WorkspaceRPCContext,
   byType: InboxHandlers = handlers,
+  capture: (error: unknown, messageType: string) => void = captureIn(context),
 ): Promise<void> {
   for (const message of messages) {
     try {
@@ -93,17 +108,165 @@ export async function applyInbox(
       // tie to the message's fields.
       await handle(message as never, context);
     } catch (error) {
-      context.workspaceConfig.captureException(error, {
-        area: "inbox",
-        data: { type: message.type },
-      });
+      capture(error, message.type);
     }
   }
 }
 
-/** What main tells the host one way, in the order it said it. */
+/**
+ * Applies a batch's `messages` as `applyInbox` does, in the host, where
+ * they may arrive before the workspace has started and `context` cannot
+ * capture yet: then the rest still apply, and the first failure it could
+ * not capture is thrown once they have, so main captures it.
+ */
+async function applyBatchMessages(
+  messages: readonly { type: string }[],
+  context: WorkspaceRPCContext,
+  byType: InboxHandlers,
+): Promise<void> {
+  const capture = captureIn(context);
+  let uncaptured: { error: unknown } | undefined;
+  await applyInbox(messages, context, byType, (error, messageType) => {
+    try {
+      capture(error, messageType);
+    } catch {
+      uncaptured ??= { error };
+    }
+  });
+  if (uncaptured) {
+    throw uncaptured.error;
+  }
+}
+
+/**
+ * A batch main posts to the host over its link: the messages told in one
+ * tick, numbered `seq` from 1 in each run of the host.
+ */
+export interface InboxBatch {
+  messages: InboxMessage[];
+  seq: number;
+}
+
+/**
+ * Batches applied strictly in `seq` order, whatever order they arrive in:
+ * one that arrives after a gap is held until the batches before it have
+ * applied. A batch already applied or held is ignored, so main may post a
+ * number again with no messages where posting it failed. Answers from main
+ * wait on `applied` (`inbox-barrier.ts`).
+ */
+function inboxInSeqOrder() {
+  let appliedSeq = 0;
+  const held = new Map<
+    number,
+    {
+      apply: () => Promise<void>;
+      reject: (error: unknown) => void;
+      resolve: () => void;
+    }
+  >();
+  const waiting = new Set<{ resolve: () => void; seq: number }>();
+  /** The seq of the batch whose messages are being applied, through everything its handlers start. */
+  const applying = new AsyncLocalStorage<number>();
+  let draining = false;
+
+  const drain = async () => {
+    if (draining) {
+      return;
+    }
+    draining = true;
+    for (
+      let next = held.get(appliedSeq + 1);
+      next;
+      next = held.get(appliedSeq + 1)
+    ) {
+      const seq = appliedSeq + 1;
+      held.delete(seq);
+      try {
+        await applying.run(seq, next.apply);
+        next.resolve();
+      } catch (error) {
+        next.reject(error);
+      }
+      appliedSeq = seq;
+      for (const waiter of waiting) {
+        if (waiter.seq <= appliedSeq) {
+          waiting.delete(waiter);
+          waiter.resolve();
+        }
+      }
+    }
+    draining = false;
+  };
+
+  return {
+    /**
+     * Settles once every batch up to `seq` has applied. A call made while a
+     * batch's own messages apply waits for nothing: the batch it would wait
+     * for may be the one applying, which is waiting on that call. Work that
+     * batch started (a timer, a stream) keeps its seq after it has applied,
+     * and waits as any other call does from then.
+     */
+    applied(seq: number): Promise<void> {
+      const startedBy = applying.getStore();
+      if (
+        seq <= appliedSeq ||
+        (startedBy !== undefined && startedBy > appliedSeq)
+      ) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve) => {
+        waiting.add({ resolve, seq });
+      });
+    },
+    /** Applies batch `seq` with `apply` once those before it have; settles as it does. */
+    post(seq: number, apply: () => Promise<void>): Promise<void> {
+      if (seq <= appliedSeq || held.has(seq)) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve, reject) => {
+        held.set(seq, { apply, reject, resolve });
+        void drain();
+      });
+    },
+  };
+}
+
+/** This process's inbox from main, in the order main numbered its batches. */
+const inOrder = inboxInSeqOrder();
+
+/**
+ * Settles once this process's inbox has applied every batch up to `seq`
+ * (`inboxInSeqOrder`'s `applied`).
+ */
+export function whenInboxApplied(seq: number): Promise<void> {
+  return inOrder.applied(seq);
+}
+
+/**
+ * Applies `batch` in this process's inbox once every batch numbered before
+ * it has applied (`inboxInSeqOrder`), its messages as `applyInbox` does.
+ */
+export function applyInboxBatch(
+  batch: { messages: readonly { type: string }[]; seq: number },
+  context: WorkspaceRPCContext,
+  byType: InboxHandlers = handlers,
+): Promise<void> {
+  return inOrder.post(batch.seq, () =>
+    applyBatchMessages(batch.messages, context, byType),
+  );
+}
+
+/**
+ * What main tells the host one way, in the order it said it: as a list,
+ * applied at once, where the workspace runs in main's own process; as a
+ * numbered batch over the host's link, applied in `seq` order.
+ */
 export const inbox = {
   post: base
-    .input(type<InboxMessage[]>())
-    .handler(({ context, input }) => applyInbox(input, context)),
+    .input(type<InboxMessage[] | InboxBatch>())
+    .handler(({ context, input }) =>
+      Array.isArray(input)
+        ? applyInbox(input, context)
+        : applyInboxBatch(input, context),
+    ),
 };

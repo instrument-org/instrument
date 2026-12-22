@@ -158,7 +158,7 @@ export function closeTabGroup(
     pinned?: boolean;
     project?: string;
     sidebarPlace?: ClosedSidebarPlace;
-    tabs: WindowTab[];
+    tabs: readonly WindowTab[];
     ups?: { active: number; beside?: number };
   },
 ): TabsModel {
@@ -205,7 +205,7 @@ export function closeGroupSide(
     pathname: string;
     side: 0 | 1;
     sidebarPlace?: ClosedSidebarPlace;
-    tabs: WindowTab[];
+    tabs: readonly WindowTab[];
     up: number;
   },
 ): TabsModel {

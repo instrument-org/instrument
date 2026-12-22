@@ -232,8 +232,7 @@ export function groupLists({
   return {
     elsewhere: (elsewhere ?? [])
       .filter(
-        (group) =>
-          !isListed.has(group) && state.tabs.some((tab) => tab.group === group),
+        (group) => !isListed.has(group) && tabsIn(state, group).length > 0,
       )
       .map((group) => openEntry(group, { byId, drafts, state })),
     open: listed.map((group) => openEntry(group, { byId, drafts, state })),

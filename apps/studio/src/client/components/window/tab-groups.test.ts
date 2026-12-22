@@ -39,6 +39,45 @@ describe("asksForDraft", () => {
   });
 });
 
+// The sidebar's rows are listed on every change to a tab, so what a row costs
+// must not grow with the tabs in every other group.
+it("lists a group by its own tabs, however many other groups there are", () => {
+  const readsPerGroup = (groups: number) => {
+    let reads = 0;
+    const listed = Array.from({ length: groups }, (_, at) => `group:${at}`);
+    const tabs = listed.flatMap((group) =>
+      ["a", "b", "c"].map(
+        (id) =>
+          new Proxy<WindowTab>(
+            {
+              group,
+              id: `${group}-${id}`,
+              kind: "page",
+              openedAt: 1,
+              url: `https://${id}.test/`,
+            },
+            {
+              get: (tab, key) => {
+                reads += 1;
+                return Reflect.get(tab, key) as unknown;
+              },
+            },
+          ),
+      ),
+    );
+    groupLists({
+      chats: [],
+      drafts: [],
+      elsewhere: undefined,
+      listed,
+      state: { activeByGroup: {}, tabs },
+    });
+    return reads / groups;
+  };
+
+  expect(readsPerGroup(100)).toBe(readsPerGroup(10));
+});
+
 // A tab already showing what an address asks for walks only to a part the
 // address names: a bare address leaves it where the person left it.
 describe("asksElsewhereThan", () => {

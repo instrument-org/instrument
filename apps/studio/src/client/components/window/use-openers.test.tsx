@@ -685,7 +685,7 @@ describe("an agent's asks after one that goes wrong", () => {
 
 describe("an app asked for in a tab of its own", () => {
   const APP = "/apps/github";
-  const appTabs = (state: { tabs: { href?: string; id: string }[] }) =>
+  const appTabs = (state: { tabs: readonly { href?: string; id: string }[] }) =>
     state.tabs.filter((tab) => tab.href === APP).map((tab) => tab.id);
 
   it.each([
@@ -2112,7 +2112,7 @@ describe("a setting clicked in a chat", () => {
   const inChat = {
     up: { href: `/chats/${CHAT}`, id: CHAT_TAB, kind: "screen" as const },
   };
-  const screens = (tabs: { href?: string; side?: 0 | 1 }[]) =>
+  const screens = (tabs: readonly { href?: string; side?: 0 | 1 }[]) =>
     tabs
       .filter((tab) => tab.href?.startsWith("/settings"))
       .map((tab) => [tab.href, tab.side ?? 0]);

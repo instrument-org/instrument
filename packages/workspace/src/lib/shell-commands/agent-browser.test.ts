@@ -1575,6 +1575,37 @@ describe("agent-browser routing", () => {
     );
   });
 
+  it("keeps the timeout the agent named and says what never came within it", async () => {
+    await answerAgentBrowser({
+      exitCode: 1,
+      stderr: "✗ Wait timed out after 3500ms\n",
+      stdout: "",
+    });
+
+    const result = await command.execute(
+      ["wait", "--timeout", "3500", "#results"],
+      commandCtx,
+    );
+
+    const [run] = await agentBrowserRunsOfItsOwn();
+    expect(run?.args.slice(-4)).toEqual([
+      "wait",
+      "--timeout",
+      "3500",
+      "#results",
+    ]);
+    expect(result).toStrictEqual({
+      exitCode: 1,
+      stderr: namedWaitGaveUp({
+        agentTimeoutMs: 3500,
+        condition: "#results",
+        kind: "selector",
+        state: undefined,
+      }),
+      stdout: "",
+    });
+  });
+
   it("types text with line breaks as one insertion, each run on the session", async () => {
     await answerAgentBrowser({ exitCode: 0, stderr: "", stdout: "✓ Done\n" });
 

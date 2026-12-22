@@ -23,51 +23,77 @@ const NETWORK_IDLE_TIMEOUT_MS = 5000;
  */
 const NAMED_WAIT_TIMEOUT_MS = 10_000;
 
+/** The longer wait suggested to an agent whose named wait gave up sooner. */
+const LONGER_TIMEOUT_MS = 30_000;
+
 /** What the agent reads when the capped network-idle wait gives up. */
 export const NETWORK_IDLE_GAVE_UP = `The network did not go quiet within ${NETWORK_IDLE_TIMEOUT_MS / 1000} seconds. A page that keeps a connection open never goes quiet, but this one has loaded, so act on it, or wait for what you need with \`wait --text\`, \`wait <selector>\` or \`wait --url\`.\n`;
 
 /**
- * A wait the harness gives its own timeout. `--fn` is left alone: its use here
- * is a document preview's readiness check, which takes as long as the
- * document takes to lay out.
+ * A `wait --text`, `wait --url` or `wait <selector>`, and the timeout the
+ * agent named, if it named one.
  */
-export type CappedWait =
-  | { kind: "networkidle" }
-  | { condition: string; kind: "text" }
-  | { condition: string; kind: "url" }
-  | { condition: string; kind: "selector"; state: string | undefined };
+type NamedWait = { agentTimeoutMs?: number; condition: string } & (
+  | { kind: "selector"; state: string | undefined }
+  | { kind: "text" }
+  | { kind: "url" }
+);
 
 /**
- * The wait the harness caps, read the way upstream reads `wait`'s arguments
- * (`--url`, then `--load`, `--fn`, `--text`, `--download`, then a selector or
- * a number of milliseconds), or undefined when the agent passed its own
- * `--timeout` or the wait is not one the harness caps.
+ * A wait whose timeout the harness answers for. `--fn` is left alone: its use
+ * here is a document preview's readiness check, which takes as long as the
+ * document takes to lay out.
  */
-export function uncappedWait(args: string[]): CappedWait | undefined {
+export type Wait = NamedWait | { kind: "networkidle" };
+
+/**
+ * The wait an invocation runs, read the way upstream reads `wait`'s arguments:
+ * `--timeout` and `--state` come out first, each with its value, then `--url`,
+ * `--load`, `--fn`, `--text`, `--download`, a selector or a number of
+ * milliseconds is what it waits for. Undefined for a wait the harness leaves
+ * alone, `--load networkidle` with the agent's own `--timeout` among them, and
+ * for a `--timeout` upstream does not take: it refuses one with no number
+ * after it, and reads `--timeout=<ms>` as a word like any other.
+ */
+export function waitOf(args: string[]): undefined | Wait {
   const { subArgs, subcommand } = parseAgentBrowserArgs(args);
   if (subcommand !== "wait") {
     return undefined;
   }
   const words = subArgs.slice(1).map(({ value }) => value);
-  if (
-    words.some((word) => word === "--timeout" || word.startsWith("--timeout="))
-  ) {
+  if (words.some((word) => word.startsWith("--timeout="))) {
     return undefined;
   }
   const flag = (...names: string[]) => {
     const index = words.findIndex((word) => names.includes(word));
-    return index === -1 ? undefined : { value: words[index + 1] };
+    return index === -1 ? undefined : { index, value: words[index + 1] };
   };
+  const takeOut = (name: string) => {
+    const found = flag(name);
+    if (found) {
+      words.splice(found.index, 2);
+    }
+    return found;
+  };
+
+  const timeout = takeOut("--timeout");
+  if (timeout && !/^\d+$/.test(timeout.value ?? "")) {
+    return undefined;
+  }
+  const agentTimeoutMs = timeout && Number(timeout.value);
+  const state = takeOut("--state")?.value;
 
   const url = flag("--url", "-u");
   if (url) {
     return url.value === undefined
       ? undefined
-      : { condition: url.value, kind: "url" };
+      : { agentTimeoutMs, condition: url.value, kind: "url" };
   }
   const load = flag("--load", "-l");
   if (load) {
-    return load.value === "networkidle" ? { kind: "networkidle" } : undefined;
+    return load.value === "networkidle" && agentTimeoutMs === undefined
+      ? { kind: "networkidle" }
+      : undefined;
   }
   if (flag("--fn", "-f")) {
     return undefined;
@@ -76,7 +102,7 @@ export function uncappedWait(args: string[]): CappedWait | undefined {
   if (text) {
     return text.value === undefined
       ? undefined
-      : { condition: text.value, kind: "text" };
+      : { agentTimeoutMs, condition: text.value, kind: "text" };
   }
   if (flag("--download", "-d")) {
     return undefined;
@@ -89,29 +115,29 @@ export function uncappedWait(args: string[]): CappedWait | undefined {
   ) {
     return undefined;
   }
-  return {
-    condition: selector,
-    kind: "selector",
-    state: flag("--state")?.value,
-  };
+  return { agentTimeoutMs, condition: selector, kind: "selector", state };
 }
 
-/** The invocation with the harness's timeout added to an uncapped wait. */
-export function capWait(args: string[], wait: CappedWait | undefined) {
+/** The invocation with the harness's timeout added to a wait that names none. */
+export function capWait(args: string[], wait: undefined | Wait) {
   if (!wait) {
     return args;
   }
-  const timeoutMs =
-    wait.kind === "networkidle"
-      ? NETWORK_IDLE_TIMEOUT_MS
-      : NAMED_WAIT_TIMEOUT_MS;
-  return [...args, "--timeout", String(timeoutMs)];
+  if (wait.kind === "networkidle") {
+    return [...args, "--timeout", String(NETWORK_IDLE_TIMEOUT_MS)];
+  }
+  return wait.agentTimeoutMs === undefined
+    ? [...args, "--timeout", String(NAMED_WAIT_TIMEOUT_MS)]
+    : args;
 }
 
-/** What the agent reads when a capped named wait gives up. */
-export function namedWaitGaveUp(
-  wait: Exclude<CappedWait, { kind: "networkidle" }>,
-): string {
+/** How long a named wait waits: the agent's timeout, else the harness's. */
+function namedWaitTimeoutMs(wait: NamedWait): number {
+  return wait.agentTimeoutMs ?? NAMED_WAIT_TIMEOUT_MS;
+}
+
+/** What the agent reads when a named wait gives up. */
+export function namedWaitGaveUp(wait: NamedWait): string {
   const [missed, what] =
     wait.kind === "text"
       ? [`The text "${wait.condition}" did not appear`, "text"]
@@ -120,11 +146,17 @@ export function namedWaitGaveUp(
         : wait.state
           ? [`"${wait.condition}" did not become ${wait.state}`, "selector"]
           : [`Nothing on the page matched "${wait.condition}"`, "selector"];
-  return `${missed} within ${NAMED_WAIT_TIMEOUT_MS / 1000} seconds, so the last step may not have done what you expected. Take a snapshot to see what the page shows now, and check the ${what} you waited for. If the page is only slow, wait again with a longer \`--timeout\`, such as \`--timeout 30000\`.\n`;
+  const timeoutMs = namedWaitTimeoutMs(wait);
+  const seconds = timeoutMs / 1000;
+  const longer =
+    timeoutMs < LONGER_TIMEOUT_MS
+      ? `, such as \`--timeout ${LONGER_TIMEOUT_MS}\``
+      : "";
+  return `${missed} within ${seconds} ${seconds === 1 ? "second" : "seconds"}, so the last step may not have done what you expected. Take a snapshot to see what the page shows now, and check the ${what} you waited for. If the page is only slow, wait again with a longer \`--timeout\`${longer}.\n`;
 }
 
 /**
- * The capped wait's result as the agent sees it.
+ * The wait's result as the agent sees it.
  *
  * A network-idle timeout becomes a success that says the network stayed busy.
  * The page is as ready as a longer wait would make it (`open` already waited
@@ -135,11 +167,11 @@ export function namedWaitGaveUp(
  * would act on a page that is not the one the agent expected, and its message
  * says what to do next instead of upstream's bare `Wait timed out`.
  *
- * Either counts only when the timeout upstream names is the cap the harness
- * added. Anything else reaches the agent as upstream printed it.
+ * Either counts only when the timeout upstream names is the one the wait was
+ * given. Anything else reaches the agent as upstream printed it.
  */
-export function cappedWaitResult(
-  wait: CappedWait,
+export function waitResult(
+  wait: Wait,
   result: { exitCode: number; stderr: string; stdout: string },
 ) {
   if (result.exitCode === 0) {
@@ -154,6 +186,7 @@ export function cappedWaitResult(
       ? { exitCode: 0, stderr: "", stdout: NETWORK_IDLE_GAVE_UP }
       : result;
   }
-  const gaveUp = stderr === `✗ Wait timed out after ${NAMED_WAIT_TIMEOUT_MS}ms`;
+  const gaveUp =
+    stderr === `✗ Wait timed out after ${namedWaitTimeoutMs(wait)}ms`;
   return gaveUp ? { ...result, stderr: namedWaitGaveUp(wait) } : result;
 }

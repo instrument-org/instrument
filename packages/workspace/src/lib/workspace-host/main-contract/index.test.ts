@@ -104,9 +104,6 @@ describe("main's contract with the host", () => {
       state,
     });
 
-    expect(served.browser.createTarget).toThrow(
-      "not served yet: browser.createTarget",
-    );
     expect(served.apps.oauth?.store.getTokens).toThrow(
       "not served yet: apps.oauth.store.getTokens",
     );

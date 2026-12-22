@@ -244,11 +244,18 @@ export async function turnElsewhere(
     if (turnEndedAt(after, stopped) !== undefined) {
       return undefined;
     }
-    const stopping = (await deviceAskStates(chatId, chatSessionId)).some(
-      (each) =>
-        each.status === "pending" &&
-        askOfKind(each.ask, "stop")?.stop.ask === ask.id,
+    const stops = (await deviceAskStates(chatId, chatSessionId)).filter(
+      (each) => askOfKind(each.ask, "stop")?.stop.ask === ask.id,
     );
+    // Stopped there before it began, which leaves nothing in its log.
+    if (
+      stops.some(
+        (each) => each.status === "taken" && each.answer.reason === "unstarted",
+      )
+    ) {
+      return undefined;
+    }
+    const stopping = stops.some(({ status }) => status === "pending");
     return { ...fields, status: stopping ? "stopping" : "running" };
   }
   // Run here, or anything else answered it: the chat goes on as usual.

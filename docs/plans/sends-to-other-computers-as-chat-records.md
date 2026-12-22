@@ -55,7 +55,7 @@ Every computer in the Instrument folder answers asks from the devices in it, fla
 
 ### Timing
 
-- `TAKE_MS`, 8 minutes: an ask older than this by the answering device's clock is refused `expired`.
+- `TAKE_MS`, 8 minutes: an ask older than this by the answering device's clock is refused `expired`. A stop that names the ask or the message whose run it stops has no such limit: it can stop nothing else, and the computer it names may have been asleep, so it is carried out however late it is read.
 - `GIVE_UP_MS`, 10 minutes: past this with no answer the asking device writes the ask again `withdrawn` and shows the message as not run, with Run here.
 
 The two-minute margin covers clock skew between the computers, so by their clocks one never takes an ask the other has given up on. A take can still sync to the asker after it gave up, a delay no margin covers: the asker's give-up note says the work may still start there, and it tells the chat when that take arrives, the same rare double run Run here accepts. Run here before then follows [Run here accepts a rare double reply](../decisions/2026-12-19-run-here-accepts-a-rare-double-reply.md): offered at once after a refusal, from two minutes when the other computer's `status.json` says asleep or closed, never while its `taken` is already read here; pressing it withdraws the ask first.

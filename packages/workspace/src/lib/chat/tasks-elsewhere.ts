@@ -39,6 +39,7 @@ import { ownMessages } from "./activity";
 import { addChildTask, type ChatTask } from "./children";
 import { openOwnFileToRead, ownFolder } from "../own-file";
 import { openAsksOf } from "./open-asks";
+import { startsTurn } from "./starts-turn";
 import { saveFailedTurn } from "./wake-queue";
 
 /**
@@ -942,15 +943,16 @@ export async function answerAsksHere(
   // ask naming it counts an answer from.
   const here = chatRecords().device;
   const states = await deviceAskStates(chatId, chatSessionId);
+  const stopsHere = states.flatMap((state) => {
+    const stop = askOfKind(state.ask, "stop");
+    return stop && stop.device === here && state.status !== "refused"
+      ? [stop.stop]
+      : [];
+  });
   // The tasks a stop was asked of this computer for, which it never starts.
-  const stopsAsked = new Set(
-    states.flatMap((state) => {
-      const stop = askOfKind(state.ask, "stop");
-      return stop && stop.device === here && state.status !== "refused"
-        ? [stop.stop.session]
-        : [];
-    }),
-  );
+  const stopsAsked = new Set(stopsHere.map(({ session }) => session));
+  // The turns, by their asks.
+  const turnStopsAsked = new Set(stopsHere.map(({ ask }) => ask));
   const start = async (task: TaskAsk) => {
     if (
       stopsAsked.has(task.id) ||
@@ -992,7 +994,7 @@ export async function answerAsksHere(
       model?: ListedModelRef | undefined;
     },
   ) => {
-    if (turnsRunHere.has(ask)) {
+    if (turnsRunHere.has(ask) || turnStopsAsked.has(ask)) {
       return;
     }
     const history = await ChatReads.history({
@@ -1054,7 +1056,12 @@ export async function answerAsksHere(
       continue;
     }
     const age = now.getTime() - state.ask.at.getTime();
-    if (state.ask.withdrawn || age >= GIVE_UP_MS) {
+    const stop = askOfKind(state.ask, "stop");
+    // A stop naming the run it stops can stop nothing else, so it is
+    // carried out however late it is read: this computer was asleep.
+    const namesItsRun =
+      stop?.stop.ask !== undefined || stop?.stop.message !== undefined;
+    if (state.ask.withdrawn || (age >= GIVE_UP_MS && !namesItsRun)) {
       continue;
     }
     const answer = async (
@@ -1072,10 +1079,9 @@ export async function answerAsksHere(
     };
     const refuse = (reason: DeviceRefusal) =>
       answer({ reason, result: "refused" });
-    const stop = askOfKind(state.ask, "stop");
     if (!task && !stop && !turn) {
       await refuse("unknown-kind");
-    } else if (-age > TAKE_MS) {
+    } else if (-age > TAKE_MS && !namesItsRun) {
       await refuse("future");
     } else if (turn) {
       const message = await arrivedMessage(
@@ -1106,7 +1112,7 @@ export async function answerAsksHere(
         await start(task);
       }
     } else if (stop) {
-      if (age >= TAKE_MS) {
+      if (age >= TAKE_MS && !namesItsRun) {
         await refuse("expired");
         continue;
       }
@@ -1143,7 +1149,13 @@ export async function answerAsksHere(
         askOfKind(target.ask, "turn") &&
         stop.stop.session === chatSessionId
       ) {
-        if (await actions.stoppable(chatId, chatSessionId)) {
+        const begun = await turnBegunHere(chatId, chatSessionId, target.ask.id);
+        if (begun === "no") {
+          await answer({ reason: "unstarted", result: "taken" });
+        } else if (
+          begun === "newest" &&
+          (await actions.stoppable(chatId, chatSessionId))
+        ) {
           await answer({ result: "taken" });
           await actions.stop(chatId, chatSessionId, stop.stop.by);
         } else {
@@ -1164,6 +1176,39 @@ export async function answerAsksHere(
       }
     }
   }
+}
+
+/**
+ * Whether the turn an ask is for has begun here, which its notes and the
+ * start of an answer after them say, and is the newest turn this computer
+ * began in the chat, or `past` once a later one has.
+ */
+async function turnBegunHere(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  ask: string,
+): Promise<"newest" | "no" | "past"> {
+  const history = await ChatReads.history({ chatId, sessionId });
+  const writers = await ChatReads.writers({ chatId });
+  if (history.isErr() || writers.isErr()) {
+    return "past";
+  }
+  const mine = history.value.messages.filter(
+    ({ id }) => writers.value.get(id) === chatRecords().device,
+  );
+  const notes = mine.findIndex(
+    (each) => each.role === "user" && each.metadata.turnAsk === ask,
+  );
+  if (notes === -1) {
+    return "no";
+  }
+  if (mine.slice(notes + 1).some(startsTurn)) {
+    return "past";
+  }
+  return turnsRunHere.has(ask) ||
+    mine.slice(notes).some(({ role }) => role === "assistant")
+    ? "newest"
+    : "no";
 }
 
 /** What asking another computer to stop a task of the chat came to. */

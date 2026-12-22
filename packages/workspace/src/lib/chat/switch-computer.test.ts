@@ -8,14 +8,18 @@ import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
-import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { forgetChatFolders, sessionOfChat } from "../record-folders";
 import { ChatRecords, installChatRecords } from "../records/chat-records";
 import { type DeviceId } from "../records/device-id";
 import { DEVICE_A, DEVICE_B, DEVICE_C } from "../records/test-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { type AskActions, answerAsksHere } from "./tasks-elsewhere";
+import {
+  type AskActions,
+  answerAsksHere,
+  GIVE_UP_MS,
+  TAKE_MS,
+} from "./tasks-elsewhere";
 import {
   askTurnElsewhere,
   askTurnStopElsewhere,
@@ -108,34 +112,41 @@ async function carry(from: DeviceId, to: DeviceId, { chatId }: Sent) {
   await records.get(to)?.catchUp(chatId);
 }
 
+/** A message the person writes on the device at hand. */
+async function writes(chatId: ChatId, text: string) {
+  const id = StoreId.newMessageId();
+  const createdAt = new Date();
+  const sessionId = sessionIn(chatId);
+  const saved = await ChatWrites.saveMessageWithParts(
+    {
+      id,
+      metadata: { createdAt, sessionId },
+      parts: [
+        {
+          metadata: {
+            createdAt,
+            id: StoreId.newPartId(),
+            messageId: id,
+            sessionId,
+          },
+          text,
+          type: "text",
+        },
+      ],
+      role: "user",
+    },
+    chatId,
+  );
+  if (saved.isErr()) throw saved.error;
+  return id;
+}
+
 /** A person's message, asked of the first computer. */
 async function sent() {
   return await on(ME, async () => {
     const sessionId = StoreId.newSessionId();
     const chatId = await chatFor(sessionId);
-    const message = StoreId.newMessageId();
-    const createdAt = new Date();
-    const saved = await ChatWrites.saveMessageWithParts(
-      {
-        id: message,
-        metadata: { createdAt, sessionId },
-        parts: [
-          {
-            metadata: {
-              createdAt,
-              id: StoreId.newPartId(),
-              messageId: message,
-              sessionId,
-            },
-            text: "Summarize the notes.",
-            type: "text",
-          },
-        ],
-        role: "user",
-      },
-      chatId,
-    );
-    if (saved.isErr()) throw saved.error;
+    const message = await writes(chatId, "Summarize the notes.");
     const ask = await askTurnElsewhere({ chatId, device: FIRST, message });
     return { ask, chatId, message, sessionId };
   });
@@ -274,5 +285,64 @@ describe("a message asked of a second computer after the first stopped partway",
       reason: "no-model",
       status: "refused",
     });
+  });
+});
+
+describe("a stop the first computer reads late", () => {
+  it("leaves a later turn of its own running", async () => {
+    const chat = await startedOnFirst();
+    await on(ME, () => askTurnStopElsewhere(chat.chatId, "person"));
+    await on(FIRST, async () => {
+      await replies(chat.chatId, "stop");
+      await writes(chat.chatId, "And the receipts.");
+      await replies(chat.chatId, "tool-calls");
+    });
+    pass(GIVE_UP_MS);
+
+    await carry(ME, FIRST, chat);
+    await look(FIRST, chat);
+
+    expect(running).toEqual(new Set([FIRST]));
+  });
+
+  it.each([
+    ["past the time it takes asks", TAKE_MS],
+    ["past the time an ask is given up on", GIVE_UP_MS],
+    ["hours later", 5 * 60 * 60 * 1000],
+  ])("ends its turn %s", async (_, late) => {
+    const chat = await startedOnFirst();
+    await on(ME, () => askTurnStopElsewhere(chat.chatId, "person"));
+    pass(late);
+
+    await carry(ME, FIRST, chat);
+    await look(FIRST, chat);
+
+    expect(running).toEqual(new Set());
+    await carry(FIRST, ME, chat);
+    expect(await standing(chat)).toBeUndefined();
+  });
+
+  it("keeps a turn it took and never began from beginning", async () => {
+    const chat = await sent();
+    await carry(ME, FIRST, chat);
+    // Taken, and the app quit before the turn began.
+    await on(FIRST, async () => {
+      const taken = await ChatWrites.deviceAnswer(chat.chatId, chat.sessionId, {
+        ask: chat.ask,
+        result: "taken",
+      });
+      if (taken.isErr()) throw taken.error;
+    });
+    await carry(FIRST, ME, chat);
+    await on(ME, () => askTurnStopElsewhere(chat.chatId, "person"));
+    pass(GIVE_UP_MS);
+
+    await carry(ME, FIRST, chat);
+    await look(FIRST, chat);
+    await look(FIRST, chat);
+
+    expect(started).toEqual([]);
+    await carry(FIRST, ME, chat);
+    expect(await standing(chat)).toBeUndefined();
   });
 });

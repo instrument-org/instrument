@@ -484,6 +484,59 @@ describe("a message moved to a second computer", () => {
     expect(await standing(chat)).toMatchObject({ status: "running" });
   });
 
+  it("says it is switching while the first writes on in a turn it began by itself", async () => {
+    const chat = await on(FIRST, async () => {
+      const sessionId = StoreId.newSessionId();
+      const chatId = await chatFor(sessionId);
+      const message = await writes(chatId, "Summarize the notes.");
+      pass(10);
+      await replies(chatId, "tool-calls");
+      return { ask: "", chatId, message, sessionId };
+    });
+    await carry(FIRST, ME, chat);
+    await on(ME, () =>
+      askTurnElsewhere({
+        after: "stop",
+        chatId: chat.chatId,
+        device: SECOND,
+        message: chat.message,
+      }),
+    );
+    pass(2000);
+    await on(FIRST, () => replies(chat.chatId, "tool-calls"));
+    await carry(FIRST, ME, chat);
+
+    expect(await standing(chat)).toMatchObject({
+      device: SECOND,
+      movedFrom: FIRST,
+      status: "switching",
+    });
+  });
+
+  it("is running there while only the first's late stop has arrived", async () => {
+    const chat = await startedOnFirst();
+    await moves(chat);
+    pass(MOVE_WAIT_MS);
+    await carry(ME, SECOND, chat);
+    await on(SECOND, async () => {
+      const asks = (await ChatReads.deviceAsks(chat))._unsafeUnwrap();
+      const own = asks.findLast(({ ask }) => ask.device === SECOND);
+      await ChatWrites.deviceAnswer(chat.chatId, chat.sessionId, {
+        ask: own?.ask.id ?? "",
+        result: "taken",
+      });
+    });
+    await carry(SECOND, ME, chat);
+    await carry(ME, FIRST, chat);
+    await look(FIRST, chat);
+    await carry(FIRST, ME, chat);
+
+    expect(await standing(chat)).toMatchObject({
+      device: SECOND,
+      status: "running",
+    });
+  });
+
   it("runs there at once when the person says not to wait", async () => {
     const chat = await startedOnFirst();
     await moves(chat);

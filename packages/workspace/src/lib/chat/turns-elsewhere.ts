@@ -38,6 +38,7 @@ import { sessionOfChat } from "../record-folders";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { chatRecords } from "../records/chat-records";
 import { runsOf } from "../records/run-order";
+import { standingStop } from "../records/standing-stop";
 import { isPhone } from "../records/device-file";
 import { updateSessionTitle } from "../update-session-title";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -291,29 +292,31 @@ export async function turnElsewhere(
     if (ask.device === here) {
       return undefined;
     }
-    const session = await ChatReads.session({
-      chatId,
-      sessionId: chatSessionId,
-    });
-    const stopped =
-      session.isOk() && session.value.stoppedBy
-        ? { at: session.value.updatedAt ?? session.value.createdAt }
-        : undefined;
+    // A stop another computer wrote of a turn of its own can arrive before
+    // this one's first line does.
+    const stops = await ChatReads.stops({ chatId, sessionId: chatSessionId });
+    const stopped = standingStop(
+      (stops.isOk() ? stops.value : []).filter(
+        ({ device, turn }) => turn === undefined || device === ask.device,
+      ),
+      messages,
+      writtenBy,
+    );
     if (turnEndedAt(after, stopped) !== undefined) {
       return undefined;
     }
-    const stops = (await deviceAskStates(chatId, chatSessionId)).filter(
+    const stopsAsked = (await deviceAskStates(chatId, chatSessionId)).filter(
       (each) => askOfKind(each.ask, "stop")?.stop.ask === ask.id,
     );
     // Stopped there before it began, which leaves nothing in its log.
     if (
-      stops.some(
+      stopsAsked.some(
         (each) => each.status === "taken" && each.answer.reason === "unstarted",
       )
     ) {
       return undefined;
     }
-    const stopping = stops.some(({ status }) => status === "pending");
+    const stopping = stopsAsked.some(({ status }) => status === "pending");
     return { ...fields, status: stopping ? "stopping" : "running" };
   }
   // Run here, or anything else answered it: the chat goes on as usual.
@@ -347,8 +350,8 @@ export async function turnElsewhere(
 /**
  * A message and what followed it, less what computers asked to answer it
  * before `ask` did wrote: their notes and as much of a reply as each got
- * to, which say nothing about how the newest ask of it stands. The asking
- * computer's own start on it, before it asked, is one of those.
+ * to, which say nothing about how the newest ask of it stands. A computer's
+ * own start on it, asked by none, is one of those.
  */
 function withoutEarlierRuns(
   messages: readonly SessionMessage.WithParts[],
@@ -376,7 +379,7 @@ function withoutEarlierRuns(
       return true;
     }
     return run.ask === undefined
-      ? run.message !== ask.turn.message || message.metadata.createdAt >= ask.at
+      ? run.message !== ask.turn.message
       : !earlier.has(run.ask);
   });
 }

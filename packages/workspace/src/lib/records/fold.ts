@@ -19,12 +19,8 @@ import { type StoreId } from "../../schemas/store-id";
 import { isDeveloperNotePart } from "../data-part-visibility";
 import { type DeviceId } from "./device-id";
 import { parseRecordFileName } from "./file-names";
-import {
-  FILE_START,
-  type ReadCursor,
-  readLog,
-  readSettings,
-} from "./read-records";
+import { FILE_START, type ReadCursor } from "./read-lines";
+import { readLog, readSettings } from "./read-records";
 import {
   type LogRecord,
   type SettingField,

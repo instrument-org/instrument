@@ -41,6 +41,7 @@ import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";
 import { isProject } from "./projects";
 import { hasWakeOnItsWay } from "./wake-queue";
+import { settleIsNews } from "./settle-is-news";
 import {
   closedOnAt,
   isRestartedOn,
@@ -369,14 +370,6 @@ export function startChatUnreadOnSettle(): void {
       }
     }
   })();
-}
-
-/**
- * Whether a chat settling is news to the person: not when their own Stop
- * settled it, which they know of already.
- */
-export function settleIsNews({ by }: { by?: Stopper }): boolean {
-  return by !== "person";
 }
 
 /** Whether each chat was last seen working, by `chatIsWorking`. */

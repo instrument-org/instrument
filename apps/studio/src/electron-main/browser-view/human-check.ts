@@ -1,4 +1,4 @@
-import { type HumanCheckReason } from "@instrument-org/workspace/electron";
+import { type HumanCheckReason } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   type OnHeadersReceivedListenerDetails,
   type WebContents,

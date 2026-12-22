@@ -22,11 +22,6 @@ export function appListChanges(signal: AbortSignal | undefined) {
   return changesTo("app.updated", signal);
 }
 
-/** Fires each time the app directory changes, until `signal` aborts. */
-export function appCatalogChanges(signal: AbortSignal | undefined) {
-  return publisher.subscribe("app.catalogChanged", { signal });
-}
-
 /**
  * Each chat that came to rest (`chat.settled`), until `signal` aborts, with
  * whether the person's phone asked for its turn.

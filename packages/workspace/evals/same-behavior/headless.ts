@@ -24,8 +24,8 @@ import { MessageChannel } from "node:worker_threads";
 import { pick } from "radashi";
 
 import { startModelStub } from "../../../../.agents/skills/studio-chrome-devtools/scripts/drive/model-stub.mjs";
+import { appCatalogChanges } from "../../src/lib/apps/catalog";
 import {
-  appCatalogChanges,
   appListChanges,
   chatSettles,
   taskAskOpens,

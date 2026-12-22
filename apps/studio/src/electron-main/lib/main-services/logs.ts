@@ -1,4 +1,4 @@
-import { type LogsService } from "@instrument-org/workspace/electron";
+import { type LogsService } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 

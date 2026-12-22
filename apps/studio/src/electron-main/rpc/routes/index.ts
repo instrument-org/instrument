@@ -1,4 +1,4 @@
-import { type WorkspaceRouter } from "@instrument-org/workspace/electron";
+import { type WorkspaceRouter } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { accountCheck } from "./account-check";
 import { actions } from "./actions";

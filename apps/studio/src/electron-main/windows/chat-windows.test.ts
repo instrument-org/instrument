@@ -1,8 +1,6 @@
 import { type TabsModel, TabIdSchema } from "@/shared/tabs";
-import {
-  type TabHostState,
-  tabHostReads,
-} from "@instrument-org/workspace/electron";
+import { tabHostReads } from "@instrument-org/workspace/electron";
+import { type TabHostState } from "@instrument-org/workspace/workspace-host-protocol";
 import { describe, expect, it } from "vitest";
 
 import {

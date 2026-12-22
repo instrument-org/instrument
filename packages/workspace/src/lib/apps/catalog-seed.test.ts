@@ -15,7 +15,7 @@ import {
   catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
-} from "./set-up";
+} from "./catalog-setups";
 import { catalogSignInKind, catalogWayIn } from "./way-in";
 
 // The directory as listed, which is how a Mac reaches it: off the Mac an

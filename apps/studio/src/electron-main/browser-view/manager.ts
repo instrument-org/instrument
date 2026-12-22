@@ -22,16 +22,12 @@ import {
 } from "@/shared/browser";
 import {
   type AbsolutePath,
-  type BrowserConfig,
-  type BrowserEvent,
-  type BrowserTarget,
   type BrowserTargetId,
   BrowserTargetIdSchema,
   createEventStream,
   DocumentChangedError,
   emptyLeftOnPage,
   frameAutoAttach,
-  type JudgedDocument,
   type LeftOnPage,
   noteLeftOnPage,
   noteSetting,
@@ -39,6 +35,12 @@ import {
   undoLeftOnPage,
   USE_MARK_RETRY_MS,
 } from "@instrument-org/workspace/electron";
+import {
+  type BrowserConfig,
+  type BrowserEvent,
+  type BrowserTarget,
+  type JudgedDocument,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import {
   type PageWords,
   pageWordsOfFrames,

@@ -3,7 +3,7 @@ import { type WebContents } from "electron";
 import {
   type TabSound,
   type TabSoundNews,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/workspace-host-protocol";
 
 import { isSoundMarked, pageMediaChanged } from "./page-media";
 

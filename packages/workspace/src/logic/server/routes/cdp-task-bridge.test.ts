@@ -26,7 +26,8 @@ import {
 } from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
 import { createTablessPagesHost } from "../../../test/helpers/tabless-pages-host";
-import { handleTaskCdpClient, isPageWork } from "./cdp-task-bridge";
+import { isPageWork } from "./cdp-page-commands";
+import { handleTaskCdpClient } from "./cdp-task-bridge";
 
 const TASK_ID = ChatIdSchema.parse("read-the-pages");
 

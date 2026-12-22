@@ -24,12 +24,8 @@ import { type WorkspaceActorRef } from "../../src/machines/workspace";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { createStubWorkspaceConfig } from "./stub-workspace-config";
 
-export { seedWorkspace, type SeededTask } from "./seed-workspace";
-export {
-  listFixtureNames,
-  loadWorkspaceFixture,
-  type WorkspaceFixture,
-} from "./workspace-fixture";
+export { seedWorkspace } from "./seed-workspace";
+export { listFixtureNames, loadWorkspaceFixture } from "./workspace-fixture";
 
 /** One chat as the app reads it back. */
 export interface ReadChat {

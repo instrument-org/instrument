@@ -1,4 +1,4 @@
-import { AIGatewayModel } from "@instrument-org/ai-gateway";
+import { AIGatewayModel } from "@instrument-org/ai-gateway/client";
 import path from "node:path";
 import { z } from "zod";
 

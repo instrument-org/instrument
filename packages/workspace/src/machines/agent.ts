@@ -40,6 +40,7 @@ import {
   saveStoppedToolCallPart,
   type StopReason,
 } from "./execute-tool-call";
+import { REQUEST_ABORT_BACKSTOP_MS } from "../lib/chat/stop-failsafe";
 
 /**
  * Whether the turn goes on, and how many replies it has already spent
@@ -90,18 +91,6 @@ type AgentMachineEvent =
 type AgentResult = Result<void, "agent-error:unknown">;
 
 type ParentActorRef = ActorRef<AnyMachineSnapshot, AgentParentEvent>;
-
-/**
- * How long an aborted request has to return before the turn goes on without
- * it. The model stream itself ends the moment its abort fires, and what the
- * request does after that (writing the reply as it was cut off, reading its
- * parts back) is disk work that takes milliseconds, so a request reaches this
- * only when something it awaits ignores the abort: a model lookup on the
- * network, a write stuck behind a slow disk. Seconds rather than a fraction
- * of one, so a slow disk still gets its writes in before the turn's end reads
- * them, and few enough that a stop never looks stuck.
- */
-export const REQUEST_ABORT_BACKSTOP_MS = 3000;
 
 export const agentMachine = setup({
   actions: {

@@ -12,7 +12,7 @@ import {
 } from "../../activity/store";
 import { type ActivityFilter } from "../../activity/schema";
 import { chatSessions } from "../../chat-info";
-import { memoryDir } from "../../memory/store";
+import { listMemories, memoryDir } from "../../memory/store";
 import { chatDir, chatIds } from "../../record-folders";
 import { base } from "../../../rpc/base";
 
@@ -62,7 +62,7 @@ export const activity = {
   countOwnActivity: base
     .input(type<{ since?: number }>())
     .handler(({ input }) => countOwnActivity(input.since)),
-  memoryDir: base.handler(() => memoryDir()),
+  memories: base.handler(() => listMemories(memoryDir())),
   readActions: base
     .input(type<{ limit?: number; since: number; until?: number }>())
     .handler(({ input }) => readActions(input)),

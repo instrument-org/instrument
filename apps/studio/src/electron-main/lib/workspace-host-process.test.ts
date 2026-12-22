@@ -1,12 +1,12 @@
 import {
-  type InboxBatch,
-  type MainState,
-} from "@instrument-org/workspace/electron";
-import {
   overPort,
   serveOnPort,
 } from "@instrument-org/workspace/workspace-host-link";
-import { type HostPortGrant } from "@instrument-org/workspace/workspace-host-protocol";
+import {
+  type HostPortGrant,
+  type InboxBatch,
+  type MainState,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import { type Client } from "@orpc/client";
 import { os, type } from "@orpc/server";
 import fs from "node:fs";
@@ -26,8 +26,8 @@ const fullState = {
 // As themselves, but loaded once for the whole file: a mocked module is kept
 // across `vi.resetModules`, and the package adds a listener to the process
 // each time it loads. The file reads share the one the package loaded.
-vi.mock(import("@instrument-org/workspace/electron"), async (original) => ({
-  ...(await original()),
+vi.mock("@instrument-org/workspace/electron", async (original) => ({
+  ...(await original<typeof import("@instrument-org/workspace/electron")>()),
 }));
 vi.mock(
   import("@instrument-org/workspace/workspace-files"),
@@ -80,10 +80,16 @@ async function freshMain(
   vi.resetModules();
   const served = await import("./workspace-host-process");
   const client = await import("./workspace-host-client");
-  const workspace = await import("@instrument-org/workspace/electron");
+  const { chatRecords, listApps, placePaths } =
+    await import("@instrument-org/workspace/electron");
   const files = await import("@instrument-org/workspace/workspace-files");
   served.prepareMainForHostProcess(input);
-  return { ...served, ...client, files, workspace };
+  return {
+    ...served,
+    ...client,
+    files,
+    workspace: { chatRecords, listApps, placePaths },
+  };
 }
 
 /** What the host calls of main here, as it crosses: a row's arguments in, its answer as main stamped it out. */

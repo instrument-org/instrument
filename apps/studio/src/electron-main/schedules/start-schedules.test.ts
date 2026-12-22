@@ -1,8 +1,5 @@
-import {
-  type ChatId,
-  type DeviceId,
-  type HostClient,
-} from "@instrument-org/workspace/electron";
+import { type ChatId, type DeviceId } from "@instrument-org/workspace/electron";
+import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   overPort,
   serveOnPort,

@@ -1,4 +1,3 @@
-import ms from "ms";
 import { noop } from "radashi";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -9,6 +8,7 @@ import { publisher } from "../rpc/publisher";
 import { type RelativePath, RelativePathSchema } from "../schemas/paths";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
+import { TERMINATION_GRACE_MS } from "./background-process-teardown";
 import { absolutePathJoin } from "./absolute-path-join";
 import { awakeMs, type Sleep, sleepsBetween } from "./awake-clock";
 import { BackgroundOutputBuffer } from "./background-output-buffer";
@@ -44,24 +44,6 @@ const PENDING_OUTPUT_CAP_BYTES = 256 * 1024;
 
 /** Output retained in one process log before later bytes are summarized. */
 const LOG_CONTENT_CAP_BYTES = 16 * 1024 * 1024;
-
-/**
- * How long a kill waits for the child to actually exit before settling the record
- * regardless. Longer than execa's own SIGTERM-to-SIGKILL escalation so the normal
- * case reports a real exit.
- */
-const TERMINATION_GRACE_MS = ms("6 seconds");
-
-/**
- * The longest `killAllBackgroundProcesses` can take, for whoever is bounding a
- * shutdown around it. Every record's stop races the same grace concurrently, so
- * the whole teardown is one grace period however many processes are running.
- *
- * Exported so the quit deadline is derived rather than guessed: the two were
- * separately chosen numbers a second apart, which meant raising the grace here
- * would silently push the kill past a deadline set somewhere else.
- */
-export const BACKGROUND_PROCESS_TEARDOWN_MS = TERMINATION_GRACE_MS;
 
 /** Ceiling on what one read may accumulate while it waits out its window. */
 const READ_HEAD_BYTES = 512 * 1024;

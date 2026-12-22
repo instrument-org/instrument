@@ -1,6 +1,6 @@
 # The workspace's host process
 
-The workspace (the actor, every chat and tool, the records and `workspace.db`, the workspace server with the CDP bridge and the model gateway) runs in its own process, the host: an Electron utility process main forks, one per app. Main keeps what only it can have or what the app keeps whatever the host does: the windows, the in-app browser, the app's stores, the credentials and the person's history. Main loads none of the code that runs the workspace (`no-restricted-imports` in `apps/studio/.oxlintrc.json`, `bannedModules` in `apps/studio/scripts/check-startup-bundle.ts`).
+The workspace (the actor, every chat and tool, the records and `workspace.db`, the workspace server with the CDP bridge and the model gateway) runs in its own process, the host: an Electron utility process main forks, one per app. Main keeps what only it can have or what the app keeps whatever the host does: the windows, the in-app browser, the app's stores, the credentials and the person's history. Main loads none of the code that runs the workspace (`no-restricted-imports` in `apps/studio/.oxlintrc.json`, and `MAIN_STARTUP_BANS` in `apps/studio/scripts/check-startup-bundle.ts`, which the startup check holds main's build to and `startup-imports.test.ts` main's source).
 
 Three files say what crosses between them:
 

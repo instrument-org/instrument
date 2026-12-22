@@ -22,10 +22,10 @@ import { is } from "@electron-toolkit/utils";
 import {
   type DeviceId,
   fromWireError,
-  type MainServices,
   STOP_AGENTS_FOR_QUIT_MS,
   type WorkspaceInput,
 } from "@instrument-org/workspace/electron";
+import { type MainServices } from "@instrument-org/workspace/workspace-host-protocol";
 import { app, BrowserWindow, dialog, MessageChannelMain } from "electron";
 import ms from "ms";
 import { fromPromise } from "xstate";

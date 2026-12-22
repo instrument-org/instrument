@@ -1,10 +1,10 @@
 import {
   closeAgentBrowserSessionsOfEndedApps,
-  type HostTree,
   processExists,
   terminateProcess,
   terminateSubprocessTree,
 } from "@instrument-org/workspace/electron";
+import { type HostTree } from "@instrument-org/workspace/workspace-host-protocol";
 import { type UtilityProcess } from "electron";
 
 import { stopShell } from "./bash-worker";

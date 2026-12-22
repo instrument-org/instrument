@@ -189,21 +189,6 @@ export function shortestGapMs(
   return shortest;
 }
 
-/** When the schedule's last run is, for one that ends; nothing for one that goes on. */
-export function lastRunTime(
-  rule: ScheduleRule,
-  afterMs: number,
-): number | undefined {
-  if (!hasEnd(rule)) {
-    return undefined;
-  }
-  let latest: number | undefined;
-  for (const ms of runTimes(rule, afterMs)) {
-    latest = ms;
-  }
-  return latest;
-}
-
 /** An override's key for a time: the same text however its seconds were written. */
 export function overrideKeyOf(ms: number, timeZone: string): string {
   const T = temporal();

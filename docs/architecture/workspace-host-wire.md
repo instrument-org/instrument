@@ -176,7 +176,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.activity.clearActions` | call |
 | `internal.activity.clearOwnActivity` | call |
 | `internal.activity.countOwnActivity` | call |
-| `internal.activity.memoryDir` | call |
+| `internal.activity.memories` | call |
 | `internal.activity.readActions` | call |
 | `internal.activity.readActionsNewestFirst` | call |
 | `internal.activity.recordAction` | call |

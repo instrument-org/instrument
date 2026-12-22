@@ -11,8 +11,8 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { absolutePathJoin } from "./absolute-path-join";
 import { noteTick, resetAwakeClock, startAwakeClock } from "./awake-clock";
+import { BACKGROUND_PROCESS_TEARDOWN_MS } from "./background-process-teardown";
 import {
-  BACKGROUND_PROCESS_TEARDOWN_MS,
   handOverBackgroundProcesses,
   killBackgroundProcess,
   killSessionBackgroundProcesses,

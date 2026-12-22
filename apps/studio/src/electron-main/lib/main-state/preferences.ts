@@ -1,10 +1,10 @@
 import { preferencesInput } from "@/electron-main/lib/workspace-input/preferences";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { preferencesStateOf } from "@instrument-org/workspace/electron";
 import {
   type MainStateSource,
   type PreferencesState,
-  preferencesStateOf,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/workspace-host-protocol";
 import { isEqual } from "radashi";
 
 /** The person's settings and the Developer flags as main's own config answers them now. */

@@ -38,10 +38,10 @@ import {
   agentMachine,
   type AgentMachineActorRef,
   type AgentParentEvent,
-  REQUEST_ABORT_BACKSTOP_MS,
 } from "./agent";
 import { type StopNotice } from "../schemas/stop-notice";
 import { type StopReason } from "./execute-tool-call";
+import { STOP_FAILSAFE_MS } from "../lib/chat/stop-failsafe";
 
 /**
  * How many steps a session takes in one run before it stops and offers to
@@ -50,16 +50,6 @@ import { type StopReason } from "./execute-tool-call";
  * and the person's yes is cheaper than another thousand steps.
  */
 const UNATTENDED_STEPS = 500;
-
-/**
- * How long a stop waits for the agent to wind down on its own before it is
- * stopped outright, from the first stop. A request that ignores its abort
- * holds the agent for `REQUEST_ABORT_BACKSTOP_MS`, and the turn still has
- * its finish to run after that (`onFinish`, the sweep of calls left open,
- * its writes landing), which takes well under a second on a working disk, so
- * the margin is the second it gets plus one for a disk that is slow.
- */
-export const STOP_FAILSAFE_MS = REQUEST_ABORT_BACKSTOP_MS + 2000;
 
 export type SessionMachineParentEvent = {
   type: "session.done";

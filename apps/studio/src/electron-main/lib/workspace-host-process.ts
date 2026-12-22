@@ -1,11 +1,7 @@
 import { SerializedErrorSchema } from "@instrument-org/shared/exceptions";
 import {
-  type ConfigFromMain,
   fromWireError,
-  type HostClient,
   instrumentFolderUnchosen,
-  type MainServices,
-  type MainState,
   refuseChatRecordsHere,
   refuseHeldStoresHere,
   refuseWorkspaceConfigHere,
@@ -22,7 +18,13 @@ import {
   overPort,
   serveOnPort,
 } from "@instrument-org/workspace/workspace-host-link";
-import { type HostPortGrant } from "@instrument-org/workspace/workspace-host-protocol";
+import {
+  type HostPortGrant,
+  type ConfigFromMain,
+  type HostClient,
+  type MainServices,
+  type MainState,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import { type SupportedMessagePort } from "@orpc/client/message-port";
 import ms from "ms";
 

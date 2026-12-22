@@ -9,7 +9,7 @@ import { webSignInStanding } from "./browser-site-data";
 import { type AppStep } from "./catalog";
 import { macAppStatus } from "../permissions/macos";
 import { getWorkspaceConfig } from "../workspace-config";
-import { bundledMacApp } from "./mac-app";
+import { bundledMacApp } from "./bundled-mac-app";
 import {
   type AppConnection,
   readConnection,
@@ -31,7 +31,8 @@ import { withAppMcpClient } from "./mcp/run";
 import { mcpAuthProviderForCommand } from "./mcp/tool-auth";
 import { bearerKey, type GivenKey, type PlacedKey } from "./keys";
 import { credentialOrigin } from "./origin-bound";
-import { performSignedInRequest, SignInNeededError } from "./api-oauth";
+import { performSignedInRequest } from "./api-oauth";
+import { SignInNeededError } from "./sign-in-needed-error";
 import { webInsteadUrl } from "./site";
 import { webInsteadCommand } from "./web-instead";
 import { performAppRequest, redactKeys } from "./request";

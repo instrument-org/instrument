@@ -22,6 +22,7 @@ import {
   performAppRequest,
 } from "./request";
 import { webInsteadUrl } from "./site";
+import { SignInNeededError } from "./sign-in-needed-error";
 import { webInsteadCommand } from "./web-instead";
 
 /**
@@ -33,22 +34,6 @@ import { webInsteadCommand } from "./web-instead";
  * app's, bound to the API's origin, and a request sends the access token as
  * a bearer token, refreshing it once when the API answers 401.
  */
-
-/**
- * Thrown when only a new sign-in by the user gets the app a token again, with
- * the web named for when that sign-in will not take.
- */
-export class SignInNeededError extends Error {
-  constructor(
-    { manifest, slug }: { manifest: ApiAppManifest; slug: string },
-    options?: ErrorOptions,
-  ) {
-    super(
-      `This app needs the user to sign in again. Ask with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: \`${webInsteadCommand(slug, webInsteadUrl(slug, manifest))}\`, then ${TOOL_NAMES.connectApp}.`,
-      options,
-    );
-  }
-}
 
 /**
  * Thrown when a refresh fails for a reason a new sign-in does not fix, such
@@ -171,6 +156,18 @@ const refreshing = new Map<string, Promise<string>>();
 // which leaves the refresh running for the others.
 const REFRESH_TIMEOUT_MS = 30_000;
 
+/** The error for an API app only a new sign-in by the user gets a token again. */
+function signInNeeded(
+  slug: string,
+  manifest: ApiAppManifest,
+  options?: ErrorOptions,
+): SignInNeededError {
+  return new SignInNeededError(
+    { slug, webUrl: webInsteadUrl(slug, manifest) },
+    options,
+  );
+}
+
 /**
  * The access token an API app's request sends, or with `fresh`, a new one
  * from its refresh token. Throws `SignInNeededError` when there is no
@@ -189,7 +186,7 @@ async function apiAccessToken(
   const origin = credentialOrigin(manifest);
   const tokens = boundTo(await oauth.store.getTokens(slug), origin);
   if (tokens === undefined) {
-    throw new SignInNeededError({ manifest, slug });
+    throw signInNeeded(slug, manifest);
   }
   if (!fresh) {
     return tokens.access_token;
@@ -204,7 +201,7 @@ async function apiAccessToken(
     );
   }
   if (refreshToken === undefined) {
-    throw new SignInNeededError({ manifest, slug });
+    throw signInNeeded(slug, manifest);
   }
   const key = `${slug}\n${refreshToken}`;
   const running = refreshing.get(key);
@@ -239,7 +236,7 @@ async function apiAccessToken(
       if (newer) {
         // What the store holds now wins over this refresh's answer.
         if (newer.stored === undefined) {
-          throw new SignInNeededError({ manifest, slug });
+          throw signInNeeded(slug, manifest);
         }
         return newer.stored.access_token;
       }
@@ -261,7 +258,7 @@ async function apiAccessToken(
         if (!newer) {
           await oauth.store.clearTokens(slug);
         }
-        throw new SignInNeededError({ manifest, slug }, { cause: error });
+        throw signInNeeded(slug, manifest, { cause: error });
       }
       throw new RefreshFailedError({ manifest, slug }, { cause: error });
     }

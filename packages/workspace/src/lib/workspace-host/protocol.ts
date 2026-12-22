@@ -35,8 +35,38 @@ import { z } from "zod";
  * before it. Each side reads what the other sends through these schemas and
  * drops anything else.
  *
- * This file imports only zod and types, so every process can read it.
+ * This file imports only zod and types, so every process can read it, and
+ * main takes every type of the contract from it.
  */
+
+// The contract's types that live beside their code.
+export type { WorkspaceRouter } from "../../rpc";
+export type {
+  BrowserConfig,
+  BrowserEvent,
+  BrowserTarget,
+  HumanCheckReason,
+  JudgedDocument,
+  PageLayout,
+  TablessPage,
+  TabSound,
+  TabSoundNews,
+  WindowCamera,
+  WorkspaceConfig,
+} from "../../types";
+export type { MapChanges } from "./map-changes";
+export type { HostClient } from "./host-router";
+export type { ConfigFromMain } from "./main-contract";
+export type { MainStateSource } from "./main-state";
+export type {
+  BrowserState,
+  CredentialsState,
+  FilesState,
+  HostedState,
+  ModelsState,
+  PreferencesState,
+  TabHostState,
+};
 
 /** The version `hello` exchanges; raised when a message changes shape. */
 export const HOST_PROTOCOL_VERSION = 2;
@@ -158,7 +188,7 @@ export type WindowPortMessage =
 
 const IdSchema = z.union([z.string(), z.number()]);
 
-export const HelloParamsSchema = z.object({
+const HelloParamsSchema = z.object({
   build: z.string(),
   /** Who is calling: `studio` for the main process. */
   client: z.string(),
@@ -219,7 +249,7 @@ export const HOST_UNANSWERED_PINGS_LIMIT = 6;
 export const HOST_WATCHDOG_NOTE = "workspace-host-watchdog ";
 
 /** A stack of the host's thread the watchdog took, or why it took none. */
-export const HostThreadStackSchema = z.union([
+const HostThreadStackSchema = z.union([
   z.object({
     /**
      * The frames, innermost first, each `name (file:line:column)` with no

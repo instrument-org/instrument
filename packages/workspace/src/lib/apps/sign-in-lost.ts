@@ -1,10 +1,12 @@
 import { getWorkspaceConfig } from "../workspace-config";
-import { performSignedInRequest, SignInNeededError } from "./api-oauth";
+import { performSignedInRequest } from "./api-oauth";
 import { isConnected, readConnection, recordConnection } from "./connection";
 import { type AppManifest } from "./manifest";
 import { listMcpTools } from "./mcp/client";
 import { withAppMcpClient } from "./mcp/run";
-import { mcpAuthProviderForCommand, SignInAgainError } from "./mcp/tool-auth";
+import { SignInAgainError } from "./mcp/sign-in-again-error";
+import { mcpAuthProviderForCommand } from "./mcp/tool-auth";
+import { SignInNeededError } from "./sign-in-needed-error";
 import { signsInDirectly } from "./site";
 import { listApps } from "./store";
 

@@ -1,4 +1,4 @@
-import { type LayoutMarksService } from "@instrument-org/workspace/electron";
+import { type LayoutMarksService } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { workspaceLayoutMarks } from "../workspaces";
 

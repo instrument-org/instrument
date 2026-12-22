@@ -4,7 +4,7 @@ import { z } from "zod";
 import { type DeviceId, DeviceIdSchema } from "../records/device-id";
 import { COPY_SUFFIXES } from "../records/file-names";
 import { type Place } from "../records/fold";
-import { readLines } from "../records/read-records";
+import { readLines } from "../records/read-lines";
 import { type RecordFormat, type Unsequenced } from "../records/record-writer";
 
 /**

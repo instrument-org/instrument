@@ -14,10 +14,10 @@ import {
   type BrowserTargetId,
   browserTargetOrNull,
   createTabGuestTarget,
-  type InboxMessage,
   parseBrowserTargetId,
   type VisitId,
 } from "@instrument-org/workspace/electron";
+import { type InboxMessage } from "@instrument-org/workspace/workspace-host-protocol";
 import ms from "ms";
 
 import { logger } from "../../lib/electron-logger";

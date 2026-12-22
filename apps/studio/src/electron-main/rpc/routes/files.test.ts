@@ -100,29 +100,27 @@ const protection = vi.hoisted(() => ({
   // Each list of programs Windows was asked to let through.
   letThrough: [] as string[][],
 }));
-vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => {
-    const real = await importOriginal();
-    return {
-      ...real,
-      allowThroughProtection: (programs: readonly string[]) => {
-        protection.letThrough.push([...programs]);
-        return Promise.resolve("allowed" as const);
-      },
-      confirmedBlock: () => Promise.resolve(protection.block),
-      // The app's install folder, as a Windows install has it.
-      isOurProgram: (
-        program: string,
-        where: Parameters<typeof real.isOurProgram>[1],
-      ) =>
-        real.isOurProgram(program, {
-          ...where,
-          installDir: String.raw`C:\Users\windows-user\AppData\Local\Instrument\current`,
-        }),
-    };
-  },
-);
+vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@instrument-org/workspace/electron")>();
+  return {
+    ...real,
+    allowThroughProtection: (programs: readonly string[]) => {
+      protection.letThrough.push([...programs]);
+      return Promise.resolve("allowed" as const);
+    },
+    confirmedBlock: () => Promise.resolve(protection.block),
+    // The app's install folder, as a Windows install has it.
+    isOurProgram: (
+      program: string,
+      where: Parameters<typeof real.isOurProgram>[1],
+    ) =>
+      real.isOurProgram(program, {
+        ...where,
+        installDir: String.raw`C:\Users\windows-user\AppData\Local\Instrument\current`,
+      }),
+  };
+});
 vi.mock("@/electron-main/lib/workspace-host-client", () => ({
   hostClient: () => ({
     internal: {

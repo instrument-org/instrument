@@ -1,13 +1,11 @@
-import {
-  type HostClient,
-  WorkspaceNotStartedError,
-} from "@instrument-org/workspace/electron";
+import { WorkspaceNotStartedError } from "@instrument-org/workspace/electron";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import {
   INBOX,
   type InboxBatch,
   type InboxMessage,
   type MainState,
+  type HostClient,
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { createORPCClient } from "@orpc/client";
 import ms from "ms";

@@ -1,8 +1,8 @@
 import { SerializedErrorSchema } from "@instrument-org/shared/exceptions";
 import { mapEventIterator, ORPCError } from "@orpc/client";
 
-import { SignInNeededError } from "../apps/api-oauth";
-import { SignInAgainError } from "../apps/mcp/tool-auth";
+import { SignInAgainError } from "../apps/mcp/sign-in-again-error";
+import { SignInNeededError } from "../apps/sign-in-needed-error";
 import {
   fromWireError,
   toWireError,

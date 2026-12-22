@@ -1,4 +1,4 @@
-import { type WindowCamera } from "@instrument-org/workspace/electron";
+import { type WindowCamera } from "@instrument-org/workspace/workspace-host-protocol";
 import { randomUUID } from "node:crypto";
 
 import {

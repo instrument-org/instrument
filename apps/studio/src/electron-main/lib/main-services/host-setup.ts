@@ -1,11 +1,13 @@
 import {
-  type HostSetupService,
   installedRoute,
   loginShellAnswered,
   programSearchPath,
   shellPathReady,
-  type StartValues,
 } from "@instrument-org/workspace/electron";
+import {
+  type HostSetupService,
+  type StartValues,
+} from "@instrument-org/workspace/workspace-host-protocol";
 
 import { findInstalledMacApps } from "../file-open-target";
 import { postToHost } from "../workspace-host-client";

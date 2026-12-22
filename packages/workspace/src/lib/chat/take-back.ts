@@ -8,10 +8,8 @@ import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { type TypedError } from "../errors";
 import { type WorkspaceActorRef } from "../../machines/workspace";
-import { isToolPart } from "../is-tool-part";
-import { isTypedByUser } from "../typed-by-user";
 import { isWorking } from "./activity";
-import { joinedMidTurn } from "./mid-turn";
+import { unansweredMessages } from "./unanswered-messages";
 
 /** How long a take-back waits for the turn its Stop ended to wind down. */
 const WIND_DOWN_MS = 15_000;
@@ -23,61 +21,6 @@ const WIND_DOWN_MS = 15_000;
  */
 export interface TakenBack {
   draftIds: string[];
-}
-
-/**
- * The messages a Stop pressed now would take back, oldest first, with what
- * goes with them: those the person typed since the model last answered.
- *
- * Answered is any words or any tool call in a reply; reasoning alone is not,
- * since nothing of it stays on screen. That is the message that started the
- * turn, when nothing answered it yet, and the ones queued behind it. A
- * message that joined a turn already at work stays, since the agent read it
- * and its Stop ends more than that message. A note the app wrote (a task
- * finishing, a sign-in) is no answer and stays where it is, and so does what
- * the app told the agent as the chat began.
- */
-export function unansweredMessages(
-  history: readonly SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
-):
-  | undefined
-  | {
-      messages: SessionMessage.UserWithParts[];
-      takesOut: StoreId.Message[];
-    } {
-  const own = history.filter(
-    (message) => message.metadata.sessionId === sessionId,
-  );
-  const answeredAt = own.findLastIndex(
-    (message) =>
-      message.role === "assistant" &&
-      message.parts.some(
-        (part) =>
-          isToolPart(part) || (part.type === "text" && part.text.trim() !== ""),
-      ),
-  );
-  const since = own.slice(answeredAt + 1);
-  const typed = since.filter(
-    (message): message is SessionMessage.UserWithParts =>
-      message.role === "user" && isTypedByUser(message),
-  );
-  const messages = typed.filter((message) => !joinedMidTurn(message));
-  const [first] = messages;
-  if (first === undefined) {
-    return undefined;
-  }
-  return {
-    messages,
-    takesOut: since
-      .slice(since.indexOf(first))
-      .filter(
-        (each) =>
-          each.role === "assistant" ||
-          messages.some((message) => message === each),
-      )
-      .map(({ id }) => id),
-  };
 }
 
 /**

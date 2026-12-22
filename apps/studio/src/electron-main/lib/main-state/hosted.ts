@@ -5,10 +5,8 @@ import {
   onHostedFeaturesRecorded,
 } from "@/electron-main/lib/hosted-features";
 import { publisher } from "@/electron-main/rpc/publisher";
-import {
-  type HostedState,
-  hostedStateOf,
-} from "@instrument-org/workspace/electron";
+import { hostedStateOf } from "@instrument-org/workspace/electron";
+import { type HostedState } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { readOnChange } from "./read-on-change";
 

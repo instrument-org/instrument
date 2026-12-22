@@ -41,7 +41,6 @@ import {
   createLocalFileGate,
   filesOfCommand,
   isExtensionPage,
-  isLivenessCheck,
   notYourFile,
   notYourFiles,
   notYourPage,
@@ -49,6 +48,7 @@ import {
   parseCdpMessage,
   type TargetSession,
 } from "./cdp-bridge";
+import { isLivenessCheck, isPageWork } from "./cdp-page-commands";
 
 /** A tab of the chat's, by the id the agent and the conversation both name it by. */
 interface Tab {
@@ -946,39 +946,6 @@ export function handleTaskCdpClient(
 /** What a command hears that would have gone to a tab its agent never picked. */
 function notYourTab({ tabId }: Tab): string {
   return `This did nothing: the tab you were in is gone, and this would have gone to tab ${tabId}, which you did not pick. Pick a tab first: \`agent-browser tab <id>\` for an open one (\`agent-browser tab\` lists them), or \`agent-browser tab new <url>\`.`;
-}
-
-/** Domains whose every command acts on or reads the page, their switches aside. */
-const PAGE_DOMAINS = ["Accessibility.", "DOM.", "DOMSnapshot.", "Input."];
-
-/** Page and Runtime commands that act on or read the page. */
-const PAGE_COMMANDS = new Set([
-  "Page.captureScreenshot",
-  "Page.navigate",
-  "Page.navigateToHistoryEntry",
-  "Page.printToPDF",
-  "Page.reload",
-  "Runtime.callFunctionOn",
-  "Runtime.evaluate",
-]);
-
-/**
- * Whether a command is a session's work in a page (a navigation, input, a
- * script, a snapshot or a read), which another session's next result names,
- * rather than agent-browser's bookkeeping: switching domains on or off,
- * attaching, and the `1` it evaluates to see whether a page answers.
- */
-export function isPageWork(method: string, params: unknown): boolean {
-  if (method.endsWith(".enable") || method.endsWith(".disable")) {
-    return false;
-  }
-  if (method === "Runtime.evaluate") {
-    return !isLivenessCheck(method, params);
-  }
-  return (
-    PAGE_COMMANDS.has(method) ||
-    PAGE_DOMAINS.some((domain) => method.startsWith(domain))
-  );
 }
 
 /**

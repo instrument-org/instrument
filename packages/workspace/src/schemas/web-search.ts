@@ -59,7 +59,7 @@ export type WebSearchClientResult =
 /** Why the platform refused a search for the account's plan, as it said. */
 export type PlatformSearchRefusal = PlanRefusal;
 
-export type WebSearchRequest = z.output<typeof WebSearchRequestSchema>;
+type WebSearchRequest = z.output<typeof WebSearchRequestSchema>;
 
 export type WebSearchResult = z.output<typeof WebSearchResultSchema>;
 

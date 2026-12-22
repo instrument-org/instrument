@@ -1,9 +1,9 @@
 import {
   type ActionInput,
-  type HostClient,
   type LoggedAction,
   LoggedActionSchema,
 } from "@instrument-org/workspace/electron";
+import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import { RECORD_ACTION_CHANNEL, WINDOW_ACTION_KINDS } from "@/shared/actions";
 import { ipcMain } from "electron";
 

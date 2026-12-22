@@ -28,20 +28,18 @@ vi.mock("@/electron-main/stores/workspace/preferences", () => ({
 const workspace = { dir: "" };
 // The real store, unwatched, so each one a test opens is closed after it.
 const opened = vi.hoisted((): SyncedStore[] => []);
-vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => {
-    const real = await importOriginal();
-    return {
-      ...real,
-      openSyncedStore: vi.fn(async (options) => {
-        const store = await real.openSyncedStore({ ...options, watch: false });
-        opened.push(store);
-        return store;
-      }),
-    };
-  },
-);
+vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@instrument-org/workspace/electron")>();
+  return {
+    ...real,
+    openSyncedStore: vi.fn(async (options) => {
+      const store = await real.openSyncedStore({ ...options, watch: false });
+      opened.push(store);
+      return store;
+    }),
+  };
+});
 
 const DEVICE = "dev_AAAAAAAA" as DeviceId;
 const CHAT = "2026-12-08-pricing-comparison" as ChatId;

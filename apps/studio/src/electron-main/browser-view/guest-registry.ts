@@ -1,7 +1,5 @@
-import type {
-  BrowserTargetId,
-  HumanCheckReason,
-} from "@instrument-org/workspace/electron";
+import type { BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type HumanCheckReason } from "@instrument-org/workspace/workspace-host-protocol";
 
 import {
   app,

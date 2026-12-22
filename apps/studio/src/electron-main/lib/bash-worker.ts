@@ -1,5 +1,17 @@
-import { type BashWorker } from "@instrument-org/workspace/electron";
-import { app, utilityProcess } from "electron";
+import {
+  type BashWorker,
+  type FromWorker,
+  GRANTED_PORT_ARGUMENT,
+  type ShellPortGrant,
+  type ToWorker,
+} from "@instrument-org/workspace/electron";
+import {
+  app,
+  type MessagePortMain,
+  type UtilityProcess,
+  utilityProcess,
+} from "electron";
+import ms from "ms";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
 
@@ -7,6 +19,9 @@ import { logger } from "./electron-logger";
 
 /** Names the process in Activity Monitor, `app.getAppMetrics()` and `child-process-gone`. */
 const SERVICE_NAME = "Instrument Shell";
+
+/** How long a shell told to stop (`stopShell`) has to exit before it is killed. */
+const SHELL_STOP_WAIT_MS = ms("2 seconds");
 
 /** Whether the system refused to start the process, so this run uses a thread. */
 let refused = false;
@@ -70,4 +85,91 @@ export function startBashWorker({ name }: { name: string }): BashWorker {
     ref: () => undefined,
     unref: () => undefined,
   };
+}
+
+/** A process tree a shell reports, as it reports it. */
+type ShellTree = Pick<Extract<FromWorker, { type: "tree" }>, "pid" | "state">;
+
+/**
+ * Starts a shell whose client is in the workspace's host process: as
+ * `startBashWorker` starts one, except that the shell waits for its port
+ * (`GRANTED_PORT_ARGUMENT`) and is granted `port` once started, and that a
+ * process the system refuses to start fails here, since a thread of this
+ * process would be out of the host's reach. Each process tree the shell
+ * starts or settles goes to `tree`, told by the shell itself so it arrives
+ * even after the host has died, and its exit code goes to `exited`.
+ */
+export function startShellForHost({
+  exited,
+  port,
+  tree,
+}: {
+  exited: (code: number) => void;
+  port: MessagePortMain;
+  tree: (tree: ShellTree) => void;
+}): Promise<UtilityProcess> {
+  const child = utilityProcess.fork(
+    bashWorkerPath(),
+    [process.execPath, GRANTED_PORT_ARGUMENT],
+    { serviceName: SERVICE_NAME, stdio: ["ignore", "inherit", "inherit"] },
+  );
+  return new Promise((resolve, reject) => {
+    let spawned = false;
+    child.once("spawn", () => {
+      spawned = true;
+      logger.info(`Shell process ${String(child.pid)} started for the host`);
+      child.postMessage({ type: "shell-port" } satisfies ShellPortGrant, [
+        port,
+      ]);
+      resolve(child);
+    });
+    child.on("error", (type, location) => {
+      logger.error(
+        `Shell process ${String(child.pid)}: ${type} at ${location}`,
+      );
+    });
+    // `as`: what the shell sends is `FromWorker` by its own `post`.
+    child.on("message", (message: unknown) => {
+      const told = message as FromWorker;
+      if (told.type === "tree") {
+        tree({ pid: told.pid, state: told.state });
+      }
+    });
+    child.once("exit", (code) => {
+      if (spawned) {
+        exited(code);
+        return;
+      }
+      port.close();
+      reject(
+        new Error(`The shell's process could not be started (code ${code})`),
+      );
+    });
+  });
+}
+
+/**
+ * Stops a shell `startShellForHost` started, as the app's quit does (its
+ * exit handlers run), killing it where it has not exited within
+ * `SHELL_STOP_WAIT_MS`. Settles once it has exited.
+ */
+export function stopShell(child: UtilityProcess): Promise<void> {
+  const { pid } = child;
+  if (pid === undefined) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // It exited as the deadline passed.
+      }
+    }, SHELL_STOP_WAIT_MS);
+    child.once("exit", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    child.postMessage({ type: "shutdown" } satisfies ToWorker);
+  });
 }

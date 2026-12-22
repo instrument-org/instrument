@@ -1,11 +1,21 @@
-import {
-  type ProcessesService,
-  notServedYet,
-} from "@instrument-org/workspace/electron";
+import { type ProcessesService } from "@instrument-org/workspace/electron";
 
-/** Main's side of the process trees main ends when a run ends (K3-trees). */
+import {
+  noteHostTreeSettled,
+  noteHostTreeStarted,
+} from "../host-process-trees";
+
+/**
+ * Main's side of the process trees the host starts, which main ends when
+ * the run that started them ends (`host-process-trees.ts`).
+ */
 export function processesService(): ProcessesService {
   return {
-    treeStarted: notServedYet("processes.treeStarted"),
+    treeSettled: (tree) => {
+      noteHostTreeSettled(tree);
+    },
+    treeStarted: (tree) => {
+      noteHostTreeStarted(tree);
+    },
   };
 }

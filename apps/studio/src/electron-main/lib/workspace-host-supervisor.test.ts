@@ -12,23 +12,31 @@ import {
   HOST_RESTART_LIMIT,
   type HostEnd,
   HostSupervisor,
+  type SupervisedEnd,
+  type SupervisedRun,
 } from "./workspace-host-supervisor";
 
 /** Longer than any delay before a restart. */
 const PAST_EVERY_DELAY = ms("1 minute");
 
 type FakeHost = {
-  answerHello: () => void;
+  /** Answers the pings sent so far, saying whether its inspector is open. */
+  answerPings: (inspecting?: boolean) => void;
+  answerHello: (asRun?: number) => void;
+  answerStart: () => void;
   end: (end: HostEnd) => void;
   killed: boolean;
   refuseHello: (code: number) => void;
+  run: number;
   sent: HostRequest[];
 };
 
 /** Hosts that do only what each test tells them, one per start. */
 function fakeHosts() {
   const started: FakeHost[] = [];
-  const connect = (nonce: string) => {
+  const runs: string[] = [];
+  const startedRuns: SupervisedRun<ReturnType<typeof connect>>[] = [];
+  const connect = ({ nonce, run }: { nonce: string; run: number }) => {
     const pid = 100 + started.length;
     let onEnd: (end: HostEnd) => void = () => undefined;
     let onMessage: (message: HostResponse) => void = () => undefined;
@@ -39,8 +47,17 @@ function fakeHosts() {
       }
       return request;
     };
+    const answered = new Set<HostRequest["id"]>();
+    const answerEach = (method: HostRequest["method"], result: unknown) => {
+      for (const request of host.sent) {
+        if (request.method === method && !answered.has(request.id)) {
+          answered.add(request.id);
+          onMessage({ id: request.id, jsonrpc: "2.0", result });
+        }
+      }
+    };
     const host: FakeHost = {
-      answerHello: () => {
+      answerHello: (asRun = run) => {
         onMessage({
           id: hello().id,
           jsonrpc: "2.0",
@@ -49,9 +66,19 @@ function fakeHosts() {
             nonce,
             pid,
             protocolVersion: HOST_PROTOCOL_VERSION,
-            run: 1,
+            run: asRun,
           },
         });
+      },
+      answerPings: (inspecting = false) => {
+        answerEach("ping", {
+          eventLoopDelayMaxMs: 3,
+          heapUsedBytes: 1024,
+          inspecting,
+        });
+      },
+      answerStart: () => {
+        answerEach("start", null);
       },
       end: (end) => {
         onEnd(end);
@@ -64,6 +91,7 @@ function fakeHosts() {
           jsonrpc: "2.0",
         });
       },
+      run,
       sent: [],
     };
     started.push(host);
@@ -87,6 +115,15 @@ function fakeHosts() {
     build: "1.0.0",
     connect,
     log: { info: () => undefined, warn: () => undefined },
+    runs: {
+      ended: ({ next, reason, run }: SupervisedEnd) => {
+        runs.push(`end ${run} ${reason} ${next}`);
+      },
+      started: (run) => {
+        runs.push(`run ${run.run}`);
+        startedRuns.push(run);
+      },
+    },
   });
   const last = () => {
     const host = started.at(-1);
@@ -95,7 +132,26 @@ function fakeHosts() {
     }
     return host;
   };
-  return { last, started, supervisor };
+  /** Starts the workspace in the last host, as main does once it has linked a run. */
+  const startWorkspace = () => {
+    const run = startedRuns.at(-1);
+    if (!run) {
+      throw new Error("No host answered hello");
+    }
+    return run.start();
+  };
+  return { last, runs, started, startWorkspace, supervisor };
+}
+
+/** A host started and answering, its workspace started: where the heartbeat begins. */
+async function startedHost() {
+  const hosts = fakeHosts();
+  hosts.supervisor.start();
+  hosts.last().answerHello();
+  const starting = hosts.startWorkspace();
+  hosts.last().answerStart();
+  await starting;
+  return hosts;
 }
 
 const crashed: HostEnd = { exitCode: null, reason: "crashed" };
@@ -123,16 +179,131 @@ describe("the workspace host's supervisor", () => {
     expect(started).toHaveLength(HOST_RESTART_LIMIT + 1);
   });
 
-  it("counts the ends in a row anew once a host has run well", () => {
+  it("stops starting a host that keeps ending, however long each one ran", () => {
     const { last, started, supervisor } = fakeHosts();
     supervisor.start();
     for (let host = 0; host <= HOST_RESTART_LIMIT + 1; host++) {
       last().answerHello();
-      vi.advanceTimersByTime(ms("5 minutes"));
+      vi.advanceTimersByTime(ms("6 minutes"));
+      last().end(crashed);
+      vi.advanceTimersToNextTimer();
+    }
+    expect(started).toHaveLength(HOST_RESTART_LIMIT + 1);
+  });
+
+  it("no longer counts an end an hour old", () => {
+    const { last, started, supervisor } = fakeHosts();
+    supervisor.start();
+    for (let host = 0; host <= HOST_RESTART_LIMIT + 1; host++) {
+      last().answerHello();
+      vi.advanceTimersByTime(ms("61 minutes"));
       last().end(crashed);
       vi.advanceTimersToNextTimer();
     }
     expect(started).toHaveLength(HOST_RESTART_LIMIT + 3);
+  });
+
+  it("starts each host as the next run, and tells each run and its end once, in order", () => {
+    const { last, runs, started, supervisor } = fakeHosts();
+    supervisor.start();
+    // A host that never answers hello is a run with no start to tell.
+    vi.advanceTimersByTime(ms("10 seconds"));
+    last().end({ exitCode: null, reason: "killed" });
+    vi.advanceTimersToNextTimer();
+    last().answerHello();
+    last().end(crashed);
+    vi.advanceTimersToNextTimer();
+    last().answerHello();
+    void supervisor.stop();
+    last().end({ exitCode: 0, reason: "clean-exit" });
+    expect(started.map(({ run }) => run)).toEqual([1, 2, 3]);
+    expect(runs).toEqual([
+      "end 1 hello-timeout start-again",
+      "run 2",
+      "end 2 crashed start-again",
+      "run 3",
+      "end 3 clean-exit quit",
+    ]);
+  });
+
+  it("tells the last end that no other host follows", () => {
+    const { last, runs, supervisor } = fakeHosts();
+    supervisor.start();
+    for (let host = 0; host <= HOST_RESTART_LIMIT; host++) {
+      last().answerHello();
+      last().end(crashed);
+      vi.advanceTimersToNextTimer();
+    }
+    expect(runs.at(-1)).toBe(`end ${HOST_RESTART_LIMIT + 1} crashed none`);
+  });
+
+  it("ends a host that answers hello as another run, and never starts one again", () => {
+    const { last, runs, started, supervisor } = fakeHosts();
+    supervisor.start();
+    last().answerHello(7);
+    expect(last().killed).toBe(true);
+    last().end({ exitCode: null, reason: "killed" });
+    vi.advanceTimersByTime(PAST_EVERY_DELAY);
+    expect(started).toHaveLength(1);
+    expect(runs).toEqual(["end 1 protocol-mismatch none"]);
+  });
+
+  it("kills a started host that answers no ping for 30 s, and starts the next run", async () => {
+    const { last, runs, started } = await startedHost();
+    // It answers for a while, then stops.
+    for (let ping = 0; ping < 4; ping++) {
+      vi.advanceTimersByTime(ms("5 seconds"));
+      last().answerPings();
+    }
+    vi.advanceTimersByTime(ms("5 seconds"));
+    vi.advanceTimersByTime(ms("30 seconds") - 1);
+    expect(last().killed).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(last().killed).toBe(true);
+    last().end({ exitCode: null, reason: "killed" });
+    vi.advanceTimersByTime(PAST_EVERY_DELAY);
+    expect(started.map(({ run }) => run)).toEqual([1, 2]);
+    expect(runs).toEqual(["run 1", "end 1 unresponsive start-again"]);
+  });
+
+  it("pings no host before its workspace has started, however long the start takes", () => {
+    const { last, startWorkspace, supervisor } = fakeHosts();
+    supervisor.start();
+    last().answerHello();
+    void startWorkspace();
+    vi.advanceTimersByTime(ms("5 minutes"));
+    expect(last().sent.map(({ method }) => method)).toEqual(["hello", "start"]);
+    expect(last().killed).toBe(false);
+  });
+
+  it("counts no unanswered ping while the host's inspector is open", async () => {
+    const { last } = await startedHost();
+    vi.advanceTimersByTime(ms("5 seconds"));
+    last().answerPings(true);
+    vi.advanceTimersByTime(ms("5 minutes"));
+    expect(last().killed).toBe(false);
+  });
+
+  it("counts a computer's sleep as one unanswered ping, not the time it slept", async () => {
+    const { last } = await startedHost();
+    vi.advanceTimersByTime(ms("5 seconds"));
+    last().answerPings();
+    vi.advanceTimersByTime(ms("5 seconds"));
+    // Asleep for an hour: the clock moves on and no timer runs.
+    vi.setSystemTime(Date.now() + ms("1 hour"));
+    vi.advanceTimersByTime(ms("5 seconds"));
+    last().answerPings();
+    vi.advanceTimersByTime(ms("5 seconds"));
+    expect(last().killed).toBe(false);
+  });
+
+  it("refuses the start of a host that ended before answering it", async () => {
+    const { last, startWorkspace, supervisor } = fakeHosts();
+    supervisor.start();
+    last().answerHello();
+    const starting = startWorkspace();
+    last().end(crashed);
+    await expect(starting).rejects.toThrow("ended before it started");
   });
 
   it.each<[string, (host: FakeHost) => void]>([

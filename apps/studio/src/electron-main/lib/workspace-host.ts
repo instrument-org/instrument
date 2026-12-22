@@ -4,23 +4,41 @@ import {
   type HostStart,
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { APP_FLAVOR } from "@instrument-org/shared";
-import { app, MessageChannelMain, utilityProcess } from "electron";
+import {
+  app,
+  MessageChannelMain,
+  type MessagePortMain,
+  utilityProcess,
+} from "electron";
 import path from "node:path";
 
-import { logger } from "./electron-logger";
+import { createScopedLogger, logger } from "./electron-logger";
+import { readHostLoadWith } from "./load-note";
 import { macModulePath } from "./mac-native";
+import { emitHostEnd, emitHostRun } from "./workspace-host-runs";
+import { followHostStderr } from "./workspace-host-stderr";
 import {
   type HostConnection,
   type HostEnd,
+  type SupervisedEnd,
   HostSupervisor,
 } from "./workspace-host-supervisor";
 import { getLocalWorkspace } from "./workspace-run";
+
+/** The host's own lines: what it writes to stderr. */
+const hostLog = createScopedLogger("workspaceHost");
 
 /**
  * How long after the process's own exit, or Chromium's word that it is
  * gone, the other is waited for: the reason comes only with the second.
  */
 const GONE_SETTLE_MS = 200;
+
+/** A forked host: its control connection, and the grant of more ports to it. */
+type ForkedHost = HostConnection & {
+  /** Posts `port` to the process, named by `grant`. */
+  grant(grant: HostPortGrant, port: MessagePortMain): void;
+};
 
 /** The host's entry, built beside the main process's own (`electron.vite.config.ts`). */
 function workspaceHostPath(): string {
@@ -33,18 +51,40 @@ function workspaceHostPath(): string {
  * of its own, and keeps it running until the quit. One per workspace rather
  * than one for the app: the workspace package reads one workspace's config
  * process-wide, and a process per workspace keeps a crash to its own
- * workspace (docs/plans/agent-turn-off-the-main-thread.md). It hosts nothing
- * yet, behind the Developer flag Workspace Process.
+ * workspace (docs/plans/agent-turn-off-the-main-thread.md). Each start is
+ * a run, told to `onHostRun` once it answers `hello` and to `onHostEnd` once
+ * it ends. Behind the Developer flag Workspace Process.
  */
-export function startWorkspaceHost(): HostSupervisor {
+export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
   const { id, machineDir } = getLocalWorkspace();
   // Names the process in `app.getAppMetrics()` and `child-process-gone`,
   // which is how its end is told apart from every other process's.
   const serviceName = `Instrument Workspace ${id}`;
   const build = app.getVersion();
+  /** Each run told to `onHostRun`, by its number, until its end is told. */
+  const told = new Map<number, number>();
+  /** The host's last ping, its event loop's longest hold since the load line last read it. */
+  let pinged:
+    | { eventLoopDelayMaxMs: number; heapUsedBytes: number; pid: number }
+    | undefined;
+  readHostLoadWith(() => {
+    const read = pinged;
+    if (pinged) {
+      pinged = { ...pinged, eventLoopDelayMaxMs: 0 };
+    }
+    return read;
+  });
+  const ended = (end: SupervisedEnd) => {
+    pinged = undefined;
+    const pid = told.get(end.run);
+    if (pid !== undefined) {
+      told.delete(end.run);
+      emitHostEnd({ pid, reason: end.reason, run: end.run });
+    }
+  };
   const host = new HostSupervisor({
     build,
-    connect: (nonce) =>
+    connect: ({ nonce, run }) =>
       forkHost({
         nonce,
         serviceName,
@@ -57,7 +97,7 @@ export function startWorkspaceHost(): HostSupervisor {
           hasWindow: true,
           nativeModulePath: macModulePath(),
           parentPid: process.pid,
-          run: 1,
+          run,
           // The gate of main's own freeze on a signal (`freezeMainOnSignal`).
           seams: !app.isPackaged || APP_FLAVOR.kind === "preview",
           workspaceMachineDir: machineDir,
@@ -69,6 +109,23 @@ export function startWorkspaceHost(): HostSupervisor {
       },
       warn: (line) => {
         logger.warn(line);
+      },
+    },
+    onPing: (ping, pid) => {
+      pinged = {
+        eventLoopDelayMaxMs: Math.max(
+          ping.eventLoopDelayMaxMs,
+          pinged?.pid === pid ? pinged.eventLoopDelayMaxMs : 0,
+        ),
+        heapUsedBytes: ping.heapUsedBytes,
+        pid,
+      };
+    },
+    runs: {
+      ended,
+      started: ({ connection, pid, run, start }) => {
+        told.set(run, pid);
+        emitHostRun({ grant: connection.grant, pid, run, start });
       },
     },
   });
@@ -84,15 +141,17 @@ function forkHost({
   nonce: string;
   serviceName: string;
   start: HostStart;
-}): HostConnection {
+}): ForkedHost {
   const child = utilityProcess.fork(
     workspaceHostPath(),
     [JSON.stringify(start)],
     {
       serviceName,
       // A utility process takes no stdin: only stdout and stderr can be set,
-      // and stdin as anything but `ignore` fails the fork.
-      stdio: ["ignore", "inherit", "inherit"],
+      // and stdin as anything but `ignore` fails the fork. Stderr is read
+      // into main's log (`followHostStderr`), since a V8 fatal error is
+      // written there and nowhere else.
+      stdio: ["ignore", "inherit", "pipe"],
       // Never `disclaim`: the folders the agent reaches are reachable through
       // what macOS granted this app, and a disclaimed process is a separate
       // entity to TCC, outside those grants.
@@ -102,6 +161,11 @@ function forkHost({
       // proxy moving here is where that gets decided.
     },
   );
+  if (child.stderr) {
+    followHostStderr(child.stderr, (line) => {
+      hostLog.warn(line);
+    });
+  }
   const { port1: port, port2 } = new MessageChannelMain();
   child.postMessage(
     { name: "control", nonce, t: "port" } satisfies HostPortGrant,
@@ -175,6 +239,13 @@ function forkHost({
   });
   port.start();
   return {
+    grant: (grant, granted) => {
+      if (isEnded) {
+        granted.close();
+        return;
+      }
+      child.postMessage(grant, [granted]);
+    },
     kill: () => {
       if (!isEnded) {
         kill();

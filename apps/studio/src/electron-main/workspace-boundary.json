@@ -36,6 +36,7 @@
     "HOST_ERROR",
     "HOST_PROTOCOL_VERSION",
     "HelloResultSchema",
+    "HostPingSchema",
     "HostResponseSchema",
     "KEY_FOLDER_NAMES",
     "LEGACY_TASK_DB_FILE_NAME",

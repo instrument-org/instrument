@@ -18,14 +18,15 @@ describe("the host process's runs", () => {
       heard.push(`end ${run} ${reason}`),
     );
     const grant = () => undefined;
+    const start = () => Promise.resolve();
 
-    emitHostRun({ grant, pid: 10, run: 1 });
+    emitHostRun({ grant, pid: 10, run: 1, start });
     emitHostEnd({ pid: 10, reason: "crashed", run: 1 });
-    emitHostRun({ grant, pid: 11, run: 2 });
+    emitHostRun({ grant, pid: 11, run: 2, start });
     stopRuns();
     stopEnds();
     emitHostEnd({ pid: 11, reason: "clean-exit", run: 2 });
-    emitHostRun({ grant, pid: 12, run: 3 });
+    emitHostRun({ grant, pid: 12, run: 3, start });
 
     expect(heard).toEqual(["run 1", "end 1 crashed", "run 2"]);
   });
@@ -40,7 +41,12 @@ describe("the host process's runs", () => {
       onHostRun(({ run }) => heard.push(run)),
     ];
 
-    emitHostRun({ grant: () => undefined, pid: 12, run: 3 });
+    emitHostRun({
+      grant: () => undefined,
+      pid: 12,
+      run: 3,
+      start: () => Promise.resolve(),
+    });
     for (const stop of stops) {
       stop();
     }

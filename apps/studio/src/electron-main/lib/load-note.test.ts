@@ -29,6 +29,23 @@ it("sums resident memory by process type and names what the system gave", () => 
   );
 });
 
+it("names the workspace's host process apart among the utility processes, with its heap and its event loop's longest hold", () => {
+  expect(
+    describeMemory({
+      freeKb: 200_400,
+      host: { eventLoopDelayMaxMs: 812.4, heapUsedBytes: 157_286_400 },
+      processes: [
+        { residentKb: 377_000, type: "Browser" },
+        { host: true, residentKb: 409_600, type: "Utility" },
+        { residentKb: 30_720, type: "Utility" },
+      ],
+      swapUsedKb: 0,
+    }),
+  ).toBe(
+    "mainMB=368 utilityMB=430 hostMB=400 hostHeapMB=150 hostDelayMaxMs=812 freeMB=196 swapUsedMB=0",
+  );
+});
+
 it("leaves out a reading the platform does not give, and names a type it does not know apart", () => {
   expect(
     describeMemory({

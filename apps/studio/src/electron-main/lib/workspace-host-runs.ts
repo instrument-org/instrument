@@ -10,6 +10,11 @@ export interface HostRun {
   pid: number;
   /** Which start this is, counted from 1 (`HostStart.run`). */
   run: number;
+  /**
+   * Sends this run control `start`, and settles with its answer. The
+   * host's heartbeat starts once it is answered.
+   */
+  start(): Promise<void>;
 }
 
 /** How one run of the host process ended. */

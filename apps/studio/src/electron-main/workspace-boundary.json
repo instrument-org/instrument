@@ -332,6 +332,7 @@
       "lib/agent-completion-notifications.ts",
       "lib/app-icon-attention.ts"
     ],
+    "openTabGuest": ["stores/workspace/tab-guests.ts"],
     "pendingAppUpdate": ["rpc/routes/apps.ts"],
     "pendingMcpOAuthSlug": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "prepareBundledSkills": ["lib/create-workspace-actor.ts"],
@@ -425,6 +426,7 @@
     "rpc/routes/apps.ts",
     "rpc/routes/debug.ts",
     "rpc/routes/gateway.ts",
-    "schedules/start-schedules.ts"
+    "schedules/start-schedules.ts",
+    "stores/workspace/tab-guests.ts"
   ]
 }

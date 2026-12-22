@@ -8,7 +8,6 @@ import {
   onBrowserAgentActivity,
 } from "../../browser-agent-activity";
 import { isDrivenByWorkingAgent } from "../../chat/driven-tabs";
-import { openTabGuest } from "../../open-tab-guest";
 
 /** When an agent last worked in each guest, oldest first, as `lastBrowserAgentActivity` answers. */
 type AgentActivity = [BrowserTargetId, number][];
@@ -56,7 +55,7 @@ async function* agentActivity(
   }
 }
 
-/** What main asks of the agents' work in the in-app browser, and the tab guests it has the workspace open. */
+/** What main asks of the agents' work in the in-app browser. */
 export const browser = {
   /** Whether an agent with a turn running has driven the tab the page draws (`isDrivenByWorkingAgent`). */
   isDrivenByWorkingAgent: base
@@ -69,22 +68,4 @@ export const browser = {
      */
     agentActivity: base.handler(({ signal }) => agentActivity(signal)),
   },
-  /**
-   * Makes the guest of a window tab and sends it where the tab is
-   * (`openTabGuest`), noting it with the window browser machine once it is up.
-   */
-  openTabGuest: base
-    .input(type<Parameters<typeof openTabGuest>[0]>())
-    .handler(({ context: { workspaceConfig, workspaceRef }, input }) =>
-      openTabGuest(input, {
-        browser: workspaceConfig.browser,
-        captureException: workspaceConfig.captureException,
-        register: (targetId) => {
-          workspaceRef.send({
-            type: "registerBrowserTarget",
-            value: { targetId },
-          });
-        },
-      }),
-    ),
 };

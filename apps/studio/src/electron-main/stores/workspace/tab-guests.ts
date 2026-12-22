@@ -7,12 +7,12 @@ import { type KeptFile, type TabGuestOpen } from "@/shared/kept-state";
 import {
   type BrowserTargetId,
   browserTargetOrNull,
+  openTabGuest,
   parseBrowserTargetId,
   type VisitId,
 } from "@instrument-org/workspace/electron";
 
 import { logger } from "../../lib/electron-logger";
-import { hostClient } from "../../lib/workspace-host-client";
 import { countPageTabsWith, noteLoad } from "../../lib/load-note";
 import { everyKeptTabs, onTabGroupsKept } from "./kept-state";
 import { tabMembersIn } from "./tab-service";
@@ -185,21 +185,39 @@ export function followTabsWithGuests() {
  * names by its web contents, and sends it where the open says
  * (`TabGuestOpen`). Nothing before the workspace has started, whose browser
  * the guest is; the tab's page is opened when it is shown then.
+ *
+ * The open has asked the browser for the guest by the time this returns:
+ * an agent bringing back a tab whose page was let go asks for the same
+ * guest itself right after its restore is answered, and has to find this
+ * one already on its way with its window and its kept history.
  */
 export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
+  const run = getWorkspaceRun();
   const targetId = browserTargetOrNull(guest.id);
-  if (getWorkspaceRun().kind !== "started" || targetId === null) {
+  if (run.kind !== "started" || targetId === null) {
     return;
   }
-  const made = hostClient()
-    .internal.browser.openTabGuest({
+  const { workspaceConfig, workspaceRef } = run;
+  const made = openTabGuest(
+    {
       ...(host === undefined ? {} : { host: { webContentsId: host } }),
       ...(guest.restoreUrl === undefined || guest.isLoaded
         ? {}
         : { restoreUrl: guest.restoreUrl }),
       targetId,
       ...(guest.url === undefined || guest.isLoaded ? {} : { url: guest.url }),
-    })
+    },
+    {
+      browser: workspaceConfig.browser,
+      captureException: workspaceConfig.captureException,
+      register: (target) => {
+        workspaceRef.send({
+          type: "registerBrowserTarget",
+          value: { targetId: target },
+        });
+      },
+    },
+  )
     .then(() => {
       if (guest.allowSound) {
         getBrowserViewManager().allowSound(targetId);

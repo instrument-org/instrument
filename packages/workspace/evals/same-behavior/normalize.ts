@@ -28,6 +28,8 @@ const CLOCK_TIME = /\b\d{1,2}:\d{2} ?(?:AM|PM)\b/g;
 const SHA1 = /\b[0-9a-f]{40}\b/g;
 const LOOPBACK_PORT = /\b(127\.0\.0\.1|localhost):\d{2,5}\b/g;
 const PROCESS_ID = /\b(pid|process id|PID)( |=|: )\d+\b/g;
+/** A field that carries process ids, as a background job's output lists them. */
+const PID_KEY = /^pids?$/;
 /** A field that carries a time, a length of time, or a speed. */
 const TIME_KEY =
   /(?:At|Ms|Time|time|Seconds|Duration|duration|PerSecond|^ms(?:[A-Z].*)?|^ts|^at|^when|^date|mtime|ctime|birthtime)$/;
@@ -71,6 +73,9 @@ export class Masker {
       return this.text(value);
     }
     if (typeof value === "number") {
+      if (PID_KEY.test(key)) {
+        return "<pid>";
+      }
       return TIME_KEY.test(key) || value >= EPOCH_MS ? "<time>" : value;
     }
     if (value instanceof Date) {

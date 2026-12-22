@@ -107,9 +107,24 @@ async function lastReply(app, chat, sessionId) {
     .trim();
 }
 
-async function runLeg(leg, stub) {
+/**
+ * A stand-in model whose second reply waits on `hold-demo`. A hold lets go
+ * once for good, so each leg starts its own.
+ */
+const startStub = () =>
+  startModelStub([], {
+    scripts: {
+      "hold-demo": [
+        { tools: [{ input: { command: "echo started" }, tool: "bash" }] },
+        { hold: "hold-demo", paceMs: 20, text: "Finished after the hold." },
+      ],
+    },
+  });
+
+async function runLeg(leg) {
   studioDrive(["stop"]);
   boot(leg);
+  const stub = await startStub();
   const app = await connect({ workspace });
   try {
     const { uri } = await registerStub(app.rpc, stub, "Hold demo");
@@ -161,25 +176,14 @@ async function runLeg(leg, stub) {
   } finally {
     app.close();
     studioDrive(["stop"]);
+    await stub.close();
   }
 }
 
-const stub = await startModelStub([], {
-  scripts: {
-    "hold-demo": [
-      { tools: [{ input: { command: "echo started" }, tool: "bash" }] },
-      { hold: "hold-demo", paceMs: 20, text: "Finished after the hold." },
-    ],
-  },
-});
 const results = [];
-try {
-  for (const leg of legs) {
-    console.error(`host-hold-demo: the flag ${leg}, holding for ${seconds} s`);
-    results.push(await runLeg(leg, stub));
-  }
-} finally {
-  await stub.close();
+for (const leg of legs) {
+  console.error(`host-hold-demo: the flag ${leg}, holding for ${seconds} s`);
+  results.push(await runLeg(leg));
 }
 
 console.log(JSON.stringify(results, undefined, 2));

@@ -37,6 +37,13 @@ async function serializedTools(
   );
 }
 
+/**
+ * The most characters the definitions may come to. Every request of every
+ * chat carries them, and they grow a few lines at a time. It sits a little
+ * above today's size, so an ordinary edit fits and a run of additions does not.
+ */
+const MAX_CHARACTERS = 58_000;
+
 describe("the model's tool definitions", () => {
   // Pinned to a Mac, as the bash description's own test is: the
   // definitions read the same on every platform, which that test checks.
@@ -55,8 +62,13 @@ describe("the model's tool definitions", () => {
     ["vision", ["inputText", "inputImage", "outputText", "tools"] as const],
   ])("are the same bytes for a %s model", async (kind, features) => {
     const model = createMockAIGatewayModel({ features: [...features] });
-    await expect(await serializedTools(model)).toMatchFileSnapshot(
+    const definitions = await serializedTools(model);
+    await expect(definitions).toMatchFileSnapshot(
       `./__snapshots__/tool-definitions.${kind}.json`,
     );
+    expect(
+      definitions.length,
+      "The tool definitions are over their ceiling. Cut something, or say it in the command's own help, refusal or result. If it has to be here, raise MAX_CHARACTERS in the same commit and say why in its message.",
+    ).toBeLessThanOrEqual(MAX_CHARACTERS);
   });
 });

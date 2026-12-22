@@ -274,9 +274,23 @@ const MODULES = {
   xGuide,
 };
 
+/**
+ * The most characters the system prompt may come to. Every request of every
+ * chat carries it, and it grows a line at a time. It sits a little above
+ * today's size, so an ordinary edit fits and a run of additions does not.
+ */
+const MAX_SYSTEM_PROMPT_CHARACTERS = 42_000;
+
 describe.skipIf(WINDOWS)("the system prompt", () => {
   it("is pinned", () => {
     expect(instrumentAgent.systemPrompt()).toMatchSnapshot();
+  });
+
+  it("fits under its ceiling", () => {
+    expect(
+      instrumentAgent.systemPrompt().length,
+      "The system prompt is over its ceiling. Cut something, or say it when it applies: in a command's refusal or result, or a note. If it has to be here, raise MAX_SYSTEM_PROMPT_CHARACTERS in the same commit and say why in its message.",
+    ).toBeLessThanOrEqual(MAX_SYSTEM_PROMPT_CHARACTERS);
   });
 });
 

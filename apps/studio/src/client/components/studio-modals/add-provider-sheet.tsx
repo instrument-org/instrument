@@ -335,6 +335,7 @@ export function AddProviderSheet({
       </p>
       {!offersInstrument && (
         <p className="mt-1 text-sm text-muted-foreground">
+          {/* copy: jeremy */}
           Bring your own paid AI subscription or API key.
         </p>
       )}

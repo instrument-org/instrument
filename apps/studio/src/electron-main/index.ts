@@ -148,7 +148,8 @@ import {
   whenWorkspaceActorStarted,
 } from "./lib/start-workspace";
 import { showWorkspaceRefusal } from "./lib/workspace-refusal-window";
-import { hostClient, whenHostReady } from "./lib/workspace-host-client";
+import { followHost } from "./lib/follow-host";
+import { hostClient } from "./lib/workspace-host-client";
 import { setupBinDirectory } from "./lib/setup-bin-directory";
 import {
   serveResolvedTheme,
@@ -587,16 +588,19 @@ async function bootstrapPrimaryInstance() {
     stackOf: freezeWatchdog.stackOf,
   });
   const delay = watchMainThreadDelay();
-  void (async () => {
-    const host = await whenHostReady();
-    const transcriptChanges = await host.internal.events.recordChanges({
-      kinds: ["messages"],
-      live: true,
-    });
-    for await (const _changes of transcriptChanges) {
-      delay.noteAgentWork();
-    }
-  })();
+  followHost(
+    (host, signal) =>
+      host.internal.events.recordChanges(
+        { kinds: ["messages"], live: true },
+        { signal },
+      ),
+    {
+      each: () => {
+        delay.noteAgentWork();
+      },
+      what: "the transcripts' changes for the delay sampler",
+    },
+  );
   const noteInFront = (isFront: boolean) => {
     noteAppInFront(isFront);
     // A development build is driven off screen, where no window of it ever

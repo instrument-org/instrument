@@ -17,7 +17,10 @@ import {
 import { askedDraftCarries } from "../drafts/asked-draft-carries";
 import { startFinishingAnsweredDrafts } from "../drafts/finish-answered-drafts";
 import { startSendingAskedDrafts } from "../drafts/send-asked-drafts";
-import { settleSentDraftsAtLaunch } from "../drafts/settle-sent-drafts";
+import {
+  settleSentDraftsAtLaunch,
+  settleSentDraftsOnLaterRuns,
+} from "../drafts/settle-sent-drafts";
 import {
   applyDraftOpsInMain,
   openDrafts,
@@ -38,6 +41,7 @@ import { createWorkspaceActor } from "./create-workspace-actor";
 import { startDeviceStatus, whenPhoneUsesWorkspace } from "./device-status";
 import { captureServerException } from "./capture-server-exception";
 import { logger } from "./electron-logger";
+import { followHost } from "./follow-host";
 import {
   getWorkspaceFolder,
   workspaceMachineDir,
@@ -106,6 +110,12 @@ export function startWorkspace(): Promise<void> {
       openDrafts(deviceId);
     });
     void settleLaunchSends(deviceId, recordsCopier);
+    // A turn that ended while no run of the workspace's host process was up
+    // was heard by nothing, so each later run settles the drafts again as a
+    // launch does.
+    settleSentDraftsOnLaterRuns(() =>
+      settleLaunchSends(deviceId, recordsCopier),
+    );
     // Their session is in the workspace's machine folder, and a window's
     // extension buttons ask for them as soon as a tab's row is drawn.
     timeBootStepSync("startBrowserExtensions", startBrowserExtensions);
@@ -176,11 +186,18 @@ export function startWorkspace(): Promise<void> {
       startFinishingAnsweredDrafts({
         apply: applyDraftOpsInMain,
         deviceId,
+        followTurnEnds: (each, signal) => {
+          followHost(
+            (host, opened) =>
+              host.internal.events.turnEnds(undefined, { signal: opened }),
+            {
+              each,
+              signal,
+              what: "the turns that end",
+            },
+          );
+        },
         messagesIn: draftMessagesInChat,
-        turnEnds: (signal) =>
-          streamOf(
-            hostClient().internal.events.turnEnds(undefined, { signal }),
-          ),
         watch: watchDrafts,
       }),
     );
@@ -189,13 +206,20 @@ export function startWorkspace(): Promise<void> {
       startFinishingAnsweredDrafts({
         apply: applyDraftOpsInMain,
         deviceId,
-        messagesIn: draftMessagesInChat,
-        turnEnds: (signal) =>
-          streamOf(
-            hostClient().internal.events.turnEndsElsewhere(undefined, {
+        followTurnEnds: (each, signal) => {
+          followHost(
+            (host, opened) =>
+              host.internal.events.turnEndsElsewhere(undefined, {
+                signal: opened,
+              }),
+            {
+              each,
               signal,
-            }),
-          ),
+              what: "the turns that end on another computer",
+            },
+          );
+        },
+        messagesIn: draftMessagesInChat,
         watch: watchDrafts,
       }),
     );
@@ -232,11 +256,6 @@ export function startWorkspace(): Promise<void> {
 /** The messages in a chat that name the draft they came from, by draft id. */
 function draftMessagesInChat(chatId: ChatId) {
   return hostClient().internal.chats.draftMessagesIn({ chatId });
-}
-
-/** The events of a stream the running workspace opened, once it has. */
-async function* streamOf<T>(opened: Promise<AsyncIterable<T>>) {
-  yield* await opened;
 }
 
 /**

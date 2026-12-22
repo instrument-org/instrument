@@ -53,6 +53,7 @@ import { rememberAppsReady } from "./apps";
 import { timeBootStep } from "./boot-timing";
 import { startBashWorker } from "./bash-worker";
 import { captureServerException } from "./capture-server-exception";
+import { followHost } from "./follow-host";
 import { isDictationInProgress } from "./dictation-in-progress";
 import { logger } from "./electron-logger";
 import {
@@ -84,6 +85,7 @@ import {
 import {
   onHostEnd,
   onHostRun,
+  onHostStarted,
   onHostStoppedForGood,
 } from "./workspace-host-runs";
 import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
@@ -249,17 +251,25 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       }
     });
   });
-  // What the workspace does in the background once it has started.
+  // What the workspace does in the background once it has started. Each run
+  // of its host process after the first starts again what that run holds in
+  // its memory alone (the look at another device's records) or may have
+  // left half done (the Python packages); what the first run wrote stays.
   if (started) {
     const start = hostClient().internal.control.start;
-    void (async () => {
-      for await (const error of await start.startRecordArrivals()) {
-        logger.warn(
-          "Could not look at another device's chat records",
-          fromWireError(error),
-        );
-      }
-    })();
+    followHost(
+      (host, signal) =>
+        host.internal.control.start.startRecordArrivals(undefined, { signal }),
+      {
+        each: (error) => {
+          logger.warn(
+            "Could not look at another device's chat records",
+            fromWireError(error),
+          );
+        },
+        what: "the look at another device's chat records",
+      },
+    );
     // In the background: a shell builds its mounts per command, so the bundled
     // skills appear in the shell for the first command after this lands. What
     // the runtime folder replaced goes once its skills are in place, the `bin`
@@ -276,10 +286,17 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     // In the background too, so the first chart or spreadsheet a chat makes
     // finds its packages already there. Until it lands, `python` has what
     // `pip` installed; offline, the next chat's first Python use tries again.
-    void start.ensurePythonBase().then((failure) => {
-      if (failure) {
-        logger.warn("Could not install the base Python packages", failure);
-      }
+    const installPythonBase = () =>
+      start.ensurePythonBase().then((failure) => {
+        if (failure) {
+          logger.warn("Could not install the base Python packages", failure);
+        }
+      });
+    void installPythonBase();
+    onHostStarted(() => {
+      installPythonBase().catch((error: unknown) => {
+        logger.warn("Could not install the base Python packages", error);
+      });
     });
     // The `soffice` a script finds on its PATH, where LibreOffice is
     // installed, since a launch may have made the `bin/` links anew.

@@ -10,6 +10,8 @@ import {
   type SentDraftsSettled,
 } from "@instrument-org/workspace/electron";
 
+import { onHostStarted } from "../lib/workspace-host-runs";
+
 /** The chat a draft is pointed at: the one it is on its way into, else the one a reply is for. */
 function chatOf(draft: Draft): ChatId | undefined {
   return draft.send?.stage === "sending" || draft.send?.stage === "sent"
@@ -100,4 +102,18 @@ export async function settleSentDraftsAtLaunch({
   } finally {
     unwatch();
   }
+}
+
+/**
+ * Settles the drafts again (`settle`, the launch's rule) as each run of the
+ * workspace's host process that starts from now on does: a turn that ended
+ * while no run was up was heard by nothing, so its drafts would wait for
+ * the next launch. Answers the stop.
+ */
+export function settleSentDraftsOnLaterRuns(
+  settle: () => Promise<unknown>,
+): () => void {
+  return onHostStarted(() => {
+    void settle();
+  });
 }

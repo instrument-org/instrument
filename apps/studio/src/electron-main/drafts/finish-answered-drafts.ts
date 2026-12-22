@@ -68,18 +68,21 @@ export function settleAfterTurn(
 export function startFinishingAnsweredDrafts({
   apply,
   deviceId,
+  followTurnEnds,
   messagesIn,
-  turnEnds,
   watch,
 }: {
   /** Changes the drafts, as a window's ops would. */
   apply: (ops: DraftOp[]) => void;
   /** This computer's device id, which a draft it sends names as its `send.device`. */
   deviceId: string;
+  /** Hands `each` every turn that ends, one at a time, until `signal` aborts. */
+  followTurnEnds: (
+    each: (ended: TurnEnd) => Promise<void>,
+    signal: AbortSignal,
+  ) => void;
   /** The messages in a chat that name the draft they came from, by draft id. */
   messagesIn: (chatId: ChatId) => Promise<Map<string, DraftMessage>>;
-  /** Each turn that ends, until `signal` aborts. */
-  turnEnds: (signal: AbortSignal) => AsyncIterable<TurnEnd>;
   /** Hears the drafts as they are and at each change; answers the stop. */
   watch: (listener: (snapshot: DraftsSnapshot) => void) => () => void;
 }): () => void {
@@ -89,35 +92,29 @@ export function startFinishingAnsweredDrafts({
   const unwatch = watch((snapshot) => {
     ({ drafts } = snapshot);
   });
-  void (async () => {
-    for await (const ended of turnEnds(stop.signal)) {
-      if (
-        !drafts.some(
-          (draft) =>
-            draft.send?.stage === "sent" && draft.send.chatId === ended.id,
-        )
-      ) {
-        continue;
-      }
-      try {
-        const ops = settleAfterTurn(
-          drafts,
-          ended,
-          await messagesIn(ended.id),
-          deviceId,
-        );
-        if (ops.length > 0) {
-          apply(ops);
-        }
-      } catch (error) {
-        log.warn(`Could not settle the drafts sent into ${ended.id}`, error);
-      }
+  followTurnEnds(async (ended) => {
+    if (
+      !drafts.some(
+        (draft) =>
+          draft.send?.stage === "sent" && draft.send.chatId === ended.id,
+      )
+    ) {
+      return;
     }
-  })().catch((error: unknown) => {
-    if (!stop.signal.aborted) {
-      log.error("Stopped hearing turns end", error);
+    try {
+      const ops = settleAfterTurn(
+        drafts,
+        ended,
+        await messagesIn(ended.id),
+        deviceId,
+      );
+      if (ops.length > 0) {
+        apply(ops);
+      }
+    } catch (error) {
+      log.warn(`Could not settle the drafts sent into ${ended.id}`, error);
     }
-  });
+  }, stop.signal);
   return () => {
     stop.abort();
     unwatch();

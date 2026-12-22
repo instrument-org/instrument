@@ -9,9 +9,15 @@ import {
   type DraftToSettle,
   type SentDraftsSettled,
 } from "@instrument-org/workspace/electron";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { settleSentDraftsAtLaunch } from "./settle-sent-drafts";
+vi.mock("../lib/capture-server-exception", () => ({
+  captureServerException: vi.fn(),
+}));
+
+const { emitHostStarted } = await import("../lib/workspace-host-runs");
+const { settleSentDraftsAtLaunch, settleSentDraftsOnLaterRuns } =
+  await import("./settle-sent-drafts");
 
 const CHAT = "2026-11-26-quiet-dishwashers" as ChatId;
 const TWO_DAYS_AGO = Date.now() - 2 * 24 * 60 * 60 * 1000;
@@ -132,5 +138,46 @@ describe("settling a launch's sends", () => {
       { id: "d1", reason: "it changed since the launch read it" },
     ]);
     expect(run.applied).toEqual([]);
+  });
+});
+
+describe("settling sends again on a later run of the host process", () => {
+  it("finishes a draft whose turn ended while no run was up, as the next run starts", async () => {
+    // Sent from this computer, and its turn ended with the run that crashed,
+    // so no turn's end said it was answered.
+    const sentHere: Draft = {
+      createdAt: TWO_DAYS_AGO,
+      id: "d1",
+      send: { chatId: CHAT, messageId: "m-d1", stage: "sent" },
+      updatedAt: TWO_DAYS_AGO,
+      words: "Which is quietest?",
+    };
+    const applied: DraftOp[] = [];
+    let settling: Promise<unknown> = Promise.resolve();
+    const stop = settleSentDraftsOnLaterRuns(() => {
+      settling = settleSentDraftsAtLaunch({
+        apply: (ops) => {
+          applied.push(...ops);
+        },
+        lookedOnce: () => Promise.resolve(),
+        settle: (toSettle) =>
+          Promise.resolve({
+            finished: toSettle.map((draft) => draft.id),
+            left: [],
+            released: [],
+          }),
+        watch: (listener) => {
+          listener({ acks: {}, drafts: [sentHere] });
+          return () => undefined;
+        },
+      });
+      return settling;
+    });
+
+    emitHostStarted(2);
+    await settling;
+    stop();
+
+    expect(applied).toEqual([{ id: "d1", type: "finish" }]);
   });
 });

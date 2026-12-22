@@ -8,8 +8,10 @@ import {
 } from "@instrument-org/workspace/electron";
 
 import { type InitialRPCContext } from "../context";
-import { isReportableRPCError } from "../report-policy";
-import { wayOfApp } from "@instrument-org/workspace/electron";
+import {
+  isReportableRPCError,
+  wayOfApp,
+} from "@instrument-org/workspace/electron";
 
 import { apps } from "./apps";
 

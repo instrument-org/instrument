@@ -14,7 +14,7 @@ import {
   KEY_STORE_NAMES,
 } from "@/electron-main/lib/key-file";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
+import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/electron";
 import {
   AIProviderConfigIdSchema,
   APP_NAME,

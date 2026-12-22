@@ -27,7 +27,7 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import { setSessionToken } from "@/electron-main/stores/workspace/session";
 import { holdsBackModels } from "@/shared/billing-account";
-import { readPlatformRefusal } from "@instrument-org/ai-gateway";
+import { readPlatformRefusal } from "@instrument-org/ai-gateway/electron";
 import { app } from "electron";
 import { z } from "zod";
 

@@ -47,7 +47,7 @@ vi.mock("./set-default-model", () => ({
   setClaudeAccountDefaultModel: mocks.setClaude,
   setGrokAccountDefaultModel: mocks.setGrok,
 }));
-vi.mock("@instrument-org/ai-gateway", () => ({
+vi.mock("@instrument-org/ai-gateway/electron", () => ({
   chatGPTAccountDefaultModel: (models: { uri: string }[]) => models[0],
   fetchModelResultsForProviders: mocks.models,
 }));

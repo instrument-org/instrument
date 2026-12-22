@@ -4,7 +4,7 @@ import {
   type HostedLimiter,
   type HostedLimits,
   type HostedRelease,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { type WorkspaceConfig } from "@instrument-org/workspace/workspace-host-protocol";
 import { randomUUID } from "node:crypto";
 

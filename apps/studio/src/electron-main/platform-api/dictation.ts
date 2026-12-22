@@ -4,7 +4,7 @@ import { getToken } from "@/electron-main/platform-api/utils";
 import {
   type HostedRelease,
   platformRefusalCode,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { PlanRefusalBodySchema } from "@instrument-org/shared";
 import {
   type DictationFailure,

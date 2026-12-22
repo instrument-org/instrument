@@ -1,4 +1,4 @@
-import { createHostedLimiter } from "@instrument-org/ai-gateway";
+import { createHostedLimiter } from "@instrument-org/ai-gateway/electron";
 import { expect, it } from "vitest";
 
 import { hostedLeases } from "./hosted-limiter";

@@ -62,7 +62,7 @@ import {
 import {
   AIGatewayModelURI,
   ModelChoiceSchema,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { APP_FLAVOR } from "@instrument-org/shared";
 import { call, eventIterator } from "@orpc/server";
 import { app } from "electron";

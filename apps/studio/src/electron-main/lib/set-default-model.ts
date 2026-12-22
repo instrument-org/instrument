@@ -11,7 +11,7 @@ import {
   AIGatewayModelURI,
   chatGPTAccountDefaultModel,
   fetchModelResultsForProviders,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { OUR_MODELS, OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { DEFAULT_MODEL_SETTING } from "@/shared/actions";
 import { holdsBackModels } from "@/shared/billing-account";

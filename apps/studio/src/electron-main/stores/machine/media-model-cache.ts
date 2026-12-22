@@ -1,5 +1,5 @@
 import { logger } from "@/electron-main/lib/electron-logger";
-import { type MediaModelCache } from "@instrument-org/ai-gateway";
+import { type MediaModelCache } from "@instrument-org/ai-gateway/electron";
 import Store from "@/electron-main/stores/store";
 import { z } from "zod";
 

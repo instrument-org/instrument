@@ -8,7 +8,7 @@ import {
   getDisabledProviderConfigIds,
   getProviderConfigsStore,
 } from "@/electron-main/stores/workspace/provider-configs";
-import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
+import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/electron";
 import { OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 
 /**

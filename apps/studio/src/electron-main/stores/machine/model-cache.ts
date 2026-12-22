@@ -1,5 +1,8 @@
 import { logger } from "@/electron-main/lib/electron-logger";
-import { AIGatewayModel, type ModelCache } from "@instrument-org/ai-gateway";
+import {
+  AIGatewayModel,
+  type ModelCache,
+} from "@instrument-org/ai-gateway/electron";
 import Store from "@/electron-main/stores/store";
 import { z } from "zod";
 

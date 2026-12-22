@@ -8,7 +8,7 @@ import {
 import {
   type HostedRelease,
   platformRefusalCode,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { WebSocket } from "ws";
 import { z } from "zod";
 

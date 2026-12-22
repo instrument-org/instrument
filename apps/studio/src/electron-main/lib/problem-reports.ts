@@ -6,7 +6,7 @@ import {
   subscriptionAddress,
 } from "@/electron-main/lib/get-signed-in-user";
 import { hasToken } from "@/electron-main/platform-api/utils";
-import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway/electron";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";

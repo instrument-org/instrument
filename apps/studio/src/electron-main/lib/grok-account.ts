@@ -13,7 +13,7 @@ import {
 } from "@/electron-main/lib/key-file";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { focusAppWindow } from "@/electron-main/windows/foreground";
-import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
+import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/electron";
 import {
   AIProviderConfigIdSchema,
   GROK_ACCOUNT_PROVIDER_CONFIG,

@@ -22,7 +22,10 @@ import {
   SANDBOX_OFF_COPY,
   WINDOWS_SANDBOX_OFF_COPY,
 } from "@/shared/sandbox-off";
-import { modelNameFromURI, readModelURI } from "@instrument-org/ai-gateway";
+import {
+  modelNameFromURI,
+  readModelURI,
+} from "@instrument-org/ai-gateway/electron";
 import {
   APP_FLAVOR,
   APP_NAME,

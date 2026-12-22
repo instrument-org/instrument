@@ -232,12 +232,13 @@ export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
   guestsOnTheWay.set(targetId, made);
 }
 
-/** The guests `makeTabGuest` is making, by target, each until its first page has loaded or failed. */
+/** The guests `makeTabGuest` is making, by target, each until the browser has taken its first address, or failed. */
 const guestsOnTheWay = new Map<BrowserTargetId, Promise<void>>();
 
 /**
- * Resolves once a guest `makeTabGuest` is making has loaded its first page,
- * or failed, and at once for any other; after `waitMs` at most.
+ * Resolves once a guest `makeTabGuest` is making has taken its first
+ * address, or failed, and at once for any other; after `waitMs` at most.
+ * Its document may still be loading.
  */
 export async function guestArrived(
   targetId: BrowserTargetId,

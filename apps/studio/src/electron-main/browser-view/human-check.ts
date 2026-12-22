@@ -7,6 +7,7 @@ import { noop } from "radashi";
 
 import { guests } from "./guest-registry";
 import { HUMAN_CHECK_SOURCE } from "./human-check-page-script";
+import { loadSettled } from "./load-settled";
 
 /** The isolated world the page check runs in, apart from the page's and the other agent worlds. */
 const CHECK_WORLD = 1080;
@@ -85,7 +86,7 @@ export function noteHumanCheckResponse(
 export async function humanCheckOf(
   wc: WebContents,
 ): Promise<{ reason: HumanCheckReason; url: string } | undefined> {
-  await loadSettled(wc);
+  await loadSettled(wc, LOAD_WAIT_MS);
   if (wc.isDestroyed()) {
     return undefined;
   }
@@ -100,29 +101,6 @@ export async function humanCheckOf(
   }
   const reason = await runCheck(wc);
   return isReason(reason) ? { reason, url } : undefined;
-}
-
-/** Resolves once a main-frame load under way stops, or at the wait's end. */
-async function loadSettled(wc: WebContents): Promise<void> {
-  if (wc.isDestroyed() || !wc.isLoadingMainFrame()) {
-    return;
-  }
-  await new Promise<void>((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      if (!wc.isDestroyed()) {
-        wc.off("dom-ready", done);
-        wc.off("did-stop-loading", done);
-        wc.off("did-fail-load", done);
-      }
-      resolve();
-    };
-    const timer = setTimeout(done, LOAD_WAIT_MS);
-    wc.once("dom-ready", done);
-    wc.once("did-stop-loading", done);
-    wc.once("did-fail-load", done);
-    wc.once("destroyed", done);
-  });
 }
 
 async function runCheck(wc: WebContents): Promise<unknown> {

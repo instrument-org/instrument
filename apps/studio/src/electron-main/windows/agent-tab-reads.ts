@@ -43,13 +43,19 @@ export const PAGE_TEXT_WAIT_MS = 5000;
 /**
  * A page's text, by its own id, as the tab the agent names it by: waiting
  * for a page opened a moment ago that may still be on its way to its
- * window. Undefined when it has no page loaded to read.
+ * window, and for a document still loading. Undefined when it has no page
+ * loaded to read.
  */
 async function readPage(
   target: BrowserTargetId,
   named: string,
 ): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
+  const until = Date.now() + READ_WAIT_MS;
   await guestArrived(target, READ_WAIT_MS);
+  await getBrowserViewManager().pageLoaded(
+    target,
+    Math.max(0, until - Date.now()),
+  );
   const text = await pageTextWithin(target, PAGE_TEXT_WAIT_MS);
   if (text === "timed out") {
     return {

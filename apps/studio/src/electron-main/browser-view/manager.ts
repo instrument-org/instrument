@@ -129,6 +129,7 @@ import {
 } from "./history-recorder";
 import { getHistoryStore } from "./history-store";
 import { humanCheckOf } from "./human-check";
+import { loadSettled } from "./load-settled";
 import { pageLayoutOf } from "./page-layout";
 import { pageIdentities } from "./page-identity";
 import {
@@ -427,6 +428,9 @@ export interface BrowserViewManager {
   // included, as a window reads it for an agent; undefined for a guest that
   // is not up or did not answer.
   readPageText: (targetId: BrowserTargetId) => Promise<string | undefined>;
+  // Resolves once the document a guest's main frame is loading is ready to
+  // read, at once for a guest not loading one, after `waitMs` at most.
+  pageLoaded: (targetId: BrowserTargetId, waitMs: number) => Promise<void>;
   // What is selected in a guest's page and the control its cursor is in,
   // in whichever frame they are, for a message sent beside it; undefined
   // for a guest that is not up or did not answer.
@@ -3004,6 +3008,12 @@ function createBrowserViewManager(): BrowserViewManager {
         if (guest) {
           setMutedByPerson(guest, muted);
         }
+      }
+    },
+    pageLoaded: async (targetId, waitMs) => {
+      const guest = liveGuestOf(targetId);
+      if (guest) {
+        await loadSettled(guest, waitMs);
       }
     },
     readPageText: async (targetId) => {

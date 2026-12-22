@@ -22,7 +22,7 @@ The other direction is larger than the parent plan says. The actor's input (`Wor
 
 ## Interfaces
 
-Both directions are oRPC over the port step 3 established, so each side gets a typed client from a router it already has or a small new one. That replaces the parent plan's `ProxyChannel` idea: the typed interface already exists, and the renderer already speaks it. Buffers travel as `ArrayBuffer`s in the structured message on the `MessagePort`, copied once, never Base64: `MessagePortMain` transfers ports, not buffers.
+Both directions are oRPC over the port step 3 established, so each side gets a typed client from a router it already has or a small new one. That replaces the parent plan's `ProxyChannel` idea: the typed interface already exists, and the renderer already speaks it. Buffers travel as `ArrayBuffer`s in the structured message on the `MessagePort`, copied, never Base64: `MessagePortMain` transfers ports, not buffers.
 
 ### Host serves, main calls
 
@@ -87,7 +87,7 @@ Closures passed as arguments (`notePersonUsedTab(targetId, () => keptOpenerOfTab
 
 ### Large payloads
 
-CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, page pictures, app icons, the activity CSV and feedback pictures. Posting the buffers as they are makes that one copy, not an encode. If screencast frames show up in measurement, the alternative is main serving the CDP WebSocket itself so only the address crosses; do not build it ahead of a number.
+CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, page pictures, app icons, the activity CSV and feedback pictures. Posting the buffers as they are makes that a copy, not an encode. If screencast frames show up in measurement, the alternative is main serving the CDP WebSocket itself so only the address crosses; do not build it ahead of a number.
 
 ### Quit, crash and processes the agent started
 

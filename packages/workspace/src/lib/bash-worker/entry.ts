@@ -571,14 +571,10 @@ function standIn(id: number, name: string) {
   );
 }
 
-function workerConfig({
-  schedulesChats,
-  ...data
-}: WorkerConfig): WorkspaceConfig {
+function workerConfig(data: WorkerConfig): WorkspaceConfig {
   const available: Partial<WorkspaceConfig> = {
     ...data,
     captureException,
-    mayScheduleChats: () => schedulesChats,
   };
   // `as`, because this is not a whole config: every other key is a function
   // or live object on the main thread, reached only by the commands proxied

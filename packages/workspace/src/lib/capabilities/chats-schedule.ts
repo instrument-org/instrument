@@ -153,7 +153,6 @@ export const chatsSchedule = defineCapability({
   },
   text: (said) => said,
   where: {
-    available: () => getWorkspaceConfig().mayScheduleChats?.() === true,
     roleRefusal: CHATS_ARE_THE_CHATS,
     roles: ["chat"],
   },

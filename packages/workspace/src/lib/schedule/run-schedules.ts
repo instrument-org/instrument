@@ -38,7 +38,6 @@ function tellUnderWay(): void {
  * long as the workspace runs (`createScheduler`), once: every schedule read
  * at start, each chat's read again when its settings change, and each
  * run's turn started through the wake queue with a `scheduledRun` part.
- * Runs only while the Scheduled Chats flag is on (`mayScheduleChats`).
  */
 export function startScheduler({
   deviceId,
@@ -63,7 +62,6 @@ export function startScheduler({
   };
   const started = createScheduler({
     deviceId,
-    enabled: () => getWorkspaceConfig().mayScheduleChats?.() === true,
     holdAwake: (chatId) => {
       underWay.add(chatId);
       tellUnderWay();

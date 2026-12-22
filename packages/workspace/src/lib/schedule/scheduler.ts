@@ -53,8 +53,6 @@ export interface ScheduledRunPart {
 
 export interface SchedulerDeps {
   deviceId: DeviceId;
-  /** Whether this computer runs scheduled chats at all; read on every tick. */
-  enabled: () => boolean;
   /** Holds the computer awake while the chat's run works, until the returned release. */
   holdAwake: (chatId: ChatId) => () => void;
   /**
@@ -203,9 +201,6 @@ export function createScheduler(deps: SchedulerDeps) {
         deps.interrupt(chatId);
       }
     }
-    if (!deps.enabled()) {
-      return;
-    }
     const now = Date.now();
     for (const chat of chats.values()) {
       const { chatId, schedule } = chat;
@@ -336,8 +331,7 @@ export function createScheduler(deps: SchedulerDeps) {
           chat.setAt !== start.setAt ||
           chat.schedule.paused ||
           chat.schedule.runsOn !== deps.deviceId ||
-          deps.isTrashed(start.chatId) ||
-          !deps.enabled()
+          deps.isTrashed(start.chatId)
         ) {
           continue;
         }
@@ -481,7 +475,6 @@ export function createScheduler(deps: SchedulerDeps) {
       const chat = chats.get(chatId) ?? (await deps.readSchedule(chatId));
       if (
         !chat ||
-        !deps.enabled() ||
         chat.schedule.runsOn !== deps.deviceId ||
         deps.isTrashed(chatId) ||
         running.has(chatId) ||

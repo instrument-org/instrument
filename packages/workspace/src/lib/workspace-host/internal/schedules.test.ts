@@ -6,7 +6,7 @@ import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
 import { setWorkspaceActorRef } from "../../workspace-actor-ref";
 import { setChatSchedule } from "../../chat-settings";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
+import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
 // Electron's V8 has Temporal; the Node that runs the tests has none.
@@ -47,7 +47,6 @@ it("lists the chats for main's scheduler with what crosses a port", async () => 
 
 it("starts the scheduler, whose runs main hears of from before the start", async () => {
   const was = getWorkspaceConfig();
-  setWorkspaceConfig({ ...was, mayScheduleChats: () => true });
   const chatId = await chatFor(StoreId.newSessionId());
   (
     await setChatSchedule(chatId, {
@@ -97,6 +96,5 @@ it("starts the scheduler, whose runs main hears of from before the start", async
     );
   } finally {
     stop.abort();
-    setWorkspaceConfig(was);
   }
 });

@@ -25,6 +25,7 @@ import {
 } from "./claude-account";
 import { getAIProviderConfigs } from "./get-ai-provider-configs";
 import { checkGrokSubscriptions, grokAccountsStatus } from "./grok-account";
+import { hostClient, isInHostProcess } from "./workspace-host-client";
 import {
   isDefaultModelChosen,
   setChatGPTAccountDefaultModel,
@@ -315,6 +316,13 @@ async function checkWithModel(
       config: requestConfig,
       modelURI: model.uri,
       signal,
+      // The workspace server listens in the host process, where it runs.
+      ...(isInHostProcess() && {
+        workspaceServerURL:
+          await hostClient().internal.settings.workspaceServerURL(undefined, {
+            signal,
+          }),
+      }),
     }),
   );
 }

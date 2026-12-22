@@ -15,7 +15,8 @@ vi.mock("../lib/capture-server-exception", () => ({
   captureServerException: vi.fn(),
 }));
 
-const { emitHostStarted } = await import("../lib/workspace-host-runs");
+const { emitHostEnd, emitHostStarted } =
+  await import("../lib/workspace-host-runs");
 const { settleSentDraftsAtLaunch, settleSentDraftsOnLaterRuns } =
   await import("./settle-sent-drafts");
 
@@ -179,5 +180,49 @@ describe("settling sends again on a later run of the host process", () => {
     stop();
 
     expect(applied).toEqual([{ id: "d1", type: "finish" }]);
+  });
+
+  it("leaves a draft sent while no run was up to the run that starts", async () => {
+    const sending = (id: string, updatedAt: number): Draft => ({
+      createdAt: TWO_DAYS_AGO,
+      id,
+      send: { chatId: CHAT, stage: "sending" },
+      updatedAt,
+      words: "Which is quietest?",
+    });
+    // Claimed before the run crashed, its message never written.
+    const lostWithTheRun = sending("d1", TWO_DAYS_AGO);
+    // Claimed after, its message on its way to the next run.
+    const onItsWay = sending("d2", Date.now() + 60_000);
+    const applied: DraftOp[] = [];
+    let settling: Promise<unknown> = Promise.resolve();
+    const stop = settleSentDraftsOnLaterRuns((updatedBefore) => {
+      settling = settleSentDraftsAtLaunch({
+        apply: (ops) => {
+          applied.push(...ops);
+        },
+        lookedOnce: () => Promise.resolve(),
+        // No chat holds a message from either, as the rule reads it then.
+        settle: (toSettle) =>
+          Promise.resolve({
+            finished: [],
+            left: [],
+            released: toSettle.map((draft) => draft.id),
+          }),
+        updatedBefore,
+        watch: (listener) => {
+          listener({ acks: {}, drafts: [lostWithTheRun, onItsWay] });
+          return () => undefined;
+        },
+      });
+      return settling;
+    });
+
+    emitHostEnd({ pid: 4242, reason: "crashed", run: 1 });
+    emitHostStarted(2);
+    await settling;
+    stop();
+
+    expect(applied).toEqual([{ id: "d1", type: "release" }]);
   });
 });

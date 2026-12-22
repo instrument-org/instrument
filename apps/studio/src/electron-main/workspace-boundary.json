@@ -236,6 +236,7 @@
     "workspaceRouter": ["rpc/routes/index.ts"]
   },
   "readsRunningWorkspace": [
+    "lib/start-workspace.ts",
     "lib/workspace-host-client.ts",
     "lib/workspace-run.ts",
     "rpc/context.ts",

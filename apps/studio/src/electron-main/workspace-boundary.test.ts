@@ -22,8 +22,8 @@ import boundary from "./workspace-boundary.json";
  *   writes), with the files that import it. A file not listed fails.
  *
  * `readsRunningWorkspace` lists the files that use the RPC context's
- * `workspaceConfig` or `workspaceRef`, which reach the workspace without
- * importing anything.
+ * `workspaceConfig` or `workspaceRef`, or take the whole context from
+ * `hostContext`, which reach the workspace without importing anything.
  */
 
 const MAIN_DIR = import.meta.dirname;
@@ -66,7 +66,7 @@ function scanMain(): Imports {
   for (const file of files) {
     const name = file.split(path.sep).join("/");
     let source = fs.readFileSync(path.join(MAIN_DIR, file), "utf8");
-    if (/\bworkspace(Config|Ref)\b/.test(source)) {
+    if (/\b(workspace(Config|Ref)|hostContext)\b/.test(source)) {
       contextReaders.push(name);
     }
     source = source
@@ -143,7 +143,7 @@ describe("main's reach into the running workspace", () => {
         scanned.contextReaders.filter(
           (file) => !boundary.readsRunningWorkspace.includes(file),
         ),
-        "These files use the RPC context's workspaceConfig or workspaceRef. Reach the workspace through a file already listed in `readsRunningWorkspace`.",
+        "These files use the RPC context's workspaceConfig or workspaceRef, or take it from hostContext. Reach the workspace through a file already listed in `readsRunningWorkspace`.",
       )
       .toEqual([]);
   });

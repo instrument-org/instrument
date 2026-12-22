@@ -1,6 +1,6 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
 // trace to the change that breaks it, so scripts/land.sh always runs it.
-// turn end: apps/studio/src/electron-main/**
+// turn end: apps/studio/src/electron-main/**, apps/studio/src/shared/**
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,8 +12,8 @@ import boundary from "./workspace-boundary.json";
  * shrink, while main is untangled from it so the workspace can run in its own
  * process (`docs/plans/workspace-in-its-host-process.md`).
  *
- * `workspace-boundary.json` sorts every value main imports from the
- * workspace package:
+ * `workspace-boundary.json` sorts every value main and `src/shared` import
+ * from the workspace package:
  *
  * - `pure`: reads nothing of the running workspace, so either process can
  *   import it. A new import of one is fine anywhere.
@@ -24,9 +24,14 @@ import boundary from "./workspace-boundary.json";
  * `readsRunningWorkspace` lists the files that use the RPC context's
  * `workspaceConfig` or `workspaceRef`, or take the whole context from
  * `hostContext`, which reach the workspace without importing anything.
+ *
+ * Files are named from main's folder, so a file in `src/shared` is
+ * `../shared/<file>`. Main, the renderer and the host all import `src/shared`,
+ * so it imports only `pure` values.
  */
 
 const MAIN_DIR = import.meta.dirname;
+const SHARED_DIR = path.join(MAIN_DIR, "../shared");
 
 type Imports = {
   /** Value names imported from the workspace package, each with its files. */
@@ -54,9 +59,12 @@ function scanMain(): Imports {
     files.add(file);
     values.set(name, files);
   };
-  const files = fs
-    .readdirSync(MAIN_DIR, { recursive: true })
-    .map(String)
+  const files = [MAIN_DIR, SHARED_DIR]
+    .flatMap((dir) =>
+      fs
+        .readdirSync(dir, { recursive: true })
+        .map((file) => path.join(dir, String(file))),
+    )
     .filter(
       (file) =>
         /\.(ts|tsx|mts)$/.test(file) &&
@@ -64,8 +72,8 @@ function scanMain(): Imports {
         !file.endsWith(".d.ts"),
     );
   for (const file of files) {
-    const name = file.split(path.sep).join("/");
-    let source = fs.readFileSync(path.join(MAIN_DIR, file), "utf8");
+    const name = path.relative(MAIN_DIR, file).split(path.sep).join("/");
+    let source = fs.readFileSync(file, "utf8");
     if (/\b(workspace(Config|Ref)|hostContext)\b/.test(source)) {
       contextReaders.push(name);
     }
@@ -123,6 +131,17 @@ describe("main's reach into the running workspace", () => {
       .soft(
         unsorted,
         "Sort each new workspace import in workspace-boundary.json: `pure` if it reads nothing of the running workspace (its config, synced stores, chat records, publisher, actor, or module state the workspace writes), else `reaches` with its files.",
+      )
+      .toEqual([]);
+
+    expect
+      .soft(
+        [...scanned.values].flatMap(([name, files]) =>
+          [...files]
+            .filter((file) => file.startsWith("../shared/") && !pure.has(name))
+            .map((file) => `${name} in ${file}`),
+        ),
+        "Main, the renderer and the host all import src/shared, so it imports only `pure` values from the workspace package.",
       )
       .toEqual([]);
 

@@ -16,22 +16,20 @@ export class WorkspaceNotStartedError extends Error {
 }
 
 let client: HostClient | undefined;
-let markReady: (ready: HostClient) => void = () => undefined;
-const ready = new Promise<HostClient>((resolve) => {
+let markReady: () => void = () => undefined;
+const ready = new Promise<void>((resolve) => {
   markReady = resolve;
 });
 
 /**
  * Connects main to the workspace it started, once its actor is up. Every
  * call main makes to the running workspace goes through the client this
- * makes, which reaches it in this process.
+ * makes, which reaches it in this process. A start asked for again after
+ * one that failed (`startWorkspace`) binds the workspace it started.
  */
 export function bindHost(context: WorkspaceRPCContext): void {
-  if (client) {
-    throw new Error("The workspace host is bound already");
-  }
   client = hostClientInProcess(context);
-  markReady(client);
+  markReady();
 }
 
 /** The running workspace; throws `WorkspaceNotStartedError` before it started. */
@@ -43,8 +41,9 @@ export function hostClient(): HostClient {
 }
 
 /** Settles with the running workspace once it has started. */
-export function whenHostReady(): Promise<HostClient> {
-  return ready;
+export async function whenHostReady(): Promise<HostClient> {
+  await ready;
+  return hostClient();
 }
 
 const waiting: InboxMessage[] = [];

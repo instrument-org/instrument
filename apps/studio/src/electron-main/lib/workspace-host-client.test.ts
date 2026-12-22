@@ -47,4 +47,12 @@ describe("the workspace host client", () => {
     ]);
     expect(hostClient()).toBe(await whenHostReady());
   });
+
+  it("answers the workspace a start asked for again bound", async () => {
+    bindHost({ workspaceConfig: {} as never, workspaceRef: {} as never });
+    const first = hostClient();
+    bindHost({ workspaceConfig: {} as never, workspaceRef: {} as never });
+    expect(hostClient()).not.toBe(first);
+    expect(await whenHostReady()).toBe(hostClient());
+  });
 });

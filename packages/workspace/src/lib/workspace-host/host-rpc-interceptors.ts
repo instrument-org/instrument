@@ -52,13 +52,22 @@ export function callsSinceTick(): { inFlight: string[]; ran: Set<string> } {
 /** How many calls the host keeps as breadcrumbs. */
 const MAX_BREADCRUMBS = 50;
 
+/** How long one breadcrumb's message may be, as main keeps its own (`breadcrumbs.ts` in Studio). */
+const MAX_MESSAGE_LENGTH = 500;
+
 const breadcrumbs: Breadcrumb[] = [];
 
 /** Live subscriptions and event streams open once and stay open, so their opening is noted only when it fails. */
 const STREAM_SEGMENTS = new Set(["events", "live"]);
 
 function addBreadcrumb(crumb: Breadcrumb) {
-  breadcrumbs.push(crumb);
+  breadcrumbs.push({
+    ...crumb,
+    message:
+      crumb.message.length > MAX_MESSAGE_LENGTH
+        ? `${crumb.message.slice(0, MAX_MESSAGE_LENGTH)}…`
+        : crumb.message,
+  });
   if (breadcrumbs.length > MAX_BREADCRUMBS) {
     breadcrumbs.splice(0, breadcrumbs.length - MAX_BREADCRUMBS);
   }

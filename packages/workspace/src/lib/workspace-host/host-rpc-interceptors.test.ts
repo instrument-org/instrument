@@ -19,6 +19,9 @@ const router = {
     fail: os.handler(() => {
       throw new Error("no such chat");
     }),
+    failAtLength: os.handler(() => {
+      throw new Error("x".repeat(10_000));
+    }),
     list: os
       .input(type<{ count: number }>())
       .handler(({ input }) => Array.from({ length: input.count }, () => "x")),
@@ -91,6 +94,15 @@ describe("the calls the host serves, as breadcrumbs", () => {
         message: expect.stringMatching(/^chats\.fail failed: /),
       },
     ]);
+  });
+
+  it("cuts a long message as main cuts its own breadcrumbs", async () => {
+    const client = served([breadcrumbCalls]);
+    await expect(client.chats.failAtLength()).rejects.toThrow();
+
+    const message = breadcrumbsNow()?.breadcrumbs?.at(-1)?.message;
+    expect(message).toHaveLength(501);
+    expect(message?.endsWith("…")).toBe(true);
   });
 
   it("keeps the last 50 calls", async () => {

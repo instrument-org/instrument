@@ -28,6 +28,10 @@ import {
   type AddedProvider,
   useAddProvider,
 } from "@/client/components/add-provider/use-add-provider";
+import {
+  hasNoCredits,
+  useCreditsCheck,
+} from "@/client/components/add-provider/use-openrouter-credits";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { BrandMark } from "@/client/components/brand-mark";
 import { BrowserHandoffButton } from "@/client/components/browser-handoff-button";
@@ -67,6 +71,7 @@ import {
   CONNECT_PLANS,
   connectPageCopy,
   connectToast,
+  noCreditsPageCopy,
   waitingPageCopy,
 } from "@/client/lib/connect-copy";
 import { showConnectToast } from "@/client/lib/connect-toast";
@@ -110,6 +115,8 @@ type View =
   | { kind: "media-model"; media: MediaConnection; type: AIProviderType }
   /** A provider connected or a key was added: its main model, as setup asks it. */
   | { kind: "model"; connection?: LastConnection }
+  /** OpenRouter's key was saved, on an account with nothing to spend. */
+  | { kind: "no-credits"; id: AIProviderConfigId; onContinue: () => void }
   /** One provider's own page, where its key goes. */
   | { connectsNow?: boolean; kind: "provider"; type: AIProviderType };
 
@@ -219,7 +226,19 @@ export function AddProviderSheet({
     onComplete();
   };
 
-  const keyWorks = async ({ id, type }: AddedProvider, said: string) => {
+  const keySaved = async (added: AddedProvider, said: string) => {
+    if (added.type === "openrouter" && (await hasNoCredits(added.id))) {
+      setView({
+        id: added.id,
+        kind: "no-credits",
+        onContinue: () => void endOnModel(added, said),
+      });
+      return;
+    }
+    await endOnModel(added, said);
+  };
+
+  const endOnModel = async ({ id, type }: AddedProvider, said: string) => {
     if (makes) {
       const name = providerMetadataMap.get(type)?.name ?? type;
       await chooseMediaModel(makes, { id, type }, `${name} ${said}`);
@@ -231,7 +250,7 @@ export function AddProviderSheet({
     });
   };
 
-  const providerAdded = (added: AddedProvider) => keyWorks(added, "key added");
+  const providerAdded = (added: AddedProvider) => keySaved(added, "key added");
 
   const accountEnabled = async (
     provider: PlanProvider,
@@ -390,6 +409,31 @@ export function AddProviderSheet({
     );
   }
 
+  if (view.kind === "no-credits") {
+    return (
+      <NoCreditsView
+        id={view.id}
+        onContinue={view.onContinue}
+        rows={
+          <>
+            {planProviders.map((provider) => rowFor(provider))}
+            {trialRow}
+            <ProviderRow
+              end={
+                <CaretRightIcon className="size-3.5 text-muted-foreground" />
+              }
+              mark={<KeyIcon className="size-5 text-muted-foreground" />}
+              name={noCreditsPageCopy().otherKey}
+              onClick={() => {
+                setView({ kind: "provider", type: "openrouter" });
+              }}
+            />
+          </>
+        }
+      />
+    );
+  }
+
   if (view.kind === "answer") {
     const copy = connectPageCopy(view.outcome, view.provider);
     const retrying = flows[view.provider];
@@ -418,7 +462,13 @@ export function AddProviderSheet({
         }
       >
         <div className="flex flex-col items-center text-center">
-          <AnswerMark outcome={view.outcome} provider={view.provider} />
+          <AnswerMark
+            badge={
+              view.outcome.kind === "out-of-usage" ? ClockIcon : WarningIcon
+            }
+          >
+            <ConnectIcon className="size-7" provider={view.provider} />
+          </AnswerMark>
           <h2 className="font-serif text-[22px] font-medium text-foreground">
             {copy?.title}
           </h2>
@@ -479,7 +529,7 @@ export function AddProviderSheet({
           onConnect={(type) => {
             setView({ connectsNow: true, kind: "provider", type });
           }}
-          onEnabled={(enabled) => keyWorks(enabled, "enabled")}
+          onEnabled={(enabled) => keySaved(enabled, "enabled")}
           onOpen={(type) => {
             setView({ kind: "provider", type });
           }}
@@ -711,6 +761,64 @@ function ModelView({
   );
 }
 
+/**
+ * An OpenRouter key on an account with nothing to spend, in setup's words:
+ * the other providers, a different key, a check again once credits are
+ * added, and going on with it as it is, since the key is saved already.
+ */
+function NoCreditsView({
+  id,
+  onContinue,
+  rows,
+}: {
+  id: AIProviderConfigId;
+  onContinue: () => void;
+  rows: ReactNode;
+}) {
+  const copy = noCreditsPageCopy();
+  // Held while the models are read, which can take a moment.
+  const [isGoingOn, setIsGoingOn] = useState(false);
+  const goOn = () => {
+    setIsGoingOn(true);
+    onContinue();
+  };
+  const credits = useCreditsCheck(id, goOn);
+  return (
+    <SheetFrame
+      footer={
+        <>
+          <Button disabled={isGoingOn} onClick={goOn} variant="ghost">
+            Continue anyway
+          </Button>
+          <DefaultButton
+            disabled={isGoingOn || credits.isChecking}
+            onClick={() => {
+              void credits.checkAgain();
+            }}
+          >
+            {credits.isChecking ? "Checking…" : copy.retry}
+          </DefaultButton>
+        </>
+      }
+    >
+      <div className="flex flex-col items-center text-center">
+        <AnswerMark badge={WarningIcon}>
+          <AIProviderIcon className="size-7" colored type="openrouter" />
+        </AnswerMark>
+        <h2 className="font-serif text-[22px] font-medium text-foreground">
+          {copy.title}
+        </h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {credits.isStillNone ? copy.stillNone : copy.subtitle}
+        </p>
+      </div>
+      <div className="mt-6 pb-1">
+        <ProviderRows>{rows}</ProviderRows>
+      </div>
+    </SheetFrame>
+  );
+}
+
 /** Signed in and back from the browser, while the plan is checked. */
 function ReturningView({
   line,
@@ -888,16 +996,15 @@ function ConnectRow({
  * answer pages show it (`BrandTile`).
  */
 function AnswerMark({
-  outcome,
-  provider,
+  badge: Badge,
+  children,
 }: {
-  outcome: ConnectOutcome;
-  provider: ConnectProvider;
+  badge: typeof WarningIcon;
+  children: ReactNode;
 }) {
-  const Badge = outcome.kind === "out-of-usage" ? ClockIcon : WarningIcon;
   return (
     <div className="relative mb-4 flex size-14 items-center justify-center rounded-2xl border bg-card shadow-xs">
-      <ConnectIcon className="size-7" provider={provider} />
+      {children}
       <span className="absolute -right-1.5 -bottom-1.5 flex size-6 items-center justify-center rounded-full bg-warning-100 text-warning-700 shadow-(--shadow-badge) ring-1 ring-background">
         <Badge className="size-3" weight="bold" />
       </span>

@@ -87,6 +87,11 @@ const saved = vi.hoisted(() => ({
   grok: [] as { email: string; id: string; label: string; state: string }[],
   setEnabled: vi.fn((_: unknown) => Promise.resolve()),
 }));
+/** What OpenRouter says a key has left, and what its browser connect ends with. */
+const openRouter = vi.hoisted(() => ({
+  connect: vi.fn(() => Promise.resolve({ id: "or", outcome: "connected" })),
+  credits: vi.fn(() => Promise.resolve({ credits: { remaining: 0 } })),
+}));
 const gateway = vi.hoisted(() => ({
   create: vi.fn(
     (_: unknown): Promise<unknown> => Promise.resolve({ id: "new" }),
@@ -166,6 +171,10 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     providerConfig: {
+      connectOpenRouter: {
+        mutationOptions: () => ({ mutationFn: openRouter.connect }),
+      },
+      credits: { call: openRouter.credits },
       create: {
         mutationOptions: () => ({ mutationFn: gateway.create }),
       },
@@ -190,6 +199,7 @@ vi.mock("@/client/rpc/client", async () => ({
                   { image: { hasMore: true, names: ["Flare"] } },
                 ],
                 ["openai-compatible", "Custom provider", {}],
+                ["openrouter", "OpenRouter", {}],
               ].map(([type, name, mediaModels]) => ({
                 api: { defaultBaseURL: "https://example.com" },
                 canAddManually: true,
@@ -351,6 +361,58 @@ describe("AddProviderSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(row("Google"));
     expect(screen.getByRole("textbox", { name: "Name" })).toBeTruthy();
+  });
+
+  describe("OpenRouter", () => {
+    const NO_CREDITS = "Your OpenRouter account has no credits";
+    const openPage = async () => {
+      renderWithProviders(sheet);
+      fireEvent.click(
+        await screen.findByRole("button", { name: /^OpenRouter/ }),
+      );
+    };
+
+    it("says a pasted key's account has no credits, and goes on once it has or anyway", async () => {
+      await openPage();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Paste a key instead" }),
+      );
+      fireEvent.change(screen.getByRole("textbox", { name: "API key" }), {
+        target: { value: "test-key" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Add" }));
+      expect(await screen.findByText(NO_CREDITS)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: /^I’ve added/ }));
+      expect(
+        await screen.findByText(/^OpenRouter still shows no credits/),
+      ).toBeTruthy();
+      expect(screen.getByText(NO_CREDITS)).toBeTruthy();
+
+      openRouter.credits.mockResolvedValueOnce({ credits: { remaining: 5 } });
+      fireEvent.click(screen.getByRole("button", { name: /^I’ve added/ }));
+      expect(await screen.findByText("Choose a default model")).toBeTruthy();
+    });
+
+    it("goes on anyway from an account the browser connected", async () => {
+      await openPage();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Connect OpenRouter" }),
+      );
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Continue anyway" }),
+      );
+      expect(await screen.findByText("Choose a default model")).toBeTruthy();
+    });
+
+    it("isn't stopped by credits that can't be read", async () => {
+      openRouter.credits.mockRejectedValueOnce(new Error("offline"));
+      await openPage();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Connect OpenRouter" }),
+      );
+      expect(await screen.findByText("Choose a default model")).toBeTruthy();
+      expect(screen.queryByText(NO_CREDITS)).toBeNull();
+    });
   });
 
   describe("disabled in Settings", () => {

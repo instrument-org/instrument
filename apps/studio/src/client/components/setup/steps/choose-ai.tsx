@@ -8,6 +8,10 @@ import {
   type AddedProvider,
   useAddProvider,
 } from "@/client/components/add-provider/use-add-provider";
+import {
+  hasNoCredits,
+  useCreditsCheck,
+} from "@/client/components/add-provider/use-openrouter-credits";
 import { useProviderSwitch } from "@/client/components/settings/provider-switch";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
@@ -763,18 +767,8 @@ function NoCreditsPage({
   onCredited: () => void;
   providerId: AIProviderConfigId;
 }) {
-  const [check, setCheck] = useState<"checking" | "idle" | "still-none">(
-    "idle",
-  );
+  const credits = useCreditsCheck(providerId, onCredited);
   const noCreditsCopy = noCreditsPageCopy();
-  const checkAgain = async () => {
-    setCheck("checking");
-    if (await hasNoCredits(providerId)) {
-      setCheck("still-none");
-    } else {
-      onCredited();
-    }
-  };
   return (
     <SetupPage
       align="center"
@@ -795,20 +789,19 @@ function NoCreditsPage({
         providers={PLAN_PROVIDERS}
       />
       <OutcomeLinks
-        keyLabel="Use a different API key"
+        keyLabel={noCreditsCopy.otherKey}
         onKey={onBack}
         retry={{
-          busy: check === "checking",
-          label: "I’ve added credits. Try again",
+          busy: credits.isChecking,
+          label: noCreditsCopy.retry,
           onClick: () => {
-            void checkAgain();
+            void credits.checkAgain();
           },
         }}
       />
-      {check === "still-none" && (
+      {credits.isStillNone && (
         <p className="mt-2 text-sm text-muted-foreground">
-          OpenRouter still shows no credits. It can take a minute for new ones
-          to show up.
+          {noCreditsCopy.stillNone}
         </p>
       )}
     </SetupPage>
@@ -907,14 +900,6 @@ function OutcomeLinks({
       )}
     </div>
   );
-}
-
-/** Whether an OpenRouter config's key has nothing left to spend. */
-async function hasNoCredits(providerId: AIProviderConfigId) {
-  const result = await rpcClient.providerConfig.credits
-    .call({ id: providerId })
-    .catch(() => undefined);
-  return result !== undefined && result.credits.remaining <= 0;
 }
 
 /**

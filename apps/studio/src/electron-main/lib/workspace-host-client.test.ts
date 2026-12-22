@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 const posted: unknown[][] = [];
 
 vi.mock(import("@instrument-org/workspace/electron"), () => ({
-  hostClientInProcess: () =>
-    ({
+  hostClientInProcess: (context) => {
+    return {
       internal: {
+        control: { context },
         inbox: {
           post: (batch: unknown[]) => {
             posted.push(batch);
@@ -13,18 +14,29 @@ vi.mock(import("@instrument-org/workspace/electron"), () => ({
           },
         },
       },
-    }) as never,
+    } as never;
+  },
 }));
 
 const {
   bindHost,
   hostClient,
+  hostControl,
   postToHost,
   whenHostReady,
   WorkspaceNotStartedError,
 } = await import("./workspace-host-client");
 
 describe("the workspace host client", () => {
+  it("answers the host's control group before the workspace starts, where its context is not read", () => {
+    const before = hostControl() as unknown as {
+      context: { workspaceConfig: unknown };
+    };
+    expect(() => before.context.workspaceConfig).toThrow(
+      WorkspaceNotStartedError,
+    );
+  });
+
   it("holds what main tells the workspace until it starts, then sends it in order", async () => {
     expect(() => hostClient()).toThrow(WorkspaceNotStartedError);
 
@@ -46,6 +58,7 @@ describe("the workspace host client", () => {
       [{ state: {}, type: "mainState" }],
     ]);
     expect(hostClient()).toBe(await whenHostReady());
+    expect(hostControl()).toBe(hostClient().internal.control);
   });
 
   it("answers the workspace a start asked for again bound", async () => {

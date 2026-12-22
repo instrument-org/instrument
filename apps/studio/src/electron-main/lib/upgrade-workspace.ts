@@ -3,29 +3,12 @@ import {
   noteStartedOver,
 } from "@/electron-main/lib/notices";
 import {
-  adoptProjectFolders,
-  restoreProjectNames,
   type ChatRecordsSplit,
   type CopierClient,
-  convertChatSettingsFiles,
-  convertProjectsToProjectFiles,
   type DeviceId,
   FILES_FOLDER_NAME,
   type FolderMoved,
-  makeHeldLegacyProjects,
-  markedWhereNoSettings,
-  migrateWorkspaceLayout,
-  moveMemoriesToFolder,
-  moveSkillsToFolder,
-  moveProjectFolders,
-  moveProjectsToFolder,
-  projectFoldersAdopted,
-  renameChatDatabases,
   settleDrafts,
-  settleKeyFolderCase,
-  withholdChats,
-  settleWorkspaceDb,
-  writeDataDirReadme,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { app } from "electron";
@@ -40,6 +23,7 @@ import {
   workspaceMachineDir,
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
+import { hostControl } from "./workspace-host-client";
 import { getOpenedWithoutRecords } from "./workspace-run";
 import {
   unchosenOutputFolder,
@@ -88,7 +72,7 @@ export async function upgradeWorkspace({
   // level is not in its place yet when this runs. A workspace whose every
   // chat is on its records has no database left to name.
   if (!settled.records) {
-    nameChatDatabases(rootDir);
+    await nameChatDatabases(rootDir);
   }
 
   const startedOver = getOpenedWithoutRecords();
@@ -98,7 +82,7 @@ export async function upgradeWorkspace({
 
   // Whether a build before this one kept permission settings here is read
   // before the steps below, which write them.
-  markProjectFoldersSeen();
+  await markProjectFoldersSeen();
   let layoutSettled = true;
   let swept = false;
   // The layout upgrade brings what 1.x and the 2.0 betas left into the shape
@@ -120,7 +104,7 @@ export async function upgradeWorkspace({
   // to a chat's store appends through: a chat whose conversation is still in
   // its `chat.db` has to be on its records before one can reach them.
   if (settled.records && !swept) {
-    withholdChats([]);
+    await hostControl().bootMigrations.withholdChats({ folders: [] });
   } else {
     await timeBootStep("upgrade.convertChatDatabases", () =>
       convertChatDatabases(deviceId, rootDir),
@@ -140,7 +124,9 @@ export async function upgradeWorkspace({
   // and `projects/` by the lowercase names earlier builds wrote, and one
   // renamed here is one it never finds again.
   if (layoutSettled) {
-    for (const step of settleKeyFolderCase(rootDir)) {
+    for (const step of await hostControl().bootMigrations.settleKeyFolderCase({
+      rootDir,
+    })) {
       logger.info(`Folder case: ${step}`);
     }
   } else {
@@ -150,9 +136,15 @@ export async function upgradeWorkspace({
   }
   // The person's own folders come out of `.instrument/` before anything
   // reads one of them.
-  await moveFolderOut("Memory", () => moveMemoriesToFolder(rootDir));
-  await moveFolderOut("Skills", () => moveSkillsToFolder(rootDir));
-  await moveFolderOut("Projects", () => moveProjectsToFolder(rootDir));
+  await moveFolderOut("Memory", () =>
+    hostControl().bootMigrations.moveMemoriesToFolder({ rootDir }),
+  );
+  await moveFolderOut("Skills", () =>
+    hostControl().bootMigrations.moveSkillsToFolder({ rootDir }),
+  );
+  await moveFolderOut("Projects", () =>
+    hostControl().bootMigrations.moveProjectsToFolder({ rootDir }),
+  );
   // And the drafts come into `.instrument/drafts/`, in this build's shape.
   await timeBootStep("upgrade.moveDraftsIn", () => moveDraftsIn(rootDir));
   // Last, the guide for another coding agent opened in the workspace, once
@@ -166,7 +158,7 @@ export async function upgradeWorkspace({
  */
 async function writeGuide(rootDir: string) {
   try {
-    if (await writeDataDirReadme(rootDir)) {
+    if (await hostControl().bootMigrations.writeDataDirReadme({ rootDir })) {
       logger.info("Wrote the workspace guide in .instrument/README.md");
     }
   } catch (error) {
@@ -174,9 +166,9 @@ async function writeGuide(rootDir: string) {
   }
 }
 
-function upgradeWorkspaceDatabase(rootDir: string) {
+async function upgradeWorkspaceDatabase(rootDir: string) {
   try {
-    const settled = settleWorkspaceDb({
+    const settled = await hostControl().bootMigrations.settleWorkspaceDb({
       machineDir: workspaceMachineDir(),
       rootDir,
     });
@@ -199,9 +191,11 @@ function upgradeWorkspaceDatabase(rootDir: string) {
  * included, where the rest of the upgrade runs only on one in the app's own
  * data. Idempotent; a failure must not block boot.
  */
-function nameChatDatabases(rootDir: string) {
+async function nameChatDatabases(rootDir: string) {
   try {
-    reportChatRecords(renameChatDatabases(rootDir));
+    reportChatRecords(
+      await hostControl().bootMigrations.renameChatDatabases({ rootDir }),
+    );
   } catch (error) {
     captureServerException(error);
   }
@@ -263,9 +257,11 @@ function logDone(area: string, done: readonly string[]) {
  * not block boot; one before the settings are written is tried again next
  * launch.
  */
-function markProjectFoldersSeen() {
+async function markProjectFoldersSeen() {
   try {
-    markedWhereNoSettings(workspaceMachineDir());
+    await hostControl().bootMigrations.markedWhereNoSettings({
+      machineDir: workspaceMachineDir(),
+    });
   } catch (error) {
     captureServerException(error);
   }
@@ -276,9 +272,11 @@ function markProjectFoldersSeen() {
  * over their folders. One that cannot tell reads as not yet, so the steps
  * run, each of which is idempotent.
  */
-function adoptedProjectFolders(): boolean {
+async function adoptedProjectFolders(): Promise<boolean> {
   try {
-    return projectFoldersAdopted(workspaceMachineDir());
+    return await hostControl().bootMigrations.projectFoldersAdopted({
+      machineDir: workspaceMachineDir(),
+    });
   } catch (error) {
     captureServerException(error);
     return false;
@@ -315,7 +313,7 @@ export async function upgradeWorkspaceStores({
   // The steps below read every folder in `Projects/` as a project, as builds
   // before 3.0 did, and write its `.instrument-project`, so they run only
   // until this computer has adopted those folders as records.
-  if (!adoptedProjectFolders()) {
+  if (!(await adoptedProjectFolders())) {
     // Each project's files become what this build reads, which is its own
     // step: the folder moved whatever was inside it, and one already
     // converted is left alone.
@@ -339,10 +337,11 @@ export async function upgradeWorkspaceStores({
  */
 async function makeLegacyProjects(deviceId: DeviceId, rootDir: string) {
   try {
-    const { left, made } = await makeHeldLegacyProjects({
-      machineDir: workspaceMachineDir(),
-      place: { device: deviceId, rootDir },
-    });
+    const { left, made } =
+      await hostControl().bootMigrations.makeHeldLegacyProjects({
+        machineDir: workspaceMachineDir(),
+        place: { device: deviceId, rootDir },
+      });
     if (made > 0) {
       logger.info(`Projects: made ${made} project(s) from 1.x projects`);
     }
@@ -364,7 +363,7 @@ async function makeLegacyProjects(deviceId: DeviceId, rootDir: string) {
  */
 async function adoptProjects(deviceId: DeviceId, rootDir: string) {
   try {
-    const adopted = await adoptProjectFolders({
+    const adopted = await hostControl().bootMigrations.adoptProjectFolders({
       machineDir: workspaceMachineDir(),
       place: { device: deviceId, rootDir },
     });
@@ -387,10 +386,12 @@ async function giveBackProjectNames(
   rootDir: string,
 ): Promise<void> {
   try {
-    const { restored } = await restoreProjectNames({
-      device: deviceId,
-      rootDir,
-    });
+    const { restored } = await hostControl().bootMigrations.restoreProjectNames(
+      {
+        device: deviceId,
+        rootDir,
+      },
+    );
     if (restored.length > 0) {
       logger.info(
         `Projects: gave back the name a build before 3.0 wrote over to ${restored.join(", ")}`,
@@ -403,7 +404,7 @@ async function giveBackProjectNames(
 
 async function moveProjectFolderGrants(deviceId: DeviceId, rootDir: string) {
   try {
-    const { moved } = await moveProjectFolders({
+    const { moved } = await hostControl().bootMigrations.moveProjectFolders({
       machineDir: workspaceMachineDir(),
       place: { device: deviceId, rootDir },
     });
@@ -444,11 +445,13 @@ async function convertChatDatabases(deviceId: DeviceId, rootDir: string) {
     // from converting it, so it stays out of the list until one does, and
     // Help says so rather than leaving the person to wonder where it
     // went.
-    withholdChats(converted.onDatabaseAlone);
+    await hostControl().bootMigrations.withholdChats({
+      folders: converted.onDatabaseAlone,
+    });
     noteChatsLeftBehind(converted.left.length);
   } catch (error) {
     captureServerException(error);
-    withholdChats([]);
+    await hostControl().bootMigrations.withholdChats({ folders: [] });
   }
 }
 
@@ -460,11 +463,12 @@ async function convertChatDatabases(deviceId: DeviceId, rootDir: string) {
  */
 async function convertChatSettings(deviceId: DeviceId, rootDir: string) {
   try {
-    const converted = await convertChatSettingsFiles({
-      chatsDir: workspaceLayout(rootDir).chatsDir,
-      deviceId,
-      machineDir: workspaceMachineDir(),
-    });
+    const converted =
+      await hostControl().bootMigrations.convertChatSettingsFiles({
+        chatsDir: workspaceLayout(rootDir).chatsDir,
+        deviceId,
+        machineDir: workspaceMachineDir(),
+      });
     logDone("Chat settings", converted.done);
     for (const { reason, where } of converted.left) {
       logger.warn(
@@ -566,7 +570,10 @@ async function moveFolderOut(what: string, move: () => Promise<FolderMoved>) {
 async function convertProjectFiles(deviceId: DeviceId, rootDir: string) {
   try {
     logProjectSteps(
-      await convertProjectsToProjectFiles({ device: deviceId, rootDir }),
+      await hostControl().bootMigrations.convertProjectsToProjectFiles({
+        device: deviceId,
+        rootDir,
+      }),
     );
   } catch (error) {
     captureServerException(error);
@@ -604,16 +611,26 @@ async function upgradeAppDataLayout(
 ): Promise<{ settled: boolean; swept: boolean }> {
   try {
     const migrationStartedAt = performance.now();
-    const migration = await migrateWorkspaceLayout({
-      machineDir: workspaceMachineDir(),
-      filesDir: path.join(
-        unchosenOutputFolder(getUserDataDir()),
-        FILES_FOLDER_NAME,
-      ),
-      marks: workspaceLayoutMarks(rootDir),
-      rootDir,
-      workFoldersDir: workspaceWorkFoldersDir(),
-    });
+    const marks = workspaceLayoutMarks(rootDir);
+    const { marks: marked, ...migrated } =
+      await hostControl().bootMigrations.migrateWorkspaceLayout({
+        machineDir: workspaceMachineDir(),
+        filesDir: path.join(
+          unchosenOutputFolder(getUserDataDir()),
+          FILES_FOLDER_NAME,
+        ),
+        marks: marks.read(),
+        rootDir,
+        workFoldersDir: workspaceWorkFoldersDir(),
+      });
+    // The marks it wrote, kept whether or not it finished.
+    if (Object.keys(marked).length > 0) {
+      marks.write(marked);
+    }
+    if ("failed" in migrated) {
+      throw migrated.failed;
+    }
+    const { migration } = migrated;
     logger.info(
       `Workspace layout migration: ${Math.round(performance.now() - migrationStartedAt)}ms`,
     );

@@ -16,6 +16,7 @@ import { type BrowserSite } from "../../schemas/browser-site";
 import { type HistoryAction } from "../actions/schema";
 import { type Chat } from "../chat/chats";
 import { type Project } from "../chat/projects";
+import { configOverPort } from "../../test/helpers/config-over-port";
 import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
 import { tabStanding } from "../capabilities/window";
 import { actsIn, pageOfTab } from "../tab-activity";
@@ -1282,6 +1283,31 @@ describe("window close, show and read on a tab", () => {
     expect(result.stderr).toBe(
       `instrument window: tab ${pageTab} shows a file outside your folders, so it can't be read.\n`,
     );
+  });
+
+  it("refuses to read a tab whose page main could not read across the link", async () => {
+    const config = getWorkspaceConfig();
+    const fromMain = configOverPort({
+      browser: {
+        ...config.browser,
+        getLoadedDocumentUrl: () =>
+          Promise.reject(new Error("The page went away")),
+      },
+      captureException: () => undefined,
+    });
+    setWorkspaceConfig({
+      ...config,
+      browser: {
+        ...config.browser,
+        getLoadedDocumentUrl: fromMain.browser.getLoadedDocumentUrl,
+      },
+    });
+
+    const result = await run({}, "read", pageTab);
+
+    expect(asked).toEqual([]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
   });
 
   // A page can send its own tab to another file while the window reads it.

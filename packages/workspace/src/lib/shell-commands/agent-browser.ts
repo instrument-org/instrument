@@ -2170,7 +2170,9 @@ export function isExternalBrowserInvocation(args: string[]): boolean {
 /**
  * The hosts of the pages in the tabs a command of a chat's session drove,
  * recorded as the sites its work used: read after the command, so a tab it
- * just opened and a page it just reached are both there.
+ * just opened and a page it just reached are both there. A page main could
+ * not read, which only a read across a link can fail, is reported and left
+ * out, and the others are still recorded.
  */
 async function recordDrivenTabHosts({
   callPartId,
@@ -2185,7 +2187,7 @@ async function recordDrivenTabHosts({
 }) {
   const { browser } = getWorkspaceConfig();
   try {
-    const loaded = await Promise.all(
+    const loaded = await Promise.allSettled(
       tabsActedInBy(sessionId)
         .filter((tabId) => (lastActOf(tabId, sessionId) ?? 0) >= since)
         .map((tabId) => {
@@ -2195,7 +2197,13 @@ async function recordDrivenTabHosts({
             : browser.getLoadedDocumentUrl(targetId);
         }),
     );
-    const urls = loaded.flatMap((url) => (url ? [url] : []));
+    const urls = loaded.flatMap((read) => {
+      if (read.status === "rejected") {
+        getWorkspaceConfig().captureException(read.reason);
+        return [];
+      }
+      return read.value ? [read.value] : [];
+    });
     if (callPartId !== undefined) {
       recordStepPages(callPartId, sessionId, urls);
     }

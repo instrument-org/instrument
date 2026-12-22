@@ -7,18 +7,29 @@ import { folderHref } from "@/shared/computer-href";
 import { type ComputerFolder } from "@instrument-org/workspace/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { currentDrag } from "./drag/session";
 import { SPRING_DELAY_MS } from "./spring-loading";
 
 // What a drop asks of the main process first: whether anything in the folder
 // would be replaced. Left unanswered, so the drop goes no further.
 const clashes = vi.hoisted(() => vi.fn(() => new Promise(() => {})));
+// What the drag over the window carries, which the main process reads.
+const dragged = vi.hoisted(() =>
+  vi.fn(() =>
+    Promise.resolve({
+      files: [{ isFolder: false, path: "/Users/sam/Downloads/photo.jpg" }],
+    }),
+  ),
+);
 vi.mock("@/client/rpc/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/client/rpc/client")>();
   const files = new Proxy(actual.rpcClient.files, {
     get: (target, key, receiver) =>
       key === "clashes"
         ? { call: clashes }
-        : Reflect.get(target, key, receiver),
+        : key === "dragged"
+          ? { call: dragged }
+          : Reflect.get(target, key, receiver),
   });
   return {
     ...actual,
@@ -168,6 +179,45 @@ it("copies dropped files into the folder under the pointer", async () => {
   await vi.waitFor(() => {
     expect(clashes).toHaveBeenLastCalledWith({
       folder: ROOT,
+      op: "copy",
+      paths: ["/Users/sam/Downloads/photo.jpg"],
+    });
+  });
+});
+
+it("copies files dropped on a place under Locations into its folder", async () => {
+  await openFinder();
+  const iCloudDrive = "/Users/sam/Library/Mobile Documents/com~apple~CloudDocs";
+  sharedQueryClient.setQueryData(
+    rpcClient.workspace.computer.places.queryKey(),
+    {
+      favorites: [],
+      volumes: [{ kind: "cloud", name: "iCloud Drive", path: iCloudDrive }],
+    },
+  );
+  const row = await vi.waitFor(() => {
+    const found = [...document.querySelectorAll("button")].find(
+      (button) => button.textContent === "iCloud Drive",
+    );
+    if (!found?.checkVisibility()) {
+      throw new Error("no iCloud Drive row");
+    }
+    return found;
+  });
+  const { height, left, top, width } = row.getBoundingClientRect();
+  const point = { clientX: left + width / 2, clientY: top + height / 2 };
+  const data = filesDrag();
+  clashes.mockClear();
+  fire(row, "dragenter", data, point);
+  // Lands only once what is held is known.
+  await vi.waitFor(() => {
+    fire(row, "dragover", data, point);
+    expect(currentDrag()?.landing?.kind).toBe("into");
+  });
+  fire(row, "drop", data, point);
+  await vi.waitFor(() => {
+    expect(clashes).toHaveBeenLastCalledWith({
+      folder: iCloudDrive,
       op: "copy",
       paths: ["/Users/sam/Downloads/photo.jpg"],
     });

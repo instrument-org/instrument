@@ -14,14 +14,14 @@ import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClo
 import { memo, type ReactNode, useRef } from "react";
 
 import { pressPlace } from "./drag/press-bookmark";
-import { useFavoritesTarget } from "./favorites-drops";
+import { useFavoritesTarget, useFolderRowsTarget } from "./favorites-drops";
 import { type OpenAsk } from "./open-ask";
 import { PlaceMenu } from "./place-menu";
 import { FolderMark } from "./folder-mark";
 
 /** What a place's menu and the place lists do, steady for the life of the screen. */
 type PlaceActions = {
-  /** Files let go on a place of Favorites, moved or copied into its folder. */
+  /** Files let go on a place, moved or copied into its folder. */
   dropInto: (
     files: readonly { hostPath: string; isFolder: boolean }[],
     folder: string,
@@ -116,11 +116,22 @@ export const FinderPlaces = memo(function FinderPlaces({
     onSpring: actions.spring,
     springs: actions.springs,
   });
+  const ownList = useRef<HTMLUListElement>(null);
+  useFolderRowsTarget({
+    onInto: actions.dropInto,
+    within: () => ownList.current,
+  });
+  const locationsList = useRef<HTMLUListElement>(null);
+  useFolderRowsTarget({
+    onInto: actions.dropInto,
+    within: () => locationsList.current,
+  });
   return (
     <>
       {/* The app's own places, which nobody removes: what the person opened,
           and the folder Instrument keeps what it makes in. */}
       <PlaceList
+        listRef={ownList}
         menu={(place) =>
           place === RECENTS_ROOT ? undefined : placeMenu(place)
         }
@@ -167,6 +178,7 @@ export const FinderPlaces = memo(function FinderPlaces({
       />
       <PlaceList
         label="Locations"
+        listRef={locationsList}
         menu={(place) =>
           place === COMPUTER_ROOT ? undefined : placeMenu(place)
         }
@@ -202,7 +214,7 @@ function PlaceList({
 }: {
   /** Left out for the app's own places, which need no heading. */
   label?: string;
-  /** The list of rows, for Favorites, which takes drops (`useFavoritesTarget`). */
+  /** The list of rows, which takes drops (`useFavoritesTarget`, `useFolderRowsTarget`). */
   listRef?: React.Ref<HTMLUListElement>;
   /** What a right-click on a place offers; nothing where a place is not a folder. */
   menu?: (path: string) => ReactNode;
@@ -287,7 +299,12 @@ function PlaceRow({
             "data-favorite-name": place.name,
             "data-favorite-place": place.path,
           }
-        : {})}
+        : isFolder
+          ? {
+              "data-folder-row": place.path,
+              "data-folder-row-name": place.name,
+            }
+          : {})}
     >
       <ContextMenu>
         <ContextMenuTrigger asChild disabled={menu === undefined}>

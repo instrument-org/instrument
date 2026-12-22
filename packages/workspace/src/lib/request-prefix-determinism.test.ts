@@ -24,7 +24,7 @@ import { ChatWrites } from "./chat-writes";
 import { usableContextTokens } from "./context-budget";
 import { currentEnvironment } from "./environment";
 import { initializeChat } from "./initialize-chat";
-import { prepareModelMessages } from "./prepare-model-messages";
+import { prepareModelMessages, requestNotesIn } from "./prepare-model-messages";
 import { chatDir, forgetChatFolders } from "./record-folders";
 import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { newDeviceId } from "./records/device-id";
@@ -176,10 +176,12 @@ async function render(): Promise<Rendered> {
       signal: AbortSignal.timeout(30_000),
     })
   )._unsafeUnwrap();
-  // What follows the newest user turn, and the notes said for one request
-  // only, are not part of what a provider caches.
+  // What follows the newest user turn, the notes said for one request only,
+  // and the ones this request adds are not part of what a provider caches.
   const kept = messages.filter(
-    (message) => message.providerOptions?.instrument === undefined,
+    (message) =>
+      message.providerOptions?.instrument === undefined &&
+      requestNotesIn([message]).length === 0,
   );
   const newestUser = kept.findLastIndex((message) => message.role === "user");
   return {

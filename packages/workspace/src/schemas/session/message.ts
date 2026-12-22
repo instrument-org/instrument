@@ -150,6 +150,8 @@ export namespace SessionMessage {
        * the reply said anything or called a tool (`llm-request.ts`).
        */
       reasoningOnly: z.literal(true).optional(),
+      /** What repeated was the turn's steps, not a reply's words (`lib/repeated-steps.ts`). */
+      repeatedSteps: z.literal(true).optional(),
     }),
     z.object({
       /** The error's `cause` chain, as `describeErrorCause` says it. */
@@ -331,7 +333,7 @@ export namespace SessionMessage {
         "error", // model stopped because of an error
         "other", // model stopped for other reasons
         "unknown", // model stopped for other reasons
-        "max-steps", // stopped because of max steps
+        "max-steps", // stopped at the step limit an earlier build had
       ])
       // AI SDK v6 still returns undefined sometimes, e.g. with the Vercel Gateway provider
       .catch("unknown"),
@@ -557,9 +559,10 @@ export namespace SessionMessage {
     }: ModelNoteOptions = {},
   ): UIMessage[] {
     const stateNote = stateNotes({ shellPath });
-    // A max-steps stop is recorded on the assistant message where the run
-    // halted, but the note belongs on the user turn that resumes it (injection
-    // only runs for user messages). Carry it forward to the next user message.
+    // A stop at the step limit an earlier build had is recorded on the
+    // assistant message where the run halted, but the note belongs on the user
+    // turn that resumes it (injection only runs for user messages). Carry it
+    // forward to the next user message.
     let pendingMaxStepsNote: Carried | undefined;
     // A run that kept running out of room to write is recorded the same way,
     // and carried forward for the same reason.

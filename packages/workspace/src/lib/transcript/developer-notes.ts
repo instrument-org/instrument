@@ -232,8 +232,10 @@ const REQUEST_NOTE_NAMES: Record<
   budget: "Budget notice",
   correction: "Correction",
   "output-limit": "Output limit note",
+  "repeated-steps": "Repeated steps note",
   rollover: "Rollover notice",
   skill: "Skill note",
+  time: "Time notice",
   turn: "Turn note",
 };
 

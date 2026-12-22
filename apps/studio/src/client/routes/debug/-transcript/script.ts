@@ -179,7 +179,7 @@ export function fail(error: TurnError, model?: AIGatewayModel.Type): Act {
   return { error, kind: "fail", model };
 }
 
-/** The run hit the unattended step cap, which the workspace says for itself. */
+/** The run hit the step limit an earlier build had, which the workspace said for itself. */
 export function maxSteps(maxStepCount: number): Act {
   return { kind: "max-steps", maxStepCount };
 }

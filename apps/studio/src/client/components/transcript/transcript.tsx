@@ -252,6 +252,7 @@ export function Transcript({
     editing === undefined
       ? -1
       : turns.findIndex((turn) => turn.opener?.message.id === editing);
+  // Where a turn stopped at the step limit an earlier build had.
   const pausedAtMaxSteps =
     !isRunning && last?.replies.at(-1)?.metadata.finishReason === "max-steps";
   const drawTurn = (turn: Turn) => (

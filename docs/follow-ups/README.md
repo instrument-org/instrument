@@ -54,6 +54,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether CI before landing keeps main green for what it costs a landing](landing-ci.md): open · Check after: 2027-01-08, after three weeks of landings through it · Last checked: never
 - [What still moves by itself in the app's window on slower computers](layout-shifts.md): open · Check after: 2027-01-11, after two weeks on a release that logs the line · Last checked: never
 - [Which parts of the app write their log too fast](log-volume.md): resolved 2026-12-16: the warnings caught one flood in three weeks, and its cause is fixed (see Result) · Last checked: 2026-12-16
+- [Whether work with no step limit ends when it should](long-running-work.md): open · Check after: 2027-01-31 · Last checked: never
 - [How late the main thread runs under a quarter second](main-thread-delay.md): open · Check after: 2026-12-19, after a week on a beta that logs the line · Last checked: never
 - [How often the main thread freezes in real use, and whether the watchdog tells the truth](main-thread-freezes.md): closed 2026-12-10 · Check after: 2026-12-05 · Last checked: 2026-12-10
 - [How often and how long the main thread stalls in real use](main-thread-stalls.md): open · Check after: 2026-12-24, or the first update installed on the Windows test host after that, whichever is later · Last checked: 2026-12-09
@@ -75,7 +76,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: the first lapse of a sign-in made with the Marketplace-approved Slack app · Last checked: 2026-12-11
 - [Which work makes the app's own window drop frames or answer input late](slow-frames.md): open · Check after: 2026-12-23 for the `sampled:` names from a developer's few days with Frame Profiler on, and 2027-01-06 for the rest after two weeks on a...
 - [Whether the stacking guardrails help agents or get in their way](stacking-guardrails.md): open · Check after: 2026-12-24, two weeks after the guardrails reach main · Last checked: never
-- [Whether the unattended-step and output-limit caps ever trip](step-and-output-caps.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
+- [Whether the unattended-step and output-limit caps ever trip](step-and-output-caps.md): closed 2026-12-10, the step cap since removed · Check after: 2026-11-21 · Last checked: 2026-12-22
 - [Why the stopped-reply test fails on Linux CI](stopped-reply-words-on-disk.md): closed 2026-10-26 · Check after: 2026-11-08, or the next CI failure of the test · Last checked: 2026-10-26
 - [Pages that keep playing after their tab steps away](stray-sound.md): closed 2026-12-10 · Check after: 2026-12-03, after a week or more on a beta that closes put-away pages for their sound · Last checked: 2026-12-10
 - [Why an agent-browser command sometimes never comes back](stuck-agent-browser-commands.md): open · Check after: the next time the Linux or Windows test host is up, or 2027-01-15 to close it as not recurring · Last checked: 2026-12-19

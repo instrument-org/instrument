@@ -1763,6 +1763,10 @@ The user took over tab tab_1, at https://example.com, and that stopped your work
     "The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page and say what to change there. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.",
     undefined,
   ],
+  "repeatedSteps": "
+<instrument-system-note>
+Your last 3 steps made the same tool calls and got the same results. The turn is stopped at 5 in a row.
+</instrument-system-note>",
   "restoredFile": "
 <instrument-system-note>
 The user restored /Users/mac-user/Instrument/faq.md to v2. That is the file now, v6, kept at /Users/mac-user/.instrument/work/Instrument/chat/Versions/faq.md/v6.md.
@@ -1788,6 +1792,9 @@ Sound started in tab tab_1, muted. \`agent-browser unmute\` plays it aloud; do t
 The user unmuted tab tab_1. You can mute and unmute it again.",
   "tabSoundUnmuted": "✓ Unmuted tab tab_1. It plays sound aloud once its page makes some.
 ",
+  "timeNotice": "<time>
+It is 3:12 PM on Tuesday, December 22. The user last wrote or answered a question in this chat 2 hours ago.
+</time>",
   "timeZoneRegion": "Central European Time",
   "unanswered": "This call was stopped before it returned: it never ran, or was interrupted while it ran.",
   "undoneBookmarks": "
@@ -2691,6 +2698,17 @@ exports[`the exported text constants > taskCommand 1`] = `
 `;
 
 exports[`the exported text constants > taskEvent 1`] = `{}`;
+
+exports[`the exported text constants > timeNotice 1`] = `{}`;
+
+exports[`the exported text constants > turnNotes 1`] = `
+{
+  "LENGTH_NOTE": "
+<instrument-system-note>
+Your last reply was cut off at the output limit, mid-word. Carry on from exactly where it stops, without repeating what is already there and without starting over. Write less at a time.
+</instrument-system-note>",
+}
+`;
 
 exports[`the exported text constants > unshownRefusals 1`] = `
 {

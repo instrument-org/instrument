@@ -82,6 +82,8 @@ import * as undoneChanges from "./notes/undone-changes-model-text";
 import { DATA_PART_SAMPLES } from "../lib/transcript/developer-note-samples";
 import * as runCheckInstructions from "./request/run-check-instructions";
 import * as summaryInstruction from "./request/summary-instruction";
+import * as timeNotice from "./request/time-notice";
+import * as turnNotes from "./request/turn-notes";
 import * as videoEvent from "./notes/video-event-model-text";
 import * as viewContext from "./notes/view-context-model-text";
 import {
@@ -267,6 +269,8 @@ const MODULES = {
   scheduleCommand,
   taskCommand,
   summaryInstruction,
+  timeNotice,
+  turnNotes,
   taskEvent,
   viewContext,
   windowCommand,
@@ -575,6 +579,13 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         },
         "/Users/mac-user/notes.md",
       ),
+      repeatedSteps: turnNotes.repeatedStepsNote(3, 5),
+      timeNotice: timeNotice.timeNotice({
+        now: new Date(2026, 11, 22, 15, 12),
+        since: "person",
+        slept: [],
+        waitedMs: 2 * 60 * 60 * 1000,
+      }),
       environmentChange: environmentModelText.environmentChangeModelNote({
         ...ENVIRONMENT,
         platform: "linux",

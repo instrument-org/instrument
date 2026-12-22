@@ -682,6 +682,10 @@ async function modelErrors() {
     ["Empty reply", refused("transient", { message: EMPTY_RESPONSE_MESSAGE })],
     ["Repeating", { kind: "repetition", message: "repeated" }],
     [
+      "Repeating a step",
+      { kind: "repetition", message: "repeated", repeatedSteps: true },
+    ],
+    [
       "Thinking with no reply",
       { kind: "repetition", message: "repeated", reasoningOnly: true },
     ],

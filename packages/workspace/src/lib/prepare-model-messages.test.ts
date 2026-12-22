@@ -7,7 +7,15 @@ import path from "node:path";
 import { CHAT_FOLDER_NAMES } from "../constants";
 import { workDir } from "./work-dir";
 import { errAsync, ResultAsync } from "neverthrow";
-import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vi,
+} from "vitest";
 
 import type { SessionMessage } from "../schemas/session/message";
 
@@ -19,6 +27,8 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { noteReportedContextLength } from "@instrument-org/ai-gateway/context-windows";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
+import { noteTick, resetAwakeClock } from "./awake-clock";
+import { appendAnswer } from "./chat/asks";
 import { MID_TURN_NOTE } from "./chat/mid-turn";
 import { latestStepIn } from "./chat/step-label";
 import { retractKeepingRollover, unansweredMessages } from "./chat/take-back";
@@ -933,6 +943,165 @@ describe("prepareModelMessages", () => {
       expect(JSON.stringify(messages)).toContain(
         "The instructions a later release wrote.",
       );
+    });
+  });
+
+  describe("time notice", () => {
+    /**
+     * Local, so the clock the notice prints reads the same in any time zone,
+     * and far ahead, since the chat's records never write a time before one
+     * they have written.
+     */
+    const at = (hour: number, minute = 0) =>
+      new Date(2126, 11, 22, hour, minute);
+
+    /** What the request at `now` says of the time that no earlier one did. */
+    async function toldAt(now: Date) {
+      vi.setSystemTime(now);
+      const request = await prepare();
+      const told = requestNotesIn(request).filter(
+        ({ kind }) => kind === "time",
+      );
+      await answer(request, "Working on it.");
+      return told.map(({ text }) => text.split("\n")[1]);
+    }
+
+    function wake(
+      part: Pick<
+        Extract<
+          SessionMessagePart.DataPart,
+          { type: "data-fromChat" | "data-scheduledRun" }
+        >,
+        "data" | "type"
+      >,
+    ): SessionMessage.UserWithParts {
+      const id = StoreId.newMessageId();
+      return {
+        id,
+        metadata: { createdAt: new Date(), sessionId },
+        parts: [
+          {
+            ...part,
+            metadata: partMetadata(id),
+          } as SessionMessagePart.DataPart,
+        ],
+        role: "user",
+      };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now: at(13), toFake: ["Date"] });
+      // The chat's own session is the one its records are read by.
+      forgetChat(chatId);
+      placeChat(chatId, sessionId);
+    });
+
+    afterEach(() => {
+      resetAwakeClock();
+      vi.useRealTimers();
+    });
+
+    it("tells a session the time at half an hour, then at twice as long each time, until the person writes", async () => {
+      await save(userMessage("Trace the family back."));
+
+      expect(await toldAt(at(13, 29))).toEqual([]);
+      expect(await toldAt(at(13, 31))).toEqual([
+        "It is 1:31 PM on Sunday, December 22. The user last wrote or answered a question in this chat 31 minutes ago.",
+      ]);
+      expect(await toldAt(at(13, 59))).toEqual([]);
+      expect(await toldAt(at(14, 5))).toHaveLength(1);
+      expect(await toldAt(at(14, 59))).toEqual([]);
+      expect(await toldAt(at(16, 10))).toEqual([
+        "It is 4:10 PM on Sunday, December 22. The user last wrote or answered a question in this chat 3 hours ago.",
+      ]);
+
+      await save(userMessage("How is it going?"));
+      expect(await toldAt(at(16, 30))).toEqual([]);
+      expect(await toldAt(at(16, 41))).toHaveLength(1);
+    });
+
+    it("counts from an answer the person gave on a card", async () => {
+      await save(userMessage("Trace the family back."));
+      vi.setSystemTime(at(13, 20));
+      await appendAnswer(chatId, "ask", {
+        decision: "declined",
+        kind: "print",
+      });
+
+      expect(await toldAt(at(13, 45))).toEqual([]);
+      expect(await toldAt(at(13, 51))).toHaveLength(1);
+    });
+
+    it("leaves out the time the computer slept, and says when it did", async () => {
+      await save(userMessage("Trace the family back."));
+      noteTick(at(13, 1).getTime());
+
+      expect(await toldAt(at(21))).toEqual([]);
+      for (let tick = 1; tick <= 80; tick += 1) {
+        noteTick(at(21).getTime() + tick * 30_000);
+      }
+      expect(await toldAt(at(21, 40))).toEqual([
+        "It is 9:40 PM on Sunday, December 22. The user last wrote or answered a question in this chat 41 minutes ago. This computer was asleep from 1:01 PM to 9:00 PM; that time is not counted.",
+      ]);
+    });
+
+    it("counts a task's wait from what the person last wrote in the chat, not from what its chat sent it", async () => {
+      const chatSessionId = sessionId;
+      await save(userMessage("Trace the family back."));
+      const handedOff = assistantMessage("Started a task.");
+      await save(handedOff);
+      vi.setSystemTime(at(13, 20));
+      const taskSessionId = StoreId.newSessionId();
+      sessionId = taskSessionId;
+      await ChatWrites.startSession(chatId, {
+        createdAt: new Date(),
+        forkedAt: handedOff.id,
+        id: taskSessionId,
+        parent: chatSessionId,
+        startedAs: "Task",
+      });
+      await save(
+        wake({
+          data: { kind: "assignment", text: "Trace the family back." },
+          type: "data-fromChat",
+        }),
+      );
+      // Told nothing while the task is young, however long the wait.
+      contextMessages = [];
+      expect(await toldAt(at(13, 45))).toEqual([]);
+      expect(await toldAt(at(13, 51))).toHaveLength(1);
+
+      vi.setSystemTime(at(13, 55));
+      await save(
+        wake({
+          data: { kind: "message", text: "Look at the census too." },
+          type: "data-fromChat",
+        }),
+      );
+      expect(await toldAt(at(14, 1))).toHaveLength(1);
+
+      vi.setSystemTime(at(14, 10));
+      sessionId = chatSessionId;
+      await save(userMessage("Anything yet?"));
+      sessionId = taskSessionId;
+      expect(await toldAt(at(14, 35))).toEqual([]);
+      expect(await toldAt(at(14, 41))).toHaveLength(1);
+    });
+
+    it("counts a scheduled run from its start", async () => {
+      await save(userMessage("Every day, sum up the news."));
+      vi.setSystemTime(at(18));
+      await save(
+        wake({
+          data: { by: "schedule", name: "News", timeZone: "UTC" },
+          type: "data-scheduledRun",
+        }),
+      );
+
+      expect(await toldAt(at(18, 5))).toEqual([]);
+      expect(await toldAt(at(18, 45))).toEqual([
+        "It is 6:45 PM on Sunday, December 22. This scheduled run started 45 minutes ago.",
+      ]);
     });
   });
 

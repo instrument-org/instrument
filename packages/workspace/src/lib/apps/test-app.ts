@@ -9,7 +9,7 @@ import { webSignInStanding } from "./browser-site-data";
 import { type AppStep } from "./catalog";
 import { macAppStatus } from "../permissions/macos";
 import { getWorkspaceConfig } from "../workspace-config";
-import { bundledMacApp } from "./mac-app";
+import { bundledMacApp } from "./bundled-mac-app";
 import {
   type AppConnection,
   readConnection,

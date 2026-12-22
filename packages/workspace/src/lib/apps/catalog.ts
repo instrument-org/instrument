@@ -657,6 +657,11 @@ export function applyServedAppCatalog(
   return "used";
 }
 
+/** Fires each time the app directory changes, until `signal` aborts. */
+export function appCatalogChanges(signal: AbortSignal | undefined) {
+  return publisher.subscribe("app.catalogChanged", { signal });
+}
+
 /**
  * A served entry with a Mac app's scripts as this build ships them. The
  * directory our API serves is not signed and a script runs outside the

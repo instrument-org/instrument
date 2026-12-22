@@ -10,8 +10,8 @@ import {
   readConnection,
 } from "../apps/connection";
 import { isMcpManifest } from "../apps/manifest";
+import { bundledMacApp } from "../apps/bundled-mac-app";
 import {
-  bundledMacApp,
   callNeedsAutomation,
   connectionsAsMacosSays,
   toolOnlyControlsApp,

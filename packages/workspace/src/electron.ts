@@ -3,7 +3,7 @@
 export * from "./launch";
 export { newestActionIn } from "./lib/actions/log";
 export { modelWords } from "./lib/actions/model-words";
-export { readActions, REPEAT_WINDOW_MS } from "./lib/actions/read";
+export { REPEAT_WINDOW_MS } from "./lib/actions/read";
 export {
   type Action,
   ActionSchema,
@@ -25,6 +25,7 @@ export {
   isOfferedOn,
   catalogEntryForApp,
   catalogKeyHelp,
+  appCatalogChanges,
   applyServedAppCatalog,
   getAppCatalog,
 } from "./lib/apps/catalog";
@@ -39,18 +40,18 @@ export {
 } from "./lib/apps/on-this-mac";
 export { wayOfApp } from "./lib/apps/app-way";
 export { type AppSetting, type AppSettings } from "./lib/app-settings";
-export { type AppEvent, appChanged } from "./lib/apps/changed";
+export { type AppEvent } from "./lib/apps/changed";
 export { parseRecordFileName } from "./lib/records/file-names";
 export { type MediaSession } from "./lib/chat/sign-in-wake";
 export {
   emptyLeftOnPage,
   frameAutoAttach,
+  isPageWork,
   type LeftOnPage,
   noteLeftOnPage,
   noteSetting,
   undoLeftOnPage,
-} from "./logic/server/routes/cdp-bridge";
-export { isPageWork } from "./logic/server/routes/cdp-task-bridge";
+} from "./logic/server/routes/cdp-page-commands";
 export {
   type AccountCheck,
   checkAccountWithRequest,
@@ -76,7 +77,6 @@ export {
 export { appKeySlots } from "./lib/apps/keys";
 export { unsendableKey } from "./lib/apps/request";
 export { describeLocalLaunch } from "./lib/apps/mcp/local-server";
-export { cancelMcpOAuth, completeMcpOAuth } from "./lib/apps/mcp/oauth-flow";
 export { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
 export {
   credentialOrigin,
@@ -95,19 +95,19 @@ export {
   catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
-} from "./lib/apps/set-up";
+} from "./lib/apps/catalog-setups";
 export {
   catalogSignInKind,
   catalogWayIn,
   offersAnotherAccount,
 } from "./lib/apps/way-in";
-export { bundledMacApp, macosRefusalError } from "./lib/apps/mac-app";
+export { bundledMacApp, macosRefusalError } from "./lib/apps/bundled-mac-app";
 export { APP_NAME_MAX_LENGTH, listApps } from "./lib/apps/store";
 export { shownAppName } from "./lib/apps/app-file";
 export { isXApp } from "./lib/apps/x-site";
 export { type AppTestReport } from "./lib/apps/test-app";
-export { appUpdate, appUpdateEnded } from "./lib/apps/update-connection";
-export { BACKGROUND_PROCESS_TEARDOWN_MS } from "./lib/background-processes";
+export { appUpdate } from "./lib/apps/update-connection";
+export { BACKGROUND_PROCESS_TEARDOWN_MS } from "./lib/background-process-teardown";
 export {
   fromWireError,
   type FromWorker,
@@ -136,7 +136,7 @@ export { makeHeldLegacyProjects } from "./lib/migrate-legacy-tasks";
 export { type ChatRecordsSplit } from "./lib/split-chat-records";
 export { projectFoldersAdopted } from "./lib/chat/project-folders-file";
 export { listProjects } from "./lib/chat/projects";
-export { STOP_AGENTS_FOR_QUIT_MS } from "./machines/stop-failsafe";
+export { STOP_AGENTS_FOR_QUIT_MS } from "./lib/chat/stop-failsafe";
 export { readRefusalOf } from "./lib/read-refusal";
 export { appBundleId } from "./lib/permissions/apps";
 export {
@@ -157,7 +157,6 @@ export {
   type WorkspaceConversion,
 } from "./lib/records/convert/convert-chat";
 export { convertChatSettingsFiles } from "./lib/records/convert/convert-chat-settings";
-export { chatModelURI } from "./lib/chat-settings";
 export { nextRunTimes } from "./lib/schedule/run-times";
 export { type Schedule } from "./schemas/schedule";
 export { settleDrafts } from "./lib/drafts/boot";
@@ -170,7 +169,7 @@ export {
 export { DocumentChangedError } from "./lib/document-changed-error";
 export { createEventStream } from "./lib/event-stream";
 export { moveMemoriesToFolder } from "./lib/memory/move";
-export { listMemories, memoryDir } from "./lib/memory/store";
+export { listMemories } from "./lib/memory/store";
 export { type FolderMoved } from "./lib/move-out-of-data-dir";
 export { moveSkillsToFolder } from "./lib/skills-move";
 export {
@@ -244,19 +243,17 @@ export { ownFolder } from "./lib/own-file";
 export { type PagePicker } from "./lib/chat/page-pickers";
 export { USE_MARK_RETRY_MS } from "./lib/chat/person-used-tabs";
 export { type BrowserSite } from "./schemas/browser-site";
-export { appCatalogChanges } from "./lib/host-events";
-export { type Chat, settleIsNews } from "./lib/chat/chats";
+export { type Chat } from "./lib/chat/chats";
+export { settleIsNews } from "./lib/chat/settle-is-news";
 export { type TrayChat, trayChatsOf } from "./lib/chat/tray-chats";
 export { notificationLine } from "./lib/chat/notification-text";
 
-export { chatDir, chatIds } from "./lib/record-folders";
 export { setOutputFolderHere } from "./lib/chat/output-folder";
 export {
   chatDeveloperDetailsText,
   chatForAgentText,
 } from "./lib/chat/chat-for-agent";
 export { watchFolder } from "./lib/folder-watch";
-export { chatSessions, chatStartedWithApp } from "./lib/chat-info";
 export { osName } from "./lib/get-system-info";
 export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";

@@ -3,7 +3,7 @@ import { type } from "@orpc/server";
 import { base } from "../../../rpc/base";
 import { type DeviceId } from "../../../schemas/device-id";
 import { computerName } from "../../chat/asks";
-import { liveTrayChats } from "../../chat/tray-chats";
+import { liveTrayChats } from "../../chat/live-tray-chats";
 
 /** What the menu bar's chat list reads. */
 export const tray = {

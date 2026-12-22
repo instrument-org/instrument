@@ -41,7 +41,7 @@ import {
 } from "./agent";
 import { type StopNotice } from "../schemas/stop-notice";
 import { type StopReason } from "./execute-tool-call";
-import { STOP_FAILSAFE_MS } from "./stop-failsafe";
+import { STOP_FAILSAFE_MS } from "../lib/chat/stop-failsafe";
 
 /**
  * How many steps a session takes in one run before it stops and offers to

@@ -40,7 +40,7 @@ import {
   saveStoppedToolCallPart,
   type StopReason,
 } from "./execute-tool-call";
-import { REQUEST_ABORT_BACKSTOP_MS } from "./stop-failsafe";
+import { REQUEST_ABORT_BACKSTOP_MS } from "../lib/chat/stop-failsafe";
 
 /**
  * Whether the turn goes on, and how many replies it has already spent

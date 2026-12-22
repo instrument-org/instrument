@@ -11,7 +11,8 @@ vi.mock("./live-chat-list", () => ({
   },
 }));
 
-const { liveTrayChats, trayChatsOf } = await import("./tray-chats");
+const { liveTrayChats } = await import("./live-tray-chats");
+const { trayChatsOf } = await import("./tray-chats");
 
 /** A chat with only what the menu reads set; the rest is filler it never reads. */
 function chat(

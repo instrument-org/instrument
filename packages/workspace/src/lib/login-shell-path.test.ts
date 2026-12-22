@@ -1,10 +1,15 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { promisify } from "node:util";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  adoptLoginShellPath,
+  adoptProgramSearchPath,
   joinPaths,
+  loginShellAnswered,
   parseShellPath,
   readLoginShellPath,
   readSavedPath,
@@ -13,7 +18,7 @@ import {
   shellPathReady,
   startLoginShellPath,
 } from "./login-shell-path";
-import { programSearchPath } from "./program-search-path";
+import { programEnv, programSearchPath } from "./program-search-path";
 import {
   SHELL_PATH_PROBE_ENV,
   startedByShellPathProbe,
@@ -151,8 +156,11 @@ describe.runIf(posix)("startLoginShellPath", () => {
       timeoutMs: 5000,
     });
     expect(programSearchPath()).toBe("/app/bin:/saved/bin:/usr/bin:/bin");
+    expect(loginShellAnswered()).toBe(false);
 
     await shellPathReady();
+    await Promise.resolve();
+    expect(loginShellAnswered()).toBe(true);
     // The shell saw the launch PATH, never the saved one.
     expect(programSearchPath()).toBe("/app/bin:/shell/bin:/usr/bin:/bin");
     expect(readSavedPath(cacheFile)).toBe("/shell/bin:/usr/bin:/bin");
@@ -228,6 +236,77 @@ describe("startLoginShellPath on Windows", () => {
     await shellPathReady();
     expect(colons(programSearchPath() ?? "")).toBe("/app/bin:/system:/tools");
     expect(colons(process.env.PATH ?? "")).toBe("/system:/app/bin:/tools");
+  });
+});
+
+/** Whether `promise` has settled by the time the microtasks queued now have run. */
+async function settledNow(promise: Promise<unknown>): Promise<boolean> {
+  let settled = false;
+  void promise.then(() => {
+    settled = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  return settled;
+}
+
+/** The PATH a program started with `programEnv()` sees. */
+async function pathSeenBySpawn(): Promise<string | undefined> {
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    ["-e", "process.stdout.write(process.env.PATH ?? '')"],
+    { env: programEnv() },
+  );
+  return stdout || undefined;
+}
+
+describe("adoptProgramSearchPath", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    // Settles any wait a test left, so the next starts answered.
+    adoptLoginShellPath("");
+  });
+
+  it("runs programs with the PATH given, not the launch PATH", async () => {
+    const launched = path.join(dir, "launched");
+    process.env.PATH = launched;
+    const given = [path.join(dir, "app", "bin"), path.join(dir, "shell")].join(
+      path.delimiter,
+    );
+    adoptProgramSearchPath({ answered: true, path: given });
+
+    expect(await pathSeenBySpawn()).toBe(given);
+    expect(loginShellAnswered()).toBe(true);
+    expect(await settledNow(shellPathReady())).toBe(true);
+  });
+
+  it("waits for the read's answer when there is none yet, then runs programs with it", async () => {
+    const stand = path.join(dir, "saved");
+    const answer = path.join(dir, "answered");
+    adoptProgramSearchPath({ answered: false, path: stand });
+    const ready = shellPathReady();
+
+    expect(programSearchPath()).toBe(stand);
+    expect(loginShellAnswered()).toBe(false);
+    expect(await settledNow(ready)).toBe(false);
+
+    adoptLoginShellPath(answer);
+    expect(await settledNow(ready)).toBe(true);
+    expect(loginShellAnswered()).toBe(true);
+    expect(await pathSeenBySpawn()).toBe(answer);
+  });
+
+  it("stops waiting after a read's time and keeps the PATH given", async () => {
+    vi.useFakeTimers();
+    const stand = path.join(dir, "saved");
+    adoptProgramSearchPath({ answered: false, path: stand, timeoutMs: 1000 });
+    const ready = shellPathReady();
+
+    await vi.advanceTimersByTimeAsync(999);
+    expect(loginShellAnswered()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await ready;
+    expect(loginShellAnswered()).toBe(true);
+    expect(programSearchPath()).toBe(stand);
   });
 });
 

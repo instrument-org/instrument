@@ -176,6 +176,7 @@ export function readLoginShellPath({
 }
 
 let ready: Promise<void> = Promise.resolve();
+let answered = true;
 
 /**
  * Settles once the login shell's PATH is in `programSearchPath`, or once
@@ -185,6 +186,70 @@ let ready: Promise<void> = Promise.resolve();
  */
 export function shellPathReady(): Promise<void> {
   return ready;
+}
+
+/**
+ * Whether `shellPathReady` has settled: false only while a read
+ * `startLoginShellPath` started, or the answer `adoptProgramSearchPath`
+ * waits for, is still to come.
+ */
+export function loginShellAnswered(): boolean {
+  return answered;
+}
+
+/** Settles the wait `adoptProgramSearchPath` started, once. */
+let settleAdopted: (() => void) | undefined;
+
+/**
+ * Takes the PATH programs run with from the process that reads the login
+ * shell, in place of reading it here, so the person's rc files run once per
+ * launch: the workspace's host takes main's (`hostSetup.startValues`).
+ * `path` is that PATH now. While `answered` is false, `shellPathReady`
+ * waits for `adoptLoginShellPath` to bring the PATH the read settled on, or
+ * for as long as a read here would have taken, after which the PATH given
+ * now stands, as main's own does when its read fails.
+ */
+export function adoptProgramSearchPath({
+  answered: alreadyAnswered,
+  path: given,
+  timeoutMs = SHELL_PATH_TIMEOUT_MS,
+}: {
+  answered: boolean;
+  path: string;
+  timeoutMs?: number;
+}): void {
+  if (given) {
+    setProgramSearchPath(given);
+  }
+  settleAdopted?.();
+  if (alreadyAnswered) {
+    return;
+  }
+  answered = false;
+  ready = new Promise((resolve) => {
+    const timer = setTimeout(settle, timeoutMs);
+    // A wait for main never keeps this process up by itself.
+    timer.unref();
+    function settle() {
+      clearTimeout(timer);
+      settleAdopted = undefined;
+      answered = true;
+      resolve();
+    }
+    settleAdopted = settle;
+  });
+}
+
+/**
+ * The PATH the login shell's read settled on, from the process that read it
+ * (`adoptProgramSearchPath`): programs here run with it from now on, and
+ * `shellPathReady` settles.
+ */
+export function adoptLoginShellPath(given: string): void {
+  if (given) {
+    setProgramSearchPath(given);
+  }
+  settleAdopted?.();
 }
 
 /**
@@ -232,6 +297,7 @@ export function startLoginShellPath({
   );
 
   const started = Date.now();
+  answered = false;
   ready = readLoginShellPath({
     // The shell builds its PATH from the one the app was launched with, so
     // what it prints never depends on the saved copy.
@@ -254,6 +320,12 @@ export function startLoginShellPath({
           `Could not save the login shell PATH: ${error instanceof Error ? error.message : String(error)}`,
         );
       });
+    }
+  });
+  const reading = ready;
+  void reading.then(() => {
+    if (ready === reading) {
+      answered = true;
     }
   });
 }

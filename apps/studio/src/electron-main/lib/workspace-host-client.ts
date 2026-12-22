@@ -438,6 +438,22 @@ export function hostControl(): HostClient["internal"]["control"] {
   return linkedRunControl;
 }
 
+/**
+ * Makes `call`, idempotent and through `hostControl()`, and once more where
+ * the run it reached ended under it (`LinkClosedError`), which then reaches
+ * the next run to link.
+ */
+export async function againOnNextRun<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (!(error instanceof LinkClosedError)) {
+      throw error;
+    }
+    return call();
+  }
+}
+
 /** The chat folders main last asked the workspace to keep out of its chat list. */
 let withheld: string[] = [];
 

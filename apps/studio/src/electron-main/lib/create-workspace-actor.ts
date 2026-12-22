@@ -84,6 +84,7 @@ import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
 import {
+  againOnNextRun,
   hostClient,
   hostClientNow,
   postToHost,
@@ -133,8 +134,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const hostProcess = startHostProcess({ buildInput, services });
   const workspaceHost = hostProcess.supervisor;
   try {
+    // Each step is idempotent, so a run that ends under one costs only the
+    // upgrades made again on the next run.
     await timeBootStep("upgradeWorkspace", () =>
-      upgradeWorkspace({ deviceId, inAppData, rootDir }),
+      againOnNextRun(() => upgradeWorkspace({ deviceId, inAppData, rootDir })),
     );
   } catch (error) {
     // The host process stopped for good before the upgrades were done: the

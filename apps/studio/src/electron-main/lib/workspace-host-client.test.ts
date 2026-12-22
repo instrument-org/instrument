@@ -323,6 +323,28 @@ describe("main's link to each run of the host process", () => {
     expect(() => host.hostClientNow()).toThrow(host.WorkspaceNotStartedError);
   });
 
+  it("makes a call again on the next run where its run ended under it, and only then", async () => {
+    const host = await freshClient();
+    const link = await import("@instrument-org/workspace/workspace-host-link");
+    const made: string[] = [];
+    const failing = (first: Error) => () => {
+      made.push("call");
+      return made.length === 1
+        ? Promise.reject(first)
+        : Promise.resolve("run 2");
+    };
+
+    await expect(
+      host.againOnNextRun(failing(new link.LinkClosedError())),
+    ).resolves.toBe("run 2");
+    expect(made).toEqual(["call", "call"]);
+    made.length = 0;
+    await expect(
+      host.againOnNextRun(failing(new Error("The step failed"))),
+    ).rejects.toThrow("The step failed");
+    expect(made).toEqual(["call"]);
+  });
+
   it("tells a call no workspace answered apart from one that failed", async () => {
     const host = await freshClient();
     // The link's own, as the client loaded it afresh.

@@ -213,7 +213,12 @@ export async function turnElsewhere(
   if (at === -1) {
     return undefined;
   }
-  const after = messages.slice(at);
+  const writers = await ChatReads.writers({ chatId });
+  const after = withoutEarlierRuns(messages.slice(at), {
+    ask,
+    asks: asks.map((each) => each.ask),
+    writtenBy: writers.isOk() ? writers.value : new Map(),
+  });
   // A reply, or the notes Run here started its turn with.
   const answered = after.some(
     (message) =>
@@ -264,6 +269,49 @@ export async function turnElsewhere(
     return { ...fields, status: "unanswered" };
   }
   return { ...fields, status: "waiting" };
+}
+
+/**
+ * A message and what followed it, less what computers asked to answer it
+ * before `ask` did wrote: their notes and as much of a reply as each got
+ * to, which say nothing about how the newest ask of it stands. The asking
+ * computer's own start on it, before it asked, is one of those.
+ */
+function withoutEarlierRuns(
+  messages: readonly SessionMessage.WithParts[],
+  {
+    ask,
+    asks,
+    writtenBy,
+  }: {
+    ask: TurnAsk;
+    asks: readonly TurnAsk[];
+    writtenBy: ReadonlyMap<string, DeviceId>;
+  },
+): SessionMessage.WithParts[] {
+  const earlier = new Set(
+    asks
+      .filter(
+        (each) => each.turn.message === ask.turn.message && each.id !== ask.id,
+      )
+      .map(({ id }) => id),
+  );
+  // The message each device's turn began with, as its messages go by.
+  const openers = new Map<DeviceId | undefined, SessionMessage.UserWithParts>();
+  return messages.filter((message) => {
+    const writer = writtenBy.get(message.id);
+    if (message.role === "user") {
+      openers.set(writer, message);
+    }
+    const opener = openers.get(writer);
+    if (opener === undefined || message.id === ask.turn.message) {
+      return true;
+    }
+    return opener.id === ask.turn.message
+      ? message.metadata.createdAt >= ask.at
+      : opener.metadata.turnAsk === undefined ||
+          !earlier.has(opener.metadata.turnAsk);
+  });
 }
 
 /** Asks the computer running the chat's own turn to stop it. */

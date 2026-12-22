@@ -26,6 +26,7 @@ import { worktreeName } from "@/electron-main/lib/worktree-name";
 import { freezesSinceLaunch } from "@/electron-main/lib/freeze-watchdog";
 import { stallsSinceLaunch } from "@/electron-main/lib/main-thread-stalls";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import { ORPCError } from "@orpc/server";
 import { app, shell } from "electron";
 import path from "node:path";
 import { z } from "zod";
@@ -349,14 +350,29 @@ const getAppEnvironment = devOnly
  */
 const host = {
   crash: devOnly.handler(async () => {
-    await hostClient().internal.debug.crash();
+    await withSeamMessage(hostClient().internal.debug.crash());
   }),
   hold: devOnly
     .input(z.object({ seconds: z.number().positive().max(120) }))
     .handler(async ({ input }) => {
-      await hostClient().internal.debug.hold(input);
+      await withSeamMessage(hostClient().internal.debug.hold(input));
     }),
 };
+
+/**
+ * A seam's refusal or failure with its own words, which a thrown `Error`
+ * would lose on its way to the caller: whoever drives a seam reads them.
+ */
+async function withSeamMessage(call: Promise<void>) {
+  try {
+    await call;
+  } catch (error) {
+    throw new ORPCError("BAD_REQUEST", {
+      cause: error,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
 
 /**
  * How much main's thread was held since launch: the freezes the watchdog saw

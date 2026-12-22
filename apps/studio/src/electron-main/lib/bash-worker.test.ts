@@ -1,3 +1,4 @@
+import { GRANTED_PORT_ARGUMENT } from "@instrument-org/workspace/electron";
 import { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -70,8 +71,6 @@ function lastChild() {
 
 describe("a shell started for the workspace's host process", () => {
   it("tells it to wait for its port, grants the port once started, and passes on its trees and exit", async () => {
-    const { GRANTED_PORT_ARGUMENT } =
-      await import("@instrument-org/workspace/electron");
     const { startShellForHost } = await import("./bash-worker");
     const port = fakePort();
     const trees: unknown[] = [];

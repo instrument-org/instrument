@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { fullMainState, pushMainStateChanges } from "./main-state-sources";
+// The tab host's source reads main's windows, which a node test has none of.
+vi.mock("./main-state/tab-host", () => ({
+  tabHostState: { changes: () => () => undefined, full: () => ({}) },
+}));
+
+const { fullMainState, pushMainStateChanges } =
+  await import("./main-state-sources");
 
 describe("main's state the host reads", () => {
   it("is whole from every source, and pushes nothing until a source changes", () => {

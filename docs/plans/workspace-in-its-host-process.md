@@ -16,7 +16,7 @@ Stage A counted every value main imported from the workspace package, sorted as 
 
 `src/shared` and the preload import only pure values: types, schemas, constants and helpers that read nothing of the running workspace. The window's lint rules hold `src/shared` to that too, as they hold `src/client`.
 
-Main also reaches the running workspace without importing a symbol: nine in-process `call(workspaceRouter.*)` sites, the actor ref (`workspaceRef.send` in `stores/workspace/tab-guests.ts`, `stopAgentsForQuit(actor)`, `attachChats(actor)`), and Studio routes that read main's own callbacks back out of `context.workspaceConfig` (`rpc/routes/gateway.ts`, `apps.ts`, `debug.ts`).
+Main also reached the running workspace without importing a symbol: nine in-process `call(workspaceRouter.*)` sites, the actor ref (`workspaceRef.send` in `stores/workspace/tab-guests.ts`, `stopAgentsForQuit(actor)`, `attachChats(actor)`), and Studio routes that read main's own callbacks back out of `context.workspaceConfig` (`rpc/routes/gateway.ts`, `apps.ts`, `debug.ts`).
 
 The other direction is larger than the parent plan says. The actor's input (`WorkspaceConfig`, `packages/workspace/src/types.ts`) carries about 44 functions and services from main, not nine, and many are synchronous.
 

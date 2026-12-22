@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { publisher } from "../../../rpc/publisher";
@@ -30,6 +30,42 @@ describe("the events main hears from the host", () => {
     recordChanged(id, "messages");
     expect((await next).value).toEqual([{ id, kind: "messages" }]);
     await changes.return();
+  });
+
+  it("hands over record changes at most once every `everyMs`, joined", async () => {
+    vi.useFakeTimers();
+    try {
+      const first = ChatIdSchema.parse("events-spaced-first");
+      const second = ChatIdSchema.parse("events-spaced-second");
+      const changes = await events().recordChanges({
+        everyMs: 250,
+        kinds: ["messages"],
+        live: true,
+      });
+      recordChanged(first, "messages");
+      expect((await changes.next()).value).toEqual([
+        { id: first, kind: "messages" },
+      ]);
+      let next: unknown;
+      void changes.next().then(({ value }) => {
+        next = value;
+      });
+      recordChanged(first, "messages");
+      recordChanged(second, "messages");
+      await vi.advanceTimersByTimeAsync(100);
+      recordChanged(first, "messages");
+      await vi.advanceTimersByTimeAsync(100);
+      expect(next).toBeUndefined();
+
+      await vi.advanceTimersByTimeAsync(50);
+      expect(next).toEqual([
+        { id: first, kind: "messages" },
+        { id: second, kind: "messages" },
+      ]);
+      await changes.return();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("ends a stream once main's signal aborts", async () => {

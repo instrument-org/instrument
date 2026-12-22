@@ -168,7 +168,10 @@ import {
   noteAppInFront,
   watchMainThreadStalls,
 } from "./lib/main-thread-stalls";
-import { watchMainThreadDelay } from "./lib/main-thread-delay";
+import {
+  AGENT_WORK_NOTE_MS,
+  watchMainThreadDelay,
+} from "./lib/main-thread-delay";
 import { watchProcessCpu } from "./lib/process-cpu";
 import { noteBusyPages } from "./browser-view/busy-pages";
 import { testCopy } from "@instrument-org/workspace/test-copy";
@@ -597,7 +600,7 @@ async function bootstrapPrimaryInstance() {
   followHost(
     (host, signal) =>
       host.internal.events.recordChanges(
-        { kinds: ["messages"], live: true },
+        { everyMs: AGENT_WORK_NOTE_MS, kinds: ["messages"], live: true },
         { signal },
       ),
     {

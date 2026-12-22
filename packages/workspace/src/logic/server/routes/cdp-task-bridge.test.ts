@@ -526,6 +526,29 @@ describe("a session's browser", () => {
     );
   });
 
+  it("describes the tab of the session a target's info is asked on, as agent-browser's recording asks before it attaches", async () => {
+    const only = tab();
+    const { command } = connect();
+
+    const attached = await command("Target.attachToTarget", {
+      flatten: true,
+      targetId: only.tabId,
+    });
+    const sessionId = attached.result?.sessionId as string;
+    const info = await command("Target.getTargetInfo", undefined, sessionId);
+    const named = await command("Target.getTargetInfo", {
+      targetId: only.tabId,
+    });
+
+    expect(info.result?.targetInfo).toMatchObject({
+      targetId: only.tabId,
+      type: "page",
+      url: "https://example.com/",
+    });
+    expect(named.result).toEqual(info.result);
+    expect((await command("Target.getTargetInfo")).error).toBeDefined();
+  });
+
   it("reaches a tab's cross-site frame through the tab's session, and only once its page asked for frames", async () => {
     const only = tab();
     const { command, emit, events, sendCommand } = connect();

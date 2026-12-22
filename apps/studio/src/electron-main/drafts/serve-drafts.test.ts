@@ -9,7 +9,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { DRAFTS_CHANNEL } from "@/shared/drafts";
 import { startMainPlace } from "@/tests/main-place";
+import { ipcMain } from "electron";
 
 import { openDrafts } from "./serve-drafts";
 
@@ -66,4 +68,48 @@ it("finds a phone using the workspace in main's place, with no workspace config 
   await expect(
     vi.mocked(whenWorkspaceHasPhone).mock.results[0]?.value,
   ).resolves.toBe(true);
+});
+
+it("applies a window's change sent while the workspace starts once its drafts are open, in place of refusing it", async () => {
+  workspace.dir = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "serve-drafts-")),
+  );
+  // Fresh modules: the drafts this file opened above are not open here.
+  vi.resetModules();
+  const drafts = await import("./serve-drafts");
+  const run = await import("@/electron-main/lib/workspace-run");
+  const place = await import("@/tests/main-place");
+  vi.mocked(ipcMain.handle).mockClear();
+  drafts.serveDrafts();
+  const apply = vi
+    .mocked(ipcMain.handle)
+    .mock.calls.find(([channel]) => channel === DRAFTS_CHANNEL.apply)?.[1];
+  let started: () => void = () => undefined;
+  run.noteStarting(
+    new Promise<void>((resolve) => {
+      started = resolve;
+    }),
+  );
+
+  // The window came up before the launch's upgrades were done.
+  const applied = apply?.({} as never, {
+    client: "window",
+    ops: [
+      {
+        draft: { createdAt: 1, id: "a", updatedAt: 1, words: "Plan the trip" },
+        type: "create",
+      },
+    ],
+    seq: 1,
+  });
+  copier = place.startMainPlace({ device: HERE, rootDir: workspace.dir });
+  drafts.openDrafts(HERE);
+  started();
+  await applied;
+
+  const seen: string[] = [];
+  drafts.watchDrafts((snapshot) => {
+    seen.push(...snapshot.drafts.map((draft) => draft.words));
+  });
+  expect(seen).toEqual(["Plan the trip"]);
 });

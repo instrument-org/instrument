@@ -46,6 +46,7 @@ import {
 } from "@instrument-org/workspace/electron";
 import { mainStoreFolders } from "@/electron-main/lib/main-place";
 import { withoutUnseen } from "@instrument-org/shared";
+import { whenStartSettled } from "@/electron-main/lib/workspace-run";
 import { ipcMain, type WebContents } from "electron";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -481,6 +482,9 @@ export function serveGuides({
     // Read before anything is waited for: a press is the person's only for
     // a moment, and a slow read must not outlast it.
     const byPerson = isRecent(personUsedAt(guest.id));
+    // A guide's tab can load while the workspace starts, before its
+    // progress can be read.
+    await whenStartSettled();
     if (call.op === "steps") {
       return stepsOfGuide(guide.id);
     }

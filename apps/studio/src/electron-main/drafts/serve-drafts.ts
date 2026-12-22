@@ -15,6 +15,7 @@ import {
   whenWorkspaceHasPhone,
 } from "@instrument-org/workspace/electron";
 import { mainDevicesFolder } from "@/electron-main/lib/main-place";
+import { whenStartSettled } from "@/electron-main/lib/workspace-run";
 import { BrowserWindow, ipcMain, shell } from "electron";
 
 import { logger } from "../lib/electron-logger";
@@ -197,18 +198,23 @@ export function serveDrafts() {
   ipcMain.on(DRAFTS_CHANNEL.load, (event) => {
     event.returnValue = STORE ? shown(STORE.snapshot()) : NO_DRAFTS;
   });
-  ipcMain.handle(DRAFTS_CHANNEL.apply, (_event, batch: unknown) => {
+  // A window opens while the workspace starts, and its changes wait until
+  // the drafts are open, in the order it sent them.
+  ipcMain.handle(DRAFTS_CHANNEL.apply, async (_event, batch: unknown) => {
     if (!isOpBatch<DraftOp>(batch)) {
       throw new Error("Not a batch of draft changes");
     }
+    await whenStartSettled();
     const store = getStore();
     store.apply(batch);
     NEW_TAB_DRAFTS?.applied(batch, store.snapshot().drafts);
   });
-  ipcMain.handle(DRAFTS_CHANNEL.stage, (_event, request: unknown) => {
+  ipcMain.handle(DRAFTS_CHANNEL.stage, async (_event, request: unknown) => {
+    await whenStartSettled();
     return getStore().stage(request);
   });
-  ipcMain.handle(DRAFTS_CHANNEL.trash, (_event, request: unknown) =>
-    getStore().trash(request),
-  );
+  ipcMain.handle(DRAFTS_CHANNEL.trash, async (_event, request: unknown) => {
+    await whenStartSettled();
+    return getStore().trash(request);
+  });
 }

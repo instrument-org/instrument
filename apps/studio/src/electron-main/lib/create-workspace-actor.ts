@@ -86,6 +86,7 @@ import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
 import {
   againOnNextRun,
+  expectHostRuns,
   hostClient,
   hostClientNow,
   postToHost,
@@ -114,6 +115,22 @@ const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
  */
 let hostProcess: ReturnType<typeof startHostProcess> | undefined;
 
+/** What the workspace's start set up in main once the upgrades were done, once for the app's run. */
+let opened:
+  | {
+      recordsCopier: ReturnType<typeof startRecordsCopier>;
+      started: Promise<boolean>;
+    }
+  | undefined;
+
+/**
+ * Starts the workspace in its host process: forks the host, runs the
+ * launch's upgrades in it, then starts main's records copier and lets the
+ * host's first run start. Answers once the copier is up, with `started`,
+ * which settles with whether a run of the host started, without waiting
+ * for it: nothing main serves the windows waits on the host's start, and
+ * main's calls to the host wait for it (`expectHostRuns`).
+ */
 export async function createWorkspaceActor(deviceId: DeviceId) {
   const rootDir = getWorkspaceFolder();
 
@@ -159,6 +176,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       error,
     );
   }
+  if (opened) {
+    return opened;
+  }
 
   // Before anything opens a chat or a synced store: the workspace's records
   // are read and written in the local copy, which the copier keeps in step
@@ -171,10 +191,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
 
   // Its first run starts once main's records copier and place are set,
   // which the workspace reaches through main.
-  const started = await timeBootStep("startHostRuns", () => runs.startRuns());
-  if (!started) {
-    logger.warn("The workspace process stopped before the workspace started");
-  }
+  const started = timeBootStep("startHostRuns", () => runs.startRuns());
   const browserViewManager = getBrowserViewManager();
   // In the background, once the copier has looked: the upgrades that write
   // the synced stores, against the local copy.
@@ -207,7 +224,11 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // of its host process after the first starts again what that run holds in
   // its memory alone (the look at another device's records) or may have
   // left half done (the Python packages); what the first run wrote stays.
-  if (started) {
+  void started.then((didStart) => {
+    if (!didStart) {
+      logger.warn("The workspace process stopped before the workspace started");
+      return;
+    }
     const start = hostClient().internal.control.start;
     followHost(
       (host, signal) =>
@@ -244,7 +265,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     start.linkDarklineIfInstalled().catch((error: unknown) => {
       logger.warn("Could not link darkline", error);
     });
-  }
+  });
 
   // The window a quit's question hangs from: none while the app runs behind
   // its menu bar icon with its windows put away, where a sheet on one would
@@ -483,7 +504,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     requestQuit();
   });
 
-  return { recordsCopier };
+  opened = { recordsCopier, started };
+  return opened;
 }
 
 /**
@@ -503,6 +525,7 @@ function startHostProcess({
   services: MainServices;
 }) {
   prepareMainForHostProcess(buildInput());
+  expectHostRuns();
   followPrivateChats();
   let supervisor: ReturnType<typeof startWorkspaceHost> | undefined;
   const runs = serveHostRuns({

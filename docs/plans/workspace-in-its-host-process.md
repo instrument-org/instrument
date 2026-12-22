@@ -154,7 +154,7 @@ Still to do:
 
 - Measure a packaged build: launch with `launch-ab.mjs`, memory, the Mac module from `app.asar.unpacked`, folder access without `disclaim`, code signing, the host's name in Activity Monitor, and the stack sampler with the inspect fuse off.
 - Run the same checks on Windows on this code, Defender scanning the host included; the flag-on run there passed and took 6 s for a restarted host's hello.
-- Put the windows up while the host boots rather than after its upgrades, and find the Intel Mac's slower quit and first turn.
+- Measure launch and quit on the Intel Mac again, and find its slower first turn.
 - Read the host's event-loop delay under load, the seven-chat case, and input from the system's event queue during a hold, which the measurement sent through CDP.
 - Choose the copy a host crash shows: the interrupted tool and reply, "Chats stopped working" and its body, and the crash's problem titles.
 - Decide whether `check:host-link`, the port parity run, joins CI on every push.

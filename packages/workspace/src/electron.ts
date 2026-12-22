@@ -457,6 +457,9 @@ export {
   serveConfigAsMain,
 } from "./lib/workspace-host/main-contract";
 export { type CopierService } from "./lib/workspace-host/main-contract/copier";
+export { loginShellAnswered, shellPathReady } from "./lib/login-shell-path";
+export { programSearchPath } from "./lib/program-search-path";
+export { installedRoute } from "./lib/system-proxy";
 export {
   type HostSetupService,
   type StartValues,

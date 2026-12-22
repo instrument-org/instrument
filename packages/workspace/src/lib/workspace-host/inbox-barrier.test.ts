@@ -1,4 +1,4 @@
-import { mapEventIterator } from "@orpc/client";
+import { mapEventIterator, ORPCError } from "@orpc/client";
 import { os } from "@orpc/server";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import { awaitInboxSeq, stampInboxSeq } from "./inbox-barrier";
 import { type InboxBatch, inbox } from "./internal/inbox";
 import { type LinkInterceptor, overPort, serveOnPort } from "./link";
 import { mainState, mainStateOf } from "./main-state";
+import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 
 const channels: MessageChannel[] = [];
 
@@ -37,8 +38,8 @@ const context: WorkspaceRPCContext = {
 /**
  * Main and one run of the host over two node ports: main posts the host's
  * inbox on one, and answers the host's calls on the other, stamped with the
- * last batch it had numbered. `onArrived` hears each answer, and each item
- * of a stream, as it reaches the host and before the barrier.
+ * last batch it had numbered. `onArrived` hears each answer, each item of a
+ * stream and each error, as it reaches the host and before the barrier.
  */
 function mainAndHost(onArrived: () => void) {
   const toHost = channel();
@@ -65,6 +66,17 @@ function mainAndHost(onArrived: () => void) {
     {
       // As a call whose answer follows a change main posts to the host,
       // the post itself still on its way.
+      // As a call that fails after main posts a change to the host.
+      fail: os.handler(() => {
+        sendPatch = numbered([{ changed: {}, type: "mainStateChanged" }]);
+        throw new Error("the call failed");
+      }),
+      // As a stream that ends failing after main posts a change to the host.
+      failLater: os.handler(async function* () {
+        sendPatch = numbered([{ changed: {}, type: "mainStateChanged" }]);
+        yield* [];
+        throw new Error("the stream failed");
+      }),
       refresh: os.handler(() => {
         sendPatch = numbered([{ changed: {}, type: "mainStateChanged" }]);
         return { bytes: new Uint8Array([1, 2]), fresh: true };
@@ -76,14 +88,25 @@ function mainAndHost(onArrived: () => void) {
     },
     toMain.port1,
     {},
-    { interceptors: [stampInboxSeq(() => seq)] },
+    { interceptors: [stampInboxSeq(() => seq), throwWireErrors] },
   );
   const arrived: LinkInterceptor = async ({ next }) => {
-    const output = await next();
+    let output: unknown;
+    try {
+      output = await next();
+    } catch (error) {
+      onArrived();
+      sendPatch();
+      throw error;
+    }
     if (typeof output === "object" && output !== null) {
       if (Symbol.asyncIterator in output) {
         return mapEventIterator(output as AsyncIteratorObject<unknown>, {
-          error: (error) => Promise.resolve(error),
+          error: (error) => {
+            onArrived();
+            sendPatch();
+            return Promise.resolve(error);
+          },
           value: (item, done) => {
             if (!done) {
               onArrived();
@@ -99,15 +122,19 @@ function mainAndHost(onArrived: () => void) {
     return output;
   };
   const main = overPort<{
+    fail: () => Promise<never>;
+    failLater: () => Promise<AsyncIterable<never>>;
     refresh: () => Promise<{ bytes: Uint8Array; fresh: boolean }>;
     watch: () => Promise<AsyncIterable<string>>;
-  }>(toMain.port2, { interceptors: [awaitInboxSeq, arrived] }).client;
+  }>(toMain.port2, {
+    interceptors: [rethrowWireErrors, awaitInboxSeq, arrived],
+  }).client;
 
   return { main, numbered, posted };
 }
 
 describe("the barrier between main's inbox and its answers", () => {
-  it("holds an answer, and each item of a stream, until the host has applied what main posted before giving it", async () => {
+  it("holds an answer, each item of a stream and an error, until the host has applied what main posted before giving it", async () => {
     const seen: string[] = [];
     const { main, numbered, posted } = mainAndHost(() => {
       seen.push("arrived");
@@ -130,6 +157,14 @@ describe("the barrier between main's inbox and its answers", () => {
     for await (const item of await main.watch()) {
       seen.push(item);
     }
+    const failure = await main.fail().catch((error: unknown) => error);
+    seen.push("error");
+    const streamFailure = await (async () => {
+      for await (const item of await main.failLater()) {
+        seen.push(item);
+      }
+    })().catch((error: unknown) => error);
+    seen.push("stream error");
     stop();
     await Promise.all(posted);
 
@@ -140,6 +175,16 @@ describe("the barrier between main's inbox and its answers", () => {
       "arrived",
       "patch",
       "after the patch",
+      "arrived",
+      "patch",
+      "error",
+      "arrived",
+      "patch",
+      "stream error",
     ]);
+    expect(failure).not.toBeInstanceOf(ORPCError);
+    expect(failure).toMatchObject({ message: "the call failed" });
+    expect(streamFailure).not.toBeInstanceOf(ORPCError);
+    expect(streamFailure).toMatchObject({ message: "the stream failed" });
   });
 });

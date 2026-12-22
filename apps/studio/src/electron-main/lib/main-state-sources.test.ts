@@ -58,4 +58,17 @@ describe("main's state the host reads", () => {
       "passed on the answer",
     ]);
   });
+
+  it("is checked once a call fails, before the error goes on", async () => {
+    told.length = 0;
+    const failed = checkMainStateAfterAnswer({
+      next: () => {
+        told.push("failed");
+        return Promise.reject(new Error("the error"));
+      },
+    });
+
+    await expect(failed).rejects.toThrow("the error");
+    expect(told).toEqual(["failed", "hosted checked", "models checked"]);
+  });
 });

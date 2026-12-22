@@ -62,13 +62,15 @@ function checkMainState(): void {
 
 /**
  * Main's interceptor on each answer it gives a run of the host, inside
- * `stampInboxSeq`: checks main's state once the call is answered
+ * `stampInboxSeq`: checks main's state once the call is answered or fails
  * (`checkMainState`), so what the call changed with no event is pushed
- * before the answer is stamped, and the host reads it once the answer
+ * before the answer or error is stamped, and the host reads it once that
  * arrives.
  */
 export const checkMainStateAfterAnswer: LinkInterceptor = async ({ next }) => {
-  const output = await next();
-  checkMainState();
-  return output;
+  try {
+    return await next();
+  } finally {
+    checkMainState();
+  }
 };

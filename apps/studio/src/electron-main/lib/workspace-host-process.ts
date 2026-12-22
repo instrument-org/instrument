@@ -158,8 +158,10 @@ export function serveHostRuns<P extends SupportedMessagePort>({
         {},
         {
           interceptors: [
-            throwWireErrors,
+            // Outside `throwWireErrors`, so an error is stamped as the
+            // `ORPCError` that carries it.
             stampInboxSeq(() => postedInboxSeq(run.run)),
+            throwWireErrors,
             state.checkAfterAnswer,
           ],
         },

@@ -59,6 +59,8 @@ const running = vi.hoisted(() => ({
     | undefined
     | { isDrivenByWorkingAgent: () => Promise<boolean> },
   linkClosed: (): Error => new Error("The client has not loaded"),
+  /** The run `whenHostReady` settles with. */
+  run: undefined as unknown,
 }));
 
 vi.mock(import("../lib/workspace-host-client"), async (importOriginal) => {
@@ -73,19 +75,27 @@ vi.mock(import("../lib/workspace-host-client"), async (importOriginal) => {
       running.browser
         ? ({ internal: { browser: running.browser } } as never)
         : original.hostClientNow(),
-    // Only the activity stream is read of the host here, so the cast spares
-    // the test a whole client.
-    whenHostReady: () =>
-      Promise.resolve({
-        internal: {
-          browser: {
-            live: { agentActivity: () => Promise.resolve(said.open()) },
-          },
-        },
-      } as never),
+    whenHostReady: () => Promise.resolve(running.run as never),
   };
 });
-vi.mock("./log", () => ({ log: { error: vi.fn(), warn: vi.fn() } }));
+vi.mock(import("../lib/electron-logger"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  createScopedLogger: () => logged as never,
+}));
+const logged = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn() }));
+
+/**
+ * A run of the host process, whose activity stream is all that is read of
+ * it here, so the cast spares the test a whole client.
+ */
+const newRun = () =>
+  ({
+    internal: {
+      browser: {
+        live: { agentActivity: () => Promise.resolve(said.open()) },
+      },
+    },
+  }) as never;
 
 /** The module afresh, so each test follows the activity from its own start. */
 const workspaceBrowser = () => import("./workspace-browser");
@@ -96,6 +106,8 @@ beforeEach(() => {
   vi.resetModules();
   said.opened.length = 0;
   running.browser = undefined;
+  running.run = newRun();
+  logged.error.mockClear();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -167,5 +179,26 @@ describe("the in-app browser's view of the agents' work", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(lastBrowserAgentActivity(after)).toBe(200);
     expect(lastBrowserAgentActivity(before)).toBeUndefined();
+  });
+
+  it("follows the agents' activity on the next run at once, once its stream ended with its run", async () => {
+    vi.useFakeTimers();
+    const { followBrowserAgentActivity, lastBrowserAgentActivity } =
+      await workspaceBrowser();
+    const page = newPage();
+    followBrowserAgentActivity();
+    await vi.advanceTimersByTimeAsync(0);
+    said.opened[0]?.say({ entries: [[page, 100]], whole: true });
+    await vi.advanceTimersByTimeAsync(0);
+
+    running.run = newRun();
+    said.opened[0]?.fail(running.linkClosed());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(said.opened).toHaveLength(2);
+    expect(logged.error).not.toHaveBeenCalled();
+
+    said.opened[1]?.say({ entries: [[page, 300]], whole: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lastBrowserAgentActivity(page)).toBe(300);
   });
 });

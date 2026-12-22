@@ -7,10 +7,11 @@ import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
-import { type MainState, mainStateOf } from "../main-state";
+import { mainStateOf } from "../main-state";
 import { preferencesStateOf } from "../main-state/preferences";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
+import { type MainState } from "../protocol";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {

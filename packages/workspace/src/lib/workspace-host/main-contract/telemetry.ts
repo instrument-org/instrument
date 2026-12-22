@@ -12,13 +12,8 @@ import { type WorkspaceConfig } from "../../../types";
 import { isRecord } from "../../is-record";
 import { fromCrossingWireError, toCrossingWireError } from "../wire-error";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
-
-/** Exceptions and the platform's refusals: the rows main serves the host, by their place in the config. */
-export const telemetryRows = rowTable<WorkspaceConfig>()({
-  captureException: "notice",
-  reportPlatformRefusal: "notice",
-});
+import { rowsFromMain } from "../crossing";
+import { telemetryRows } from "../protocol";
 
 /**
  * `context` as it crosses: its `data` copied as the exception's event keeps

@@ -1,0 +1,121 @@
+# The workspace's host process
+
+The workspace (the actor, every chat and tool, the records and `workspace.db`, the workspace server with the CDP bridge and the model gateway) runs in its own process, the host: an Electron utility process main forks, one per app. Main keeps what only it can have or what the app keeps whatever the host does: the windows, the in-app browser, the app's stores, the credentials and the person's history. Main loads none of the code that runs the workspace (`no-restricted-imports` in `apps/studio/.oxlintrc.json`, `bannedModules` in `apps/studio/scripts/check-startup-bundle.ts`).
+
+Three files say what crosses between them:
+
+- [`protocol.ts`](../../packages/workspace/src/lib/workspace-host/protocol.ts): every message, row, inbox message, state part and error that crosses, and why each row lives in main. It imports only zod and types, so every process can read it.
+- [`crossing.ts`](../../packages/workspace/src/lib/workspace-host/crossing.ts): how they cross: main's rows served and the host's stand-ins for them, the notice lane, and the order the host applies main's inbox in.
+- [workspace-host-wire.md](workspace-host-wire.md): every procedure on every port, generated from the two and the routers.
+
+[The plan](../plans/workspace-in-its-host-process.md) holds why the move was made, how it was measured, and what is left.
+
+## Processes and ports
+
+Main forks the host ([`workspace-host.ts`](../../apps/studio/src/electron-main/lib/workspace-host.ts)) with its start (`HostStart`) as its one argument, and grants it ports over the utility process's parent port, each named for what it carries (`HostPortGrantSchema`). Each fork is a run, numbered from 1, and gets ports of its own.
+
+| Port | Between | Carries |
+| --- | --- | --- |
+| `control` | main and the host | JSON-RPC 2.0: `hello`, `ping`, `start`, `shutdown`. The first call is `hello`, with the nonce the grant carried. |
+| `main` | the host calls main | The workspace config's functions main answers and main's services (`MAIN_ROWS`), and the notice lane. |
+| `host` | main calls the host | What only main may ask (`internal.*`, the inbox among it), and everything a window may (`workspace.*`). |
+| `shell` | the host and one shell process | The agent's shell, a utility process main forks for the host (`startShellForHost`), in the shell's own protocol (`bash-worker/protocol.ts`). |
+| `window` | one window calls the host | `workspace.*` alone, for the window main named by its `webContents` id when it granted the port ([`window-host-ports.ts`](../../apps/studio/src/electron-main/lib/window-host-ports.ts)). |
+
+Every oRPC port posts structured clones: bytes cross as themselves, a stream as one message per item, and an error as the class it was where `CROSSING_ERROR_NAMES` names it ([`wire-error.ts`](../../packages/workspace/src/lib/workspace-host/wire-error.ts)). A call in flight when its port closes fails with `LinkClosedError`.
+
+## Startup
+
+1. Main readies itself before the fork: it refuses the chats' records, the workspace's synced stores and its config from then on (`prepareMainForHostProcess` in [`workspace-host-process.ts`](../../apps/studio/src/electron-main/lib/workspace-host-process.ts)).
+2. Main forks the host before the launch's upgrades of the workspace folder, whose boot migrations run in the host.
+3. The host answers `hello` with its build and protocol version. A host of another build than main's own refuses, as when an update replaced the app's files under the running app, and the supervisor starts no other run.
+4. Main grants the run its `main` and `host` ports, serves it the config and its services, and posts its first inbox batch (`bindHostRun` in [`workspace-host-client.ts`](../../apps/studio/src/electron-main/lib/workspace-host-client.ts)): all of main's state (`mainState`), then what main tells each run again (`INBOX`'s `again`), then what waited for a run.
+5. Main calls `start` on the control port, the first run once the launch's upgrades are done, a later one at once, told first the chats main keeps out of the list. The host starts the actor.
+6. Main notes the run started: its calls reach it from then (`hostClient`), the guests main's browser has up are told to it (`registerTabGuests`), and each window gets a port to it.
+
+A run that does not answer `hello` in 10 seconds, or `start` in 2 minutes, is killed. Where no run links in a minute, main gives up on the host, and Help says chats stopped working.
+
+## Main's state and the inbox
+
+The workspace reads some of main's state synchronously: provider connections, preferences and flags, the model caches and routes, which chat drives which tab, the browser's guests. The host keeps a copy (`MainState`): main sends each run all of it first and then each change (`mainStateChanged`), and the config the host runs on answers those reads from the copy (`mirror` in `CROSSINGS`).
+
+What main tells the host one way goes through the inbox: the messages told in one tick go as one batch, numbered from 1 in each run, and the host applies them in that order, each after the one before has finished. Each message's rule is in `INBOX`: whether one told before the workspace started is dropped or waits, and how a later run hears of it.
+
+**The barrier.** Main stamps every answer it gives the host, and every item of a stream, with the last batch it had posted that run (`stampInboxSeq` in [`inbox-barrier.ts`](../../packages/workspace/src/lib/workspace-host/inbox-barrier.ts)), and the host holds the answer until it has applied that batch (`awaitInboxSeq`). So a read of the host's copy right after a call sees what main changed before answering. The calls that can change main's state with no event to say so (`CHANGES_STATE_WITH_NO_EVENT`, a token's refresh) have main read its state again before the answer goes out.
+
+**The notice lane** is the other direction: a function the workspace calls and does not wait on (`notice` in `MAIN_ROWS`) goes to main in batches, in the order it was called, and main applies each batch before the next is posted.
+
+## Restart
+
+The supervisor ([`workspace-host-supervisor.ts`](../../apps/studio/src/electron-main/lib/workspace-host-supervisor.ts)) pings a started host every 5 seconds and kills one that leaves six pings in a row unanswered, counting none while its inspector is open. A watchdog thread in the host takes the held thread's stack first, for the log and Help.
+
+A run that ends is followed by the next after 1, 5 and then 15 seconds, up to three ends an hour. An end that a new run would repeat (another build, a start that failed or timed out, a start the host could not read) is never followed. When no run follows, main tells every window (`workspace-stopped`), and Help says chats stopped working and offers a restart.
+
+When a run ends:
+
+- A call in flight on it fails with `LinkClosedError` and is never made again, since calls are not idempotent. A call made between runs waits for the next run (`HOST_RUN_WAIT_MS`).
+- Each stream main follows is opened again on the next run and read again whole ([`follow-host.ts`](../../apps/studio/src/electron-main/lib/follow-host.ts)). A window gets a new port and calls each of its streams again.
+- Main ends the process trees the run started (`processes.treeStarted`) and its shells.
+- The next run reads the turns it cut off as interrupted, and takes up the scheduled runs it had under way.
+
+## Quit
+
+The quit stops the host stage by stage, each stage bounded by its own deadline, so a host that does not answer holds up none of what follows (`workspaceQuitStages` in [`quit-workspace.ts`](../../apps/studio/src/electron-main/lib/quit-workspace.ts)):
+
+1. `stopAgents`: every agent at work stops, while everything main serves them still works.
+2. `closeBrowserSessions`: every agent browser session closes.
+3. `stopServices`: the servers and watchers agents started end, then the chats' records are disposed.
+4. The records copier sends what was just written.
+5. The host is asked to `shutdown`, and killed if it has not exited in a second.
+
+The host ignores a stop of the app's process group, so only these stages end it.
+
+## What crosses, and why it lives where it does
+
+Every function of the workspace config is sorted once in `CROSSINGS`, and `protocol.test-d.ts` fails until a new one is:
+
+| How it crosses | Direction | What it is |
+| --- | --- | --- |
+| `call` | host to main | Answered once by main (79 rows). |
+| `stream` | host to main | Items main yields until the call's signal aborts (4 rows: the browser's events and three of the copier's). |
+| `notice` | host to main | Told one way through the notice lane (19 rows). |
+| `mirror` | main to host | Read synchronously from the host's copy of main's state (28 functions). |
+| `host` | none | Answered in the host from its start or its own reads of the system (6 functions). |
+| Inbox message | main to host | Told one way in numbered batches (`InboxMessage`). |
+| Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
+| Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
+
+Why each of the 102 rows main serves lives in main (`WHY_IN_MAIN`):
+
+| Reason | Rows | What holds it in main |
+| --- | --- | --- |
+| `electron` | 40 | Only Electron's main process has it: the in-app browser's views and sessions (24 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter. |
+| `secret` | 23 | A credential main keeps encrypted: the apps' connections, keys and OAuth sign-ins (17 rows), the account and its token's refresh, and requests signed with the account's token (web search, location, refusal reports). |
+| `main-store` | 17 | A store main writes and its windows read: the agent's settings, the default models and the model caches and routes, the drafts, the tabless pages, the person's history, the workspace's layout marks, main's log. |
+| `shared-limit` | 16 | One thing the whole app keeps across runs: the hosted limiter's leases, the records copier, this device's one sender (12 rows), and the process trees main ends when a run does. |
+| `person` | 2 | It waits on, or is attributed to, the person at the app: a tab's ask, and a permission macOS asks on the app's behalf. |
+| `moves` | 4 | Nothing holds it in main: the drive names, the output folder's icon, whether a macOS prompt is on screen, and the installed Mac apps. The host can answer each itself, as it already reads the Finder's answers. |
+
+## Secrets
+
+The credential stores (the apps' keys and OAuth tokens, the account's session) are encrypted with the system's keychain through Electron's `safeStorage`, and only main opens them. The host asks main for an app's credential each time it makes the app's request (the `secret` rows of `appCredentialsRows`), and asks main to save one a sign-in got; it keeps none on disk. The model providers' connections reach the host in main's state (`getAIProviderConfigs`, a `mirror`), since every model request reads them, so the host holds them in memory while it runs. Requests signed with the account's token (web search, location) are made by main.
+
+A host that runs without Electron has no `safeStorage`: whatever serves it these rows keeps the stores itself, in the system's own keychain or in a store of its own, and answers the same rows.
+
+## The workspace without the desktop app
+
+The host needs only a process that serves the main contract over ports. Two run without the app, in plain Node, and show what one has to provide:
+
+- [`headless.ts`](../../packages/workspace/evals/same-behavior/headless.ts), the headless side of the same-behavior check, runs the real actor with a scripted model and the real records copier, every link over a node `MessageChannel`.
+- The workspace package's tests run the host's routers over ports ([`host-run-in-this-process.ts`](../../packages/workspace/src/test/helpers/host-run-in-this-process.ts), [`config-through-main.ts`](../../packages/workspace/src/test/helpers/config-through-main.ts)).
+
+What such a process provides:
+
+- A start (`HostStart`) and the start values (`StartValues`, through `hostSetup.startValues`): its folders, the programs the workspace runs, the device's id.
+- Main's state (`MainState`), all of it first and then each change through the inbox.
+- An answer for each row of `MAIN_ROWS` it serves, through `serveConfigAsMain`. A row it leaves out answers that it is not served (`notServedYet`). The `electron` and `person` rows are the ones a process without windows answers differently or not at all: no in-app browser, printing, window camera or tab asks. The `secret` rows need a store of its own, and `shared-limit` a copier and a process list.
+- Its services (`MainServices`): the records copier, a way to start the agent's shell (a child process in place of a utility process), the log, the layout marks and the process trees.
+
+## Security
+
+How a page gets a port, and why a frame inside it gets none, is in [the threat model](threat-model.md#defenses-that-hold-these-lines): main grants a workspace port only to an app window's top frame, a window port serves only `workspace.*`, and the window a call speaks for is the one main named in the grant.

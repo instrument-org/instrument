@@ -8,6 +8,12 @@ import {
   overPort,
   serveOnPort,
 } from "@instrument-org/workspace/workspace-host-link";
+import { BrowserTargetIdSchema } from "@instrument-org/workspace/browser-target-id";
+import {
+  INBOX,
+  type InboxMessage,
+  type InboxMessageOf,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import { os, type } from "@orpc/server";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -23,7 +29,6 @@ const fullState = {
 // Only what the client reads of the package, loaded once, here, where no
 // test's time counts it: a mocked module is kept across `vi.resetModules`.
 vi.mock(import("@instrument-org/workspace/electron"), async (original) => ({
-  inboxBeforeStart: (await original()).inboxBeforeStart,
   WorkspaceNotStartedError: (await original()).WorkspaceNotStartedError,
 }));
 await import("@instrument-org/workspace/electron");
@@ -98,6 +103,43 @@ async function freshClient() {
   return { ...client, ...runs };
 }
 
+const page = BrowserTargetIdSchema.parse("tab_01ARZ3NDEKTSV4RRFFQ69G5FAV");
+
+/** One of each message main tells the host. */
+const ONE_OF_EACH = {
+  accountSignedIn: { type: "accountSignedIn" },
+  applyServedAppCatalog: { document: {}, type: "applyServedAppCatalog" },
+  lookAgainAtBundledMacApps: { type: "lookAgainAtBundledMacApps" },
+  mainState: { state: fullState, type: "mainState" },
+  mainStateChanged: { changed: {}, type: "mainStateChanged" },
+  noteConnection: { at: 1, connected: false, type: "noteConnection" },
+  notePageDownload: {
+    from: page,
+    id: "download",
+    path: "/downloads/a.pdf",
+    state: "running",
+    type: "notePageDownload",
+  },
+  notePageOpenedTab: {
+    from: page,
+    tabId: "tab",
+    type: "notePageOpenedTab",
+    url: "https://example.com",
+  },
+  notePageRefusedPicker: {
+    from: page,
+    picker: "file",
+    type: "notePageRefusedPicker",
+  },
+  notePersonUsedTab: { targetId: page, type: "notePersonUsedTab" },
+  openTabGuest: { targetId: page, type: "openTabGuest" },
+  programSearchPath: { path: "/runtime/bin", type: "programSearchPath" },
+  registerTabGuests: { targetIds: [page], type: "registerTabGuests" },
+  scheduledChatsResume: { type: "scheduledChatsResume" },
+  setWorkspaceInFront: { front: true, type: "setWorkspaceInFront" },
+  videoProviderConnected: { type: "videoProviderConnected" },
+} satisfies { [Type in InboxMessage["type"]]: InboxMessageOf<Type> };
+
 describe("main's link to each run of the host process", () => {
   it("sends each run first the full state, then what the workspace keeps in memory, then what waited for a run", async () => {
     const host = await freshClient();
@@ -156,6 +198,34 @@ describe("main's link to each run of the host process", () => {
         seq: 1,
       },
     ]);
+  });
+
+  it("tells a later run what INBOX marks as opening or told again in each run's first batch, and nothing else", async () => {
+    const host = await freshClient();
+    const first = hostRun(1);
+    void host.bindHostRun(first.bind);
+    await settle();
+    host.noteHostStarted(1);
+    for (const message of Object.values(ONE_OF_EACH)) {
+      host.postToHost(message);
+    }
+    await settle();
+    first.end();
+    await settle();
+
+    const second = hostRun(2);
+    void host.bindHostRun(second.bind);
+    await settle();
+    const firstBatch = second.batches[0]?.messages.map(
+      (message) => message.type,
+    );
+    expect(new Set(firstBatch)).toEqual(
+      new Set(
+        Object.entries(INBOX).flatMap(([messageType, { eachRun }]) =>
+          eachRun === "first" || eachRun === "again" ? [messageType] : [],
+        ),
+      ),
+    );
   });
 
   it("reaches a run's control group once it links, and its workspace once it has started", async () => {

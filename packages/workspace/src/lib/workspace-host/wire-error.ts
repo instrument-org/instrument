@@ -14,12 +14,12 @@ import { TypedError } from "../errors";
 import { FolderHeldUpError } from "../local-records/folder-gate";
 import { SubprocessTreeTerminationError } from "../subprocess-tree";
 import { WorkspaceNotStartedError } from "../workspace-not-started-error";
+import { isStream } from "./link";
+import { type CROSSING_ERROR_NAMES, WORKSPACE_ERROR } from "./protocol";
 
 /**
- * The errors that arrive as their own class across a link (`link.ts`): each
- * one a config row or a host procedure throws and a caller on the other side
- * tells apart with `instanceof`. Any other error arrives as an `Error` with
- * its name, message, own properties and cause chain.
+ * The class of each error that arrives as itself across a link
+ * (`CROSSING_ERROR_NAMES`), by its name there.
  *
  * The shell's own protocol (`bash-worker/protocol.ts`) keeps its plain
  * `toWireError`/`fromWireError`, so the shell's bundle loads none of these.
@@ -41,10 +41,10 @@ export const CROSSING_ERRORS = {
   "TypedError.Storage": TypedError.Storage,
   "TypedError.Unknown": TypedError.Unknown,
   WorkspaceNotStartedError,
-} as const satisfies Record<string, abstract new (...args: never[]) => Error>;
-
-/** The code of an `ORPCError` that carries an error as it crossed. */
-export const WORKSPACE_ERROR = "WORKSPACE_ERROR";
+} as const satisfies Record<
+  (typeof CROSSING_ERROR_NAMES)[number],
+  abstract new (...args: never[]) => Error
+>;
 
 /**
  * Where in a crossing error's `data` its class in `CROSSING_ERRORS` is
@@ -141,12 +141,6 @@ export function fromCrossingWireError(wire: WireError): Error {
   const error = fromWireError(wire);
   restoreCrossingClasses(error, wire);
   return error;
-}
-
-function isStream(value: unknown): value is AsyncIteratorObject<unknown> {
-  return (
-    typeof value === "object" && value !== null && Symbol.asyncIterator in value
-  );
 }
 
 /** `error` as an `ORPCError` that carries it across; an `ORPCError` crosses as itself. */

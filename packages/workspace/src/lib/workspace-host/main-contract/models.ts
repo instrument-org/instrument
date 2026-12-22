@@ -5,22 +5,8 @@ import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
 import { type CachedModels } from "../main-state/models";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
-
-/** The model connections, credentials and caches: the rows main serves the host, by their place in the config. */
-export const modelsRows = rowTable<WorkspaceConfig>()({
-  defaultModelURI: "call",
-  getUser: "call",
-  imageModelCache: { write: "notice" },
-  imageModelURI: "call",
-  modelCache: { write: "notice" },
-  modelRoutes: { remember: "notice" },
-  refreshExpiredCredentials: "call",
-  replaceRefusedCredential: "call",
-  videoModelCache: { write: "notice" },
-  videoModelURI: "call",
-  webSearch: "call",
-});
+import { rowsFromMain } from "../crossing";
+import { modelsRows } from "../protocol";
 
 /**
  * A model cache as the host has it: read from the host's copy of main's

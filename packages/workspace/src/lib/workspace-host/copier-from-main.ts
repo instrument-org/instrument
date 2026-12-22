@@ -12,7 +12,7 @@ import { type CopiedKind, type TakenIn } from "../local-records/records-copy";
 import { type DeviceId } from "../records/device-id";
 import { workspaceLayout } from "../workspace-layout";
 import { type MainClient } from "./main-contract";
-import { type CopierService } from "./main-contract/copier";
+import { type CopierService } from "./protocol";
 
 /** The workspace the host's copier copies, as the device it writes as. */
 interface CopierPlace {

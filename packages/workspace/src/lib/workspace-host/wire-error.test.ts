@@ -13,12 +13,12 @@ import { FolderHeldUpError } from "../local-records/folder-gate";
 import { SubprocessTreeTerminationError } from "../subprocess-tree";
 import { WorkspaceNotStartedError } from "../workspace-not-started-error";
 import { overPort, serveOnPort } from "./link";
+import { WORKSPACE_ERROR } from "./protocol";
 import {
   CROSSING_ERRORS,
   rethrowWireErrors,
   throwWireErrors,
   toCrossingWireError,
-  WORKSPACE_ERROR,
 } from "./wire-error";
 
 const manifest: ApiAppManifest = {

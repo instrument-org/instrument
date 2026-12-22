@@ -2,12 +2,8 @@ import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
 import { preferencesReads } from "../main-state/preferences";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
-
-/** The person's settings and the Developer flags: the rows main serves the host, by their place in the config. */
-export const preferencesRows = rowTable<WorkspaceConfig>()({
-  appSettings: { list: "call", set: "call" },
-});
+import { rowsFromMain } from "../crossing";
+import { preferencesRows } from "../protocol";
 
 /**
  * The person's settings and the Developer flags, as the host reaches them

@@ -1,12 +1,14 @@
 import {
   type HostClient,
-  type InboxBatch,
-  type InboxMessage,
-  inboxBeforeStart,
-  type MainState,
   WorkspaceNotStartedError,
 } from "@instrument-org/workspace/electron";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
+import {
+  INBOX,
+  type InboxBatch,
+  type InboxMessage,
+  type MainState,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import { createORPCClient } from "@orpc/client";
 import ms from "ms";
 
@@ -172,17 +174,18 @@ const linkedRunControl = clientOfRun((signal) => whenRun("linked", { signal }))
   .internal.control;
 
 /**
- * Messages a run's first batch sends whole (`mainState`) or again from
- * what main last told (`toldAgainEachRun`), so one told while no run is
+ * Messages a run's first batch sends whole (`mainState`), covers
+ * (`mainStateChanged`) or sends again from what main last told
+ * (`toldAgainEachRun`), as `INBOX` marks each, so one told while no run is
  * linked is not kept for the next.
  */
-const SENT_IN_FIRST_BATCH = new Set<InboxMessage["type"]>([
-  "applyServedAppCatalog",
-  "mainState",
-  "mainStateChanged",
-  "noteConnection",
-  "setWorkspaceInFront",
-]);
+const SENT_IN_FIRST_BATCH = new Set(
+  Object.entries(INBOX).flatMap(([type, { eachRun }]) =>
+    eachRun === "first" || eachRun === "covered" || eachRun === "again"
+      ? [type]
+      : [],
+  ),
+);
 
 /**
  * Changes of the network's status kept to tell each run again: twice the
@@ -276,12 +279,12 @@ function gatherForRun(run: LinkedRun, message: InboxMessage): void {
 
 /**
  * Tells the host process `message`: in this tick's batch to the linked
- * run, where `inboxBeforeStart` would not drop it before the run started.
+ * run, where `INBOX` would not drop it before the run started.
  * Told while no run is linked, it waits for the next unless the next
  * run's first batch sends it anyway (`SENT_IN_FIRST_BATCH`).
  */
 function tellHostRun(message: InboxMessage): void {
-  const drops = inboxBeforeStart[message.type] === "drop";
+  const drops = INBOX[message.type].beforeStart === "drop";
   if (!linkedRun) {
     if (!drops && !SENT_IN_FIRST_BATCH.has(message.type)) {
       waitingForRun.push(message);
@@ -385,7 +388,7 @@ export function noteHostStarted(run: number): void {
 
 /**
  * Whether a run of the host process has started and not ended, so a message
- * told now reaches it whatever `inboxBeforeStart` says of its type.
+ * told now reaches it whatever `INBOX` says of its type.
  */
 export function isHostRunStarted(): boolean {
   return startedRun !== undefined;
@@ -505,7 +508,7 @@ export async function whenHostReady(): Promise<HostClient> {
  * Tells the running workspace something one way. Messages told in one tick
  * go together, and each batch after the one before it, so the workspace
  * applies them in the order they were told. One told before a run started
- * waits for it or is dropped, as `inboxBeforeStart` says of its type. Each
+ * waits for it or is dropped, as `INBOX` says of its type. Each
  * run's batches are numbered from 1, and the host applies them in that
  * order (`tellHostRun`).
  */

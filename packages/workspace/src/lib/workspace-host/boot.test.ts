@@ -24,15 +24,14 @@ import { type WorkspaceConfig } from "../../types";
 import { type HostClient } from "./host-router";
 import { stampInboxSeq } from "./inbox-barrier";
 import { overPort, serveOnPort } from "./link";
-import {
-  type ConfigFromMain,
-  type MainServices,
-  serveConfigAsMain,
-} from "./main-contract";
-import { type StartValues } from "./main-contract/host-setup";
+import { type ConfigFromMain, serveConfigAsMain } from "./main-contract";
 import { mainStateOf } from "./main-state";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
-import { type HostStart } from "./protocol";
+import {
+  type HostStart,
+  type MainServices,
+  type StartValues,
+} from "./protocol";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 
 /**

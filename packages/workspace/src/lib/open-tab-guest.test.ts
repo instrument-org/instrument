@@ -13,13 +13,14 @@ import {
 import { BLANK_PAGE_URL, restoreLastPage } from "./browser-state";
 import { createTabGuestTarget, sendTabGuest } from "./open-tab-guest";
 import { awaitInboxSeq, stampInboxSeq } from "./workspace-host/inbox-barrier";
-import { type InboxBatch, inbox } from "./workspace-host/internal/inbox";
+import { inbox } from "./workspace-host/internal/inbox";
 import {
   type LinkInterceptor,
   overPort,
   serveOnPort,
 } from "./workspace-host/link";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { type InboxBatch } from "./workspace-host/protocol";
 
 const targetId = browserTargetOf(
   VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMF"),

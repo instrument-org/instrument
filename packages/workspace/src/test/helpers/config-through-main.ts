@@ -8,14 +8,10 @@ import {
   type MainClient,
   mainClientOver,
   mainLinkOver,
-  type MainServices,
   serveConfigAsMain,
 } from "../../lib/workspace-host/main-contract";
 import { type FromMain } from "../../lib/workspace-host/main-contract/from-main";
-import {
-  type MainState,
-  mainStateOf,
-} from "../../lib/workspace-host/main-state";
+import { mainStateOf } from "../../lib/workspace-host/main-state";
 import { browserStateOf } from "../../lib/workspace-host/main-state/browser";
 import {
   rethrowWireErrors,
@@ -23,6 +19,10 @@ import {
 } from "../../lib/workspace-host/wire-error";
 import { createSnapshot } from "../../lib/snapshot";
 import { type BrowserTargetId } from "../../types";
+import {
+  type MainServices,
+  type MainState,
+} from "../../lib/workspace-host/protocol";
 
 /** What main has beyond what every main has, read from the config it serves, as main's own leaves out what it lacks. */
 function startOf(config: ConfigFromMain): FromMain["start"] {

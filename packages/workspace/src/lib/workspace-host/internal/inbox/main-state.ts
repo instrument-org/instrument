@@ -1,5 +1,6 @@
-import { type MainState, mainState } from "../../main-state";
+import { mainState } from "../../main-state";
 import { type InboxHandlers } from "./handlers";
+import { type MainState } from "../../protocol";
 
 /** Main's state the host reads synchronously: sent whole, then the fields that changed. */
 export const mainStateInbox = {

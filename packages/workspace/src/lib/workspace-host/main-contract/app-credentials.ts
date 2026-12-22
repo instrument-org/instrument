@@ -2,31 +2,8 @@ import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
 import { credentialsReads } from "../main-state/credentials";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
-
-/** The apps' connections, keys and sign-ins: the rows main serves the host, by their place in the config. */
-export const appCredentialsRows = rowTable<WorkspaceConfig>()({
-  apps: {
-    connections: { get: "call", list: "call", remove: "call", set: "call" },
-    disconnect: "call",
-    getCredentials: "call",
-    oauth: {
-      store: {
-        clearClientInformation: "call",
-        clearTokens: "call",
-        clearTransient: "call",
-        getClientInformation: "call",
-        getCodeVerifier: "call",
-        getState: "call",
-        getTokens: "call",
-        saveClientInformation: "call",
-        saveCodeVerifier: "call",
-        saveState: "call",
-        saveTokens: "call",
-      },
-    },
-  },
-});
+import { rowsFromMain } from "../crossing";
+import { appCredentialsRows } from "../protocol";
 
 /**
  * The apps' connections, keys and sign-ins, as the host reaches them

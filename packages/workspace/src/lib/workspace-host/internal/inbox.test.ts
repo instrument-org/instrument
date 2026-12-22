@@ -7,7 +7,7 @@ import { type InboxHandlers } from "./inbox/handlers";
 /** The inbox module afresh, so each test's batches are numbered from 1. */
 async function freshInbox() {
   vi.resetModules();
-  return await import("./inbox");
+  return { ...(await import("./inbox")), ...(await import("../crossing")) };
 }
 
 /** A context that captures into `captured`. */

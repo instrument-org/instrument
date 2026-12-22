@@ -1,12 +1,8 @@
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
-
-/** The hosted limiter: the rows main serves the host, by their place in the config. */
-export const hostedRows = rowTable<WorkspaceConfig>()({
-  hostedLimiter: { acquire: "call", release: "notice" },
-});
+import { rowsFromMain } from "../crossing";
+import { hostedRows } from "../protocol";
 
 /**
  * The hosted limiter and the platform's hosted features, as the host

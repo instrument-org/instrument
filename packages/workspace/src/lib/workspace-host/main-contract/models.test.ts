@@ -13,10 +13,11 @@ import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot, type Snapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
-import { type InboxBatch, inbox } from "../internal/inbox";
+import { inbox } from "../internal/inbox";
 import { type LinkInterceptor, overPort, serveOnPort } from "../link";
-import { type MainState, mainState, mainStateOf } from "../main-state";
+import { mainState, mainStateOf } from "../main-state";
 import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
+import { type InboxBatch, type MainState } from "../protocol";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {

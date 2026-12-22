@@ -24,10 +24,11 @@ import { createSnapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { buildWorkspaceFsLayout } from "../../workspace-fs-layout";
 import { overPort, serveOnPort } from "../link";
-import { type MainState, mainStateOf } from "../main-state";
+import { mainStateOf } from "../main-state";
 import { browserStateOf } from "../main-state/browser";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
+import { type MainState } from "../protocol";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {

@@ -11,11 +11,12 @@ import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
-import { type MainState, mainStateOf } from "../main-state";
+import { mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
 import { datalessCheck } from "./files";
 import { type FromMain } from "./from-main";
+import { type MainState } from "../protocol";
 
 const channels: MessageChannel[] = [];
 let dir: string;

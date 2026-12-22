@@ -6,7 +6,6 @@ import {
   type ConfigFromMain,
   mainClientOver,
   mainLinkOver,
-  type MainServices,
   serveConfigAsMain,
 } from "../../lib/workspace-host/main-contract";
 import { notServedYetGroup } from "../../lib/workspace-host/not-served-yet";
@@ -14,6 +13,7 @@ import {
   rethrowWireErrors,
   throwWireErrors,
 } from "../../lib/workspace-host/wire-error";
+import { type MainServices } from "../../lib/workspace-host/protocol";
 
 /**
  * Has the workspace in this process reach `services` as the host reaches

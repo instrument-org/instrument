@@ -11,15 +11,8 @@ import { isRefusedFile } from "../../refused-files";
 import { keptByNameOnly } from "../../workspace-files";
 import { cloudServiceFrom } from "../main-state/files";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
-
-/** The computer's files as main sees them: the rows main serves the host, by their place in the config. */
-export const filesRows = rowTable<WorkspaceConfig>()({
-  driveNames: "call",
-  ensureOutputFolderIcon: "call",
-  macAppAccess: "call",
-  macosPromptOnScreen: "call",
-});
+import { rowsFromMain } from "../crossing";
+import { filesRows } from "../protocol";
 
 /**
  * What of the Mac's own module (`instrument-mac.node`) the host calls: the

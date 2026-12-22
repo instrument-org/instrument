@@ -1,13 +1,8 @@
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
-
-/** Drafts sent and let go of: the rows main serves the host, by their place in the config. */
-export const draftsRows = rowTable<WorkspaceConfig>()({
-  draftReleased: "notice",
-  draftSent: "notice",
-});
+import { rowsFromMain } from "../crossing";
+import { draftsRows } from "../protocol";
 
 /**
  * Drafts sent and let go of, as the host tells main: notices on the link's

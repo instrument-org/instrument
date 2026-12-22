@@ -1,7 +1,7 @@
 import { mapEventIterator, ORPCError } from "@orpc/client";
 
-import { whenInboxApplied } from "./internal/inbox";
-import { type LinkInterceptor } from "./link";
+import { whenInboxApplied } from "./crossing";
+import { isStream, type LinkInterceptor } from "./link";
 
 /** Where a stamped answer names the last inbox batch main had posted before giving it. */
 const AT_SEQ = "__atInboxSeq__";
@@ -10,12 +10,6 @@ const AT_SEQ = "__atInboxSeq__";
 interface Stamped {
   [AT_SEQ]: number;
   answer: unknown;
-}
-
-function isStream(value: unknown): value is AsyncIteratorObject<unknown> {
-  return (
-    typeof value === "object" && value !== null && Symbol.asyncIterator in value
-  );
 }
 
 /** An error's `data` as main gave it, with the inbox batch the error follows. */
@@ -42,6 +36,11 @@ function isStampedErrorData(value: unknown): value is StampedErrorData {
   );
 }
 
+/** Whether `error` is an `ORPCError`, its code and data read as plain values. */
+function isORPCError(error: unknown): error is ORPCError<string, unknown> {
+  return error instanceof ORPCError;
+}
+
 /** `error` with `data` in place of its own, every other field kept. */
 function withData(error: ORPCError<string, unknown>, data: unknown) {
   return new ORPCError(error.code, {
@@ -65,7 +64,7 @@ export function stampInboxSeq(postedSeq: () => number): LinkInterceptor {
     answer,
   });
   const stampError = (error: unknown): unknown =>
-    error instanceof ORPCError
+    isORPCError(error)
       ? withData(error, {
           [AT_SEQ]: postedSeq(),
           data: error.data,
@@ -98,7 +97,7 @@ async function afterItsBatch(value: unknown): Promise<unknown> {
 
 /** `error` as main gave it, once this process's inbox has applied the batch it was stamped with. */
 async function errorAfterItsBatch(error: unknown): Promise<unknown> {
-  if (!(error instanceof ORPCError) || !isStampedErrorData(error.data)) {
+  if (!isORPCError(error) || !isStampedErrorData(error.data)) {
     return error;
   }
   await whenInboxApplied(error.data[AT_SEQ]);

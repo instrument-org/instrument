@@ -1,7 +1,7 @@
 import { formatWithOptions } from "node:util";
 
 import { type MainClient } from "./main-contract";
-import { type HostLogLine } from "./main-contract/logs";
+import { type HostLogLine } from "./protocol";
 
 /** The console's methods the workspace logs through. */
 const METHODS = ["debug", "error", "info", "log", "warn"] as const;

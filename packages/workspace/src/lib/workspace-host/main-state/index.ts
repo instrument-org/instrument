@@ -1,23 +1,12 @@
 import { createSnapshot } from "../../snapshot";
-import { type BrowserState, browserStateOf } from "./browser";
-import { type CredentialsState, credentialsStateOf } from "./credentials";
-import { type FilesState, filesStateOf } from "./files";
-import { type HostedState, hostedStateOf } from "./hosted";
-import { type ModelsState, modelsStateOf } from "./models";
-import { type PreferencesState, preferencesStateOf } from "./preferences";
-import { type TabHostState, tabHostStateOf } from "./tab-host";
-
-/**
- * What main keeps that the workspace reads synchronously, pushed to the host
- * as it changes, one file per service.
- */
-export type MainState = BrowserState &
-  CredentialsState &
-  FilesState &
-  HostedState &
-  ModelsState &
-  PreferencesState &
-  TabHostState;
+import { type MainState } from "../protocol";
+import { browserStateOf } from "./browser";
+import { credentialsStateOf } from "./credentials";
+import { filesStateOf } from "./files";
+import { hostedStateOf } from "./hosted";
+import { modelsStateOf } from "./models";
+import { preferencesStateOf } from "./preferences";
+import { tabHostStateOf } from "./tab-host";
 
 /** The host's copy of main's state, which main sends through the inbox. */
 export const mainState = createSnapshot<MainState>("Main's state");

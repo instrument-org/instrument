@@ -1,84 +1,39 @@
 import { type AnyRouter, os, type } from "@orpc/server";
 
 import { type WorkspaceInput } from "../../../machines/workspace";
-import { type WorkspaceConfig } from "../../../types";
 import { type Snapshot } from "../../snapshot";
-import { type MainState } from "../main-state";
 import { browserReads } from "../main-state/browser";
-import { appCredentialsFromMain, appCredentialsRows } from "./app-credentials";
-import { browserFromMain, browserRows } from "./browser";
-import { type CopierService, copierRows } from "./copier";
-import { draftsFromMain, draftsRows } from "./drafts";
-import { filesFromMain, filesRows } from "./files";
+import { appCredentialsFromMain } from "./app-credentials";
+import { browserFromMain } from "./browser";
+import { draftsFromMain } from "./drafts";
+import { filesFromMain } from "./files";
 import { type FromMain } from "./from-main";
 import { heldWrites } from "./held-writes";
-import { hostedFromMain, hostedRows } from "./hosted";
+import { hostedFromMain } from "./hosted";
+import { modelsFromMain } from "./models";
+import { personDataFromMain } from "./person-data";
+import { preferencesFromMain } from "./preferences";
+import { printingFromMain } from "./printing";
 import {
-  type HostSetupService,
-  hostSetupRows,
+  applyNotices,
+  noticeHandlers,
+  noticeLane,
+  rowsFromMain,
+  serveRows,
+} from "../crossing";
+import {
+  MAIN_ROWS,
+  type MainServices,
+  type MainState,
+  type Notice,
   type StartValues,
-} from "./host-setup";
-import { type LayoutMarksService, layoutMarksRows } from "./layout-marks";
-import { type LogsService, logsRows } from "./logs";
-import { modelsFromMain, modelsRows } from "./models";
-import { applyNotices, type Notice, noticeLane } from "./notices";
-import { personDataFromMain, personDataRows } from "./person-data";
-import { preferencesFromMain, preferencesRows } from "./preferences";
-import { printingFromMain, printingRows } from "./printing";
-import { type ProcessesService, processesRows } from "./processes";
-import { noticeHandlers, rowsFromMain, rowTable, serveRows } from "./rows";
-import { type ShellService, shellRows } from "./shell";
-import { tabHostFromMain, tabHostRows } from "./tab-host";
-import { captureFromHost, telemetryFromMain, telemetryRows } from "./telemetry";
-import { trashFromMain, trashRows } from "./trash";
-
-/**
- * What the host asks of main beyond the workspace config, one service per
- * file.
- */
-export interface MainServices {
-  copier: CopierService;
-  hostSetup: HostSetupService;
-  layoutMarks: LayoutMarksService;
-  logs: LogsService;
-  processes: ProcessesService;
-  shell: ShellService;
-}
+} from "../protocol";
+import { tabHostFromMain } from "./tab-host";
+import { captureFromHost, telemetryFromMain } from "./telemetry";
+import { trashFromMain } from "./trash";
 
 /** Main's services as the workspace reaches them (`mainClient()`). */
 export type MainClient = MainServices;
-
-/**
- * Every row main serves the host: the workspace config's (`config`), and
- * its services' (`services`).
- */
-const mainRows = rowTable<{
-  config: WorkspaceConfig;
-  services: MainServices;
-}>()({
-  config: {
-    ...appCredentialsRows,
-    ...browserRows,
-    ...draftsRows,
-    ...filesRows,
-    ...hostedRows,
-    ...modelsRows,
-    ...personDataRows,
-    ...preferencesRows,
-    ...printingRows,
-    ...tabHostRows,
-    ...telemetryRows,
-    ...trashRows,
-  },
-  services: {
-    copier: copierRows,
-    hostSetup: hostSetupRows,
-    layoutMarks: layoutMarksRows,
-    logs: logsRows,
-    processes: processesRows,
-    shell: shellRows,
-  },
-});
 
 /**
  * The router main serves the host over the link's `main` port: the rows of
@@ -95,15 +50,15 @@ function serveMain({
   services?: MainServices;
 }): AnyRouter {
   const implementation = { config, services };
-  const handlers = noticeHandlers(mainRows, implementation);
+  const handlers = noticeHandlers(MAIN_ROWS, implementation);
   return {
-    config: serveRows(mainRows.config, config, ["config"]),
+    config: serveRows(MAIN_ROWS.config, config, ["config"]),
     notices: {
       post: os.input(type<Notice[]>()).handler(({ input }) => {
         applyNotices(input, handlers, capture);
       }),
     },
-    services: serveRows(mainRows.services, services, ["services"]),
+    services: serveRows(MAIN_ROWS.services, services, ["services"]),
   };
 }
 
@@ -169,8 +124,8 @@ function sayUnder(
 
 /** Main's services as the host reaches them over `main`. */
 export function mainClientOver(main: MainLink): MainClient {
-  return rowsFromMain<MainServices, typeof mainRows.services>(
-    mainRows.services,
+  return rowsFromMain<MainServices, typeof MAIN_ROWS.services>(
+    MAIN_ROWS.services,
     Reflect.get(main.client as object, "services"),
     sayUnder(main, "services"),
   );

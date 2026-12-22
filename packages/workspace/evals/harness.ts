@@ -3,6 +3,7 @@ import {
   aiGatewayApp,
   type AIGatewayModel,
   AIGatewayModelURI,
+  type AIGatewayProviderConfig,
   fetchModelResultsForProviders,
   type ModelCache,
   type ReasoningEffort,
@@ -1043,79 +1044,34 @@ async function settledPythonBase() {
   return pythonBaseReady() ? undefined : ensurePythonBase();
 }
 
-export async function runEvals(
-  evals: EvalCase[],
+/**
+ * Starts the workspace a run's cases go through: the real actor over the
+ * run's folders, with the stand-ins the cases ask for (sites, a shared
+ * Chrome, Mac apps, sign-ins). `stop` ends the actor and the stand-in window
+ * once the cases are done; `closeBrowsers` closes the shared Chrome and the
+ * stand-in sites however the run ends.
+ */
+export async function buildEvalWorkspace(
+  evals: readonly EvalCase[],
   {
-    concurrency = 8,
-    dryRun = false,
-    firstTrial = 1,
-    freshRuntime = false,
-    maxRunCostUSD = DEFAULT_MAX_RUN_COST_USD,
-    maxRunSeconds = DEFAULT_MAX_RUN_SECONDS,
-    maxRunTokens,
-    models,
+    personFolder,
+    providerConfigs,
     reasoningEffort,
-    repeat = 1,
+    registryDir,
+    runtimeDir,
+    workspaceRootDir,
   }: {
-    concurrency?: number;
-    dryRun?: boolean;
-    /** The number of this process's first trial, for one of several processes. */
-    firstTrial?: number;
-    /**
-     * Builds a runtime from nothing in the run's own workspace, as a first
-     * launch does, rather than using the one every run shares.
-     */
-    freshRuntime?: boolean;
-    /** 0 disables. */
-    maxRunCostUSD?: number;
-    maxRunSeconds?: number;
-    /**
-     * 0 disables. Absent, `DEFAULT_MAX_RUN_TOKENS` applies to a run only
-     * while its cost cannot be read.
-     */
-    maxRunTokens?: number;
-    models: string[];
-    /** Asked of every model request the run makes, through the workspace config. */
+    personFolder: string;
+    providerConfigs: AIGatewayProviderConfig.Type[];
     reasoningEffort?: ReasoningEffort;
-    repeat?: number;
+    registryDir: string;
+    runtimeDir: string;
+    workspaceRootDir: string;
   },
-): Promise<{ runs: CompletedRun[]; workspaceRootDir: string }> {
+) {
   // A run never puts the system's password prompt in front of anyone, nor
   // runs anything as an administrator.
   setAdminRunner(() => Promise.resolve({ exitCode: 0, is: "ran", output: "" }));
-  const workspaceRootDir = path.join(
-    os.tmpdir(),
-    `${APP_NAME_SLUG}-evals-${ulid()}`,
-  );
-  // EVAL_INSTRUMENT_FOLDER=1 puts the person's folder where a release keeps it,
-  // in Documents under the run's home, with the run's machine folder outside
-  // it, for a case about how the agent searches that folder. `report` does not
-  // read a run made this way.
-  const personFolder = process.env.EVAL_INSTRUMENT_FOLDER
-    ? path.join(os.homedir(), "Documents", APP_NAME)
-    : workspaceRootDir;
-  fs.mkdirSync(personFolder, { recursive: true });
-  const runtimeDir = freshRuntime
-    ? freshRuntimeDir(workspaceRootDir)
-    : sharedRuntimeDir();
-  const providerConfigs = withVideoStandIn(buildProviderConfigs());
-  const registryDir = resolveRegistryDir();
-
-  write(`${c.dim}Workspace :${c.reset} ${workspaceRootDir}\n`);
-  write(`${c.dim}Registry  :${c.reset} ${registryDir}\n`);
-  write(`${c.dim}Runtime   :${c.reset} ${runtimeDir}\n`);
-
-  const catalog = await fetchOpenRouterCatalog(models);
-  for (const [alias, target] of catalog.aliasTargets) {
-    write(
-      `${c.dim}Alias     :${c.reset} ${alias} ${c.dim}->${c.reset} ${target}\n`,
-    );
-  }
-
-  if (dryRun) {
-    return { runs: [], workspaceRootDir };
-  }
-
   // Shells run in the bash worker, as they do in Studio.
   setBashWorkerFactory(createTsxBashWorker);
 
@@ -1168,7 +1124,12 @@ export async function runEvals(
     ? await launchSharedChrome(siteStandIns?.chromeArgs)
     : undefined;
   setSharedChrome(sharedChrome);
-  // Closed however the run ends, so a throw leaves no Chrome running.
+  const closeBrowsers = async () => {
+    sharedChrome?.close();
+    setSharedChrome(undefined);
+    await siteStandIns?.close();
+  };
+  // Closed on a throw, so a failed start leaves no Chrome running.
   try {
     const standInWindow = createStandInWindow(sharedChrome);
     const stopStandInWindow = standInWindow.listen();
@@ -1329,7 +1290,115 @@ export async function runEvals(
         `${c.dim}Python    :${c.reset} base packages not installed: ${pythonBase.output.trim()}\n`,
       );
     }
+    return {
+      actor,
+      appsConfig,
+      closeBrowsers,
+      sharedChrome,
+      siteStandIns,
+      standInWindow,
+      stop: () => {
+        stopStandInWindow();
+        actor.stop();
+      },
+    };
+  } catch (error) {
+    await closeBrowsers();
+    throw error;
+  }
+}
 
+export type EvalWorkspace = Awaited<ReturnType<typeof buildEvalWorkspace>>;
+
+export async function runEvals(
+  evals: EvalCase[],
+  {
+    concurrency = 8,
+    dryRun = false,
+    firstTrial = 1,
+    freshRuntime = false,
+    maxRunCostUSD = DEFAULT_MAX_RUN_COST_USD,
+    maxRunSeconds = DEFAULT_MAX_RUN_SECONDS,
+    maxRunTokens,
+    models,
+    reasoningEffort,
+    repeat = 1,
+  }: {
+    concurrency?: number;
+    dryRun?: boolean;
+    /** The number of this process's first trial, for one of several processes. */
+    firstTrial?: number;
+    /**
+     * Builds a runtime from nothing in the run's own workspace, as a first
+     * launch does, rather than using the one every run shares.
+     */
+    freshRuntime?: boolean;
+    /** 0 disables. */
+    maxRunCostUSD?: number;
+    maxRunSeconds?: number;
+    /**
+     * 0 disables. Absent, `DEFAULT_MAX_RUN_TOKENS` applies to a run only
+     * while its cost cannot be read.
+     */
+    maxRunTokens?: number;
+    models: string[];
+    /** Asked of every model request the run makes, through the workspace config. */
+    reasoningEffort?: ReasoningEffort;
+    repeat?: number;
+  },
+): Promise<{ runs: CompletedRun[]; workspaceRootDir: string }> {
+  const workspaceRootDir = path.join(
+    os.tmpdir(),
+    `${APP_NAME_SLUG}-evals-${ulid()}`,
+  );
+  // EVAL_INSTRUMENT_FOLDER=1 puts the person's folder where a release keeps it,
+  // in Documents under the run's home, with the run's machine folder outside
+  // it, for a case about how the agent searches that folder. `report` does not
+  // read a run made this way.
+  const personFolder = process.env.EVAL_INSTRUMENT_FOLDER
+    ? path.join(os.homedir(), "Documents", APP_NAME)
+    : workspaceRootDir;
+  fs.mkdirSync(personFolder, { recursive: true });
+  const runtimeDir = freshRuntime
+    ? freshRuntimeDir(workspaceRootDir)
+    : sharedRuntimeDir();
+  const providerConfigs = withVideoStandIn(buildProviderConfigs());
+  const registryDir = resolveRegistryDir();
+
+  write(`${c.dim}Workspace :${c.reset} ${workspaceRootDir}\n`);
+  write(`${c.dim}Registry  :${c.reset} ${registryDir}\n`);
+  write(`${c.dim}Runtime   :${c.reset} ${runtimeDir}\n`);
+
+  const catalog = await fetchOpenRouterCatalog(models);
+  for (const [alias, target] of catalog.aliasTargets) {
+    write(
+      `${c.dim}Alias     :${c.reset} ${alias} ${c.dim}->${c.reset} ${target}\n`,
+    );
+  }
+
+  if (dryRun) {
+    return { runs: [], workspaceRootDir };
+  }
+
+  const {
+    actor,
+    appsConfig,
+    closeBrowsers,
+    sharedChrome,
+    siteStandIns,
+    standInWindow,
+    stop,
+  } = await buildEvalWorkspace(evals, {
+    personFolder,
+    providerConfigs,
+    reasoningEffort,
+    registryDir,
+    runtimeDir,
+    workspaceRootDir,
+  });
+  const grokPlans = evals.flatMap((evalCase) => evalCase.grokPlan ?? []);
+  // Closed however the run ends, so a throw leaves no Chrome running.
+  try {
     const runs = models.flatMap((uri) => {
       const modelLabel = modelLabelFor(uri);
       return evals.flatMap((evalCase) =>
@@ -2409,14 +2478,11 @@ export async function runEvals(
     );
 
     await appFixtures.close();
-    stopStandInWindow();
-    actor.stop();
+    stop();
 
     return { runs: completed, workspaceRootDir };
   } finally {
-    sharedChrome?.close();
-    setSharedChrome(undefined);
-    await siteStandIns?.close();
+    await closeBrowsers();
   }
 }
 

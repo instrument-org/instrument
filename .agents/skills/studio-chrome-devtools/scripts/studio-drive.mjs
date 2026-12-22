@@ -100,6 +100,13 @@
 //   node studio-drive.mjs boot --purpose "document viewer" --workspace documents
 //   node studio-drive.mjs shot task.png --workspace documents
 //
+// `--feature <name>[,<name>=off]` turns a Labs flag on (or off) in a fixture's
+// workspace preferences before the boot, as Settings › Labs would, for a
+// flag that takes effect only after a restart. The flag keeps its last
+// setting across boots that do not name it.
+//
+//   node studio-drive.mjs boot --purpose "host process" --workspace documents --feature workspace_process
+//
 // `--clean-room <name>` boots a blank workspace instead, as a second process on
 // the developer's own application data pinned with INSTRUMENT_WORKSPACE: the
 // toolchain and caches are already set up, so it starts as fast as the
@@ -258,6 +265,7 @@ const FLAGS = new Set([
   "--close",
   "--depth",
   "--double",
+  "--feature",
   "--file",
   "--fresh",
   "--frozen",
@@ -435,7 +443,7 @@ function touchFixture(name) {
  * fixture has changed since last time. `dirName` names the directory when it
  * is not the fixture's own (a scenario's).
  */
-function prepareWorkspace(name, { dirName = name, fresh, keepTabs }) {
+function prepareWorkspace(name, { dirName = name, features, fresh, keepTabs }) {
   reapStaleWorkspaces();
 
   const { home, userDataDir } = fixtureDirs(dirName);
@@ -459,8 +467,44 @@ function prepareWorkspace(name, { dirName = name, fresh, keepTabs }) {
   if (machineDir) {
     repinSettings(name, machineDir);
   }
+  if (features) {
+    if (!machineDir) {
+      fail(
+        `--feature found no machine folder for the ${name} fixture's workspace, which the app makes on its first boot. Boot it once without --feature, stop it, then boot with it.`,
+      );
+    }
+    setFeatures(machineDir, features);
+  }
 
   return { home, tasks: result.tasks, userDataDir };
+}
+
+/**
+ * Sets Labs flags in the workspace's preferences (`preferences.json` in its
+ * machine folder, `features`), each `name` on or `name=off` off, merged over
+ * what is there.
+ */
+function setFeatures(machineDir, features) {
+  const file = path.join(machineDir, "preferences.json");
+  let current = {};
+  try {
+    current = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    // Not written yet: the flags are the whole file.
+  }
+  const set = Object.fromEntries(
+    features
+      .split(",")
+      .filter(Boolean)
+      .map((entry) => {
+        const [name, value] = entry.split("=");
+        return [name, value !== "off"];
+      }),
+  );
+  writeFileSync(
+    file,
+    `${JSON.stringify({ ...current, features: { ...current.features, ...set } }, undefined, "\t")}\n`,
+  );
 }
 
 /**
@@ -1647,6 +1691,7 @@ async function cmdBoot(
   {
     account: accountFile,
     built,
+    features,
     fresh,
     frozen,
     hot,
@@ -1671,6 +1716,9 @@ async function cmdBoot(
     fail(
       "--with-sign-ins copies your sign-ins into a fixture (--workspace) or a clean room (--clean-room). Your own workspace has them already, and a scenario names its own (signIns in its file).",
     );
+  }
+  if (features && !WORKSPACE) {
+    fail("--feature sets a flag in a fixture's workspace (--workspace).");
   }
   if (withSignIns && accountFile) {
     fail("Pass --with-sign-ins or --account, not both: each brings the session the instance runs on.");
@@ -1813,7 +1861,7 @@ async function cmdBoot(
     refuseWhenDiskIsLow();
   }
   const workspace = WORKSPACE
-    ? prepareWorkspace(WORKSPACE, { dirName: FIXTURE_DIR, fresh, keepTabs })
+    ? prepareWorkspace(WORKSPACE, { dirName: FIXTURE_DIR, features, fresh, keepTabs })
     : undefined;
   if (CLEAN_ROOM && fresh) {
     for (const dir of [
@@ -2587,6 +2635,7 @@ try {
         await cmdBoot(flag(argv, "--port"), {
           account: flag(argv, "--account"),
           built: flag(argv, "--built"),
+          features: flag(argv, "--feature"),
           fresh: argv.includes("--fresh"),
           hot: argv.includes("--hot"),
           frozen: argv.includes("--frozen"),

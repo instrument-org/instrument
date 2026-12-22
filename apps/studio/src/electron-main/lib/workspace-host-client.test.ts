@@ -221,6 +221,26 @@ describe("main's link to each run of the host process", () => {
     expect(await ready?.internal.chats.listProjects()).toBe("run 2");
   });
 
+  it("holds a call made between runs through the supervisor's longest wait before a restart", async () => {
+    const host = await freshClient();
+    const { LONGEST_RESTART_DELAY_MS } =
+      await import("./workspace-host-supervisor");
+    const first = hostRun(1);
+    void host.bindHostRun(first.bind);
+    host.noteHostStarted(1);
+    first.end();
+    await settle();
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const call = host.hostClient().internal.chats.listProjects();
+    vi.advanceTimersByTime(LONGEST_RESTART_DELAY_MS + 1000);
+    const second = hostRun(2);
+    void host.bindHostRun(second.bind);
+    host.noteHostStarted(2);
+
+    await expect(call).resolves.toBe("run 2");
+  });
+
   it("fails a call made between runs once no run has started in time", async () => {
     const host = await freshClient();
     const first = hostRun(1);

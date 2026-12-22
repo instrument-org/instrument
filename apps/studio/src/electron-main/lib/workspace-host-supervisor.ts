@@ -49,6 +49,9 @@ export const HOST_START_WAIT_MS = ms("2 minutes");
 
 /** How long after each end the host is started again, the last repeated. */
 const RESTART_DELAYS_MS = [ms("1 second"), ms("5 seconds"), ms("15 seconds")];
+
+/** The longest the supervisor waits between a run's end and the next run's fork. */
+export const LONGEST_RESTART_DELAY_MS = Math.max(...RESTART_DELAYS_MS);
 /**
  * How long an end counts toward `HOST_RESTART_LIMIT`. Counted by time
  * rather than in a row, so something that ends the host each time it runs

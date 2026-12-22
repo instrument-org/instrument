@@ -8,6 +8,11 @@ import { type Snapshot } from "../snapshot";
 import { installCopierFromMain } from "./copier-from-main";
 import { hostCallContext, setHostContext } from "./host-context";
 import { forwardHostLogs } from "./host-logs";
+import {
+  breadcrumbCalls,
+  trackCallsForStalls,
+  withCallBreadcrumbs,
+} from "./host-rpc-interceptors";
 import { hostRouter } from "./host-router";
 import { hostStart } from "./host-start";
 import { awaitInboxSeq } from "./inbox-barrier";
@@ -71,7 +76,7 @@ export function acceptGrant(
     }
     case "host": {
       serveOnPort(hostRouter, port, hostCallContext(), {
-        interceptors: [throwWireErrors],
+        interceptors: [throwWireErrors, trackCallsForStalls, breadcrumbCalls],
       });
       return;
     }
@@ -127,7 +132,8 @@ function whenSentWhole<T extends object>(
  * Starts the workspace in this process, on control `start`: the process
  * set up, then, with main's start values and once main's state has arrived
  * whole (`MAIN_STATE_WAIT_MS`), the records copier over main and the
- * workspace's actor on the config main serves, then the agent's shell
+ * workspace's actor on the config main serves, each exception it captures
+ * carrying the host's last calls as breadcrumbs, then the agent's shell
  * ahead of its first command. Calls on the ports this host serves reach
  * that workspace from then on. A start that fails is reported by main,
  * which the failed answer reaches.
@@ -147,7 +153,12 @@ export async function startInHost(): Promise<void> {
   const fromMain = configFromMain({ main: mainLink, start, state: mainState });
   setHostContext(
     await startWorkspaceActor({
-      buildInput: () => ({ ...fromMain, ...values, aiGatewayApp }),
+      buildInput: () => ({
+        ...fromMain,
+        ...values,
+        aiGatewayApp,
+        captureException: withCallBreadcrumbs(fromMain.captureException),
+      }),
       chatsDir: localRecordsLayout(values.workspaceMachineDir).chatsDir,
     }),
   );

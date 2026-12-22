@@ -392,6 +392,36 @@ describe("formatExceptionEvent", () => {
   });
 });
 
+describe("breadcrumbs from another process", () => {
+  it("puts the ones a capture brings among the builder's own by time, and none of them in the context", () => {
+    const crumb = (message: string, minute: number) => ({
+      category: message.startsWith("host") ? "host.rpc" : "rpc",
+      level: "info",
+      message,
+      timestamp: Date.UTC(2026, 9, 19, 11, minute),
+    });
+    const event = buildExceptionEvent(new Error("failed"), {
+      breadcrumbs: [crumb("main first", 1), crumb("main third", 3)],
+      context: {
+        breadcrumbs: [crumb("host second", 2), crumb("host fourth", 4)],
+        rpcPath: "chats.open",
+      },
+      contexts: CONTEXTS,
+      defaultArea: "studio",
+      now: Date.UTC(2026, 9, 19, 12),
+      paths: { appRoot: APP, home: HOME },
+    });
+
+    expect(event.breadcrumbs.map(({ message }) => message)).toEqual([
+      "main first",
+      "host second",
+      "main third",
+      "host fourth",
+    ]);
+    expect(event.context).toEqual({ rpcPath: "chats.open" });
+  });
+});
+
 describe("what an event leaves out", () => {
   it("takes secrets and web addresses' queries out of messages and data", () => {
     const token = `lin_api_${"aB3dE5gH7j".repeat(4)}`;

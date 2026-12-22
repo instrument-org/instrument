@@ -66,7 +66,7 @@ export function buildExceptionEvent(
   const exceptions = linkExceptions(serialized, mechanism, paths, scrub);
   return {
     area: context.area ?? defaultArea,
-    breadcrumbs: breadcrumbs.map((crumb) => ({
+    breadcrumbs: withBreadcrumbsOf(context, breadcrumbs).map((crumb) => ({
       ...crumb,
       ...(crumb.data && { data: toRecord(scrub.deep(crumb.data)) }),
       message: scrub.text(crumb.message),
@@ -88,6 +88,18 @@ export function buildExceptionEvent(
     process: forwarded?.process ?? process,
     timestamp: now,
   };
+}
+
+/** `breadcrumbs` with the ones `context` brought from another process put among them by time. */
+function withBreadcrumbsOf(
+  context: CaptureContext,
+  breadcrumbs: readonly Breadcrumb[],
+): readonly Breadcrumb[] {
+  return context.breadcrumbs
+    ? [...breadcrumbs, ...context.breadcrumbs].toSorted(
+        (a, b) => a.timestamp - b.timestamp,
+      )
+    : breadcrumbs;
 }
 
 /**

@@ -5,7 +5,10 @@ import { refuseRecordsCopiesHere } from "../local-records/held-copies";
 import { acceptGrant, startInHost } from "./boot";
 import { type HostPort, serveHostPort, watchParent } from "./host";
 import { measureHostLoad } from "./host-load";
+import { logPayloadTotals } from "./host-rpc-interceptors";
+import { watchHostStalls } from "./host-stalls";
 import { setHostStart } from "./host-start";
+import { startHostWatchdog } from "./host-watchdog";
 import { reportProcessErrors } from "./process-setup";
 import {
   HOST_BAD_START_EXIT_CODE,
@@ -79,6 +82,15 @@ watchParent({
 });
 
 const readLoad = measureHostLoad();
+
+// The host's own thread watched as main watches its: stalls logged with the
+// calls that ran, and a held thread told to main and its stack taken from a
+// worker before main's heartbeat kills the host.
+const watchdog = startHostWatchdog();
+watchHostStalls({ onTick: watchdog.beat });
+logPayloadTotals((line) => {
+  console.info(line);
+});
 
 parentPort.on("message", ({ data, ports }) => {
   const grant = HostPortGrantSchema.safeParse(data);

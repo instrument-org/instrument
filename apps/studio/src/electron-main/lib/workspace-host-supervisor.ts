@@ -1,13 +1,16 @@
 import {
   HOST_BAD_START_EXIT_CODE,
   HOST_ERROR,
+  HOST_PING_EVERY_MS,
   HOST_PROTOCOL_VERSION,
+  HOST_UNANSWERED_PINGS_LIMIT,
   type HelloResult,
   HelloResultSchema,
   type HostPing,
   HostPingSchema,
   type HostRequest,
   type HostResponse,
+  type HostWatchdogNote,
 } from "@instrument-org/workspace/workspace-host-protocol";
 import ms from "ms";
 import { randomUUID } from "node:crypto";
@@ -55,15 +58,18 @@ const RESTART_DELAYS_MS = [ms("1 second"), ms("5 seconds"), ms("15 seconds")];
 const RESTART_WINDOW_MS = ms("1 hour");
 /** How long a started host has to answer `hello` before it is killed. */
 const HELLO_WAIT_MS = ms("10 seconds");
-/** How often a started workspace's host is sent `ping`. */
-const PING_EVERY_MS = ms("5 seconds");
 /**
- * How many pings in a row go by with one unanswered before the host is
- * killed as `unresponsive`: 30 s at one every 5 s. Counted by the pings'
- * timer rather than the clock, so a computer that slept, or a main thread
- * that was held, adds one late tick and not the whole time away.
+ * How a host that ended on purpose, by a development seam, is told
+ * (`markSeam`): crashed by the crash seam, or killed by the heartbeat while
+ * the hold seam held it. Each starts the next run after the first delay,
+ * and counts toward no restart limit.
  */
-const UNANSWERED_PINGS_LIMIT = 6;
+export const SEAM_ENDS = ["crashed-by-seam", "held-by-seam"] as const;
+export type SeamEnd = (typeof SEAM_ENDS)[number];
+
+function isSeamEnd(reason: string): reason is SeamEnd {
+  return SEAM_ENDS.some((seam) => seam === reason);
+}
 
 /**
  * How a host process ended: Chromium's reason from `child-process-gone`
@@ -82,6 +88,8 @@ export interface HostConnection {
   /** Told once, however the process ended. */
   onEnd(listener: (end: HostEnd) => void): void;
   onMessage(listener: (message: HostResponse) => void): void;
+  /** Told each note the host's watchdog writes about its held thread. */
+  onWatchdogNote(listener: (note: HostWatchdogNote) => void): void;
   /** The process, once the system has started it. */
   readonly pid: number | undefined;
   send(request: HostRequest): void;
@@ -141,6 +149,8 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   #nextRun = 1;
   readonly #onEnd = new Set<() => void>();
   readonly #onPing: ((ping: HostPing, pid: number) => void) | undefined;
+  /** The running host a development seam is ending on purpose (`markSeam`), and how its end is told. */
+  #seam: { connection: C; reason: SeamEnd } | undefined;
   /** Ends the running host, told as ending for the reason given, while one runs. */
   #refuse: ((reason: string, why: string) => void) | undefined;
   readonly #restartDelaysMs: readonly number[];
@@ -224,7 +234,10 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       this.#log.warn(
         `Workspace process${pid === undefined ? "" : ` ${pid}`} ${why}`,
       );
-      endedFor = reason;
+      endedFor =
+        reason === "unresponsive"
+          ? (this.#seamOf(connection) ?? reason)
+          : reason;
       connection.kill();
     };
     this.#refuse = refuse;
@@ -236,11 +249,18 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       answers.set(id, answered);
       connection.send({ id, jsonrpc: "2.0", method });
     };
+    /**
+     * Whether the host's inspector is open, as its last ping answer or its
+     * watchdog's last note said: a debugger may be holding it at a breakpoint.
+     */
+    let inspecting = false;
+    connection.onWatchdogNote((note) => {
+      inspecting = note.inspecting;
+    });
     const startHeartbeat = (pid: number) => {
       /** The ping sent and not answered yet. */
       let waiting = false;
       let unanswered = 0;
-      let inspecting = false;
       this.#heartbeat = setInterval(() => {
         if (endedFor) {
           return;
@@ -271,13 +291,13 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
           return;
         }
         unanswered++;
-        if (unanswered >= UNANSWERED_PINGS_LIMIT) {
+        if (unanswered >= HOST_UNANSWERED_PINGS_LIMIT) {
           refuse(
             "unresponsive",
-            `answered no ping in ${ms(UNANSWERED_PINGS_LIMIT * PING_EVERY_MS)}; killing it`,
+            `answered no ping in ${ms(HOST_UNANSWERED_PINGS_LIMIT * HOST_PING_EVERY_MS)}; killing it`,
           );
         }
-      }, PING_EVERY_MS);
+      }, HOST_PING_EVERY_MS);
       this.#heartbeat.unref();
     };
     connection.onMessage((message) => {
@@ -393,7 +413,11 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       this.#onEnd.clear();
       const reason =
         endedFor ??
+        this.#seamOf(connection) ??
         (end.exitCode === HOST_BAD_START_EXIT_CODE ? "bad-start" : end.reason);
+      if (this.#seam?.connection === connection) {
+        this.#seam = undefined;
+      }
       this.#ended(
         { exitCode: end.exitCode, reason },
         { pid: hello?.pid ?? connection.pid, run },
@@ -487,6 +511,33 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     });
   }
 
+  /**
+   * Marks the running host as ending on purpose, by a development seam,
+   * until `done` is called: an end meanwhile, the process's own or the
+   * heartbeat's kill of it as `unresponsive`, is told as `reason`. Nothing
+   * where no host runs.
+   */
+  markSeam(reason: SeamEnd): () => void {
+    const connection = this.#connection;
+    if (!connection) {
+      return () => undefined;
+    }
+    const seam = { connection, reason };
+    this.#seam = seam;
+    return () => {
+      if (this.#seam === seam) {
+        this.#seam = undefined;
+      }
+    };
+  }
+
+  /** How `connection`'s end is told where a seam marked it. */
+  #seamOf(connection: C): SeamEnd | undefined {
+    return this.#seam?.connection === connection
+      ? this.#seam.reason
+      : undefined;
+  }
+
   /** Kills the host at once and starts no other: the quit's last step, whatever teardown reached. */
   kill(): void {
     this.#stopped = true;
@@ -512,6 +563,14 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       tell("none");
       return;
     }
+    if (isSeamEnd(end.reason)) {
+      const delay = this.#restartDelaysMs[0] ?? 0;
+      this.#log.info(
+        `${which} ended (${how}) by a development seam; starting it again in ${ms(delay)}`,
+      );
+      this.#startAgainIn(delay, tell);
+      return;
+    }
     const now = Date.now();
     this.#endedAt = [
       ...this.#endedAt.filter((at) => now - at < RESTART_WINDOW_MS),
@@ -530,6 +589,14 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     this.#log.info(
       `${which} ended (${how}); starting it again in ${ms(delay)}, restart ${ends} of ${HOST_RESTART_LIMIT}`,
     );
+    this.#startAgainIn(delay, tell);
+  }
+
+  /** Tells the end as followed by another run, and starts it after `delay`. */
+  #startAgainIn(
+    delay: number,
+    tell: (next: SupervisedEnd["next"]) => void,
+  ): void {
     tell("start-again");
     this.#restartTimer = setTimeout(() => {
       this.#restartTimer = undefined;

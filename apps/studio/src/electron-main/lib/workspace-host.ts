@@ -2,6 +2,7 @@ import {
   type HostPortGrant,
   HostResponseSchema,
   type HostStart,
+  type HostWatchdogNote,
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { APP_FLAVOR } from "@instrument-org/shared";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -25,6 +26,7 @@ import { followHostStderr, lastHostLines } from "./workspace-host-stderr";
 import {
   type HostConnection,
   type HostEnd,
+  type SeamEnd,
   type SupervisedEnd,
   HostSupervisor,
 } from "./workspace-host-supervisor";
@@ -55,6 +57,19 @@ const FAULTS: ReadonlySet<string> = new Set([
 
 /** When the supervisor stopped starting the host for the rest of the app's run. */
 let stoppedAt: string | undefined;
+
+/** The supervisor of this run's host, once started. */
+let running: HostSupervisor<ForkedHost> | undefined;
+
+/**
+ * Marks the running host as ending on purpose, by a development seam, until
+ * `done` is called (`HostSupervisor.markSeam`): its end is told as `reason`,
+ * which puts nothing in Help and counts toward no restart limit. Nothing
+ * where no host runs, as with the Workspace Process flag off.
+ */
+export function markHostSeam(reason: SeamEnd): () => void {
+  return running?.markSeam(reason) ?? (() => undefined);
+}
 
 /**
  * When the host stopped for good this run, having ended more times than
@@ -168,6 +183,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
       },
     },
   });
+  running = host;
   host.start();
   return host;
 }
@@ -217,9 +233,17 @@ function forkHost({
       // proxy moving here is where that gets decided.
     },
   );
+  const noted = new Set<(note: HostWatchdogNote) => void>();
   if (child.stderr) {
-    followHostStderr(child.stderr, (line) => {
-      hostLog.warn(line);
+    followHostStderr(child.stderr, {
+      log: (line) => {
+        hostLog.warn(line);
+      },
+      note: (note) => {
+        for (const listener of noted) {
+          listener(note);
+        }
+      },
     });
   }
   const { port1: port, port2 } = new MessageChannelMain();
@@ -317,6 +341,9 @@ function forkHost({
     },
     onEnd: (listener) => {
       ended.add(listener);
+    },
+    onWatchdogNote: (listener) => {
+      noted.add(listener);
     },
     onMessage: (listener) => {
       port.on("message", ({ data }) => {

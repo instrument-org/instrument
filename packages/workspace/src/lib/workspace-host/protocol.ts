@@ -133,6 +133,59 @@ export const HostPingSchema = z.object({
 });
 export type HostPing = z.output<typeof HostPingSchema>;
 
+/** How often main sends a started host `ping`. */
+export const HOST_PING_EVERY_MS = 5_000;
+
+/**
+ * How many pings in a row main lets go by with one unanswered before it
+ * kills the host as `unresponsive`: 30 s at one every `HOST_PING_EVERY_MS`,
+ * and never less after the host's thread was last free. Counted by the
+ * pings' timer rather than the clock, so a computer that slept, or a main
+ * thread that was held, adds one late tick and not the whole time away.
+ */
+export const HOST_UNANSWERED_PINGS_LIMIT = 6;
+
+/**
+ * What opens a line the host's watchdog writes to its stderr for main to
+ * read (`HostWatchdogNote` as JSON after it), rather than for the log. The
+ * watchdog runs in a thread of its own, so it writes while the host's
+ * thread is held, when nothing on the host's ports answers.
+ */
+export const HOST_WATCHDOG_NOTE = "workspace-host-watchdog ";
+
+/** A stack of the host's thread the watchdog took, or why it took none. */
+export const HostThreadStackSchema = z.union([
+  z.object({
+    /**
+     * The frames, innermost first, each `name (file:line:column)` with no
+     * folders; a deep stack's middle left out as `…`.
+     */
+    frames: z.array(z.string()),
+    /** How long the thread took to answer, which is long when it was outside JavaScript. */
+    waitedMs: z.number(),
+  }),
+  z.object({ failed: z.string() }),
+]);
+export type HostThreadStack = z.output<typeof HostThreadStackSchema>;
+
+/**
+ * What the host's watchdog tells main about a held thread: written once the
+ * thread has gone a few seconds without getting back to its event loop,
+ * again when its inspector opens or closes while held, and with the
+ * thread's stack before main's heartbeat would kill it.
+ */
+export const HostWatchdogNoteSchema = z.object({
+  /** How long the thread has been held, time the whole process was held left out. */
+  heldMs: z.number(),
+  /**
+   * Whether the inspector was open when the thread was last free, so a
+   * debugger may be holding it at a breakpoint: main kills no host while so.
+   */
+  inspecting: z.boolean(),
+  stack: HostThreadStackSchema.optional(),
+});
+export type HostWatchdogNote = z.output<typeof HostWatchdogNoteSchema>;
+
 export const HostRequestSchema = z.discriminatedUnion("method", [
   z.object({
     id: IdSchema,

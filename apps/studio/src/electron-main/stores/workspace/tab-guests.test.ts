@@ -4,10 +4,74 @@ import {
   browserTargetOf,
   VisitIdSchema,
 } from "@instrument-org/workspace/electron";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/electron-main/browser-view/manager", () => ({}));
+/** Main's browser-view manager, as far as making a tab's guest in it goes. */
+const manager = vi.hoisted(() => {
+  const changed = new Set<() => void>();
+  let attached: () => void = () => undefined;
+  const fake = {
+    /** Where the guest stands, as the manager reads its address. */
+    address: "about:blank" as string | undefined,
+    allowSound: (_targetId: unknown) => undefined,
+    attach: () => {
+      attached();
+    },
+    browser: {
+      createTarget: vi.fn(
+        (..._args: unknown[]) =>
+          new Promise<void>((resolve) => {
+            attached = resolve;
+          }),
+      ),
+      getTargetAddress: () => fake.address,
+      getTargetMeta: () => ({ partitionDir: "" }),
+    },
+    /** The manager telling its listeners a guest changed. */
+    guestsChanged: () => {
+      for (const listener of changed) {
+        listener();
+      }
+    },
+    onGuestsChanged: (listener: () => void) => {
+      changed.add(listener);
+      return () => {
+        changed.delete(listener);
+      };
+    },
+    onTargetDestroyed: () => () => undefined,
+  };
+  return fake;
+});
+vi.mock("@/electron-main/browser-view/manager", () => ({
+  getBrowserViewManager: () => manager,
+}));
 vi.mock("./kept-state", () => ({}));
+vi.mock("@/electron-main/lib/main-place", () => ({
+  browserSessionDir: () => "/machine/browser/session",
+}));
+/** The host process as main reaches it: off unless a test turns it on. */
+const host = vi.hoisted(() => {
+  let ready: () => void = () => undefined;
+  return {
+    inHostProcess: false,
+    postToHost: vi.fn(),
+    ready: () => {
+      ready();
+    },
+    started: false,
+    whenHostReady: () =>
+      new Promise<void>((resolve) => {
+        ready = resolve;
+      }),
+  };
+});
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+  isHostRunStarted: () => host.started,
+  isInHostProcess: () => host.inHostProcess,
+  postToHost: host.postToHost,
+  whenHostReady: host.whenHostReady,
+}));
 const openTabGuest = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock(
   import("@instrument-org/workspace/electron"),
@@ -21,7 +85,7 @@ vi.mock("@/electron-main/lib/workspace-run", () => ({
   }),
 }));
 
-const { guestsToEnd, keptTabIds, makeTabGuest, NO_TAB_GUESTS } =
+const { guestArrived, guestsToEnd, keptTabIds, makeTabGuest, NO_TAB_GUESTS } =
   await import("./tab-guests");
 
 const open = VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMF");
@@ -160,5 +224,89 @@ describe("makeTabGuest", () => {
       },
       expect.anything(),
     );
+  });
+});
+
+describe("makeTabGuest, with the workspace in its host process", () => {
+  const targetId = browserTargetOf(open);
+  /** Lets every promise already settled run on. */
+  const settled = () => new Promise(setImmediate);
+
+  beforeEach(() => {
+    host.inHostProcess = true;
+    host.started = true;
+    host.postToHost.mockClear();
+    manager.browser.createTarget.mockClear();
+    manager.address = "about:blank";
+    openTabGuest.mockClear();
+  });
+
+  afterEach(() => {
+    host.inHostProcess = false;
+  });
+
+  it("makes the guest in main's own browser by the time it returns, and tells the started run once it has attached", async () => {
+    makeTabGuest({ id: open, restoreUrl: "https://example.com/" }, 7);
+
+    expect(manager.browser.createTarget).toHaveBeenCalledWith(
+      targetId,
+      "/machine/browser/session",
+      { webContentsId: 7 },
+      "https://example.com/",
+    );
+    expect(openTabGuest).not.toHaveBeenCalled();
+    await settled();
+    expect(host.postToHost).not.toHaveBeenCalled();
+
+    manager.attach();
+    await settled();
+    expect(host.postToHost).toHaveBeenCalledExactlyOnceWith({
+      restoreUrl: "https://example.com/",
+      targetId,
+      type: "openTabGuest",
+    });
+  });
+
+  it("tells the next run of a guest that attached after its run ended, once that run has started", async () => {
+    makeTabGuest({ id: open, url: "https://example.com/asked" }, 7);
+    host.started = false;
+    manager.attach();
+    await settled();
+    expect(host.postToHost).not.toHaveBeenCalled();
+
+    host.started = true;
+    host.ready();
+    await settled();
+    expect(host.postToHost).toHaveBeenCalledExactlyOnceWith({
+      targetId,
+      type: "openTabGuest",
+      url: "https://example.com/asked",
+    });
+  });
+
+  it("makes no guest while no run has started", () => {
+    host.started = false;
+    makeTabGuest({ id: open, url: "https://example.com/asked" }, 7);
+
+    expect(manager.browser.createTarget).not.toHaveBeenCalled();
+    expect(openTabGuest).not.toHaveBeenCalled();
+  });
+
+  it("counts the guest as on its way until the page the host sends it to commits", async () => {
+    makeTabGuest({ id: open, url: "https://example.com/asked" }, 7);
+    manager.attach();
+    let isArrived = false;
+    const arrived = guestArrived(targetId, 60_000).then(() => {
+      isArrived = true;
+    });
+    await settled();
+    manager.guestsChanged();
+    await settled();
+    expect(isArrived).toBe(false);
+
+    manager.address = "https://example.com/asked";
+    manager.guestsChanged();
+    await arrived;
+    expect(isArrived).toBe(true);
   });
 });

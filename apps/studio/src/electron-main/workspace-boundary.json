@@ -105,6 +105,7 @@
     "copierServiceOf",
     "createEventStream",
     "createProxyRoutes",
+    "createTabGuestTarget",
     "credentialOrigin",
     "credentialsStateOf",
     "dataHome",

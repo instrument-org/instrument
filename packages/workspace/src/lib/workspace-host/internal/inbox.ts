@@ -48,7 +48,7 @@ export type InboxMessage = {
  * | `notePageOpenedTab`         | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePageRefusedPicker`     | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePersonUsedTab`         | drop         | Threw, reading the workspace config, and noted nothing              |
- * | `openTabGuest`              | drop         | No tab guest is opened before the start                             |
+ * | `openTabGuest`              | drop         | Main tells only a started run, and waits for the next between runs  |
  * | `programSearchPath`         | wait         | The PATH programs run with, which the start reads                   |
  * | `scheduledChatsResume`      | drop         | No schedule runs before the start, so there is nothing to wake      |
  * | `applyServedAppCatalog`     | wait         | The served directory was used whether the workspace had started     |

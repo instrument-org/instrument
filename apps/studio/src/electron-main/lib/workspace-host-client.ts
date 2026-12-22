@@ -380,6 +380,14 @@ export function noteHostStarted(run: number): void {
 }
 
 /**
+ * Whether a run of the host process has started and not ended, so a message
+ * told now reaches it whatever `inboxBeforeStart` says of its type.
+ */
+export function isHostRunStarted(): boolean {
+  return startedRun !== undefined;
+}
+
+/**
  * The number of the last inbox batch main posted to run `run`, which each
  * answer main gives that run is stamped with (`stampInboxSeq`); 0 where it
  * is not the linked run.

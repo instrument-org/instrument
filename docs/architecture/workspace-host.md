@@ -104,8 +104,11 @@ A host that runs without Electron has no `safeStorage`: whatever serves it these
 
 ## The workspace without the desktop app
 
-The host needs only a process that serves the main contract over ports. Two run without the app, in plain Node, and show what one has to provide:
+The host needs only a process that serves the main contract over ports. Its code runs the same with or without Electron: [`run-host.ts`](../../packages/workspace/src/lib/workspace-host/run-host.ts) is the host, and each entry hands it its start, its ports and where its workers' code is. [`host-main.ts`](../../packages/workspace/src/lib/workspace-host/host-main.ts) is Studio's, in a utility process, its ports from `process.parentPort`; [`host-worker.ts`](../../packages/workspace/src/lib/workspace-host/host-worker.ts) is a plain Node worker thread's, its start in `workerData` and each port posted to it as `{ grant, port }`, reading pages and drawing pictures on its own thread and with no watchdog. The workspace starts one way in every process, through `startWorkspaceActor` ([`start-workspace-actor.ts`](../../packages/workspace/src/lib/workspace-host/start-workspace-actor.ts)), which the host's boot, the eval harness, `chat-titles` and `run-workspace` all call.
 
+What runs without the app, in plain Node, and shows what a process has to provide:
+
+- [`host-worker.test.ts`](../../packages/workspace/src/lib/workspace-host/host-worker.test.ts) starts `host-worker.ts` from source in a worker thread, serves main's rows and services on its `main` port, says `hello` and `start` on its control port, and runs a turn against a scripted model on loopback ([`host-worker-from-source.ts`](../../packages/workspace/src/test/helpers/host-worker-from-source.ts)).
 - [`headless.ts`](../../packages/workspace/evals/same-behavior/headless.ts), the headless side of the same-behavior check, runs the real actor with a scripted model and the real records copier, every link over a node `MessageChannel`.
 - The workspace package's tests run the host's routers over ports ([`host-run-in-this-process.ts`](../../packages/workspace/src/test/helpers/host-run-in-this-process.ts), [`config-through-main.ts`](../../packages/workspace/src/test/helpers/config-through-main.ts)).
 
@@ -115,6 +118,29 @@ What such a process provides:
 - Main's state (`MainState`), all of it first and then each change through the inbox.
 - An answer for each row of `MAIN_ROWS` it serves, through `serveConfigAsMain`. A row it leaves out answers that it is not served (`notServedYet`). The `electron` and `person` rows are the ones a process without windows answers differently or not at all: no in-app browser, printing, window camera or tab asks. The `secret` rows need a store of its own, and `shared-limit` a copier and a process list.
 - Its services (`MainServices`): the records copier, a way to start the agent's shell (a child process in place of a utility process), the log, the layout marks and the process trees.
+
+Studio's main answers every row, so the host's config has every function, and code that reads an optional one (`getUser?.()`) calls it. A process that leaves a row out has it answer that main has no such row, which fails what calls it: one that runs turns answers, at least, `getUser`, `defaultModelURI`, `imageModelURI`, `videoModelURI`, `refreshExpiredCredentials`, `appSettings`, `approximateLocation`, `readBrowserSites`, `browserHasSiteData` and `lookUpSentLinkTitles`, as the test does.
+
+## Request context
+
+The host keeps per-request values in `AsyncLocalStorage` only where they belong to one request and reach code through something that passes no argument: just-bash's interpreter, which calls the shell's commands; the script channel and the bash worker, which call back into the host from a message handler (each carries the call's context across with `AsyncLocalStorage.snapshot()`); and the timers, streams and promises a request starts. None carries the config or any part of it: the config is a module value set once per process (`workspace-config.ts`), and its plan is in [the plan](../plans/workspace-in-its-host-process.md#the-workspace-config-after-the-split).
+
+| Store | Request it belongs to | Why it cannot be an argument |
+| --- | --- | --- |
+| `turn-context.ts` `TURN_CONTEXT` | One tool call's turn | Writes anywhere under a tool call, a task it starts included, are attributed to the turn, and two chats' calls run at once. |
+| `shell-commands/command-runs.ts` `runsStorage` | One bash call, or one exec in the bash worker | Each command records its row through the interpreter. |
+| `shell-commands/command-runs.ts` `dispatchStorage` | One of the app's commands | The processes it starts file their rows under it, through the interpreter. |
+| `shell-commands/output-sink.ts` | One background run | Every native command under it streams to the run's sink; the interpreter and fifteen command factories sit between. |
+| `subprocess-tree.ts` `listeners` | One background run | Each process tree started under it is told to the run, from wherever the spawn is. |
+| `shell-commands/task-hand-off.ts`, `raised-asks.ts`, `window-pictures.ts`, `agent-browser-follow-up.ts` and `lib/apps/guide-hand-off.ts`, each `storage` | One bash call | What its commands hand off, the cards they raise, the window picture, the app guides and the browser's follow-up, recorded by commands the interpreter or a script calls and read by the call's result. |
+| `agent-browser-follow-up.ts` `scriptCalls` | One command a script asked for | The script's `agent-browser` runs through a shell's interpreter. |
+| `native-sandbox/reach.ts` `reachStorage` | One shell call's reach | Every native command it spawns is held to it, through the interpreter; outside one, `appNativeReach()` answers from the config. |
+| `native-sandbox/seatbelt-refusals.ts` | One bash call | The Seatbelt refusals of what it starts, tagged at spawn. |
+| `bash-worker/entry.ts` `currentExec` | One exec in the bash worker | The worker's process-wide forwarders (setup writes, process trees) name the exec that caused them. |
+| `workspace-host/crossing.ts` `applying` | One inbox batch being applied | A call the batch's own handlers make, or work they start, must not wait on that batch. |
+| Studio's `register-crash-diagnostics.ts` `reporting` | One error report | An error raised by anything the report started is known to come from reporting. |
+
+A value that one direct call hands back belongs in its answer or its context instead: the command line's `--out` reads the window picture a capability took through the capability's context (`windowPicture`).
 
 ## Security
 

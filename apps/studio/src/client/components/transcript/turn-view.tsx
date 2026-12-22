@@ -3,6 +3,7 @@ import { type InstructionsChange } from "@/client/lib/instructions-changes";
 import { workedLine } from "@/client/lib/worked-line";
 import {
   type ChatId,
+  type ComputerLine,
   FOLD_WAIT_MS,
   type ImageCard,
   type VideoCard,
@@ -289,6 +290,7 @@ export const TurnView = memo(function TurnView({
         turnId={turn.id}
         {...(turn.opener ? {} : { messageId: turn.id })}
       >
+        {turn.computerLine && <ComputerLineRow line={turn.computerLine} />}
         <ClipsDrawnContext value={clipsIn(turn)}>
           <TurnBody
             chatId={chatId}
@@ -309,6 +311,21 @@ export const TurnView = memo(function TurnView({
     </KeptOpenTurn>
   );
 });
+
+/** The line over the work one of two computers did on a message moved between them. */
+function ComputerLineRow({ line }: { line: ComputerLine }) {
+  return (
+    <div className="flex items-center gap-3 py-1 text-xs text-muted-foreground select-none">
+      <span className="h-px flex-1 bg-border" />
+      <span className="truncate">
+        {line.kind === "stoppedOn"
+          ? `Stopped on ${line.computer}`
+          : line.computer}
+      </span>
+      <span className="h-px flex-1 bg-border" />
+    </div>
+  );
+}
 
 /** The clips a turn's notes brought, which a space or the turn itself draws. */
 function clipsIn(turn: Turn): string[] {

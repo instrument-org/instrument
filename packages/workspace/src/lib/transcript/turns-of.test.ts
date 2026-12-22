@@ -1429,6 +1429,67 @@ describe("the work card", () => {
     expect([...ends.keys()]).toEqual(turns.map((turn) => turn.id));
   });
 
+  it.each([
+    {
+      first: "aborted",
+      lines: [undefined, { computer: "Studio Mac", kind: "stoppedOn" }],
+      standing: "stopped",
+    },
+    {
+      // Heard to stop only after the second began.
+      first: "aborted",
+      lines: [undefined, { computer: "Studio Mac", kind: "stoppedOn" }],
+      standing: "working",
+    },
+    {
+      first: "stop",
+      lines: [
+        { computer: "Studio Mac", kind: "ranOn" },
+        { computer: "MacBook", kind: "ranOn" },
+      ],
+      standing: "working",
+    },
+    {
+      // Nothing of the first's has arrived, so its name would head nothing.
+      first: "none",
+      lines: [undefined, undefined],
+      standing: "working",
+    },
+  ])(
+    "names the computers of a message moved while the first was $standing and ended on $first",
+    ({ first, lines, standing }) => {
+      const notes = message("user", (id) => [
+        {
+          data: { computer: "Studio Mac", standing },
+          metadata: meta(id),
+          type: "data-movedFrom",
+        } as SessionMessagePart.Type,
+      ]);
+      const turns = turnsOf(
+        [
+          typed("Make the PDF"),
+          ...(first === "none"
+            ? []
+            : [
+                message("assistant", (id) => [said(id, "On it.")], {
+                  finishReason: first,
+                }),
+              ]),
+          {
+            ...notes,
+            role: "user",
+            writtenOn: { device: "b", here: false, name: "MacBook" },
+          },
+          message("assistant", (id) => [said(id, "Done.")]),
+        ],
+        { isRunning: false },
+      );
+      expect(turns.map((turn) => turn.computerLine)).toEqual(lines);
+      // Each computer's reply has its own footer.
+      expect(repliesOf(turns).ends.size).toBe(first === "none" ? 1 : 2);
+    },
+  );
+
   it("gives each task a call started its own row", () => {
     const [one, two] = [StoreId.newSessionId(), StoreId.newSessionId()];
     const [turn] = turnsOf(

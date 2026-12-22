@@ -1,3 +1,5 @@
+import { isEqual } from "radashi";
+
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
@@ -122,6 +124,12 @@ export type TurnRow =
       steps: TurnStep[];
     };
 
+/** See `Turn.computerLine`. */
+export interface ComputerLine {
+  computer: string;
+  kind: "ranOn" | "stoppedOn";
+}
+
 /** What opens a turn: what the person sent, or what the chat told a task. */
 export interface TurnOpener {
   chips: SessionMessageDataPart.SentChip[];
@@ -202,6 +210,12 @@ export interface Turn {
   /** The folded row the Worked row draws at: where the work starts, under what was said before it. */
   foldLineAt?: string;
   id: StoreId.Message;
+  /**
+   * The computer line above its work, where a message was moved from one
+   * computer to another and both began on it: which one the work was done
+   * on, or, where the one before it stopped partway, which one stopped.
+   */
+  computerLine?: ComputerLine;
   /** What came of the last image it asked for, for the session's card (`imageCardOf`). */
   image?: "made" | UnmadeImagePart;
   /** The last video the turn asked for that nothing connected could make. */
@@ -314,6 +328,11 @@ export function turnsOf(
     const endsSession =
       lastMessage !== undefined && slice.includes(lastMessage);
     const continues = continuesAt !== undefined && slice.includes(continuesAt);
+    const computerLine = computerLineOf(
+      slices[index - 1],
+      slice,
+      slices[index + 1],
+    );
     const kept = cache?.get(first.id);
     if (
       kept &&
@@ -321,6 +340,7 @@ export function turnsOf(
       kept.queued === queued &&
       kept.cutAcross === cutAcross &&
       kept.continues === continues &&
+      isEqual(kept.turn.computerLine, computerLine) &&
       // Any message after it, a wake's included, tells an error it is not the
       // last message.
       (kept.endsSession === endsSession ||
@@ -336,7 +356,7 @@ export function turnsOf(
     ) {
       return [kept.turn];
     }
-    const turn = buildTurn(first, slice, {
+    const built = buildTurn(first, slice, {
       askedVideos,
       continuesAt,
       cutAcross,
@@ -346,6 +366,7 @@ export function turnsOf(
       sessionId,
       writtenPast: !holdsLast,
     });
+    const turn = computerLine ? { ...built, computerLine } : built;
     cache?.set(first.id, {
       continues,
       cutAcross,
@@ -397,7 +418,8 @@ const replyEndCache = new WeakMap<Turn, { chain: Turn[]; end: ReplyEnd }>();
  * The replies a session's turns make. A turn a wake opens carries on the turn
  * before it, so the turns from one message to the next read as one reply: one
  * footer, its asked offers and one rating card, under the last of them once it has stopped
- * working. A scheduled run's turn starts a reply of its own, as a message would.
+ * working. A scheduled run's turn starts a reply of its own, as a message would,
+ * and so does the turn of a computer the message was moved to.
  * `ends` is keyed by that last turn, and a turn absent from it draws neither;
  * `carriedOn` names each turn that continues the one above it. An end keeps
  * its object while its turns do, so the turn it ends redraws only when one of
@@ -430,6 +452,7 @@ export function carriesOn(turn: Turn, before: Turn): boolean {
   return (
     !turn.opener &&
     turn.inherited === before.inherited &&
+    turn.computerLine === undefined &&
     !turn.rows.some(
       (row) =>
         row.kind === "note" &&
@@ -569,6 +592,7 @@ function turnSlices<T extends TranscriptMessage>(
     } else if (
       !current ||
       opensTurn(message) ||
+      movedFromOn(message) !== undefined ||
       (isWake(message) &&
         (endedInWords(current) || startsScheduledRun(message)))
     ) {
@@ -578,6 +602,62 @@ function turnSlices<T extends TranscriptMessage>(
     }
   }
   return slices;
+}
+
+/**
+ * The computer line of a slice that is one of two computers' work on one
+ * message: the second's says the first stopped partway, or both say whose
+ * they are where the first finished or was never heard to stop. A first with
+ * nothing to show leaves the second's as any other turn.
+ */
+function computerLineOf(
+  before: readonly TranscriptMessage[] | undefined,
+  slice: readonly TranscriptMessage[],
+  after: readonly TranscriptMessage[] | undefined,
+): ComputerLine | undefined {
+  const moved = slice[0] && movedFromOn(slice[0]);
+  const movedOn = after?.[0] && movedFromOn(after[0]);
+  if (moved && hasStopped(moved, before)) {
+    return { computer: moved.computer, kind: "stoppedOn" };
+  }
+  if (moved) {
+    if (!hasReply(before)) {
+      return undefined;
+    }
+    const on = slice[0]?.role === "user" ? slice[0].writtenOn : undefined;
+    return on && { computer: on.name, kind: "ranOn" };
+  }
+  return movedOn && !hasStopped(movedOn, slice) && hasReply(slice)
+    ? { computer: movedOn.computer, kind: "ranOn" }
+    : undefined;
+}
+
+/** Whether the computer a message was moved from stopped partway, when it was moved or since. */
+function hasStopped(
+  moved: SessionMessageDataPart.MovedFromDataPart,
+  run: readonly TranscriptMessage[] | undefined,
+): boolean {
+  const last = run?.findLast((message) => message.role === "assistant");
+  return (
+    moved.standing === "stopped" ||
+    (last?.role === "assistant" && last.metadata.finishReason === "aborted")
+  );
+}
+
+/** Whether a computer's work on a message has anything to show. */
+function hasReply(run: readonly TranscriptMessage[] | undefined): boolean {
+  return (
+    run?.some(
+      (message) => message.role === "assistant" && message.parts.length > 0,
+    ) === true
+  );
+}
+
+/** What the notes a moved message's turn begins with say of the computer before it. */
+function movedFromOn(
+  message: TranscriptMessage,
+): SessionMessageDataPart.MovedFromDataPart | undefined {
+  return message.parts.find((part) => part.type === "data-movedFrom")?.data;
 }
 
 /**

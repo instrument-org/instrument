@@ -166,10 +166,12 @@ export {
 } from "./lib/transcript/transcript-message";
 export {
   type ActivityRow,
+  type ComputerLine,
   FOLD_WAIT_MS,
   type ImageCard,
   imageCardOf,
   isTurnFolded,
+  opensTurn,
   type Turn,
   type TurnLive,
   type TurnOpener,

@@ -31,7 +31,9 @@ const hostLog = createScopedLogger("workspaceHost");
 
 /**
  * How long after the process's own exit, or Chromium's word that it is
- * gone, the other is waited for: the reason comes only with the second.
+ * gone, the other is waited for, and the end of its stderr: the reason
+ * comes only with the second, and what it wrote last may still be in the
+ * pipe. A process of its own that kept the pipe open does not hold up the end.
  */
 const GONE_SETTLE_MS = 200;
 
@@ -226,6 +228,8 @@ function forkHost({
   let exitCode: number | undefined;
   let gone: HostEnd | undefined;
   let settleTimer: NodeJS.Timeout | undefined;
+  /** Whether the host's stderr was read to its end, or it has none. */
+  let stderrRead = !child.stderr;
   const end = () => {
     if (isEnded) {
       return;
@@ -241,7 +245,7 @@ function forkHost({
     ended.clear();
   };
   const heard = () => {
-    if (gone && exitCode !== undefined) {
+    if (gone && exitCode !== undefined && stderrRead) {
       end();
     } else {
       settleTimer ??= setTimeout(end, GONE_SETTLE_MS);
@@ -263,6 +267,12 @@ function forkHost({
       gone ??= { exitCode: 0, reason: "clean-exit" };
     }
     heard();
+  });
+  child.stderr?.once("end", () => {
+    stderrRead = true;
+    if (gone || exitCode !== undefined) {
+      heard();
+    }
   });
   const kill = () => {
     const { pid } = child;

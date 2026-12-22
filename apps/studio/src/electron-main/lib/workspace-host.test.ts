@@ -157,7 +157,7 @@ describe("the workspace's host process", () => {
     vi.restoreAllMocks();
   });
 
-  it("tells each run and its end, reports each crash with the host's last lines, and says once it stops for good", async () => {
+  it("tells each run and its end, reports each crash with the last lines the host wrote before it ended, and says once it stops for good", async () => {
     const heard: string[] = [];
     onHostRun(({ pid, run }) => heard.push(`run ${run} ${pid}`));
     onHostEnd(({ reason, run }) => heard.push(`end ${run} ${reason}`));
@@ -167,9 +167,10 @@ describe("the workspace's host process", () => {
       const { answerHello, child, crash, start } = lastHost();
       expect(start.run).toBe(host);
       answerHello();
-      child.stderr.write(`run ${host} out of memory\n`);
-      await vi.advanceTimersByTimeAsync(0);
       crash("oom");
+      // What the host wrote last reaches main after its exit.
+      child.stderr.end(`run ${host} out of memory\n`);
+      await vi.advanceTimersByTimeAsync(0);
       // To the next start, before its own hello could time out.
       await vi.advanceTimersToNextTimerAsync();
     }

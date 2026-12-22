@@ -1,33 +1,51 @@
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
-import { describe, expect, it, vi } from "vitest";
-
 import {
-  followBrowserAgentActivity,
-  isDrivenByWorkingAgent,
-  lastBrowserAgentActivity,
-} from "./workspace-browser";
+  browserTargetOf,
+  type MapChanges,
+  StoreId,
+} from "@instrument-org/workspace/electron";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/** What the workspace says of the agents' activity, one answer at a time. */
+type Changes = MapChanges<string, number>;
+
+/** Each stream of the agents' activity main opened, which a test says changes into or breaks. */
 const said = vi.hoisted(() => {
-  const answers: [string, number][][] = [];
-  let wake: (() => void) | undefined;
+  const opened: {
+    fail: (error: Error) => void;
+    say: (changes: Changes) => void;
+  }[] = [];
   return {
-    async *activity() {
-      for (;;) {
-        const next = answers.shift();
-        if (next === undefined) {
-          await new Promise<void>((resolve) => {
-            wake = resolve;
-          });
-          continue;
+    open() {
+      const waiting: ({ changes: Changes } | { error: Error })[] = [];
+      let wake: (() => void) | undefined;
+      const tell = (next: (typeof waiting)[number]) => {
+        waiting.push(next);
+        wake?.();
+      };
+      opened.push({
+        fail: (error) => {
+          tell({ error });
+        },
+        say: (changes) => {
+          tell({ changes });
+        },
+      });
+      return (async function* () {
+        for (;;) {
+          const next = waiting.shift();
+          if (next === undefined) {
+            await new Promise<void>((resolve) => {
+              wake = resolve;
+            });
+            continue;
+          }
+          if ("error" in next) {
+            throw next.error;
+          }
+          yield next.changes;
         }
-        yield next;
-      }
+      })();
     },
-    say(answer: [string, number][]) {
-      answers.push(answer);
-      wake?.();
-    },
+    opened,
   };
 });
 vi.mock(import("../lib/workspace-host-client"), async (importOriginal) => ({
@@ -37,35 +55,84 @@ vi.mock(import("../lib/workspace-host-client"), async (importOriginal) => ({
   whenHostReady: () =>
     Promise.resolve({
       internal: {
-        browser: { live: { agentActivity: () => said.activity() } },
+        browser: {
+          live: { agentActivity: () => Promise.resolve(said.open()) },
+        },
       },
     } as never),
 }));
-vi.mock("./log", () => ({ log: { error: vi.fn() } }));
+vi.mock("./log", () => ({ log: { error: vi.fn(), warn: vi.fn() } }));
 
-const nextTask = () =>
-  new Promise<void>((resolve) => {
-    setImmediate(resolve);
-  });
+/** The module afresh, so each test follows the activity from its own start. */
+const workspaceBrowser = () => import("./workspace-browser");
+
+const newPage = () => browserTargetOf(StoreId.newTabId());
+
+beforeEach(() => {
+  vi.resetModules();
+  said.opened.length = 0;
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("the in-app browser's view of the agents' work", () => {
   it("answers no agent is at work before the workspace started", async () => {
-    expect(
-      await isDrivenByWorkingAgent(browserTargetOf(StoreId.newTabId())),
-    ).toBe(false);
+    const { isDrivenByWorkingAgent } = await workspaceBrowser();
+    expect(await isDrivenByWorkingAgent(newPage())).toBe(false);
   });
 
-  it("answers each guest's last agent activity as the workspace last said", async () => {
-    const page = browserTargetOf(StoreId.newTabId());
+  it("answers each guest's last agent activity as the workspace said it, whole and then in changes", async () => {
+    const { followBrowserAgentActivity, lastBrowserAgentActivity } =
+      await workspaceBrowser();
+    const page = newPage();
+    const other = newPage();
     followBrowserAgentActivity();
     expect(lastBrowserAgentActivity(page)).toBeUndefined();
+    await vi.waitFor(() => {
+      expect(said.opened).toHaveLength(1);
+    });
+    const [stream] = said.opened;
 
-    said.say([[page, 100]]);
-    await nextTask();
+    stream?.say({ entries: [[page, 100]], whole: true });
+    await vi.waitFor(() => {
+      expect(lastBrowserAgentActivity(page)).toBe(100);
+    });
+
+    stream?.say({ entries: [[other, 200]], whole: false });
+    await vi.waitFor(() => {
+      expect(lastBrowserAgentActivity(other)).toBe(200);
+    });
     expect(lastBrowserAgentActivity(page)).toBe(100);
 
-    said.say([]);
-    await nextTask();
-    expect(lastBrowserAgentActivity(page)).toBeUndefined();
+    stream?.say({ entries: [[page, null]], whole: false });
+    await vi.waitFor(() => {
+      expect(lastBrowserAgentActivity(page)).toBeUndefined();
+    });
+    expect(lastBrowserAgentActivity(other)).toBe(200);
+  });
+
+  it("follows the agents' activity again after its stream fails, from the workspace's whole answer", async () => {
+    vi.useFakeTimers();
+    const { followBrowserAgentActivity, lastBrowserAgentActivity } =
+      await workspaceBrowser();
+    const before = newPage();
+    const after = newPage();
+    followBrowserAgentActivity();
+    await vi.advanceTimersByTimeAsync(0);
+    said.opened[0]?.say({ entries: [[before, 100]], whole: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lastBrowserAgentActivity(before)).toBe(100);
+
+    said.opened[0]?.fail(new Error("port closed"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(said.opened).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(said.opened).toHaveLength(2);
+
+    said.opened[1]?.say({ entries: [[after, 200]], whole: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lastBrowserAgentActivity(after)).toBe(200);
+    expect(lastBrowserAgentActivity(before)).toBeUndefined();
   });
 });

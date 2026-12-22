@@ -50,6 +50,7 @@
     "STOP_AGENTS_FOR_QUIT_MS",
     "StoreId",
     "TASKS_DIR_NAME",
+    "USE_MARK_RETRY_MS",
     "VisitIdSchema",
     "WORKSPACE_LAYOUT_VERSION",
     "WebSearchResponseSchema",
@@ -60,6 +61,7 @@
     "appKeySlots",
     "appSiteFor",
     "appUpdate",
+    "applyMapChanges",
     "asidesOf",
     "askTargetName",
     "boundTo",
@@ -153,6 +155,7 @@
     "openSyncedStore",
     "osName",
     "outlineSessionLog",
+    "ownFolder",
     "ownsDraftFolder",
     "pageTitle",
     "parseBrowserTargetId",
@@ -224,7 +227,6 @@
     "@instrument-org/workspace/html-to-markdown-worker?nodeWorker": [
       "lib/workspace-host-client.ts"
     ],
-    "agentDownloadsFolder": ["browser-view/downloads.ts"],
     "attachChats": ["lib/workspace-host-client.ts"],
     "hostClientInProcess": ["lib/workspace-host-client.ts"],
     "installRecordsCopier": ["lib/workspace-host-client.ts"],

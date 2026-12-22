@@ -15,7 +15,9 @@ import { getBrowserViewManager, SESSION_STORAGE_READ_MS } from "./manager";
 import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
 import { guests } from "./guest-registry";
 import { SPARE_DELAY_MS } from "./spare-guests";
+import { notePersonUsedTab } from "./workspace-browser";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
 
 vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => null },
@@ -44,6 +46,14 @@ vi.mock(import("./workspace-browser"), async (importOriginal) => ({
   ...(await importOriginal()),
   notePersonUsedTab: vi.fn(),
 }));
+// Which chat's agent opened each tab, as the tabs are kept.
+vi.mock(
+  import("@/electron-main/stores/workspace/kept-state"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    keptOpenerOfTab: vi.fn(() => undefined),
+  }),
+);
 vi.mock("./page-guides", () => ({ serveGuides: vi.fn() }));
 vi.mock("./guide-window", () => ({ guideWindow: {} }));
 vi.mock("@/electron-main/rpc/publisher", () => ({
@@ -727,6 +737,39 @@ describe("getBrowserViewManager", () => {
       expect(opensInFront()).toBe(false);
       guest.emit("before-mouse-event", {}, { type: "mouseDown" });
       expect(opensInFront()).toBe(true);
+    });
+
+    it("tells the workspace once of a burst of the person's scrolling in a page, and again once it opens anew", () => {
+      const host = hostWith(1401);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1401 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 14001);
+      vi.mocked(notePersonUsedTab).mockClear();
+      vi.mocked(keptOpenerOfTab).mockClear();
+      const scroll = () => {
+        for (let wheel = 0; wheel < 20; wheel += 1) {
+          guest.emit("input-event", {}, { type: "mouseWheel" });
+        }
+      };
+
+      scroll();
+      expect(notePersonUsedTab).toHaveBeenCalledOnce();
+      expect(keptOpenerOfTab).toHaveBeenCalledOnce();
+
+      // The tab's page opened again, whose use is not on record.
+      guest.emit("destroyed");
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1401 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 14002).guest.emit(
+        "input-event",
+        {},
+        { type: "mouseWheel" },
+      );
+      expect(notePersonUsedTab).toHaveBeenCalledTimes(2);
     });
 
     it("asks to leave only in a page a window shows, not one out of sight", async () => {

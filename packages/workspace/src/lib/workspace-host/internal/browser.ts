@@ -8,51 +8,20 @@ import {
   onBrowserAgentActivity,
 } from "../../browser-agent-activity";
 import { isDrivenByWorkingAgent } from "../../chat/driven-tabs";
+import { agentDownloadsFolders } from "../../chat/page-downloads";
+import { onTabActsChange } from "../../tab-activity";
+import { mapChanges } from "../map-changes";
 
-/** When an agent last worked in each guest, oldest first, as `lastBrowserAgentActivity` answers. */
-type AgentActivity = [BrowserTargetId, number][];
-
-function everyAgentActivity(): AgentActivity {
-  return browserAgentActivityTargets().flatMap<[BrowserTargetId, number]>(
-    (targetId) => {
-      const at = lastBrowserAgentActivity(targetId);
-      return at === undefined ? [] : [[targetId, at]];
-    },
+/** When an agent last worked in each guest, as `lastBrowserAgentActivity` answers. */
+function everyAgentActivity(): Map<BrowserTargetId, number> {
+  return new Map(
+    browserAgentActivityTargets().flatMap<[BrowserTargetId, number]>(
+      (targetId) => {
+        const at = lastBrowserAgentActivity(targetId);
+        return at === undefined ? [] : [[targetId, at]];
+      },
+    ),
   );
-}
-
-/**
- * Every guest's last agent activity, and again each time an agent works in a
- * guest, until `signal` aborts. What changes while the last is being read
- * goes out as one.
- */
-async function* agentActivity(
-  signal: AbortSignal | undefined,
-): AsyncGenerator<AgentActivity> {
-  /** How many times an agent worked in a guest since the stream began. */
-  let changes = 0;
-  let wake: (() => void) | undefined;
-  const stop = onBrowserAgentActivity(() => {
-    changes += 1;
-    wake?.();
-  });
-  const onAbort = () => wake?.();
-  signal?.addEventListener("abort", onAbort);
-  try {
-    while (signal?.aborted !== true) {
-      const sent = changes;
-      yield everyAgentActivity();
-      if (changes === sent) {
-        await new Promise<void>((resolve) => {
-          wake = resolve;
-        });
-      }
-      wake = undefined;
-    }
-  } finally {
-    stop();
-    signal?.removeEventListener("abort", onAbort);
-  }
 }
 
 /** What main asks of the agents' work in the in-app browser. */
@@ -63,9 +32,28 @@ export const browser = {
     .handler(({ input }) => isDrivenByWorkingAgent(input.targetId)),
   live: {
     /**
-     * When an agent last worked in each guest, as `[targetId, ms]` pairs
-     * oldest first: all of them, then all again on each change.
+     * When an agent last worked in each guest, in ms: all of them, then
+     * the guests whose activity changed each time an agent works in one.
      */
-    agentActivity: base.handler(({ signal }) => agentActivity(signal)),
+    agentActivity: base.handler(({ signal }) =>
+      mapChanges({
+        onChange: onBrowserAgentActivity,
+        read: everyAgentActivity,
+        signal,
+      }),
+    ),
+    /**
+     * The downloads folder of the chat whose session last acted in a tab, by
+     * each page that may draw one (`agentDownloadsFolders`): all of them,
+     * then the pages whose folder changed each time a session acts in a tab
+     * or a page is named drawing one.
+     */
+    agentDownloadsFolders: base.handler(({ signal }) =>
+      mapChanges({
+        onChange: onTabActsChange,
+        read: agentDownloadsFolders,
+        signal,
+      }),
+    ),
   },
 };

@@ -381,15 +381,16 @@ export { linkOfficeIfInstalled } from "./lib/office/run";
 export { linkDarklineIfInstalled } from "./lib/darkline/install";
 export { lastBrowserAgentActivity } from "./lib/browser-agent-activity";
 export { notePageOpenedTab } from "./lib/chat/popup-tabs";
-export {
-  agentDownloadsFolder,
-  notePageDownload,
-} from "./lib/chat/page-downloads";
+export { notePageDownload } from "./lib/chat/page-downloads";
+export { ownFolder } from "./lib/own-file";
 export {
   notePageRefusedPicker,
   type PagePicker,
 } from "./lib/chat/page-pickers";
-export { notePersonUsedTab } from "./lib/chat/person-used-tabs";
+export {
+  notePersonUsedTab,
+  USE_MARK_RETRY_MS,
+} from "./lib/chat/person-used-tabs";
 export { type BrowserSite } from "./schemas/browser-site";
 export { WINDOW_ID } from "./schemas/window-id";
 export {
@@ -443,6 +444,10 @@ export {
   hostClientInProcess,
 } from "./lib/workspace-host/host-router";
 export { type InboxMessage } from "./lib/workspace-host/internal/inbox";
+export {
+  applyMapChanges,
+  type MapChanges,
+} from "./lib/workspace-host/map-changes";
 export { openAsks } from "./lib/chat/open-asks";
 export { askTargetName, siteOf } from "./lib/permissions/ask-target";
 export { isInPasswordsPlace } from "./lib/permissions/places";

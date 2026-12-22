@@ -56,6 +56,27 @@ const tabByPage = new Map<BrowserTargetId, string>();
 /** The page drawing each tab, as last named: only pages `tabByPage` still has, so it is bounded with it. */
 const pageByTab = new Map<string, BrowserTargetId>();
 
+/** Told each time which sessions acted in a tab, or which tab a page draws, may have changed. */
+const actsListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` each time which sessions acted in a tab or which tab a
+ * page draws may have changed (`actsIn`, `tabOfPage`); returns the way to
+ * stop.
+ */
+export function onTabActsChange(listener: () => void): () => void {
+  actsListeners.add(listener);
+  return () => {
+    actsListeners.delete(listener);
+  };
+}
+
+function actsChanged() {
+  for (const listener of actsListeners) {
+    listener();
+  }
+}
+
 /** Lets go of a page, and of its tab's way back to it. */
 function forgetPage(targetId: BrowserTargetId) {
   const tabId = tabByPage.get(targetId);
@@ -84,6 +105,7 @@ export function noteTabPages(
   for (const tab of tabs) {
     notePage(tab.targetId, tab.id);
   }
+  actsChanged();
 }
 
 /**
@@ -160,6 +182,7 @@ export function noteTabCommand(
       ? input
       : undefined;
   acts.set(sessionId, { at: now, chatId, sessionId });
+  actsChanged();
   noteTurnTab(tabId, sessionId);
   if (agents.length === 0 && personAt === undefined) {
     return;
@@ -248,6 +271,11 @@ export function actsIn(tabId: string): TabAct[] {
   return [...(actsByTab.get(tabId)?.values() ?? [])].toSorted(
     (a, b) => b.at - a.at,
   );
+}
+
+/** The tabs sessions have sent commands since launch, of the last `KEPT`, by the id agents name them by. */
+export function actedTabs(): string[] {
+  return [...actsByTab.keys()];
 }
 
 /** When a session last sent a tab a command, or nothing when it never has since launch. */
@@ -417,6 +445,7 @@ export function forgetTab(tabId: string): void {
       popupsOwed.set(sessionId, kept);
     }
   }
+  actsChanged();
 }
 
 /** Forgets everything kept of sessions that are gone: what they were owed, and their acts. */
@@ -429,4 +458,5 @@ export function forgetSessions(sessionIds: readonly StoreId.Session[]): void {
       acts.delete(sessionId);
     }
   }
+  actsChanged();
 }

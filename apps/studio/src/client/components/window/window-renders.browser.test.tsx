@@ -111,3 +111,62 @@ it("costs a new tab, a tab switch and a group switch the same however many group
     `The window renders more than it did for tab and group actions (${FILE}). Find the component whose props or context changed and keep them steady; see the notes atop the file.`,
   ).toEqual([]);
 }, 60_000);
+
+/**
+ * What one more group out of sight, of two tabs, may add to an action, in
+ * addresses taken apart with `new URL`: room for a few comparisons, short of
+ * every row, command and atom reading every tab's again (hundreds). The renders above miss that work, most of which is in atoms.
+ */
+const ADDRESSES_PER_GROUP = 10;
+
+/** How many addresses are taken apart while an action runs, until the window settles. */
+async function addressesReadBy(act: () => void) {
+  const NativeURL = globalThis.URL;
+  let count = 0;
+  globalThis.URL = class extends NativeURL {
+    constructor(url: string | URL, base?: string | URL) {
+      super(url, base);
+      count += 1;
+    }
+  };
+  try {
+    act();
+    await settled();
+  } finally {
+    globalThis.URL = NativeURL;
+  }
+  return count;
+}
+
+async function addressesReadByActions() {
+  return {
+    newTab: await addressesReadBy(() => {
+      runWindowCommand("newTab");
+    }),
+    tabSwitch: await addressesReadBy(() => {
+      runWindowCommand("previousTab");
+    }),
+    groupSwitch: await addressesReadBy(() => {
+      runWindowCommand("nextChat");
+    }),
+  };
+}
+
+it("takes tabs' addresses apart no more often for each group open", async () => {
+  await renderAppWindow();
+  await addGroups(2);
+  const few = await addressesReadByActions();
+  const added = 3;
+  await addGroups(added);
+  const many = await addressesReadByActions();
+  const over = (["groupSwitch", "newTab", "tabSwitch"] as const)
+    .map((action) => ({
+      action,
+      perGroup: (many[action] - few[action]) / added,
+    }))
+    .filter(({ perGroup }) => perGroup > ADDRESSES_PER_GROUP);
+  expect(
+    over,
+    "Something the window runs on each action reads every tab's address without `matchScreen`'s memory of it (window-href.ts).",
+  ).toEqual([]);
+}, 60_000);

@@ -328,12 +328,16 @@ export const apps = {
       type<
         { query: string } & Omit<
           Parameters<typeof searchAppCatalogByMeaning>[1],
-          "signal"
+          "configs" | "signal"
         >
       >(),
     )
-    .handler(({ input: { query, ...asked }, signal }) =>
-      searchAppCatalogByMeaning(query, { ...asked, signal }),
+    .handler(({ context, input: { query, ...asked }, signal }) =>
+      searchAppCatalogByMeaning(query, {
+        ...asked,
+        configs: context.workspaceConfig.getAIProviderConfigs(),
+        signal,
+      }),
     ),
   setUpAgainIfUnreachable: base
     .input(type<{ slug: Parameters<typeof setUpAgainIfUnreachable>[0] }>())

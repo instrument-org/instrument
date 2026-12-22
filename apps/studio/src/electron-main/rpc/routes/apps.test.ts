@@ -42,6 +42,7 @@ const mocks = vi.hoisted(() => ({
   recordConnection: vi.fn(),
   recordSiteSeen: vi.fn(),
   runAppTest: vi.fn(),
+  searchAppCatalogByMeaning: vi.fn((_asked: object) => Promise.resolve([])),
   startSignInCookies: vi.fn(),
   getAppCredentials: vi.fn((): object[] => []),
   setAppCredentials: vi.fn(),
@@ -110,10 +111,6 @@ vi.mock(import("node:child_process"), async (importOriginal) => ({
   ) => {
     done(null, { stderr: "", stdout: "" });
   }) as unknown as typeof import("node:child_process").execFile,
-}));
-// The model connections, which reach the app's updater and account stores.
-vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
-  getAIProviderConfigs: () => [],
 }));
 vi.mock("@/electron-main/lib/capture-server-exception", () => ({
   captureServerException: mocks.captureServerException,
@@ -198,6 +195,8 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
       recordSiteSeen: ({ seen, slug }: { seen: object; slug: string }) =>
         mocks.recordSiteSeen(slug, seen),
       runAppTest: (test: object) => mocks.runAppTest(test),
+      searchAppCatalogByMeaning: (asked: object) =>
+        mocks.searchAppCatalogByMeaning(asked),
       // Its own tests are the workspace's; no app here was set up from an
       // older directory.
       setUpAgainIfUnreachable: () => Promise.resolve(false),
@@ -664,6 +663,21 @@ describe("cancelOAuth", () => {
 
     expect(mocks.recordConnection).not.toHaveBeenCalled();
     expect(mocks.appChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe("catalogByMeaning", () => {
+  it("sends the host the search alone, with no model connections", async () => {
+    await call(apps.catalogByMeaning, { query: "watch movies" }, options);
+
+    expect(mocks.searchAppCatalogByMeaning.mock.calls).toEqual([
+      [
+        {
+          activity: { purpose: "app-search", surface: "apps" },
+          query: "watch movies",
+        },
+      ],
+    ]);
   });
 });
 

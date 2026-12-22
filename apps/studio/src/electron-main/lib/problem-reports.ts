@@ -39,17 +39,8 @@ import {
 } from "@instrument-org/shared/exceptions";
 import {
   type Action,
-  chatDir,
   type ChatId,
-  chatIds,
-  chatModelURI,
-  chatSessions,
-  chatStartedWithApp,
-  listApps,
   listMemories,
-  memoryDir,
-  readActions,
-  runningDevicesFolder,
 } from "@instrument-org/workspace/electron";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -58,6 +49,8 @@ import path from "node:path";
 import { z } from "zod";
 
 import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
+import { mainDevicesFolder } from "./main-place";
+import { hostClient } from "./workspace-host-client";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
 import { describeGpuDrawing, gpuFallbackAt } from "./gpu-drawing";
@@ -117,7 +110,7 @@ export async function pendingProblemsAsShown(): Promise<PendingProblem[]> {
   if (shown.length === 0) {
     return shown;
   }
-  return redactPending(shown, await reportAccounts());
+  return await redactPending(shown, await reportAccounts());
 }
 
 /**
@@ -126,7 +119,7 @@ export async function pendingProblemsAsShown(): Promise<PendingProblem[]> {
  * query, and Show details never shows it, so it is redacted as the log is.
  */
 export async function reportTitleAsSent(title: string): Promise<string> {
-  return reportRedactor(await reportAccounts()).log(title);
+  return (await reportRedactor(await reportAccounts())).log(title);
 }
 
 /**
@@ -148,11 +141,11 @@ export async function reportAccounts(): Promise<
   };
 }
 
-function redactPending(
+async function redactPending(
   problems: readonly PendingProblem[],
   { accounts, people }: Pick<ReportKnownValues, "accounts" | "people">,
-): PendingProblem[] {
-  const redactor = reportRedactor({ accounts, people });
+): Promise<PendingProblem[]> {
+  const redactor = await reportRedactor({ accounts, people });
   return problems.map((problem) => ({
     ...problem,
     details: redactor.log(problem.details),
@@ -225,7 +218,7 @@ export type EndedSession = {
  * reloading main ends every session that way, so a hang with no freeze on
  * record is only recorded for a packaged build.
  */
-export function recordEndedSession(session: EndedSession) {
+export async function recordEndedSession(session: EndedSession) {
   if (!session.unclean) {
     return;
   }
@@ -263,7 +256,7 @@ export function recordEndedSession(session: EndedSession) {
           kind: "hang" as const,
           title: "Instrument didn't close properly",
         };
-  const { details, events } = describeProblem({
+  const { details, events } = await describeProblem({
     ended: freeze
       ? `stopped responding, its main thread frozen for ${describeFreeze(freeze)}`
       : crashed
@@ -290,7 +283,7 @@ export function recordEndedSession(session: EndedSession) {
     details,
     events,
     lastAt: session.endedAt,
-    title: reportRedactor({}).text(problem.title),
+    title: (await reportRedactor({})).text(problem.title),
     version: session.previousVersion,
   });
 }
@@ -308,7 +301,7 @@ const windowCrashesRecorded = new Set<string>();
  * once. It waits in Help, and is sent on its own only by the launch-time
  * send when the person turned on sending error reports automatically.
  */
-export function recordWindowCrash({
+export async function recordWindowCrash({
   dump,
   event,
   reason,
@@ -323,7 +316,7 @@ export function recordWindowCrash({
   }
   windowCrashesRecorded.add(fingerprint);
   const crashed = `${reason}${dump ? `, ${describeDump(dump, process.pid)}` : ""}`;
-  const { details, events } = describeProblem({
+  const { details, events } = await describeProblem({
     found: [`windowCrashed: ${crashed}`],
     lead: event,
     surface: "crash",
@@ -334,7 +327,7 @@ export function recordWindowCrash({
     fingerprint,
     kind: "crash",
     lastAt: event.lastAt,
-    title: reportRedactor({}).text(`A window crashed (${crashed})`),
+    title: (await reportRedactor({})).text(`A window crashed (${crashed})`),
     version: app.getVersion(),
     windowOnly: true,
   });
@@ -346,8 +339,8 @@ export function recordWindowCrash({
  * offers the report once the app has started again
  * (`pendingProblemsAsShown`), so it never competes with the restart.
  */
-export function recordSlowdown(event: ExceptionEvent) {
-  const { details, events } = describeProblem({
+export async function recordSlowdown(event: ExceptionEvent) {
+  const { details, events } = await describeProblem({
     lead: event,
     surface: "crash",
   });
@@ -402,7 +395,7 @@ export async function sendPendingAutomatically() {
     log.info("Holding reports back until the account is known");
     return;
   }
-  for (const problem of redactPending(pending, { accounts, people })) {
+  for (const problem of await redactPending(pending, { accounts, people })) {
     try {
       await sendReport(
         {
@@ -437,7 +430,7 @@ export async function sendPendingAutomatically() {
  * secret are taken out of the details and the events. Which account sent it is the reports service's to
  * know, from the token the request carries.
  */
-export function describeProblem({
+export async function describeProblem({
   accounts,
   ended,
   found = [],
@@ -456,7 +449,7 @@ export function describeProblem({
   people?: ReportKnownValues["people"];
   surface: string;
   version?: string;
-}): { details: string; events: ExceptionEvent[] } {
+}): Promise<{ details: string; events: ExceptionEvent[] }> {
   const others = listExceptionEvents()
     .filter((event) => event.fingerprint !== lead?.fingerprint)
     .toSorted((a, b) => b.lastAt - a.lastAt);
@@ -474,7 +467,7 @@ export function describeProblem({
     ...found,
   ].join("\n");
   const tail = readLogLines(LOG_TAIL_BYTES).slice(-LOG_TAIL_LINES);
-  const redactor = reportRedactor({ accounts, people });
+  const redactor = await reportRedactor({ accounts, people });
   const logLines =
     tail.length > 0
       ? ["Last log lines:", redactor.log(tail.join("\n"))].join("\n")
@@ -519,12 +512,11 @@ export function describeProblem({
  * waiting, unless the caller asked), the home folder and the login, every
  * chat's id, and whatever the caller adds.
  */
-function reportKnownValues({
+async function reportKnownValues({
   people = knownSignedInPeople(),
   ...extra
-}: Pick<ReportKnownValues, "accounts" | "memories" | "people">): Omit<
-  ReportKnownValues,
-  "chatId"
+}: Pick<ReportKnownValues, "accounts" | "memories" | "people">): Promise<
+  Omit<ReportKnownValues, "chatId">
 > {
   let login: string | undefined;
   try {
@@ -534,7 +526,7 @@ function reportKnownValues({
   }
   let chats: string[] = [];
   try {
-    chats = chatIds();
+    chats = await hostClient().internal.activity.chatIds();
   } catch {
     // No workspace open yet, as on a report from setup.
   }
@@ -548,10 +540,10 @@ function reportKnownValues({
   };
 }
 
-function reportRedactor(
+async function reportRedactor(
   values: Pick<ReportKnownValues, "accounts" | "people">,
-): ReportRedactor {
-  return createReportRedactor(reportKnownValues(values));
+): Promise<ReportRedactor> {
+  return createReportRedactor(await reportKnownValues(values));
 }
 
 /**
@@ -640,7 +632,7 @@ function modelLine(): string[] {
 function workspaceComputerNames(): string[] {
   try {
     // The local copy, on this computer's disk.
-    const { devicesDir } = runningDevicesFolder();
+    const { devicesDir } = mainDevicesFolder();
     return fs.readdirSync(devicesDir).flatMap((device) => {
       try {
         const file: unknown = JSON.parse(
@@ -854,15 +846,14 @@ export async function describeFeedback(
   chatId: ChatId | undefined,
   onScreen?: OnScreen,
 ): Promise<FeedbackDescription> {
+  const host = hostClient().internal;
   const [{ accounts, people }, memories, actions] = await Promise.all([
     reportAccounts(),
-    listMemories(memoryDir()),
+    host.activity.memoryDir().then(listMemories),
     recentActions(),
   ]);
   const drawing = describeGpuDrawing();
-  const model = reportModel(
-    chatId && (await chatModelURI(chatId).catch(() => undefined)),
-  );
+  const model = reportModel(chatId && (await chatModelOf(chatId)));
   return describeInWorker(createFeedbackWorker, {
     about: {
       app: { version: app.getVersion(), packaged: app.isPackaged },
@@ -886,16 +877,16 @@ export async function describeFeedback(
     },
     actions,
     chat: chatId && {
-      dir: chatDir(chatId),
+      dir: await host.activity.chatDir({ chatId }),
       id: chatId,
-      sessions: await chatSessions(chatId),
-      startedWith: await chatStartedWithApp(chatId),
+      sessions: await host.activity.chatSessions({ chatId }),
+      startedWith: await host.chatInfo.chatStartedWithApp({ chatId }),
     },
     events: listExceptionEvents()
       .toSorted((a, b) => b.lastAt - a.lastAt)
       .slice(0, MAX_REPORT_EVENTS)
       .map(withProblemBreadcrumbs),
-    known: reportKnownValues({
+    known: await reportKnownValues({
       accounts,
       memories: memories.map(({ name, text }) => ({ name, text })),
       people,
@@ -908,10 +899,23 @@ export async function describeFeedback(
   });
 }
 
+/** The model a chat runs on; none for a chat with no model set, or before a workspace runs. */
+async function chatModelOf(
+  chatId: ChatId,
+): Promise<AIGatewayModelURI.Type | undefined> {
+  try {
+    return await hostClient().internal.chatInfo.chatModelURI({ chatId });
+  } catch {
+    return undefined;
+  }
+}
+
 /** What the person did in the app in the last `FEEDBACK_ACTIONS_MS`, oldest first; none before a workspace runs. */
 async function recentActions(): Promise<Action[]> {
   try {
-    return await readActions({ since: Date.now() - FEEDBACK_ACTIONS_MS });
+    return await hostClient().internal.activity.readActions({
+      since: Date.now() - FEEDBACK_ACTIONS_MS,
+    });
   } catch {
     return [];
   }
@@ -931,7 +935,7 @@ async function appAccounts(): Promise<{
     return none;
   }
   try {
-    const { apps } = await listApps();
+    const { apps } = await hostClient().internal.appStore.listApps();
     const accounts = apps.flatMap(({ manifest }) =>
       manifest.account ? [manifest.account] : [],
     );
@@ -974,9 +978,7 @@ export async function feedbackReplyAddress(
   if (hasToken()) {
     return null;
   }
-  const model = chatId
-    ? await chatModelURI(chatId).catch(() => undefined)
-    : undefined;
+  const model = chatId ? await chatModelOf(chatId) : undefined;
   const parsed = model ? AIGatewayModelURI.parse(model) : undefined;
   return {
     address: subscriptionAddress(

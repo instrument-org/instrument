@@ -237,22 +237,16 @@
     "bundledMacApp": ["rpc/routes/apps.ts"],
     "cancelMcpOAuth": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "chatAskStatesOf": ["lib/app-icon-attention.ts"],
-    "chatDir": ["lib/problem-reports.ts"],
-    "chatIds": ["lib/problem-reports.ts"],
     "chatIsWorking": ["schedules/start-schedules.ts"],
-    "chatModelURI": ["lib/problem-reports.ts", "lib/start-workspace.ts"],
+    "chatModelURI": ["lib/start-workspace.ts"],
     "chatPlaces": ["rpc/routes/chat-location.ts"],
     "chatRecords": ["lib/create-workspace-actor.ts"],
     "chatSchedule": ["schedules/start-schedules.ts"],
-    "chatSessions": ["lib/problem-reports.ts"],
     "chatSettles": [
       "lib/agent-completion-notifications.ts",
       "schedules/start-schedules.ts"
     ],
-    "chatStartedWithApp": [
-      "lib/problem-reports.ts",
-      "rpc/routes/chat-location.ts"
-    ],
+    "chatStartedWithApp": ["rpc/routes/chat-location.ts"],
     "chatTitle": ["lib/agent-completion-notifications.ts"],
     "checkAppSignIns": ["lib/app-sign-in-check.ts"],
     "closeAgentBrowserSessionsOfEndedApps": ["index.ts"],
@@ -301,7 +295,6 @@
     "linkOfficeIfInstalled": ["lib/create-workspace-actor.ts"],
     "listApps": [
       "browser-view/browser-sites.ts",
-      "lib/problem-reports.ts",
       "rpc/routes/apps.ts",
       "rpc/routes/browsing-data.ts"
     ],
@@ -324,7 +317,6 @@
     "lookAgainAtBundledMacApps": ["lib/create-workspace-actor.ts"],
     "makeHeldLegacyProjects": ["lib/upgrade-workspace.ts"],
     "markedWhereNoSettings": ["lib/upgrade-workspace.ts"],
-    "memoryDir": ["lib/problem-reports.ts"],
     "migrateWorkspaceLayout": ["lib/upgrade-workspace.ts"],
     "moveMemoriesToFolder": ["lib/upgrade-workspace.ts"],
     "moveProjectFolders": ["lib/upgrade-workspace.ts"],
@@ -351,7 +343,6 @@
     "projectDetails": ["getting-started/make-getting-started.ts"],
     "projectFoldersAdopted": ["lib/upgrade-workspace.ts"],
     "publishAppSignIns": ["lib/app-sign-in-check.ts"],
-    "readActions": ["lib/problem-reports.ts"],
     "readConnection": ["rpc/routes/apps.ts", "rpc/routes/browsing-data.ts"],
     "recordChanges": [
       "index.ts",
@@ -377,7 +368,6 @@
       "getting-started/make-getting-started.ts",
       "lib/device-status.ts",
       "lib/launch-device-id.ts",
-      "lib/problem-reports.ts",
       "windows/tab-groups-file.ts"
     ],
     "scheduledRunVerdict": ["schedules/start-schedules.ts"],

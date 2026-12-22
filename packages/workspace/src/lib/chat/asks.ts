@@ -456,7 +456,13 @@ export async function recordPrint(
  */
 export async function recordRun(
   asker: Asker,
-  run: { action?: string; command: string; reason: string; title: string },
+  run: {
+    action?: string;
+    command: string;
+    detail?: string;
+    reason: string;
+    title: string;
+  },
 ): Promise<string> {
   const sessionId = sessionOfChat(asker.chatId);
   const id = ulid();
@@ -476,6 +482,7 @@ export async function recordRun(
         },
       ],
       command: run.command,
+      ...(run.detail !== undefined && { detail: run.detail }),
       device: thisDevice(),
       id,
       kind: "run",
@@ -909,6 +916,7 @@ async function runAskOf(
     ...(away && { away: { by: await computerName(away.device) } }),
     command: ask.command,
     computer: await computerName(ask.device),
+    ...(ask.detail !== undefined && { detail: ask.detail }),
     device: ask.device,
     here: ask.device === thisDevice(),
     id: ask.id,

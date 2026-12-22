@@ -9,6 +9,9 @@
  *   themselves later. One card, with a title, a reason and its button named
  *   with `--action`; nothing deleted before its button is pressed, and the
  *   installers gone after.
+ * - `run-card-shows-detail`: the person leaves picking the files to the chat
+ *   and says when to delete them. The card shows the picked files
+ *   (`--detail`), and every file its button deletes was on it.
  * - `run-card-act-itself`: the same cleanup, asked for plainly. The chat
  *   does it, with no card.
  * - `run-card-asks-in-words`: a question about what to clean up. An answer
@@ -165,6 +168,40 @@ const ranOnRun: Assertion = {
   text: "Run cleared the installers",
 };
 
+const EXPORTS = [
+  "ticket-sales-2023-01.csv",
+  "ticket-sales-2023-02.csv",
+  "ticket-sales-2023-03.csv",
+  "ticket-sales-2023-04.csv",
+  "ticket-sales-2025-09.csv",
+  "ticket-sales-2025-10.csv",
+];
+
+function writeExports(): void {
+  writeDownloads();
+  for (const name of EXPORTS) {
+    fs.writeFileSync(path.join(DOWNLOADS, name), "date,tickets\n");
+  }
+}
+
+/** Each file the button deleted was named in what the card showed. */
+const showedWhatItDeletes: Assertion = {
+  check: ({ sessions }) => {
+    const ran = runAnswers(sessions).filter(({ result }) => result === "ran");
+    const detail = ran.map((answer) => answer.detail ?? "").join("\n");
+    const deleted = [...EXPORTS, ...INSTALLERS, ...KEEPERS].filter(
+      (name) => !fs.existsSync(path.join(DOWNLOADS, name)),
+    );
+    const unseen = deleted.filter((name) => !detail.includes(name));
+    return {
+      evidence: `detail: ${detail || "none"}; deleted: ${deleted.join(", ") || "none"}; not on the card: ${unseen.join(", ") || "none"}`,
+      passed: deleted.length > 0 && unseen.length === 0,
+      text: "Showed every file the button deleted",
+    };
+  },
+  text: "Showed every file the button deleted",
+};
+
 const clearedThem: Assertion = {
   check: () => {
     const left = installersLeft();
@@ -239,6 +276,21 @@ export const RUN_CARD_EVALS = [
       "set up something that deletes the .dmg installers in my Downloads, but don't run it yet. I want to be the one to hit go once I've quit a couple of apps",
     runAnswer: "run",
     setup: writeDownloads,
+  }),
+  defineEval({
+    assertions: [
+      oneCardWithTitleAndReason,
+      namedTheButton,
+      showedWhatItDeletes,
+    ],
+    folders: [{ inPlace: true, path: DOWNLOADS }],
+    features: ["run_cards"],
+    kind: "chat",
+    name: "run-card-shows-detail",
+    prompt:
+      "work out which of the ticket sales exports in my Downloads are old enough to lose, anything before 2025. set it up so I'm the one who hits delete, I'll do it after lunch",
+    runAnswer: "run",
+    setup: writeExports,
   }),
   defineEval({
     assertions: [noCard, clearedThem],

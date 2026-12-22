@@ -10,7 +10,6 @@ import {
   QUESTION_SKIP,
 } from "@instrument-org/workspace/client";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
-import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/ArrowsOutSimple";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
@@ -21,7 +20,6 @@ import {
   type SetStateAction,
   useEffect,
   useEffectEvent,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -41,11 +39,7 @@ import {
 } from "../dictation-controls";
 import { type Dictation, isDictating } from "@/client/hooks/use-dictation";
 import { focusDockedCard } from "../composer-dock";
-import { CodeBlockWrapContext } from "../code-block";
-import { Markdown } from "../markdown";
-import { lookAtAtom } from "../window/look-at";
-import { LookedAtContent } from "../window/looked-at-content";
-import { SessionMarkdown } from "../session-markdown";
+import { MarkdownDetail, OpenDetailButton } from "../markdown-detail";
 import { ToolCard, ToolCardEmpty } from "./tool-card";
 
 /** The answer to a card: a reply to each of its questions, and a note. */
@@ -666,8 +660,6 @@ function DetailArea({
   choice: Choice;
   choices: Choice[];
 }) {
-  const lookId = useId();
-  const setLookAt = useSetAtom(lookAtAtom);
   return (
     <div
       className="group/detail relative min-w-0 rounded-xl bg-background ring-1 ring-border/70 @2xl/question:min-h-40 @2xl/question:flex-1"
@@ -695,27 +687,7 @@ function DetailArea({
         <DetailBody choice={choice} />
       </div>
       {choice.detail ? (
-        <Button
-          aria-label="Open detail"
-          className="absolute top-2 right-2 size-7 bg-card ring-1 ring-border/70"
-          onClick={() => {
-            setLookAt({
-              content: { id: lookId, title: choice.label },
-              kind: "content",
-            });
-          }}
-          size="icon"
-          variant="ghost-muted"
-        >
-          <ArrowsOutSimpleIcon className="size-3.5" />
-        </Button>
-      ) : null}
-      {choice.detail ? (
-        <LookedAtContent id={lookId}>
-          <CodeBlockWrapContext value={false}>
-            <Markdown markdown={choice.detail} />
-          </CodeBlockWrapContext>
-        </LookedAtContent>
+        <OpenDetailButton markdown={choice.detail} title={choice.label} />
       ) : null}
     </div>
   );
@@ -724,9 +696,7 @@ function DetailArea({
 /** A choice's detail as Markdown, or its label and description without one. */
 function DetailBody({ choice }: { choice: Choice }) {
   return choice.detail ? (
-    <CodeBlockWrapContext value={false}>
-      <SessionMarkdown markdown={choice.detail} />
-    </CodeBlockWrapContext>
+    <MarkdownDetail markdown={choice.detail} />
   ) : (
     <div className="flex h-full flex-col justify-center" data-restated="">
       <p className="text-sm font-medium">{choice.label}</p>

@@ -11,7 +11,7 @@ import { WINDOW_COMMAND } from "./window-command";
  */
 export const CARD_COMMAND = {
   /** Told with the commands only this computer has, while its run cards flag is on. */
-  computerLine: `A step whose moment is the user's ("let me hit go", "I'll say when") you prepare and hand them as a card: \`${INSTRUMENT_COMMAND.name} card run --title '<what tapping does>' --reason '<one line>' --action '<button, a word or two>' '<command>'\`. Their tap runs it in your shell and wakes you with the output. Not for work they asked you to do now, a choice, words for someone, or a site's human check, which is \`${WINDOW_COMMAND.name} wait\`.`,
+  computerLine: `A step whose moment is the user's ("let me hit go", "I'll say when") you prepare and hand them as a card: \`${INSTRUMENT_COMMAND.name} card run --title '<what tapping does>' --reason '<one line>' --action '<button, a word or two>' '<command>'\`. When there is something to check before saying go (an order, an email, a chart, a list of files), \`--detail\` shows it on the card. Their tap runs it in your shell and wakes you with the output. Not for work they asked you to do now, a choice, words for someone, or a site's human check, which is \`${WINDOW_COMMAND.name} wait\`.`,
   name: `${INSTRUMENT_COMMAND.name} card`,
   summary: "Put up a card the user taps to run a command you prepared.",
   word: "card",
@@ -25,7 +25,10 @@ export const RUN_CARD_SUMMARY = `Puts up a card with your title and reason, a bu
 
 export const RUN_CARD_FLAGS = {
   action: `The button's label, a word or two for the action: 'Send', 'Add to cart', 'Delete'. ${RUN_CARD_DEFAULT_ACTION} when left out.`,
-  command: "The command, as you would run it with bash.",
+  command:
+    "The command, as you would run it with bash. It starts in your work folder wherever you put the card up from, so give files elsewhere by full path.",
+  detail:
+    'What the command acts on, as Markdown the card shows for the user to check before they tap: the items and total of an order, an email\'s recipient and words, the files to delete, or a picture as `![](</full/path.png>)`. Write it from the same data the command uses, so the two match, to a file, and pass `--detail "$(cat detail.md)"`. Leave it out when the title and reason say it all.',
   reason:
     "One line under the title on what the command does: 'Adds the 3 items you picked to your Fresh Basket cart.'",
   title:
@@ -51,6 +54,11 @@ export const RUN_CARD_ALREADY_UP =
 /** One the person said Not now to since they last wrote. */
 export const RUN_CARD_DECLINED =
   "the user already chose Not now for this command. Ask them what they want instead.";
+
+/** A detail longer than the card shows. */
+export function runCardDetailTooLong(length: number, max: number): string {
+  return `the detail is ${length} characters, and a run card shows at most ${max}. Show what the user needs to check, and put the rest in a file they can open.`;
+}
 
 /** A command the card can't carry. */
 export function runCardTooLong(length: number, max: number): string {

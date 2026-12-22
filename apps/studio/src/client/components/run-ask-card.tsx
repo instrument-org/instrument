@@ -15,6 +15,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
 import { WorkingMark } from "./icons/working-mark";
+import { MarkdownDetail, OpenDetailButton } from "./markdown-detail";
 import {
   BashCommandPreview,
   BashCommandSection,
@@ -44,7 +45,9 @@ function actionOf(ask: { action?: string }): string {
  * run`), drawn as a step that has not run yet: a dashed mark, what tapping
  * does, the agent's line on why, then Not now and the button named for the
  * action. A small caret beside the title opens the command in place, there
- * for whoever wants it rather than asking to be read. Either answer comes
+ * for whoever wants it rather than asking to be read. What the command acts
+ * on, when the agent gave it to check, is open under the reason with the
+ * buttons at the card's foot. Either answer comes
  * from any device; the computer that asked runs it, in the chat's own shell,
  * and the card goes while it does.
  */
@@ -131,13 +134,25 @@ export function RunAskCard({
             />
           </button>
         </span>
-        <span className="col-start-3 row-span-2 row-start-1 flex items-center justify-end gap-2 empty:hidden @max-sm/asks:order-last @max-sm/asks:col-span-3 @max-sm/asks:col-start-1 @max-sm/asks:row-span-1 @max-sm/asks:row-start-auto @max-sm/asks:mt-2">
+        <span
+          className={cn(
+            "flex items-center justify-end gap-2 empty:hidden",
+            ask.detail === undefined
+              ? "col-start-3 row-span-2 row-start-1 @max-sm/asks:order-last @max-sm/asks:col-span-3 @max-sm/asks:col-start-1 @max-sm/asks:row-span-1 @max-sm/asks:row-start-auto @max-sm/asks:mt-2"
+              : "order-last col-span-3 col-start-1 mt-2.5",
+          )}
+        >
           {stackControls}
           {buttons ? (
             <span className="flex items-center gap-1">{buttons}</span>
           ) : null}
         </span>
-        <span className="col-start-2 text-[13px] text-muted-foreground @max-sm/asks:col-span-2">
+        <span
+          className={cn(
+            "col-start-2 text-[13px] text-muted-foreground @max-sm/asks:col-span-2",
+            ask.detail !== undefined && "col-span-2",
+          )}
+        >
           {ask.reason}
         </span>
         {isCommandShown ? (
@@ -147,6 +162,13 @@ export function RunAskCard({
             </div>
           </div>
         ) : null}
+        {ask.detail === undefined ? null : (
+          <RunDetail
+            className="col-span-2 col-start-2 mt-2.5 @max-sm/asks:col-span-3 @max-sm/asks:col-start-1"
+            markdown={ask.detail}
+            title={ask.title}
+          />
+        )}
         {ask.here ? null : (
           <span className="col-span-2 col-start-2 mt-1 text-xs text-muted-foreground">
             {`Runs on ${ask.computer}`}
@@ -163,6 +185,36 @@ export function RunAskCard({
           </p>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * What a card's command acts on, as the agent's Markdown, on the ground a
+ * `choose` card's detail has: up to a share of the chat's height, so the
+ * card's buttons stay in view, and scrolling past it.
+ */
+function RunDetail({
+  className,
+  markdown,
+  title,
+}: {
+  className?: string;
+  markdown: string;
+  title: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "relative min-w-0 overflow-hidden rounded-xl bg-background ring-1 ring-border/70",
+        className,
+      )}
+      data-detail=""
+    >
+      <div className="max-h-[min(18rem,calc(var(--conversation-height,40rem)*0.35))] overflow-y-auto scroll-fade-y p-4 pr-11">
+        <MarkdownDetail markdown={markdown} />
+      </div>
+      <OpenDetailButton markdown={markdown} title={title} />
     </div>
   );
 }
@@ -262,8 +314,8 @@ function resultOf(data: SessionMessageDataPart.RunAnswerDataPart): {
 
 /**
  * A run card once answered, as a step among the turn's steps: its title and
- * what came of it, opening as a call's row does onto the command, what it
- * printed and how it exited.
+ * what came of it, opening as a call's row does onto the detail the card
+ * showed, the command, what it printed and how it exited.
  */
 export function RunAnswerNote({
   data,
@@ -300,6 +352,9 @@ export function RunAnswerNote({
       >
         {isOpen && (
           <div className="my-1">
+            {data.detail === undefined ? null : (
+              <RunDetail markdown={data.detail} title={data.title} />
+            )}
             <ToolCard>
               <BashCommandSection
                 borderBottom={output.length > 0 || notes.length > 0}

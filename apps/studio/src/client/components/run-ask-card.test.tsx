@@ -99,6 +99,15 @@ describe("a run card", () => {
     expect(await screen.findByText(/add_to_cart\.py/)).toBeDefined();
   });
 
+  it("shows what its command acts on without being asked, and opens it with room to read", async () => {
+    showRunCard({
+      detail: "| Item | Price |\n| --- | --- |\n| Oat milk | $4 |",
+    });
+    expect(await screen.findByRole("cell", { name: "Oat milk" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Open detail" })).toBeDefined();
+    expect(screen.queryByText(/add_to_cart\.py/)).toBeNull();
+  });
+
   it("says Run when the agent named no action", async () => {
     showRunCard();
     expect(await screen.findByRole("button", { name: "Run" })).toBeDefined();
@@ -154,6 +163,19 @@ describe("an answered run card", () => {
     expect(await screen.findByText(/add_to_cart\.py/)).toBeDefined();
     expect(screen.getByText("cart is full")).toBeDefined();
     expect(screen.getByText("Exit code 2")).toBeDefined();
+  });
+
+  it("opens onto what the card showed, above its command", async () => {
+    renderWithProviders(
+      <RunAnswerNote data={{ ...ran, detail: "Oat milk, $4" }} />,
+    );
+    fireEvent.click(await screen.findByRole("button", { expanded: false }));
+    const detail = await screen.findByText("Oat milk, $4");
+    const command = await screen.findByText(/add_to_cart\.py/);
+    expect(
+      detail.compareDocumentPosition(command) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("says why a run that couldn’t start didn’t", async () => {

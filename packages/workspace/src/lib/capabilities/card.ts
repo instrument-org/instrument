@@ -10,11 +10,16 @@ import {
   RUN_CARD_ROLE_REFUSAL,
   RUN_CARD_SUMMARY,
   runCardAsked,
+  runCardDetailTooLong,
   runCardTooLong,
 } from "../../model-text/commands/card-command";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { openRunCards, recordRun, runDeclinedSinceTyped } from "../chat/asks";
-import { RUN_COMMAND_MAX_CHARS, runCardsOn } from "../chat/run-card";
+import {
+  RUN_COMMAND_MAX_CHARS,
+  RUN_DETAIL_MAX_CHARS,
+  runCardsOn,
+} from "../chat/run-card";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
 import { defineCapability } from "./define";
 
@@ -40,6 +45,15 @@ export const cardRun = defineCapability({
       .trim()
       .min(1, `run: which command? ${NAME} run '<command>'.`)
       .meta({ description: RUN_CARD_FLAGS.command }),
+    detail: z
+      .string()
+      .trim()
+      .min(
+        1,
+        "run: --detail is empty. Leave it out when there is nothing to show.",
+      )
+      .optional()
+      .meta({ description: RUN_CARD_FLAGS.detail }),
     reason: z
       .string({
         error: `run: --reason is required: one line on what the command does.`,
@@ -63,7 +77,7 @@ export const cardRun = defineCapability({
   }),
   name: "card.run",
   output: z.string(),
-  async run({ action, command, reason, title }, ctx) {
+  async run({ action, command, detail, reason, title }, ctx) {
     const refuse = (why: string): never => {
       throw new Error(`Nothing put up: ${why}`);
     };
@@ -72,6 +86,9 @@ export const cardRun = defineCapability({
     }
     if (command.length > RUN_COMMAND_MAX_CHARS) {
       refuse(runCardTooLong(command.length, RUN_COMMAND_MAX_CHARS));
+    }
+    if (detail !== undefined && detail.length > RUN_DETAIL_MAX_CHARS) {
+      refuse(runCardDetailTooLong(detail.length, RUN_DETAIL_MAX_CHARS));
     }
     if ((await openRunCards(ctx.chatId)).length > 0) {
       refuse(RUN_CARD_ALREADY_UP);
@@ -82,6 +99,7 @@ export const cardRun = defineCapability({
     const askId = await recordRun(ctx.asker, {
       ...(action !== undefined && { action }),
       command,
+      ...(detail !== undefined && { detail }),
       reason,
       title,
     });

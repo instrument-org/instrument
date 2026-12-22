@@ -31,6 +31,9 @@ export function runCardsOn(): boolean {
 /** The longest command a run card carries, as a command run as an administrator. */
 export const RUN_COMMAND_MAX_CHARS = 8000;
 
+/** The longest detail a run card shows: each write of its ask carries it whole. */
+export const RUN_DETAIL_MAX_CHARS = 20_000;
+
 /** How long a run goes before it is stopped: the bash tool's longest wait. */
 const RUN_LIMIT_MS = ms("10 minutes");
 

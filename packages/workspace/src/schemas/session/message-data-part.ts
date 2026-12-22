@@ -1827,6 +1827,8 @@ export namespace SessionMessageDataPart {
     ask: z.string(),
     /** The command the card ran, or would have. */
     command: z.string(),
+    /** The Markdown the card showed of what the command acts on, when it showed any. */
+    detail: z.string().optional(),
     /** With `ran`, `stopped` and `timed-out`: how it exited, when it did. */
     exitCode: z.number().int().optional(),
     /** Why it did not run (`failed`). */

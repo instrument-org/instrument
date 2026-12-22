@@ -298,6 +298,8 @@ const RunAskSchema = z.object({
   command: z.string(),
   /** The name of the computer that asked, the one that runs it. */
   computer: z.string(),
+  /** What the command acts on, as the agent's Markdown, when it gave any. */
+  detail: z.string().optional(),
   device: DeviceIdSchema,
   /** Whether this computer asked it, and alone runs it. */
   here: z.boolean(),

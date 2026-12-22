@@ -381,6 +381,8 @@ export const AskRecordSchema = z.discriminatedUnion("kind", [
     action: z.string().optional(),
     /** The command as the agent wrote it, which is what runs. */
     command: z.string(),
+    /** What the command acts on, as Markdown the card shows: an order, an email, a list of files. */
+    detail: z.string().optional(),
     kind: z.literal("run"),
     /** One line on what the command does, as the agent wrote it. */
     reason: z.string(),

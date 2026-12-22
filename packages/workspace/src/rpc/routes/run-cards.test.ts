@@ -110,7 +110,7 @@ describe("the run card", () => {
   function putUp(
     { chatId, own }: { chatId: ChatId; own: StoreId.Session },
     command: string,
-    action?: string,
+    { action, detail }: { action?: string; detail?: string } = {},
   ) {
     // The capability reads only who asks; the rest of a shell's context
     // would need a whole bash call around it.
@@ -123,6 +123,7 @@ describe("the run card", () => {
       {
         ...(action !== undefined && { action }),
         command,
+        ...(detail !== undefined && { detail }),
         reason: "Adds the items to the cart.",
         title: "Add to cart",
       },
@@ -152,6 +153,36 @@ describe("the run card", () => {
     }
     return card.id;
   }
+
+  it("keeps what the card showed from the card to the note it closes with", async () => {
+    const at = await chat();
+    const detail = "| Item | Price |\n| --- | --- |\n| Oat milk | $4 |";
+    await putUp(at, "true", { detail });
+    const [card] = await openAsks(at.chatId);
+    expect(card).toMatchObject({ detail, kind: "run" });
+    const askId = await cardId(at.chatId);
+
+    await call(
+      runCards.answer,
+      { askId, decision: "declined", id: at.chatId },
+      { context: context() },
+    );
+
+    await vi.waitFor(async () => {
+      expect(await noteOf(at, askId)).toMatchObject({
+        detail,
+        result: "declined",
+      });
+    }, RUN_SETTLES);
+  });
+
+  it("refuses a detail longer than a card shows, and puts up nothing", async () => {
+    const at = await chat();
+    await expect(
+      putUp(at, "true", { detail: "a".repeat(20_001) }),
+    ).rejects.toThrow("the detail is 20001 characters");
+    expect(await openAsks(at.chatId)).toEqual([]);
+  });
 
   it("runs the command in the chat's shell on Run and wakes the agent with its output", async () => {
     const at = await chat();
@@ -183,7 +214,7 @@ describe("the run card", () => {
 
   it("names its button with the agent's action, and tells the agent which it pressed", async () => {
     const at = await chat();
-    expect(await putUp(at, "printf sent", "Send")).toContain(
+    expect(await putUp(at, "printf sent", { action: "Send" })).toContain(
       "Send and Not now",
     );
     const [card] = await openAsks(at.chatId);

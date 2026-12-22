@@ -884,7 +884,7 @@ function runOutcome(
   ask: RunAskRecord,
   ran: Omit<
     SessionMessageDataPart.RunAnswerDataPart,
-    "action" | "ask" | "command" | "title"
+    "action" | "ask" | "command" | "detail" | "title"
   >,
 ): Outcome {
   return {
@@ -892,6 +892,7 @@ function runOutcome(
       ...(ask.action !== undefined && { action: ask.action }),
       ask: ask.id,
       command: ask.command,
+      ...(ask.detail !== undefined && { detail: ask.detail }),
       title: ask.title,
       ...ran,
     },

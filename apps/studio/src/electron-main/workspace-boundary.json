@@ -362,15 +362,7 @@
     "requireAppKeys": ["rpc/routes/apps.ts"],
     "restoreProjectNames": ["lib/upgrade-workspace.ts"],
     "runAppTest": ["rpc/routes/apps.ts"],
-    "runningDevicesFolder": [
-      "bookmarks/serve-bookmarks.ts",
-      "drafts/serve-drafts.ts",
-      "getting-started/make-getting-started.ts",
-      "lib/device-status.ts",
-      "lib/launch-device-id.ts",
-      "lib/problem-reports.ts",
-      "windows/tab-groups-file.ts"
-    ],
+    "runningDevicesFolder": ["lib/problem-reports.ts"],
     "scheduledRunVerdict": ["schedules/start-schedules.ts"],
     "searchAppCatalogByMeaning": ["rpc/routes/apps.ts"],
     "setBashWorkerFactory": ["lib/create-workspace-actor.ts"],
@@ -388,11 +380,6 @@
     "stepUndoneAfterFailedCall": ["rpc/routes/apps.ts"],
     "stopAgentsForQuit": ["lib/create-workspace-actor.ts"],
     "stopRecordArrivals": ["lib/create-workspace-actor.ts"],
-    "storeFolders": [
-      "bookmarks/serve-bookmarks.ts",
-      "browser-view/page-guides.ts",
-      "getting-started/make-getting-started.ts"
-    ],
     "switchWayIn": ["rpc/routes/apps.ts"],
     "updateProject": ["getting-started/make-getting-started.ts"],
     "videoProviderConnected": [

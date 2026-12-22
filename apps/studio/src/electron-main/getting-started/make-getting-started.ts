@@ -22,11 +22,13 @@ import {
   openSyncedStore,
   projectDetails,
   readDeviceFile,
-  runningDevicesFolder,
-  storeFolders,
   type SyncedStore,
   updateProject,
 } from "@instrument-org/workspace/electron";
+import {
+  mainDevicesFolder,
+  mainStoreFolders,
+} from "@/electron-main/lib/main-place";
 import { app } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -59,7 +61,7 @@ import {
  * once (`showHere`), since pins and tab groups are each computer's own.
  */
 
-let place: undefined | { device: DeviceId; rootDir: string };
+let place: undefined | { device: DeviceId };
 /** Whether this launch began with setup never finished: someone new, whose window comes up on the first group. */
 let isNew = false;
 let store: Promise<SyncedStore> | undefined;
@@ -80,13 +82,11 @@ const UNPACKAGED_PAGES_DIR = path.resolve(
 export function startGettingStarted({
   device,
   records,
-  rootDir,
 }: {
   device: DeviceId;
   records: { lookedOnce: () => Promise<void> };
-  rootDir: string;
 }): void {
-  place = { device, rootDir };
+  place = { device };
   isNew = setupStillAsks();
   void records
     .lookedOnce()
@@ -157,9 +157,9 @@ function onboardingStore(): Promise<SyncedStore> {
   if (place === undefined) {
     return Promise.reject(new Error("The workspace is not open yet"));
   }
-  const { device, rootDir } = place;
+  const { device } = place;
   store ??= openSyncedStore({
-    ...storeFolders("onboarding", { device, rootDir }),
+    ...mainStoreFolders("onboarding"),
     device,
     domain: "onboarding",
     onError: (error) => {
@@ -284,7 +284,7 @@ async function showHere(synced: SyncedStore): Promise<void> {
  * whose `device.json` names a computer, this one included, and no phone.
  */
 async function computersUsingWorkspace(): Promise<string[]> {
-  const { devicesDir } = runningDevicesFolder();
+  const { devicesDir } = mainDevicesFolder();
   const folders = await fs.readdir(devicesDir).catch(() => []);
   const computers = await Promise.all(
     folders.map(async (folder) => {

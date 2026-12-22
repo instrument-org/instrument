@@ -203,7 +203,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // In the background, once the copier has looked: the upgrades that write
   // the synced stores, against the local copy.
   void upgradeWorkspaceStores({ deviceId, records: recordsCopier, rootDir });
-  startGettingStarted({ device: deviceId, records: recordsCopier, rootDir });
+  startGettingStarted({ device: deviceId, records: recordsCopier });
   rememberAppsReady();
   recordInstalledUpdate();
   startAppSignInChecks();

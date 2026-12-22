@@ -26,8 +26,8 @@ import {
   type DeviceId,
   DeviceIdSchema,
   readDeviceFile,
-  runningDevicesFolder,
 } from "@instrument-org/workspace/electron";
+import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -148,7 +148,7 @@ let thisDevice: DeviceId | undefined;
 export function startTabGroupsFile(device: DeviceId): void {
   stop?.();
   thisDevice = device;
-  const { devicesDir } = runningDevicesFolder();
+  const { devicesDir } = mainDevicesFolder();
   const ownFile = path.posix.join(device, TAB_GROUPS_FILE_NAME);
   const file = path.join(devicesDir, ownFile);
   let written: FileGroup[] | undefined;
@@ -277,7 +277,7 @@ function groupOnThisComputer(
 export async function readTabGroupsOnOtherComputers(
   now = Date.now(),
 ): Promise<ComputerTabGroups[]> {
-  const { devicesDir } = runningDevicesFolder();
+  const { devicesDir } = mainDevicesFolder();
   let folders: string[];
   try {
     folders = await fs.promises.readdir(devicesDir);

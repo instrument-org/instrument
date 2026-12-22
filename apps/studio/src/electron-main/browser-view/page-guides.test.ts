@@ -23,8 +23,11 @@ vi.mock("@/electron-main/stores/workspace/preferences", () => ({
   getWorkspaceFeatures: () => ({ context_ring: false, guides: true }),
 }));
 const workspace = vi.hoisted(() => ({ dir: "" }));
-vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
-  getWorkspaceFolder: () => workspace.dir,
+// The workspace's own devices folder, with no local copy between.
+vi.mock("@/electron-main/lib/main-place", () => ({
+  mainStoreFolders: () => ({
+    devicesDir: path.join(workspace.dir, ".instrument", "devices"),
+  }),
 }));
 // The real store, unwatched, so each one a test opens is closed after it.
 const opened = vi.hoisted((): SyncedStore[] => []);

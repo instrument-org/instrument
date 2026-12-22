@@ -3,7 +3,8 @@ import {
   TAB_GROUPS_FILE_FORMAT,
   TAB_GROUPS_FILE_NAME,
 } from "@/shared/tab-groups-file";
-import { newDeviceId } from "@instrument-org/workspace/electron";
+import { CopierClient, newDeviceId } from "@instrument-org/workspace/electron";
+import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,14 +19,6 @@ const kept = vi.hoisted(() => ({
 }));
 
 vi.mock("electron", () => ({}));
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@instrument-org/workspace/electron")
-  >()),
-  runningDevicesFolder: () => ({
-    devicesDir: path.join(kept.dir, ".instrument", "devices"),
-  }),
-}));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   getWorkspaceFolder: () => kept.dir,
 }));
@@ -41,11 +34,14 @@ vi.mock("@/electron-main/stores/workspace/kept-state", () => ({
 
 const { readTabGroupsOnOtherComputers, startTabGroupsFile } =
   await import("./tab-groups-file");
+const { setMainPlace } = await import("@/electron-main/lib/main-place");
 
 const HERE = newDeviceId();
 const THERE = newDeviceId();
 
-const devicesDir = () => path.join(kept.dir, ".instrument", "devices");
+let copier: CopierClient;
+/** The local copy of the devices folder, where main reads and writes, with no workspace config set. */
+const devicesDir = () => copier.localDir;
 
 function keepGroup(id: string, member: unknown) {
   kept.groups.set(`${WINDOW_TABS_KEY}/${id}`, member);
@@ -56,6 +52,15 @@ beforeEach(() => {
   kept.dir = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "tab-groups-file-")),
   );
+  copier = new CopierClient({
+    connect: () => {
+      throw new Error("The test never starts the copier");
+    },
+    device: HERE,
+    folderDataDir: workspaceLayout(kept.dir).dataDir,
+    machineDir: path.join(kept.dir, "machine"),
+  });
+  setMainPlace({ copier, device: HERE, rootDir: kept.dir });
   kept.groups.clear();
   kept.listed = [];
   kept.openWindows = new Set(["app"]);

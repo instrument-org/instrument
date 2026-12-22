@@ -171,6 +171,28 @@ describe("rows main serves the host", () => {
     expect(said).toEqual([{ args: ["hello"], row: "note" }]);
   });
 
+  it("takes only a kind each function's own type can cross as", () => {
+    interface Shapes {
+      events(): Promise<AsyncIterable<number>>;
+      flag(): boolean;
+      load(): Promise<number>;
+      note(text: string): void;
+    }
+    const table = rowTable<Shapes>();
+
+    // @ts-expect-error A value answered at once is read from main's state, never called.
+    table({ flag: "call" });
+    // @ts-expect-error A promise is waited on, never told one way.
+    table({ load: "notice" });
+    // @ts-expect-error A stream's items cross one by one, never as one answer.
+    table({ events: "call" });
+    // @ts-expect-error What `note` answers is nothing to wait for.
+    table({ note: "call" });
+    expect(
+      table({ events: "stream", load: "call", note: "notice" }),
+    ).toBeDefined();
+  });
+
   it("answers the same in process", async () => {
     const { toy } = makeToy();
     const rows = rowsFromMain<Toy, typeof toyRows>(

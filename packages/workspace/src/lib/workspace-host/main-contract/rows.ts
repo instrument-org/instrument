@@ -16,13 +16,28 @@ import { type Notice } from "./notices";
 type RowKind = "call" | "notice" | "stream";
 
 /**
+ * How a function answering `R` may cross, so the host's stand-in answers as
+ * the function's own type says: a promise of an async iterable as a
+ * `stream`, any other promise as a `call`, and nothing as a `notice`. A
+ * function answering a value at once crosses no way: the host reads it from
+ * its copy of main's state instead.
+ */
+type RowKindOf<R> = [R] extends [PromiseLike<infer A>]
+  ? [A] extends [AsyncIterable<unknown>]
+    ? "stream"
+    : "call"
+  : [R] extends [undefined | void]
+    ? "notice"
+    : never;
+
+/**
  * The rows of `T`: each function main serves, by its name in `T`, with how
  * it crosses, and the rows of each group of functions under it. A member
  * not named is not served.
  */
 export type RowTable<T> = {
-  [K in keyof T]?: NonNullable<T[K]> extends (...args: never[]) => unknown
-    ? RowKind
+  [K in keyof T]?: NonNullable<T[K]> extends (...args: never[]) => infer R
+    ? RowKindOf<R>
     : RowTable<NonNullable<T[K]>>;
 };
 

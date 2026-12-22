@@ -1299,12 +1299,13 @@ const cancelOAuth = base
     settleSignIn(input.slug);
     const host = hostClient().internal;
     const state = await appOAuthStore.getState(input.slug);
-    const waiting =
-      state !== undefined &&
-      (await host.appSignIns.pendingMcpOAuthSlug({ state })) === input.slug;
     // Read before the flow is torn down, which forgets it.
-    const isUpdate =
-      waiting && (await host.appSignIns.isPendingAppUpdate({ state }));
+    const pending =
+      state === undefined
+        ? undefined
+        : await host.appSignIns.pendingSignIn({ state });
+    const waiting = pending?.slug === input.slug;
+    const isUpdate = waiting && pending.isUpdate;
     if (state !== undefined) {
       await host.appSignIns.cancelMcpOAuth({ state });
     }

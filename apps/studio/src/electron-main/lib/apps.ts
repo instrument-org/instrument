@@ -256,15 +256,11 @@ export async function receiveAppCallback(
     return { outcome: "expired" };
   }
   const { appConnections, appSignIns } = host.internal;
-  const slug =
-    state === undefined
-      ? undefined
-      : await appSignIns.pendingMcpOAuthSlug({ state });
   // Read before the flow is torn down, which forgets it.
-  const settle =
-    state !== undefined && (await appSignIns.isPendingAppUpdate({ state }))
-      ? settleUpdate
-      : settleConnection;
+  const pending =
+    state === undefined ? undefined : await appSignIns.pendingSignIn({ state });
+  const slug = pending?.slug;
+  const settle = pending?.isUpdate === true ? settleUpdate : settleConnection;
   // The sign-in's pages in the window's browser end with this one: where
   // the tab goes next is the person's own history again.
   if (slug !== undefined) {

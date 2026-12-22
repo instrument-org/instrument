@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   pending: new Map<string, string>(),
   started: true,
   updates: new Set<string>(),
+  /** Runs once while the next read of a sign-in is answered, after the host took its answer. */
+  whileAnswering: undefined as undefined | (() => Promise<void>),
 }));
 
 vi.mock("@/electron-main/platform-api/base-url", () => ({
@@ -35,6 +37,12 @@ vi.mock("@instrument-org/workspace/electron", () => ({
 }));
 vi.mock("@/electron-main/lib/workspace-host-client", () => {
   class WorkspaceNotStartedError extends Error {}
+  async function answer<T>(value: T): Promise<T> {
+    const meanwhile = mocks.whileAnswering;
+    mocks.whileAnswering = undefined;
+    await meanwhile?.();
+    return value;
+  }
   const internal = {
     appConnections: { completeMcpOAuth: mocks.complete },
     appSignIns: {
@@ -54,10 +62,14 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
         mocks.calls.push(["cancelMcpOAuth", state]);
         return Promise.resolve();
       },
-      isPendingAppUpdate: ({ state }: { state: string }) =>
-        Promise.resolve(mocks.updates.has(state)),
-      pendingMcpOAuthSlug: ({ state }: { state: string }) =>
-        Promise.resolve(mocks.pending.get(state)),
+      pendingSignIn: ({ state }: { state: string }) => {
+        const slug = mocks.pending.get(state);
+        return answer(
+          slug === undefined
+            ? undefined
+            : { isUpdate: mocks.updates.has(state), slug },
+        );
+      },
     },
     appStore: {
       appChanged: ({ happened, slug }: { happened: unknown; slug: string }) => {
@@ -90,6 +102,7 @@ beforeEach(() => {
   mocks.updates.clear();
   mocks.pending = new Map([["waiting", "linear"]]);
   mocks.started = true;
+  mocks.whileAnswering = undefined;
   mocks.complete.mockResolvedValue({
     connected: { opensIn: "app", slug: "linear" },
   });
@@ -297,6 +310,32 @@ describe("receiveAppCallback for an app's update", () => {
     expect((mocks.calls.at(-1) as unknown[]).slice(1, 3)).toEqual([
       "linear",
       ended,
+    ]);
+  });
+});
+
+describe("receiveAppCallback when the browser comes back twice", () => {
+  it("settles an app's update as an update both times", async () => {
+    mocks.updates.add("waiting");
+    const query = "state=waiting&error=access_denied";
+    // The second callback arrives while the first one's read of the sign-in
+    // is on its way back, and tears the flow down as the host does.
+    mocks.whileAnswering = async () => {
+      await receiveAppCallback(new URLSearchParams(query));
+      mocks.pending.delete("waiting");
+      mocks.updates.delete("waiting");
+    };
+
+    const outcome = await receiveAppCallback(new URLSearchParams(query));
+
+    expect(outcome).toEqual({ outcome: "declined", slug: "linear" });
+    expect(mocks.calls.map((made) => (made as unknown[])[0])).toEqual([
+      "settleSignIn",
+      "cancelMcpOAuth",
+      "appUpdateEnded",
+      "settleSignIn",
+      "cancelMcpOAuth",
+      "appUpdateEnded",
     ]);
   });
 });

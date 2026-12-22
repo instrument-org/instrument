@@ -271,7 +271,6 @@
     "ensurePythonBase": ["lib/create-workspace-actor.ts"],
     "findAppIcon": ["rpc/routes/apps.ts"],
     "getBrowserSessionDir": [
-      "browser-view/browser-sites.ts",
       "browser-view/browsing-data.ts",
       "browser-view/guest-session.ts",
       "rpc/routes/browser.ts"
@@ -293,11 +292,7 @@
     "lastScheduledRunDue": ["schedules/start-schedules.ts"],
     "linkDarklineIfInstalled": ["lib/create-workspace-actor.ts"],
     "linkOfficeIfInstalled": ["lib/create-workspace-actor.ts"],
-    "listApps": [
-      "browser-view/browser-sites.ts",
-      "lib/problem-reports.ts",
-      "rpc/routes/apps.ts"
-    ],
+    "listApps": ["lib/problem-reports.ts", "rpc/routes/apps.ts"],
     "listChats": ["schedules/start-schedules.ts"],
     "listMcpTools": ["rpc/routes/apps.ts"],
     "listProjects": [

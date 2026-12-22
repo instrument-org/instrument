@@ -1,7 +1,5 @@
 import {
   type BrowserSite,
-  getBrowserSessionDir,
-  listApps,
   type UsedAddress,
 } from "@instrument-org/workspace/electron";
 import fs from "node:fs";
@@ -20,6 +18,8 @@ import { configureGuestSession, sessionCookiesRestored } from "./guest-session";
 import { getHistoryStore } from "./history-store";
 import { levelDbKeys } from "./leveldb-keys";
 import { log } from "./log";
+import { browserSessionDir } from "@/electron-main/lib/main-place";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 
 /** Milliseconds from 1601, where Chromium counts its times from, to 1970. */
 const CHROMIUM_EPOCH_MS = 11_644_473_600_000;
@@ -102,7 +102,7 @@ async function siteDataOrigins(
 
 /** The workspace's own apps by the address each reaches; a server or a command that runs here reaches none. */
 async function appAddresses(): Promise<SiteReads["apps"]> {
-  const { apps } = await listApps();
+  const { apps } = await hostClient().internal.appStore.listApps();
   return apps.flatMap(({ manifest, slug }) =>
     manifest.type === "mcp-local" || manifest.type === "cli"
       ? []
@@ -116,7 +116,7 @@ async function appAddresses(): Promise<SiteReads["apps"]> {
  * Read when asked, never kept.
  */
 export async function browserSites(): Promise<BrowserSite[]> {
-  const profileDir = getBrowserSessionDir();
+  const profileDir = browserSessionDir();
   const [cookies, apps, siteData] = await Promise.all([
     cookieCounts(profileDir),
     appAddresses(),
@@ -142,7 +142,7 @@ export async function browserHasSiteData(
   await sessionCookiesRestored();
   const [live, siteData] = await Promise.all([
     browserSession().cookies.get({}),
-    siteDataOrigins(getBrowserSessionDir()),
+    siteDataOrigins(browserSessionDir()),
   ]);
   return keepsAnythingFor(
     {

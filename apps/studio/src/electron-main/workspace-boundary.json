@@ -231,10 +231,6 @@
     "registerInstalledApps": ["lib/workspace-host-client.ts"],
     "setBashWorkerFactory": ["lib/workspace-host-client.ts"],
     "setHtmlToMarkdownWorkerFactory": ["lib/workspace-host-client.ts"],
-    "videoProviderConnected": [
-      "lib/video-provider-watch.ts",
-      "rpc/routes/grok-account.ts"
-    ],
     "warmBashWorker": ["lib/workspace-host-client.ts"],
     "workspaceMachine": ["lib/workspace-host-client.ts"],
     "workspaceRouter": ["rpc/routes/index.ts"]

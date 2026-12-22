@@ -1,8 +1,8 @@
 import { publisher } from "@/electron-main/rpc/publisher";
 import { makesVideo } from "@instrument-org/ai-gateway";
-import { videoProviderConnected } from "@instrument-org/workspace/electron";
 
 import { getAIProviderConfigs } from "./get-ai-provider-configs";
+import { postToHost } from "./workspace-host-client";
 
 const hasVideoProvider = () =>
   getAIProviderConfigs().some(({ type }) => makesVideo(type));
@@ -16,7 +16,7 @@ export function startVideoProviderWatch(): void {
   publisher.subscribe("provider-config.updated", () => {
     const has = hasVideoProvider();
     if (has && !had) {
-      videoProviderConnected();
+      postToHost({ type: "videoProviderConnected" });
     }
     had = has;
   });

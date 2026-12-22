@@ -126,6 +126,10 @@ function workspaceHostPath(): string {
  * it ends.
  */
 export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
+  // A second host would be a second writer of this device's records.
+  if (running) {
+    throw new Error("The workspace process has already been started");
+  }
   const { id, machineDir } = getLocalWorkspace();
   // Names the process in `app.getAppMetrics()` and `child-process-gone`,
   // which is how its end is told apart from every other process's.

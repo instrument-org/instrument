@@ -106,10 +106,14 @@ vi.mock("./problem-reports", () => ({
   },
 }));
 
-const { onHostEnd, onHostRun, onHostStoppedForGood } =
-  await import("./workspace-host-runs");
-const { startWorkspaceHost, workspaceProcessStoppedAt } =
-  await import("./workspace-host");
+/** This file's modules loaded afresh, so each test starts with no host started. */
+async function load() {
+  vi.resetModules();
+  return {
+    ...(await import("./workspace-host-runs")),
+    ...(await import("./workspace-host")),
+  };
+}
 
 /** The last forked host's control port and process. */
 function lastHost() {
@@ -158,6 +162,11 @@ function lastHost() {
 
 describe("the workspace's host process", () => {
   beforeEach(() => {
+    children.length = 0;
+    crashes.length = 0;
+    ports.length = 0;
+    published.length = 0;
+    appEvents.removeAllListeners();
     vi.useFakeTimers();
     // The fake hosts' pids are made up: a kill must signal no real process.
     vi.spyOn(process, "kill").mockImplementation(() => true);
@@ -168,6 +177,13 @@ describe("the workspace's host process", () => {
   });
 
   it("tells each run and its end, reports each crash with the last lines the host wrote before it ended, and says once it stops for good", async () => {
+    const {
+      onHostEnd,
+      onHostRun,
+      onHostStoppedForGood,
+      startWorkspaceHost,
+      workspaceProcessStoppedAt,
+    } = await load();
     const heard: string[] = [];
     onHostRun(({ pid, run }) => heard.push(`run ${run} ${pid}`));
     onHostEnd(({ reason, run }) => heard.push(`end ${run} ${reason}`));
@@ -204,6 +220,15 @@ describe("the workspace's host process", () => {
     expect(children).toHaveLength(4);
     expect(workspaceProcessStoppedAt()).toBeDefined();
     expect(published).toEqual(["notices.updated"]);
+    supervisor.kill();
+  });
+
+  it("never starts a second host, which would be a second writer of this device's records", async () => {
+    const { startWorkspaceHost } = await load();
+    const supervisor = startWorkspaceHost();
+
+    expect(() => startWorkspaceHost()).toThrow(/already been started/);
+    expect(children).toHaveLength(1);
     supervisor.kill();
   });
 });

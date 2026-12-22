@@ -106,6 +106,14 @@ import { trashInput } from "./workspace-input/trash";
 
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
+
+/**
+ * The workspace's host process, forked once for the app's run: a start
+ * that failed and is asked for again reaches the same one, since a second
+ * would be a second writer of this device's records.
+ */
+let hostProcess: ReturnType<typeof startHostProcess> | undefined;
+
 export async function createWorkspaceActor(deviceId: DeviceId) {
   const rootDir = getWorkspaceFolder();
 
@@ -132,8 +140,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   });
   // The workspace's own process, forked before the launch's upgrades, whose
   // boot migrations run in it.
-  const hostProcess = startHostProcess({ buildInput, services });
-  const workspaceHost = hostProcess.supervisor;
+  hostProcess ??= startHostProcess({ buildInput, services });
+  const { runs, supervisor: workspaceHost } = hostProcess;
   try {
     // Each step is idempotent, so a run that ends under one costs only the
     // upgrades made again on the next run.
@@ -163,9 +171,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
 
   // Its first run starts once main's records copier and place are set,
   // which the workspace reaches through main.
-  const started = await timeBootStep("startHostRuns", () =>
-    hostProcess.runs.startRuns(),
-  );
+  const started = await timeBootStep("startHostRuns", () => runs.startRuns());
   if (!started) {
     logger.warn("The workspace process stopped before the workspace started");
   }

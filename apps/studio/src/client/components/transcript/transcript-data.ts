@@ -11,6 +11,7 @@ import {
   browserTargetOrNull,
   type ChatId,
   type ChildTask,
+  type VideoInTheMaking,
   type DeveloperNote,
   type DeveloperNoteBody,
   isToolPart,
@@ -58,6 +59,8 @@ export interface TranscriptRecords {
   taskMessages: ReadonlyMap<StoreId.Session, readonly TranscriptMessage[]>;
   /** The tasks the chat started. */
   tasks: readonly ChildTask[];
+  /** The videos being made for the chat. */
+  videos: readonly VideoInTheMaking[];
 }
 
 export const TranscriptRecordsContext = createContext<
@@ -118,15 +121,20 @@ export function useTranscriptHostPaths(
     : found;
 }
 
-/** What of the transcript's chat still runs: its working tasks and the commands still going. */
+/** What of the transcript's chat still runs: its working tasks, the videos being made and the commands still going. */
 export function useRunningWork(): RunningItem[] {
   const records = use(TranscriptRecordsContext);
   const chat = useLiveChat();
   const tasks = useChatTasks(chat).data;
   const commands = useTaskBackgroundProcesses(chat);
+  const { data: videos } = useQuery(
+    rpcClient.workspace.chats.live.videosInTheMaking.experimental_liveOptions({
+      input: chat === undefined ? skipToken : { id: chat },
+    }),
+  );
   return records
-    ? runningWorkOf(records.tasks, records.commands)
-    : runningWorkOf(tasks ?? [], commands);
+    ? runningWorkOf(records.tasks, records.commands, records.videos)
+    : runningWorkOf(tasks ?? [], commands, videos ?? []);
 }
 
 /**

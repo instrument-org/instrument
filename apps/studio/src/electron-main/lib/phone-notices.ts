@@ -17,6 +17,13 @@ const HELD_ELSEWHERE_MS = 4 * 60 * 60 * 1000;
 /** How often the waiting notices, and the sent ones not read yet, are looked at again. */
 const LOOK_EVERY_MS = 15 * 1000;
 
+/**
+ * How long a chat's unread mark must have stood to count. A chat on screen as
+ * it finishes is marked and at once marked read, whether or not anyone is
+ * there to see it.
+ */
+const MARK_STANDS_MS = 1000;
+
 /** How long after one finished chat is told of that others are gathered into one notice. */
 const GATHER_MS = 60 * 1000;
 
@@ -58,9 +65,9 @@ export type Whereabouts = {
  * or drop it.
  *
  * - A turn the person sent from their phone is told there at once.
- * - News they have seen is dropped: the chat was marked unread and no longer
- *   is, on whichever device, or it is not marked and this computer was used
- *   since. A chat on screen when it finished is never marked, so with no one
+ * - News they have seen is dropped: the chat stayed unread and no longer is,
+ *   on whichever device, or it is not marked and this computer was used since.
+ *   A chat on screen when it finished loses its mark at once, so with no one
  *   at the computer since, nobody saw it.
  * - Otherwise it goes once they are at none of their computers.
  */
@@ -79,7 +86,7 @@ export function phoneNoticeStep({
   kind: PhoneNotice["kind"];
   now: number;
   standing: ChatStanding;
-  /** Whether the chat was marked unread on any look since. */
+  /** Whether the chat's unread mark outlasted its finish (`MARK_STANDS_MS`). */
   wasUnread: boolean;
   whereabouts: Whereabouts;
 }): "drop" | "hold" | "send" {
@@ -165,6 +172,12 @@ export function createPhoneNotices({
   // One look at a time, so one slow to read a chat can't send it twice.
   let looks = Promise.resolve();
 
+  const read = async (one: Held) => {
+    const standing = await standingOf(one.notice.chat, one.question);
+    one.wasUnread ||= standing.unread && Date.now() - one.at >= MARK_STANDS_MS;
+    return standing;
+  };
+
   const send = async (chats: Held[], fields: Record<string, string>) => {
     count += 1;
     const name = `${device}-${count % KEPT_NOTICES}`;
@@ -179,8 +192,7 @@ export function createPhoneNotices({
   };
 
   const isSeen = async (one: Held, sentAt: number, place: Whereabouts) => {
-    const standing = await standingOf(one.notice.chat, one.question);
-    one.wasUnread ||= standing.unread;
+    const standing = await read(one);
     return (
       (one.question !== undefined && !standing.open) ||
       (!standing.unread &&
@@ -191,8 +203,7 @@ export function createPhoneNotices({
   const look = async () => {
     const place = await whereabouts();
     for (const [chat, one] of held) {
-      const standing = await standingOf(chat, one.question);
-      one.wasUnread ||= standing.unread;
+      const standing = await read(one);
       const step = phoneNoticeStep({
         at: one.at,
         fromPhone: one.fromPhone,
@@ -210,6 +221,7 @@ export function createPhoneNotices({
         held.delete(chat);
       }
       if (step === "drop") {
+        log(`${one.notice.kind} notice dropped, seen or old`);
         continue;
       }
       if (

@@ -1,7 +1,13 @@
 import { z } from "zod";
 
 /** What kind of model answered: the column a person filters to tell a reply from a quick choice. */
-const ACTIVITY_KINDS = ["language", "decision", "search", "image"] as const;
+const ACTIVITY_KINDS = [
+  "language",
+  "decision",
+  "search",
+  "image",
+  "video",
+] as const;
 export const ActivityKindSchema = z.enum(ACTIVITY_KINDS);
 export type ActivityKind = z.output<typeof ActivityKindSchema>;
 
@@ -23,6 +29,7 @@ const ACTIVITY_PURPOSES = [
   "web-search",
   "x-search",
   "image",
+  "video",
   "emoji-suggestion",
   "project-suggestion",
   "project-backfill",

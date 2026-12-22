@@ -2,11 +2,12 @@ import {
   type ChildTask,
   type StoreId,
   type TurnRow,
+  type VideoInTheMaking,
 } from "@instrument-org/workspace/client";
 
 import { type CommandFacts } from "./surface";
 
-/** A task of the chat's that is working, or a command it or a task left running. */
+/** A task of the chat's that is working, a command it or a task left running, or a video being made for it. */
 export type RunningItem =
   | {
       kind: "task";
@@ -26,6 +27,14 @@ export type RunningItem =
       sessionId: StoreId.Session;
       startedAt: Date;
       title: string;
+    }
+  | {
+      kind: "video";
+      id: string;
+      /** The model making it. */
+      model: string;
+      startedAt: Date;
+      title: string;
     };
 
 /** When a command that starts by sleeping a number of seconds, as a timer does, is due. */
@@ -43,14 +52,15 @@ const byStart = (a: RunningItem, b: RunningItem) =>
   a.startedAt.getTime() - b.startedAt.getTime();
 
 /**
- * What of a chat still runs: its working tasks, then the commands still
- * going, each oldest first. A finished task and an ended command are left out,
+ * What of a chat still runs: its working tasks, the videos being made for it,
+ * then the commands still going, each oldest first. A finished task and an ended command are left out,
  * and so is a command of a task that is working, which its task stands for
  * until the task finishes and leaves it running.
  */
 export function runningWorkOf(
   tasks: readonly ChildTask[],
   commands: readonly CommandFacts[],
+  videos: readonly VideoInTheMaking[],
 ): RunningItem[] {
   // A task's clock is its last stretch's, from the message that sent it the
   // work it is doing now.
@@ -86,7 +96,16 @@ export function runningWorkOf(
       },
     ];
   });
-  return [...working.toSorted(byStart), ...going.toSorted(byStart)];
+  const making = videos.map(
+    ({ id, label, model, startedAt }): RunningItem => ({
+      id,
+      kind: "video",
+      model: model.name,
+      startedAt,
+      title: label,
+    }),
+  );
+  return [working, making, going].flatMap((each) => each.toSorted(byStart));
 }
 
 /**
@@ -103,7 +122,7 @@ export function runningLineItems(
     lastRow?.kind === "task" &&
     items.some((item) => item.kind === "task" && item.id === lastRow.sessionId);
   return endsOnWorkingTask
-    ? items.filter((item) => item.kind === "command")
+    ? items.filter((item) => item.kind !== "task")
     : items;
 }
 
@@ -115,14 +134,20 @@ function counted(count: number, noun: string, isAlone: boolean): string {
   return isAlone ? `1 ${noun}` : `a ${noun}`;
 }
 
-/** What still runs, in a few words: "2 tasks and a command running". */
+const LIST = new Intl.ListFormat("en", { type: "conjunction" });
+
+/**
+ * What still runs, in a few words: "2 tasks and a command running", or for
+ * videos alone "Making a video".
+ */
 export function runningWorkLabel(items: readonly RunningItem[]): string {
-  const tasks = items.filter((item) => item.kind === "task").length;
-  const commands = items.length - tasks;
-  if (tasks > 0 && commands > 0) {
-    return `${counted(tasks, "task", false)} and ${counted(commands, "command", false)} running`;
+  const kinds = (["task", "video", "command"] as const).flatMap((kind) => {
+    const count = items.filter((item) => item.kind === kind).length;
+    return count === 0 ? [] : [{ count, kind }];
+  });
+  const isAlone = kinds.length === 1;
+  if (isAlone && kinds[0]?.kind === "video") {
+    return `Making ${counted(kinds[0].count, "video", false)}`;
   }
-  return tasks > 0
-    ? `${counted(tasks, "task", true)} running`
-    : `${counted(commands, "command", true)} running`;
+  return `${LIST.format(kinds.map(({ count, kind }) => counted(count, kind, isAlone)))} running`;
 }

@@ -13,3 +13,4 @@ export * from "./model-choice";
 export * from "./model-uri";
 export * from "./provider-config";
 export * from "./provider-metadata";
+export * from "./video-model";

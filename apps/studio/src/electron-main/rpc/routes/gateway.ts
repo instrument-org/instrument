@@ -9,10 +9,14 @@ import {
   AIGatewayModel,
   AIGatewayModelURI,
   AIGatewayProviderConfig,
+  AIGatewayVideoModel,
   fetchModelResultsForProviders,
   firstImageModelURI,
+  firstVideoModelURI,
   listImageModels,
+  listVideoModels,
   makesImages,
+  makesVideo,
   modelChoicesFor,
   modelDetailsFor,
   type ModelRoutes,
@@ -160,92 +164,72 @@ const models = {
   live,
 };
 
-const ImageListSchema = z.object({
-  /** The connections that make images, in the order added. */
-  connections: z.array(
-    AIGatewayProviderConfig.Schema.pick({
-      displayName: true,
-      id: true,
-      type: true,
-    }).extend({
-      /**
-       * The model the app picks on this connection, which a connection just
-       * added from Settings › Image model is set to.
-       */
-      firstModelURI: AIGatewayModelURI.Schema.optional(),
-    }),
-  ),
-  errors: ListSchema.shape.errors,
-  /**
-   * Every connection's image models, each with the URI that stores it as the
-   * image model, whose `providerConfigId` names its connection.
-   */
-  models: z.array(AIGatewayImageModel.Schema),
-});
-
-/** This computer's connections that make images, in the order added. */
-function imageConnections(context: InitialRPCContext) {
-  return context.workspaceConfig
-    .getAIProviderConfigs()
-    .filter((config) => makesImages(config.type));
-}
-
-/** Every connection's image models, for Settings › Image model. */
-async function listImageModelsOfConnections(
-  context: InitialRPCContext,
-): Promise<z.output<typeof ImageListSchema>> {
-  await Promise.all([refreshExpiredTokens(), refreshExpiredGrokTokens()]);
-  const providers = imageConnections(context);
-  const results = await Promise.all(
-    providers.map(async (config) => ({
-      config,
-      result: await listImageModels(config, {
-        captureException: context.workspaceConfig.captureException,
-        imageModelCache: context.workspaceConfig.imageModelCache,
-      }),
-    })),
-  );
-  return imageList(providers, results);
-}
-
 /**
- * The image models known without reading anything: each connection's kept
- * list, and OpenRouter's as last read. Undefined while OpenRouter's has never
- * been read, so the stream waits for the fresh list rather than show it
- * missing.
+ * The routes that list the models of the connections that make images, or
+ * videos, for Settings › Image model and Settings › Video model.
  */
-async function cachedImageModelsOfConnections(
-  context: InitialRPCContext,
-): Promise<z.output<typeof ImageListSchema> | undefined> {
-  const providers = imageConnections(context);
-  const results = [];
-  for (const config of providers) {
-    if (config.type === "openrouter") {
-      const cached = context.workspaceConfig.imageModelCache?.read(
-        config.cacheIdentifier,
-      );
-      if (!cached) {
-        return undefined;
-      }
-      results.push({ config, result: Result.ok(cached) });
-    } else {
-      results.push({ config, result: await listImageModels(config) });
-    }
-  }
-  return imageList(providers, results);
-}
+function mediaModelRoutes<Model extends Stored, Stored>({
+  cached,
+  firstURI,
+  list: listModelsOf,
+  makes,
+  model,
+}: {
+  /**
+   * A connection's last list where its models are read from a catalog,
+   * undefined where that was never read, and "kept" where the app keeps them.
+   */
+  cached: (
+    context: InitialRPCContext,
+    config: AIGatewayProviderConfig.Type,
+  ) => "kept" | undefined | Model[];
+  firstURI: (
+    configs: AIGatewayProviderConfig.Type[],
+  ) => AIGatewayModelURI.Type | undefined;
+  list: (
+    context: InitialRPCContext,
+    config: AIGatewayProviderConfig.Type,
+  ) => Promise<Result<Model[], Error>>;
+  makes: (type: AIGatewayProviderConfig.Type["type"]) => boolean;
+  model: z.ZodType<Model, Stored>;
+}) {
+  const MediaListSchema = z.object({
+    /** The connections that make it, in the order added. */
+    connections: z.array(
+      AIGatewayProviderConfig.Schema.pick({
+        displayName: true,
+        id: true,
+        type: true,
+      }).extend({
+        /**
+         * The model the app picks on this connection, which a connection
+         * just added from the setting is set to.
+         */
+        firstModelURI: AIGatewayModelURI.Schema.optional(),
+      }),
+    ),
+    errors: ListSchema.shape.errors,
+    /**
+     * Every connection's models, each with the URI that stores it as the
+     * setting, whose `providerConfigId` names its connection.
+     */
+    models: z.array(model),
+  });
 
-function imageList(
-  providers: AIGatewayProviderConfig.Type[],
-  results: {
-    config: AIGatewayProviderConfig.Type;
-    result: Awaited<ReturnType<typeof listImageModels>>;
-  }[],
-): z.output<typeof ImageListSchema> {
-  return {
-    connections: providers.map((config) => ({
+  const connectionsOf = (context: InitialRPCContext) =>
+    context.workspaceConfig
+      .getAIProviderConfigs()
+      .filter((config) => makes(config.type));
+
+  const answer = (
+    results: {
+      config: AIGatewayProviderConfig.Type;
+      result: Result<Model[], Error>;
+    }[],
+  ) => ({
+    connections: results.map(({ config }) => ({
       displayName: config.displayName,
-      firstModelURI: firstImageModelURI([config]),
+      firstModelURI: firstURI([config]),
       id: config.id,
       type: config.type,
     })),
@@ -264,37 +248,97 @@ function imageList(
           ],
     ),
     models: results.flatMap(({ result }) => (result.ok ? result.value : [])),
+  });
+
+  const read = async (context: InitialRPCContext) => {
+    await Promise.all([refreshExpiredTokens(), refreshExpiredGrokTokens()]);
+    return answer(
+      await Promise.all(
+        connectionsOf(context).map(async (config) => ({
+          config,
+          result: await listModelsOf(context, config),
+        })),
+      ),
+    );
+  };
+
+  /**
+   * The models known without reading anything: each connection's kept list,
+   * and a catalog's as last read. Undefined while one has never been read,
+   * so the stream waits for the fresh list rather than show it missing.
+   */
+  const readCached = async (context: InitialRPCContext) => {
+    const results = [];
+    for (const config of connectionsOf(context)) {
+      const last = cached(context, config);
+      if (last === undefined) {
+        return undefined;
+      }
+      results.push({
+        config,
+        result:
+          last === "kept"
+            ? await listModelsOf(context, config)
+            : Result.ok(last),
+      });
+    }
+    return answer(results);
+  };
+
+  return {
+    list: base.output(MediaListSchema).handler(({ context }) => read(context)),
+    live: {
+      list: base
+        .output(eventIterator(MediaListSchema))
+        .handler(async function* ({ context, signal }) {
+          // Subscribed before anything is read, as the chat models' stream is.
+          const changes = [
+            publisher.subscribe("provider-config.updated", { signal }),
+            publisher.subscribe("session.apiBearerToken.updated", { signal }),
+          ];
+          // Serve the lists known without reading while the fresh read runs.
+          const known = await readCached(context);
+          if (known) {
+            yield known;
+          }
+          yield* liveRead({ changes, read: () => read(context) });
+        }),
+    },
   };
 }
 
-const imageModels = {
-  list: base
-    .output(ImageListSchema)
-    .handler(({ context }) => listImageModelsOfConnections(context)),
-  live: {
-    list: base.output(eventIterator(ImageListSchema)).handler(async function* ({
-      context,
-      signal,
-    }) {
-      // Subscribed before anything is read, as the chat models' stream is.
-      const changes = [
-        publisher.subscribe("provider-config.updated", { signal }),
-        publisher.subscribe("session.apiBearerToken.updated", { signal }),
-      ];
-      // Serve the lists known without reading while the fresh read runs.
-      const cached = await cachedImageModelsOfConnections(context);
-      if (cached) {
-        yield cached;
-      }
-      yield* liveRead({
-        changes,
-        read: () => listImageModelsOfConnections(context),
-      });
+const imageModels = mediaModelRoutes({
+  cached: ({ workspaceConfig }, { cacheIdentifier, type }) =>
+    type === "openrouter"
+      ? workspaceConfig.imageModelCache?.read(cacheIdentifier)
+      : "kept",
+  firstURI: firstImageModelURI,
+  list: ({ workspaceConfig }, config) =>
+    listImageModels(config, {
+      cache: workspaceConfig.imageModelCache,
+      captureException: workspaceConfig.captureException,
     }),
-  },
-};
+  makes: makesImages,
+  model: AIGatewayImageModel.Schema,
+});
+
+const videoModels = mediaModelRoutes({
+  cached: ({ workspaceConfig }, { cacheIdentifier, type }) =>
+    type === "openrouter" || type === "vercel"
+      ? workspaceConfig.videoModelCache?.read(cacheIdentifier)
+      : "kept",
+  firstURI: firstVideoModelURI,
+  list: ({ workspaceConfig }, config) =>
+    listVideoModels(config, {
+      cache: workspaceConfig.videoModelCache,
+      captureException: workspaceConfig.captureException,
+    }),
+  makes: makesVideo,
+  model: AIGatewayVideoModel.Schema,
+});
 
 export const gateway = {
   imageModels,
   models,
+  videoModels,
 };

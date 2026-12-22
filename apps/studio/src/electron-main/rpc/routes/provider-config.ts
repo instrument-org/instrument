@@ -16,6 +16,7 @@ import {
 } from "@/electron-main/lib/get-ai-provider-configs";
 import { recordPersonAction } from "@/electron-main/lib/actions";
 import { forgetImageModelOf } from "@/electron-main/lib/image-model";
+import { forgetVideoModelOf } from "@/electron-main/lib/video-model";
 import { setDefaultModel } from "@/electron-main/lib/set-default-model";
 import { base } from "@/electron-main/rpc/base";
 import { ClientAIProviderConfigSchema } from "@/shared/schemas/provider";
@@ -80,6 +81,7 @@ const remove = base
     );
     setProviderConfigEnabled(input.id, true);
     forgetImageModelOf(providerConfig);
+    forgetVideoModelOf(providerConfig);
     recordPersonAction({
       did: "removed",
       kind: "account",

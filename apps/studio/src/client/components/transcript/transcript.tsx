@@ -18,6 +18,8 @@ import {
   type TranscriptMessage,
   type ImageCard,
   imageCardOf,
+  type VideoCard,
+  videoCardOf,
   repliesOf,
   type Turn,
   workCardTurnOf,
@@ -159,6 +161,7 @@ export function Transcript({
     changes: new Map(),
     editSources: new Map(),
     imageCards: new Map(),
+    videoCards: new Map(),
     revised: { current: new Set() },
     separators: new Map(),
     versions: new Map(),
@@ -209,6 +212,11 @@ export function Transcript({
     kept.imageCards,
     new Map(imageCard && [[imageCard.turnId, imageCard]]),
   );
+  const videoCard = videoCardOf(turns);
+  const videoCards = keepEqual(
+    kept.videoCards,
+    new Map(videoCard && [[videoCard.turnId, videoCard]]),
+  );
   const running = useRunningWork();
   // The last reply's footer and card wait for the chat's tasks, so the chat
   // never reads as finished while its work goes on.
@@ -236,6 +244,7 @@ export function Transcript({
             changes={turn.opener && changes.get(turn.opener.message.id)}
             hasCard={turn.id === cardTurn}
             imageCard={imageCards.get(turn.id)}
+            videoCard={videoCards.get(turn.id)}
             isAboveRunningLine={turn === last && drawsRunningLine}
             isCardAway={turn.id === cardTurn && isCardAway}
             isFaded={
@@ -596,6 +605,7 @@ interface KeptPerTurn {
   changes: Map<StoreId.Message, InstructionsChange[]>;
   editSources: Map<StoreId.Message, readonly EditSource[]>;
   imageCards: Map<StoreId.Message, ImageCard>;
+  videoCards: Map<StoreId.Message, VideoCard>;
   revised: { current: ReadonlySet<string> };
   separators: Map<StoreId.Message, ChatSeparator>;
   versions: Map<StoreId.Message, TurnVersions>;

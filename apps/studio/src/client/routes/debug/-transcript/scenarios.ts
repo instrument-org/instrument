@@ -1,5 +1,6 @@
 import { MID_TURN_NOTE, StoreId } from "@instrument-org/workspace/client";
 
+import { type VideoInTheMaking } from "@instrument-org/workspace/client";
 import { type CommandFacts } from "@/client/components/transcript/surface";
 
 import { file } from "./parts";
@@ -25,6 +26,7 @@ import {
   user,
 } from "./script";
 import {
+  askedForVideo,
   chose,
   edited,
   fetched,
@@ -40,6 +42,8 @@ import {
   searchedForSummary,
   searchUnavailable,
   threw,
+  videoEvent,
+  videoUnavailable,
   wrote,
 } from "./tools";
 
@@ -58,7 +62,20 @@ export type DebugScenario = Scenario & {
   /** Turns shown at first, with the rest asked for as the reader nears the top. */
   pageTurns?: number;
   tasks?: Record<string, DebugTask>;
+  /** The videos still being made for it. */
+  videos?: Omit<VideoInTheMaking, "startedAt">[];
 };
+
+const TREE_CLIP = {
+  explanation: "Filming the maples at sunrise",
+  filePath: "tree-sale",
+  prompt: "Slow push in on a row of maples at sunrise, light mist, birdsong.",
+};
+
+const ASKS_FOR_CLIP: Act[] = [
+  user("Make a short clip of our maples for the tree sale."),
+  activity("Making the tree sale clip"),
+];
 
 /** A browser command, with the page the browser bridge records it driving. */
 const onPage = (
@@ -1205,6 +1222,73 @@ export const scenarios: DebugScenario[] = [
         prompt: "A charming, photorealistic fluffy orange tabby cat.",
       }),
       prose("Here you go.\n\n```files\ncat-portrait.png\n```"),
+    ],
+  },
+  {
+    id: "video-no-provider",
+    name: "A video nothing connected makes",
+    script: [
+      ...ASKS_FOR_CLIP,
+      videoUnavailable(TREE_CLIP),
+      prose(
+        "I need a video model to make this. If you pay for Grok, sign in and I’ll make the clip. You can also [add a provider](instrument://settings/providers) such as Google or OpenRouter.",
+      ),
+    ],
+  },
+  {
+    id: "video-making",
+    name: "A video being made",
+    script: [
+      ...ASKS_FOR_CLIP,
+      askedForVideo(TREE_CLIP),
+      prose(
+        "I’m making a six-second clip now. You can keep chatting while it runs.",
+      ),
+    ],
+    videos: [
+      {
+        id: StoreId.newPartId(),
+        label: TREE_CLIP.explanation,
+        model: { connection: "Grok", name: "Grok Imagine Video 1.5" },
+      },
+    ],
+  },
+  {
+    id: "video-made",
+    name: "A video made",
+    script: [
+      ...ASKS_FOR_CLIP,
+      askedForVideo(TREE_CLIP),
+      prose(
+        "I’m making a six-second clip now. You can keep chatting while it runs.",
+      ),
+      stop(),
+      notes(videoEvent({ path: "tree-sale.mp4", status: "made" })),
+      prose(
+        "Here’s a six-second clip of the maples at sunrise.\n\n```files\ntree-sale.mp4\n```",
+      ),
+    ],
+  },
+  {
+    id: "video-refused",
+    name: "A video the provider refused",
+    script: [
+      ...ASKS_FOR_CLIP,
+      askedForVideo(TREE_CLIP),
+      prose(
+        "I’m making a six-second clip now. You can keep chatting while it runs.",
+      ),
+      stop(),
+      notes(
+        videoEvent({
+          path: "tree-sale.mp4",
+          reason: "You’ve reached your weekly limit.",
+          status: "failed",
+        }),
+      ),
+      prose(
+        "Your Grok subscription has reached its weekly limit. You can wait for it to reset, or choose another [video model](instrument://settings/video-model).",
+      ),
     ],
   },
   {

@@ -10,7 +10,7 @@ import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
 
 import { cn, isMacOS } from "@/client/lib/utils";
 import { ChatsDownloadingToast } from "./chats-downloading-toast";
-import { ImageModelResetToast } from "./image-model-reset-toast";
+import { MediaModelResetToast } from "./media-model-reset-toast";
 import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
 import { RightClickMenu } from "./right-click-menu";
@@ -157,8 +157,9 @@ export function WindowFrame({
             <FeedbackBar />
             {/* Chats on their way to this computer, said in the corner. */}
             <ChatsDownloadingToast />
-            {/* A removed connection took the image model with it. */}
-            <ImageModelResetToast />
+            {/* A removed connection took the image or video model with it. */}
+            <MediaModelResetToast kind="image" />
+            <MediaModelResetToast kind="video" />
             {/* Settings, the report and the other dialogs belong to no
               chat, so a page they link to opens in the default browser
               rather than beside whatever chat is on screen behind them. */}

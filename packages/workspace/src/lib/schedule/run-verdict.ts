@@ -15,6 +15,7 @@ import { ChatReads } from "../chat-reads";
 import { chatModelURI } from "../chat-settings";
 import { openAsks } from "../chat/open-asks";
 import { lastAssistantTextIn } from "../chat/reply-excerpt";
+import { videosInTheMaking } from "../chat/video-jobs";
 import { sessionOfChat } from "../record-folders";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -80,8 +81,9 @@ export function lastRunReply(
 
 /**
  * How the chat's scheduled run that just settled ended: waiting, without a
- * call, when it left a card up for the person; stalled when it ended without
- * a reply; otherwise one call to the chat's own model at low effort, which
+ * call, when it left a card up for the person; working while a video it asked
+ * for is being made, which a nudge could pay for twice; stalled when it ended
+ * without a reply; otherwise one call to the chat's own model at low effort, which
  * writes its reason before its verdict. None when the chat has no model, or
  * the answer can't be read.
  */
@@ -90,6 +92,9 @@ export async function scheduledRunVerdict(
 ): Promise<undefined | { reason: string; verdict: RunVerdict }> {
   if ((await openAsks(chatId)).length > 0) {
     return { reason: "It left a card up for the person.", verdict: "waiting" };
+  }
+  if (videosInTheMaking(chatId).length > 0) {
+    return { reason: "A video is still being made.", verdict: "working" };
   }
   const sessionId = sessionOfChat(chatId);
   const modelURI = await chatModelURI(chatId);

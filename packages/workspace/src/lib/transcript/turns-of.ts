@@ -10,6 +10,7 @@ import { dataPartVisibility } from "../data-part-visibility";
 import { isModelSwitch } from "../model-change";
 import { isSummarizing } from "../summarizing";
 import { isUnmadeImage, type UnmadeImagePart } from "../unmade-image";
+import { isUnmadeVideo, type UnmadeVideoPart } from "../unmade-video";
 import { type ErrorOutcome, errorOutcomeOf } from "./error-outcome";
 import { addImageModels } from "./image-models";
 import {
@@ -188,6 +189,8 @@ export interface Turn {
   id: StoreId.Message;
   /** What came of the last image it asked for, for the session's card (`imageCardOf`). */
   image?: "made" | UnmadeImagePart;
+  /** The last video the turn asked for that nothing connected could make. */
+  unmadeVideo?: UnmadeVideoPart;
   /** The images its work made, by the model that made them. */
   imageModels: SessionMessageDataPart.ImageModelCount[];
   /** Taken over from the chat a task forked from, ahead of the task's own work. */
@@ -456,6 +459,25 @@ export function imageCardOf(turns: readonly Turn[]): ImageCard | undefined {
   return undefined;
 }
 
+/** The card a session shows for a video nothing connected could make. */
+export interface VideoCard {
+  part: UnmadeVideoPart;
+  /** The turn it is drawn under. */
+  turnId: StoreId.Message;
+}
+
+/**
+ * The session's one card for a video nothing connected could make, under the
+ * newest turn that ended without one, as an image's is. It stays above the
+ * video that came of it, saying what was connected.
+ */
+export function videoCardOf(turns: readonly Turn[]): undefined | VideoCard {
+  const turn = turns.findLast((each) => each.inherited || each.unmadeVideo);
+  return turn?.unmadeVideo && !turn.inherited
+    ? { part: turn.unmadeVideo, turnId: turn.id }
+    : undefined;
+}
+
 /**
  * Which turn the running agent is on, the rest after it being messages that
  * wait for it. A message sent during a step opens a turn of its own before
@@ -687,6 +709,12 @@ function buildTurn(
     .flatMap((message) => message.parts)
     .find(isShownRatingCard);
   const image = lastImageOf(body);
+  const unmadeVideo = body
+    .flatMap((message) => message.parts)
+    .findLast(
+      (part): part is UnmadeVideoPart =>
+        !isStepPart(part) && isUnmadeVideo(part),
+    );
   const branchedFrom = body
     .flatMap((message) => message.parts)
     .find(
@@ -720,6 +748,7 @@ function buildTurn(
     startedAt,
     ...(summary !== undefined && { summary }),
     ...(isFailedWork(rows, folded.ids) && { workFailed: true as const }),
+    ...(unmadeVideo && { unmadeVideo }),
     workedMs: workedMs(rows, startedAt, endedAt),
   };
 }

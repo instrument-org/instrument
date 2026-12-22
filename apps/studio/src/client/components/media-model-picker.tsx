@@ -24,12 +24,18 @@ import {
   modelNameFromURI,
   readModelURI,
 } from "@instrument-org/ai-gateway/client";
-import { OUR_IMAGE_MODELS, OUR_MODELS } from "@instrument-org/shared";
+import {
+  type AIProviderType,
+  OUR_IMAGE_MODELS,
+  OUR_MODELS,
+} from "@instrument-org/shared";
+import { type MediaKind } from "@/client/lib/media-kind";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useAtomValue } from "jotai";
+import { fork } from "radashi";
 import { useState } from "react";
 
 import { AIProviderIcon } from "./ai-provider-icon";
@@ -48,23 +54,55 @@ import {
 import { ModelMakerIcon } from "./model-maker-icon";
 
 type ImageList = RPCOutput["gateway"]["imageModels"]["list"];
-type ImageModel = ImageList["models"][number];
+type VideoModel = RPCOutput["gateway"]["videoModels"]["list"]["models"][number];
+
+/** What the panel reads of an image or a video model. */
+type MediaModel = Pick<
+  VideoModel,
+  "id" | "maker" | "name" | "recommended" | "replacedBy" | "uri"
+>;
+
+/** What each kind's picker says. */
+const WORDS: Record<
+  MediaKind,
+  { label: string; needsProvider: string; none: string; search: string }
+> = {
+  image: {
+    label: "Image model",
+    needsProvider: "Add a provider that makes images.",
+    none: "No image model yet",
+    search: "Search image models",
+  },
+  video: {
+    label: "Video model",
+    needsProvider: "Add a provider that makes videos.",
+    none: "No video model yet",
+    search: "Search video models",
+  },
+};
+
+/** Some of the providers that make each, for the panel with none connected. */
+const MAKERS: Record<MediaKind, AIProviderType[]> = {
+  image: [OUR_MODELS.providerType, "google", "grok-account"],
+  video: ["grok-account", "google", "openrouter"],
+};
 
 /** A model's row, or under a search, a connection's heading over its matches. */
-type ImageRow =
+type MediaRow =
   | { account?: string; label: string; type: "header" }
-  | { model: ImageModel; type: "model" };
+  | { model: MediaModel; type: "model" };
 
 const fuzzy = boundedFuzzy({ intraMode: 1 });
 
-/** What Settings' picker and the composer's Images tab show (`useImageModel`'s `picker`). */
-type ImageModelsProps = {
+/** What Settings' pickers and the composer's Images tab show (`useImageModel`'s and `useVideoModel`'s `picker`). */
+type MediaModelsProps = {
   connections: ImageList["connections"];
   errors: ImageList["errors"];
   isError: boolean;
   isLoading: boolean;
-  models: ImageModel[];
-  /** The model images are made with. */
+  kind: MediaKind;
+  models: MediaModel[];
+  /** The model they are made with. */
   modelURI: AIGatewayModelURI.Type | undefined;
   onAddProvider: () => void;
   onRetry: () => void;
@@ -74,15 +112,15 @@ type ImageModelsProps = {
 };
 
 /**
- * Settings' image model picker: the chat model picker's panel over the
- * connections that make images, each one's image models in its list, one
- * line a model. Nothing makes images: the row reads None, and the panel
- * offers the trial and Add a provider.
+ * Settings' image and video model pickers: the chat model picker's panel over
+ * the connections that make them, each one's models in its list, one line a
+ * model. Nothing makes any: the row reads None, and the panel offers Add a
+ * provider, and for images the trial.
  */
-export function ImageModelPicker(props: ImageModelsProps) {
-  const { isError, isLoading, models, modelURI, onValueChange } = props;
+export function MediaModelPicker(props: MediaModelsProps) {
+  const { isError, isLoading, kind, models, modelURI, onValueChange } = props;
   const [open, setOpen] = useState(false);
-  const rail = useImageRail(props);
+  const rail = useMediaRail(props);
   const selected = models.find((model) => model.uri === modelURI);
   const chosen = modelURI ? readModelURI(modelURI) : null;
   const chosenName =
@@ -97,7 +135,7 @@ export function ImageModelPicker(props: ImageModelsProps) {
       <PopoverTrigger asChild>
         <button
           aria-expanded={open}
-          aria-label="Image model"
+          aria-label={WORDS[kind].label}
           className={cn(selectTriggerStyles, "max-w-72 min-w-0 text-left")}
           data-size="sm"
           disabled={isLoading}
@@ -126,8 +164,8 @@ export function ImageModelPicker(props: ImageModelsProps) {
               <span className="min-w-0 flex-1 truncate">{chosenName}</span>
             </span>
           ) : (
-            // With anything that makes images the next image has a model,
-            // which only waits to be read.
+            // With anything connected that makes them the next one has a
+            // model, which only waits to be read.
             <span className="opacity-50">
               {isEmpty
                 ? "None"
@@ -141,7 +179,7 @@ export function ImageModelPicker(props: ImageModelsProps) {
       </PopoverTrigger>
       <PickerPanelFrame align="end" isEmpty={isEmpty}>
         {open && (
-          <ImageModelsPanel
+          <MediaModelsPanel
             {...props}
             onClose={() => {
               setOpen(false);
@@ -157,11 +195,11 @@ export function ImageModelPicker(props: ImageModelsProps) {
   );
 }
 
-/** The connections that make images as the panel's rail lists them, Instrument first. */
-function useImageRail({
+/** The connections that make them as the panel's rail lists them, Instrument first. */
+function useMediaRail({
   connections,
   errors,
-}: Pick<ImageModelsProps, "connections" | "errors">): RailEntry[] {
+}: Pick<MediaModelsProps, "connections" | "errors">): RailEntry[] {
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   return connections
     .map((connection) => ({
@@ -177,19 +215,19 @@ function useImageRail({
 }
 
 /**
- * The image models' panel, as Settings' picker opens it and as the
+ * The image or video models' panel, as Settings' picker opens it and as the
  * composer's Images tab shows it: the rail and list, or with nothing that
- * makes images, the trial and Add a provider. `lead` goes before the search
+ * makes any, the trial and Add a provider. `lead` goes before the search
  * (the composer's tabs), and over the empty state where there is no search.
  * A pick goes to `onPick`, which decides whether the panel closes.
  */
-export function ImageModelsPanel({
+export function MediaModelsPanel({
   initialQuery = "",
   lead,
   onClose,
   onPick,
   ...props
-}: Omit<ImageModelsProps, "onValueChange"> & {
+}: Omit<MediaModelsProps, "onValueChange"> & {
   /** The search the list opens on, taken along from another tab. */
   initialQuery?: string;
   lead?: React.ReactNode;
@@ -197,8 +235,9 @@ export function ImageModelsPanel({
   onClose: () => void;
   onPick: (uri: AIGatewayModelURI.Type) => void;
 }) {
-  const { isError, isLoading, models, modelURI, onAddProvider, trial } = props;
-  const rail = useImageRail(props);
+  const { isError, isLoading, kind, models, modelURI, onAddProvider, trial } =
+    props;
+  const rail = useMediaRail(props);
   const chosen = modelURI ? readModelURI(modelURI) : null;
   const chosenName =
     models.find((model) => model.uri === modelURI)?.name ??
@@ -214,7 +253,8 @@ export function ImageModelsPanel({
   }
   if (!isError && rail.length === 0) {
     const empty = (
-      <NoImageModels
+      <NoMediaModels
+        kind={kind}
         onAddProvider={addProvider}
         trial={
           trial && {
@@ -238,11 +278,12 @@ export function ImageModelsPanel({
     );
   }
   return (
-    <ImagePanel
+    <MediaPanel
       chosenConnection={chosen?.providerConfigId}
       chosenName={chosenName}
       initialQuery={initialQuery}
       isError={isError}
+      kind={kind}
       lead={lead}
       modelURI={modelURI}
       models={models}
@@ -273,8 +314,8 @@ function PanelHead({
   );
 }
 
-/** Whether a search finds any image model by name, for a search elsewhere to offer this one. */
-export function findsImageModels(models: ImageModel[], query: string) {
+/** Whether a search finds any of the models by name, for a search elsewhere to offer this one. */
+export function findsMediaModels(models: MediaModel[], query: string) {
   return (
     (fuzzy.filter(
       models.map((model) => model.name),
@@ -287,11 +328,12 @@ export function findsImageModels(models: ImageModel[], query: string) {
  * The panel's insides, mounted only while it is open, so each opening starts
  * on the chosen model's connection with an empty search.
  */
-function ImagePanel({
+function MediaPanel({
   chosenConnection,
   chosenName,
   initialQuery,
   isError,
+  kind,
   lead,
   modelURI,
   models,
@@ -305,12 +347,13 @@ function ImagePanel({
   chosenName: null | string;
   initialQuery: string;
   isError: boolean;
+  kind: MediaKind;
   lead?: React.ReactNode;
   modelURI: AIGatewayModelURI.Type | undefined;
-  models: ImageModel[];
+  models: MediaModel[];
   onAddProvider: () => void;
   onOpenLink: () => void;
-  onPick: (model: ImageModel) => void;
+  onPick: (model: MediaModel) => void;
   onRetry: () => void;
   rail: RailEntry[];
 }) {
@@ -328,7 +371,7 @@ function ImagePanel({
     group.members.some((entry) => entry.id === openId),
   );
   const searching = query.trim().length > 0;
-  const rows: ImageRow[] = searching
+  const rows: MediaRow[] = searching
     ? searchRows({
         groups,
         models: heldBack
@@ -344,11 +387,11 @@ function ImagePanel({
       : [];
 
   return (
-    <Command {...engaged} label="Search image models" shouldFilter={false}>
+    <Command {...engaged} label={WORDS[kind].search} shouldFilter={false}>
       <PickerSearch
         lead={lead}
         onValueChange={setQuery}
-        placeholder="Search image models"
+        placeholder={WORDS[kind].search}
         value={query}
       />
       <div className="flex min-h-0 flex-1">
@@ -416,7 +459,7 @@ function ImagePanel({
                       )}
                     </div>
                   ) : (
-                    <ImageModelRow
+                    <MediaModelRow
                       chosen={row.model.uri === modelURI}
                       key={row.model.uri}
                       model={row.model}
@@ -433,15 +476,15 @@ function ImagePanel({
   );
 }
 
-/** One image model: its maker's mark and its name, with Auto marked Recommended. */
-function ImageModelRow({
+/** One model: its maker's mark and its name, with Auto marked Recommended. */
+function MediaModelRow({
   chosen,
   model,
   onPick,
 }: {
   chosen: boolean;
-  model: ImageModel;
-  onPick: (model: ImageModel) => void;
+  model: MediaModel;
+  onPick: (model: MediaModel) => void;
 }) {
   const isAuto = model.id === OUR_IMAGE_MODELS.auto.id;
   return (
@@ -485,28 +528,26 @@ function ImageModelRow({
   );
 }
 
-/** What the panel opens to while nothing connected makes images. */
-function NoImageModels({
+/** What the panel opens to while nothing connected makes them. */
+function NoMediaModels({
+  kind,
   onAddProvider,
   trial,
 }: {
+  kind: MediaKind;
   onAddProvider: () => void;
   trial?: { label: string; line: string; onStart: () => void };
 }) {
   return (
     <div className="flex flex-col items-center gap-3 px-8 py-8 text-center">
       <div aria-hidden className="flex items-center gap-1.5">
-        <AIProviderIcon
-          className="size-7"
-          colored
-          type={OUR_MODELS.providerType}
-        />
-        <AIProviderIcon className="size-7" colored type="google" />
-        <AIProviderIcon className="size-7" colored type="grok-account" />
+        {MAKERS[kind].map((type) => (
+          <AIProviderIcon className="size-7" colored key={type} type={type} />
+        ))}
       </div>
-      <p className="text-base font-medium">No image model yet</p>
+      <p className="text-base font-medium">{WORDS[kind].none}</p>
       <p className="text-sm text-muted-foreground">
-        {trial?.line ?? "Add a provider that makes images."}
+        {trial?.line ?? WORDS[kind].needsProvider}
       </p>
       <div className="flex gap-2">
         {trial && (
@@ -527,8 +568,8 @@ function NoImageModels({
   );
 }
 
-/** A connection's image models, in the order it lists them. */
-function modelsOn(models: ImageModel[], connectionId: string) {
+/** A connection's models, in the order it lists them. */
+function modelsOn(models: MediaModel[], connectionId: string) {
   return models.filter(
     (model) => readModelURI(model.uri)?.providerConfigId === connectionId,
   );
@@ -536,29 +577,36 @@ function modelsOn(models: ImageModel[], connectionId: string) {
 
 /**
  * A connection's list. Models a newer one on the connection replaced go
- * under Older versions, as the chat model picker sorts them, one line each.
+ * under Older versions, as the chat model picker sorts them, one line each,
+ * and a long catalog leads with the ones it recommends.
  */
 function connectionRows(
-  models: ImageModel[],
+  models: MediaModel[],
   connectionId: string,
-): ImageRow[] {
+): MediaRow[] {
   const own = modelsOn(models, connectionId);
-  const isOlder = (model: ImageModel) =>
+  const isOlder = (model: MediaModel) =>
     model.replacedBy !== undefined &&
     own.some(
       (entry) => readModelURI(entry.uri)?.canonicalId === model.replacedBy,
     );
-  const row = (model: ImageModel): ImageRow => ({ model, type: "model" });
-  const older = own.filter(isOlder);
-  if (older.length === 0) {
-    return own.map(row);
-  }
-  return [
-    { label: "Latest", type: "header" },
-    ...own.filter((model) => !isOlder(model)).map(row),
-    { label: "Older versions", type: "header" },
-    ...older.map(row),
-  ];
+  const [older, latest] = fork(own, isOlder);
+  const [recommended, more] = fork(latest, (model) => !!model.recommended);
+  const sections = [
+    ...(recommended.length > 0 && more.length > 0
+      ? [
+          { label: "Recommended", models: recommended },
+          { label: "More models", models: more },
+        ]
+      : [{ label: "Latest", models: latest }]),
+    { label: "Older versions", models: older },
+  ].filter((section) => section.models.length > 0);
+  return sections.flatMap((section): MediaRow[] => [
+    ...(sections.length > 1
+      ? [{ label: section.label, type: "header" } as const]
+      : []),
+    ...section.models.map((model) => ({ model, type: "model" }) as const),
+  ]);
 }
 
 /**
@@ -572,11 +620,11 @@ function searchRows({
   query,
 }: {
   groups: RailGroup<RailEntry>[];
-  models: ImageModel[];
+  models: MediaModel[];
   query: string;
-}): ImageRow[] {
+}): MediaRow[] {
   return groups.flatMap((group) =>
-    group.members.flatMap((entry): ImageRow[] => {
+    group.members.flatMap((entry): MediaRow[] => {
       const own = modelsOn(models, entry.id);
       const found = fuzzy.filter(
         own.map((model) => model.name),
@@ -589,7 +637,7 @@ function searchRows({
         group.members.length > 1
           ? { account: entry.name, label: group.name, type: "header" }
           : { label: entry.name, type: "header" },
-        ...found.flatMap((index): ImageRow[] => {
+        ...found.flatMap((index): MediaRow[] => {
           const model = own[index];
           return model ? [{ model, type: "model" }] : [];
         }),

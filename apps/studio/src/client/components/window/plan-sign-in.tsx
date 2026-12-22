@@ -4,6 +4,7 @@ import { InstrumentGlyph } from "@/client/components/wordmark";
 import {
   useChatGPTConnect,
   useClaudeConnect,
+  type MediaSession,
   useGrokConnect,
 } from "@/client/hooks/use-connect";
 import {
@@ -35,7 +36,7 @@ import { useShowAppPage } from "./use-show-app-page";
 import { useWindowTabs } from "./window-tabs";
 
 /** One attempt at a plan's sign-in, as it was pressed. */
-interface Attempt {
+export interface PlanSignInAttempt {
   accountId: string | undefined;
   /** Adds an account beside those signed in, rather than using one. */
   another?: boolean;
@@ -43,6 +44,8 @@ interface Attempt {
   askedIn?: ChatId;
   /** The app whose sign-in card row asked for the plan. */
   forApp?: string;
+  /** The session whose card for a video nothing could make was pressed. */
+  forVideo?: MediaSession;
   openPage: WindowContextValue["openPage"];
   /** The app's page to bring up once it is done with; without one, its tab just closes. */
   slug?: string;
@@ -57,7 +60,7 @@ interface PlanSignIn {
   finish: () => void;
   outcome: ConnectOutcome | undefined;
   phase: ConnectPhase;
-  start: (attempt: Omit<Attempt, "tab">) => void;
+  start: (attempt: Omit<PlanSignInAttempt, "tab">) => void;
   /** The tab its page is in, while it waits and until Done. */
   tab: string | undefined;
   /** Where the last press sent it. */
@@ -176,13 +179,14 @@ function usePlanSignIn(
     another?: boolean;
     chatId?: ChatId;
     forApp?: string;
+    forVideo?: MediaSession;
     opensIn?: SignInDestinationOrLink;
   } | void>,
   isShown: (provider: PlanProvider) => boolean,
 ): PlanSignIn & { takePage: (url: string) => void } {
   const windowTabs = useWindowTabs();
   const showAppPage = useShowAppPage();
-  const [attempt, setAttempt] = useState<Attempt>();
+  const [attempt, setAttempt] = useState<PlanSignInAttempt>();
   const { outcome, phase } = flow;
   const tab = attempt?.tab;
   const isTabOpen =
@@ -198,6 +202,7 @@ function usePlanSignIn(
       ...(next.accountId === undefined ? {} : { accountId: next.accountId }),
       ...(next.another === true && { another: true }),
       ...(next.forApp === undefined ? {} : { forApp: next.forApp }),
+      ...(next.forVideo === undefined ? {} : { forVideo: next.forVideo }),
       ...(next.askedIn === undefined ? {} : { chatId: next.askedIn }),
     });
   };

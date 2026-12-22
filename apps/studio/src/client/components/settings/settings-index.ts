@@ -274,6 +274,12 @@ export const SETTINGS_INDEX = [
     title: "Image model",
   },
   {
+    detail: "Chats make videos with this model.",
+    id: "video-model",
+    tab: "Providers",
+    title: "Video model",
+  },
+  {
     detail: "Use a model with your own key.",
     id: "add-provider",
     tab: "Providers",

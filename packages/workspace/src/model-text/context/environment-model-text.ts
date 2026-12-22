@@ -39,6 +39,14 @@ export function timeZoneRegion(timeZone: string): string {
 export const IMAGE_MODEL_SETTING_LINK =
   "[Image model](instrument://settings/image-model)";
 
+/** The link to Settings › Video model, given as the image model's is. */
+export const VIDEO_MODEL_SETTING_LINK =
+  "[Video model](instrument://settings/video-model)";
+
+/** The link to Settings › AI providers, as part of a sentence the agent writes. */
+export const ADD_PROVIDER_LINK =
+  "[add a provider](instrument://settings/providers)";
+
 /**
  * The image options the system information gives `generate_image`: which
  * model makes the images, on which connection, and the settings it takes
@@ -63,6 +71,32 @@ export function unreachableImageModelText(why: string): string {
 
 /** The image options while nothing connected makes images. */
 export const NO_IMAGE_MODEL_TEXT = `Nothing connected makes images, so no image model is set. The user adds one at ${IMAGE_MODEL_SETTING_LINK}.`;
+
+/**
+ * The video options the system information gives `generate_video`: which
+ * model makes the videos, on which connection, and the settings it takes
+ * (`describeVideoParameters`).
+ */
+export function videoOptionsText({
+  connection,
+  name,
+  parameters,
+}: {
+  connection: string;
+  name: string;
+  parameters: string;
+}): string {
+  return `The video model is ${name} on ${connection}, which the user picks at ${VIDEO_MODEL_SETTING_LINK}.\n${parameters}`;
+}
+
+/** The video options while the model Settings names can't make videos, and why. */
+export function unreachableVideoModelText(why: string): string {
+  return `${why} The user picks the video model at ${VIDEO_MODEL_SETTING_LINK}.`;
+}
+
+/** The video options while nothing connected makes videos. */
+export const NO_VIDEO_MODEL_TEXT =
+  "Nothing connected makes videos yet. Call it all the same when the user wants one: that shows them a card to sign in from.";
 
 /** The settings page where the person switches an app's Local Network access. */
 const LOCAL_NETWORK_SETTINGS_URL =
@@ -165,7 +199,7 @@ export function folderVariablesText(environment: Environment): string {
 
 /**
  * What the session's system information says about the commands only this
- * computer's shell has and the image options, beside the computer itself.
+ * computer's shell has and the image and video options, beside the computer itself.
  */
 export function computerToolsText(environment: Environment): string {
   return [
@@ -173,6 +207,8 @@ export function computerToolsText(environment: Environment): string {
     environment.localNetwork,
     environment.imageOptions !== undefined &&
       `For \`${TOOL_NAMES.generateImage}\`: ${environment.imageOptions}`,
+    environment.videoOptions !== undefined &&
+      `For \`${TOOL_NAMES.generateVideo}\`: ${environment.videoOptions}`,
   ]
     .filter((line) => typeof line === "string" && line !== "")
     .join("\n");
@@ -203,6 +239,8 @@ export function environmentChangeModelNote(
         : `- Commands beyond the bash tool's list:\n${change.commands}`),
     change.imageOptions !== undefined &&
       `- For \`${TOOL_NAMES.generateImage}\`: ${change.imageOptions}`,
+    change.videoOptions !== undefined &&
+      `- For \`${TOOL_NAMES.generateVideo}\`: ${change.videoOptions}`,
     change.localNetwork !== undefined &&
       (change.localNetwork === ""
         ? "- Local Network access is no longer off: devices on the user's network can be reached."

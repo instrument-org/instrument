@@ -20,6 +20,7 @@ import { isToolPart } from "../is-tool-part";
 import { type FoldedChat, type FoldedSession } from "../records/fold";
 import { setupChangeSentence } from "../setup-change-sentence";
 import { utcStamp } from "../utc-stamp";
+import { videoOutcomeLine } from "../video-outcome-line";
 import { sessionOf } from "../records/session-of";
 import {
   inlineMarkdown,
@@ -368,6 +369,8 @@ const DATA_BLOCKS: {
     const removed = part.data.removed.map((folder) => folder.path);
     return removed.length === 0 ? undefined : `Removed ${removed.join(", ")}`;
   },
+  videoEvent: (part) =>
+    part.data.videos.map((video) => videoOutcomeLine(video)).join("\n"),
   fromChat: {
     leftOut: "it is on a task's messages, and the file writes the chat's own",
   },

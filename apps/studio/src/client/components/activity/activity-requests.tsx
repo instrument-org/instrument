@@ -30,6 +30,7 @@ const KIND_LABELS: Record<ActivityRequest["kind"], string> = {
   image: "Image",
   language: "LLM",
   search: "Search",
+  video: "Video",
 };
 
 const PURPOSE_LABELS: Record<ActivityRequest["purpose"], string> = {
@@ -48,6 +49,7 @@ const PURPOSE_LABELS: Record<ActivityRequest["purpose"], string> = {
   "settings-search": "Settings search",
   task: "Task",
   "title-check": "Title check",
+  video: "Video",
   "project-backfill": "Project sorting",
   "project-suggestion": "Project suggestion",
   "web-search": "Web search",

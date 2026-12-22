@@ -4,6 +4,7 @@ import { z } from "zod";
 const ProviderTagsSchema = z.enum([
   "imageGeneration",
   "recommended",
+  "videoGeneration",
   "webSearch",
 ]);
 

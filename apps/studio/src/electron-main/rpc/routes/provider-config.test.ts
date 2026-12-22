@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   canSaveKeys: true,
   configs: [] as AIGatewayProviderConfig.Type[],
   forgetImageModelOf: vi.fn(),
+  forgetVideoModelOf: vi.fn(),
   grokPlanSwitchedOnHere: vi.fn(() => Promise.resolve()),
   setProviderConfigEnabled: vi.fn(),
   verifyAPIKey: vi.fn(),
@@ -34,6 +35,9 @@ vi.mock("@/electron-main/lib/set-default-model", () => ({
 }));
 vi.mock("@/electron-main/lib/image-model", () => ({
   forgetImageModelOf: mocks.forgetImageModelOf,
+}));
+vi.mock("@/electron-main/lib/video-model", () => ({
+  forgetVideoModelOf: mocks.forgetVideoModelOf,
 }));
 vi.mock("@/electron-main/lib/actions", () => ({
   recordPersonAction: vi.fn(),
@@ -114,7 +118,7 @@ describe("providerConfig.setEnabled", () => {
 });
 
 describe("providerConfig.remove", () => {
-  it("clears an image model on the connection removed", async () => {
+  it("clears an image and a video model on the connection removed", async () => {
     const set = vi.fn();
     vi.mocked(getProviderConfigsStore).mockReturnValue({
       get: () => mocks.configs,
@@ -130,9 +134,9 @@ describe("providerConfig.remove", () => {
     expect(set).toHaveBeenCalledWith("providers", [
       config("g1", "grok-account"),
     ]);
-    expect(mocks.forgetImageModelOf).toHaveBeenCalledWith(
-      config("k1", "openai"),
-    );
+    for (const forget of [mocks.forgetImageModelOf, mocks.forgetVideoModelOf]) {
+      expect(forget).toHaveBeenCalledWith(config("k1", "openai"));
+    }
   });
 });
 

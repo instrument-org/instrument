@@ -173,13 +173,11 @@ it("streams the image models known without reading before the fresh list, and wa
     params: {},
     uri: "openai/gpt-image-2.6-flare?provider=openrouter&providerConfigId=o",
   };
-  // The fresh read passes the cache and never finishes; a read of the kept
-  // list passes nothing.
-  mocks.listImageModels.mockImplementation(
-    (_config: unknown, options?: unknown) =>
-      options
-        ? new Promise(() => {})
-        : Promise.resolve({ ok: true, value: [banana] }),
+  // OpenRouter's catalog never answers; Google's list is kept in the app.
+  mocks.listImageModels.mockImplementation(({ type }: { type: string }) =>
+    type === "openrouter"
+      ? new Promise(() => {})
+      : Promise.resolve({ ok: true, value: [banana] }),
   );
   const streamWith = async (cached: unknown[] | undefined) => {
     const context = {

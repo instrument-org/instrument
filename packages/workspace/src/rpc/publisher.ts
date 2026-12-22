@@ -166,6 +166,20 @@ export const publisher = new EventPublisherWithDropAlarm<{
     sessionId: StoreId.Session;
   };
   /**
+   * The videos being made for a chat changed: one was asked for, or finished.
+   * Carries no detail because every listener re-reads the list.
+   */
+  "videoJobs.changed": {
+    id: ChatId;
+  };
+  /**
+   * The person connected a provider that makes videos. Published by
+   * `videoProviderConnected`, as `account.signedIn` is for images.
+   */
+  "videoProvider.connected": {
+    forSession: undefined | { chatId: ChatId; sessionId: StoreId.Session };
+  };
+  /**
    * The workspace skills directory changed: a skill was installed, revised, or
    * deleted. Carries no payload because every listener re-reads the list.
    */

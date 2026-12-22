@@ -1,3 +1,4 @@
+import { type MediaKind } from "@/client/lib/media-kind";
 import { noResultsFor } from "@/client/lib/no-results";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import { Badge } from "@/client/components/ui/badge";
@@ -27,16 +28,17 @@ import { AIProviderIcon } from "./ai-provider-icon";
 const TAG_TO_LABEL: Record<ProviderMetadata["tags"][number], string> = {
   imageGeneration: "Image gen",
   recommended: "Recommended",
+  videoGeneration: "Video gen",
   webSearch: "Web search",
 };
 
 export function ProviderPicker({
-  imagesOnly = false,
+  makes,
   onSelect,
   selectedProvider,
 }: {
-  /** Lists only the providers that make images. */
-  imagesOnly?: boolean;
+  /** Lists only the providers that make these. */
+  makes?: MediaKind;
   onSelect: (providerType: AIProviderType | undefined) => void;
   selectedProvider: AIProviderType | undefined;
 }) {
@@ -100,7 +102,7 @@ export function ProviderPicker({
                 .filter(
                   (provider) =>
                     provider.canAddManually &&
-                    (!imagesOnly || provider.tags.includes("imageGeneration")),
+                    (!makes || provider.tags.includes(`${makes}Generation`)),
                 )
                 .map((provider) => {
                   return (

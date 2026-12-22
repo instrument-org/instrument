@@ -174,6 +174,8 @@ export {
   type TurnLive,
   type TurnOpener,
   type TurnRow,
+  type VideoCard,
+  videoCardOf,
   type ReplyEnd,
   repliesOf,
   type TurnsCache,
@@ -184,6 +186,9 @@ export { imageModelName } from "./lib/transcript/image-models";
 export { latestStepIn } from "./lib/chat/step-label";
 export { SUMMARIZING_LINE } from "./lib/summarizing";
 export { imageOfferKey, type UnmadeImagePart } from "./lib/unmade-image";
+export { type UnmadeVideoPart, videoOfferKey } from "./lib/unmade-video";
+export { videoOutcomeLine } from "./lib/video-outcome-line";
+export { type VideoInTheMaking } from "./lib/chat/video-jobs";
 export { taskSlices } from "./lib/chat/task-slices";
 export type { Memory } from "./lib/memory/store";
 export { FILES_FENCE, parseFilesBlock } from "./lib/parse-files-block";

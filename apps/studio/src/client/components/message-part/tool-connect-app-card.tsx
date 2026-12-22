@@ -11,8 +11,8 @@ import {
 import { WindowContext } from "@/client/components/window/context";
 import { useOptionalPlanSignIns } from "@/client/components/window/plan-sign-in";
 import {
-  EnableGrokAccount,
   GROK_ACCOUNT_DISABLED,
+  GrokPlanSignIn,
   useGrokPlan,
 } from "@/client/components/window/x-app-accounts";
 import {
@@ -20,7 +20,6 @@ import {
   useFixConnection,
 } from "@/client/components/window/fix-connection";
 import {
-  SignInButton,
   SignInWaitingLine,
   WaitingLine,
 } from "@/client/components/window/sign-in-button";
@@ -549,7 +548,10 @@ function ConnectRow({
     actionable && kind === "key" && (isKeyOpen || failure !== undefined);
   const action =
     row.plan !== undefined ? (
-      <GrokPlanSignIn askedIn={askedIn} slug={row.slug} />
+      <GrokPlanSignIn
+        {...(askedIn !== undefined && { askedIn })}
+        forApp={row.slug}
+      />
     ) : kind === "sign-in" ||
       kind === "web" ||
       (kind === "none" && failure !== undefined) ? (
@@ -866,55 +868,4 @@ function useGrokPlanRow(enabled: boolean) {
             ? "waiting"
             : "open",
   };
-}
-
-/**
- * The Grok plan's sign-in, from a row asking for it, which opens in a tab of
- * the window where it can. The chat it was asked in hears how it went, the
- * card folded or not. An account disabled in Settings is enabled instead.
- */
-function GrokPlanSignIn({
-  askedIn,
-  slug,
-}: {
-  askedIn: ChatId | undefined;
-  slug: string;
-}) {
-  const shell = useContext(WindowContext);
-  const signIn = useOptionalPlanSignIns()?.grok;
-  const { disabled } = useGrokPlan();
-  if (disabled !== undefined) {
-    return <EnableGrokAccount id={disabled.id} />;
-  }
-  if (shell === null || signIn === undefined) {
-    return null;
-  }
-  const isBusy = signIn.phase !== "idle";
-  return (
-    <SignInButton
-      busy={isBusy}
-      canSignInHere={shell.browser !== null}
-      first="app"
-      onCancel={signIn.cancel}
-      onCopyLink={() => {
-        signIn.start({
-          accountId: undefined,
-          ...(askedIn === undefined ? {} : { askedIn }),
-          forApp: slug,
-          openPage: shell.openPage,
-          where: "link",
-        });
-      }}
-      onStart={(where) => {
-        signIn.start({
-          accountId: undefined,
-          ...(askedIn === undefined ? {} : { askedIn }),
-          forApp: slug,
-          openPage: shell.openPage,
-          where: shell.browser === null ? "external" : where,
-        });
-      }}
-      waiting={isBusy}
-    />
-  );
 }

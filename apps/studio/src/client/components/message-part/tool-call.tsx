@@ -14,6 +14,7 @@ import { ToolConnectApp } from "./tool-connect-app";
 import { ToolOfferFeedback } from "./tool-offer-feedback";
 import { ToolEditFile } from "./tool-edit-file";
 import { ToolGenerateImage } from "./tool-generate-image";
+import { ToolGenerateVideo } from "./tool-generate-video";
 import { ToolLoadSkill } from "./tool-load-skill";
 import { ToolReadFile } from "./tool-read-file";
 import { ToolUnavailable } from "./tool-unavailable";
@@ -86,6 +87,9 @@ function ToolCard({
     }
     case "tool-generate_image": {
       return <ToolGenerateImage id={chatId} onRetry={onRetry} part={part} />;
+    }
+    case "tool-generate_video": {
+      return <ToolGenerateVideo part={part} />;
     }
     case "tool-load_skill": {
       return <ToolLoadSkill part={part} />;

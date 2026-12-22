@@ -1,3 +1,4 @@
+import { type MediaKind } from "@/client/lib/media-kind";
 import {
   loginModalAtom,
   type LoginModalProps,
@@ -182,7 +183,7 @@ function LoginModalContent({
         <div className="contents" inert={signedIn !== undefined}>
           <SignInFromPage
             freeAccount={freeAccount}
-            imagesOnly={props?.imagesOnly === true}
+            makes={props?.makes}
             instrumentOnly={instrumentOnly}
             onBack={props?.onBack}
             onComplete={onComplete}
@@ -240,7 +241,7 @@ function useSignInTaker(
 /** The page a dialog opens on, where a Google sign-in starts. */
 function SignInFromPage({
   freeAccount,
-  imagesOnly,
+  makes,
   instrumentOnly,
   onBack,
   onComplete,
@@ -249,7 +250,7 @@ function SignInFromPage({
   purpose,
 }: {
   freeAccount: boolean;
-  imagesOnly: boolean;
+  makes?: MediaKind;
   instrumentOnly: boolean;
   onBack?: () => void;
   onComplete: () => void;
@@ -276,7 +277,7 @@ function SignInFromPage({
     />
   ) : (
     <AddProviderSheet
-      imagesOnly={imagesOnly}
+      makes={makes}
       onBack={onBack}
       onComplete={onComplete}
       onDone={onDismiss}

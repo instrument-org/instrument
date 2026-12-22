@@ -1,11 +1,12 @@
 import ms from "ms";
-import { fork } from "radashi";
+import { fork, sleep } from "radashi";
 import { waitFor } from "xstate";
 
 import { STOP_FAILSAFE_MS } from "../../machines/session";
 import { type WorkspaceActorRef } from "../../machines/workspace";
 import { type StopNotice } from "../../schemas/stop-notice";
 import { sessionRole } from "./children";
+import { videoRequestsAnswered } from "./video-jobs";
 import { noteTasksInterruptedByQuit } from "./wake";
 
 /**
@@ -28,6 +29,10 @@ const QUIT_NOTICE = { by: "app", wakesChat: false } satisfies StopNotice;
  * lives only in this process. The note starts no turn, since nothing would
  * run it: it is in the conversation for the person to see after relaunch,
  * and reaches the chat's agent with its next turn.
+ *
+ * A video a provider is being asked for as the app quits is waited on for as
+ * long as an agent is, since its answer is what the next launch gets the
+ * video by.
  */
 export async function stopAgentsForQuit(
   workspaceRef: WorkspaceActorRef,
@@ -54,10 +59,11 @@ export async function stopAgentsForQuit(
     await noteTasksInterruptedByQuit(tasks);
   } finally {
     tasks.forEach(stop);
-    await Promise.all(
-      alive.map(({ ref }) =>
+    await Promise.all([
+      ...alive.map(({ ref }) =>
         waitFor(ref, (snapshot) => snapshot.status !== "active"),
       ),
-    );
+      Promise.race([videoRequestsAnswered(), sleep(STOP_FAILSAFE_MS)]),
+    ]);
   }
 }

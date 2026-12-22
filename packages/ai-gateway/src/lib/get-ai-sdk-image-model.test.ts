@@ -18,9 +18,9 @@ import {
   findImageModel,
   firstImageModelURI,
   getImageModelFor,
-  ImageModelUnavailable,
   listImageModels,
 } from "./get-ai-sdk-image-model";
+import { MediaModelUnavailable } from "./media-models";
 
 vi.mock("./fetch-models/openrouter-images", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -219,7 +219,7 @@ describe("findImageModel", () => {
       uri: uri("instrument/auto-image", ours),
     });
 
-    expect(!found.ok && found.error).toBeInstanceOf(ImageModelUnavailable);
+    expect(!found.ok && found.error).toBeInstanceOf(MediaModelUnavailable);
     expect(!found.ok && found.error).toMatchObject({
       connection: "Instrument",
       model: "Auto",
@@ -288,19 +288,19 @@ describe("listImageModels", () => {
   it("serves OpenRouter's last list while its catalog can't be read", async () => {
     const openrouter = config("openrouter");
     const kept = new Map<string, unknown>();
-    const imageModelCache = {
+    const cache = {
       read: (key: string) => kept.get(key) as never,
       write: (key: string, models: unknown) => kept.set(key, models),
     };
     vi.mocked(fetchOpenRouterImageModels).mockResolvedValueOnce(
       parseOpenRouterImageModels(OPENROUTER_CATALOG) as never,
     );
-    await listImageModels(openrouter, { imageModelCache });
+    await listImageModels(openrouter, { cache });
     vi.mocked(fetchOpenRouterImageModels).mockResolvedValueOnce(
       Result.error(new TypedError.Fetch("offline")) as never,
     );
 
-    const listed = await listImageModels(openrouter, { imageModelCache });
+    const listed = await listImageModels(openrouter, { cache });
 
     expect(listed.ok && listed.value.map((model) => model.name)).toEqual([
       "GPT Image 2.6 Sunburst",

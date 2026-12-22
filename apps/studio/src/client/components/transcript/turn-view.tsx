@@ -5,6 +5,7 @@ import {
   type ChatId,
   FOLD_WAIT_MS,
   type ImageCard,
+  type VideoCard,
   isTurnFolded,
   type ReplyEnd,
   workCardOf,
@@ -44,6 +45,7 @@ import { RatingCard } from "../message-part/rating-card";
 import { ScheduleStoppedLine } from "../schedule-stopped-line";
 import { ToolOfferFeedback } from "../message-part/tool-offer-feedback";
 import { UnmadeImageCard } from "../message-part/unmade-image-card";
+import { UnmadeVideoCard } from "../message-part/unmade-video-card";
 import { ToolCallBody } from "../message-part/tool-call";
 import { SentFolderChips } from "../sent-folder-chips";
 import { TaskEventNote } from "../task-event-note";
@@ -176,6 +178,7 @@ export const TurnView = memo(function TurnView({
   changes,
   hasCard,
   imageCard,
+  videoCard,
   isCardAway,
   isAboveRunningLine,
   isFaded,
@@ -200,6 +203,8 @@ export const TurnView = memo(function TurnView({
   isFaded: "all" | "work" | undefined;
   /** The session's card for an image it could not make, when that is under this turn (`imageCardOf`). */
   imageCard: ImageCard | undefined;
+  /** The session's card for a video nothing connected could make, when that is under this turn (`videoCardOf`). */
+  videoCard: VideoCard | undefined;
   isLast: boolean;
   /** Its footer and card, when it is the last turn of its reply (`repliesOf`). */
   replyEnd: ReplyEnd | undefined;
@@ -282,6 +287,7 @@ export const TurnView = memo(function TurnView({
           hasCard={hasCard}
           heldFrom={heldFrom}
           imageCard={imageCard}
+          videoCard={videoCard}
           isCardAway={isCardAway}
           isFolded={isFolded}
           isLast={isLast}
@@ -452,6 +458,7 @@ function TurnBody({
   hasCard,
   heldFrom,
   imageCard,
+  videoCard,
   isCardAway,
   isFolded,
   isLast,
@@ -464,6 +471,7 @@ function TurnBody({
   /** Where its rows stop for now (`useHeldFrom`). */
   heldFrom: number;
   imageCard: ImageCard | undefined;
+  videoCard: VideoCard | undefined;
   isCardAway: boolean;
   isFolded: boolean;
   isLast: boolean;
@@ -593,6 +601,9 @@ function TurnBody({
           isMadeSince={imageCard.isMadeSince}
           part={imageCard.part}
         />
+      )}
+      {videoCard && turn.phase !== "working" && !isHolding && (
+        <UnmadeVideoCard chatId={chatId} part={videoCard.part} />
       )}
       {replyEnd?.hasFooter && !isHolding && (
         <ReplyFoot

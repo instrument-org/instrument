@@ -63,7 +63,11 @@ export { registerInstalledApps } from "./lib/apps/step-probes";
 export { type AppSetting, type AppSettings } from "./lib/app-settings";
 export { type AppEvent, appChanged } from "./lib/apps/changed";
 export { parseRecordFileName } from "./lib/records/file-names";
-export { accountSignedIn, type ImageSession } from "./lib/chat/sign-in-wake";
+export {
+  accountSignedIn,
+  type MediaSession,
+  videoProviderConnected,
+} from "./lib/chat/sign-in-wake";
 export { chatWorkingIn, isDrivenByWorkingAgent } from "./lib/chat/driven-tabs";
 export { isPageWork } from "./logic/server/routes/cdp-task-bridge";
 export {

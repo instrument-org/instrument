@@ -1,3 +1,4 @@
+import { type MediaKind } from "@/client/lib/media-kind";
 import { APP_NAME } from "@instrument-org/shared";
 import { AddProviderForm } from "@/client/components/add-provider/form";
 import { BrandMark } from "@/client/components/brand-mark";
@@ -55,8 +56,8 @@ import { type AIProviderConfigId } from "@instrument-org/shared";
 import { type ReactNode, useState } from "react";
 
 const PLAN_PROVIDERS: PlanProvider[] = ["chatgpt", "claude", "grok"];
-/** The subscriptions that make images: a Grok account's do, ChatGPT's and Claude's don't. */
-const IMAGE_PLAN_PROVIDERS: PlanProvider[] = ["grok"];
+/** The subscriptions that make images and videos: a Grok account's do, ChatGPT's and Claude's don't. */
+const MEDIA_PLAN_PROVIDERS: PlanProvider[] = ["grok"];
 
 type View =
   | { kind: "answer"; outcome: ConnectOutcome; provider: ConnectProvider }
@@ -74,19 +75,19 @@ type View =
  * its free trial is offered too, and its Google sign-in hands the account
  * to what comes next (`onInstrumentSignedIn`). Once a plan connects, or a
  * key is added, the sheet asks for the main model the way setup does, which
- * is where the default for new chats changes. For Settings › Image model
- * (`imagesOnly`) it offers only the providers that make images, and one
- * connected or added completes it at once.
+ * is where the default for new chats changes. For the image model or the
+ * video model (`makes`) it offers only the providers that make them (so no
+ * free trial for videos), and one connected or added completes it at once.
  */
 export function AddProviderSheet({
-  imagesOnly = false,
+  makes,
   onBack,
   onComplete,
   onDone,
   onInstrumentSignedIn,
 }: {
-  /** Only the providers that make images, with no main model step after. */
-  imagesOnly?: boolean;
+  /** Only the providers that make these, with no main model step after. */
+  makes?: MediaKind;
   /** Back to what opened the sheet, beside Done. */
   onBack?: () => void;
   /** A provider connected, or a key was added. */
@@ -120,14 +121,14 @@ export function AddProviderSheet({
     providerConfigs !== undefined &&
     hasToken !== undefined;
   const [view, setView] = useState<View>({ kind: "list" });
-  const planProviders = imagesOnly ? IMAGE_PLAN_PROVIDERS : PLAN_PROVIDERS;
+  const planProviders = makes ? MEDIA_PLAN_PROVIDERS : PLAN_PROVIDERS;
   // The keys from before the key page, so the one the form adds is the new one.
   const [knownKeys, setKnownKeys] = useState<Set<AIProviderConfigId>>();
   const keyAdded = async () => {
     const list = await rpcClient.providerConfig.list
       .call({})
       .catch(() => undefined);
-    if (imagesOnly) {
+    if (makes) {
       onComplete();
       return;
     }
@@ -153,7 +154,7 @@ export function AddProviderSheet({
     }
     if (outcome.kind === "ready") {
       showConnectToast(result, provider);
-      if (imagesOnly) {
+      if (makes) {
         onComplete();
         return;
       }
@@ -206,7 +207,10 @@ export function AddProviderSheet({
       }
     />
   );
-  const trialRow = hasToken === false && rowFor("instrument");
+  // Instrument's plans make images and no videos.
+  const offersInstrument = makes !== "video";
+  const trialRow =
+    offersInstrument && hasToken === false && rowFor("instrument");
 
   if (view.kind === "model") {
     return <ModelView connection={view.connection} onDone={onComplete} />;
@@ -235,7 +239,7 @@ export function AddProviderSheet({
     return (
       <div className="px-8 pt-8 pb-8">
         <AddProviderForm
-          imagesOnly={imagesOnly}
+          makes={makes}
           onBack={() => {
             setView({ kind: "list" });
           }}
@@ -295,7 +299,7 @@ export function AddProviderSheet({
             )}
           {view.provider !== "instrument" && trialRow}
           <KeyRow
-            imagesOnly={imagesOnly}
+            makes={makes}
             keyNames={connections.keyNames}
             onAdd={openKey}
           />
@@ -322,17 +326,26 @@ export function AddProviderSheet({
       <h2 className="font-serif text-[22px] font-medium text-foreground">
         Add an AI provider
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p
+        className="mt-1 text-sm text-muted-foreground"
+        hidden={!offersInstrument}
+      >
         {/* copy: neil */}
         Use {APP_NAME}’s AI, or bring your own paid AI subscription or API key.
       </p>
+      {!offersInstrument && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          {/* copy: jeremy */}
+          Bring your own paid AI subscription or API key.
+        </p>
+      )}
       {rowsReady && (
         <>
           <div className="mt-6 space-y-2">
             {trialRow}
             {planProviders.map((provider) => rowFor(provider))}
             <KeyRow
-              imagesOnly={imagesOnly}
+              makes={makes}
               keyNames={connections.keyNames}
               onAdd={openKey}
             />
@@ -592,12 +605,12 @@ const keyList = new Intl.ListFormat("en", {
 });
 
 function KeyRow({
-  imagesOnly,
+  makes,
   keyNames,
   onAdd,
 }: {
-  /** Names only providers whose keys make images. */
-  imagesOnly: boolean;
+  /** Names only providers whose keys make these. */
+  makes: MediaKind | undefined;
   /** The keys added already, by provider name. */
   keyNames: string[];
   onAdd: () => void;
@@ -621,9 +634,11 @@ function KeyRow({
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            {imagesOnly
+            {makes === "image"
               ? "OpenAI, Google, OpenRouter and more"
-              : "Anthropic, OpenAI, OpenRouter and more"}
+              : makes === "video"
+                ? "Google, OpenRouter, xAI and more"
+                : "Anthropic, OpenAI, OpenRouter and more"}
           </p>
         )}
       </div>

@@ -395,6 +395,10 @@
     ],
     "switchWayIn": ["rpc/routes/apps.ts"],
     "updateProject": ["getting-started/make-getting-started.ts"],
+    "videoProviderConnected": [
+      "lib/video-provider-watch.ts",
+      "rpc/routes/grok-account.ts"
+    ],
     "waitInChat": ["rpc/routes/apps.ts", "rpc/routes/grok-account.ts"],
     "warmBashWorker": ["lib/create-workspace-actor.ts"],
     "withAppMcpClient": ["rpc/routes/apps.ts"],

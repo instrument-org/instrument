@@ -312,6 +312,55 @@
     "name": "generate_image"
   },
   {
+    "description": "Makes a short video with an AI video model. It is made in the background: the call returns once the provider has taken the request, and the finished file reaches the chat by itself some minutes later.\n\nUse it when the user wants a video of something that has to look real or imagined: a scene, a shot, a photo brought to life. Make motion that is exact with code instead: a chart that animates, titles, a screen recording cut or captioned, clips joined or trimmed, a slideshow.\n\nThe user pays for every video, on their own subscription or key. Make one per call and only as many as they asked for, and never ask again for one that failed or came out wrong unless they say so.\n\nTo bring a picture to life, pass it in startImage. A look nobody has seen yet is cheaper to settle as a picture first, which then goes in startImage.\n\nThe lengths, shapes and resolutions the selected video model takes are in your system information, or in the latest note that changed them.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "activity": {
+          "description": "The phase of work this call belongs to, as a short heading in the present continuous, under about eight words (e.g. 'Charting the quarterly numbers'). Calls serving one objective repeat the same heading word for word. Generate this first.",
+          "type": "string"
+        },
+        "explanation": {
+          "description": "A label for this call: a short phrase starting with a verb ending in -ing, e.g. 'Reading the sales spreadsheet'. Generate this before the call's other fields.",
+          "type": "string"
+        },
+        "filePath": {
+          "type": "string",
+          "description": "Path with filename but WITHOUT extension, relative to your work folder (e.g. ./launch/opening-shot) or the full path in a folder you may write to; .mp4 is added. A file already at that path is kept, and the video is saved beside it under a number. Generate after explanation."
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Detailed description of the video to generate: what happens in it, the camera, the light, and any speech, music or effects."
+        },
+        "aspectRatio": {
+          "description": "Width to height, as 16:9 or 9:16. Leave it unset for a wide video, or for the shape of the starting picture.",
+          "type": "string"
+        },
+        "duration": {
+          "description": "Length in seconds. Leave it unset for about 6. A longer video costs the user more.",
+          "type": "number"
+        },
+        "resolution": {
+          "description": "As 720p. Leave it unset for 720p. A higher one costs the user more.",
+          "type": "string"
+        },
+        "startImage": {
+          "description": "A picture the video starts from, as a path relative to your work folder or the full path of an image in one of the user's folders.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "activity",
+        "explanation",
+        "filePath",
+        "prompt"
+      ],
+      "additionalProperties": false
+    },
+    "name": "generate_video"
+  },
+  {
     "description": "Load a specialized skill that provides domain-specific instructions, pre-built scripts, and dependencies for a specific task.\nCheck for a matching skill before writing custom code or installing packages -- even for tasks that seem simple.\n\nThe skills available to you are listed in the `<available_skills>` block in the conversation, plus any later message naming a skill added since. Pass `name` exactly as it appears there. If no skill answers to that name, this tool returns the current list, so a name you are unsure of costs one call rather than a guess.\n\nThe skill will inject detailed instructions and workflows into the conversation context.\n\nNote: a skill is read where it is, and the dependencies it declares are set up the first time it is loaded.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",

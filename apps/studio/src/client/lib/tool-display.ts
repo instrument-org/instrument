@@ -7,6 +7,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { type Icon } from "@phosphor-icons/react";
 import { EyeIcon } from "@phosphor-icons/react/Eye";
+import { FilmSlateIcon } from "@phosphor-icons/react/FilmSlate";
 import { FilesIcon } from "@phosphor-icons/react/Files";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { ImageIcon } from "@phosphor-icons/react/Image";
@@ -28,6 +29,7 @@ const TOOL_STREAMING_DISPLAY_NAMES_WITH_VALUE: Record<
   connect_app: toolWorkingLabel("connect_app"),
   edit_file: "Editing",
   generate_image: "Generating",
+  generate_video: toolWorkingLabel("generate_video"),
   load_skill: "Loading skill",
   offer_feedback: toolWorkingLabel("offer_feedback"),
   pick_files: toolWorkingLabel("pick_files"),
@@ -61,6 +63,10 @@ const TOOL_SUMMARY_PHRASES: Record<
     plural: (count) => `generated ${count} images`,
     singular: "generated an image",
   },
+  generate_video: {
+    plural: (count) => `asked for ${count} videos`,
+    singular: "asked for a video",
+  },
   load_skill: { singular: "loaded a skill" },
   offer_feedback: { singular: "offered to send feedback" },
   pick_files: { singular: "asked to choose files" },
@@ -87,6 +93,7 @@ export const TOOL_ICONS: Record<ToolName, Icon | undefined> = {
   connect_app: PlugsConnectedIcon,
   edit_file: NotePencilIcon,
   generate_image: ImageIcon,
+  generate_video: FilmSlateIcon,
   load_skill: CubeIcon,
   offer_feedback: MegaphoneSimpleIcon,
   pick_files: FilesIcon,

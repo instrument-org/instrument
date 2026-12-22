@@ -19,8 +19,8 @@ import {
   generateBufferedImage,
   generateImageStream,
   ImageRefused,
-  type SelectedImageModel,
 } from "./generate-images";
+import { type SelectedImageModel } from "./select-media-model";
 
 vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

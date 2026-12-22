@@ -1,4 +1,5 @@
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { StoreId } from "../../schemas/store-id";
 
 const MESSAGE = "msg_01M0000000000000000000000T";
 const SESSION = "ses_01M0000000000000000000TASK";
@@ -183,6 +184,16 @@ export const DATA_PART_SAMPLES = {
     told: {},
   },
   signedIn: { waitedFor: "image" },
+  videoEvent: {
+    videos: [
+      {
+        id: StoreId.PartSchema.parse("prt_01M0000000000000000000000T"),
+        model: { connection: "Grok", name: "A video model" },
+        path: "./clip.mp4",
+        status: "made",
+      },
+    ],
+  },
   guideStep: {
     files: ["plan_prices.py"],
     guide: {

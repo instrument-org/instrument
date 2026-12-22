@@ -2,6 +2,7 @@ import { Button } from "@/client/components/ui/button";
 import { formatElapsed } from "@/client/lib/format-time";
 import { cn } from "@/client/lib/utils";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
+import { FilmSlateIcon } from "@phosphor-icons/react/FilmSlate";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { use, useState } from "react";
@@ -21,7 +22,8 @@ const CLOCK_TIME = new Intl.DateTimeFormat(undefined, {
 /**
  * One row per thing still running: its mark, its name, what it is at, and its
  * clock, which turns into Stop under the pointer. A task's row opens the task;
- * a command's opens onto the command itself.
+ * a command's opens onto the command itself. A video has no Stop: its provider
+ * goes on with it, and may charge for it, whatever happens here.
  */
 export function RunningWorkList({
   items,
@@ -42,6 +44,8 @@ export function RunningWorkList({
             now={now}
             onOpenTask={onOpenTask}
           />
+        ) : item.kind === "video" ? (
+          <VideoRow item={item} key={item.id} now={now} />
         ) : (
           <CommandRow item={item} key={item.id} now={now} />
         ),
@@ -145,6 +149,31 @@ function TaskRow({
               }
             : undefined
         }
+      />
+    </li>
+  );
+}
+
+function VideoRow({
+  item,
+  now,
+}: {
+  item: Extract<RunningItem, { kind: "video" }>;
+  now: number;
+}) {
+  return (
+    <li className={ROW}>
+      <span className="flex size-5 shrink-0 items-center justify-center">
+        <FilmSlateIcon className="size-4 text-muted-foreground" />
+      </span>
+      <span className="min-w-0 shrink truncate">{item.title}</span>
+      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+        {item.model}
+      </span>
+      <ClockOrStop
+        clock={formatElapsed(now - item.startedAt.getTime())}
+        label=""
+        onStop={undefined}
       />
     </li>
   );

@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, it } from "vitest";
 
 import { withTempDir } from "../../test/helpers/temp-dir";
+import { runProgram } from "../program-runner";
 import { setHostStart } from "./host-start";
 import { type MainClient } from "./main-contract";
 import { type HostTree } from "./main-contract/processes";
@@ -53,4 +54,17 @@ it("tells main of each child this host starts and of its exit, naming the run", 
   });
 
   expect(told).toEqual([`started ${pid} run 4`, `settled ${pid} run 4`]);
+
+  // One the program runner's thread starts, as uv is.
+  told.length = 0;
+  const run = await runProgram({
+    args: ["-e", "console.log(process.pid)"],
+    env: { PATH: process.env.PATH },
+    file: process.execPath,
+  });
+
+  expect(told).toEqual([
+    `started ${run.stdout} run 4`,
+    `settled ${run.stdout} run 4`,
+  ]);
 });

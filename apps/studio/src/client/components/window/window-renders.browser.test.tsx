@@ -25,10 +25,11 @@ const FILE = "src/client/components/window/window-renders.browser.test.tsx";
 
 /**
  * What one more group out of sight may add to a new tab or a tab switch, in
- * components rendered: room for the sidebar list's wrapper around its row,
- * short of the row drawn again (about 28) or the group's own screens.
+ * components rendered: room for the sidebar list's own wrapper around its row
+ * (3), short of the row's animated box rendered with it (7), the row drawn
+ * again (about 28) or the group's own screens.
  */
-const NEW_TAB_PER_GROUP = 15;
+const NEW_TAB_PER_GROUP = 5;
 
 /**
  * What one more group out of sight may add to a group switch, which draws

@@ -5,12 +5,27 @@ import {
 } from "@instrument-org/workspace/workspace-host-link";
 import { os } from "@orpc/server";
 import { MessageChannel } from "node:worker_threads";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { createActor, fromPromise } from "xstate";
 
 import { quitMachine } from "./quit-machine";
 
 const channels: MessageChannel[] = [];
+
+// Each test imports the quit afresh (`freshQuit`); the first transform of
+// its modules is done here, so a loaded machine's slow first import counts
+// against no test's own time.
+beforeAll(async () => {
+  await import("./quit-workspace");
+}, 60_000);
 
 beforeEach(() => {
   // Only the timers: the ports' messages cross on the real event loop.
@@ -184,5 +199,37 @@ describe("the quit, with the workspace in its host process", () => {
       "exit",
     ]);
     expect(capture).not.toHaveBeenCalled();
+  });
+
+  it("stops the host while the copier makes its last send, once the records are disposed", async () => {
+    const host = await freshQuit();
+    const done: string[] = [];
+    const stages = host.workspaceQuitStages({
+      capture: vi.fn(),
+      host: host.hostClientNow,
+      sendRecords: async () => {
+        done.push("sending records");
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        done.push("records sent");
+      },
+      stopHostProcess: async () => {
+        done.push("stopping host");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        done.push("host stopped");
+      },
+      warn: () => undefined,
+    });
+
+    const stopped = stages.stopServices();
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(done).toEqual([
+      "sending records",
+      "stopping host",
+      "host stopped",
+      "records sent",
+    ]);
+    await vi.advanceTimersByTimeAsync(50);
+    await stopped;
   });
 });

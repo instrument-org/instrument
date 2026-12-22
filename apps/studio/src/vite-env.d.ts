@@ -92,6 +92,12 @@ declare namespace NodeJS {
        */
       INSTRUMENT_DIAGNOSTICS_DIR: string | undefined;
       /**
+       * Development builds only: the port the workspace host process opens
+       * its V8 inspector on, set by `studio-drive boot --inspect-host`. See
+       * electron-main/lib/workspace-host.ts.
+       */
+      INSTRUMENT_INSPECT_HOST: string | undefined;
+      /**
        * In a test copy only: how often main reads every process's CPU, in
        * milliseconds, in place of once a minute. See
        * electron-main/lib/process-cpu.ts.

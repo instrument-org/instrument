@@ -49,7 +49,9 @@ const GONE_SETTLE_MS = 200;
 /**
  * Ends that are the host's fault rather than the quit's or the system's,
  * each put in Help as a problem to report: a crash, running out of memory,
- * and the heartbeat's kill of a host that stopped answering.
+ * and the heartbeat's kill of a host that stopped answering. An end after
+ * which no run follows is put there too, whatever its reason, a host that
+ * never started among them (`NEVER_RETRIED`).
  */
 const FAULTS: ReadonlySet<string> = new Set([
   "abnormal-exit",
@@ -57,6 +59,14 @@ const FAULTS: ReadonlySet<string> = new Set([
   "oom",
   "unresponsive",
 ]);
+
+/**
+ * The host's JavaScript heap limit, in MB: past it V8 ends the host as out
+ * of memory and the supervisor starts it again, rather than a runaway
+ * growing to the system's own limit. About twice the most the agent has
+ * been measured using.
+ */
+export const HOST_HEAP_LIMIT_MB = 2048;
 
 /** When the supervisor stopped starting the host for the rest of the app's run. */
 let stoppedAt: string | undefined;
@@ -126,6 +136,10 @@ function workspaceHostPath(): string {
  * it ends.
  */
 export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
+  // A second host would be a second writer of this device's records.
+  if (running) {
+    throw new Error("The workspace process has already been started");
+  }
   const { id, machineDir } = getLocalWorkspace();
   // Names the process in `app.getAppMetrics()` and `child-process-gone`,
   // which is how its end is told apart from every other process's.
@@ -151,7 +165,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
       told.delete(end.run);
       emitHostEnd({ pid, reason: end.reason, run: end.run });
     }
-    if (FAULTS.has(end.reason)) {
+    if (FAULTS.has(end.reason) || end.next === "none") {
       recordFault(end);
     }
     if (end.next === "none") {
@@ -167,6 +181,13 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
     build,
     connect: ({ nonce, run }) =>
       forkHost({
+        execArgv: hostExecArgv({
+          // A development run's only: a packaged build's fuse refuses the
+          // inspector anyway. The heartbeat holds off while it is open.
+          inspect: app.isPackaged
+            ? undefined
+            : process.env.INSTRUMENT_INSPECT_HOST,
+        }),
         nonce,
         serviceName,
         start: {
@@ -235,11 +256,32 @@ function recordFault(end: SupervisedEnd) {
     });
 }
 
+/**
+ * The options the host's Node starts with: its heap limit
+ * (`HOST_HEAP_LIMIT_MB`), and its inspector on the port `inspect` names,
+ * where it names one. A utility process takes these as command line
+ * switches, so the heap limit goes in `--js-flags`, which the process reads
+ * as it makes its isolate: a bare `--max-old-space-size` would reach
+ * `process.execArgv` and change nothing.
+ */
+export function hostExecArgv({
+  inspect,
+}: {
+  inspect: string | undefined;
+}): string[] {
+  return [
+    `--js-flags=--max-old-space-size=${HOST_HEAP_LIMIT_MB}`,
+    ...(inspect ? [`--inspect=${inspect}`] : []),
+  ];
+}
+
 function forkHost({
+  execArgv,
   nonce,
   serviceName,
   start,
 }: {
+  execArgv: string[];
   nonce: string;
   serviceName: string;
   start: HostStart;
@@ -248,6 +290,7 @@ function forkHost({
     workspaceHostPath(),
     [JSON.stringify(start)],
     {
+      execArgv,
       serviceName,
       // A utility process takes no stdin: only stdout and stderr can be set,
       // and stdin as anything but `ignore` fails the fork. Stderr is read

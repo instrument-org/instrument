@@ -50,7 +50,7 @@ import { chooseLaunchDeviceId, describeLaunchDevice } from "./launch-device-id";
 import { quitsWithLastWindow } from "./quit";
 import { adoptFinderViewOnce } from "./finder-view";
 import { logWorkspacePlace } from "./workspace-cloud";
-import { startRun } from "./workspace-run";
+import { noteStarting, startRun } from "./workspace-run";
 import { hostClient } from "./workspace-host-client";
 import { startSchedules } from "../schedules/start-schedules";
 import { startTray } from "../tray/tray";
@@ -63,33 +63,57 @@ const actorStarted = new Promise<void>((resolve) => {
 });
 
 /**
- * Settles once the workspace's actor is up, which is when its stores (the
- * projects among them) can be read. A link that launches the app is read
- * before that.
+ * Settles once the workspace's actor is up, or its host stopped before it
+ * was, which is when its stores (the projects among them) can be read. A
+ * link that launches the app is read before that.
  */
 export function whenWorkspaceActorStarted(): Promise<void> {
   return actorStarted;
 }
 
+let browserSession: Promise<void> | undefined;
+
+/**
+ * Opens the in-app browser's session once, before any window's tab loads a
+ * page: its extensions on, since a window's extension buttons ask for them
+ * as soon as a tab's row is drawn, and the session cookies the last run
+ * kept restored. Both are in the workspace's machine folder, so the launch
+ * does this while the workspace starts.
+ */
+export function startBrowserSession(): Promise<void> {
+  browserSession ??= (async () => {
+    timeBootStepSync("startBrowserExtensions", startBrowserExtensions);
+    await timeBootStep("restoreSessionCookies", sessionCookiesRestored);
+  })().catch((error: unknown) => {
+    browserSession = undefined;
+    throw error;
+  });
+  return browserSession;
+}
+
 /**
  * Starts the workspace the process placed, once: the device it writes as,
- * its actor, the bookmarks and drafts kept in it, and the notifications its
- * chats send. At launch for a workspace that has a folder, and from setup's
- * folder step once it has placed one. A start that fails can be asked for
- * again.
+ * its host process and the launch's upgrades in it, the bookmarks and
+ * drafts kept in it, and the notifications its chats send. Settles once
+ * main's side is up, without waiting for the host's workspace to start
+ * (`whenWorkspaceActorStarted`). At launch for a workspace that has a
+ * folder, while the windows come up, and from setup's folder step once it
+ * has placed one. A start that fails can be asked for again.
  */
 export function startWorkspace(): Promise<void> {
   starting ??= (async () => {
+    await startBrowserSession();
     // Chosen before the workspace starts, which writes every chat record
     // under it.
     const deviceId = await timeBootStep("chooseDeviceId", chooseLaunchDeviceId);
     void logWorkspacePlace();
-    const { recordsCopier } = await timeBootStep("createWorkspaceActor", () =>
-      createWorkspaceActor(deviceId),
+    const { recordsCopier, started } = await timeBootStep(
+      "createWorkspaceActor",
+      () => createWorkspaceActor(deviceId),
     );
-    // Written in the local copy, which the actor's start set up.
+    // Written in the local copy, which the copier's start set up.
     void describeLaunchDevice(deviceId);
-    markActorStarted();
+    void started.then(markActorStarted);
     // Not waited for: a window that loads before they are read starts with
     // none and is sent them once they are, and a change it makes meanwhile
     // waits for them. On a synced folder after a restart, reading them has
@@ -112,12 +136,6 @@ export function startWorkspace(): Promise<void> {
     settleSentDraftsOnLaterRuns((updatedBefore) =>
       settleLaunchSends(deviceId, recordsCopier, updatedBefore),
     );
-    // Their session is in the workspace's machine folder, and a window's
-    // extension buttons ask for them as soon as a tab's row is drawn.
-    timeBootStepSync("startBrowserExtensions", startBrowserExtensions);
-    // Before any window's tab loads a page, so it carries the session cookies
-    // the last run kept.
-    await timeBootStep("restoreSessionCookies", sessionCookiesRestored);
     // Says in the workspace whether this computer is awake to answer, for a
     // phone choosing which computer sends its draft.
     timeBootStepSync("startDeviceStatus", () =>
@@ -246,6 +264,7 @@ export function startWorkspace(): Promise<void> {
     starting = undefined;
     throw error;
   });
+  noteStarting(starting);
   return starting;
 }
 

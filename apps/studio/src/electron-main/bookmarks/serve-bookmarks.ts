@@ -18,6 +18,7 @@ import {
   mainStoreFolders,
 } from "@/electron-main/lib/main-place";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
+import { whenStartSettled } from "@/electron-main/lib/workspace-run";
 import { BrowserWindow, ipcMain } from "electron";
 import os from "node:os";
 import path from "node:path";
@@ -114,8 +115,10 @@ export function serveBookmarks(): void {
     if (!isOpBatch<BookmarkOp>(batch)) {
       throw new Error("Not a batch of bookmark changes");
     }
-    // A window opens before the bookmarks are read, and one changed that
-    // soon is applied once they are.
+    // A window opens before the bookmarks are read, and while the
+    // workspace starts, before they are opened: one changed that soon is
+    // applied once they are.
+    await whenStartSettled();
     await opening;
     if (!store) {
       throw new Error("The bookmarks were changed before the workspace opened");

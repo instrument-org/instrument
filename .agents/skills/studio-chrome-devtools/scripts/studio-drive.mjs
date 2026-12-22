@@ -77,6 +77,9 @@
 //
 // `--inspect <port>` also opens the main process's V8 inspector on that port,
 // which is what `main-stalls.mjs` measures the main thread through.
+// `--inspect-host <port>` opens the workspace host process's on its own port
+// (`INSTRUMENT_INSPECT_HOST`), and holds off the heartbeat's kill of a host
+// a debugger has stopped.
 //
 // `--own-privacy` (macOS) boots an instance macOS answers with its own privacy
 // grants rather than the terminal's, which otherwise hand it Full Disk Access,
@@ -273,6 +276,7 @@ const FLAGS = new Set([
   "--hot",
   "--idle",
   "--inspect",
+  "--inspect-host",
   "--keep-tabs",
   "--new-tab",
   "--no-model",
@@ -1697,6 +1701,7 @@ async function cmdBoot(
     frozen,
     hot,
     inspect,
+    inspectHost,
     keepTabs,
     noModel,
     ownPrivacy,
@@ -1966,6 +1971,7 @@ async function cmdBoot(
         // Set by some editor integrations; leaving it on makes Electron run as
         // plain Node and exit without ever opening a window.
         ELECTRON_RUN_AS_NODE: undefined,
+        INSTRUMENT_INSPECT_HOST: inspectHost,
         NODE_OPTIONS: "--enable-source-maps",
         // `pnpm run` puts these in front of PATH, and a booted app inherits it
         // all the way down to the commands an agent runs. Kept identical so a
@@ -2626,6 +2632,7 @@ try {
           hot: argv.includes("--hot"),
           frozen: argv.includes("--frozen"),
           inspect: flag(argv, "--inspect"),
+          inspectHost: flag(argv, "--inspect-host"),
           keepTabs: argv.includes("--keep-tabs"),
           noModel: argv.includes("--no-model"),
           ownPrivacy: argv.includes("--own-privacy"),

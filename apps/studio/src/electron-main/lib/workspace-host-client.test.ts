@@ -256,6 +256,28 @@ describe("main's link to each run of the host process", () => {
     expect(await host.hostClient().internal.chats.listProjects()).toBe("run 1");
   });
 
+  it("holds a call made once the host is forked for its first start, however long that start takes", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const host = await freshClient();
+    host.expectHostRuns();
+    let answered: unknown;
+    void host
+      .hostClient()
+      .internal.chats.listProjects()
+      .then((answer) => {
+        answered = answer;
+      });
+
+    const first = hostRun(1);
+    void host.bindHostRun(first.bind);
+    // A large workspace's first start, longer than a call between runs waits.
+    await vi.advanceTimersByTimeAsync(host.HOST_RUN_WAIT_MS * 2);
+    expect(answered).toBe(undefined);
+    host.noteHostStarted(1);
+    await settle();
+    expect(answered).toBe("run 1");
+  });
+
   it("holds a call made between runs for the next, and starts waiting for it as a run ends", async () => {
     const host = await freshClient();
     const first = hostRun(1);

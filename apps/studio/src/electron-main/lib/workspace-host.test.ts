@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /** A forked host, as much of `UtilityProcessWrapper` as the code uses. */
 type FakeChild = EventEmitter & {
   argv: string[];
+  options: { execArgv?: string[] };
   pid: number;
   postMessage: (message: unknown, ports: unknown[]) => void;
   stderr: PassThrough;
@@ -57,9 +58,14 @@ vi.mock("electron", async () => {
       }
     },
     utilityProcess: {
-      fork: (_path: string, argv: string[]) => {
+      fork: (
+        _path: string,
+        argv: string[],
+        options: { execArgv?: string[] },
+      ) => {
         const child = Object.assign(new Emitter(), {
           argv,
+          options,
           kill: () => true,
           pid: 500 + children.length,
           postMessage: () => undefined,
@@ -106,10 +112,14 @@ vi.mock("./problem-reports", () => ({
   },
 }));
 
-const { onHostEnd, onHostRun, onHostStoppedForGood } =
-  await import("./workspace-host-runs");
-const { startWorkspaceHost, workspaceProcessStoppedAt } =
-  await import("./workspace-host");
+/** This file's modules loaded afresh, so each test starts with no host started. */
+async function load() {
+  vi.resetModules();
+  return {
+    ...(await import("./workspace-host-runs")),
+    ...(await import("./workspace-host")),
+  };
+}
 
 /** The last forked host's control port and process. */
 function lastHost() {
@@ -120,6 +130,19 @@ function lastHost() {
   }
   const start = JSON.parse(child.argv[0] ?? "{}") as { run: number };
   return {
+    /** Refuses `hello` with the error `code`. */
+    refuseHello: (code: number) => {
+      const hello = port.sent.find(
+        (message) => (message as { method: string }).method === "hello",
+      ) as { id: number };
+      port.emit("message", {
+        data: {
+          error: { code, message: "another build" },
+          id: hello.id,
+          jsonrpc: "2.0",
+        },
+      });
+    },
     /** Answers `hello` as the run it was started as. */
     answerHello: () => {
       const hello = port.sent.find(
@@ -158,6 +181,11 @@ function lastHost() {
 
 describe("the workspace's host process", () => {
   beforeEach(() => {
+    children.length = 0;
+    crashes.length = 0;
+    ports.length = 0;
+    published.length = 0;
+    appEvents.removeAllListeners();
     vi.useFakeTimers();
     // The fake hosts' pids are made up: a kill must signal no real process.
     vi.spyOn(process, "kill").mockImplementation(() => true);
@@ -168,6 +196,13 @@ describe("the workspace's host process", () => {
   });
 
   it("tells each run and its end, reports each crash with the last lines the host wrote before it ended, and says once it stops for good", async () => {
+    const {
+      onHostEnd,
+      onHostRun,
+      onHostStoppedForGood,
+      startWorkspaceHost,
+      workspaceProcessStoppedAt,
+    } = await load();
     const heard: string[] = [];
     onHostRun(({ pid, run }) => heard.push(`run ${run} ${pid}`));
     onHostEnd(({ reason, run }) => heard.push(`end ${run} ${reason}`));
@@ -205,5 +240,45 @@ describe("the workspace's host process", () => {
     expect(workspaceProcessStoppedAt()).toBeDefined();
     expect(published).toEqual(["notices.updated"]);
     supervisor.kill();
+  });
+
+  it("never starts a second host, which would be a second writer of this device's records", async () => {
+    const { startWorkspaceHost } = await load();
+    const supervisor = startWorkspaceHost();
+
+    expect(() => startWorkspaceHost()).toThrow(/already been started/);
+    expect(children).toHaveLength(1);
+    supervisor.kill();
+  });
+
+  it("puts a host that never started in Help, as it does a crash", async () => {
+    const { HOST_ERROR } =
+      await import("@instrument-org/workspace/workspace-host-protocol");
+    const { startWorkspaceHost, workspaceProcessStoppedAt } = await load();
+    const supervisor = startWorkspaceHost();
+    const { child, refuseHello } = lastHost();
+
+    // The app's files were replaced under it: no run follows.
+    refuseHello(HOST_ERROR.buildMismatch);
+    child.emit("exit", 9);
+    await vi.advanceTimersByTimeAsync(ms("1 second"));
+
+    expect(workspaceProcessStoppedAt()).toBeDefined();
+    expect(crashes.map(({ reason }) => reason)).toEqual(["build-mismatch"]);
+    expect(children).toHaveLength(1);
+    supervisor.kill();
+  });
+
+  it("starts the host with its heap limit, and with its inspector where a development run names a port", async () => {
+    const { HOST_HEAP_LIMIT_MB, startWorkspaceHost } = await load();
+    vi.stubEnv("INSTRUMENT_INSPECT_HOST", "9340");
+    const supervisor = startWorkspaceHost();
+
+    expect(lastHost().child.options.execArgv).toEqual([
+      `--js-flags=--max-old-space-size=${HOST_HEAP_LIMIT_MB}`,
+      "--inspect=9340",
+    ]);
+    supervisor.kill();
+    vi.unstubAllEnvs();
   });
 });

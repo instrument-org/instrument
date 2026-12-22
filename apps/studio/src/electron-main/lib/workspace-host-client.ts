@@ -72,6 +72,8 @@ let linkedRun: LinkedRun | undefined;
 let startedRun: LinkedRun | undefined;
 /** Whether a run of the host process has started since launch. */
 let hostStartedOnce = false;
+/** Whether main has forked the host process this run (`expectHostRuns`). */
+let hostExpected = false;
 /**
  * Whether no run of the host process follows: the supervisor stopped
  * starting it for the rest of the app's run, or the quit stopped main
@@ -162,9 +164,17 @@ function clientOfRun(
   });
 }
 
-/** The started run's workspace, a call made between runs waiting for the next. */
+/**
+ * The started run's workspace, a call made between runs waiting for the
+ * next. One made before the first run started waits for it as long as it
+ * takes: the supervisor bounds the first start and says when no run
+ * follows.
+ */
 const startedRunClient = clientOfRun((signal) =>
-  whenRun("started", { signal, waitMs: HOST_RUN_WAIT_MS }),
+  whenRun("started", {
+    signal,
+    waitMs: hostStartedOnce ? HOST_RUN_WAIT_MS : undefined,
+  }),
 );
 
 /** The linked run's control group, a call made before a run links waiting for one. */
@@ -402,14 +412,26 @@ export function postedInboxSeq(run: number): number {
 }
 
 /**
+ * Main is about to fork the host process: from now on a call through
+ * `hostClient()` made before its first run starts waits for that run,
+ * as the windows' own calls to it wait for their port, so the launch can
+ * put its windows up while the host starts.
+ */
+export function expectHostRuns(): void {
+  hostExpected = true;
+}
+
+/**
  * The running workspace, in its host process; throws
- * `WorkspaceNotStartedError` before a run has started. Once one has, a call
- * made between runs waits for the next to start (`HOST_RUN_WAIT_MS`), or
+ * `WorkspaceNotStartedError` where main has not forked the host
+ * (`expectHostRuns`), as before setup places the workspace. A call made
+ * before the first run started waits for it, and once one has, a call made
+ * between runs waits for the next to start (`HOST_RUN_WAIT_MS`); either
  * fails at once where no run follows, and one in flight on a run that ends
  * fails (`isWorkspaceNotStarted` tells each apart).
  */
 export function hostClient(): HostClient {
-  if (!hostStartedOnce) {
+  if (!hostStartedOnce && !hostExpected) {
     throw new WorkspaceNotStartedError();
   }
   return startedRunClient;

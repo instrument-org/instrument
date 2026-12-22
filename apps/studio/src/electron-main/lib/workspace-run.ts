@@ -62,6 +62,36 @@ export function placeRun(workspace: OpenWorkspace): void {
   run = { kind: "placed", workspace };
 }
 
+/** The placed workspace's start under way (`startWorkspace`), until it settles. */
+let starting: Promise<void> | undefined;
+
+/**
+ * Records that the placed workspace's start is under way, until `start`
+ * settles, done or failed (`whenStartSettled`). The launch puts its windows
+ * up while the workspace starts, and what a window asks of the workspace's
+ * stores in main before then waits for it.
+ */
+export function noteStarting(start: Promise<unknown>): void {
+  const settled = start.then(
+    () => undefined,
+    () => undefined,
+  );
+  starting = settled;
+  void settled.then(() => {
+    if (starting === settled) {
+      starting = undefined;
+    }
+  });
+}
+
+/**
+ * Settles once no start of the workspace is under way (`noteStarting`): at
+ * once where none is, as before setup places the workspace.
+ */
+export function whenStartSettled(): Promise<void> {
+  return starting ?? Promise.resolve();
+}
+
 /** Records the placed workspace as running (`startWorkspace`). */
 export function startRun(): void {
   const current = getWorkspaceRun();

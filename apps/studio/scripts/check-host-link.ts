@@ -1,9 +1,10 @@
 // Checks the workspace's link between processes
 // (packages/workspace/src/lib/workspace-host/link.ts) over Electron's own
 // MessagePortMain, between this main process and a utility process, where
-// its unit tests use Node's MessageChannel: binary data arrives as itself,
-// an aborted call fails with its signal's reason and aborts the far side,
-// and a call in flight when the far process is killed fails at once. Run
+// its unit tests use Node's MessageChannel: binary data and a Blob arrive
+// as themselves, a stream's items arrive, an aborted call fails with its
+// signal's reason and aborts the far side, and a call in flight when the far
+// process is killed fails at once. Run
 // after changing the link:
 //
 //   pnpm --filter @instrument-org/studio check:host-link
@@ -76,6 +77,20 @@ async function main() {
     answer.bytes instanceof Uint8Array && [...answer.bytes],
     [...sent],
   );
+
+  const blob = await client.blob(new Blob(["sent"]));
+  check("a Blob arrives as itself", blob.arrivedAsBlob, true);
+  check(
+    "a Blob comes back as itself",
+    blob.blob instanceof Blob && (await blob.blob.text()),
+    "sent back",
+  );
+
+  const items: unknown[] = [];
+  for await (const item of await client.numbers()) {
+    items.push(item);
+  }
+  check("a stream's items arrive", items, [1, new Uint8Array([2])]);
 
   for (const name of ["AbortError", "TimeoutError"]) {
     const controller = new AbortController();

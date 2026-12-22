@@ -17,6 +17,10 @@ let aborted: string[] = [];
 
 const router = {
   aborted: os.handler(() => aborted),
+  blob: os.handler(async ({ input }) => ({
+    arrivedAsBlob: input instanceof Blob,
+    blob: new Blob([`${await (input as Blob).text()} back`]),
+  })),
   bytes: os.handler(({ input }) => ({
     arrivedAsBytes: input instanceof Uint8Array,
     bytes: input,
@@ -30,6 +34,10 @@ const router = {
         });
       }),
   ),
+  numbers: os.handler(async function* () {
+    yield 1;
+    yield new Uint8Array([2]);
+  }),
 };
 export type FarSideRouter = typeof router;
 

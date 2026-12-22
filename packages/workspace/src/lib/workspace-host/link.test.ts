@@ -22,6 +22,10 @@ function untilAborted(
 
 const base = os.$context<{ served: Served }>();
 const router = {
+  blob: base.handler(async ({ input }) => ({
+    arrivedAsBlob: input instanceof Blob,
+    blob: new Blob([`${await (input as Blob).text()} back`]),
+  })),
   bytes: base.handler(({ input }) => ({
     arrivedAsBytes: input instanceof Uint8Array,
     bytes: input,
@@ -80,6 +84,14 @@ describe("a link over a port", () => {
     expect(answer.bytes).toBeInstanceOf(Uint8Array);
     expect(answer.bytes).not.toBe(sent);
     expect(answer.bytes).toEqual(sent);
+  });
+
+  it("carries a Blob both ways", async () => {
+    const { client } = linked();
+    const answer = await client.blob(new Blob(["sent"]));
+    expect(answer.arrivedAsBlob).toBe(true);
+    expect(answer.blob).toBeInstanceOf(Blob);
+    await expect(answer.blob.text()).resolves.toBe("sent back");
   });
 
   it("reads a stream, its binary items arriving as themselves", async () => {

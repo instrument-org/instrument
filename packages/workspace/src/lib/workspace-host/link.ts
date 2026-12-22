@@ -18,11 +18,12 @@ import { RPCHandler } from "@orpc/server/message-port";
  * Electron's `MessagePortMain` transfers ports only, so nothing is ever
  * transferred.
  *
- * The one message posted encoded is a call or answer whose body is a
- * stream: oRPC 1.17.3 would post the stream object itself in a structured
- * clone, which fails, and its encoding marks the body as a stream and leaves
- * it out. The stream's items follow as messages of their own, each a
- * structured clone.
+ * The messages posted encoded are a call or answer whose body is a stream
+ * or holds a `Blob`: oRPC 1.17.3 would post the stream object, or the
+ * `FormData` it puts a `Blob` in, inside a structured clone, which fails (an
+ * answer that fails to post never arrives). Its encoding marks a stream body
+ * and leaves it out, and writes form data as bytes. The stream's items follow
+ * as messages of their own, each a structured clone.
  */
 export const LINK_OPTIONS = {
   experimental_transfer: (message: readonly unknown[]): object[] | null => {
@@ -30,7 +31,9 @@ export const LINK_OPTIONS = {
     return typeof payload === "object" &&
       payload !== null &&
       "body" in payload &&
-      isStream(payload.body)
+      (isStream(payload.body) ||
+        payload.body instanceof FormData ||
+        payload.body instanceof Blob)
       ? null
       : [];
   },

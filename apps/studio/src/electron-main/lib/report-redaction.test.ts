@@ -219,6 +219,24 @@ describe("createReportRedactor", () => {
     `);
   });
 
+  it("takes every other chat's id out by its shape where the chats' ids could not be read", () => {
+    const redactor = createReportRedactor({
+      chatId: "2026-11-02-fix-the-build",
+      chatIdsUnread: true,
+    });
+    expect(
+      redactor.deep({
+        file: "chats/2026-10-21-plan-sams-birthday/state.json",
+        from: "2026-11-02-fix-the-build",
+      }),
+    ).toMatchInlineSnapshot(`
+      {
+        "file": "chats/[other chat]/state.json",
+        "from": "2026-11-02-fix-the-build",
+      }
+    `);
+  });
+
   it("takes a deleted chat's id out of an error's events, keeping this chat's", () => {
     const redactor = createReportRedactor({
       chatId: "2026-11-02-fix-the-build",

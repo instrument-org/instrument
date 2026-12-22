@@ -21,6 +21,11 @@ export type ReportKnownValues = {
   chatId?: string;
   /** Every chat's id, `chatId`'s aside, each spelling out its chat's title. */
   chatIds?: readonly string[];
+  /**
+   * Whether the chats' ids could not be read: every id of their shape but
+   * `chatId` is then taken out of everything, as the log's are.
+   */
+  chatIdsUnread?: true;
   /** The names the workspace's computers go by, which the prompt states. */
   computers?: readonly string[];
   home?: string;
@@ -227,8 +232,13 @@ export function createReportRedactor(known: ReportKnownValues) {
   };
   compile();
 
+  const otherChatsByShape = (value: string): string =>
+    value.replaceAll(DATED_CHAT_ID, (id) =>
+      id === known.chatId ? id : "[other chat]",
+    );
+
   const text = (value: string): string => {
-    let out = value;
+    let out = known.chatIdsUnread ? otherChatsByShape(value) : value;
     // Addresses first, since a login or name inside one would otherwise be
     // taken out alone and leave the rest of the address unmatched.
     if (emails) {
@@ -255,11 +265,7 @@ export function createReportRedactor(known: ReportKnownValues) {
    * log was redacted as it was written still carry.
    */
   const log = (value: string): string =>
-    text(
-      redactUrlQueries(value).replaceAll(DATED_CHAT_ID, (id) =>
-        id === known.chatId ? id : "[other chat]",
-      ),
-    );
+    text(otherChatsByShape(redactUrlQueries(value)));
 
   const everyString =
     (redact: (value: string) => string) =>

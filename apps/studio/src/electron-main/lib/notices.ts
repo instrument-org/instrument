@@ -280,20 +280,33 @@ export function startNotices() {
   });
 }
 
+/** How long Help waits for the workspace to say whether a sandbox holds the agent's programs. */
+const SANDBOX_OFF_WAIT_MS = 2000;
+
 /**
  * Why no system sandbox holds the agent's programs, if none does. Where no
  * workspace answers now (`isWorkspaceNotStarted`) nothing is reported:
  * before it starts, nothing has run a command, and between two runs of the
- * host process Help does not wait for the next.
+ * host process Help does not wait for the next. Nor does it wait past
+ * `SANDBOX_OFF_WAIT_MS` on a run that answers nothing, as one whose
+ * thread is held does until the heartbeat ends it.
  */
 async function sandboxOff(): Promise<SandboxOff | undefined> {
+  const wait = new AbortController();
+  const timer = setTimeout(() => {
+    wait.abort();
+  }, SANDBOX_OFF_WAIT_MS);
   try {
-    return await hostClientNow().internal.settings.sandboxOff();
+    return await hostClientNow().internal.settings.sandboxOff(undefined, {
+      signal: wait.signal,
+    });
   } catch (error) {
-    if (isWorkspaceNotStarted(error)) {
+    if (isWorkspaceNotStarted(error) || wait.signal.aborted) {
       return undefined;
     }
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

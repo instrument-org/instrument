@@ -2554,17 +2554,19 @@ function createBrowserViewManager(): BrowserViewManager {
       if (blocking !== undefined) {
         adBlockingChanged();
       }
-      return { task, workspace: isBlocking() };
+      return Promise.resolve({ task, workspace: isBlocking() });
     },
     listTargets,
     tabSound: (targetId, muted) => {
       const guest = liveGuestOf(targetId);
       if (!guest) {
-        return undefined;
+        return Promise.resolve(undefined);
       }
-      return muted === undefined
-        ? { state: soundState(guest) }
-        : setMutedByAgent(guest, muted);
+      return Promise.resolve(
+        muted === undefined
+          ? { state: soundState(guest) }
+          : setMutedByAgent(guest, muted),
+      );
     },
     tabsWithSoundNews: () =>
       [...entries].flatMap(([targetId, entry]) =>
@@ -2577,7 +2579,7 @@ function createBrowserViewManager(): BrowserViewManager {
       ),
     takeTabSoundNews: (targetId) => {
       const guest = liveGuestOf(targetId);
-      return guest ? takeSoundNews(guest) : [];
+      return Promise.resolve(guest ? takeSoundNews(guest) : []);
     },
     loadPage: async (targetId, url) => {
       await sendToGuest(targetId, "Page.navigate", { url }, undefined, {
@@ -2617,6 +2619,7 @@ function createBrowserViewManager(): BrowserViewManager {
       if (entry) {
         entry.agentFileRoots = roots;
       }
+      return Promise.resolve();
     },
     stopScreencast: (targetId) => {
       const entry = entries.get(targetId);

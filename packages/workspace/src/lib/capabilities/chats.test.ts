@@ -417,29 +417,31 @@ describe("instrument chats list", () => {
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       answerTabAsk: ({ action }) =>
-        action.kind === "list"
-          ? {
-              windows: [
-                {
-                  groups: [
-                    {
-                      focused: 0,
-                      group: { id: "grp_shown" },
-                      sides: [{ tabs: [tab("attic", true)] }],
-                      title: "Clear out the attic",
-                    },
-                    {
-                      focused: 0,
-                      group: { id: "grp_behind" },
-                      isShown: false,
-                      sides: [{ tabs: [tab("porto", true)] }],
-                      title: "about porto",
-                    },
-                  ],
-                },
-              ],
-            }
-          : undefined,
+        Promise.resolve(
+          action.kind === "list"
+            ? {
+                windows: [
+                  {
+                    groups: [
+                      {
+                        focused: 0,
+                        group: { id: "grp_shown" },
+                        sides: [{ tabs: [tab("attic", true)] }],
+                        title: "Clear out the attic",
+                      },
+                      {
+                        focused: 0,
+                        group: { id: "grp_behind" },
+                        isShown: false,
+                        sides: [{ tabs: [tab("porto", true)] }],
+                        title: "about porto",
+                      },
+                    ],
+                  },
+                ],
+              }
+            : undefined,
+        ),
       windowForChat: () => 1,
     });
     // Looked at after groceries last moved, though it moved before it.

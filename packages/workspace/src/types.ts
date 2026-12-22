@@ -207,7 +207,7 @@ export interface BrowserConfig {
   contentBlocking: (
     targets: readonly BrowserTargetId[],
     blocking?: boolean,
-  ) => { task: boolean; workspace: boolean };
+  ) => Promise<{ task: boolean; workspace: boolean }>;
   /**
    * A tab's sound, and with `muted` the agent muting or unmuting it
    * (`agent-browser mute`/`unmute`). Undefined for a tab with no page up.
@@ -215,11 +215,11 @@ export interface BrowserConfig {
   tabSound: (
     targetId: BrowserTargetId,
     muted?: boolean,
-  ) => TabSound | undefined;
+  ) => Promise<TabSound | undefined>;
   /** The tabs whose sound changed in a way the agent has not been told, without taking it. */
   tabsWithSoundNews: () => BrowserTargetId[];
   /** What changed in a tab's sound that the agent has not been told, once. */
-  takeTabSoundNews: (targetId: BrowserTargetId) => TabSoundNews[];
+  takeTabSoundNews: (targetId: BrowserTargetId) => Promise<TabSoundNews[]>;
   onTargetDestroyed: (
     targetId: BrowserTargetId,
     listener: () => void,
@@ -252,12 +252,12 @@ export interface BrowserConfig {
    * once no agent is connected. While they are set, a page the agent can read
    * may not take the tab to a file outside them (a link, a script setting
    * `location`), so the agent cannot use a page of its own to open a file it
-   * could not open itself.
+   * could not open itself. Resolves once they are set.
    */
   setAgentFileRoots: (
     targetId: BrowserTargetId,
     roots: null | readonly string[],
-  ) => void;
+  ) => Promise<void>;
   stopScreencast: (targetId: BrowserTargetId) => void;
   /**
    * Every event of the guest's debugger. `frameSession` is set on an event
@@ -435,10 +435,7 @@ export interface WorkspaceConfig {
    */
   answerTabAsk?: (
     request: Omit<WindowTabRequest, "requestId">,
-  ) =>
-    | Omit<WindowTabAnswer, "requestId">
-    | Promise<Omit<WindowTabAnswer, "requestId"> | undefined>
-    | undefined;
+  ) => Promise<Omit<WindowTabAnswer, "requestId"> | undefined>;
   /** Takes the picture of a window `instrument window look` shows the agent. Absent where there is no window to take one of. */
   windowCamera?: WindowCamera;
   /**

@@ -272,7 +272,7 @@ describe("openTargetSession on a local page", () => {
         return Promise.resolve({ result: { value: "page text" } });
       },
     );
-    const setAgentFileRoots = vi.fn();
+    const setAgentFileRoots = vi.fn(() => Promise.resolve());
     const config = {
       browser: {
         getTargetMeta: () =>
@@ -977,7 +977,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
         getTargetAddress: () => guest.url,
         getLoadedDocumentUrl: () => guest.url,
         sendCommand,
-        setAgentFileRoots: vi.fn(),
+        setAgentFileRoots: vi.fn(() => Promise.resolve()),
         stopScreencast: vi.fn(),
         subscribeEvents: (
           _target: unknown,

@@ -253,7 +253,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
         ),
       personInputAt: () => undefined,
       sendCommand,
-      setAgentFileRoots: vi.fn(),
+      setAgentFileRoots: vi.fn(() => Promise.resolve()),
       stopScreencast: vi.fn(),
       subscribeEvents: (
         targetId: BrowserTargetId,

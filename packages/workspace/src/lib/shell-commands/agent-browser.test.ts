@@ -311,10 +311,10 @@ describe("createAgentBrowserCommand", () => {
                 unblocked.delete(target);
               }
             }
-            return {
+            return Promise.resolve({
               task: targets.every((target) => !unblocked.has(target)),
               workspace: workspaceBlocking,
-            };
+            });
           },
         },
       });
@@ -1120,10 +1120,10 @@ describe("agent-browser routing", () => {
           tabSound: (targetId, muted) => {
             const state = states.get(targetId) ?? "silent";
             if (muted === undefined) {
-              return { state };
+              return Promise.resolve({ state });
             }
             if (!muted && state === "mutedByPerson") {
-              return { refused: true, state };
+              return Promise.resolve({ refused: true as const, state });
             }
             set.push([targetId, muted]);
             const next = muted
@@ -1132,7 +1132,7 @@ describe("agent-browser routing", () => {
                 ? "playing"
                 : state;
             states.set(targetId, next);
-            return { state: next };
+            return Promise.resolve({ state: next });
           },
           tabsWithSoundNews: () =>
             [...news.keys()].flatMap((id) => {
@@ -1142,7 +1142,7 @@ describe("agent-browser routing", () => {
           takeTabSoundNews: (targetId) => {
             const taken = news.get(targetId) ?? [];
             news.delete(targetId);
-            return taken;
+            return Promise.resolve(taken);
           },
         },
       });

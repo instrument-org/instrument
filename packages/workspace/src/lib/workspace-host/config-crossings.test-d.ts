@@ -66,11 +66,9 @@ type SyncPath = FunctionPaths<WorkspaceConfig, false>;
 type AsyncPath = FunctionPaths<WorkspaceConfig, true>;
 
 const SYNCHRONOUS = {
-  answerTabAsk: "await",
   "apps.oauth.redirectUrl": "snapshot",
   "apps.oauth.relayRedirectUrl": "snapshot",
   "apps.oauth.relayTokenUrl": "snapshot",
-  "browser.contentBlocking": "await",
   "browser.getLoadedDocumentUrl": "subscription",
   "browser.getTargetAddress": "snapshot",
   "browser.getTargetMeta": "snapshot",
@@ -82,14 +80,11 @@ const SYNCHRONOUS = {
   "browser.onTargetDestroyed": "subscription",
   "browser.pageTabCount": "snapshot",
   "browser.personInputAt": "snapshot",
-  "browser.setAgentFileRoots": "await",
   "browser.sleepGuest": "notice",
   "browser.stopScreencast": "notice",
   "browser.subscribeEvents": "subscription",
   "browser.subscribeTitle": "subscription",
-  "browser.tabSound": "await",
   "browser.tabsWithSoundNews": "snapshot",
-  "browser.takeTabSoundNews": "await",
   captureException: "notice",
   chatTabOf: "snapshot",
   cloudServiceOf: "host",
@@ -128,6 +123,7 @@ const SYNCHRONOUS = {
 >;
 
 const ASYNCHRONOUS = {
+  answerTabAsk: "call",
   "appSettings.list": "call",
   "appSettings.set": "call",
   approximateLocation: "call",
@@ -149,6 +145,7 @@ const ASYNCHRONOUS = {
   "apps.oauth.store.saveState": "call",
   "apps.oauth.store.saveTokens": "call",
   "browser.closeTarget": "call",
+  "browser.contentBlocking": "call",
   "browser.createTarget": "call",
   "browser.discardTarget": "call",
   "browser.humanCheck": "call",
@@ -157,6 +154,9 @@ const ASYNCHRONOUS = {
   "browser.memoryLevel": "call",
   "browser.pageLayout": "call",
   "browser.sendCommand": "call",
+  "browser.setAgentFileRoots": "call",
+  "browser.tabSound": "call",
+  "browser.takeTabSoundNews": "call",
   "browser.zoomOutForAgent": "call",
   browserHasSiteData: "call",
   defaultModelURI: "call",

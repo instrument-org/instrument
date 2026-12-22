@@ -79,10 +79,10 @@ setWorkspaceConfig({
     isGuestEdited: () => false,
     createTarget: rejectBrowserTarget,
     discardTarget: () => Promise.resolve(),
-    contentBlocking: () => ({ task: true, workspace: true }),
-    tabSound: () => ({ state: "silent" }),
+    contentBlocking: () => Promise.resolve({ task: true, workspace: true }),
+    tabSound: () => Promise.resolve({ state: "silent" }),
     tabsWithSoundNews: () => [],
-    takeTabSoundNews: () => [],
+    takeTabSoundNews: () => Promise.resolve([]),
     getTargetMeta: () => null,
     getTargetAddress: (): string | undefined => {
       // No guest is ever live here, so there is no address to report.
@@ -96,7 +96,7 @@ setWorkspaceConfig({
     loadPage: () => Promise.resolve(),
     onTargetDestroyed: noopCleanup,
     sendCommand: () => Promise.resolve({}),
-    setAgentFileRoots: noop,
+    setAgentFileRoots: () => Promise.resolve(),
     sleepGuest: noop,
     stopScreencast: noop,
     subscribeEvents: noopCleanup,

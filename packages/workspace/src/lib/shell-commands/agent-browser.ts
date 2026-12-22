@@ -410,7 +410,7 @@ async function adblock(
       stdout: "",
     };
   }
-  const { task, workspace } = browser.contentBlocking(
+  const { task, workspace } = await browser.contentBlocking(
     targets,
     mode === undefined ? undefined : mode === "on",
   );

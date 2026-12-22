@@ -444,7 +444,7 @@ export function createLocalFileGate({
   readLayout,
 }: {
   currentUrl: () => string | undefined;
-  onLayout?: (layout: WorkspaceFsLayout) => void;
+  onLayout?: (layout: WorkspaceFsLayout) => Promise<void>;
   readLayout: (() => Promise<WorkspaceFsLayout>) | undefined;
 }) {
   let layout: undefined | WorkspaceFsLayout;
@@ -454,7 +454,7 @@ export function createLocalFileGate({
     const next = await readLayout?.();
     if (next) {
       layout = next;
-      onLayout?.(next);
+      await onLayout?.(next);
     }
     loaded = true;
   };
@@ -633,9 +633,9 @@ export function openTargetSession({
   const leftOnPage = emptyLeftOnPage();
   const fileGate = createLocalFileGate({
     currentUrl: () => workspaceConfig.browser.getLoadedDocumentUrl(targetId),
-    onLayout: (layout) => {
+    onLayout: async (layout) => {
       if (!ended) {
-        workspaceConfig.browser.setAgentFileRoots(
+        await workspaceConfig.browser.setAgentFileRoots(
           targetId,
           hostRootsOf(layout),
         );
@@ -1114,7 +1114,9 @@ export function openTargetSession({
       connectionsByTarget.set(targetId, remaining);
     } else {
       connectionsByTarget.delete(targetId);
-      workspaceConfig.browser.setAgentFileRoots(targetId, null);
+      void workspaceConfig.browser
+        .setAgentFileRoots(targetId, null)
+        .catch(workspaceConfig.captureException);
       // With no agent left, nothing is watching the page's frames.
       if (!isGone) {
         void workspaceConfig.browser

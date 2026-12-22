@@ -41,10 +41,10 @@ function makeBrowser() {
       destroyed.get(targetId)?.();
       return Promise.resolve();
     },
-    contentBlocking: () => ({ task: true, workspace: true }),
-    tabSound: () => ({ state: "silent" }),
+    contentBlocking: () => Promise.resolve({ task: true, workspace: true }),
+    tabSound: () => Promise.resolve({ state: "silent" }),
     tabsWithSoundNews: () => [],
-    takeTabSoundNews: () => [],
+    takeTabSoundNews: () => Promise.resolve([]),
     createTarget: () => Promise.resolve(),
     getTargetMeta: () => null,
     getTargetAddress: () => undefined,
@@ -64,7 +64,7 @@ function makeBrowser() {
       };
     },
     sendCommand: () => Promise.resolve({}),
-    setAgentFileRoots: noop,
+    setAgentFileRoots: () => Promise.resolve(),
     sleepGuest: (targetId) => {
       slept.push(targetId);
       asleep.add(targetId);

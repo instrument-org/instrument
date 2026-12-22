@@ -26,23 +26,12 @@ import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedul
 import { is } from "@electron-toolkit/utils";
 import {
   BACKGROUND_PROCESS_TEARDOWN_MS,
-  closeAllAgentBrowserSessions,
   type DeviceId,
-  killAllBackgroundProcesses,
   localRecordsLayout,
-  setBashWorkerFactory,
-  stopBashWorker,
   STOP_AGENTS_FOR_QUIT_MS,
-  stopAgentsForQuit,
-  stopRecordArrivals,
-  chatRecords,
-  warmBashWorker,
-  workspaceRouter,
 } from "@instrument-org/workspace/electron";
-import { call } from "@orpc/server";
 import { app, BrowserWindow, dialog } from "electron";
 import ms from "ms";
-import { noop } from "radashi";
 import { fromPromise } from "xstate";
 
 import { getBrowserViewManager } from "../browser-view/manager";
@@ -77,7 +66,12 @@ import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
-import { hostClient, postToHost, startHost } from "./workspace-host-client";
+import {
+  hostClient,
+  postToHost,
+  startHost,
+  startHostShell,
+} from "./workspace-host-client";
 import { appCredentialsInput } from "./workspace-input/app-credentials";
 import { browserInput } from "./workspace-input/browser";
 import { draftsInput } from "./workspace-input/drafts";
@@ -129,8 +123,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // Every agent shell runs in one process of its own, so neither a long walk
   // nor running out of memory there reaches the window, unless
   // INSTRUMENT_BASH_WORKER=0.
-  setBashWorkerFactory(startBashWorker);
-  warmBashWorker();
+  startHostShell(startBashWorker);
 
   // Before anything opens a chat or a synced store: the workspace's records
   // are read and written in the local copy, which the copier keeps in step
@@ -259,11 +252,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   };
 
   const countRunningAgents = async () => {
-    const { count } = await call(
-      workspaceRouter.chats.agentStatus.aliveAgentCount,
-      undefined,
-      { context: { workspaceConfig, workspaceRef: actor } },
-    );
+    const { count } =
+      await hostClient().workspace.chats.agentStatus.aliveAgentCount();
     return count;
   };
 
@@ -275,11 +265,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const confirmQuitWithRunningWork = async (): Promise<boolean> => {
     let chatCount = 0;
     try {
-      ({ count: chatCount } = await call(
-        workspaceRouter.chats.agentStatus.aliveChatCount,
-        undefined,
-        { context: { workspaceConfig, workspaceRef: actor } },
-      ));
+      ({ count: chatCount } =
+        await hostClient().workspace.chats.agentStatus.aliveChatCount());
     } catch (error) {
       captureServerException(error);
       return true;
@@ -288,7 +275,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     const prompt = quitPrompt({
       chatCount,
       downloadNames: runningDownloadNames(),
-      jobNames: runningJobNames(),
+      jobNames: await runningJobNames(),
       scheduledCount: isQuitByPerson() ? await scheduledChatsQuitStops() : 0,
     });
     if (!prompt) {
@@ -381,7 +368,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
               quitAsksAgain = 0;
             });
         }),
-        closeBrowserSessions: fromPromise(() => closeAllAgentBrowserSessions()),
+        closeBrowserSessions: fromPromise(() =>
+          hostClient().internal.control.quit.closeBrowserSessions(),
+        ),
         closePages: fromPromise(() => browserViewManager.closePagesForQuit()),
         finishWindows: fromPromise(() => {
           browserViewManager.saveHistoriesForQuit();
@@ -390,23 +379,23 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           );
         }),
         stopAgents: fromPromise(() =>
-          stopAgentsForQuit(actor).catch((error: unknown) => {
-            captureServerException(error);
-          }),
-        ),
-        stopServices: fromPromise(async () => {
-          // Agent-started servers and watchers outlive the turn that started
-          // them, so quitting is what ends them.
-          await killAllBackgroundProcesses().catch(noop);
-          stopBashWorker();
-          stopRecordArrivals();
-          // Last, so what the agents wrote as they stopped is on disk: every
-          // chat's records are landed and synced before the process goes.
-          await chatRecords()
-            .dispose()
+          hostClient()
+            .internal.control.quit.stopAgents()
             .catch((error: unknown) => {
               captureServerException(error);
-            });
+            }),
+        ),
+        stopServices: fromPromise(async () => {
+          const { quit } = hostClient().internal.control;
+          // Agent-started servers and watchers outlive the turn that started
+          // them, so quitting is what ends them, then the shell's process and
+          // the look at another device's records.
+          await quit.stopServices();
+          // Last, so what the agents wrote as they stopped is on disk: every
+          // chat's records are landed and synced before the process goes.
+          await quit.disposeRecords().catch((error: unknown) => {
+            captureServerException(error);
+          });
           // The workspace's records are on this computer already, and the
           // next launch's copier sends what this one had not, so the copier
           // gets a moment to send what was just written, this device's last
@@ -433,7 +422,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         agents: await countRunningAgents(),
         dictating: isDictationInProgress(),
         downloads: runningDownloadNames().length,
-        jobs: runningJobNames().length,
+        jobs: (await runningJobNames()).length,
       }),
     },
   );

@@ -1,6 +1,7 @@
 import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
 import {
   attachChats,
+  type BashWorkerFactory,
   type CopierClient,
   type HostClient,
   hostClientInProcess,
@@ -8,7 +9,9 @@ import {
   installRecordsCopier,
   loadChatIndex,
   registerInstalledApps,
+  setBashWorkerFactory,
   setHtmlToMarkdownWorkerFactory,
+  warmBashWorker,
   type WorkspaceInput,
   workspaceMachine,
   type WorkspaceRPCContext,
@@ -84,6 +87,16 @@ export function hostControl(): HostClient["internal"]["control"] {
  */
 export function installHostRecordsCopier(copier: CopierClient): void {
   installRecordsCopier(copier);
+}
+
+/**
+ * Hands the workspace the way to start the agent's shell in a process of
+ * its own (`startProcess`, which main forks), and starts it ahead of the
+ * first command where the shell runs in one.
+ */
+export function startHostShell(startProcess: BashWorkerFactory): void {
+  setBashWorkerFactory(startProcess);
+  warmBashWorker();
 }
 
 /**

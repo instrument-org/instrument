@@ -1,5 +1,6 @@
 import { APP_NAME } from "@instrument-org/shared";
-import { listRunningBackgroundProcesses } from "@instrument-org/workspace/electron";
+
+import { hostClient } from "./workspace-host-client";
 
 /** Jobs or downloads named one per line before the rest are counted. */
 const NAMED_MAX = 5;
@@ -12,8 +13,8 @@ const COMMAND_PREVIEW_MAX = 60;
  * for the call that started it, or the start of its command when it wrote
  * none.
  */
-export function runningJobNames(): string[] {
-  return listRunningBackgroundProcesses().map(
+export async function runningJobNames(): Promise<string[]> {
+  return (await hostClient().internal.control.quit.runningJobs()).map(
     ({ command, explanation }) =>
       explanation?.trim() ||
       (command.length > COMMAND_PREVIEW_MAX

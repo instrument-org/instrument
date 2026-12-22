@@ -13,7 +13,7 @@ import {
   type FreezeWatchdogData,
 } from "./main-thread-freezes";
 import { type MainStack, type StackTaken } from "./main-thread-stacks";
-import { createHoldTally, type HoldTally } from "./main-thread-stalls";
+import { createStallTally, type StallTally } from "./main-thread-stalls";
 
 const log = createScopedLogger("mainThread");
 
@@ -21,10 +21,10 @@ const log = createScopedLogger("mainThread");
 const STACKS_KEPT = 8;
 
 /** Every freeze main came back from since launch. */
-const freezes = createHoldTally();
+const freezes = createStallTally();
 
 /** The freezes main came back from since launch: how many, how long in all, and the longest. */
-export function freezesSinceLaunch(): HoldTally {
+export function freezesSinceLaunch(): StallTally {
   return freezes.read();
 }
 

@@ -8,7 +8,7 @@ vi.mock("./electron-logger", () => ({
 
 const {
   collectedBetween,
-  createHoldTally,
+  createStallTally,
   describeMeasures,
   describeStall,
   noteAppInFront,
@@ -198,8 +198,8 @@ it("tallies each stall it logs since launch, and no time the process was held", 
   }).toEqual({ count: 2, totalMs: 2_600 });
 });
 
-it("keeps the longest hold of a tally", () => {
-  const tally = createHoldTally();
+it("keeps the longest stall of a tally", () => {
+  const tally = createStallTally();
   tally.add(600.4);
   tally.add(2_000);
   tally.add(300);

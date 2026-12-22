@@ -20,27 +20,27 @@ const HOLD_SETTLED_MS = 1_500;
 /** How far back garbage collections are remembered for a stall to be read against. */
 const COLLECTIONS_KEPT_MS = 60_000;
 
-/** How many times something held the main thread since launch, how long in all, and the longest once. */
-export type HoldTally = { count: number; longestMs: number; totalMs: number };
+/** How many times main's thread was late since launch, how long in all, and the longest once. */
+export type StallTally = { count: number; longestMs: number; totalMs: number };
 
-/** A tally to add each hold's length to as it is logged, and read back. */
-export function createHoldTally() {
-  const tally: HoldTally = { count: 0, longestMs: 0, totalMs: 0 };
+/** A tally to add each stall's length to as it is logged, and read back. */
+export function createStallTally() {
+  const tally: StallTally = { count: 0, longestMs: 0, totalMs: 0 };
   return {
     add: (ms: number) => {
       tally.count += 1;
       tally.totalMs += Math.round(ms);
       tally.longestMs = Math.max(tally.longestMs, Math.round(ms));
     },
-    read: (): HoldTally => ({ ...tally }),
+    read: (): StallTally => ({ ...tally }),
   };
 }
 
 /** Every stall logged since launch (`watchMainThreadStalls`). */
-const stalls = createHoldTally();
+const stalls = createStallTally();
 
 /** The stalls logged since launch: how many, how long in all, and the longest. */
-export function stallsSinceLaunch(): HoldTally {
+export function stallsSinceLaunch(): StallTally {
   return stalls.read();
 }
 

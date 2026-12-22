@@ -3567,7 +3567,7 @@ exports[`the notes a stored data part renders > videoEvent 1`] = `
 <instrument-system-note>
 A video this chat asked for has finished:
 - \`./clip.mp4\` is made, with A video model on Grok.
-Nobody typed anything; this note is why you are awake. Hand each finished file to the user in your reply, with one short line naming the video, whose model the chat already shows, and go on with anything that waited for it.
+Nobody typed anything; this note is why you are awake. Hand each finished file to the user in your reply, with one short line naming the video, and go on with anything that waited for it. The chat shows the model's name under the video, so leave it out.
 </instrument-system-note>",
   ],
 ]

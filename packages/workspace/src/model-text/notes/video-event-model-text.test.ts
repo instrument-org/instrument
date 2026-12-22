@@ -32,7 +32,7 @@ describe("videoEventModelNote", () => {
       - \`clip-2.mp4\` is made, with Grok Imagine Video 1.5 on Grok. It could not be saved as \`clip.mp4\`, where something else was by then or you may no longer write.
       - \`clip.mp4\` was not made with Grok Imagine Video 1.5 on Grok: The prompt was blocked.
       - \`clip.mp4\`: the app closed as Grok Imagine Video 1.5 on Grok was being asked for it, so it may or may not have been started and charged for, and there is no file to get.
-      Nobody typed anything; this note is why you are awake. Hand each finished file to the user in your reply, with one short line naming the video, whose model the chat already shows, and go on with anything that waited for it. Tell the user plainly what went wrong and link [Video model](instrument://settings/video-model) when another model might make it. Do not ask for a video again unless they say to: every try can cost them.
+      Nobody typed anything; this note is why you are awake. Hand each finished file to the user in your reply, with one short line naming the video, and go on with anything that waited for it. The chat shows the model's name under the video, so leave it out. Tell the user plainly what went wrong and link [Video model](instrument://settings/video-model) when another model might make it. Do not ask for a video again unless they say to: every try can cost them.
       </instrument-system-note>"
     `);
   });

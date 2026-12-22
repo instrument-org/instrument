@@ -608,11 +608,11 @@ export interface WorkspaceConfig {
    * rather than the action log (`lib/actions/`): the pages they visited in
    * their own tabs, the files they opened, in the app or in another app from
    * it, and the files they downloaded. Those from
-   * `since` to `until`, both included, newest first, at most `limit` of them
-   * (all of them without one). Absent, there are none.
+   * `since` to `until`, both included, newest first, at most `limit` of them.
+   * Absent, there are none.
    */
   readPersonHistory?: (range: {
-    limit?: number;
+    limit: number;
     since: number;
     until: number;
   }) => Promise<HistoryAction[]>;

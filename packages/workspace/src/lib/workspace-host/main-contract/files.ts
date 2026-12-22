@@ -1,10 +1,14 @@
+import { execFile } from "node:child_process";
 import { type Stats } from "node:fs";
 import { createRequire } from "node:module";
+import { promisify } from "node:util";
+import { z } from "zod";
 
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
+import { type FinderEntry, FinderEntrySchema } from "../../chat/finder-entries";
+import { isRefusedFile } from "../../refused-files";
 import { keptByNameOnly } from "../../workspace-files";
-import { hostStart } from "../host-start";
 import { cloudServiceFrom } from "../main-state/files";
 import { type FromMain } from "./from-main";
 import { rowsFromMain, rowTable } from "./rows";
@@ -13,18 +17,46 @@ import { rowsFromMain, rowTable } from "./rows";
 export const filesRows = rowTable<WorkspaceConfig>()({
   driveNames: "call",
   ensureOutputFolderIcon: "call",
-  finderEntries: "call",
-  isRefusedFile: "call",
   macAppAccess: "call",
   macosPromptOnScreen: "call",
-  requestDownload: "call",
-  resolveAlias: "call",
 });
 
-/** What of the Mac's own module (`instrument-mac.node`) the host calls. */
+/**
+ * What of the Mac's own module (`instrument-mac.node`) the host calls: the
+ * ones that answer a Promise of JSON as `FUNCTIONS` in the Mac bridge's
+ * addon.m has them, and `isDataless`.
+ */
 interface MacModule {
+  finderEntries(folder: string): Promise<string>;
   isDataless(file: string): boolean;
+  resolveAlias(file: string): Promise<string>;
 }
+
+/**
+ * The Mac's module at `modulePath`, loaded at its first use: null with no
+ * path, as main has none off macOS, and where it fails to load.
+ */
+function macModuleAt(modulePath: string | undefined): () => MacModule | null {
+  let module: MacModule | null | undefined;
+  return () => {
+    if (module === undefined) {
+      try {
+        // `as`: a native module's exports are untyped; its shape is
+        // FUNCTIONS in the Mac bridge's addon.m.
+        module =
+          modulePath === undefined
+            ? null
+            : (createRequire(import.meta.url)(modulePath) as MacModule);
+      } catch {
+        module = null;
+      }
+    }
+    return module;
+  };
+}
+
+/** What a function of the module answers when it could not do what it was asked. */
+const FailedSchema = z.object({ error: z.string() });
 
 /**
  * Whether a file is on this computer by name only, answered in the host as
@@ -36,30 +68,87 @@ interface MacModule {
 export function datalessCheck(
   modulePath: string | undefined,
 ): (file: string, stats: Stats) => boolean {
-  let module: MacModule | null | undefined;
+  const module = macModuleAt(modulePath);
   return (file, stats) => {
     if (modulePath === undefined || !keptByNameOnly(stats)) {
       return false;
     }
-    if (module === undefined) {
-      try {
-        // `as`: a native module's exports are untyped; its shape is
-        // FUNCTIONS in the Mac bridge's addon.m.
-        module = createRequire(import.meta.url)(modulePath) as MacModule;
-      } catch {
-        module = null;
-      }
+    return module()?.isDataless(file) ?? true;
+  };
+}
+
+/**
+ * What the Finder knows about a folder's entries beyond what `stat` says,
+ * from the Mac's module at `modulePath`: none with no module, which leaves
+ * the listing as `stat` has it, and the module's error where it could not
+ * read the folder.
+ */
+function finderEntriesFrom(
+  modulePath: string | undefined,
+): (folder: string) => Promise<FinderEntry[]> {
+  const module = macModuleAt(modulePath);
+  return async (folder) => {
+    const loaded = module();
+    if (!loaded) {
+      return [];
     }
-    return module ? module.isDataless(file) : true;
+    const answer = z
+      .union([z.object({ entries: FinderEntrySchema.array() }), FailedSchema])
+      .parse(JSON.parse(await loaded.finderEntries(folder)));
+    if ("error" in answer) {
+      throw new Error(answer.error);
+    }
+    return answer.entries;
+  };
+}
+
+/**
+ * Where a Finder alias leads, from the Mac's module at `modulePath`:
+ * undefined for a path that is not an alias, one that leads nowhere, and
+ * with no module.
+ */
+function resolveAliasFrom(
+  modulePath: string | undefined,
+): (file: string) => Promise<string | undefined> {
+  const module = macModuleAt(modulePath);
+  return async (file) => {
+    const loaded = module();
+    if (!loaded) {
+      return undefined;
+    }
+    const answer = z
+      .union([z.object({ path: z.string() }), FailedSchema])
+      .parse(JSON.parse(await loaded.resolveAlias(file)));
+    return "error" in answer ? undefined : answer.path;
+  };
+}
+
+const run = promisify(execFile);
+
+/**
+ * Asks the service syncing a folder to download a file it keeps by name
+ * only, without reading it, through the launcher at `downloader`
+ * (`download`); nothing with none, as main has none off macOS.
+ */
+function downloadRequest(
+  downloader: string | undefined,
+): (file: string) => Promise<void> {
+  return async (file) => {
+    if (downloader !== undefined) {
+      await run(downloader, ["download", file]);
+    }
   };
 }
 
 /**
  * The computer's files as main sees them, as the host reaches them through
- * main: the calls over the link, each where main has it, and the cloud
- * checks answered in the host, `cloudServiceOf` from the host's copy of
- * main's state and `isDataless` from the Mac's module, which the host loads
- * from where main does (`HostStart.nativeModulePath`).
+ * main: the calls over the link, each where main has it, and the rest
+ * answered in the host, each where main has it too: `cloudServiceOf` from
+ * the host's copy of main's state; `isDataless`, `finderEntries` and
+ * `resolveAlias` from the Mac's module, which the host loads from where main
+ * does (`HostStart.nativeModulePath`); `requestDownload` through the
+ * launcher main names (`HostStart.downloader`); and `isRefusedFile` by the
+ * rule main starts the host with (`HostStart.viewRule`).
  */
 export function filesFromMain(
   main: FromMain,
@@ -82,22 +171,31 @@ export function filesFromMain(
     main.say,
   );
   const { cloud, has } = main.state.current().files;
+  const { downloader, nativeModulePath, viewRule } = main.start;
   return {
     ...(cloud && { cloudServiceOf: cloudServiceFrom(main.state) }),
     ...(has.driveNames && { driveNames: rows.driveNames }),
     ...(has.ensureOutputFolderIcon && {
       ensureOutputFolderIcon: rows.ensureOutputFolderIcon,
     }),
-    ...(has.finderEntries && { finderEntries: rows.finderEntries }),
-    ...(has.isDataless && {
-      isDataless: datalessCheck(hostStart()?.nativeModulePath),
+    ...(has.finderEntries && {
+      finderEntries: finderEntriesFrom(nativeModulePath),
     }),
-    ...(has.isRefusedFile && { isRefusedFile: rows.isRefusedFile }),
+    ...(has.isDataless && {
+      isDataless: datalessCheck(nativeModulePath),
+    }),
+    ...(viewRule && {
+      isRefusedFile: (hostPath: string) => isRefusedFile(hostPath, viewRule),
+    }),
     ...(has.macAppAccess && { macAppAccess: rows.macAppAccess }),
     ...(has.macosPromptOnScreen && {
       macosPromptOnScreen: rows.macosPromptOnScreen,
     }),
-    ...(has.requestDownload && { requestDownload: rows.requestDownload }),
-    ...(has.resolveAlias && { resolveAlias: rows.resolveAlias }),
+    ...(has.requestDownload && {
+      requestDownload: downloadRequest(downloader),
+    }),
+    ...(has.resolveAlias && {
+      resolveAlias: resolveAliasFrom(nativeModulePath),
+    }),
   };
 }

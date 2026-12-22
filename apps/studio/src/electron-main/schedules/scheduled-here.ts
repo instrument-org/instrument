@@ -8,7 +8,10 @@ import {
  * When a chat runs next on its schedule: nothing for a chat with none, one
  * archived, one paused, or one whose schedule has no run left.
  */
-export function nextRunOf(chat: Chat, now: number): number | undefined {
+export function nextRunOf(
+  chat: Pick<Chat, "schedule"> & { archived?: boolean },
+  now: number,
+): number | undefined {
   if (!chat.schedule || chat.schedule.paused || chat.archived) {
     return undefined;
   }
@@ -17,7 +20,7 @@ export function nextRunOf(chat: Chat, now: number): number | undefined {
 
 /** How many chats this computer runs on a schedule that has a run still to come. */
 export function countScheduledHere(
-  chats: readonly Chat[],
+  chats: readonly (Pick<Chat, "schedule"> & { archived?: boolean })[],
   here: DeviceId,
   now: number,
 ): number {

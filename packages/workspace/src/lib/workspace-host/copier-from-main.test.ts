@@ -111,7 +111,6 @@ function hostCopierOverMain() {
     layoutMarks: notServedYetGroup("services.layoutMarks"),
     logs: notServedYetGroup("services.logs"),
     processes: notServedYetGroup("services.processes"),
-    schedules: notServedYetGroup("services.schedules"),
     shell: notServedYetGroup("services.shell"),
   };
   const channel = new MessageChannel();

@@ -15,6 +15,7 @@ import { type MainState, mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
 import { datalessCheck } from "./files";
+import { type FromMain } from "./from-main";
 
 const channels: MessageChannel[] = [];
 let dir: string;
@@ -33,7 +34,10 @@ afterEach(() => {
  * The workspace config the host builds from main's `config`, served over a
  * node MessageChannel, with the host's copy of main's state.
  */
-function hostConfigOf(config: WorkspaceConfig) {
+function hostConfigOf(
+  config: WorkspaceConfig,
+  start: Partial<FromMain["start"]> = {},
+) {
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
@@ -56,6 +60,7 @@ function hostConfigOf(config: WorkspaceConfig) {
       hasCamera: false,
       hasPersonHistory: false,
       hasWindow: false,
+      ...start,
     },
     state,
   });
@@ -202,6 +207,127 @@ describe("whether a file is kept by name only, in the host", () => {
   });
 });
 
+describe("whether a file is refused, in the host", () => {
+  it("answers by the rule main started it with, asking main nothing", async () => {
+    const keys = made(dir, "app data", "keys");
+    const shown = made(dir, "app data", "workspaces", "Home");
+    const asked: string[] = [];
+    const { host } = hostConfigOf(
+      mainConfig({
+        isRefusedFile: (hostPath) => {
+          asked.push(hostPath);
+          return Promise.resolve(false);
+        },
+      }),
+      {
+        viewRule: {
+          chatCopies: [],
+          refused: [path.join(dir, "app data")],
+          viewable: [path.join(dir, "app data", "workspaces")],
+          work: [],
+        },
+      },
+    );
+
+    expect(await host.isRefusedFile?.(path.join(keys, "key.json"))).toBe(true);
+    expect(await host.isRefusedFile?.(path.join(shown, "notes.md"))).toBe(
+      false,
+    );
+    expect(asked).toEqual([]);
+  });
+
+  it("refuses nothing where main started it with no rule", () => {
+    const { host } = hostConfigOf(
+      mainConfig({ isRefusedFile: () => Promise.resolve(true) }),
+    );
+
+    expect(host.isRefusedFile).toBeUndefined();
+  });
+});
+
+describe("the Finder's answers and download requests, in the host", () => {
+  /** Main's config with each of the Finder's functions and the download request, none of which the host should call. */
+  function mainAsked(asked: string[]) {
+    return mainConfig({
+      finderEntries: (folder) => {
+        asked.push(folder);
+        return Promise.resolve([]);
+      },
+      requestDownload: (file) => {
+        asked.push(file);
+        return Promise.resolve();
+      },
+      resolveAlias: (at) => {
+        asked.push(at);
+        return Promise.resolve(undefined);
+      },
+    });
+  }
+
+  it("asks the Mac's module where main loads it from, asking main nothing", async () => {
+    const module = path.join(dir, "instrument-mac.cjs");
+    fs.writeFileSync(
+      module,
+      `module.exports = {
+        finderEntries: async (folder) =>
+          folder.endsWith("unreadable")
+            ? JSON.stringify({ error: "No such folder" })
+            : JSON.stringify({ entries: [{ name: "Photos Library", package: true }] }),
+        resolveAlias: async (at) =>
+          JSON.stringify(at.endsWith("alias") ? { path: ${JSON.stringify(dir)} } : { error: "Not an alias" }),
+      };`,
+    );
+    const asked: string[] = [];
+    const { host } = hostConfigOf(mainAsked(asked), {
+      nativeModulePath: module,
+    });
+
+    expect(await host.finderEntries?.(dir)).toEqual([
+      { name: "Photos Library", package: true },
+    ]);
+    await expect(
+      host.finderEntries?.(path.join(dir, "unreadable")),
+    ).rejects.toThrow("No such folder");
+    expect(await host.resolveAlias?.(path.join(dir, "alias"))).toBe(dir);
+    expect(await host.resolveAlias?.(path.join(dir, "notes.md"))).toBe(
+      undefined,
+    );
+    expect(asked).toEqual([]);
+  });
+
+  it("answers as main does with no module and no launcher", async () => {
+    const asked: string[] = [];
+    const { host } = hostConfigOf(mainAsked(asked));
+
+    expect(await host.finderEntries?.(dir)).toEqual([]);
+    expect(await host.resolveAlias?.(path.join(dir, "alias"))).toBe(undefined);
+    await host.requestDownload?.(path.join(dir, "kept.md"));
+    expect(asked).toEqual([]);
+  });
+
+  // The launcher is a Mac program; a shell script stands in for it.
+  it.skipIf(process.platform === "win32")(
+    "asks the launcher main starts it with to download a file",
+    async () => {
+      const said = path.join(dir, "said.txt");
+      const launcher = path.join(dir, "launcher");
+      fs.writeFileSync(launcher, `#!/bin/sh\necho "$@" > "${said}"\n`);
+      fs.chmodSync(launcher, 0o755);
+      const asked: string[] = [];
+      const { host } = hostConfigOf(mainAsked(asked), {
+        downloader: launcher,
+      });
+
+      await host.requestDownload?.(path.join(dir, "kept.md"));
+
+      expect(fs.readFileSync(said, "utf8").trim()).toBe(
+        `download ${path.join(dir, "kept.md")}`,
+      );
+      expect(asked).toEqual([]);
+    },
+  );
+});
+
 describe("the file and Trash calls the host makes through main", () => {
   it("moves a thing to main's Trash and puts it back, over a port", async () => {
     const trash = made(dir, "Trash");
@@ -235,18 +361,18 @@ describe("the file and Trash calls the host makes through main", () => {
   });
 
   it("reaches each file function main has, and leaves out those it has not", async () => {
-    const refused = path.join(dir, "keys");
+    const iconed: string[] = [];
     const { host } = hostConfigOf(
       mainConfig({
-        isRefusedFile: (hostPath) => Promise.resolve(hostPath === refused),
-        resolveAlias: (at) =>
-          Promise.resolve(at.endsWith("alias") ? dir : undefined),
+        ensureOutputFolderIcon: (folder) => {
+          iconed.push(folder);
+          return Promise.resolve();
+        },
       }),
     );
 
-    expect(await host.isRefusedFile?.(refused)).toBe(true);
-    expect(await host.isRefusedFile?.(dir)).toBe(false);
-    expect(await host.resolveAlias?.(path.join(dir, "alias"))).toBe(dir);
+    await host.ensureOutputFolderIcon?.(dir);
+    expect(iconed).toEqual([dir]);
     expect(host.driveNames).toBeUndefined();
     expect(host.macAppAccess).toBeUndefined();
     expect(host.putBackFromTrash).toBeUndefined();

@@ -23,9 +23,9 @@ import {
 import { OS_CONVENTIONS, osOf } from "@/shared/os-conventions";
 import { APP_FLAVOR, APP_NAME } from "@instrument-org/shared";
 import {
-  type Chat,
   type ChatId,
   type DeviceId,
+  type TrayChat,
 } from "@instrument-org/workspace/electron";
 import {
   app,
@@ -97,7 +97,7 @@ let following: AbortController | null = null;
 let hostWatch: ReturnType<typeof watchTrayHost> | null = null;
 /** Reads the clock again for a menu set ahead, whose rows say when a chat runs next. */
 let clockWatch: NodeJS.Timeout | undefined;
-let chats: readonly Chat[] = [];
+let chats: readonly TrayChat[] = [];
 let shownMenu = "";
 let shownIcon: TrayIcon | undefined;
 let dockHide: NodeJS.Timeout | undefined;
@@ -308,13 +308,13 @@ function refresh() {
 }
 
 /**
- * Follows the chat list for the icon and the menu, whole again on each run
- * of the workspace's host process, until `signal` stops it.
+ * Follows the chats the menu can show (`internal.tray.view`) for the icon
+ * and the menu, whole again on each run of the workspace's host process,
+ * until `signal` stops it.
  */
 function followChats(signal: AbortSignal) {
   followHost(
-    (host, opened) =>
-      host.internal.tray.liveChatList(undefined, { signal: opened }),
+    (host, opened) => host.internal.tray.view(undefined, { signal: opened }),
     {
       each: (list) => {
         chats = list;

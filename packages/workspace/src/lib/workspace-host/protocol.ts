@@ -1,3 +1,5 @@
+import type { WorkspaceConfig } from "../../types";
+import type { ViewRule } from "../refused-files";
 import { z } from "zod";
 
 /**
@@ -25,6 +27,13 @@ export const HostStartSchema = z.object({
   execPath: z.string(),
   /** Whether main answers the config's `answerTabAsk`. */
   canAnswerTabAsks: z.boolean(),
+  /**
+   * The launcher that asks the service syncing a folder to download a file
+   * it keeps by name only (`download`), the one the records copier starts
+   * with: the workspace's `requestDownload` runs it. Absent off macOS and in
+   * a build without it.
+   */
+  downloader: z.string().optional(),
   /** Whether main answers the config's `windowCamera`. */
   hasCamera: z.boolean(),
   /** Whether main answers the config's `readPersonHistory`. */
@@ -45,6 +54,20 @@ export const HostStartSchema = z.object({
   run: z.number().int().positive(),
   /** Whether the development seams (holding and crashing the host) answer. */
   seams: z.boolean(),
+  /**
+   * The rule the app's own ways of showing a file refuse by, each folder
+   * also where it really is, as main makes it for itself (`appViewRule`):
+   * the workspace's `isRefusedFile` answers by it. Absent where main
+   * refuses no file.
+   */
+  viewRule: z
+    .object({
+      chatCopies: z.array(z.string()).readonly(),
+      refused: z.array(z.string()).readonly(),
+      viewable: z.array(z.string()).readonly(),
+      work: z.array(z.string()).readonly(),
+    })
+    .optional() satisfies z.ZodType<ViewRule | undefined>,
   /** The workspace's machine folder: the one workspace this process hosts. */
   workspaceMachineDir: z.string(),
 });
@@ -248,3 +271,17 @@ export const HostResponseSchema = z.union([
   }),
 ]);
 export type HostResponse = z.output<typeof HostResponseSchema>;
+
+/**
+ * The calls main answers the host that may change what the host reads of
+ * main's state with no event to say so: an account's token, which a refresh
+ * writes without telling anyone (and a refresh on a timer, which the next
+ * provider request's `refreshExpiredCredentials` catches). Main reads those
+ * parts of its state again after answering one, and pushes what changed
+ * before the answer goes out (`checkMainStateAfterAnswer`). Each is the
+ * call's path in what main serves.
+ */
+export const CHANGES_STATE_WITH_NO_EVENT: readonly string[] = [
+  "config.refreshExpiredCredentials",
+  "config.replaceRefusedCredential",
+] satisfies `config.${keyof WorkspaceConfig & string}`[];

@@ -1,11 +1,14 @@
 import { type } from "@orpc/server";
 
 import { type ChatId } from "../../../schemas/chat-id";
+import { type StoreId } from "../../../schemas/store-id";
 import { base } from "../../../rpc/base";
 import { chatPlaces } from "../../chat/chat-for-agent";
 import { chatAskStatesOf } from "../../chat/chats";
 import { openAsks } from "../../chat/open-asks";
 import { listProjects } from "../../chat/projects";
+import { latestTurnText } from "../../chat/notification-text";
+import { ChatReads } from "../../chat-reads";
 import { chatTitle } from "../../chat-info";
 import { draftMessagesIn } from "../../drafts/send";
 import { workDir } from "../../work-dir";
@@ -27,6 +30,22 @@ export const chats = {
   draftMessagesIn: base
     .input(type<{ chatId: ChatId }>())
     .handler(({ input }) => draftMessagesIn(input.chatId)),
+  /**
+   * What the session's last turn said, as a notification reads it
+   * (`latestTurnText`): a line, where the whole transcript would cross.
+   */
+  latestTurnText: base
+    .input(type<{ chatId: ChatId; sessionId: StoreId.Session }>())
+    .handler(async ({ input }) => {
+      const transcript = await ChatReads.transcript({
+        ...input,
+        promptly: true,
+      });
+      if (transcript.isErr()) {
+        throw transcript.error;
+      }
+      return latestTurnText(transcript.value);
+    }),
   /** Every project, each with its other folders on this computer (`listProjects`). */
   listProjects: base.handler(() => listProjects()),
   /** The cards the chat waits on the person for, oldest first. */

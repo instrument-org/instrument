@@ -71,7 +71,7 @@ function hostRun(run: number) {
             }
           }),
         },
-        tray: { liveChatList: os.handler(() => new Promise(() => undefined)) },
+        tray: { view: os.handler(() => new Promise(() => undefined)) },
       },
     },
     channel.port1,
@@ -192,7 +192,7 @@ describe("main's link to each run of the host process", () => {
     expect(
       await (await host.whenHostReady()).internal.chats.listProjects(),
     ).toBe("run 1");
-    const held = host.hostClient().internal.tray.liveChatList();
+    const held = host.hostClient().internal.tray.view();
 
     // The run ended: its process is gone before its port has closed.
     host.emitHostEnd({ pid: 1, reason: "crashed", run: 1 });

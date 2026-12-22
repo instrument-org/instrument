@@ -56,7 +56,6 @@ const main: MainClient = {
   layoutMarks: notServedYetGroup("layoutMarks"),
   logs: notServedYetGroup("logs"),
   processes: notServedYetGroup("processes"),
-  schedules: notServedYetGroup("schedules"),
   shell: {
     exited: ({ pid }) => {
       const shell = shells.find(({ worker }) => worker.threadId === pid);

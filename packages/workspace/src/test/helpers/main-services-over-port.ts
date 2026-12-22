@@ -42,7 +42,6 @@ export function setMainServicesOverPort(
         layoutMarks: notServedYetGroup("services.layoutMarks"),
         logs: notServedYetGroup("services.logs"),
         processes: notServedYetGroup("services.processes"),
-        schedules: notServedYetGroup("services.schedules"),
         shell: notServedYetGroup("services.shell"),
         ...services,
       },

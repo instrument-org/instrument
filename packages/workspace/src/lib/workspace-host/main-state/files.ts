@@ -20,7 +20,6 @@ type FileFunctionName =
   | "ensureOutputFolderIcon"
   | "finderEntries"
   | "isDataless"
-  | "isRefusedFile"
   | "macAppAccess"
   | "macosPromptOnScreen"
   | "putBackFromTrash"
@@ -94,7 +93,6 @@ export function filesStateOf(
         ensureOutputFolderIcon: config.ensureOutputFolderIcon !== undefined,
         finderEntries: config.finderEntries !== undefined,
         isDataless: config.isDataless !== undefined,
-        isRefusedFile: config.isRefusedFile !== undefined,
         macAppAccess: config.macAppAccess !== undefined,
         macosPromptOnScreen: config.macosPromptOnScreen !== undefined,
         putBackFromTrash: config.putBackFromTrash !== undefined,

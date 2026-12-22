@@ -7,8 +7,8 @@ import { chatIsWorking, listChats } from "../chat/chats";
 import { enqueueWake } from "../chat/wake-queue";
 import { chatSchedule } from "../chat-settings";
 import { chatSettles } from "../host-events";
+import { readDarkWake } from "../records/device-status-file";
 import { recordChanges } from "../record-changes";
-import { mainClient } from "../workspace-host/main-client";
 import { getWorkspaceConfig } from "../workspace-config";
 import { lastScheduledRunDue } from "./last-run";
 import { scheduledRunVerdict } from "./run-verdict";
@@ -78,7 +78,7 @@ export function startScheduler({
         value: { id: chatId, notice: { by: "app", wakesChat: false } },
       });
     },
-    isDarkWake: () => mainClient().schedules.isDarkWake(),
+    isDarkWake: async () => (await readDarkWake()) === true,
     isTrashed: (chatId) =>
       workspaceRef.getSnapshot().context.chatsBeingTrashed.includes(chatId),
     isWorking: chatIsWorking,

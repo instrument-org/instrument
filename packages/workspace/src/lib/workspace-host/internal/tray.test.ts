@@ -3,6 +3,7 @@ import { beforeEach, expect, it } from "vitest";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
+import { setChatSchedule } from "../../chat-settings";
 import { setWorkspaceActorRef } from "../../workspace-actor-ref";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
@@ -25,12 +26,21 @@ function tray() {
   return hostClientInProcess(context).internal.tray;
 }
 
-it("hands the menu bar the chat list with what crosses a port", async () => {
-  const chatId = await chatFor(StoreId.newSessionId());
+it("hands the menu bar only the chats its menu can show, with what crosses a port", async () => {
+  const idle = await chatFor(StoreId.newSessionId());
+  const scheduled = await chatFor(StoreId.newSessionId());
+  (
+    await setChatSchedule(scheduled, {
+      name: "Every day",
+      paused: true,
+      rule: { start: "2099-01-01T08:00:00", timeZone: "America/New_York" },
+      runsOn: getWorkspaceConfig().deviceId,
+    })
+  )._unsafeUnwrap();
   const stop = new AbortController();
 
   let listed: string[] = [];
-  for await (const list of await tray().liveChatList(undefined, {
+  for await (const list of await tray().view(undefined, {
     signal: stop.signal,
   })) {
     listed = list.map(({ id }) => id);
@@ -38,5 +48,6 @@ it("hands the menu bar the chat list with what crosses a port", async () => {
   }
   stop.abort();
 
-  expect(listed).toContain(chatId);
+  expect(listed).toContain(scheduled);
+  expect(listed).not.toContain(idle);
 });

@@ -16,7 +16,8 @@ import path from "node:path";
 
 import { createScopedLogger, logger } from "./electron-logger";
 import { readHostLoadWith } from "./load-note";
-import { macModulePath } from "./mac-native";
+import { macModulePath, recordsCopierLauncherPath } from "./mac-native";
+import { appViewRule } from "./refused-files";
 import {
   emitHostEnd,
   emitHostRun,
@@ -145,6 +146,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
         start: {
           build,
           canAnswerTabAsks: true,
+          downloader: recordsCopierLauncherPath(),
           execPath: process.execPath,
           hasCamera: true,
           hasPersonHistory: true,
@@ -154,6 +156,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
           run,
           // The gate of main's own freeze on a signal (`freezeMainOnSignal`).
           seams: !app.isPackaged || APP_FLAVOR.kind === "preview",
+          viewRule: appViewRule(),
           workspaceMachineDir: machineDir,
         },
       }),

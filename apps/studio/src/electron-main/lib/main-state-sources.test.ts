@@ -41,13 +41,14 @@ describe("main's state the host reads", () => {
     expect(pushed).toEqual([]);
   });
 
-  it("is checked where no event tells a change once a call is answered, before the answer goes on", async () => {
+  it("is checked after a call that changes it with no event, before the answer goes on", async () => {
     told.length = 0;
     const answer = await checkMainStateAfterAnswer({
       next: () => {
         told.push("answered");
         return Promise.resolve("the answer");
       },
+      path: ["config", "refreshExpiredCredentials"],
     });
     told.push(`passed on ${String(answer)}`);
 
@@ -57,5 +58,18 @@ describe("main's state the host reads", () => {
       "models checked",
       "passed on the answer",
     ]);
+  });
+
+  it.each([
+    ["a notice batch", ["notices", "post"]],
+    ["any other call", ["config", "hostedLimiter", "acquire"]],
+  ])("is not checked after %s", async (_label, path) => {
+    told.length = 0;
+    await checkMainStateAfterAnswer({
+      next: () => Promise.resolve(undefined),
+      path,
+    });
+
+    expect(told).toEqual([]);
   });
 });

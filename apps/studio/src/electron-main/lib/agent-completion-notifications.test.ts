@@ -8,8 +8,6 @@ import {
   cardNotice,
   cardsAtRest,
   cardToAnswer,
-  finalReplyText,
-  notificationText,
   phoneNotice,
   settledNotice,
   shouldShowAgentCompletionNotification,
@@ -348,44 +346,6 @@ const cases: {
 describe("shouldShowAgentCompletionNotification", () => {
   it.each(cases)("returns $expected for $input", ({ expected, input }) => {
     expect(shouldShowAgentCompletionNotification(input)).toBe(expected);
-  });
-});
-
-describe("notificationText", () => {
-  it.each([
-    [
-      "a message fence by its body",
-      "Here it is.\n\n```message\n---\nmessage: chat\nto: Team\nvia: Slack\n---\nI also **worked** on it.\n```",
-      "Here it is. I also worked on it.",
-    ],
-    [
-      "past a files fence",
-      "Done.\n\n```files\n/Users/mac-user/report.html\n```",
-      "Done.",
-    ],
-  ])("reads %s", (_label, reply, expected) => {
-    expect(notificationText(reply)).toBe(expected);
-  });
-});
-
-describe("finalReplyText", () => {
-  it.each([
-    [
-      "the answer, past the preamble before the work",
-      [
-        "I'll compare the newest raw and clean transcripts.",
-        "Yes, that was a transcription error.",
-      ],
-      "Yes, that was a transcription error.",
-    ],
-    [
-      "the last words when the last step only shows files",
-      ["Here's the report.", "```files\n/Users/mac-user/report.html\n```"],
-      "Here's the report.",
-    ],
-    ["nothing when the turn only acted", [], undefined],
-  ])("reads %s", (_label, texts, expected) => {
-    expect(finalReplyText(texts)).toBe(expected);
   });
 });
 

@@ -62,14 +62,11 @@ function withoutRepeats(
  * many: the history is read further each time its repeats leave it short.
  */
 async function history(
-  range: Range & { limit?: number },
+  range: Range & { limit: number },
 ): Promise<HistoryAction[]> {
   const read = getWorkspaceConfig().readPersonHistory;
   if (!read) {
     return [];
-  }
-  if (range.limit === undefined) {
-    return withoutRepeats(await read(range));
   }
   for (let limit = range.limit; ; limit *= 2) {
     const raw = await read({ ...range, limit });
@@ -82,14 +79,17 @@ async function history(
 
 type PageAction = Extract<HistoryAction, { kind: "page" }>;
 
-/** How many of History's newest rows `personPagesOn` reads at most. */
-export const SITE_HISTORY_LIMIT = 10_000;
+/**
+ * How many of History's newest rows a read takes at most when its caller
+ * names no other bound, since its range can reach back years.
+ */
+export const HISTORY_READ_LIMIT = 10_000;
 
 /**
  * The pages the person visited on a site, its host or any host under it
  * (`github.com` takes `gist.github.com`), newest first and without repeats,
  * at most `limit`: History is read further back each time what was read
- * holds fewer, never past its newest `SITE_HISTORY_LIMIT` rows.
+ * holds fewer, never past its newest `HISTORY_READ_LIMIT` rows.
  */
 export async function personPagesOn(
   site: string,
@@ -100,9 +100,9 @@ export async function personPagesOn(
     return host === site || (host?.endsWith(`.${site}`) ?? false);
   };
   for (
-    let read = Math.min(limit * 10, SITE_HISTORY_LIMIT);
+    let read = Math.min(limit * 10, HISTORY_READ_LIMIT);
     ;
-    read = Math.min(read * 2, SITE_HISTORY_LIMIT)
+    read = Math.min(read * 2, HISTORY_READ_LIMIT)
   ) {
     const rows = await history({ limit: read, since: 0, until: Date.now() });
     const pages = rows.filter(
@@ -112,7 +112,7 @@ export async function personPagesOn(
     if (
       pages.length >= limit ||
       rows.length < read ||
-      read === SITE_HISTORY_LIMIT
+      read === HISTORY_READ_LIMIT
     ) {
       return pages.slice(0, limit);
     }
@@ -263,11 +263,17 @@ const oldestFirst = (a: Action, b: Action) =>
 const newestFirst = (a: Action, b: Action) =>
   Date.parse(b.at) - Date.parse(a.at);
 
-/** Everything the person did from `since` to `until` (now when absent), oldest first. */
+/**
+ * Everything the person did from `since` to `until` (now when absent),
+ * oldest first: all of the log, and the newest `limit` of the history's
+ * pages, files and downloads.
+ */
 export async function readActions({
+  limit = HISTORY_READ_LIMIT,
   since,
   until = Date.now(),
 }: {
+  limit?: number;
   since: number;
   until?: number;
 }): Promise<Action[]> {
@@ -277,7 +283,7 @@ export async function readActions({
   ]);
   return [
     ...logged,
-    ...(await history({ since, until })),
+    ...(await history({ limit, since, until })),
     ...withoutLogged(answered, logged),
   ].toSorted(oldestFirst);
 }

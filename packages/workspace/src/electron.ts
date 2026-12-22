@@ -419,9 +419,8 @@ export {
   listChats,
   settleIsNews,
 } from "./lib/chat/chats";
-export { liveChatList } from "./lib/chat/live-chat-list";
-export { FILES_FENCE } from "./lib/parse-files-block";
-export { MESSAGE_FENCE, parseMessage } from "./lib/parse-message";
+export { type TrayChat, trayChatsOf } from "./lib/chat/tray-chats";
+export { notificationLine } from "./lib/chat/notification-text";
 
 export { getBrowserSessionDir } from "./lib/chat-dir-utils";
 export {
@@ -482,7 +481,6 @@ export {
   type HostTree,
   type ProcessesService,
 } from "./lib/workspace-host/main-contract/processes";
-export { type SchedulesService } from "./lib/workspace-host/main-contract/schedules";
 export { type ShellService } from "./lib/workspace-host/main-contract/shell";
 export {
   type MainState,

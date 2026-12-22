@@ -2,12 +2,18 @@ import {
   type Chat,
   DeviceIdSchema,
   type Schedule,
+  trayChatsOf,
 } from "@instrument-org/workspace/electron";
 import { Temporal } from "temporal-polyfill";
 import { describe, expect, it, vi } from "vitest";
 
 import { countScheduledHere } from "../schedules/scheduled-here";
-import { trayView } from "./tray-view";
+import { type TraySchedules, trayView as viewOf } from "./tray-view";
+
+/** The menu bar's view of `chats`, as the host hands it the ones it can show. */
+function trayView(chats: Chat[], schedules?: TraySchedules) {
+  return viewOf(trayChatsOf(chats), schedules);
+}
 
 // Electron's V8 has Temporal; the Node that runs the tests has none.
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });

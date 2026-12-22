@@ -2,7 +2,8 @@ import {
   type MainState,
   type MainStateSource,
 } from "@instrument-org/workspace/electron";
-import { type LinkInterceptor } from "@instrument-org/workspace/workspace-host-link";
+import { type ServedCallInterceptor } from "@instrument-org/workspace/workspace-host-link";
+import { CHANGES_STATE_WITH_NO_EVENT } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { browserState } from "./main-state/browser";
 import { credentialsState } from "./main-state/credentials";
@@ -62,13 +63,19 @@ function checkMainState(): void {
 
 /**
  * Main's interceptor on each answer it gives a run of the host, inside
- * `stampInboxSeq`: checks main's state once the call is answered
- * (`checkMainState`), so what the call changed with no event is pushed
- * before the answer is stamped, and the host reads it once the answer
- * arrives.
+ * `stampInboxSeq`: once a call in `CHANGES_STATE_WITH_NO_EVENT` is
+ * answered, checks main's state (`checkMainState`), so what the call
+ * changed with no event is pushed before the answer is stamped, and the
+ * host reads it once the answer arrives. Every other call, and every
+ * notice batch, goes on unchecked.
  */
-export const checkMainStateAfterAnswer: LinkInterceptor = async ({ next }) => {
+export const checkMainStateAfterAnswer: ServedCallInterceptor = async ({
+  next,
+  path,
+}) => {
   const output = await next();
-  checkMainState();
+  if (CHANGES_STATE_WITH_NO_EVENT.includes(path.join("."))) {
+    checkMainState();
+  }
   return output;
 };

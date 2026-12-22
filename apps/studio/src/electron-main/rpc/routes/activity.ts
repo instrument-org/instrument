@@ -56,7 +56,13 @@ const saveCsv = base
         actions:
           show === "ai"
             ? undefined
-            : (await log.readActions({ since: 0 }))
+            : (
+                await log.readActions({
+                  // The person's whole history.
+                  limit: Number.MAX_SAFE_INTEGER,
+                  since: 0,
+                })
+              )
                 .filter(isListedAction)
                 .filter(
                   (action) =>
@@ -131,7 +137,11 @@ const summary = base
   .handler(async ({ input }) => {
     const log = hostClient().internal.activity;
     const [actions, requests] = await Promise.all([
-      log.readActions({ since: input.since ?? 0 }),
+      log.readActions({
+        // The person's whole history.
+        limit: Number.MAX_SAFE_INTEGER,
+        since: input.since ?? 0,
+      }),
       log.countOwnActivity({ since: input.since }),
     ]);
     const listed = actions

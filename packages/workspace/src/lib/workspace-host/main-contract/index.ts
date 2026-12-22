@@ -27,7 +27,6 @@ import { preferencesFromMain, preferencesRows } from "./preferences";
 import { printingFromMain, printingRows } from "./printing";
 import { type ProcessesService, processesRows } from "./processes";
 import { noticeHandlers, rowsFromMain, rowTable, serveRows } from "./rows";
-import { type SchedulesService, schedulesRows } from "./schedules";
 import { type ShellService, shellRows } from "./shell";
 import { tabHostFromMain, tabHostRows } from "./tab-host";
 import { captureFromHost, telemetryFromMain, telemetryRows } from "./telemetry";
@@ -43,7 +42,6 @@ export interface MainServices {
   layoutMarks: LayoutMarksService;
   logs: LogsService;
   processes: ProcessesService;
-  schedules: SchedulesService;
   shell: ShellService;
 }
 
@@ -78,7 +76,6 @@ const mainRows = rowTable<{
     layoutMarks: layoutMarksRows,
     logs: logsRows,
     processes: processesRows,
-    schedules: schedulesRows,
     shell: shellRows,
   },
 });

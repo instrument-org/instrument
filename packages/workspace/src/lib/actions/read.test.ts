@@ -57,6 +57,23 @@ describe("readActions", () => {
     ]);
   });
 
+  it("reads only the newest of the history the limit takes, and all of the log", async () => {
+    recordActions([
+      [NOW - 9 * MIN, { kind: "page", url: "https://irs.gov/" }],
+      [NOW - 8 * MIN, { kind: "folder", path: "/Users/mac-user/Taxes" }],
+      [NOW - 7 * MIN, { kind: "page", url: "https://ssa.gov/" }],
+      [NOW - 6 * MIN, { kind: "file", path: "/Users/mac-user/Taxes/w2.pdf" }],
+    ]);
+
+    expect(
+      named(await readActions({ limit: 2, since: NOW - 10 * MIN, until: NOW })),
+    ).toEqual([
+      "folder /Users/mac-user/Taxes",
+      "page https://ssa.gov/",
+      "file /Users/mac-user/Taxes/w2.pdf",
+    ]);
+  });
+
   it("keeps one opening of a page or file opened again within a minute, the latest", async () => {
     const a = "/Users/mac-user/wireframes/a.html";
     const b = "/Users/mac-user/wireframes/b.html";

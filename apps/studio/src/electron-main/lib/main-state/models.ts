@@ -48,8 +48,8 @@ function connectionsNow(): Pick<
 /**
  * Main's state of the model connections, routes and caches, as the host
  * reads it: read again after any of `CHANGE_EVENTS` and each list written
- * to a cache, and the connections and routes after each answer main gives
- * the host (`check`), for a change that comes with no event.
+ * to a cache, and the connections and routes after each call to main that
+ * may change them with no event (`check`), an account's token refreshed.
  */
 export const modelsState = readOnChange<ModelsState>({
   onChange: (readSoon) => {

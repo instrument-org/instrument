@@ -36,7 +36,6 @@ function mainWithALog() {
       },
     },
     processes: notServedYetGroup("processes"),
-    schedules: notServedYetGroup("schedules"),
     shell: notServedYetGroup("shell"),
   };
   // Only `captureException` is reached, for a notice main fails to apply.

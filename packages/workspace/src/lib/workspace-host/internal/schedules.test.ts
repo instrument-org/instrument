@@ -5,6 +5,7 @@ import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
 import { setWorkspaceActorRef } from "../../workspace-actor-ref";
+import { archiveChat, listChats } from "../../chat/chats";
 import { setChatSchedule } from "../../chat-settings";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
@@ -94,6 +95,63 @@ it("starts the scheduler, whose runs main hears of from before the start", async
         },
       }),
     );
+  } finally {
+    stop.abort();
+  }
+});
+
+it("tells main whether anything is scheduled, paused included, as schedules come and go", async () => {
+  const { deviceId } = getWorkspaceConfig();
+  for (const chat of await listChats()) {
+    if (chat.schedule) {
+      (await setChatSchedule(chat.id, null))._unsafeUnwrap();
+    }
+  }
+  const daily = {
+    name: "Morning news",
+    paused: false,
+    rule: {
+      recurrenceRules: [{ frequency: "daily" as const }],
+      start: "2099-01-01T08:00:00",
+      timeZone: "America/New_York",
+    },
+    runsOn: deviceId,
+  };
+  // A one-off whose run has passed, which has nothing left to run.
+  const ended = {
+    ...daily,
+    rule: {
+      recurrenceRules: [{ count: 1, frequency: "daily" as const, interval: 1 }],
+      start: "2020-01-01T08:00:00",
+      timeZone: "America/New_York",
+    },
+  };
+  const follow = async (signal: AbortSignal) =>
+    await schedules().liveHasScheduledChats(undefined, { signal });
+  (
+    await setChatSchedule(await chatFor(StoreId.newSessionId()), ended)
+  )._unsafeUnwrap();
+  const stop = new AbortController();
+  try {
+    const live = await follow(stop.signal);
+    expect((await live.next()).value).toBe(false);
+
+    const chatId = await chatFor(StoreId.newSessionId());
+    (await setChatSchedule(chatId, daily))._unsafeUnwrap();
+    expect((await live.next()).value).toBe(true);
+
+    // Paused, even with no run left, it is still scheduled.
+    (await setChatSchedule(chatId, { ...ended, paused: true }))._unsafeUnwrap();
+    const again = new AbortController();
+    try {
+      const pausedOnly = await follow(again.signal);
+      expect((await pausedOnly.next()).value).toBe(true);
+    } finally {
+      again.abort();
+    }
+
+    await archiveChat(chatId);
+    expect((await live.next()).value).toBe(false);
   } finally {
     stop.abort();
   }

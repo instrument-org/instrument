@@ -4,6 +4,7 @@ import { base } from "../../../rpc/base";
 import { type ChatId } from "../../../schemas/chat-id";
 import { type DeviceId } from "../../../schemas/device-id";
 import { listChats } from "../../chat/chats";
+import { liveHasScheduledChats } from "../../schedule/has-scheduled-chats";
 import {
   runScheduledChatNow,
   scheduledRunEvents,
@@ -12,6 +13,14 @@ import {
 
 /** This computer's scheduled chats, which the workspace runs, as main starts and follows them. */
 export const schedules = {
+  /**
+   * Whether the workspace has a scheduled chat, paused ones included, first
+   * and at each change (`liveHasScheduledChats`), which main runs in the
+   * background and opens at login for.
+   */
+  liveHasScheduledChats: base.handler(({ signal }) =>
+    liveHasScheduledChats(signal),
+  ),
   /** Every chat's row (`listChats`), for main's count of the scheduled chats a quit stops. */
   listChats: base.handler(() => listChats()),
   /** The person's Run Now (`runScheduledChatNow`), which says whether a run started. */

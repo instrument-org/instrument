@@ -263,7 +263,7 @@ function Background() {
     return null;
   }
   return (
-    <SettingsSection title="Background">
+    <SettingsSection feature="scheduled_chats" title="Background">
       <SettingsCard>
         <SettingsSwitchRow
           description={

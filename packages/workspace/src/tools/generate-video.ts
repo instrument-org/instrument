@@ -108,7 +108,7 @@ const generateVideoCapability = defineCapability({
       description: dedent`
         Makes a short video with an AI video model. It is made in the background: the call returns once the provider has taken the request, and the finished file reaches the chat by itself some minutes later.
 
-        Use it when the user wants a video of something that has to look real or imagined: a scene, a shot, a photo brought to life. Make motion that is exact with code instead: a chart that animates, titles, a screen recording cut or captioned, clips joined or trimmed, a slideshow.
+        Use it when the user wants a video of something that has to look real or imagined: a scene, a shot, a photo brought to life. Make motion that is exact with code instead: a chart or diagram that animates, an animated explainer, titles, a screen recording cut or captioned, clips joined or trimmed, a slideshow.
 
         The user pays for every video, on their own subscription or key. Make one per call and only as many as they asked for, and never ask again for one that failed or came out wrong unless they say so.
 
@@ -121,7 +121,9 @@ const generateVideoCapability = defineCapability({
       name: "generate_video",
       output: OutputSchema,
       readOnly: false,
-      timeoutMs: () => ms("2 minutes"),
+      // Well past what a provider gets to take the request, so the call has its
+      // answer to give unless the work before the request is what is slow.
+      timeoutMs: () => ms("5 minutes"),
       toModelOutput: ({ output }) =>
         output.state === "started"
           ? { type: "text", value: startedForModel(output) }
@@ -351,7 +353,7 @@ function failureForModel({
   videoModel,
 }: Extract<Output, { state: "failure" }>): string {
   if (errorType === "no-video-model") {
-    return `Nothing connected here makes videos. A card under your reply lets the user sign in to Grok with their own eligible Grok or X subscription, and you are woken to make the video once they do. Say in a sentence or two that you need a video model, that they can sign in to Grok below if they pay for it, or ${ADD_PROVIDER_LINK} such as Google or OpenRouter, and leave the video for now.`;
+    return `No AI video model is connected. A card under your reply lets the user sign in to Grok with their own eligible Grok or X subscription, and you are woken to make the video once they do. Say in a sentence or two that you need a video model, that they can sign in to Grok below if they pay for it, or ${ADD_PROVIDER_LINK} such as Google or OpenRouter. In the same reply, offer the nearest thing you can make with what is connected: a simple animation made with code, or a still picture if an image model is set. The card stays where it is, so once they turn it down or move on, the video is settled.`;
   }
   return [
     errorType === "api-call" && videoModel

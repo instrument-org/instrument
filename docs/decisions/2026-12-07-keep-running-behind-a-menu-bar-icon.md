@@ -4,6 +4,8 @@ Date: 2026-12-07
 
 Partly supersedes [Stay in the Dock when the last window closes, on macOS](2026-10-15-stay-in-the-dock-when-the-last-window-closes.md) and [Closing a window stops the chats at work in it](2026-11-24-closing-a-window-stops-its-chats.md): Cmd+Q on macOS and closing the last window on Windows and Linux no longer quit while the icon is up.
 
+What its menu lists and its dots are superseded by [The menu bar shows what is scheduled and working](2026-12-22-the-menu-bar-shows-what-is-scheduled-and-working.md).
+
 Carried out for [scheduled chats](../plans/scheduled-chats.md), which run only while the app runs.
 
 ## Context

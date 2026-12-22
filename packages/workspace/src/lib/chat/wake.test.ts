@@ -8,6 +8,7 @@ import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
@@ -149,6 +150,7 @@ async function saidByTask(
   chatId: ChatId,
   sessionId: StoreId.Session,
   text: string,
+  usage?: SessionMessage.Assistant["metadata"]["usage"],
 ) {
   const at = new Date(2026, 9, 13, 9, 0);
   const messageId = StoreId.newMessageId();
@@ -161,6 +163,7 @@ async function saidByTask(
         modelId: "glm-5.3-flash",
         providerId: "openai-compatible",
         sessionId,
+        ...(usage && { usage }),
       },
       parts: [
         {
@@ -635,6 +638,50 @@ describe("a wake whose chat's settings name no model", () => {
     expect(
       sent.slice(sentBefore).map((event) => (event as { type: string }).type),
     ).toEqual(["addMessage"]);
+  });
+});
+
+describe("what a task has used", () => {
+  // Nearly all of a long task's tokens are cached reads, so a total without
+  // them named reads as far more spent than was.
+  it.each([
+    [
+      "finishes",
+      (chatId: ChatId, sessionId: StoreId.Session) => {
+        publisher.publish("session.done", { id: chatId, sessionId });
+      },
+    ],
+    [
+      "is cut off by the app closing",
+      (chatId: ChatId, sessionId: StoreId.Session) => {
+        publisher.publish("sessions.cutOff", {
+          id: chatId,
+          sessionIds: [sessionId],
+        });
+      },
+    ],
+  ])("names the cached reads when it %s", async (_, end) => {
+    const { chatId, taskSession } = await chatWithTask();
+    await saidByTask(chatId, taskSession, "The vault is tidy.", {
+      inputTokenDetails: {
+        cacheReadTokens: 99_000,
+        cacheWriteTokens: 0,
+        noCacheTokens: 500,
+      },
+      inputTokens: 99_500,
+      outputTokenDetails: { reasoningTokens: 0, textTokens: 500 },
+      outputTokens: 500,
+      totalTokens: 100_000,
+    });
+
+    end(chatId, taskSession);
+
+    await vi.waitFor(async () => {
+      expect(await notesIn(chatId)).toHaveLength(1);
+    }, 5000);
+    expect(taskEventModelNote({ events: await notesIn(chatId) })).toContain(
+      "100K tokens so far, 99% of them cached reads",
+    );
   });
 });
 

@@ -59,15 +59,28 @@ export class MediaModelUnreachable extends Error {
   }
 }
 
+/** How a model is selected. */
+interface SelectOptions {
+  /**
+   * Answers from the connection's list as last read, rather than wait for its
+   * provider, for a caller a slow provider must not hold up.
+   */
+  lastRead?: boolean;
+}
+
 /** The image model Settings names, on its own connection. */
 export interface SelectedImageModel {
   config: ImageProviderConfig;
+  /** Its connection's list was never read, so what the model takes may not be all it does. */
+  isUnread?: boolean;
   model: AIGatewayImageModel.Type;
 }
 
 /** The video model Settings names, on its own connection. */
 export interface SelectedVideoModel {
   config: VideoProviderConfig;
+  /** As an image model's. */
+  isUnread?: boolean;
   model: AIGatewayVideoModel.Type;
 }
 
@@ -90,12 +103,17 @@ export function selectedModelWords({
  */
 export function selectImageModel(
   workspaceConfig: WorkspaceConfig,
+  { lastRead }: SelectOptions = {},
 ): Promise<
   Result<SelectedImageModel, MediaModelUnreachable | NoMediaProvider>
 > {
   return selected(workspaceConfig, {
     find: (options) =>
-      findImageModel({ ...options, cache: workspaceConfig.imageModelCache }),
+      findImageModel({
+        ...options,
+        cache: workspaceConfig.imageModelCache,
+        lastRead,
+      }),
     firstURI: firstImageModelURI,
     makes: "images",
     settingURI: workspaceConfig.imageModelURI,
@@ -105,12 +123,17 @@ export function selectImageModel(
 /** The video model every clip is made with, held to as an image's is. */
 export function selectVideoModel(
   workspaceConfig: WorkspaceConfig,
+  { lastRead }: SelectOptions = {},
 ): Promise<
   Result<SelectedVideoModel, MediaModelUnreachable | NoMediaProvider>
 > {
   return selected(workspaceConfig, {
     find: (options) =>
-      findVideoModel({ ...options, cache: workspaceConfig.videoModelCache }),
+      findVideoModel({
+        ...options,
+        cache: workspaceConfig.videoModelCache,
+        lastRead,
+      }),
     firstURI: firstVideoModelURI,
     makes: "videos",
     settingURI: workspaceConfig.videoModelURI,

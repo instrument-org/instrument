@@ -1,8 +1,9 @@
 import { featuresAtom } from "@/client/atoms/features";
 import { type SettingsTab } from "@/client/atoms/settings-modal";
+import { isDeveloperFeature } from "@/client/components/settings/settings-index";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { rpcClient } from "@/client/rpc/client";
-import { LABS_FEATURES } from "@/shared/features";
+import { FeatureNameSchema, LABS_FEATURES } from "@/shared/features";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
@@ -14,11 +15,16 @@ export type SettingsTabGroup = { label?: string; tabs: SettingsTab[] };
  * is signed in to it, what its chats work with, what it may reach and keeps
  * on this computer, and Computers while the `other_computers` flag is on and
  * a second computer uses the Instrument folder, then the build,
- * Labs while a flag is in it, and in developer mode Developer.
+ * Labs while a flag is in it, and Developer in developer mode or while one
+ * of its flags is on, so what a flag added can always be turned off.
  */
 export function useSettingsTabGroups(): SettingsTabGroup[] {
   const isDeveloperMode = useDeveloperMode();
-  const otherComputers = useAtomValue(featuresAtom).other_computers === true;
+  const features = useAtomValue(featuresAtom);
+  const otherComputers = features.other_computers === true;
+  const hasDeveloperFlagOn = FeatureNameSchema.options.some(
+    (name) => features[name] && isDeveloperFeature(name),
+  );
   const { data: devices } = useQuery({
     ...rpcClient.workspace.devices.live.experimental_liveOptions(),
     enabled: otherComputers,
@@ -42,7 +48,9 @@ export function useSettingsTabGroups(): SettingsTabGroup[] {
       tabs: [
         "About",
         ...(LABS_FEATURES.length > 0 ? (["Labs"] as const) : []),
-        ...(isDeveloperMode ? (["Developer"] as const) : []),
+        ...(isDeveloperMode || hasDeveloperFlagOn
+          ? (["Developer"] as const)
+          : []),
       ],
     },
   ];

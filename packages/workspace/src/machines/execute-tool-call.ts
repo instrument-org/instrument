@@ -8,6 +8,7 @@ import {
   INTERRUPTED_TOOL_CALL_ERROR_TEXT,
   STOPPED_TOOL_CALL_ERROR_TEXT,
   SUPERSEDED_TOOL_CALL_ERROR_TEXT,
+  TIMED_OUT_TOOL_CALL_ERROR_TEXT,
 } from "../constants";
 import { isToolPart } from "../lib/is-tool-part";
 import { isArriving } from "../lib/records/arriving";
@@ -35,7 +36,7 @@ const STOPPED_BECAUSE: Record<CancellationReason, string> = {
   // flight, so a call reads the same whichever of the two settled it.
   quit: INTERRUPTED_TOOL_CALL_ERROR_TEXT,
   superseded: SUPERSEDED_TOOL_CALL_ERROR_TEXT,
-  timeout: "This action was stopped because it took too long.",
+  timeout: TIMED_OUT_TOOL_CALL_ERROR_TEXT,
   unknown: "This action was stopped.",
 };
 

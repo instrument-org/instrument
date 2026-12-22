@@ -4,11 +4,10 @@ import os from "node:os";
 import path from "node:path";
 
 // The menu bar and tray icon: the app's glyph in one color, plain, or with a
-// still dot cut into its top corner, green while a chat runs and orange while
-// one needs the person. Each state in a black glyph, for light menu bars and
-// taskbars, and a white one, for dark ones and Linux top bars, with the dot in
-// the system's own green or orange for that background. Each at 16px and
-// 32px (@2x). Then the clock for scheduled rows in its menu.
+// still green dot cut into its top corner while a chat runs. Each state in a
+// black glyph, for light menu bars and taskbars, and a white one, for dark
+// ones and Linux top bars, with the dot in the system's own green for that
+// background. Each at 16px and 32px (@2x).
 //
 // Run from the repository root:
 //   node apps/studio/scripts/generate-menu-bar-icons.ts
@@ -31,9 +30,8 @@ if (!glyphPath) {
 const DOT = { cx: 26.5, cy: 5.5, gap: 1.5, r: 4.6 };
 
 // The dot's color per state, on a light bar (black glyph) and a dark one
-// (white glyph): Apple's system green and orange for each appearance.
+// (white glyph): Apple's system green for each appearance.
 const DOT_COLORS = {
-  ask: { black: "#FF9500", white: "#FF9F0A" },
   idle: undefined,
   working: { black: "#34C759", white: "#30D158" },
 } as const;
@@ -86,40 +84,6 @@ try {
         "-resize",
         "16x16",
         path.join(out, `${name}.png`),
-      ]);
-    }
-  }
-  // The clock a scheduled chat shows in the app (Phosphor's Clock, regular),
-  // for its rows in the icon's menu: black, which a Mac menu tints as a
-  // template image, and white for a dark menu elsewhere.
-  const clockSource = fs.readFileSync(
-    path.join(
-      studio,
-      "node_modules/@phosphor-icons/react/dist/defs/Clock.es.js",
-    ),
-    "utf8",
-  );
-  const clockPath = /"regular",[\s\S]*?d: "([^"]+)"/.exec(clockSource)?.[1];
-  if (!clockPath) {
-    throw new Error("@phosphor-icons/react no longer has a regular Clock path");
-  }
-  for (const color of ["black", "white"] as const) {
-    const svg = path.join(temporary, `clock-${color}.svg`);
-    fs.writeFileSync(
-      svg,
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512"><path d="${clockPath}" fill="${color}"/></svg>`,
-    );
-    for (const [suffix, size] of [
-      ["", "16x16"],
-      ["@2x", "32x32"],
-    ] as const) {
-      execFileSync("magick", [
-        "-background",
-        "none",
-        svg,
-        "-resize",
-        size,
-        path.join(out, `clock-${color}${suffix}.png`),
       ]);
     }
   }

@@ -11,7 +11,6 @@ import {
 } from "@/electron-main/stores/workspace/preferences";
 import {
   getAppWindows,
-  openAppNewChat,
   openAppNewScheduledChat,
   openAppScreen,
 } from "@/electron-main/windows/app-window";
@@ -40,14 +39,6 @@ import {
   Tray,
 } from "electron";
 
-import askBlack from "../../../resources/menu-bar/ask-black.png?asset";
-import askBlack2x from "../../../resources/menu-bar/ask-black@2x.png?asset";
-import askWhite from "../../../resources/menu-bar/ask-white.png?asset";
-import askWhite2x from "../../../resources/menu-bar/ask-white@2x.png?asset";
-import clockBlack from "../../../resources/menu-bar/clock-black.png?asset";
-import clockBlack2x from "../../../resources/menu-bar/clock-black@2x.png?asset";
-import clockWhite from "../../../resources/menu-bar/clock-white.png?asset";
-import clockWhite2x from "../../../resources/menu-bar/clock-white@2x.png?asset";
 import idleBlack from "../../../resources/menu-bar/idle-black.png?asset";
 import idleBlack2x from "../../../resources/menu-bar/idle-black@2x.png?asset";
 import idleWhite from "../../../resources/menu-bar/idle-white.png?asset";
@@ -92,12 +83,10 @@ const CLOCK_MS = 60_000;
 
 const ICONS = {
   black: {
-    ask: [askBlack, askBlack2x],
     idle: [idleBlack, idleBlack2x],
     working: [workingBlack, workingBlack2x],
   },
   white: {
-    ask: [askWhite, askWhite2x],
     idle: [idleWhite, idleWhite2x],
     working: [workingWhite, workingWhite2x],
   },
@@ -159,25 +148,6 @@ function iconFor(state: TrayIcon): NativeImage {
   return image;
 }
 
-/**
- * The clock a scheduled chat shows in the app, for its rows in the menu: a
- * template image on a Mac, which the menu tints for light and dark, and
- * black or white elsewhere by the theme.
- */
-function clockIcon(): NativeImage {
-  const [oneX, twoX] =
-    !IS_MAC && nativeTheme.shouldUseDarkColors
-      ? [clockWhite, clockWhite2x]
-      : [clockBlack, clockBlack2x];
-  const image = nativeImage.createFromPath(oneX);
-  image.addRepresentation({
-    buffer: nativeImage.createFromPath(twoX).toPNG(),
-    scaleFactor: 2,
-  });
-  image.setTemplateImage(IS_MAC);
-  return image;
-}
-
 /** A section's name: a header where the Mac draws one, a dimmed row elsewhere. */
 function heading(label: string): MenuItemConstructorOptions {
   const macMajor = Number(process.getSystemVersion().split(".")[0]);
@@ -197,13 +167,12 @@ function sectionRows(section: TraySection): MenuItemConstructorOptions[] {
           comeForward();
         },
         // Only the Mac draws a second line under a menu row; elsewhere a
-        // scheduled chat's next run follows its title on the row itself.
+        // scheduled chat's line follows its title on the row itself.
         label:
           !IS_MAC && section.label === "Scheduled" && chat.line !== undefined
             ? `${chat.title} · ${chat.line}`
             : chat.title,
         ...(IS_MAC && chat.line !== undefined && { sublabel: chat.line }),
-        ...(section.label === "Scheduled" && { icon: clockIcon() }),
       }),
     ),
     ...(section.label === "Scheduled"
@@ -228,21 +197,11 @@ function sectionRows(section: TraySection): MenuItemConstructorOptions[] {
   ];
 }
 
-function buildMenu(summary: string, sections: TraySection[]): Menu {
+function buildMenu(sections: TraySection[]): Menu {
   return Menu.buildFromTemplate([
-    { enabled: false, label: summary },
     ...(sections.length > 0
-      ? [{ type: "separator" } as const, ...sections.flatMap(sectionRows)]
+      ? [...sections.flatMap(sectionRows), { type: "separator" } as const]
       : []),
-    { type: "separator" },
-    {
-      click: () => {
-        comeBack();
-        openAppNewChat();
-        comeForward();
-      },
-      label: "New Chat",
-    },
     ...(getWorkspaceFeatures().scheduled_chats
       ? [
           {
@@ -301,8 +260,7 @@ function scheduledHere(): number {
 
 /** The menu for the chats as they stand. */
 function currentMenu(): Menu {
-  const { sections, summary } = trayView(chats, schedules());
-  return buildMenu(summary, sections);
+  return buildMenu(trayView(chats, schedules()).sections);
 }
 
 /**
@@ -325,7 +283,7 @@ function refresh() {
   if (!tray || tray.isDestroyed()) {
     return;
   }
-  const { icon, sections, summary } = trayView(chats, schedules());
+  const { icon, sections } = trayView(chats, schedules());
   if (icon !== shownIcon) {
     shownIcon = icon;
     tray.setImage(iconFor(icon));
@@ -335,18 +293,17 @@ function refresh() {
   }
   // Rebuilt only when a row would change: a scheduled chat's says when it runs
   // next, and the others show no step.
-  const menu = JSON.stringify([
-    summary,
+  const menu = JSON.stringify(
     sections.map((each) => ({
       ...each,
       chats: each.chats.map(({ id, line, title }) =>
         each.label === "Scheduled" ? { id, line, title } : { id, title },
       ),
     })),
-  ]);
+  );
   if (menu !== shownMenu) {
     shownMenu = menu;
-    tray.setContextMenu(buildMenu(summary, sections));
+    tray.setContextMenu(buildMenu(sections));
   }
 }
 
@@ -646,8 +603,7 @@ function watchWindow(window: BrowserWindow) {
 
 /**
  * Starts the menu bar icon (the tray icon off the Mac), which lists the
- * chats that need the person and those at work, starts a new chat, brings
- * the app back and quits it, and keeps the app running with its windows
+ * chats at work and the scheduled ones, brings the app back and quits it, and keeps the app running with its windows
  * gone: Cmd+Q on a Mac puts them away, and closing the last one leaves the
  * app running everywhere. Follows the setting and the Scheduled Chats
  * feature it comes with, so turning either off takes the icon away and brings back what Quit put away. Called once the workspace

@@ -1,23 +1,28 @@
 import { nextRunOf } from "@/electron-main/schedules/scheduled-here";
 import { runTimeWords } from "@/shared/run-time-words";
-import type { Chat, DeviceId } from "@instrument-org/workspace/electron";
+import {
+  type Chat,
+  type DeviceId,
+  nextRunTimes,
+} from "@instrument-org/workspace/electron";
+import { alphabetical, sort } from "radashi";
 
-/** How many chats each part of the menu lists before it says how many more. */
-const MAX_ROWS = 8;
+/** How many chats at work the menu lists before it says how many more. */
+const WORKING_ROWS = 8;
 
 /** How many scheduled chats the menu lists before All Scheduled Chats…, as the side panel does. */
 const SCHEDULED_ROWS = 4;
 
-/** Which icon the menu bar shows: a chat needs the person, one is working, or neither. */
-export type TrayIcon = "ask" | "idle" | "working";
+/** Which icon the menu bar shows: a chat is working, or none is. */
+export type TrayIcon = "idle" | "working";
 
 /**
- * A part of the menu: its name, its chats (newest first, or soonest first
- * for Scheduled), and how many past those it leaves out.
+ * A part of the menu: its name, its chats, and how many past those it leaves
+ * out.
  */
 export type TraySection = {
   chats: { id: Chat["id"]; line?: string; title: string }[];
-  label: "Needs you" | "Scheduled" | "Working";
+  label: "Scheduled" | "Working";
   more: number;
 };
 
@@ -30,100 +35,103 @@ export type TraySchedules = {
   now: number;
 };
 
-/**
- * The line under a chat's title: what it asks while it waits, even with a
- * task still at work, and the step it is on while it works.
- */
-function lineOf(chat: Chat): string | undefined {
-  const line =
-    chat.status === "waiting"
-      ? (chat.latest?.text ?? chat.ownStep ?? chat.runningTasks[0]?.step)
-      : (chat.ownStep ?? chat.runningTasks[0]?.step ?? chat.latest?.text);
-  return line?.split("\n")[0];
-}
-
-function count(n: number, one: string, many: string) {
-  return `${n.toString()} ${n === 1 ? one : many}`;
-}
-
-/** The dimmed line at the head of the menu, summing up what it lists. */
-function summaryOf(asks: number, work: number, scheduled: number): string {
-  if (asks === 0 && work === 0) {
-    return scheduled > 0
-      ? "Nothing working"
-      : "Chats that are working or need you show here.";
-  }
-  return [
-    ...(work > 0 ? [`${count(work, "chat", "chats")} working`] : []),
-    ...(asks > 0 ? [`${count(asks, "chat needs", "chats need")} you`] : []),
-  ].join(", ");
-}
-
-function section(label: TraySection["label"], list: Chat[]): TraySection[] {
+/** The chats at work, newest first, each with the step it is on. */
+function workingSection(list: Chat[]): TraySection[] {
   if (list.length === 0) {
     return [];
   }
-  const newest = list.toSorted(
-    (a, b) =>
-      (b.latest?.at ?? b.lastUserMessageAt) -
-      (a.latest?.at ?? a.lastUserMessageAt),
+  const newest = sort(
+    list,
+    (chat) => chat.latest?.at ?? chat.lastUserMessageAt,
+    true,
   );
   return [
     {
-      chats: newest.slice(0, MAX_ROWS).map((chat) => ({
+      chats: newest.slice(0, WORKING_ROWS).map((chat) => ({
         id: chat.id,
-        line: lineOf(chat),
+        line: (
+          chat.ownStep ??
+          chat.runningTasks[0]?.step ??
+          chat.latest?.text
+        )?.split("\n")[0],
         title: chat.title,
       })),
-      label,
-      more: Math.max(newest.length - MAX_ROWS, 0),
+      label: "Working",
+      more: Math.max(newest.length - WORKING_ROWS, 0),
     },
   ];
 }
 
 /**
- * The scheduled chats with a run to come, soonest first, each with when it
- * runs next and, for one another computer runs, which: "Tomorrow at 8:00
- * AM", "Today at 7:00 AM on Mac mini".
+ * What a scheduled chat's last run asks the person, until its next run comes
+ * due: a card left from before that says nothing of how the schedule stands.
+ */
+function askOfLastRun(chat: Chat, now: number): string | undefined {
+  if (chat.status !== "waiting" || !chat.schedule || !chat.latest) {
+    return undefined;
+  }
+  const following = nextRunTimes(chat.schedule.rule, chat.latest.at, 1)[0];
+  return following !== undefined && following <= now
+    ? undefined
+    : chat.latest.text.split("\n")[0];
+}
+
+/**
+ * The scheduled chats: those whose last run waits on the person, then those
+ * with a run to come, soonest first, then those paused. Each says which, with
+ * when it runs next and, for one another computer runs, where: "Tomorrow at
+ * 8:00 AM", "Today at 7:00 AM on Mac mini". One whose schedule has ended is
+ * left out.
  */
 function scheduledSection(
   list: Chat[],
   { here, nameOf, now }: TraySchedules,
 ): TraySection[] {
-  const soonest = list
-    .flatMap((chat) => {
-      const next = nextRunOf(chat, now);
-      return next === undefined ? [] : [{ chat, next }];
-    })
-    .toSorted((a, b) => a.next - b.next);
-  if (soonest.length === 0) {
+  const waiting: TraySection["chats"] = [];
+  const coming: { next: number; row: TraySection["chats"][number] }[] = [];
+  const paused: TraySection["chats"] = [];
+  for (const chat of list) {
+    const { id, schedule, title } = chat;
+    const next = nextRunOf(chat, now);
+    if (!schedule || (next === undefined && !schedule.paused)) {
+      continue;
+    }
+    const ask = askOfLastRun(chat, now);
+    if (ask !== undefined) {
+      waiting.push({ id, line: `Waiting on you: ${ask}`, title });
+    } else if (next === undefined) {
+      paused.push({ id, line: "Paused", title });
+    } else {
+      const words = runTimeWords(next, now);
+      const elsewhere =
+        schedule.runsOn === here ? undefined : nameOf(schedule.runsOn);
+      const line = elsewhere === undefined ? words : `${words} on ${elsewhere}`;
+      coming.push({ next, row: { id, line, title } });
+    }
+  }
+  const rows = [
+    ...waiting,
+    ...sort(coming, ({ next }) => next).map(({ row }) => row),
+    ...alphabetical(paused, ({ title }) => title),
+  ];
+  if (rows.length === 0) {
     return [];
   }
   return [
     {
-      chats: soonest.slice(0, SCHEDULED_ROWS).map(({ chat, next }) => {
-        const words = runTimeWords(next, now);
-        const runsOn = chat.schedule?.runsOn;
-        const elsewhere =
-          runsOn === undefined || runsOn === here ? undefined : nameOf(runsOn);
-        return {
-          id: chat.id,
-          line: elsewhere === undefined ? words : `${words} on ${elsewhere}`,
-          title: chat.title,
-        };
-      }),
+      chats: rows.slice(0, SCHEDULED_ROWS),
       label: "Scheduled",
-      more: Math.max(soonest.length - SCHEDULED_ROWS, 0),
+      more: Math.max(rows.length - SCHEDULED_ROWS, 0),
     },
   ];
 }
 
 /**
- * What the menu bar shows of the chats: a line summing them up, the ones
- * waiting on the person, then the ones at work, then with `schedules` the
- * scheduled ones not already listed, archived chats left out, and the icon:
- * an orange dot while one waits on the person, a green one while one works,
- * and plain otherwise, an unread chat included.
+ * What the menu bar shows of the chats, archived ones left out: the ones at
+ * work, then with `schedules` the scheduled ones not at work, and the icon,
+ * with a green dot while one works. A chat waiting on the person is listed
+ * only as a scheduled one: a card left unanswered stays open for good, and
+ * its notification and the app's own lists already show it.
  */
 export function trayView(
   chats: readonly Chat[],
@@ -131,26 +139,19 @@ export function trayView(
 ): {
   icon: TrayIcon;
   sections: TraySection[];
-  summary: string;
 } {
   const listed = chats.filter((chat) => !chat.archived);
-  const asks = listed.filter((chat) => chat.status === "waiting");
-  const work = listed.filter((chat) => chat.status === "working");
-  const scheduled = schedules
-    ? scheduledSection(
-        listed.filter(
-          (chat) => chat.status !== "waiting" && chat.status !== "working",
-        ),
-        schedules,
-      )
-    : [];
+  const working = listed.filter((chat) => chat.status === "working");
   return {
-    icon: asks.length > 0 ? "ask" : work.length > 0 ? "working" : "idle",
+    icon: working.length > 0 ? "working" : "idle",
     sections: [
-      ...section("Needs you", asks),
-      ...section("Working", work),
-      ...scheduled,
+      ...workingSection(working),
+      ...(schedules
+        ? scheduledSection(
+            listed.filter((chat) => chat.status !== "working"),
+            schedules,
+          )
+        : []),
     ],
-    summary: summaryOf(asks.length, work.length, scheduled.length),
   };
 }

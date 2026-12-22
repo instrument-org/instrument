@@ -10,11 +10,15 @@ import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createActor, SimulatedClock, waitFor } from "xstate";
 
+import { executeToolCallMachine } from "../../machines/execute-tool-call";
 import { type WorkspaceActorRef } from "../../machines/workspace";
+import { withStoppedToolCallModelText } from "../../model-text/notes/stopped-tool-call-model-text";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
@@ -22,6 +26,7 @@ import { runTool } from "../../test/helpers/run-tool";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { GenerateVideo } from "../../tools/generate-video";
 import { ChatReads } from "../chat-reads";
+import { ChatWrites } from "../chat-writes";
 import { setChatModel } from "../chat-settings";
 import { sessionOfChat } from "../record-folders";
 import { scheduledRunVerdict } from "../schedule/run-verdict";
@@ -261,6 +266,85 @@ describe("a video asked for", () => {
       expect(start).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+describe("a video whose call ran out of time", () => {
+  /** Runs the call as a turn does, on a clock the test moves. */
+  async function call() {
+    const sessionId = sessionOfChat(chatId)!;
+    const messageId = StoreId.newMessageId();
+    const createdAt = new Date();
+    await ChatWrites.saveMessage(
+      {
+        id: messageId,
+        metadata: {
+          createdAt,
+          finishReason: "tool-calls",
+          modelId: "grok-5",
+          providerId: "x-ai",
+          sessionId,
+        },
+        role: "assistant",
+      },
+      chatId,
+    );
+    const part: SessionMessagePart.ToolPartInputAvailable = {
+      input: {
+        explanation: "Film the harbor",
+        filePath: "clip",
+        prompt: "A harbor",
+      },
+      metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
+      state: "input-available",
+      toolCallId: StoreId.ToolCallSchema.parse("call-1"),
+      type: "tool-generate_video",
+    };
+    await ChatWrites.savePart(part, chatId);
+    const clock = new SimulatedClock();
+    const actor = createActor(executeToolCallMachine, {
+      clock,
+      input: { chatId, model, part, sessionId },
+    });
+    actor.start();
+    return { actor, clock, part };
+  }
+
+  it("still reaches the chat, whose model is told not to ask for it again", async () => {
+    let answer: (operation: { requestId: string }) => void = () => {};
+    start.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const { actor, clock, part } = await call();
+    await vi.waitFor(() => expect(start).toHaveBeenCalled());
+    clock.increment(3_600_000);
+    await waitFor(actor, (state) => state.status === "done");
+
+    const history = await ChatReads.history({
+      chatId,
+      sessionId: part.metadata.sessionId,
+    });
+    const stored = history
+      ._unsafeUnwrap()
+      .messages.flatMap(({ parts }) => parts)
+      .find(({ metadata }) => metadata.id === part.metadata.id)!;
+    expect(withStoppedToolCallModelText(stored)).toMatchObject({
+      errorText: expect.stringMatching(
+        /took too long\..*may be making the video.*Do not ask for it again/su,
+      ),
+      state: "output-error",
+    });
+
+    // The provider takes the request only once the call is over.
+    answer({ requestId: "job-1" });
+    check.mockResolvedValue(made);
+    await over();
+    expect(await told()).toMatchObject([
+      { id: part.metadata.id, path: "clip.mp4", status: "made" },
+    ]);
+    expect(start).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("a video left being made when the app closed", () => {

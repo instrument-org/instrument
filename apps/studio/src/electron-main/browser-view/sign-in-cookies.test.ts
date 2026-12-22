@@ -17,8 +17,8 @@ const mocks = vi.hoisted(() => ({
   cookies: vi.fn<() => Promise<Cookie[]>>(),
 }));
 
-vi.mock("@instrument-org/workspace/electron", () => ({
-  getBrowserSessionDir: vi.fn(),
+vi.mock("@/electron-main/lib/main-place", () => ({
+  browserSessionDir: vi.fn(),
 }));
 vi.mock("./session-cookies", () => ({ forgetSessionCookies: vi.fn() }));
 vi.mock("./guest-session", () => ({

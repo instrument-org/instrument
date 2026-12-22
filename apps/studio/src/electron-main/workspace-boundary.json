@@ -268,12 +268,7 @@
     "enqueueWake": ["schedules/start-schedules.ts"],
     "ensurePythonBase": ["lib/create-workspace-actor.ts"],
     "findAppIcon": ["lib/apps.ts", "rpc/routes/apps.ts"],
-    "getBrowserSessionDir": [
-      "browser-view/browser-sites.ts",
-      "browser-view/browsing-data.ts",
-      "browser-view/guest-session.ts",
-      "rpc/routes/browser.ts"
-    ],
+    "getBrowserSessionDir": ["browser-view/browser-sites.ts"],
     "grokPlanSignedInHere": ["rpc/routes/grok-account.ts"],
     "grokPlanSwitchedOnHere": ["rpc/routes/provider-config.ts"],
     "hostClientInProcess": ["lib/workspace-host-client.ts"],

@@ -7,7 +7,7 @@ import { type LayoutMarks } from "../../layout-marks";
 import { createSnapshot } from "../../snapshot";
 import { overPort, serveOnPort } from "../link";
 import { type MainState, mainStateOf } from "../main-state";
-import { notServedYet } from "../not-served-yet";
+import { notServedYet, notServedYetGroup } from "../not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import {
   configFromMain,
@@ -31,7 +31,7 @@ function makeServices() {
   const marks: LayoutMarks[] = [];
   const trees: number[] = [];
   const services: MainServices = {
-    copier: { lookedOnce: notServedYet("copier.lookedOnce") },
+    copier: notServedYetGroup("copier"),
     hostSetup: {
       installedApps: notServedYet("hostSetup.installedApps"),
       proxyRoute: notServedYet("hostSetup.proxyRoute"),

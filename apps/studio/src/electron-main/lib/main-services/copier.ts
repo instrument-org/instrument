@@ -1,11 +1,11 @@
 import {
   type CopierService,
-  notServedYet,
+  copierServiceOf,
 } from "@instrument-org/workspace/electron";
 
-/** Main's side of main's records copier, relayed to the host (K1-copier). */
+import { mainDevicesFolder } from "../main-place";
+
+/** Main's side of main's records copier, relayed to the host. */
 export function copierService(): CopierService {
-  return {
-    lookedOnce: notServedYet("copier.lookedOnce"),
-  };
+  return copierServiceOf(() => mainDevicesFolder().copy);
 }

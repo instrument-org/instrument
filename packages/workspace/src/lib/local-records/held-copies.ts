@@ -3,7 +3,7 @@ import path from "node:path";
 import { type DeviceId } from "../records/device-id";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
-import { type CopierClient } from "./copier-client";
+import { type RecordsCopier } from "./copier-client";
 import { DEVICES_KINDS } from "./device-files";
 import { localRecordsLayout } from "./local-layout";
 import { type DevicesCopy, RecordsCopy } from "./records-copy";
@@ -15,8 +15,8 @@ export function localDevicesDir(machineDir: string): string {
   return localRecordsLayout(machineDir).devicesDir;
 }
 
-/** The copier the app started for the workspace it runs (`installRecordsCopier`). */
-let installed: CopierClient | undefined;
+/** The copier of the workspace this process runs (`installRecordsCopier`). */
+let installed: RecordsCopier | undefined;
 
 /** Whether this process is the workspace's host (`refuseRecordsCopiesHere`). */
 let copiesRefused = false;
@@ -38,9 +38,10 @@ const copies = new Map<string, { copy: RecordsCopy; stopWatch: () => void }>();
  * Says which copier the workspace this process runs is copied by: the app
  * starts one in a process of its own once the launch's upgrades of the
  * workspace folder are done, before anything opens a synced store, and
- * stops it at quit. Answers the uninstall.
+ * stops it at quit. In the workspace's host, the one that reaches main's
+ * (`copier-from-main.ts`). Answers the uninstall.
  */
-export function installRecordsCopier(client: CopierClient): () => void {
+export function installRecordsCopier(client: RecordsCopier): () => void {
   installed = client;
   return () => {
     if (installed === client) {
@@ -49,8 +50,8 @@ export function installRecordsCopier(client: CopierClient): () => void {
   };
 }
 
-/** The copier the app started, for what only it does: a chat trashed, how far it is behind. */
-export function installedRecordsCopier(): CopierClient | undefined {
+/** The copier installed, for what only it does: a chat trashed, how far it is behind. */
+export function installedRecordsCopier(): RecordsCopier | undefined {
   return installed;
 }
 

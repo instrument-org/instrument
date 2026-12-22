@@ -97,6 +97,7 @@
     "connectedElsewhereClauses",
     "contextEntryOf",
     "contextLineOf",
+    "copierServiceOf",
     "createEventStream",
     "createProxyRoutes",
     "credentialOrigin",

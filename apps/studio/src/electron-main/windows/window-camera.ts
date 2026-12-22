@@ -101,7 +101,7 @@ const WindowBoxesSchema = z.array(
 const FRAME_KEPT_MS = 30_000;
 
 /** A frame taken and not yet blanked, by the id `capture` answered. */
-const frames = new Map<
+const capturedFrames = new Map<
   string,
   {
     image: NativeImage;
@@ -127,10 +127,10 @@ export const windowCamera: WindowCamera = {
       const pointer = pointerIn(window);
       const frameId = randomUUID();
       const letGo = setTimeout(() => {
-        frames.delete(frameId);
+        capturedFrames.delete(frameId);
       }, FRAME_KEPT_MS);
       letGo.unref();
-      frames.set(frameId, { image, letGo, pointer, window });
+      capturedFrames.set(frameId, { image, letGo, pointer, window });
       return { frameId, pointer };
     } catch (error) {
       log.info(
@@ -140,11 +140,11 @@ export const windowCamera: WindowCamera = {
     }
   },
   masked: (frameId, mask) => {
-    const frame = frames.get(frameId);
+    const frame = capturedFrames.get(frameId);
     if (!frame) {
       return Promise.resolve(undefined);
     }
-    frames.delete(frameId);
+    capturedFrames.delete(frameId);
     clearTimeout(frame.letGo);
     const { image, pointer, window } = frame;
     const { height, width } = image.getSize();

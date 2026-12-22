@@ -89,20 +89,20 @@ describe("windowCamera.masked", () => {
   const ALL = { blanked: [{ height: 1, width: 1, x: 0, y: 0 }] };
 
   it("blanks the frame capture named, once", async () => {
-    const frame = await windowCamera.capture(1);
-    expect(frame).toEqual({ frameId: expect.any(String) });
-    const gray = await windowCamera.masked(frame?.frameId ?? "", ALL);
+    const captured = await windowCamera.capture(1);
+    expect(captured).toEqual({ frameId: expect.any(String) });
+    const gray = await windowCamera.masked(captured?.frameId ?? "", ALL);
     expect(gray).toEqual(Buffer.from([0x80, 0x80, 0x80, 0xff]));
-    expect(await windowCamera.masked(frame?.frameId ?? "", ALL)).toBe(
+    expect(await windowCamera.masked(captured?.frameId ?? "", ALL)).toBe(
       undefined,
     );
   });
 
   it("lets go of a frame never blanked", async () => {
     vi.useFakeTimers();
-    const frame = await windowCamera.capture(1);
+    const captured = await windowCamera.capture(1);
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(await windowCamera.masked(frame?.frameId ?? "", ALL)).toBe(
+    expect(await windowCamera.masked(captured?.frameId ?? "", ALL)).toBe(
       undefined,
     );
   });

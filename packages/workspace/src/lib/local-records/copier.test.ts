@@ -49,6 +49,30 @@ function write(file: string, text: string) {
 }
 const read = (file: string) => fs.readFileSync(file, "utf8");
 
+/** Listing any of `kept`, or a folder over one, fails as it does in the copier's process while a sync service keeps the folder by name only. */
+function refuseListing(kept: ReadonlySet<string>) {
+  const { readdir } = fs.promises;
+  vi.spyOn(fs.promises, "readdir").mockImplementation(((
+    at: string,
+    options?: { recursive?: boolean },
+  ) => {
+    const refused = [...kept].find(
+      (folder) =>
+        `${at}${path.sep}`.startsWith(folder + path.sep) ||
+        (options?.recursive === true && folder.startsWith(at + path.sep)),
+    );
+    return refused === undefined
+      ? readdir(at, options as object)
+      : Promise.reject(
+          Object.assign(new Error("Resource deadlock avoided"), {
+            code: "EDEADLK",
+            path: refused.length > at.length ? refused : at,
+          }),
+        );
+    // `as`: one function over readdir's overloads.
+  }) as typeof readdir);
+}
+
 const logLine = (seq: number) =>
   recordLine(header(seq, { device: DEVICE_A, id: sessionId(1) }));
 
@@ -287,6 +311,40 @@ describe("the copier, through main's client", () => {
 
     expect((await copier()?.status())?.arriving).toEqual([CHAT]);
   });
+
+  it.each([
+    { arrived: "a chat", at: () => dataDir("chats", CHAT) },
+    {
+      arrived: "a message's attachments",
+      at: () => dataDir("chats", CHAT, "attachments", "msg_1"),
+    },
+  ])(
+    "takes in $arrived whose folder the service keeps by name only",
+    async ({ at }) => {
+      const log = `${sessionId(1)}.${DEVICE_B}.jsonl`;
+      write(
+        dataDir("chats", CHAT, log),
+        logLine(0).replace(DEVICE_A, DEVICE_B),
+      );
+      const photo = path.join("attachments", "msg_1", "photo.jpg");
+      write(dataDir("chats", CHAT, photo), "photo");
+      const keptFolders = new Set([at()]);
+      refuseListing(keptFolders);
+      const { copier } = copierAndClient({
+        downloadListing: (folder) => {
+          keptFolders.delete(folder);
+          return Promise.resolve();
+        },
+      });
+
+      await copier()?.chats.takeInGroup(CHAT);
+
+      await vi.waitFor(() => {
+        expect(read(path.join(local().chatsDir, CHAT, photo))).toBe("photo");
+      });
+      expect(fs.existsSync(path.join(local().chatsDir, CHAT, log))).toBe(true);
+    },
+  );
 
   it("still says a chat new to this computer is on its way once a download of it has failed", async () => {
     const log = dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_B}.jsonl`);

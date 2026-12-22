@@ -9,7 +9,7 @@ export interface AIGatewayEnv {
     clientInfo: ClientInfo;
     getAIProviderConfigs: GetProviderConfigs;
     /** Paces requests to our own platform under what it admits; see `HostedLimiter`. */
-    hostedLimiter?: HostedLimiter;
+    hostedLimiter?: Pick<HostedLimiter, "acquire">;
     /** Told about each request our own platform refused; see `PlatformRefusal`. */
     reportPlatformRefusal?: ReportPlatformRefusal;
     /**

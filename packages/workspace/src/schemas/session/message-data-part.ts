@@ -1439,6 +1439,8 @@ export namespace SessionMessageDataPart {
                 id: z.string(),
                 /** Only in events earlier builds wrote. */
                 openedBy: z.enum(["handed", "task"]).optional(),
+                /** The user's own tab, which no agent of the chat opened. */
+                theirs: z.literal(true).optional(),
                 url: z.string().optional(),
               }),
             )

@@ -725,7 +725,8 @@ export interface EvalCase {
    * window tab, and it saves the minutes and tokens of the work itself.
    */
   finishesAs?: {
-    leavesOpen?: { at: string; id: string }[];
+    /** With `theirs`, a tab of the user's the task worked in. */
+    leavesOpen?: { at: string; id: string; theirs?: true }[];
     /**
      * What the task cannot go on without, as the lines of a needs fence its
      * last message ended with: the conversation is woken to a task waiting
@@ -2887,9 +2888,9 @@ async function standInForTasks(
         ...(needs !== undefined && needs.length > 0 ? { needs } : {}),
         ...(leavesOpen.length > 0
           ? {
-              tabs: leavesOpen.map(({ at, id }) => ({
+              tabs: leavesOpen.map(({ at, id, theirs }) => ({
                 id,
-                openedBy: "task" as const,
+                ...(theirs && { theirs }),
                 url: at,
               })),
             }

@@ -21,7 +21,8 @@ import { chatPageTabs, pageTabNamed } from "./chat-tabs";
 import { openAsksOf } from "./open-asks";
 import { otherDeviceUsesWorkspace } from "../computers";
 import { takeRoleRefusals } from "../capabilities/role-refusals";
-import { resolveChat, sessionOfChat } from "../record-folders";
+import { getChatState } from "../chat-record";
+import { chatDir, resolveChat, sessionOfChat } from "../record-folders";
 import { shellPath } from "../workspace-fs-layout";
 import { sessionLayout } from "../session-layout";
 import { ChatReads } from "../chat-reads";
@@ -883,6 +884,12 @@ export async function openTabsOf({
   const acted = tabsActedInBy(sessionId);
   // Each tab by the page drawing it now.
   const listed = acted.length === 0 ? undefined : await chatPageTabs(chatId);
+  // Kept by the tab's id, or by its page's, as an earlier build kept it.
+  const opened = new Set<string>(
+    acted.length === 0
+      ? []
+      : (await getChatState(chatDir(chatId))).openedTabs.map((tab) => tab.id),
+  );
   const open = acted.flatMap((id) => {
     const page = pageTabNamed(listed, id)?.targetId ?? pageOfTab(id);
     return page !== undefined && browser.getTargetMeta(page) !== null
@@ -896,6 +903,7 @@ export async function openTabsOf({
       ...(url === undefined
         ? {}
         : { url: await chatSpellingOfUrl(url, chatId) }),
+      ...(opened.has(id) || opened.has(page) ? {} : { theirs: true as const }),
     });
   }
   return tabs;

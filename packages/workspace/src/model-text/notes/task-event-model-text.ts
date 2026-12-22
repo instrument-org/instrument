@@ -99,7 +99,7 @@ export function taskEventModelNote(
     // takes, since the task's transcript holds only its account of the page.
     const tabs =
       event.tabs && event.tabs.length > 0
-        ? `\n  Its pages still open in the window: ${event.tabs.map((tab) => `${tab.url ?? "a blank page"} (tab ${tab.id})`).join(", ")}.`
+        ? `\n  Its pages still open in the window: ${event.tabs.map((tab) => `${tab.url ?? "a blank page"} (tab ${tab.id}${tab.theirs ? ", the user's own" : ""})`).join(", ")}.`
         : "";
     const background =
       event.running && event.running.length > 0
@@ -194,7 +194,7 @@ export function taskEventModelNote(
   );
   const relay = waiting
     ? ""
-    : ` What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.${anyTabs ? ` A result on a page is in the tab listed; \`${WINDOW_COMMAND.name} show <id>\` it when the user has something to do there.` : ""}`;
+    : ` What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.${anyTabs ? ` A result on a page is in the tab listed; \`${WINDOW_COMMAND.name} show <id>\` it when the user has something to do there. Close the ones it opened that neither the user nor a follow-up needs: \`${WINDOW_COMMAND.name} close <id>\`.` : ""}`;
   const asks = anyWaiting
     ? ` Give one waiting on you what you can with \`${TASK_COMMAND.name} send\`, ask the user in one message for the rest, and send it their answer with \`${TASK_COMMAND.name} send <id> --answer\`, which adds what they picked or wrote on your card as they gave it; weigh what it asks of them against what they asked for, and never send it back for a check the user did not ask for. An app it needs is yours to set up and connect with \`${TOOL_NAMES.connectApp}\`; once the note says it is connected, \`${TASK_COMMAND.name} send\` the task on rather than doing its work yourself.`
     : "";

@@ -1,11 +1,11 @@
 import {
+  readDarkWake,
   type SchedulesService,
-  notServedYet,
 } from "@instrument-org/workspace/electron";
 
-/** Main's side of what the scheduler asks of main (SC-scheduler). */
+/** Main's side of what the workspace's scheduler asks of main. */
 export function schedulesService(): SchedulesService {
   return {
-    isDarkWake: notServedYet("schedules.isDarkWake"),
+    isDarkWake: async () => (await readDarkWake()) === true,
   };
 }

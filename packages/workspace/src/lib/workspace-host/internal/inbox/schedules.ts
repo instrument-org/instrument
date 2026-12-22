@@ -1,10 +1,10 @@
-import { notServedYet } from "../../not-served-yet";
+import { wakeScheduler } from "../../../schedule/run-schedules";
 import { type InboxHandlers } from "./handlers";
 
-/** What main tells the host's scheduler (SC-scheduler). */
+/** What main tells the workspace's scheduler. */
 export const schedulesInbox = {
-  /** The computer woke from sleep (`powerMonitor`'s `resume`). */
+  /** The computer woke from sleep (`powerMonitor`'s `resume`): every schedule is looked at at once. */
   scheduledChatsResume: (_message: object) => {
-    notServedYet("inbox.scheduledChatsResume")();
+    wakeScheduler();
   },
 } satisfies InboxHandlers;

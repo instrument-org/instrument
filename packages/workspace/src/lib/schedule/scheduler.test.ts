@@ -1,12 +1,10 @@
-import {
-  type ChatId,
-  type DeviceId,
-  type RunVerdict,
-  type Schedule,
-} from "@instrument-org/workspace/electron";
 import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { type ChatId } from "../../schemas/chat-id";
+import { type DeviceId } from "../../schemas/device-id";
+import { type Schedule } from "../../schemas/schedule";
+import { type RunVerdict } from "./run-verdict";
 import {
   createScheduler,
   HUNG_MS,

@@ -3,6 +3,7 @@ import {
   type SessionMessage,
   type SessionMessageDataPart,
   type SessionMessagePart,
+  type StoreId,
 } from "@instrument-org/workspace/client";
 
 /**
@@ -54,6 +55,8 @@ export interface Scenario {
 export type ToolCall = ToolCallShape & {
   /** What the shell records about the call as it runs, as the browser bridge records the page it drives. */
   facts?: Partial<StepFacts>;
+  /** The call's part, where something else in the scenario names it. */
+  id?: StoreId.Part;
   kind: "call";
 };
 
@@ -151,8 +154,8 @@ export function batch(...calls: ToolCall[]): Act {
   return { calls, kind: "batch" };
 }
 
-export function call(spec: ToolCallShape): ToolCall {
-  return { ...spec, kind: "call" };
+export function call(spec: ToolCallShape, id?: StoreId.Part): ToolCall {
+  return { ...spec, ...(id && { id }), kind: "call" };
 }
 
 /**

@@ -1,3 +1,4 @@
+import { clipName } from "@/client/lib/clip-name";
 import {
   type ChildTask,
   type StoreId,
@@ -102,22 +103,32 @@ export function runningWorkOf(
       kind: "video",
       model: model.name,
       startedAt,
-      title: label,
+      title: clipName({ explanation: label, otherwise: label }),
     }),
   );
   return [working, making, going].flatMap((each) => each.toSorted(byStart));
 }
 
+/** Where each video's space is in the transcript, by the call that asked for it. */
+export type VideoSpacePlaces = ReadonlyMap<
+  string,
+  { isInLastReply: boolean; turn: StoreId.Message }
+>;
+
 /**
  * What the line at the chat's end lists: all of what still runs, less the
  * tasks when the chat ends on a working task's card, which already shows a
- * task at work there. It goes by the chat's last row alone, never by what is
- * on screen.
+ * task at work there, and less the videos whose spaces are in the chat's last
+ * reply. It goes by the chat's end alone, never by what is on screen.
  */
 export function runningLineItems(
-  items: readonly RunningItem[],
+  running: readonly RunningItem[],
   lastRow: TurnRow | undefined,
+  videoSpaces: VideoSpacePlaces,
 ): readonly RunningItem[] {
+  const items = running.filter(
+    (item) => item.kind !== "video" || !videoSpaces.get(item.id)?.isInLastReply,
+  );
   const endsOnWorkingTask =
     lastRow?.kind === "task" &&
     items.some((item) => item.kind === "task" && item.id === lastRow.sessionId);

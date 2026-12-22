@@ -69,11 +69,13 @@ const JobSchema = z.object({
 type Job = z.output<typeof JobSchema>;
 type Outcome = SessionMessageDataPart.VideoOutcome;
 
-/** A video being made, for the chat's window. */
+/** A video on its way, for the chat's window: being made, or made and the chat still to be told. */
 export const VideoInTheMakingSchema = z.object({
   id: StoreId.PartSchema,
   label: z.string(),
   model: z.object({ connection: z.string(), name: z.string() }),
+  /** What came of it, until the chat's own record of that takes over. */
+  outcome: SessionMessageDataPart.VideoOutcomeSchema.optional(),
   startedAt: z.date(),
 });
 export type VideoInTheMaking = z.output<typeof VideoInTheMakingSchema>;
@@ -127,14 +129,15 @@ const PACE = {
 
 let pace = PACE;
 
-/** The videos of a chat still being made, oldest first. */
+/** The videos of a chat it has not been told of yet, oldest first. */
 export function videosInTheMaking(chatId: ChatId): VideoInTheMaking[] {
   return [...jobs]
-    .filter(([, job]) => job.chatId === chatId && job.outcome === undefined)
+    .filter(([, job]) => job.chatId === chatId)
     .map(([id, job]) => ({
       id,
       label: job.label,
       model: job.model,
+      ...(job.outcome && { outcome: job.outcome }),
       startedAt: new Date(job.askedAt),
     }))
     .toSorted((a, b) => a.startedAt.getTime() - b.startedAt.getTime());

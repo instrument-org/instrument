@@ -1,4 +1,4 @@
-import { isTurnFolded, type Turn, type TurnRow } from "./turns-of";
+import { isAside, isTurnFolded, type Turn, type TurnRow } from "./turns-of";
 import { workCardOf, workCardTurnOf, type WorkCardKind } from "./work-card";
 
 /**
@@ -73,7 +73,7 @@ export function drawnFrame(
       push("thinking", "thinking");
     }
     const hasReply =
-      turn.rows.findLast((row) => row.kind !== "note")?.kind === "text";
+      turn.rows.findLast((row) => !isAside(row))?.kind === "text";
     if (turn.phase !== "working" && hasReply && turn.replies.length > 0) {
       push("footer", "footer");
     }

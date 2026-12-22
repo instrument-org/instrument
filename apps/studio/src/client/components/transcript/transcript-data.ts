@@ -59,7 +59,7 @@ export interface TranscriptRecords {
   taskMessages: ReadonlyMap<StoreId.Session, readonly TranscriptMessage[]>;
   /** The tasks the chat started. */
   tasks: readonly ChildTask[];
-  /** The videos being made for the chat. */
+  /** The videos asked for in the chat that it has not been told of. */
   videos: readonly VideoInTheMaking[];
 }
 
@@ -121,20 +121,35 @@ export function useTranscriptHostPaths(
     : found;
 }
 
+/** The videos this computer asked for in the transcript's chat and has not told it of yet, once read. */
+export function useVideosInTheMaking():
+  | readonly VideoInTheMaking[]
+  | undefined {
+  const records = use(TranscriptRecordsContext);
+  const chat = useLiveChat();
+  const { data } = useQuery(
+    rpcClient.workspace.chats.live.videosInTheMaking.experimental_liveOptions({
+      input: chat === undefined ? skipToken : { id: chat },
+    }),
+  );
+  return records ? records.videos : data;
+}
+
+/** The calls those videos were asked for by. */
+export function useVideoIdsInTheMaking() {
+  return useVideosInTheMaking()?.map(({ id }) => id);
+}
+
 /** What of the transcript's chat still runs: its working tasks, the videos being made and the commands still going. */
 export function useRunningWork(): RunningItem[] {
   const records = use(TranscriptRecordsContext);
   const chat = useLiveChat();
   const tasks = useChatTasks(chat).data;
   const commands = useTaskBackgroundProcesses(chat);
-  const { data: videos } = useQuery(
-    rpcClient.workspace.chats.live.videosInTheMaking.experimental_liveOptions({
-      input: chat === undefined ? skipToken : { id: chat },
-    }),
-  );
+  const videos = useVideosInTheMaking() ?? [];
   return records
-    ? runningWorkOf(records.tasks, records.commands, records.videos)
-    : runningWorkOf(tasks ?? [], commands, videos ?? []);
+    ? runningWorkOf(records.tasks, records.commands, videos)
+    : runningWorkOf(tasks ?? [], commands, videos);
 }
 
 /**

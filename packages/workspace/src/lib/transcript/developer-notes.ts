@@ -570,6 +570,10 @@ function rowLabelOf(row: TurnRow): string {
     case "text": {
       return firstWords(row.part.text);
     }
+    case "video-spaces":
+    case "videos": {
+      return "Video";
+    }
   }
 }
 
@@ -583,7 +587,8 @@ function rowsByPart(rows: readonly TurnRow[]): Map<string, Place> {
       rowLabel: rowLabelOf(row),
     };
     switch (row.kind) {
-      case "activity": {
+      case "activity":
+      case "video-spaces": {
         for (const step of row.steps) {
           found.set(step.metadata.id, place);
         }
@@ -593,7 +598,8 @@ function rowsByPart(rows: readonly TurnRow[]): Map<string, Place> {
         found.set(row.step, place);
         break;
       }
-      case "error": {
+      case "error":
+      case "videos": {
         break;
       }
       default: {

@@ -16,6 +16,7 @@ import {
   type Turn,
   type TurnOpener,
   type TurnRow,
+  type TurnVideos,
 } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -33,6 +34,7 @@ import {
 
 import { AssistantMessage } from "../assistant-message";
 import { AssistantMessagesFooter } from "../assistant-messages-footer";
+import { ClipsDrawnContext } from "../clips-drawn-context";
 import { SentFileChips } from "../sent-file-chips";
 import { PickedFilesLine } from "./picked-files-line";
 import { ChatSeparatorRow } from "../chat-separator";
@@ -46,6 +48,7 @@ import { ScheduleStoppedLine } from "../schedule-stopped-line";
 import { ToolOfferFeedback } from "../message-part/tool-offer-feedback";
 import { UnmadeImageCard } from "../message-part/unmade-image-card";
 import { UnmadeVideoCard } from "../message-part/unmade-video-card";
+import { VideoOutcomeNote } from "../video-outcome-note";
 import { ToolCallBody } from "../message-part/tool-call";
 import { SentFolderChips } from "../sent-folder-chips";
 import { TaskEventNote } from "../task-event-note";
@@ -88,6 +91,7 @@ import { TranscriptActionsContext } from "./transcript-actions";
 import { TaskCardRow } from "./task-card";
 import { usePassed, useTicking } from "./time";
 import { useWorkingFloor } from "./use-working-floor";
+import { LandedClips, VideoSpaces } from "./video-space";
 
 /** How long the agent may sit between things before the transcript says it is thinking. */
 const THINKING_AFTER_MS = 1000;
@@ -187,6 +191,7 @@ export const TurnView = memo(function TurnView({
   separator,
   sessionId,
   turn,
+  videos,
 }: {
   /** It continues the turn above it as one reply, so it sits as close as that turn's rows. */
   carriesOn: boolean;
@@ -211,6 +216,8 @@ export const TurnView = memo(function TurnView({
   separator: ChatSeparator | undefined;
   sessionId: StoreId.Session;
   turn: Turn;
+  /** Where the videos it asked for and was handed stand (`turnVideosOf`). */
+  videos: TurnVideos | undefined;
 }) {
   const isFolded = useIsFolded(turn);
   const heldFrom = useHeldFrom(turn, isFolded);
@@ -282,23 +289,33 @@ export const TurnView = memo(function TurnView({
         turnId={turn.id}
         {...(turn.opener ? {} : { messageId: turn.id })}
       >
-        <TurnBody
-          chatId={chatId}
-          hasCard={hasCard}
-          heldFrom={heldFrom}
-          imageCard={imageCard}
-          videoCard={videoCard}
-          isCardAway={isCardAway}
-          isFolded={isFolded}
-          isLast={isLast}
-          replyEnd={replyEnd}
-          sessionId={sessionId}
-          turn={turn}
-        />
+        <ClipsDrawnContext value={clipsIn(turn)}>
+          <TurnBody
+            chatId={chatId}
+            hasCard={hasCard}
+            heldFrom={heldFrom}
+            imageCard={imageCard}
+            videoCard={videoCard}
+            isCardAway={isCardAway}
+            isFolded={isFolded}
+            isLast={isLast}
+            replyEnd={replyEnd}
+            sessionId={sessionId}
+            turn={turn}
+            videos={videos}
+          />
+        </ClipsDrawnContext>
       </MessageScrollerItem>
     </KeptOpenTurn>
   );
 });
+
+/** The clips a turn's notes brought, which a space or the turn itself draws. */
+function clipsIn(turn: Turn): string[] {
+  return (turn.videoOutcomes ?? []).flatMap(({ path, status }) =>
+    status === "made" ? [path] : [],
+  );
+}
 
 function OpenerView({
   chatId,
@@ -465,6 +482,7 @@ function TurnBody({
   replyEnd,
   sessionId,
   turn,
+  videos,
 }: {
   chatId: ChatId;
   hasCard: boolean;
@@ -478,6 +496,7 @@ function TurnBody({
   replyEnd: ReplyEnd | undefined;
   sessionId: StoreId.Session;
   turn: Turn;
+  videos: TurnVideos | undefined;
 }) {
   const [isOpened = false, setIsOpened] = useKeptOpen("worked");
   const isOpenedForFind = use(FoldsOpenedByFind).has(turn.id);
@@ -545,6 +564,7 @@ function TurnBody({
             isSummarizing={live?.summarizing === true}
             row={row}
             thought={live?.thought}
+            videos={videos}
           />
         </FoldingRow>,
       );
@@ -984,6 +1004,7 @@ function RowView({
   isSummarizing = false,
   row,
   thought,
+  videos,
 }: {
   chatId: ChatId;
   isLast: boolean;
@@ -993,6 +1014,7 @@ function RowView({
   isSummarizing?: boolean;
   row: TurnRow;
   thought?: StepPart;
+  videos?: TurnVideos | undefined;
 }) {
   const actions = use(TranscriptActionsContext);
   switch (row.kind) {
@@ -1029,6 +1051,18 @@ function RowView({
     case "note": {
       if (row.part.type === "data-modelChange") {
         return <ModelChangeNote data={row.part.data} />;
+      }
+      if (row.part.type === "data-videoEvent") {
+        const { data } = row.part;
+        // One whose space is above says so there.
+        const unmade = data.videos.filter(
+          ({ id, status }) =>
+            status !== "made" &&
+            videos?.landed.some(({ outcome }) => outcome.id === id),
+        );
+        return unmade.length === 0 ? null : (
+          <VideoOutcomeNote data={{ videos: unmade }} />
+        );
       }
       if (row.part.type === "data-taskEvent" && row.continues) {
         const { onRunAgain } = actions;
@@ -1071,6 +1105,21 @@ function RowView({
         <div className="min-h-7" data-reply-row={row.part.metadata.id}>
           <AssistantMessage chatId={chatId} part={row.part} />
         </div>
+      );
+    }
+    case "video-spaces": {
+      return <VideoSpaces chatId={chatId} steps={row.steps} videos={videos} />;
+    }
+    case "videos": {
+      const here = new Set(row.videos.map(({ id }) => id));
+      return (
+        <LandedClips
+          arriving={videos?.arriving}
+          chatId={chatId}
+          clips={(videos?.landed ?? []).filter(({ outcome }) =>
+            here.has(outcome.id),
+          )}
+        />
       );
     }
   }

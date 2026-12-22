@@ -24,6 +24,8 @@ import {
   type Turn,
   workCardTurnOf,
   turnsOf,
+  type TurnVideos,
+  turnVideosOf,
   type TurnsCache,
 } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -62,9 +64,13 @@ import {
 import { KeptOpen, KeptOpenContext } from "./kept-open";
 import { ROW_GAP, TURN_GAP } from "./card-motion";
 import { RunningLine } from "./running-line";
-import { runningLineItems } from "./running-work";
+import { runningLineItems, type VideoSpacePlaces } from "./running-work";
 import { ScheduleLine } from "./schedule-line";
-import { useIsCardAway, useRunningWork } from "./transcript-data";
+import {
+  useIsCardAway,
+  useRunningWork,
+  useVideoIdsInTheMaking,
+} from "./transcript-data";
 import { TurnView } from "./turn-view";
 import {
   type WhenDoneActions,
@@ -154,7 +160,16 @@ export function Transcript({
 }) {
   const [cache] = useState<TurnsCache>(() => new Map());
   const [keptOpen] = useState(() => new KeptOpen());
-  const turns = turnsOf(messages, { isRunning, sessionId }, cache);
+  const videosInTheMaking = useVideoIdsInTheMaking();
+  const turns = turnsOf(
+    messages,
+    {
+      isRunning,
+      sessionId,
+      ...(videosInTheMaking && { videosInTheMaking }),
+    },
+    cache,
+  );
   // What each turn is drawn with keeps its object while it is equal, so a
   // token streaming into the last reply leaves every other turn's memo whole.
   const [kept] = useState<KeptPerTurn>(() => ({
@@ -165,6 +180,7 @@ export function Transcript({
     revised: { current: new Set() },
     separators: new Map(),
     versions: new Map(),
+    videos: new Map(),
   }));
   const separators = useMemo(
     () => keepEqual(kept.separators, chatSeparators(messages)),
@@ -217,12 +233,14 @@ export function Transcript({
     kept.videoCards,
     new Map(videoCard && [[videoCard.turnId, videoCard]]),
   );
+  const videos = keepEqual(kept.videos, turnVideosOf(turns));
   const running = useRunningWork();
   // The last reply's footer and card wait for the chat's tasks, so the chat
   // never reads as finished while its work goes on.
   const isTaskRunning =
     chatEnd !== undefined && running.some((item) => item.kind === "task");
-  const inLine = runningLineItems(running, last?.rows.at(-1));
+  const spaces = videoSpacesIn(turns, videos);
+  const inLine = runningLineItems(running, last?.rows.at(-1), spaces);
   const drawsRunningLine =
     chatEnd !== undefined &&
     !chatEnd.isWaiting &&
@@ -265,6 +283,7 @@ export function Transcript({
             separator={turn.opener && separators.get(turn.opener.message.id)}
             sessionId={sessionId}
             turn={turn}
+            videos={videos.get(turn.id)}
           />
         </LinkedTabsContext>
       </MessageEditSourcesContext>
@@ -321,7 +340,7 @@ export function Transcript({
               key="running"
               style={{ marginTop: ROW_GAP - TURN_GAP }}
             >
-              <RunningLine items={inLine} />
+              <RunningLine items={inLine} videoSpaces={spaces} />
             </MessageScrollerItem>
           )}
           {chatEnd &&
@@ -356,6 +375,31 @@ export function Transcript({
         </RevisedMessagesContext>
       </TranscriptActionsContext>
     </KeptOpenContext>
+  );
+}
+
+/** The turn each video's space is in, and whether that is in the chat's last reply. */
+function videoSpacesIn(
+  turns: readonly Turn[],
+  videos: ReadonlyMap<StoreId.Message, TurnVideos>,
+): VideoSpacePlaces {
+  return new Map(
+    turns.flatMap((turn) =>
+      turn.rows.flatMap((row) =>
+        row.kind === "video-spaces"
+          ? row.steps.map(
+              (step) =>
+                [
+                  step.metadata.id,
+                  {
+                    isInLastReply: videos.get(turn.id)?.isInLastReply ?? false,
+                    turn: turn.id,
+                  },
+                ] as const,
+            )
+          : [],
+      ),
+    ),
   );
 }
 
@@ -609,6 +653,7 @@ interface KeptPerTurn {
   revised: { current: ReadonlySet<string> };
   separators: Map<StoreId.Message, ChatSeparator>;
   versions: Map<StoreId.Message, TurnVersions>;
+  videos: Map<StoreId.Message, TurnVideos>;
 }
 
 /**

@@ -107,8 +107,8 @@ beforeEach(async () => {
 });
 
 /** Goes on with what the file holds, as a launch does, without its waits and with fewer tries. */
-function launch(checkMs = () => 0) {
-  return startVideoJobs({ checkMs, tries: 3, wakeMs: 5 });
+function launch(checkMs = () => 0, wakeMs = 5) {
+  return startVideoJobs({ checkMs, tries: 3, wakeMs });
 }
 
 async function kept(): Promise<Record<string, unknown>> {
@@ -211,6 +211,24 @@ describe("a video asked for", () => {
     ]);
     expect(sent).toBe(1);
     expect(start).toHaveBeenCalledTimes(1);
+    expect(videosInTheMaking(chatId)).toEqual([]);
+  });
+
+  it("is listed with what came of it until the chat is told", async () => {
+    await launch(undefined, 200);
+    const { partId } = await ask();
+    expect(videosInTheMaking(chatId)[0]?.outcome).toBeUndefined();
+    check.mockResolvedValue(made);
+    await vi.waitFor(
+      () => {
+        expect(videosInTheMaking(chatId)).toMatchObject([
+          { id: partId, outcome: { path: "clip.mp4", status: "made" } },
+        ]);
+      },
+      { interval: 5 },
+    );
+    expect(await told()).toEqual([]);
+    await over();
     expect(videosInTheMaking(chatId)).toEqual([]);
   });
 

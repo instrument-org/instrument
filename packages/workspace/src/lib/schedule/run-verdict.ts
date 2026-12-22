@@ -93,7 +93,7 @@ export async function scheduledRunVerdict(
   if ((await openAsks(chatId)).length > 0) {
     return { reason: "It left a card up for the person.", verdict: "waiting" };
   }
-  if (videosInTheMaking(chatId).length > 0) {
+  if (videosInTheMaking(chatId).some(({ outcome }) => !outcome)) {
     return { reason: "A video is still being made.", verdict: "working" };
   }
   const sessionId = sessionOfChat(chatId);

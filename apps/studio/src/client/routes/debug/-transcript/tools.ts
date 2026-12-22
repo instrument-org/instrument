@@ -8,6 +8,7 @@ import {
   type ChooseQuestion,
   RelativePathSchema,
   StoreId,
+  type VideoInTheMaking,
 } from "@instrument-org/workspace/client";
 
 import { call, type DataPart, type ToolCall, type ToolOutput } from "./script";
@@ -226,25 +227,59 @@ const VIDEO_MODEL = { connection: "Grok", name: "Grok Imagine Video 1.5" };
 
 /** A video asked for, which the provider took and makes in the background. */
 export function askedForVideo({
+  aspectRatio = "16:9",
   explanation,
   filePath,
+  id,
   prompt,
-}: {
+}: VideoAsk & { aspectRatio?: string }): ToolCall {
+  return call(
+    {
+      input: { explanation, filePath, prompt },
+      output: {
+        filePath: `${filePath}.mp4`,
+        ignored: [],
+        settings: { aspectRatio, duration: 6, resolution: "720p" },
+        state: "started",
+        videoModel: VIDEO_MODEL,
+      },
+      type: "tool-generate_video",
+    },
+    id,
+  );
+}
+
+interface VideoAsk {
   explanation: string;
   filePath: string;
+  /** The call's part, which the job and what comes of it go by. */
+  id: StoreId.Part;
   prompt: string;
-}): ToolCall {
-  return call({
-    input: { explanation, filePath, prompt },
-    output: {
-      filePath: `${filePath}.mp4`,
-      ignored: [],
-      settings: { aspectRatio: "16:9", duration: 6, resolution: "720p" },
-      state: "started",
-      videoModel: VIDEO_MODEL,
+}
+
+/** A video whose call was stopped before the provider had answered it. */
+export function videoCallCutOff({
+  explanation,
+  filePath,
+  id,
+  prompt,
+}: VideoAsk): ToolCall {
+  return call(
+    {
+      error: "The user stopped this.",
+      input: { explanation, filePath, prompt },
+      type: "tool-generate_video",
     },
-    type: "tool-generate_video",
-  });
+    id,
+  );
+}
+
+/** A video as this computer has it while it is being made. */
+export function videoJob({
+  explanation,
+  id,
+}: VideoAsk): Omit<VideoInTheMaking, "startedAt"> {
+  return { id, label: explanation, model: VIDEO_MODEL };
 }
 
 /** A video nothing connected makes. */
@@ -268,16 +303,16 @@ export function videoUnavailable({
   });
 }
 
-/** The note a finished video wakes the chat with. */
+/** The note videos that finished wake the chat with. */
 export function videoEvent(
-  outcome: { path: string } & (
+  ...outcomes: ({ id: StoreId.Part; path: string } & (
     | { reason: string; status: "failed" }
-    | { status: "made" }
-  ),
+    | { status: "made" | "unknown" }
+  ))[]
 ): DataPart {
   return {
     data: {
-      videos: [{ id: StoreId.newPartId(), model: VIDEO_MODEL, ...outcome }],
+      videos: outcomes.map((outcome) => ({ ...outcome, model: VIDEO_MODEL })),
     },
     type: "data-videoEvent",
   };

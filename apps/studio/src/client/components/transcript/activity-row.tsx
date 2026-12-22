@@ -59,6 +59,7 @@ export const THOUGHT_PROSE =
 /** One line: a mark at the left, words, the places it touched, and how long. */
 export function RowLine({
   children,
+  isJump = false,
   isLive = false,
   isOpen,
   label,
@@ -71,6 +72,8 @@ export function RowLine({
   sweepsIn = false,
 }: {
   children?: ReactNode;
+  /** Pressing it goes elsewhere in the transcript, rather than opening it. */
+  isJump?: boolean;
   isLive?: boolean;
   isOpen?: boolean;
   label: string;
@@ -121,7 +124,7 @@ export function RowLine({
       data-transcript-row={rowId}
     >
       <button
-        aria-expanded={onClick ? (isOpen ?? false) : undefined}
+        aria-expanded={onClick && !isJump ? (isOpen ?? false) : undefined}
         className={cn(
           "group/row flex h-7 max-w-full min-w-0 items-center gap-2 rounded-lg text-left text-sm",
           onClick ? "cursor-default" : "pointer-events-none",
@@ -147,7 +150,7 @@ export function RowLine({
             {right}
           </span>
         )}
-        {onClick && (
+        {onClick && !isJump && (
           <CaretRightIcon
             className={cn(
               "size-3 shrink-0 text-muted-foreground transition duration-150",

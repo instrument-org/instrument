@@ -11,7 +11,7 @@ import { PlayIcon } from "@phosphor-icons/react/Play";
 import { AbsentFileCard } from "./absent-file-card";
 import { VideoCameraSlashIcon } from "@phosphor-icons/react/VideoCameraSlash";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { CardVersionContext } from "./card-version";
 import { FileActionsMenuItems } from "./file-actions-menu";
@@ -65,11 +65,17 @@ let stopSkimming: (() => void) | undefined;
  * the video is seeked as the pointer moves, one seek at a time.
  */
 export function VideoCard({
+  detail,
   file,
   isStreaming = false,
   layoutKey,
   onOpen,
+  onShape,
+  onStill,
+  ratio: givenRatio,
 }: {
+  /** What stands after its name in the line under it, in place of its size. */
+  detail?: React.ReactNode;
   file: ViewerFile;
   /** The text naming it is still arriving; see `PictureCard`. */
   isStreaming?: boolean;
@@ -77,6 +83,12 @@ export function VideoCard({
   layoutKey?: string;
   /** Opens the video, at the moment in seconds the press was on when there is one. */
   onOpen: (at?: number) => void;
+  /** Told of the video's own shape once it is read. */
+  onShape?: (shape: PictureShape) => void;
+  /** Told once a picture of the video is up. */
+  onStill?: () => void;
+  /** Width over height to draw it at, as wide as its box, whatever its own shape. */
+  ratio?: number;
 }) {
   const { filename, hostPath, url } = file;
   const { absence, isMissing, percent, ref, service, size } =
@@ -101,6 +113,14 @@ export function VideoCard({
   const [elementDuration, setElementDuration] = useState<number>();
   const shape = useVideoShape(url, probe.data ?? undefined, elementShape);
   const duration = probe.data?.durationSeconds ?? elementDuration;
+  const tellShape = useEffectEvent((read: PictureShape) => {
+    onShape?.(read);
+  });
+  useEffect(() => {
+    if (shape) {
+      tellShape(shape);
+    }
+  }, [shape]);
 
   const still = getComputerThumbnailUrl({
     hostPath,
@@ -119,18 +139,25 @@ export function VideoCard({
     isAbsent ? MISSING_SHAPE : shape,
     VIDEO_PLACEHOLDER_RATIO,
   );
-  const ratio = shape ? shape.width / shape.height : VIDEO_PLACEHOLDER_RATIO;
+  const ratio =
+    givenRatio ??
+    (shape ? shape.width / shape.height : VIDEO_PLACEHOLDER_RATIO);
   const outer: React.CSSProperties = slot
     ? { marginInlineEnd: slot.end, width: slot.width }
-    : inRows
-      ? { width: 0 }
-      : {
-          maxWidth: isAbsent ? MISSING_SHAPE.width : shape?.width,
-          width: "100%",
-        };
+    : givenRatio !== undefined
+      ? { width: "100%" }
+      : inRows
+        ? { width: 0 }
+        : {
+            maxWidth: isAbsent ? MISSING_SHAPE.width : shape?.width,
+            width: "100%",
+          };
   const box: React.CSSProperties = slot
     ? { height: slot.height }
-    : { aspectRatio: isAbsent ? PLACEHOLDER_RATIO : ratio };
+    : {
+        aspectRatio:
+          isAbsent && givenRatio === undefined ? PLACEHOLDER_RATIO : ratio,
+      };
 
   const readElement = (element: HTMLVideoElement) => {
     if (element.videoWidth > 0 && element.videoHeight > 0) {
@@ -196,12 +223,16 @@ export function VideoCard({
             onError={() => {
               setFailedStill(still);
             }}
+            onLoad={onStill}
             src={still}
           />
         ) : (
           <ReleasedVideo
             className="block size-full object-cover"
-            onLoadedMetadata={readElement}
+            onLoadedMetadata={(element) => {
+              readElement(element);
+              onStill?.();
+            }}
             src={url}
           />
         )}
@@ -264,6 +295,7 @@ export function VideoCard({
       </span>
       <PictureLine
         canCopy={false}
+        detail={detail}
         file={file}
         name={filename}
         resolveOpenTarget={resolveOpenTarget}

@@ -104,6 +104,26 @@ export interface StepPart {
   startsTask?: { name?: string };
   tool: "reasoning" | SessionMessagePart.ToolPart["type"];
   type: "step";
+  /** The video a call asked a provider for, which the transcript draws as a space for it. */
+  video?: AskedVideo;
+}
+
+/** A video on its way: what its space is drawn from before there is a file. */
+interface AskedVideo {
+  /** Width to height, as 16:9, where the call settled one. */
+  aspectRatio?: string;
+  /** Asked for by one of the chat's tasks, whose chat hears of it in its place. */
+  byTask?: true;
+  /**
+   * The call was cut off before it had the provider's answer, so whether a
+   * video is on its way is for the computer's list of them, or what the chat
+   * was told since, to say.
+   */
+  cutOff?: true;
+  /** The model's name; a call that was cut off has none to give. */
+  model?: string;
+  /** Where the file goes. */
+  path: string;
 }
 
 /**
@@ -408,6 +428,7 @@ function toolStep(
       : undefined;
   const blocked = blockedOf(part);
   const couldnt = couldntOf(part);
+  const video = askedVideoOf(part);
   return {
     ...(activity && { activity }),
     ...(blocked && { blocked }),
@@ -427,8 +448,48 @@ function toolStep(
     status,
     tool: part.type,
     type: "step",
+    ...(video && { video }),
   };
 }
+
+/** The video a call has asked for, from its answer or, where it was cut off, from what it asked. */
+function askedVideoOf(
+  part: SessionMessagePart.ToolPart,
+): AskedVideo | undefined {
+  if (part.type !== "tool-generate_video") {
+    return undefined;
+  }
+  if (part.state === "output-available" && part.output.state === "started") {
+    const { byTask, filePath, settings, videoModel } = part.output;
+    return {
+      ...(settings.aspectRatio !== undefined && {
+        aspectRatio: settings.aspectRatio,
+      }),
+      ...(byTask === true && { byTask }),
+      model: videoModel.name,
+      path: filePath,
+    };
+  }
+  if (part.state !== "output-error") {
+    return undefined;
+  }
+  const input = CutOffVideoSchema.safeParse(part.input);
+  return input.success
+    ? {
+        ...(input.data.aspectRatio !== undefined && {
+          aspectRatio: input.data.aspectRatio,
+        }),
+        cutOff: true,
+        path: `${input.data.filePath}.mp4`,
+      }
+    : undefined;
+}
+
+/** What a video call that was cut off had asked for, as far as its space reads it. */
+const CutOffVideoSchema = z.object({
+  aspectRatio: z.string().optional(),
+  filePath: z.string(),
+});
 
 /**
  * Whether a field of a call's input may still be half written: the input is

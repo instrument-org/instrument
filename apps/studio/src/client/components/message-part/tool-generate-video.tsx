@@ -12,8 +12,8 @@ import { PromptText } from "./prompt-text";
 
 /**
  * A video call's card in its opened step: what was asked for and of which
- * model, or why it was turned away. The clip itself comes later, in the reply
- * the finished video wakes.
+ * model, or why it was turned away. A call that was taken draws its video's
+ * space in place of this step (`video-space.tsx`).
  */
 export function ToolGenerateVideo({
   part,

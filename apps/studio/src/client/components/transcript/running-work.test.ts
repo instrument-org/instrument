@@ -153,8 +153,18 @@ describe("runningLineItems", () => {
     startedAt: NOW,
     step: StoreId.newPartId(),
   });
-  const titles = (lastRow: TurnRow | undefined) =>
-    runningLineItems(items, lastRow).map((item) => item.title);
+  const titles = (lastRow: TurnRow | undefined, isInLastReply?: boolean) =>
+    runningLineItems(
+      items,
+      lastRow,
+      new Map(
+        items.flatMap((item) =>
+          item.kind === "video" && isInLastReply !== undefined
+            ? [[item.id, { isInLastReply, turn: StoreId.newMessageId() }]]
+            : [],
+        ),
+      ),
+    ).map((item) => item.title);
 
   it("leaves every task out when the chat ends on a working task's card", () => {
     expect(titles(cardOf(shown.id))).toEqual(["Harbor clip", "Preview"]);
@@ -167,5 +177,10 @@ describe("runningLineItems", () => {
       "Harbor clip",
       "Preview",
     ]);
+  });
+
+  it("leaves out a video only while its space is in the chat's last reply", () => {
+    expect(titles(undefined, true)).not.toContain("Harbor clip");
+    expect(titles(undefined, false)).toContain("Harbor clip");
   });
 });

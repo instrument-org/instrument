@@ -37,6 +37,8 @@ const LINE_OFFSET: Record<DeveloperNote["rowKind"], number> = {
   note: 6.5,
   task: 13.5,
   text: 4,
+  "video-spaces": 6.5,
+  videos: 6.5,
 };
 
 const rowName = (row: string) => `--dn-${CSS.escape(row)}`;

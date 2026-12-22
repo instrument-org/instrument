@@ -10,7 +10,7 @@ import { base } from "../../base";
 import { liveRead, where } from "../../live-read";
 import { publisher } from "../../publisher";
 
-/** The videos AI providers are making for a chat on this computer, oldest first. */
+/** The videos this computer asked for in a chat and has not told it of yet, oldest first. */
 export const liveVideosInTheMaking = base
   .input(z.object({ id: ChatIdSchema }))
   .output(eventIterator(VideoInTheMakingSchema.array()))

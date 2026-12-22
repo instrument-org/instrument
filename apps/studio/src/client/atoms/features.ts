@@ -11,6 +11,7 @@ const defaultFeatures: Features = {
   other_computers: false,
   run_cards: false,
   workspace_process: false,
+  scheduled_chats: false,
 };
 
 async function listen(

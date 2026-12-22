@@ -17,6 +17,7 @@ const PROJECT_FIELD_WORDS: Record<ProjectFieldChange["field"], string> = {
 const CHAT_FIELD_WORDS: Record<ChatChange["field"], string> = {
   archived: "archive",
   project: "project",
+  schedule: "schedule",
   starred: "star",
   title: "title",
   unread: "unread mark",
@@ -96,6 +97,25 @@ export function undoneChatsModelNote(
   );
   return systemNote`
     The user clicked Undo on your earlier chat changes: ${said.join("; ")}${except(data.undone.skipped)}. Do not redo them unless asked.
+  `;
+}
+
+/**
+ * Tells the agent the person stopped this chat's schedule from the app, so
+ * it does not count on the next run. Nothing once they put it back with
+ * Undo, which leaves the schedule as it was.
+ */
+export function scheduleStoppedModelNote(
+  data: SessionMessageDataPart.ChatChangesDataPart,
+): string | undefined {
+  const stopped = data.changes.find(
+    (change) => change.field === "schedule" && change.after === null,
+  );
+  if (data.by !== "person" || data.undone || stopped?.field !== "schedule") {
+    return undefined;
+  }
+  return systemNote`
+    The user stopped this chat's schedule ("${stopped.before?.name ?? ""}") in the app; it runs no more unless set again.
   `;
 }
 

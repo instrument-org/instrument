@@ -55,6 +55,7 @@ describe("the feature flags in a workspace's preferences", () => {
       other_computers: false,
       run_cards: false,
       workspace_process: false,
+      scheduled_chats: false,
     });
   });
 
@@ -68,6 +69,7 @@ describe("the feature flags in a workspace's preferences", () => {
       guides: false,
       other_computers: false,
       run_cards: false,
+      scheduled_chats: false,
       workspace_process: false,
     });
   });
@@ -80,6 +82,7 @@ describe("the feature flags in a workspace's preferences", () => {
       other_computers: false,
       run_cards: false,
       workspace_process: false,
+      scheduled_chats: false,
     });
   });
 });

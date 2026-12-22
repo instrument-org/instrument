@@ -1,4 +1,6 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { pastedAddressInField } from "@/client/lib/pasted-address";
+import { hasRunLeft } from "@/client/lib/schedule-times";
 import { noResultsFor } from "@/client/lib/no-results";
 import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
@@ -39,6 +41,7 @@ import {
   FileTypeIcon,
 } from "@/client/components/extend/file-system-icons";
 import {
+  drawsEntry,
   SETTINGS_INDEX,
   settingsTabTitle,
 } from "@/client/components/settings/settings-index";
@@ -149,6 +152,7 @@ import {
 } from "@/client/components/window/typed-address-row";
 import { rpcClient } from "@/client/rpc/client";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
+import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
 import { isProvidedSource, skillSourceLabel } from "@/client/lib/skill-source";
 import { WindowContext } from "@/client/components/window/context";
 import { SHORTCUTS, type ShortcutAccelerator } from "@/shared/shortcuts";
@@ -167,6 +171,7 @@ import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { FlaskIcon } from "@phosphor-icons/react/Flask";
 import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
@@ -403,6 +408,7 @@ export function useCommandMenuRows({
     rpcClient.workspace.skill.list.queryOptions({ enabled: active }),
   );
   const appWindow = useContext(WindowContext);
+  const features = useAtomValue(featuresAtom);
   // Read only while the menu is up, which is mounted in every window.
   const sources = useSearchSources({ enabled: active, words });
   const recentlyClosed = useRecentlyClosed();
@@ -551,6 +557,18 @@ export function useCommandMenuRows({
             label: "New Skill",
             run: () => {
               appWindow.ask(NEW_SKILL_ASK);
+            },
+          },
+        ]
+      : []),
+    ...(appWindow && features.scheduled_chats
+      ? [
+          {
+            icon: <ClockIcon />,
+            id: "new-scheduled-chat",
+            label: "New Scheduled Chat…",
+            run: () => {
+              appWindow.ask(NEW_SCHEDULED_CHAT_WORDS);
             },
           },
         ]
@@ -891,7 +909,7 @@ export function useCommandMenuRows({
     : SETTINGS_INDEX.filter(
         (entry) =>
           shownSettingsTabs.includes(entry.tab) &&
-          (developerMode || !("developerOnly" in entry && entry.developerOnly)),
+          drawsEntry(entry, { developerMode, features }),
       )
         .filter((entry) => startsWordsOf(entry.title))
         .map((entry) => ({
@@ -1727,7 +1745,14 @@ export function useCommandMenuRows({
       isUnread: chat.unread,
       isWorking: isAtWork(chat),
       ending: <ChatEnding appsBySlug={appsBySlug} chat={chat} now={now} />,
-      icon: chatStateIcon(chat) ?? <ChatCircleIcon />,
+      icon:
+        chatStateIcon(chat) ??
+        (features.scheduled_chats &&
+        hasRunLeft(chat.schedule, now.getTime()) ? (
+          <ClockIcon />
+        ) : (
+          <ChatCircleIcon />
+        )),
       id: `chat:${chat.id}`,
       label: chat.title,
       ...(isOpen ? {} : { navigates: true as const }),

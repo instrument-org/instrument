@@ -17,7 +17,7 @@ Only once a phone uses the workspace; until then nothing is held or saved. `phon
 - **Sent from the phone:** told at once.
 - **At a computer:** held. This one counts as in use while it is unlocked with a key or the pointer moved in the last two minutes. Another says so of itself in `inUse` in its `status.json`, which can be a minute behind, so a notice may wait that much longer and is never lost for it.
 - **Away from all of them:** sent.
-- **Seen:** dropped. The chat was marked unread and no longer is, on whichever device, or it was never marked, since it was on screen, and the computer was used after it finished.
+- **Seen:** dropped. The chat stayed unread and no longer is, on whichever device, or it lost its mark within a second, since it was on screen, and the computer was used after it finished.
 - **Old:** a finished chat left unread for half an hour while the person works here is dropped, since this computer's own notification told them; four hours when they work elsewhere. A question waits until it is answered or read.
 
 Finished chats within a minute of one another become one more notice ("3 more chats finished"); a question never waits for others. What is held is in memory alone, so a quit lets it go.

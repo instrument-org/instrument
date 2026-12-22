@@ -1,0 +1,231 @@
+import { featuresAtom } from "@/client/atoms/features";
+import { renderInBrowser } from "@/tests/render-browser";
+import {
+  ChatIdSchema,
+  DeviceIdSchema,
+  type Schedule,
+} from "@instrument-org/workspace/client";
+import { queryOptions } from "@tanstack/react-query";
+import { createStore } from "jotai";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import {
+  MessageScroller,
+  MessageScrollerContent,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "../ui/message-scroller";
+import { ScheduleLine } from "./schedule-line";
+
+const CHAT = ChatIdSchema.parse("2026-12-07-panthers-games");
+
+/**
+ * One game, years ahead, named for itself, in this computer's zone so its
+ * words name none.
+ */
+const GAME: Schedule = {
+  name: "Panthers home games",
+  paused: false,
+  rule: {
+    recurrenceOverrides: { "2036-01-03T09:00:00": { title: "vs. Tampa Bay" } },
+    start: "2036-01-03T09:00:00",
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  },
+  runsOn: DeviceIdSchema.parse("dev_7Q2M4K9X"),
+};
+
+const state = vi.hoisted(() => ({
+  /** What the schedule's computer route answers. */
+  computer: { here: true, name: "this computer" },
+  /** The mutations called, by route. */
+  called: [] as string[],
+  /** Whether the system opens the app at login. */
+  openAtLogin: true,
+  /** The machine preferences, as the live route has them. */
+  preferences: { openAtLoginOffered: false },
+  schedule: undefined as unknown,
+}));
+
+/** What a query route answers: the computer, login and preferences from `state`, the rest nothing. */
+function answerOf(route: string): unknown {
+  switch (route) {
+    case "workspace.chats.scheduleComputer": {
+      return state.computer;
+    }
+    case "preferences.openAtLogin": {
+      return state.openAtLogin;
+    }
+    case "preferences.live.get": {
+      return state.preferences;
+    }
+    default: {
+      return null;
+    }
+  }
+}
+
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      mutate: (route) => {
+        state.called.push(route);
+        return true;
+      },
+      query: answerOf,
+    },
+  ),
+}));
+
+vi.mock("../window/chat-list-query", () => ({
+  chatListOptions: () =>
+    queryOptions({
+      queryFn: () => [{ id: CHAT, schedule: state.schedule }],
+      queryKey: ["chats"],
+    }),
+}));
+
+function showLine() {
+  const store = createStore();
+  store.set(featuresAtom, (features) => ({
+    ...features,
+    scheduled_chats: true,
+  }));
+  return renderInBrowser(
+    <MessageScrollerProvider>
+      <MessageScroller style={{ height: 400 }}>
+        <MessageScrollerViewport>
+          <MessageScrollerContent>
+            <ScheduleLine chatId={CHAT} />
+          </MessageScrollerContent>
+        </MessageScrollerViewport>
+      </MessageScroller>
+    </MessageScrollerProvider>,
+    { store },
+  );
+}
+
+beforeEach(() => {
+  state.called = [];
+  state.openAtLogin = true;
+  state.preferences = { openAtLoginOffered: false };
+  state.schedule = GAME;
+});
+
+describe("the waiting bubble", () => {
+  it.each([true, false])(
+    "names the run's date, and offers Run Now only on the schedule's computer (here: %s)",
+    async (here) => {
+      state.computer = { here, name: "Studio Mac" };
+      await showLine();
+      const bubble = page.getByRole("button", { name: "vs. Tampa Bay" });
+      await expect.element(bubble).toBeVisible();
+      await expect
+        .poll(
+          () => page.getByText(/^Last one .* on Studio Mac$/).elements().length,
+        )
+        .toBe(here ? 0 : 1);
+      await userEvent.click(bubble);
+      await expect.element(page.getByText("Panthers home games")).toBeVisible();
+      await expect
+        .element(
+          page.getByText(
+            here
+              ? "Once, Jan 3 at 9:00 AM"
+              : "Once, Jan 3 at 9:00 AM on Studio Mac",
+            { exact: true },
+          ),
+        )
+        .toBeVisible();
+      expect(
+        page.getByRole("menuitem", { name: "Run Now" }).elements(),
+      ).toHaveLength(here ? 1 : 0);
+    },
+  );
+
+  it("shows Skip in place of a coming run's time under the pointer", async () => {
+    state.computer = { here: true, name: "this computer" };
+    await showLine();
+    await userEvent.click(page.getByRole("button", { name: "vs. Tampa Bay" }));
+    const run = page.getByRole("menuitem", { name: /vs\. Tampa Bay/ });
+    await expect.element(run.getByText("Skip")).not.toBeVisible();
+    await userEvent.hover(run);
+    await expect.element(run.getByText("Skip")).toBeVisible();
+  });
+
+  it("shows nothing once the schedule has no run left", async () => {
+    state.schedule = {
+      ...GAME,
+      rule: {
+        ...GAME.rule,
+        recurrenceOverrides: {},
+        start: "2020-01-03T09:00:00",
+      },
+    };
+    const { container, queryClient } = await showLine();
+    await expect.poll(() => queryClient.getQueryData(["chats"])).toBeDefined();
+    expect(container.textContent).toBe("");
+  });
+
+  it("goes when the chat is archived", async () => {
+    const { queryClient } = await showLine();
+    const bubble = page.getByText("vs. Tampa Bay");
+    await expect.element(bubble).toBeVisible();
+    queryClient.setQueryData(
+      ["chats"],
+      [{ archived: true, id: CHAT, schedule: GAME }],
+    );
+    await expect.element(bubble).not.toBeInTheDocument();
+  });
+
+  it("goes when scheduled chats are switched off", async () => {
+    const { store } = await showLine();
+    const bubble = page.getByText("vs. Tampa Bay");
+    await expect.element(bubble).toBeVisible();
+    store.set(featuresAtom, (features) => ({
+      ...features,
+      scheduled_chats: false,
+    }));
+    await expect.element(bubble).not.toBeInTheDocument();
+  });
+
+  it("says Paused over a paused schedule, with Resume beside it", async () => {
+    state.schedule = { ...GAME, paused: true };
+    await showLine();
+    await expect
+      .element(page.getByText("Paused", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Resume" }))
+      .toBeVisible();
+  });
+});
+
+describe("the offer to open at login", () => {
+  const OFFER = "Scheduled chats run only while Instrument is running.";
+
+  it("shows under a schedule here while the app doesn't open at login, and Open at login turns it on", async () => {
+    state.openAtLogin = false;
+    await showLine();
+    await expect.element(page.getByText(OFFER)).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Open at login" }));
+    await vi.waitFor(() => {
+      expect(state.called).toEqual([
+        "preferences.setOpenAtLogin",
+        "preferences.setOpenAtLoginOffered",
+      ]);
+    });
+  });
+
+  it.each([
+    ["the app opens at login", { openAtLogin: true, offered: false }],
+    ["the offer was answered", { openAtLogin: false, offered: true }],
+  ])("shows nothing once %s", async (_, { offered, openAtLogin }) => {
+    state.openAtLogin = openAtLogin;
+    state.preferences = { openAtLoginOffered: offered };
+    await showLine();
+    await expect.element(page.getByText("vs. Tampa Bay")).toBeVisible();
+    await expect.element(page.getByText(OFFER)).not.toBeInTheDocument();
+  });
+});

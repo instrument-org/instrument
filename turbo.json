@@ -174,9 +174,6 @@
       "dependsOn": ["transit", "^build"]
     },
     "//#check:types": {},
-    "check:build": {
-      "dependsOn": ["transit"]
-    },
     "check:react-compiler": {
       "inputs": [
         "package.json",
@@ -188,7 +185,6 @@
       "dependsOn": ["transit"],
       "env": ["MAIN_VITE_APP_API_BASE_URL"]
     },
-    "//#check:build": {},
     "test:ci": { "dependsOn": ["transit", "^build"] },
     "//#test:ci": {},
     "dev": {

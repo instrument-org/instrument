@@ -36,6 +36,7 @@ import {
   CloudFolderRow,
   CommandLineRow,
   hasWaysIn,
+  WebsiteRow,
 } from "@/client/components/window/app-ways-in";
 import {
   type CloudFolder,
@@ -380,7 +381,20 @@ export function AppFront({
     !hasWaysIn(onlyRow);
   // Not connected yet: the card that connects it is what the page offers,
   // with no box to ask it.
-  const isSettingUp = !(isConnected || isOnAiSite || isRow || xApp);
+  // A folder every chat may use is all a service worked on its site needs,
+  // so signing in there is only another way in.
+  const worksInFolder =
+    isWeb &&
+    !isConnected &&
+    !isRow &&
+    cloudFolders.some((folder) => folder.level === "allow");
+  const isSettingUp = !(
+    isConnected ||
+    isOnAiSite ||
+    isRow ||
+    xApp ||
+    worksInFolder
+  );
   // A chat has nothing to ask a password manager, so its page has no box
   // and no requests, set up or not.
   const isAskable = extensionWay === undefined;
@@ -636,6 +650,7 @@ export function AppFront({
             {cloudFolders.map((folder) => (
               <CloudFolderRow folder={folder} key={folder.path} />
             ))}
+            {worksInFolder ? <WebsiteRow name={name} slug={slug} /> : null}
           </AccountsCard>
         ) : null}
 

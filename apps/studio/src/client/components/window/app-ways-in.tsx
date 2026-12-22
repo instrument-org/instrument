@@ -3,7 +3,10 @@ import { AppUpdateControls } from "@/client/components/window/app-update";
 import { waitingLine } from "@/client/components/window/apps-home";
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
-import { type SignInDestinationOrLink } from "@/client/components/window/use-sign-in-landing";
+import {
+  type SignInDestinationOrLink,
+  signInsWaitingAtom,
+} from "@/client/components/window/use-sign-in-landing";
 import { formatRelativeTime } from "@/client/lib/relative-time";
 import { cn, osConventions } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
@@ -17,6 +20,7 @@ import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { PlugIcon } from "@phosphor-icons/react/Plug";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { useMutation } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
 import { type ComponentType, type ReactNode } from "react";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
@@ -114,6 +118,29 @@ export function CommandLineRow({
             : `Signed in as ${connection.account}`
         } on ${osConventions().thisComputer}`}
         title="Command line"
+      />
+    </div>
+  );
+}
+
+/** The site of a service whose folder here is what chats use, to sign in to as well. */
+export function WebsiteRow({ name, slug }: { name: string; slug: string }) {
+  const waitingIn = useAtomValue(signInsWaitingAtom).get(slug)?.where;
+  return (
+    <div className="py-2">
+      <WayRow
+        end={
+          <ConnectControls kind="web" name={name} primary={false} slug={slug} />
+        }
+        icon={GlobeIcon}
+        line={
+          waitingIn === undefined ? (
+            "Sign in so chats can use the site"
+          ) : (
+            <SignInWaitingLine where={waitingIn} />
+          )
+        }
+        title="Website"
       />
     </div>
   );

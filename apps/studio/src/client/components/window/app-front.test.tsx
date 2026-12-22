@@ -505,6 +505,30 @@ describe("a service with a folder on this computer", () => {
     expect(changes()).toEqual([]);
   });
 
+  it.each([
+    ["allow", false],
+    ["ask", true],
+  ])(
+    "leads with signing in to a site never signed in to only while the folder is not allowed: %s",
+    async (level, asksToSignIn) => {
+      const { onToApps, wrap } = setUp([
+        { ...gmail, connection: undefined, status: "untested" },
+      ]);
+      served.cloudFolders = [{ ...folder, level }];
+      renderWithProviders(
+        wrap(
+          <AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />,
+        ),
+      );
+
+      expect(await screen.findByText("Gmail folder")).toBeTruthy();
+      expect(screen.queryByText("Sign in to Gmail") !== null).toBe(
+        asksToSignIn,
+      );
+      expect(screen.queryByText("Website") !== null).toBe(!asksToSignIn);
+    },
+  );
+
   it("turns the folder off from the page of an app that uses it", async () => {
     const { onToApps, wrap } = setUp([gmail]);
     served.cloudFolders = [{ ...folder, level: "allow" }];

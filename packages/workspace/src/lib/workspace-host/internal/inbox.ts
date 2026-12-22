@@ -202,10 +202,16 @@ function inboxInSeqOrder() {
     /**
      * Settles once every batch up to `seq` has applied. A call made while a
      * batch's own messages apply waits for nothing: the batch it would wait
-     * for may be the one applying, which is waiting on that call.
+     * for may be the one applying, which is waiting on that call. Work that
+     * batch started (a timer, a stream) keeps its seq after it has applied,
+     * and waits as any other call does from then.
      */
     applied(seq: number): Promise<void> {
-      if (seq <= appliedSeq || applying.getStore() !== undefined) {
+      const startedBy = applying.getStore();
+      if (
+        seq <= appliedSeq ||
+        (startedBy !== undefined && startedBy > appliedSeq)
+      ) {
         return Promise.resolve();
       }
       return new Promise((resolve) => {

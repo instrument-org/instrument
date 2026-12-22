@@ -144,6 +144,36 @@ describe("the host's inbox from main", () => {
     expect(applied).toEqual(["answered", "two"]);
   });
 
+  it("holds a call that work a batch started makes once that batch has applied", async () => {
+    const { applyInboxBatch, whenInboxApplied } = await freshInbox();
+    const context = capturingContext([]);
+    let later: Promise<void> | undefined;
+    const starting: InboxHandlers = {
+      ...noting,
+      // As a handler that starts a timer, whose callback later calls main.
+      start: () => {
+        later = new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        }).then(async () => {
+          await whenInboxApplied(2);
+          applied.push("answered");
+        });
+      },
+    };
+
+    await applyInboxBatch(
+      { messages: [{ type: "start" }], seq: 1 },
+      context,
+      starting,
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(applied).toEqual([]);
+    await applyInboxBatch({ messages: [note("two")], seq: 2 }, context, noting);
+    await later;
+    expect(applied).toEqual(["two", "answered"]);
+  });
+
   it("holds an answer outside the inbox until its batch has applied", async () => {
     const { applyInboxBatch, whenInboxApplied } = await freshInbox();
     const context = capturingContext([]);

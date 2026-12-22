@@ -3,15 +3,7 @@
 // turn. Plain data with no workspace imports, so a studio-drive script run by
 // plain node loads it as the headless run does.
 
-/** One reply of the scripted model, as `model-stub.mjs` takes it. */
-export type ScriptedReply =
-  | string
-  | {
-      hold?: string;
-      paceMs?: number;
-      text?: string;
-      tools?: { input: Record<string, unknown>; tool: string }[];
-    };
+import type { StubReply } from "../../../../.agents/skills/studio-chrome-devtools/scripts/drive/model-stub.mjs";
 
 /** What a run serves and makes up for the scenarios to name. */
 export interface ScenarioPlaces {
@@ -36,7 +28,7 @@ export interface Scenario {
   name: string;
   prompt: string;
   /** The scripted model's replies, by marker: the scenario's own and any its tasks open with. */
-  scripts: Record<string, ScriptedReply[]>;
+  scripts: Record<string, StubReply[]>;
   /** Stops the chat once a `bash` call of the turn has started. */
   stopOnceRunning?: boolean;
 }

@@ -63,7 +63,7 @@ export const FEATURE_METADATA: Record<
   },
   workspace_process: {
     description:
-      "Start a background process for the workspace at launch. It does no work yet. Takes effect after a restart.",
+      "Run the workspace in a background process of its own, apart from the app's windows. Takes effect after a restart.",
     title: "Workspace Process",
   },
   scheduled_chats: {

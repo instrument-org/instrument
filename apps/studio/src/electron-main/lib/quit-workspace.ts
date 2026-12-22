@@ -113,8 +113,8 @@ export async function readWorkspaceWork(
  * - `closeBrowserSessions`: every agent browser session closed.
  * - `stopServices`: the agent-started servers and watchers ended and the
  *   chat records disposed, together within the services' deadline, then,
- *   whatever they reached, the copier's last send (`sendRecords`) and the
- *   host process stopped (`stopHostProcess`).
+ *   whatever they reached, the copier's last send (`sendRecords`) while
+ *   the host process stops (`stopHostProcess`).
  */
 export function workspaceQuitStages({
   capture,
@@ -179,8 +179,9 @@ export function workspaceQuitStages({
             capture(error);
           });
       }
-      await sendRecords();
-      await stopHostProcess();
+      // Together: the host writes nothing once its records are disposed,
+      // and its exit takes as long again as the copier's send.
+      await Promise.all([sendRecords(), stopHostProcess()]);
     },
   };
 }

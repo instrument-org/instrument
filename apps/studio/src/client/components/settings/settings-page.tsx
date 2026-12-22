@@ -21,6 +21,7 @@ import { SkillsSection } from "@/client/components/settings/skills-section";
 import { StorageSection } from "@/client/components/settings/storage-section";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import {
+  isDeveloperFeature,
   SETTINGS_PAGES,
   type SettingsEntry,
   type SettingsMatch,
@@ -710,7 +711,9 @@ function useNavGroups(): { items: NavItem[]; label?: string }[] {
   return useSettingsTabGroups().map((group) => ({
     items: group.tabs.map((tab) => ({
       icon: SETTINGS_TAB_ICONS[tab],
-      isDeveloperMode: SETTINGS_PAGES[tab].developerOnly === true,
+      isDeveloperMode:
+        SETTINGS_PAGES[tab].developerOnly === true ||
+        isDeveloperFeature(SETTINGS_PAGES[tab].feature),
       tab,
       title: settingsTabTitle(tab),
     })),

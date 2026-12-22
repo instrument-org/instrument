@@ -70,7 +70,7 @@ export function ComputersSection() {
   }
   return (
     <SettingsPageBody>
-      <SettingsPageHead title="Computers">
+      <SettingsPageHead feature="other_computers" title="Computers">
         Computers using this Instrument folder.
       </SettingsPageHead>
       {devices && devices.length > 0 ? (

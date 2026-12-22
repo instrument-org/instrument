@@ -1,6 +1,9 @@
+import { FeatureBadge } from "@/client/components/settings/feature-badge";
+import { isDeveloperFeature } from "@/client/components/settings/settings-index";
 import { DeveloperModeBadge } from "@/client/components/tool-part/developer-mode-badge";
 import { SearchField } from "@/client/components/window/search-field";
 import { cn } from "@/client/lib/utils";
+import { type FeatureName } from "@/shared/features";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { Slot } from "@radix-ui/react-slot";
 import { type ComponentProps, type ReactNode } from "react";
@@ -29,6 +32,7 @@ export function SettingsPageHead({
   back,
   children,
   developerOnly,
+  feature,
   title,
 }: {
   /** The page's own buttons, the main one last, at the column's edge. */
@@ -38,6 +42,8 @@ export function SettingsPageHead({
   /** One line saying what the page is for, where its title does not. */
   children?: ReactNode;
   developerOnly?: boolean;
+  /** The flag it shows only while on, which its badge names. */
+  feature?: FeatureName;
   title: ReactNode;
 }) {
   return (
@@ -57,10 +63,16 @@ export function SettingsPageHead({
         <h1
           className={cn(
             "flex min-w-0 flex-1 items-center gap-2.5 font-serif text-[26px] leading-8 font-medium tracking-[-0.01em]",
-            developerOnly && "text-dev-700 dark:text-dev-300",
+            (developerOnly || isDeveloperFeature(feature)) &&
+              "text-dev-700 dark:text-dev-300",
           )}
         >
           {title}
+          {feature && (
+            <span className="flex font-sans text-sm leading-none tracking-normal">
+              <FeatureBadge feature={feature} />
+            </span>
+          )}
           {developerOnly && (
             <span className="flex font-sans text-sm leading-none tracking-normal">
               <DeveloperModeBadge />
@@ -92,6 +104,7 @@ export function SettingsSection({
   count,
   description,
   developerOnly,
+  feature,
   title,
 }: {
   actions?: ReactNode;
@@ -101,6 +114,8 @@ export function SettingsSection({
   count?: ReactNode;
   description?: ReactNode;
   developerOnly?: boolean;
+  /** The flag it shows only while on, which its badge names. */
+  feature?: FeatureName;
   title: ReactNode;
 }) {
   return (
@@ -110,7 +125,8 @@ export function SettingsSection({
           <h2
             className={cn(
               "flex items-center gap-2 text-[15px] leading-5 font-medium",
-              developerOnly && "text-dev-700 dark:text-dev-300",
+              (developerOnly || isDeveloperFeature(feature)) &&
+                "text-dev-700 dark:text-dev-300",
             )}
           >
             <span>
@@ -127,6 +143,7 @@ export function SettingsSection({
                 </>
               )}
             </span>
+            {feature && <FeatureBadge feature={feature} />}
             {developerOnly && <DeveloperModeBadge />}
           </h2>
           {description ? (

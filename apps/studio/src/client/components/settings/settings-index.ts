@@ -477,14 +477,20 @@ export function settingAnchor(
 
 /**
  * Each page of Settings, in the order its sidebar lists them, with what it is
- * for and who sees it: `developerOnly` for a page only developer mode lists,
- * `shownWhen` for one the sidebar lists only while it has something to show.
- * Typed against every tab, so a page added to Settings does not build until
- * it is described here.
+ * for and who sees it: `developerOnly` for a page only developer mode lists
+ * (Developer also while one of its flags is on), `feature` for one listed
+ * only while that flag is on, `shownWhen` for one the sidebar lists only
+ * while it has something to show. Typed against every tab, so a page added to
+ * Settings does not build until it is described here.
  */
 export const SETTINGS_PAGES: Record<
   SettingsTab,
-  { detail: string; developerOnly?: true; shownWhen?: string }
+  {
+    detail: string;
+    developerOnly?: true;
+    feature?: FeatureName;
+    shownWhen?: string;
+  }
 > = {
   General: {
     detail: `How ${APP_NAME} looks, notifications, suggested messages, and dictation: its microphone, language and sounds.`,
@@ -516,6 +522,7 @@ export const SETTINGS_PAGES: Record<
   },
   Computers: {
     detail: `The computers using your ${APP_NAME} folder, and whether each is awake.`,
+    feature: "other_computers",
     shownWhen:
       "the Other Computers flag is on in developer mode and a second computer uses the Instrument folder",
   },
@@ -539,6 +546,11 @@ export function featureTab(name: string): SettingsTab {
   return feature.success && FEATURE_METADATA[feature.data].labs
     ? "Labs"
     : "Developer";
+}
+
+/** Whether a flag's switch is on Developer, whose settings are in its blue. */
+export function isDeveloperFeature(feature: FeatureName | undefined): boolean {
+  return feature !== undefined && featureTab(feature) === "Developer";
 }
 
 /** A tab's name as Settings shows it: its page's title where the tab is a part of Settings, its own name elsewhere. */

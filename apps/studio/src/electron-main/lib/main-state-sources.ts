@@ -2,6 +2,7 @@ import {
   type MainState,
   type MainStateSource,
 } from "@instrument-org/workspace/electron";
+import { type LinkInterceptor } from "@instrument-org/workspace/workspace-host-link";
 
 import { browserState } from "./main-state/browser";
 import { credentialsState } from "./main-state/credentials";
@@ -49,3 +50,25 @@ export function pushMainStateChanges(
     }
   };
 }
+
+/**
+ * Reads again the parts of main's state whose sources may change with no
+ * event to say so, and pushes what changed.
+ */
+function checkMainState(): void {
+  hostedState.check();
+  modelsState.check();
+}
+
+/**
+ * Main's interceptor on each answer it gives a run of the host, inside
+ * `stampInboxSeq`: checks main's state once the call is answered
+ * (`checkMainState`), so what the call changed with no event is pushed
+ * before the answer is stamped, and the host reads it once the answer
+ * arrives.
+ */
+export const checkMainStateAfterAnswer: LinkInterceptor = async ({ next }) => {
+  const output = await next();
+  checkMainState();
+  return output;
+};

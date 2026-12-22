@@ -11,6 +11,7 @@ import {
   app,
   MessageChannelMain,
   type MessagePortMain,
+  powerMonitor,
   utilityProcess,
 } from "electron";
 import path from "node:path";
@@ -61,6 +62,18 @@ let stoppedAt: string | undefined;
 
 /** The supervisor of this run's host, once started. */
 let running: HostSupervisor<ForkedHost> | undefined;
+
+/** How many times the computer has gone to sleep since the host was first started. */
+let sleeps = 0;
+
+/**
+ * How many times the computer has gone to sleep since the host was first
+ * started, for the waits on the host that a sleep should not run out
+ * (`awakeTimeout`).
+ */
+export function computerSleeps(): number {
+  return sleeps;
+}
 
 /**
  * Marks the running host as ending on purpose, by a development seam, until
@@ -146,6 +159,9 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
       publisher.publish("notices.updated", null);
     }
   };
+  powerMonitor.on("suspend", () => {
+    sleeps += 1;
+  });
   const host = new HostSupervisor({
     build,
     connect: ({ nonce, run }) =>
@@ -191,6 +207,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
         emitHostRun({ grant: connection.grant, pid, run, start });
       },
     },
+    sleeps: computerSleeps,
   });
   running = host;
   host.start();

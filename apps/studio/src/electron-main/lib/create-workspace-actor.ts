@@ -66,6 +66,7 @@ import { setMainPlace } from "./main-place";
 import { mainServices } from "./main-services";
 import { startRecordsCopier } from "./records-copier";
 import {
+  computerSleeps,
   startWorkspaceHost,
   workspaceProcessStoppedAt,
 } from "./workspace-host";
@@ -528,6 +529,7 @@ function startHostProcess({
     },
     makeChannel: () => new MessageChannelMain(),
     services,
+    sleeps: computerSleeps,
     state: {
       changes: pushMainStateChanges,
       checkAfterAnswer: checkMainStateAfterAnswer,

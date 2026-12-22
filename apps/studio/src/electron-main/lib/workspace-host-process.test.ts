@@ -184,6 +184,7 @@ function serveRuns(
   const captured: unknown[] = [];
   const gaveUp: string[] = [];
   const closings: AbortSignal[] = [];
+  let sleeps = 0;
   let push: ((changed: Partial<MainState>) => void) | undefined;
   const runs = main.serveHostRuns({
     capture: (error) => {
@@ -206,6 +207,7 @@ function serveRuns(
     services: {
       hostSetup: { startValues: () => Promise.resolve("start values") },
     } as never,
+    sleeps: () => sleeps,
     state: {
       changes: (pushChange) => {
         push = pushChange;
@@ -221,7 +223,16 @@ function serveRuns(
       full: () => fullState,
     },
   });
-  return { captured, closings, gaveUp, runs };
+  return {
+    captured,
+    closings,
+    gaveUp,
+    runs,
+    /** The computer goes to sleep. */
+    sleep: () => {
+      sleeps += 1;
+    },
+  };
 }
 
 const firstBatch = {
@@ -343,6 +354,19 @@ describe("main's side of each run of the host process", () => {
     vi.advanceTimersByTime(HOST_LINK_WAIT_MS - 1);
     expect(gaveUp).toEqual([]);
     vi.advanceTimersByTime(1);
+    expect(gaveUp).toEqual(["link-timeout"]);
+  });
+
+  it("waits again for a run to link where the computer slept through the wait", async () => {
+    vi.useFakeTimers();
+    const main = await freshMain();
+    const { HOST_LINK_WAIT_MS } = await import("./workspace-host-process");
+    const { gaveUp, sleep } = serveRuns(main);
+
+    sleep();
+    vi.advanceTimersByTime(HOST_LINK_WAIT_MS);
+    expect(gaveUp).toEqual([]);
+    vi.advanceTimersByTime(HOST_LINK_WAIT_MS);
     expect(gaveUp).toEqual(["link-timeout"]);
   });
 

@@ -15,6 +15,8 @@ import {
 import ms from "ms";
 import { randomUUID } from "node:crypto";
 
+import { type AwakeTimeout, awakeTimeout } from "./awake-timeout";
+
 /**
  * How many times a host that ended on its own is started again within
  * `RESTART_WINDOW_MS` before the app stops trying for the rest of the run.
@@ -147,7 +149,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   /** The host's pid, as its `hello` said, while that host runs. */
   #greetedPid: number | undefined;
   #heartbeat: NodeJS.Timeout | undefined;
-  #helloTimer: NodeJS.Timeout | undefined;
+  #helloTimer: AwakeTimeout | undefined;
   readonly #log: { info: (line: string) => void; warn: (line: string) => void };
   readonly #makeNonce: () => string;
   #nextId = 0;
@@ -160,6 +162,8 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   #refuse: ((reason: string, why: string) => void) | undefined;
   readonly #restartDelaysMs: readonly number[];
   #restartTimer: NodeJS.Timeout | undefined;
+  /** How many times the computer has gone to sleep so far, which the start's waits allow for. */
+  readonly #sleeps: () => number;
   readonly #runs:
     | {
         ended: (end: SupervisedEnd) => void;
@@ -176,6 +180,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     onPing,
     restartDelaysMs = RESTART_DELAYS_MS,
     runs,
+    sleeps = () => 0,
   }: {
     build: string;
     /** Starts a host process as `run` and grants it a control port with `nonce`. */
@@ -193,6 +198,12 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       ended: (end: SupervisedEnd) => void;
       started: (run: SupervisedRun<C>) => void;
     };
+    /**
+     * How many times the computer has gone to sleep so far: a wait for
+     * `hello` or the start that it slept through waits again
+     * (`awakeTimeout`), rather than ending a host that had no time.
+     */
+    sleeps?: () => number;
   }) {
     this.#build = build;
     this.#connect = connect;
@@ -201,6 +212,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     this.#onPing = onPing;
     this.#restartDelaysMs = restartDelaysMs;
     this.#runs = runs;
+    this.#sleeps = sleeps;
   }
 
   /** Starts the host, where none is running and the supervisor neither stopped nor gave up. */
@@ -320,7 +332,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       if (hello) {
         return;
       }
-      clearTimeout(this.#helloTimer);
+      this.#helloTimer?.clear();
       if ("error" in message) {
         const { code } = message.error;
         refuse(
@@ -366,27 +378,30 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
               return;
             }
             const waitMs = HOST_START_WAIT_MS;
-            const timer = setTimeout(() => {
-              ended = undefined;
-              reject(
-                new Error(
-                  `Workspace process ${pid} did not start in ${ms(waitMs)}`,
-                ),
-              );
-              refuse(
-                "start-timeout",
-                `did not start in ${ms(waitMs)}; killing it`,
-              );
-            }, waitMs);
-            timer.unref();
+            const timer = awakeTimeout(
+              () => {
+                ended = undefined;
+                reject(
+                  new Error(
+                    `Workspace process ${pid} did not start in ${ms(waitMs)}`,
+                  ),
+                );
+                refuse(
+                  "start-timeout",
+                  `did not start in ${ms(waitMs)}; killing it`,
+                );
+              },
+              waitMs,
+              this.#sleeps,
+            );
             ended = () => {
-              clearTimeout(timer);
+              timer.clear();
               reject(
                 new Error(`Workspace process ${pid} ended before it started`),
               );
             };
             ask("start", (answer) => {
-              clearTimeout(timer);
+              timer.clear();
               ended = undefined;
               if ("error" in answer) {
                 reject(
@@ -413,7 +428,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       this.#connection = undefined;
       this.#refuse = undefined;
       this.#greetedPid = undefined;
-      clearTimeout(this.#helloTimer);
+      this.#helloTimer?.clear();
       clearInterval(this.#heartbeat);
       ended?.();
       answers.clear();
@@ -433,9 +448,13 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
         { pid: hello?.pid ?? connection.pid, run },
       );
     });
-    this.#helloTimer = setTimeout(() => {
-      refuse("hello-timeout", `did not answer hello in ${ms(HELLO_WAIT_MS)}`);
-    }, HELLO_WAIT_MS);
+    this.#helloTimer = awakeTimeout(
+      () => {
+        refuse("hello-timeout", `did not answer hello in ${ms(HELLO_WAIT_MS)}`);
+      },
+      HELLO_WAIT_MS,
+      this.#sleeps,
+    );
     connection.send({
       id: helloId,
       jsonrpc: "2.0",
@@ -562,7 +581,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   kill(): void {
     this.#stopped = true;
     clearTimeout(this.#restartTimer);
-    clearTimeout(this.#helloTimer);
+    this.#helloTimer?.clear();
     clearInterval(this.#heartbeat);
     this.#connection?.kill();
   }

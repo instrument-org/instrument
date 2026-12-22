@@ -42,6 +42,8 @@ function fakeHosts() {
   const started: FakeHost[] = [];
   const runs: string[] = [];
   const startedRuns: SupervisedRun<ReturnType<typeof connect>>[] = [];
+  /** How many times the computer went to sleep, as the supervisor reads it. */
+  let sleeps = 0;
   const connect = ({ nonce, run }: { nonce: string; run: number }) => {
     const pid = 100 + started.length;
     let onEnd: (end: HostEnd) => void = () => undefined;
@@ -152,6 +154,7 @@ function fakeHosts() {
         startedRuns.push(run);
       },
     },
+    sleeps: () => sleeps,
   });
   const last = () => {
     const host = started.at(-1);
@@ -168,7 +171,11 @@ function fakeHosts() {
     }
     return run.start();
   };
-  return { last, runs, started, startWorkspace, supervisor };
+  /** The computer goes to sleep, as `powerMonitor`'s `suspend` says. */
+  const sleep = () => {
+    sleeps += 1;
+  };
+  return { last, runs, sleep, started, startWorkspace, supervisor };
 }
 
 /** Lets the started host's pings go unanswered until the heartbeat kills it, or 5 minutes pass. */
@@ -350,6 +357,22 @@ describe("the workspace host's supervisor", () => {
     vi.advanceTimersByTime(PAST_EVERY_DELAY);
     expect(started).toHaveLength(1);
     expect(runs).toEqual(["run 1", "end 1 start-timeout none"]);
+  });
+
+  it("waits again for hello and for the start where the computer slept through the wait", async () => {
+    const { last, sleep, startWorkspace, supervisor } = fakeHosts();
+    supervisor.start();
+    sleep();
+    vi.advanceTimersByTime(ms("10 seconds"));
+    expect(last().killed).toBe(false);
+    last().answerHello();
+    const starting = startWorkspace();
+    sleep();
+    vi.advanceTimersByTime(HOST_START_WAIT_MS);
+    expect(last().killed).toBe(false);
+    vi.advanceTimersByTime(HOST_START_WAIT_MS);
+    expect(last().killed).toBe(true);
+    await expect(starting).rejects.toThrow("did not start in 2m");
   });
 
   it("kills a host whose workspace failed to start, and starts no other", async () => {

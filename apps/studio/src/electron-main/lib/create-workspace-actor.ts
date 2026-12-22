@@ -124,7 +124,14 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const inAppData = workspaceInAppData();
   // Before anything in the workspace reaches main's services, which it does
   // through the same client wherever it runs.
-  setMainClient(mainClientInProcess(mainServices(), captureServerException));
+  setMainClient(
+    mainClientInProcess(
+      mainServices({
+        startValues: () => startValuesInput({ deviceId, inAppData, rootDir }),
+      }),
+      captureServerException,
+    ),
+  );
   await timeBootStep("upgradeWorkspace", () =>
     upgradeWorkspace({ deviceId, inAppData, rootDir }),
   );

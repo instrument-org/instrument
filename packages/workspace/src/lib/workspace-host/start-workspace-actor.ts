@@ -13,8 +13,10 @@ import { loadChatIndex } from "../record-folders";
  * process, or its host): its chat index read from `chatsDir`, then its
  * actor on the input `buildInput` makes once the index is read, with the
  * chats attached. Each of the two steps runs through `timeStep` under its
- * name. Throws, reported to `captureException`, where the actor fails to
- * start; answers the context the workspace's calls are served with.
+ * name. Throws where the actor fails to start, reported to
+ * `captureException` where given (the host's start leaves the report to
+ * main, which its failed answer reaches); answers the context the
+ * workspace's calls are served with.
  */
 export async function startWorkspaceActor({
   buildInput,
@@ -23,7 +25,7 @@ export async function startWorkspaceActor({
   timeStep = async (_name, run) => run(),
 }: {
   buildInput: () => WorkspaceInput;
-  captureException: (error: unknown) => void;
+  captureException?: (error: unknown) => void;
   chatsDir: string;
   timeStep?: <T>(name: string, run: () => Promise<T> | T) => Promise<T>;
 }): Promise<WorkspaceRPCContext> {
@@ -40,7 +42,7 @@ export async function startWorkspaceActor({
     const error = new Error("Failed to create workspace actor", {
       cause: snapshot.error,
     });
-    captureException(error);
+    captureException?.(error);
     throw error;
   }
   return { workspaceConfig: snapshot.context.config, workspaceRef: actor };

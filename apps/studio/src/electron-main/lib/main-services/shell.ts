@@ -1,4 +1,4 @@
-import { type ShellService } from "@instrument-org/workspace/electron";
+import { type ShellService } from "@instrument-org/workspace/workspace-host-protocol";
 import { MessageChannelMain } from "electron";
 
 import { startShellForHost, stopShell } from "../bash-worker";

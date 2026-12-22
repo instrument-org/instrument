@@ -10,10 +10,8 @@ import {
 } from "@/electron-main/stores/machine/model-cache";
 import { diskVideoModelCache } from "@/electron-main/stores/machine/video-model-cache";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
-import {
-  type ModelsState,
-  modelsStateOf,
-} from "@instrument-org/workspace/electron";
+import { modelsStateOf } from "@instrument-org/workspace/electron";
+import { type ModelsState } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { readOnChange } from "./read-on-change";
 

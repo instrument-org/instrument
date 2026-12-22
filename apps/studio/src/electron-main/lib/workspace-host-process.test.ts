@@ -1,12 +1,12 @@
 import {
-  type InboxBatch,
-  type MainState,
-} from "@instrument-org/workspace/electron";
-import {
   overPort,
   serveOnPort,
 } from "@instrument-org/workspace/workspace-host-link";
-import { type HostPortGrant } from "@instrument-org/workspace/workspace-host-protocol";
+import {
+  type HostPortGrant,
+  type InboxBatch,
+  type MainState,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import { type Client } from "@orpc/client";
 import { os, type } from "@orpc/server";
 import fs from "node:fs";

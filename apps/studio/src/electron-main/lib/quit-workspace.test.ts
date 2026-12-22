@@ -1,4 +1,4 @@
-import { type HostClient } from "@instrument-org/workspace/electron";
+import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   overPort,
   serveOnPort,

@@ -1,4 +1,4 @@
-import { type ProcessesService } from "@instrument-org/workspace/electron";
+import { type ProcessesService } from "@instrument-org/workspace/workspace-host-protocol";
 
 import {
   noteHostTreeSettled,

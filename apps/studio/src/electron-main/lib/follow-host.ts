@@ -1,4 +1,4 @@
-import { type HostClient } from "@instrument-org/workspace/electron";
+import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { createScopedLogger } from "./electron-logger";
 import { isWorkspaceNotStarted, whenHostReady } from "./workspace-host-client";

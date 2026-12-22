@@ -1,9 +1,9 @@
 import { FINISH_BEFORE_LEAVING_MS } from "@/electron-main/windows/finish-before-leaving";
 import {
   BACKGROUND_PROCESS_TEARDOWN_MS,
-  type HostClient,
   STOP_AGENTS_FOR_QUIT_MS,
 } from "@instrument-org/workspace/electron";
+import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import ms from "ms";
 
 import { BROWSER_SESSIONS_CLOSE_MS, PAGES_CLOSE_MS } from "./quit-machine";

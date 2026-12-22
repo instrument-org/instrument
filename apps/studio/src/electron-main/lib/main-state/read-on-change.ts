@@ -1,4 +1,4 @@
-import { type MainStateSource } from "@instrument-org/workspace/electron";
+import { type MainStateSource } from "@instrument-org/workspace/workspace-host-protocol";
 import { isEqual } from "radashi";
 
 /**

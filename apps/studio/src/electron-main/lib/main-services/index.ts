@@ -1,7 +1,7 @@
 import {
   type MainServices,
   type StartValues,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/workspace-host-protocol";
 
 import { copierService } from "./copier";
 import { hostSetupService } from "./host-setup";

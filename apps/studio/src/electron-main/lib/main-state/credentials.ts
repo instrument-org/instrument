@@ -1,10 +1,10 @@
 import { onAuthServerPort } from "@/electron-main/auth/state";
 import { appCredentialsInput } from "@/electron-main/lib/workspace-input/app-credentials";
+import { credentialsStateOf } from "@instrument-org/workspace/electron";
 import {
   type CredentialsState,
-  credentialsStateOf,
   type MainStateSource,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/workspace-host-protocol";
 import { isEqual } from "radashi";
 
 /** The apps' sign-in addresses as main's own config builds them now. */

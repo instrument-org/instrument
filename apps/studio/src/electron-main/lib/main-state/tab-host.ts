@@ -13,7 +13,7 @@ import {
   chatWindows,
   onAppWindowsChanged,
 } from "@/electron-main/windows/app-window";
-import { type TabHostState } from "@instrument-org/workspace/electron";
+import { type TabHostState } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { readOnChange } from "./read-on-change";
 

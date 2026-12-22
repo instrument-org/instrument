@@ -1,9 +1,4 @@
 import {
-  type HostClient,
-  type InboxBatch,
-  type MainState,
-} from "@instrument-org/workspace/electron";
-import {
   LinkClosedError,
   overPort,
   serveOnPort,
@@ -13,6 +8,9 @@ import {
   INBOX,
   type InboxMessage,
   type InboxMessageOf,
+  type HostClient,
+  type InboxBatch,
+  type MainState,
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { os, type } from "@orpc/server";
 import { MessageChannel } from "node:worker_threads";

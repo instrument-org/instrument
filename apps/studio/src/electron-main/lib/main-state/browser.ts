@@ -1,9 +1,7 @@
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { PAGE_EDIT_CHANNEL } from "@/shared/browser-guest-channels";
-import {
-  type BrowserState,
-  browserStateOf,
-} from "@instrument-org/workspace/electron";
+import { browserStateOf } from "@instrument-org/workspace/electron";
+import { type BrowserState } from "@instrument-org/workspace/workspace-host-protocol";
 import { ipcMain } from "electron";
 
 import { readOnChange } from "./read-on-change";

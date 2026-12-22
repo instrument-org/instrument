@@ -262,61 +262,20 @@ export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";
 export { type WorkspaceInput } from "./machines/workspace";
 export { type MemoryLevel } from "./machines/page-lifetime";
-export type { WorkspaceRouter } from "./rpc";
 export { isReportableRPCError, RPC_ERROR_CODES } from "./rpc/report-policy";
-export { type HostClient } from "./lib/workspace-host/host-router";
-export {
-  type CopierService,
-  type HostSetupService,
-  type HostTree,
-  type InboxBatch,
-  type InboxMessage,
-  type LayoutMarksService,
-  type LogsService,
-  type MainServices,
-  type MainState,
-  type ProcessesService,
-  type ShellService,
-  type StartValues,
-} from "./lib/workspace-host/protocol";
 export { stampInboxSeq } from "./lib/workspace-host/inbox-barrier";
-export {
-  type ConfigFromMain,
-  serveConfigAsMain,
-} from "./lib/workspace-host/main-contract";
+export { serveConfigAsMain } from "./lib/workspace-host/main-contract";
 export { copierServiceOf } from "./lib/workspace-host/main-contract/copier";
 export { loginShellAnswered, shellPathReady } from "./lib/login-shell-path";
 export { programSearchPath } from "./lib/program-search-path";
 export { installedRoute } from "./lib/system-proxy";
-export { type MainStateSource } from "./lib/workspace-host/main-state";
-export {
-  type BrowserState,
-  browserStateOf,
-} from "./lib/workspace-host/main-state/browser";
-export {
-  type CredentialsState,
-  credentialsStateOf,
-} from "./lib/workspace-host/main-state/credentials";
-export {
-  type FilesState,
-  filesStateOf,
-} from "./lib/workspace-host/main-state/files";
-export {
-  type HostedState,
-  hostedStateOf,
-} from "./lib/workspace-host/main-state/hosted";
-export {
-  type ModelsState,
-  modelsStateOf,
-} from "./lib/workspace-host/main-state/models";
-export {
-  type PreferencesState,
-  preferencesStateOf,
-} from "./lib/workspace-host/main-state/preferences";
-export {
-  tabHostReads,
-  type TabHostState,
-} from "./lib/workspace-host/main-state/tab-host";
+export { browserStateOf } from "./lib/workspace-host/main-state/browser";
+export { credentialsStateOf } from "./lib/workspace-host/main-state/credentials";
+export { filesStateOf } from "./lib/workspace-host/main-state/files";
+export { hostedStateOf } from "./lib/workspace-host/main-state/hosted";
+export { modelsStateOf } from "./lib/workspace-host/main-state/models";
+export { preferencesStateOf } from "./lib/workspace-host/main-state/preferences";
+export { tabHostReads } from "./lib/workspace-host/main-state/tab-host";
 export {
   rethrowWireErrors,
   throwWireErrors,
@@ -326,10 +285,7 @@ export {
   terminateProcess,
   terminateSubprocessTree,
 } from "./lib/subprocess-tree";
-export {
-  applyMapChanges,
-  type MapChanges,
-} from "./lib/workspace-host/map-changes";
+export { applyMapChanges } from "./lib/workspace-host/map-changes";
 export { WorkspaceNotStartedError } from "./lib/workspace-not-started-error";
 export { askTargetName, siteOf } from "./lib/permissions/ask-target";
 export { isInPasswordsPlace } from "./lib/permissions/places";
@@ -362,15 +318,6 @@ export {
   WEB_SEARCH_CANCELED,
 } from "./schemas/web-search";
 export {
-  type BrowserConfig,
-  type BrowserEvent,
-  type HumanCheckReason,
-  type JudgedDocument,
-  type PageLayout,
-  type TabSound,
-  type TabSoundNews,
-  type WindowCamera,
-  type BrowserTarget,
   type BrowserTargetId,
   BrowserTargetIdSchema,
   browserTargetOf,
@@ -378,8 +325,6 @@ export {
   type VisitId,
   VisitIdSchema,
   parseBrowserTargetId,
-  type TablessPage,
-  type WorkspaceConfig,
 } from "./types";
 export {
   type OAuthClientInformationFull,

@@ -1,8 +1,5 @@
-import {
-  browserTargetOf,
-  type MapChanges,
-  StoreId,
-} from "@instrument-org/workspace/electron";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import { type MapChanges } from "@instrument-org/workspace/workspace-host-protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Changes = MapChanges<string, number>;

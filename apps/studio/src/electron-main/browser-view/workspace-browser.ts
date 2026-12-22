@@ -1,11 +1,13 @@
 import {
   applyMapChanges,
   type BrowserTargetId,
-  type HostClient,
-  type MapChanges,
   ownFolder,
   type PagePicker,
 } from "@instrument-org/workspace/electron";
+import {
+  type HostClient,
+  type MapChanges,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import path from "node:path";
 
 import { followHost } from "../lib/follow-host";

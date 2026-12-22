@@ -18,10 +18,8 @@ import { settleSignIn } from "@/electron-main/browser-view/history-intents";
 import { settleConnection } from "@/electron-main/lib/app-connection";
 import { APP_DOMAIN, PORTS } from "@instrument-org/shared";
 import { platformApiOriginFromLegacy } from "@/shared/platform-api-server";
-import {
-  catalogEntryForApp,
-  type WorkspaceConfig,
-} from "@instrument-org/workspace/electron";
+import { catalogEntryForApp } from "@instrument-org/workspace/electron";
+import { type WorkspaceConfig } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   hostClient,
   isWorkspaceNotStarted,

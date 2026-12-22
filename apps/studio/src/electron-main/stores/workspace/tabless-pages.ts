@@ -7,9 +7,11 @@ import {
   browserTargetOrNull,
   ChatIdSchema,
   StoreId,
+} from "@instrument-org/workspace/electron";
+import {
   type TablessPage,
   type WorkspaceConfig,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/workspace-host-protocol";
 
 import { keptTabsOf } from "./kept-state";
 import { askTabsInMain } from "./serve-tab-asks";

@@ -1,9 +1,9 @@
+import { type ServedCallInterceptor } from "@instrument-org/workspace/workspace-host-link";
 import {
+  CHANGES_STATE_WITH_NO_EVENT,
   type MainState,
   type MainStateSource,
-} from "@instrument-org/workspace/electron";
-import { type ServedCallInterceptor } from "@instrument-org/workspace/workspace-host-link";
-import { CHANGES_STATE_WITH_NO_EVENT } from "@instrument-org/workspace/workspace-host-protocol";
+} from "@instrument-org/workspace/workspace-host-protocol";
 
 import { browserState } from "./main-state/browser";
 import { credentialsState } from "./main-state/credentials";

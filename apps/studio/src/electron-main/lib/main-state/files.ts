@@ -1,10 +1,10 @@
 import { filesInput } from "@/electron-main/lib/workspace-input/files";
 import { trashInput } from "@/electron-main/lib/workspace-input/trash";
+import { filesStateOf } from "@instrument-org/workspace/electron";
 import {
   type FilesState,
-  filesStateOf,
   type MainStateSource,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/workspace-host-protocol";
 
 /**
  * Main's state of where the computer's cloud folders are and which of the

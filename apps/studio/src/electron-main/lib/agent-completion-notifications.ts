@@ -9,13 +9,13 @@ import {
   type StoreId,
   type ChatId,
   type DeviceId,
-  type HostClient,
   askTargetName,
   isInPasswordsPlace,
   notificationLine,
   siteOf,
   settleIsNews,
 } from "@instrument-org/workspace/electron";
+import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";

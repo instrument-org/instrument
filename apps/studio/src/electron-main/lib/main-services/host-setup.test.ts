@@ -1,4 +1,4 @@
-import { type StartValues } from "@instrument-org/workspace/electron";
+import { type StartValues } from "@instrument-org/workspace/workspace-host-protocol";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Main's login shell read, as the test drives it. */

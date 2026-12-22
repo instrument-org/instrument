@@ -174,6 +174,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEV_INSTANCE_COLORS } from "../../../../apps/studio/src/shared/dev-instance-colors.ts";
 import { SETUP_STEPS } from "../../../../apps/studio/src/shared/setup.ts";
 import { registerStub } from "./drive/model-stub.mjs";
+import { endTree, treeAlive } from "./drive/process-tree.mjs";
 import {
   callRpc,
   CHECKOUT_KEY,
@@ -2198,32 +2199,17 @@ async function cmdStop() {
   if (!session) {
     return { stopped: false };
   }
-  const groupAlive = () => {
-    try {
-      process.kill(-session.pid, 0);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const signal = (name) => {
-    try {
-      // The dev server is the process group leader; the Electron app is its child.
-      process.kill(-session.pid, name);
-    } catch {
-      // Already gone.
-    }
-  };
+  // The dev server leads the tree; the Electron app is its child.
   const settled = async (ms) => {
     for (const end = Date.now() + ms; Date.now() < end; ) {
-      if (!groupAlive() && !(await isPortLive(session.port))) {
+      if (!treeAlive(session.pid) && !(await isPortLive(session.port))) {
         return true;
       }
       await sleep(200);
     }
     return false;
   };
-  signal("SIGTERM");
+  endTree(session.pid);
   if (session.standIn?.pid) {
     try {
       process.kill(session.standIn.pid, "SIGTERM");
@@ -2233,7 +2219,7 @@ async function cmdStop() {
   }
   let forced = false;
   if (!(await settled(10_000))) {
-    signal("SIGKILL");
+    endTree(session.pid, { force: true });
     forced = true;
     await settled(5000);
   }

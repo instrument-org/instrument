@@ -90,13 +90,13 @@ export function launchWithChannel(
 } {
   const { stderrToStdout, ...launchContext } = context;
   const handOver = channel?.handOver;
-  const programEnv = {
+  const launchEnv = {
     ...withSystemCertificates(withSystemProxy(env)),
     ...handOver?.env,
   };
   const launch = launchNative(spawned, {
     ...launchContext,
-    env: programEnv,
+    env: launchEnv,
     ...(handOver && spawned.kind === "mxc" ? { privateRequest: true } : {}),
   });
   if (launch.request !== undefined) {
@@ -110,7 +110,7 @@ export function launchWithChannel(
           file: "/bin/sh",
         }
       : launch,
-    spawnEnv: spawned.kind === "mxc" ? env : programEnv,
+    spawnEnv: spawned.kind === "mxc" ? env : launchEnv,
     stderrJoined,
     ...(handOver?.tokenLine && { tokenLine: handOver.tokenLine }),
   };

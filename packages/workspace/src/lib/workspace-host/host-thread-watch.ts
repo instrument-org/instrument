@@ -97,7 +97,7 @@ export function createHostWatch({
       const late = gap > heldAfterMs;
       // The thread missed the check before too, so it was stuck before the
       // process was held: the time counts toward the thread's hold.
-      const starved = late && !moved && previous?.moved === false;
+      const starved = late && !moved && !previous.moved;
       if (late && !starved) {
         heldMs += gap;
       }
@@ -126,6 +126,7 @@ export function createHostWatch({
   };
 }
 
+// oxlint-disable-next-line studio/no-word-matching -- V8's stack text, which `Runtime.evaluate` hands back with no structured form
 const FRAME = /^\s*at (?:async )?(?:(.+?) \()?(.+?)(?::(\d+):(\d+))?\)?$/;
 
 /**

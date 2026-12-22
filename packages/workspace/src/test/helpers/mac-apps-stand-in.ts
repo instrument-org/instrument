@@ -764,6 +764,9 @@ function mailAnswer(script: string): RunResult {
     case MAIL_SCRIPTS.markRead: {
       return ok(MAIL_MESSAGE);
     }
+    case MAIL_SCRIPTS.messageIds: {
+      return ok(MAIL_MESSAGE.split(US).at(-1) ?? "");
+    }
     case MAIL_SCRIPTS.read: {
       return ok(
         [

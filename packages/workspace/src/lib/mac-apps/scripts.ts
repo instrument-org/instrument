@@ -175,42 +175,36 @@ on person(theName, theAddress)
 	return theName & " <" & my str(theAddress) & ">"
 end person
 
-on messageLine(theMessage)
+-- A message without its Message-ID, which Mail may have to download.
+on summaryLine(theMessage)
 	tell application id "com.apple.mail"
 		set theBox to mailbox of theMessage
-		return ((id of theMessage) as text) & US & my accountNameOf(theBox) & US & my mailboxPath(theBox) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text) & US & my str(message id of theMessage)
+		return ((id of theMessage) as text) & US & my accountNameOf(theBox) & US & my mailboxPath(theBox) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text)
 	end tell
+end summaryLine
+
+on messageLine(theMessage)
+	tell application id "com.apple.mail" to set theMessageId to my str(message id of theMessage)
+	return my summaryLine(theMessage) & US & theMessageId
 end messageLine
 
--- A message by its Message-ID, or where it has none by Mail's own number
--- for it, which is unique only in its mailbox and empty otherwise.
-on findMessage(theNumber, theMessageId, accountName, boxName)
-	set theBoxes to my searchedBoxes(accountName, boxName)
-	set bracketed to "<" & theMessageId & ">"
+-- A message by Mail's own number for it, which is unique across all of its
+-- mailboxes: asked of any one of them, the inbox included, Mail finds the
+-- message wherever it is. The reference goes straight to it. A whose filter
+-- has Mail look at every message in the mailbox, and one on message id has it
+-- download each header it lacks, frozen until the last arrives. The class is
+-- by its code because "message id" reads as the property.
+on findMessage(theNumber)
 	tell application id "com.apple.mail"
-		-- Mail's own inbox holds every account's, so it is searched only when
-		-- the call named no account: with one named, searching it would find
-		-- and act on another account's message while the refusal, and the
-		-- mailbox a move files into, both say the named one.
-		if boxName is "" and accountName is "" then set theBoxes to {inbox} & theBoxes
-		-- A mailbox that fails to answer (a timeout) isn't one without the
-		-- message: where no other has it, that failure is the answer.
-		set failure to missing value
-		repeat with i from 1 to count of theBoxes
-			try
-				if theNumber is not "" then
-					set found to (messages of (item i of theBoxes) whose id is (theNumber as integer))
-				else
-					set found to (messages of (item i of theBoxes) whose message id is theMessageId or message id is bracketed)
-				end if
-				if (count of found) > 0 then return item 1 of found
-			on error errorText number errorNumber
-				if errorNumber is not -1728 and failure is missing value then set failure to {errorText, errorNumber}
-			end try
-		end repeat
+		try
+			set theMessage to «class mssg» id (theNumber as integer) of inbox
+			set found to id of theMessage
+		on error errorText number errorNumber
+			if errorNumber is -1728 then error number 9003
+			error errorText number errorNumber
+		end try
+		return theMessage
 	end tell
-	if failure is not missing value then error (item 1 of failure) number (item 2 of failure)
-	error number 9003
 end findMessage
 `;
 
@@ -281,10 +275,10 @@ end run
 `,
   flag: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
-	set theIndex to (item 6 of argv) as integer
+	set theMessage to my findMessage(item 1 of argv)
+	set theIndex to (item 3 of argv) as integer
 	tell application id "com.apple.mail"
-		if (item 5 of argv) is "true" then
+		if (item 2 of argv) is "true" then
 			set flagged status of theMessage to true
 			if theIndex is not -1 then set flag index of theMessage to theIndex
 		else
@@ -322,7 +316,7 @@ on run argv
 	set out to {}
 	repeat with i from 1 to count of found
 		if i > theLimit then exit repeat
-		set end of out to my messageLine(item i of found)
+		set end of out to my summaryLine(item i of found)
 	end repeat
 	return my joined(out, RS)
 end run
@@ -361,20 +355,42 @@ end run
 `,
   markRead: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
+	set theMessage to my findMessage(item 1 of argv)
 	tell application id "com.apple.mail"
-		set read status of theMessage to ((item 5 of argv) is "true")
+		set read status of theMessage to ((item 2 of argv) is "true")
 	end tell
 	return my messageLine(theMessage)
 end run
 `,
+  // Mail may download each one from the server and does nothing else until it
+  // arrives, so each is an event of its own and a slow one ends the run.
+  messageIds: `${MAIL_HELPERS}
+on run argv
+	set out to {}
+	set answering to true
+	repeat with i from 1 to count of argv
+		set theMessageId to ""
+		if answering then
+			try
+				with timeout of 5 seconds
+					tell application id "com.apple.mail" to set theMessageId to my str(message id of (my findMessage(item i of argv)))
+				end timeout
+			on error number errorNumber
+				if errorNumber is -1712 then set answering to false
+			end try
+		end if
+		set end of out to theMessageId
+	end repeat
+	return my joined(out, US)
+end run
+`,
   move: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
+	set theMessage to my findMessage(item 1 of argv)
 	tell application id "com.apple.mail"
 		set accountName to my accountNameOf(mailbox of theMessage)
 		try
-			set theBox to my mailboxNamed(my boxesOf(accountName), item 5 of argv)
+			set theBox to my mailboxNamed(my boxesOf(accountName), item 2 of argv)
 		on error errorText number errorNumber
 			if errorNumber is 9002 then error number 9005
 			error errorText number errorNumber
@@ -386,7 +402,7 @@ end run
 `,
   read: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
+	set theMessage to my findMessage(item 1 of argv)
 	tell application id "com.apple.mail"
 		set toList to {}
 		repeat with theRecipient in (to recipients of theMessage)
@@ -404,10 +420,10 @@ end run
 `,
   reply: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
-	set sendNow to (item 5 of argv) is "send"
-	set replyAll to (item 6 of argv) is "all"
-	set theBody to item 7 of argv
+	set theMessage to my findMessage(item 1 of argv)
+	set sendNow to (item 2 of argv) is "send"
+	set replyAll to (item 3 of argv) is "all"
+	set theBody to item 4 of argv
 	tell application id "com.apple.mail"
 		-- A reply made with its window open, from a process in the
 		-- background, drops the content set afterward, so the window opens
@@ -457,7 +473,7 @@ on run argv
 			end try
 			repeat with k from 1 to count of found
 				if k > theLimit then exit repeat
-				set end of out to my messageLine(item k of found)
+				set end of out to my summaryLine(item k of found)
 			end repeat
 		end repeat
 	end tell

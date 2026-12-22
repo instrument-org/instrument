@@ -1654,13 +1654,13 @@ The first time a chat uses Contacts, macOS may ask the person. Exit code 2 means
 - list_mailboxes(account?): The mailboxes of every account that is on, or of one, with how many messages in each are unread.
 - list_messages(account?, limit?, mailbox?, unread?): The newest messages: from every account's inbox, from one account's with account, or from the mailbox named, which goes with account.
 - search_messages(account?, limit?, mailbox?, query): Messages whose subject or sender holds the words, as one phrase, newest first: from every mailbox unless account or mailbox narrows it, and the more mailboxes, the longer it takes.
-- read_message(account?, id, mailbox?): One message whole: who it is from and to, when it came, the names of its attachments, and its text. Passing the account and mailbox list_messages or search_messages printed finds it faster.
+- read_message(id): One message whole: who it is from and to, when it came, the names of its attachments, and its text.
 - draft_message(attachments?, bcc?, body?, cc?, from?, subject?, to?): Open a new message in Mail with all of this filled in, for the person to look over and send themselves.
 - send_message(attachments?, bcc?, body?, cc?, from?, subject?, to): Send a message now. Send only what the person asked you to send, worded as they saw it.
-- move_message(account?, id, mailbox?, to_mailbox): Move a message to another mailbox of its own account, such as Archive or Trash. account and mailbox say where it is now, as list_messages printed them.
-- set_flag(account?, color?, flagged, id, mailbox?): Flag a message, in a color if given, or take its flag off. account and mailbox say where it is, as list_messages printed them.
-- mark_read(account?, id, mailbox?, read): Mark a message read or unread. account and mailbox say where it is, as list_messages printed them.
-- reply_message(account?, all?, body, id, mailbox?, send?): Reply to a message in its thread, from the account it came to: opened in Mail for the person to look over and send themselves, or sent now with send. Send only what the person asked you to send, worded as they saw it. account and mailbox say where the message is, as list_messages printed them.
+- move_message(id, to_mailbox): Move a message to another mailbox of its own account, such as Archive or Trash.
+- set_flag(color?, flagged, id): Flag a message, in a color if given, or take its flag off.
+- mark_read(id, read): Mark a message read or unread.
+- reply_message(all?, body, id, send?): Reply to a message in its thread, from the account it came to: opened in Mail for the person to look over and send themselves, or sent now with send. Send only what the person asked you to send, worded as they saw it.
 
 An item's \`link\`, when it has one, opens it in Mail; when the person would want to open the item, put the link in a Markdown link in your reply.
 

@@ -15,6 +15,7 @@ const APPS = [
   app("gmail", "https://gmail.com", "https://mail.google.com"),
   app("notion", "https://www.notion.so"),
   app("notes"),
+  app("home", "http://192.168.1.20:8123"),
   app("gmail-work", "https://gmail.com", "https://mail.google.com"),
 ];
 
@@ -25,6 +26,9 @@ describe("the app a page is on the site of", () => {
     ["https://docs.google.com/document", ["google"]],
     ["https://notion.so/page", ["notion"]],
     ["https://notnotion.so", []],
+    ["http://192.168.1.20:8123/lovelace", ["home"]],
+    // Another service on the same machine.
+    ["http://192.168.1.20:5000/", []],
     ["about:blank", []],
   ])("%s is %j", (url, slugs) => {
     expect(appsOfPage(url, APPS).map(({ slug }) => slug)).toEqual(slugs);

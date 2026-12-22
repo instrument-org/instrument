@@ -15,9 +15,11 @@ import {
   type AppStep,
   type CatalogInterface,
   getAppCatalog,
+  knownAddressAt,
   serviceManifestFields,
 } from "./catalog";
-import { AppManifestSchema, AppSlugSchema, isLoopbackHost } from "./manifest";
+import { isLoopbackHost, isWebAppAddress } from "./app-address";
+import { AppManifestSchema, AppSlugSchema } from "./manifest";
 import { catalogOtherWays, manifestFor, setUpWayIn } from "./set-up";
 import { guidePlaceholdersLeft, guideSkeleton } from "./store";
 import { catalogKeyPlacement, parseAuth } from "./way-in";
@@ -423,6 +425,26 @@ describe("every directory entry", () => {
           entry.domain !== entry.domain.toLowerCase()
         ) {
           found.push(`domain "${entry.domain}" is not a bare lowercase host`);
+        }
+        for (const known of entry.addresses ?? []) {
+          const at = URL.parse(known);
+          if (at?.origin !== known || !isWebAppAddress(known)) {
+            found.push(
+              `address ${known} is not a bare origin on https or the local network`,
+            );
+          }
+          // `*` is one whole label, in front of a host of the vendor's own.
+          if (/\*/.test(known.replace(/^https:\/\/\*\.[^.]+\./, ""))) {
+            found.push(`address ${known} has a * other than its first label`);
+          }
+          const other = entries.find(
+            (each) =>
+              each !== entry &&
+              knownAddressAt(each, known.replace("*", "example")),
+          );
+          if (other !== undefined) {
+            found.push(`address ${known} is ${other.slug}'s too`);
+          }
         }
         const addresses = {
           accountHome: entry.accountHome?.replace("{account}", "account"),

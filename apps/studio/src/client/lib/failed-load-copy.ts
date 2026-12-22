@@ -1,3 +1,4 @@
+import { isLocalNetworkHost } from "@instrument-org/workspace/client";
 import { parse } from "tldts";
 
 /**
@@ -135,9 +136,7 @@ export function mayBeLocalNetworkRefusal(failure: FailedLoad): boolean {
     allowPrivateDomains: true,
   });
   if (isIp) {
-    return /^(?:10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|fe80:|f[cd][0-9a-f]{2}:)/.test(
-      host,
-    );
+    return isLocalNetworkHost(host);
   }
   return domain == null || (isIcann !== true && isPrivate !== true);
 }

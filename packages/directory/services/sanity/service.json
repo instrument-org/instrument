@@ -5,6 +5,7 @@
   "benefit": "find and edit your content",
   "description": "Sanity's MCP server queries a dataset with GROQ, reads the schema behind it, and writes documents back through the same shape.",
   "domain": "sanity.io",
+  "addresses": ["https://*.sanity.studio"],
   "authMethods": [
     {
       "type": "oauth2",

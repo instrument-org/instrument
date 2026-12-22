@@ -22,6 +22,7 @@ const MANIFEST_KEYS = [
   "type",
   "url",
   "signIn",
+  "home",
   "package",
   "command",
   "runtime",

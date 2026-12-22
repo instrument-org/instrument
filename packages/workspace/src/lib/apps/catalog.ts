@@ -12,7 +12,8 @@ import { publisher } from "../../rpc/publisher";
 import { askDecisionModel } from "../decision-model";
 import { APP_SCRIPTS_FORMAT, AppScriptsSchema } from "../mac-apps/app-scripts";
 import { AppConnectionStatusSchema } from "./connection-status";
-import { APP_PROGRAM_PATH, isLoopbackHost } from "./manifest";
+import { isLoopbackHost } from "./app-address";
+import { APP_PROGRAM_PATH } from "./manifest";
 
 import catalogSeed from "@instrument-org/directory/catalog-seed.json";
 
@@ -332,6 +333,14 @@ export type AppWay = z.output<typeof AppWaySchema>;
  * instantly.
  */
 const AppCatalogEntryFieldsSchema = z.object({
+  /**
+   * Where people's own copies of the service live besides its `domain` and
+   * `home`, each an origin whose first label may be `*` for the part that is
+   * theirs (`https://*.sanity.studio`). The service is recognized there
+   * (`catalogEntryFinder`), and added from there is set up at that address
+   * (`knownAddressAt`).
+   */
+  addresses: z.array(z.string()).optional(),
   /**
    * For a service reached through its REST API, what its guide needs beyond
    * the description: the endpoints a request reaches for, what a request has
@@ -1066,13 +1075,41 @@ function isPathWithin(pathname: string, appPath: string): boolean {
  * The directory's entry for a web address: the one whose signed-in web app
  * the address is in, the longest such app winning so a page of
  * docs.google.com/spreadsheets is Sheets and not Docs; failing that, the one
- * entry on the address's host. A second account of a service lives at its
+ * entry on the address's host, or known to live at the address
+ * (`knownAddressAt`). A second account of a service lives at its
  * own address of the same site (mail.google.com/mail/u/1/), which is how it
  * is still that service.
  */
 export function catalogEntryAt(address: string): AppCatalogEntry | undefined {
   const url = URL.parse(address);
   return url === null ? undefined : catalogEntryFinder(getAppCatalog())(url);
+}
+
+/**
+ * The origin of an address that is at one of the `addresses` an entry's
+ * service is known to live at; undefined anywhere else, its `domain` and
+ * `home` included. A `*` stands for one label.
+ */
+export function knownAddressAt(
+  entry: Pick<AppCatalogEntry, "addresses">,
+  address: string,
+): string | undefined {
+  const url = URL.parse(address);
+  if (url === null) {
+    return undefined;
+  }
+  const isKnown = entry.addresses?.some((known) => {
+    const at = URL.parse(known);
+    return (
+      at !== null &&
+      at.protocol === url.protocol &&
+      at.port === url.port &&
+      (at.hostname.startsWith("*.")
+        ? url.hostname.slice(url.hostname.indexOf(".")) === at.hostname.slice(1)
+        : url.hostname === at.hostname)
+    );
+  });
+  return isKnown === true ? url.origin : undefined;
 }
 
 /**
@@ -1102,6 +1139,9 @@ export function catalogEntryFinder(
       ]);
     }
   }
+  const withAddresses = catalog.filter(
+    (entry) => entry.addresses !== undefined,
+  );
   for (const apps of appsOn.values()) {
     apps.sort((a, b) => b.path.length - a.path.length);
   }
@@ -1112,7 +1152,10 @@ export function catalogEntryFinder(
     if (app !== undefined) {
       return app.entry;
     }
-    const entries = [...(entriesOn.get(url.host) ?? [])];
+    const onItsHost = entriesOn.get(url.host);
+    const entries = onItsHost
+      ? [...onItsHost]
+      : withAddresses.filter((entry) => knownAddressAt(entry, url.href));
     return entries.length === 1 ? entries[0] : undefined;
   };
 }

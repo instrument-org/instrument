@@ -244,6 +244,10 @@ const WAYS_IN = [
     interfaces: [mcp("https://mcp.unlisted.example/mcp")],
     tier: "hidden",
   }),
+  {
+    ...entry("editor", "editor.example", { interfaces: [] }),
+    addresses: ["https://*.editor-host.example", "http://editor.local:8123"],
+  },
 ];
 
 describe("catalogEntryOfferedAt", () => {
@@ -283,6 +287,29 @@ describe("catalogEntryOfferedAt", () => {
       "https://mail.mailbox.example/inbox",
       "mailbox",
     ],
+    [
+      "a known address under a person's own name",
+      "https://acme.editor-host.example/desk",
+      "editor",
+    ],
+    ["a known local address", "http://editor.local:8123/lovelace", "editor"],
+    ["not another port of it", "http://editor.local:5000/", undefined],
+    [
+      "not a known address over plain http",
+      "http://acme.editor-host.example/",
+      undefined,
+    ],
+    ["not the host above it", "https://editor-host.example/", undefined],
+    [
+      "not a host two labels below",
+      "https://a.b.editor-host.example/",
+      undefined,
+    ],
+    [
+      "not a host that only ends the same as it",
+      "https://acme.other-editor-host.example/",
+      undefined,
+    ],
     ["no service opened with a key", "https://app.keyed.example/", undefined],
     [
       "a service worked on its own site",
@@ -311,6 +338,7 @@ describe("catalogEntryOfferedAt", () => {
     ["https://www.notion.com/", "notion"],
     ["https://www.tella.com/", "tella"],
     ["https://linear.app/acme/issue/ENG-1", "linear"],
+    ["https://acme.sanity.studio/structure", "sanity"],
     // Worked on their sites until their sign-in clients are approved.
     ["https://mail.google.com/mail/u/0/", "gmail"],
     ["https://calendar.google.com/calendar/u/0/r", "google-calendar"],

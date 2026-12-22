@@ -172,7 +172,12 @@ describe("ConnectBanner", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { add: true, way: "site", slug: "chatgpt" },
+        {
+          add: true,
+          address: "https://chatgpt.com/",
+          slug: "chatgpt",
+          way: "site",
+        },
         expect.anything(),
       );
     });
@@ -186,7 +191,12 @@ describe("ConnectBanner", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { add: true, way: "site", slug: "chatgpt" },
+        {
+          add: true,
+          address: "https://chatgpt.com/",
+          slug: "chatgpt",
+          way: "site",
+        },
         expect.anything(),
       );
     });
@@ -257,7 +267,12 @@ describe("ConnectBanner", () => {
       ),
     ).toBeNull();
     expect(mocks.setUp).toHaveBeenCalledWith(
-      { add: true, way: "site", slug: "costco" },
+      {
+        add: true,
+        address: "https://www.costco.com/",
+        slug: "costco",
+        way: "site",
+      },
       expect.anything(),
     );
     expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
@@ -322,7 +337,12 @@ describe("ConnectBanner", () => {
       );
     });
     expect(mocks.setUp).toHaveBeenCalledWith(
-      { add: true, way: "site", slug: "intercom" },
+      {
+        add: true,
+        address: "https://app.intercom.com/a/inbox",
+        slug: "intercom",
+        way: "site",
+      },
       expect.anything(),
     );
     expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
@@ -345,7 +365,7 @@ describe("ConnectBanner", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { add: true, slug: "weather" },
+        { add: true, address: "https://www.weather.example/", slug: "weather" },
         expect.anything(),
       );
     });

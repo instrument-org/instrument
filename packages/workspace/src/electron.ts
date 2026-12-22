@@ -83,6 +83,7 @@ export {
   type SignInEnd,
   type SignInOpensIn,
 } from "./lib/apps/connection";
+export { isWebAppAddress } from "./lib/apps/app-address";
 export {
   commandSignInFor,
   isServicesOnlyApp,

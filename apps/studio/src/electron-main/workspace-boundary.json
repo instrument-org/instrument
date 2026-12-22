@@ -116,6 +116,7 @@
     "isServicesOnlyApp",
     "isSyncedFileName",
     "isSystemClutter",
+    "isWebAppAddress",
     "isXApp",
     "keptByNameOnly",
     "lastKnownProxyFor",

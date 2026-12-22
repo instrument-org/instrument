@@ -1,4 +1,8 @@
-import { type AppCatalogEntry, catalogEntryForApp } from "./catalog";
+import {
+  type AppCatalogEntry,
+  catalogEntryForApp,
+  knownAddressAt,
+} from "./catalog";
 import { appChanged } from "./changed";
 import {
   readConnection,
@@ -73,7 +77,8 @@ function isUpdated(manifest: AppManifest): manifest is UpdatedManifest {
 
 /**
  * What an app on the web becomes when it is updated: the setup and guide the
- * directory has for its service. Undefined where the directory has no direct
+ * directory has for its service, still opening the person's own address where
+ * the app is at one (`knownAddressAt`). Undefined where the directory has no direct
  * sign-in, and for an app that was put on the web when it had one.
  */
 export function appUpdate(
@@ -88,8 +93,10 @@ export function appUpdate(
   if (!reach) {
     return undefined;
   }
+  const home = knownAddressAt(entry, manifest.url);
   const updated = AppManifestSchema.parse({
     ...reach,
+    ...(home === undefined ? {} : { home }),
     ...(manifest.account === undefined ? {} : { account: manifest.account }),
     service: entry.slug,
   });

@@ -232,7 +232,12 @@ describe("an AI service's site card", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { add: true, way: "site", slug: "chatgpt" },
+        {
+          add: true,
+          address: "https://chatgpt.com/",
+          slug: "chatgpt",
+          way: "site",
+        },
         expect.anything(),
       );
     });
@@ -324,7 +329,12 @@ describe("a website's site card", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { add: true, way: "site", slug: "costco" },
+        {
+          add: true,
+          address: "https://www.costco.com/",
+          slug: "costco",
+          way: "site",
+        },
         expect.anything(),
       );
     });
@@ -376,6 +386,59 @@ describe("a website's site card", () => {
     fireEvent.click(chip);
     const card = await screen.findByRole("dialog");
     expect(within(card).getByText(line)).toBeTruthy();
+  });
+});
+
+describe("the card at an address a service is known to live at", () => {
+  const url = "https://acme.sanity.studio/structure";
+  const SANITY = {
+    name: "Sanity",
+    signInKind: "sign-in",
+    site: "https://sanity.io",
+    slug: "sanity",
+  };
+
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) {
+      mock.mockReset();
+    }
+    mocks.service.mockResolvedValue(SANITY);
+    mocks.ownApps.mockReturnValue([]);
+  });
+
+  it("adds the service from the page the person is on", async () => {
+    mocks.setUp.mockReturnValue(new Promise(() => undefined));
+    const card = await openCard(url, "Sanity");
+    fireEvent.click(await within(card).findByRole("button", { name: "Add" }));
+    await waitFor(() => {
+      expect(mocks.setUp).toHaveBeenCalledWith(
+        { add: true, address: url, slug: "sanity", way: "site" },
+        expect.anything(),
+      );
+    });
+  });
+
+  it("shows the service's app where it is signed in to directly", async () => {
+    mocks.ownApps.mockReturnValue([
+      {
+        name: "Sanity",
+        record: {
+          name: "Sanity",
+          service: "sanity",
+          slug: "sanity",
+          status: "connected",
+          type: "mcp",
+        },
+        site: "https://sanity.io",
+        sites: ["https://sanity.io"],
+        slug: "sanity",
+      },
+    ]);
+    const card = await openCard(url, "Sanity");
+    expect(
+      await within(card).findByRole("button", { name: "Manage" }),
+    ).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Add" })).toBeNull();
   });
 });
 
@@ -434,7 +497,20 @@ describe("the card of a site the directory doesn't list", () => {
     expect(within(card).queryByRole("button", { name: "Add" })).toBeNull();
   });
 
-  it("offers nothing on a page sent over plain http", async () => {
+  it("offers to add a server on the local network sent over plain http", async () => {
+    mocks.siteName.mockResolvedValue("Home Assistant");
+    const url = "http://homeassistant.local:8123/lovelace";
+    const card = await openCard(url, "Not secure");
+    fireEvent.click(await within(card).findByRole("button", { name: "Add" }));
+    await waitFor(() => {
+      expect(mocks.addSite).toHaveBeenCalledWith(
+        { name: "Home Assistant", url },
+        expect.anything(),
+      );
+    });
+  });
+
+  it("offers nothing on a public page sent over plain http", async () => {
     const card = await openCard("http://www.g2.com/", "Not secure");
     await waitFor(() => {
       expect(mocks.service).toHaveBeenCalled();

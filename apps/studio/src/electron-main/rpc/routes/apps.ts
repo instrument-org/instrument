@@ -119,6 +119,7 @@ import {
   commandSignInFor,
   isConnected,
   isServicesOnlyApp,
+  isWebAppAddress,
   isXApp,
   waitInChat,
 } from "@instrument-org/workspace/electron";
@@ -853,13 +854,15 @@ const serviceAt = base
     };
   });
 
+const WebAppAddressSchema = z.string().refine(isWebAppAddress);
+
 /**
  * What Add on the card of a site the directory doesn't list names its app
  * (`siteAppName`): the site's own name, read from the page open at the
  * address, else its domain's.
  */
 const siteNameAt = base
-  .input(z.object({ url: z.url({ protocol: /^https$/ }) }))
+  .input(z.object({ url: WebAppAddressSchema }))
   .output(z.string())
   .handler(async ({ input }) =>
     siteAppName({
@@ -877,7 +880,7 @@ const addSite = base
   .input(
     z.object({
       name: z.string().trim().min(1).max(120),
-      url: z.url({ protocol: /^https$/ }),
+      url: WebAppAddressSchema,
     }),
   )
   .output(z.object({ slug: z.string() }))
@@ -1679,6 +1682,8 @@ const setUp = base
   .input(
     z.object({
       add: z.boolean().optional(),
+      /** The page Add was pressed on (`setUpFromDirectory`). */
+      address: z.string().optional(),
       /**
        * The person's go-ahead to run the service's server on this computer:
        * what the card they pressed Connect on said would run (the entry's
@@ -1701,6 +1706,7 @@ const setUp = base
   )
   .handler(async ({ input, signal }) => {
     const result = await setUpFromDirectory({
+      address: input.address,
       signal,
       slug: input.slug,
       way: input.way,

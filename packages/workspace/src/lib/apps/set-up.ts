@@ -6,11 +6,12 @@ import {
   catalogEntryForApp,
   catalogEntryScriptedApp,
   getAppCatalog,
+  knownAddressAt,
   serviceManifestFields,
 } from "./catalog";
 import { appChanged } from "./changed";
 import { readConnection, recordConnection } from "./connection";
-import { isEqual } from "radashi";
+import { isEqual, omit } from "radashi";
 import {
   type AppManifest,
   AppManifestSchema,
@@ -73,11 +74,14 @@ const OPEN_TEST_TIMEOUT_MS = 30_000;
  * way's steps, and connected on the spot when they are already done.
  */
 export async function setUpFromDirectory({
+  address,
   replacing,
   signal,
   slug: entrySlug,
   way: wayId,
 }: {
+  /** The page the person adds the service from, saved in place of the directory's `home` where it is their own address of it (`knownAddressAt`). */
+  address?: string | undefined;
   /** An app of the service to write the directory's way over, connected or not, in place of one that never connected. */
   replacing?: AppSlug;
   signal?: AbortSignal;
@@ -133,7 +137,13 @@ export async function setUpFromDirectory({
     ),
     web: way.kind === "web",
   });
-  const candidate = manifestFor(entry, way, fields, macApp);
+  const written = manifestFor(entry, way, fields, macApp);
+  const ownAddress =
+    address === undefined ? undefined : knownAddressAt(entry, address);
+  const candidate =
+    written !== undefined && ownAddress !== undefined
+      ? atOwnAddress(written, ownAddress)
+      : written;
   if (candidate === undefined) {
     return waiting ? { kind: "set-up", slug: waiting.slug } : { kind: "agent" };
   }
@@ -520,6 +530,19 @@ export function manifestFor(
                     type: "mcp-local",
                   }
                 : undefined;
+}
+
+/** A setup from the directory moved to the person's own address of the service: where a web app is, and what a hosted one opens. */
+function atOwnAddress(
+  setup: Record<string, unknown>,
+  address: string,
+): Record<string, unknown> {
+  return setup.type === "web"
+    ? // The vendor's sign-in page signs in to nothing at the person's own address.
+      { ...omit(setup, ["signIn"]), url: address }
+    : setup.type === "mcp" || setup.type === "api"
+      ? { ...setup, home: address }
+      : setup;
 }
 
 /** What a server that runs on this machine takes: a key in the variable its way in names, or nothing. */

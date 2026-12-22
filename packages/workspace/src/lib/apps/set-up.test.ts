@@ -32,7 +32,8 @@ import { recordConnection } from "./connection";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
 import { appUpdate } from "./update-connection";
-import { AppSlugSchema } from "./manifest";
+import { AppSlugSchema, manifestHash } from "./manifest";
+import { appHomeFor } from "./site";
 
 // An open server is tested on the spot; here the test stands in for it.
 vi.mock("./test-app", () => ({
@@ -429,7 +430,69 @@ describe("catalogEntryLocalServer", () => {
   });
 });
 
+describe("adding a service from the person's own address of it", () => {
+  const STUDIO = "https://acme.sanity.studio";
+  const address = `${STUDIO}/structure/post;1?token=abc`;
+
+  it("sets the site up at that address's origin", async () => {
+    await setUpFromDirectory({ address, slug: "sanity", way: "site" });
+    expect(await manifestOf("sanity")).toEqual({
+      service: "sanity",
+      type: "web",
+      url: STUDIO,
+    });
+  });
+
+  it("sets the site up at the directory's home from the service's own site", async () => {
+    await setUpFromDirectory({
+      address: "https://www.sanity.io/docs",
+      slug: "sanity",
+      way: "site",
+    });
+    expect(await manifestOf("sanity")).toMatchObject({
+      url: "https://www.sanity.io/manage",
+    });
+  });
+
+  it("offers the direct sign-in as its update, which still opens that address", async () => {
+    await setUpFromDirectory({ address, slug: "sanity", way: "site" });
+    const { manifest, slug } = (await loadApp("sanity"))._unsafeUnwrap();
+    const update = appUpdate({ manifest, slug });
+    expect(update?.manifest).toEqual({
+      auth: { kind: "oauth" },
+      home: STUDIO,
+      service: "sanity",
+      type: "mcp",
+      url: "https://mcp.sanity.io",
+    });
+    expect(update?.guide).toContain(STUDIO);
+    expect(appHomeFor(slug, update?.manifest ?? manifest)).toBe(STUDIO);
+  });
+
+  it("pins the connection to the same digest with that address or without, as builds that don't read it take it", () => {
+    const setup = {
+      auth: { kind: "oauth" },
+      type: "mcp",
+      url: "https://mcp.sanity.io",
+    };
+    expect(manifestHash({ ...setup, home: STUDIO })).toBe(manifestHash(setup));
+  });
+});
+
 describe("setUpSite", () => {
+  it("writes a web app at a plain http address on the local network, with its port", async () => {
+    expect(
+      await setUpSite({
+        name: "Home Assistant",
+        url: "http://homeassistant.local:8123/lovelace/0",
+      }),
+    ).toEqual({ slug: "home-assistant" });
+    expect(await manifestOf("home-assistant")).toEqual({
+      type: "web",
+      url: "http://homeassistant.local:8123",
+    });
+  });
+
   it("writes a web app at the page's origin, named, waiting on a sign-in", async () => {
     expect(
       await setUpSite({ name: "G2", url: "https://www.g2.com/categories/crm" }),

@@ -572,12 +572,42 @@ function quitOrKeepRunning() {
   syncDock();
 }
 
-/** Follows a window's comings and goings for the Dock icon and the notice. */
+/**
+ * Puts the icon up while the app keeps running (`keepsRunning`), and takes
+ * it away once it does not, bringing back the windows Quit put away. With
+ * no window up the icon stays until one comes up (`watchWindow`): it is
+ * then the only way back to the app and to its Quit, and the last scheduled
+ * chat can go with every window closed, as a one-off's run starts or
+ * another computer stops it.
+ */
+function applyKeepsRunning() {
+  if (keepsRunning()) {
+    showTray();
+    return;
+  }
+  if (isTrayUp() && !anyWindowUp() && !(IS_MAC && app.isHidden())) {
+    return;
+  }
+  hideTray();
+  // Windows Quit put away come back rather than stay out of reach.
+  if (hiddenByQuit.size > 0) {
+    openInstrument();
+  }
+  showDock();
+}
+
+/**
+ * Follows a window's comings and goings for the Dock icon, the notice and
+ * an icon kept up only until a window came up (`applyKeepsRunning`).
+ */
 function watchWindow(window: BrowserWindow) {
   const changed = () => {
     // A closed window is destroyed by the time it says so.
     if (window.isDestroyed() || window.isVisible()) {
       hiddenByQuit.delete(window);
+    }
+    if (isTrayUp() && !keepsRunning()) {
+      applyKeepsRunning();
     }
     syncDock();
   };
@@ -597,9 +627,9 @@ function watchWindow(window: BrowserWindow) {
  * away, and closing the last one leaves the app running everywhere. Up
  * while Keep running is on and the workspace has a scheduled chat
  * (`keepsRunning`), following both, so turning the setting off or the last
- * scheduled chat going takes the icon away and brings back what Quit put
- * away. Called once the workspace has started, since the menu reads its
- * chats.
+ * scheduled chat going takes the icon away, once a window is up, and brings
+ * back what Quit put away (`applyKeepsRunning`). Called once the workspace
+ * has started, since the menu reads its chats.
  */
 export function startTray({
   deviceId,
@@ -617,20 +647,8 @@ export function startTray({
           void requestQuitByPerson();
         },
   );
-  const apply = () => {
-    if (keepsRunning()) {
-      showTray();
-    } else {
-      hideTray();
-      // Windows Quit put away come back rather than stay out of reach.
-      if (hiddenByQuit.size > 0) {
-        openInstrument();
-      }
-      showDock();
-    }
-  };
   const changed = () => {
-    apply();
+    applyKeepsRunning();
     syncDock();
   };
   getMachinePreferences().onDidChange("keepRunning", changed);
@@ -645,5 +663,5 @@ export function startTray({
   app.on("browser-window-created", (_event, window) => {
     watchWindow(window);
   });
-  apply();
+  applyKeepsRunning();
 }

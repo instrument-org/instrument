@@ -8,6 +8,9 @@ import {
   TAB_GROUPS_KEY,
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
+// Each launch imports this afresh. Its first load, the slow one, is made
+// here, outside any test's time.
+import "./closed-pictures";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "closed-pictures-"));
 let dir = "";

@@ -8,7 +8,6 @@ import { hostSetupService } from "./host-setup";
 import { layoutMarksService } from "./layout-marks";
 import { logsService } from "./logs";
 import { processesService } from "./processes";
-import { schedulesService } from "./schedules";
 import { shellService } from "./shell";
 
 /**
@@ -27,7 +26,6 @@ export function mainServices({
     layoutMarks: layoutMarksService(),
     logs: logsService(),
     processes: processesService(),
-    schedules: schedulesService(),
     shell: shellService(),
   };
 }

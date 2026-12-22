@@ -28,7 +28,6 @@ it("tells main of each child this host starts and of its exit, naming the run", 
       treeSettled: tell("settled"),
       treeStarted: tell("started"),
     },
-    schedules: notServedYetGroup("schedules"),
     shell: notServedYetGroup("shell"),
   };
   setHostStart({

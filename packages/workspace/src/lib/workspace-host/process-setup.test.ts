@@ -92,7 +92,6 @@ function hostSetupMain(): MainServices {
       treeSettled: notServedYet("processes.treeSettled"),
       treeStarted: notServedYet("processes.treeStarted"),
     },
-    schedules: { isDarkWake: notServedYet("schedules.isDarkWake") },
     shell: {
       exited: notServedYet("shell.exited"),
       start: notServedYet("shell.start"),

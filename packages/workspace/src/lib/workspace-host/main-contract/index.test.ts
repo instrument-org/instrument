@@ -49,7 +49,6 @@ function makeServices() {
         trees.push(pid);
       },
     },
-    schedules: { isDarkWake: notServedYet("schedules.isDarkWake") },
     shell: {
       exited: notServedYet("shell.exited"),
       start: notServedYet("shell.start"),

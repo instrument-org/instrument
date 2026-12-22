@@ -482,7 +482,6 @@ export {
   type HostTree,
   type ProcessesService,
 } from "./lib/workspace-host/main-contract/processes";
-export { type SchedulesService } from "./lib/workspace-host/main-contract/schedules";
 export { type ShellService } from "./lib/workspace-host/main-contract/shell";
 export {
   type MainState,

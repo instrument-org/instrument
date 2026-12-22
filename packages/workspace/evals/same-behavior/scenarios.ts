@@ -20,6 +20,15 @@ export interface Scenario {
   answerAsks?: "allowed";
   /** Asked of the workspace before the prompt is sent. */
   before?: "createProject";
+  /**
+   * Crashes the workspace's host once a `bash` call of the turn has started
+   * (Studio's `debug.host.crash`), then sends this prompt in the same chat.
+   * Where the crash is refused (the Workspace Process flag off), the chat is
+   * stopped there instead, as the run without a crash to hold it against.
+   * Its records differ between the two by design, so its snapshot is kept
+   * to read and never compared.
+   */
+  crashHostOnceRunning?: { nextPrompt: string };
   /** Whether `chats.tasks` is part of what the scenario compares. */
   hasTasks?: boolean;
   id: number;
@@ -150,6 +159,26 @@ export function scenarios(places: ScenarioPlaces): Scenario[] {
           ),
           "Saved it.",
         ],
+      },
+    },
+    {
+      crashHostOnceRunning: {
+        nextPrompt: "[sb:host-crash-after] Say you are back.",
+      },
+      id: 10,
+      modes: ["studio"],
+      name: "host-crash",
+      prompt: "[sb:host-crash] Start a job in the background, then wait.",
+      scripts: {
+        "host-crash": [
+          bash('sleep 600 > /dev/null 2>&1 & echo "background pid $!"'),
+          {
+            text: "Waiting now.",
+            ...bash("sleep 60", { yieldMs: 120_000 }),
+          },
+          "Done waiting.",
+        ],
+        "host-crash-after": ["Back again."],
       },
     },
   ];

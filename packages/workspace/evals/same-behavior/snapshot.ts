@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { type ScenarioRun } from "./driver";
+import { type HostCrashFindings, type ScenarioRun } from "./driver";
 import { hashOf, logFindings, Masker, type Masks } from "./normalize";
 
 /** What one scenario left behind, masked: the part two runs must agree on. */
@@ -22,10 +22,22 @@ export interface ScenarioSnapshot {
   rpc: Record<string, unknown>;
 }
 
+/** What has to hold when one workspace's instance stops and another's boots. */
+export interface WorkspaceSwitchFindings {
+  /** Whether the first workspace's records and synced stores read the same after the second ran. */
+  firstUnchanged: boolean;
+  /** Processes of the first workspace's instance still running once it stopped. */
+  leftOfFirst: string[];
+}
+
 /** What has to hold of one scenario's run, whatever the other run did. */
 export interface ScenarioFindings {
   duplicates: string[];
   foreignDevice: string[];
+  /** What a scenario that crashes the host found around the crash. */
+  hostCrash?: HostCrashFindings;
+  /** What stopping one workspace and booting another found (Studio). */
+  workspaceSwitch?: WorkspaceSwitchFindings;
   /** Processes the turn started that were still running once it settled. */
   leftOver: string[];
   timedOut: boolean;
@@ -156,6 +168,14 @@ export function snapshotOf(
   };
 }
 
+/** Lines sorted by what each says once masked on its own, ids numbered within the line. */
+function inOrderOfContent(lines: readonly string[], masks: Masks): string[] {
+  return lines
+    .map((line) => ({ key: new Masker(masks).line(line), line }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map(({ line }) => line);
+}
+
 /** Every synced store's device log, masked, and the lines of them written twice or by another device. */
 export function storesOf(places: RunPlaces) {
   const masker = new Masker(places.masks);
@@ -167,7 +187,13 @@ export function storesOf(places: RunPlaces) {
   const logs: Record<string, string[]> = {};
   for (const file of files) {
     const lines = linesOf(file);
-    logs[masker.text(file)] = lines.map((line) => masker.line(line));
+    // The activity log takes a line as each model request ends, so the
+    // requests of two sessions running at once (a chat and its task) land
+    // in either order: its lines are compared in order of what they say.
+    const compared = file.includes(`${path.sep}activity${path.sep}`)
+      ? inOrderOfContent(lines, places.masks)
+      : lines;
+    logs[masker.text(file)] = compared.map((line) => masker.line(line));
     const found = logFindings(lines, { deviceId: places.deviceId });
     broken.push(
       ...[...found.duplicates, ...found.foreignDevice].map((line) =>
@@ -178,15 +204,20 @@ export function storesOf(places: RunPlaces) {
   return { broken, logs };
 }
 
-/** Writes one scenario's snapshot where `compare` reads it. */
+/**
+ * Writes one scenario's snapshot where `compare` reads it, or, for one whose
+ * records differ between runs by design, beside it in `checks/` to read.
+ */
 export function writeSnapshot(
   out: string,
   scenario: { id: number; name: string },
   snapshot: ScenarioSnapshot,
+  { compared = true }: { compared?: boolean } = {},
 ) {
-  fs.mkdirSync(path.join(out, "scenarios"), { recursive: true });
+  const dir = path.join(out, compared ? "scenarios" : "checks");
+  fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
-    path.join(out, "scenarios", `${scenario.id}-${scenario.name}.json`),
+    path.join(dir, `${scenario.id}-${scenario.name}.json`),
     `${JSON.stringify(snapshot, null, 2)}\n`,
   );
 }
@@ -209,5 +240,38 @@ export function brokenOf(findings: ScenarioFindings): string[] {
     ...(findings.leftOver.length > 0
       ? [`left running: ${findings.leftOver.join("; ")}`]
       : []),
+    ...(findings.hostCrash ? hostCrashBroken(findings.hostCrash) : []),
+    ...(findings.workspaceSwitch
+      ? [
+          ...(findings.workspaceSwitch.firstUnchanged
+            ? []
+            : ["the first workspace changed while the second was open"]),
+          ...(findings.workspaceSwitch.leftOfFirst.length > 0
+            ? [
+                `left running after the first workspace stopped: ${findings.workspaceSwitch.leftOfFirst.join("; ")}`,
+              ]
+            : []),
+        ]
+      : []),
+  ];
+}
+
+/**
+ * What a host crash scenario broke. Where the crash was refused, the chat
+ * was stopped instead, so only what a stop promises is checked there.
+ */
+function hostCrashBroken(found: HostCrashFindings): string[] {
+  const after = found.crashed ? "the crash" : "the stop";
+  return [
+    ...(found.crashed && !found.callAfterCrash.answered
+      ? [`a call after the crash failed: ${found.callAfterCrash.why ?? ""}`]
+      : []),
+    ...(found.interrupted
+      ? []
+      : [`the open turn did not settle after ${after}`]),
+    ...(found.crashed && !found.reaped
+      ? ["the background process outlived the crash"]
+      : []),
+    ...(found.nextMessage ? [] : [`no reply to the message after ${after}`]),
   ];
 }

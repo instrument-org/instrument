@@ -84,6 +84,7 @@ describe("bareNameSpawns", () => {
       'spawn("du", ["-sk", dir], { env: programEnv() });',
       'spawn("/usr/bin/du", ["-sk", dir]);',
       'execSync(["dbus-send --session", method].join(" "));',
+      'execFile("getfattr", [process.env.HOME], { timeout: 5000 });',
     ].join("\n");
     expect(bareNameSpawns(source)).toMatchInlineSnapshot(`
       [
@@ -98,6 +99,10 @@ describe("bareNameSpawns", () => {
         {
           "line": 9,
           "program": "dbus-send",
+        },
+        {
+          "line": 10,
+          "program": "getfattr",
         },
       ]
     `);

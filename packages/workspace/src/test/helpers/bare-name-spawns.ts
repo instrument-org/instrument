@@ -25,6 +25,9 @@ const STARTERS = [
   "execaSync",
 ];
 
+/** An `env` option, written out or as shorthand, not a read of `process.env`. */
+const GIVES_ENV = /(?<![\w$.])env\s*[:,}]/;
+
 const STARTS_PROGRAMS =
   /from\s+["'](node:)?child_process["']|from\s+["']execa["']/;
 
@@ -53,7 +56,7 @@ export function bareNameSpawns(source: string): BareNameSpawn[] {
     const open = match.index + match[0].length;
     const args = source.slice(open, closingParen(source, open));
     const program = bareProgram(args);
-    if (program !== undefined && !/\benv\b/.test(args)) {
+    if (program !== undefined && !GIVES_ENV.test(args)) {
       found.push({
         line: source.slice(0, match.index).split("\n").length,
         program,

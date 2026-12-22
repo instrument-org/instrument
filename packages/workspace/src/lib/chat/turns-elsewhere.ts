@@ -205,7 +205,7 @@ export type TurnElsewhere = {
   device: DeviceId;
   message: StoreId.Message;
   model?: ListedModelRef;
-  /** The computer it was moved from, which was asked to stop. */
+  /** The computer it was moved from: asked to stop, or this one, which stopped before asking. */
   movedFrom?: DeviceId;
   /** Why it was refused, for `refused`. */
   reason?: string;
@@ -255,11 +255,16 @@ export async function turnElsewhere(
     return undefined;
   }
   const writers = await ChatReads.writers({ chatId });
-  const after = withoutEarlierRuns(messages.slice(at), {
+  const writtenBy: ReadonlyMap<string, DeviceId> = writers.isOk()
+    ? writers.value
+    : new Map();
+  const all = messages.slice(at);
+  const after = withoutEarlierRuns(all, {
     ask,
     asks: asks.map((each) => each.ask),
-    writtenBy: writers.isOk() ? writers.value : new Map(),
+    writtenBy,
   });
+  const earlier = all.findLast((message) => !after.includes(message));
   // A reply, or the notes Run here started its turn with.
   const answered = after.some(
     (message) =>
@@ -272,12 +277,13 @@ export async function turnElsewhere(
       : (await deviceAskStates(chatId, chatSessionId)).find(
           (each) => each.ask.id === ask.turn.after,
         );
+  const wasOn = stopFirst?.ask.device ?? (earlier && writtenBy.get(earlier.id));
   const fields = {
     askId: ask.id,
     at: ask.at,
     device: ask.device,
     message: ask.turn.message,
-    ...(stopFirst ? { movedFrom: stopFirst.ask.device } : {}),
+    ...(wasOn ? { movedFrom: wasOn } : {}),
     ...(ask.turn.model ? { model: ask.turn.model } : {}),
   };
   if (state.status === "taken") {

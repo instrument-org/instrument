@@ -2328,12 +2328,6 @@ export namespace SessionMessageDataPart {
   export type DiskSpaceDataPart = z.output<typeof DiskSpaceDataPartSchema>;
 
   /**
-   * The facts about the computer that differ from what the session was last
-   * told, each at its new value, written to the user message sent after the
-   * change: the chat moved to another computer, the OS updated, the time zone
-   * or a folder moved. Never rewrites the baseline that told the old values.
-   */
-  /**
    * On the notes a computer's turn begins with, when another computer was on
    * the message before: that computer's name, and how far it had got as the
    * records then said.
@@ -2345,6 +2339,12 @@ export namespace SessionMessageDataPart {
 
   export type MovedFromDataPart = z.output<typeof MovedFromDataPartSchema>;
 
+  /**
+   * The facts about the computer that differ from what the session was last
+   * told, each at its new value, written to the user message sent after the
+   * change: the chat moved to another computer, the OS updated, the time zone
+   * or a folder moved. Never rewrites the baseline that told the old values.
+   */
   const EnvironmentChangeDataPartSchema = EnvironmentChangeSchema;
 
   export type EnvironmentChangeDataPart = z.output<

@@ -318,11 +318,11 @@ function says(device: DeviceId, state: "asleep" | "awake" | "closed") {
 /** What the second computer's turn is told of the computer before it. */
 async function toldOnSecond({ chatId, sessionId }: Sent) {
   return await on(SECOND, async () => {
-    const records = await runRecords(chatId, sessionId);
-    const ask = records?.states.findLast(
+    const run = await runRecords(chatId, sessionId);
+    const ask = run?.states.findLast(
       ({ ask: { device, kind } }) => device === SECOND && kind === "turn",
     );
-    return records && ask && earlierRun(ask.ask.id, records);
+    return run && ask && earlierRun(ask.ask.id, run);
   });
 }
 
@@ -469,6 +469,7 @@ describe("a message moved to a second computer", () => {
     );
     expect(await standing(chat)).toMatchObject({
       device: SECOND,
+      movedFrom: ME,
       status: "waiting",
     });
     await carry(ME, SECOND, chat);
@@ -574,8 +575,12 @@ describe("a first computer that wakes half an hour after its message moved", () 
       await carry(SECOND, device, chat);
       expect(await writersOf(chat, device)).toEqual([
         ME,
-        ...[FIRST, FIRST, FIRST],
-        ...[SECOND, SECOND, SECOND],
+        FIRST,
+        FIRST,
+        FIRST,
+        SECOND,
+        SECOND,
+        SECOND,
       ]);
       const session = await on(device, async () =>
         (await ChatReads.session(chat))._unsafeUnwrap(),

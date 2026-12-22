@@ -108,12 +108,17 @@ const runHereRoute = base
 const askAgainRoute = base
   .input(z.object({ id: ChatIdSchema, model: ListedModelSchema.optional() }))
   .output(type<{ asked: boolean }>())
-  .handler(async ({ input }) => ({
-    asked: await askTurnAgain({
+  .handler(async ({ input }) => {
+    const asked = await askTurnAgain({
       chatId: input.id,
       ...(input.model ? { model: input.model } : {}),
-    }),
-  }));
+    });
+    if (asked) {
+      // One moved to this computer is asked of it again.
+      answerAsksSoon(input.id);
+    }
+    return { asked };
+  });
 
 /**
  * The chat's turn moved to another computer, or to this one, on `model`

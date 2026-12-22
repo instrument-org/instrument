@@ -751,7 +751,9 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   browser's views and sessions, windows, printing, the Trash, forking a
  *   utility process, the crash reporter.
  * - `secret`: it reads or writes a credential main keeps encrypted, or
- *   sends a request signed with one: the host never holds the keys.
+ *   sends a request signed with one: only main opens the stores those
+ *   credentials are kept in. The model providers' connections are not
+ *   rows: the host holds them in memory, in its copy of main's state.
  * - `person`: it waits on, or is attributed to, the person at the app:
  *   an ask in a window, or a permission the system asks on the app's
  *   behalf.

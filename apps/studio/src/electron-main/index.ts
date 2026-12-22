@@ -95,11 +95,7 @@ import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { optimizer } from "@electron-toolkit/utils";
 import { setClaudeCodeSystemProxy } from "@instrument-org/ai-gateway";
 import { APP_NAME, APP_FLAVOR, APP_PROTOCOL } from "@instrument-org/shared";
-import {
-  closeAgentBrowserSessionsOfEndedApps,
-  listProjects,
-  recordChanges,
-} from "@instrument-org/workspace/electron";
+import { closeAgentBrowserSessionsOfEndedApps } from "@instrument-org/workspace/electron";
 import {
   BrowserWindow,
   app,
@@ -150,6 +146,7 @@ import {
   whenWorkspaceActorStarted,
 } from "./lib/start-workspace";
 import { showWorkspaceRefusal } from "./lib/workspace-refusal-window";
+import { hostClient, whenHostReady } from "./lib/workspace-host-client";
 import { setupBinDirectory } from "./lib/setup-bin-directory";
 import {
   serveResolvedTheme,
@@ -587,8 +584,9 @@ async function bootstrapPrimaryInstance() {
   });
   const delay = watchMainThreadDelay();
   void (async () => {
-    const transcriptChanges = recordChanges(undefined, {
-      keep: (change) => change.kind === "messages",
+    const host = await whenHostReady();
+    const transcriptChanges = await host.internal.events.recordChanges({
+      kinds: ["messages"],
       live: true,
     });
     for await (const _changes of transcriptChanges) {
@@ -713,7 +711,7 @@ function handleDeepLink(url: string) {
     checks: {
       projects: async () => {
         await whenWorkspaceActorStarted();
-        return listProjects();
+        return hostClient().internal.chats.listProjects();
       },
     },
     comeForward: launch.comeForward,

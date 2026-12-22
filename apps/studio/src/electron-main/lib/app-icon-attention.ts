@@ -1,15 +1,11 @@
 import { logger } from "@/electron-main/lib/electron-logger";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
-import {
-  chatAskStatesOf,
-  type ChatId,
-  openAsks,
-  recordChanges,
-} from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/electron";
 import { app, BrowserWindow, nativeImage, type NativeImage } from "electron";
 import { sleep } from "radashi";
 
 import { cardToAnswer } from "./agent-completion-notifications";
+import { hostClient } from "./workspace-host-client";
 
 /**
  * The app icon's part in telling the person a chat is stuck on them. While
@@ -111,13 +107,10 @@ export function startAppIconAttention({
   };
 
   async function watch() {
-    const changes = recordChanges(undefined, {
+    const changes = await hostClient().internal.events.recordChanges({
       // A card and its answers are session records; a question is in the
       // transcript, written once its call is.
-      keep: (change) =>
-        change.kind === "messages" ||
-        change.kind === "session" ||
-        change.kind === "removed",
+      kinds: ["messages", "session", "removed"],
       live: false,
     });
     try {
@@ -168,14 +161,17 @@ export function startAppIconAttention({
  * of its records.
  */
 async function cardRaisedSince(id: ChatId, since: number) {
-  const raised = (await chatAskStatesOf(id)).some(
-    ({ ask, live }) => live && ask.askedAt.getTime() >= since,
-  );
+  const host = hostClient();
+  const raised = (
+    await host.internal.chats.chatAskStatesOf({ chatId: id })
+  ).some(({ ask, live }) => live && ask.askedAt.getTime() >= since);
   if (!raised) {
     return undefined;
   }
   return cardToAnswer(
-    (await openAsks(id)).filter((ask) => ask.askedAt.getTime() >= since),
+    (await host.internal.chats.openAsks({ chatId: id })).filter(
+      (ask) => ask.askedAt.getTime() >= since,
+    ),
   );
 }
 

@@ -79,6 +79,7 @@
     "checkAccountWithRequest",
     "chooseDeviceId",
     "claimWorkFolders",
+    "closeAgentBrowserSessionsOfEndedApps",
     "cloudServiceOf",
     "commandSignInFor",
     "connectedElsewhereClauses",
@@ -238,27 +239,17 @@
     "beginMcpOAuth": ["rpc/routes/apps.ts"],
     "bundledMacApp": ["rpc/routes/apps.ts"],
     "cancelMcpOAuth": ["lib/apps.ts", "rpc/routes/apps.ts"],
-    "chatAskStatesOf": ["lib/app-icon-attention.ts"],
     "chatDir": ["lib/problem-reports.ts"],
     "chatIds": ["lib/problem-reports.ts"],
     "chatIsWorking": ["schedules/start-schedules.ts"],
-    "chatModelURI": ["lib/problem-reports.ts", "lib/start-workspace.ts"],
-    "chatPlaces": ["rpc/routes/chat-location.ts"],
+    "chatModelURI": ["lib/problem-reports.ts"],
     "chatRecords": ["lib/create-workspace-actor.ts"],
     "chatSchedule": ["schedules/start-schedules.ts"],
     "chatSessions": ["lib/problem-reports.ts"],
-    "chatSettles": [
-      "lib/agent-completion-notifications.ts",
-      "schedules/start-schedules.ts"
-    ],
-    "chatStartedWithApp": [
-      "lib/problem-reports.ts",
-      "rpc/routes/chat-location.ts"
-    ],
-    "chatTitle": ["lib/agent-completion-notifications.ts"],
+    "chatSettles": ["schedules/start-schedules.ts"],
+    "chatStartedWithApp": ["lib/problem-reports.ts"],
     "checkAppSignIns": ["lib/app-sign-in-check.ts"],
     "clearOwnActivity": ["rpc/routes/activity.ts"],
-    "closeAgentBrowserSessionsOfEndedApps": ["index.ts"],
     "closeAllAgentBrowserSessions": ["lib/create-workspace-actor.ts"],
     "completeMcpOAuth": ["lib/apps.ts"],
     "computerName": ["tray/tray.ts"],
@@ -272,7 +263,6 @@
     "countOwnActivity": ["rpc/routes/activity.ts"],
     "createProject": ["getting-started/make-getting-started.ts"],
     "describeLocalLaunch": ["rpc/routes/apps.ts"],
-    "draftMessagesIn": ["lib/start-workspace.ts"],
     "dropServiceToSetUp": ["rpc/routes/apps.ts"],
     "endedAppUpdate": ["rpc/routes/apps.ts"],
     "enqueueWake": ["schedules/start-schedules.ts"],
@@ -313,7 +303,6 @@
     "listMcpTools": ["rpc/routes/apps.ts"],
     "listProjects": [
       "getting-started/make-getting-started.ts",
-      "index.ts",
       "lib/outside-links.ts",
       "rpc/routes/files.ts"
     ],
@@ -344,10 +333,6 @@
     ],
     "notePageRefusedPicker": ["browser-view/agent-pickers.ts"],
     "notePersonUsedTab": ["browser-view/manager.ts"],
-    "openAsks": [
-      "lib/agent-completion-notifications.ts",
-      "lib/app-icon-attention.ts"
-    ],
     "openTabGuest": ["stores/workspace/tab-guests.ts"],
     "pendingAppUpdate": ["rpc/routes/apps.ts"],
     "pendingMcpOAuthSlug": ["lib/apps.ts", "rpc/routes/apps.ts"],
@@ -362,11 +347,7 @@
     ],
     "readConnection": ["rpc/routes/apps.ts", "rpc/routes/browsing-data.ts"],
     "recordAction": ["lib/actions.ts"],
-    "recordChanges": [
-      "index.ts",
-      "lib/app-icon-attention.ts",
-      "schedules/start-schedules.ts"
-    ],
+    "recordChanges": ["schedules/start-schedules.ts"],
     "recordConnection": [
       "lib/app-connection.ts",
       "rpc/routes/browsing-data.ts"
@@ -413,27 +394,17 @@
       "getting-started/make-getting-started.ts"
     ],
     "switchWayIn": ["rpc/routes/apps.ts"],
-    "taskAskOpens": ["lib/agent-completion-notifications.ts"],
-    "turnEnds": ["lib/start-workspace.ts"],
-    "turnEndsElsewhere": ["lib/start-workspace.ts"],
     "updateProject": ["getting-started/make-getting-started.ts"],
     "waitInChat": ["rpc/routes/apps.ts", "rpc/routes/grok-account.ts"],
     "warmBashWorker": ["lib/create-workspace-actor.ts"],
     "withAppMcpClient": ["rpc/routes/apps.ts"],
     "withholdChats": ["lib/upgrade-workspace.ts"],
-    "workDir": ["rpc/routes/utils.ts"],
     "workspaceMachine": ["lib/create-workspace-actor.ts"],
-    "workspaceRouter": [
-      "lib/agent-completion-notifications.ts",
-      "lib/create-workspace-actor.ts",
-      "lib/start-workspace.ts",
-      "rpc/routes/index.ts"
-    ],
+    "workspaceRouter": ["lib/create-workspace-actor.ts", "rpc/routes/index.ts"],
     "writeDataDirReadme": ["lib/upgrade-workspace.ts"]
   },
   "readsRunningWorkspace": [
     "lib/account-check.ts",
-    "lib/agent-completion-notifications.ts",
     "lib/create-workspace-actor.ts",
     "lib/start-workspace.ts",
     "lib/workspace-run.ts",

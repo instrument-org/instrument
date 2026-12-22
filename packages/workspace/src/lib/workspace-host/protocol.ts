@@ -929,7 +929,7 @@ export const ANSWERED_IN_HOST = {
   "tablessPages.list": "mirror",
   "videoModelCache.read": "mirror",
   windowForChat: "mirror",
-} as const;
+} as const satisfies Record<string, Exclude<Crossing, RowKind>>;
 
 /** How one function of the workspace config reaches the host. */
 export type Crossing = RowKind | "host" | "mirror";
@@ -965,7 +965,7 @@ export const CROSSINGS = {
   // Each row's kind as `MAIN_ROWS.config` has it, which `ConfigRows` reads.
   ...(rowsByPath(MAIN_ROWS.config) as ConfigRows),
   ...ANSWERED_IN_HOST,
-};
+} satisfies Record<string, Crossing>;
 
 /*
  * The inbox: what main tells the host one way, a numbered batch at a time

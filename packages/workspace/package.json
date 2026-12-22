@@ -48,6 +48,7 @@
     "eval:activity-grouping": "node --disable-warning=ExperimentalWarning --import tsx evals/activity-grouping.ts",
     "eval:chat-titles": "node --disable-warning=ExperimentalWarning --import tsx evals/chat-titles.ts",
     "eval:decision": "node --disable-warning=ExperimentalWarning --import tsx evals/decision/cli.ts",
+    "same-behavior": "node --disable-warning=ExperimentalWarning --import tsx evals/same-behavior/cli.ts",
     "fix:lint": "oxlint --type-aware --fix",
     "script:chatgpt-account-token": "tsx scripts/chatgpt-account-token.ts",
     "script:check-download-mirror": "tsx scripts/check-download-mirror.ts",

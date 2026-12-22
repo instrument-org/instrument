@@ -1,0 +1,213 @@
+// What a run of the same-behavior check keeps of each scenario, read off
+// disk and the router once the chat has settled, and the report beside it.
+
+import fs from "node:fs";
+import path from "node:path";
+
+import { type ScenarioRun } from "./driver";
+import { hashOf, logFindings, Masker, type Masks } from "./normalize";
+
+/** What one scenario left behind, masked: the part two runs must agree on. */
+export interface ScenarioSnapshot {
+  /**
+   * What main hears from the workspace while the scenario runs, by stream
+   * (`host-events.ts`), each in the order it arrived. Headless only.
+   */
+  events?: Record<string, unknown[]>;
+  /** Hashes of the files in the chat's work folder, by masked path. */
+  files: Record<string, string>;
+  /** Every line of every record file of the chat, by masked path. */
+  records: Record<string, string[]>;
+  /** What the router answers about the chat once it settled. */
+  rpc: Record<string, unknown>;
+}
+
+/** What has to hold of one scenario's run, whatever the other run did. */
+export interface ScenarioFindings {
+  duplicates: string[];
+  foreignDevice: string[];
+  /** Processes the turn started that were still running once it settled. */
+  leftOver: string[];
+  timedOut: boolean;
+}
+
+export interface RunReport {
+  commit: string;
+  mode: "headless" | "studio";
+  /** Whether each chat's messages read the same once a fresh actor read the same folder. */
+  readBack: { chat: string; equal: boolean }[];
+  scenarios: {
+    findings: ScenarioFindings;
+    id: number;
+    name: string;
+    timings: ScenarioRun["timings"];
+  }[];
+  /** Lines of the synced stores written twice, or by another device. */
+  stores: string[];
+}
+
+/** What a run of the check is over: its folders and its device. */
+export interface RunPlaces {
+  deviceId: string;
+  /** The folders a chat's records are in, each holding a folder per chat. */
+  chatsDirs: readonly string[];
+  /** The folders the synced stores' device logs are in. */
+  devicesDirs: readonly string[];
+  masks: Masks;
+  workFoldersDir: string;
+}
+
+/** Both spellings of a folder: as named, and with its links resolved (`/var` is `/private/var`). */
+export function bothSpellings(folder: string, token: string) {
+  const real = fs.existsSync(folder) ? fs.realpathSync(folder) : folder;
+  return real === folder
+    ? [{ path: folder, token }]
+    : [
+        { path: folder, token },
+        { path: real, token },
+      ];
+}
+
+function walk(folder: string): string[] {
+  if (!fs.existsSync(folder)) return [];
+  return fs
+    .readdirSync(folder, { recursive: true, withFileTypes: true })
+    .flatMap((entry) =>
+      entry.isFile() ? [path.join(entry.parentPath, entry.name)] : [],
+    );
+}
+
+const linesOf = (file: string) =>
+  fs
+    .readFileSync(file, "utf8")
+    .split("\n")
+    .filter((line) => line !== "");
+
+/**
+ * The chat's records, every line masked, its work folder's files, hashed,
+ * and what the router answered and main heard, masked.
+ */
+export function snapshotOf(
+  places: RunPlaces,
+  chatId: string,
+  {
+    events,
+    rpc,
+  }: { events?: Record<string, unknown[]>; rpc: Record<string, unknown> },
+): {
+  findings: Omit<ScenarioFindings, "leftOver" | "timedOut">;
+  snapshot: ScenarioSnapshot;
+} {
+  const masker = new Masker(places.masks);
+  const recordFiles = places.chatsDirs
+    .flatMap((dir) => walk(path.join(dir, chatId)))
+    .sort();
+  const records: Record<string, string[]> = {};
+  const findings = {
+    duplicates: [] as string[],
+    foreignDevice: [] as string[],
+  };
+  for (const file of recordFiles) {
+    if (!/\.(jsonl?|md|txt)$/.test(file)) {
+      records[masker.text(file)] = [hashOf(fs.readFileSync(file))];
+      continue;
+    }
+    const lines = linesOf(file);
+    records[masker.text(file)] = lines.map((line) => masker.line(line));
+    // Only this device's logs: another device's are not this run's to write.
+    if (
+      file.endsWith(".jsonl") &&
+      path.basename(file).includes(places.deviceId)
+    ) {
+      const found = logFindings(lines, { deviceId: places.deviceId });
+      findings.duplicates.push(
+        ...found.duplicates.map((line) => masker.line(line)),
+      );
+      findings.foreignDevice.push(
+        ...found.foreignDevice.map((line) => masker.line(line)),
+      );
+    }
+  }
+  const files = Object.fromEntries(
+    walk(path.join(places.workFoldersDir, chatId))
+      .sort()
+      .map((file) => [
+        masker.text(file),
+        hashOf(masker.text(fs.readFileSync(file, "utf8"))),
+      ]),
+  );
+  return {
+    findings,
+    snapshot: {
+      ...(events && {
+        events: Object.fromEntries(
+          Object.entries(events).map(([stream, heard]) => [
+            stream,
+            heard.map((each) => masker.value(each)),
+          ]),
+        ),
+      }),
+      files,
+      records,
+      rpc: Object.fromEntries(
+        Object.entries(rpc).map(([key, value]) => [key, masker.value(value)]),
+      ),
+    },
+  };
+}
+
+/** Every synced store's device log, masked, and the lines of them written twice or by another device. */
+export function storesOf(places: RunPlaces) {
+  const masker = new Masker(places.masks);
+  const files = places.devicesDirs
+    .flatMap(walk)
+    .filter((file) => file.endsWith(".jsonl"))
+    .sort();
+  const broken: string[] = [];
+  const logs: Record<string, string[]> = {};
+  for (const file of files) {
+    const lines = linesOf(file);
+    logs[masker.text(file)] = lines.map((line) => masker.line(line));
+    const found = logFindings(lines, { deviceId: places.deviceId });
+    broken.push(
+      ...[...found.duplicates, ...found.foreignDevice].map((line) =>
+        masker.line(line),
+      ),
+    );
+  }
+  return { broken, logs };
+}
+
+/** Writes one scenario's snapshot where `compare` reads it. */
+export function writeSnapshot(
+  out: string,
+  scenario: { id: number; name: string },
+  snapshot: ScenarioSnapshot,
+) {
+  fs.mkdirSync(path.join(out, "scenarios"), { recursive: true });
+  fs.writeFileSync(
+    path.join(out, "scenarios", `${scenario.id}-${scenario.name}.json`),
+    `${JSON.stringify(snapshot, null, 2)}\n`,
+  );
+}
+
+export function writeJSON(file: string, value: unknown) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+/** What a run broke, one line each, for a summary and for `compare`. */
+export function brokenOf(findings: ScenarioFindings): string[] {
+  return [
+    ...(findings.timedOut ? ["timed out"] : []),
+    ...(findings.duplicates.length > 0
+      ? [`${findings.duplicates.length} line(s) written twice`]
+      : []),
+    ...(findings.foreignDevice.length > 0
+      ? [`${findings.foreignDevice.length} line(s) of another device`]
+      : []),
+    ...(findings.leftOver.length > 0
+      ? [`left running: ${findings.leftOver.join("; ")}`]
+      : []),
+  ];
+}

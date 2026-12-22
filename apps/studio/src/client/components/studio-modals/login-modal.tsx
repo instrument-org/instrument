@@ -220,6 +220,17 @@ function LoginModalContent({
   );
 }
 
+/** Holds every waiting chat's video wake until `signal` aborts. */
+async function holdVideoWake(signal: AbortSignal) {
+  const held = await rpcClient.gateway.videoModels.live.choosing.call(
+    undefined,
+    { signal },
+  );
+  for await (const _ of held) {
+    // Nothing to read: it is the open call that holds.
+  }
+}
+
 /**
  * While the sheet asks which provider and model make videos, chats waiting on
  * one wait for the answer: the call stays open for as long as `isAsking`, and
@@ -231,16 +242,7 @@ function useVideoWakeHold(isAsking: boolean) {
       return;
     }
     const answered = new AbortController();
-    const hold = async () => {
-      const held = await rpcClient.gateway.videoModels.live.choosing.call(
-        undefined,
-        { signal: answered.signal },
-      );
-      for await (const _ of held) {
-        // Nothing to read: it is the open call that holds.
-      }
-    };
-    hold().catch((error: unknown) => {
+    holdVideoWake(answered.signal).catch((error: unknown) => {
       if (!answered.signal.aborted) {
         captureException(error);
       }

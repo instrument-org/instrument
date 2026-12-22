@@ -101,8 +101,8 @@ export function useAddProvider({
     if (typedAddress !== address) {
       setAddress(typedAddress);
     }
-    try {
-      const { contextTooSmall, id } = await create.mutateAsync(
+    const created = await create
+      .mutateAsync(
         {
           config: {
             apiKey:
@@ -130,19 +130,24 @@ export function useAddProvider({
             );
           },
         },
-      );
-      if (contextTooSmall) {
-        toast.warning(
-          `Context length is ${contextTooSmall.reported.toLocaleString()} tokens`,
-          {
-            description: `Chats need at least ${contextTooSmall.needed.toLocaleString()}. Raise the context length in the server’s model settings.`,
-          },
-        );
-      }
-      await finish(id);
-    } catch {
-      // Said by `onError`.
+      )
+      .catch(() => {
+        // Said by `onError`.
+        return undefined;
+      });
+    if (!created) {
+      return;
     }
+    const { contextTooSmall, id } = created;
+    if (contextTooSmall) {
+      toast.warning(
+        `Context length is ${contextTooSmall.reported.toLocaleString()} tokens`,
+        {
+          description: `Chats need at least ${contextTooSmall.needed.toLocaleString()}. Raise the context length in the server’s model settings.`,
+        },
+      );
+    }
+    await finish(id);
   };
 
   const hasTried = useRef(false);

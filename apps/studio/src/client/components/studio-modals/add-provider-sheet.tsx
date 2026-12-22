@@ -217,13 +217,14 @@ export function AddProviderSheet({
       setView({ kind: "media-model", media, type: connection.type });
       return;
     }
+    const model = media?.models.find(({ uri }) => uri === first)?.name;
+    const description = model && `Chats now make ${kind}s with ${model}.`;
     try {
       if (first) {
         await saveMediaModel(kind, first);
       }
-      const model = media?.models.find(({ uri }) => uri === first)?.name;
       toast.success(addedTitle, {
-        description: model && `Chats now make ${kind}s with ${model}.`,
+        description,
         icon: (
           <AIProviderIcon className="size-4" colored type={connection.type} />
         ),

@@ -121,6 +121,25 @@ describe("the in-process client", () => {
     expect(mainState.current()).toEqual(state);
     expect(mainState.current()).not.toBe(state);
   });
+
+  it("refuses an item of a stream that could not cross a port", async () => {
+    const { internal } = hostClientInProcess({
+      ...context(),
+      // A stand-in for the workspace's actor with only what the procedure
+      // reads, its list holding an error where an id belongs.
+      workspaceRef: {
+        getSnapshot: () => ({
+          context: { chatsBeingTrashed: [new Error("not an id")] },
+        }),
+        subscribe: () => ({ unsubscribe: () => undefined }),
+      } as unknown as WorkspaceRPCContext["workspaceRef"],
+    });
+    const lists = await internal.schedules.chatsBeingTrashed();
+
+    await expect(lists.next()).rejects.toThrow(
+      "An item of internal.schedules.chatsBeingTrashed can't cross to another process: 0 is an instance of Error",
+    );
+  });
 });
 
 describe("applyInbox", () => {

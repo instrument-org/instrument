@@ -132,6 +132,7 @@ import { removeCompileCache } from "./lib/compile-cache";
 import { mainEnteredAt, readyAt } from "./lib/launch-clock";
 import { registerFileDragHandler } from "./lib/file-drag";
 import { warmCommonFileOpenTargets } from "./lib/file-open-target";
+import { watchMacIconStyle } from "./lib/watch-mac-icon-style";
 import { filesInArgv } from "./lib/files-in-argv";
 import { takeHandOvers } from "./lib/launch-hand-overs";
 import { asksForNewWindow } from "./lib/new-window-task";
@@ -394,6 +395,7 @@ async function bootstrapPrimaryInstance() {
   createApplicationMenu();
   watchThemePreferenceAndApply(applyThemeToWindows);
   nativeTheme.on("updated", applyThemeToWindows);
+  watchMacIconStyle();
   // Registered before any window exists, so no preload can ask before it answers.
   serveResolvedTheme();
   serveSetupState();

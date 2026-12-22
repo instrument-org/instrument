@@ -555,13 +555,18 @@ const list = base.output(AppListSchema).handler(async () => {
   };
 });
 
+/** Fires each time macOS restyles its apps' icons, until `signal` aborts. */
+function macIconRestyles(signal: AbortSignal | undefined) {
+  return publisher.subscribe("apps.mac-icons-restyled", { signal });
+}
+
 const live = {
   list: base.output(eventIterator(AppListSchema)).handler(async function* ({
     context,
     signal,
   }) {
     yield* liveRead({
-      changes: [appListChanges(signal)],
+      changes: [appListChanges(signal), macIconRestyles(signal)],
       read: () => call(list, {}, { context, signal }),
     });
   }),
@@ -615,11 +620,11 @@ const live = {
   /**
    * The directory: what the product knows how to reach before anyone
    * connects it, each service with the icon the build ships for it, if any.
-   * Read again only when a served copy changes it.
+   * Read again only when a served copy changes it or macOS restyles icons.
    */
   catalog: base.handler(async function* ({ signal }) {
     yield* liveRead({
-      changes: [appCatalogChanges(signal)],
+      changes: [appCatalogChanges(signal), macIconRestyles(signal)],
       read: readCatalog,
     });
   }),
@@ -633,7 +638,7 @@ const live = {
    */
   catalogMarks: base.handler(async function* ({ signal }) {
     yield* liveRead({
-      changes: [appCatalogChanges(signal)],
+      changes: [appCatalogChanges(signal), macIconRestyles(signal)],
       read: () =>
         Promise.all(
           getAppCatalog().map(async (entry) => {

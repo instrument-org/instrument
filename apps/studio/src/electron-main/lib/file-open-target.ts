@@ -141,6 +141,20 @@ export function getMacAppIconUrl(bundleId: string): Promise<null | string> {
   return pending;
 }
 
+/**
+ * Forgets every icon rendered before macOS restyled icons (`macIconStyle`),
+ * so the next ask renders it in the new style; whether it had restyled them.
+ */
+export async function dropRestyledIcons(): Promise<boolean> {
+  const dropped = await cacheStore.dropRestyledIcons();
+  if (dropped) {
+    macAppIcons.clear();
+    iconCache.clear();
+    sessionTargets.clear();
+  }
+  return dropped;
+}
+
 const installedMacApps = new Map<string, Promise<Set<string>>>();
 
 /**

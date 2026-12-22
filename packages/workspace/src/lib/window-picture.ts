@@ -14,6 +14,7 @@ import { askWindow } from "./chat/window-tab";
 import { hostPathWithin } from "./host-path";
 import { agentPathOfFileUrl, agentPathOfHostFile } from "./local-page-address";
 import { reachOf } from "./permissions/rules";
+import { runPictureJob } from "./pictures/run-job";
 import { getWorkspaceConfig } from "./workspace-config";
 import { type WorkspaceFsLayout } from "./workspace-fs-layout";
 
@@ -139,15 +140,22 @@ export async function takeWindowPicture({
     if ("error" in after || !isSameWindow(before, after)) {
       continue;
     }
-    const png = await camera.masked(frame.frameId, {
-      blanked: [...after.blanked.parts, ...after.blanked.fields],
-    });
-    if (!png) {
+    const pixels = await camera.frame(frame.frameId);
+    if (!pixels) {
       continue;
     }
+    const png = await runPictureJob(
+      "window",
+      {
+        blanked: [...after.blanked.parts, ...after.blanked.fields],
+        frame: pixels,
+        ...(frame.pointer && { pointer: frame.pointer }),
+      },
+      { handOver: [pixels.data] },
+    );
     return {
       hidden: hiddenParts(after),
-      png,
+      png: Buffer.from(png.buffer, png.byteOffset, png.byteLength),
       pointer: frame.pointer !== undefined,
     };
   }

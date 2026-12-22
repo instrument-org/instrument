@@ -13,7 +13,13 @@ import { workspaceLayout } from "../../../lib/workspace-layout";
 import { buildWorkspaceFsLayout } from "../../../lib/workspace-fs-layout";
 import { ChatDirSchema, WorkDirSchema } from "../../../schemas/paths";
 import { ChatIdSchema } from "../../../schemas/chat-id";
-import { BrowserTargetIdSchema, type WorkspaceConfig } from "../../../types";
+import { DocumentChangedError } from "../../../lib/document-changed-error";
+import { type Bitmap, decodePng } from "../../../lib/pictures/png";
+import {
+  BrowserTargetIdSchema,
+  type JudgedDocument,
+  type WorkspaceConfig,
+} from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
 import {
   createLocalFileGate,
@@ -243,7 +249,7 @@ describe("openTargetSession on a local page", () => {
     "tab_00000000018888888888888888",
   );
 
-  function connect(target = targetId) {
+  function connect(target = targetId, { withCapture = false } = {}) {
     const guest = {
       isGone: false,
       // Main's answer to the page's document fails, as it does once the
@@ -280,8 +286,27 @@ describe("openTargetSession on a local page", () => {
       },
     );
     const setAgentFileRoots = vi.fn(() => Promise.resolve());
+    // Main's frame of the viewport, judged as `sendCommand` judges.
+    const viewportFrame = vi.fn(
+      (_target: unknown, judged?: JudgedDocument): Promise<Bitmap> =>
+        judged && judged.url !== guest.url
+          ? Promise.reject(new DocumentChangedError(guest.url))
+          : Promise.resolve({
+              data: new Uint8Array([0, 0, 255, 255]),
+              height: 1,
+              width: 1,
+            }),
+    );
     const config = {
       browser: {
+        ...(withCapture && {
+          capture: {
+            frame: viewportFrame,
+            hold: () => Promise.resolve({ pageZoom: 1 }),
+            printToPDF: () => Promise.resolve(new Uint8Array()),
+            release: vi.fn(),
+          },
+        }),
         getTargetMeta: () =>
           guest.isGone
             ? null
@@ -351,6 +376,7 @@ describe("openTargetSession on a local page", () => {
       sendCommand,
       sent,
       setAgentFileRoots,
+      viewportFrame,
     };
   }
 
@@ -360,7 +386,7 @@ describe("openTargetSession on a local page", () => {
       .filter(isKnownCdpMethod)
       .filter((method) => !method.startsWith("Target.")),
   )("handles %s as the table of CDP methods says", async (method) => {
-    const { command, sendCommand } = connect();
+    const { command, sendCommand } = connect(targetId, { withCapture: true });
     const reply = await command(method);
     const forwarded = sendCommand.mock.calls.some(
       ([, sent]) => sent === method,
@@ -480,6 +506,31 @@ describe("openTargetSession on a local page", () => {
     const reply = await command(method);
     expect(reply.error?.message).toContain("outside the folders you can read");
     expect(sendCommand).not.toHaveBeenCalled();
+  });
+
+  it("answers a capture of the viewport from main's frame, and refuses one of a page that went outside since", async () => {
+    const { command, guest, sendCommand, viewportFrame } = connect(targetId, {
+      withCapture: true,
+    });
+    await command("Page.enable");
+    const shot = await command("Page.captureScreenshot", { format: "png" });
+    guest.url = secret;
+    const outside = await command("Page.captureScreenshot", { format: "png" });
+
+    const { data } = shot.result as { data: string };
+    expect({
+      outside: outside.error?.message,
+      pixel: [...decodePng(Buffer.from(data, "base64")).data],
+      sentToDebugger: sendCommand.mock.calls.some(
+        ([, method]) => method === "Page.captureScreenshot",
+      ),
+      triedFrames: viewportFrame.mock.calls.length,
+    }).toEqual({
+      outside: expect.stringContaining("outside the folders you can read"),
+      pixel: [0, 0, 255, 255],
+      sentToDebugger: false,
+      triedFrames: 2,
+    });
   });
 
   it("lets the agent leave", async () => {

@@ -73,7 +73,13 @@ import {
 } from "./agent-pickers";
 import { type DeviceEmulation, setDeviceEmulation } from "./device-emulation";
 import { readEveryFrame } from "./frame-reads";
-import { sendCommand } from "./dispatch-command";
+import {
+  captureViewportFrame,
+  holdCapture,
+  releaseCapture,
+  sendCommand,
+} from "./dispatch-command";
+import { printPageToPDF } from "./print-to-pdf";
 import { captureDownloadWillBeginGuid, holdsDownloadEvent } from "./downloads";
 import {
   activateExtensionTab,
@@ -2408,6 +2414,43 @@ function createBrowserViewManager(): BrowserViewManager {
   }
 
   /**
+   * The guest a command or a capture is for, once it can be sent one: not
+   * being taken down, with the document `judged` names still loaded, and
+   * woken, and drawing, when asleep. Undefined for a target with no guest.
+   */
+  async function readyGuest(
+    targetId: BrowserTargetId,
+    judged: JudgedDocument | undefined,
+  ): Promise<BrowserEntry | undefined> {
+    const entry = entries.get(targetId);
+    if (entry?.closing) {
+      throw new Error(`Browser target closing: ${targetId}`);
+    }
+    if (judged) {
+      const loaded = loadedDocumentOf(targetId);
+      if (judged.url !== loaded) {
+        throw new DocumentChangedError(loaded);
+      }
+    }
+    if (entry) {
+      await wakeGuest(entry, notifyEntriesChanged);
+    }
+    return entry;
+  }
+
+  /** The guest a capture is for, ready as a command's (`readyGuest`); throws for a target with none. */
+  async function guestToCapture(
+    targetId: BrowserTargetId,
+    judged?: JudgedDocument,
+  ): Promise<BrowserEntry> {
+    const entry = await readyGuest(targetId, judged);
+    if (!entry) {
+      throw new Error(`Browser target not found: ${targetId}`);
+    }
+    return entry;
+  }
+
+  /**
    * Every command reaches the page through here, so a sleeping guest is
    * woken, and has drawn a frame, before any of them is sent. Only an
    * agent's commands keep the page in its window (`isInUse`): the app's own
@@ -2422,19 +2465,7 @@ function createBrowserViewManager(): BrowserViewManager {
     frameSession: string | undefined,
     { byAgent, judged }: { byAgent: boolean; judged?: JudgedDocument },
   ) {
-    const entry = entries.get(targetId);
-    if (entry?.closing) {
-      throw new Error(`Browser target closing: ${targetId}`);
-    }
-    if (judged) {
-      const loaded = loadedDocumentOf(targetId);
-      if (judged.url !== loaded) {
-        throw new DocumentChangedError(loaded);
-      }
-    }
-    if (entry) {
-      await wakeGuest(entry, notifyEntriesChanged);
-    }
+    await readyGuest(targetId, judged);
     const dispatch = () =>
       sendCommand({
         byAgent,
@@ -2511,7 +2542,22 @@ function createBrowserViewManager(): BrowserViewManager {
     return gone;
   }
 
+  const capture: NonNullable<BrowserConfig["capture"]> = {
+    frame: async (targetId, judged) =>
+      captureViewportFrame(await guestToCapture(targetId, judged)),
+    hold: async (targetId) => holdCapture(await guestToCapture(targetId)),
+    printToPDF: async (targetId, params, judged) =>
+      printPageToPDF(await guestToCapture(targetId, judged), params),
+    release: (targetId) => {
+      const entry = entries.get(targetId);
+      if (entry) {
+        releaseCapture(entry);
+      }
+    },
+  };
+
   const browser: BrowserConfig = {
+    capture,
     hasNoWindow: false,
     closeTarget: (targetId) => {
       keptSessionStorage.forget(targetId);
@@ -2748,6 +2794,8 @@ function createBrowserViewManager(): BrowserViewManager {
     // What the link started on each page that outlives its calls.
     const casting = new Set<BrowserTargetId>();
     const confined = new Set<BrowserTargetId>();
+    // The holds the link took on each page for a capture in pieces.
+    const held = new Map<BrowserTargetId, number>();
     // What the link's commands left on each page it drove, and on each of
     // the page's frames it sent one, by the frame's session.
     const driven = new Map<
@@ -2767,6 +2815,11 @@ function createBrowserViewManager(): BrowserViewManager {
           const entry = entries.get(targetId);
           if (entry) {
             entry.agentFileRoots = null;
+          }
+        }
+        for (const [targetId, holds] of held) {
+          for (let hold = 0; hold < holds; hold += 1) {
+            capture.release(targetId);
           }
         }
         for (const [targetId, { frames, page }] of driven) {
@@ -2797,7 +2850,7 @@ function createBrowserViewManager(): BrowserViewManager {
           ).catch(noop);
         }
         log.info(
-          `browser link closed screencasts=${String(casting.size)} confined=${String(confined.size)} driven=${String(driven.size)}`,
+          `browser link closed screencasts=${String(casting.size)} confined=${String(confined.size)} driven=${String(driven.size)} held=${String(held.size)}`,
         );
       },
       { once: true },
@@ -2808,6 +2861,37 @@ function createBrowserViewManager(): BrowserViewManager {
       answer.finally(tellGuestsChanged);
     return {
       ...browser,
+      // A held page reads as busy (`isGuestBusy`) until its last release,
+      // so each hold and release is told as an answer is.
+      capture: {
+        ...capture,
+        hold: (targetId) =>
+          answered(
+            capture.hold(targetId).then((hold) => {
+              if (closed.aborted) {
+                // Taken after the link closed, so what the close let go of
+                // left this one out.
+                capture.release(targetId);
+              } else {
+                held.set(targetId, (held.get(targetId) ?? 0) + 1);
+              }
+              return hold;
+            }),
+          ),
+        release: (targetId) => {
+          const holds = held.get(targetId) ?? 0;
+          if (holds === 0) {
+            return;
+          }
+          if (holds === 1) {
+            held.delete(targetId);
+          } else {
+            held.set(targetId, holds - 1);
+          }
+          capture.release(targetId);
+          tellGuestsChanged();
+        },
+      },
       closeTarget: (targetId) => answered(browser.closeTarget(targetId)),
       contentBlocking: (targets, blocking) =>
         answered(browser.contentBlocking(targets, blocking)),
@@ -2842,28 +2926,29 @@ function createBrowserViewManager(): BrowserViewManager {
         if (method === "Page.stopScreencast") {
           casting.delete(targetId);
         }
-        return answered(
-          browser
-            .sendCommand(targetId, method, params, frameSession, judged)
-            .then((result) => {
-              if (!closed.aborted) {
-                noteLeftOnPage(left, method, params, result);
-                return result;
-              }
-              // Answered after the link closed, so what the close put back
-              // left this one's out.
-              const late = emptyLeftOnPage();
-              noteLeftOnPage(late, method, params, result);
-              if (entries.has(targetId)) {
-                for (const [undo, undoParams] of undoLeftOnPage(late)) {
-                  void sendToGuest(targetId, undo, undoParams, frameSession, {
-                    byAgent: false,
-                  }).catch(noop);
-                }
-              }
+        const answer = browser
+          .sendCommand(targetId, method, params, frameSession, judged)
+          .then((result) => {
+            if (!closed.aborted) {
+              noteLeftOnPage(left, method, params, result);
               return result;
-            }),
-        );
+            }
+            // Answered after the link closed, so what the close put back
+            // left this one's out.
+            const late = emptyLeftOnPage();
+            noteLeftOnPage(late, method, params, result);
+            if (entries.has(targetId)) {
+              for (const [undo, undoParams] of undoLeftOnPage(late)) {
+                void sendToGuest(targetId, undo, undoParams, frameSession, {
+                  byAgent: false,
+                }).catch(noop);
+              }
+            }
+            return result;
+          });
+        // Only a navigation changes what the guests' reads say without an
+        // event main hears first: the rest are told as their events come.
+        return NAVIGATIONS.has(method) ? answered(answer) : answer;
       }) satisfies BrowserConfig["sendCommand"],
       setAgentFileRoots: (targetId, roots) => {
         if (roots === null) {
@@ -3550,6 +3635,16 @@ function notifyEntriesChanged() {
   noteLoad();
   tellGuestsChanged();
 }
+
+/**
+ * The commands an agent sends that change what the guests' reads say
+ * (`browserStateOf`) before any event main hears says so.
+ */
+const NAVIGATIONS: ReadonlySet<string> = new Set([
+  "Page.navigate",
+  "Page.navigateToHistoryEntry",
+  "Page.reload",
+]);
 
 /** What `onGuestsChanged` calls. */
 const guestsChanged = new Set<() => void>();

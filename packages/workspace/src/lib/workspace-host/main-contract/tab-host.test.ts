@@ -53,7 +53,7 @@ function tablessPagesOf(
 /** Main's windows and tabs, noting what reached them. */
 function makeConfig() {
   const told: unknown[] = [];
-  const frame = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 255, 7]);
+  const frame = new Uint8Array([10, 20, 30, 255]);
   const config: Partial<WorkspaceConfig> = {
     answerTabAsk: (request) =>
       Promise.resolve(
@@ -96,9 +96,11 @@ function makeConfig() {
             ? { frameId: "f1", pointer: { x: 0.5, y: 0.25 } }
             : undefined,
         ),
-      masked: (frameId, mask) =>
+      frame: (frameId) =>
         Promise.resolve(
-          frameId === "f1" && mask.blanked.length === 1 ? frame : undefined,
+          frameId === "f1"
+            ? { data: frame, height: 1, scale: 2, width: 1 }
+            : undefined,
         ),
       pageShows: () =>
         Promise.resolve({
@@ -177,11 +179,13 @@ describe("the tab host across a port", () => {
       await config.windowCamera?.pageShows("t"),
     );
 
-    const masked = await host.windowCamera?.masked("f1", {
-      blanked: [{ height: 0.1, width: 0.1, x: 0, y: 0 }],
+    const pixels = await host.windowCamera?.frame("f1");
+    expect(pixels && { ...pixels, data: [...pixels.data] }).toEqual({
+      data: [...frame],
+      height: 1,
+      scale: 2,
+      width: 1,
     });
-    expect(Buffer.isBuffer(masked)).toBe(true);
-    expect(masked?.equals(frame)).toBe(true);
   });
 
   it("tells main each tabless page notice in order, and keeps a kept page in the host's copy at once", async () => {

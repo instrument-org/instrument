@@ -14,7 +14,7 @@ export const tabHostRows = rowTable<WorkspaceConfig>()({
   answerTabAsk: "call",
   guideStepOf: "call",
   tablessPages: { backToNoGroup: "notice", keep: "notice" },
-  windowCamera: { capture: "call", masked: "call", pageShows: "call" },
+  windowCamera: { capture: "call", frame: "call", pageShows: "call" },
 });
 
 /** How many pages that left the list of pages with no tab the host remembers, for `backToNoGroup`. */

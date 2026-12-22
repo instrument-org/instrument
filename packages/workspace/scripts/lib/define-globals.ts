@@ -4,7 +4,8 @@ import path from "node:path";
 const require = createRequire(import.meta.url);
 
 // Shared values for the build-time globals declared in
-// src/lib/ffmpeg.ts, src/lib/seven-zip.ts and src/lib/agent-browser.ts.
+// src/lib/ffmpeg.ts, src/lib/seven-zip.ts, src/lib/agent-browser.ts and
+// src/lib/pictures/pdfium-wasm.ts.
 // ffmpeg and 7-Zip are the copies `pnpm --filter @instrument-org/studio
 // ffmpeg:download` and `7zip:download` vendor. Used by vitest.config.ts
 // (via vite `define`) and by run-workspace.ts (assigned to globalThis at
@@ -17,6 +18,7 @@ export const GLOBAL_DEFINES = {
     import.meta.dirname,
     "../../../../apps/studio/resources/ffmpeg",
   ),
+  __PDFIUM_WASM_PATH__: require.resolve("@embedpdf/pdfium/pdfium.wasm"),
   __SEVEN_ZIP_DIR__: path.resolve(
     import.meta.dirname,
     "../../../../apps/studio/resources/7zip",

@@ -37,7 +37,7 @@ export function drawPointer({
   scale,
   width,
 }: {
-  bitmap: Buffer;
+  bitmap: Uint8Array;
   height: number;
   pointer: { x: number; y: number };
   scale: number;

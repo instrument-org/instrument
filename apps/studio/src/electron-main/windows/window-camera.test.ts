@@ -2,22 +2,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { windowCamera } from "./window-camera";
 
-/** A window of one pixel with the pointer outside it, whose frame is a gray pixel. */
+/** A window one point wide on a 2x screen, with the pointer outside it, whose frame is two pixels. */
 const shown = vi.hoisted(() => ({
   window: { getContentBounds: () => ({ height: 1, width: 1, x: 0, y: 0 }) },
 }));
 vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => shown.window },
-  nativeImage: {
-    createFromBitmap: (bitmap: Buffer) => ({ toPNG: () => bitmap }),
-  },
   screen: { getCursorScreenPoint: () => ({ x: -1, y: -1 }) },
   webContents: { fromId: () => ({}) },
 }));
 vi.mock("../browser-view/capture-frame", () => ({
   captureFrame: () =>
     Promise.resolve({
-      getSize: () => ({ height: 1, width: 1 }),
+      getSize: () => ({ height: 2, width: 2 }),
       toBitmap: () => Buffer.from([1, 2, 3, 4]),
     }),
 }));
@@ -85,26 +82,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("windowCamera.masked", () => {
-  const ALL = { blanked: [{ height: 1, width: 1, x: 0, y: 0 }] };
-
-  it("blanks the frame capture named, once", async () => {
+describe("windowCamera.frame", () => {
+  it("gives the pixels of the frame capture named, once", async () => {
     const captured = await windowCamera.capture(1);
     expect(captured).toEqual({ frameId: expect.any(String) });
-    const gray = await windowCamera.masked(captured?.frameId ?? "", ALL);
-    expect(gray).toEqual(Buffer.from([0x80, 0x80, 0x80, 0xff]));
-    expect(await windowCamera.masked(captured?.frameId ?? "", ALL)).toBe(
-      undefined,
-    );
+    expect(await windowCamera.frame(captured?.frameId ?? "")).toEqual({
+      data: Buffer.from([1, 2, 3, 4]),
+      height: 2,
+      scale: 2,
+      width: 2,
+    });
+    expect(await windowCamera.frame(captured?.frameId ?? "")).toBe(undefined);
   });
 
-  it("lets go of a frame never blanked", async () => {
+  it("lets go of a frame never given", async () => {
     vi.useFakeTimers();
     const captured = await windowCamera.capture(1);
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(await windowCamera.masked(captured?.frameId ?? "", ALL)).toBe(
-      undefined,
-    );
+    expect(await windowCamera.frame(captured?.frameId ?? "")).toBe(undefined);
   });
 });
 

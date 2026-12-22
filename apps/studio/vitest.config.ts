@@ -52,6 +52,9 @@ const GLOBAL_DEFINES = {
     workspacePkgRequire.resolve("agent-browser/package.json"),
   ),
   __FFMPEG_DIR__: path.resolve(__dirname, "resources/ffmpeg"),
+  __PDFIUM_WASM_PATH__: workspacePkgRequire.resolve(
+    "@embedpdf/pdfium/pdfium.wasm",
+  ),
   __SEVEN_ZIP_DIR__: path.resolve(__dirname, "resources/7zip"),
 } as const;
 

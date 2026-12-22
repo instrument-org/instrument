@@ -454,6 +454,12 @@ export default defineConfig(({ command }) => {
     command === "serve"
       ? path.dirname(require.resolve("agent-browser/package.json"))
       : null;
+  // PDFium's WebAssembly, which `copyVendorAssets` puts in resources/vendor/
+  // and the workspace's picture worker rasterizes PDFs with.
+  const pdfiumWasmPath =
+    command === "serve"
+      ? path.resolve(import.meta.dirname, "resources/vendor/pdfium.wasm")
+      : null;
 
   const isProduction = command === "build";
 
@@ -540,6 +546,7 @@ export default defineConfig(({ command }) => {
         __AGENT_BROWSER_DIR__: JSON.stringify(agentBrowserDir),
         __FFMPEG_DIR__: JSON.stringify(ffmpegDir),
         __INSTRUMENT_BUILD__: JSON.stringify(instrumentBuild),
+        __PDFIUM_WASM_PATH__: JSON.stringify(pdfiumWasmPath),
         __SEVEN_ZIP_DIR__: JSON.stringify(sevenZipDir),
       },
       plugins: [

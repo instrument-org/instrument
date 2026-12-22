@@ -110,12 +110,19 @@ vi.mock("./app-protocol", () => ({
 }));
 
 let userDataDir: string;
+// The icon style in System Settings; empty is macOS's default.
+let iconTheme = "";
 
 vi.mock("electron", () => ({
   app: {
     getFileIcon: () => fileIconImpl(),
     getPath: (name: string) =>
       name === "userData" ? userDataDir : os.tmpdir(),
+  },
+  nativeTheme: { shouldUseDarkColors: false },
+  systemPreferences: {
+    getUserDefault: (key: string) =>
+      key === "AppleIconAppearanceTheme" ? iconTheme : "",
   },
 }));
 
@@ -253,8 +260,13 @@ async function waitForBackgroundWork() {
   }
 }
 
-async function writeCache(payload: unknown) {
-  await fs.writeFile(cachePath(), JSON.stringify(payload), "utf8");
+// Icons kept in macOS's default style, as `macIconStyle` names it.
+async function writeCache(payload: object) {
+  await fs.writeFile(
+    cachePath(),
+    JSON.stringify({ iconStyle: "||||", ...payload }),
+    "utf8",
+  );
 }
 
 beforeEach(async () => {
@@ -270,6 +282,7 @@ beforeEach(async () => {
   macCalls.length = 0;
   concurrentExecs = 0;
   peakConcurrentExecs = 0;
+  iconTheme = "";
   setPlatform("darwin");
   userDataDir = await fs.mkdtemp(path.join(os.tmpdir(), "file-open-target-"));
   macAnswers = { ...DEFAULT_MAC_ANSWERS };
@@ -975,6 +988,33 @@ describe("Mac app icons", () => {
     installedAt = undefined;
     expect(await launch()).toBeNull();
     expect(callsOfKind("bundle")).toHaveLength(3);
+  });
+
+  it("renders icons again once macOS restyles them, running or at the next launch", async () => {
+    const appPath = path.join(userDataDir, "Notes.app");
+    await fs.mkdir(appPath);
+    macAnswers.bundle = () => Promise.resolve(appPath);
+    macAnswers.icon = () =>
+      Promise.resolve(Buffer.from(iconTheme || "default"));
+    const ask = async (module: Awaited<ReturnType<typeof importModule>>) => [
+      await module.getMacAppIconUrl("com.example.notes"),
+      (await module.getFileOpenTarget("/tasks/a/notes.md")).iconUrl,
+      (await module.getFileOpenCandidates("/tasks/a/notes.md"))[0]?.iconUrl,
+    ];
+    const all = (icon: string) => [icon, icon, icon];
+
+    const first = await importModule();
+    expect(await ask(first)).toEqual(all("icon://default"));
+    expect(await first.dropRestyledIcons()).toBe(false);
+
+    iconTheme = "RegularDark";
+    expect(await first.dropRestyledIcons()).toBe(true);
+    expect(await ask(first)).toEqual(all("icon://RegularDark"));
+    await flushSave();
+
+    // Restyled while the app was closed.
+    iconTheme = "ClearDark";
+    expect(await ask(await importModule())).toEqual(all("icon://ClearDark"));
   });
 
   it("renders an icon kept with no app recorded once, then keeps it", async () => {

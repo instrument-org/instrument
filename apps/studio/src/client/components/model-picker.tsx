@@ -522,6 +522,10 @@ function PickerTabs({
   );
 }
 
+/** The room Radix finds for the panel, on-screen px taken to the layout px it is laid out in. */
+const PANEL_AVAILABLE_WIDTH =
+  "calc(var(--radix-popover-content-available-width) / var(--content-zoom))";
+
 /**
  * The panel the picker opens, at the size it asks for, or narrower while
  * there is nothing to pick.
@@ -548,12 +552,12 @@ export function PickerPanelFrame({
       style={
         isEmpty
           ? {
-              maxWidth: "var(--radix-popover-content-available-width)",
+              maxWidth: PANEL_AVAILABLE_WIDTH,
               width: EMPTY_PANEL_WIDTH,
             }
           : {
               height: PANEL_HEIGHT,
-              maxWidth: "var(--radix-popover-content-available-width)",
+              maxWidth: PANEL_AVAILABLE_WIDTH,
               width: PANEL_WIDTH,
             }
       }

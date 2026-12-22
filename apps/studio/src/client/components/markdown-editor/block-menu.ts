@@ -6,6 +6,8 @@
 // The target is the block the handle belongs to: Crepe's handle selects it as
 // a node on mousedown, so the click reads `view.state.selection`.
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
+
+import { mountFloat, placeFloat } from "./placement";
 import {
   Fragment,
   type Node as PMNode,
@@ -484,7 +486,11 @@ export function installBlockMenu(
       }
       const target = resolveTarget(view.state, sel.from);
       if (target) {
-        open(itemsFor(target), { getBoundingClientRect: () => p.rect });
+        open(
+          itemsFor(target),
+          { getBoundingClientRect: () => p.rect },
+          view.dom,
+        );
       }
     });
   };
@@ -511,13 +517,15 @@ function menuEl(items: MenuItem[], { onClose }: { onClose: () => void }) {
   const rows: { el: HTMLElement; item: MenuItem }[] = [];
   let active = -1;
   let sub: MenuElement | null = null;
+  let subBox: HTMLElement | null = null;
   const setActive = (i: number) => {
     active = i;
     for (const [k, r] of rows.entries())
       r.el.classList.toggle("is-active", k === i);
   };
   const closeSub = () => {
-    sub?.remove();
+    subBox?.remove();
+    subBox = null;
     sub = null;
   };
   const openSub = (row: { el: HTMLElement; item: MenuItem }): MenuElement => {
@@ -528,9 +536,10 @@ function menuEl(items: MenuItem[], { onClose }: { onClose: () => void }) {
     const next = menuEl(row.item.children ?? [], { onClose });
     next.owner = row;
     next.classList.add("is-sub");
-    document.body.append(next);
+    const box = mountFloat(next, menu);
     sub = next;
-    void computePosition(row.el, next, {
+    subBox = box;
+    void computePosition(row.el, box, {
       middleware: [
         offset({ crossAxis: -5, mainAxis: 4 }),
         flip(),
@@ -538,9 +547,9 @@ function menuEl(items: MenuItem[], { onClose }: { onClose: () => void }) {
       ],
       placement: "right-start",
       strategy: "fixed",
-    }).then(({ x, y }) =>
-      Object.assign(next.style, { left: `${x}px`, top: `${y}px` }),
-    );
+    }).then((at) => {
+      placeFloat(box, at);
+    });
     return next;
   };
   for (const item of items) {
@@ -626,14 +635,14 @@ function menuEl(items: MenuItem[], { onClose }: { onClose: () => void }) {
   };
   menu.closeAll = () => {
     closeSub();
-    menu.remove();
   };
   return menu;
 }
 
 // ---------------------------------------------------------------- wiring
 
-function open(items: MenuItem[], anchor: Anchor) {
+/** Opens the menu under `anchor`, at the zoom `beside` is drawn at. */
+function open(items: MenuItem[], anchor: Anchor, beside: Element) {
   current?.();
   const menu = menuEl(items, {
     onClose: () => {
@@ -663,23 +672,21 @@ function open(items: MenuItem[], anchor: Anchor) {
     }
     current = null;
     menu.closeAll?.();
-    for (const m of document.querySelectorAll(".md-menu.is-sub")) {
-      m.remove();
-    }
+    box.remove();
     document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("pointerdown", onDown, true);
     window.removeEventListener("scroll", close, true);
   }
   current = close;
-  document.body.append(menu);
+  const box = mountFloat(menu, beside);
   // Opens below the anchor (the gripper).
-  void computePosition(anchor, menu, {
+  void computePosition(anchor, box, {
     middleware: [offset(4), flip(), shift({ padding: 8 })],
     placement: "bottom-start",
     strategy: "fixed",
-  }).then(({ x, y }) =>
-    Object.assign(menu.style, { left: `${x}px`, top: `${y}px` }),
-  );
+  }).then((at) => {
+    placeFloat(box, at);
+  });
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", onDown, true);
   setTimeout(() => {

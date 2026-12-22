@@ -1,4 +1,5 @@
 import { WindowContext } from "@/client/components/window/context";
+import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useAskCard } from "@/client/components/window/use-ask-card";
 import {
   autoUpdate,
@@ -44,6 +45,7 @@ export function AskButton({
   reference: ReferenceElement;
 }) {
   const floating = useRef<HTMLDivElement>(null);
+  const zoomStyle = useAppZoomStyle();
   const dismiss = useEffectEvent(() => {
     onDismiss?.();
   });
@@ -81,25 +83,31 @@ export function AskButton({
   }, [reference]);
 
   return createPortal(
+    // Placed in on-screen px by the outer box, and zoomed by the card in it.
     <div
-      className="invisible fixed top-0 left-0 z-(--layer-menu) rounded-xl bg-popover p-1 text-popover-foreground shadow-float-md"
-      data-ask-selection
+      className="invisible fixed top-0 left-0 z-(--layer-menu)"
       ref={floating}
     >
-      <button
-        className="flex h-7 items-center rounded-lg px-2.5 text-[13px] leading-none font-medium whitespace-nowrap text-foreground hover:bg-muted active:bg-accent"
-        onClick={onAsk}
-        // Kept from taking focus, which would clear the selection it asks about.
-        onMouseDown={(event) => {
-          event.preventDefault();
-        }}
-        onPointerDown={(event) => {
-          event.stopPropagation();
-        }}
-        type="button"
+      <div
+        className="rounded-xl bg-popover p-1 text-popover-foreground shadow-float-md"
+        data-ask-selection
+        style={zoomStyle}
       >
-        {label}
-      </button>
+        <button
+          className="flex h-7 items-center rounded-lg px-2.5 text-[13px] leading-none font-medium whitespace-nowrap text-foreground hover:bg-muted active:bg-accent"
+          onClick={onAsk}
+          // Kept from taking focus, which would clear the selection it asks about.
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+          }}
+          type="button"
+        >
+          {label}
+        </button>
+      </div>
     </div>,
     document.body,
   );

@@ -1,3 +1,4 @@
+import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { Button } from "@/client/components/ui/button";
 import {
   Popover,
@@ -378,6 +379,11 @@ async function foldIntoChip(
     width: `${from.width}px`,
     zIndex: String(WINDOW_LAYERS.menu),
   });
+  // The body is outside the app's zoom: the box above is in on-screen px, and
+  // the icon in it keeps the size it is drawn at.
+  if (flier.firstElementChild instanceof HTMLElement) {
+    flier.firstElementChild.style.setProperty("zoom", String(cssZoomOf(icon)));
+  }
   document.body.append(flier);
   const x = target.left + target.width / 2 - (from.left + from.width / 2);
   const y = target.top + target.height / 2 - (from.top + from.height / 2);

@@ -1,6 +1,6 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
 // trace to the change that breaks it, so scripts/land.sh always runs it.
-// turn end: apps/studio/src/client/** with \dv(h|w|max|min)\b|[hw]-screen
+// turn end: apps/studio/src/client/** with \dv(h|w|max|min)\b|[hw]-screen|--radix-
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,6 +30,10 @@ const VIEWPORT_UNIT = /[\d.]+v(?:h|w|max|min)\b/g;
 // the zoom it is drawn at. Inside the zoomed root the window is already what
 // `h-full` measures against, and outside it nothing in this app is laid out.
 const VIEWPORT_UTILITY = /\b(?:max-|min-)?[hw]-screen\b/g;
+
+// What Radix measures of a trigger, an anchor or the room around them is in
+// on-screen px, and the content reading it zooms itself, so it is divided too.
+const RADIX_LENGTH = /--radix-[a-z-]+-(?:height|width)\b/g;
 
 /** Quote characters, which bound the expression a match can belong to. */
 const QUOTES = ['"', "'", "`"];
@@ -77,14 +81,16 @@ function enclosingExpression(source: string, index: number) {
   return source.slice(start, end);
 }
 
-function sourceFiles(dir: string): string[] {
+function sourceFiles(dir: string, { withVendored = false } = {}): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       // Vendored from a component registry and kept as it arrived; the viewer
       // dialogs its viewport units size never open here, since every use of
       // it hands `onFileOpen` the product's own viewer.
-      return entry.name === "extend" ? [] : sourceFiles(full);
+      return entry.name === "extend" && !withVendored
+        ? []
+        : sourceFiles(full, { withVendored });
     }
     // Test files stand up deliberately wrong markup -- oversized boxes, class
     // strings fed to `cn()` as data -- which is the opposite of a claim about
@@ -143,6 +149,22 @@ describe("viewport units in the renderer", () => {
             `${path.relative(CLIENT_DIR, file)}: ${enclosingExpression(source, match.index)}`,
         );
     });
+
+    expect(offenders).toEqual([]);
+  });
+
+  it("are divided where Radix measures them", () => {
+    const offenders = sourceFiles(CLIENT_DIR, { withVendored: true }).flatMap(
+      (file) => {
+        const source = withoutComments(fs.readFileSync(file, "utf8"));
+        return [...source.matchAll(RADIX_LENGTH)]
+          .map((match) => enclosingExpression(source, match.index))
+          .filter((expression) => !expression.includes("var(--content-zoom)"))
+          .map(
+            (expression) => `${path.relative(CLIENT_DIR, file)}: ${expression}`,
+          );
+      },
+    );
 
     expect(offenders).toEqual([]);
   });

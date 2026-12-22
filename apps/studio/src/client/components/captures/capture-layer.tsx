@@ -1,3 +1,4 @@
+import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { RailMegaphoneIcon } from "@/client/components/icons/rail-megaphone-icon";
 import { useTheme } from "@/client/components/theme-provider";
@@ -291,7 +292,10 @@ export function CaptureLayer() {
             if (swipe && !swipe.thrown) {
               setSwipe({
                 ...swipe,
-                dx: Math.max(0, event.clientX - swipe.from),
+                dx: Math.max(
+                  0,
+                  (event.clientX - swipe.from) / cssZoomOf(event.currentTarget),
+                ),
               });
             }
           }}

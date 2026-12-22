@@ -193,7 +193,8 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
     onColumnWidthChange?.(next);
   };
   return (
-    <div className="size-full">
+    // The container a column's width is capped to.
+    <div className="@container size-full">
       <div className="h-full">
         <InlineScrollArea2
           orientation="horizontal"

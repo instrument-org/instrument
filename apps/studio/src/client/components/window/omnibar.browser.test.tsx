@@ -1,9 +1,10 @@
+import { zoomAtom } from "@/client/atoms/zoom";
 import { renderInBrowser } from "@/tests/render-browser";
 import { installWindowStubs } from "@/tests/window-stubs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { useSetAtom } from "jotai";
+import { createStore, useSetAtom } from "jotai";
 import { useEffect } from "react";
 
 import { Omnibar } from "./omnibar";
@@ -142,6 +143,24 @@ describe("the rows over a page", () => {
       guest.remove();
     }
   });
+});
+
+it("lists rows as wide as the field when the app is zoomed", async () => {
+  const store = createStore();
+  store.set(zoomAtom, 1.5);
+  await renderInBrowser(
+    <div style={{ width: 400, zoom: 1.5 }}>
+      <Omnibar location={{ kind: "newTab" }} />
+    </div>,
+    { store },
+  );
+  await userEvent.fill(page.getByRole("combobox"), "weather");
+  const field = page.getByRole("combobox").element();
+  const rows = page.getByRole("listbox").element().getBoundingClientRect();
+  expect(rows.width).toBeLessThanOrEqual(600);
+  expect(rows.width).toBeGreaterThanOrEqual(
+    field.getBoundingClientRect().width,
+  );
 });
 
 // What a Return on a path found is the answer to that Return alone: the

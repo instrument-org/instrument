@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
+import { macIconStyle } from "../mac-icon-style";
 import {
   type CandidateApp,
   CandidateAppSchema,
@@ -47,6 +48,8 @@ export interface IconSource {
 
 interface Caches {
   candidates: Map<string, StoredEntry<CandidateApp[]>>;
+  /** The `macIconStyle` the icons, the targets' among them, were rendered in. */
+  iconStyle: string | undefined;
   icons: Map<string, StoredIcon>;
   targets: Map<string, StoredEntry<FileOpenTarget>>;
 }
@@ -83,6 +86,7 @@ const PersistedIconSchema = z.object({
 
 const PersistedCacheSchema = z.object({
   candidates: z.record(z.string(), PersistedCandidatesSchema).optional(),
+  iconStyle: z.string().optional(),
   icons: z.record(z.string(), PersistedIconSchema).optional(),
   targets: z.record(z.string(), PersistedTargetSchema).optional(),
   version: z.number(),
@@ -159,6 +163,23 @@ export async function setTarget(ext: string, value: FileOpenTarget) {
   scheduleSave();
 }
 
+/**
+ * Drops every icon, and the targets that carry one, when macOS has restyled
+ * icons since they were rendered; whether it had.
+ */
+export async function dropRestyledIcons(): Promise<boolean> {
+  const store = await load();
+  const iconStyle = macIconStyle();
+  if (store.iconStyle === iconStyle) {
+    return false;
+  }
+  store.iconStyle = iconStyle;
+  store.icons.clear();
+  store.targets.clear();
+  scheduleSave();
+  return true;
+}
+
 function cacheFilePath() {
   return path.join(app.getPath("userData"), "file-open-targets.json");
 }
@@ -172,6 +193,7 @@ async function load(): Promise<Caches> {
 async function readFromDisk(): Promise<Caches> {
   const loaded: Caches = {
     candidates: new Map(),
+    iconStyle: macIconStyle(),
     icons: new Map(),
     targets: new Map(),
   };
@@ -181,11 +203,14 @@ async function readFromDisk(): Promise<Caches> {
     if (parsed.version !== CACHE_VERSION) {
       return loaded;
     }
-    for (const [ext, entry] of Object.entries(parsed.targets ?? {})) {
-      loaded.targets.set(ext, entry);
-    }
     for (const [key, entry] of Object.entries(parsed.candidates ?? {})) {
       loaded.candidates.set(key, entry);
+    }
+    if (parsed.iconStyle !== loaded.iconStyle) {
+      return loaded;
+    }
+    for (const [ext, entry] of Object.entries(parsed.targets ?? {})) {
+      loaded.targets.set(ext, entry);
     }
     for (const [appPath, entry] of Object.entries(parsed.icons ?? {})) {
       loaded.icons.set(appPath, entry);
@@ -209,6 +234,7 @@ async function save() {
   current.icons = trimToNewest(current.icons, MAX_PERSISTED_ICONS);
   const payload = {
     candidates: Object.fromEntries(current.candidates),
+    iconStyle: current.iconStyle,
     icons: Object.fromEntries(current.icons),
     targets: Object.fromEntries(current.targets),
     version: CACHE_VERSION,

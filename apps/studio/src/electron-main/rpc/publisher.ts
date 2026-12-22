@@ -67,6 +67,8 @@ interface PublisherEvents {
   // Ad blocking refused something on a tab's page, a page began, its lists
   // were fetched again, or an agent turned it off or on in a tab.
   "browser.ad-blocking-changed": null;
+  // macOS restyled every app's icon, so Mac apps' are to be read again.
+  "apps.mac-icons-restyled": null;
   // The card of steps for a step taken in another app went up or closed.
   "apps.steps-card-changed": null;
   // The browser's extensions changed: one was added, removed, turned on or

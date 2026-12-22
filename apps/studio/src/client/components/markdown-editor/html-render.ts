@@ -33,6 +33,8 @@ import {
   shift,
   size,
 } from "@floating-ui/dom";
+import { cssZoomOf } from "@/client/lib/middle-truncate";
+import { mountFloat, placeFloat } from "./placement";
 import { type Node as PMNode } from "@milkdown/kit/prose/model";
 import {
   type EditorState,
@@ -586,7 +588,7 @@ export function htmlStructurePlugin() {
 // ---------------------------------------------------------------- source popover
 
 let popover: null | {
-  box: HTMLElement;
+  float: HTMLElement;
   outside: (e: MouseEvent) => void;
   stopPlacing: () => void;
 } = null;
@@ -631,35 +633,35 @@ export function openSourcePopover(
   ok.type = "button";
   foot.append(cancel, ok);
   box.append(head, area, foot);
-  document.body.append(box);
+  const float = mountFloat(box, anchor);
+  const zoom = cssZoomOf(box);
   const fit = () => {
     area.style.height = "auto";
-    area.style.height = `${Math.min(area.scrollHeight + 2, window.innerHeight * 0.5)}px`;
+    area.style.height = `${Math.min(area.scrollHeight + 2, (window.innerHeight * 0.5) / zoom)}px`;
   };
   fit();
   // Kept inside the window as it opens and as the source grows: on the side
   // with more room, never taller than that side, the text scrolling within.
   const place = () => {
-    void computePosition(anchor, box, {
+    void computePosition(anchor, float, {
       middleware: [
         offset(6),
         flip({ padding: 8 }),
         shift({ crossAxis: true, padding: 8 }),
         size({
           apply({ availableHeight }) {
-            box.style.maxHeight = `${Math.max(availableHeight, 120)}px`;
+            box.style.maxHeight = `${Math.max(availableHeight / zoom, 120)}px`;
           },
           padding: 8,
         }),
       ],
       placement: "bottom-start",
       strategy: "fixed",
-    }).then(({ x, y }) => {
-      box.style.left = `${x}px`;
-      box.style.top = `${y}px`;
+    }).then((at) => {
+      placeFloat(float, at);
     });
   };
-  const stopPlacing = autoUpdate(anchor, box, place);
+  const stopPlacing = autoUpdate(anchor, float, place);
   const commit = () => {
     const next = area.value;
     closeSourcePopover();
@@ -685,7 +687,7 @@ export function openSourcePopover(
   cancel.addEventListener("click", closeSourcePopover);
   ok.addEventListener("click", commit);
   document.addEventListener("mousedown", outside, true);
-  popover = { box, outside, stopPlacing };
+  popover = { float, outside, stopPlacing };
   area.focus();
 }
 
@@ -697,7 +699,7 @@ function closeSourcePopover() {
   }
   document.removeEventListener("mousedown", popover.outside, true);
   popover.stopPlacing();
-  popover.box.remove();
+  popover.float.remove();
   popover = null;
 }
 /** Whether a decoration's spec, which ProseMirror types as `any`, is an HTML node's role. */

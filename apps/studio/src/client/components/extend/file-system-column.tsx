@@ -109,6 +109,7 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
   trailChildPath: null | string;
   width: number;
 }) {
+  const columnRef = React.useRef<HTMLDivElement | null>(null);
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   // Grouped, each group stands under its heading, the first at the top of
   // the column, as the Finder's columns do; a column of one group has none.
@@ -193,10 +194,13 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
   }, [lines, selectedChildPath]);
   return (
     <div
-      className="relative shrink-0 border-r"
+      // Never wider than the view: the trail scrolls to its right end, which
+      // would leave a wider column's names off the left edge.
+      className="relative max-w-[100cqw] shrink-0 border-r"
       // The folder the column lists, for a drop on its empty space; the first
       // column's is the browser's own.
       data-file-system-folder={ownFolder?.path ?? ""}
+      ref={columnRef}
       style={{ width }}
     >
       {isDropTarget ? (
@@ -390,7 +394,8 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
       {/* The edge that drags: every column follows, since the width is one. */}
       <ResizeHandle
         className="right-0 translate-x-1/2"
-        getWidth={() => width}
+        // As shown, which the cap can make narrower than the width set.
+        getWidth={() => columnRef.current?.offsetWidth ?? width}
         grows="right"
         onReset={() => {
           onResize(COLUMN_WIDTH_DEFAULT);

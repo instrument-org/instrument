@@ -1,11 +1,10 @@
-import { zoomAtom } from "@/client/atoms/zoom";
+import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { getGuestElement, pagePointInWindow } from "@/client/lib/browser-pool";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
-import { useAtomValue } from "jotai";
 import {
   type CSSProperties,
   useEffect,
@@ -36,7 +35,8 @@ export function LinkAddressBubble({
 }) {
   const href = useHoveredLink(targetId);
   const pointer = useLinkPointer(targetId, href);
-  const zoom = useAtomValue(zoomAtom);
+  const zoomStyle = useAppZoomStyle();
+  const { zoom } = zoomStyle;
   const portalContainer = usePortalContainer();
   const placeRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -55,12 +55,11 @@ export function LinkAddressBubble({
     const { height, left, top, width } = place.getBoundingClientRect();
     setFrame({
       borderRadius: guest?.style.borderRadius ?? "",
-      height: height / zoom,
-      left: left / zoom,
-      top: top / zoom,
-      width: width / zoom,
+      height,
+      left,
+      top,
+      width,
       zIndex: Number(guest?.style.zIndex || 0) + 1,
-      zoom: zoom === 1 ? undefined : zoom,
     });
   }, [href, targetId, zoom]);
 
@@ -114,6 +113,7 @@ export function LinkAddressBubble({
             )}
             data-link-address
             ref={bubbleRef}
+            style={zoomStyle}
           >
             <span className="min-w-0 truncate">
               <span className={hostClass}>{host}</span>

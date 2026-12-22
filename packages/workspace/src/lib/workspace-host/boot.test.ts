@@ -1,0 +1,322 @@
+import { noopModelCache } from "@instrument-org/ai-gateway/model-cache";
+import fs from "node:fs";
+import path from "node:path";
+import { MessageChannel } from "node:worker_threads";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { createMemoryAppsConfig } from "../apps/memory-config";
+import { type Copier, runCopier } from "../local-records/copier";
+import {
+  type CopierConnection,
+  CopierClient,
+} from "../local-records/copier-client";
+import { channelPair } from "../local-records/copier-protocol";
+import { localRecordsLayout } from "../local-records/local-layout";
+import { newDeviceId } from "../records/device-id";
+import { workspaceLayout } from "../workspace-layout";
+import { WorkspaceNotStartedError } from "../workspace-not-started-error";
+import { withTempDir } from "../../test/helpers/temp-dir";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { StoreId } from "../../schemas/store-id";
+import { unavailableWebSearchClient } from "../../schemas/web-search";
+import { type WorkspaceConfig } from "../../types";
+import { type HostClient } from "./host-router";
+import { overPort, serveOnPort } from "./link";
+import {
+  type ConfigFromMain,
+  type MainServices,
+  serveConfigAsMain,
+} from "./main-contract";
+import { type StartValues } from "./main-contract/host-setup";
+import { mainStateOf } from "./main-state";
+import { notServedYet, notServedYetGroup } from "./not-served-yet";
+import { type HostStart } from "./protocol";
+import { rethrowWireErrors, throwWireErrors } from "./wire-error";
+
+/**
+ * What the boot reaches that other work serves, stood in for here: the
+ * process's own setup, its logs and its process trees, which this test
+ * leaves alone; the records copier, which installs main's copier client as
+ * it is rather than relaying to it; and the config rows, the workspace's
+ * config answered whole for `configFromMain`.
+ */
+const standIn = vi.hoisted(() => ({
+  config: undefined as unknown,
+  /** Installs main's copier client in this run's host (`bootHost`). */
+  installCopier: (() => undefined) as () => void,
+  /** What happened, in order, of what the start waits for. */
+  happened: [] as string[],
+}));
+
+vi.mock(import("./process-setup"), () => ({
+  setUpHostProcess: () => Promise.resolve(),
+}));
+vi.mock(import("./host-logs"), () => ({ forwardHostLogs: () => undefined }));
+vi.mock(import("./report-trees"), () => ({
+  reportTreesToMain: () => undefined,
+}));
+vi.mock(import("./copier-from-main"), () => ({
+  installCopierFromMain: () => {
+    standIn.happened.push("copier installed");
+    standIn.installCopier();
+  },
+}));
+vi.mock(import("./main-contract"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  // The config this test made, as `standIn` holds it.
+  configFromMain: () => standIn.config as ConfigFromMain,
+}));
+
+const dir = withTempDir("host-boot");
+
+const closing: (() => Promise<void> | void)[] = [];
+afterEach(async () => {
+  for (const close of closing.splice(0).reverse()) {
+    await close();
+  }
+  standIn.happened.length = 0;
+});
+
+/** Lets the host do all it can before the test looks: answers in flight over a port, and what they start. */
+async function settle(): Promise<void> {
+  for (let turn = 0; turn < 20; turn += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+/** The workspace's folders, its machine folder, and main's copier over them, in memory. */
+function makeMain() {
+  const rootDir = path.join(dir.path, "workspace");
+  const machineDir = path.join(dir.path, "machine");
+  fs.mkdirSync(rootDir, { recursive: true });
+  fs.mkdirSync(machineDir, { recursive: true });
+  const deviceId = newDeviceId();
+  const folderDataDir = workspaceLayout(rootDir).dataDir;
+
+  const copiers: Copier[] = [];
+  const copier = new CopierClient({
+    connect: (): CopierConnection => {
+      const pair = channelPair();
+      copiers.push(
+        runCopier(
+          { device: deviceId, folderDataDir, machineDir },
+          pair.copier,
+          {
+            sendDelayMs: 0,
+            steadyMs: 0,
+            watch: false,
+          },
+        ),
+      );
+      return {
+        ...pair.main,
+        kill: () => {
+          pair.main.close();
+        },
+        onExit: () => undefined,
+      };
+    },
+    device: deviceId,
+    folderDataDir,
+    machineDir,
+    restartDelaysMs: [0],
+  });
+  copier.start();
+  closing.push(() => {
+    copier.stop();
+    for (const each of copiers) {
+      each.close();
+    }
+  });
+
+  const values = {
+    appVersion: "0.0.0-test",
+    deviceId,
+    nodeExecEnv: {},
+    pnpmBinPath: path.join(dir.path, "bin", "pnpm"),
+    registryDir: path.join(dir.path, "registry"),
+    rootDir,
+    runtimeDir: path.join(dir.path, "runtime"),
+    systemSkillsDir: path.join(dir.path, "system-skills"),
+    userDataDir: machineDir,
+    uvBinPath: path.join(dir.path, "bin", "uv"),
+    workFoldersDir: path.join(machineDir, "work"),
+    workspaceMachineDir: machineDir,
+  } satisfies StartValues;
+  const fromMain = {
+    apps: createMemoryAppsConfig(),
+    browser: createStubBrowserConfig(),
+    captureException: () => undefined,
+    getAIProviderConfigs: () => [],
+    modelCache: noopModelCache,
+    trashItem: () => Promise.resolve(),
+    webSearch: unavailableWebSearchClient,
+  } satisfies ConfigFromMain;
+  standIn.config = fromMain;
+  // Main's own config holds its paths parsed; none of these rows reads them.
+  const config = { ...fromMain, ...values } as unknown as WorkspaceConfig;
+
+  // Only the start values are reached; every other service answers as
+  // not served.
+  const services: MainServices = {
+    copier: notServedYetGroup("services.copier"),
+    hostSetup: {
+      installedApps: notServedYet("services.hostSetup.installedApps"),
+      proxyRoute: notServedYet("services.hostSetup.proxyRoute"),
+      startValues: () => {
+        standIn.happened.push("start values answered");
+        return Promise.resolve({
+          loginShellAnswered: true,
+          programSearchPath: process.env.PATH ?? "",
+          values,
+        });
+      },
+    },
+    layoutMarks: notServedYetGroup("services.layoutMarks"),
+    logs: notServedYetGroup("services.logs"),
+    processes: notServedYetGroup("services.processes"),
+    schedules: notServedYetGroup("services.schedules"),
+    shell: notServedYetGroup("services.shell"),
+  };
+  return { config, copier, machineDir, rootDir, services };
+}
+
+type Main = ReturnType<typeof makeMain>;
+
+/**
+ * One run of the host, as a process of its own would be: the boot's modules
+ * loaded anew, its start set, and main's ports to it granted on new
+ * channels. Answers main's client of the host port and the boot's start.
+ */
+async function bootHost(main: Main, run: number) {
+  vi.resetModules();
+  const { acceptGrant, startInHost } = await import("./boot");
+  const { setHostStart } = await import("./host-start");
+  const { installRecordsCopier, refuseRecordsCopiesHere } =
+    await import("../local-records/held-copies");
+  const { hostContext } = await import("./host-context");
+  refuseRecordsCopiesHere();
+  standIn.installCopier = () => {
+    installRecordsCopier(main.copier);
+  };
+  setHostStart({
+    build: "0.0.0-test",
+    canAnswerTabAsks: true,
+    execPath: process.execPath,
+    hasCamera: true,
+    hasPersonHistory: true,
+    hasWindow: true,
+    parentPid: process.pid,
+    run,
+    seams: false,
+    workspaceMachineDir: main.machineDir,
+  } satisfies HostStart);
+
+  const toMain = new MessageChannel();
+  serveOnPort(
+    serveConfigAsMain(main.config, main.services),
+    toMain.port2,
+    {},
+    {
+      interceptors: [throwWireErrors],
+    },
+  );
+  acceptGrant({ name: "main", t: "port" }, toMain.port1);
+  const toHost = new MessageChannel();
+  acceptGrant({ name: "host", t: "port" }, toHost.port1);
+  const { client: host } = overPort<HostClient>(toHost.port2, {
+    interceptors: [rethrowWireErrors],
+  });
+
+  closing.push(async () => {
+    // The run ends as its process would, its records on disk first.
+    try {
+      await host.internal.control.quit.disposeRecords();
+      hostContext().workspaceRef.stop();
+    } catch {
+      // It never started.
+    }
+    for (const { port1, port2 } of [toMain, toHost]) {
+      port1.close();
+      port2.close();
+    }
+  });
+  /** Main's state, sent whole, as main sends it first on each run. */
+  const sendMainState = () => {
+    standIn.happened.push("main state sent");
+    return host.internal.inbox.post([
+      { state: mainStateOf(main.config), type: "mainState" },
+    ]);
+  };
+  return { host, sendMainState, start: startInHost };
+}
+
+describe("the host's boot", () => {
+  it("answers the boot migrations before the start, and a call needing the workspace as not started", async () => {
+    const main = makeMain();
+    const { host } = await bootHost(main, 1);
+
+    await expect(
+      host.internal.control.bootMigrations.projectFoldersAdopted({
+        machineDir: main.machineDir,
+      }),
+    ).resolves.toBe(false);
+    await expect(host.workspace.decision.available()).rejects.toBeInstanceOf(
+      WorkspaceNotStartedError,
+    );
+  });
+
+  it("starts once main's state arrives whole, then serves the workspace on the host port", async () => {
+    const main = makeMain();
+    const { host, sendMainState, start } = await bootHost(main, 1);
+
+    const started = start();
+    await expect
+      .poll(() => standIn.happened)
+      .toEqual(["start values answered"]);
+    await settle();
+    await sendMainState();
+    await started;
+
+    expect(standIn.happened).toEqual([
+      "start values answered",
+      "main state sent",
+      "copier installed",
+    ]);
+    await expect(host.workspace.decision.available()).resolves.toBe(false);
+    const { id } = await host.workspace.chats.ensure({
+      firstWords: "Plan the garden beds",
+      sessionId: StoreId.newSessionId(),
+    });
+    await expect(host.workspace.chats.byId({ id })).resolves.toMatchObject({
+      id,
+    });
+    expect(
+      fs.readdirSync(
+        path.join(localRecordsLayout(main.machineDir).chatsDir, id),
+      ),
+    ).not.toEqual([]);
+  });
+
+  it("starts again as run 2 on new ports, over what run 1 wrote", async () => {
+    const main = makeMain();
+    const first = await bootHost(main, 1);
+    const firstStart = first.start();
+    await first.sendMainState();
+    await firstStart;
+    const { id } = await first.host.workspace.chats.ensure({
+      firstWords: "Plan the garden beds",
+      sessionId: StoreId.newSessionId(),
+    });
+    await closing.pop()?.();
+
+    const second = await bootHost(main, 2);
+    const secondStart = second.start();
+    await second.sendMainState();
+    await secondStart;
+
+    await expect(
+      second.host.workspace.chats.byId({ id }),
+    ).resolves.toMatchObject({ id });
+  });
+});

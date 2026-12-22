@@ -10,7 +10,7 @@ import { hostInternalRouter } from "./internal";
  * Everything main asks of the running workspace: what a window asks
  * (`workspace`) and what only main may (`internal`).
  */
-const hostRouter = {
+export const hostRouter = {
   internal: hostInternalRouter,
   workspace: workspaceRouter,
 };

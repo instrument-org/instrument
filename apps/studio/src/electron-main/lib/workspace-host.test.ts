@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /** A forked host, as much of `UtilityProcessWrapper` as the code uses. */
 type FakeChild = EventEmitter & {
   argv: string[];
+  options: { execArgv?: string[] };
   pid: number;
   postMessage: (message: unknown, ports: unknown[]) => void;
   stderr: PassThrough;
@@ -57,9 +58,14 @@ vi.mock("electron", async () => {
       }
     },
     utilityProcess: {
-      fork: (_path: string, argv: string[]) => {
+      fork: (
+        _path: string,
+        argv: string[],
+        options: { execArgv?: string[] },
+      ) => {
         const child = Object.assign(new Emitter(), {
           argv,
+          options,
           kill: () => true,
           pid: 500 + children.length,
           postMessage: () => undefined,
@@ -261,5 +267,18 @@ describe("the workspace's host process", () => {
     expect(crashes.map(({ reason }) => reason)).toEqual(["build-mismatch"]);
     expect(children).toHaveLength(1);
     supervisor.kill();
+  });
+
+  it("starts the host with its heap limit, and with its inspector where a development run names a port", async () => {
+    const { HOST_HEAP_LIMIT_MB, startWorkspaceHost } = await load();
+    vi.stubEnv("INSTRUMENT_INSPECT_HOST", "9340");
+    const supervisor = startWorkspaceHost();
+
+    expect(lastHost().child.options.execArgv).toEqual([
+      `--js-flags=--max-old-space-size=${HOST_HEAP_LIMIT_MB}`,
+      "--inspect=9340",
+    ]);
+    supervisor.kill();
+    vi.unstubAllEnvs();
   });
 });

@@ -158,7 +158,7 @@ Still to do:
 - Read the host's event-loop delay under load, the seven-chat case, and input from the system's event queue during a hold, which the measurement sent through CDP.
 - Choose the copy a host crash shows: the interrupted tool and reply, "Chats stopped working" and its body, and the crash's problem titles.
 - Decide whether `check:host-link`, the port parity run, joins CI on every push.
-- Build what the measurement leaves wanting of the tooling deferred from B: `studio-drive --inspect-host`, a log reader that splits main and host lines, the seven-chat fixtures, a heap limit for the host, and main serving screencast frames, each only once a number asks for it.
+- Build what the measurement leaves wanting of the tooling deferred from B: the seven-chat fixtures and main serving screencast frames, each only once a number asks for it. The host's heap is capped at 2 GB (`HOST_HEAP_LIMIT_MB`), its inspector opens in a development run with `studio-drive boot --inspect-host <port>`, and its log lines are under the `workspaceHost` scope.
 
 Deleted with the flag: the in-process path (main's start and stop of the workspace in its own process, its in-process clients of the host and of main, and the workspace router mounted on main's own) and the `INSTRUMENT_BASH_WORKER=0` switch. The workspace package's tests, evals and headless same-behavior check still run the workspace in plain Node, over ports or a test-only harness main never imports. Left: the "main thread" comments that no longer describe where code runs.
 
@@ -210,7 +210,6 @@ Tooling built with stage B: the host's watchdog and stall monitor, the host's me
 
 - Whether screencast frames cross as pixels for the picture worker to encode, as a viewport capture does, given the trade above.
 - Whether file watchers get a worker of their own in each process. On macOS `FSWatcher.close()` waits for the system's file events service, so a close while files are changing fast holds the thread that calls it: 30 closes under churn held it 36 seconds in a probe, the worst 6.4 seconds, and the same closes from a worker held it 5 ms at most. The move takes the watchers of memory, skills, project folders, record arrivals and the workspace's synced stores into the host, where a slow close holds every chat in it. Main keeps those of drafts and its own synced stores (bookmarks, guides, onboarding), where one still holds the windows. So the move changes who a slow close holds and does not remove it.
-- Whether the host's heap gets its own `--max-old-space-size`, so a runaway is killed at a number rather than at the system's limit.
 
 ## Related
 

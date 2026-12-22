@@ -47,7 +47,7 @@ What main tells the host one way goes through the inbox: the messages told in on
 
 ## Restart
 
-The supervisor ([`workspace-host-supervisor.ts`](../../apps/studio/src/electron-main/lib/workspace-host-supervisor.ts)) pings a started host every 5 seconds and kills one that leaves six pings in a row unanswered, counting none while its inspector is open. A watchdog thread in the host takes the held thread's stack first, for the log and Help.
+The supervisor ([`workspace-host-supervisor.ts`](../../apps/studio/src/electron-main/lib/workspace-host-supervisor.ts)) pings a started host every 5 seconds and kills one that leaves six pings in a row unanswered, counting none while its inspector is open. A watchdog thread in the host takes the held thread's stack first, for the log and Help. The host starts with a 2 GB heap limit (`HOST_HEAP_LIMIT_MB`, through `--js-flags`), so a runaway ends as `oom` and is started again; a development run opens its inspector on the port `INSTRUMENT_INSPECT_HOST` names (`studio-drive boot --inspect-host`).
 
 A run that ends is followed by the next after 1, 5 and then 15 seconds, up to three ends an hour. An end that a new run would repeat (another build, a start that failed or timed out, a start the host could not read) is never followed. When no run follows, main tells every window (`workspace-stopped`), and Help says chats stopped working and offers a restart.
 

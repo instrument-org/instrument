@@ -8,9 +8,12 @@ import { gateway } from "./gateway";
 
 const mocks = vi.hoisted(() => ({
   claudeStatusKnown: vi.fn(),
+  getAIProviderConfigs: vi.fn(),
   refreshChatGPT: vi.fn(),
   fetchModels: vi.fn(),
   listImageModels: vi.fn(),
+  readImageCache: vi.fn(),
+  readModelCache: vi.fn(),
 }));
 
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
@@ -22,6 +25,24 @@ vi.mock("@/electron-main/lib/chatgpt-account", () => ({
 }));
 vi.mock("@/electron-main/lib/grok-account", () => ({
   refreshExpiredGrokTokens: vi.fn(),
+}));
+vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
+  getAIProviderConfigs: mocks.getAIProviderConfigs,
+}));
+vi.mock("@/electron-main/lib/capture-server-exception", () => ({
+  captureFor: () => vi.fn(),
+}));
+vi.mock("@/electron-main/stores/machine/model-cache", () => ({
+  diskModelCache: { read: mocks.readModelCache, write: vi.fn() },
+}));
+vi.mock("@/electron-main/stores/machine/image-model-cache", () => ({
+  diskImageModelCache: { read: mocks.readImageCache, write: vi.fn() },
+}));
+vi.mock("@/electron-main/stores/machine/video-model-cache", () => ({
+  diskVideoModelCache: { read: vi.fn(), write: vi.fn() },
+}));
+vi.mock("@/electron-main/stores/workspace/state", () => ({
+  workspaceModelRoutes: { read: () => ({}) },
 }));
 vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@instrument-org/ai-gateway")>()),
@@ -41,6 +62,9 @@ const cachedModel = AIGatewayModel.Schema.parse({
   uri: "anthropic/claude-sonnet-4.6?provider=claude-account&providerConfigId=claude-account",
 });
 
+// The routes read nothing of the context; the type asks for one.
+const context = {} as InitialRPCContext;
+
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.refreshChatGPT.mockResolvedValue(undefined);
@@ -55,16 +79,10 @@ it.each(["cached", "fresh"])(
       finishDiscovery = resolve;
     });
     mocks.claudeStatusKnown.mockReturnValue(discovery);
-    const getAIProviderConfigs = vi.fn(() => [CLAUDE_ACCOUNT_PROVIDER_CONFIG]);
-    const readCache = vi.fn(() => [cachedModel]);
-    // The route only reads these context fields; the other app services are unused.
-    const context = {
-      workspaceConfig: {
-        getAIProviderConfigs,
-        captureException: vi.fn(),
-        modelCache: { read: readCache, write: vi.fn() },
-      },
-    } as unknown as InitialRPCContext;
+    const getAIProviderConfigs = mocks.getAIProviderConfigs.mockReturnValue([
+      CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+    ]);
+    const readCache = mocks.readModelCache.mockReturnValue([cachedModel]);
     const signal = new AbortController().signal;
     const stream =
       source === "cached"
@@ -125,12 +143,7 @@ it("lists the image models of only the connections that make images, with each f
         : { error: new Error("offline"), ok: false },
     ),
   );
-  const context = {
-    workspaceConfig: {
-      captureException: vi.fn(),
-      getAIProviderConfigs: () => configs,
-    },
-  } as unknown as InitialRPCContext;
+  mocks.getAIProviderConfigs.mockReturnValue(configs);
 
   const listed = await call(gateway.imageModels.list, {}, { context });
 
@@ -179,14 +192,9 @@ it("streams the image models known without reading before the fresh list, and wa
       ? new Promise(() => {})
       : Promise.resolve({ ok: true, value: [banana] }),
   );
+  mocks.getAIProviderConfigs.mockReturnValue(configs);
   const streamWith = async (cached: unknown[] | undefined) => {
-    const context = {
-      workspaceConfig: {
-        captureException: vi.fn(),
-        getAIProviderConfigs: () => configs,
-        imageModelCache: { read: () => cached, write: vi.fn() },
-      },
-    } as unknown as InitialRPCContext;
+    mocks.readImageCache.mockReturnValue(cached);
     const signal = new AbortController().signal;
     return call(gateway.imageModels.live.list, {}, { context, signal });
   };

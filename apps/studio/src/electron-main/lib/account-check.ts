@@ -42,7 +42,8 @@ export type CheckedProvider = Exclude<ConnectProvider, "instrument">;
  */
 const ACCOUNT_CHECK_DEADLINE_MS = 30_000;
 
-const workspaceConfig = {
+/** What a plan check's request reads its connection and models from. */
+const requestConfig = {
   captureException: captureFor("ai-gateway"),
   getAIProviderConfigs,
   modelCache: diskModelCache,
@@ -293,7 +294,7 @@ async function checkWithModel(
   }
   const [models] = await untilAborted(
     fetchModelResultsForProviders([config], {
-      captureException: workspaceConfig.captureException,
+      captureException: requestConfig.captureException,
       modelCache: diskModelCache,
     }),
     signal,
@@ -311,9 +312,9 @@ async function checkWithModel(
   }
   return fromAccountCheck(
     await checkAccountWithRequest({
+      config: requestConfig,
       modelURI: model.uri,
       signal,
-      workspaceConfig,
     }),
   );
 }

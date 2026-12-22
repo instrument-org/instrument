@@ -403,14 +403,12 @@
     "writeDataDirReadme": ["lib/upgrade-workspace.ts"]
   },
   "readsRunningWorkspace": [
-    "lib/account-check.ts",
     "lib/create-workspace-actor.ts",
     "lib/start-workspace.ts",
     "lib/workspace-run.ts",
     "rpc/context.ts",
     "rpc/initialize.ts",
     "rpc/routes/apps.ts",
-    "rpc/routes/gateway.ts",
     "schedules/start-schedules.ts",
     "stores/workspace/tab-guests.ts"
   ]

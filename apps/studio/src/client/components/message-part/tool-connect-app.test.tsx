@@ -130,6 +130,7 @@ function outlook(
   connection: {
     ended?: "canceled" | "expired" | "refused";
     error?: string;
+    site?: { at: number; by: "person"; state: "signed-in" | "signed-out" };
     status: "failed" | "needs-key" | "needs-sign-in";
   },
   type: "mcp" | "web" = "mcp",
@@ -904,6 +905,36 @@ describe("how a sign-in ended", () => {
       screen.queryByRole("button", { name: "Fix with Instrument" }),
     ).toBeNull();
   });
+
+  it.each([
+    ["signed-in", "app"],
+    ["signed-out", "external"],
+  ] as const)(
+    "with the site last seen %s here, Sign in goes to the %s browser",
+    async (state, opensIn) => {
+      mocks.apps.mockResolvedValue(
+        outlook({
+          site: { at: 1, by: "person", state },
+          status: "needs-sign-in",
+        }),
+      );
+      mocks.startOAuth.mockResolvedValue({
+        status: "started",
+        url: "https://login.example",
+      });
+      renderCard();
+
+      await screen.findByRole("button", { name: "Sign in" });
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      await waitFor(
+        () => {
+          expect(mocks.startOAuth).toHaveBeenCalled();
+        },
+        { interval: 1 },
+      );
+      expect(mocks.startOAuth.mock.calls[0]?.[0]).toMatchObject({ opensIn });
+    },
+  );
 
   it("sends another try after a failure to the user's own browser", async () => {
     mocks.apps.mockResolvedValue(

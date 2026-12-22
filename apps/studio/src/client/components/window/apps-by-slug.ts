@@ -2,6 +2,7 @@ import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { useQuery } from "@tanstack/react-query";
 
 import { keptApps } from "./kept-sidebar";
+import { type SignInDestination } from "./use-sign-in-landing";
 
 /** The app a slug names, a command line that no list shows included. */
 export function findApp(
@@ -11,6 +12,23 @@ export function findApp(
   return [...(list?.apps ?? []), ...(list?.commandLines ?? [])].find(
     (app) => app.slug === slug,
   );
+}
+
+/**
+ * Where an app's own sign-in, or its service's plan's, goes unless the person
+ * picks: this window's browser where the service's site was last seen signed
+ * in on this computer, since the session there makes it the shorter way.
+ * Otherwise the person's own browser, which is likelier to have a session and
+ * has their passkeys, saved passwords and extensions.
+ */
+export function firstSignInDestination(
+  app: RPCOutput["apps"]["list"]["apps"][number] | undefined,
+): SignInDestination {
+  const isSiteSignedIn =
+    app?.type === "web"
+      ? app.status === "connected"
+      : app?.connection?.site?.state === "signed-in";
+  return isSiteSignedIn ? "app" : "external";
 }
 
 /** What a screen needs to draw an app it only has the slug of. */

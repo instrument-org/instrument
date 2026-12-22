@@ -60,12 +60,10 @@ describe("an agent's read of a page tab", () => {
 
   it("reads a page still loading its document once it has loaded", async () => {
     let isLoaded = false;
+    let finishLoad = () => {};
     pageLoaded.mockReturnValue(
       new Promise((resolve) => {
-        setTimeout(() => {
-          isLoaded = true;
-          resolve();
-        }, 100);
+        finishLoad = resolve;
       }),
     );
     readPageText.mockImplementation(() =>
@@ -73,7 +71,9 @@ describe("an agent's read of a page tab", () => {
     );
 
     const answer = read();
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(0);
+    isLoaded = true;
+    finishLoad();
 
     await expect(answer).resolves.toMatchObject({ text: "Hello" });
   });

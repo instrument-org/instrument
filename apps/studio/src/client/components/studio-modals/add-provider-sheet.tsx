@@ -141,6 +141,7 @@ type View =
  * ends on choosing one, or on a toast naming the only one there is.
  */
 export function AddProviderSheet({
+  forStoppedChat = false,
   makes,
   onBack,
   onComplete,
@@ -148,6 +149,8 @@ export function AddProviderSheet({
   onInstrumentSignedIn,
   onTyped,
 }: {
+  /** The model step starts on the new provider's model, for a chat to go on with. */
+  forStoppedChat?: boolean;
   /** Only the providers that make these, ending on the model that makes them. */
   makes?: MediaKind;
   /** Back to what opened the sheet, beside Done. */
@@ -394,6 +397,7 @@ export function AddProviderSheet({
     return (
       <ModelView
         connection={view.connection}
+        forStoppedChat={forStoppedChat}
         onSaved={onComplete}
         onSkip={() => {
           onComplete();
@@ -776,16 +780,20 @@ function mediaModelGroups(models: MediaModel[], query: string) {
  */
 function ModelView({
   connection,
+  forStoppedChat,
   onSaved,
   onSkip,
 }: {
   /** What was just connected, whose models the list holds to. */
   connection?: LastConnection;
+  forStoppedChat: boolean;
   /** The model made the default, absent when none was listed to pick. */
   onSaved: (modelURI?: AIGatewayModelURI.Type) => void;
   onSkip: () => void;
 }) {
-  const choice = useMainModelChoice(connection);
+  const choice = useMainModelChoice(connection, {
+    startsOnNew: forStoppedChat,
+  });
   return (
     <SheetFrame
       footer={

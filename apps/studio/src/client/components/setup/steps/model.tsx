@@ -119,9 +119,14 @@ type MainModelChoice = ReturnType<typeof useMainModelChoice>;
  * (the connection setup just made, when `connection` names one),
  * the one recommended and the one picked, the line under the title, and
  * `save`, which makes the one picked the default for new chats. Instrument's
- * models are offered only while the account can run them.
+ * models are offered only while the account can run them. `startsOnNew` picks
+ * the one recommended to begin with, rather than a default another connection
+ * serves.
  */
-export function useMainModelChoice(connection?: LastConnection) {
+export function useMainModelChoice(
+  connection?: LastConnection,
+  { startsOnNew = false }: { startsOnNew?: boolean } = {},
+) {
   const { data: list, isLoading } = useQuery(
     rpcClient.gateway.models.live.list.experimental_liveOptions(),
   );
@@ -172,24 +177,29 @@ export function useMainModelChoice(connection?: LastConnection) {
   const isWaitingOnOwn = from !== undefined && own.length === 0;
   const models = isWaitingOnOwn && isSlow ? choosable : own;
   // The model new chats use now, when another connection serves it: it
-  // leads the list, picked, so leaving it takes a pick of its own. That
-  // holds for one of Instrument's the account can't run too: main replaces
-  // one the app set, and leaves one the person picked for them to change.
+  // leads the list, picked unless `startsOnNew`, so leaving it takes a pick of
+  // its own. That holds for one of Instrument's the account can't run too: main
+  // replaces one the app set, and leaves one the person picked for them to
+  // change.
   const current = listed.find(
     (model) => model.uri === entry?.defaultURI && !models.includes(model),
   );
   const recommended = recommendedModel(models, entry?.defaultURI);
   const [picked, setPicked] = useState<string | undefined>(undefined);
-  const chosen = picked ?? current?.uri ?? recommended?.uri;
+  const initial = startsOnNew
+    ? (recommended ?? current)
+    : (current ?? recommended);
+  const chosen = picked ?? initial?.uri;
   const isShort = isShortList(models);
 
   const connections = connectionsOf(models);
   const [only] = connections;
-  const subtitle = current
-    ? `Pick another to switch. ${LATER}`
-    : connections.length === 1 && only && !only.isOurs
-      ? `${only.name} is connected${isShort ? "" : `, with ${String(models.length)} models ready`}. ${LATER}`
-      : LATER;
+  const subtitle =
+    current && !startsOnNew
+      ? `Pick another to switch. ${LATER}`
+      : connections.length === 1 && only && !only.isOurs
+        ? `${only.name} is connected${isShort ? "" : `, with ${String(models.length)} models ready`}. ${LATER}`
+        : LATER;
   const switchingTo =
     current && chosen !== current.uri
       ? models.find((candidate) => candidate.uri === chosen)

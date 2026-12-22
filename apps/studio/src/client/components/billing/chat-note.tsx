@@ -678,7 +678,7 @@ function BillingNote({
           {addsProvider && (
             <ReplyNoteButton
               onClick={() => {
-                openLogin(undefined, (picked) => {
+                openLogin({ forStoppedChat: true }, (picked) => {
                   if (
                     picked &&
                     providerOf(picked) !== OUR_MODELS.providerType

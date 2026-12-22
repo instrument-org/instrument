@@ -199,6 +199,7 @@ function LoginModalContent({
         // read, so the dialog keeps its size until it closes or moves on.
         <div className="contents" inert={signedIn !== undefined}>
           <SignInFromPage
+            forStoppedChat={props?.forStoppedChat}
             freeAccount={freeAccount}
             makes={props?.makes}
             instrumentOnly={instrumentOnly}
@@ -291,6 +292,7 @@ function useSignInTaker(
 
 /** The page a dialog opens on, where a Google sign-in starts. */
 function SignInFromPage({
+  forStoppedChat,
   freeAccount,
   makes,
   instrumentOnly,
@@ -301,6 +303,7 @@ function SignInFromPage({
   onTyped,
   purpose,
 }: {
+  forStoppedChat?: boolean;
   freeAccount: boolean;
   makes?: MediaKind;
   instrumentOnly: boolean;
@@ -330,6 +333,7 @@ function SignInFromPage({
     />
   ) : (
     <AddProviderSheet
+      forStoppedChat={forStoppedChat}
       makes={makes}
       onBack={onBack}
       onComplete={onComplete}

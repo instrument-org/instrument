@@ -11,6 +11,10 @@ export interface LoginModalProps {
   // (Settings › Account), and the page its account needs next: the dialog
   // opens on that page.
   after?: { next: AfterSignInPage; result: ConnectResult };
+  // Opened to get a stopped chat going again: the sheet's model step starts on
+  // the new provider's model rather than on the default, which may be the one
+  // that stopped.
+  forStoppedChat?: boolean;
   // The plain Instrument log-in page, for callers that mean signing in to
   // Instrument itself. Otherwise the Add a provider sheet opens, with
   // Instrument's free trial in it while signed out.

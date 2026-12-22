@@ -1651,7 +1651,7 @@ export const PromptInput = ({
                       // Opened from a note, the picker is choosing what this
                       // chat goes on with, so the sheet's pick answers that.
                       openLogin(
-                        undefined,
+                        { forStoppedChat: afterNotePick !== undefined },
                         afterNotePick &&
                           ((picked) => {
                             if (picked && picked !== reached.uri) {

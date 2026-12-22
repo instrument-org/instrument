@@ -124,4 +124,41 @@ describe("the notice lane", () => {
     await expect.poll(() => applied).toEqual([1, 2, 3, 4]);
     expect(captured).toEqual(["fail", "unknown"]);
   });
+
+  it("posts the rest of a tick's notices past one whose arguments no message can carry", async () => {
+    const applied: unknown[] = [];
+    const failures: unknown[] = [];
+    const handlers = new Map<string, (...args: unknown[]) => unknown>([
+      ["note", (value) => applied.push(value)],
+    ]);
+    const channel = new MessageChannel();
+    channels.push(channel);
+    serveOnPort(
+      {
+        post: os.input(type<Notice[]>()).handler(({ input }) => {
+          applyNotices(input, handlers, () => undefined);
+        }),
+      },
+      channel.port2,
+      {},
+    );
+    const { client } = overPort<{
+      post: (batch: Notice[]) => Promise<void>;
+    }>(channel.port1);
+    const say = noticeLane({
+      failed: (error) => failures.push(error),
+      post: (batch) => client.post(batch),
+    });
+
+    say({ args: [1], row: "note" });
+    say({ args: [{ answer: () => 2 }], row: "note" });
+    say({ args: [3], row: "note" });
+    await nextTick();
+    say({ args: [4], row: "note" });
+
+    await expect.poll(() => applied).toEqual([1, 3, 4]);
+    expect(failures).toEqual([
+      expect.objectContaining({ name: "DataCloneError" }),
+    ]);
+  });
 });

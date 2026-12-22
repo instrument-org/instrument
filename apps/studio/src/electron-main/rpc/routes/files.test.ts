@@ -126,6 +126,7 @@ vi.mock(
 vi.mock("@/electron-main/lib/workspace-host-client", () => ({
   hostClient: () => ({
     internal: {
+      activity: { recordAction: () => Promise.resolve() },
       chats: { listProjects: () => Promise.resolve(listed.projects) },
     },
   }),

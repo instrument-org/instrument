@@ -1,4 +1,7 @@
-import { AIGatewayModel, AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import {
+  AIGatewayModel,
+  AIGatewayModelURI,
+} from "@instrument-org/ai-gateway/electron";
 import { type AIProviderType } from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 

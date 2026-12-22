@@ -10,6 +10,7 @@ import {
   type ImageModelCache,
   type ModelCache,
   type ModelRoutes,
+  type PlatformRefusal,
   type ReportPlatformRefusal,
   type ReasoningEffort,
   type VideoModelCache,
@@ -39,7 +40,10 @@ import {
   type VisitId,
 } from "./schemas/browser-target-id";
 import { StoreId } from "./schemas/store-id";
-import { type WebSearchClient } from "./schemas/web-search";
+import {
+  type PlatformSearchRequest,
+  type WebSearchClient,
+} from "./schemas/web-search";
 import { type WindowBox } from "./schemas/window-look";
 import {
   type WindowTabAnswer,
@@ -813,6 +817,17 @@ export interface WorkspaceConfig {
    * (`HostedLimiter`), by lease.
    */
   hostedLimiter?: HostedLeases;
+  /**
+   * Told of a web search our platform refused for the account's plan, so
+   * the plan's status is read again (`platformWebSearch`).
+   */
+  noteHostedRefusal?: (refusal: PlatformRefusal) => void;
+  /**
+   * What a web search through the platform is sent with, asked for each
+   * search (`platformWebSearch`); undefined while no one is signed in to
+   * Instrument.
+   */
+  platformSearchRequest?: () => Promise<PlatformSearchRequest | undefined>;
   /** Told about each hosted request our platform refused (no plan, a spent window). */
   reportPlatformRefusal?: ReportPlatformRefusal;
   registryDir: AbsolutePath;

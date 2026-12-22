@@ -1,7 +1,7 @@
 import { onTestFinished } from "vitest";
 
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
-import { type ConfigFromMain } from "../../lib/workspace-host/main-contract";
+import { type configFromMain } from "../../lib/workspace-host/main-contract";
 import { type FromMain } from "../../lib/workspace-host/main-contract/from-main";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type WorkspaceConfig } from "../../types";
@@ -26,7 +26,7 @@ const EVERY_CAPABILITY: FromMain["start"] = {
 export function configOverPort(
   config: Partial<WorkspaceConfig> & Pick<WorkspaceConfig, "captureException">,
   start: Partial<FromMain["start"]> = {},
-): ConfigFromMain {
+): ReturnType<typeof configFromMain> {
   // Only the members a test reaches are given.
   const served = {
     apps: createMemoryAppsConfig(),

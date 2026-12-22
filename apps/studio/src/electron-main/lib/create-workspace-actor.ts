@@ -493,7 +493,7 @@ function startHostProcess({
   buildInput,
   services,
 }: {
-  buildInput: () => WorkspaceInput;
+  buildInput: () => Omit<WorkspaceInput, "webSearch">;
   services: MainServices;
 }) {
   prepareMainForHostProcess(buildInput());

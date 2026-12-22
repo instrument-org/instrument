@@ -21,7 +21,7 @@ import {
   fetchClaudeAccountUsage,
   startClaudeCodeSignIn,
   UnusableCodeError,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import {
   AI_GATEWAY_API_KEY_NOT_NEEDED,
   AIProviderConfigIdSchema,

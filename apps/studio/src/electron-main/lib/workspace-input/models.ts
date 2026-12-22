@@ -16,6 +16,7 @@ import {
 import {
   isHostedFeatureAvailable,
   isPlatformSearchForEveryModel,
+  noteHostedRefusal,
 } from "@/electron-main/lib/hosted-features";
 import {
   hostedLeases,
@@ -24,13 +25,16 @@ import {
 import { imageModelURIForUse } from "@/electron-main/lib/image-model";
 import { effectiveDefaultModelURI } from "@/electron-main/lib/set-default-model";
 import { videoModelURIForUse } from "@/electron-main/lib/video-model";
-import { searchWeb } from "@/electron-main/platform-api/web-search";
+import { platformSearchRequest } from "@/electron-main/platform-api/web-search";
 import { diskImageModelCache } from "@/electron-main/stores/machine/image-model-cache";
 import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
 import { diskVideoModelCache } from "@/electron-main/stores/machine/video-model-cache";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 
-/** The model connections, what is known of their models, and the platform's hosted services. */
+/**
+ * The model connections, what is known of their models, the platform's
+ * hosted services, and what a web search through it is sent with.
+ */
 export function modelsInput(): Pick<
   WorkspaceInput,
   | "defaultModelURI"
@@ -43,11 +47,12 @@ export function modelsInput(): Pick<
   | "isPlatformSearchForEveryModel"
   | "modelCache"
   | "modelRoutes"
+  | "noteHostedRefusal"
+  | "platformSearchRequest"
   | "refreshExpiredCredentials"
   | "replaceRefusedCredential"
   | "videoModelCache"
   | "videoModelURI"
-  | "webSearch"
 > {
   return {
     getAIProviderConfigs,
@@ -65,11 +70,16 @@ export function modelsInput(): Pick<
     hostedLimiter: hostedLeases(hostedLimiter),
     isHostedFeatureAvailable,
     isPlatformSearchForEveryModel,
+    noteHostedRefusal: (refusal) => {
+      noteHostedRefusal(refusal);
+    },
+    platformSearchRequest,
     refreshExpiredCredentials: async (providerConfigId) => {
-      await Promise.all([
+      const refreshed = await Promise.all([
         refreshExpiredTokens(providerConfigId),
         refreshExpiredGrokTokens(providerConfigId),
       ]);
+      return refreshed.some(Boolean);
     },
     replaceRefusedCredential: async (providerConfigId, refusedKey) => {
       const replaced = await Promise.all([
@@ -78,6 +88,5 @@ export function modelsInput(): Pick<
       ]);
       return replaced.some(Boolean);
     },
-    webSearch: searchWeb,
   };
 }

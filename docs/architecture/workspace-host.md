@@ -41,7 +41,7 @@ The workspace reads some of main's state synchronously: provider connections, pr
 
 What main tells the host one way goes through the inbox: the messages told in one tick go as one batch, numbered from 1 in each run, and the host applies them in that order, each after the one before has finished. Each message's rule is in `INBOX`: whether one told before the workspace started is dropped or waits, and how a later run hears of it.
 
-**The barrier.** Main stamps every answer it gives the host, and every item of a stream, with the last batch it had posted that run (`stampInboxSeq` in [`inbox-barrier.ts`](../../packages/workspace/src/lib/workspace-host/inbox-barrier.ts)), and the host holds the answer until it has applied that batch (`awaitInboxSeq`). So a read of the host's copy right after a call sees what main changed before answering. The calls that can change main's state with no event to say so (`CHANGES_STATE_WITH_NO_EVENT`, a token's refresh) have main read its state again before the answer goes out.
+**The barrier.** Main stamps every answer it gives the host, and every item of a stream, with the last batch it had posted that run (`stampInboxSeq` in [`inbox-barrier.ts`](../../packages/workspace/src/lib/workspace-host/inbox-barrier.ts)), and the host holds the answer until it has applied that batch (`awaitInboxSeq`). So a read of the host's copy right after a call sees what main changed before answering. The calls that can change main's state with no event to say so (`CHANGES_STATE_WITH_NO_EVENT`, a token's refresh) answer whether they changed it, and main reads its state again before an answer that says so goes out, so the refresh asked before each model step costs main nothing more while no token has expired.
 
 **The notice lane** is the other direction: a function the workspace calls and does not wait on (`notice` in `MAIN_ROWS`) goes to main in batches, in the order it was called, and main applies each batch before the next is posted.
 
@@ -76,11 +76,11 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
-| `call` | host to main | Answered once by main (79 rows). |
+| `call` | host to main | Answered once by main (78 rows). |
 | `stream` | host to main | Items main yields until the call's signal aborts (4 rows: the browser's events and three of the copier's). |
-| `notice` | host to main | Told one way through the notice lane (19 rows). |
+| `notice` | host to main | Told one way through the notice lane (20 rows). |
 | `mirror` | main to host | Read synchronously from the host's copy of main's state (28 functions). |
-| `host` | none | Answered in the host from its start or its own reads of the system (6 functions). |
+| `host` | none | Answered in the host from its start or its own reads of the system, and the web search it makes of what main hands it for each (8 functions). |
 | Inbox message | main to host | Told one way in numbered batches (`InboxMessage`). |
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
 | Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
@@ -90,15 +90,17 @@ Why each of the 102 rows main serves lives in main (`WHY_IN_MAIN`):
 | Reason | Rows | What holds it in main |
 | --- | --- | --- |
 | `electron` | 40 | Only Electron's main process has it: the in-app browser's views and sessions (24 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter. |
-| `secret` | 23 | A credential main keeps encrypted: the apps' connections, keys and OAuth sign-ins (17 rows), the account and its token's refresh, and requests signed with the account's token (web search, location, refusal reports). |
+| `secret` | 24 | A credential main keeps encrypted: the apps' connections, keys and OAuth sign-ins (17 rows), the account and its token's refresh, what a web search is sent with, signed with the account's token, a request signed with it (location), and the platform's refusals (refusal reports, a search refused for the plan). |
 | `main-store` | 17 | A store main writes and its windows read: the agent's settings, the default models and the model caches and routes, the drafts, the tabless pages, the person's history, the workspace's layout marks, main's log. |
 | `shared-limit` | 16 | One thing the whole app keeps across runs: the hosted limiter's leases, the records copier, this device's one sender (12 rows), and the process trees main ends when a run does. |
 | `person` | 2 | It waits on, or is attributed to, the person at the app: a tab's ask, and a permission macOS asks on the app's behalf. |
-| `moves` | 4 | Nothing holds it in main: the drive names, the output folder's icon, whether a macOS prompt is on screen, and the installed Mac apps. The host can answer each itself, as it already reads the Finder's answers. |
+| `studio-code` | 3 | It runs the app's own code and files, which the workspace package does not carry: the Instrument folder's icon, Windows' drive names and the installed Mac apps. Each is asked rarely, and a host without the app goes without them. |
+
+The records copier's rows go through main to main's client of the copier, not over a port of the host's own. The copier is a Node child process (`spawnCopier`) that main starts through the Mac's launcher, so a read of a file iCloud evicted fails at once, and it speaks over Node's IPC channel; Electron hands a port only to a window or a utility process, and a utility process cannot start through the launcher. Main's own stores (device status, tab groups, bookmarks, guides, onboarding, drafts) write through the same client, and the copier is this device's one sender across runs of the host, so it stays main's. What crosses is a call when a chat is trashed or put back, a look once a minute while a window is in front, a take-in of the activity log, and the copier's status and changed files as streams, not a message per record written.
 
 ## Secrets
 
-The credential stores (the apps' keys and OAuth tokens, the account's session) are encrypted with the system's keychain through Electron's `safeStorage`, and only main opens them. The host asks main for an app's credential each time it makes the app's request (the `secret` rows of `appCredentialsRows`), and asks main to save one a sign-in got; it keeps none on disk. The model providers' connections reach the host in main's state (`getAIProviderConfigs`, a `mirror`), since every model request reads them, so the host holds them in memory while it runs. Requests signed with the account's token (web search, location) are made by main.
+The credential stores (the apps' keys and OAuth tokens, the account's session) are encrypted with the system's keychain through Electron's `safeStorage`, and only main opens them. The host asks main for an app's credential each time it makes the app's request (the `secret` rows of `appCredentialsRows`), and asks main to save one a sign-in got; it keeps none on disk. The model providers' connections reach the host in main's state (`getAIProviderConfigs`, a `mirror`), since every model request reads them, so the host holds them in memory while it runs. The host makes a web search itself, asking main each time for what it is sent with: the headers signed with the account's token, the address and the country (`platformSearchRequest`), so main does no more than read the token, and the reply is read and checked in the host (`platformWebSearch`). A request for the location is made by main.
 
 A host that runs without Electron has no `safeStorage`: whatever serves it these rows keeps the stores itself, in the system's own keychain or in a store of its own, and answers the same rows.
 

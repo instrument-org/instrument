@@ -1,4 +1,4 @@
-// turn end, regenerating: packages/ai-gateway/src/lib/providers/metadata.ts, packages/ai-gateway/src/lib/image-capabilities.ts, packages/ai-gateway/src/lib/video-models.ts, packages/ai-gateway/src/lib/get-ai-sdk-image-model.ts, packages/ai-gateway/src/lib/get-ai-sdk-web-search-model.ts, packages/ai-gateway/src/lib/model-choices.ts, apps/studio/src/shared/dictation.ts, packages/workspace/system-skills/instrument-guide/ai.md
+// turn end, regenerating: packages/ai-gateway/src/lib/providers/metadata.ts, packages/ai-gateway/src/lib/image-capabilities.ts, packages/ai-gateway/src/lib/video-models.ts, packages/ai-gateway/src/lib/image-models.ts, packages/ai-gateway/src/lib/get-ai-sdk-web-search-model.ts, packages/ai-gateway/src/lib/model-choices.ts, apps/studio/src/shared/dictation.ts, packages/workspace/system-skills/instrument-guide/ai.md
 // The guide holds what a person can see, do or fix, never how the app decides:
 // tables come from the runtime's own constants, and prose read from none stays
 // minimal, with no fallback orders, retry counts, sizes or other mechanics.
@@ -19,7 +19,7 @@ import {
   makesVideo,
   type ProviderMetadata,
   SENDABLE_EFFORTS,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { type AIProviderType, OUR_MODELS } from "@instrument-org/shared";
 
 import { settingsTargetOf } from "@/client/components/settings/settings-index";

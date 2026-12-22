@@ -7,7 +7,7 @@ import {
   type AIGatewayModel,
   chatGPTAccountDefaultModel,
   fetchModelResultsForProviders,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import {
   type AccountCheck,
   checkAccountWithRequest,

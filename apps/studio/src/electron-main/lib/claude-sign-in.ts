@@ -1,4 +1,4 @@
-import { type ClaudeCodeSignIn } from "@instrument-org/ai-gateway";
+import { type ClaudeCodeSignIn } from "@instrument-org/ai-gateway/electron";
 import { assign, fromPromise, setup, stateIn } from "xstate";
 
 /**

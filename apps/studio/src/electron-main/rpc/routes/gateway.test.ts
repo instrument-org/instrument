@@ -47,8 +47,10 @@ vi.mock("@/electron-main/stores/machine/video-model-cache", () => ({
 vi.mock("@/electron-main/stores/workspace/state", () => ({
   workspaceModelRoutes: { read: () => ({}) },
 }));
-vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@instrument-org/ai-gateway")>()),
+vi.mock("@instrument-org/ai-gateway/electron", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@instrument-org/ai-gateway/electron")
+  >()),
   fetchModelResultsForProviders: mocks.fetchModels,
   listImageModels: mocks.listImageModels,
 }));

@@ -13,12 +13,41 @@ import { chatTitle } from "../../chat-info";
 import { draftMessagesIn } from "../../drafts/send";
 import { workDir } from "../../work-dir";
 
+/**
+ * The chat's open asks raised at or after `since`, oldest first: none where
+ * its digest has no ask up since then, so a chat with none reads no more of
+ * its records, and none where it can't be read, a removed chat among them.
+ */
+async function asksRaisedSince(chatId: ChatId, since: number) {
+  try {
+    const raised = (await chatAskStatesOf(chatId)).some(
+      ({ ask, live }) => live && ask.askedAt.getTime() >= since,
+    );
+    return raised
+      ? (await openAsks(chatId)).filter((ask) => ask.askedAt.getTime() >= since)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 /** The chats, sessions, asks and drafts main reads, and the turns it starts. */
 export const chats = {
-  /** The asks in the chat's digest, each with whether it is still up. */
-  chatAskStatesOf: base
-    .input(type<{ chatId: ChatId }>())
-    .handler(({ input }) => chatAskStatesOf(input.chatId)),
+  /**
+   * For each chat named, its open asks raised at or after `since`
+   * (`asksRaisedSince`), in one call however many chats a batch of
+   * changes moved.
+   */
+  asksRaisedSince: base
+    .input(type<{ chatIds: ChatId[]; since: number }>())
+    .handler(({ input: { chatIds, since } }) =>
+      Promise.all(
+        chatIds.map(async (chatId) => ({
+          asks: await asksRaisedSince(chatId, since),
+          chatId,
+        })),
+      ),
+    ),
   /** Where the chat's folders and records are, for the text that hands it to another agent. */
   chatPlaces: base
     .input(type<{ chatId: ChatId }>())

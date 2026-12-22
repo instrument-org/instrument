@@ -1,5 +1,5 @@
 import { holdsBackModels } from "@/shared/billing-account";
-import { type PlatformRefusal } from "@instrument-org/ai-gateway";
+import { type PlatformRefusal } from "@instrument-org/ai-gateway/electron";
 import { sleep } from "radashi";
 
 import { type FeatureAvailability } from "../platform-api/contract";

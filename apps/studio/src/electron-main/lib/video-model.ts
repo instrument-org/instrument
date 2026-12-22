@@ -6,7 +6,7 @@ import {
 import {
   firstVideoModelURI,
   videoModelWords,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { VIDEO_MODEL_SETTING } from "@/shared/actions";
 
 import { mediaModelSetting } from "./media-model-setting";

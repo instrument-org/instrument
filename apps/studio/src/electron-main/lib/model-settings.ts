@@ -3,7 +3,7 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import {
   applyServedModelSettings,
   onReportedFastMode,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";

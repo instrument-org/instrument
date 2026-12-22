@@ -308,12 +308,7 @@ export {
   type ApproximateLocation,
   ApproximateLocationSchema,
 } from "./schemas/approximate-location";
-export {
-  type PlatformSearchRefusal,
-  type WebSearchClient,
-  WebSearchResponseSchema,
-  WEB_SEARCH_CANCELED,
-} from "./schemas/web-search";
+export { type PlatformSearchRequest } from "./schemas/web-search";
 export {
   type BrowserTargetId,
   BrowserTargetIdSchema,

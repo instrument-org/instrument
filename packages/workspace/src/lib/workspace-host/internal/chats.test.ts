@@ -31,18 +31,43 @@ it("hands main a chat's cards with what crosses a port", async () => {
   );
 
   expect(
-    (await chats().chatAskStatesOf({ chatId })).map(({ ask, live }) => ({
-      askedAt: ask.askedAt,
-      id: ask.id,
-      live,
-    })),
-  ).toEqual([{ askedAt: expect.any(Date), id: askId, live: true }]);
-  expect(
     (await chats().openAsks({ chatId })).map(({ askedAt, id }) => ({
       askedAt,
       id,
     })),
   ).toEqual([{ askedAt: expect.any(Date), id: askId }]);
+});
+
+it("hands main the asks raised since a time, for every chat named in one call", async () => {
+  const sessionId = StoreId.newSessionId();
+  const waiting = await chatFor(sessionId);
+  const askId = await recordAsk(
+    { chatId: waiting, sessionId },
+    "folder",
+    path.join(getWorkspaceConfig().rootDir, "Reports"),
+  );
+  const quiet = await chatFor(StoreId.newSessionId());
+  const since = Date.now() - 60_000;
+
+  const answer = await chats().asksRaisedSince({
+    chatIds: [waiting, quiet],
+    since,
+  });
+  const later = await chats().asksRaisedSince({
+    chatIds: [waiting],
+    since: Date.now() + 60_000,
+  });
+
+  expect(
+    answer.map(({ asks, chatId }) => ({
+      asks: asks.map(({ id }) => id),
+      chatId,
+    })),
+  ).toEqual([
+    { asks: [askId], chatId: waiting },
+    { asks: [], chatId: quiet },
+  ]);
+  expect(later).toEqual([{ asks: [], chatId: waiting }]);
 });
 
 /** A message of `role` in the session, with one text part per text. */

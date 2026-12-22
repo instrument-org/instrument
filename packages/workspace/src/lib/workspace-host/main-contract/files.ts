@@ -22,6 +22,7 @@ import { filesRows } from "../protocol";
 interface MacModule {
   finderEntries(folder: string): Promise<string>;
   isDataless(file: string): boolean;
+  promptOnScreen(): Promise<string>;
   resolveAlias(file: string): Promise<string>;
 }
 
@@ -116,6 +117,27 @@ function resolveAliasFrom(
   };
 }
 
+/**
+ * Whether one of macOS's own permission prompts is on screen now, by the
+ * window list, from the Mac's module at `modulePath`: false with no module
+ * and where it could not say.
+ */
+function promptOnScreenFrom(
+  modulePath: string | undefined,
+): () => Promise<boolean> {
+  const module = macModuleAt(modulePath);
+  return async () => {
+    const loaded = module();
+    if (!loaded) {
+      return false;
+    }
+    const answer = z
+      .union([z.object({ onScreen: z.boolean() }), FailedSchema])
+      .parse(JSON.parse(await loaded.promptOnScreen()));
+    return "onScreen" in answer && answer.onScreen;
+  };
+}
+
 const run = promisify(execFile);
 
 /**
@@ -137,9 +159,9 @@ function downloadRequest(
  * The computer's files as main sees them, as the host reaches them through
  * main: the calls over the link, each where main has it, and the rest
  * answered in the host, each where main has it too: `cloudServiceOf` from
- * the host's copy of main's state; `isDataless`, `finderEntries` and
- * `resolveAlias` from the Mac's module, which the host loads from where main
- * does (`HostStart.nativeModulePath`); `requestDownload` through the
+ * the host's copy of main's state; `isDataless`, `finderEntries`,
+ * `macosPromptOnScreen` and `resolveAlias` from the Mac's module, which the
+ * host loads from where main does (`HostStart.nativeModulePath`); `requestDownload` through the
  * launcher main names (`HostStart.downloader`); and `isRefusedFile` by the
  * rule main starts the host with (`HostStart.viewRule`).
  */
@@ -182,7 +204,7 @@ export function filesFromMain(
     }),
     ...(has.macAppAccess && { macAppAccess: rows.macAppAccess }),
     ...(has.macosPromptOnScreen && {
-      macosPromptOnScreen: rows.macosPromptOnScreen,
+      macosPromptOnScreen: promptOnScreenFrom(nativeModulePath),
     }),
     ...(has.requestDownload && {
       requestDownload: downloadRequest(downloader),

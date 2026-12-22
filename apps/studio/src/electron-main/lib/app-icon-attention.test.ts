@@ -29,18 +29,21 @@ function makeRun() {
   const sent: { id: ChatId; kind: string }[][] = [];
   let ended = false;
   let wake: (() => void) | undefined;
-  const asksOf = ({ chatId }: { chatId: ChatId }) => {
-    const card = cards.get(chatId);
-    return card ? [card] : [];
-  };
+  const calls: ChatId[][] = [];
   return {
+    calls,
     client: {
       internal: {
         chats: {
-          chatAskStatesOf: (input: { chatId: ChatId }) =>
-            Promise.resolve(asksOf(input).map((ask) => ({ ask, live: true }))),
-          openAsks: (input: { chatId: ChatId }) =>
-            Promise.resolve(asksOf(input)),
+          asksRaisedSince: ({ chatIds }: { chatIds: ChatId[] }) => {
+            calls.push(chatIds);
+            return Promise.resolve(
+              chatIds.map((chatId) => {
+                const card = cards.get(chatId);
+                return { asks: card ? [card] : [], chatId };
+              }),
+            );
+          },
         },
         events: {
           recordChanges: () =>
@@ -160,5 +163,27 @@ describe("the app icon across runs of the workspace's host process", () => {
     await settle();
 
     expect(setBadgeCount).toHaveBeenLastCalledWith(0);
+    started.end();
+  });
+
+  it("reads every chat a batch of changes moved in one call to the host", async () => {
+    const other = "2026-12-07-rename-photos" as ChatId;
+    const run = makeRun();
+    started = run;
+    startAppIconAttention({ appWindow: () => null });
+    await vi.advanceTimersByTimeAsync(0);
+
+    cards.set(chat, { askedAt: new Date(Date.now() + 1000), id: "card-2" });
+    cards.set(other, { askedAt: new Date(Date.now() + 1000), id: "card-3" });
+    run.push([
+      { id: chat, kind: "messages" },
+      { id: other, kind: "session" },
+      { id: chat, kind: "session" },
+    ]);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(run.calls).toEqual([[chat, other]]);
+    expect(setBadgeCount).toHaveBeenLastCalledWith(2);
+    run.end();
   });
 });

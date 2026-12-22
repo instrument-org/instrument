@@ -25,7 +25,7 @@ import {
   makesVideo,
   modelChoicesFor,
   modelDetailsFor,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { eventIterator } from "@orpc/server";
 import { Result } from "typescript-result";
 import { z } from "zod";

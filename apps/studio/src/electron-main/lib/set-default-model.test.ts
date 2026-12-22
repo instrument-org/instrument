@@ -76,7 +76,7 @@ vi.mock("./chatgpt-account", () => ({
 }));
 vi.mock("./claude-account", () => ({}));
 vi.mock("./grok-account", () => ({}));
-vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
+vi.mock("@instrument-org/ai-gateway/electron", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchModelResultsForProviders: (configs: { type: string }[]) =>
     Promise.resolve(

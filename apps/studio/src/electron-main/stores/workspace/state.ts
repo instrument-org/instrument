@@ -8,7 +8,7 @@ import {
   pickLogSchema,
 } from "@/shared/remembered-picks";
 import { type SetupRecord, SetupRecordSchema } from "@/shared/setup";
-import { type ModelRoutes } from "@instrument-org/ai-gateway";
+import { type ModelRoutes } from "@instrument-org/ai-gateway/electron";
 import Store from "@/electron-main/stores/store";
 import { z } from "zod";
 

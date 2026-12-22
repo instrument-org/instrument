@@ -14,12 +14,12 @@ import {
   fetchOpenRouterImageModels,
   parseOpenRouterImageModels,
 } from "./fetch-models/openrouter-images";
+import { getImageModelFor } from "./get-ai-sdk-image-model";
 import {
   findImageModel,
   firstImageModelURI,
-  getImageModelFor,
   listImageModels,
-} from "./get-ai-sdk-image-model";
+} from "./image-models";
 import { MediaModelUnavailable } from "./media-models";
 
 vi.mock("./fetch-models/openrouter-images", async (importOriginal) => ({

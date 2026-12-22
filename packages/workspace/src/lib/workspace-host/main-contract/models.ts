@@ -1,7 +1,7 @@
 import { type MediaModelCache } from "@instrument-org/ai-gateway";
+import { isEqual } from "radashi";
 
 import { type WorkspaceInput } from "../../../machines/workspace";
-import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
 import { type CachedModels } from "../main-state/models";
 import { type FromMain } from "./from-main";
@@ -9,10 +9,21 @@ import { rowsFromMain } from "../crossing";
 import { modelsRows } from "../protocol";
 
 /**
+ * How long a list equal to the one the host has goes unsent: main dates the
+ * chat models' lists by their last write and drops one unwritten for 30
+ * days, rewriting an unchanged one once a day (`RESTAMP_MS` in main's model
+ * cache), so the host sends an unchanged list that often.
+ */
+const UNCHANGED_SENT_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/**
  * A model cache as the host has it: read from the host's copy of main's
  * state (`cached`), and written to main and to that copy at once, held
  * there until main has applied the write (`hold`), so a read right after a
- * write has it.
+ * write has it. A list equal to the one the host already has is sent at
+ * most once a day (`UNCHANGED_SENT_EVERY_MS`), since a media catalog is
+ * written on every read of it, and main would serialize the whole list each
+ * time only to find it unchanged.
  */
 function cacheFromMain<Model>({
   cached,
@@ -26,6 +37,7 @@ function cacheFromMain<Model>({
   ) => void;
   write: (cacheIdentifier: string, models: Model[]) => Promise<void>;
 }): MediaModelCache<Model> {
+  const sentAt = new Map<string, number>();
   return {
     read: (cacheIdentifier) => {
       const lists = cached();
@@ -34,6 +46,17 @@ function cacheFromMain<Model>({
         : undefined;
     },
     write: (cacheIdentifier, models) => {
+      const lists = cached();
+      const now = Date.now();
+      if (
+        Object.hasOwn(lists, cacheIdentifier) &&
+        isEqual(lists[cacheIdentifier], models) &&
+        now - (sentAt.get(cacheIdentifier) ?? -Infinity) <
+          UNCHANGED_SENT_EVERY_MS
+      ) {
+        return;
+      }
+      sentAt.set(cacheIdentifier, now);
       hold(
         (lists) => {
           const { [cacheIdentifier]: _written, ...others } = lists;
@@ -49,7 +72,8 @@ function cacheFromMain<Model>({
 }
 
 /**
- * The model connections, credentials and caches, as the host reaches them
+ * The model connections, credentials and caches, and what a web search is
+ * sent with, as the host reaches them
  * through main: the calls and the cache and route writes over the link,
  * and the reads from the host's copy of main's state, which has each write
  * at once, held until main has applied it (`FromMain.hold`).
@@ -65,11 +89,11 @@ export function modelsFromMain(
   | "imageModelURI"
   | "modelCache"
   | "modelRoutes"
+  | "platformSearchRequest"
   | "refreshExpiredCredentials"
   | "replaceRefusedCredential"
   | "videoModelCache"
   | "videoModelURI"
-  | "webSearch"
 > {
   const rows = rowsFromMain<WorkspaceConfig, typeof modelsRows>(
     modelsRows,
@@ -113,6 +137,7 @@ export function modelsFromMain(
       },
       unavailable: () => new Set(main.state.current().unavailableProviders),
     },
+    platformSearchRequest: rows.platformSearchRequest,
     refreshExpiredCredentials: rows.refreshExpiredCredentials,
     replaceRefusedCredential: rows.replaceRefusedCredential,
     videoModelCache: cacheFromMain({
@@ -126,18 +151,5 @@ export function modelsFromMain(
       write: rows.videoModelCache.write,
     }),
     videoModelURI: rows.videoModelURI,
-    webSearch: async (request) => {
-      try {
-        return await rows.webSearch(request);
-      } catch (error) {
-        // Main answers a search its signal ends as canceled, but the call
-        // fails here as soon as the signal aborts, before that answer
-        // crosses.
-        if (request.signal.aborted) {
-          return WEB_SEARCH_CANCELED;
-        }
-        throw error;
-      }
-    },
   };
 }

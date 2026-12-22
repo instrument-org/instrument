@@ -69,8 +69,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `config.defaultModelURI` | call | main-store |
 | `config.draftReleased` | notice | main-store |
 | `config.draftSent` | notice | main-store |
-| `config.driveNames` | call | moves |
-| `config.ensureOutputFolderIcon` | call | moves |
+| `config.driveNames` | call | studio-code |
+| `config.ensureOutputFolderIcon` | call | studio-code |
 | `config.getUser` | call | secret |
 | `config.guideStepOf` | call | electron |
 | `config.hostedLimiter.acquire` | call | shared-limit |
@@ -79,9 +79,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `config.imageModelURI` | call | main-store |
 | `config.lookUpSentLinkTitles` | notice | main-store |
 | `config.macAppAccess` | call | person |
-| `config.macosPromptOnScreen` | call | moves |
 | `config.modelCache.write` | notice | main-store |
 | `config.modelRoutes.remember` | notice | main-store |
+| `config.noteHostedRefusal` | notice | secret |
+| `config.platformSearchRequest` | call | secret |
 | `config.printing.pdfOfPage` | call | electron |
 | `config.printing.printSilently` | call | electron |
 | `config.putBackFromTrash` | call | electron |
@@ -96,7 +97,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `config.trashItemUndoably` | call | electron |
 | `config.videoModelCache.write` | notice | main-store |
 | `config.videoModelURI` | call | main-store |
-| `config.webSearch` | call | secret |
 | `config.windowCamera.capture` | call | electron |
 | `config.windowCamera.frame` | call | electron |
 | `config.windowCamera.pageShows` | call | electron |
@@ -112,7 +112,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.copier.statuses` | stream | shared-limit |
 | `services.copier.takeIn` | call | shared-limit |
 | `services.copier.takeInOwn` | call | shared-limit |
-| `services.hostSetup.installedApps` | call | moves |
+| `services.hostSetup.installedApps` | call | studio-code |
 | `services.hostSetup.proxyRoute` | call | electron |
 | `services.hostSetup.startValues` | call | electron |
 | `services.layoutMarks.write` | call | main-store |
@@ -150,6 +150,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `isHostedFeatureAvailable` | mirror |
 | `isPlatformSearchForEveryModel` | mirror |
 | `isRefusedFile` | host |
+| `macosPromptOnScreen` | host |
 | `mayKeepHistory` | mirror |
 | `mayOfferFeedback` | mirror |
 | `mayShareActions` | mirror |
@@ -161,6 +162,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `resolveAlias` | host |
 | `tablessPages.list` | mirror |
 | `videoModelCache.read` | mirror |
+| `webSearch` | host |
 | `windowForChat` | mirror |
 
 ## Host port: main calls the workspace
@@ -229,7 +231,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.chatInfo.chatModelURI` | call |
 | `internal.chatInfo.chatStartedWithApp` | call |
 | `internal.chatInfo.waitInChat` | call |
-| `internal.chats.chatAskStatesOf` | call |
+| `internal.chats.asksRaisedSince` | call |
 | `internal.chats.chatPlaces` | call |
 | `internal.chats.chatTitle` | call |
 | `internal.chats.draftMessagesIn` | call |

@@ -90,7 +90,7 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
 vi.mock("@/electron-main/windows/foreground", () => ({
   focusAppWindow: vi.fn(),
 }));
-vi.mock("@instrument-org/ai-gateway", () => ({
+vi.mock("@instrument-org/ai-gateway/electron", () => ({
   claudeCodeEnvironment: (configDir: string) => ({
     CLAUDE_CONFIG_DIR: configDir,
   }),

@@ -41,12 +41,12 @@ describe("main's state the host reads", () => {
     expect(pushed).toEqual([]);
   });
 
-  it("is checked after a call that changes it with no event, before the answer goes on", async () => {
+  it("is checked after a call that answers it changed it, before the answer goes on", async () => {
     told.length = 0;
     const answer = await checkMainStateAfterAnswer({
       next: () => {
         told.push("answered");
-        return Promise.resolve("the answer");
+        return Promise.resolve(true);
       },
       path: ["config", "refreshExpiredCredentials"],
     });
@@ -56,17 +56,22 @@ describe("main's state the host reads", () => {
       "answered",
       "hosted checked",
       "models checked",
-      "passed on the answer",
+      "passed on true",
     ]);
   });
 
   it.each([
-    ["a notice batch", ["notices", "post"]],
-    ["any other call", ["config", "hostedLimiter", "acquire"]],
-  ])("is not checked after %s", async (_label, path) => {
+    ["a notice batch", ["notices", "post"], undefined],
+    ["any other call", ["config", "hostedLimiter", "acquire"], true],
+    [
+      "a refresh that found nothing expired",
+      ["config", "refreshExpiredCredentials"],
+      false,
+    ],
+  ])("is not checked after %s", async (_label, path, answer) => {
     told.length = 0;
     await checkMainStateAfterAnswer({
-      next: () => Promise.resolve(undefined),
+      next: () => Promise.resolve(answer),
       path,
     });
 

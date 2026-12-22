@@ -3,7 +3,7 @@ import {
   AIGatewayModelURI,
   type AIGatewayProviderConfig,
   connectionName,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { modelWords } from "@instrument-org/workspace/electron";
 
 import { recordPersonAction } from "./actions";

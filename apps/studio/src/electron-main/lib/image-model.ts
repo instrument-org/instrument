@@ -6,7 +6,7 @@ import {
 import {
   firstImageModelURI,
   imageModelWords,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { IMAGE_MODEL_SETTING } from "@/shared/actions";
 
 import { mediaModelSetting } from "./media-model-setting";

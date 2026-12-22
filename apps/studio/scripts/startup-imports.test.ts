@@ -95,17 +95,17 @@ function resolve(
 }
 
 /**
- * Every module main evaluates to start, by the static
- * imports and re-exports that carry a value from its startup roots, with the
- * module that first imported each.
+ * Every module `roots` evaluate (by default, what main evaluates to start), by
+ * the static imports and re-exports that carry a value, with the module that
+ * first imported each.
  */
-function mainStartupGraph() {
+function startupGraph(roots = MAIN_STARTUP_ROOTS) {
   const packages = monorepoPackages();
   const importedBy = new Map<string, string | undefined>(
-    MAIN_STARTUP_ROOTS.map((root) => [root, undefined]),
+    roots.map((root) => [root, undefined]),
   );
   const externals = new Map<string, string>();
-  const queue = [...MAIN_STARTUP_ROOTS];
+  const queue = [...roots];
   for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
     if (!SCRIPT.test(file)) {
       continue;
@@ -155,7 +155,7 @@ function chainTo(
 }
 
 describe("main's startup", () => {
-  const { externals, importedBy } = mainStartupGraph();
+  const { externals, importedBy } = startupGraph();
 
   it("loads none of the workspace's actor, routers or shell", () => {
     const banned = [...importedBy.keys()].flatMap((file) => {
@@ -169,5 +169,18 @@ describe("main's startup", () => {
       return from ? [`${chainTo(from, importedBy)} > ${name}`] : [];
     });
     expect([...banned, ...packages]).toEqual([]);
+  });
+});
+
+describe("the AI gateway's entry for main", () => {
+  it("loads neither the AI SDK nor the MCP SDK", () => {
+    const { externals, importedBy } = startupGraph([
+      path.join(REPO, "packages/ai-gateway/src/electron.ts"),
+    ]);
+    const loaded = ["ai", "@modelcontextprotocol/sdk"].flatMap((name) => {
+      const from = externals.get(name);
+      return from ? [`${chainTo(from, importedBy)} > ${name}`] : [];
+    });
+    expect(loaded).toEqual([]);
   });
 });

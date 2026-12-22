@@ -496,15 +496,15 @@ export const filesRows = {
   driveNames: "call",
   ensureOutputFolderIcon: "call",
   macAppAccess: "call",
-  macosPromptOnScreen: "call",
 } as const satisfies RowTable<WorkspaceConfig>;
 
-/** The hosted limiter. */
+/** The hosted limiter, and the platform's refusals of a search for the account's plan. */
 export const hostedRows = {
   hostedLimiter: { acquire: "call", release: "notice" },
+  noteHostedRefusal: "notice",
 } as const satisfies RowTable<WorkspaceConfig>;
 
-/** The models, their caches and routes, the account and web search. */
+/** The models, their caches and routes, the account and what a web search is sent with. */
 export const modelsRows = {
   defaultModelURI: "call",
   getUser: "call",
@@ -512,11 +512,11 @@ export const modelsRows = {
   imageModelURI: "call",
   modelCache: { write: "notice" },
   modelRoutes: { remember: "notice" },
+  platformSearchRequest: "call",
   refreshExpiredCredentials: "call",
   replaceRefusedCredential: "call",
   videoModelCache: { write: "notice" },
   videoModelURI: "call",
-  webSearch: "call",
 } as const satisfies RowTable<WorkspaceConfig>;
 
 /** What the app knows of the person: their history, sites and location. */
@@ -793,16 +793,21 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  * - `shared-limit`: it is one thing the whole app keeps across runs of the
  *   host: the hosted limiter's leases, the records copier, which is this
  *   device's one sender, and the process trees main ends when a run does.
- * - `moves`: nothing holds it in main; the host can answer it itself, as
- *   it already reads the Finder's answers.
+ * - `studio-code`: it runs code and files of the app's own that the
+ *   workspace package does not carry: the Instrument folder's artwork,
+ *   bundled with main, Windows' drive names by the PowerShell lookup main's
+ *   Open With shares, and the installed Mac apps by the Mac bridge's
+ *   Launch Services lookup. Nothing else holds it in main, and each is
+ *   asked rarely: a window's first open, a listing of the drives, a setup
+ *   guide's check. A host without the app goes without them.
  */
 export type WhyInMain =
   | "electron"
   | "main-store"
-  | "moves"
   | "person"
   | "secret"
-  | "shared-limit";
+  | "shared-limit"
+  | "studio-code";
 
 /** Why each row main serves the host lives in main (`WhyInMain`). */
 export const WHY_IN_MAIN = {
@@ -856,8 +861,8 @@ export const WHY_IN_MAIN = {
   "config.defaultModelURI": "main-store",
   "config.draftReleased": "main-store",
   "config.draftSent": "main-store",
-  "config.driveNames": "moves",
-  "config.ensureOutputFolderIcon": "moves",
+  "config.driveNames": "studio-code",
+  "config.ensureOutputFolderIcon": "studio-code",
   "config.getUser": "secret",
   "config.guideStepOf": "electron",
   "config.hostedLimiter.acquire": "shared-limit",
@@ -866,9 +871,10 @@ export const WHY_IN_MAIN = {
   "config.imageModelURI": "main-store",
   "config.lookUpSentLinkTitles": "main-store",
   "config.macAppAccess": "person",
-  "config.macosPromptOnScreen": "moves",
   "config.modelCache.write": "main-store",
   "config.modelRoutes.remember": "main-store",
+  "config.noteHostedRefusal": "secret",
+  "config.platformSearchRequest": "secret",
   "config.printing.pdfOfPage": "electron",
   "config.printing.printSilently": "electron",
   "config.putBackFromTrash": "electron",
@@ -883,7 +889,6 @@ export const WHY_IN_MAIN = {
   "config.trashItemUndoably": "electron",
   "config.videoModelCache.write": "main-store",
   "config.videoModelURI": "main-store",
-  "config.webSearch": "secret",
   "config.windowCamera.capture": "electron",
   "config.windowCamera.frame": "electron",
   "config.windowCamera.pageShows": "electron",
@@ -899,7 +904,7 @@ export const WHY_IN_MAIN = {
   "services.copier.statuses": "shared-limit",
   "services.copier.takeIn": "shared-limit",
   "services.copier.takeInOwn": "shared-limit",
-  "services.hostSetup.installedApps": "moves",
+  "services.hostSetup.installedApps": "studio-code",
   "services.hostSetup.proxyRoute": "electron",
   "services.hostSetup.startValues": "electron",
   "services.layoutMarks.write": "main-store",
@@ -921,8 +926,9 @@ export const WHY_IN_MAIN = {
  * The functions of the workspace config main serves no row for:
  *
  * - `mirror`: answered from the host's copy of main's state (`MainState`).
- * - `host`: answered in the host, with no call to main: from its start, or
- *   by its own reads of the system.
+ * - `host`: answered in the host: from its start, by its own reads of the
+ *   system, or, for a web search, made in the host of the rows that hand
+ *   it what the request is sent with (`platformWebSearch`).
  */
 export const ANSWERED_IN_HOST = {
   "apps.oauth.redirectUrl": "mirror",
@@ -947,6 +953,7 @@ export const ANSWERED_IN_HOST = {
   isHostedFeatureAvailable: "mirror",
   isPlatformSearchForEveryModel: "mirror",
   isRefusedFile: "host",
+  macosPromptOnScreen: "host",
   mayKeepHistory: "mirror",
   mayOfferFeedback: "mirror",
   mayShareActions: "mirror",
@@ -958,6 +965,7 @@ export const ANSWERED_IN_HOST = {
   resolveAlias: "host",
   "tablessPages.list": "mirror",
   "videoModelCache.read": "mirror",
+  webSearch: "host",
   windowForChat: "mirror",
 } as const satisfies Record<string, Exclude<Crossing, RowKind>>;
 
@@ -1207,12 +1215,13 @@ export const WORKSPACE_ERROR = "WORKSPACE_ERROR";
 
 /**
  * The calls main answers the host that may change what the host reads of
- * main's state with no event to say so: an account's token, which a refresh
- * writes without telling anyone (and a refresh on a timer, which the next
- * provider request's `refreshExpiredCredentials` catches). Main reads those
- * parts of its state again after answering one, and pushes what changed
- * before the answer goes out (`checkMainStateAfterAnswer`). Each is the
- * call's path in what main serves.
+ * main's state, an account's token, where the host reads the change as the
+ * answer arrives. Each answers whether it changed anything: true where a
+ * token had expired or was replaced. Main reads those parts of its state
+ * again after an answer of true or an error, and pushes what changed before
+ * the answer goes out (`checkMainStateAfterAnswer`); after false it reads
+ * nothing, so the call made before each model step costs main the token
+ * stores' reads alone. Each is the call's path in what main serves.
  */
 export const CHANGES_STATE_WITH_NO_EVENT: readonly string[] = [
   "config.refreshExpiredCredentials",

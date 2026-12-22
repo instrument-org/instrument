@@ -1,6 +1,6 @@
 import { logger } from "@/electron-main/lib/electron-logger";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type Ask, type ChatId } from "@instrument-org/workspace/electron";
 import { app, BrowserWindow, nativeImage, type NativeImage } from "electron";
 
 import { cardToAnswer } from "./agent-completion-notifications";
@@ -95,16 +95,25 @@ export function startAppIconAttention({
     }
   };
 
-  const readChat = async (id: ChatId) => {
-    const card = await cardRaisedSince(id, since).catch((error: unknown) => {
+  /** Notes the card each chat waits on now, read in one call to the host. */
+  const readChats = async (ids: ChatId[]) => {
+    let raised: { asks: Ask[]; chatId: ChatId }[] = [];
+    try {
+      raised = await hostClient().internal.chats.asksRaisedSince({
+        chatIds: ids,
+        since,
+      });
+    } catch (error) {
       logger
         .scope("appIconAttention")
-        .warn("Failed to read the chat's cards", error);
-      return undefined;
-    });
-    // A chat that can't be read, a removed one among them, waits on nothing.
-    if (chats.note(id, card)) {
-      callForAttention();
+        .warn("Failed to read the chats' cards", error);
+    }
+    const asksOf = new Map(raised.map(({ asks, chatId }) => [chatId, asks]));
+    for (const id of ids) {
+      // A chat that can't be read, a removed one among them, waits on nothing.
+      if (chats.note(id, cardToAnswer(asksOf.get(id) ?? []))) {
+        callForAttention();
+      }
     }
   };
 
@@ -121,9 +130,7 @@ export function startAppIconAttention({
       ),
     {
       each: async (batch) => {
-        for (const id of new Set(batch.map((change) => change.id))) {
-          await readChat(id);
-        }
+        await readChats([...new Set(batch.map((change) => change.id))]);
         showBadge();
       },
       // A card answered while none was open, between two runs of the
@@ -132,7 +139,7 @@ export function startAppIconAttention({
       opened: () => {
         const waiting = chats.ids();
         if (waiting.length > 0) {
-          void Promise.all(waiting.map(readChat)).then(showBadge);
+          void readChats(waiting).then(showBadge);
         }
       },
       what: "the chats' records for the app icon",
@@ -153,27 +160,6 @@ export function startAppIconAttention({
       );
     });
   }
-}
-
-/**
- * The first card this computer can answer among the chat's raised at or
- * after `since`. The chat's digest, kept beside the chat list's, says
- * whether one is up at all, so a change to a chat with none reads no more
- * of its records.
- */
-async function cardRaisedSince(id: ChatId, since: number) {
-  const host = hostClient();
-  const raised = (
-    await host.internal.chats.chatAskStatesOf({ chatId: id })
-  ).some(({ ask, live }) => live && ask.askedAt.getTime() >= since);
-  if (!raised) {
-    return undefined;
-  }
-  return cardToAnswer(
-    (await host.internal.chats.openAsks({ chatId: id })).filter(
-      (ask) => ask.askedAt.getTime() >= since,
-    ),
-  );
 }
 
 /** Puts the dot over a window's taskbar button while chats wait, and takes it off after. */

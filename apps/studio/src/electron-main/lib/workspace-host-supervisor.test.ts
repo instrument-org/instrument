@@ -4,6 +4,7 @@ import {
   HOST_PROTOCOL_VERSION,
   type HostRequest,
   type HostResponse,
+  type HostWatchdogNote,
 } from "@instrument-org/workspace/workspace-host-protocol";
 import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,6 +30,8 @@ type FakeHost = {
   /** Answers the start with the failure the workspace met. */
   failStart: (message: string) => void;
   killed: boolean;
+  /** Tells main what its watchdog wrote about its held thread. */
+  note: (note: HostWatchdogNote) => void;
   refuseHello: (code: number) => void;
   run: number;
   sent: HostRequest[];
@@ -43,6 +46,7 @@ function fakeHosts() {
     const pid = 100 + started.length;
     let onEnd: (end: HostEnd) => void = () => undefined;
     let onMessage: (message: HostResponse) => void = () => undefined;
+    let onNote: (note: HostWatchdogNote) => void = () => undefined;
     const hello = () => {
       const request = host.sent.find(({ method }) => method === "hello");
       if (!request) {
@@ -102,6 +106,9 @@ function fakeHosts() {
         });
       },
       killed: false,
+      note: (note) => {
+        onNote(note);
+      },
       refuseHello: (code) => {
         onMessage({
           error: { code, message: "refused" },
@@ -122,6 +129,9 @@ function fakeHosts() {
       },
       onMessage: (listener: (message: HostResponse) => void) => {
         onMessage = listener;
+      },
+      onWatchdogNote: (listener: (note: HostWatchdogNote) => void) => {
+        onNote = listener;
       },
       pid,
       send: (request: HostRequest) => {
@@ -159,6 +169,13 @@ function fakeHosts() {
     return run.start();
   };
   return { last, runs, started, startWorkspace, supervisor };
+}
+
+/** Lets the started host's pings go unanswered until the heartbeat kills it, or 5 minutes pass. */
+function leavePingsUnanswered(host: FakeHost) {
+  for (let tick = 0; tick < 60 && !host.killed; tick++) {
+    vi.advanceTimersByTime(ms("5 seconds"));
+  }
 }
 
 /** A host started and answering, its workspace started: where the heartbeat begins. */
@@ -366,6 +383,65 @@ describe("the workspace host's supervisor", () => {
     last().answerPings(true);
     vi.advanceTimersByTime(ms("5 minutes"));
     expect(last().killed).toBe(false);
+  });
+
+  it("counts no unanswered ping once the host's watchdog says its held thread's inspector is open", async () => {
+    const { last } = await startedHost();
+    vi.advanceTimersByTime(ms("5 seconds"));
+    last().answerPings();
+    // Its inspector opened, and a breakpoint held it before the next ping.
+    vi.advanceTimersByTime(ms("10 seconds"));
+    last().note({ heldMs: 5_000, inspecting: true });
+    leavePingsUnanswered(last());
+    expect(last().killed).toBe(false);
+
+    // The debugger let go, and the thread is held again.
+    last().note({ heldMs: 5_000, inspecting: false });
+    leavePingsUnanswered(last());
+    expect(last().killed).toBe(true);
+  });
+
+  it("tells a host the crash seam ended as ended by the seam, and starts the next run however often", async () => {
+    const { last, runs, started, supervisor } = await startedHost();
+    for (let crash = 1; crash <= HOST_RESTART_LIMIT + 1; crash++) {
+      supervisor.markSeam("crashed-by-seam");
+      last().end(crashed);
+      vi.advanceTimersByTime(ms("1 second"));
+      last().answerHello();
+    }
+    // Then a crash of its own, which counts.
+    last().end(crashed);
+    vi.advanceTimersByTime(ms("1 second"));
+
+    expect(started).toHaveLength(HOST_RESTART_LIMIT + 3);
+    expect(runs.filter((run) => run.startsWith("end"))).toEqual([
+      "end 1 crashed-by-seam start-again",
+      "end 2 crashed-by-seam start-again",
+      "end 3 crashed-by-seam start-again",
+      "end 4 crashed-by-seam start-again",
+      "end 5 crashed start-again",
+    ]);
+  });
+
+  it("tells a host the heartbeat killed during the hold seam as held by the seam, and one after it as unresponsive", async () => {
+    const { last, runs, startWorkspace, supervisor } = await startedHost();
+    const done = supervisor.markSeam("held-by-seam");
+    leavePingsUnanswered(last());
+    done();
+    last().end({ exitCode: null, reason: "killed" });
+    vi.advanceTimersByTime(ms("1 second"));
+    last().answerHello();
+    const starting = startWorkspace();
+    last().answerStart();
+    await starting;
+    supervisor.markSeam("held-by-seam")();
+    leavePingsUnanswered(last());
+    last().end({ exitCode: null, reason: "killed" });
+
+    expect(runs.filter((run) => run.startsWith("end"))).toEqual([
+      "end 1 held-by-seam start-again",
+      "end 2 unresponsive start-again",
+    ]);
   });
 
   it("counts a computer's sleep as one unanswered ping, not the time it slept", async () => {

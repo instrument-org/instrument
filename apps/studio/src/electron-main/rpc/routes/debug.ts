@@ -26,6 +26,9 @@ import { worktreeName } from "@/electron-main/lib/worktree-name";
 import { freezesSinceLaunch } from "@/electron-main/lib/freeze-watchdog";
 import { stallsSinceLaunch } from "@/electron-main/lib/main-thread-stalls";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import { markHostSeam } from "@/electron-main/lib/workspace-host";
+import { type SeamEnd } from "@/electron-main/lib/workspace-host-supervisor";
+import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { ORPCError } from "@orpc/server";
 import { app, shell } from "electron";
 import path from "node:path";
@@ -350,14 +353,37 @@ const getAppEnvironment = devOnly
  */
 const host = {
   crash: devOnly.handler(async () => {
-    await withSeamMessage(hostClient().internal.debug.crash());
+    await withSeamMessage(
+      asSeam("crashed-by-seam", () => hostClient().internal.debug.crash()),
+    );
   }),
   hold: devOnly
     .input(z.object({ seconds: z.number().positive().max(120) }))
     .handler(async ({ input }) => {
-      await withSeamMessage(hostClient().internal.debug.hold(input));
+      await withSeamMessage(
+        asSeam("held-by-seam", () => hostClient().internal.debug.hold(input)),
+      );
     }),
 };
+
+/**
+ * Makes `call`, having marked the host it ends as ended by the seam
+ * (`markHostSeam`), so its end puts nothing in Help and counts toward no
+ * restart limit. The mark goes once the call answers or is refused, and
+ * stays where the host ended under it, which its end clears.
+ */
+async function asSeam(reason: SeamEnd, call: () => Promise<void>) {
+  const done = markHostSeam(reason);
+  try {
+    await call();
+  } catch (error) {
+    if (!(error instanceof LinkClosedError)) {
+      done();
+    }
+    throw error;
+  }
+  done();
+}
 
 /**
  * A seam's refusal or failure with its own words, which a thrown `Error`

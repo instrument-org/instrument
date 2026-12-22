@@ -46,7 +46,18 @@ function cachedModelsOf<Model>(
  * it: the caches as they answer for each connection `getAIProviderConfigs`
  * gives. A test's config may leave any of them out.
  */
-export function modelsStateOf(config: Partial<WorkspaceConfig>): ModelsState {
+export function modelsStateOf(
+  config: Partial<
+    Pick<
+      WorkspaceConfig,
+      | "getAIProviderConfigs"
+      | "imageModelCache"
+      | "modelCache"
+      | "modelRoutes"
+      | "videoModelCache"
+    >
+  >,
+): ModelsState {
   const providerConfigs = config.getAIProviderConfigs?.() ?? [];
   return {
     imageModelCache: cachedModelsOf(config.imageModelCache, providerConfigs),

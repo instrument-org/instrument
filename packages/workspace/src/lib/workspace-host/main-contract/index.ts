@@ -96,7 +96,7 @@ function serveMain({
   services,
 }: {
   capture: (error: unknown, notice: Notice) => void;
-  config?: WorkspaceConfig;
+  config?: ConfigFromMain;
   services?: MainServices;
 }): AnyRouter {
   const implementation = { config, services };
@@ -113,14 +113,14 @@ function serveMain({
 }
 
 /**
- * What main serves the host for the workspace config it built, and for its
- * services where given: each config row calls `config`'s own function, but
- * for an exception the host captured, which is rebuilt from how it crossed
- * (`captureFromHost`). A notice that fails is captured through
- * `config.captureException`.
+ * What main serves the host for the workspace config it built, or the
+ * input it builds it from, and for its services where given: each config
+ * row calls `config`'s own function, but for an exception the host
+ * captured, which is rebuilt from how it crossed (`captureFromHost`). A
+ * notice that fails is captured through `config.captureException`.
  */
 export function serveConfigAsMain(
-  config: WorkspaceConfig,
+  config: ConfigFromMain,
   services?: MainServices,
 ): AnyRouter {
   return serveMain({

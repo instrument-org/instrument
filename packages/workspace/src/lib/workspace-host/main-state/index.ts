@@ -1,4 +1,3 @@
-import { type WorkspaceConfig } from "../../../types";
 import { createSnapshot } from "../../snapshot";
 import { type BrowserState, browserStateOf } from "./browser";
 import { type CredentialsState, credentialsStateOf } from "./credentials";
@@ -23,8 +22,20 @@ export type MainState = BrowserState &
 /** The host's copy of main's state, which main sends through the inbox. */
 export const mainState = createSnapshot<MainState>("Main's state");
 
-/** `MainState` read from a config's own functions: what main would send for it. */
-export function mainStateOf(config: WorkspaceConfig): MainState {
+/** The members of a config `MainState` is read from. */
+type MainStateConfig = Parameters<typeof browserStateOf>[0] &
+  Parameters<typeof credentialsStateOf>[0] &
+  Parameters<typeof filesStateOf>[0] &
+  Parameters<typeof hostedStateOf>[0] &
+  Parameters<typeof modelsStateOf>[0] &
+  Parameters<typeof preferencesStateOf>[0] &
+  Parameters<typeof tabHostStateOf>[0];
+
+/**
+ * `MainState` read from a config's own functions, or from the input main
+ * builds its config from: what main would send for it.
+ */
+export function mainStateOf(config: MainStateConfig): MainState {
   return {
     ...browserStateOf(config),
     ...credentialsStateOf(config),

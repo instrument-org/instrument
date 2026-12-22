@@ -2,16 +2,32 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { windowCamera } from "./window-camera";
 
-vi.mock("electron", () => ({
-  BrowserWindow: {},
-  nativeImage: {},
-  webContents: {},
+/** A window of one pixel with the pointer outside it, whose frame is a gray pixel. */
+const shown = vi.hoisted(() => ({
+  window: { getContentBounds: () => ({ height: 1, width: 1, x: 0, y: 0 }) },
 }));
-vi.mock("../browser-view/capture-frame", () => ({ captureFrame: vi.fn() }));
+vi.mock("electron", () => ({
+  BrowserWindow: { fromWebContents: () => shown.window },
+  nativeImage: {
+    createFromBitmap: (bitmap: Buffer) => ({ toPNG: () => bitmap }),
+  },
+  screen: { getCursorScreenPoint: () => ({ x: -1, y: -1 }) },
+  webContents: { fromId: () => ({}) },
+}));
+vi.mock("../browser-view/capture-frame", () => ({
+  captureFrame: () =>
+    Promise.resolve({
+      getSize: () => ({ height: 1, width: 1 }),
+      toBitmap: () => Buffer.from([1, 2, 3, 4]),
+    }),
+}));
 vi.mock("../lib/electron-logger", () => ({
   createScopedLogger: () => ({ info: vi.fn() }),
 }));
-vi.mock("./on-screen", () => ({ isDrivenInstance: () => false }));
+vi.mock("./on-screen", () => ({
+  isDrivenInstance: () => false,
+  outOfSightOf: () => undefined,
+}));
 
 const guest = vi.hoisted(() => ({
   contents: undefined as unknown,
@@ -67,6 +83,29 @@ function page(isolated: Promise<unknown>, children: (main: Frame) => Frame[]) {
 afterEach(() => {
   guest.documents.clear();
   vi.useRealTimers();
+});
+
+describe("windowCamera.masked", () => {
+  const ALL = { blanked: [{ height: 1, width: 1, x: 0, y: 0 }] };
+
+  it("blanks the frame capture named, once", async () => {
+    const captured = await windowCamera.capture(1);
+    expect(captured).toEqual({ frameId: expect.any(String) });
+    const gray = await windowCamera.masked(captured?.frameId ?? "", ALL);
+    expect(gray).toEqual(Buffer.from([0x80, 0x80, 0x80, 0xff]));
+    expect(await windowCamera.masked(captured?.frameId ?? "", ALL)).toBe(
+      undefined,
+    );
+  });
+
+  it("lets go of a frame never blanked", async () => {
+    vi.useFakeTimers();
+    const captured = await windowCamera.capture(1);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await windowCamera.masked(captured?.frameId ?? "", ALL)).toBe(
+      undefined,
+    );
+  });
 });
 
 describe("windowCamera.pageShows", () => {

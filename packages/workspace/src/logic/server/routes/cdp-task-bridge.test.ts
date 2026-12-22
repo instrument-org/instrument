@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  eventsOf,
+  judgingBy,
+  whenDestroyedOf,
+} from "../../../test/helpers/browser-events";
 import { WebSocket } from "ws";
 
 import { cdpMethodsHandled } from "../../../lib/cdp-methods";
@@ -204,6 +209,13 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
       // The bridge's own frames, which are JSON objects.
       sent.push(JSON.parse(data) as Record<string, unknown>),
   };
+  /** The document a live page's main frame has, as main reads it. */
+  const loadedDocumentOf = (targetId: BrowserTargetId) =>
+    live.has(targetId)
+      ? (pages.get(targetId)?.url ??
+        windowList.find((entry) => entry.id === targetId)?.url ??
+        "https://example.com/")
+      : undefined;
   const sendCommand = vi.fn(
     (..._args: unknown[]): Promise<unknown> => Promise.resolve({ ok: true }),
   );
@@ -217,13 +229,13 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
         }
         return Promise.resolve();
       },
-      onTargetDestroyed: (targetId: BrowserTargetId, listener: () => void) => {
+      whenTargetDestroyed: whenDestroyedOf((targetId, listener) => {
         destroyedListeners.set(targetId, [
           ...(destroyedListeners.get(targetId) ?? []),
           listener,
         ]);
         return () => undefined;
-      },
+      }),
       createTarget: (targetId: BrowserTargetId) => {
         live.add(targetId);
         return Promise.resolve();
@@ -237,11 +249,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
             "https://example.com/")
           : undefined,
       getLoadedDocumentUrl: (targetId: BrowserTargetId) =>
-        live.has(targetId)
-          ? (pages.get(targetId)?.url ??
-            windowList.find((entry) => entry.id === targetId)?.url ??
-            "https://example.com/")
-          : undefined,
+        Promise.resolve(loadedDocumentOf(targetId)),
       listTargets: () =>
         Promise.resolve(
           [...live].map((id) => ({
@@ -252,31 +260,22 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
           })),
         ),
       personInputAt: () => undefined,
-      sendCommand,
-      setAgentFileRoots: vi.fn(),
+      sendCommand: judgingBy(loadedDocumentOf, sendCommand),
+      setAgentFileRoots: vi.fn(() => Promise.resolve()),
       stopScreencast: vi.fn(),
-      subscribeEvents: (
-        targetId: BrowserTargetId,
-        onDetach: () => void,
-        onEvent: (
-          method: string,
-          params: unknown,
-          frameSession?: string,
-        ) => void,
-      ) => {
+      events: eventsOf((targetId, onDetach, onEvent, onTitle) => {
         subscribers.set(targetId, [
           ...(subscribers.get(targetId) ?? []),
           { onDetach, onEvent },
         ]);
+        if (onTitle) {
+          titleWatchers.set(targetId, [
+            ...(titleWatchers.get(targetId) ?? []),
+            onTitle,
+          ]);
+        }
         return vi.fn();
-      },
-      subscribeTitle: (targetId: BrowserTargetId, onTitle: () => void) => {
-        titleWatchers.set(targetId, [
-          ...(titleWatchers.get(targetId) ?? []),
-          onTitle,
-        ]);
-        return vi.fn();
-      },
+      }, loadedDocumentOf),
     },
     answerTabAsk: ({ action }: { action: WindowTabAction }) =>
       Promise.resolve(windowAnswer(action) ?? { error: "no answer" }),
@@ -1130,6 +1129,7 @@ describe("a session's browser", () => {
     });
 
     closeByUser(closing.targetId);
+    await flush();
 
     expect(events("Target.detachedFromTarget")).toEqual([
       { sessionId: `session-${closing.tabId}`, targetId: closing.tabId },

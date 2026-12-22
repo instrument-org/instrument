@@ -4,6 +4,8 @@ import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 import { z } from "zod";
 
 import { noteBrowserAgentActivity } from "../../../lib/browser-agent-activity";
+import { watchBrowserEvents } from "../../../lib/browser-events";
+import { DocumentChangedError } from "../../../lib/document-changed-error";
 import {
   agentPathOfFileUrl,
   isLocalAddress,
@@ -14,7 +16,11 @@ import {
   unsandboxedOperandRefusal,
   type WorkspaceFsLayout,
 } from "../../../lib/workspace-fs-layout";
-import { type BrowserTargetId, type WorkspaceConfig } from "../../../types";
+import {
+  type BrowserTargetId,
+  type JudgedDocument,
+  type WorkspaceConfig,
+} from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
 
 // CDP wire envelopes. Inbound is from agent-browser (untrusted JSON), outbound
@@ -203,6 +209,14 @@ export function hasLoaderId(result: unknown): boolean {
 // it. Everything else -- clicking, typing, navigating, reading the page --
 // counts, because from outside the pane they are all the same news.
 const SILENT_COMMANDS = new Set(["Page.screencastFrameAck"]);
+
+/** Why the agent's command is refused while its tab shows a file it may not read. */
+const PAGE_SHOWS_FILE_OUTSIDE =
+  "This tab is showing a file outside the folders you can read, so it cannot be read or used from here. Open one of your own pages, or ask the user.";
+
+/** Why the agent's command is refused while a frame shows a file it may not read. */
+const FRAME_SHOWS_FILE_OUTSIDE =
+  "This frame is showing a file outside the folders you can read, so it cannot be read or used from here.";
 
 /**
  * Commands the agent may still send while its tab shows a file it could not
@@ -430,13 +444,13 @@ interface Frame {
 /**
  * Whether the page in a tab is a local file the agent could not have read.
  *
- * Judged against the address the guest shows now, as the main process sees
- * it, on every command and event; never against the last navigation event
- * the bridge happened to hear, which a page can outrun and the agent can
- * switch off. Closed until the task's layout has been read, so a command
- * racing that first read is refused rather than answered. Every read of the
- * layout is handed to `onLayout`, which is how the main process learns the
- * folders a page in this tab may not take it out of.
+ * Judged against `currentUrl`, the document of the guest's main frame as the
+ * main process has it (`getLoadedDocumentUrl`); never against the last
+ * navigation event the bridge happened to hear, which a page can outrun and
+ * the agent can switch off. Closed until the task's layout has been read, so
+ * a command racing that first read is refused rather than answered. Every
+ * read of the layout is handed to `onLayout`, which is how the main process
+ * learns the folders a page in this tab may not take it out of.
  */
 export function createLocalFileGate({
   currentUrl,
@@ -444,7 +458,7 @@ export function createLocalFileGate({
   readLayout,
 }: {
   currentUrl: () => string | undefined;
-  onLayout?: (layout: WorkspaceFsLayout) => void;
+  onLayout?: (layout: WorkspaceFsLayout) => Promise<void>;
   readLayout: (() => Promise<WorkspaceFsLayout>) | undefined;
 }) {
   let layout: undefined | WorkspaceFsLayout;
@@ -454,7 +468,7 @@ export function createLocalFileGate({
     const next = await readLayout?.();
     if (next) {
       layout = next;
-      onLayout?.(next);
+      await onLayout?.(next);
     }
     loaded = true;
   };
@@ -631,11 +645,18 @@ export function openTargetSession({
   // where nothing this connection set up comes along.
   let pageGone = false;
   const leftOnPage = emptyLeftOnPage();
+  // The document of the page's main frame as main had it when it last told
+  // the bridge: as the connection opens, with each event, and when it
+  // refuses a command judged against another (`DocumentChangedError`).
+  let documentUrl: string | undefined;
+  const readDocument = async () => {
+    documentUrl = await workspaceConfig.browser.getLoadedDocumentUrl(targetId);
+  };
   const fileGate = createLocalFileGate({
-    currentUrl: () => workspaceConfig.browser.getLoadedDocumentUrl(targetId),
-    onLayout: (layout) => {
+    currentUrl: () => documentUrl,
+    onLayout: async (layout) => {
       if (!ended) {
-        workspaceConfig.browser.setAgentFileRoots(
+        await workspaceConfig.browser.setAgentFileRoots(
           targetId,
           hostRootsOf(layout),
         );
@@ -643,27 +664,41 @@ export function openTargetSession({
     },
     readLayout: hasTarget ? readLayout : undefined,
   });
-  let queue = fileGate.load().catch(workspaceConfig.captureException);
+  let queue = Promise.all([readDocument(), fileGate.load()])
+    .then(noop)
+    .catch(workspaceConfig.captureException);
 
   connectionsByTarget.set(
     targetId,
     (connectionsByTarget.get(targetId) ?? 0) + 1,
   );
 
-  /** Sends a command to the page, or to one of its frames by its session. */
+  /**
+   * Sends a command to the page, or to one of its frames by its session;
+   * with `judged`, only while the page's main frame has that document.
+   */
   const toGuest = (
     method: string,
     params: unknown,
     frameSession: string | undefined,
+    judged?: JudgedDocument,
   ) =>
-    frameSession === undefined
-      ? workspaceConfig.browser.sendCommand(targetId, method, params)
-      : workspaceConfig.browser.sendCommand(
+    judged !== undefined
+      ? workspaceConfig.browser.sendCommand(
           targetId,
           method,
           params,
           frameSession,
-        );
+          judged,
+        )
+      : frameSession === undefined
+        ? workspaceConfig.browser.sendCommand(targetId, method, params)
+        : workspaceConfig.browser.sendCommand(
+            targetId,
+            method,
+            params,
+            frameSession,
+          );
 
   /**
    * Lets go of a pause the agent set up before the page or frame got
@@ -887,14 +922,59 @@ export function openTargetSession({
     }
   };
 
-  unsubscribe = workspaceConfig.browser.subscribeEvents(
-    targetId,
-    () => {
+  unsubscribe = watchBrowserEvents(workspaceConfig.browser, targetId, {
+    onDetach: () => {
       pageGone = true;
       onDetach();
     },
+    onDocument: (url) => {
+      documentUrl = url;
+    },
     onEvent,
-  );
+  });
+
+  /**
+   * Why a command that does not pass a closed gate is refused, judged
+   * against the document the bridge knows the page to have; undefined where
+   * it is not.
+   */
+  const closedTo = (frame: Frame | undefined) => {
+    if (fileGate.isClosed()) {
+      return PAGE_SHOWS_FILE_OUTSIDE;
+    }
+    if (frame && frameIsClosed(frame)) {
+      return FRAME_SHOWS_FILE_OUTSIDE;
+    }
+    return undefined;
+  };
+
+  /**
+   * Sends the agent's command judged against the document the bridge knows
+   * the page to have. Where main has another (`DocumentChangedError`), the
+   * command is judged again against that one, and refused or sent once more.
+   */
+  const toGuestJudged = async (
+    method: string,
+    params: unknown,
+    frame: Frame | undefined,
+    frameSession: string | undefined,
+  ) => {
+    try {
+      return await toGuest(method, params, frameSession, judgedNow());
+    } catch (error) {
+      if (!(error instanceof DocumentChangedError)) {
+        throw error;
+      }
+      documentUrl = error.documentUrl;
+      const refusal = closedTo(frame);
+      if (refusal !== undefined) {
+        throw new Error(refusal);
+      }
+      return await toGuest(method, params, frameSession, judgedNow());
+    }
+  };
+  const judgedNow = (): JudgedDocument =>
+    documentUrl === undefined ? {} : { url: documentUrl };
 
   const handleCommand = async (message: CdpRequest) => {
     const { id, method } = message;
@@ -955,31 +1035,15 @@ export function openTargetSession({
     // A page can still take its tab to a file the agent could not have
     // opened (a link, a script setting `location`), and the person can open
     // one in a tab the agent drives. Until the tab leaves it, the agent may
-    // navigate away and nothing else.
-    if (fileGate.isClosed() && !PASSES_CLOSED_FILE_GATE.test(method)) {
-      send({
-        error: {
-          code: -32_000,
-          message:
-            "This tab is showing a file outside the folders you can read, so it cannot be read or used from here. Open one of your own pages, or ask the user.",
-        },
-        id,
-      });
-      return;
+    // navigate away and nothing else. A refusal is judged against main's
+    // document read again, since the one the bridge last heard can be older.
+    const judged = !PASSES_CLOSED_FILE_GATE.test(method);
+    if (judged && closedTo(frame) !== undefined) {
+      await readDocument();
     }
-    if (
-      frame &&
-      frameIsClosed(frame) &&
-      !PASSES_CLOSED_FILE_GATE.test(method)
-    ) {
-      send({
-        error: {
-          code: -32_000,
-          message:
-            "This frame is showing a file outside the folders you can read, so it cannot be read or used from here.",
-        },
-        id,
-      });
+    const gateRefusal = judged ? closedTo(frame) : undefined;
+    if (gateRefusal !== undefined) {
+      send({ error: { code: -32_000, message: gateRefusal }, id });
       return;
     }
 
@@ -1015,7 +1079,10 @@ export function openTargetSession({
     if (frame) {
       frame.used = true;
     }
-    toGuest(method, params ?? {}, frameSession)
+    (judged
+      ? toGuestJudged(method, params ?? {}, frame, frameSession)
+      : toGuest(method, params ?? {}, frameSession)
+    )
       .then(async (result) => {
         if (ended) {
           // The teardown put back only what had been answered by then, so
@@ -1114,7 +1181,9 @@ export function openTargetSession({
       connectionsByTarget.set(targetId, remaining);
     } else {
       connectionsByTarget.delete(targetId);
-      workspaceConfig.browser.setAgentFileRoots(targetId, null);
+      void workspaceConfig.browser
+        .setAgentFileRoots(targetId, null)
+        .catch(workspaceConfig.captureException);
       // With no agent left, nothing is watching the page's frames.
       if (!isGone) {
         void workspaceConfig.browser

@@ -323,15 +323,15 @@ async function targetOf(
  * chat's own tools could not read, which the window would otherwise read
  * for it.
  */
-function showsFileOutside(
+async function showsFileOutside(
   page: string | undefined,
   ctx: CapabilityContext,
-): boolean {
+): Promise<boolean> {
   const targetId = parseBrowserTargetId(page ?? "");
   if (targetId === null) {
     return false;
   }
-  const url = getWorkspaceConfig().browser.getLoadedDocumentUrl(targetId);
+  const url = await getWorkspaceConfig().browser.getLoadedDocumentUrl(targetId);
   return (
     url !== undefined &&
     isLocalAddress(url) &&
@@ -521,11 +521,11 @@ export const windowRead = defineCapability({
     // Checked on both sides of the read, since a page can take its own tab to
     // another file while the window reads it, by the page the tab draws,
     // which for a tab on an HTML file is not the tab's id.
-    if (showsFileOutside(tab, ctx)) {
+    if (await showsFileOutside(tab, ctx)) {
       throw new Error(outsideFile(tab));
     }
     const page = pageTabNamed(await chatPageTabs(ctx.chatId), tab);
-    if (page !== undefined && showsFileOutside(page.targetId, ctx)) {
+    if (page !== undefined && (await showsFileOutside(page.targetId, ctx))) {
       throw new Error(outsideFile(page.id));
     }
     const answer = await ask({ kind: "read", tabId: tab }, ctx);
@@ -535,7 +535,7 @@ export const windowRead = defineCapability({
     if (answer.error) {
       throw new Error(answer.error);
     }
-    if (showsFileOutside(answer.targetId ?? tab, ctx)) {
+    if (await showsFileOutside(answer.targetId ?? tab, ctx)) {
       throw new Error(outsideFile(answer.tabId ?? tab));
     }
     const note = await signedOutAppNoteFor({

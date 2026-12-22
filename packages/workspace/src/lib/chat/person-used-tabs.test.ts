@@ -7,6 +7,7 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { CHAT_HIDDEN_TAB_CAP } from "../../schemas/chat-state";
 import { StoreId } from "../../schemas/store-id";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
+import { AbsolutePathSchema } from "../../schemas/paths";
 import { browserTargetOf } from "../../types";
 import { getChatState, setChatState } from "../chat-record";
 import { chatStatePath } from "../chat-dir-utils";
@@ -55,8 +56,16 @@ beforeEach(async () => {
   captured = [];
   window.closes = [];
   window.pages = [];
+  const config = getWorkspaceConfig();
   setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+    ...config,
+    // Every page is live until the browser tells of its end.
+    browser: {
+      ...config.browser,
+      getTargetMeta: () => ({
+        partitionDir: AbsolutePathSchema.parse(path.join(root, "profile")),
+      }),
+    },
     captureException: (error: unknown) => {
       captured.push(error);
     },

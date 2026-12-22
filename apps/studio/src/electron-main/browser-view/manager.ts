@@ -23,9 +23,13 @@ import {
 import {
   type AbsolutePath,
   type BrowserConfig,
+  type BrowserEvent,
   type BrowserTarget,
   type BrowserTargetId,
   BrowserTargetIdSchema,
+  createEventStream,
+  DocumentChangedError,
+  type JudgedDocument,
   StoreId,
 } from "@instrument-org/workspace/electron";
 import {
@@ -312,6 +316,12 @@ export interface BrowserViewManager {
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
   browser: BrowserConfig;
+  // Calls `listener` once the target's guest is destroyed, at once for a
+  // target with none; answers what stops it.
+  onTargetDestroyed: (
+    targetId: BrowserTargetId,
+    listener: () => void,
+  ) => () => void;
   // The targets one window's renderer mounts and whether each guest has
   // attached yet. Its pool mounts a guest for every id; the UI treats only
   // attached ones as live.
@@ -2351,11 +2361,17 @@ function createBrowserViewManager(): BrowserViewManager {
     method: string,
     params: unknown,
     frameSession: string | undefined,
-    { byAgent }: { byAgent: boolean },
+    { byAgent, judged }: { byAgent: boolean; judged?: JudgedDocument },
   ) {
     const entry = entries.get(targetId);
     if (entry?.closing) {
       throw new Error(`Browser target closing: ${targetId}`);
+    }
+    if (judged) {
+      const loaded = loadedDocumentOf(targetId);
+      if (judged.url !== loaded) {
+        throw new DocumentChangedError(loaded);
+      }
     }
     if (entry) {
       await wakeGuest(entry, notifyEntriesChanged);
@@ -2542,29 +2558,26 @@ function createBrowserViewManager(): BrowserViewManager {
         ? guests.addressOf(guest.id, guest.mainFrame)
         : undefined;
     },
-    getLoadedDocumentUrl: (targetId) => {
-      const entry = entries.get(targetId);
-      const guest = entry?.webContents;
-      return guest && !guest.isDestroyed()
-        ? guests.documentOf(guest.id, guest.mainFrame)
-        : undefined;
-    },
+    getLoadedDocumentUrl: (targetId) =>
+      Promise.resolve(loadedDocumentOf(targetId)),
     contentBlocking: (targets, blocking) => {
       const task = guests.setAdBlocking(targets, blocking);
       if (blocking !== undefined) {
         adBlockingChanged();
       }
-      return { task, workspace: isBlocking() };
+      return Promise.resolve({ task, workspace: isBlocking() });
     },
     listTargets,
     tabSound: (targetId, muted) => {
       const guest = liveGuestOf(targetId);
       if (!guest) {
-        return undefined;
+        return Promise.resolve(undefined);
       }
-      return muted === undefined
-        ? { state: soundState(guest) }
-        : setMutedByAgent(guest, muted);
+      return Promise.resolve(
+        muted === undefined
+          ? { state: soundState(guest) }
+          : setMutedByAgent(guest, muted),
+      );
     },
     tabsWithSoundNews: () =>
       [...entries].flatMap(([targetId, entry]) =>
@@ -2577,7 +2590,7 @@ function createBrowserViewManager(): BrowserViewManager {
       ),
     takeTabSoundNews: (targetId) => {
       const guest = liveGuestOf(targetId);
-      return guest ? takeSoundNews(guest) : [];
+      return Promise.resolve(guest ? takeSoundNews(guest) : []);
     },
     loadPage: async (targetId, url) => {
       await sendToGuest(targetId, "Page.navigate", { url }, undefined, {
@@ -2585,15 +2598,21 @@ function createBrowserViewManager(): BrowserViewManager {
       });
     },
     noteRestore: noteRestored,
-    onTargetDestroyed,
+    whenTargetDestroyed: (targetId, signal) =>
+      new Promise((resolve) => {
+        const stop = onTargetDestroyed(targetId, resolve);
+        signal.addEventListener("abort", stop, { once: true });
+      }),
     sendCommand: ((
       targetId: BrowserTargetId,
       method: string,
       params?: unknown,
       frameSession?: string,
+      judged?: JudgedDocument,
     ) =>
       sendToGuest(targetId, method, params, frameSession, {
         byAgent: true,
+        ...(judged === undefined ? {} : { judged }),
       })) satisfies BrowserConfig["sendCommand"],
     sleepGuest: (targetId) => {
       const entry = entries.get(targetId);
@@ -2617,6 +2636,7 @@ function createBrowserViewManager(): BrowserViewManager {
       if (entry) {
         entry.agentFileRoots = roots;
       }
+      return Promise.resolve();
     },
     stopScreencast: (targetId) => {
       const entry = entries.get(targetId);
@@ -2624,27 +2644,80 @@ function createBrowserViewManager(): BrowserViewManager {
         stopScreencast(entry);
       }
     },
-    subscribeEvents: (targetId, onDetach, onEvent) =>
-      subscribeEvents({
+    events: (targetId, signal, options) => {
+      const { end, push, stream } = createEventStream<BrowserEvent>(signal);
+      let stopTitle: () => void = noop;
+      let stopEvents: () => void = noop;
+      const stop = () => {
+        stopEvents();
+        stopTitle();
+      };
+      signal.addEventListener("abort", stop, { once: true });
+      stopEvents = subscribeEvents({
         ensureDebuggerAttached,
         entries,
-        onDetach,
-        onEvent,
+        onDetach: () => {
+          stop();
+          push({ type: "detached" });
+          end();
+        },
+        onEvent: (method, params, frameSession) => {
+          const document = options?.documents
+            ? { document: judgedDocumentOf(targetId) }
+            : {};
+          push(
+            frameSession === undefined
+              ? { ...document, method, params, type: "cdp" }
+              : { ...document, frameSession, method, params, type: "cdp" },
+          );
+        },
         targetId,
-      }),
-    subscribeTitle: (targetId, onTitle) => {
-      const guest = entries.get(targetId)?.webContents;
-      if (!guest || guest.isDestroyed()) {
-        return noop;
+      });
+      if (options?.titles) {
+        stopTitle = subscribeTitle(targetId, () => {
+          push({ type: "title" });
+        });
       }
-      guest.on("page-title-updated", onTitle);
-      return () => {
-        if (!guest.isDestroyed()) {
-          guest.off("page-title-updated", onTitle);
-        }
-      };
+      if (signal.aborted) {
+        stop();
+      }
+      return Promise.resolve(stream);
     },
   };
+
+  /**
+   * The address of the document in the guest's main frame, as main saw it
+   * arrive; undefined for a target with no live guest.
+   */
+  function loadedDocumentOf(targetId: BrowserTargetId) {
+    const guest = entries.get(targetId)?.webContents;
+    return guest && !guest.isDestroyed()
+      ? guests.documentOf(guest.id, guest.mainFrame)
+      : undefined;
+  }
+
+  /** The document a command is judged against (`loadedDocumentOf`). */
+  function judgedDocumentOf(targetId: BrowserTargetId): JudgedDocument {
+    const url = loadedDocumentOf(targetId);
+    return url === undefined ? {} : { url };
+  }
+
+  /**
+   * Calls `onTitle` each time the guest's page sets its title, by a load or
+   * from script, which no event of its debugger says. Answers what stops it.
+   */
+  function subscribeTitle(targetId: BrowserTargetId, onTitle: () => void) {
+    const guest = entries.get(targetId)?.webContents;
+    if (!guest || guest.isDestroyed()) {
+      return noop;
+    }
+    guest.on("page-title-updated", onTitle);
+    return () => {
+      if (!guest.isDestroyed()) {
+        guest.off("page-title-updated", onTitle);
+      }
+    };
+  }
 
   // The panel calls this to reconcile a guest's device emulation to the
   // currently-desired state every time it shows the guest (and whenever the
@@ -2749,6 +2822,7 @@ function createBrowserViewManager(): BrowserViewManager {
       hiddenPageChanged = changed;
     },
     browser,
+    onTargetDestroyed,
     continueDespiteCertificate,
     reenableCertificateWarnings,
     lastLoadOf: (targetId) => {

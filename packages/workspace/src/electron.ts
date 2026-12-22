@@ -291,6 +291,8 @@ export {
   settleSentDrafts,
 } from "./lib/drafts/send";
 export { writeDataDirReadme } from "./lib/data-dir-readme";
+export { DocumentChangedError } from "./lib/document-changed-error";
+export { createEventStream } from "./lib/event-stream";
 export { type MemoriesMoved, moveMemoriesToFolder } from "./lib/memory/move";
 export { listMemories, memoryDir } from "./lib/memory/store";
 export { type FolderMoved } from "./lib/move-out-of-data-dir";
@@ -483,7 +485,9 @@ export {
 } from "./schemas/web-search";
 export {
   type BrowserConfig,
+  type BrowserEvent,
   type HumanCheckReason,
+  type JudgedDocument,
   type PageLayout,
   type TabSound,
   type TabSoundNews,

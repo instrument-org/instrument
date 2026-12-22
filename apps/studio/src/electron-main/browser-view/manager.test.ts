@@ -3,6 +3,7 @@ import {
   type AbsolutePath,
   type BrowserTargetId,
   browserTargetOf,
+  DocumentChangedError,
   StoreId,
 } from "@instrument-org/workspace/electron";
 import { type WebContents } from "electron";
@@ -114,6 +115,25 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
+
+/** Calls `detached` once the target's debugger lets go of its guest, as its events say. */
+async function hearDetach(
+  manager: ReturnType<typeof getBrowserViewManager>,
+  targetId: BrowserTargetId,
+  detached: () => void,
+) {
+  const events = await manager.browser.events(
+    targetId,
+    new AbortController().signal,
+  );
+  void (async () => {
+    for await (const event of events) {
+      if (event.type === "detached") {
+        detached();
+      }
+    }
+  })();
+}
 
 describe("getBrowserViewManager", () => {
   // A first launch opens the window during setup, before any workspace has
@@ -637,6 +657,34 @@ describe("getBrowserViewManager", () => {
       hidden.emit("destroyed");
     });
 
+    it("sends a judged command only while the page has the document it was judged against", async () => {
+      const host = hostWith(1301);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1301 })
+        .catch(() => undefined);
+      const { calls } = attachGuest(host, targetId, 13001);
+      const judgedOn = (url?: string) =>
+        manager.browser.sendCommand(
+          targetId,
+          "Runtime.evaluate",
+          {},
+          undefined,
+          url === undefined ? {} : { url },
+        );
+
+      const refused = await judgedOn("https://a.example/").catch(
+        (error: unknown) => error,
+      );
+      expect(refused).toBeInstanceOf(DocumentChangedError);
+      expect(refused).toMatchObject({ documentUrl: undefined });
+      expect(calls).not.toContain("Runtime.evaluate");
+
+      await judgedOn();
+      expect(calls).toContain("Runtime.evaluate");
+    });
+
     it("opens a page's tab in front until an agent has used the page, however late the tab comes", async () => {
       const host = Object.assign(hostWith(1251), {
         isDestroyed: () => true,
@@ -792,7 +840,7 @@ describe("getBrowserViewManager", () => {
         .createTarget(targetId, partition, { webContentsId: 601 })
         .catch(() => undefined);
       const gone = vi.fn();
-      manager.browser.onTargetDestroyed(targetId, gone);
+      manager.onTargetDestroyed(targetId, gone);
 
       void manager.handOffGuest(targetId, 602);
       await vi.advanceTimersByTimeAsync(0);
@@ -812,7 +860,7 @@ describe("getBrowserViewManager", () => {
         .catch(() => undefined);
       attachGuest(host, targetId, 6201);
       const sent: Promise<unknown>[] = [];
-      manager.browser.onTargetDestroyed(targetId, () => {
+      manager.onTargetDestroyed(targetId, () => {
         sent.push(manager.browser.sendCommand(targetId, "Fetch.disable", {}));
       });
 
@@ -858,7 +906,7 @@ describe("getBrowserViewManager", () => {
         { live: true, withDebugger: true },
       );
       const detached = vi.fn();
-      manager.browser.subscribeEvents(targetId, detached, vi.fn());
+      await hearDetach(manager, targetId, detached);
       if (!("attach" in pageDebugger)) {
         throw new Error("expected a debugger that attaches");
       }
@@ -937,8 +985,7 @@ describe("getBrowserViewManager", () => {
         .createTarget(targetId, partition, { webContentsId: 611 })
         .catch(() => undefined);
       const detached = vi.fn();
-      const events = vi.fn();
-      manager.browser.subscribeEvents(targetId, detached, events);
+      await hearDetach(manager, targetId, detached);
 
       void manager.handOffGuest(targetId, 612);
       await vi.advanceTimersByTimeAsync(0);

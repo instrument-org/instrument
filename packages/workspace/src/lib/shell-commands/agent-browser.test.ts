@@ -1,4 +1,5 @@
 import { Bash, createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
+import { eventsOf } from "../../test/helpers/browser-events";
 import {
   mkdirSync,
   mkdtempSync,
@@ -311,10 +312,10 @@ describe("createAgentBrowserCommand", () => {
                 unblocked.delete(target);
               }
             }
-            return {
+            return Promise.resolve({
               task: targets.every((target) => !unblocked.has(target)),
               workspace: workspaceBlocking,
-            };
+            });
           },
         },
       });
@@ -1120,10 +1121,10 @@ describe("agent-browser routing", () => {
           tabSound: (targetId, muted) => {
             const state = states.get(targetId) ?? "silent";
             if (muted === undefined) {
-              return { state };
+              return Promise.resolve({ state });
             }
             if (!muted && state === "mutedByPerson") {
-              return { refused: true, state };
+              return Promise.resolve({ refused: true as const, state });
             }
             set.push([targetId, muted]);
             const next = muted
@@ -1132,7 +1133,7 @@ describe("agent-browser routing", () => {
                 ? "playing"
                 : state;
             states.set(targetId, next);
-            return { state: next };
+            return Promise.resolve({ state: next });
           },
           tabsWithSoundNews: () =>
             [...news.keys()].flatMap((id) => {
@@ -1142,7 +1143,7 @@ describe("agent-browser routing", () => {
           takeTabSoundNews: (targetId) => {
             const taken = news.get(targetId) ?? [];
             news.delete(targetId);
-            return taken;
+            return Promise.resolve(taken);
           },
         },
       });
@@ -1386,10 +1387,10 @@ describe("agent-browser routing", () => {
       const sentTo: string[] = [];
       let emit: (method: string, params: unknown) => void = () => undefined;
       const { browser } = getWorkspaceConfig();
-      browser.subscribeEvents = (_targetId, _onDetach, onEvent) => {
+      browser.events = eventsOf((_targetId, _onDetach, onEvent) => {
         emit = onEvent;
         return () => undefined;
-      };
+      });
       // The fake answers every command alike, which its overloads cannot say.
       browser.sendCommand = ((to: string, _method: string, params: unknown) => {
         sentTo.push(to);

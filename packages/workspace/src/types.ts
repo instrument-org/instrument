@@ -101,11 +101,13 @@ export interface BrowserConfig {
   /**
    * The address of the document in the guest's main frame, as the main process
    * saw it arrive; undefined for a target with no live guest. What the CDP
-   * bridge judges a command against, rather than the last navigation event it
-   * happened to see, and never an address a page gave itself with
-   * `history.pushState`.
+   * bridge judges a command against (`sendCommand`'s `judged`), rather than
+   * the last navigation event it happened to see, and never an address a
+   * page gave itself with `history.pushState`.
    */
-  getLoadedDocumentUrl: (targetId: BrowserTargetId) => string | undefined;
+  getLoadedDocumentUrl: (
+    targetId: BrowserTargetId,
+  ) => Promise<string | undefined>;
   /**
    * True where there is no window behind this config, so a task should be left
    * to start a browser of its own rather than pointed at the CDP bridge.
@@ -207,7 +209,7 @@ export interface BrowserConfig {
   contentBlocking: (
     targets: readonly BrowserTargetId[],
     blocking?: boolean,
-  ) => { task: boolean; workspace: boolean };
+  ) => Promise<{ task: boolean; workspace: boolean }>;
   /**
    * A tab's sound, and with `muted` the agent muting or unmuting it
    * (`agent-browser mute`/`unmute`). Undefined for a tab with no page up.
@@ -215,15 +217,19 @@ export interface BrowserConfig {
   tabSound: (
     targetId: BrowserTargetId,
     muted?: boolean,
-  ) => TabSound | undefined;
+  ) => Promise<TabSound | undefined>;
   /** The tabs whose sound changed in a way the agent has not been told, without taking it. */
   tabsWithSoundNews: () => BrowserTargetId[];
   /** What changed in a tab's sound that the agent has not been told, once. */
-  takeTabSoundNews: (targetId: BrowserTargetId) => TabSoundNews[];
-  onTargetDestroyed: (
+  takeTabSoundNews: (targetId: BrowserTargetId) => Promise<TabSoundNews[]>;
+  /**
+   * Resolves once the target's guest is destroyed, and at once for a target
+   * with none. Never settles once `signal` aborts first.
+   */
+  whenTargetDestroyed: (
     targetId: BrowserTargetId,
-    listener: () => void,
-  ) => () => void;
+    signal: AbortSignal,
+  ) => Promise<void>;
   sendCommand<M extends CdpMethod>(
     targetId: BrowserTargetId,
     method: M,
@@ -232,13 +238,17 @@ export interface BrowserConfig {
   /**
    * `frameSession` sends the command to a frame of the page that runs in a
    * process of its own, by the session id the guest's debugger attached it
-   * under (`Target.attachedToTarget`), rather than to the page.
+   * under (`Target.attachedToTarget`), rather than to the page. `judged` is
+   * the document of the guest's main frame the command was judged against
+   * (`getLoadedDocumentUrl`): where main has another loaded, the command is
+   * refused with a `DocumentChangedError` naming it.
    */
   sendCommand(
     targetId: BrowserTargetId,
     method: string,
     params: unknown,
     frameSession?: string,
+    judged?: JudgedDocument,
   ): Promise<unknown>;
   /**
    * Stops a guest drawing while no slot shows it: no frames, no animation
@@ -252,32 +262,55 @@ export interface BrowserConfig {
    * once no agent is connected. While they are set, a page the agent can read
    * may not take the tab to a file outside them (a link, a script setting
    * `location`), so the agent cannot use a page of its own to open a file it
-   * could not open itself.
+   * could not open itself. Resolves once they are set.
    */
   setAgentFileRoots: (
     targetId: BrowserTargetId,
     roots: null | readonly string[],
-  ) => void;
+  ) => Promise<void>;
   stopScreencast: (targetId: BrowserTargetId) => void;
   /**
-   * Every event of the guest's debugger. `frameSession` is set on an event
-   * from a frame attached under a session of its own (see `sendCommand`), and
-   * absent on the page's own.
+   * What the guest tells, in the order it happened, until `signal` aborts
+   * (`BrowserEvent`): every event of its debugger, the page setting its
+   * title where `titles` asks for that, and last its debugger letting go of
+   * it. Hearing starts as this is called, so a command sent after it is
+   * heard; a target with no guest is let go of at once.
    */
-  subscribeEvents: (
+  events: (
     targetId: BrowserTargetId,
-    onDetach: () => void,
-    onEvent: (method: string, params: unknown, frameSession?: string) => void,
-  ) => () => void;
-  /**
-   * Calls `onTitle` each time the guest's page sets its title, by a load or
-   * from script, which no event of its debugger says. Answers what stops it.
-   */
-  subscribeTitle?: (
-    targetId: BrowserTargetId,
-    onTitle: () => void,
-  ) => () => void;
+    signal: AbortSignal,
+    options?: { documents?: boolean; titles?: boolean },
+  ) => Promise<AsyncIterable<BrowserEvent>>;
 }
+
+/** The document of a guest's main frame a command was judged against; `url` absent for none. */
+export interface JudgedDocument {
+  url?: string;
+}
+
+/** What a guest tells an agent's connection (`BrowserConfig.events`). */
+export type BrowserEvent =
+  /**
+   * An event of the guest's debugger. `frameSession` is set on an event from
+   * a frame attached under a session of its own (see `sendCommand`), and
+   * absent on the page's own. `document` is the document of the guest's main
+   * frame as main had it when it heard the event (`getLoadedDocumentUrl`),
+   * set where `documents` asks for it.
+   */
+  | {
+      document?: JudgedDocument;
+      frameSession?: string;
+      method: string;
+      params: unknown;
+      type: "cdp";
+    }
+  /**
+   * The debugger let go of the guest: its tab closed, or another window
+   * took its page. Nothing follows it.
+   */
+  | { type: "detached" }
+  /** The page set its title, by a load or from script, which no event of its debugger says. */
+  | { type: "title" };
 
 export interface BrowserTarget {
   id: BrowserTargetId;
@@ -329,10 +362,10 @@ export interface WindowMask {
   blanked: WindowBox[];
 }
 
-/** A frame of a window, kept where it was taken until it is blanked. */
+/** A frame of a window, kept where it was taken until it is blanked (`WindowCamera.masked`). */
 interface WindowFrame {
-  /** The frame as a PNG with every part the mask names blanked, and the pointer drawn where it is. */
-  masked: (mask: WindowMask) => Buffer;
+  /** Names the frame to `WindowCamera.masked`. */
+  frameId: string;
   /** Where the mouse pointer is, as fractions of the window's width and height; undefined when it is outside the window. */
   pointer?: { x: number; y: number };
 }
@@ -343,6 +376,12 @@ export interface WindowCamera {
    * gone, hidden or minimized, or has no frame to give.
    */
   capture: (window: number) => Promise<undefined | WindowFrame>;
+  /**
+   * The frame `capture` named `frameId` as a PNG, with every part the mask
+   * names blanked and the pointer drawn where it is. Each frame is blanked
+   * once; undefined for one blanked already or let go of unblanked.
+   */
+  masked: (frameId: string, mask: WindowMask) => Promise<Buffer | undefined>;
   /**
    * What a page's guest shows: the document of every frame in it, as the
    * main process saw each load, where its main frame's password, one-time
@@ -429,10 +468,7 @@ export interface WorkspaceConfig {
    */
   answerTabAsk?: (
     request: Omit<WindowTabRequest, "requestId">,
-  ) =>
-    | Omit<WindowTabAnswer, "requestId">
-    | Promise<Omit<WindowTabAnswer, "requestId"> | undefined>
-    | undefined;
+  ) => Promise<Omit<WindowTabAnswer, "requestId"> | undefined>;
   /** Takes the picture of a window `instrument window look` shows the agent. Absent where there is no window to take one of. */
   windowCamera?: WindowCamera;
   /**

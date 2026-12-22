@@ -6,6 +6,7 @@ import {
   lastBrowserAgentActivity,
   onBrowserAgentActivity,
 } from "../lib/browser-agent-activity";
+import { onTargetDestroyed } from "../lib/browser-events";
 import { type BrowserConfig, type BrowserTargetId } from "../types";
 import {
   AGENT_PROTECTION_MS,
@@ -365,7 +366,7 @@ export const windowBrowserLogic = fromCallback<
     };
     guests.set(targetId, guest);
     // Called at once for a guest already gone, which leaves nothing behind.
-    guest.unwatch = browser.onTargetDestroyed(targetId, () => {
+    guest.unwatch = onTargetDestroyed(browser, targetId, () => {
       clearTimeout(guest.lookTimer);
       if (guests.get(targetId) === guest) {
         guests.delete(targetId);

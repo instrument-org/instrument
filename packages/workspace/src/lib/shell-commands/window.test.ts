@@ -661,7 +661,7 @@ beforeEach(() => {
     browser: {
       ...config.browser,
       getLoadedDocumentUrl: () =>
-        pageUrls.length > 1 ? pageUrls.shift() : pageUrls[0],
+        Promise.resolve(pageUrls.length > 1 ? pageUrls.shift() : pageUrls[0]),
     },
     tablessPages: tabless.tablessPages,
   });
@@ -1350,7 +1350,8 @@ describe("a tab on an HTML file", () => {
       ...config,
       browser: {
         ...config.browser,
-        getLoadedDocumentUrl: (targetId) => addresses[targetId],
+        getLoadedDocumentUrl: (targetId) =>
+          Promise.resolve(addresses[targetId]),
         getTargetAddress: (targetId) => addresses[targetId],
       },
     });

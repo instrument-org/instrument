@@ -40,13 +40,16 @@ export function createTablessPagesHost() {
         targetId: browserTargetOf(tabId),
       };
       pages.set(tabId, page);
-      page.stop = getWorkspaceConfig().browser.onTargetDestroyed(
-        page.targetId,
-        () => {
+      const kept = new AbortController();
+      page.stop = () => {
+        kept.abort();
+      };
+      void getWorkspaceConfig()
+        .browser.whenTargetDestroyed(page.targetId, kept.signal)
+        .then(() => {
           forget(tabId);
           given.delete(tabId);
-        },
-      );
+        });
     },
     list: () =>
       [...pages.values()].map(({ chatId, tabId, targetId }) => ({

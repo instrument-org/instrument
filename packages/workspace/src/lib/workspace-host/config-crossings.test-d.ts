@@ -66,12 +66,9 @@ type SyncPath = FunctionPaths<WorkspaceConfig, false>;
 type AsyncPath = FunctionPaths<WorkspaceConfig, true>;
 
 const SYNCHRONOUS = {
-  answerTabAsk: "await",
   "apps.oauth.redirectUrl": "snapshot",
   "apps.oauth.relayRedirectUrl": "snapshot",
   "apps.oauth.relayTokenUrl": "snapshot",
-  "browser.contentBlocking": "await",
-  "browser.getLoadedDocumentUrl": "subscription",
   "browser.getTargetAddress": "snapshot",
   "browser.getTargetMeta": "snapshot",
   "browser.guestCost": "snapshot",
@@ -79,17 +76,11 @@ const SYNCHRONOUS = {
   "browser.isGuestBusy": "snapshot",
   "browser.isGuestEdited": "snapshot",
   "browser.noteRestore": "notice",
-  "browser.onTargetDestroyed": "subscription",
   "browser.pageTabCount": "snapshot",
   "browser.personInputAt": "snapshot",
-  "browser.setAgentFileRoots": "await",
   "browser.sleepGuest": "notice",
   "browser.stopScreencast": "notice",
-  "browser.subscribeEvents": "subscription",
-  "browser.subscribeTitle": "subscription",
-  "browser.tabSound": "await",
   "browser.tabsWithSoundNews": "snapshot",
-  "browser.takeTabSoundNews": "await",
   captureException: "notice",
   chatTabOf: "snapshot",
   cloudServiceOf: "host",
@@ -128,6 +119,7 @@ const SYNCHRONOUS = {
 >;
 
 const ASYNCHRONOUS = {
+  answerTabAsk: "call",
   "appSettings.list": "call",
   "appSettings.set": "call",
   approximateLocation: "call",
@@ -149,14 +141,21 @@ const ASYNCHRONOUS = {
   "apps.oauth.store.saveState": "call",
   "apps.oauth.store.saveTokens": "call",
   "browser.closeTarget": "call",
+  "browser.contentBlocking": "call",
   "browser.createTarget": "call",
   "browser.discardTarget": "call",
+  "browser.events": "call",
+  "browser.getLoadedDocumentUrl": "call",
   "browser.humanCheck": "call",
   "browser.listTargets": "call",
   "browser.loadPage": "call",
   "browser.memoryLevel": "call",
   "browser.pageLayout": "call",
   "browser.sendCommand": "call",
+  "browser.setAgentFileRoots": "call",
+  "browser.tabSound": "call",
+  "browser.takeTabSoundNews": "call",
+  "browser.whenTargetDestroyed": "call",
   "browser.zoomOutForAgent": "call",
   browserHasSiteData: "call",
   defaultModelURI: "call",
@@ -183,8 +182,8 @@ const ASYNCHRONOUS = {
   trashItemUndoably: "call",
   videoModelURI: "call",
   webSearch: "call",
-  // Answers `masked` as a function: a second call carrying the mask.
-  "windowCamera.capture": "reshape",
+  "windowCamera.capture": "call",
+  "windowCamera.masked": "call",
   "windowCamera.pageShows": "call",
 } as const satisfies Record<AsyncPath, "call" | "reshape">;
 

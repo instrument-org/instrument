@@ -2,6 +2,7 @@ import type { Protocol } from "devtools-protocol";
 
 import { WebSocket } from "ws";
 
+import { watchBrowserEvents } from "../../../lib/browser-events";
 import { isLocalAddress } from "../../../lib/local-page-address";
 import { chatDir, resolveChat } from "../../../lib/record-folders";
 import { askWindow } from "../../../lib/chat/window-tab";
@@ -314,13 +315,12 @@ export function handleTaskCdpClient(
       return "The browser did not open a page. Try again.";
     }
     const tab: Tab = { tabId, targetId, title: "", url: "about:blank" };
-    const stop = browser.subscribeEvents(
-      targetId,
-      () => {
+    const stop = watchBrowserEvents(browser, targetId, {
+      onDetach: () => {
         pending.get(tabId)?.stop();
         pending.delete(tabId);
       },
-      (method, params, frame) => {
+      onEvent: (method, params, frame) => {
         if (
           frame === undefined &&
           method === "Page.frameNavigated" &&
@@ -332,7 +332,7 @@ export function handleTaskCdpClient(
             .catch(workspaceConfig.captureException);
         }
       },
-    );
+    });
     pending.set(tabId, { stop, tab });
     // Its navigations are what make it the chat's, whether or not the agent
     // switches the Page domain on.
@@ -450,10 +450,8 @@ export function handleTaskCdpClient(
     const tell = () => {
       queue = queue.then(told).catch(workspaceConfig.captureException);
     };
-    const stopEvents = browser.subscribeEvents(
-      tab.targetId,
-      noop,
-      (method, params, frame) => {
+    const stop = watchBrowserEvents(browser, tab.targetId, {
+      onEvent: (method, params, frame) => {
         if (frame !== undefined) {
           return;
         }
@@ -464,12 +462,9 @@ export function handleTaskCdpClient(
           tell();
         }
       },
-    );
-    const stopTitle = browser.subscribeTitle?.(tab.targetId, tell) ?? noop;
-    watches.set(tab.tabId, () => {
-      stopEvents();
-      stopTitle();
+      onTitle: tell,
     });
+    watches.set(tab.tabId, stop);
   };
 
   const open = (entry: Attached): TargetSession => {

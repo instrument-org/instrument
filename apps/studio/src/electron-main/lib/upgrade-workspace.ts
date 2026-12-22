@@ -24,7 +24,7 @@ import {
   workspaceMachineDir,
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
-import { hostControl } from "./workspace-host-client";
+import { hostControl, withholdChats } from "./workspace-host-client";
 import { getOpenedWithoutRecords } from "./workspace-run";
 import {
   unchosenOutputFolder,
@@ -105,7 +105,7 @@ export async function upgradeWorkspace({
   // to a chat's store appends through: a chat whose conversation is still in
   // its `chat.db` has to be on its records before one can reach them.
   if (settled.records && !swept) {
-    await hostControl().bootMigrations.withholdChats({ folders: [] });
+    await withholdChats([]);
   } else {
     await timeBootStep("upgrade.convertChatDatabases", () =>
       convertChatDatabases(deviceId, rootDir),
@@ -446,13 +446,11 @@ async function convertChatDatabases(deviceId: DeviceId, rootDir: string) {
     // from converting it, so it stays out of the list until one does, and
     // Help says so rather than leaving the person to wonder where it
     // went.
-    await hostControl().bootMigrations.withholdChats({
-      folders: converted.onDatabaseAlone,
-    });
+    await withholdChats(converted.onDatabaseAlone);
     noteChatsLeftBehind(converted.left.length);
   } catch (error) {
     captureServerException(error);
-    await hostControl().bootMigrations.withholdChats({ folders: [] });
+    await withholdChats([]);
   }
 }
 

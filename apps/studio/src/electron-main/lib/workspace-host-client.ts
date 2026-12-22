@@ -99,7 +99,11 @@ let linkedRun: LinkedRun | undefined;
 let startedRun: LinkedRun | undefined;
 /** Whether a run of the host process has started since launch. */
 let hostStartedOnce = false;
-/** Whether the supervisor stopped starting the host process for the rest of the app's run. */
+/**
+ * Whether no run of the host process follows: the supervisor stopped
+ * starting it for the rest of the app's run, or the quit stopped main
+ * reaching it (`stopHost`).
+ */
 let hostStoppedForGood = false;
 /** Who waits for a run to link or to start; `take` hands them none once no run follows. */
 const runWaiters = new Set<{
@@ -275,14 +279,18 @@ function toldAgainEachRun(): InboxMessage[] {
 /** Messages told while no run was linked that wait for the next. */
 const waitingForRun: InboxMessage[] = [];
 
-/** Posts `batch` to `run`; where it fails, posts its number again empty, since the host holds every later batch until it has it. */
-function sendBatch(run: LinkedRun, batch: InboxBatch): void {
+/**
+ * Posts `batch` to `run`; where it fails, posts its number again empty,
+ * since the host holds every later batch until it has it. Settles, never
+ * failing, once the host has answered the first post or it failed.
+ */
+function sendBatch(run: LinkedRun, batch: InboxBatch): Promise<void> {
   const failed = (error: unknown) => {
     if (!run.closed.aborted) {
       captureServerException(error);
     }
   };
-  run.client.internal.inbox.post(batch).catch((error: unknown) => {
+  return run.client.internal.inbox.post(batch).catch((error: unknown) => {
     failed(error);
     if (!run.closed.aborted) {
       run.client.internal.inbox
@@ -303,7 +311,7 @@ function gatherForRun(run: LinkedRun, message: InboxMessage): void {
   run.gathering = batch;
   queueMicrotask(() => {
     run.gathering = undefined;
-    sendBatch(run, batch);
+    void sendBatch(run, batch);
   });
 }
 
@@ -341,12 +349,15 @@ onHostEnd(({ run }) => {
   endHostRun(run);
 });
 
-onHostStoppedForGood(() => {
+/** No run follows: every call waiting for one, and each one after, fails at once. */
+function stopWaitingForRuns(): void {
   hostStoppedForGood = true;
   for (const waiter of runWaiters) {
     waiter.take(undefined);
   }
-});
+}
+
+onHostStoppedForGood(stopWaitingForRuns);
 
 /**
  * Links main to run `run` of the host process over `client`, the
@@ -357,7 +368,10 @@ onHostStoppedForGood(() => {
  * it before (which window is in front, the network's changes, the served
  * app catalog), then what waited for a run. From here calls through
  * `hostControl()` reach this run; `hostClient()` and `whenHostReady()`
- * reach it once it has started (`noteHostStarted`).
+ * reach it once it has started (`noteHostStarted`). Settles, never failing,
+ * once the run has answered that first batch or posting it failed: a
+ * round trip over `client`, after which the run has every port main
+ * granted it before.
  */
 export function bindHostRun({
   client: runClient,
@@ -369,7 +383,7 @@ export function bindHostRun({
   closed: AbortSignal;
   run: number;
   state: MainState;
-}): void {
+}): Promise<void> {
   const linking: LinkedRun = { client: runClient, closed, run, seq: 1 };
   if (startedRun && startedRun.run !== run) {
     startedRun = undefined;
@@ -382,7 +396,7 @@ export function bindHostRun({
     },
     { once: true },
   );
-  sendBatch(linking, {
+  const firstBatch = sendBatch(linking, {
     messages: [
       { state, type: "mainState" },
       ...toldAgainEachRun(),
@@ -391,6 +405,7 @@ export function bindHostRun({
     seq: 1,
   });
   wakeRunWaiters("linked", linking);
+  return firstBatch;
 }
 
 /**
@@ -504,6 +519,25 @@ export function hostControl(): HostClient["internal"]["control"] {
     .control;
 }
 
+/** The chat folders main last asked the workspace to keep out of its chat list. */
+let withheld: string[] = [];
+
+/**
+ * Keeps the chat folders named out of the workspace's chat list, as the
+ * launch's upgrades ask (`bootMigrations.withholdChats`). A run of the host
+ * process holds them in its memory alone, so they are kept here too, for
+ * each run after the first to be told before its start (`withheldChats`).
+ */
+export function withholdChats(folders: string[]): Promise<void> {
+  withheld = folders;
+  return hostControl().bootMigrations.withholdChats({ folders });
+}
+
+/** The chat folders the workspace keeps out of its chat list, as main last asked (`withholdChats`). */
+export function withheldChats(): string[] {
+  return withheld;
+}
+
 /**
  * Hands the workspace the records copier main started, before anything
  * opens a chat or a synced store: what the workspace writes in the local
@@ -555,10 +589,19 @@ export async function startHost({
 let started: WorkspaceActorRef | undefined;
 
 /**
- * Stops the workspace's actor `startHost` started, as the last of the quit
- * before the app exits. Nothing where none started.
+ * The last of the quit before the app exits: stops the workspace's actor
+ * `startHost` started in this process, where one did. In the host process,
+ * whose own end the quit sees to, main stops reaching the workspace: no
+ * run is linked or started from here, and a call waiting for one fails at
+ * once.
  */
 export function stopHost(): void {
+  if (inHostProcess) {
+    linkedRun = undefined;
+    startedRun = undefined;
+    stopWaitingForRuns();
+    return;
+  }
   started?.stop();
 }
 

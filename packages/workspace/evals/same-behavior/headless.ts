@@ -43,7 +43,11 @@ import {
   hostClientInProcess,
   hostRouter,
 } from "../../src/lib/workspace-host/host-router";
-import { overPort, serveOnPort } from "../../src/lib/workspace-host/link";
+import {
+  LinkClosedError,
+  overPort,
+  serveOnPort,
+} from "../../src/lib/workspace-host/link";
 import { copierServiceOf } from "../../src/lib/workspace-host/main-contract/copier";
 import { type StartValues } from "../../src/lib/workspace-host/main-contract/host-setup";
 import { notServedYetGroup } from "../../src/lib/workspace-host/not-served-yet";
@@ -193,9 +197,13 @@ const START_VALUE_NAMES = Object.keys({
  * main's client through main: the input is served as main serves its
  * config, with the copier among main's services, and handed back as the
  * host would have it. Either is installed before the actor opens anything.
- * What a stop closes goes in `closing`.
+ * What a stop closes goes in `closing`, and each batch of notices that
+ * fails to post while its link is open goes in `noticeFailures`.
  */
-function inputWithCopier(closing: (() => Promise<void> | void)[]) {
+function inputWithCopier(
+  closing: (() => Promise<void> | void)[],
+  noticeFailures: unknown[],
+) {
   return async (input: WorkspaceInput): Promise<WorkspaceInput> => {
     const device = input.deviceId;
     const folderDataDir = workspaceLayout(input.rootDir).dataDir;
@@ -219,7 +227,12 @@ function inputWithCopier(closing: (() => Promise<void> | void)[]) {
     }
     const fromMain = configThroughMain(input, {
       failed: (error) => {
+        // A notice said as a stop closes the link has nowhere to go.
+        if (error instanceof LinkClosedError) {
+          return;
+        }
         console.error("Notices to main failed", error);
+        noticeFailures.push(error);
       },
       // The harness starts no process of the host's own, so the copier is
       // the one service the workspace reaches.
@@ -333,6 +346,8 @@ export async function runHeadless({
 
   // What stops the copier of the workspace started last, and closes its links over ports.
   const closing: (() => Promise<void> | void)[] = [];
+  // Notices that did not reach main over a port, which fail the run.
+  const noticeFailures: unknown[] = [];
   const closeLinks = async () => {
     for (const close of closing.splice(0)) {
       await close();
@@ -347,7 +362,7 @@ export async function runHeadless({
       providerConfigs: [providerConfig],
       registryDir: resolveRegistryDir(),
       runtimeDir: sharedRuntimeDir(),
-      throughMain: inputWithCopier(closing),
+      throughMain: inputWithCopier(closing, noticeFailures),
       workspaceRootDir,
     });
   const clientOf = (workspace: EvalWorkspace): CheckClient =>
@@ -475,5 +490,10 @@ export async function runHeadless({
     }
   }
   writeJSON(path.join(out, "report.json"), report);
+  if (noticeFailures.length > 0) {
+    throw new Error(
+      `${noticeFailures.length} batch(es) of notices did not reach main over the port`,
+    );
+  }
   return report;
 }

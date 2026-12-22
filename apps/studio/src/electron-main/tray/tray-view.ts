@@ -123,6 +123,17 @@ function scheduledSection(
 }
 
 /**
+ * The chats a run of the workspace's process listed, once that run ended:
+ * its turns ended with it, so none it listed as working still is, until the
+ * next run's list says where each stands.
+ */
+export function chatsAfterRunEnded(chats: readonly TrayChat[]): TrayChat[] {
+  return chats.map((chat) =>
+    chat.status === "working" ? { ...chat, status: "stopped" } : chat,
+  );
+}
+
+/**
  * What the menu bar shows of the chats it can show (`trayChatsOf`): the
  * ones at work, then with `schedules` the scheduled ones not at work, and the icon,
  * with a green dot while one works. A chat waiting on the person is listed

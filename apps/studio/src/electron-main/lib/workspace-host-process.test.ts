@@ -36,6 +36,21 @@ vi.mock(
   }),
 );
 
+/** The calls main's stall log was told of, by path. */
+const tracked = vi.hoisted((): string[] => []);
+vi.mock("./main-thread-stalls", () => ({
+  trackRPCForStalls: ({
+    next,
+    path,
+  }: {
+    next: () => Promise<unknown>;
+    path: readonly string[];
+  }) => {
+    tracked.push(path.join("."));
+    return next();
+  },
+}));
+
 const ports: MessagePort[] = [];
 const folders: string[] = [];
 
@@ -169,6 +184,7 @@ function serveRuns(
   const captured: unknown[] = [];
   const gaveUp: string[] = [];
   const closings: AbortSignal[] = [];
+  let sleeps = 0;
   let push: ((changed: Partial<MainState>) => void) | undefined;
   const runs = main.serveHostRuns({
     capture: (error) => {
@@ -191,6 +207,7 @@ function serveRuns(
     services: {
       hostSetup: { startValues: () => Promise.resolve("start values") },
     } as never,
+    sleeps: () => sleeps,
     state: {
       changes: (pushChange) => {
         push = pushChange;
@@ -206,7 +223,16 @@ function serveRuns(
       full: () => fullState,
     },
   });
-  return { captured, closings, gaveUp, runs };
+  return {
+    captured,
+    closings,
+    gaveUp,
+    runs,
+    /** The computer goes to sleep. */
+    sleep: () => {
+      sleeps += 1;
+    },
+  };
 }
 
 const firstBatch = {
@@ -276,6 +302,21 @@ describe("main's side of each run of the host process", () => {
     expect(answer).toEqual({ __atInboxSeq__: 2, answer: "start values" });
   });
 
+  it("names each call a run makes of main in main's stall log", async () => {
+    const main = await freshMain();
+    const { runs } = serveRuns(main);
+    const first = hostRun(1);
+    void runs.linked(first.served);
+    await settle();
+    tracked.length = 0;
+
+    await first
+      .main()
+      ?.services.hostSetup.startValues({ args: [], signals: [] });
+
+    expect(tracked).toEqual(["host.services.hostSetup.startValues"]);
+  });
+
   it("ends what a run's link held once the run ends, or a port to it closes", async () => {
     const main = await freshMain();
     const { closings, runs } = serveRuns(main);
@@ -313,6 +354,19 @@ describe("main's side of each run of the host process", () => {
     vi.advanceTimersByTime(HOST_LINK_WAIT_MS - 1);
     expect(gaveUp).toEqual([]);
     vi.advanceTimersByTime(1);
+    expect(gaveUp).toEqual(["link-timeout"]);
+  });
+
+  it("waits again for a run to link where the computer slept through the wait", async () => {
+    vi.useFakeTimers();
+    const main = await freshMain();
+    const { HOST_LINK_WAIT_MS } = await import("./workspace-host-process");
+    const { gaveUp, sleep } = serveRuns(main);
+
+    sleep();
+    vi.advanceTimersByTime(HOST_LINK_WAIT_MS);
+    expect(gaveUp).toEqual([]);
+    vi.advanceTimersByTime(HOST_LINK_WAIT_MS);
     expect(gaveUp).toEqual(["link-timeout"]);
   });
 

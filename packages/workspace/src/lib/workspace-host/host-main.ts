@@ -11,6 +11,7 @@ import { setHostStart } from "./host-start";
 import { startHostWatchdog } from "./host-watchdog";
 import { reportProcessErrors } from "./process-setup";
 import {
+  bundledBuild,
   HOST_BAD_START_EXIT_CODE,
   HostPortGrantSchema,
   type HostStart,
@@ -51,6 +52,9 @@ function exitWith(code: number, why: string): never {
   process.stderr.write(`Workspace host ${process.pid}: ${why}\n`);
   process.exit(code);
 }
+
+// Every import above has loaded by the time this line runs.
+const loadedAt = Date.now();
 
 // First, so that no error nothing catches ends the host, in the migrations
 // run before the start as anywhere else.
@@ -117,7 +121,8 @@ parentPort.on("message", ({ data, ports }) => {
     return;
   }
   serveHostPort(port, {
-    build: start.build,
+    build: bundledBuild() ?? start.build,
+    loadedAt,
     nonce: grant.data.nonce,
     // Main's port closes when main ends, before the watchdog's next look.
     onClose: () => {
@@ -132,6 +137,7 @@ parentPort.on("message", ({ data, ports }) => {
     onStart: startInHost,
     pid: process.pid,
     ping: readLoad,
+    processStartedAt: performance.timeOrigin,
     run: start.run,
   });
 });

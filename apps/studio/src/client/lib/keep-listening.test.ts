@@ -1,6 +1,7 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { WorkspaceStoppedError } from "../rpc/host-link";
 import { keepListening } from "./keep-listening";
 
 vi.mock("@/client/lib/capture-exception", () => ({
@@ -72,6 +73,20 @@ describe("keepListening", () => {
     expect(heard).toEqual([2]);
     expect(opened()).toBe(1);
     expect(captureException).toHaveBeenCalledOnce();
+  });
+
+  it("stops, reporting nothing, once no run of the workspace's process follows", async () => {
+    const heard: number[] = [];
+    const { opened } = listen(
+      [[1, new WorkspaceStoppedError()], [2]],
+      (sent) => {
+        heard.push(sent);
+      },
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(heard).toEqual([1]);
+    expect(opened()).toBe(1);
+    expect(captureException).not.toHaveBeenCalled();
   });
 
   it("stops when aborted", async () => {

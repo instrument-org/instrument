@@ -15,6 +15,8 @@ import {
 import ms from "ms";
 import { randomUUID } from "node:crypto";
 
+import { type AwakeTimeout, awakeTimeout } from "./awake-timeout";
+
 /**
  * How many times a host that ended on its own is started again within
  * `RESTART_WINDOW_MS` before the app stops trying for the rest of the run.
@@ -24,14 +26,16 @@ export const HOST_RESTART_LIMIT = 3;
 /**
  * Ends after which the host is never started again, since a new one would
  * end the same way: Chromium could not launch the process or found its code
- * changed on disk, the host could not read its start, it speaks another
- * protocol version (the app's files were replaced under the running app),
- * or its workspace failed to start or did not start in time.
+ * changed on disk, the host could not read its start, it is another build
+ * or speaks another protocol version (the app's files were replaced under
+ * the running app, which only relaunching the app answers), or its
+ * workspace failed to start or did not start in time.
  */
 const NEVER_RETRIED: readonly string[] = [
   "launch-failed",
   "integrity-failure",
   "bad-start",
+  "build-mismatch",
   "protocol-mismatch",
   "start-failed",
   "start-timeout",
@@ -49,6 +53,9 @@ export const HOST_START_WAIT_MS = ms("2 minutes");
 
 /** How long after each end the host is started again, the last repeated. */
 const RESTART_DELAYS_MS = [ms("1 second"), ms("5 seconds"), ms("15 seconds")];
+
+/** The longest the supervisor waits between a run's end and the next run's fork. */
+export const LONGEST_RESTART_DELAY_MS = Math.max(...RESTART_DELAYS_MS);
 /**
  * How long an end counts toward `HOST_RESTART_LIMIT`. Counted by time
  * rather than in a row, so something that ends the host each time it runs
@@ -142,7 +149,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   /** The host's pid, as its `hello` said, while that host runs. */
   #greetedPid: number | undefined;
   #heartbeat: NodeJS.Timeout | undefined;
-  #helloTimer: NodeJS.Timeout | undefined;
+  #helloTimer: AwakeTimeout | undefined;
   readonly #log: { info: (line: string) => void; warn: (line: string) => void };
   readonly #makeNonce: () => string;
   #nextId = 0;
@@ -155,6 +162,8 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   #refuse: ((reason: string, why: string) => void) | undefined;
   readonly #restartDelaysMs: readonly number[];
   #restartTimer: NodeJS.Timeout | undefined;
+  /** How many times the computer has gone to sleep so far, which the start's waits allow for. */
+  readonly #sleeps: () => number;
   readonly #runs:
     | {
         ended: (end: SupervisedEnd) => void;
@@ -171,6 +180,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     onPing,
     restartDelaysMs = RESTART_DELAYS_MS,
     runs,
+    sleeps = () => 0,
   }: {
     build: string;
     /** Starts a host process as `run` and grants it a control port with `nonce`. */
@@ -188,6 +198,12 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       ended: (end: SupervisedEnd) => void;
       started: (run: SupervisedRun<C>) => void;
     };
+    /**
+     * How many times the computer has gone to sleep so far: a wait for
+     * `hello` or the start that it slept through waits again
+     * (`awakeTimeout`), rather than ending a host that had no time.
+     */
+    sleeps?: () => number;
   }) {
     this.#build = build;
     this.#connect = connect;
@@ -196,6 +212,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     this.#onPing = onPing;
     this.#restartDelaysMs = restartDelaysMs;
     this.#runs = runs;
+    this.#sleeps = sleeps;
   }
 
   /** Starts the host, where none is running and the supervisor neither stopped nor gave up. */
@@ -315,12 +332,15 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       if (hello) {
         return;
       }
-      clearTimeout(this.#helloTimer);
+      this.#helloTimer?.clear();
       if ("error" in message) {
+        const { code } = message.error;
         refuse(
-          message.error.code === HOST_ERROR.protocolMismatch
-            ? "protocol-mismatch"
-            : "hello-refused",
+          code === HOST_ERROR.buildMismatch
+            ? "build-mismatch"
+            : code === HOST_ERROR.protocolMismatch
+              ? "protocol-mismatch"
+              : "hello-refused",
           `refused hello: ${message.error.message}`,
         );
         return;
@@ -331,7 +351,9 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
         return;
       }
       if (result.data.run !== run) {
-        // Started with another start than this one: a build other than main's.
+        // Answered for another start than this one: the host and main read
+        // the start differently, which starting it again would repeat. The
+        // build itself is compared by the host (`HOST_ERROR.buildMismatch`).
         refuse(
           "protocol-mismatch",
           `answered hello as run ${result.data.run}, not ${run}`,
@@ -341,8 +363,10 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       hello = { ...result.data, at: Date.now() };
       const { pid } = hello;
       this.#greetedPid = pid;
+      // Both clocks are this computer's, so the wait splits into the
+      // process starting, its script loading and the answer coming back.
       this.#log.info(
-        `Workspace process ${pid} answered hello in ${ms(hello.at - startedAt)} as run ${run} (protocol ${hello.protocolVersion}, build ${hello.build})`,
+        `Workspace process ${pid} answered hello in ${ms(hello.at - startedAt)} as run ${run} (protocol ${hello.protocolVersion}, build ${hello.build}): its process started ${Math.round(hello.processStartedAt - startedAt)}ms after the fork, loaded its script in ${Math.round(hello.loadedAt - hello.processStartedAt)}ms and answered ${hello.at - hello.loadedAt}ms later`,
       );
       let starting: Promise<void> | undefined;
       this.#runs?.started({
@@ -356,27 +380,30 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
               return;
             }
             const waitMs = HOST_START_WAIT_MS;
-            const timer = setTimeout(() => {
-              ended = undefined;
-              reject(
-                new Error(
-                  `Workspace process ${pid} did not start in ${ms(waitMs)}`,
-                ),
-              );
-              refuse(
-                "start-timeout",
-                `did not start in ${ms(waitMs)}; killing it`,
-              );
-            }, waitMs);
-            timer.unref();
+            const timer = awakeTimeout(
+              () => {
+                ended = undefined;
+                reject(
+                  new Error(
+                    `Workspace process ${pid} did not start in ${ms(waitMs)}`,
+                  ),
+                );
+                refuse(
+                  "start-timeout",
+                  `did not start in ${ms(waitMs)}; killing it`,
+                );
+              },
+              waitMs,
+              this.#sleeps,
+            );
             ended = () => {
-              clearTimeout(timer);
+              timer.clear();
               reject(
                 new Error(`Workspace process ${pid} ended before it started`),
               );
             };
             ask("start", (answer) => {
-              clearTimeout(timer);
+              timer.clear();
               ended = undefined;
               if ("error" in answer) {
                 reject(
@@ -403,7 +430,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       this.#connection = undefined;
       this.#refuse = undefined;
       this.#greetedPid = undefined;
-      clearTimeout(this.#helloTimer);
+      this.#helloTimer?.clear();
       clearInterval(this.#heartbeat);
       ended?.();
       answers.clear();
@@ -423,9 +450,13 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
         { pid: hello?.pid ?? connection.pid, run },
       );
     });
-    this.#helloTimer = setTimeout(() => {
-      refuse("hello-timeout", `did not answer hello in ${ms(HELLO_WAIT_MS)}`);
-    }, HELLO_WAIT_MS);
+    this.#helloTimer = awakeTimeout(
+      () => {
+        refuse("hello-timeout", `did not answer hello in ${ms(HELLO_WAIT_MS)}`);
+      },
+      HELLO_WAIT_MS,
+      this.#sleeps,
+    );
     connection.send({
       id: helloId,
       jsonrpc: "2.0",
@@ -482,6 +513,16 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       `Workspace process ${pid} did not shut down in ${ms(waitMs)}; killing it`,
     );
     connection.kill();
+  }
+
+  /**
+   * The quit has begun: an end from here is told as the quit's, and no run
+   * is started again, while the running host is left for the quit's stages
+   * to stop its work and for `stop` to end it.
+   */
+  quitting(): void {
+    this.#stopped = true;
+    clearTimeout(this.#restartTimer);
   }
 
   /**
@@ -542,7 +583,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   kill(): void {
     this.#stopped = true;
     clearTimeout(this.#restartTimer);
-    clearTimeout(this.#helloTimer);
+    this.#helloTimer?.clear();
     clearInterval(this.#heartbeat);
     this.#connection?.kill();
   }

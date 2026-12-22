@@ -66,6 +66,7 @@ import { setMainPlace } from "./main-place";
 import { mainServices } from "./main-services";
 import { startRecordsCopier } from "./records-copier";
 import {
+  computerSleeps,
   startWorkspaceHost,
   workspaceProcessStoppedAt,
 } from "./workspace-host";
@@ -84,6 +85,7 @@ import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
 import {
+  againOnNextRun,
   hostClient,
   hostClientNow,
   postToHost,
@@ -133,8 +135,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const hostProcess = startHostProcess({ buildInput, services });
   const workspaceHost = hostProcess.supervisor;
   try {
+    // Each step is idempotent, so a run that ends under one costs only the
+    // upgrades made again on the next run.
     await timeBootStep("upgradeWorkspace", () =>
-      upgradeWorkspace({ deviceId, inAppData, rootDir }),
+      againOnNextRun(() => upgradeWorkspace({ deviceId, inAppData, rootDir })),
     );
   } catch (error) {
     // The host process stopped for good before the upgrades were done: the
@@ -228,18 +232,22 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     // In the background too, so the first chart or spreadsheet a chat makes
     // finds its packages already there. Until it lands, `python` has what
     // `pip` installed; offline, the next chat's first Python use tries again.
-    const installPythonBase = () =>
-      start.ensurePythonBase().then((failure) => {
-        if (failure) {
-          logger.warn("Could not install the base Python packages", failure);
-        }
-      });
-    void installPythonBase();
-    onHostStarted(() => {
-      installPythonBase().catch((error: unknown) => {
-        logger.warn("Could not install the base Python packages", error);
-      });
-    });
+    // A run that ends mid-install fails the call (`LinkClosedError`); the
+    // next run's start installs again.
+    const installPythonBase = () => {
+      start
+        .ensurePythonBase()
+        .then((failure) => {
+          if (failure) {
+            logger.warn("Could not install the base Python packages", failure);
+          }
+        })
+        .catch((error: unknown) => {
+          logger.warn("Could not install the base Python packages", error);
+        });
+    };
+    installPythonBase();
+    onHostStarted(installPythonBase);
     // The `soffice` a script finds on its PATH, where LibreOffice is
     // installed, since a launch may have made the `bin/` links anew.
     start.linkOfficeIfInstalled().catch((error: unknown) => {
@@ -394,6 +402,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           );
         },
         reveal: ensureForegroundWindowVisible,
+        stopHostRestarts: () => {
+          workspaceHost.quitting();
+        },
         teardownBrowserViews: () => {
           browserViewManager.teardown();
         },
@@ -518,6 +529,7 @@ function startHostProcess({
     },
     makeChannel: () => new MessageChannelMain(),
     services,
+    sleeps: computerSleeps,
     state: {
       changes: pushMainStateChanges,
       checkAfterAnswer: checkMainStateAfterAnswer,
@@ -534,7 +546,9 @@ function startHostProcess({
   onHostStoppedForGood(() => {
     runs.stoppedForGood();
   });
-  supervisor = startWorkspaceHost();
+  // Before the fork too: a fork that fails to launch stops the host for
+  // good at once, and a window never told so waits for a port forever.
   startWindowHostPorts();
+  supervisor = startWorkspaceHost();
   return { runs, supervisor };
 }

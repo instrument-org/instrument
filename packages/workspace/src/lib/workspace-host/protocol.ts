@@ -7,8 +7,9 @@ import { z } from "zod";
  * (`host-main.ts`), as JSON-RPC 2.0 over a MessagePort, the envelope
  * `docs/plans/workspace-host-and-protocol.md` lays out so a command line
  * can later speak the same messages over a socket. The first call on every
- * connection is `hello`, which exchanges the protocol version and the build;
- * the host answers nothing else before it. Each side reads what the other
+ * connection is `hello`, which exchanges the protocol version and the build,
+ * refused where either is not the host's own; the host answers nothing else
+ * before it. Each side reads what the other
  * sends through these schemas and drops anything else.
  */
 
@@ -17,7 +18,10 @@ export const HOST_PROTOCOL_VERSION = 2;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
-  /** The app's version, which `hello` answers with. */
+  /**
+   * Main's build (`bundledBuild`, or the app's version where unbundled),
+   * which `hello` carries too and the host compares with its own.
+   */
   build: z.string(),
   /**
    * The app's own program (main's `process.execPath`): this process runs
@@ -111,15 +115,15 @@ export const HostPortGrantSchema = z.discriminatedUnion("name", [
 export type HostPortGrant = z.output<typeof HostPortGrantSchema>;
 
 /**
- * What main posts to a page beside its window's port to the running
- * workspace: the nonce the page was given through its preload, and the run
- * the port belongs to.
+ * What main posts to a page about its window's port to the running
+ * workspace, with the nonce the page was given through its preload: a port
+ * for a run, posted beside it with the run it belongs to
+ * (`workspace-port`), or word that no run of the host process follows, so
+ * no port will (`workspace-stopped`).
  */
-export type WindowPortMessage = {
-  nonce: string;
-  run: number;
-  type: "workspace-port";
-};
+export type WindowPortMessage =
+  | { nonce: string; run: number; type: "workspace-port" }
+  | { nonce: string; type: "workspace-stopped" };
 
 const IdSchema = z.union([z.string(), z.number()]);
 
@@ -133,9 +137,16 @@ export const HelloParamsSchema = z.object({
 
 export const HelloResultSchema = z.object({
   build: z.string(),
+  /**
+   * When the host's script began, its modules loaded, in milliseconds since
+   * the epoch, which tells main how much of the wait for `hello` was loading.
+   */
+  loadedAt: z.number(),
   nonce: z.string(),
   /** The host's own process, as the operating system names it. */
   pid: z.number().int(),
+  /** When the host's process started, in milliseconds since the epoch (`performance.timeOrigin`). */
+  processStartedAt: z.number(),
   protocolVersion: z.number().int(),
   /** The run the host was started as (`HostStart.run`). */
   run: z.number().int(),
@@ -252,6 +263,11 @@ export const HOST_ERROR = {
   startFailed: -32_005,
   /** The client speaks another protocol version: another build. */
   protocolMismatch: -32_001,
+  /**
+   * The client is another build than the host's own bundle, as when an
+   * update replaced the app's files under the running app.
+   */
+  buildMismatch: -32_006,
 } as const;
 
 export const HostResponseSchema = z.union([
@@ -285,3 +301,17 @@ export const CHANGES_STATE_WITH_NO_EVENT: readonly string[] = [
   "config.refreshExpiredCredentials",
   "config.replaceRefusedCredential",
 ] satisfies `config.${keyof WorkspaceConfig & string}`[];
+
+/**
+ * The build both main and the host process were bundled as, which the app's
+ * build stamps into each (`__INSTRUMENT_BUILD__`); undefined where the code
+ * runs unbundled, as in tests and the evals, where nothing can replace one
+ * side's files under the other.
+ */
+declare const __INSTRUMENT_BUILD__: string | undefined;
+
+export function bundledBuild(): string | undefined {
+  return typeof __INSTRUMENT_BUILD__ === "string"
+    ? __INSTRUMENT_BUILD__
+    : undefined;
+}

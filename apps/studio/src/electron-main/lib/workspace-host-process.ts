@@ -33,6 +33,8 @@ import {
   postToHost,
   withheldChats,
 } from "./workspace-host-client";
+import { type AwakeTimeout, awakeTimeout } from "./awake-timeout";
+import { trackRPCForStalls } from "./main-thread-stalls";
 import { type HostRun } from "./workspace-host-runs";
 
 /**
@@ -107,6 +109,7 @@ export function serveHostRuns<P extends SupportedMessagePort>({
   giveUp,
   makeChannel,
   services,
+  sleeps = () => 0,
   state,
 }: {
   capture: (error: unknown) => void;
@@ -116,6 +119,11 @@ export function serveHostRuns<P extends SupportedMessagePort>({
   giveUp: (reason: string, why: string) => void;
   makeChannel: () => { port1: P; port2: P };
   services: MainServices;
+  /**
+   * How many times the computer has gone to sleep so far: a wait for a run
+   * to link that it slept through waits again (`awakeTimeout`).
+   */
+  sleeps?: () => number;
   state: {
     /** Pushes what changed of main's state with no event to say so (`checkMainStateAfterAnswer`). */
     checkAfterAnswer: ServedCallInterceptor;
@@ -131,18 +139,21 @@ export function serveHostRuns<P extends SupportedMessagePort>({
   const waitingToStart = new Set<() => void>();
   let mayStart = false;
   let pushing = false;
-  let linkWatch: NodeJS.Timeout | undefined;
+  let linkWatch: AwakeTimeout | undefined;
   let settleFirstStart: (started: boolean) => void = () => undefined;
   const firstStart = new Promise<boolean>((resolve) => {
     settleFirstStart = resolve;
   });
 
   const watchForLink = () => {
-    clearTimeout(linkWatch);
-    linkWatch = setTimeout(() => {
-      giveUp("link-timeout", `linked no run in ${ms(HOST_LINK_WAIT_MS)}`);
-    }, HOST_LINK_WAIT_MS);
-    linkWatch.unref();
+    linkWatch?.clear();
+    linkWatch = awakeTimeout(
+      () => {
+        giveUp("link-timeout", `linked no run in ${ms(HOST_LINK_WAIT_MS)}`);
+      },
+      HOST_LINK_WAIT_MS,
+      sleeps,
+    );
   };
   watchForLink();
 
@@ -159,6 +170,10 @@ export function serveHostRuns<P extends SupportedMessagePort>({
         {},
         {
           interceptors: [
+            // Named in the stall log under `host.`, apart from a window's
+            // calls of main's own routes.
+            ({ next, path }) =>
+              trackRPCForStalls({ next, path: ["host", ...path] }),
             throwWireErrors,
             stampInboxSeq(() => postedInboxSeq(run.run)),
             state.checkAfterAnswer,
@@ -255,7 +270,7 @@ export function serveHostRuns<P extends SupportedMessagePort>({
     },
     /** Run `run` answered `hello`: serves it, links it, and starts it once it may. */
     async linked(run: ServedRun<P>): Promise<void> {
-      clearTimeout(linkWatch);
+      linkWatch?.clear();
       const closing = new AbortController();
       links.set(run.run, closing);
       const client = await link(run, closing);
@@ -278,7 +293,7 @@ export function serveHostRuns<P extends SupportedMessagePort>({
     },
     /** No run follows. */
     stoppedForGood(): void {
-      clearTimeout(linkWatch);
+      linkWatch?.clear();
       settleFirstStart(false);
     },
   };

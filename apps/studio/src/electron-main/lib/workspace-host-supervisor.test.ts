@@ -24,7 +24,11 @@ const PAST_EVERY_DELAY = ms("1 minute");
 type FakeHost = {
   /** Answers the pings sent so far, saying whether its inspector is open. */
   answerPings: (inspecting?: boolean) => void;
-  answerHello: (asRun?: number) => void;
+  /** Answers hello, as run `asRun`, saying when its process started and its script loaded. */
+  answerHello: (
+    asRun?: number,
+    times?: { loadedAt: number; processStartedAt: number },
+  ) => void;
   answerStart: () => void;
   end: (end: HostEnd) => void;
   /** Answers the start with the failure the workspace met. */
@@ -42,6 +46,9 @@ function fakeHosts() {
   const started: FakeHost[] = [];
   const runs: string[] = [];
   const startedRuns: SupervisedRun<ReturnType<typeof connect>>[] = [];
+  const logged: string[] = [];
+  /** How many times the computer went to sleep, as the supervisor reads it. */
+  let sleeps = 0;
   const connect = ({ nonce, run }: { nonce: string; run: number }) => {
     const pid = 100 + started.length;
     let onEnd: (end: HostEnd) => void = () => undefined;
@@ -64,7 +71,10 @@ function fakeHosts() {
       }
     };
     const host: FakeHost = {
-      answerHello: (asRun = run) => {
+      answerHello: (
+        asRun = run,
+        times = { loadedAt: Date.now(), processStartedAt: Date.now() },
+      ) => {
         onMessage({
           id: hello().id,
           jsonrpc: "2.0",
@@ -74,6 +84,7 @@ function fakeHosts() {
             pid,
             protocolVersion: HOST_PROTOCOL_VERSION,
             run: asRun,
+            ...times,
           },
         });
       },
@@ -142,7 +153,12 @@ function fakeHosts() {
   const supervisor = new HostSupervisor({
     build: "1.0.0",
     connect,
-    log: { info: () => undefined, warn: () => undefined },
+    log: {
+      info: (line: string) => {
+        logged.push(line);
+      },
+      warn: () => undefined,
+    },
     runs: {
       ended: ({ next, reason, run }: SupervisedEnd) => {
         runs.push(`end ${run} ${reason} ${next}`);
@@ -152,6 +168,7 @@ function fakeHosts() {
         startedRuns.push(run);
       },
     },
+    sleeps: () => sleeps,
   });
   const last = () => {
     const host = started.at(-1);
@@ -168,7 +185,11 @@ function fakeHosts() {
     }
     return run.start();
   };
-  return { last, runs, started, startWorkspace, supervisor };
+  /** The computer goes to sleep, as `powerMonitor`'s `suspend` says. */
+  const sleep = () => {
+    sleeps += 1;
+  };
+  return { last, logged, runs, sleep, started, startWorkspace, supervisor };
 }
 
 /** Lets the started host's pings go unanswered until the heartbeat kills it, or 5 minutes pass. */
@@ -197,6 +218,20 @@ describe("the workspace host's supervisor", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("logs how much of the wait for hello the host's process took to start and to load", () => {
+    const { last, logged, supervisor } = fakeHosts();
+    const forkedAt = Date.now();
+    supervisor.start();
+    vi.advanceTimersByTime(600);
+    last().answerHello(undefined, {
+      loadedAt: forkedAt + 540,
+      processStartedAt: forkedAt + 40,
+    });
+    expect(logged).toContain(
+      `Workspace process 100 answered hello in 600ms as run 1 (protocol ${HOST_PROTOCOL_VERSION}, build 1.0.0): its process started 40ms after the fork, loaded its script in 500ms and answered 60ms later`,
+    );
   });
 
   it("starts a host that keeps ending again at most HOST_RESTART_LIMIT times in a row", () => {
@@ -258,6 +293,30 @@ describe("the workspace host's supervisor", () => {
       "end 2 crashed start-again",
       "run 3",
       "end 3 clean-exit quit",
+    ]);
+  });
+
+  it("starts no run once the quit has begun, a restart already waiting included", () => {
+    const { last, runs, started, supervisor } = fakeHosts();
+    supervisor.start();
+    last().answerHello();
+    last().end(crashed);
+    supervisor.quitting();
+    vi.advanceTimersByTime(PAST_EVERY_DELAY);
+    expect(started).toHaveLength(1);
+
+    const second = fakeHosts();
+    second.supervisor.start();
+    second.last().answerHello();
+    second.supervisor.quitting();
+    second.last().end(crashed);
+    vi.advanceTimersByTime(PAST_EVERY_DELAY);
+    expect(second.started).toHaveLength(1);
+    expect([...runs, ...second.runs]).toEqual([
+      "run 1",
+      "end 1 crashed start-again",
+      "run 1",
+      "end 1 crashed quit",
     ]);
   });
 
@@ -326,6 +385,22 @@ describe("the workspace host's supervisor", () => {
     vi.advanceTimersByTime(PAST_EVERY_DELAY);
     expect(started).toHaveLength(1);
     expect(runs).toEqual(["run 1", "end 1 start-timeout none"]);
+  });
+
+  it("waits again for hello and for the start where the computer slept through the wait", async () => {
+    const { last, sleep, startWorkspace, supervisor } = fakeHosts();
+    supervisor.start();
+    sleep();
+    vi.advanceTimersByTime(ms("10 seconds"));
+    expect(last().killed).toBe(false);
+    last().answerHello();
+    const starting = startWorkspace();
+    sleep();
+    vi.advanceTimersByTime(HOST_START_WAIT_MS);
+    expect(last().killed).toBe(false);
+    vi.advanceTimersByTime(HOST_START_WAIT_MS);
+    expect(last().killed).toBe(true);
+    await expect(starting).rejects.toThrow("did not start in 2m");
   });
 
   it("kills a host whose workspace failed to start, and starts no other", async () => {
@@ -483,6 +558,14 @@ describe("the workspace host's supervisor", () => {
       "it speaks another protocol version",
       (host) => {
         host.refuseHello(HOST_ERROR.protocolMismatch);
+        expect(host.killed).toBe(true);
+        host.end({ exitCode: null, reason: "killed" });
+      },
+    ],
+    [
+      "it is another build than main",
+      (host) => {
+        host.refuseHello(HOST_ERROR.buildMismatch);
         expect(host.killed).toBe(true);
         host.end({ exitCode: null, reason: "killed" });
       },

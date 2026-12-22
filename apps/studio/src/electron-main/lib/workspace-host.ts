@@ -1,4 +1,5 @@
 import {
+  bundledBuild,
   type HostPortGrant,
   HostResponseSchema,
   type HostStart,
@@ -10,6 +11,7 @@ import {
   app,
   MessageChannelMain,
   type MessagePortMain,
+  powerMonitor,
   utilityProcess,
 } from "electron";
 import path from "node:path";
@@ -62,6 +64,18 @@ let stoppedAt: string | undefined;
 /** The supervisor of this run's host, once started. */
 let running: HostSupervisor<ForkedHost> | undefined;
 
+/** How many times the computer has gone to sleep since the host was first started. */
+let sleeps = 0;
+
+/**
+ * How many times the computer has gone to sleep since the host was first
+ * started, for the waits on the host that a sleep should not run out
+ * (`awakeTimeout`).
+ */
+export function computerSleeps(): number {
+  return sleeps;
+}
+
 /**
  * Marks the running host as ending on purpose, by a development seam, until
  * `done` is called (`HostSupervisor.markSeam`): its end is told as `reason`,
@@ -70,6 +84,15 @@ let running: HostSupervisor<ForkedHost> | undefined;
  */
 export function markHostSeam(reason: SeamEnd): () => void {
   return running?.markSeam(reason) ?? (() => undefined);
+}
+
+/**
+ * Whether the host's development seams answer (holding and crashing it): in
+ * a development run and a preview build, never in a released one, the gate
+ * of main's own freeze on a signal (`freezeMainOnSignal`).
+ */
+export function hostSeamsOn(): boolean {
+  return !app.isPackaged || APP_FLAVOR.kind === "preview";
 }
 
 /**
@@ -107,7 +130,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
   // Names the process in `app.getAppMetrics()` and `child-process-gone`,
   // which is how its end is told apart from every other process's.
   const serviceName = `Instrument Workspace ${id}`;
-  const build = app.getVersion();
+  const build = bundledBuild() ?? app.getVersion();
   /** Each run told to `onHostRun`, by its number, until its end is told. */
   const told = new Map<number, number>();
   /** The host's last ping, its event loop's longest hold since the load line last read it. */
@@ -137,6 +160,9 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
       publisher.publish("notices.updated", null);
     }
   };
+  powerMonitor.on("suspend", () => {
+    sleeps += 1;
+  });
   const host = new HostSupervisor({
     build,
     connect: ({ nonce, run }) =>
@@ -154,8 +180,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
           nativeModulePath: macModulePath(),
           parentPid: process.pid,
           run,
-          // The gate of main's own freeze on a signal (`freezeMainOnSignal`).
-          seams: !app.isPackaged || APP_FLAVOR.kind === "preview",
+          seams: hostSeamsOn(),
           viewRule: appViewRule(),
           workspaceMachineDir: machineDir,
         },
@@ -185,6 +210,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
         emitHostRun({ grant: connection.grant, pid, run, start });
       },
     },
+    sleeps: computerSleeps,
   });
   running = host;
   host.start();

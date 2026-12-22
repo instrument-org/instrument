@@ -18,8 +18,8 @@ export interface HostPort {
 
 /**
  * Answers the requests that come over one port: `hello` first, carrying the
- * nonce the port was granted with and this protocol's version, then the
- * rest. `ping` is answered at once with what `ping` reads, and `start` once
+ * nonce the port was granted with, this protocol's version and the host's
+ * own `build`, then the rest. `ping` is answered at once with what `ping` reads, and `start` once
  * `onStart` settles, the first time only. A request that does not parse is dropped, as one from
  * another build might be.
  */
@@ -27,15 +27,20 @@ export function serveHostPort(
   port: HostPort,
   {
     build,
+    loadedAt,
     nonce,
     onClose,
     onShutdown,
     onStart,
     pid,
     ping,
+    processStartedAt,
     run,
   }: {
+    /** The host's own build, which `hello` has to carry. */
     build: string;
+    /** When the host's script began, which `hello` answers. */
+    loadedAt: number;
     nonce: string;
     /** The client's end went away. */
     onClose: () => void;
@@ -46,6 +51,8 @@ export function serveHostPort(
     pid: number;
     /** How the host has been since the ping before, which `ping` answers. */
     ping: () => HostPing;
+    /** When the host's process started, which `hello` answers. */
+    processStartedAt: number;
     /** The run this host was started as, which `hello` answers. */
     run: number;
   },
@@ -64,7 +71,11 @@ export function serveHostPort(
     }
     const request = parsed.data;
     if (request.method === "hello") {
-      const { nonce: asked, protocolVersion } = request.params;
+      const {
+        build: callerBuild,
+        nonce: asked,
+        protocolVersion,
+      } = request.params;
       if (asked !== nonce) {
         port.postMessage(
           fail(
@@ -85,14 +96,26 @@ export function serveHostPort(
         );
         return;
       }
+      if (callerBuild !== build) {
+        port.postMessage(
+          fail(
+            request.id,
+            HOST_ERROR.buildMismatch,
+            `The host is build ${build}, not ${callerBuild}`,
+          ),
+        );
+        return;
+      }
       greeted = true;
       port.postMessage({
         id: request.id,
         jsonrpc: "2.0",
         result: {
           build,
+          loadedAt,
           nonce,
           pid,
+          processStartedAt,
           protocolVersion: HOST_PROTOCOL_VERSION,
           run,
         },

@@ -1,7 +1,7 @@
 import { type ChatId } from "@instrument-org/workspace/electron";
 
 import { captureServerException } from "./capture-server-exception";
-import { whenHostReady } from "./workspace-host-client";
+import { isWorkspaceNotStarted, whenHostReady } from "./workspace-host-client";
 import { onHostEnd, onHostRun } from "./workspace-host-runs";
 
 /** A run of the host being followed, and the private chats its last snapshot named. */
@@ -90,7 +90,9 @@ async function followRun(followed: FollowedRun): Promise<void> {
       followed.ids = new Set(ids);
     }
   } catch (error) {
-    if (!signal.aborted) {
+    // A stream whose port closed ended with its run, which is told a
+    // moment later.
+    if (!signal.aborted && !isWorkspaceNotStarted(error)) {
       captureServerException(error);
     }
   }

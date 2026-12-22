@@ -133,7 +133,7 @@ Private chats reach main as the host's `internal.privateChats.live` stream, whic
 
 Built with B. The protocol plan's sync positions were not needed for it: a window reconnects by calling each of its streams again on the next run's port, and each `live.*` stream reads whole before its first change, so a window never applies a change from the run before.
 
-Main makes a `MessageChannelMain` per window per host run (`lib/window-host-ports.ts`), sends one end to the host and the other to the page's own frame with the nonce its preload gave the page, which the page checks; a preload asks for one when started with `WORKSPACE_PORT_ARGUMENT`, as every window's is. The renderer's client sends `workspace.*` over that port (`client/rpc/host-link.ts`) and types its calls against main's router with the workspace's beside it (`WindowRouter`). A call made before a port arrives waits for one, for up to a minute. A host restart sends a new port rather than reloading the window: a call in flight on the old one fails, and a stream is called again on the new one. The host serves each window port with its own interceptors (stall tracking, breadcrumbs, payload metering, error capture), and the window it speaks for is the one main granted, never one a call names.
+Main makes a `MessageChannelMain` per window per host run (`lib/window-host-ports.ts`), sends one end to the host and the other to the page's own frame with the nonce its preload gave the page, which the page checks; a preload asks for one when started with `WORKSPACE_PORT_ARGUMENT`, as every window's is. The renderer's client sends `workspace.*` over that port (`client/rpc/host-link.ts`) and types its calls against main's router with the workspace's beside it (`WindowRouter`). A call made before a port arrives waits for one until main sends a port or says no run follows (`workspace-stopped`), which fails it and every call after. A host restart sends a new port rather than reloading the window: a call in flight on the old one fails, and a stream is called again on the new one. The host serves each window port with its own interceptors (stall tracking, breadcrumbs, payload metering, error capture), and the window it speaks for is the one main granted, never one a call names.
 
 ### D. Default on, then delete (parent step 7)
 
@@ -188,7 +188,7 @@ Every comparison of stages B and C ran the same build twice with the Workspace P
 
 A development build answers most of these. A preview build is needed for what only a packaged, signed app shows: folder access without `disclaim`, the asar and code signing, Windows Defender scanning the host, the host's name in Activity Monitor, the stack sampler with the inspect fuse off, and absolute numbers.
 
-Tooling built with stage B: the host's watchdog and stall monitor, the host's memory and event-loop delay in the load line, the hold and crash seams (`debug.host.hold`, `debug.host.crash`, development builds only), the same-behavior runner, comparing rounds of one build, and `launch-ab.mjs` taking a Labs flag per side. The rest of the tooling waits in stage D.
+Tooling built with stage B: the host's watchdog and stall monitor, the host's memory and event-loop delay in the load line, the hold and crash seams (`debug.host.hold`, `debug.host.crash`, development and preview builds only), the same-behavior runner, comparing rounds of one build, and `launch-ab.mjs` taking a Labs flag per side. The rest of the tooling waits in stage D.
 
 ## Open questions
 

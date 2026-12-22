@@ -372,20 +372,30 @@ const lateReads = new Set<string>();
 /** How long after asking for a file's download it is asked for again. */
 const ASK_AGAIN_MS = 60_000;
 
-/** When each file's download was last asked for. */
-const askedAt = new Map<string, number>();
+/** When each file's download was last asked for, and which file was at its path then. */
+const askedAt = new Map<string, { at: number; ino: number | undefined }>();
 
-/** Asks the service syncing the workspace for a file kept by name only, at most once a minute. */
+/**
+ * Asks the service syncing the workspace for a file kept by name only, at
+ * most once a minute, and at once for another file at the same path: a day's
+ * draft is `DRAFT.md` in a folder named for the day, so the next one a phone
+ * sends arrives where the last one was.
+ */
 export function askForDownload(file: string): void {
   const requestDownload = hasWorkspaceConfig()
     ? getWorkspaceConfig().requestDownload
     : undefined;
   const now = Date.now();
+  // A stat never downloads a file.
+  const ino = fs.statSync(file, { throwIfNoEntry: false })?.ino;
   const last = askedAt.get(file);
-  if (!requestDownload || (last !== undefined && now - last < ASK_AGAIN_MS)) {
+  if (
+    !requestDownload ||
+    (last?.ino === ino && last !== undefined && now - last.at < ASK_AGAIN_MS)
+  ) {
     return;
   }
-  askedAt.set(file, now);
+  askedAt.set(file, { at: now, ino });
   requestDownload(file).catch((error: unknown) => {
     askedAt.delete(file);
     getWorkspaceConfig().captureException(error);

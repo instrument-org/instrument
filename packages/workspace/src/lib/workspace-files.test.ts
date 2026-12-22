@@ -3,7 +3,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ChatIdSchema } from "../schemas/chat-id";
 import { icloudPlaceholder } from "../test/helpers/icloud-placeholder";
+import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { withTempDir } from "../test/helpers/temp-dir";
 import {
   CachedReads,
@@ -20,6 +22,7 @@ import {
   readPromptly,
   readText,
 } from "./workspace-files";
+import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
 const dir = withTempDir("workspace-files");
 
@@ -265,6 +268,24 @@ describe("readPromptly", () => {
     await expect(read).rejects.toBeInstanceOf(FileNotAtHand);
     await expect(read).rejects.toMatchObject({ reason: "in-cloud" });
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it("asks for another file's download at a path it asked for a moment ago", async () => {
+    createMockChatConfig(ChatIdSchema.parse("2026-12-01-trip-plans-7k3q"));
+    const requestDownload = vi.fn(() => Promise.resolve());
+    setWorkspaceConfig({ ...getWorkspaceConfig(), requestDownload });
+    const file = await write("DRAFT.md", "first");
+    const look = () =>
+      readPromptly(file, 1000, checksOf("icloud-drive", [file])).catch(
+        () => undefined,
+      );
+    await look();
+    await look();
+    expect(requestDownload).toHaveBeenCalledTimes(1);
+
+    await fs.rename(await write("next.md", "second"), file);
+    await look();
+    expect(requestDownload).toHaveBeenCalledTimes(2);
   });
 
   it("reads a file that is here, and fails as a read would on one that isn't", async () => {

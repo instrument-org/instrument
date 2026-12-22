@@ -2648,6 +2648,11 @@ async function openChatUnderProject(
   const newSessionId = StoreId.newSessionId();
   const id = await ensureChat(newSessionId, evalCase.prompt);
   await grantCaseFolders(id, folders);
+  await evalCase.history?.({
+    chatId: id,
+    modelURI: uri,
+    sessionId: newSessionId,
+  });
   const { sessionId } = await call(
     messageRoute.create,
     {

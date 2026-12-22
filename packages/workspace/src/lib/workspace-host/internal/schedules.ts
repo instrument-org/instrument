@@ -26,12 +26,14 @@ export const schedules = {
   runs: base.handler(({ signal }) => scheduledRunEvents(signal)),
   /**
    * Starts running this computer's scheduled chats as `deviceId`
-   * (`startScheduler`), once in each run of the workspace.
+   * (`startScheduler`), once in each run of the workspace, taking up the
+   * runs of `cutOff`, the chats a run that ended had a run under way in.
    */
   start: base
-    .input(type<{ deviceId: DeviceId }>())
+    .input(type<{ cutOff: ChatId[]; deviceId: DeviceId }>())
     .handler(({ context, input }) => {
       startScheduler({
+        cutOff: input.cutOff,
         deviceId: input.deviceId,
         workspaceRef: context.workspaceRef,
       });

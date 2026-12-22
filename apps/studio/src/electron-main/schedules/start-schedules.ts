@@ -41,6 +41,14 @@ export async function scheduledChatsQuitStops(
 
 /** The chats with a scheduled run under way, as the workspace last said. */
 let underWay: ReadonlySet<ChatId> = new Set();
+/**
+ * The chats the current run of the host process last said had a run under
+ * way, which a lost stream leaves as they were: the runs cut off when that
+ * run ends.
+ */
+let underWayInRun: ReadonlySet<ChatId> = new Set();
+/** Runs a run of the host process that ended had under way, for the next run's scheduler to take up. */
+const cutOff = new Set<ChatId>();
 /** The power-save blocker held while any run is under way. */
 let blocker: number | undefined;
 
@@ -59,7 +67,8 @@ function noteRunsUnderWay(chatIds: readonly ChatId[]): void {
  * Starts the workspace's scheduler of this computer's scheduled chats in
  * each of its runs, and follows what it says of them: holds the computer
  * awake while a run is under way, until the run of the workspace's host
- * process it was under way in ends; tells the person of a run that stalled
+ * process it was under way in ends, and has the next run's scheduler take
+ * that run up; tells the person of a run that stalled
  * after every nudge; lists the chat of a run that ended waiting on them in
  * the sidebar; and tells the scheduler when the computer wakes.
  */
@@ -76,12 +85,17 @@ export function startSchedules({
     async (host, signal) => {
       // Followed before the start, so nothing the scheduler says is missed.
       const runs = await host.internal.schedules.runs(undefined, { signal });
-      await host.internal.schedules.start({ deviceId });
+      const takenUp = [...cutOff];
+      await host.internal.schedules.start({ cutOff: takenUp, deviceId });
+      for (const chatId of takenUp) {
+        cutOff.delete(chatId);
+      }
       return runs;
     },
     {
       each: (told) => {
         if (told.type === "underWay") {
+          underWayInRun = new Set(told.chatIds);
           noteRunsUnderWay(told.chatIds);
         } else if (told.type === "stalled") {
           void notifyRunStalled({ id: told.chatId, revealChat });
@@ -95,8 +109,13 @@ export function startSchedules({
       what: "the scheduled runs",
     },
   );
-  // A run under way in a run of the host process that ended is over.
+  // A run under way in a run of the host process that ended is over there,
+  // and the next run's scheduler takes it up.
   onHostEnd(() => {
+    for (const chatId of underWayInRun) {
+      cutOff.add(chatId);
+    }
+    underWayInRun = new Set();
     noteRunsUnderWay([]);
   });
   powerMonitor.on("resume", () => {

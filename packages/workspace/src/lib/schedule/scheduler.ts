@@ -75,6 +75,11 @@ export interface SchedulerDeps {
    * the records can't be read, which is not the same as no run.
    */
   lastRunDue: (chatId: ChatId) => Promise<number | undefined>;
+  /**
+   * What the chat's latest run started with, for a run cut off as the
+   * workspace's host process ended; rejects when the records can't be read.
+   */
+  lastRunPart: (chatId: ChatId) => Promise<ScheduledRunPart | undefined>;
   /** Every chat that has a schedule, read once at start. */
   listSchedules: () => Promise<ScheduledChat[]>;
   log: (message: string) => void;
@@ -411,10 +416,46 @@ export function createScheduler(deps: SchedulerDeps) {
   }
 
   return {
-    /** Starts timing every schedule there is. */
-    async start() {
+    /**
+     * Starts timing every schedule there is, and takes up the runs of
+     * `cutOff`, the chats whose run was under way in a run of the
+     * workspace's host process that ended: each as a run whose chat just
+     * settled, so one that stopped short is nudged on, its nudges counted
+     * from where it was, and one that finished is let go.
+     */
+    async start(cutOff: readonly ChatId[] = []) {
       for (const chat of await deps.listSchedules()) {
         chats.set(chat.chatId, { ...chat, skipped: [] });
+      }
+      const takenUp = await Promise.all(
+        cutOff.map(async (chatId) => {
+          const chat = chats.get(chatId);
+          const part =
+            chat?.schedule.runsOn === deps.deviceId && deps.enabled()
+              ? await deps.lastRunPart(chatId).catch((error: unknown) => {
+                  deps.log(`Could not read ${chatId}'s run: ${String(error)}`);
+                  return undefined;
+                })
+              : undefined;
+          if (!part || running.has(chatId)) {
+            return undefined;
+          }
+          running.set(chatId, {
+            checks: 0,
+            lastWriteAt: Date.now(),
+            nudges: part.nudge ?? 0,
+            part,
+            release: deps.holdAwake(chatId),
+          });
+          return chatId;
+        }),
+      );
+      for (const chatId of takenUp) {
+        if (chatId !== undefined) {
+          void settled(chatId).catch((error: unknown) => {
+            deps.log(`Could not settle ${chatId}'s run: ${String(error)}`);
+          });
+        }
       }
       await tick();
     },

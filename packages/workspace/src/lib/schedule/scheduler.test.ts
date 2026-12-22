@@ -48,6 +48,7 @@ function harness({
   const started: { chatId: ChatId; part: ScheduledRunPart }[] = [];
   const state = {
     darkWake: false,
+    lastRunPart: undefined as ScheduledRunPart | undefined,
     memoryLow: false,
     trashing: new Set<ChatId>(),
     verdict: "done" as RunVerdict | undefined,
@@ -68,6 +69,7 @@ function harness({
     isTrashed: (chatId) => state.trashing.has(chatId),
     isWorking: (chatId) => Promise.resolve(state.working.has(chatId)),
     lastRunDue: () => Promise.resolve(lastRunDue),
+    lastRunPart: () => Promise.resolve(state.lastRunPart),
     listSchedules: () => Promise.resolve(chats),
     log: () => undefined,
     memoryLow: () => Promise.resolve(state.memoryLow),
@@ -267,6 +269,54 @@ describe("the scheduler", () => {
     expect(runs().map((run) => run.nudge)).toEqual([undefined, 1, 2, 3, 4]);
     expect(deps.notifyStalled).toHaveBeenCalledWith(NEWS);
     expect(scheduler.isRunning(NEWS)).toBe(false);
+  });
+
+  it("nudges on a run a host process that ended cut off, counting the nudges it had", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { awake, runs, scheduler, state } = harness({
+      lastRunDue: at("08:00:00"),
+    });
+    state.verdict = "stalled";
+    state.lastRunPart = {
+      by: "schedule",
+      due: at("08:00:00"),
+      name: "Every hour",
+      nudge: 1,
+      timeZone: "America/New_York",
+    };
+    await scheduler.start([NEWS]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(runs()).toEqual([
+      {
+        by: "schedule",
+        chatId: NEWS,
+        due: "2026-12-07T13:00:00.000Z",
+        name: "Every hour",
+        nudge: 2,
+        timeZone: "America/New_York",
+      },
+    ]);
+    expect(awake.held).toBe(1);
+  });
+
+  it("lets go of a run a host process that ended cut off once it had finished", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { awake, runs, scheduler, state } = harness({
+      lastRunDue: at("08:00:00"),
+    });
+    state.lastRunPart = {
+      by: "schedule",
+      due: at("08:00:00"),
+      name: "Every hour",
+      timeZone: "America/New_York",
+    };
+    await scheduler.start([NEWS]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect([runs(), awake.held, scheduler.isRunning(NEWS)]).toEqual([
+      [],
+      0,
+      false,
+    ]);
   });
 
   it("lists the chat in the sidebar only when its run ended waiting on the person", async () => {

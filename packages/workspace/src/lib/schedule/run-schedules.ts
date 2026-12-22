@@ -10,7 +10,7 @@ import { chatSettles } from "../host-events";
 import { recordChanges } from "../record-changes";
 import { mainClient } from "../workspace-host/main-client";
 import { getWorkspaceConfig } from "../workspace-config";
-import { lastScheduledRunDue } from "./last-run";
+import { lastScheduledRunDue, lastScheduledRunPart } from "./last-run";
 import { scheduledRunVerdict } from "./run-verdict";
 import { createScheduler, type Scheduler } from "./scheduler";
 
@@ -36,14 +36,17 @@ function tellUnderWay(): void {
 /**
  * Starts running this computer's scheduled chats, as `deviceId`, for as
  * long as the workspace runs (`createScheduler`), once: every schedule read
- * at start, each chat's read again when its settings change, and each
+ * at start, the runs of `cutOff` that a run of the host process that ended
+ * had under way taken up, each chat's read again when its settings change, and each
  * run's turn started through the wake queue with a `scheduledRun` part.
  * Runs only while the Scheduled Chats flag is on (`mayScheduleChats`).
  */
 export function startScheduler({
+  cutOff,
   deviceId,
   workspaceRef,
 }: {
+  cutOff: readonly ChatId[];
   deviceId: DeviceId;
   workspaceRef: WorkspaceActorRef;
 }): void {
@@ -83,6 +86,7 @@ export function startScheduler({
       workspaceRef.getSnapshot().context.chatsBeingTrashed.includes(chatId),
     isWorking: chatIsWorking,
     lastRunDue: lastScheduledRunDue,
+    lastRunPart: lastScheduledRunPart,
     listSchedules: async () =>
       (
         await Promise.all(
@@ -145,7 +149,7 @@ export function startScheduler({
       });
     }
   })();
-  started.start().catch((error: unknown) => {
+  started.start(cutOff).catch((error: unknown) => {
     log(`Could not start the scheduler: ${String(error)}`);
   });
 }

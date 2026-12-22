@@ -78,7 +78,7 @@ it("starts the scheduler, whose runs main hears of from before the start", async
       type: "underWay",
     });
 
-    await schedules(actor).start({ deviceId: was.deviceId });
+    await schedules(actor).start({ cutOff: [], deviceId: was.deviceId });
     const started = schedules(actor).runNow({ chatId });
 
     expect((await runs.next()).value).toEqual({

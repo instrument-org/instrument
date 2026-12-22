@@ -170,7 +170,6 @@ export type WorkspaceInput = Omit<
     WorkspaceInputPath
   >]: WorkspaceConfig[K] extends AbsolutePath ? string : string | undefined;
 } & {
-  aiGatewayApp: AIGatewayApp;
   /**
    * Whether 1.x may have left tasks at the workspace's top level, which it
    * did only in the app's own data: then `legacyTasksDir` is its `tasks/`.
@@ -190,9 +189,7 @@ function optionalPath(path: string | undefined) {
  * that runs the workspace builds it once, publishes it as the one
  * `getWorkspaceConfig()` reads, and starts the workspace's actor on it.
  */
-export function workspaceConfigOf(
-  input: Omit<WorkspaceInput, "aiGatewayApp">,
-): WorkspaceConfig {
+export function workspaceConfigOf(input: WorkspaceInput): WorkspaceConfig {
   const rootDir = WorkspaceDirSchema.parse(input.rootDir);
   const layout = workspaceLayout(rootDir);
   return {

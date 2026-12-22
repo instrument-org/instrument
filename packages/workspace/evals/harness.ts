@@ -1164,7 +1164,6 @@ export async function buildEvalWorkspace(
     );
     await loadChatIndex(workspaceLayout(personFolder).chatsDir);
     const input = await throughMain({
-      aiGatewayApp,
       apps: appsConfig,
       appVersion: "0.0.0-test",
       // No window, so a task starts a browser of its own; the stand-in
@@ -1286,10 +1285,10 @@ export async function buildEvalWorkspace(
         : { uutilsDir: UUTILS_DIR, uutilsOutsideSandbox: true }),
       webSearch: platformSearchClient(),
     });
-    const config = workspaceConfigOf(_.omit(input, ["aiGatewayApp"]));
+    const config = workspaceConfigOf(input);
     setWorkspaceConfig(config);
     const actor = createActor(workspaceMachine, {
-      input: { aiGatewayApp: input.aiGatewayApp, config },
+      input: { aiGatewayApp, config },
     });
 
     attachChats(actor);

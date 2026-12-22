@@ -245,7 +245,6 @@ function inputWithCopier(
     return {
       ...fromMain.config,
       ...pick(input, START_VALUE_NAMES),
-      aiGatewayApp: input.aiGatewayApp,
     };
   };
 }

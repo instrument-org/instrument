@@ -114,6 +114,7 @@ describe("the barrier between main's inbox and its answers", () => {
     numbered([
       {
         state: {
+          hosted: { available: {}, searchForEveryModel: false },
           imageModelCache: {},
           modelCache: {},
           modelRoutes: {},

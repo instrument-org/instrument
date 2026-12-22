@@ -115,6 +115,7 @@ describe("crossPort", () => {
 describe("the in-process client", () => {
   it("hands a procedure a copy of its input, as a port would", async () => {
     const state = {
+      hosted: { available: {}, searchForEveryModel: false },
       imageModelCache: {},
       modelCache: {},
       modelRoutes: {},

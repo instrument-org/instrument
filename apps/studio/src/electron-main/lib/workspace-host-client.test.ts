@@ -16,6 +16,7 @@ const posted: unknown[][] = [];
 
 /** All of main's state the host reads, as main hands it to each run's link. */
 const fullState: MainState = {
+  hosted: { available: {}, searchForEveryModel: false },
   imageModelCache: {},
   modelCache: {},
   modelRoutes: {},
@@ -54,6 +55,7 @@ const {
 
 /** Main's state, as little of it as there can be. */
 const state: MainState = {
+  hosted: { available: {}, searchForEveryModel: false },
   imageModelCache: {},
   modelCache: {},
   modelRoutes: {},

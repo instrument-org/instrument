@@ -480,7 +480,10 @@ export {
 export { type BrowserState } from "./lib/workspace-host/main-state/browser";
 export { type CredentialsState } from "./lib/workspace-host/main-state/credentials";
 export { type FilesState } from "./lib/workspace-host/main-state/files";
-export { type HostedState } from "./lib/workspace-host/main-state/hosted";
+export {
+  type HostedState,
+  hostedStateOf,
+} from "./lib/workspace-host/main-state/hosted";
 export {
   type ModelsState,
   modelsStateOf,

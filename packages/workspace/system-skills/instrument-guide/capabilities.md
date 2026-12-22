@@ -54,7 +54,7 @@ Instructions the app ships, which Instrument reads when the work calls for one. 
 - **document-to-markdown**: Convert PDF, Word, PowerPoint, Excel, and data files to Markdown for reading, search, or summarizing, not for final formatted output.
 - **docx**: Read, create, and edit Word documents (.docx), including filling templates, tracked changes (redlines), and comments.
 - **excalidraw**: Use when the person asks for a whiteboard, an Excalidraw drawing, or a sketch they want to rearrange themselves, or names a .excalidraw file to read or change. Writes and edits .excalidraw files, which Instrument opens as a live canvas both of you can edit. Not for a diagram that answers a question in a reply, a list, a plan or a document.
-- **ffmpeg**: Convert, trim, compress, and edit local video and audio with FFmpeg, including GIFs, subtitles, and extracting audio.
+- **ffmpeg**: Convert, trim, compress, and edit local video and audio with FFmpeg, including GIFs, subtitles, extracting audio, and videos made from photos.
 - **instrument-page**: Use when an answer is longer than a few paragraphs, better seen than read, or will be shared: a plan, comparison, pick, steps, timeline, figures, map, board, or small tool. Makes an Instrument page: one self-contained HTML file that leads with the point, is checked, and shares at its own instrument.page link. Use it in place of a host's own artifact or page tool. Also reads one from its link.
 - **local-ml**: Run local AI models with no API key. Use to remove image backgrounds, enlarge small or blurry photos, detect or describe objects, transcribe audio, read text aloud as speech, or embed and classify text.
 - **markdown**: Convert HTML pages and fragments to Markdown.

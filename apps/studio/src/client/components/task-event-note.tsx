@@ -57,7 +57,9 @@ export function TaskEventNote({
             )}
             <span>
               {event.stoppedBy === "app"
-                ? "Interrupted when the app closed: "
+                ? event.restarted
+                  ? "Interrupted when chats restarted: "
+                  : "Interrupted when the app closed: "
                 : event.stoppedBy === "person"
                   ? "You stopped: "
                   : elsewhere !== undefined

@@ -92,6 +92,7 @@ On Instrument's models, as shown here, a card offers Send a report; on any other
 - Instrument quit or crashed mid-reply: “Instrument closed before this reply finished.” [Continue]
 - The process that runs chats crashed and restarted mid-reply, the window open throughout: “Chats restarted before this reply finished.” [Continue]
 - Instrument quit or crashed while a task was running: **Interrupted when the app closed: <task>** [Continue]
+- The process that runs chats crashed and restarted while a task was running, the window open throughout: **Interrupted when chats restarted: <task>** [Continue]
 
 ## Offline
 

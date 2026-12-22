@@ -56,6 +56,18 @@ export function isAppClosedNote(message: NoteLike): boolean {
   return namesOnlyTasksStoppedBy(message, ["app"]);
 }
 
+/** Whether a message is that note (`isAppClosedNote`) for chats restarting, with the app open throughout. */
+export function isRestartNote(message: NoteLike): boolean {
+  return (
+    isAppClosedNote(message) &&
+    message.parts.every(
+      (part) =>
+        part.type === "data-taskEvent" &&
+        part.data.events.every((event) => event.restarted === true),
+    )
+  );
+}
+
 function namesOnlyTasksStoppedBy(
   message: NoteLike,
   stoppers: readonly Stopper[],

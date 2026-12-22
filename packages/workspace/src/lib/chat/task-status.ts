@@ -1,9 +1,6 @@
 import { z } from "zod";
 
-import {
-  isInterruptedByClosing,
-  isInterruptedByRestart,
-} from "../../constants";
+import { isInterruptedByClosing } from "../../constants";
 import { type SessionMessage } from "../../schemas/session/message";
 import { asClause } from "../as-clause";
 import { describeMessageError } from "../describe-message-error";
@@ -21,6 +18,7 @@ import { latestStep, ownMessages, type SessionRef } from "./activity";
 import { latestStepIn } from "./step-label";
 import { needsNamedIn } from "../parse-needs-block";
 import { sessionOfChat } from "../record-folders";
+import { isRestartedOn } from "./wake-event";
 
 /**
  * Where a task with no agent at work stands, read from its store alone, so it
@@ -98,7 +96,7 @@ export function appClosedLine(step: string | undefined): string {
 }
 
 /** The line for a turn chats restarting ended, with the app open throughout, as `appClosedLine` says the app's closing. */
-function restartedLine(step: string | undefined): string {
+export function restartedLine(step: string | undefined): string {
   return step
     ? `Chats restarted while ${asClause(step)}`
     : "Chats restarted before it finished";
@@ -229,15 +227,16 @@ async function statusAtRest(ref: SessionRef): Promise<Derived<TaskStatus>> {
   const settle = messages.isOk() && session.isOk() ? kept : unkept;
   // Ahead of the rest: a turn the app's quitting cut off may have said words
   // or asked something on an earlier step, and neither is where it ended.
-  const stoppedByQuit = session.isOk() && session.value.stoppedBy === "app";
-  if (stoppedByQuit || endedByAppClosing(transcript)) {
+  if (
+    (session.isOk() && session.value.stoppedBy === "app") ||
+    endedByAppClosing(transcript)
+  ) {
     const step = latestStepIn(transcript);
     return settle({
       kind: "failed",
-      line:
-        !stoppedByQuit && endedByAppClosing(transcript, isInterruptedByRestart)
-          ? restartedLine(step)
-          : appClosedLine(step),
+      line: endedByRestart(transcript)
+        ? restartedLine(step)
+        : appClosedLine(step),
     });
   }
   // Read whole and cut after: the line is chosen from the reply's shape, and a
@@ -261,20 +260,24 @@ async function statusAtRest(ref: SessionRef): Promise<Derived<TaskStatus>> {
 
 /**
  * Whether the last turn ended on a call the app's closing cut off, which is
- * what the store's open-time sweep writes on a call left in flight; with
- * `isInterruptedByRestart`, one chats restarting cut off. Covers a process
- * that ended without marking its tasks, as a crash does.
+ * what the store's open-time sweep writes on a call left in flight. Covers a
+ * process that ended without marking its tasks, as a crash does.
  */
-function endedByAppClosing(
-  messages: SessionMessage.WithParts[],
-  isInterrupted: (
-    errorText: string | undefined,
-  ) => boolean = isInterruptedByClosing,
-): boolean {
+function endedByAppClosing(messages: SessionMessage.WithParts[]): boolean {
   const last = messages.findLast((message) => message.role === "assistant");
   return (
     last?.parts.some(
-      (part) => "errorText" in part && isInterrupted(part.errorText),
+      (part) => "errorText" in part && isInterruptedByClosing(part.errorText),
     ) ?? false
   );
+}
+
+/**
+ * Whether what cut the last turn off was chats restarting, with the app open
+ * throughout (`isRestartedOn`), whether or not the task was marked stopped
+ * by the app since, as the chat's note on a crash marks it.
+ */
+export function endedByRestart(messages: SessionMessage.WithParts[]): boolean {
+  const last = messages.findLast((message) => message.role === "assistant");
+  return last !== undefined && isRestartedOn(last);
 }

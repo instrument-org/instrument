@@ -1708,6 +1708,42 @@ describe("listChats", () => {
     }
   });
 
+  it("says chats restarted on its tasks where the note says the app stayed open", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const chatId = await freshChat();
+      const sessionId = await session(chatId, "Groceries", 1);
+      await userSays(chatId, sessionId, "make me a grocery list", 1);
+      await agentSays(chatId, sessionId, "A task is on it.", {
+        commands: ["instrument task new 'Count the lines'"],
+        minute: 2,
+      });
+      await noteSays(sessionId, 3, (metadata) => ({
+        data: {
+          events: [
+            {
+              ended: "Chats restarted while counting",
+              handle: "t1",
+              restarted: true,
+              sessionId: StoreId.newSessionId(),
+              status: "done",
+              stoppedBy: "app",
+              title: "Count the lines",
+            },
+          ],
+        },
+        metadata,
+        type: "data-taskEvent",
+      }));
+
+      vi.setSystemTime(at(3).getTime() + 5000);
+      const [restarted] = await listChats();
+      expect(restarted?.stoppedFor).toBe("restarted");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("works while a background job's wake is on its way and through the turn it starts, then settles", async () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Documents", 1);

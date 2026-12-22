@@ -44,6 +44,7 @@ import { hasWakeOnItsWay } from "./wake-queue";
 import {
   closedOnAt,
   isRestartedOn,
+  isRestartNote,
   isAppClosedNote,
   isStopNote,
   lastBeforeClosing,
@@ -623,7 +624,7 @@ interface ChatDigest {
   failed: boolean;
   /** Whether the app closed on the chat's last turn, or on the tasks it left at work, with nothing sent since. */
   closedOn: boolean;
-  /** Whether that closing was chats restarting, with the app open throughout (`isRestartedOn`). */
+  /** Whether that closing was chats restarting, with the app open throughout (`isRestartedOn`, or `isRestartNote` for the note on its tasks). */
   restartedOn: boolean;
   /** Whether that error was a usage limit, which `failed` then leaves out. */
   limited: boolean;
@@ -951,9 +952,9 @@ function digestOf(
       (last !== undefined && isAppClosedNote(last)));
   const restartedOn =
     closedOn &&
-    reached !== undefined &&
-    closedOnAt(reached) !== undefined &&
-    isRestartedOn(reached);
+    (reached !== undefined && closedOnAt(reached) !== undefined
+      ? isRestartedOn(reached)
+      : last !== undefined && isRestartNote(last));
   // A plan or usage window that ran out stopped the turn without anything
   // going wrong, so it is told apart from a failure.
   const limited =

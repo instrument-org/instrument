@@ -173,11 +173,11 @@ export function notePageDownload(
   from: BrowserTargetId,
   id: string,
   {
-    path,
+    path: file,
     state,
   }: { path: string; state: "canceled" | "completed" | "failed" | "running" },
 ): void {
-  postToHost({ from, id, path, state, type: "notePageDownload" });
+  postToHost({ from, id, path: file, state, type: "notePageDownload" });
 }
 
 /** A picker the page in tab `from` was refused while an agent drove it. */

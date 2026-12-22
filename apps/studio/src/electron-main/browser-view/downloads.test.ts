@@ -209,11 +209,11 @@ describe("applyDownloadBehavior", () => {
   );
 
   it.each([
-    { fileName: "report.csv", named: "report.csv" },
-    { fileName: "../report.csv", named: null },
-    { fileName: "out/report.csv", named: null },
-    { fileName: "..", named: null },
-  ])("takes the file's name $fileName only bare", ({ fileName, named }) => {
+    { fileName: "report.csv", taken: "report.csv" },
+    { fileName: "../report.csv", taken: null },
+    { fileName: "out/report.csv", taken: null },
+    { fileName: "..", taken: null },
+  ])("takes the file's name $fileName only bare", ({ fileName, taken }) => {
     const entry = makeEntry();
     applyDownloadBehavior(entry, {
       behavior: "allow",
@@ -223,7 +223,7 @@ describe("applyDownloadBehavior", () => {
     expect([
       entry.authorizedDownloadPath,
       entry.authorizedDownloadName,
-    ]).toEqual(named === null ? [null, null] : ["/tmp/dl", named]);
+    ]).toEqual(taken === null ? [null, null] : ["/tmp/dl", taken]);
   });
 
   it.each([{ behavior: "deny" as const }, { behavior: "default" as const }])(

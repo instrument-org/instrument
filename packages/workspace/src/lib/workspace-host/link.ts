@@ -58,9 +58,15 @@ export type LinkInterceptor = (options: {
   next: () => Promise<unknown>;
 }) => Promise<unknown>;
 
-/** A port that has to be started before it delivers messages: Electron's `MessagePortMain`, and Node's. */
+/** Whether `port` has to be started before it delivers messages: Electron's `MessagePortMain`, and Node's. */
+function isStartable(
+  port: SupportedMessagePort,
+): port is SupportedMessagePort & { start(): void } {
+  return "start" in port && typeof port.start === "function";
+}
+
 function startPort(port: SupportedMessagePort): void {
-  if ("start" in port && typeof port.start === "function") {
+  if (isStartable(port)) {
     port.start();
   }
 }
@@ -93,17 +99,18 @@ export function overPort<C extends NestedClient<Record<never, never>>>(
 ): Link<C> {
   const closed = closedSignal(port);
   /** The error a call meets, as `LinkClosedError` where the port closing ended it. */
-  const failure = (error: unknown, signal: AbortSignal | undefined) =>
+  const failure = (error: unknown, signal: AbortSignal | undefined): unknown =>
     closed.aborted && !signal?.aborted ? closed.reason : error;
   const link = new RPCLink({
     ...LINK_OPTIONS,
     interceptors: [
-      async ({ next, signal }) => {
+      async (options) => {
+        const { signal } = options;
         // A request on a closed port would wait for an answer forever.
         closed.throwIfAborted();
         let output: unknown;
         try {
-          output = await next();
+          output = await options.next();
         } catch (error) {
           throw failure(error, signal);
         }

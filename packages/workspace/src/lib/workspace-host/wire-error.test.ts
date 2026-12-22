@@ -112,7 +112,10 @@ describe("an error crossing a link", () => {
       expect(arrived).toBeInstanceOf(
         CROSSING_ERRORS[key as keyof typeof CROSSING_ERRORS],
       );
-      expect(arrived).toMatchObject({ ...thrown, message: thrown.message });
+      expect(arrived).toMatchObject({
+        ...Object.fromEntries(Object.entries(thrown)),
+        message: thrown.message,
+      });
       expect(Object.keys(arrived as Error)).not.toContain("__crossingClass__");
     },
   );

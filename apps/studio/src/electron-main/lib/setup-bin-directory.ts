@@ -46,9 +46,11 @@ export function getMxcExecPath(): string | undefined {
   return existsSync(exec) ? exec : undefined;
 }
 
-// Added to PATH so that child processes (the users's apps) can access the binaries
-// as if they were installed globally. We don't use these ourselves due to issues
-// with orphaned processes on Windows.
+// First on the PATH the programs the app starts run with (the workspace's
+// `programSearchPath`, which `startLoginShellPath` is handed this folder for),
+// so they can reach the binaries as if they were installed globally. This
+// process's own PATH is left as it was launched with. We don't use these
+// ourselves due to issues with orphaned processes on Windows.
 //
 // The links are made again only when what they point at differs from what
 // the last launch recorded in `LINKS_RECORD`, or one of them is gone: on a
@@ -76,8 +78,6 @@ export async function setupBinDirectory(): Promise<string> {
       .writeFile(path.join(binDir, LINKS_RECORD), record, "utf8")
       .catch(captureServerException);
   }
-
-  prependBinDirectoryToPath(binDir);
 
   return binDir;
 }
@@ -305,22 +305,6 @@ async function linkDirect(
   } else {
     await replaceSymlink(targetPath, path.join(binDir, name));
   }
-}
-
-function prependBinDirectoryToPath(binDir: string): void {
-  const currentPath = process.env.PATH || "";
-  const pathSeparator = path.delimiter;
-
-  const pathParts = currentPath.split(pathSeparator).filter(Boolean);
-
-  const binDirIndex = pathParts.indexOf(binDir);
-  if (binDirIndex !== -1) {
-    pathParts.splice(binDirIndex, 1);
-  }
-
-  const newPath = [binDir, ...pathParts].join(pathSeparator);
-
-  process.env.PATH = newPath;
 }
 
 // An entry can already be present when the link is attempted: development

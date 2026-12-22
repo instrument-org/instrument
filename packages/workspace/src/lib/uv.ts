@@ -10,6 +10,7 @@ import {
   uvBuildEnvFor,
   uvToolsEnvFor,
 } from "./tool-isolation-env";
+import { programSearchPath } from "./program-search-path";
 import { getWorkspaceConfig } from "./workspace-config";
 import { workDir } from "./work-dir";
 
@@ -114,11 +115,12 @@ export function uvSubprocessEnv({
 }): Record<string, string> {
   const { runtimeDir, uvBinPath } = getWorkspaceConfig();
   const venvDir = nearestVenv(chatId, cwd);
+  const searchPath = programSearchPath();
 
   const pathDirs = [
     path.dirname(uvBinPath),
     ...(venvDir ? [path.join(venvDir, isWindows ? "Scripts" : "bin")] : []),
-    ...(process.env.PATH ? [process.env.PATH] : []),
+    ...(searchPath ? [searchPath] : []),
   ];
 
   return {
@@ -145,12 +147,12 @@ export function uvSubprocessEnv({
  */
 export function uvBuildSubprocessEnv(): Record<string, string> {
   const { runtimeDir, uvBinPath } = getWorkspaceConfig();
+  const searchPath = programSearchPath();
   return {
     ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
-    PATH: [
-      path.dirname(uvBinPath),
-      ...(process.env.PATH ? [process.env.PATH] : []),
-    ].join(path.delimiter),
+    PATH: [path.dirname(uvBinPath), ...(searchPath ? [searchPath] : [])].join(
+      path.delimiter,
+    ),
     TERM: "dumb",
     ...uvBuildEnvFor(runtimeDir),
     UV_PYTHON_DOWNLOADS: "never",

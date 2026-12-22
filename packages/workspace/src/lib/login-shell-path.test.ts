@@ -4,7 +4,6 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  applyShellPath,
   joinPaths,
   parseShellPath,
   readLoginShellPath,
@@ -14,6 +13,7 @@ import {
   shellPathReady,
   startLoginShellPath,
 } from "./login-shell-path";
+import { programSearchPath } from "./program-search-path";
 import {
   SHELL_PATH_PROBE_ENV,
   startedByShellPathProbe,
@@ -69,23 +69,6 @@ describe("joinPaths", () => {
     expect(
       colons(joinPaths(listed("/a:/b::/a"), undefined, ["/c", "/b", ""], "/d")),
     ).toMatchInlineSnapshot(`"/a:/b:/c:/d"`);
-  });
-});
-
-describe("applyShellPath", () => {
-  it("keeps what the app put in front since startup, then the shell's, then the launch PATH", () => {
-    expect(
-      colons(
-        applyShellPath({
-          current: listed("/app/bin:/saved/old:/usr/bin:/bin"),
-          launched: listed("/usr/bin:/bin:/launcher/only"),
-          shell: listed("/opt/homebrew/bin:/usr/bin:/bin"),
-          startup: listed("/saved/old:/usr/bin:/bin"),
-        }),
-      ),
-    ).toMatchInlineSnapshot(
-      `"/app/bin:/opt/homebrew/bin:/usr/bin:/bin:/launcher/only"`,
-    );
   });
 });
 
@@ -152,7 +135,7 @@ describe.runIf(posix)("readLoginShellPath", () => {
 });
 
 describe.runIf(posix)("startLoginShellPath", () => {
-  it("applies the saved PATH at once, then the shell's, and saves it", async () => {
+  it("puts the saved PATH behind the app's bin folder at once, then the shell's, and saves it", async () => {
     const cacheFile = path.join(dir, "login-shell-path.json");
     await savePath(cacheFile, "/saved/bin:/usr/bin");
     process.env.PATH = "/usr/bin:/bin";
@@ -161,20 +144,21 @@ describe.runIf(posix)("startLoginShellPath", () => {
     );
     const logs: string[] = [];
     startLoginShellPath({
+      appBinDir: "/app/bin",
       cacheFile,
       log: (message) => logs.push(message),
       shell,
       timeoutMs: 5000,
     });
-    expect(process.env.PATH).toBe("/saved/bin:/usr/bin:/bin");
+    expect(programSearchPath()).toBe("/app/bin:/saved/bin:/usr/bin:/bin");
 
-    // What the app puts in front meanwhile stays in front.
-    process.env.PATH = `/app/bin:${process.env.PATH}`;
     await shellPathReady();
     // The shell saw the launch PATH, never the saved one.
-    expect(process.env.PATH).toBe("/app/bin:/shell/bin:/usr/bin:/bin");
+    expect(programSearchPath()).toBe("/app/bin:/shell/bin:/usr/bin:/bin");
     expect(readSavedPath(cacheFile)).toBe("/shell/bin:/usr/bin:/bin");
     expect(logs).toEqual([expect.stringMatching(/^Login shell PATH read/)]);
+    // The process's own PATH stays as it was launched with.
+    expect(process.env.PATH).toBe("/usr/bin:/bin");
   });
 
   it("starts the shell without the app's bin folder and marked as the probe", async () => {
@@ -210,18 +194,40 @@ describe.runIf(posix)("startLoginShellPath", () => {
       shell: await fakeShell("echo no markers here"),
       timeoutMs: 5000,
     });
-    const startup = process.env.PATH;
+    const startup = programSearchPath();
     expect(startup).toBe(
       `/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin:${path.join(os.homedir(), ".local", "bin")}`,
     );
     await shellPathReady();
-    expect(process.env.PATH).toBe(startup);
+    expect(programSearchPath()).toBe(startup);
     expect(readSavedPath(path.join(dir, "login-shell-path.json"))).toBe(
       undefined,
     );
     expect(logs).toEqual([
       expect.stringMatching(/^Login shell PATH not read, keeping the fallback/),
     ]);
+  });
+});
+
+describe("startLoginShellPath on Windows", () => {
+  const platform = process.platform;
+
+  afterEach(() => {
+    Object.defineProperty(process, "platform", { value: platform });
+  });
+
+  it("puts the app's bin folder in front of the launch PATH and reads no shell", async () => {
+    Object.defineProperty(process, "platform", { value: "win32" });
+    process.env.PATH = listed("/system:/app/bin:/tools");
+    startLoginShellPath({
+      appBinDir: "/app/bin",
+      cacheFile: path.join(dir, "login-shell-path.json"),
+      log: () => {},
+      shell: path.join(dir, "missing-shell"),
+    });
+    await shellPathReady();
+    expect(colons(programSearchPath() ?? "")).toBe("/app/bin:/system:/tools");
+    expect(colons(process.env.PATH ?? "")).toBe("/system:/app/bin:/tools");
   });
 });
 

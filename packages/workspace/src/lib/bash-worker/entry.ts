@@ -331,8 +331,9 @@ async function runExec({
   });
   // One config per process on main, so the latest snapshot is the only one.
   setWorkspaceConfig(workerConfig(config));
-  // A worker's environment is a copy taken when it started, which is during
-  // boot, before the login shell's PATH reaches main.
+  // A worker's environment is a copy of main's, whose PATH is the one the
+  // app was launched with, so the PATH programs run with comes with each
+  // command.
   if (searchPath !== undefined) {
     process.env.PATH = searchPath;
   }

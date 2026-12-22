@@ -12,6 +12,7 @@ import { absolutePathJoin } from "../../absolute-path-join";
 import { commandLineToolsEnv } from "../../command-line-tools-env";
 import { nodeBuildEnvFor, uvBuildEnvFor } from "../../tool-isolation-env";
 import { shellPathReady } from "../../login-shell-path";
+import { programEnv, programSearchPath } from "../../program-search-path";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { macAppNamed } from "../../mac-apps/bundled-apps";
 import { appProgramPath } from "../app-program";
@@ -82,9 +83,9 @@ export async function prepareLocalServer({
   signal?: AbortSignal;
   slug: string;
 }): Promise<Result<LocalServerLaunch, string>> {
-  // The server, its install and whatever it starts in turn inherit this
-  // process's PATH, so the first launch after startup waits for the login
-  // shell's.
+  // The server, its install and whatever it starts in turn run with the PATH
+  // programs run with (`programSearchPath`), so the first launch after
+  // startup waits for the login shell's.
   await shellPathReady();
   if (manifest.runtime === "bundled") {
     return bundledLaunch(manifest);
@@ -105,10 +106,14 @@ export async function prepareLocalServer({
   if (installed.isErr()) {
     return err(installed.error);
   }
+  const searchPath = programSearchPath();
   return ok({
     args: [installed.value, ...(manifest.args ?? [])],
     command: process.execPath,
-    env: { ...getWorkspaceConfig().nodeExecEnv },
+    env: {
+      ...getWorkspaceConfig().nodeExecEnv,
+      ...(searchPath ? { PATH: searchPath } : {}),
+    },
   });
 }
 
@@ -132,11 +137,13 @@ function bundledLaunch(
       `This build has no way into ${app?.name ?? manifest.package} on this computer.`,
     );
   }
+  const searchPath = programSearchPath();
   return ok({
     args: [...macAppsServer.args, app.server],
     command: macAppsServer.command,
     env: {
       ...nodeExecEnv,
+      ...(searchPath ? { PATH: searchPath } : {}),
       ...(macHelperBinPath && { INSTRUMENT_MAC_HELPER: macHelperBinPath }),
     },
   });
@@ -166,6 +173,7 @@ async function appProgramLaunchFor(
   if ("error" in program) {
     return err(program.error);
   }
+  const searchPath = programSearchPath();
   return ok({
     args: listed.args,
     command: program.path,
@@ -173,7 +181,7 @@ async function appProgramLaunchFor(
     // of this app's own settings.
     env: {
       HOME: os.homedir(),
-      ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
+      ...(searchPath ? { PATH: searchPath } : {}),
       TMPDIR: os.tmpdir(),
       USER: os.userInfo().username,
     },
@@ -268,6 +276,7 @@ async function installNodePackage({
       cancelSignal: signal,
       cwd: dir,
       env: {
+        ...programEnv(),
         ...nodeExecEnv,
         // The app's own registry settings, store, caches and config, in the
         // build folders no chat reaches, never the person's `~/.npmrc` or a
@@ -335,13 +344,13 @@ function packageName(spec: string): string {
  */
 function uvEnv(): Record<string, string> {
   const { runtimeDir, uvBinPath } = getWorkspaceConfig();
+  const searchPath = programSearchPath();
   return {
     ...commandLineToolsEnv(),
     ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
-    PATH: [
-      path.dirname(uvBinPath),
-      ...(process.env.PATH ? [process.env.PATH] : []),
-    ].join(path.delimiter),
+    PATH: [path.dirname(uvBinPath), ...(searchPath ? [searchPath] : [])].join(
+      path.delimiter,
+    ),
     TERM: "dumb",
     ...pick(uvBuildEnvFor(runtimeDir), [
       "UV_CACHE_DIR",

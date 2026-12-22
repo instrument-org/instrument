@@ -7,6 +7,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { inheritedEnv } from "../native-env";
+import { programEnv, programSearchPath } from "../program-search-path";
 import {
   appNativeReach,
   launchNative,
@@ -149,7 +150,7 @@ async function ownOfficeCandidate(): Promise<
     return windowsOwnOffice();
   }
   for (const soffice of [
-    ...(process.env.PATH ?? "")
+    ...(programSearchPath() ?? "")
       .split(path.delimiter)
       .filter((dir) => path.isAbsolute(dir))
       .map((dir) => path.join(dir, "soffice")),
@@ -445,7 +446,7 @@ async function warmUp(soffice: string, profile: string, staging: string) {
     ]) ?? null,
   );
   const env = {
-    ...inheritedEnv(process.env, spawned),
+    ...inheritedEnv(programEnv(), spawned),
     TEMP: temp,
     TMP: temp,
     TMPDIR: temp,

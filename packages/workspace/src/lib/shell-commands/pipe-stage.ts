@@ -18,6 +18,7 @@ import { PassThrough, type Readable } from "node:stream";
 
 import { ensureBinPrograms } from "../bin-programs";
 import { inheritedEnv } from "../native-env";
+import { programEnv } from "../program-search-path";
 import { SCRIPT_CHANNEL_FD, type ScriptChannel } from "../capabilities/channel";
 import {
   NativeSandboxUnavailableError,
@@ -284,7 +285,7 @@ export function startPipeStage(
     const { launch, spawnEnv, tokenLine } = launchWithChannel(
       spawned,
       {
-        ...(options.ownEnvOnly ? {} : inheritedEnv(process.env, spawned)),
+        ...(options.ownEnvOnly ? {} : inheritedEnv(programEnv(), spawned)),
         ...options.env,
       },
       options.scriptChannel,

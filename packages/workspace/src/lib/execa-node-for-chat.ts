@@ -11,6 +11,7 @@ import {
   withSystemCertificates,
   withSystemProxy,
 } from "./native-env";
+import { programEnv } from "./program-search-path";
 import {
   launchNative,
   type NativeReach,
@@ -46,7 +47,7 @@ export function execaNodeForChat<
   // Only what a program needs of the app's own environment; see native-env.
   const env = withSystemCertificates(
     withSystemProxy({
-      ...inheritedEnv(process.env, spawned),
+      ...inheritedEnv(programEnv(), spawned),
       ...baseEnv,
       // Covers what resolveCommandContext cannot: the user's own app processes
       // (spawn-runtime) and anything else spawned for a task. A build script

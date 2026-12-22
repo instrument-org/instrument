@@ -12,6 +12,7 @@ import { filterShellOutput } from "./filter-shell-output";
 import { runProgram } from "./program-runner";
 import { readJsonRecordSync, updateJsonRecord } from "./json-record-file";
 import { inheritedEnv } from "./native-env";
+import { programEnv } from "./program-search-path";
 import {
   appNativeReach,
   launchNative,
@@ -558,7 +559,7 @@ async function importEverything(
       appNativeReach([temp]),
     );
     const env = {
-      ...inheritedEnv(process.env, spawned),
+      ...inheritedEnv(programEnv(), spawned),
       MPLBACKEND: "Agg",
       TMPDIR: temp,
     };

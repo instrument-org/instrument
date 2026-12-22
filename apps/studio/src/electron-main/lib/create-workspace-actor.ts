@@ -29,6 +29,8 @@ import {
   type DeviceId,
   fromWireError,
   localRecordsLayout,
+  mainClientInProcess,
+  setMainClient,
   STOP_AGENTS_FOR_QUIT_MS,
 } from "@instrument-org/workspace/electron";
 import { app, BrowserWindow, dialog } from "electron";
@@ -61,9 +63,11 @@ import { quitPrompt, runningJobNames } from "./quit-prompt";
 import { runningDownloadNames } from "@/electron-main/browser-view/download-list";
 import { armQuitWatchdog } from "./quit-watchdog";
 import { setMainPlace } from "./main-place";
+import { mainServices } from "./main-services";
 import { startRecordsCopier } from "./records-copier";
 import { startWorkspaceHost } from "./workspace-host";
 import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
+import { startWindowHostPorts } from "./window-host-ports";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
@@ -118,6 +122,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // (`upgradeWorkspace`), which is also the only one that ever held 1.x
   // tasks.
   const inAppData = workspaceInAppData();
+  // Before anything in the workspace reaches main's services, which it does
+  // through the same client wherever it runs.
+  setMainClient(mainClientInProcess(mainServices(), captureServerException));
   await timeBootStep("upgradeWorkspace", () =>
     upgradeWorkspace({ deviceId, inAppData, rootDir }),
   );
@@ -140,6 +147,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const workspaceHost = getWorkspaceFeatures().workspace_process
     ? startWorkspaceHost()
     : undefined;
+  if (workspaceHost) {
+    startWindowHostPorts();
+  }
 
   await startHost({
     buildInput: () => ({

@@ -7,8 +7,10 @@ import { browser } from "./browser";
 import { chatInfo } from "./chat-info";
 import { chats } from "./chats";
 import { control } from "./control";
+import { debug } from "./debug";
 import { events } from "./events";
 import { inbox } from "./inbox";
+import { privateChats } from "./private-chats";
 import { projects } from "./projects";
 import { schedules } from "./schedules";
 import { settings } from "./settings";
@@ -28,8 +30,10 @@ export const hostInternalRouter = {
   chatInfo,
   chats,
   control,
+  debug,
   events,
   inbox,
+  privateChats,
   projects,
   schedules,
   settings,

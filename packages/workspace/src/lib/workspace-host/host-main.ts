@@ -2,7 +2,9 @@ import ms from "ms";
 
 import { setAppExecPath } from "../app-exec-path";
 import { refuseRecordsCopiesHere } from "../local-records/held-copies";
+import { acceptGrant, startInHost } from "./boot";
 import { type HostPort, serveHostPort, watchParent } from "./host";
+import { setHostStart } from "./host-start";
 import {
   HOST_BAD_START_EXIT_CODE,
   HostPortGrantSchema,
@@ -13,9 +15,9 @@ import {
 /**
  * The workspace's host process: an Electron utility process the main
  * process forks for one workspace (`workspace-host.ts` in Studio), with the
- * start as its one argument. It hosts nothing yet; it answers `hello`,
- * `ping`, `start` and `shutdown` on the control port main grants it, and
- * ends when main does.
+ * start as its one argument. It answers `hello`, `ping`, `start` and
+ * `shutdown` on the control port main grants it, hands every other port
+ * main grants to the boot (`boot.ts`), and ends when main does.
  *
  * Plain Node otherwise: nothing here or below it imports Electron, which
  * the main build's guard enforces (`electron-builder/no-electron-in-workspace.ts`).
@@ -54,6 +56,7 @@ if (!start) {
   exitWith(HOST_BAD_START_EXIT_CODE, "its start could not be read");
 }
 setAppExecPath(start.execPath);
+setHostStart(start);
 if (!("parentPort" in process)) {
   exitWith(HOST_BAD_START_EXIT_CODE, "not started as a utility process");
 }
@@ -72,8 +75,17 @@ watchParent({
 parentPort.on("message", ({ data, ports }) => {
   const grant = HostPortGrantSchema.safeParse(data);
   const [port] = ports;
-  // The control port is the one this process serves yet.
-  if (!grant.success || grant.data.name !== "control" || !port) {
+  if (!grant.success || !port) {
+    return;
+  }
+  if (grant.data.name !== "control") {
+    try {
+      acceptGrant(grant.data, port);
+    } catch (error) {
+      process.stderr.write(
+        `Workspace host ${process.pid}: the ${grant.data.name} port it was granted failed: ${String(error)}\n`,
+      );
+    }
     return;
   }
   serveHostPort(port, {
@@ -89,8 +101,7 @@ parentPort.on("message", ({ data, ports }) => {
         process.exit(0);
       });
     },
-    // Nothing is hosted here yet, so there is nothing to start.
-    onStart: () => Promise.resolve(),
+    onStart: startInHost,
     pid: process.pid,
     run: start.run,
   });

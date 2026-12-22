@@ -448,6 +448,44 @@ export {
   type InboxMessage,
   inboxBeforeStart,
 } from "./lib/workspace-host/internal/inbox";
+export { stampInboxSeq } from "./lib/workspace-host/inbox-barrier";
+export { setMainClient } from "./lib/workspace-host/main-client";
+export {
+  type MainClient,
+  mainClientInProcess,
+  type MainServices,
+  serveConfigAsMain,
+} from "./lib/workspace-host/main-contract";
+export { type CopierService } from "./lib/workspace-host/main-contract/copier";
+export {
+  type HostSetupService,
+  type StartValues,
+} from "./lib/workspace-host/main-contract/host-setup";
+export { type LayoutMarksService } from "./lib/workspace-host/main-contract/layout-marks";
+export {
+  type HostLogLine,
+  type LogsService,
+} from "./lib/workspace-host/main-contract/logs";
+export { type ProcessesService } from "./lib/workspace-host/main-contract/processes";
+export { type SchedulesService } from "./lib/workspace-host/main-contract/schedules";
+export { type ShellService } from "./lib/workspace-host/main-contract/shell";
+export {
+  type MainState,
+  type MainStateSource,
+} from "./lib/workspace-host/main-state";
+export { type BrowserState } from "./lib/workspace-host/main-state/browser";
+export { type CredentialsState } from "./lib/workspace-host/main-state/credentials";
+export { type FilesState } from "./lib/workspace-host/main-state/files";
+export { type HostedState } from "./lib/workspace-host/main-state/hosted";
+export { type ModelsState } from "./lib/workspace-host/main-state/models";
+export { type PreferencesState } from "./lib/workspace-host/main-state/preferences";
+export { type TabHostState } from "./lib/workspace-host/main-state/tab-host";
+export { notServedYet } from "./lib/workspace-host/not-served-yet";
+export {
+  rethrowWireErrors,
+  throwWireErrors,
+} from "./lib/workspace-host/wire-error";
+export { terminateSubprocessTree } from "./lib/subprocess-tree";
 export {
   applyMapChanges,
   type MapChanges,

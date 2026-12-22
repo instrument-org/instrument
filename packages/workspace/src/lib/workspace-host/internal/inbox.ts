@@ -6,7 +6,9 @@ import { appConnectionsInbox } from "./inbox/app-connections";
 import { browserInbox } from "./inbox/browser";
 import { controlInbox } from "./inbox/control";
 import { type InboxHandlers } from "./inbox/handlers";
+import { hostSetupInbox } from "./inbox/host-setup";
 import { mainStateInbox } from "./inbox/main-state";
+import { schedulesInbox } from "./inbox/schedules";
 import { settingsInbox } from "./inbox/settings";
 import { tabHostInbox } from "./inbox/tab-host";
 
@@ -14,7 +16,9 @@ const handlers = {
   ...appConnectionsInbox,
   ...browserInbox,
   ...controlInbox,
+  ...hostSetupInbox,
   ...mainStateInbox,
+  ...schedulesInbox,
   ...settingsInbox,
   ...tabHostInbox,
 };
@@ -43,6 +47,9 @@ export type InboxMessage = {
  * | `notePageOpenedTab`         | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePageRefusedPicker`     | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePersonUsedTab`         | drop         | Threw, reading the workspace config, and noted nothing              |
+ * | `openTabGuest`              | drop         | No tab guest is opened before the start                             |
+ * | `programSearchPath`         | wait         | The PATH programs run with, which the start reads                   |
+ * | `scheduledChatsResume`      | drop         | No schedule runs before the start, so there is nothing to wake      |
  * | `applyServedAppCatalog`     | wait         | The served directory was used whether the workspace had started     |
  * | `mainState`                 | wait         | Main's state the host reads, which it has none of until this        |
  * | `mainStateChanged`          | wait         | Changes to `mainState`, which apply only after it                   |
@@ -58,6 +65,9 @@ export const inboxBeforeStart = {
   notePageOpenedTab: "drop",
   notePageRefusedPicker: "drop",
   notePersonUsedTab: "drop",
+  openTabGuest: "drop",
+  programSearchPath: "wait",
+  scheduledChatsResume: "drop",
   setWorkspaceInFront: "wait",
   videoProviderConnected: "drop",
 } as const satisfies Record<InboxMessage["type"], "drop" | "wait">;

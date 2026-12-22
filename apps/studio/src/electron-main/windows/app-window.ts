@@ -619,11 +619,6 @@ export function openAppScreen(href: string) {
   }
 }
 
-/** Starts a new chat in the window in front, or in the one this opens. */
-export function openAppNewChat() {
-  askAppWindow({ type: "openNewChat" });
-}
-
 /** A new chat with the start of a schedule in its box (`NEW_SCHEDULED_CHAT_WORDS`). */
 export function openAppNewScheduledChat() {
   askAppWindow({ type: "newChat", words: NEW_SCHEDULED_CHAT_WORDS });

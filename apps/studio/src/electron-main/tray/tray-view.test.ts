@@ -68,37 +68,40 @@ function chat(
   } as Chat;
 }
 
+/** A view's sections as "title: line" rows. */
+function rowsOf(view: ReturnType<typeof trayView>) {
+  return Object.fromEntries(
+    view.sections.map(({ chats, label }) => [
+      label,
+      chats.map((each) => `${each.title}: ${each.line ?? ""}`),
+    ]),
+  );
+}
+
+const SCHEDULES = {
+  here: HERE,
+  nameOf: (device: string) => (device === MAC_MINI ? "Mac mini" : undefined),
+  now: NOW,
+};
+
 describe("trayView", () => {
-  it("shows the plain icon and one line while no chat waits or works, unread or not", () => {
-    expect(
-      trayView([
-        chat({ status: "idle", title: "Q3 board update", unread: true }),
-      ]),
-    ).toEqual({
+  it("lists the chats at work, newest first, and none that waits on the person", () => {
+    const waiting = chat({
+      latest: {
+        at: 5,
+        kind: "question",
+        text: "Can Instrument use Downloads?",
+      },
+      status: "waiting",
+      title: "Renewal reminders",
+    });
+    expect(trayView([waiting], SCHEDULES)).toEqual({
       icon: "idle",
       sections: [],
-      summary: "Chats that are working or need you show here.",
     });
-  });
 
-  it("lists what needs you before what is working, newest first, archived left out", () => {
     const view = trayView([
-      chat({
-        latest: {
-          at: 5,
-          kind: "question",
-          text: "Can Instrument use Downloads?\nMore",
-        },
-        runningTasks: [
-          {
-            id: "ses_waiting_task",
-            step: "Reading invoices",
-            title: "Invoices",
-          },
-        ],
-        status: "waiting",
-        title: "Renewal reminders",
-      }),
+      waiting,
       chat({
         ownStep: "Reading plans on zendesk.com",
         status: "working",
@@ -117,32 +120,14 @@ describe("trayView", () => {
       }),
       chat({ archived: true, status: "working", title: "Put away" }),
     ]);
-    expect(view.icon).toBe("ask");
-    expect(view.summary).toBe("2 chats working, 1 chat needs you");
-    expect(
-      view.sections.map(({ chats, label, more }) => ({
-        label,
-        more,
-        rows: chats.map((each) => `${each.title}: ${each.line ?? ""}`),
-      })),
-    ).toMatchInlineSnapshot(`
-      [
-        {
-          "label": "Needs you",
-          "more": 0,
-          "rows": [
-            "Renewal reminders: Can Instrument use Downloads?",
-          ],
-        },
-        {
-          "label": "Working",
-          "more": 0,
-          "rows": [
-            "Board update: Writing q3-board-update.md",
-            "Pricing: Reading plans on zendesk.com",
-          ],
-        },
-      ]
+    expect(view.icon).toBe("working");
+    expect(rowsOf(view)).toMatchInlineSnapshot(`
+      {
+        "Working": [
+          "Board update: Writing q3-board-update.md",
+          "Pricing: Reading plans on zendesk.com",
+        ],
+      }
     `);
   });
 
@@ -152,14 +137,17 @@ describe("trayView", () => {
         chat({ status: "working", title: `Chat ${i.toString()}` }),
       ),
     );
-    expect(view.icon).toBe("working");
-    expect(view.summary).toBe("11 chats working");
     expect(view.sections[0]?.chats).toHaveLength(8);
     expect(view.sections[0]?.more).toBe(3);
   });
 
-  it("lists scheduled chats soonest first, naming another computer, after what is working", () => {
+  it("lists scheduled chats soonest first, naming another computer, then the paused ones", () => {
     const chats = [
+      chat({
+        schedule: schedule("2026-12-07T09:00:00", "daily", { paused: true }),
+        status: "idle",
+        title: "Paused digest",
+      }),
       chat({
         schedule: schedule("2026-12-08T08:00:00", "daily"),
         status: "idle",
@@ -173,84 +161,75 @@ describe("trayView", () => {
         title: "Board metrics digest",
       }),
       chat({
-        schedule: schedule("2026-12-14T09:00:00", "weekly"),
-        status: "idle",
-        title: "Invoices into the spreadsheet",
-      }),
-      chat({
-        schedule: schedule("2026-12-07T09:00:00", "daily", { paused: true }),
-        status: "idle",
-        title: "Paused digest",
-      }),
-      chat({
         archived: true,
         schedule: schedule("2026-12-07T09:00:00", "daily"),
         status: "idle",
         title: "Put away",
       }),
-    ];
-    const schedules = {
-      here: HERE,
-      nameOf: (device: string) =>
-        device === MAC_MINI ? "Mac mini" : undefined,
-      now: NOW,
-    };
-    const view = trayView(chats, schedules);
-    expect(view.icon).toBe("idle");
-    expect(view.summary).toBe("Nothing working");
-    expect(
-      view.sections.map(({ chats: rows, label }) => ({
-        label,
-        rows: rows.map((each) => `${each.title}: ${each.line ?? ""}`),
-      })),
-    ).toMatchInlineSnapshot(`
-      [
-        {
-          "label": "Scheduled",
-          "rows": [
-            "Board metrics digest: Today at 7:00 AM on Mac mini",
-            "Competitor pricing watch: Tomorrow at 8:00 AM",
-            "Invoices into the spreadsheet: Mon, Dec 14 at 9:00 AM",
-          ],
+      chat({
+        schedule: {
+          ...schedule("2026-12-06T09:00:00", "daily"),
+          rule: { start: "2026-12-06T09:00:00", timeZone: "America/New_York" },
         },
-      ]
+        status: "idle",
+        title: "Ran once",
+      }),
+      chat({
+        ownStep: "Reading intercom.com/pricing",
+        schedule: schedule("2026-12-08T08:00:00", "daily"),
+        status: "working",
+        title: "Running now",
+      }),
+    ];
+    expect(rowsOf(trayView(chats, SCHEDULES))).toMatchInlineSnapshot(`
+      {
+        "Scheduled": [
+          "Board metrics digest: Today at 7:00 AM on Mac mini",
+          "Competitor pricing watch: Tomorrow at 8:00 AM",
+          "Paused digest: Paused",
+        ],
+        "Working": [
+          "Running now: Reading intercom.com/pricing",
+        ],
+      }
     `);
-    expect(trayView(chats).sections).toEqual([]);
+    expect(rowsOf(trayView(chats))).not.toHaveProperty("Scheduled");
+  });
 
-    const working = trayView(
+  it("says a scheduled chat's run waits on the person until its next run comes due", () => {
+    /** One that runs daily at 5:00 AM, an hour before now, with a card asked at `at`. */
+    const asking = (title: string, at: string) =>
+      chat({
+        latest: {
+          at: Date.parse(at),
+          kind: "question",
+          text: "Sign in to Intercom\nMore",
+        },
+        schedule: schedule("2026-12-01T05:00:00", "daily"),
+        status: "waiting",
+        title,
+      });
+    const view = trayView(
       [
         chat({
-          ownStep: "Reading intercom.com/pricing",
-          schedule: schedule("2026-12-08T08:00:00", "daily"),
-          status: "working",
-          title: "Competitor pricing watch",
+          schedule: schedule("2026-12-07T07:00:00", "daily"),
+          status: "idle",
+          title: "Sooner",
         }),
-        ...chats.slice(1),
+        asking("Asked by the last run", "2026-12-07T10:03:00Z"),
+        asking("Asked the day before", "2026-12-06T10:03:00Z"),
       ],
-      schedules,
+      SCHEDULES,
     );
-    expect(working.summary).toBe("1 chat working");
-    expect(
-      working.sections.map(({ chats: rows, label }) => [
-        label,
-        rows.map((each) => each.title),
-      ]),
-    ).toMatchInlineSnapshot(`
-      [
-        [
-          "Working",
-          [
-            "Competitor pricing watch",
-          ],
+    expect(view.icon).toBe("idle");
+    expect(rowsOf(view)).toMatchInlineSnapshot(`
+      {
+        "Scheduled": [
+          "Asked by the last run: Waiting on you: Sign in to Intercom",
+          "Sooner: Today at 7:00 AM",
+          "Asked the day before: Tomorrow at 5:00 AM",
         ],
-        [
-          "Scheduled",
-          [
-            "Board metrics digest",
-            "Invoices into the spreadsheet",
-          ],
-        ],
-      ]
+      }
     `);
   });
 });

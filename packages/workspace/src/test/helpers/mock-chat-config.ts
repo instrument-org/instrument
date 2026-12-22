@@ -161,8 +161,8 @@ export function createMockChatConfig(
   };
 
   // Register this model's provider config and mirror production, where the
-  // running workspace machine publishes its config as the process singleton
-  // read by getWorkspaceConfig().
+  // process that runs the workspace publishes its config as the process
+  // singleton read by getWorkspaceConfig().
   mockProviderConfigs.set(config.id, config);
   setWorkspaceConfig(workspaceConfig);
   if (!options.unplaced) {

@@ -69,8 +69,9 @@ import { createActor } from "xstate";
 
 import { attachChats } from "../src/lib/chat/attach";
 import { loadChatIndex } from "../src/lib/record-folders";
+import { setWorkspaceConfig } from "../src/lib/workspace-config";
 import { workspaceLayout } from "../src/lib/workspace-layout";
-import { workspaceMachine } from "../src/machines/workspace";
+import { workspaceConfigOf, workspaceMachine } from "../src/machines/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { ensureChat } from "../src/lib/chat/chat-records";
 import { renameChat } from "../src/lib/chat/chats";
@@ -762,32 +763,33 @@ async function bootWorkspace(rootDir: string): Promise<WorkspaceConfig> {
   const providerConfigs = buildProviderConfigs();
   const machineDir = path.join(rootDir, EVAL_MACHINE_DIR_NAME);
   await loadChatIndex(workspaceLayout(rootDir).chatsDir);
-  const actor = createActor(workspaceMachine, {
-    input: {
-      aiGatewayApp,
-      apps: createMemoryAppsConfig(),
-      appVersion: "0.0.0-test",
-      browser: { ...createStubBrowserConfig(), hasNoWindow: true },
-      captureException: (...args: unknown[]) => {
-        console.error("captureException", ...args);
-      },
-      deviceId: newDeviceId(),
-      getAIProviderConfigs: () => providerConfigs,
-      modelCache: noopModelCache,
-      nodeExecEnv: {},
-      outputDir: rootDir,
-      pnpmBinPath: "/usr/bin/false",
-      registryDir: resolveRegistryDir(),
-      rootDir,
-      runtimeDir: path.join(rootDir, "runtime"),
-      systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
-      trashItem: () => Promise.reject(new Error("Not implemented")),
-      userDataDir: machineDir,
-      uvBinPath: "/usr/bin/false",
-      webSearch: unavailableWebSearchClient,
-      workFoldersDir: path.join(machineDir, "work"),
-      workspaceMachineDir: machineDir,
+  const config = workspaceConfigOf({
+    apps: createMemoryAppsConfig(),
+    appVersion: "0.0.0-test",
+    browser: { ...createStubBrowserConfig(), hasNoWindow: true },
+    captureException: (...args: unknown[]) => {
+      console.error("captureException", ...args);
     },
+    deviceId: newDeviceId(),
+    getAIProviderConfigs: () => providerConfigs,
+    modelCache: noopModelCache,
+    nodeExecEnv: {},
+    outputDir: rootDir,
+    pnpmBinPath: "/usr/bin/false",
+    registryDir: resolveRegistryDir(),
+    rootDir,
+    runtimeDir: path.join(rootDir, "runtime"),
+    systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
+    trashItem: () => Promise.reject(new Error("Not implemented")),
+    userDataDir: machineDir,
+    uvBinPath: "/usr/bin/false",
+    webSearch: unavailableWebSearchClient,
+    workFoldersDir: path.join(machineDir, "work"),
+    workspaceMachineDir: machineDir,
+  });
+  setWorkspaceConfig(config);
+  const actor = createActor(workspaceMachine, {
+    input: { aiGatewayApp, config },
   });
   attachChats(actor);
   actor.start();

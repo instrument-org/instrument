@@ -133,13 +133,9 @@ export function mainClientOver(main: MainLink): MainClient {
 
 /**
  * The workspace config as the host has it from main: everything but the
- * start values (`hostSetup.startValues`) and the model gateway, which the
- * host makes itself.
+ * start values (`hostSetup.startValues`).
  */
-export type ConfigFromMain = Omit<
-  WorkspaceInput,
-  keyof StartValues | "aiGatewayApp"
->;
+export type ConfigFromMain = Omit<WorkspaceInput, keyof StartValues>;
 
 /**
  * The workspace config the host runs on, each function reaching main over

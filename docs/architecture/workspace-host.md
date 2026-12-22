@@ -30,7 +30,7 @@ Every oRPC port posts structured clones: bytes cross as themselves, a stream as 
 2. Main forks the host before the launch's upgrades of the workspace folder, whose boot migrations run in the host.
 3. The host answers `hello` with its build and protocol version. A host of another build than main's own refuses, as when an update replaced the app's files under the running app, and the supervisor starts no other run.
 4. Main grants the run its `main` and `host` ports, serves it the config and its services, and posts its first inbox batch (`bindHostRun` in [`workspace-host-client.ts`](../../apps/studio/src/electron-main/lib/workspace-host-client.ts)): all of main's state (`mainState`), then what main tells each run again (`INBOX`'s `again`), then what waited for a run.
-5. Main calls `start` on the control port, the first run once the launch's upgrades are done, a later one at once, told first the chats main keeps out of the list. The host starts the actor.
+5. Main calls `start` on the control port, the first run once the launch's upgrades are done, a later one at once, told first the chats main keeps out of the list. The host builds the workspace config from what main serves and the start values, publishes it as the one `getWorkspaceConfig()` reads, and starts the actor on that same object (`startInHost` in [`boot.ts`](../../packages/workspace/src/lib/workspace-host/boot.ts)).
 6. Main notes the run started: its calls reach it from then (`hostClient`), the guests main's browser has up are told to it (`registerTabGuests`), and each window gets a port to it.
 
 A run that does not answer `hello` in 10 seconds, or `start` in 2 minutes, is killed. Where no run links in a minute, main gives up on the host, and Help says chats stopped working.

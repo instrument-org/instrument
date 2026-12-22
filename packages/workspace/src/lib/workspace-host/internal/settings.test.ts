@@ -29,10 +29,14 @@ afterEach(() => {
 });
 
 it("rewrites the running config and reports the sandbox as main asks", async () => {
+  // The one object the process runs on, as its composition root publishes it.
+  const running = { ...config, programsWithoutSandbox: false };
+  setWorkspaceConfig(running);
   const { settings } = internal();
 
   await settings.allowProgramsWithoutSandbox({ allowed: true });
-  expect(getWorkspaceConfig().programsWithoutSandbox).toBe(true);
+  expect(getWorkspaceConfig()).toBe(running);
+  expect(running.programsWithoutSandbox).toBe(true);
 
   await settings.simulateSandboxOff({ off: "no-bubblewrap" });
   expect(await settings.sandboxOff()).toBe("no-bubblewrap");

@@ -1,11 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import {
-  getWorkspaceConfig,
-  hasWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../workspace-config";
+import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 import {
   bwrapAvailable,
   bwrapCommand,
@@ -75,10 +71,7 @@ export function simulateSandboxOff(off: SandboxOff | undefined): void {
  * this computer where none holds them, which every later command reads.
  */
 export function allowProgramsWithoutSandbox(allowed: boolean): void {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    programsWithoutSandbox: allowed,
-  });
+  getWorkspaceConfig().programsWithoutSandbox = allowed;
 }
 
 export function nativeSandboxOff(): SandboxOff | undefined {

@@ -1,4 +1,3 @@
-import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import { type WorkspaceInput } from "@instrument-org/workspace/electron";
 
 import {
@@ -34,7 +33,6 @@ import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 /** The model connections, what is known of their models, and the platform's hosted services. */
 export function modelsInput(): Pick<
   WorkspaceInput,
-  | "aiGatewayApp"
   | "defaultModelURI"
   | "getAIProviderConfigs"
   | "getUser"
@@ -52,7 +50,6 @@ export function modelsInput(): Pick<
   | "webSearch"
 > {
   return {
-    aiGatewayApp,
     getAIProviderConfigs,
     defaultModelURI: effectiveDefaultModelURI,
     imageModelCache: diskImageModelCache,

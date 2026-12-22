@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { forgetApps, seedApp } from "../../../test/helpers/seed-app";
 import { appChanged } from "../../apps/changed";
+import { AppSlugSchema } from "../../apps/manifest";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../host-router";
 
@@ -161,7 +162,7 @@ it("refuses a name an app cannot have as a bad request", async () => {
   });
 
   await expect(
-    host().renameApp({ name: " ", slug: "notes" }),
+    host().renameApp({ name: " ", slug: AppSlugSchema.parse("notes") }),
   ).rejects.toMatchObject({
     code: "BAD_REQUEST",
     message: "An app’s name can’t be empty.",

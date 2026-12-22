@@ -23,7 +23,10 @@ import {
   isDevInstanceColor,
 } from "@/shared/dev-instance-colors";
 import { worktreeName } from "@/electron-main/lib/worktree-name";
+import { freezesSinceLaunch } from "@/electron-main/lib/freeze-watchdog";
+import { stallsSinceLaunch } from "@/electron-main/lib/main-thread-stalls";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import { ORPCError } from "@orpc/server";
 import { app, shell } from "electron";
 import path from "node:path";
 import { z } from "zod";
@@ -340,6 +343,61 @@ const getAppEnvironment = devOnly
     worktree: worktreeName(),
   }));
 
+/**
+ * The development seams of the workspace's host (`internal.debug`): holding
+ * the thread the workspace runs on, which is main's own with the Workspace
+ * Process flag off and the host's with it on, and crashing the host.
+ */
+const host = {
+  crash: devOnly.handler(async () => {
+    await withSeamMessage(hostClient().internal.debug.crash());
+  }),
+  hold: devOnly
+    .input(z.object({ seconds: z.number().positive().max(120) }))
+    .handler(async ({ input }) => {
+      await withSeamMessage(hostClient().internal.debug.hold(input));
+    }),
+};
+
+/**
+ * A seam's refusal or failure with its own words, which a thrown `Error`
+ * would lose on its way to the caller: whoever drives a seam reads them.
+ */
+async function withSeamMessage(call: Promise<void>) {
+  try {
+    await call;
+  } catch (error) {
+    throw new ORPCError("BAD_REQUEST", {
+      cause: error,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
+ * How much main's thread was held since launch: the freezes the watchdog saw
+ * it come back from, and the stalls the stall monitor logged.
+ */
+const mainStalls = devOnly.handler(() => ({
+  freezes: freezesSinceLaunch(),
+  stalls: stallsSinceLaunch(),
+}));
+
+/**
+ * Each of the app's processes and its working set in kilobytes, as
+ * `app.getAppMetrics()` has them: main is the `Browser` one, and a utility
+ * process is named by the `serviceName` it was forked with (the workspace's
+ * host is `Instrument Workspace <id>`).
+ */
+const processMemory = devOnly.handler(() =>
+  app.getAppMetrics().map((metric) => ({
+    name: metric.name,
+    pid: metric.pid,
+    type: metric.type,
+    workingSetKb: metric.memory.workingSetSize,
+  })),
+);
+
 async function openFolder(folderPath: string) {
   const errorMessage = await openPathOnComputer(folderPath);
   if (errorMessage) {
@@ -376,8 +434,11 @@ export const debug = {
   drive,
   getAppEnvironment,
   getQuitGuardForced,
+  host,
+  mainStalls,
   openUserDataFolder,
   openWorkspaceFolder,
+  processMemory,
   setQuitGuardForced,
   systemInfo,
   toggleDevTools,

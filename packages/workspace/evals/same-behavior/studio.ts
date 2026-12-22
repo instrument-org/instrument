@@ -12,15 +12,24 @@
 //   pnpm --filter @instrument-org/workspace same-behavior run --studio --workspace documents --out <dir>
 //
 // Reads each chat's records from the fixture's folders on disk once it has
-// settled. A fresh read of the records is the reboot into the other mode,
-// which this does not do (`readBack` stays empty).
+// settled. A single run leaves `readBack` empty: a fresh read of the records
+// is the reboot into the other mode, which `runAbba` does after each leg.
+//
+// `run --studio --abba` boots the instance itself, in ABBA order (S0, S1,
+// S1, S0), each leg on a freshly built fixture, and compares the legs.
+// `--legs off,off` runs every leg with the flag off, which should come out
+// equal, to calibrate the check:
+//
+//   pnpm --filter @instrument-org/workspace same-behavior run --studio --abba [--legs off,on] [--workspace documents] [--second-workspace long-chat] [--only 1,10,11]
 
 import { execa } from "execa";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ulid } from "ulid";
 
+import { compareRuns } from "./compare";
 import { startModelStub } from "../../../../.agents/skills/studio-chrome-devtools/scripts/drive/model-stub.mjs";
 import { systemTmpdir } from "../lib/eval-tmpdir";
 import {
@@ -107,7 +116,7 @@ async function runDriver(workspace: string, args: unknown): Promise<unknown> {
   }
 }
 
-const rpc = (workspace: string, route: string, input: unknown) =>
+export const rpc = (workspace: string, route: string, input: unknown) =>
   studioDrive(workspace, ["rpc", route, JSON.stringify(input)]);
 
 /** The machine folder a workspace has in this application data (`workspaces.json`). */
@@ -148,7 +157,33 @@ function workFoldersDirOf(home: string, chatId: string): string | undefined {
     .find((dir) => fs.existsSync(path.join(dir, chatId)));
 }
 
-export async function runInStudio({
+/** A chat a run read once it settled, to read again after a reboot. */
+interface ReadChat {
+  chatId: string;
+  messages: unknown;
+  sessionId: string;
+}
+
+/** What one run against an instance left: its report, the chats it read, and its folders. */
+export interface StudioRun {
+  places: RunPlaces;
+  read: ReadChat[];
+  report: RunReport;
+  /** The instance's application data, which its processes' command lines name. */
+  userDataDir: string;
+  /** The folders that hold the workspace's records and synced stores. */
+  writtenDirs: string[];
+}
+
+export async function runInStudio(options: {
+  only?: readonly number[];
+  out: string;
+  workspace: string;
+}): Promise<RunReport> {
+  return (await studioRun(options)).report;
+}
+
+export async function studioRun({
   only,
   out,
   workspace,
@@ -156,7 +191,7 @@ export async function runInStudio({
   only?: readonly number[];
   out: string;
   workspace: string;
-}): Promise<RunReport> {
+}): Promise<StudioRun> {
   const info = await rpc(workspace, "debug.systemInfo", {});
   const rootDir = field(
     listOf(info).find((row) => field(row, "title") === "Workspace Root"),
@@ -196,6 +231,7 @@ export async function runInStudio({
     scenarios: [],
     stores: [],
   };
+  const read: ReadChat[] = [];
   const places: RunPlaces = {
     chatsDirs: [
       path.join(machineDir, "records", "chats"),
@@ -240,8 +276,12 @@ export async function runInStudio({
         path: run.chatId,
         token: `<chat:${scenario.name}>`,
       });
-      places.workFoldersDir =
-        workFoldersDirOf(home, run.chatId) ?? places.workFoldersDir;
+      const workFoldersDir = workFoldersDirOf(home, run.chatId);
+      if (workFoldersDir && workFoldersDir !== places.workFoldersDir) {
+        places.workFoldersDir = workFoldersDir;
+        // Named for the workspace with a suffix made up when it was built.
+        places.masks.places.push(...bothSpellings(workFoldersDir, "<work>"));
+      }
       if (places.deviceId === "") {
         const settings = places.chatsDirs
           .flatMap((dir) =>
@@ -257,6 +297,7 @@ export async function runInStudio({
         id: run.chatId,
         sessionId: run.sessionId,
       });
+      read.push({ chatId: run.chatId, messages, sessionId: run.sessionId });
       const { findings, snapshot } = snapshotOf(places, run.chatId, {
         rpc: {
           messages,
@@ -275,12 +316,15 @@ export async function runInStudio({
           ...findings,
           leftOver: leftOver.map((each) => masker.text(each)),
           timedOut: run.timedOut,
+          ...(run.hostCrash && { hostCrash: run.hostCrash }),
         },
         id: scenario.id,
         name: scenario.name,
         timings: run.timings,
       });
-      writeSnapshot(out, scenario, snapshot);
+      writeSnapshot(out, scenario, snapshot, {
+        compared: !scenario.crashHostOnceRunning,
+      });
     }
     const stores = storesOf(places);
     report.stores = stores.broken;
@@ -291,5 +335,247 @@ export async function runInStudio({
     fs.rmSync(outsideFolder, { force: true, recursive: true });
   }
   writeJSON(path.join(out, "report.json"), report);
-  return report;
+  return {
+    places,
+    read,
+    report,
+    userDataDir,
+    writtenDirs: [...places.chatsDirs, ...places.devicesDirs],
+  };
+}
+
+/** A leg's flag state: the Workspace Process flag off (S0) or on (S1). */
+export type LegMode = "off" | "on";
+
+const FLAG = "workspace_process";
+
+/**
+ * Stops the fixture's instance and boots it again with the flag set. A
+ * `fresh` boot rebuilds the fixture first, which takes its machine folder
+ * with it, so it boots once without the flag to make the folder the flag
+ * is written in.
+ */
+export async function bootLeg(
+  workspace: string,
+  mode: LegMode,
+  { fresh }: { fresh: boolean },
+) {
+  await studioDrive(workspace, ["stop"]);
+  const purpose = ["--purpose", "same-behavior"];
+  if (fresh) {
+    await studioDrive(workspace, ["boot", ...purpose, "--fresh"]);
+    await studioDrive(workspace, ["stop"]);
+  }
+  await studioDrive(workspace, [
+    "boot",
+    ...purpose,
+    "--feature",
+    mode === "on" ? FLAG : `${FLAG}=off`,
+  ]);
+}
+
+/** One hash over every file under the folders, by path and bytes. */
+function hashOfFolders(dirs: readonly string[]): string {
+  const hash = createHash("sha256");
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    const files = fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      .sort();
+    for (const file of files) {
+      hash.update(file).update(fs.readFileSync(file));
+    }
+  }
+  return hash.digest("hex");
+}
+
+/**
+ * Scenario 11, a workspace switch: with the first workspace's instance
+ * stopped, boots a second fixture in the same mode, runs scenario 1 there
+ * and stops it. The first workspace's records and synced stores must read
+ * the same after, and nothing of its instance may be left running. The
+ * second's scenario 1 snapshot stands as scenario 11's.
+ */
+async function switchWorkspace({
+  first,
+  mode,
+  out,
+  second,
+}: {
+  first: StudioRun;
+  mode: LegMode;
+  out: string;
+  second: string;
+}) {
+  const leftOfFirst = processesOf(undefined, [first.userDataDir])
+    // Electron's crash reporter outlives the app on a timer of its own.
+    .filter((each) => !each.command.includes("chrome_crashpad_handler"))
+    .map((each) => new Masker(first.places.masks).text(each.command));
+  const before = hashOfFolders(first.writtenDirs);
+  await bootLeg(second, mode, { fresh: true });
+  const secondOut = path.join(out, "second-workspace");
+  let switched: StudioRun;
+  try {
+    switched = await studioRun({
+      only: [1],
+      out: secondOut,
+      workspace: second,
+    });
+  } finally {
+    await studioDrive(second, ["stop"]);
+  }
+  const ran = switched.report.scenarios[0];
+  if (!ran) throw new Error(`Scenario 1 did not run on ${second}.`);
+  fs.mkdirSync(path.join(out, "scenarios"), { recursive: true });
+  fs.copyFileSync(
+    path.join(secondOut, "scenarios", `${ran.id}-${ran.name}.json`),
+    path.join(out, "scenarios", "11-workspace-switch.json"),
+  );
+  first.report.scenarios.push({
+    findings: {
+      ...ran.findings,
+      workspaceSwitch: {
+        firstUnchanged: hashOfFolders(first.writtenDirs) === before,
+        leftOfFirst,
+      },
+    },
+    id: 11,
+    name: "workspace-switch",
+    timings: ran.timings,
+  });
+}
+
+/** One leg of an ABBA run: where it is written and how it compares. */
+interface AbbaLeg {
+  label: string;
+  mode: LegMode;
+  out: string;
+}
+
+/**
+ * The same-behavior check against Studio in ABBA order: the fixture booted
+ * fresh with the flag as `legs[0]` says (S0 for off), then `legs[1]` twice,
+ * then `legs[0]` again, the scenarios run on each. After each leg the
+ * instance boots again in the other leg's mode and reads every chat it
+ * wrote once more (`readBack`), and, with scenario 11 chosen, stops and
+ * boots `secondWorkspace` in the leg's mode (scenario 11). Each later leg
+ * is compared with the first. With both legs off, every leg should match.
+ */
+export async function runAbba({
+  legs,
+  only,
+  out,
+  secondWorkspace,
+  workspace,
+}: {
+  legs: readonly [LegMode, LegMode];
+  only?: readonly number[];
+  out: string;
+  secondWorkspace: string;
+  workspace: string;
+}) {
+  const [a, b] = legs;
+  const order = [a, b, b, a];
+  const ran: AbbaLeg[] = [];
+  for (const [index, mode] of order.entries()) {
+    const label = `${index + 1}-${mode === "on" ? "S1" : "S0"}`;
+    const legOut = path.join(out, label);
+    process.stderr.write(`leg ${label}\n`);
+    await bootLeg(workspace, mode, { fresh: true });
+    let run: StudioRun;
+    try {
+      run = await studioRun({ only, out: legOut, workspace });
+    } finally {
+      await studioDrive(workspace, ["stop"]);
+    }
+
+    // Read back in the other leg's mode: what this mode wrote, the other reads.
+    await bootLeg(workspace, mode === a ? b : a, { fresh: false });
+    try {
+      for (const chat of run.read) {
+        const again = await rpc(workspace, "workspace.message.list", {
+          id: chat.chatId,
+          sessionId: chat.sessionId,
+        });
+        run.report.readBack.push({
+          chat: chat.chatId,
+          equal:
+            JSON.stringify(
+              new Masker(run.places.masks).value(chat.messages),
+            ) === JSON.stringify(new Masker(run.places.masks).value(again)),
+        });
+      }
+    } finally {
+      await studioDrive(workspace, ["stop"]);
+    }
+
+    if (only === undefined || only.includes(11)) {
+      await switchWorkspace({
+        first: run,
+        mode,
+        out: legOut,
+        second: secondWorkspace,
+      });
+    }
+    writeJSON(path.join(legOut, "report.json"), run.report);
+    ran.push({ label, mode, out: legOut });
+  }
+  const [first, ...rest] = ran;
+  if (!first) throw new Error("No leg ran.");
+  return {
+    legs: ran,
+    verdicts: rest.map((leg) => ({
+      against: first.label,
+      leg: leg.label,
+      ...compareRuns(
+        first.out,
+        leg.out,
+        path.join(out, `diffs-${first.label}-${leg.label}`),
+      ),
+    })),
+  };
+}
+
+/**
+ * The boot marks of the instance that booted last from this checkout, by
+ * name, in ms from its process's start (`logBootMark`, a window's id left
+ * out of its marks' names). A development build logs to the checkout's dev
+ * log, one file per boot, the newest under `current.jsonl`.
+ */
+export function lastBootMarks(): Record<string, number> {
+  const marks: Record<string, number> = {};
+  const log = fs.readFileSync(
+    path.join(REPO_ROOT, "apps/studio/.logs/current.jsonl"),
+    "utf8",
+  );
+  for (const line of log.split("\n")) {
+    if (!line.includes('"scope":"boot"')) continue;
+    let message: unknown;
+    try {
+      message = field(JSON.parse(line), "msg");
+    } catch {
+      // A line still being written.
+      continue;
+    }
+    const mark =
+      typeof message === "string" ? /^(.+) at (\d+)ms$/.exec(message) : null;
+    if (!mark?.[1]) continue;
+    marks[mark[1].replace(/^window \S+ /, "window ")] ??= Number(mark[2]);
+  }
+  return marks;
+}
+
+/**
+ * Stops the fixture's instance, answering how long it took from the stop's
+ * signal to every process of it gone (`studio-drive stop` waits for that),
+ * and whether it had to be killed, which it is 10 s on.
+ */
+export async function stopTimed(
+  workspace: string,
+): Promise<{ forced: boolean; ms: number }> {
+  const from = Date.now();
+  const stopped = await studioDrive(workspace, ["stop"]);
+  return { forced: field(stopped, "forced") === true, ms: Date.now() - from };
 }

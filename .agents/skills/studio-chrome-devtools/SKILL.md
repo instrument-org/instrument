@@ -293,6 +293,8 @@ It drives nothing, so it is safe while someone is at the machine. Read `stallsOv
 
 A packaged build refuses `--inspect` (a fuse), and `NODE_OPTIONS=--cpu-prof` writes nothing. Profile its launch with Chromium's own tracing instead: `--trace-startup=devtools.timeline,v8,v8.execute,disabled-by-default-v8.cpu_profiler,toplevel --trace-startup-file=<file> --trace-startup-duration=10`, whose CPU samples cover main's JS too, named but without script URLs. The file is Perfetto protobuf unless `--trace-startup-format=json`; read it with `uv run --with perfetto python` and `TraceProcessor`.
 
+To see what a held workspace does to the app, `scripts/host-hold-demo.mjs` boots a fixture with the Workspace Process flag off and then on, holds the thread the workspace runs on for 12 s through `debug.host.hold` mid-turn, and prints for each how long main was frozen and stalled (`debug.mainStalls`, since launch), how long a call to main took to answer during the hold, and whether the turn finished: `node .agents/skills/studio-chrome-devtools/scripts/host-hold-demo.mjs [--seconds 12] [--legs off,on]`. `debug.host.crash` ends the host as a crash does, refused with the flag off.
+
 To measure at a real workspace's scale, boot against a copy of it. `cp -cR` makes an instant copy-on-write clone of an Application Support `workspace` folder into a directory of your own, and `boot` hands its environment to the app, so `INSTRUMENT_TEST_COPY=<that directory> SKIP_ONBOARDING=true scripts/studio-drive boot …` opens the copy's `workspace/`. A copy has no provider credentials, so it measures the app, not a model turn.
 
 ## Measuring a launch
@@ -306,6 +308,8 @@ node .agents/skills/studio-chrome-devtools/scripts/launch-ab.mjs snapshot before
 node .agents/skills/studio-chrome-devtools/scripts/launch-ab.mjs --a before --b . --runs 10          # a snapshot, an out folder or a built checkout
 node .agents/skills/studio-chrome-devtools/scripts/launch-ab.mjs --a origin/main --b HEAD            # two revisions, each built once in a detached worktree
 ```
+
+To time one build against itself with a Labs flag toggled, as the Workspace Process flag is, pass the build as both and the flag per side: `--a . --b . --a-feature workspace_process=off --b-feature workspace_process`. The flag is written once the warm-up launch has made the workspace's machine folder, so it needs `--warmup` of 1 or more. For the move's timing table on development instances (launch to chat list read, first part, stop to idle, quit to exit, main's and the host's memory) in ABBA order, use `pnpm --filter @instrument-org/workspace same-behavior timings [--legs off,on] [--rounds 2]`.
 
 Build in a worktree of your own, since a build replaces the `out/` every dev instance of its checkout runs from. A lone `out` folder runs with this checkout's Electron, `node_modules` and `resources`, so both builds must share a lockfile. A revision's worktree and the snapshots stay in the fixture cache (`launch-ab/`) for the next run; `git worktree remove` one when done. An unpackaged build counts as development to the app, which is what lets the script hold its windows off screen.
 

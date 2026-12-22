@@ -17,6 +17,11 @@ import type { Scenario } from "./scenarios.ts";
 /** The workspace router's procedures, by their dotted path. */
 export interface CheckClient {
   call: (path: string, input: unknown) => Promise<unknown>;
+  /**
+   * Crashes the workspace's host (Studio's `debug.host.crash`), answering
+   * whether it did; absent where there is no host to crash (headless).
+   */
+  crashHost?: () => Promise<{ crashed: boolean; why: string }>;
   /** The first answer of a live procedure, such as `chats.live.asks`. */
   first: (path: string, input: unknown) => Promise<unknown>;
 }
@@ -66,10 +71,23 @@ interface StudioApp {
   rpcFirst: (route: string, input: unknown) => Promise<unknown>;
 }
 
+/** What `debug.host.crash` refuses with where the workspace runs in main's own process. */
+const CRASH_REFUSED = "ends only a host process";
+
 /** A client over a Studio instance, whose workspace routes sit under `workspace.`. */
 export function studioCheckClient(app: StudioApp): CheckClient {
   return {
     call: (dotted, input) => app.rpc(`workspace.${dotted}`, input),
+    crashHost: async () => {
+      try {
+        await app.rpc("debug.host.crash", {});
+        return { crashed: true, why: "answered" };
+      } catch (error) {
+        // The host ends before it answers, so the call in flight fails.
+        const why = error instanceof Error ? error.message : String(error);
+        return { crashed: !why.includes(CRASH_REFUSED), why };
+      }
+    },
     first: (dotted, input) => app.rpcFirst(`workspace.${dotted}`, input),
   };
 }
@@ -80,8 +98,28 @@ export function studioCheckClient(app: StudioApp): CheckClient {
  */
 export const newSessionId = () => `ses_${ulid()}`;
 
+/** What a scenario that crashes the host found around the crash. */
+export interface HostCrashFindings {
+  /** Whether the host crashed; where it was refused, the chat was stopped instead. */
+  crashed: boolean;
+  /**
+   * How a call made right after the crash ended, and how long it took: it
+   * should answer from the next run rather than fail.
+   */
+  callAfterCrash: { answered: boolean; ms: number; why?: string };
+  /** Whether the open turn settled, no tool call left running and the chat idle. */
+  interrupted: boolean;
+  /** Whether a message sent after it got its reply. */
+  nextMessage: boolean;
+  /** Whether the background process the turn started was gone before the run ended it. */
+  reaped: boolean;
+  /** What the crash call answered. */
+  why: string;
+}
+
 export interface ScenarioRun {
   chatId: string;
+  hostCrash?: HostCrashFindings;
   sessionId: string;
   timings: {
     /** From the prompt's send to the first part of the reply. */
@@ -145,6 +183,25 @@ export async function runScenario(
   const timings: ScenarioRun["timings"] = { turnMs: 0 };
   const deadline = sentAt + timeoutMs;
 
+  if (scenario.crashHostOnceRunning) {
+    const hostCrash = await crashOnceRunning(client, scenario, {
+      chatId,
+      deadline,
+      modelURI,
+      sentAt,
+      sessionId,
+      timings,
+    });
+    timings.turnMs = Date.now() - sentAt;
+    return {
+      chatId,
+      hostCrash,
+      sessionId,
+      timedOut: Date.now() >= deadline,
+      timings,
+    };
+  }
+
   if (scenario.stopOnceRunning) {
     while (Date.now() < deadline) {
       const messages = await listMessages(client, chatId, sessionId);
@@ -185,6 +242,133 @@ export async function runScenario(
       });
     }
   }
+}
+
+/** Whether the process is still running, as `kill -0` answers. */
+function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The pid a `bash` call printed as `background pid <n>`. */
+function backgroundPidOf(messages: unknown[]): number | undefined {
+  for (const message of messages) {
+    for (const part of partsOf(message)) {
+      if (field(part, "type") !== "tool-bash") continue;
+      const found = /background pid (\d+)/.exec(
+        JSON.stringify(field(part, "output") ?? ""),
+      );
+      if (found) return Number(found[1]);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Crashes the host once a `bash` call of the turn is running, or stops the
+ * chat where the crash is refused, then checks what the scenario's checks
+ * ask: a call made in the gap answers, the open turn settles, the
+ * background process the turn started is gone, and a next message gets its
+ * reply. A background process still running at the end is ended by its pid,
+ * since this run's turn started it.
+ */
+async function crashOnceRunning(
+  client: CheckClient,
+  scenario: Scenario,
+  {
+    chatId,
+    deadline,
+    modelURI,
+    sentAt,
+    sessionId,
+    timings,
+  }: {
+    chatId: string;
+    deadline: number;
+    modelURI: string;
+    sentAt: number;
+    sessionId: string;
+    timings: ScenarioRun["timings"];
+  },
+): Promise<HostCrashFindings> {
+  let messages: unknown[] = [];
+  while (Date.now() < deadline) {
+    messages = await listMessages(client, chatId, sessionId);
+    timings.firstPartMs ??= hasReplyPart(messages)
+      ? Date.now() - sentAt
+      : undefined;
+    if (bashRunning(messages)) break;
+    await sleep(50);
+  }
+  const backgroundPid = backgroundPidOf(messages);
+  const crash = client.crashHost
+    ? await client.crashHost()
+    : { crashed: false, why: "no host to crash" };
+  const callFrom = Date.now();
+  const callAfterCrash = await client
+    .call("chats.byId", { id: chatId })
+    .then(() => ({ answered: true, ms: Date.now() - callFrom }))
+    .catch((error: unknown) => ({
+      answered: false,
+      ms: Date.now() - callFrom,
+      why: error instanceof Error ? error.message : String(error),
+    }));
+  if (!crash.crashed) {
+    await client.call("session.stop", { id: chatId, sessionId });
+  }
+  await waitForIdle(client, chatId, { deadline, sessionId, timings });
+  const settled = await listMessages(client, chatId, sessionId);
+  const row = await client.call("chats.byId", { id: chatId });
+  const interrupted =
+    field(row, "working") !== true &&
+    !settled.some((message) =>
+      partsOf(message).some(
+        (part) =>
+          String(field(part, "type")).startsWith("tool-") &&
+          field(part, "state") === "input-available",
+      ),
+    );
+  const reaped = backgroundPid !== undefined && !isRunning(backgroundPid);
+  if (backgroundPid !== undefined && isRunning(backgroundPid)) {
+    process.kill(backgroundPid, "SIGTERM");
+  }
+  const { nextPrompt } = scenario.crashHostOnceRunning ?? { nextPrompt: "" };
+  await client.call("message.create", {
+    id: chatId,
+    modelURI,
+    prompt: nextPrompt,
+    sessionId,
+  });
+  await waitForIdle(client, chatId, {
+    deadline,
+    sentAt: Date.now(),
+    sessionId,
+    timings: { turnMs: 0 },
+  });
+  const after = await listMessages(client, chatId, sessionId);
+  const replied = after
+    .slice(settled.length)
+    .some(
+      (message) =>
+        field(message, "role") === "assistant" &&
+        partsOf(message).some(
+          (part) =>
+            field(part, "type") === "text" &&
+            String(field(part, "text")).trim() !== "",
+        ),
+    );
+  return {
+    callAfterCrash,
+    crashed: crash.crashed,
+    interrupted,
+    nextMessage: replied,
+    reaped,
+    why: crash.why,
+  };
 }
 
 /** Idle has to hold this long once the chat was seen working, and longer when it never was. */

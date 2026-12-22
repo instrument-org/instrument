@@ -6,10 +6,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { type WorkspaceRPCContext } from "../../rpc/base";
 import { getWorkspaceConfig } from "../workspace-config";
 import { awaitInboxSeq, stampInboxSeq } from "./inbox-barrier";
-import { type InboxBatch, inbox } from "./internal/inbox";
+import { inbox } from "./internal/inbox";
 import { type LinkInterceptor, overPort, serveOnPort } from "./link";
 import { mainState, mainStateOf } from "./main-state";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
+import { type InboxBatch } from "./protocol";
 
 const channels: MessageChannel[] = [];
 

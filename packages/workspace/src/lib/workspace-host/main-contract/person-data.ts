@@ -1,16 +1,8 @@
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "../crossing";
-
-/** What the person did and where they are: the rows main serves the host, by their place in the config. */
-export const personDataRows = rowTable<WorkspaceConfig>()({
-  approximateLocation: "call",
-  browserHasSiteData: "call",
-  lookUpSentLinkTitles: "notice",
-  readBrowserSites: "call",
-  readPersonHistory: "call",
-});
+import { rowsFromMain } from "../crossing";
+import { personDataRows } from "../protocol";
 
 /**
  * What the person did and where they are, as the host reaches them through

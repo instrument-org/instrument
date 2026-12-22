@@ -1,4 +1,4 @@
-import { type MainState } from "../main-state";
+import { type MainState } from "../protocol";
 
 /**
  * A write the host made to its copy of main's state: the fields it

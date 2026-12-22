@@ -1,7 +1,7 @@
 import {
   type InboxBatch,
   type InboxMessage,
-} from "../../lib/workspace-host/internal/inbox";
+} from "../../lib/workspace-host/protocol";
 
 let posted = 0;
 

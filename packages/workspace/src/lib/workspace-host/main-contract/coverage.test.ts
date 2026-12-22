@@ -11,10 +11,10 @@ import { type WorkspaceConfig } from "../../../types";
 import { createSnapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
-import { type MainState, mainStateOf } from "../main-state";
+import { mainStateOf } from "../main-state";
+import { CROSSINGS, type MainState, type StartValues } from "../protocol";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
-import { type StartValues } from "./host-setup";
 
 type AnyFunction = (...args: never[]) => unknown;
 
@@ -67,135 +67,6 @@ type MemberPath<
             ? never
             : `${Prefix}${K}`;
     }[keyof T & string];
-
-/**
- * How the host has each function of the workspace config:
- *
- * - `row`: a call or stream it makes to main.
- * - `notice`: told to main one way.
- * - `mirror`: answered from its copy of main's state.
- * - `host`: answered in the host, with no call to main.
- */
-const FUNCTIONS = {
-  answerTabAsk: "row",
-  "appSettings.list": "row",
-  "appSettings.set": "row",
-  approximateLocation: "row",
-  "apps.connections.get": "row",
-  "apps.connections.list": "row",
-  "apps.connections.remove": "row",
-  "apps.connections.set": "row",
-  "apps.disconnect": "row",
-  "apps.getCredentials": "row",
-  "apps.oauth.redirectUrl": "mirror",
-  "apps.oauth.relayRedirectUrl": "mirror",
-  "apps.oauth.relayTokenUrl": "mirror",
-  "apps.oauth.store.clearClientInformation": "row",
-  "apps.oauth.store.clearTokens": "row",
-  "apps.oauth.store.clearTransient": "row",
-  "apps.oauth.store.getClientInformation": "row",
-  "apps.oauth.store.getCodeVerifier": "row",
-  "apps.oauth.store.getState": "row",
-  "apps.oauth.store.getTokens": "row",
-  "apps.oauth.store.saveClientInformation": "row",
-  "apps.oauth.store.saveCodeVerifier": "row",
-  "apps.oauth.store.saveState": "row",
-  "apps.oauth.store.saveTokens": "row",
-  "browser.capture.frame": "row",
-  "browser.capture.hold": "row",
-  "browser.capture.printToPDF": "row",
-  "browser.capture.release": "notice",
-  "browser.closeTarget": "row",
-  "browser.contentBlocking": "row",
-  "browser.createTarget": "row",
-  "browser.discardTarget": "row",
-  "browser.events": "row",
-  "browser.getLoadedDocumentUrl": "row",
-  "browser.getTargetAddress": "mirror",
-  "browser.getTargetMeta": "mirror",
-  "browser.guestCost": "mirror",
-  "browser.humanCheck": "row",
-  "browser.isGuestAsleep": "mirror",
-  "browser.isGuestBusy": "mirror",
-  "browser.isGuestEdited": "mirror",
-  "browser.listTargets": "row",
-  "browser.loadPage": "row",
-  "browser.memoryLevel": "row",
-  "browser.noteRestore": "notice",
-  "browser.pageLayout": "row",
-  "browser.pageTabCount": "mirror",
-  "browser.personInputAt": "mirror",
-  "browser.sendCommand": "row",
-  "browser.setAgentFileRoots": "row",
-  "browser.sleepGuest": "notice",
-  "browser.stopScreencast": "notice",
-  "browser.tabSound": "row",
-  "browser.tabsWithSoundNews": "mirror",
-  "browser.takeTabSoundNews": "row",
-  "browser.whenTargetDestroyed": "row",
-  "browser.zoomOutForAgent": "row",
-  browserHasSiteData: "row",
-  captureException: "notice",
-  chatTabOf: "mirror",
-  cloudServiceOf: "host",
-  defaultModelURI: "row",
-  draftReleased: "notice",
-  draftSent: "notice",
-  driveNames: "row",
-  ensureOutputFolderIcon: "row",
-  finderEntries: "host",
-  getAIProviderConfigs: "mirror",
-  getUser: "row",
-  guideStepOf: "row",
-  "hostedLimiter.acquire": "row",
-  "hostedLimiter.release": "notice",
-  "imageModelCache.read": "mirror",
-  "imageModelCache.write": "notice",
-  imageModelURI: "row",
-  isDataless: "host",
-  isFeatureOn: "mirror",
-  isHostedFeatureAvailable: "mirror",
-  isPlatformSearchForEveryModel: "mirror",
-  isRefusedFile: "host",
-  lookUpSentLinkTitles: "notice",
-  macAppAccess: "row",
-  macosPromptOnScreen: "row",
-  mayKeepHistory: "mirror",
-  mayOfferFeedback: "mirror",
-  mayShareActions: "mirror",
-  maySuggestNextMessage: "mirror",
-  "modelCache.read": "mirror",
-  "modelCache.write": "notice",
-  "modelRoutes.read": "mirror",
-  "modelRoutes.remember": "notice",
-  "modelRoutes.unavailable": "mirror",
-  "printing.pdfOfPage": "row",
-  "printing.printSilently": "row",
-  putBackFromTrash: "row",
-  readBrowserSites: "row",
-  readPersonHistory: "row",
-  refreshExpiredCredentials: "row",
-  replaceRefusedCredential: "row",
-  reportPlatformRefusal: "notice",
-  requestDownload: "host",
-  resolveAlias: "host",
-  "tablessPages.backToNoGroup": "notice",
-  "tablessPages.keep": "notice",
-  "tablessPages.list": "mirror",
-  trashItem: "row",
-  trashItemUndoably: "row",
-  "videoModelCache.read": "mirror",
-  "videoModelCache.write": "notice",
-  videoModelURI: "row",
-  webSearch: "row",
-  "windowCamera.capture": "row",
-  "windowCamera.frame": "row",
-  "windowCamera.pageShows": "row",
-  windowForChat: "mirror",
-} as const satisfies Record<
-  MemberPath<WorkspaceConfig, true>,
-  "host" | "mirror" | "notice" | "row"
->;
 
 /**
  * How the host has each plain value of the workspace config:
@@ -317,13 +188,13 @@ afterEach(() => {
 function hostConfigOverPort(reached: Set<string>) {
   // Only functions are served, each answering nothing: the host reads no
   // value through a row.
-  const served = withFunctionsAt({}, Object.keys(FUNCTIONS), (at) => () => {
+  const served = withFunctionsAt({}, Object.keys(CROSSINGS), (at) => () => {
     reached.add(at);
   }) as WorkspaceConfig;
   // Built from the setup's config, which has every required member.
   const mainConfig = withFunctionsAt(
     { ...getWorkspaceConfig(), programsWithoutSandbox: true },
-    Object.keys(FUNCTIONS),
+    Object.keys(CROSSINGS),
     () => () => undefined,
   ) as WorkspaceConfig;
   const channel = new MessageChannel();
@@ -360,7 +231,7 @@ function hostConfigOverPort(reached: Set<string>) {
  * The arguments of the functions the host reads its arguments in, to hold
  * the write over its copy of main's state until main applies the notice.
  */
-const ARGUMENTS: Partial<Record<keyof typeof FUNCTIONS, unknown[]>> = {
+const ARGUMENTS: Partial<Record<keyof typeof CROSSINGS, unknown[]>> = {
   "imageModelCache.write": ["cache", []],
   "modelCache.write": ["cache", []],
   "tablessPages.keep": [{ chatId: "chat", tabId: StoreId.newTabId() }],
@@ -412,21 +283,21 @@ describe("the workspace config as the host has it from main", () => {
     const reached = new Set<string>();
     const { failures, host } = hostConfigOverPort(reached);
 
-    const missing = Object.keys(FUNCTIONS).filter(
+    const missing = Object.keys(CROSSINGS).filter(
       (at) => typeof memberAt(host, at) !== "function",
     );
     expect(missing).toEqual([]);
-    const calls = Object.keys(FUNCTIONS).map((at) =>
-      failureOf(memberAt(host, at), ARGUMENTS[at as keyof typeof FUNCTIONS]),
+    const calls = Object.keys(CROSSINGS).map((at) =>
+      failureOf(memberAt(host, at), ARGUMENTS[at as keyof typeof CROSSINGS]),
     );
 
-    const crossing = Object.entries(FUNCTIONS).flatMap(([at, crossed]) =>
-      crossed === "row" || crossed === "notice" ? [at] : [],
+    const crossing = Object.entries(CROSSINGS).flatMap(([at, crossed]) =>
+      crossed === "mirror" || crossed === "host" ? [] : [at],
     );
     await expect
       .poll(() => crossing.filter((at) => !reached.has(at)))
       .toEqual([]);
-    const answeredHere = Object.entries(FUNCTIONS).flatMap(([at, crossed]) =>
+    const answeredHere = Object.entries(CROSSINGS).flatMap(([at, crossed]) =>
       (crossed === "mirror" || crossed === "host") && reached.has(at)
         ? [at]
         : [],

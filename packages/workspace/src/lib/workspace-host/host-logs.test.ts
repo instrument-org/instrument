@@ -7,12 +7,11 @@ import { overPort, serveOnPort } from "./link";
 import {
   mainClientOver,
   mainLinkOver,
-  type MainServices,
   serveConfigAsMain,
 } from "./main-contract";
-import { type HostLogLine } from "./main-contract/logs";
 import { notServedYetGroup } from "./not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
+import { type HostLogLine, type MainServices } from "./protocol";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {

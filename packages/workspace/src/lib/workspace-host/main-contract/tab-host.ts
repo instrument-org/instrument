@@ -4,18 +4,10 @@ import {
   type TablessPage,
   type WorkspaceConfig,
 } from "../../../types";
-import { type MainState } from "../main-state";
 import { tabHostReads } from "../main-state/tab-host";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "../crossing";
-
-/** The windows and tabs main keeps: the rows main serves the host, by their place in the config. */
-export const tabHostRows = rowTable<WorkspaceConfig>()({
-  answerTabAsk: "call",
-  guideStepOf: "call",
-  tablessPages: { backToNoGroup: "notice", keep: "notice" },
-  windowCamera: { capture: "call", frame: "call", pageShows: "call" },
-});
+import { rowsFromMain } from "../crossing";
+import { tabHostRows, type MainState } from "../protocol";
 
 /** How many pages that left the list of pages with no tab the host remembers, for `backToNoGroup`. */
 const LEFT_KEPT = 16;

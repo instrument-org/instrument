@@ -6,9 +6,9 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { runProgram } from "../program-runner";
 import { setHostStart } from "./host-start";
 import { type MainClient } from "./main-contract";
-import { type HostTree } from "./main-contract/processes";
 import { notServedYetGroup } from "./not-served-yet";
 import { reportTreesToMain } from "./report-trees";
+import { type HostTree } from "./protocol";
 
 const dir = withTempDir("report-trees");
 

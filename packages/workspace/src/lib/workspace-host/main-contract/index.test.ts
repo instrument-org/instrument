@@ -7,12 +7,8 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { notServedYet, notServedYetGroup } from "../not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import {
-  mainClientOver,
-  mainLinkOver,
-  type MainServices,
-  serveConfigAsMain,
-} from ".";
+import { mainClientOver, mainLinkOver, serveConfigAsMain } from ".";
+import { type MainServices } from "../protocol";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {

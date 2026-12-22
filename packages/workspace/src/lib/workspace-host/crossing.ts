@@ -1,21 +1,13 @@
 import { type AnyRouter, os, type } from "@orpc/server";
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { type Notice, type RowKind, type RowTable } from "./protocol";
+
 /*
  * How what `protocol.ts` lists crosses: the rows main serves the host and
  * the host's stand-ins for them, the notice lane the host tells main
  * through, and the order the host applies main's inbox batches in.
  */
-
-/**
- * One thing the host tells main one way: the row it stands for, by its
- * dotted path (`browser.sleepGuest`, `captureException`), and the
- * arguments it was told with.
- */
-export interface Notice {
-  args: unknown[];
-  row: string;
-}
 
 /**
  * Whether `error` is a message refused before it was sent, for holding a
@@ -111,46 +103,6 @@ export function applyNotices(
   }
 }
 
-/**
- * How one function main serves the host crosses:
- *
- * - `call`: answered once; its arguments go as they are, an `AbortSignal`
- *   among them, or in an options argument's `signal`, as the call's own
- *   signal, and an answer of bytes comes back as a `Buffer`.
- * - `stream`: answered with what it yields, item by item, until the call's
- *   signal aborts or the stream ends.
- * - `notice`: told one way through the notice lane (`noticeLane`), returning
- *   at once, as the synchronous function it stands for does; the host's
- *   stand-in answers a promise that settles once main has applied it.
- */
-type RowKind = "call" | "notice" | "stream";
-
-/**
- * How a function answering `R` may cross, so the host's stand-in answers as
- * the function's own type says: a promise of an async iterable as a
- * `stream`, any other promise as a `call`, and nothing as a `notice`. A
- * function answering a value at once crosses no way: the host reads it from
- * its copy of main's state instead.
- */
-type RowKindOf<R> = [R] extends [PromiseLike<infer A>]
-  ? [A] extends [AsyncIterable<unknown>]
-    ? "stream"
-    : "call"
-  : [R] extends [undefined | void]
-    ? "notice"
-    : never;
-
-/**
- * The rows of `T`: each function main serves, by its name in `T`, with how
- * it crosses, and the rows of each group of functions under it. A member
- * not named is not served.
- */
-export type RowTable<T> = {
-  [K in keyof T]?: NonNullable<T[K]> extends (...args: never[]) => infer R
-    ? RowKindOf<R>
-    : RowTable<NonNullable<T[K]>>;
-};
-
 /** Any table of rows, as the functions that walk one read it. */
 interface AnyRowTable {
   readonly [name: string]: AnyRowTable | RowKind | undefined;
@@ -170,13 +122,6 @@ export type RowsOf<T, R> = {
       ? NonNullable<T[K]>
       : RowsOf<NonNullable<T[K]>, R[K]>;
 };
-
-/** `rows` as a table of `T`'s rows, checked to name only members of `T`. */
-export function rowTable<T>() {
-  return <const R extends RowTable<T>>(
-    rows: R & Record<Exclude<keyof R, keyof T>, never>,
-  ): R => rows;
-}
 
 /**
  * A call's arguments as they cross: where an `AbortSignal` was, or an

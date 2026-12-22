@@ -1,14 +1,8 @@
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "../crossing";
-
-/** The Trash: the rows main serves the host, by their place in the config. */
-export const trashRows = rowTable<WorkspaceConfig>()({
-  putBackFromTrash: "call",
-  trashItem: "call",
-  trashItemUndoably: "call",
-});
+import { rowsFromMain } from "../crossing";
+import { trashRows } from "../protocol";
 
 /**
  * The Trash, as the host reaches it through main: each call over the link,

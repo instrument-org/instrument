@@ -3,15 +3,9 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DocumentChangedError } from "../document-changed-error";
-import {
-  applyNotices,
-  type Notice,
-  noticeLane,
-  rowsFromMain,
-  rowTable,
-  serveRows,
-} from "./crossing";
+import { applyNotices, noticeLane, rowsFromMain, serveRows } from "./crossing";
 import { overPort, serveOnPort } from "./link";
+import { type Notice, type RowTable } from "./protocol";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 
 /** A config of the shapes main's rows take: calls, a stream, bytes, signals, a group and a notice. */
@@ -26,7 +20,7 @@ interface Toy {
   wait(options?: { signal?: AbortSignal }): Promise<void>;
 }
 
-const toyRows = rowTable<Toy>()({
+const toyRows = {
   add: "call",
   bytes: "call",
   count: "stream",
@@ -35,7 +29,7 @@ const toyRows = rowTable<Toy>()({
   missing: "call",
   note: "notice",
   wait: "call",
-});
+} as const satisfies RowTable<Toy>;
 
 /** A `Toy` that notes the signals its calls were given. */
 function makeToy() {
@@ -178,26 +172,28 @@ describe("rows main serves the host", () => {
     expect(said).toEqual([{ args: ["hello"], row: "note" }]);
   });
 
-  it("takes only a kind each function's own type can cross as", () => {
+  it("takes only a function the owner has, and a kind its own type can cross as", () => {
     interface Shapes {
       events(): Promise<AsyncIterable<number>>;
       flag(): boolean;
       load(): Promise<number>;
       note(text: string): void;
     }
-    const table = rowTable<Shapes>();
-
     // @ts-expect-error A value answered at once is read from main's state, never called.
-    table({ flag: "call" });
+    void ({ flag: "call" } as const satisfies RowTable<Shapes>);
     // @ts-expect-error A promise is waited on, never told one way.
-    table({ load: "notice" });
+    void ({ load: "notice" } as const satisfies RowTable<Shapes>);
     // @ts-expect-error A stream's items cross one by one, never as one answer.
-    table({ events: "call" });
+    void ({ events: "call" } as const satisfies RowTable<Shapes>);
     // @ts-expect-error What `note` answers is nothing to wait for.
-    table({ note: "call" });
-    expect(
-      table({ events: "stream", load: "call", note: "notice" }),
-    ).toBeDefined();
+    void ({ note: "call" } as const satisfies RowTable<Shapes>);
+    // @ts-expect-error A table names only what the functions' owner has.
+    void ({ gone: "call" } as const satisfies RowTable<Shapes>);
+    expect({
+      events: "stream",
+      load: "call",
+      note: "notice",
+    } as const satisfies RowTable<Shapes>).toBeDefined();
   });
 
   it("answers the same in process", async () => {

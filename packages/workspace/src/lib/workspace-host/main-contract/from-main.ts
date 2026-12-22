@@ -1,6 +1,4 @@
-import { type MainState } from "../main-state";
-import { type HostStart } from "../protocol";
-import { type Notice } from "../crossing";
+import { type HostStart, type MainState, type Notice } from "../protocol";
 
 /**
  * What each service's host side is handed to build its part of the

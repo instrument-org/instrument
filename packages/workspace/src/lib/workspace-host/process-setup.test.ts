@@ -23,12 +23,12 @@ import { overPort, serveOnPort } from "./link";
 import {
   mainClientOver,
   mainLinkOver,
-  type MainServices,
   serveConfigAsMain,
 } from "./main-contract";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
 import { reportProcessErrors, setUpHostProcess } from "./process-setup";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
+import { type MainServices } from "./protocol";
 
 /** The proxy variables a developer's environment may carry, which would keep Claude Code's from being set. */
 const PROXY_VARIABLES = [

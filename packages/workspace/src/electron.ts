@@ -450,42 +450,31 @@ export type { WorkspaceRouter } from "./rpc";
 export { isReportableRPCError, RPC_ERROR_CODES } from "./rpc/report-policy";
 export { type HostClient } from "./lib/workspace-host/host-router";
 export {
+  type CopierService,
+  type HostLogLine,
+  type HostSetupService,
+  type HostTree,
   type InboxBatch,
   type InboxMessage,
-  inboxBeforeStart,
-} from "./lib/workspace-host/internal/inbox";
+  type LayoutMarksService,
+  type LogsService,
+  type MainServices,
+  type MainState,
+  type ProcessesService,
+  type ShellService,
+  type StartValues,
+} from "./lib/workspace-host/protocol";
 export { stampInboxSeq } from "./lib/workspace-host/inbox-barrier";
 export {
   type ConfigFromMain,
   type MainClient,
-  type MainServices,
   serveConfigAsMain,
 } from "./lib/workspace-host/main-contract";
-export {
-  type CopierService,
-  copierServiceOf,
-} from "./lib/workspace-host/main-contract/copier";
+export { copierServiceOf } from "./lib/workspace-host/main-contract/copier";
 export { loginShellAnswered, shellPathReady } from "./lib/login-shell-path";
 export { programSearchPath } from "./lib/program-search-path";
 export { installedRoute } from "./lib/system-proxy";
-export {
-  type HostSetupService,
-  type StartValues,
-} from "./lib/workspace-host/main-contract/host-setup";
-export { type LayoutMarksService } from "./lib/workspace-host/main-contract/layout-marks";
-export {
-  type HostLogLine,
-  type LogsService,
-} from "./lib/workspace-host/main-contract/logs";
-export {
-  type HostTree,
-  type ProcessesService,
-} from "./lib/workspace-host/main-contract/processes";
-export { type ShellService } from "./lib/workspace-host/main-contract/shell";
-export {
-  type MainState,
-  type MainStateSource,
-} from "./lib/workspace-host/main-state";
+export { type MainStateSource } from "./lib/workspace-host/main-state";
 export {
   type BrowserState,
   browserStateOf,

@@ -3,39 +3,8 @@ import { noop } from "radashi";
 import { type BrowserConfig, type WorkspaceConfig } from "../../../types";
 import { type BrowserReadName } from "../main-state/browser";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "../crossing";
-
-/** The in-app browser: the rows main serves the host, by their place in the config. */
-export const browserRows = rowTable<WorkspaceConfig>()({
-  browser: {
-    capture: {
-      frame: "call",
-      hold: "call",
-      printToPDF: "call",
-      release: "notice",
-    },
-    closeTarget: "call",
-    contentBlocking: "call",
-    createTarget: "call",
-    discardTarget: "call",
-    events: "stream",
-    getLoadedDocumentUrl: "call",
-    humanCheck: "call",
-    listTargets: "call",
-    loadPage: "call",
-    memoryLevel: "call",
-    noteRestore: "notice",
-    pageLayout: "call",
-    sendCommand: "call",
-    setAgentFileRoots: "call",
-    sleepGuest: "notice",
-    stopScreencast: "notice",
-    tabSound: "call",
-    takeTabSoundNews: "call",
-    whenTargetDestroyed: "call",
-    zoomOutForAgent: "call",
-  },
-});
+import { rowsFromMain } from "../crossing";
+import { browserRows } from "../protocol";
 
 /** `items` until `signal` aborts, then nothing more: a stream ended by its own signal ends, as one in process does, rather than failing. */
 async function* untilAborted<T>(

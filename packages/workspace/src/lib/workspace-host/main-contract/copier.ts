@@ -1,58 +1,9 @@
 import { EventPublisher } from "@orpc/server";
 
 import { type CopierClient } from "../../local-records/copier-client";
-import { type CopyStatus } from "../../local-records/copier-protocol";
 import { DEVICES_KINDS } from "../../local-records/device-files";
-import {
-  type CopiedKind,
-  type TakenIn,
-} from "../../local-records/records-copy";
-import { rowTable } from "../crossing";
-
-/**
- * Main's records copier as the host reaches it: main relays its one copier
- * client, call by call, so the copier stays the one sender for this device.
- * A kind of file is named by its id (`CopiedKind.id`), and each stream runs
- * until its signal aborts.
- */
-export interface CopierService {
-  /** Each set of files of the local copy that taking in or a set-aside changed (`subscribe`). */
-  changes(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
-  /** Says a chat is back in the local copy, whose note the host took away (`sendPutBack`). */
-  chatPutBack(chat: string): Promise<void>;
-  /** Says the local copy of a chat is in the Trash (`chatTrashed`). */
-  chatTrashed(chat: string): Promise<void>;
-  fetched(): Promise<void>;
-  /** Asks the copier to look at the workspace folder. */
-  look(): Promise<void>;
-  /** Settles once the copier has looked at the workspace folder once. */
-  lookedOnce(): Promise<void>;
-  /** Each list of this device's chat files the copier took in or set aside (`onOwnChatFiles`). */
-  ownChatFiles(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
-  ownReady(file: string, waitMs: number): Promise<void>;
-  /** Answers once the copier has nothing waiting; for tests. */
-  settled(): Promise<void>;
-  /** The copier's status as it last said it, where it has, then each it says. */
-  statuses(signal: AbortSignal): Promise<AsyncIterable<CopyStatus>>;
-  takeIn(kinds: string[]): Promise<TakenIn>;
-  takeInOwn(kind: string, waitMs: number): Promise<boolean>;
-}
-
-/** How each of the copier's functions crosses. */
-export const copierRows = rowTable<CopierService>()({
-  changes: "stream",
-  chatPutBack: "call",
-  chatTrashed: "call",
-  fetched: "call",
-  look: "call",
-  lookedOnce: "call",
-  ownChatFiles: "stream",
-  ownReady: "call",
-  settled: "call",
-  statuses: "stream",
-  takeIn: "call",
-  takeInOwn: "call",
-});
+import { type CopiedKind } from "../../local-records/records-copy";
+import { type CopierService } from "../protocol";
 
 /** The kinds of the devices folder's files, by id. */
 const kindsById = new Map(DEVICES_KINDS.map((kind) => [kind.id, kind]));

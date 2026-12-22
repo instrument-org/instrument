@@ -29,12 +29,12 @@ import { overPort, serveOnPort } from "./link";
 import {
   mainClientOver,
   mainLinkOver,
-  type MainServices,
   serveConfigAsMain,
 } from "./main-contract";
 import { copierServiceOf } from "./main-contract/copier";
 import { notServedYetGroup } from "./not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
+import { type MainServices } from "./protocol";
 
 const dir = withTempDir("copier-from-main");
 const T0 = Date.parse("2026-12-01T12:00:00.000Z");

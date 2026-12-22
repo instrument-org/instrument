@@ -47,7 +47,6 @@ import {
   serveOnPort,
 } from "../../src/lib/workspace-host/link";
 import { copierServiceOf } from "../../src/lib/workspace-host/main-contract/copier";
-import { type StartValues } from "../../src/lib/workspace-host/main-contract/host-setup";
 import { notServedYetGroup } from "../../src/lib/workspace-host/not-served-yet";
 import {
   rethrowWireErrors,
@@ -81,6 +80,7 @@ import {
   writeJSON,
   writeSnapshot,
 } from "./snapshot";
+import { type StartValues } from "../../src/lib/workspace-host/protocol";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
 

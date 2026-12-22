@@ -14,7 +14,7 @@ import { type AbsolutePath } from "../../../schemas/paths";
 import { createSnapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
-import { type InboxBatch, inbox } from "../internal/inbox";
+import { inbox } from "../internal/inbox";
 import { overPort, serveOnPort } from "../link";
 import {
   configFromMain,
@@ -23,6 +23,7 @@ import {
 } from "../main-contract";
 import { mainState, mainStateOf } from ".";
 import { browserReads, browserStateOf } from "./browser";
+import { type InboxBatch } from "../protocol";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {

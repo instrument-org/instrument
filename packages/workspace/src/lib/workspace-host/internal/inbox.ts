@@ -3,6 +3,11 @@ import { type } from "@orpc/server";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { base } from "../../../rpc/base";
 import { postInboxBatch } from "../crossing";
+import {
+  type InboxBatch,
+  type InboxMessage,
+  type InboxMessageOf,
+} from "../protocol";
 import { appConnectionsInbox } from "./inbox/app-connections";
 import { browserInbox } from "./inbox/browser";
 import { controlInbox } from "./inbox/control";
@@ -13,6 +18,7 @@ import { schedulesInbox } from "./inbox/schedules";
 import { settingsInbox } from "./inbox/settings";
 import { tabHostInbox } from "./inbox/tab-host";
 
+/** Each message's handler, by the message's type. */
 const handlers = {
   ...appConnectionsInbox,
   ...browserInbox,
@@ -22,60 +28,12 @@ const handlers = {
   ...schedulesInbox,
   ...settingsInbox,
   ...tabHostInbox,
+} satisfies {
+  [Type in InboxMessage["type"]]: (
+    message: InboxMessageOf<Type>,
+    context: WorkspaceRPCContext,
+  ) => Promise<void> | void;
 };
-
-type Handlers = typeof handlers;
-
-/** One message main tells the host, named by `type`, as its handler takes it. */
-export type InboxMessage = {
-  [K in keyof Handlers]: { type: K } & Parameters<Handlers[K]>[0];
-}[keyof Handlers];
-
-/**
- * What main does with a message told before the workspace started: `drop`
- * it, or have it `wait`, applied at once by a run of the host process main
- * has linked, before its start. So no `wait` message's handler may need the
- * started workspace: main's answers wait for the batches before them, and
- * the start waits for main's answers. Each message was a direct call into
- * the workspace, and keeps what that call did before the start:
- *
- * | Message                     | Before start | Why                                                                 |
- * | --------------------------- | ------------ | ------------------------------------------------------------------- |
- * | `accountSignedIn`           | drop         | Published to no one: no session waits on a sign-in before the start |
- * | `videoProviderConnected`    | drop         | Published to no one, as `accountSignedIn`                           |
- * | `noteConnection`            | wait         | Kept in the list of drops, which needs no workspace                 |
- * | `setWorkspaceInFront`       | wait         | Kept as whether a window is in front, which the lookers read        |
- * | `lookAgainAtBundledMacApps` | drop         | Nothing to look again at: no Mac app is looked at before the start  |
- * | `notePageDownload`          | drop         | No agent drives a page before the start, so it noted nothing        |
- * | `notePageOpenedTab`         | drop         | No agent drives a page before the start, so it noted nothing        |
- * | `notePageRefusedPicker`     | drop         | No agent drives a page before the start, so it noted nothing        |
- * | `notePersonUsedTab`         | drop         | Threw, reading the workspace config, and noted nothing              |
- * | `openTabGuest`              | drop         | Main tells only a started run, and waits for the next between runs  |
- * | `programSearchPath`         | wait         | The PATH programs run with, which the start reads                   |
- * | `registerTabGuests`         | drop         | Main tells each run once it has started                             |
- * | `scheduledChatsResume`      | drop         | No schedule runs before the start, so there is nothing to wake      |
- * | `applyServedAppCatalog`     | wait         | The served directory was used whether the workspace had started     |
- * | `mainState`                 | wait         | Main's state the host reads, which it has none of until this        |
- * | `mainStateChanged`          | wait         | Changes to `mainState`, which apply only after it                   |
- */
-export const inboxBeforeStart = {
-  accountSignedIn: "drop",
-  applyServedAppCatalog: "wait",
-  lookAgainAtBundledMacApps: "drop",
-  mainState: "wait",
-  mainStateChanged: "wait",
-  noteConnection: "wait",
-  notePageDownload: "drop",
-  notePageOpenedTab: "drop",
-  notePageRefusedPicker: "drop",
-  notePersonUsedTab: "drop",
-  openTabGuest: "drop",
-  programSearchPath: "wait",
-  registerTabGuests: "drop",
-  scheduledChatsResume: "drop",
-  setWorkspaceInFront: "wait",
-  videoProviderConnected: "drop",
-} as const satisfies Record<InboxMessage["type"], "drop" | "wait">;
 
 /** Captures a message that failed through `context`'s config, with its type. */
 function captureIn(
@@ -140,15 +98,6 @@ async function applyBatchMessages(
   if (uncaptured) {
     throw uncaptured.error;
   }
-}
-
-/**
- * A batch main posts to the host over its link: the messages told in one
- * tick, numbered `seq` from 1 in each run of the host.
- */
-export interface InboxBatch {
-  messages: InboxMessage[];
-  seq: number;
 }
 
 /**

@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 
 import { VisitIdSchema } from "../../../../schemas/browser-target-id";
 import { browserTargetOf } from "../../../../types";
-import { applyInbox, type InboxMessage } from "../inbox";
+import { applyInbox } from "../inbox";
+import { type InboxMessage } from "../../protocol";
 
 it("registers each guest main has up with the window browser machine as a run starts", async () => {
   const targetIds = [

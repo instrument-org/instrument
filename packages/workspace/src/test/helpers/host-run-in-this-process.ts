@@ -6,12 +6,12 @@ import {
   hostRouter,
 } from "../../lib/workspace-host/host-router";
 import { overPort, serveOnPort } from "../../lib/workspace-host/link";
-import { type MainServices } from "../../lib/workspace-host/main-contract";
 import {
   rethrowWireErrors,
   throwWireErrors,
 } from "../../lib/workspace-host/wire-error";
 import { setMainServicesOverPort } from "./main-services-over-port";
+import { type MainServices } from "../../lib/workspace-host/protocol";
 
 /**
  * A run of the workspace's host served in this process, for a test of main,

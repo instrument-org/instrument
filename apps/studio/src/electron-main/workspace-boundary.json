@@ -272,6 +272,7 @@
     ],
     "grokPlanSignedInHere": ["rpc/routes/grok-account.ts"],
     "grokPlanSwitchedOnHere": ["rpc/routes/provider-config.ts"],
+    "hostClientInProcess": ["lib/workspace-host-client.ts"],
     "installRecordsCopier": ["lib/records-copier.ts"],
     "isDrivenByWorkingAgent": [
       "browser-view/agent-pointer.ts",

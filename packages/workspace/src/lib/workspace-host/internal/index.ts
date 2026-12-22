@@ -1,0 +1,29 @@
+import { activity } from "./activity";
+import { appConnections } from "./app-connections";
+import { appSignIns } from "./app-sign-ins";
+import { appStore } from "./app-store";
+import { apps } from "./apps";
+import { chatInfo } from "./chat-info";
+import { chats } from "./chats";
+import { control } from "./control";
+import { events } from "./events";
+import { inbox } from "./inbox";
+import { settings } from "./settings";
+
+/**
+ * What main asks of the running workspace beyond what a window asks
+ * (`workspaceRouter`), which no window may reach: one group per file.
+ */
+export const hostInternalRouter = {
+  activity,
+  appConnections,
+  appSignIns,
+  appStore,
+  apps,
+  chatInfo,
+  chats,
+  control,
+  events,
+  inbox,
+  settings,
+};

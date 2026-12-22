@@ -410,6 +410,11 @@ export {
 } from "./machines/workspace";
 export { type MemoryLevel } from "./machines/page-lifetime";
 export { router as workspaceRouter } from "./rpc";
+export {
+  type HostClient,
+  hostClientInProcess,
+} from "./lib/workspace-host/host-router";
+export { type InboxMessage } from "./lib/workspace-host/internal/inbox";
 export { openAsks } from "./lib/chat/open-asks";
 export { askTargetName, siteOf } from "./lib/permissions/ask-target";
 export { isInPasswordsPlace } from "./lib/permissions/places";

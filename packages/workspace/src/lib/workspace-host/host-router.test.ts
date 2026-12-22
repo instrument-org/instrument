@@ -1,0 +1,105 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { type WorkspaceRPCContext } from "../../rpc/base";
+import { forgetApps, seedApp } from "../../test/helpers/seed-app";
+import { getWorkspaceConfig } from "../workspace-config";
+import { assertCrossesPort } from "./crosses-port";
+import { hostClientInProcess } from "./host-router";
+import { applyInbox } from "./internal/inbox";
+import { ChatIdSchema } from "../../schemas/chat-id";
+
+function context(): WorkspaceRPCContext {
+  return {
+    workspaceConfig: getWorkspaceConfig(),
+    // Nothing here reads the actor, so the cast spares the test booting a
+    // workspace machine it would not use.
+    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+  };
+}
+
+beforeEach(async () => {
+  await forgetApps();
+});
+
+describe("the procedures main shares across the host's groups", () => {
+  it("answer through the in-process client with what crosses a port", async () => {
+    await seedApp("notes", {
+      name: "Notes",
+      setup: {
+        auth: { kind: "none" },
+        type: "mcp",
+        url: "https://mcp.example.com",
+      },
+    });
+    const { internal } = hostClientInProcess(context());
+
+    expect(
+      (await internal.appStore.listApps()).apps.map((app) => app.slug),
+    ).toEqual(["notes"]);
+    expect(await internal.appStore.loadApp({ slug: "notes" })).toMatchObject({
+      app: { name: "Notes", slug: "notes" },
+    });
+    expect(await internal.appStore.loadApp({ slug: "gone" })).toMatchObject({
+      error: { reason: "not-found" },
+    });
+    expect(await internal.appStore.listServicesToSetUp()).toEqual([]);
+    expect(await internal.appStore.readConnection({ slug: "notes" })).toBe(
+      undefined,
+    );
+    expect(
+      await internal.appSignIns.isPendingAppUpdate({ state: "unknown" }),
+    ).toBe(false);
+    expect(
+      await internal.chatInfo.chatModelURI({
+        chatId: ChatIdSchema.parse("never-started"),
+      }),
+    ).toBe(undefined);
+  });
+});
+
+describe("assertCrossesPort", () => {
+  it.each([
+    ["a function", { onDone: () => undefined }, "onDone is a function"],
+    ["a class instance", { at: new (class Lease {})() }, "at is a Lease"],
+    ["one inside a Set", new Set([() => undefined]), "[0] is a function"],
+  ])("refuses %s", (_, value, problem) => {
+    expect(() => {
+      assertCrossesPort(value, "The answer");
+    }).toThrow(`The answer can't cross to another process: ${problem}`);
+  });
+
+  it("passes plain data, binary data and the classes the serializer keeps", () => {
+    expect(() => {
+      assertCrossesPort(
+        {
+          at: new Date(0),
+          bytes: Buffer.from("icon"),
+          list: [1, "two", null, undefined],
+          seen: new Set(["a"]),
+        },
+        "The answer",
+      );
+    }).not.toThrow();
+  });
+});
+
+describe("applyInbox", () => {
+  it("applies each message in order, after the one before it finishes", async () => {
+    const applied: string[] = [];
+    const byType = {
+      slow: async (message: { n: number }) => {
+        await new Promise((resolve) => setImmediate(resolve));
+        applied.push(`slow ${message.n}`);
+      },
+      fast: (message: { n: number }) => {
+        applied.push(`fast ${message.n}`);
+      },
+    };
+    const messages = [
+      { n: 1, type: "slow" },
+      { n: 2, type: "fast" },
+    ];
+    await applyInbox(messages, context(), byType);
+    expect(applied).toEqual(["slow 1", "fast 2"]);
+  });
+});

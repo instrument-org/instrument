@@ -88,6 +88,7 @@ import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
+import { bindHost } from "./workspace-host-client";
 import { appCredentialsInput } from "./workspace-input/app-credentials";
 import { browserInput } from "./workspace-input/browser";
 import { draftsInput } from "./workspace-input/drafts";
@@ -196,6 +197,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   }
 
   const workspaceConfig = snapshot.context.config;
+  bindHost({ workspaceConfig, workspaceRef: actor });
   // In the background, once the copier has looked: the upgrades that write
   // the synced stores, against the local copy.
   void upgradeWorkspaceStores({ deviceId, records: recordsCopier, rootDir });

@@ -3,7 +3,8 @@ import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { hoverPicturesAtom, tabPictureKey } from "./hover-pictures";
+import { hoverPicturesAtom } from "./hover-pictures";
+import { tabPictureKey } from "@/shared/hover-pictures";
 import {
   ReturningPagePicture,
   useReturningPage,

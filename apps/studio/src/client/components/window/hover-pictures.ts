@@ -3,6 +3,7 @@ import { atom, useAtomValue } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { useMemo } from "react";
 
+import { groupPictureKey, tabPictureKey } from "@/shared/hover-pictures";
 import { type GroupLayout } from "@/shared/window/tab-model";
 
 /** A picture on hand: when it was taken and what it is shown of. */
@@ -18,9 +19,6 @@ export interface HoverPicture {
 export const hoverPicturesAtom = atom<ReadonlyMap<string, HoverPicture>>(
   new Map<string, HoverPicture>(),
 );
-
-export const groupPictureKey = (group: string) => `group:${group}`;
-export const tabPictureKey = (tab: string) => `tab:${tab}`;
 
 /** What a tab shows, which its picture is of: its address. */
 export function tabShows(tab: WindowTab): string {

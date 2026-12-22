@@ -2,7 +2,8 @@ import { renderInBrowser } from "@/tests/render-browser";
 import { BrowserTargetIdSchema } from "@instrument-org/workspace/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hoverPicturesAtom, tabPictureKey } from "../window/hover-pictures";
+import { hoverPicturesAtom } from "../window/hover-pictures";
+import { tabPictureKey } from "@/shared/hover-pictures";
 import { thumbnailKey } from "../window/use-page-thumbnail-housekeeping";
 import { useKeptPagePicture, usePagePicture } from "./use-page-picture";
 

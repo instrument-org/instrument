@@ -8,17 +8,21 @@ import { useEffect, useRef } from "react";
 
 import {
   GROUP_SHOWS,
-  groupPictureKey,
   groupShows,
   hoverPicturesAtom,
-  tabPictureKey,
   tabShows,
 } from "./hover-pictures";
+import {
+  closedPictureKeys,
+  groupPictureKey,
+  tabPictureKey,
+} from "@/shared/hover-pictures";
 import {
   type GroupLayout,
   groupLayoutOf,
   type WindowTabs,
 } from "@/shared/window/tab-model";
+import { recentlyClosedAtom } from "./app-tabs";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
 /** What the pointer comes to when it may be about to hover a tab or a group. */
@@ -275,40 +279,62 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
   };
 }
 
-/** At startup every picture but those of the tabs there are is thrown away, and from then on one goes with its tab or group. */
-function useHousekeeping() {
+/**
+ * At startup every picture but those of the tabs there are and of the closed
+ * lists is thrown away, and from then on one goes with its tab or group, or
+ * with the closed entry that kept it. Main knows the other windows' closed
+ * lists and whether history is saved, so it has the last word on what goes.
+ */
+export function useHousekeeping() {
   const store = useStore();
   const { tabs } = useAtomValue(windowTabsAtom);
-  const previous = useRef<ReadonlySet<string>>(undefined);
+  const recentlyClosed = useAtomValue(recentlyClosedAtom);
+  const previous = useRef<{
+    closed: ReadonlySet<string>;
+    open: ReadonlySet<string>;
+  }>(undefined);
+  const hasSwept = useRef(false);
   useEffect(() => {
-    const keys = new Set(
+    const open = new Set(
       tabs.flatMap((tab) => [
         tabPictureKey(tab.id),
         ...(tab.group === undefined ? [] : [groupPictureKey(tab.group)]),
       ]),
     );
+    const closed = new Set(recentlyClosed.flatMap(closedPictureKeys));
     const before = previous.current;
+    previous.current = { closed, open };
+    // An empty window keeps everything: it may not be the tabs yet.
+    if (!hasSwept.current && open.size > 0) {
+      hasSwept.current = true;
+      void safe(rpcClient.hoverPictures.keepOnly.call({ keys: [...open] }));
+    }
     if (before === undefined) {
-      // An empty window keeps everything: it may not be the tabs yet.
-      if (keys.size > 0) {
-        previous.current = keys;
-        void safe(rpcClient.hoverPictures.keepOnly.call({ keys: [...keys] }));
-      }
       return;
     }
-    previous.current = keys;
-    const gone = [...before].filter((key) => !keys.has(key));
-    if (gone.length > 0) {
+    const shut = [...before.open].filter((key) => !open.has(key));
+    if (shut.length > 0) {
       store.set(hoverPicturesAtom, (held) => {
         const next = new Map(held);
-        for (const key of gone) {
+        for (const key of shut) {
           next.delete(key);
         }
         return next;
       });
-      void safe(rpcClient.hoverPictures.forget.call({ keys: gone }));
     }
-  }, [store, tabs]);
+    const unlisted = [...before.closed].filter(
+      (key) => !closed.has(key) && !open.has(key),
+    );
+    const gone = [...new Set([...shut, ...unlisted])];
+    if (gone.length > 0) {
+      void safe(
+        rpcClient.hoverPictures.forget.call({
+          closed: gone.filter((key) => closed.has(key)),
+          keys: gone,
+        }),
+      );
+    }
+  }, [store, tabs, recentlyClosed]);
 }
 
 const isEqualUp = (one: undefined | Up, other: undefined | Up) =>

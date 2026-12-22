@@ -594,6 +594,20 @@ export function changeAppTabs(
   return [[WINDOW_KEPT_FILE, APP_TABS_KEY, value]];
 }
 
+/** Every closed entry any window can bring back, those waiting for one included; `except` leaves one window's out. */
+export function everyClosedEntry({
+  except,
+}: { except?: string | undefined } = {}): ClosedEntry[] {
+  return [
+    ...closesWaiting(),
+    ...everyWindowId().flatMap((id) =>
+      id === except
+        ? []
+        : (closedListOf(getWindowKeptState(id, APP_TABS_KEY)) ?? []),
+    ),
+  ];
+}
+
 /** The closes kept for the next window to open (`putOnClosedList`). */
 function closesWaiting(): ClosedEntry[] {
   return closedListOf(getStore().get("layout", CLOSES_WAITING_KEY)) ?? [];

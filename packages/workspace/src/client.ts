@@ -300,3 +300,7 @@ export type {
 export type { PrintSettings } from "./schemas/print-settings";
 export type { ChatState } from "./lib/chat/chat-state";
 export type { ListFacts } from "./model-text/notes/window-list-model-text";
+export { runsOften } from "./lib/schedule/check-schedule";
+export { hasEnd, lastRunTime, nextRunTimes } from "./lib/schedule/run-times";
+export { runTitle, scheduleWords } from "./lib/schedule/schedule-words";
+export { type Schedule } from "./schemas/schedule";

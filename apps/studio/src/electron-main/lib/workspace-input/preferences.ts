@@ -14,6 +14,7 @@ export function preferencesInput(): Pick<
   | "appSettings"
   | "isFeatureOn"
   | "mayKeepHistory"
+  | "mayScheduleChats"
   | "mayOfferFeedback"
   | "mayShareActions"
   | "maySuggestNextMessage"
@@ -29,6 +30,7 @@ export function preferencesInput(): Pick<
     mayShareActions: () =>
       getWorkspacePreferences().get("shareActionsWithChats"),
     mayKeepHistory: keepsHistory,
+    mayScheduleChats: () => getWorkspaceFeatures().scheduled_chats,
     maySuggestNextMessage: () =>
       getWorkspacePreferences().get("suggestNextMessage"),
   };

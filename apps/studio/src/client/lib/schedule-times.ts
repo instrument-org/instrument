@@ -1,0 +1,119 @@
+import {
+  nextRunTimes,
+  type Schedule,
+  type SessionMessageDataPart,
+} from "@instrument-org/workspace/client";
+
+import {
+  clockTime,
+  daysAhead,
+  dayWords,
+  midnight,
+  runTimeWords,
+} from "@/shared/run-time-words";
+
+/** How late a run may start before its bubble says when it was due. */
+const LATE_MS = 5 * 60 * 1000;
+
+/** How many skipped run times a run names before it counts them instead. */
+const SKIPPED_NAMED = 3;
+
+/**
+ * Whether a chat's schedule has a run still to come, paused or not. One with
+ * none shows as no schedule at all: no clock, no waiting bubble, no row.
+ */
+export function hasRunLeft(
+  schedule: Schedule | undefined,
+  now: number,
+): schedule is Schedule {
+  return (
+    schedule !== undefined && nextRunTimes(schedule.rule, now, 1).length > 0
+  );
+}
+
+/**
+ * The line over the chat's waiting bubble: when the next run sends, "Last
+ * one" when no run comes after it, the computer it runs on when that is
+ * another one, or "Paused".
+ */
+export function waitingCaption({
+  computer,
+  isLast,
+  next,
+  now,
+  paused,
+}: {
+  /** The other computer's name; nothing when it runs on this one. */
+  computer?: string;
+  isLast: boolean;
+  next: number;
+  now: number;
+  paused: boolean;
+}): string {
+  if (paused) {
+    return "Paused";
+  }
+  const when = isLast
+    ? `Last one ${runTimeWords(next, now, { inSentence: true })}`
+    : runTimeWords(next, now);
+  return computer === undefined ? when : `${when} on ${computer}`;
+}
+
+/** A run time in a panel row's narrow date column: "8:00 AM" today, "Tomorrow", "Thu", "Dec 24". */
+export function shortRunTime(at: number, now: number): string {
+  const ahead = daysAhead(at, now);
+  if (ahead <= 0) {
+    return clockTime(at);
+  }
+  if (ahead === 1) {
+    return "Tomorrow";
+  }
+  return new Date(at).toLocaleDateString(
+    "en-US",
+    ahead < 7 ? { weekday: "short" } : { day: "numeric", month: "short" },
+  );
+}
+
+/** "a", "a and b", "a, b and c". */
+function listed(items: readonly string[]): string {
+  return items.length <= 1
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
+}
+
+/**
+ * The line under a run's bubble: "Started by you" for Run Now; for a run
+ * that started late, when it was due ("Due at 8:00 AM."); and the run times
+ * it skipped ("Skipped Friday."). Nothing for a run on time that skipped
+ * none.
+ */
+export function runCaption(
+  data: SessionMessageDataPart.ScheduledRunDataPart,
+  ranAt: number,
+  now: number,
+): string | undefined {
+  if (data.by === "person") {
+    return "Started by you";
+  }
+  const said: string[] = [];
+  if (data.due !== undefined && ranAt - data.due > LATE_MS) {
+    said.push(
+      midnight(data.due) === midnight(ranAt)
+        ? `Due at ${clockTime(data.due)}.`
+        : `Due ${runTimeWords(data.due, now, { inSentence: true })}.`,
+    );
+  }
+  const skipped = data.skipped ?? [];
+  if (skipped.length > SKIPPED_NAMED) {
+    said.push(`Skipped ${skipped.length.toString()} runs.`);
+  } else if (skipped.length > 0) {
+    const named = skipped.map((at) =>
+      midnight(at) === midnight(ranAt)
+        ? clockTime(at)
+        : dayWords(at, now, { inSentence: true }),
+    );
+    const words = listed([...new Set(named)]);
+    said.push(`Skipped ${words}.`);
+  }
+  return said.length > 0 ? said.join(" ") : undefined;
+}

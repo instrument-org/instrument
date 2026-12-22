@@ -13,23 +13,19 @@ import {
   type StoreId,
   type ChatId,
   type DeviceId,
-  type WorkspaceActorRef,
-  type WorkspaceConfig,
+  type HostClient,
   askTargetName,
-  chatSettles,
   isInPasswordsPlace,
-  openAsks,
   siteOf,
-  taskAskOpens,
   settleIsNews,
-  workspaceRouter,
 } from "@instrument-org/workspace/electron";
-import { call, type InferRouterOutputs } from "@orpc/server";
+import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";
 import { sleep } from "radashi";
 
 import { createChatNotifications } from "./chat-notifications";
+import { hostClient } from "./workspace-host-client";
 import { deleteNotice, saveNotice } from "./mac-native";
 import { createPhoneNotices } from "./phone-notices";
 
@@ -73,9 +69,9 @@ export function unmarkTurnFromPhone(id: ChatId) {
 }
 
 type Chat = NonNullable<
-  InferRouterOutputs<typeof workspaceRouter>["chats"]["byId"]
+  Awaited<ReturnType<HostClient["workspace"]["chats"]["byId"]>>
 >;
-type Messages = InferRouterOutputs<typeof workspaceRouter>["message"]["list"];
+type Messages = Awaited<ReturnType<HostClient["workspace"]["message"]["list"]>>;
 
 /** A folder card's buttons, in order, with the answer each gives. */
 const FOLDER_BUTTONS = [
@@ -281,8 +277,6 @@ export function startAgentCompletionNotifications({
   deviceId,
   revealChat,
   whenPhone,
-  workspaceConfig,
-  workspaceRef,
 }: {
   /** Whether a click can bring the chat up: a window to bring forward, or one it opens. */
   canRevealChat: () => boolean;
@@ -296,8 +290,6 @@ export function startAgentCompletionNotifications({
   revealChat: (id: ChatId) => void;
   /** Answers true once a phone has used the open workspace. */
   whenPhone: () => Promise<boolean>;
-  workspaceConfig: WorkspaceConfig;
-  workspaceRef: WorkspaceActorRef;
 }) {
   /**
    * The cards a notification offered or told of, so no card is put to the
@@ -336,17 +328,11 @@ export function startAgentCompletionNotifications({
         cardsAtRest(await asksOf(id)).some(
           (ask) => ask.id === question && cardNotice(ask) !== undefined,
         ),
-      unread:
-        (await chatOf({ context: { workspaceConfig, workspaceRef }, id }))
-          ?.unread === true,
+      unread: (await chatOf(id))?.unread === true,
     }),
     whereabouts: async () => ({
       idleSeconds: powerMonitor.getSystemIdleTime(),
-      inUseElsewhere: await call(
-        workspaceRouter.devices.inUseElsewhere,
-        undefined,
-        { context: { workspaceConfig, workspaceRef } },
-      ),
+      inUseElsewhere: await hostClient().workspace.devices.inUseElsewhere(),
       locked: powerMonitor.getSystemIdleState(1) === "locked",
     }),
   });
@@ -372,6 +358,9 @@ export function startAgentCompletionNotifications({
     if (!settleIsNews(settle)) {
       return;
     }
+    // Asked before any read: the scheduler finishes the run once it has
+    // checked how it went. A run notifies with the app in front too.
+    const scheduled = isScheduledRunUnderWay(id);
     // Whether the app is in front is asked last, once the reads below are
     // done: on Windows the answer costs a process start.
     const mayShow = canShowAgentCompletionNotification({
@@ -382,15 +371,12 @@ export function startAgentCompletionNotifications({
       return;
     }
 
-    const context = { workspaceConfig, workspaceRef };
-
     let body: string | undefined;
     try {
-      const messages = await call(
-        workspaceRouter.message.list,
-        { id, sessionId },
-        { context },
-      );
+      const messages = await hostClient().workspace.message.list({
+        id,
+        sessionId,
+      });
       body = latestTurnText(messages);
     } catch (error) {
       logger
@@ -410,7 +396,7 @@ export function startAgentCompletionNotifications({
           body: forPhone.body,
           chat: id,
           kind: forPhone.kind,
-          title: (await chatOf({ context, id }))?.title ?? "Task complete",
+          title: (await chatOf(id))?.title ?? "Task complete",
         },
         {
           fromPhone: askedByPhone || fromPhone,
@@ -434,10 +420,15 @@ export function startAgentCompletionNotifications({
       return;
     }
     const { card } = notice;
-    const chat = await chatOf({ context, id });
+    const chat = await chatOf(id);
 
     const inFront = await isAppInFront();
-    if (!canShowAgentCompletionNotification({ canRevealChat, inFront })) {
+    if (
+      !canShowAgentCompletionNotification({
+        canRevealChat,
+        inFront: inFront && !scheduled,
+      })
+    ) {
       return;
     }
 
@@ -446,10 +437,10 @@ export function startAgentCompletionNotifications({
     }
     presentNotification({
       ...(card?.buttons && {
-        actions: folderActions({ askId: card.id, context, id }),
+        actions: folderActions({ askId: card.id, id }),
       }),
       body: notice.body,
-      chat: { id, overApp: inFront },
+      chat: { id, overApp: inFront, run: scheduled },
       onClick: () => {
         revealChat(id);
       },
@@ -486,8 +477,7 @@ export function startAgentCompletionNotifications({
     if (!notice) {
       return;
     }
-    const context = { workspaceConfig, workspaceRef };
-    const chat = await chatOf({ context, id });
+    const chat = await chatOf(id);
     if (tellPhone) {
       toldPhone.add(askId);
       void phone.offer(
@@ -515,7 +505,7 @@ export function startAgentCompletionNotifications({
     offered.add(askId);
     presentNotification({
       ...(notice.buttons && {
-        actions: folderActions({ askId, context, id }),
+        actions: folderActions({ askId, id }),
       }),
       body: notice.line,
       chat: { id, overApp: inFront },
@@ -530,7 +520,7 @@ export function startAgentCompletionNotifications({
   /** The cards the chat waits on the person for, oldest first. */
   async function asksOf(id: ChatId): Promise<Ask[]> {
     try {
-      return await openAsks(id);
+      return await hostClient().internal.chats.openAsks({ chatId: id });
     } catch (error) {
       logger
         .scope("agentCompletionNotifications")
@@ -543,18 +533,7 @@ export function startAgentCompletionNotifications({
    * A folder card's buttons, each answering it through the route the
    * card's own button takes, so the chat goes on as if it were clicked.
    */
-  function folderActions({
-    askId,
-    context,
-    id,
-  }: {
-    askId: string;
-    context: {
-      workspaceConfig: WorkspaceConfig;
-      workspaceRef: WorkspaceActorRef;
-    };
-    id: ChatId;
-  }) {
+  function folderActions({ askId, id }: { askId: string; id: ChatId }) {
     return {
       labels: FOLDER_BUTTONS.map(({ label }) => label),
       onAction: (index: number) => {
@@ -562,32 +541,25 @@ export function startAgentCompletionNotifications({
         if (!button) {
           return;
         }
-        call(
-          workspaceRouter.permissions.answer,
-          { askId, decision: button.decision, id },
-          { context },
-        ).catch((error: unknown) => {
-          logger
-            .scope("agentCompletionNotifications")
-            .warn("Failed to answer a card from its notification", error);
-        });
+        hostClient()
+          .workspace.permissions.answer({
+            askId,
+            decision: button.decision,
+            id,
+          })
+          .catch((error: unknown) => {
+            logger
+              .scope("agentCompletionNotifications")
+              .warn("Failed to answer a card from its notification", error);
+          });
       },
     };
   }
 
   /** The chat as the inbox lists it, for the title its reply is filed under. */
-  async function chatOf({
-    context,
-    id,
-  }: {
-    context: {
-      workspaceConfig: WorkspaceConfig;
-      workspaceRef: WorkspaceActorRef;
-    };
-    id: ChatId;
-  }): Promise<Chat | undefined> {
+  async function chatOf(id: ChatId): Promise<Chat | undefined> {
     try {
-      return await call(workspaceRouter.chats.byId, { id }, { context });
+      return await hostClient().workspace.chats.byId({ id });
     } catch (error) {
       logger
         .scope("agentCompletionNotifications")
@@ -599,9 +571,9 @@ export function startAgentCompletionNotifications({
   async function subscribe() {
     while (true) {
       try {
-        for await (const event of chatSettles({
-          maxBuffered: MAX_BUFFERED_COMPLETION_EVENTS,
-        })) {
+        for await (const event of await hostClient().internal.events.chatSettles(
+          { maxBuffered: MAX_BUFFERED_COMPLETION_EVENTS },
+        )) {
           await showNotification(event);
         }
       } catch (error) {
@@ -617,7 +589,7 @@ export function startAgentCompletionNotifications({
   async function subscribeToCards() {
     while (true) {
       try {
-        for await (const opened of taskAskOpens()) {
+        for await (const opened of await hostClient().internal.events.taskAskOpens()) {
           await showCardNotification(opened);
         }
       } catch (error) {
@@ -674,6 +646,37 @@ export function notificationText(reply: string): string {
       return parseMessage(groups.body ?? "").body;
     });
   return stripMarkdown(words).replaceAll(/\s+/g, " ").trim();
+}
+
+/**
+ * Tells the person a chat's scheduled run stopped short of what its schedule
+ * is for, after nudging it on didn't help.
+ */
+export async function notifyRunStalled({
+  id,
+  revealChat,
+}: {
+  id: ChatId;
+  revealChat: (id: ChatId) => void;
+}) {
+  const inFront = await isAppInFront();
+  if (
+    !canShowAgentCompletionNotification({ canRevealChat: () => true, inFront })
+  ) {
+    return;
+  }
+  const title = await hostClient()
+    .internal.chats.chatTitle({ chatId: id })
+    .catch(() => undefined);
+  presentNotification({
+    body: "Scheduled run stopped before it finished",
+    chat: { id, overApp: inFront, run: true },
+    onClick: () => {
+      revealChat(id);
+    },
+    sound: "ask",
+    title: title ?? "Scheduled chat",
+  });
 }
 
 function canShowAgentCompletionNotification({
@@ -734,8 +737,12 @@ function presentNotification({
   /** Buttons, and what pressing the one at an index does. */
   actions?: { labels: string[]; onAction: (index: number) => void };
   body: string | undefined;
-  /** The chat it is about, and whether the app was in front as it went up. */
-  chat?: { id: ChatId; overApp: boolean };
+  /**
+   * The chat it is about, whether the app was in front as it went up, and
+   * whether it is about a scheduled run, which takes the place of the chat's
+   * earlier run's (`createChatNotifications`).
+   */
+  chat?: { id: ChatId; overApp: boolean; run?: boolean };
   onClick?: () => void;
   /** Which sound a Mac plays; other systems play their own. */
   sound: keyof typeof NOTIFICATION_SOUNDS;
@@ -760,6 +767,7 @@ function presentNotification({
           notification.close();
         },
         overApp: chat.overApp,
+        ...(chat.run === true && { run: true }),
       })
     : undefined;
   notification.once("click", () => {

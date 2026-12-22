@@ -2019,10 +2019,14 @@ describe("liveChatRows", () => {
    * The live list, followed as a window folds it: `next` answers with the
    * list after its next event, or none if nothing comes within `wait` ms,
    * and `events` with every event sent so far. `firstWait` is how long the
-   * first answer may take, for a list with many chats to read.
+   * first answer may take, which reads every row from disk. The list stops
+   * with its test, so one that fails leaves none open to the next.
    */
-  async function open(firstWait?: number) {
+  async function open(firstWait = 10_000) {
     const controller = new AbortController();
+    onTestFinished(() => {
+      controller.abort();
+    });
     const answers: Chat[][] = [];
     const events: ChatListEvent<Chat>[] = [];
     let held: HeldChatList<Chat> | undefined;
@@ -2042,8 +2046,11 @@ describe("liveChatRows", () => {
     const next = async (wait = 200) => {
       if (answers.length === 0) {
         await new Promise<void>((resolve) => {
-          wake = resolve;
-          setTimeout(resolve, wait);
+          const timer = setTimeout(resolve, wait);
+          wake = () => {
+            clearTimeout(timer);
+            resolve();
+          };
         });
       }
       return answers.shift();
@@ -2234,8 +2241,6 @@ describe("liveChatRows", () => {
       await stoppedChat();
       vi.setSystemTime(at(3));
       const { stop } = await open();
-      // Lets the wait `open` set for the first answer run out.
-      await vi.advanceTimersByTimeAsync(200);
       expect(vi.getTimerCount()).toBe(1);
 
       stop();

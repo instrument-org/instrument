@@ -17,12 +17,12 @@ describe("quitPrompt", () => {
       [
         {
           "confirm": "Stop and Quit",
-          "detail": "Quitting stops what it's working on.",
+          "detail": "Quitting stops what it’s working on.",
           "message": "Stop 1 chat and quit?",
         },
         {
           "confirm": "Stop and Quit",
-          "detail": "Quitting stops what they're working on.",
+          "detail": "Quitting stops what they’re working on.",
           "message": "Stop 2 chats and quit?",
         },
       ]
@@ -53,7 +53,7 @@ describe("quitPrompt", () => {
         ],
       })?.detail,
     ).toMatchInlineSnapshot(`
-      "Quitting stops what it's working on.
+      "Quitting stops what it’s working on.
 
       Quitting also stops these commands, which are still running:
       Serving the comparison page
@@ -76,6 +76,38 @@ describe("quitPrompt", () => {
       Four
       Five
       and 2 more"
+    `);
+  });
+
+  it("asks before scheduled chats stop, alone or after the chats at work", () => {
+    expect([
+      quitPrompt({
+        chatCount: 0,
+        downloadNames: [],
+        jobNames: [],
+        scheduledCount: 3,
+      }),
+      quitPrompt({
+        chatCount: 1,
+        downloadNames: [],
+        jobNames: [],
+        scheduledCount: 1,
+      }),
+    ]).toMatchInlineSnapshot(`
+      [
+        {
+          "confirm": "Quit",
+          "detail": "3 scheduled chats won’t run until you open Instrument again.",
+          "message": "Quit Instrument?",
+        },
+        {
+          "confirm": "Stop and Quit",
+          "detail": "Quitting stops what it’s working on.
+
+      1 scheduled chat won’t run until you open Instrument again.",
+          "message": "Stop 1 chat and quit?",
+        },
+      ]
     `);
   });
 
@@ -104,7 +136,7 @@ describe("quitPrompt", () => {
         jobNames: ["Serving the comparison page"],
       })?.detail,
     ).toMatchInlineSnapshot(`
-      "Quitting stops what it's working on.
+      "Quitting stops what it’s working on.
 
       Quitting also stops this command, which is still running:
       Serving the comparison page

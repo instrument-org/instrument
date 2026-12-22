@@ -149,7 +149,7 @@ describe("the app menu and the Window menu", () => {
               "hideOthers",
               "unhide",
               "---",
-              "quit (CmdOrCtrl+Q)",
+              "Quit Instrument (CmdOrCtrl+Q)",
             ],
           },
           "window": [
@@ -164,7 +164,7 @@ describe("the app menu and the Window menu", () => {
               "---",
               "settings",
               "---",
-              "quit (CmdOrCtrl+Q)",
+              "Quit (CmdOrCtrl+Q)",
               "Show Menu (F10)",
             ],
             "&Help": [
@@ -188,7 +188,7 @@ describe("the app menu and the Window menu", () => {
               "---",
               "settings",
               "---",
-              "quit",
+              "Exit",
               "Show Menu (F10)",
             ],
             "&Help": [
@@ -223,6 +223,9 @@ describe("the app menu and the Window menu", () => {
       const { withAppMenu } = await menusOn(platform);
       each[platform] = leaves(withAppMenu(MENUS()))
         .filter((row) => !MAC_ONLY.includes(row))
+        // Quit is named for each system (Quit Instrument, Exit, Quit) and
+        // is the same row on each.
+        .map((row) => (row.startsWith("Quit") || row === "Exit" ? "quit" : row))
         .toSorted();
     }
     expect(each.win32).toEqual(each.darwin);

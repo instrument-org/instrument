@@ -19,6 +19,7 @@ import {
   quitsWithLastWindow,
   requestQuitApproval,
 } from "@/electron-main/lib/quit";
+import { checkTrayHost } from "@/electron-main/tray/tray-up";
 import { keepDraftsNamedIn } from "@/electron-main/drafts/serve-drafts";
 import { getBackgroundColor } from "@/electron-main/lib/theme-utils";
 import { isSetupUp } from "@/electron-main/lib/setup-state";
@@ -26,6 +27,7 @@ import { studioURL } from "@/electron-main/lib/urls";
 import { bindAppWindowChords } from "@/electron-main/menus/app-window";
 import { bindShortcutAccelerators } from "@/electron-main/menus/shortcuts";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
 import {
   changeClosedList,
   chatGroupNoWindowLists,
@@ -161,6 +163,10 @@ const emptied = new Set<BrowserWindow>();
 const askingToClose = new Set<BrowserWindow>();
 /** Windows that answered to close, so the close that follows goes ahead. */
 const agreedToClose = new Set<BrowserWindow>();
+/** Last windows whose close waits on the desktop saying whether it has a tray host (`checkTrayHost`). */
+const askingHost = new Set<BrowserWindow>();
+/** Last windows whose close has that answer, so the close that follows goes on. */
+const hostAsked = new Set<BrowserWindow>();
 
 /**
  * A window out of sight, on none of the lists above, for a tab's drag to put
@@ -611,6 +617,16 @@ export function openAppScreen(href: string) {
   if (!showInWindowHolding(ask)) {
     askAppWindow(ask);
   }
+}
+
+/** Starts a new chat in the window in front, or in the one this opens. */
+export function openAppNewChat() {
+  askAppWindow({ type: "openNewChat" });
+}
+
+/** A new chat with the start of a schedule in its box (`NEW_SCHEDULED_CHAT_WORDS`). */
+export function openAppNewScheduledChat() {
+  askAppWindow({ type: "newChat", words: NEW_SCHEDULED_CHAT_WORDS });
 }
 
 /**
@@ -1476,13 +1492,42 @@ function createAppWindow(
     });
   }
 
+  // On Linux the tray icon may have lost its host (a desktop with no tray, or
+  // one taken away since), so the last close asks the desktop again before
+  // the handlers below read whether it quits; the close goes on once known.
+  window.on("close", (event) => {
+    if (
+      isQuitApproved() ||
+      hostAsked.delete(window) ||
+      hasVisibleWindowOtherThan(window)
+    ) {
+      return;
+    }
+    const asking = checkTrayHost();
+    if (asking === undefined) {
+      return;
+    }
+    event.preventDefault();
+    if (askingHost.has(window)) {
+      return;
+    }
+    askingHost.add(window);
+    void asking.finally(() => {
+      askingHost.delete(window);
+      if (!window.isDestroyed()) {
+        hostAsked.add(window);
+        window.close();
+      }
+    });
+  });
   // Where closing the last window the user can see quits the app, the
   // running-work warning has to happen here, while the window still exists.
   // Asking after the fact would destroy the window first and leave a canceled
   // quit with a running process the user can't get back to.
   window.on("close", (event) => {
     if (
-      !quitsWithLastWindow ||
+      askingHost.has(window) ||
+      !quitsWithLastWindow() ||
       isQuitApproved() ||
       hasVisibleWindowOtherThan(window)
     ) {
@@ -1501,11 +1546,12 @@ function createAppWindow(
   // elsewhere took its chats with them.
   window.on("close", (event) => {
     if (
+      askingHost.has(window) ||
       closesWithoutAsking(
         window,
         agreedToClose,
         isQuitApproved() ||
-          (quitsWithLastWindow && !hasVisibleWindowOtherThan(window)) ||
+          (quitsWithLastWindow() && !hasVisibleWindowOtherThan(window)) ||
           Boolean(spareOf(webContentsId)) ||
           emptied.has(window),
       )
@@ -1611,7 +1657,7 @@ function createAppWindow(
       }
     }
     // The window is already out of the list by now, so nothing to exclude.
-    if (quitsWithLastWindow && !hasVisibleWindowOtherThan(null)) {
+    if (quitsWithLastWindow() && !hasVisibleWindowOtherThan(null)) {
       app.quit();
     }
   });

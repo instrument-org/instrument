@@ -650,6 +650,51 @@ it("writes the notes the chat shows for what a turn changed", () => {
   `);
 });
 
+it("writes a scheduled run where the person's message would be, and a schedule's stop", () => {
+  const note = (index: number, type: string, data: unknown) =>
+    partRecord(
+      index + 1,
+      SessionMessagePart.coerce({
+        data,
+        metadata: {
+          createdAt: at(100),
+          id: partId(index),
+          messageId: messageId(index < 2 ? 1 : 2),
+          sessionId: chatSession,
+        },
+        type,
+      }),
+    );
+  const schedule = {
+    name: "Every Friday at 5:00 PM",
+    paused: false,
+    rule: { start: "2026-12-04T17:00:00", timeZone: "America/Chicago" },
+    runsOn: DEVICE_A,
+  };
+  const ran = foldChat([
+    log(DEVICE_A, [
+      header(0, { device: DEVICE_A, id: chatSession }),
+      messageRecord(1, userMessage(chatSession, messageId(1), at(0))),
+      note(1, "data-scheduledRun", {
+        by: "schedule",
+        due: 0,
+        name: "Tidy my Downloads",
+        timeZone: "America/Chicago",
+      }),
+      messageRecord(3, assistantMessage(chatSession, messageId(2), at(100))),
+      note(3, "data-chatChanges", {
+        by: "person",
+        changes: [
+          { after: null, before: schedule, chat: CHAT, field: "schedule" },
+        ],
+      }),
+    ]),
+  ]);
+  const written = render(ran) ?? "";
+  expect(written).toContain("Scheduled run: Tidy my Downloads");
+  expect(written).toContain("stopped scheduling");
+});
+
 it("says a command the app closed on while it waited to run as an administrator may have run", () => {
   const answered = foldChat([
     log(DEVICE_A, [

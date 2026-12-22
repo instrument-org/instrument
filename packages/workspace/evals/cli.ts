@@ -1,5 +1,6 @@
 import "./lib/sandbox-home";
 import "../scripts/lib/test-node-env";
+import "../scripts/lib/temporal-global";
 import "../scripts/lib/define-globals-apply";
 
 import { REASONING_EFFORTS } from "@instrument-org/ai-gateway";

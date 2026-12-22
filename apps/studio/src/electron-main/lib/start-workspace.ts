@@ -1,17 +1,12 @@
 import { writeGuidesAs } from "../browser-view/page-guides";
 import { openBookmarks } from "../bookmarks/serve-bookmarks";
-import { call } from "@orpc/server";
 import {
-  chatModelURI,
+  type ChatId,
   type CopierClient,
   type DeviceId,
-  draftMessagesIn,
   localRecordsLayout,
   settleSentDrafts,
   StoreId,
-  turnEnds,
-  turnEndsElsewhere,
-  workspaceRouter,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 
@@ -52,6 +47,9 @@ import { quitsWithLastWindow } from "./quit";
 import { adoptFinderViewOnce } from "./finder-view";
 import { logWorkspacePlace } from "./workspace-cloud";
 import { startRun } from "./workspace-run";
+import { hostClient } from "./workspace-host-client";
+import { startSchedules } from "../schedules/start-schedules";
+import { startTray } from "../tray/tray";
 
 let starting: Promise<void> | undefined;
 
@@ -114,62 +112,48 @@ export function startWorkspace(): Promise<void> {
     // Before any window's tab loads a page, so it carries the session cookies
     // the last run kept.
     await timeBootStep("restoreSessionCookies", sessionCookiesRestored);
-    // A draft a phone asked this computer to send, which it sends on the
-    // chat's own model, or a new chat's on the default, as a window would.
-    const context = { workspaceConfig, workspaceRef };
     // Says in the workspace whether this computer is awake to answer, for a
     // phone choosing which computer sends its draft.
     timeBootStepSync("startDeviceStatus", () =>
       startDeviceStatus({
         countBusy: async () =>
-          (
-            await call(
-              workspaceRouter.chats.agentStatus.aliveAgentCount,
-              undefined,
-              { context },
-            )
-          ).count,
+          (await hostClient().workspace.chats.agentStatus.aliveAgentCount())
+            .count,
         deviceId,
       }),
     );
+    // A draft a phone asked this computer to send, which it sends on the
+    // chat's own model, or a new chat's on the default, as a window would.
     timeBootStepSync("startSendingAskedDrafts", () =>
       startSendingAskedDrafts({
         apply: applyDraftOpsInMain,
         carries: (draft) =>
           askedDraftCarries(draft, {
             chatTitle: async (id) =>
-              (await call(workspaceRouter.chats.byId, { id }, { context }))
-                ?.title,
+              (await hostClient().workspace.chats.byId({ id }))?.title,
             folders: async () =>
-              (
-                await call(workspaceRouter.window.ensure, undefined, {
-                  context,
-                })
-              ).folders,
+              (await hostClient().workspace.window.ensure()).folders,
             rootDir: getWorkspaceFolder(),
           }),
         deviceId,
         send: async ({ asks, chatId, draftId, projectId, viewing, words }) => {
           const modelURI =
-            (await chatModelURI(chatId)) ?? (await effectiveDefaultModelURI());
+            (await hostClient().internal.chatInfo.chatModelURI({ chatId })) ??
+            (await effectiveDefaultModelURI());
           if (!modelURI) {
             throw new Error("No model is chosen to send with");
           }
           markTurnFromPhone(chatId);
           try {
-            await call(
-              workspaceRouter.message.create,
-              {
-                ...(asks ? { asks } : {}),
-                fromDraft: draftId,
-                id: chatId,
-                modelURI,
-                prompt: words,
-                ...(projectId ? { project: projectId } : {}),
-                ...(viewing ? { viewing } : {}),
-              },
-              { context },
-            );
+            await hostClient().workspace.message.create({
+              ...(asks ? { asks } : {}),
+              fromDraft: draftId,
+              id: chatId,
+              modelURI,
+              prompt: words,
+              ...(projectId ? { project: projectId } : {}),
+              ...(viewing ? { viewing } : {}),
+            });
           } catch (error) {
             unmarkTurnFromPhone(chatId);
             throw error;
@@ -177,11 +161,10 @@ export function startWorkspace(): Promise<void> {
         },
         showChat: listChatFromPhone,
         startChat: async (words) => {
-          const { id } = await call(
-            workspaceRouter.chats.ensure,
-            { firstWords: words, sessionId: StoreId.newSessionId() },
-            { context },
-          );
+          const { id } = await hostClient().workspace.chats.ensure({
+            firstWords: words,
+            sessionId: StoreId.newSessionId(),
+          });
           return id;
         },
         watch: watchDrafts,
@@ -193,8 +176,11 @@ export function startWorkspace(): Promise<void> {
       startFinishingAnsweredDrafts({
         apply: applyDraftOpsInMain,
         deviceId,
-        messagesIn: draftMessagesIn,
-        turnEnds,
+        messagesIn: draftMessagesInChat,
+        turnEnds: (signal) =>
+          streamOf(
+            hostClient().internal.events.turnEnds(undefined, { signal }),
+          ),
         watch: watchDrafts,
       }),
     );
@@ -203,8 +189,13 @@ export function startWorkspace(): Promise<void> {
       startFinishingAnsweredDrafts({
         apply: applyDraftOpsInMain,
         deviceId,
-        messagesIn: draftMessagesIn,
-        turnEnds: turnEndsElsewhere,
+        messagesIn: draftMessagesInChat,
+        turnEnds: (signal) =>
+          streamOf(
+            hostClient().internal.events.turnEndsElsewhere(undefined, {
+              signal,
+            }),
+          ),
         watch: watchDrafts,
       }),
     );
@@ -212,16 +203,21 @@ export function startWorkspace(): Promise<void> {
       startAgentCompletionNotifications({
         // With no window, a notification's click opens one where the app stays
         // running; elsewhere no window means the app is quitting.
-        canRevealChat: () => !quitsWithLastWindow || getAppWindow() !== null,
+        canRevealChat: () => !quitsWithLastWindow() || getAppWindow() !== null,
         deviceId,
         revealChat,
         whenPhone: whenPhoneUsesWorkspace,
-        workspaceConfig,
-        workspaceRef,
       }),
     );
     timeBootStepSync("startAppIconAttention", () => {
       startAppIconAttention({ appWindow: getAppWindow });
+    });
+    // Chats this computer runs on a schedule, each run a turn of its own.
+    timeBootStepSync("startSchedules", () => {
+      startSchedules({ deviceId, revealChat, workspaceRef });
+    });
+    timeBootStepSync("startTray", () => {
+      startTray({ deviceId, revealChat });
     });
     timeBootStepSync("startRun", () =>
       startRun({ workspaceConfig, workspaceRef }),
@@ -231,6 +227,16 @@ export function startWorkspace(): Promise<void> {
     throw error;
   });
   return starting;
+}
+
+/** The messages in a chat that name the draft they came from, by draft id. */
+function draftMessagesInChat(chatId: ChatId) {
+  return hostClient().internal.chats.draftMessagesIn({ chatId });
+}
+
+/** The events of a stream the running workspace opened, once it has. */
+async function* streamOf<T>(opened: Promise<AsyncIterable<T>>) {
+  yield* await opened;
 }
 
 /**

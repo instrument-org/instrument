@@ -3,11 +3,10 @@ import {
   ChatIdSchema,
   chatDeveloperDetailsText,
   chatForAgentText,
-  chatPlaces,
-  chatStartedWithApp,
   osName,
   StoreId,
 } from "@instrument-org/workspace/electron";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { app, clipboard } from "electron";
 import os from "node:os";
 import { z } from "zod";
@@ -20,7 +19,11 @@ import { z } from "zod";
 const forAgent = base
   .input(z.object({ id: ChatIdSchema }))
   .handler(async ({ input }) => {
-    await clipboard.writeText(chatForAgentText(await chatPlaces(input.id)));
+    await clipboard.writeText(
+      chatForAgentText(
+        await hostClient().internal.chats.chatPlaces({ chatId: input.id }),
+      ),
+    );
   });
 
 /**
@@ -33,13 +36,19 @@ const developerDetails = devOnly
   .input(z.object({ id: ChatIdSchema, sessionId: StoreId.SessionSchema }))
   .handler(async ({ input }) => {
     const { id, sessionId } = input;
+    const host = hostClient();
     await clipboard.writeText(
-      chatDeveloperDetailsText(await chatPlaces(id), {
-        app: `${app.getVersion()} (${app.isPackaged ? "packaged" : "development"})`,
-        computer: `${await osName()} (${os.arch()}), named ${os.hostname()}`,
-        mainThread: sessionId,
-        startedWith: await chatStartedWithApp(id),
-      }),
+      chatDeveloperDetailsText(
+        await host.internal.chats.chatPlaces({ chatId: id }),
+        {
+          app: `${app.getVersion()} (${app.isPackaged ? "packaged" : "development"})`,
+          computer: `${await osName()} (${os.arch()}), named ${os.hostname()}`,
+          mainThread: sessionId,
+          startedWith: await host.internal.chatInfo.chatStartedWithApp({
+            chatId: id,
+          }),
+        },
+      ),
     );
   });
 

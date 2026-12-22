@@ -1,0 +1,120 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { DeviceIdSchema } from "../../schemas/device-id";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { type Schedule } from "../../schemas/schedule";
+import { StoreId } from "../../schemas/store-id";
+import { chatFor } from "../../test/helpers/chat-record";
+import { ChatReads } from "../chat-reads";
+import { ChatWrites } from "../chat-writes";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { changedSchedule, keepScheduleStop } from "./change-schedule";
+import { nextRunTimes } from "./run-times";
+
+const schedule: Schedule = {
+  name: "Every day at 8:00 AM",
+  paused: false,
+  rule: {
+    recurrenceRules: [{ frequency: "daily" }],
+    start: "2026-12-07T08:00:00",
+    timeZone: "America/New_York",
+  },
+  runsOn: DeviceIdSchema.parse("dev_00000001"),
+};
+
+const runs = (rule: Schedule["rule"]) =>
+  nextRunTimes(rule, Date.parse("2026-12-07T14:00:00Z"), 2).map((ms) =>
+    new Date(ms).toISOString(),
+  );
+
+describe("changedSchedule", () => {
+  it("skips one run time, leaving the ones after it", () => {
+    const [first] = nextRunTimes(
+      schedule.rule,
+      Date.parse("2026-12-07T14:00:00Z"),
+      1,
+    );
+    const skipped = changedSchedule(schedule, { at: first ?? 0, kind: "skip" });
+    expect(skipped?.rule.recurrenceOverrides).toEqual({
+      "2026-12-08T08:00:00": { excluded: true },
+    });
+    expect(runs(schedule.rule)).toEqual([
+      "2026-12-08T13:00:00.000Z",
+      "2026-12-09T13:00:00.000Z",
+    ]);
+    expect(skipped && runs(skipped.rule)).toEqual([
+      "2026-12-09T13:00:00.000Z",
+      "2026-12-10T13:00:00.000Z",
+    ]);
+  });
+
+  it("puts back a stopped schedule only while the chat has none", () => {
+    const restore = { kind: "restore", schedule } as const;
+    const setSince = { ...schedule, name: "Every Monday" };
+    expect(changedSchedule(null, restore)).toBe(schedule);
+    expect(changedSchedule(setSince, restore)).toBe(setSince);
+  });
+});
+
+describe("keepScheduleStop", () => {
+  beforeAll(() => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "schedule-stop-"));
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
+      rootDir: WorkspaceDirSchema.parse(root),
+      workspaceMachineDir: AbsolutePathSchema.parse(root),
+    });
+  });
+
+  it("keeps the Stop on the chat's newest message, as the person's", async () => {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await chatFor(sessionId);
+    const said = async (text: string) => {
+      const id = StoreId.newMessageId();
+      const createdAt = new Date();
+      const saved = await ChatWrites.saveMessageWithParts(
+        {
+          id,
+          metadata: { createdAt, sessionId },
+          parts: [
+            {
+              metadata: {
+                createdAt,
+                id: StoreId.newPartId(),
+                messageId: id,
+                sessionId,
+              },
+              state: "done",
+              text,
+              type: "text",
+            },
+          ],
+          role: "user",
+        },
+        chatId,
+      );
+      expect(saved.isOk()).toBe(true);
+      return id;
+    };
+    await said("Check the prices every morning");
+    const id = await said("Thanks");
+    await keepScheduleStop(chatId, schedule);
+    const messages = (
+      await ChatReads.transcript({ chatId, sessionId })
+    )._unsafeUnwrap();
+    expect(messages.at(-1)?.parts.at(-1)).toMatchObject({
+      data: {
+        by: "person",
+        changes: [
+          { after: null, before: schedule, chat: chatId, field: "schedule" },
+        ],
+      },
+      metadata: { messageId: id },
+      type: "data-chatChanges",
+    });
+  });
+});

@@ -1767,6 +1767,10 @@ The user took over tab tab_1, at https://example.com, and that stopped your work
 The user restored /Users/mac-user/Instrument/faq.md to v2. That is the file now, v6, kept at /Users/mac-user/.instrument/work/Instrument/chat/Versions/faq.md/v6.md.
 </instrument-system-note>",
   "runningRouterModel": "Model: you run on Mock Model, made by test. The user picked it, served through Test Provider (model id openrouter). You are still Instrument, the agent. Asked what model you are, name the model plainly.",
+  "scheduleStopped": "
+<instrument-system-note>
+The user stopped this chat's schedule ("Every weekday at 8:00 AM") in the app; it runs no more unless set again.
+</instrument-system-note>",
   "signInProgress": "connected: Notion (notion); skipped by the user: Figma (figma); did not connect: Slack (slack); not answered yet: Linear (linear).",
   "skillChanges": "
 <instrument-system-note>
@@ -2548,6 +2552,54 @@ exports[`the exported text constants > permissionAnswer 1`] = `{}`;
 exports[`the exported text constants > project 1`] = `{}`;
 
 exports[`the exported text constants > questionAnswer 1`] = `{}`;
+
+exports[`the exported text constants > runCheckInstructions 1`] = `
+{
+  "RUN_CHECK_INSTRUCTIONS": "An AI agent just finished a scheduled run of a chat, with nobody watching. Read its last reply and say how the run ended.
+
+- done: the work the run was for is finished, or there was nothing to do this time.
+- working: the agent says something it started is still running and will report back.
+- waiting: the agent needs the person: a question, a choice, a sign-in, or something only they can do.
+- stalled: the agent stopped partway, said it would continue, or gave up on an error, with nothing left running.
+
+First write one sentence on why. Then, on the last line, write only one word: done, working, waiting or stalled.",
+}
+`;
+
+exports[`the exported text constants > scheduleCommand 1`] = `
+{
+  "SCHEDULED_CHATS_LINE": "Scheduled chats are on here, which overrides the system prompt's line that nothing of yours runs later: \`instrument chats schedule\` runs this chat again by itself at the times a rule gives, each run a new turn in this chat. So "every weekday at 8, check these pages" or "on Friday, remind me" is a schedule on this chat, never a job on the computer (cron and launchctl stay refused). \`instrument chats schedule --help\` says how.",
+  "SCHEDULE_HELP": "With no arguments, shows this chat's schedule and its next runs.
+Setting one runs this chat by itself at those times, each run a new turn
+here that starts from a note saying which run it is; the user sees the
+change as a step with Undo. A new rule replaces the schedule.
+
+  instrument chats schedule "<name>" '<rule>'     set it; the name shows wherever the chat
+                                    shows, in a few words: "Every weekday at
+                                    8:00 AM", "Panthers home games"
+  instrument chats schedule --pause | --resume | --stop
+
+The rule is the recurrence part of a JSCalendar object (RFC 8984), as JSON:
+start (the first run, local time, no zone) and timeZone (IANA, the user's),
+then any of recurrenceRules, excludedRecurrenceRules and recurrenceOverrides
+(a time added, or {"excluded": true} to drop one; {"title": "vs. Tampa Bay"}
+names that time's run, the start's included). A rule takes frequency
+(yearly to minutely), interval, byDay ([{"day": "fr", "nthOfPeriod": -1}]
+is the last Friday), byMonthDay, byMonth ("1" to "12"), byHour, byMinute,
+bySetPosition, and count or until.
+
+  {"timeZone": "America/New_York", "start": "2026-12-07T08:00:00",
+   "recurrenceRules": [{"frequency": "weekly",
+     "byDay": [{"day": "mo"}, {"day": "tu"}, {"day": "we"}, {"day": "th"}, {"day": "fr"}]}]}
+  {"timeZone": "America/New_York", "start": "2026-12-13T10:00:00",
+   "recurrenceOverrides": {"2026-12-27T10:00:00": {"title": "vs. Atlanta"}}}
+
+Runs come no closer than 5 minutes apart, and one that runs more than once
+an hour needs an end (a count or an until); when the user named none, ask
+how long. A trigger with no date ("when the playoffs are set") is a
+schedule that checks, keeping its own dates up to date.",
+}
+`;
 
 exports[`the exported text constants > setupNews 1`] = `{}`;
 
@@ -3332,6 +3384,21 @@ exports[`the notes a stored data part renders > runAnswer 1`] = `
 The user pressed Run on "Add 3 items to your cart": \`python3 add_to_cart.py\` ran in this chat's shell. Exit code 0. Tell them how it went.
 </instrument-system-note>
 Added 3 items.",
+  ],
+]
+`;
+
+exports[`the notes a stored data part renders > scheduledRun 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-scheduledRun",
+    "</user_message>",
+    "
+<instrument-system-note>
+This is the run of this chat's schedule ("Every weekday at 8:00 AM") due Wed, Dec 31, 7:00 PM EST. Do what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.
+</instrument-system-note>",
   ],
 ]
 `;

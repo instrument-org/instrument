@@ -489,14 +489,16 @@ function readSeededHistory({
   limit?: number;
   since: number;
   until: number;
-}): HistoryAction[] {
-  return seededHistory
-    .filter((action) => {
-      const at = Date.parse(action.at);
-      return at >= since && at <= until;
-    })
-    .toReversed()
-    .slice(0, limit);
+}): Promise<HistoryAction[]> {
+  return Promise.resolve(
+    seededHistory
+      .filter((action) => {
+        const at = Date.parse(action.at);
+        return at >= since && at <= until;
+      })
+      .toReversed()
+      .slice(0, limit),
+  );
 }
 
 /**

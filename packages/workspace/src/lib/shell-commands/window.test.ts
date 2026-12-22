@@ -2441,7 +2441,7 @@ describe("history --site", () => {
   beforeEach(() => {
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      readPersonHistory: ({ limit }) => PAGES.slice(0, limit),
+      readPersonHistory: ({ limit }) => Promise.resolve(PAGES.slice(0, limit)),
     });
   });
 
@@ -2497,7 +2497,7 @@ describe("history --site", () => {
       ...getWorkspaceConfig(),
       readPersonHistory: ({ limit }) => {
         limits.push(limit);
-        return rows.slice(0, limit);
+        return Promise.resolve(rows.slice(0, limit));
       },
     });
 

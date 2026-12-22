@@ -2192,8 +2192,8 @@ function siteNamed(named: string): string {
 }
 
 /** The pages the user visited on a site, as History's rows: by title, the host as context. */
-function siteRows(site: string, limit: number): HistoryRow[] {
-  return personPagesOn(site, limit).map((page) => ({
+async function siteRows(site: string, limit: number): Promise<HistoryRow[]> {
+  return (await personPagesOn(site, limit)).map((page) => ({
     address: page.url,
     at: Date.parse(page.at),
     context: withoutWww(URL.parse(page.url)?.hostname ?? page.url),

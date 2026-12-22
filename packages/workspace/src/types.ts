@@ -615,7 +615,7 @@ export interface WorkspaceConfig {
     limit?: number;
     since: number;
     until: number;
-  }) => HistoryAction[];
+  }) => Promise<HistoryAction[]>;
   /**
    * Every site the in-app browser has cookies, site data or visits for,
    * read from its profile and history, which only the app can open: `window

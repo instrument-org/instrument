@@ -61,16 +61,18 @@ function withoutRepeats(
  * first and without repeats, at least `limit` of them when there are that
  * many: the history is read further each time its repeats leave it short.
  */
-function history(range: Range & { limit?: number }): HistoryAction[] {
+async function history(
+  range: Range & { limit?: number },
+): Promise<HistoryAction[]> {
   const read = getWorkspaceConfig().readPersonHistory;
   if (!read) {
     return [];
   }
   if (range.limit === undefined) {
-    return withoutRepeats(read(range));
+    return withoutRepeats(await read(range));
   }
   for (let limit = range.limit; ; limit *= 2) {
-    const raw = read({ ...range, limit });
+    const raw = await read({ ...range, limit });
     const rows = withoutRepeats(raw);
     if (rows.length >= range.limit || raw.length < limit) {
       return rows.slice(0, range.limit);
@@ -89,7 +91,10 @@ export const SITE_HISTORY_LIMIT = 10_000;
  * at most `limit`: History is read further back each time what was read
  * holds fewer, never past its newest `SITE_HISTORY_LIMIT` rows.
  */
-export function personPagesOn(site: string, limit: number): PageAction[] {
+export async function personPagesOn(
+  site: string,
+  limit: number,
+): Promise<PageAction[]> {
   const isOnSite = (url: string) => {
     const host = URL.parse(url)?.hostname;
     return host === site || (host?.endsWith(`.${site}`) ?? false);
@@ -99,7 +104,7 @@ export function personPagesOn(site: string, limit: number): PageAction[] {
     ;
     read = Math.min(read * 2, SITE_HISTORY_LIMIT)
   ) {
-    const rows = history({ limit: read, since: 0, until: Date.now() });
+    const rows = await history({ limit: read, since: 0, until: Date.now() });
     const pages = rows.filter(
       (action): action is PageAction =>
         action.kind === "page" && isOnSite(action.url),
@@ -272,7 +277,7 @@ export async function readActions({
   ]);
   return [
     ...logged,
-    ...history({ since, until }),
+    ...(await history({ since, until })),
     ...withoutLogged(answered, logged),
   ].toSorted(oldestFirst);
 }
@@ -300,7 +305,7 @@ export async function readActionsNewestFirst({
     answeredInChats({ since, until }),
   ]);
   // One past the reach says whether any is left beyond it.
-  const kept = history({ limit: reach + 1, since, until });
+  const kept = await history({ limit: reach + 1, since, until });
   const merged = [
     ...logged.actions,
     ...kept,

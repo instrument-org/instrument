@@ -37,7 +37,12 @@ const {
   // The accounts the workspace's apps are signed in as; apps are not ready while it is empty.
   appAccounts: [] as string[],
   // The workspace's chats, and the record folder `chatDir` gives for any of them.
-  chats: { dir: "", ids: [] as string[], stopped: false },
+  chats: {
+    dir: "",
+    ids: [] as string[],
+    memories: [] as { name: string; text: string }[],
+    stopped: false,
+  },
   electronApp: { isPackaged: true },
   models: {
     chat: undefined as string | undefined,
@@ -76,9 +81,6 @@ vi.mock("./exception-store", () => ({
   listExceptionEvents: () => stored.events,
 }));
 
-vi.mock("@instrument-org/workspace/electron", () => ({
-  listMemories: () => Promise.resolve([]),
-}));
 /** What every call to the workspace meets while chats are stopped. */
 class ChatsStoppedError extends Error {}
 // The running workspace, as the host client answers for it; while
@@ -97,7 +99,7 @@ vi.mock("./workspace-host-client", () => ({
             },
             chatIds: () => Promise.resolve(chats.ids),
             chatSessions: () => Promise.resolve([]),
-            memoryDir: () => Promise.resolve("/no-memory"),
+            memories: () => Promise.resolve(chats.memories),
             readActions: () => Promise.resolve([]),
           },
           appStore: {
@@ -895,6 +897,20 @@ describe("feedback", () => {
       fs.rmSync(chats.dir, { force: true, recursive: true });
       chats.dir = "";
       chats.ids = [];
+      stored.events = [];
+    }
+  });
+
+  it("leaves the workspace's memories out of the diagnostics", async () => {
+    const text = "Water the tomatoes before the heat comes";
+    chats.memories = [{ name: "garden-watering", text }];
+    stored.events = [crashEvent(THROW, `Couldn’t save ${text}`)];
+    try {
+      const { diagnostics } = await reports.describeFeedback(undefined);
+      expect(JSON.stringify(diagnostics.events)).not.toContain(text);
+      expect(JSON.stringify(diagnostics.events)).toContain("[memory-1 text]");
+    } finally {
+      chats.memories = [];
       stored.events = [];
     }
   });

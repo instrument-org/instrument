@@ -169,7 +169,6 @@ export {
 export { DocumentChangedError } from "./lib/document-changed-error";
 export { createEventStream } from "./lib/event-stream";
 export { moveMemoriesToFolder } from "./lib/memory/move";
-export { listMemories } from "./lib/memory/store";
 export { type FolderMoved } from "./lib/move-out-of-data-dir";
 export { moveSkillsToFolder } from "./lib/skills-move";
 export {

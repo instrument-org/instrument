@@ -37,11 +37,7 @@ import {
   type ExceptionEvent,
   formatExceptionEvent,
 } from "@instrument-org/shared/exceptions";
-import {
-  type Action,
-  type ChatId,
-  listMemories,
-} from "@instrument-org/workspace/electron";
+import { type Action, type ChatId } from "@instrument-org/workspace/electron";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -902,7 +898,7 @@ export async function describeFeedback(
   const [{ accounts, people }, memories, actions] = await Promise.all([
     reportAccounts(),
     // None while chats are stopped, when a report is most likely about that.
-    host.activity.memoryDir().then(listMemories, (error: unknown) => {
+    host.activity.memories().catch((error: unknown) => {
       if (isWorkspaceNotStarted(error)) {
         return [];
       }

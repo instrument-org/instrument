@@ -10,6 +10,8 @@ export interface MessageLine {
   /** Its place in a block of code, when it is in one. */
   code: CodeLine | undefined;
   segments: PastedTextSegment[];
+  /** Its words as read, a paste standing in it as one character. */
+  words: string;
 }
 
 // What a paste reads as in its line, so its own backticks open no code.
@@ -30,16 +32,19 @@ export function messageLines(text: string): MessageLine[] {
       lines.at(-1)?.push({ text: line, type: "text" });
     });
   }
-  const code = codeLinesOf(
-    lines.map((segments) =>
-      segments
-        .map((segment) =>
-          segment.type === "pasted"
-            ? PASTE_STAND_IN
-            : stripDictatedMarks(segment.text),
-        )
-        .join(""),
-    ),
+  const words = lines.map((segments) =>
+    segments
+      .map((segment) =>
+        segment.type === "pasted"
+          ? PASTE_STAND_IN
+          : stripDictatedMarks(segment.text),
+      )
+      .join(""),
   );
-  return lines.map((segments, index) => ({ code: code[index], segments }));
+  const code = codeLinesOf(words);
+  return lines.map((segments, index) => ({
+    code: code[index],
+    segments,
+    words: words[index] ?? "",
+  }));
 }

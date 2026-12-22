@@ -5,6 +5,10 @@ import {
   SkillMention,
   useSkillsByName,
 } from "@/client/components/skill-mention";
+import {
+  type ColoredLine,
+  useCodeColors,
+} from "@/client/lib/message-code-colors";
 import { type MessageLine, messageLines } from "@/client/lib/message-lines";
 import {
   type MessageTextSegment,
@@ -38,7 +42,12 @@ import { Fragment, type ReactNode } from "react";
  * with every character they were sent with, the backticks included.
  */
 export function SkillMentionText({ text }: { text: string }) {
-  const lines = messageLines(text).map(readLine);
+  const written = messageLines(text);
+  const lines = written.map(readLine);
+  const colors = useCodeColors(
+    written.map(({ words }) => words),
+    written.map(({ code }) => code),
+  );
   // The list is only wanted to resolve and describe the tokens, so leave it
   // unfetched for the many messages that reference no skill at all. A link or a
   // path is not one: it is drawn from itself and asks the workspace nothing.
@@ -110,8 +119,11 @@ export function SkillMentionText({ text }: { text: string }) {
           {lines.slice(start, index).map((each, at) => (
             <Fragment key={at}>
               {at > 0 ? "\n" : null}
-              <span className={cn(each.code?.isFence && "message-code-fence")}>
-                {draw(each)}
+              <span
+                className={cn(each.code?.isFence && "message-code-fence")}
+                data-language={colors[start + at]?.language}
+              >
+                {colorsWhole(each, colors[start + at]) ?? draw(each)}
               </span>
             </Fragment>
           ))}
@@ -145,6 +157,33 @@ export function SkillMentionText({ text }: { text: string }) {
       </Fragment>,
     );
   }
+  return drawn;
+}
+
+/**
+ * A line of code in its colors, when it is all words. One with a skill's or a
+ * paste's token in it has none to give, and is shown plain.
+ */
+function colorsWhole(
+  { segments }: ReadLine,
+  colors: ColoredLine | undefined,
+): ReactNode[] | undefined {
+  const [only, ...others] = segments;
+  if (!colors || only?.type !== "text" || others.length > 0) {
+    return undefined;
+  }
+  const drawn: ReactNode[] = [];
+  let at = 0;
+  for (const { classes, from, to } of colors.tokens) {
+    drawn.push(
+      only.text.slice(at, from),
+      <span className={classes} key={from}>
+        {only.text.slice(from, to)}
+      </span>,
+    );
+    at = to;
+  }
+  drawn.push(only.text.slice(at));
   return drawn;
 }
 

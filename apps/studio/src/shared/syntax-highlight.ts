@@ -225,6 +225,41 @@ function loadedGrammar(description: LanguageDescription) {
   return grammar;
 }
 
+/** A colored stretch of a line, from and to in the line, with its `syntax-*` classes. */
+export interface SyntaxToken {
+  classes: string;
+  from: number;
+  to: number;
+}
+
+/**
+ * Each line's colored tokens, in a grammar already loaded, for a view that
+ * sets them on text it already shows.
+ */
+export function syntaxTokensOf(
+  code: string,
+  description: LanguageDescription,
+): SyntaxToken[][] {
+  const lines: SyntaxToken[][] = [[]];
+  let at = 0;
+  highlightCode(
+    code,
+    loadedGrammar(description).parser.parse(code),
+    syntaxClassHighlighter,
+    (text, classes) => {
+      if (classes) {
+        lines.at(-1)?.push({ classes, from: at, to: at + text.length });
+      }
+      at += text.length;
+    },
+    () => {
+      lines.push([]);
+      at = 0;
+    },
+  );
+  return lines;
+}
+
 /**
  * The code as static markup in a grammar already loaded (`description.support`
  * set), one string per line, to be joined with `\n`: a

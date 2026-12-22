@@ -77,6 +77,14 @@ img:not([draggable="true"]) {
   overflow-wrap: anywhere;
   background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
 }
+/* On a bubble's own color, a panel light or dark enough to read code's colors
+   on. */
+[data-slot="user-message-content"] .message-code {
+  background-color: rgb(255 255 255 / 0.7);
+}
+.dark [data-slot="user-message-content"] .message-code {
+  background-color: rgb(0 0 0 / 0.4);
+}
 .message-code[data-code-first] {
   padding-top: 0.375rem;
   border-top-left-radius: 0.5rem;

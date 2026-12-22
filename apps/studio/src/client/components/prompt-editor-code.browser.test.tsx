@@ -80,8 +80,8 @@ it("draws code the same in the box and once sent", async () => {
       .join("\n"),
   ).toBe(sent.textContent);
   const look = (element: HTMLElement) => {
-    const { backgroundColor, fontFamily, fontSize } = getComputedStyle(element);
-    return { backgroundColor, fontFamily, fontSize };
+    const { fontFamily, fontSize } = getComputedStyle(element);
+    return { fontFamily, fontSize };
   };
   expect(look(line)).toEqual(look(sent));
   expect(look(line).fontFamily).toContain("Mono");
@@ -89,6 +89,28 @@ it("draws code the same in the box and once sent", async () => {
   for (const each of [sent, ...codeLines()]) {
     expect(each.scrollWidth).toBeLessThanOrEqual(each.clientWidth);
   }
+});
+
+it("colors code the same in the box and once sent", async () => {
+  await renderBoth(SENT);
+  const colored = (within: string) =>
+    [...document.querySelectorAll(`${within} [class^="syntax-"]`)].map(
+      (each) => [
+        each.className,
+        each.textContent,
+        getComputedStyle(each).color,
+      ],
+    );
+  // The grammar loads after the code is first shown.
+  await expect.poll(() => colored(".ProseMirror").length).toBeGreaterThan(3);
+  await expect
+    .poll(() => colored("code.message-code"))
+    .toEqual(colored(".ProseMirror"));
+  expect(document.querySelector("code.message-code")?.textContent).toBe(
+    codeLines()
+      .map((line) => line.textContent)
+      .join("\n"),
+  );
 });
 
 it("becomes code as the backticks are typed, and words again after them", async () => {

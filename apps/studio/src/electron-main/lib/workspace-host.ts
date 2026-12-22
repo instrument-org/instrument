@@ -258,9 +258,9 @@ function forkHost({
       // what macOS granted this app, and a disclaimed process is a separate
       // entity to TCC, outside those grants.
       //
-      // No `session`: the process's `net` requests use the system network
-      // context, which has no HTTP cache. It makes none yet; the model
-      // proxy moving here is where that gets decided.
+      // No `session`: the process's `net` requests would use the system
+      // network context, which has no HTTP cache. It makes none: the model
+      // proxy runs here and fetches through Node's own `fetch`.
     },
   );
   const noted = new Set<(note: HostWatchdogNote) => void>();

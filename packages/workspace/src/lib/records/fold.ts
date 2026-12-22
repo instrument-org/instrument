@@ -25,6 +25,7 @@ import {
   readLog,
   readSettings,
 } from "./read-records";
+import { type SessionStop, standingStop } from "./standing-stop";
 import {
   type LogRecord,
   type SettingField,
@@ -105,10 +106,13 @@ export interface FoldedSession {
     windows?: Session.RolloverWindows;
   };
   /**
-   * The newest stop. It applies until a message that starts a turn comes
-   * after it, which the conversation says.
+   * The newest stop of the turn the session is on (`standingStop`). It
+   * applies until a message that starts a turn comes after it, which the
+   * conversation says.
    */
   stopped?: { at: Date; by: Stopper };
+  /** Each device's newest stop, oldest first, which `stopped` is chosen from. */
+  stops?: SessionStop[];
   /** The hosts the session's browser has been on, from its newest `sites` record. */
   sites?: string[];
   /** What the chat waits on the person for, each as its newest `ask` record has it. */
@@ -168,7 +172,8 @@ interface SessionState {
   /** The highest `seq` of each log, of any record and of records after its header. */
   seqs: Map<string, { data: number; last: number }>;
   sites?: Newest<string[]>;
-  stopped?: Newest<NonNullable<FoldedSession["stopped"]>>;
+  /** Each device's newest stop. */
+  stops: Map<DeviceId, Newest<SessionStop>>;
   asks: Map<string, Newest<AskRecord>>;
   deviceAsks: Map<string, Newest<DeviceAsk>>;
   deviceAnswers: Newest<DeviceAnswerGiven>[];
@@ -438,9 +443,15 @@ export class ChatFold {
         );
         break;
       case "stop":
-        session.stopped = newer(
-          session.stopped,
-          { at: record.at, by: record.by },
+        keepNewest(
+          session.stops,
+          header.device,
+          {
+            at: record.at,
+            by: record.by,
+            device: header.device,
+            ...(record.turn === undefined ? {} : { turn: record.turn }),
+          },
           place,
         );
         break;
@@ -571,6 +582,7 @@ export class ChatFold {
       retracted: new Set(),
       rollovers: new Map(),
       seqs: new Map(),
+      stops: new Map(),
       ticks: new Map(),
       updatedAt: 0,
     };
@@ -806,6 +818,10 @@ function folded(
   const { earlierVersions, messages, replacedBaselines, writtenBy } =
     messagesOf(session);
   const rollover = rolloverOf(session);
+  const stops = [...session.stops.values()]
+    .toSorted((a, b) => compare(a.place, b.place))
+    .map(({ value }) => value);
+  const stopped = standingStop(stops, messages, writtenBy);
   return {
     app: header.app,
     ...(settings.appTitle && { appTitle: settings.appTitle.value }),
@@ -851,7 +867,8 @@ function folded(
         .toSorted((a, b) => compare(a.place, b.place))
         .map(({ value }) => value),
     }),
-    ...(session.stopped && { stopped: session.stopped.value }),
+    ...(stopped && { stopped }),
+    ...(stops.length > 0 && { stops }),
     ...(header.startedAs === undefined ? {} : { startedAs: header.startedAs }),
     updatedAt: new Date(session.updatedAt),
     writtenBy,

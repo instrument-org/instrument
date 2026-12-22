@@ -35,18 +35,13 @@ import {
 import { listChatIds } from "./chat-records";
 import { listChildTasks } from "./children";
 import { deviceAskStates, turnEndedAt } from "./tasks-elsewhere";
-import { joinedMidTurn } from "./mid-turn";
 import { latestStepIn } from "./step-label";
 import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";
 import { isProject } from "./projects";
 import { hasWakeOnItsWay } from "./wake-queue";
-import {
-  closedOnAt,
-  isAppClosedNote,
-  isStopNote,
-  lastBeforeClosing,
-} from "./wake-event";
+import { closedOnAt, isAppClosedNote, lastBeforeClosing } from "./wake-event";
+import { startsTurn } from "./starts-turn";
 import { ChatStatusSchema, chatStatusOf, chatWorks } from "./chat-status";
 import {
   answeredSince,
@@ -567,16 +562,21 @@ export async function setChatProject(
  * stopped until a turn starts after it. A user's stop already there from
  * that moment on (the turn's own, saved as it ended) is that stop, and
  * nothing more is written (`ChatRecords.stopped` checks that as it writes).
+ * `endsTurn` is false where what it stopped was a question left waiting,
+ * with no turn of the chat at work here.
  */
 export async function markChatStopped(
   chatId: ChatId,
   at: Date,
+  { endsTurn = true }: { endsTurn?: boolean } = {},
 ): Promise<boolean> {
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
     return false;
   }
-  const written = await ChatWrites.stopped(chatId, sessionId, "person", at);
+  const written = await ChatWrites.stopped(chatId, sessionId, "person", at, {
+    endsTurn,
+  });
   return written.isOk();
 }
 
@@ -1439,27 +1439,6 @@ function isCardRunning(ask: AskRecord): boolean {
 function hasOwnTurn(chatId: ChatId): boolean {
   const sessionId = sessionOfChat(chatId);
   return sessionId !== undefined && isWorking(chatId, sessionId);
-}
-
-/**
- * Whether a message started a turn of the chat's own: one the user sent, or
- * a wake's. One that joined a turn already under way started none, and nor
- * did a note a stop left, which wakes nothing: a task's, or a page's that
- * the person took over or closed. Nor did the note a branch is copied with,
- * which ends the copy.
- */
-function startsTurn(message: SessionMessage.WithParts): boolean {
-  return (
-    message.role === "user" &&
-    !isStopNote(message) &&
-    !joinedMidTurn(message) &&
-    !message.parts.some(
-      (part) =>
-        part.type === "data-branchedFrom" ||
-        (part.type === "data-pageTakeover" &&
-          (part.data.stage === "taken" || part.data.stage === "closed")),
-    )
-  );
 }
 
 /**

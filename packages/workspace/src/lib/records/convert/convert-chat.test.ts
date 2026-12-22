@@ -488,6 +488,13 @@ describe("convertChat", () => {
             "at": 2026-10-14T12:01:30.000Z,
             "by": "person",
           },
+          "stops": [
+            {
+              "at": 2026-10-14T12:01:30.000Z,
+              "by": "person",
+              "device": "dev_AAAAAAAA",
+            },
+          ],
           "updatedAt": 2026-10-14T12:01:30.000Z,
           "writtenBy": Map {
             "msg_01K7A000000000000000000007" => "dev_AAAAAAAA",

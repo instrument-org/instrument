@@ -195,7 +195,7 @@ export async function stopChat(
     // The chat says the user stopped it until a turn starts after the
     // Stop, however far its turn had got, before it began included.
     (stopsOwnTurn || closesQuestions) && (taken?.leavesWork ?? true)
-      ? markChatStopped(chatId, pressedAt)
+      ? markChatStopped(chatId, pressedAt, { endsTurn: stopsOwnTurn })
       : undefined,
   ]);
   // Not waited on, as a turn's end is not: its note waits out the

@@ -216,15 +216,20 @@ export namespace ChatWrites {
   /**
    * That the session's turn was stopped, and by whom, at `at` (the moment
    * the stop was asked for). It holds until a turn starts after it.
+   * `endsTurn` is false for one that ends no turn of this computer's.
    */
   export function stopped(
     chatId: ChatId,
     sessionId: StoreId.Session,
     by: Stopper,
     at: Date,
+    { endsTurn = true }: { endsTurn?: boolean } = {},
   ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
-      wrote(writing.stopped(chatId, sessionId, by, at), undefined),
+      wrote(
+        writing.stopped(chatId, sessionId, by, at, { endsTurn }),
+        undefined,
+      ),
     );
   }
 

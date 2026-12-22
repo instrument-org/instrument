@@ -214,8 +214,6 @@
       "lib/create-workspace-actor.ts"
     ],
     "accountSignedIn": ["auth/client.ts"],
-    "actionLog": ["rpc/routes/activity.ts"],
-    "activityCsv": ["rpc/routes/activity.ts"],
     "addAppToWorkspace": ["rpc/routes/apps.ts"],
     "addServicesToSetUp": ["rpc/routes/apps.ts"],
     "adoptProjectFolders": ["lib/upgrade-workspace.ts"],
@@ -257,7 +255,6 @@
     ],
     "chatTitle": ["lib/agent-completion-notifications.ts"],
     "checkAppSignIns": ["lib/app-sign-in-check.ts"],
-    "clearOwnActivity": ["rpc/routes/activity.ts"],
     "closeAgentBrowserSessionsOfEndedApps": ["index.ts"],
     "closeAllAgentBrowserSessions": ["lib/create-workspace-actor.ts"],
     "completeMcpOAuth": ["lib/apps.ts"],
@@ -269,7 +266,6 @@
     "convertChatSettingsFiles": ["lib/upgrade-workspace.ts"],
     "convertProjectsToProjectFiles": ["lib/upgrade-workspace.ts"],
     "convertWorkspaceChats": ["lib/convert-chat-records.ts"],
-    "countOwnActivity": ["rpc/routes/activity.ts"],
     "createProject": ["getting-started/make-getting-started.ts"],
     "describeLocalLaunch": ["rpc/routes/apps.ts"],
     "draftMessagesIn": ["lib/start-workspace.ts"],
@@ -355,13 +351,8 @@
     "projectDetails": ["getting-started/make-getting-started.ts"],
     "projectFoldersAdopted": ["lib/upgrade-workspace.ts"],
     "publishAppSignIns": ["lib/app-sign-in-check.ts"],
-    "readActions": ["lib/problem-reports.ts", "rpc/routes/activity.ts"],
-    "readActionsNewestFirst": [
-      "rpc/routes/actions.ts",
-      "windows/agent-tab-reads.ts"
-    ],
+    "readActions": ["lib/problem-reports.ts"],
     "readConnection": ["rpc/routes/apps.ts", "rpc/routes/browsing-data.ts"],
-    "recordAction": ["lib/actions.ts"],
     "recordChanges": [
       "index.ts",
       "lib/app-icon-attention.ts",
@@ -375,7 +366,6 @@
     "registerInstalledApps": ["lib/create-workspace-actor.ts"],
     "removeApp": ["rpc/routes/apps.ts"],
     "removeLocalServer": ["rpc/routes/apps.ts"],
-    "removeOwnActivity": ["rpc/routes/activity.ts"],
     "renameApp": ["rpc/routes/apps.ts"],
     "renameChatDatabases": ["lib/upgrade-workspace.ts"],
     "requireAppKeys": ["rpc/routes/apps.ts"],

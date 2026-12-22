@@ -14,6 +14,7 @@ import { matchScreen } from "@/shared/window/window-href";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { readBookmarks } from "@/electron-main/bookmarks/serve-bookmarks";
 import { guestArrived } from "@/electron-main/stores/workspace/tab-guests";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { SCREENS } from "@/shared/instrument-screens";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { workingTabOf } from "@/shared/working-tab";
@@ -22,7 +23,6 @@ import {
   BOOKMARKS_READ_WAIT_MS,
   type BrowserTargetId,
   parseBrowserTargetId,
-  readActionsNewestFirst,
   type WindowTabAnswer,
   type WindowTabRequest,
 } from "@instrument-org/workspace/electron";
@@ -155,12 +155,13 @@ export async function readInMain(
       return { history: [] };
     }
     const limit = Math.max(action.limit, HISTORY_READ);
-    const { actions, more } = await readActionsNewestFirst({
-      limit,
-      since: 0,
-      skip: 0,
-      until: Date.now(),
-    });
+    const { actions, more } =
+      await hostClient().internal.activity.readActionsNewestFirst({
+        limit,
+        since: 0,
+        skip: 0,
+        until: Date.now(),
+      });
     const { visits } = historyVisits({
       actions,
       isComplete: !more,

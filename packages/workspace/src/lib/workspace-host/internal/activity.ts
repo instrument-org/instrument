@@ -64,7 +64,7 @@ export const activity = {
     .handler(({ input }) => countOwnActivity(input.since)),
   memoryDir: base.handler(() => memoryDir()),
   readActions: base
-    .input(type<{ since: number; until?: number }>())
+    .input(type<{ limit?: number; since: number; until?: number }>())
     .handler(({ input }) => readActions(input)),
   readActionsNewestFirst: base
     .input(

@@ -1,16 +1,13 @@
-import {
-  type ChatId,
-  type DeviceId,
-  lastRunTimeBetween,
-  nextRunTimes,
-  runTimes,
-  runTitle,
-  type RunVerdict,
-  type Schedule,
-  SCHEDULED_RUN_NUDGES,
-  type Stopper,
-} from "@instrument-org/workspace/electron";
 import ms from "ms";
+
+import { SCHEDULED_RUN_NUDGES } from "../../model-text/notes/scheduled-run-model-text";
+import { type ChatId } from "../../schemas/chat-id";
+import { type DeviceId } from "../../schemas/device-id";
+import { type Schedule } from "../../schemas/schedule";
+import { type Stopper } from "../../schemas/stop-notice";
+import { type RunVerdict } from "./run-verdict";
+import { lastRunTimeBetween, nextRunTimes, runTimes } from "./run-times";
+import { runTitle } from "./schedule-words";
 
 /** The longest the timer waits before it looks at the clock again. */
 const MAX_TIMER_MS = ms("60 seconds");
@@ -58,8 +55,8 @@ export interface SchedulerDeps {
   deviceId: DeviceId;
   /** Whether this computer runs scheduled chats at all; read on every tick. */
   enabled: () => boolean;
-  /** Holds the computer awake while a run works, until the returned release. */
-  holdAwake: () => () => void;
+  /** Holds the computer awake while the chat's run works, until the returned release. */
+  holdAwake: (chatId: ChatId) => () => void;
   /**
    * Stops a run's turn that has written nothing for {@link HUNG_MS}, as the
    * app: its chat's settling is never published, so the run ends here.
@@ -289,7 +286,7 @@ export function createScheduler(deps: SchedulerDeps) {
     if (running.has(chatId)) {
       return false;
     }
-    const release = deps.holdAwake();
+    const release = deps.holdAwake(chatId);
     running.set(chatId, {
       checks: 0,
       lastWriteAt: Date.now(),

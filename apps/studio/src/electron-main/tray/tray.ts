@@ -1,5 +1,6 @@
 import { logger } from "@/electron-main/lib/electron-logger";
 import { isQuitApproved, requestQuitByPerson } from "@/electron-main/lib/quit";
+import { followHost } from "@/electron-main/lib/follow-host";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { countScheduledHere } from "@/electron-main/schedules/scheduled-here";
@@ -349,22 +350,24 @@ function refresh() {
   }
 }
 
-/** Follows the chat list for the icon and the menu, until `signal` stops it. */
-async function followChats(signal: AbortSignal) {
-  try {
-    for await (const list of await hostClient().internal.tray.liveChatList(
-      undefined,
-      { signal },
-    )) {
-      chats = list;
-      readComputerNames();
-      refresh();
-    }
-  } catch (error) {
-    if (!signal.aborted) {
-      log.error("The menu bar icon stopped following the chats", error);
-    }
-  }
+/**
+ * Follows the chat list for the icon and the menu, whole again on each run
+ * of the workspace's host process, until `signal` stops it.
+ */
+function followChats(signal: AbortSignal) {
+  followHost(
+    (host, opened) =>
+      host.internal.tray.liveChatList(undefined, { signal: opened }),
+    {
+      each: (list) => {
+        chats = list;
+        readComputerNames();
+        refresh();
+      },
+      signal,
+      what: "the chats for the menu bar icon",
+    },
+  );
 }
 
 /** Reads the name of each other computer a scheduled chat runs on, once. */
@@ -397,7 +400,7 @@ function showTray() {
   }
   setTrayUp(true);
   following = new AbortController();
-  void followChats(following.signal);
+  followChats(following.signal);
   if (!IS_LINUX) {
     makeIcon();
     return;

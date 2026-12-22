@@ -17,7 +17,10 @@ import {
 import { askedDraftCarries } from "../drafts/asked-draft-carries";
 import { startFinishingAnsweredDrafts } from "../drafts/finish-answered-drafts";
 import { startSendingAskedDrafts } from "../drafts/send-asked-drafts";
-import { settleSentDraftsAtLaunch } from "../drafts/settle-sent-drafts";
+import {
+  settleSentDraftsAtLaunch,
+  settleSentDraftsOnLaterRuns,
+} from "../drafts/settle-sent-drafts";
 import {
   applyDraftOpsInMain,
   openDrafts,
@@ -38,6 +41,7 @@ import { createWorkspaceActor } from "./create-workspace-actor";
 import { startDeviceStatus, whenPhoneUsesWorkspace } from "./device-status";
 import { captureServerException } from "./capture-server-exception";
 import { logger } from "./electron-logger";
+import { followHost } from "./follow-host";
 import {
   getWorkspaceFolder,
   workspaceMachineDir,
@@ -106,6 +110,12 @@ export function startWorkspace(): Promise<void> {
       openDrafts(deviceId);
     });
     void settleLaunchSends(deviceId, recordsCopier);
+    // A turn that ended while no run of the workspace's host process was up
+    // was heard by nothing, so each later run settles the drafts again as a
+    // launch does.
+    settleSentDraftsOnLaterRuns((updatedBefore) =>
+      settleLaunchSends(deviceId, recordsCopier, updatedBefore),
+    );
     // Their session is in the workspace's machine folder, and a window's
     // extension buttons ask for them as soon as a tab's row is drawn.
     timeBootStepSync("startBrowserExtensions", startBrowserExtensions);
@@ -176,11 +186,18 @@ export function startWorkspace(): Promise<void> {
       startFinishingAnsweredDrafts({
         apply: applyDraftOpsInMain,
         deviceId,
+        followTurnEnds: (each, signal) => {
+          followHost(
+            (host, opened) =>
+              host.internal.events.turnEnds(undefined, { signal: opened }),
+            {
+              each,
+              signal,
+              what: "the turns that end",
+            },
+          );
+        },
         messagesIn: draftMessagesInChat,
-        turnEnds: (signal) =>
-          streamOf(
-            hostClient().internal.events.turnEnds(undefined, { signal }),
-          ),
         watch: watchDrafts,
       }),
     );
@@ -189,13 +206,20 @@ export function startWorkspace(): Promise<void> {
       startFinishingAnsweredDrafts({
         apply: applyDraftOpsInMain,
         deviceId,
-        messagesIn: draftMessagesInChat,
-        turnEnds: (signal) =>
-          streamOf(
-            hostClient().internal.events.turnEndsElsewhere(undefined, {
+        followTurnEnds: (each, signal) => {
+          followHost(
+            (host, opened) =>
+              host.internal.events.turnEndsElsewhere(undefined, {
+                signal: opened,
+              }),
+            {
+              each,
               signal,
-            }),
-          ),
+              what: "the turns that end on another computer",
+            },
+          );
+        },
+        messagesIn: draftMessagesInChat,
         watch: watchDrafts,
       }),
     );
@@ -234,20 +258,17 @@ function draftMessagesInChat(chatId: ChatId) {
   return hostClient().internal.chats.draftMessagesIn({ chatId });
 }
 
-/** The events of a stream the running workspace opened, once it has. */
-async function* streamOf<T>(opened: Promise<AsyncIterable<T>>) {
-  yield* await opened;
-}
-
 /**
  * Finishes or gives back each draft a launch finds on its way, by what its
  * chat's records say, once the drafts are read and the copier's first look
  * has taken in what the workspace folder had. In the background: until
- * then a draft on its way is in no window's list or box.
+ * then a draft on its way is in no window's list or box. Where
+ * `updatedBefore` is given, only the drafts last updated before it.
  */
 async function settleLaunchSends(
   deviceId: DeviceId,
   records: Pick<CopierClient, "lookedOnce">,
+  updatedBefore?: number,
 ) {
   const rootDir = getWorkspaceFolder();
   try {
@@ -261,6 +282,7 @@ async function settleLaunchSends(
           drafts,
           folderChatsDir: workspaceLayout(rootDir).chatsDir,
         }),
+      ...(updatedBefore === undefined ? {} : { updatedBefore }),
       watch: watchDrafts,
     });
     if (settled.finished.length > 0) {

@@ -22,14 +22,13 @@ import {
 import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";
-import { sleep } from "radashi";
 
 import { createChatNotifications } from "./chat-notifications";
+import { followHost } from "./follow-host";
 import { hostClient } from "./workspace-host-client";
 import { deleteNotice, saveNotice } from "./mac-native";
 import { createPhoneNotices } from "./phone-notices";
 
-const SUBSCRIPTION_RETRY_DELAY_MS = 1000;
 const MAX_BUFFERED_COMPLETION_EVENTS = 100;
 const MAX_NOTIFICATION_BODY_LENGTH = 200;
 
@@ -568,42 +567,24 @@ export function startAgentCompletionNotifications({
     }
   }
 
-  async function subscribe() {
-    while (true) {
-      try {
-        for await (const event of await hostClient().internal.events.chatSettles(
-          { maxBuffered: MAX_BUFFERED_COMPLETION_EVENTS },
-        )) {
-          await showNotification(event);
-        }
-      } catch (error) {
-        logger
-          .scope("agentCompletionNotifications")
-          .error("Agent completion notification subscription failed", error);
-      }
-
-      await sleep(SUBSCRIPTION_RETRY_DELAY_MS);
-    }
-  }
-
-  async function subscribeToCards() {
-    while (true) {
-      try {
-        for await (const opened of await hostClient().internal.events.taskAskOpens()) {
-          await showCardNotification(opened);
-        }
-      } catch (error) {
-        logger
-          .scope("agentCompletionNotifications")
-          .error("Card notification subscription failed", error);
-      }
-
-      await sleep(SUBSCRIPTION_RETRY_DELAY_MS);
-    }
-  }
-
-  void subscribe();
-  void subscribeToCards();
+  followHost(
+    (host, signal) =>
+      host.internal.events.chatSettles(
+        { maxBuffered: MAX_BUFFERED_COMPLETION_EVENTS },
+        { signal },
+      ),
+    {
+      each: showNotification,
+      what: "the chats that settle",
+    },
+  );
+  followHost(
+    (host, signal) => host.internal.events.taskAskOpens(undefined, { signal }),
+    {
+      each: showCardNotification,
+      what: "the cards tasks put up",
+    },
+  );
   app.on("browser-window-focus", (_event, window) => {
     chatNotifications.windowFocused(window);
   });

@@ -22,6 +22,7 @@ import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
 import { IconLooksSchema } from "@/shared/icon-look";
 import { canSaveKeys, KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
+import { hostChanges } from "@/electron-main/lib/follow-host";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
@@ -514,15 +515,27 @@ const list = base.output(AppListSchema).handler(async () => {
   };
 });
 
+/**
+ * Each change to the apps the workspace lists, followed through each run of
+ * its host process, a new run counting as one (`hostChanges`), until
+ * `signal` aborts.
+ */
+function appListChanges(signal: AbortSignal | undefined) {
+  return hostChanges({
+    open: (host, opened) =>
+      host.internal.apps.appListChanges(undefined, { signal: opened }),
+    signal: signal ?? new AbortController().signal,
+    what: "the apps' changes",
+  });
+}
+
 const live = {
   list: base.output(eventIterator(AppListSchema)).handler(async function* ({
     context,
     signal,
   }) {
     yield* liveRead({
-      changes: [
-        await hostClient().internal.apps.appListChanges(undefined, { signal }),
-      ],
+      changes: [await appListChanges(signal)],
       read: () => call(list, {}, { context, signal }),
     });
   }),
@@ -550,7 +563,7 @@ const live = {
     .handler(async function* ({ input, signal }) {
       const host = hostClient().internal;
       yield* liveRead({
-        changes: [await host.apps.appListChanges(undefined, { signal })],
+        changes: [await appListChanges(signal)],
         read: async () => {
           const [{ apps }, standings] = await Promise.all([
             host.appStore.listApps(),

@@ -1,11 +1,101 @@
 import { type ChatId } from "@instrument-org/workspace/electron";
-import { describe, expect, it, vi } from "vitest";
+import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("electron", () => ({}));
-vi.mock("@/electron-main/stores/workspace/preferences", () => ({}));
-vi.mock("./agent-completion-notifications", () => ({}));
+const setBadgeCount = vi.fn();
+vi.mock("electron", () => ({
+  app: { on: vi.fn(), setBadgeCount },
+  BrowserWindow: { getAllWindows: () => [], getFocusedWindow: () => null },
+}));
+vi.mock("@/electron-main/stores/workspace/preferences", () => ({
+  getWorkspacePreferences: () => ({
+    get: (key: string) => key === "appIconBadge",
+    onDidChange: vi.fn(),
+  }),
+}));
+vi.mock("./agent-completion-notifications", () => ({
+  cardToAnswer: <T>(asks: T[]) => asks[0],
+}));
+vi.mock("./electron-logger", () => ({
+  createScopedLogger: () => ({ error: vi.fn(), warn: vi.fn() }),
+  logger: { scope: () => ({ warn: vi.fn() }) },
+}));
 
-const { createWaitingChats } = await import("./app-icon-attention");
+/** The card each chat waits on, as every run of the workspace reads it. */
+const cards = new Map<ChatId, { askedAt: Date; id: string }>();
+
+/** A run of the workspace's host process: its stream of record changes, until it ends. */
+function makeRun() {
+  const sent: { id: ChatId; kind: string }[][] = [];
+  let ended = false;
+  let wake: (() => void) | undefined;
+  const asksOf = ({ chatId }: { chatId: ChatId }) => {
+    const card = cards.get(chatId);
+    return card ? [card] : [];
+  };
+  return {
+    client: {
+      internal: {
+        chats: {
+          chatAskStatesOf: (input: { chatId: ChatId }) =>
+            Promise.resolve(asksOf(input).map((ask) => ({ ask, live: true }))),
+          openAsks: (input: { chatId: ChatId }) =>
+            Promise.resolve(asksOf(input)),
+        },
+        events: {
+          recordChanges: () =>
+            Promise.resolve(
+              (async function* () {
+                for (;;) {
+                  if (ended) {
+                    throw new LinkClosedError();
+                  }
+                  const batch = sent.shift();
+                  if (batch) {
+                    yield batch;
+                    continue;
+                  }
+                  await new Promise<void>((resolve) => {
+                    wake = resolve;
+                  });
+                }
+              })(),
+            ),
+        },
+      },
+    },
+    /** Ends the run, as its closed link does. */
+    end() {
+      ended = true;
+      wake?.();
+    },
+    push(batch: { id: ChatId; kind: string }[]) {
+      sent.push(batch);
+      wake?.();
+    },
+  };
+}
+
+let started: ReturnType<typeof makeRun> | undefined;
+const startWaiters: (() => void)[] = [];
+
+vi.mock("./workspace-host-client", () => ({
+  hostClient: () => started?.client,
+  isWorkspaceNotStarted: (error: unknown) => error instanceof LinkClosedError,
+  whenHostReady: async () => {
+    for (;;) {
+      if (started) {
+        return started.client;
+      }
+      await new Promise<void>((resolve) => {
+        startWaiters.push(resolve);
+      });
+    }
+  },
+}));
+
+const { createWaitingChats, startAppIconAttention } =
+  await import("./app-icon-attention");
 
 describe("createWaitingChats", () => {
   const first = "2026-12-07-rename-photos" as ChatId;
@@ -27,5 +117,48 @@ describe("createWaitingChats", () => {
     expect(chats.note(first, card("next", "2026-12-08T09:10:00Z"))).toBe(true);
     expect(chats.note(first, card("new", "2026-12-08T09:05:00Z"))).toBe(false);
     expect(chats.count).toBe(1);
+  });
+});
+
+describe("the app icon across runs of the workspace's host process", () => {
+  const chat = "2026-12-07-trip-budget" as ChatId;
+  const platform = process.platform;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // The Dock's badge count stands for every platform's badge here.
+    Object.defineProperty(process, "platform", { value: "darwin" });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(process, "platform", { value: platform });
+    vi.useRealTimers();
+  });
+
+  it("takes off the badge of a card answered while no run was up, once the next run starts", async () => {
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+    const first = makeRun();
+    started = first;
+    startAppIconAttention({ appWindow: () => null });
+    await settle();
+
+    cards.set(chat, { askedAt: new Date(Date.now() + 1000), id: "card-1" });
+    first.push([{ id: chat, kind: "session" }]);
+    await settle();
+    expect(setBadgeCount).toHaveBeenLastCalledWith(1);
+
+    started = undefined;
+    first.end();
+    // Answered on another computer while this one's workspace restarted.
+    cards.delete(chat);
+    await settle();
+
+    started = makeRun();
+    for (const wake of startWaiters.splice(0)) {
+      wake();
+    }
+    await settle();
+
+    expect(setBadgeCount).toHaveBeenLastCalledWith(0);
   });
 });

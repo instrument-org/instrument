@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../rpc/base";
+import { publisher } from "../../rpc/publisher";
+import { StoreId } from "../../schemas/store-id";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { getWorkspaceConfig } from "../workspace-config";
 import { assertCrossesPort, crossPort } from "./crosses-port";
@@ -123,21 +125,17 @@ describe("the in-process client", () => {
   });
 
   it("refuses an item of a stream that could not cross a port", async () => {
-    const { internal } = hostClientInProcess({
-      ...context(),
-      // A stand-in for the workspace's actor with only what the procedure
-      // reads, its list holding an error where an id belongs.
-      workspaceRef: {
-        getSnapshot: () => ({
-          context: { chatsBeingTrashed: [new Error("not an id")] },
-        }),
-        subscribe: () => ({ unsubscribe: () => undefined }),
-      } as unknown as WorkspaceRPCContext["workspaceRef"],
+    const { internal } = hostClientInProcess(context());
+    const ends = await internal.events.turnEnds();
+    const next = ends.next();
+    // An error where an id belongs.
+    publisher.publish("session.done", {
+      id: new Error("not an id") as never,
+      sessionId: StoreId.newSessionId(),
     });
-    const lists = await internal.schedules.chatsBeingTrashed();
 
-    await expect(lists.next()).rejects.toThrow(
-      "An item of internal.schedules.chatsBeingTrashed can't cross to another process: 0 is an instance of Error",
+    await expect(next).rejects.toThrow(
+      "An item of internal.events.turnEnds can't cross to another process: id is an instance of Error",
     );
   });
 });

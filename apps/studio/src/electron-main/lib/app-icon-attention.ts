@@ -2,9 +2,9 @@ import { logger } from "@/electron-main/lib/electron-logger";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import { type ChatId } from "@instrument-org/workspace/electron";
 import { app, BrowserWindow, nativeImage, type NativeImage } from "electron";
-import { sleep } from "radashi";
 
 import { cardToAnswer } from "./agent-completion-notifications";
+import { followHost } from "./follow-host";
 import { hostClient } from "./workspace-host-client";
 
 /**
@@ -21,8 +21,6 @@ import { hostClient } from "./workspace-host-client";
  * answered; the chat still shows it, but it does not need the person now.
  */
 
-const SUBSCRIPTION_RETRY_DELAY_MS = 1000;
-
 /**
  * Which chats wait on a card this computer can answer, raised at or after
  * `since`, by the card each waits on, and which cards have already had the
@@ -34,6 +32,10 @@ export function createWaitingChats({ since }: { since: number }) {
   return {
     get count() {
       return waiting.size;
+    },
+    /** The chats waiting on a card now. */
+    ids() {
+      return [...waiting.keys()];
     },
     /**
      * Notes the card a chat waits on now, none once it waits on nothing or
@@ -106,37 +108,36 @@ export function startAppIconAttention({
     }
   };
 
-  async function watch() {
-    const changes = await hostClient().internal.events.recordChanges({
-      // A card and its answers are session records; a question is in the
-      // transcript, written once its call is.
-      kinds: ["messages", "session", "removed"],
-      live: false,
-    });
-    try {
-      for await (const batch of changes) {
+  followHost(
+    (host, signal) =>
+      host.internal.events.recordChanges(
+        {
+          // A card and its answers are session records; a question is in
+          // the transcript, written once its call is.
+          kinds: ["messages", "session", "removed"],
+          live: false,
+        },
+        { signal },
+      ),
+    {
+      each: async (batch) => {
         for (const id of new Set(batch.map((change) => change.id))) {
           await readChat(id);
         }
         showBadge();
-      }
-    } finally {
-      await changes.return();
-    }
-  }
-
-  void (async () => {
-    while (true) {
-      try {
-        await watch();
-      } catch (error) {
-        logger
-          .scope("appIconAttention")
-          .error("App icon attention subscription failed", error);
-      }
-      await sleep(SUBSCRIPTION_RETRY_DELAY_MS);
-    }
-  })();
+      },
+      // A card answered while none was open, between two runs of the
+      // workspace's host process, was heard by nothing: the chats that wait
+      // are read again once the changes are heard.
+      opened: () => {
+        const waiting = chats.ids();
+        if (waiting.length > 0) {
+          void Promise.all(waiting.map(readChat)).then(showBadge);
+        }
+      },
+      what: "the chats' records for the app icon",
+    },
+  );
 
   preferences.onDidChange("appIconBadge", showBadge);
   if (process.platform !== "darwin") {

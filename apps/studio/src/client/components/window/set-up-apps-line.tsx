@@ -7,7 +7,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 
 import { AppIcon } from "./app-icon";
-import { readyShownFirst, setUpLineWords } from "./ready-to-set-up";
+import {
+  readyShownFirst,
+  setUpLineServices,
+  setUpLineWords,
+} from "./ready-to-set-up";
 import { useReadyToSetUp } from "./use-ready-to-set-up";
 
 /**
@@ -29,8 +33,8 @@ const NO_MARKS: never[] = [];
 
 /**
  * The quiet line under a new tab's box while it is empty: the services
- * ready to set up (`useReadyToSetUp`, as the Apps page lists them), the ones
- * picked in setup named first, gray until the pointer is on it as the side
+ * ready to set up (`useReadyToSetUp`, as the Apps page lists them), or only
+ * the ones picked in setup while any are left, gray until the pointer is on it as the side
  * panel is. A press opens Apps' Ready to set up; the × under the pointer
  * closes it until something new is found.
  */
@@ -56,9 +60,11 @@ export function SetUpAppsLine({
     toSetUp: list?.toSetUp,
   });
   const [closedFor, setClosedFor] = useAtom(closedForAtom);
+  const services = ready && setUpLineServices(ready);
   if (
     ready === undefined ||
-    ready.every((service) => closedFor.includes(service.entry.slug))
+    services === undefined ||
+    services.every((service) => closedFor.includes(service.entry.slug))
   ) {
     return null;
   }
@@ -71,7 +77,7 @@ export function SetUpAppsLine({
           type="button"
         >
           <span className="flex shrink-0 items-center gap-1">
-            {readyShownFirst(ready).map(({ entry, icon }) => (
+            {readyShownFirst(services).map(({ entry, icon }) => (
               <AppIcon
                 className="size-4"
                 icon={icon ?? entry.icon}
@@ -82,7 +88,7 @@ export function SetUpAppsLine({
               />
             ))}
           </span>
-          <span className="truncate">{setUpLineWords(ready)}</span>
+          <span className="truncate">{setUpLineWords(services)}</span>
           <CaretRightIcon className="size-3 shrink-0 opacity-60" />
         </button>
         <button

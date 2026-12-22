@@ -44,6 +44,7 @@ import * as macAppGuide from "./guides/mac-app-guide";
 import * as maxSteps from "./notes/max-steps-model-text";
 import * as memory from "./notes/memory-model-text";
 import * as messageGap from "./notes/message-gap-model-text";
+import * as movedFrom from "./notes/moved-from-model-text";
 import * as modelChange from "./notes/model-change-model-text";
 import * as nativeSandboxRefusals from "./commands/package-scope-note";
 import * as outputLimit from "./notes/output-limit-model-text";
@@ -81,6 +82,8 @@ import * as undoneChanges from "./notes/undone-changes-model-text";
 import { DATA_PART_SAMPLES } from "../lib/transcript/developer-note-samples";
 import * as runCheckInstructions from "./request/run-check-instructions";
 import * as summaryInstruction from "./request/summary-instruction";
+import * as timeNotice from "./request/time-notice";
+import * as turnNotes from "./request/turn-notes";
 import * as videoEvent from "./notes/video-event-model-text";
 import * as viewContext from "./notes/view-context-model-text";
 import {
@@ -245,6 +248,7 @@ const MODULES = {
   memoryCommand,
   messageCommand,
   messageGap,
+  movedFrom,
   modelChange,
   nativeSandboxRefusals,
   officeCommand,
@@ -265,6 +269,8 @@ const MODULES = {
   scheduleCommand,
   taskCommand,
   summaryInstruction,
+  timeNotice,
+  turnNotes,
   taskEvent,
   viewContext,
   windowCommand,
@@ -272,9 +278,23 @@ const MODULES = {
   xGuide,
 };
 
+/**
+ * The most characters the system prompt may come to. Every request of every
+ * chat carries it, and it grows a line at a time. It sits a little above
+ * today's size, so an ordinary edit fits and a run of additions does not.
+ */
+const MAX_SYSTEM_PROMPT_CHARACTERS = 42_000;
+
 describe.skipIf(WINDOWS)("the system prompt", () => {
   it("is pinned", () => {
     expect(instrumentAgent.systemPrompt()).toMatchSnapshot();
+  });
+
+  it("fits under its ceiling", () => {
+    expect(
+      instrumentAgent.systemPrompt().length,
+      "The system prompt is over its ceiling. Cut something, or say it when it applies: in a command's refusal or result, or a note. If it has to be here, raise MAX_SYSTEM_PROMPT_CHARACTERS in the same commit and say why in its message.",
+    ).toBeLessThanOrEqual(MAX_SYSTEM_PROMPT_CHARACTERS);
   });
 });
 
@@ -559,6 +579,13 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         },
         "/Users/mac-user/notes.md",
       ),
+      repeatedSteps: turnNotes.repeatedStepsNote(3, 5),
+      timeNotice: timeNotice.timeNotice({
+        now: new Date(2026, 11, 22, 15, 12),
+        since: "person",
+        slept: [],
+        waitedMs: 2 * 60 * 60 * 1000,
+      }),
       environmentChange: environmentModelText.environmentChangeModelNote({
         ...ENVIRONMENT,
         platform: "linux",

@@ -118,6 +118,7 @@ import { TASK_TABS_EVALS } from "./task-tabs";
 import { TASK_TABS_CATALOG_EVALS } from "./task-tabs-catalog";
 import { OPEN_ACCOUNT_TAB_EVALS } from "./open-account-tab";
 import { TAB_GROUP_PICTURE_EVALS } from "./tab-group-picture";
+import { TAB_LEFTOVERS_EVALS } from "./tab-leftovers";
 import { TAB_LOCK_EVALS } from "./tab-lock";
 import { UNPROMPTED_TOOL_EVALS } from "./unprompted-tools";
 import { UNREADABLE_MEDIA_EVALS } from "./unreadable-media";
@@ -258,6 +259,7 @@ export const EVALS = [
   ...TASK_TABS_CATALOG_EVALS,
   ...OPEN_ACCOUNT_TAB_EVALS,
   ...TAB_GROUP_PICTURE_EVALS,
+  ...TAB_LEFTOVERS_EVALS,
   ...TAB_LOCK_EVALS,
   ...UNPROMPTED_TOOL_EVALS,
   ...UNREADABLE_MEDIA_EVALS,

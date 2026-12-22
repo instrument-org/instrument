@@ -195,7 +195,7 @@ img:not([draggable="true"]) {
   > br.ProseMirror-trailingBreak:last-child {
   display: none;
 }
-@plugin "@tailwindcss/typography";
+@plugin "./typography.ts";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -888,10 +888,30 @@ body {
 
   /* A heading and its first block form one unit. Scope through both prose
      classes so this reset beats Typography's generated paragraph, list, and
-     block margins for every heading level and every non-heading successor. */
+     block margins for every heading level. The blocks are named, the ones of
+     our own by what they carry (`data-prose-block` where nothing else marks
+     one): `+ *` or `+ :not(...)` would have Chromium restyle everything in the
+     parent of any element inserted anywhere in the window
+     (`sibling-rules.browser.test.tsx`). */
   .prose.prose-custom
     :is(h1, h2, h3, h4, h5, h6)
-    + :not(:is(h1, h2, h3, h4, h5, h6)) {
+    + :is(
+      p,
+      ul,
+      ol,
+      dl,
+      pre,
+      table,
+      blockquote,
+      figure,
+      aside,
+      hr,
+      details,
+      img,
+      picture,
+      video,
+      :where(.not-prose, .markdown-table-row, [data-prose-block])
+    ) {
     margin-top: 0;
   }
 
@@ -1254,9 +1274,17 @@ body {
 /* A tab, tab group or side tab behind the one up: its contents are skipped,
    and nothing in it is a size container while they are. Chromium ends the
    window when a script reads a style inside skipped contents that hold one
-   (docs/follow-ups/electron-container-recalc-crash.md). */
+   (docs/follow-ups/electron-container-recalc-crash.md).
+
+   It stands off the window's side too. Skipped contents keep the styles they
+   had on screen, so their drag areas stay in Chromium's list whatever
+   `invisible` and `[inert]` say, and would take the presses meant for the tabs
+   up in the same place
+   (docs/findings/a-drag-area-under-a-screen-still-takes-the-press.md). A move
+   of the box itself moves those areas with it and restyles nothing in it. */
 @utility skip-contents {
   content-visibility: hidden;
+  translate: -200vw;
 
   & * {
     container-type: normal !important;
@@ -1705,10 +1733,12 @@ body {
 /* While something open folds at a press anywhere else, no part of the window
  * is a handle for moving it, so a press on the tab strip, the sidebar or the
  * title bar reaches the document and puts it away instead of moving the
- * window. What counts as open, and why the root carries it, is
- * `lib/window-drag-overlays.ts`. */
-:root[data-overlay-open] * {
-  -webkit-app-region: no-drag !important;
+ * window. One element at the end of the body covers them all: of two areas in
+ * the same place Chromium goes by the later in the document, and a rule on
+ * every element would restyle the window each time a menu opened. What counts
+ * as open, and why the root carries it, is `lib/window-drag-overlays.ts`. */
+:root[data-overlay-open] #window-drag-cover {
+  -webkit-app-region: no-drag;
 }
 
 /* Nor while something is in full screen (a page's video, the file viewer's
@@ -1716,8 +1746,16 @@ body {
  * a press on its controls as a window move. Electron's own guard for this
  * never fires on macOS, and the root carries it for the reason above
  * (`lib/window-drag-overlays.ts`). */
-:root[data-full-screen] * {
-  -webkit-app-region: no-drag !important;
+:root[data-full-screen] #window-drag-cover {
+  -webkit-app-region: no-drag;
+}
+
+/* Set on the body by the scroll lock of every open menu and dialog, and read
+ * by nothing here. Inherited, as an unregistered property is, it would restyle
+ * the whole document as each one opens and closes. */
+@property --removed-body-scroll-bar-size {
+  syntax: "*";
+  inherits: false;
 }
 
 /* A tooltip's positioning box takes no pointer, so the content alone decides

@@ -263,7 +263,11 @@ function ProjectRow({ chats, newest, project }: ProjectEntry) {
     );
   };
   const count =
-    chats === 1 ? "1 chat" : `${chats.toLocaleString(displayLocale)} chats`;
+    chats === 0
+      ? "No chats yet"
+      : chats === 1
+        ? "1 chat"
+        : `${chats.toLocaleString(displayLocale)} chats`;
   return (
     <ProjectMenu
       isPinned={isPinned}

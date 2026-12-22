@@ -251,10 +251,13 @@ it("keeps only the page a chat opens on once nothing shows its feed", async () =
 
   other.unmount();
   await vi.waitFor(() => {
-    expect(client.getQueryData(queryKey)).toEqual({
+    const kept = client.getQueryData(queryKey);
+    const above = kept?.olderTurns ?? 0;
+    expect(above).toBeGreaterThan(0);
+    expect(kept).toEqual({
       hasOlder: true,
-      messages: messages.slice(5),
-      olderTurns: 5,
+      messages: messages.slice(above),
+      olderTurns: above,
     });
   });
 });

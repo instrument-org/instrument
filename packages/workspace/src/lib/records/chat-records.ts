@@ -71,7 +71,9 @@ import {
   type SessionHeader,
 } from "./record";
 import { type Unsequenced } from "./record-writer";
+import { inRunOrder } from "./run-order";
 import { sessionOf } from "./session-of";
+import { newestTurnOf, type SessionStop, standingStop } from "./standing-stop";
 
 /**
  * A chat's records as this process writes and reads them: one service per
@@ -241,7 +243,7 @@ interface PendingSession {
   retracted: Map<StoreId.Message, number>;
   rollover?: Queued<NonNullable<FoldedSession["rollover"]>>;
   sites?: Queued<string[]>;
-  stopped?: Queued<NonNullable<FoldedSession["stopped"]>>;
+  stopped?: Queued<SessionStop>;
   asks: Map<string, Queued<AskRecord>>;
   deviceAsks: Map<string, Queued<DeviceAsk>>;
   /** By ticket, in the order they were queued. */
@@ -776,6 +778,12 @@ export class ChatRecords {
     by: Stopper,
     /** When the stop was asked for, where that was before now. */
     asked?: Date,
+    {
+      endsTurn = true,
+    }: {
+      /** Whether it ends this device's own turn, which it then names. */
+      endsTurn?: boolean;
+    } = {},
   ): Promise<void> {
     return this.#with(chatId, (chat) => {
       const read = withPending(
@@ -784,28 +792,38 @@ export class ChatRecords {
         chat.id,
         this.device,
       ).sessions.find(({ id }) => id === sessionId);
-      const known = read?.stopped;
       if (
         read &&
-        known?.by === by &&
         (sessionOf(read).stoppedBy === by ||
-          (asked !== undefined && known.at >= asked))
+          (asked !== undefined &&
+            [
+              read.stopped,
+              read.stops?.find(({ device }) => device === this.device),
+            ].some((known) => known?.by === by && known.at >= asked)))
       ) {
         return undefined;
       }
       const at = asked ?? this.#now();
+      const turn =
+        read && endsTurn
+          ? newestTurnOf(this.device, read.messages, read.writtenBy)
+          : undefined;
+      const stop = { at, by, ...(turn === undefined ? {} : { turn }) };
       return this.#log(chat, sessionId, {
         at,
         changed: () => recordChanged(chat.id, "session"),
         hold: (session, ticket) => {
-          session.stopped = { ticket, value: { at, by } };
+          session.stopped = {
+            ticket,
+            value: { ...stop, device: this.device },
+          };
           return (held) => {
             if (held.stopped?.ticket === ticket) {
               delete held.stopped;
             }
           };
         },
-        record: () => ({ t: "stop", at, by }),
+        record: () => ({ t: "stop", ...stop }),
       });
     });
   }
@@ -2207,15 +2225,29 @@ function overlaid(
   for (const { value } of queued.settings.values()) {
     settings = withSetting(settings, value);
   }
+  const { stopped: _stopped, ...rest } = session;
+  const asked = deviceAsksOverlaid(session, queued);
+  const ordered = inRunOrder(
+    [...messages.values()].toSorted((a, b) => byId(a.id, b.id)),
+    { deviceAsks: asked.deviceAsks ?? session.deviceAsks, writtenBy },
+  );
+  const stops = [
+    ...(session.stops ?? []).filter(
+      (stop) => !queued.stopped || stop.device !== device,
+    ),
+    ...(queued.stopped ? [queued.stopped.value] : []),
+  ];
+  const stopped = standingStop(stops, ordered, writtenBy);
   return {
-    ...session,
+    ...rest,
     settings,
-    messages: [...messages.values()].toSorted((a, b) => byId(a.id, b.id)),
+    messages: ordered,
     ...(queued.rollover && { rollover: queued.rollover.value }),
     ...(queued.sites && { sites: queued.sites.value }),
-    ...(queued.stopped && { stopped: queued.stopped.value }),
+    ...(stopped && { stopped }),
+    ...(stops.length > 0 && { stops }),
     ...asksOverlaid(session, queued),
-    ...deviceAsksOverlaid(session, queued),
+    ...asked,
     ...ticksOverlaid(session, queued),
     ...cardEditsOverlaid(session, queued),
     updatedAt: new Date(Math.max(session.updatedAt.getTime(), queued.at)),

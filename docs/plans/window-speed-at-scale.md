@@ -1,6 +1,6 @@
 # Plan: find what slows a window with many tabs
 
-Status: open. Prepared, not started. The run takes most of a night on one Mac and many agent sessions, so a person starts it.
+Status: done. Six fixes came of it. What they changed and what is left are under [As run](#as-run).
 
 ## Goal
 
@@ -63,3 +63,26 @@ Read these before proposing anything, and do not reopen them without new evidenc
 - Costs already sized: [small-runtime-costs-measured-and-left.md](../findings/small-runtime-costs-measured-and-left.md), [main-process-redoes-whole-chat-work-per-record.md](../findings/main-process-redoes-whole-chat-work-per-record.md), [where-animations-lost-their-frames.md](../findings/where-animations-lost-their-frames.md), [a-value-the-react-compiler-cannot-keep.md](../findings/a-value-the-react-compiler-cannot-keep.md).
 
 Moving the workspace out of the main process is a separate job with [its own plan](workspace-in-its-host-process.md). It keeps a stuck agent from freezing the app and would not change these numbers much.
+
+## As run
+
+Production builds before and after all six fixes, timed in turn (A B B A) on one Mac Studio in a window of 72 groups and 212 tabs, medians of 20 from the press to the first change on screen:
+
+| Action | Before | After |
+| --- | --- | --- |
+| ⌘T | 413 ms | 63 ms |
+| Tab switch | 179 ms | 59 ms |
+| Group switch to a chat | 227 ms | 90 ms |
+| Group switch to a task and its chat | 199 ms | 48 ms |
+| Key in the composer, latency (no fix touches it) | 31 ms | 30 ms |
+
+The causes, and what fails if each comes back:
+
+- **Every row, tab and command parsed every tab's address.** `matchScreen` remembers what it read. A browser test counts the addresses parsed as groups are added.
+- **A tab switch rendered every sidebar row's animated box.** `presenceAffectsLayout={false}` on their list. The render test's limit per group is 5 components.
+- **The closed command menu built all its rows on every switch.** They live in `CommandMenuBody`, there only while the menu is. A test checks that a closed menu lists no rows.
+- **Opening a menu restyled nearly the whole window**, for wide sibling rules in the stylesheets. [sibling-rules.browser.test.tsx](../../apps/studio/src/client/styles/sibling-rules.browser.test.tsx) parses every stylesheet for them.
+- **Each group's row walked all the window's tabs.** `tabsIn` sorts them into groups once per list. A test checks that a group's cost does not grow with the other groups.
+- **A page of 20 chat turns was drawn in one frame.** `TURNS_PER_PAGE` is 8. Nothing guards the number but its comment.
+
+Looked at and left: a streaming reply (about 4 ms of main thread a frame in a 600-turn chat), what main does on a switch (2 to 3 ms), and the address bar's folding path, whose layout the frame needs anyway. Not looked at: memory, slower computers, and the side panel's rebuild on each switch while it is open, about 5 ms.

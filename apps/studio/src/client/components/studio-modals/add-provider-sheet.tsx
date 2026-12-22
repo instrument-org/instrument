@@ -1,6 +1,38 @@
 import { type MediaKind } from "@/client/lib/media-kind";
-import { APP_NAME } from "@instrument-org/shared";
-import { AddProviderForm } from "@/client/components/add-provider/form";
+import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
+import {
+  type AIProviderConfigId,
+  AIProviderConfigIdSchema,
+  type AIProviderType,
+  APP_NAME,
+} from "@instrument-org/shared";
+import { AddProviderFields } from "@/client/components/add-provider/fields";
+import {
+  Added,
+  ProviderList,
+  ProviderRow,
+  ProviderRows,
+  ProviderSearch,
+} from "@/client/components/add-provider/provider-list";
+import { ADD_PROVIDER_TITLES } from "@/client/components/add-provider/provider-words";
+import {
+  DefaultButton,
+  ProviderTile,
+  SheetFrame,
+} from "@/client/components/add-provider/sheet-frame";
+import {
+  EnableProvider,
+  useProviderSwitch,
+} from "@/client/components/settings/provider-switch";
+import {
+  type AddedProvider,
+  useAddProvider,
+} from "@/client/components/add-provider/use-add-provider";
+import {
+  hasNoCredits,
+  useCreditsCheck,
+} from "@/client/components/add-provider/use-openrouter-credits";
+import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { BrandMark } from "@/client/components/brand-mark";
 import { BrowserHandoffButton } from "@/client/components/browser-handoff-button";
 import { ClaudeSignInCode } from "@/client/components/claude-sign-in-code";
@@ -9,10 +41,15 @@ import {
   claudeWaitingLine,
   grokWaitingLine,
 } from "@/client/components/connect-button";
+import { ModelMakerIcon } from "@/client/components/model-maker-icon";
 import { type LastConnection } from "@/client/components/setup/last-connection";
+import { isShortList } from "@/client/components/setup/model-choices";
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
+import { DEFAULT_ANSWER } from "@/client/components/ui/press-default";
+import { RadioGroup } from "@/client/components/ui/radio-group";
 import { Spinner } from "@/client/components/ui/spinner";
 import {
   useChatGPTConnect,
@@ -28,17 +65,32 @@ import {
   type PlanProvider,
   useConnectedPlans,
 } from "@/client/hooks/use-connected-plans";
+import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { type OfferCopy, useOfferCopy } from "@/client/hooks/use-offer-copy";
+import { includedFeatures, modelsHeldBack } from "@/client/lib/billing";
 import {
   CONNECT_NAMES,
   CONNECT_PLANS,
   connectPageCopy,
+  connectToast,
+  noCreditsPageCopy,
   waitingPageCopy,
 } from "@/client/lib/connect-copy";
 import { showConnectToast } from "@/client/lib/connect-toast";
 import {
+  type MediaConnection,
+  type MediaModel,
+  readMediaConnection,
+  saveMediaModel,
+  sayMediaModelNotSaved,
+} from "@/client/lib/media-models";
+import { takePlanStep } from "@/client/lib/take-plan-step";
+import { toast } from "@/client/lib/toast";
+import {
+  LongList,
   MAIN_MODEL_TITLE,
   MainModelList,
+  ShortList,
   useMainModelChoice,
 } from "@/client/components/setup/steps/model";
 import { rpcClient } from "@/client/rpc/client";
@@ -46,14 +98,14 @@ import {
   type ConnectOutcome,
   type ConnectProvider,
 } from "@/shared/connect-outcome";
-import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { KeyIcon } from "@phosphor-icons/react/Key";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import { type AIProviderConfigId } from "@instrument-org/shared";
-import { type ReactNode, useState } from "react";
+import { fork } from "radashi";
+import { type ReactNode, useEffect, useState } from "react";
 
 const PLAN_PROVIDERS: PlanProvider[] = ["chatgpt", "claude", "grok"];
 /** The subscriptions that make images and videos: a Grok account's do, ChatGPT's and Claude's don't. */
@@ -61,41 +113,56 @@ const MEDIA_PLAN_PROVIDERS: PlanProvider[] = ["grok"];
 
 type View =
   | { kind: "answer"; outcome: ConnectOutcome; provider: ConnectProvider }
-  | { kind: "key" }
   | { kind: "list" }
+  /** A provider with several image or video models was connected: which to use. */
+  | { kind: "media-model"; media: MediaConnection; type: AIProviderType }
   /** A provider connected or a key was added: its main model, as setup asks it. */
-  | { kind: "model"; connection?: LastConnection };
+  | { kind: "model"; connection?: LastConnection }
+  /** OpenRouter's key was saved, on an account with nothing to spend. */
+  | { kind: "no-credits"; id: AIProviderConfigId; onContinue: () => void }
+  /** One provider's own page, where its key goes. */
+  | { connectsNow?: boolean; kind: "provider"; type: AIProviderType };
 
 /**
  * The Add a provider sheet: the paid subscriptions people bring (ChatGPT,
- * Claude, Grok) and an API key, with the ones already connected marked.
- * Each plan connects right in its row, through the same flow as setup; an
- * answer other than ready takes the sheet over, in setup's words, with the
- * other providers beside it and a way to try again. Signed out of Instrument,
- * its free trial is offered too, and its Google sign-in hands the account
- * to what comes next (`onInstrumentSignedIn`). Once a plan connects, or a
- * key is added, the sheet asks for the main model the way setup does, which
- * is where the default for new chats changes. For the image model or the
- * video model (`makes`) it offers only the providers that make them (so no
- * free trial for videos), and one connected or added completes it at once.
+ * Claude, Grok), the providers that take a key, and local models, each row
+ * marked when it is connected already, or with Enable when it is disabled in
+ * Settings, which ends the sheet as adding it does. A plan connects right in its row,
+ * through the same flow as setup; an answer other than ready takes the sheet
+ * over, in setup's words, with the other providers beside it and a way to
+ * try again. Signed out of Instrument, its free trial is offered too, and its
+ * Google sign-in hands the account to what comes next
+ * (`onInstrumentSignedIn`); signed in with no plan, the step its account
+ * needs is offered in that row's place. A key goes on its provider's own page. Once a
+ * plan connects, or a key is added, the sheet asks for the main model the way
+ * setup does, which is where the default for new chats changes. For the image
+ * model or the video model (`makes`) it lists only the providers that make
+ * them, by the models they make them with (so no free trial for videos), and
+ * ends on choosing one, or on a toast naming the only one there is.
  */
 export function AddProviderSheet({
+  forStoppedChat = false,
   makes,
   onBack,
   onComplete,
   onDone,
   onInstrumentSignedIn,
+  onTyped,
 }: {
-  /** Only the providers that make these, with no main model step after. */
+  /** The model step starts on the new provider's model, for a chat to go on with. */
+  forStoppedChat?: boolean;
+  /** Only the providers that make these, ending on the model that makes them. */
   makes?: MediaKind;
   /** Back to what opened the sheet, beside Done. */
   onBack?: () => void;
-  /** A provider connected, or a key was added. */
-  onComplete: () => void;
+  /** A provider connected, or a key was added, and the default model `picked` for new chats, if one was. */
+  onComplete: (picked?: AIGatewayModelURI.Type) => void;
   /** Closed without adding one. */
   onDone: () => void;
   /** Signed in to Instrument with Google. */
   onInstrumentSignedIn: (result: ConnectResult) => void;
+  /** Whether the page up holds typed words that closing would lose. */
+  onTyped?: (hasTyped: boolean) => void;
 }) {
   const flows = {
     chatgpt: useChatGPTConnect({ takesSignedIn: true }),
@@ -104,13 +171,19 @@ export function AddProviderSheet({
     instrument: useInstrumentConnect({ takesSignedIn: true }),
   };
   const connected = useConnectedPlans();
-  const connections = useConnections();
+  const { isOff, isRead: isSwitchRead } = useProviderSwitch();
+  const accounts = useConnectedAccounts(isOff);
   const { data: hasToken } = useQuery(
     rpcClient.auth.live.hasToken.experimental_liveOptions(),
   );
+  const { data: billingStatus } = useBillingStatus();
+  const hasFreeImages =
+    billingStatus !== undefined &&
+    includedFeatures(billingStatus).includes("images");
   const { data: providerConfigs } = useQuery(
     rpcClient.providerConfig.live.list.experimental_liveOptions(),
   );
+  const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   // What Instrument's row says, from the snapshot the build shipped with until
   // the server answers (`billing-offer-snapshot.ts`).
   const offerCopy = useOfferCopy({ enabled: hasToken === false });
@@ -118,29 +191,92 @@ export function AddProviderSheet({
   // than a row at a time, or as one provider and then another.
   const rowsReady =
     connected !== undefined &&
+    isSwitchRead &&
     providerConfigs !== undefined &&
     hasToken !== undefined;
   const [view, setView] = useState<View>({ kind: "list" });
+  // Kept here, so Back from a provider's page finds the list as it was.
+  const [query, setQuery] = useState("");
   const planProviders = makes ? MEDIA_PLAN_PROVIDERS : PLAN_PROVIDERS;
-  // The keys from before the key page, so the one the form adds is the new one.
-  const [knownKeys, setKnownKeys] = useState<Set<AIProviderConfigId>>();
-  const keyAdded = async () => {
-    const list = await rpcClient.providerConfig.list
-      .call({})
-      .catch(() => undefined);
-    if (makes) {
-      onComplete();
+  const showList = () => {
+    setView({ kind: "list" });
+  };
+
+  /**
+   * Ends on the model, once `connection` has been added for images or videos:
+   * a choice of them where it makes them with several, and otherwise a toast
+   * naming the one it does, saved before the sheet goes.
+   */
+  const chooseMediaModel = async (
+    kind: MediaKind,
+    connection: { id?: AIProviderConfigId; type: AIProviderType },
+    addedTitle: string,
+  ) => {
+    const media = await readMediaConnection(kind, ({ id, type }) =>
+      connection.id ? id === connection.id : type === connection.type,
+    ).catch(() => undefined);
+    const first = media?.firstModelURI;
+    if (media && media.models.length > 1) {
+      setView({ kind: "media-model", media, type: connection.type });
       return;
     }
-    const fresh = list?.find((config) => !knownKeys?.has(config.id));
+    const model = media?.models.find(({ uri }) => uri === first)?.name;
+    const description = model && `Chats now make ${kind}s with ${model}.`;
+    try {
+      if (first) {
+        await saveMediaModel(kind, first);
+      }
+      toast.success(addedTitle, {
+        description,
+        icon: (
+          <AIProviderIcon className="size-4" colored type={connection.type} />
+        ),
+      });
+    } catch (error) {
+      sayMediaModelNotSaved(kind, error);
+    }
+    onComplete();
+  };
+
+  const keySaved = async (added: AddedProvider, said: string) => {
+    if (added.type === "openrouter" && (await hasNoCredits(added.id))) {
+      setView({
+        id: added.id,
+        kind: "no-credits",
+        onContinue: () => void endOnModel(added, said),
+      });
+      return;
+    }
+    await endOnModel(added, said);
+  };
+
+  const endOnModel = async ({ id, type }: AddedProvider, said: string) => {
+    if (makes) {
+      const name = providerMetadataMap.get(type)?.name ?? type;
+      await chooseMediaModel(makes, { id, type }, `${name} ${said}`);
+      return;
+    }
     setView({
       kind: "model",
-      connection: fresh && { kind: "key", providerConfigId: fresh.id },
+      connection: { kind: "key", providerConfigId: id },
     });
   };
-  const openKey = () => {
-    setKnownKeys(new Set(providerConfigs?.map((config) => config.id)));
-    setView({ kind: "key" });
+
+  const providerAdded = (added: AddedProvider) => keySaved(added, "key added");
+
+  const accountEnabled = async (
+    provider: PlanProvider,
+    id: AIProviderConfigId,
+  ) => {
+    if (makes) {
+      await chooseMediaModel(
+        makes,
+        { id, type: `${provider}-account` },
+        `${CONNECT_NAMES[provider]} enabled`,
+      );
+      return;
+    }
+    setView({ kind: "model", connection: { kind: "sign-in", provider } });
   };
 
   const settle = (provider: ConnectProvider, result: ConnectResult) => {
@@ -152,12 +288,16 @@ export function AddProviderSheet({
       onInstrumentSignedIn(result);
       return;
     }
+    if (outcome.kind === "ready" && makes) {
+      void chooseMediaModel(
+        makes,
+        { type: "grok-account" },
+        connectToast(outcome, provider)?.title ?? CONNECT_NAMES[provider],
+      );
+      return;
+    }
     if (outcome.kind === "ready") {
       showConnectToast(result, provider);
-      if (makes) {
-        onComplete();
-        return;
-      }
       setView({ kind: "model", connection: { kind: "sign-in", provider } });
       return;
     }
@@ -177,43 +317,106 @@ export function AddProviderSheet({
     });
   };
 
-  const rowFor = (provider: ConnectProvider, title?: string) => (
-    <ConnectRow
-      connectedAs={
-        provider !== "instrument" && connected?.[provider]
-          ? (connections.plans[provider] ?? "Connected")
-          : undefined
-      }
-      flow={flows[provider]}
-      offerCopy={offerCopy}
-      key={provider}
-      onCancel={flows[provider].cancel}
-      onStart={() => {
-        connect(provider);
-      }}
-      provider={provider}
-      title={title}
-      waitingLine={waitingLineFor(provider, flows)}
-      below={
-        provider === "claude" &&
-        flows.claude.phase === "signing-in" &&
-        flows.claude.status?.signingIn &&
-        flows.claude.status.signInLink && (
-          <ClaudeSignInCode
-            className="mt-2 pl-11"
-            link={flows.claude.status.signInLink}
-          />
-        )
-      }
-    />
-  );
+  const rowFor = (provider: ConnectProvider, title?: string) => {
+    const account =
+      provider !== "instrument" && connected?.[provider]
+        ? accounts[provider]
+        : undefined;
+    const offId = account?.offId;
+    return (
+      <ConnectRow
+        connectedAs={account && (account.line ?? "Connected")}
+        enable={
+          provider !== "instrument" &&
+          offId && (
+            <EnableProvider
+              id={offId}
+              name={CONNECT_NAMES[provider]}
+              onEnabled={() => accountEnabled(provider, offId)}
+            />
+          )
+        }
+        flow={flows[provider]}
+        offerCopy={offerCopy}
+        key={provider}
+        onCancel={flows[provider].cancel}
+        onStart={() => {
+          connect(provider);
+        }}
+        provider={provider}
+        title={title}
+        waitingLine={waitingLineFor(provider, flows)}
+        below={
+          provider === "claude" &&
+          flows.claude.phase === "signing-in" &&
+          flows.claude.status?.signingIn &&
+          flows.claude.status.signInLink && (
+            <ClaudeSignInCode
+              className="-mt-1 pr-4 pb-3 pl-15"
+              link={flows.claude.status.signInLink}
+            />
+          )
+        }
+      />
+    );
+  };
   // Instrument's plans make images and no videos.
   const offersInstrument = makes !== "video";
-  const trialRow =
-    offersInstrument && hasToken === false && rowFor("instrument");
+  // Signed in with no plan, what stands in the way of its models, in the
+  // words the model picker says it in. Images come with a free account.
+  const planStep =
+    offersInstrument && (makes !== "image" || !hasFreeImages)
+      ? modelsHeldBack(billingStatus, new Date())
+      : undefined;
+  const planAction = planStep?.action;
+  const instrumentRow =
+    offersInstrument && hasToken === false ? (
+      rowFor("instrument")
+    ) : planStep && planAction ? (
+      <ProviderRow
+        data-connect-row="instrument"
+        end={
+          <Button
+            onClick={() => {
+              takePlanStep(planAction);
+            }}
+            size="sm"
+            variant="brand"
+          >
+            {planAction.label}
+          </Button>
+        }
+        key="instrument"
+        line={planStep.title}
+        mark={<BrandMark className="size-8" />}
+        name={APP_NAME}
+      />
+    ) : undefined;
 
   if (view.kind === "model") {
-    return <ModelView connection={view.connection} onDone={onComplete} />;
+    return (
+      <ModelView
+        connection={view.connection}
+        forStoppedChat={forStoppedChat}
+        onSaved={onComplete}
+        onSkip={() => {
+          onComplete();
+        }}
+      />
+    );
+  }
+
+  if (view.kind === "media-model" && makes) {
+    return (
+      <MediaModelView
+        kind={makes}
+        media={view.media}
+        onDone={() => {
+          onComplete();
+        }}
+        type={view.type}
+      />
+    );
   }
 
   // Back from the browser while the plan is checked: the sheet waits with
@@ -235,21 +438,50 @@ export function AddProviderSheet({
     );
   }
 
-  if (view.kind === "key") {
+  const adding =
+    view.kind === "provider" ? providerMetadataMap.get(view.type) : undefined;
+  if (view.kind === "provider" && adding) {
     return (
-      <div className="px-8 pt-8 pb-8">
-        <AddProviderForm
-          makes={makes}
-          onBack={() => {
-            setView({ kind: "list" });
-          }}
-          onSuccess={() => {
-            void keyAdded();
-          }}
-          providers={providerConfigs ?? []}
-          submitLabel="Add"
-        />
-      </div>
+      <ProviderPage
+        connectsNow={view.connectsNow}
+        isAddedAlready={
+          providerConfigs?.some(({ type }) => type === view.type) ?? false
+        }
+        key={view.type}
+        makes={makes}
+        onAdded={providerAdded}
+        onBack={showList}
+        onOtherServer={() => {
+          setView({ kind: "provider", type: "openai-compatible" });
+        }}
+        onTyped={onTyped}
+        provider={adding}
+      />
+    );
+  }
+
+  if (view.kind === "no-credits") {
+    return (
+      <NoCreditsView
+        id={view.id}
+        onContinue={view.onContinue}
+        rows={
+          <>
+            {planProviders.map((provider) => rowFor(provider))}
+            {instrumentRow}
+            <ProviderRow
+              end={
+                <CaretRightIcon className="size-3.5 text-muted-foreground" />
+              }
+              mark={<KeyIcon className="size-5 text-muted-foreground" />}
+              name={noCreditsPageCopy().otherKey}
+              onClick={() => {
+                setView({ kind: "provider", type: "openrouter" });
+              }}
+            />
+          </>
+        }
+      />
     );
   }
 
@@ -260,28 +492,34 @@ export function AddProviderSheet({
       <SheetFrame
         footer={
           <>
-            <Button
-              onClick={() => {
-                setView({ kind: "list" });
-              }}
-              variant="ghost"
-            >
+            <Button onClick={showList} variant="ghost">
               Back
             </Button>
             <BrowserHandoffButton
+              {...(!retrying.waiting && DEFAULT_ANSWER)}
               onCancel={retrying.cancel}
               onStart={() => {
                 connect(view.provider);
               }}
+              variant="brand"
               waiting={retrying.waiting}
             >
               Try {CONNECT_NAMES[view.provider]} again
+              <span aria-hidden className="contents">
+                <ShortcutKeys accelerator="Enter" />
+              </span>
             </BrowserHandoffButton>
           </>
         }
       >
         <div className="flex flex-col items-center text-center">
-          <AnswerMark outcome={view.outcome} provider={view.provider} />
+          <AnswerMark
+            badge={
+              view.outcome.kind === "out-of-usage" ? ClockIcon : WarningIcon
+            }
+          >
+            <ConnectIcon className="size-7" provider={view.provider} />
+          </AnswerMark>
           <h2 className="font-serif text-[22px] font-medium text-foreground">
             {copy?.title}
           </h2>
@@ -291,18 +529,24 @@ export function AddProviderSheet({
               : copy?.subtitle}
           </p>
         </div>
-        <div className="mt-6 w-full space-y-2">
-          {planProviders
-            .filter((provider) => provider !== view.provider)
-            .map((provider) =>
-              rowFor(provider, `Use ${CONNECT_NAMES[provider]} instead`),
-            )}
-          {view.provider !== "instrument" && trialRow}
-          <KeyRow
-            makes={makes}
-            keyNames={connections.keyNames}
-            onAdd={openKey}
-          />
+        <div className="mt-6 pb-1">
+          <ProviderRows>
+            {planProviders
+              .filter((provider) => provider !== view.provider)
+              .map((provider) =>
+                rowFor(provider, `Use ${CONNECT_NAMES[provider]} instead`),
+              )}
+            {view.provider !== "instrument" && instrumentRow}
+            <ProviderRow
+              end={
+                <CaretRightIcon className="size-3.5 text-muted-foreground" />
+              }
+              line={KEY_LINES[makes ?? "chat"]}
+              mark={<KeyIcon className="size-5 text-muted-foreground" />}
+              name="An API key"
+              onClick={showList}
+            />
+          </ProviderRows>
         </div>
       </SheetFrame>
     );
@@ -310,6 +554,8 @@ export function AddProviderSheet({
 
   return (
     <SheetFrame
+      // Tall enough that searching doesn't change the sheet's height.
+      bodyClassName={makes ? undefined : "h-110"}
       footer={
         <>
           {onBack && (
@@ -317,43 +563,214 @@ export function AddProviderSheet({
               Back
             </Button>
           )}
-          <Button onClick={onDone} variant="outline">
+          <Button className="ml-auto" onClick={onDone} variant="outline">
             Done
           </Button>
         </>
       }
+      line={<WaysIn offersInstrument={offersInstrument} />}
+      search={!makes && <ProviderSearch onChange={setQuery} value={query} />}
+      title={ADD_PROVIDER_TITLES[makes ?? "chat"]}
     >
-      <h2 className="font-serif text-[22px] font-medium text-foreground">
-        Add an AI provider
-      </h2>
-      <p
-        className="mt-1 text-sm text-muted-foreground"
-        hidden={!offersInstrument}
-      >
-        {/* copy: neil */}
-        Use {APP_NAME}’s AI, or bring your own paid AI subscription or API key.
-      </p>
-      {!offersInstrument && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          {/* copy: jeremy */}
-          Bring your own paid AI subscription or API key.
-        </p>
-      )}
       {rowsReady && (
-        <>
-          <div className="mt-6 space-y-2">
-            {trialRow}
-            {planProviders.map((provider) => rowFor(provider))}
-            <KeyRow
-              makes={makes}
-              keyNames={connections.keyNames}
-              onAdd={openKey}
-            />
-          </div>
-        </>
+        <ProviderList
+          configs={providerConfigs}
+          isOff={isOff}
+          makes={makes}
+          onConnect={(type) => {
+            setView({ connectsNow: true, kind: "provider", type });
+          }}
+          onEnabled={(enabled) => keySaved(enabled, "enabled")}
+          onOpen={(type) => {
+            setView({ kind: "provider", type });
+          }}
+          query={query}
+          subscriptions={[
+            ...(instrumentRow
+              ? [
+                  {
+                    row: instrumentRow,
+                    words: `${APP_NAME} ${planStep?.title ?? `${offerCopy.title} ${offerCopy.line}`}`,
+                  },
+                ]
+              : []),
+            ...planProviders.map((provider) => ({
+              row: rowFor(provider),
+              words: `${CONNECT_NAMES[provider]} ${CONNECT_PLANS[provider]}`,
+            })),
+          ]}
+        />
       )}
     </SheetFrame>
   );
+}
+
+/** What the sheet takes, under its title. */
+function WaysIn({ offersInstrument }: { offersInstrument: boolean }) {
+  return (
+    <>
+      <span hidden={!offersInstrument}>
+        {/* copy: neil */}
+        Use {APP_NAME}’s AI, or bring your own paid AI subscription or API key.
+      </span>
+      {!offersInstrument && (
+        <span>
+          {/* copy: jeremy */}
+          Bring your own paid AI subscription or API key.
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Some of the providers that take a key, for the row that leads to them all. */
+const KEY_LINES: Record<"chat" | MediaKind, string> = {
+  chat: "Anthropic, OpenAI, OpenRouter and more",
+  image: "OpenAI, Google, OpenRouter and more",
+  video: "Google, OpenRouter, xAI and more",
+};
+
+/** One provider's own page: its key, or its address, and Add. */
+function ProviderPage({
+  onBack,
+  onOtherServer,
+  onTyped,
+  ...adding
+}: Parameters<typeof useAddProvider>[0] & {
+  onBack: () => void;
+  onOtherServer: () => void;
+  onTyped?: (hasTyped: boolean) => void;
+}) {
+  const page = useAddProvider(adding);
+  const { hasTyped } = page;
+  useEffect(() => {
+    onTyped?.(hasTyped);
+    return () => {
+      onTyped?.(false);
+    };
+  }, [hasTyped, onTyped]);
+  return (
+    <form
+      className="contents"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void page.add();
+      }}
+    >
+      <SheetFrame
+        footer={
+          <>
+            <Button onClick={onBack} type="button" variant="ghost">
+              Back
+            </Button>
+            {page.isPasting && (
+              <DefaultButton disabled={page.isBusy || !page.isReady}>
+                {page.isBusy
+                  ? "Checking…"
+                  : adding.provider.requiresAPIKey
+                    ? "Add"
+                    : "Connect"}
+              </DefaultButton>
+            )}
+          </>
+        }
+        line={page.line}
+        mark={<ProviderTile type={adding.provider.type} />}
+        title={page.title}
+      >
+        <AddProviderFields onOtherServer={onOtherServer} page={page} />
+      </SheetFrame>
+    </form>
+  );
+}
+
+/**
+ * Which of the models a provider just added makes images or videos with.
+ * Skip leaves the setting where it is.
+ */
+function MediaModelView({
+  kind,
+  media: { firstModelURI, models },
+  onDone,
+  type,
+}: {
+  kind: MediaKind;
+  media: MediaConnection;
+  onDone: () => void;
+  type: AIProviderType;
+}) {
+  const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
+  const [picked, setPicked] = useState(firstModelURI ?? models[0]?.uri);
+  const save = useMutation({
+    mutationFn: (uri: AIGatewayModelURI.Type) => saveMediaModel(kind, uri),
+    onError: (error) => {
+      sayMediaModelNotSaved(kind, error);
+    },
+    onSuccess: onDone,
+  });
+  const rowProps = (model: MediaModel) => ({
+    icon: <ModelMakerIcon author={model.maker} />,
+    id: `media-model-${model.uri}`,
+    isSelected: model.uri === picked,
+    name: model.name,
+    value: model.uri,
+  });
+  return (
+    <SheetFrame
+      footer={
+        <>
+          <Button onClick={onDone} variant="ghost">
+            Skip
+          </Button>
+          <DefaultButton
+            disabled={save.isPending}
+            onClick={() => {
+              if (picked) {
+                save.mutate(picked);
+              }
+            }}
+          >
+            Done
+          </DefaultButton>
+        </>
+      }
+      line={`${providerMetadataMap.get(type)?.name ?? type} is connected. You can change this later in Settings.`}
+      mark={<ProviderTile type={type} />}
+      title={`Choose ${kind === "image" ? "an" : "a"} ${kind} model`}
+    >
+      <RadioGroup
+        aria-label={`${kind === "image" ? "Image" : "Video"} model`}
+        className="mt-5 grid-cols-[minmax(0,1fr)] gap-0"
+        onValueChange={(uri) => {
+          setPicked(models.find((model) => model.uri === uri)?.uri);
+        }}
+        value={picked ?? ""}
+      >
+        {isShortList(models) ? (
+          <ShortList chosen={picked} models={models} rowProps={rowProps} />
+        ) : (
+          <LongList
+            count={models.length}
+            groups={(query) => mediaModelGroups(models, query)}
+            rowProps={rowProps}
+          />
+        )}
+      </RadioGroup>
+    </SheetFrame>
+  );
+}
+
+/** A catalog's recommended models before the rest, or the ones a search finds. */
+function mediaModelGroups(models: MediaModel[], query: string) {
+  const needle = query.trim().toLowerCase();
+  const found = models.filter(({ name }) =>
+    name.toLowerCase().includes(needle),
+  );
+  const [recommended, more] = fork(found, (model) => !!model.recommended);
+  return [
+    { label: "Recommended", models: recommended },
+    { label: recommended.length > 0 ? "More models" : "Models", models: more },
+  ].filter((group) => group.models.length > 0);
 }
 
 /**
@@ -363,37 +780,99 @@ export function AddProviderSheet({
  */
 function ModelView({
   connection,
-  onDone,
+  forStoppedChat,
+  onSaved,
+  onSkip,
 }: {
   /** What was just connected, whose models the list holds to. */
   connection?: LastConnection;
-  onDone: () => void;
+  forStoppedChat: boolean;
+  /** The model made the default, absent when none was listed to pick. */
+  onSaved: (modelURI?: AIGatewayModelURI.Type) => void;
+  onSkip: () => void;
 }) {
-  const choice = useMainModelChoice(connection);
+  const choice = useMainModelChoice(connection, {
+    startsOnNew: forStoppedChat,
+  });
   return (
     <SheetFrame
       footer={
         <>
-          <Button onClick={onDone} variant="ghost">
+          <Button onClick={onSkip} variant="ghost">
             Skip
           </Button>
-          <Button
+          <DefaultButton
             disabled={choice.isLoading || choice.isSaving}
             onClick={() => {
-              choice.save(onDone);
+              choice.save(onSaved);
             }}
-            variant="brand"
           >
             {choice.doneLabel("Done")}
+          </DefaultButton>
+        </>
+      }
+      line={choice.subtitle}
+      title={MAIN_MODEL_TITLE}
+    >
+      <MainModelList choice={choice} className="mt-5" />
+    </SheetFrame>
+  );
+}
+
+/**
+ * An OpenRouter key on an account with nothing to spend, in setup's words:
+ * the other providers, a different key, a check again once credits are
+ * added, and going on with it as it is, since the key is saved already.
+ */
+function NoCreditsView({
+  id,
+  onContinue,
+  rows,
+}: {
+  id: AIProviderConfigId;
+  onContinue: () => void;
+  rows: ReactNode;
+}) {
+  const copy = noCreditsPageCopy();
+  // Held while the models are read, which can take a moment.
+  const [isGoingOn, setIsGoingOn] = useState(false);
+  const goOn = () => {
+    setIsGoingOn(true);
+    onContinue();
+  };
+  const credits = useCreditsCheck(id, goOn);
+  return (
+    <SheetFrame
+      footer={
+        <>
+          <Button disabled={isGoingOn} onClick={goOn} variant="ghost">
+            Continue anyway
           </Button>
+          <DefaultButton
+            disabled={isGoingOn || credits.isChecking}
+            onClick={() => {
+              void credits.checkAgain();
+            }}
+          >
+            {credits.isChecking ? "Checking…" : copy.retry}
+          </DefaultButton>
         </>
       }
     >
-      <h2 className="font-serif text-[22px] font-medium text-foreground">
-        {MAIN_MODEL_TITLE}
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">{choice.subtitle}</p>
-      <MainModelList choice={choice} className="mt-6" />
+      <div className="flex flex-col items-center text-center">
+        <AnswerMark badge={WarningIcon}>
+          <AIProviderIcon className="size-7" colored type="openrouter" />
+        </AnswerMark>
+        <h2 className="font-serif text-[22px] font-medium text-foreground">
+          {copy.title}
+        </h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {credits.isStillNone ? copy.stillNone : copy.subtitle}
+        </p>
+      </div>
+      <div className="mt-6 pb-1">
+        <ProviderRows>{rows}</ProviderRows>
+      </div>
     </SheetFrame>
   );
 }
@@ -412,7 +891,7 @@ function ReturningView({
   return (
     <SheetFrame
       footer={
-        <Button onClick={onCancel} variant="ghost">
+        <Button className="ml-auto" onClick={onCancel} variant="ghost">
           Cancel
         </Button>
       }
@@ -435,11 +914,14 @@ function ReturningView({
 }
 
 /**
- * What is connected already, for the rows to say: each plan's account (its
- * email, or how many when there are several) and the names of the keys.
- * Changing any of them is Settings' job, which each row's Manage opens.
+ * Each plan's connected account, for its row to say: its email, or how many
+ * when there are several, leaving out those disabled in Settings. With every
+ * one of them disabled, `offId` is the first, to enable. Changing one is
+ * Settings' job, which the row's Manage opens.
  */
-function useConnections() {
+function useConnectedAccounts(
+  isOff: (id: string) => boolean,
+): Record<PlanProvider, { line?: string; offId?: AIProviderConfigId }> {
   const { data: chatgpt } = useQuery(
     rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
   );
@@ -449,62 +931,45 @@ function useConnections() {
   const { data: grok } = useQuery(
     rpcClient.grokAccount.live.status.experimental_liveOptions(),
   );
-  const { data: keys } = useQuery(
-    rpcClient.providerConfig.live.list.experimental_liveOptions(),
-  );
-  const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
-  const accountsLine = (
-    accounts: { email?: string | null; label: string; state: string }[],
+  const standing = (
+    signedIn: { email?: string | null; id: string; label?: string }[],
   ) => {
-    const signedIn = accounts.filter(
-      (account) => account.state === "signed-in",
-    );
-    if (signedIn.length > 1) {
-      return `${signedIn.length} accounts connected`;
+    const [only, ...others] = signedIn.filter(({ id }) => !isOff(id));
+    if (!only) {
+      const off = signedIn[0];
+      return off ? { offId: AIProviderConfigIdSchema.parse(off.id) } : {};
     }
-    const only = signedIn[0];
-    return only && `Connected as ${only.email ?? only.label}`;
+    const name = only.email ?? only.label;
+    return {
+      line:
+        others.length > 0
+          ? `${others.length + 1} accounts connected`
+          : name && `Connected as ${name}`,
+    };
   };
-  const plans: Record<PlanProvider, string | undefined> = {
-    chatgpt: accountsLine(chatgpt?.accounts ?? []),
-    claude:
-      claude?.kind === "signed-in"
-        ? claude.email
-          ? `Connected as ${claude.email}`
-          : "Connected"
-        : undefined,
-    grok: accountsLine(grok?.accounts ?? []),
+  return {
+    chatgpt: standing(
+      (chatgpt?.accounts ?? []).filter(({ state }) => state === "signed-in"),
+    ),
+    // An account Claude gives no email for is labeled with its own name.
+    claude: standing(
+      (claude?.accounts ?? []).flatMap((account) =>
+        account.kind === "signed-in"
+          ? [{ email: account.email, id: account.id }]
+          : [],
+      ),
+    ),
+    grok: standing(
+      (grok?.accounts ?? []).filter(({ state }) => state === "signed-in"),
+    ),
   };
-  const keyNames = (keys ?? []).map(
-    (config) =>
-      config.displayName ||
-      providerMetadataMap.get(config.type)?.name ||
-      config.type,
-  );
-  return { keyNames, plans };
 }
 
-function SheetFrame({
-  children,
-  footer,
-}: {
-  children: ReactNode;
-  footer: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col">
-      <div className="flex flex-1 flex-col px-8 pt-8 pb-6">{children}</div>
-      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-t border-border px-6 [&>:only-child]:ml-auto">
-        {footer}
-      </div>
-    </div>
-  );
-}
-
-/** One provider: its mark and plans, and Continue, Manage, or the wait. */
+/** A plan's row: its mark and plans, and Sign in, Manage, Enable, or the wait. */
 function ConnectRow({
   below,
   connectedAs,
+  enable,
   flow,
   offerCopy,
   onCancel,
@@ -516,6 +981,8 @@ function ConnectRow({
   below?: ReactNode;
   /** The connected account, in place of the plans, as "Connected as …". */
   connectedAs?: string;
+  /** Its Enable button, while it is disabled in Settings. */
+  enable?: ReactNode;
   flow: ConnectFlow<void>;
   /** What Instrument's own row says. */
   offerCopy: OfferCopy;
@@ -528,125 +995,60 @@ function ConnectRow({
 }) {
   const isInstrument = provider === "instrument";
   return (
-    <div
-      className="rounded-xl border border-border bg-card px-4 py-3"
+    <ProviderRow
+      below={below}
       data-connect-row={provider}
-    >
-      <div className="flex items-center gap-3">
-        <div className="flex size-8 shrink-0 items-center justify-center">
-          {isInstrument ? (
-            <BrandMark className="size-8" />
-          ) : (
-            <ConnectIcon className="size-5" provider={provider} />
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-foreground">
-            {title ??
-              (isInstrument ? offerCopy.title : CONNECT_NAMES[provider])}
-          </p>
-          {connectedAs ? (
-            <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              <CheckCircleIcon
-                className="size-3.5 shrink-0 text-brand-600 dark:text-brand-400"
-                weight="fill"
-              />
-              <span className="truncate">{connectedAs}</span>
-            </p>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              {flow.waiting
-                ? waitingLine
-                : isInstrument
-                  ? offerCopy.line
-                  : CONNECT_PLANS[provider]}
-            </p>
-          )}
-        </div>
-        {connectedAs ? (
-          <ManageButton />
+      end={
+        enable ? (
+          enable
+        ) : connectedAs ? (
+          <Button
+            onClick={() => {
+              openSettings({
+                setting: `${provider}-account`,
+                tab: "Providers",
+              });
+            }}
+            size="sm"
+            variant="ghost"
+          >
+            Manage
+          </Button>
         ) : (
           <BrowserHandoffButton
-            className="shrink-0"
             onCancel={onCancel}
             onStart={onStart}
             size="sm"
-            variant={isInstrument ? "default" : "outline"}
+            variant={isInstrument ? "brand" : "default"}
             waiting={flow.waiting}
           >
-            Continue
+            {isInstrument ? "Continue" : "Sign in"}
           </BrowserHandoffButton>
-        )}
-      </div>
-      {below}
-    </div>
-  );
-}
-
-/** Settings › Providers, where what is connected is changed. */
-function ManageButton() {
-  return (
-    <Button
-      className="shrink-0"
-      onClick={() => {
-        openSettings({ tab: "Providers" });
-      }}
-      size="sm"
-      variant="ghost"
-    >
-      Manage
-    </Button>
-  );
-}
-
-const keyList = new Intl.ListFormat("en", {
-  style: "long",
-  type: "conjunction",
-});
-
-function KeyRow({
-  makes,
-  keyNames,
-  onAdd,
-}: {
-  /** Names only providers whose keys make these. */
-  makes: MediaKind | undefined;
-  /** The keys added already, by provider name. */
-  keyNames: string[];
-  onAdd: () => void;
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
-      <div className="flex size-8 shrink-0 items-center justify-center">
-        <KeyIcon className="size-5 text-muted-foreground" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-foreground">An API key</p>
-        {keyNames.length > 0 ? (
-          <p className="flex items-center gap-1 text-xs text-muted-foreground">
-            <CheckCircleIcon
-              className="size-3.5 shrink-0 text-brand-600 dark:text-brand-400"
-              weight="fill"
-            />
-            <span className="truncate">
-              {`${keyList.format([...new Set(keyNames)])} added`}
-            </span>
-          </p>
+        )
+      }
+      isOff={!!enable}
+      line={
+        enable ? (
+          "Disabled"
+        ) : connectedAs ? (
+          <Added>{connectedAs}</Added>
+        ) : flow.waiting ? (
+          waitingLine
+        ) : isInstrument ? (
+          offerCopy.line
         ) : (
-          <p className="text-xs text-muted-foreground">
-            {makes === "image"
-              ? "OpenAI, Google, OpenRouter and more"
-              : makes === "video"
-                ? "Google, OpenRouter, xAI and more"
-                : "Anthropic, OpenAI, OpenRouter and more"}
-          </p>
-        )}
-      </div>
-      {keyNames.length > 0 && <ManageButton />}
-      <Button className="shrink-0" onClick={onAdd} size="sm" variant="outline">
-        Add key
-      </Button>
-    </div>
+          CONNECT_PLANS[provider]
+        )
+      }
+      mark={
+        isInstrument ? (
+          <BrandMark className="size-8" />
+        ) : (
+          <ConnectIcon className="size-5" provider={provider} />
+        )
+      }
+      name={title ?? (isInstrument ? offerCopy.title : CONNECT_NAMES[provider])}
+    />
   );
 }
 
@@ -655,16 +1057,15 @@ function KeyRow({
  * answer pages show it (`BrandTile`).
  */
 function AnswerMark({
-  outcome,
-  provider,
+  badge: Badge,
+  children,
 }: {
-  outcome: ConnectOutcome;
-  provider: ConnectProvider;
+  badge: typeof WarningIcon;
+  children: ReactNode;
 }) {
-  const Badge = outcome.kind === "out-of-usage" ? ClockIcon : WarningIcon;
   return (
     <div className="relative mb-4 flex size-14 items-center justify-center rounded-2xl border bg-card shadow-xs">
-      <ConnectIcon className="size-7" provider={provider} />
+      {children}
       <span className="absolute -right-1.5 -bottom-1.5 flex size-6 items-center justify-center rounded-full bg-warning-100 text-warning-700 shadow-(--shadow-badge) ring-1 ring-background">
         <Badge className="size-3" weight="bold" />
       </span>

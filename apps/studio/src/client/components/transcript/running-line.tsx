@@ -10,9 +10,15 @@ import { useRef, useState } from "react";
 import { WorkingMark } from "../icons/working-mark";
 import { MidDot, RowLine } from "./activity-row";
 import { ROW_GAP } from "./card-motion";
-import { type RunningItem, runningWorkLabel } from "./running-work";
+import {
+  type RunningItem,
+  runningWorkLabel,
+  type VideoSpacePlaces,
+} from "./running-work";
 import { RunningWorkList } from "./running-work-list";
 import { useTicking } from "./time";
+import { useShowRow } from "./use-show-row";
+import { boxSelector } from "./video-space";
 
 /**
  * The room the line takes under the chat's last turn: its row (`RowLine`'s
@@ -29,22 +35,42 @@ function longestRun(items: readonly RunningItem[], now: number): number {
  * What of the chat still runs once its own turn has ended, as one line at the
  * chat's end: the working mark while a task works or a video is being made,
  * how many of each, and how long the oldest has run. A video alone is named
- * too. Pressing it lists each one, with its own Stop where it has one.
+ * too, and pressing it goes up to the video's space. Pressing it otherwise
+ * lists each one, with its own Stop where it has one.
  *
  * With only commands running, the mark is a terminal window and nothing moves:
  * a job outliving its call is not the agent still at work.
  */
-export function RunningLine({ items }: { items: readonly RunningItem[] }) {
+export function RunningLine({
+  items,
+  videoSpaces,
+}: {
+  items: readonly RunningItem[];
+  videoSpaces: VideoSpacePlaces;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
   const now = useTicking(true);
   const isWorking = items.some((item) => item.kind !== "command");
   const only = items.length === 1 ? items[0] : undefined;
+  const showRow = useShowRow();
+  /** The turn a video's space is in; one a task asked for has none here. */
+  const spaceTurn = (item: RunningItem) =>
+    item.kind === "video" ? videoSpaces.get(item.id)?.turn : undefined;
+  const showSpace = (item: RunningItem) => {
+    const turn = spaceTurn(item);
+    if (turn !== undefined) {
+      setIsOpen(false);
+      void showRow(anchor.current, { selector: boxSelector(item.id), turn });
+    }
+  };
+  const jumpsTo = only && spaceTurn(only) !== undefined ? only : undefined;
   return (
     <Popover onOpenChange={setIsOpen} open={isOpen}>
       <PopoverAnchor asChild>
         <div className="self-start" ref={anchor}>
           <RowLine
+            isJump={jumpsTo !== undefined}
             isLive={isWorking}
             isOpen={isOpen}
             label={runningWorkLabel(items)}
@@ -56,7 +82,11 @@ export function RunningLine({ items }: { items: readonly RunningItem[] }) {
               )
             }
             onClick={() => {
-              setIsOpen((open) => !open);
+              if (jumpsTo) {
+                showSpace(jumpsTo);
+              } else {
+                setIsOpen((open) => !open);
+              }
             }}
             right={
               <>
@@ -88,8 +118,10 @@ export function RunningLine({ items }: { items: readonly RunningItem[] }) {
         }}
       >
         <RunningWorkList
+          hasSpace={(item) => spaceTurn(item) !== undefined}
           items={items}
           now={now}
+          onShowSpace={showSpace}
           onOpenTask={() => {
             setIsOpen(false);
           }}

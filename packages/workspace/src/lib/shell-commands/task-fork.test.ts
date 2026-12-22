@@ -175,7 +175,7 @@ afterEach(async () => {
  * reply in flight whose last call is the `instrument task new` itself, still unanswered.
  */
 function conversation(sessionId: StoreId.Session): SessionMessage.WithParts[] {
-  const createdAt = new Date("2026-10-06T10:00:00.000Z");
+  const createdAt = new Date();
   const message = <T extends SessionMessage.WithParts>(
     build: (id: StoreId.Message) => T,
   ) => build(StoreId.newMessageId());
@@ -708,7 +708,7 @@ describe("task new", () => {
   });
 
   it("reads a request that asked for a task and a question as answered, when the task starts on the turn's first step", async () => {
-    const createdAt = new Date("2026-10-06T10:05:00.000Z");
+    const createdAt = new Date();
     const askId = StoreId.newMessageId();
     await save({
       id: askId,

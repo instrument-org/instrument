@@ -11,7 +11,7 @@ import {
 } from "@/client/hooks/use-open-target";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
-import { getFileKindLabel } from "@/shared/get-file-type";
+import { getFileKindLabel, getFileType } from "@/shared/get-file-type";
 import { cn } from "@/client/lib/utils";
 import {
   type ChatId,
@@ -25,6 +25,7 @@ import { fork } from "radashi";
 import { useContext, useState } from "react";
 
 import { type CardVersion } from "./card-version";
+import { ClipsDrawnContext } from "./clips-drawn-context";
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { FolderRowCard, UnreachableFileRowCard } from "./file-preview-card";
 import { FilesGrid, reservesRoom, rowCardLayout } from "./files-grid";
@@ -80,7 +81,9 @@ export function AgentFilesBlock({
   // every further keystroke. A line is finished once a newline follows it.
   const lineBreak = content.lastIndexOf("\n");
   const settledContent = isArriving ? content.slice(0, lineBreak + 1) : content;
-  const paths = parseFilesBlock(settledContent).filter(isDrawablePath);
+  const named = parseFilesBlock(settledContent).filter(isDrawablePath);
+  const isDrawnAbove = useIsDrawnAbove(named);
+  const paths = named.filter((path) => !isDrawnAbove(path));
 
   // The line still being typed, which the grid holds a place for without
   // drawing. Every fence has one until it closes -- the code node drops the
@@ -97,7 +100,8 @@ export function AgentFilesBlock({
           (path) =>
             !isFolderPath(path) &&
             reservesRoom({ filename: path }) &&
-            !paths.includes(path),
+            !paths.includes(path) &&
+            !isDrawnAbove(path),
         )
     : undefined;
 
@@ -110,6 +114,31 @@ export function AgentFilesBlock({
       pendingFilePath={pendingPath}
     />
   );
+}
+
+/**
+ * Whether a path is a clip the transcript draws itself (`ClipsDrawnContext`),
+ * named as the reply was given it or by another path to the same file. A video
+ * whose place is not known yet is taken for one until it is.
+ */
+function useIsDrawnAbove(paths: readonly string[]) {
+  const { chatId } = useContext(MarkdownChatContext);
+  const clips = useContext(ClipsDrawnContext);
+  const hostPaths = useTranscriptHostPaths(
+    clips.length === 0 ? [] : [...clips, ...paths],
+    chatId,
+  );
+  return (path: string) => {
+    if (clips.length === 0 || getFileType({ filename: path }) !== "video") {
+      return false;
+    }
+    const place = hostPaths[path];
+    return (
+      place === undefined ||
+      clips.includes(path.replace(/^\.\//, "")) ||
+      (place !== null && clips.some((clip) => hostPaths[clip] === place))
+    );
+  };
 }
 
 /**

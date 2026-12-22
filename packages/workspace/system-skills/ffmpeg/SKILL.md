@@ -1,6 +1,6 @@
 ---
 name: ffmpeg
-description: "Convert, trim, compress, and edit local video and audio with FFmpeg, including GIFs, subtitles, and extracting audio."
+description: "Convert, trim, compress, and edit local video and audio with FFmpeg, including GIFs, subtitles, extracting audio, and videos made from photos."
 ---
 
 # FFmpeg

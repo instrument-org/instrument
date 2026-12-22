@@ -118,7 +118,7 @@ import {
   sendsToFocus,
 } from "./agent-browser-focus-guard";
 import { typedTextRuns } from "./agent-browser-typed-text";
-import { cappedWaitResult, capWait, uncappedWait } from "./agent-browser-wait";
+import { capWait, waitOf, waitResult } from "./agent-browser-wait";
 import { tabStanding } from "../capabilities/window";
 import {
   activeTabId,
@@ -1242,8 +1242,8 @@ export function createAgentBrowserCommand({
         stdout: "",
       };
     }
-    const cappedWait = uncappedWait(bridgedArgs.args);
-    let resolvedArgs = capWait(bridgedArgs.args, cappedWait);
+    const wait = waitOf(bridgedArgs.args);
+    let resolvedArgs = capWait(bridgedArgs.args, wait);
     // The shell call drives a page from here on, which its page card shows
     // while the command runs.
     if (callPartId !== undefined && !isInfoOnly && !browserFreeRead) {
@@ -2010,7 +2010,7 @@ export function createAgentBrowserCommand({
       stderr: scrub(stderr),
       stdout: scrub(stdout),
     };
-    const answer = cappedWait ? cappedWaitResult(cappedWait, output) : output;
+    const answer = wait ? waitResult(wait, output) : output;
     // For the end of the bash call to name, when the call's output does not
     // show it, as when the command's output went to /dev/null.
     if (answer.exitCode !== 0) {

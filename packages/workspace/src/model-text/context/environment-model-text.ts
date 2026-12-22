@@ -43,9 +43,12 @@ export const IMAGE_MODEL_SETTING_LINK =
 export const VIDEO_MODEL_SETTING_LINK =
   "[Video model](instrument://settings/video-model)";
 
-/** The link to Settings › AI providers, as part of a sentence the agent writes. */
+/**
+ * The link to the video model with nothing set, which opens Add a video
+ * provider, as part of a sentence the agent writes.
+ */
 export const ADD_PROVIDER_LINK =
-  "[add a provider](instrument://settings/providers)";
+  "[add a provider](instrument://settings/video-model)";
 
 /**
  * The image options the system information gives `generate_image`: which

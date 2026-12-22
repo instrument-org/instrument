@@ -89,7 +89,7 @@ export function withSideClosed(
   closed: TabsModel,
   layout: GroupLayout,
   side: 0 | 1,
-  kept: WindowTab[],
+  kept: readonly WindowTab[],
   place: EntryPlace,
 ): TabsModel {
   const up = layout.sides[side]?.up;
@@ -111,7 +111,7 @@ export function withSideClosed(
 export function withGroupClosed(
   closed: TabsModel,
   layout: GroupLayout,
-  kept: WindowTab[],
+  kept: readonly WindowTab[],
   place: EntryPlace & {
     name?: string | undefined;
     namedByLink?: true | undefined;
@@ -183,7 +183,7 @@ export function reopeningOf(
       kind: "group";
       name: string | undefined;
       place: { after?: string; before?: string } | undefined;
-      tabs: WindowTab[];
+      tabs: readonly WindowTab[];
       ups: Parameters<typeof restoreGroup>[3];
     } {
   const place = entry.sidebarPlace;

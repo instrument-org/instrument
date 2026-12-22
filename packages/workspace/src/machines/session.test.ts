@@ -284,7 +284,6 @@ describe("sessionMachine", () => {
     initialChunkDelaysMs = [],
     llmRequestChunkTimeoutMs = 120_000,
     machine = sessionMachine,
-    maxStepCount,
     modelFeatures,
     providerConfigId = "mock-provider-config-id",
     queuedMessages = [defaultQueuedMessage],
@@ -305,7 +304,6 @@ describe("sessionMachine", () => {
     llmRequestChunkTimeoutMs?: number;
     /** The session machine with test stand-ins provided. */
     machine?: typeof sessionMachine;
-    maxStepCount?: number;
     /** What the model takes and gives; the mock's text-and-tools default otherwise. */
     modelFeatures?: AIGatewayModel.ModelFeatures[];
     providerConfigId?: string;
@@ -366,7 +364,6 @@ describe("sessionMachine", () => {
         agent,
         baseLLMRetryDelayMs,
         llmRequestChunkTimeoutMs,
-        maxStepCount,
         model,
         parentRef: {
           send: vi
@@ -1951,24 +1948,38 @@ describe("sessionMachine", () => {
     });
   });
 
-  it("ends the run at its step limit with a note saying so", async () => {
-    const session = await createAndRunTestMachine({
-      chunkSets: [readFileChunks, readFileChunks, readFileChunks, finishChunks],
-      maxStepCount: 2,
+  it("tells a run whose steps repeat that they do, then stops it", async () => {
+    const prompts: string[] = [];
+    const result = await createActorAndTask({
+      aiSDKModel: new MockLanguageModelV4({
+        doStream: async ({ prompt }) => {
+          prompts.push(JSON.stringify(prompt));
+          return {
+            rawCall: { rawPrompt: null, rawSettings: {} },
+            stream: simulateReadableStream({
+              chunks: [...readFileChunks, streamFinishChunk],
+            }),
+          };
+        },
+      }),
     });
 
-    expect(outline(session)).toMatchInlineSnapshot(`
+    const session = await runTestMachine(result);
+
+    expect(
+      prompts.map(
+        (prompt) =>
+          /Your last (\d) steps made the same tool calls/.exec(
+            prompt.slice(prompt.lastIndexOf("instrument-system-note") - 400),
+          )?.[1],
+      ),
+    ).toEqual([undefined, undefined, undefined, "3", "4"]);
+    expect(outline(session).slice(-4)).toMatchInlineSnapshot(`
       [
-        "<user>",
-        "<text>Hello, I need help with something.</text>",
         "<assistant finishReason="stop" tokens="13" model="mock-model-id" provider="instrument">",
-        "<step-start step="1" />",
+        "<step-start step="5" />",
         "<tool tool="read_file" state="output-available" callId="test-call-1">",
-        "<assistant finishReason="stop" tokens="13" model="mock-model-id" provider="instrument">",
-        "<step-start step="2" />",
-        "<tool tool="read_file" state="output-available" callId="test-call-1">",
-        "<assistant finishReason="max-steps" model="instrument-synthetic" provider="system">",
-        "<data-maxSteps maxStepCount="2" />",
+        "<assistant finishReason="error" model="instrument-synthetic" provider="system" errorKind="repetition" errorMessage="The turn's last 5 steps made the same tool calls and got the same results" />",
       ]
     `);
   });

@@ -4,6 +4,7 @@ import {
   pickedToSetUp,
   readyShownFirst,
   readyToSetUp,
+  setUpLineServices,
   setUpLineWords,
 } from "./ready-to-set-up";
 
@@ -104,7 +105,7 @@ describe("setUpLineWords", () => {
         service("Slack", "computer"),
         service("Linear", "browser"),
       ],
-      words: "Finish setting up Gmail and 2 more",
+      words: "Finish setting up Gmail",
     },
     {
       ready: [
@@ -124,6 +125,6 @@ describe("setUpLineWords", () => {
       words: "Set up Slack, Figma and 2 more apps you use",
     },
   ])("$words", ({ ready, words }) => {
-    expect(setUpLineWords(ready)).toBe(words);
+    expect(setUpLineWords(setUpLineServices(ready))).toBe(words);
   });
 });

@@ -39,6 +39,7 @@ export * from "./lib/get-ai-sdk-web-search-model";
 export * from "./lib/hosted-limiter";
 export * from "./lib/image-capabilities";
 export { connectionName, MediaModelUnavailable } from "./lib/media-models";
+export { imageModelNames, videoModelNames } from "./lib/media-model-names";
 export { isRouterModel } from "./lib/is-router-model";
 export * from "./lib/model-cache";
 export {

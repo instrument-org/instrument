@@ -1035,7 +1035,7 @@ export function turnParts(
 const MAKER_BY_NAME: [RegExp, string][] = [
   [/^claude/, "anthropic"],
   [/^(gpt|chatgpt|codex|o\d)/, "openai"],
-  [/^gemini/, "google"],
+  [/^(gemini|veo)/, "google"],
   [/^grok/, "xai"],
   [/^(llama|meta)/, "meta"],
   [/^(mistral|codestral|devstral)/, "mistralai"],

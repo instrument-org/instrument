@@ -43,7 +43,10 @@ export function fetchCredits(
     const read = async <T>(path: `/${string}`, schema: z.ZodType<T>) => {
       const response = await fetch(apiURL({ config, path }), { headers });
       if (!response.ok) {
-        throw new Error(`Failed to fetch ${path} (${String(response.status)})`);
+        throw new TypedError.Fetch(
+          `Failed to fetch ${path} (${String(response.status)})`,
+          { status: response.status },
+        );
       }
       return schema.parse(await response.json());
     };
@@ -67,6 +70,7 @@ export function fetchCredits(
       (error) =>
         new TypedError.Fetch("Failed to fetch credits", {
           cause: error,
+          status: error instanceof TypedError.Fetch ? error.status : undefined,
         }),
     );
   });

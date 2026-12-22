@@ -138,14 +138,20 @@ function reply(
   {
     createdAt = NOW,
     extraUsage,
-  }: { createdAt?: Date; extraUsage?: { planResetsAt: number } } = {},
+    savedKey,
+  }: {
+    createdAt?: Date;
+    extraUsage?: { planResetsAt: number };
+    /** The saved key it ran on, while the person still has it. */
+    savedKey?: string;
+  } = {},
 ) {
   return {
     id: "msg_stopped",
     metadata: {
       aiGatewayModel: {
         name: "<model>",
-        params: { provider },
+        params: { provider, providerConfigId: savedKey },
         uri: `model?provider=${provider}`,
       },
       createdAt,
@@ -214,7 +220,9 @@ function Note({
     modelURI: modelURI as AIGatewayModelURI.Type,
     onContinue: none,
   });
-  return note?.render({ nudge: 0, openModelPicker: none }) ?? null;
+  return (
+    note?.render({ nudge: 0, openModelPicker: none, pickModel: none }) ?? null
+  );
 }
 
 /** A link to the Settings row or page a request opens. */
@@ -484,12 +492,16 @@ function planLimitsAndReturns() {
 }
 
 async function signedOut() {
+  const savedKey = "saved-key";
+  rpc.answers["providerConfig.live.list"] = [
+    { id: savedKey, maskedApiKey: "sk-…3kQ9", type: OWN_KEY },
+  ];
   return [
     ...(await perSubscription("Subscription signed out", (provider) =>
       seen(card(reply(refused("auth", { statusCode: 401 }), provider))),
     )),
     `- Instrument account signed out, on a reply to Instrument's models that failed: ${await seen(card(reply(refused("auth", { statusCode: 401 }), OURS)))}`,
-    `- Own key refused: ${await seen(card(reply(refused("auth", { statusCode: 401 }), OWN_KEY)))}`,
+    `- Own key refused: ${await seen(card(reply(refused("auth", { statusCode: 401 }), OWN_KEY, { savedKey })))}`,
     `- No key: ${await seen(card(reply({ kind: "api-key", message: "<the provider's words>" }, OWN_KEY)))}`,
   ];
 }
@@ -669,6 +681,10 @@ async function modelErrors() {
     ],
     ["Empty reply", refused("transient", { message: EMPTY_RESPONSE_MESSAGE })],
     ["Repeating", { kind: "repetition", message: "repeated" }],
+    [
+      "Repeating a step",
+      { kind: "repetition", message: "repeated", repeatedSteps: true },
+    ],
     [
       "Thinking with no reply",
       { kind: "repetition", message: "repeated", reasoningOnly: true },

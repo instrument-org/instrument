@@ -321,7 +321,7 @@ export function ShelfGroup({
       <h2 className="font-serif text-2xl leading-tight font-normal tracking-tight">
         {title}
       </h2>
-      <div className="mt-5 space-y-8 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-7">
+      <div className="mt-5 space-y-8 [&>:not(:first-child)]:border-t [&>:not(:first-child)]:border-border [&>:not(:first-child)]:pt-7">
         {children}
       </div>
     </section>

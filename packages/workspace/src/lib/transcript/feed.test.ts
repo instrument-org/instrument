@@ -101,6 +101,30 @@ describe("TranscriptProjection", () => {
     ]);
   });
 
+  it.each(["the notes", "the late step"])(
+    "places %s by the session's order where that is not by id",
+    (arrives) => {
+      const asked = typed("Hi");
+      const notes = typed("");
+      const late = stored("assistant", (id) => [text(id, "Late")]);
+      const inOrder = [asked, late, notes];
+      const last = arrives === "the notes" ? notes : late;
+      const projection = new TranscriptProjection();
+      const first = projection.reset(inOrder.filter((each) => each !== last));
+
+      const next = projection.update({
+        changed: [last],
+        ids: inOrder.map(({ id }) => id),
+        removed: [],
+      });
+
+      const held = applyFeedEvent(applyFeedEvent(undefined, first), next!);
+      expect(held.messages.map(({ id }) => id)).toEqual(
+        inOrder.map(({ id }) => id),
+      );
+    },
+  );
+
   it("sends only the words a token adds", () => {
     const messageId = StoreId.newMessageId();
     const partId = StoreId.newPartId();

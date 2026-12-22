@@ -161,6 +161,9 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
         window.clearTimeout(closeTimer.current);
         return;
       }
+      if (isContextMenuOpen()) {
+        return;
+      }
       const isWarm =
         at === "focus" ||
         shownRef.current !== null ||
@@ -228,6 +231,19 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
       {children}
       {shown ? <SharedTooltipSurface shown={shown} /> : null}
     </SharedTooltipsContext>
+  );
+}
+
+/**
+ * Whether a right-click menu is up. The app's own are not modal, so the rows
+ * and tabs around one still take the pointer, and a tooltip of theirs would
+ * stand over the menu.
+ */
+function isContextMenuOpen() {
+  return (
+    document.querySelector(
+      '[data-slot="context-menu-content"][data-state="open"]',
+    ) !== null
   );
 }
 

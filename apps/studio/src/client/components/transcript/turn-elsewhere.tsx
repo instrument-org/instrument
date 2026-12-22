@@ -3,18 +3,32 @@ import { type ChatNote } from "@/client/components/billing/chat-note";
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { type WorkspaceDevice } from "@/client/components/settings/computers-section";
 import { formatElapsed } from "@/client/lib/format-time";
-import { osConventions } from "@/client/lib/utils";
+import { thisComputerInLine } from "@/client/components/computer-picker";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
+import { Button } from "@/client/components/ui/button";
 import { type Draft } from "@/shared/drafts";
 import { isInside } from "@/shared/window/host-path";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { type ChatId } from "@instrument-org/workspace/client";
+import {
+  type ChatId,
+  opensTurn,
+  type TranscriptMessage,
+} from "@instrument-org/workspace/client";
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react/ArrowsLeftRight";
+import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { LaptopIcon } from "@phosphor-icons/react/Laptop";
 import { MoonIcon } from "@phosphor-icons/react/Moon";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
+import { type ReactNode } from "react";
 
+import { ArrivingWords } from "../arriving-words";
 import { WorkingMark } from "../icons/working-mark";
+import { ShimmerSweep } from "../shimmer-sweep";
 import { MidDot, RowLine } from "./activity-row";
 import { useTicking } from "./time";
 
@@ -65,51 +79,100 @@ export function isAsleepAWhile(
 
 /**
  * The chat's end line while its turn waits on, runs on, or is being stopped
- * on another computer: its name, and how long since it was asked.
+ * on another computer, or moves to one: its name, which opens the menu that
+ * moves the message, and how long since it was asked. Moving, it says which
+ * computer to, and offers not to wait for the one before to stop.
  */
 export function TurnElsewhereLine({
   asleep,
+  menu,
   name,
+  onStartNow,
   turn,
 }: {
   /** The computer has been asleep a while, which the mark shows. */
   asleep: boolean;
+  /** The menu of computers the name opens; the name alone without it. */
+  menu?: ReactNode;
+  /** The computer as a line names it. */
   name: string;
+  /** Starts a moved message without waiting; absent once pressed. */
+  onStartNow?: (() => void) | undefined;
   turn: TurnElsewhere;
 }) {
   const now = useTicking(true);
   const clock = (
-    <>
+    <span className="flex shrink-0 translate-y-px items-center text-xs text-muted-foreground tabular-nums">
       <MidDot />
       {formatElapsed(now - turn.at)}
-    </>
+    </span>
   );
   const quietMark = (Icon: typeof LaptopIcon) => (
     <Icon className="size-4 text-muted-foreground" />
   );
+  const named = menu ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          className="-mx-1 flex min-w-0 items-center gap-1 rounded-md px-1 hover:bg-accent data-[state=open]:bg-accent"
+          type="button"
+        >
+          <span className="truncate">{name}</span>
+          <CaretDownIcon className="size-2.5 shrink-0 text-muted-foreground" />
+        </button>
+      </DropdownMenuTrigger>
+      {menu}
+    </DropdownMenu>
+  ) : (
+    <span className="truncate">{name}</span>
+  );
   switch (turn.status) {
     case "waiting": {
       return (
-        <RowLine
-          label={`Waiting for ${name}`}
-          mark={quietMark(asleep ? MoonIcon : LaptopIcon)}
-          right={asleep ? undefined : clock}
-        />
+        <ElsewhereRow mark={quietMark(asleep ? MoonIcon : LaptopIcon)}>
+          <span className="flex min-w-0 items-center gap-1">
+            <span className="shrink-0">Waiting for</span>
+            {named}
+          </span>
+          {!asleep && clock}
+        </ElsewhereRow>
       );
     }
     case "running": {
       return (
-        <RowLine
-          isLive
-          label={`Running on ${name}`}
-          mark={<WorkingMark />}
-          right={clock}
-        />
+        <ElsewhereRow mark={<WorkingMark />}>
+          <span className="flex min-w-0 items-center gap-1">
+            <span className="brand-shiny-text shrink-0">
+              <ArrivingWords text="Running on" />
+              <ShimmerSweep text="Running on" />
+            </span>
+            {named}
+          </span>
+          {clock}
+        </ElsewhereRow>
       );
     }
     case "stopping": {
       return (
         <RowLine label={`Stopping on ${name}…`} mark={quietMark(LaptopIcon)} />
+      );
+    }
+    case "switching": {
+      return (
+        <ElsewhereRow mark={quietMark(ArrowsLeftRightIcon)}>
+          <span className="truncate">Switching to {name}…</span>
+          {clock}
+          {onStartNow && (
+            <Button
+              className="ml-1"
+              onClick={onStartNow}
+              size="xs"
+              variant="outline"
+            >
+              Run on {name} now
+            </Button>
+          )}
+        </ElsewhereRow>
       );
     }
     default: {
@@ -118,14 +181,39 @@ export function TurnElsewhereLine({
   }
 }
 
+/** One line at the chat's end, whose words can hold controls of their own. */
+function ElsewhereRow({
+  children,
+  mark,
+}: {
+  children: ReactNode;
+  mark: ReactNode;
+}) {
+  return (
+    <div className="flex h-7 min-w-0 items-center gap-2 text-sm text-muted-foreground select-none">
+      <span className="flex size-5 shrink-0 items-center justify-center">
+        {mark}
+      </span>
+      {children}
+    </div>
+  );
+}
+
 /**
  * What came of a turn another computer refused, as the note over the box
  * says it, by the reason that computer gave.
  */
-function refusedTitle(name: string, turn: TurnElsewhere): string {
+function refusedTitle(
+  name: string,
+  turn: TurnElsewhere,
+  fromName: string,
+): string {
   switch (turn.reason) {
     case "expired": {
       return `${name} got the message too late`;
+    }
+    case "finished": {
+      return `${fromName} finished before it could stop`;
     }
     case "future": {
       return `${name}’s clock is off`;
@@ -152,7 +240,8 @@ function refusedTitle(name: string, turn: TurnElsewhere): string {
  * needs the person: the computer asleep a while, the turn refused there,
  * or no answer. Run here runs it on this computer, gone once pressed;
  * Choose model picks another of that computer's models where it lists any;
- * Try again asks once more.
+ * Try again asks once more. A message moved from a computer that finished
+ * it first offers to run on the new one too.
  */
 export function turnElsewhereNote({
   asleep,
@@ -162,11 +251,20 @@ export function turnElsewhereNote({
   onChooseModel,
   onRunHere,
   onTryAgain,
+  fromName,
+  offer,
+  onDismiss,
   turn,
 }: {
   asleep: boolean;
   /** The computer lists models this build reads, one of which can be chosen. */
   canChooseModel: boolean;
+  /** The computer the message was moved from, for one moved. */
+  fromName: string;
+  /** Another computer awake to run it, beside this one. */
+  offer?: { name: string; onRun: () => void } | undefined;
+  /** Puts away the note of a message whose first computer finished it. */
+  onDismiss: () => void;
   /** Run here was pressed and its turn has not begun yet. */
   isRunningHere: boolean;
   name: string;
@@ -184,12 +282,45 @@ export function turnElsewhereNote({
       rank: "quiet",
       render: () => (
         <ReplyNote
-          action={runHere}
+          action={
+            <>
+              {runHere}
+              {offer && !isRunningHere && (
+                <ReplyNoteButton onClick={offer.onRun}>
+                  Run on {offer.name}
+                </ReplyNoteButton>
+              )}
+            </>
+          }
           icon={MoonIcon}
-          line="If it wakes up after you run this here, you might get two replies."
+          line={
+            offer
+              ? "If it wakes up after you switch, you might get two replies."
+              : "If it wakes up after you run this here, you might get two replies."
+          }
           tone="neutral"
         >
           {name} is asleep
+        </ReplyNote>
+      ),
+    };
+  }
+  if (turn.status === "refused" && turn.reason === "finished") {
+    return {
+      holdsSend: false,
+      rank: "quiet",
+      render: () => (
+        <ReplyNote
+          action={
+            <ReplyNoteButton onClick={onTryAgain}>
+              Run on {name} too
+            </ReplyNoteButton>
+          }
+          icon={LaptopIcon}
+          onDismiss={onDismiss}
+          tone="neutral"
+        >
+          {refusedTitle(name, turn, fromName)}
         </ReplyNote>
       ),
     };
@@ -213,7 +344,7 @@ export function turnElsewhereNote({
           icon={WarningIcon}
           tone="warn"
         >
-          {refusedTitle(name, turn)}
+          {refusedTitle(name, turn, fromName)}
         </ReplyNote>
       ),
     };
@@ -234,7 +365,7 @@ export function turnElsewhereNote({
           tone="neutral"
         >
           {turn.status === "refused"
-            ? refusedTitle(name, turn)
+            ? refusedTitle(name, turn, fromName)
             : `${name} didn’t answer`}
         </ReplyNote>
       ),
@@ -257,6 +388,38 @@ export function onlyHereName(
     ...(draft?.asks ?? []).map((ask) => ask.path),
   ].find((at) => !isInside(at, workspaceFolder));
   return outside === undefined ? undefined : lastName(outside);
+}
+
+/**
+ * What the chat's newest message takes from outside the Instrument folder,
+ * which keeps it on the computer it was sent on: such a file or folder is
+ * named by its absolute path, where one in the folder is named by its place
+ * there and a copy by its place in the chat.
+ */
+export function keptHereBy(
+  messages: readonly TranscriptMessage[],
+  workspaceFolder: string,
+): "file" | "folder" | undefined {
+  const isOutside = (at: string) =>
+    /^([/\\]|[a-z]:[/\\])/i.test(at) && !isInside(at, workspaceFolder);
+  const parts = messages.findLast(opensTurn)?.parts ?? [];
+  for (const part of parts) {
+    if (part.type === "data-attachments") {
+      if (part.data.files.some((file) => isOutside(file.filePath))) {
+        return "file";
+      }
+      if (part.data.folders?.some((folder) => isOutside(folder.path))) {
+        return "folder";
+      }
+    }
+    if (
+      part.type === "data-asks" &&
+      part.data.asks.some((ask) => isOutside(ask.file.path))
+    ) {
+      return "file";
+    }
+  }
+  return undefined;
 }
 
 /** The last name of a path, whichever way it is written. */
@@ -298,9 +461,4 @@ export function onlyHereNote({
       </ReplyNote>
     ),
   };
-}
-
-/** This computer as a line names it mid-sentence: “this Mac”. */
-function thisComputerInLine(): string {
-  return osConventions().computer.replace(/^This /, "this ");
 }

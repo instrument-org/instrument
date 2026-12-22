@@ -6,6 +6,9 @@ const LAST_SCHEME = /https?:\/\/(?!.*https?:\/\/)/i;
 // Link syntax and quotes left around the address by the paste.
 const WRAPPING = /^[[(<"'`]+|[\])>"'`]+$/g;
 
+// A model server on this computer answers over plain http.
+const THIS_COMPUTER = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?=[:/]|$)/i;
+
 export function fixURL(url: string): string {
   let normalized = url.trim();
   if (!normalized) {
@@ -21,7 +24,7 @@ export function fixURL(url: string): string {
   normalized = normalized.replaceAll("\\", "/");
 
   if (!normalized.startsWith("http://") && !normalized.startsWith("https://")) {
-    normalized = `https://${normalized}`;
+    normalized = `${THIS_COMPUTER.test(normalized) ? "http" : "https"}://${normalized}`;
   }
 
   normalized = normalized.replaceAll(/([^:]\/)\/+/g, "$1");

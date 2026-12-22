@@ -6,6 +6,10 @@ import { handleContentExitAnimation } from "@/client/components/ui/dialog-exit";
 import { dialogSurface } from "@/client/components/ui/dialog-surface";
 import { rememberFocus, returnFocus } from "@/client/components/ui/layer-focus";
 import {
+  DEFAULT_ANSWER,
+  pressDefaultOnReturn,
+} from "@/client/components/ui/press-default";
+import {
   DialogWindowContext,
   useDialogWindowHold,
   useDialogWindowState,
@@ -59,7 +63,7 @@ function AlertDialogAction({
   return (
     <AlertDialogPrimitive.Action
       className={cn(buttonVariants({ size, variant }), className)}
-      data-default={isDefault ? "" : undefined}
+      {...(isDefault && DEFAULT_ANSWER)}
       data-size={size}
       data-slot="alert-dialog-action"
       data-variant={variant}
@@ -91,33 +95,6 @@ function AlertDialogCancel({
       </span>
     </AlertDialogPrimitive.Cancel>
   );
-}
-
-/**
- * Return presses the dialog's default answer wherever the keyboard is, as a
- * desktop dialog's does; Space still presses the focused button.
- */
-function pressDefaultOnReturn(event: React.KeyboardEvent<HTMLDivElement>) {
-  if (
-    event.key !== "Enter" ||
-    event.nativeEvent.isComposing ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.altKey ||
-    event.shiftKey ||
-    (event.target instanceof HTMLElement &&
-      event.target.closest("input, textarea, [contenteditable='true']"))
-  ) {
-    return;
-  }
-  const answers = event.currentTarget.querySelectorAll<HTMLButtonElement>(
-    "[data-slot=alert-dialog-action][data-default]:not(:disabled)",
-  );
-  const answer = answers[answers.length - 1];
-  if (answer) {
-    event.preventDefault();
-    answer.click();
-  }
 }
 
 function AlertDialogContent({
@@ -176,9 +153,7 @@ function AlertDialogContent({
         }
         onKeyDown={(event) => {
           onKeyDown?.(event);
-          if (!event.defaultPrevented) {
-            pressDefaultOnReturn(event);
-          }
+          pressDefaultOnReturn(event);
         }}
         onAnimationEnd={handleContentExitAnimation(
           onAnimationEnd,

@@ -39,6 +39,8 @@ import { ownMessages } from "./activity";
 import { addChildTask, type ChatTask } from "./children";
 import { openOwnFileToRead, ownFolder } from "../own-file";
 import { openAsksOf } from "./open-asks";
+import { movedOnTo, moveStep, runRecords } from "./moved-turn";
+import { startsTurn } from "./starts-turn";
 import { saveFailedTurn } from "./wake-queue";
 
 /**
@@ -640,6 +642,7 @@ const REFUSED_BECAUSE: Record<DeviceRefusal, string> = {
   future: "the clocks of the two computers disagree",
   "missing-file": "what the task carries on from never reached it",
   "no-model": "it cannot run the model asked for",
+  finished: "another computer had already finished it",
   "unknown-kind": "its Instrument is older than this one",
 };
 
@@ -761,11 +764,15 @@ export interface AskActions {
    * at work, or one that ended on a card still waiting for the person.
    */
   stoppable: (chatId: ChatId, sessionId: StoreId.Session) => Promise<boolean>;
-  /** Ends a session's turn here, or takes it off its cards, writing the stop as `by`. */
+  /**
+   * Ends a session's turn here, or takes it off its cards, writing the stop
+   * as `by`; with `tasks`, the tasks the chat started on this computer too.
+   */
   stop: (
     chatId: ChatId,
     sessionId: StoreId.Session,
     by: Stopper,
+    also?: { tasks: boolean },
   ) => Promise<unknown>;
   /**
    * The model a turn asks for, on this computer, as another computer listed
@@ -790,6 +797,8 @@ export interface AskActions {
       notes?: SessionMessage.UserWithParts | undefined;
     },
   ) => Promise<unknown>;
+  /** Has the chat's asks looked at again in a while: a turn waits on another computer. */
+  lookAgain?: (chatId: ChatId, inMs: number) => void;
   /** Ends a turn taken here that cannot run, with an error reply the asker reads. */
   failTurn: (chatId: ChatId, sessionId: StoreId.Session) => Promise<unknown>;
 }
@@ -916,6 +925,9 @@ async function endUnstarted(
 /** The turn asks this process has run, each once. */
 const turnsRunHere = new Set<string>();
 
+/** When this process first read each turn ask that waits on another computer, in ms. */
+const heldSince = new Map<string, number>();
+
 /**
  * Answers each ask of a chat that names this computer and that it has not
  * answered: refused with the first reason that holds, otherwise taken, then
@@ -926,8 +938,11 @@ const turnsRunHere = new Set<string>();
  * this computer's to start, however long ago it was taken, unless a stop
  * was asked for it first. One whose start failed on what waiting can bring
  * is tried again on the next look, for `START_RETRY_MS`; any other failed
- * start ends the task failed in its log, once. Callers run it one call at a
- * time, so one ask is answered once.
+ * start ends the task failed in its log, once. A turn whose message has
+ * since been asked of another computer is never begun here, and is stopped
+ * when it has. One moved here from another computer waits on that one
+ * (`moveStep`), and is looked at again. Callers run it one call at a time,
+ * so one ask is answered once.
  */
 export async function answerAsksHere(
   chatId: ChatId,
@@ -942,15 +957,16 @@ export async function answerAsksHere(
   // ask naming it counts an answer from.
   const here = chatRecords().device;
   const states = await deviceAskStates(chatId, chatSessionId);
+  const stopsHere = states.flatMap((state) => {
+    const stop = askOfKind(state.ask, "stop");
+    return stop && stop.device === here && state.status !== "refused"
+      ? [stop.stop]
+      : [];
+  });
   // The tasks a stop was asked of this computer for, which it never starts.
-  const stopsAsked = new Set(
-    states.flatMap((state) => {
-      const stop = askOfKind(state.ask, "stop");
-      return stop && stop.device === here && state.status !== "refused"
-        ? [stop.stop.session]
-        : [];
-    }),
-  );
+  const stopsAsked = new Set(stopsHere.map(({ session }) => session));
+  // The turns, by their asks.
+  const turnStopsAsked = new Set(stopsHere.map(({ ask }) => ask));
   const start = async (task: TaskAsk) => {
     if (
       stopsAsked.has(task.id) ||
@@ -992,7 +1008,7 @@ export async function answerAsksHere(
       model?: ListedModelRef | undefined;
     },
   ) => {
-    if (turnsRunHere.has(ask)) {
+    if (turnsRunHere.has(ask) || turnStopsAsked.has(ask)) {
       return;
     }
     const history = await ChatReads.history({
@@ -1038,12 +1054,24 @@ export async function answerAsksHere(
   // An earlier message still waits for its files, so no later one is
   // answered before it: the person's messages run in the order sent.
   let earlierTurnWaits = false;
+  let lookInMs: number | undefined;
   for (const state of states) {
     if (state.ask.device !== here || state.status === "refused") {
       continue;
     }
     const task = taskAskOf(state);
     const turn = askOfKind(state.ask, "turn");
+    if (turn && movedOnTo(turn, states)) {
+      if (
+        state.status === "taken" &&
+        !turnStopsAsked.has(turn.id) &&
+        (await turnBegunHere(chatId, chatSessionId, turn.id)) === "newest" &&
+        (await actions.stoppable(chatId, chatSessionId))
+      ) {
+        await actions.stop(chatId, chatSessionId, "person", { tasks: true });
+      }
+      continue;
+    }
     if (state.status === "taken") {
       if (task) {
         await start(task);
@@ -1054,7 +1082,12 @@ export async function answerAsksHere(
       continue;
     }
     const age = now.getTime() - state.ask.at.getTime();
-    if (state.ask.withdrawn || age >= GIVE_UP_MS) {
+    const stop = askOfKind(state.ask, "stop");
+    // A stop naming the run it stops can stop nothing else, so it is
+    // carried out however late it is read: this computer was asleep.
+    const namesItsRun =
+      stop?.stop.ask !== undefined || stop?.stop.message !== undefined;
+    if (state.ask.withdrawn || (age >= GIVE_UP_MS && !namesItsRun)) {
       continue;
     }
     const answer = async (
@@ -1072,10 +1105,9 @@ export async function answerAsksHere(
     };
     const refuse = (reason: DeviceRefusal) =>
       answer({ reason, result: "refused" });
-    const stop = askOfKind(state.ask, "stop");
     if (!task && !stop && !turn) {
       await refuse("unknown-kind");
-    } else if (-age > TAKE_MS) {
+    } else if (-age > TAKE_MS && !namesItsRun) {
       await refuse("future");
     } else if (turn) {
       const message = await arrivedMessage(
@@ -1090,7 +1122,21 @@ export async function answerAsksHere(
         earlierTurnWaits = true;
         chatsToLookAgain.add(chatId);
       } else {
-        if (await actions.turnModel(turn.turn.model)) {
+        const records = await runRecords(chatId, chatSessionId);
+        const heldAt = heldSince.get(turn.id) ?? now.getTime();
+        const step =
+          records &&
+          (await moveStep(turn, records, now.getTime() - heldAt, now));
+        if (step?.kind === "wait") {
+          heldSince.set(turn.id, heldAt);
+          earlierTurnWaits = true;
+          lookInMs = Math.min(lookInMs ?? Infinity, step.lookInMs);
+          continue;
+        }
+        heldSince.delete(turn.id);
+        if (step?.kind === "finished") {
+          await refuse("finished");
+        } else if (await actions.turnModel(turn.turn.model)) {
           await answer({ result: "taken" });
           await runTurn(turn.id, turn.turn);
         } else {
@@ -1106,7 +1152,7 @@ export async function answerAsksHere(
         await start(task);
       }
     } else if (stop) {
-      if (age >= TAKE_MS) {
+      if (age >= TAKE_MS && !namesItsRun) {
         await refuse("expired");
         continue;
       }
@@ -1124,7 +1170,9 @@ export async function answerAsksHere(
           (await actions.stoppable(chatId, chatSessionId))
         ) {
           await answer({ result: "taken" });
-          await actions.stop(chatId, chatSessionId, stop.stop.by);
+          await actions.stop(chatId, chatSessionId, stop.stop.by, {
+            tasks: stop.stop.tasks === true,
+          });
         } else {
           await refuse("ended");
         }
@@ -1143,9 +1191,17 @@ export async function answerAsksHere(
         askOfKind(target.ask, "turn") &&
         stop.stop.session === chatSessionId
       ) {
-        if (await actions.stoppable(chatId, chatSessionId)) {
+        const begun = await turnBegunHere(chatId, chatSessionId, target.ask.id);
+        if (begun === "no") {
+          await answer({ reason: "unstarted", result: "taken" });
+        } else if (
+          begun === "newest" &&
+          (await actions.stoppable(chatId, chatSessionId))
+        ) {
           await answer({ result: "taken" });
-          await actions.stop(chatId, chatSessionId, stop.stop.by);
+          await actions.stop(chatId, chatSessionId, stop.stop.by, {
+            tasks: stop.stop.tasks === true,
+          });
         } else {
           await refuse("ended");
         }
@@ -1164,6 +1220,42 @@ export async function answerAsksHere(
       }
     }
   }
+  if (lookInMs !== undefined) {
+    actions.lookAgain?.(chatId, lookInMs);
+  }
+}
+
+/**
+ * Whether the turn an ask is for has begun here, which its notes and the
+ * start of an answer after them say, and is the newest turn this computer
+ * began in the chat, or `past` once a later one has.
+ */
+async function turnBegunHere(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  ask: string,
+): Promise<"newest" | "no" | "past"> {
+  const history = await ChatReads.history({ chatId, sessionId });
+  const writers = await ChatReads.writers({ chatId });
+  if (history.isErr() || writers.isErr()) {
+    return "past";
+  }
+  const mine = history.value.messages.filter(
+    ({ id }) => writers.value.get(id) === chatRecords().device,
+  );
+  const notes = mine.findIndex(
+    (each) => each.role === "user" && each.metadata.turnAsk === ask,
+  );
+  if (notes === -1) {
+    return "no";
+  }
+  if (mine.slice(notes + 1).some(startsTurn)) {
+    return "past";
+  }
+  return turnsRunHere.has(ask) ||
+    mine.slice(notes).some(({ role }) => role === "assistant")
+    ? "newest"
+    : "no";
 }
 
 /** What asking another computer to stop a task of the chat came to. */

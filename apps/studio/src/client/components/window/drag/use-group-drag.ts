@@ -80,12 +80,12 @@ export function useSideStrip({
 }: {
   group: string;
   side: 0 | 1;
-  tabs: WindowTab[];
+  tabs: readonly WindowTab[];
 }): {
   carriedKey?: string;
   chosenId?: string;
   heldAt?: { grabX: number; key: string };
-  tabs: WindowTab[];
+  tabs: readonly WindowTab[];
 } {
   const drag = useAtomValue(dragAtom);
   const { allTabs } = useWindowTabs();

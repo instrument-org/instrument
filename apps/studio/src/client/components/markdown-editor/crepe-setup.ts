@@ -4,6 +4,11 @@
 // the stylesheet lays out the caret's blocks by.
 import { codeHighlighting } from "@/client/components/code-editor/theme";
 import { type Editor, remarkStringifyOptionsCtx } from "@milkdown/kit/core";
+import {
+  blockquoteAttr,
+  headingAttr,
+  hrAttr,
+} from "@milkdown/kit/preset/commonmark";
 import { remarkGFMPlugin } from "@milkdown/kit/preset/gfm";
 import { Plugin } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
@@ -88,6 +93,12 @@ export function configureMarkdown(editor: Editor) {
     ctx.set(remarkGFMPlugin.options.key, { singleTilde: false });
   });
   editor.config(keepCalloutMarkers);
+  // What the stylesheet spaces the next block from (`markdown-editor.css`).
+  editor.config((ctx) => {
+    ctx.set(headingAttr.key, () => ({ class: "md-heading" }));
+    ctx.set(blockquoteAttr.key, () => ({ class: "md-quote" }));
+    ctx.set(hrAttr.key, () => ({ class: "md-rule" }));
+  });
   // Serialized lists and rules use `-`, the marker most Markdown in the wild (and the agent) writes.
   editor.config((ctx) => {
     ctx.update(remarkStringifyOptionsCtx, (prev) => ({

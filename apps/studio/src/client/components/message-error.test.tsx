@@ -26,6 +26,9 @@ vi.mock("./window/use-plan-connect", () => ({
   }),
 }));
 
+import { manageProviderModalAtom } from "@/client/atoms/manage-provider-modal";
+import { getDefaultStore } from "jotai";
+
 import { MessageError } from "./message-error";
 import { TooltipProvider } from "./ui/tooltip";
 
@@ -47,6 +50,11 @@ vi.mock("./window/chat-list-query", () => ({
   }),
 }));
 
+const SAVED_KEY = vi.hoisted(() => ({
+  id: "saved-key",
+  maskedApiKey: "sk-…3kQ9",
+  type: "openrouter",
+}));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     auth: {
@@ -77,6 +85,16 @@ vi.mock("@/client/rpc/client", async () => ({
               queryKey: ["gateway", "models"],
             }),
           },
+        },
+      },
+    },
+    providerConfig: {
+      live: {
+        list: {
+          experimental_liveOptions: () => ({
+            queryFn: () => Promise.resolve([SAVED_KEY]),
+            queryKey: ["providerConfig"],
+          }),
         },
       },
     },
@@ -575,6 +593,48 @@ describe("MessageError", () => {
       expect(container.textContent).not.toContain("rejected");
     },
   );
+
+  it("replaces the saved key a provider refused, and leads to Settings once it is gone", async () => {
+    const refused = (providerConfigId: string) => {
+      const message = messageWithError(
+        {
+          classification: "auth",
+          kind: "api-call",
+          message: "Refused",
+          name: "AI_APICallError",
+          statusCode: 401,
+          url: "http://localhost/ai-gateway/providers/openrouter/responses",
+        },
+        null,
+      );
+      message.metadata.aiGatewayModel = {
+        name: "Test Model",
+        params: { provider: "openrouter", providerConfigId },
+      } as SessionMessage.Assistant["metadata"]["aiGatewayModel"];
+      return renderWithProviders(
+        <TooltipProvider>
+          <MessageError
+            chatId={ChatIdSchema.parse("2026-10-29-model-error")}
+            isAgentRunning={false}
+            isLastMessage
+            message={message}
+          />
+        </TooltipProvider>,
+      );
+    };
+    const { unmount } = refused(SAVED_KEY.id);
+    fireEvent.click(await screen.findByRole("button", { name: "Replace key" }));
+    expect(getDefaultStore().get(manageProviderModalAtom)).toEqual({
+      config: SAVED_KEY,
+      replacesKey: true,
+    });
+    unmount();
+
+    refused("removed-key");
+    expect(
+      await screen.findByRole("button", { name: "Edit AI providers" }),
+    ).not.toBeNull();
+  });
 
   describe("Change model", () => {
     const apiCall = (

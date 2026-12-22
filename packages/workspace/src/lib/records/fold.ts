@@ -21,6 +21,8 @@ import { type DeviceId } from "./device-id";
 import { parseRecordFileName } from "./file-names";
 import { FILE_START, type ReadCursor } from "./read-lines";
 import { readLog, readSettings } from "./read-records";
+import { inRunOrder } from "./run-order";
+import { type SessionStop, standingStop } from "./standing-stop";
 import {
   type LogRecord,
   type SettingField,
@@ -82,7 +84,11 @@ export interface FoldedSession {
   handle?: string;
   id: StoreId.Session;
   settings: FoldedSettings;
-  /** The session's own messages, oldest first, each with its parts. */
+  /**
+   * The session's own messages, oldest first, each with its parts; what a
+   * computer wrote for a message since asked of another goes above that
+   * one's (`inRunOrder`).
+   */
   messages: SessionMessage.WithParts[];
   /**
    * What each edited message and everything after it was, by that message's
@@ -101,10 +107,13 @@ export interface FoldedSession {
     windows?: Session.RolloverWindows;
   };
   /**
-   * The newest stop. It applies until a message that starts a turn comes
-   * after it, which the conversation says.
+   * The newest stop of the turn the session is on (`standingStop`). It
+   * applies until a message that starts a turn comes after it, which the
+   * conversation says.
    */
   stopped?: { at: Date; by: Stopper };
+  /** Each device's newest stop, oldest first, which `stopped` is chosen from. */
+  stops?: SessionStop[];
   /** The hosts the session's browser has been on, from its newest `sites` record. */
   sites?: string[];
   /** What the chat waits on the person for, each as its newest `ask` record has it. */
@@ -164,7 +173,8 @@ interface SessionState {
   /** The highest `seq` of each log, of any record and of records after its header. */
   seqs: Map<string, { data: number; last: number }>;
   sites?: Newest<string[]>;
-  stopped?: Newest<NonNullable<FoldedSession["stopped"]>>;
+  /** Each device's newest stop. */
+  stops: Map<DeviceId, Newest<SessionStop>>;
   asks: Map<string, Newest<AskRecord>>;
   deviceAsks: Map<string, Newest<DeviceAsk>>;
   deviceAnswers: Newest<DeviceAnswerGiven>[];
@@ -434,9 +444,15 @@ export class ChatFold {
         );
         break;
       case "stop":
-        session.stopped = newer(
-          session.stopped,
-          { at: record.at, by: record.by },
+        keepNewest(
+          session.stops,
+          header.device,
+          {
+            at: record.at,
+            by: record.by,
+            device: header.device,
+            ...(record.turn === undefined ? {} : { turn: record.turn }),
+          },
           place,
         );
         break;
@@ -567,6 +583,7 @@ export class ChatFold {
       retracted: new Set(),
       rollovers: new Map(),
       seqs: new Map(),
+      stops: new Map(),
       ticks: new Map(),
       updatedAt: 0,
     };
@@ -799,9 +816,19 @@ function folded(
   session: SessionState,
   settings: SettingState,
 ): FoldedSession {
-  const { earlierVersions, messages, replacedBaselines, writtenBy } =
-    messagesOf(session);
+  const {
+    earlierVersions,
+    messages: byId,
+    replacedBaselines,
+    writtenBy,
+  } = messagesOf(session);
+  const deviceAsks = [...session.deviceAsks.values()].map(({ value }) => value);
+  const messages = inRunOrder(byId, { deviceAsks, writtenBy });
   const rollover = rolloverOf(session);
+  const stops = [...session.stops.values()]
+    .toSorted((a, b) => compare(a.place, b.place))
+    .map(({ value }) => value);
+  const stopped = standingStop(stops, messages, writtenBy);
   return {
     app: header.app,
     ...(settings.appTitle && { appTitle: settings.appTitle.value }),
@@ -824,9 +851,7 @@ function folded(
     ...(session.asks.size > 0 && {
       asks: [...session.asks.values()].map(({ value }) => value),
     }),
-    ...(session.deviceAsks.size > 0 && {
-      deviceAsks: [...session.deviceAsks.values()].map(({ value }) => value),
-    }),
+    ...(deviceAsks.length > 0 && { deviceAsks }),
     ...(session.deviceAnswers.length > 0 && {
       deviceAnswers: session.deviceAnswers
         .toSorted((a, b) => compare(a.place, b.place))
@@ -847,7 +872,8 @@ function folded(
         .toSorted((a, b) => compare(a.place, b.place))
         .map(({ value }) => value),
     }),
-    ...(session.stopped && { stopped: session.stopped.value }),
+    ...(stopped && { stopped }),
+    ...(stops.length > 0 && { stops }),
     ...(header.startedAs === undefined ? {} : { startedAs: header.startedAs }),
     updatedAt: new Date(session.updatedAt),
     writtenBy,

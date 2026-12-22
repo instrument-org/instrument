@@ -1,9 +1,9 @@
 /**
  * Whether an overlay that folds at a press anywhere else is open, kept on the
- * root as `data-overlay-open` for the stylesheet, which turns every window
- * drag area off while it is there (`globals.css`). A drag area hands a press
- * to the system as a window move, so the document would never see the press
- * that puts the overlay away.
+ * root as `data-overlay-open` for the stylesheet, which covers every window
+ * drag area while it is there (`#window-drag-cover`, `globals.css`). A drag
+ * area hands a press to the system as a window move, so the document would
+ * never see the press that puts the overlay away.
  *
  * Read from the document rather than set by each overlay, so it lasts exactly
  * as long as an open one is in it and no overlay's cleanup can leave the

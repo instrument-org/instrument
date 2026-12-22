@@ -673,14 +673,15 @@ describe("a card's row asking for X's Grok plan", () => {
       plan: "grok",
       slug: "x",
     });
-    await vi.waitFor(async () => {
-      expect(await openAsks(chatId)).toEqual([]);
+    // The card settles before the chat is woken with it.
+    await vi.waitFor(() => {
+      expect(xEvents(chatId)).toEqual([
+        { event: "declined", plan: "grok", slug: "x" },
+      ]);
     });
 
+    expect(await openAsks(chatId)).toEqual([]);
     expect((await readConnection("x"))?.status).toBe("connected");
-    expect(xEvents(chatId)).toEqual([
-      { event: "declined", plan: "grok", slug: "x" },
-    ]);
   });
 
   it("waits again for the plan signed in from the folded card's row", async () => {

@@ -70,6 +70,8 @@ import {
   toolResultsClearedThrough,
   withCarriedResultsCapped,
 } from "./tool-result-clearing";
+import { timeNoticeDue } from "./time-check";
+import { getCurrentDate } from "./get-current-date";
 import { shellPath } from "./workspace-fs-layout";
 import { getWorkspaceConfig } from "./workspace-config";
 
@@ -980,6 +982,19 @@ export async function prepareModelMessages({
   ) {
     await makeHandoffNotesFolder(chatId);
     preparedMessages.push(requestNote("budget", notice, budget.status));
+  }
+
+  const time = await timeNoticeDue({
+    chatId,
+    messages: allNonContextMessages,
+    now: getCurrentDate(),
+    own: history.own,
+  });
+  if (
+    time !== undefined &&
+    lastSaid(orderedMessages, "time", ownIds)?.status !== time.status
+  ) {
+    preparedMessages.push(requestNote("time", time.text, time.status));
   }
 
   return ok(preparedMessages);

@@ -35,7 +35,6 @@ import {
 import { listChatIds } from "./chat-records";
 import { listChildTasks } from "./children";
 import { deviceAskStates, turnEndedAt } from "./tasks-elsewhere";
-import { joinedMidTurn } from "./mid-turn";
 import { latestStepIn } from "./step-label";
 import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";
@@ -47,9 +46,9 @@ import {
   isRestartedOn,
   isRestartNote,
   isAppClosedNote,
-  isStopNote,
   lastBeforeClosing,
 } from "./wake-event";
+import { startsTurn } from "./starts-turn";
 import { ChatStatusSchema, chatStatusOf, chatWorks } from "./chat-status";
 import {
   answeredSince,
@@ -565,16 +564,21 @@ export async function setChatProject(
  * stopped until a turn starts after it. A user's stop already there from
  * that moment on (the turn's own, saved as it ended) is that stop, and
  * nothing more is written (`ChatRecords.stopped` checks that as it writes).
+ * `endsTurn` is false where what it stopped was a question left waiting,
+ * with no turn of the chat at work here.
  */
 export async function markChatStopped(
   chatId: ChatId,
   at: Date,
+  { endsTurn = true }: { endsTurn?: boolean } = {},
 ): Promise<boolean> {
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
     return false;
   }
-  const written = await ChatWrites.stopped(chatId, sessionId, "person", at);
+  const written = await ChatWrites.stopped(chatId, sessionId, "person", at, {
+    endsTurn,
+  });
   return written.isOk();
 }
 
@@ -1020,26 +1024,33 @@ async function openTurnOf(
   stop: { at: Date } | undefined,
 ): Promise<ChatDigest["openTurn"]> {
   const last = messages.at(-1);
+  const started = messages.findLast(startsTurn);
+  const sessionId = sessionOfChat(chatId);
   if (
     last === undefined ||
-    !messages.some(startsTurn) ||
-    turnEndedAt(messages, stop) !== undefined
+    started?.role !== "user" ||
+    sessionId === undefined
   ) {
     return undefined;
   }
   // A turn asked of another computer is that computer's from the ask,
-  // before anything it writes arrives.
-  const started = messages.findLast(startsTurn);
-  const sessionId = sessionOfChat(chatId);
-  const asked =
-    started === undefined || sessionId === undefined
-      ? undefined
-      : (await deviceAskStates(chatId, sessionId)).findLast(
-          (state) =>
-            askOfKind(state.ask, "turn")?.turn.message === started.id &&
-            (state.status === "taken" ||
-              (state.status === "pending" && !state.ask.withdrawn)),
-        );
+  // before anything it writes arrives, and one moved on from a computer
+  // that stopped partway is the next one's.
+  const states = await deviceAskStates(chatId, sessionId);
+  const ran = states.find(({ ask }) => ask.id === started.metadata.turnAsk);
+  const message =
+    (ran && askOfKind(ran.ask, "turn")?.turn.message) ?? started.id;
+  const asked = states.findLast(
+    (state) =>
+      askOfKind(state.ask, "turn")?.turn.message === message &&
+      (state.status === "taken" || state.status === "pending"),
+  );
+  if (
+    asked?.status !== "pending" &&
+    turnEndedAt(messages, stop) !== undefined
+  ) {
+    return undefined;
+  }
   const writers = await ChatReads.writers({ chatId });
   const device =
     asked?.ask.device ??
@@ -1449,27 +1460,6 @@ function isCardRunning(ask: AskRecord): boolean {
 function hasOwnTurn(chatId: ChatId): boolean {
   const sessionId = sessionOfChat(chatId);
   return sessionId !== undefined && isWorking(chatId, sessionId);
-}
-
-/**
- * Whether a message started a turn of the chat's own: one the user sent, or
- * a wake's. One that joined a turn already under way started none, and nor
- * did a note a stop left, which wakes nothing: a task's, or a page's that
- * the person took over or closed. Nor did the note a branch is copied with,
- * which ends the copy.
- */
-function startsTurn(message: SessionMessage.WithParts): boolean {
-  return (
-    message.role === "user" &&
-    !isStopNote(message) &&
-    !joinedMidTurn(message) &&
-    !message.parts.some(
-      (part) =>
-        part.type === "data-branchedFrom" ||
-        (part.type === "data-pageTakeover" &&
-          (part.data.stage === "taken" || part.data.stage === "closed")),
-    )
-  );
 }
 
 /**

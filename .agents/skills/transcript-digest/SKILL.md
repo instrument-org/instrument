@@ -1,6 +1,6 @@
 ---
 name: transcript-digest
-description: Digest an Instrument chat's session before reading it, from its records folder (what the app's developer-mode Copy › Developer Details hands over as `Records folder:`) or an exported `*-transcript.md`. Use whenever someone hands over a chat location or a transcript to review, asks how a run went, where its time went, whether it shows harness issues, why a task failed or stalled, or passes a chat transcript whose child tasks matter. Gives timing buckets, failed/repeated/slow calls and one line per step with line numbers, so the Markdown is read only where it matters.
+description: Digest an Instrument chat's session before reading it, from its records folder (what the app's developer-mode Copy › Developer Details hands over as `Records folder:`) or an exported `*-transcript.md`. Use whenever someone hands over a chat location or a transcript to review, asks how a run went, where its time went, whether it shows harness issues, why a task failed or stalled, passes a chat transcript whose child tasks matter, or asks how often a command fails or a note helps across many chats. Gives timing buckets, failed/repeated/slow calls and one line per step with line numbers, so the Markdown is read only where it matters.
 ---
 
 # Transcript digest
@@ -34,6 +34,20 @@ A task's transcript opens with the chat's conversation up to where the task was 
 - **Flags**, worst first: `error` (non-zero exit, error result, or a call the export marks failed), `incomplete` (a call that never finished streaming), `unanswered` (the last user message got no reply), `finish` (a step that ended other than `tool-calls`/`stop`, e.g. `aborted`, `length`, `unknown`, with the provider's error message; an `aborted` step the user's mid-turn message `superseded` is only `info`), `ended-open` (the session stopped mid-call, with the idle time before export), `slow-model` (first token over 10s), `slow-tool` (over 20s of the call itself running), `slow-args` (over 20s for the model to write a call's arguments, which `slow-tool` leaves out), `gap` (over 30s unaccounted inside a turn), `repeat` (a call identical to an earlier one), `big-result` (over 25k characters into context), `truncated`, `cache-miss` (a step right after another step that read nothing from cache, over 2k input tokens: the provider lost the session's cache affinity, which is usually a missing header in `packages/ai-gateway/src/routes/provider.ts`). More than three of one kind collapse into one line with every line number.
 - `sent with:` under a step names the notes its request went out with and the conversation never shows (`turn`, `skill`, `correction`, ...); the transcript has each one's text under `### Request Note:`. Read these before judging why a model did something unprompted.
 - `repeat` is only a lead. Observation commands (`agent-browser snapshot`, `ls`, rereading a file after an edit) legitimately repeat; an identical failing command repeated is the pattern that matters.
+
+## Across many chats
+
+For how often a command fails, or whether a note changes what the agent does, count many chats instead of reading one:
+
+```bash
+pnpm --filter @instrument-org/workspace script:agent-usage-report <folder>... --since 2026-12-01 --split 2026-12-15 --program agent-browser
+```
+
+A folder is a workspace's `.instrument/chats` or a folder of problem reports' files (`reports files <id> --out <folder>/<id>`, the `problem-reports` skill). It prints attempts and failures for each tool and command, the errors behind them, and for each note how often it was sent and what the agent did next, to read against the `(every call)` row. `--split` counts each side of the date a change shipped.
+
+- Run it a week or two after shipping a note, a refusal or an automatic next step. A note followed by the same things as any call is one to remove.
+- Say whose chats were counted. A report's chats are there because something went wrong, so their rates are not everyone's.
+- One chat can make up most of an error's count: read the chats column before calling it common.
 
 ## What it cannot see
 

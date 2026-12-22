@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
@@ -21,6 +21,10 @@ import {
   createMockChatConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
+import {
+  getWorkspaceConfig,
+  setWorkspaceConfig,
+} from "../lib/workspace-config";
 import { TOOL_NAMES } from "../tools/name";
 import { instrumentAgent, shouldContinueAfterHandingOff } from "./instrument";
 
@@ -410,6 +414,20 @@ describe("instrumentAgent", () => {
     } finally {
       Object.defineProperty(process, "platform", { value: platform });
     }
+  });
+
+  it("says nothing of its own runs later only while scheduled chats are off", () => {
+    const base = getWorkspaceConfig();
+    onTestFinished(() => setWorkspaceConfig(base));
+    const withScheduling = (on: boolean) => {
+      setWorkspaceConfig({ ...base, mayScheduleChats: () => on });
+      return instrumentAgent.systemPrompt();
+    };
+
+    expect(withScheduling(false)).toBe(prompt);
+    const [claim = ""] = / Nothing of yours runs later .*/.exec(prompt) ?? [];
+    expect(claim).toContain("two hours at most");
+    expect(withScheduling(true)).toBe(prompt.replace(claim, ""));
   });
 
   it("does the work with every tool, the chat's and a worker's alike", () => {

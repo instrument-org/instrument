@@ -72,6 +72,7 @@ export namespace SessionMessageDataPart {
     "maxSteps",
     "memory",
     "messageGap",
+    "movedFrom",
     "messageSend",
     "modelAnswered",
     "modelChange",
@@ -229,6 +230,8 @@ export namespace SessionMessageDataPart {
     // The chat's tab group as its turn ended, for the line that offers its
     // tabs again when the chat comes back without them.
     turnEndLayout: { author: "any", cadence: "event", shown: "hidden" },
+    // Written by builds whose turns stopped at a number of steps; this one
+    // only reads it.
     maxSteps: { author: "any", cadence: "event", shown: "dev" },
     // What the agent is told it remembers about the user. Context for the
     // model; the user's copy is the Memory section of Settings.
@@ -237,6 +240,8 @@ export namespace SessionMessageDataPart {
     // note telling the model how long the user was away, which the user knows
     // better than the model does.
     messageGap: { author: "any", cadence: "event", shown: "dev" },
+    // The computer the message was on before this one's turn for it.
+    movedFrom: { author: "any", cadence: "event", shown: "dev" },
     // The message card the person pressed Send on, for the agent to send: the
     // card reads it to show it is being sent, and the person's words beside
     // it are all the transcript shows of it.
@@ -247,7 +252,7 @@ export namespace SessionMessageDataPart {
     // is the user's own choice, so naming the moment it changed describes
     // something they did rather than something our assembly did.
     modelChange: { author: "any", cadence: "diff", shown: "always" },
-    // The max-steps treatment, for now: a developer's peek at the note the next
+    // For now, a developer's peek at the note the next
     // turn carries. What a reader of a chat gets is the reply stopping mid-word,
     // which is not enough; the card that says so is still to design.
     outputLimit: { author: "any", cadence: "event", shown: "dev" },
@@ -1442,6 +1447,8 @@ export namespace SessionMessageDataPart {
                 id: z.string(),
                 /** Only in events earlier builds wrote. */
                 openedBy: z.enum(["handed", "task"]).optional(),
+                /** The user's own tab, which no agent of the chat opened. */
+                theirs: z.literal(true).optional(),
                 url: z.string().optional(),
               }),
             )
@@ -2331,6 +2338,18 @@ export namespace SessionMessageDataPart {
   export type DiskSpaceDataPart = z.output<typeof DiskSpaceDataPartSchema>;
 
   /**
+   * On the notes a computer's turn begins with, when another computer was on
+   * the message before: that computer's name, and how far it had got as the
+   * records then said.
+   */
+  const MovedFromDataPartSchema = z.object({
+    computer: z.string(),
+    standing: z.enum(["finished", "stopped", "working"]),
+  });
+
+  export type MovedFromDataPart = z.output<typeof MovedFromDataPartSchema>;
+
+  /**
    * The facts about the computer that differ from what the session was last
    * told, each at its new value, written to the user message sent after the
    * change: the chat moved to another computer, the OS updated, the time zone
@@ -2677,18 +2696,24 @@ export namespace SessionMessageDataPart {
    * that request produced. Every later request says it again just before
    * that reply, so what was sent stays sent; a developer reads it as what
    * steered the step. A rollover notice is added again only under a new
-   * boundary and a budget notice when its status changes.
+   * boundary, and a budget or time notice when its status changes.
    */
   const RequestNoteDataPartSchema = z.object({
     kind: z.enum([
       "budget",
       "correction",
       "output-limit",
+      "repeated-steps",
       "rollover",
       "skill",
+      "time",
       "turn",
     ]),
-    /** A budget notice's context budget status, which says when to record the next. */
+    /**
+     * Which of its kind the note is, which says when to record the next: a
+     * budget notice's context budget status, a time notice's wait and since
+     * when.
+     */
     status: z.string().optional(),
     text: z.string(),
   });
@@ -2736,6 +2761,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.maxSteps]: MaxStepsDataPartSchema,
     [NameSchema.enum.memory]: MemoryDataPartSchema,
     [NameSchema.enum.messageGap]: MessageGapDataPartSchema,
+    [NameSchema.enum.movedFrom]: MovedFromDataPartSchema,
     [NameSchema.enum.messageSend]: MessageSendDataPartSchema,
     [NameSchema.enum.modelAnswered]: ModelAnsweredDataPartSchema,
     [NameSchema.enum.checklistTicks]: ChecklistTicksDataPartSchema,

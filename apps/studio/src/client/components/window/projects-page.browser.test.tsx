@@ -99,7 +99,7 @@ it("lists every live project, newest chat first, with its chats and the newest o
         - button "Garden 1 chat · Nov 26"
         - button "Pin “Garden” to Sidebar"
       - listitem:
-        - button "Taxes 0 chats"
+        - button "Taxes No chats yet"
         - button "Pin “Taxes” to Sidebar""
   `);
 });
@@ -122,7 +122,7 @@ it("marks a project whose folder is not here", async () => {
         - button "Garden 1 chat · Nov 26 Folder not found"
         - button "Pin “Garden” to Sidebar"
       - listitem:
-        - button "Taxes 0 chats Folder not on this computer"
+        - button "Taxes No chats yet Folder not on this computer"
         - button "Pin “Taxes” to Sidebar""
   `);
 });

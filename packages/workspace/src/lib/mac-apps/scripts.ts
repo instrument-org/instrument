@@ -154,16 +154,37 @@ end inboxOf
 
 on searchedBoxes(accountName, boxName)
 	if boxName is not "" then return {my mailboxNamed(my boxesOf(accountName), boxName)}
-	if accountName is not "" then return my boxesOf(accountName)
+	if accountName is not "" then return my withoutCopies(my boxesOf(accountName))
 	tell application id "com.apple.mail"
 		set theAccounts to every account whose enabled is true
 		set theBoxes to {}
 		repeat with i from 1 to count of theAccounts
-			set theBoxes to theBoxes & (every mailbox of (item i of theAccounts))
+			set theBoxes to theBoxes & my withoutCopies(every mailbox of (item i of theAccounts))
 		end repeat
 		return theBoxes & (every mailbox)
 	end tell
 end searchedBoxes
+
+-- An account's mailboxes without the ones that only repeat others: Gmail's
+-- All Mail has every message of its labels and the inbox, and archived ones
+-- no other mailbox has, but not its drafts, trash or spam.
+on withoutCopies(theBoxes)
+	set wholeMail to {"[Gmail]/All Mail", "[Google Mail]/All Mail"}
+	set apart to {"All Mail", "Drafts", "Trash", "Bin", "Spam"}
+	set kept to {}
+	set isGmail to false
+	repeat with i from 1 to count of theBoxes
+		set theBox to item i of theBoxes
+		tell application id "com.apple.mail" to set leafName to my str(name of theBox)
+		if apart contains leafName or leafName starts with "[" then
+			set thePath to my mailboxPath(theBox)
+			if wholeMail contains thePath then set isGmail to true
+			if thePath starts with "[G" and apart contains (text ((offset of "/" in thePath) + 1) thru -1 of thePath) then set end of kept to theBox
+		end if
+	end repeat
+	if isGmail then return kept
+	return theBoxes
+end withoutCopies
 
 -- A mailbox as the agent names it: its account, then its path.
 on boxPath(theBox)
@@ -175,43 +196,63 @@ on person(theName, theAddress)
 	return theName & " <" & my str(theAddress) & ">"
 end person
 
-on messageLine(theMessage)
+-- The mailbox placeOf last answered for, and its answer: a run of messages
+-- is mostly from one, and working it out takes Mail several events.
+property lastBox : missing value
+property lastPlace : ""
+
+-- A mailbox's account and its path, as a message's line has them.
+on placeOf(theBox)
+	if theBox is not my lastBox then
+		set my lastPlace to my accountNameOf(theBox) & US & my mailboxPath(theBox)
+		set my lastBox to theBox
+	end if
+	return my lastPlace
+end placeOf
+
+-- A message without its Message-ID, which Mail may have to download.
+on summaryLine(theMessage)
 	tell application id "com.apple.mail"
-		set theBox to mailbox of theMessage
-		return ((id of theMessage) as text) & US & my accountNameOf(theBox) & US & my mailboxPath(theBox) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text) & US & my str(message id of theMessage)
+		return ((id of theMessage) as text) & US & my placeOf(mailbox of theMessage) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text)
 	end tell
+end summaryLine
+
+on messageLine(theMessage)
+	tell application id "com.apple.mail" to set theMessageId to my str(message id of theMessage)
+	return my summaryLine(theMessage) & US & theMessageId
 end messageLine
 
--- A message by its Message-ID, or where it has none by Mail's own number
--- for it, which is unique only in its mailbox and empty otherwise.
-on findMessage(theNumber, theMessageId, accountName, boxName)
-	set theBoxes to my searchedBoxes(accountName, boxName)
-	set bracketed to "<" & theMessageId & ">"
+-- A message by Mail's own number for it, which is unique across all of its
+-- mailboxes: asked of any one of them, the inbox included, Mail finds the
+-- message wherever it is. The reference goes straight to it. A whose filter
+-- has Mail look at every message in the mailbox, and one on message id has it
+-- download each header it lacks, frozen until the last arrives. The class is
+-- by its code because "message id" reads as the property.
+on findMessage(theNumber)
 	tell application id "com.apple.mail"
-		-- Mail's own inbox holds every account's, so it is searched only when
-		-- the call named no account: with one named, searching it would find
-		-- and act on another account's message while the refusal, and the
-		-- mailbox a move files into, both say the named one.
-		if boxName is "" and accountName is "" then set theBoxes to {inbox} & theBoxes
-		-- A mailbox that fails to answer (a timeout) isn't one without the
-		-- message: where no other has it, that failure is the answer.
-		set failure to missing value
-		repeat with i from 1 to count of theBoxes
-			try
-				if theNumber is not "" then
-					set found to (messages of (item i of theBoxes) whose id is (theNumber as integer))
-				else
-					set found to (messages of (item i of theBoxes) whose message id is theMessageId or message id is bracketed)
-				end if
-				if (count of found) > 0 then return item 1 of found
-			on error errorText number errorNumber
-				if errorNumber is not -1728 and failure is missing value then set failure to {errorText, errorNumber}
-			end try
-		end repeat
+		try
+			set theMessage to «class mssg» id (theNumber as integer) of inbox
+			set found to id of theMessage
+		on error errorText number errorNumber
+			if errorNumber is -1728 then error number 9003
+			error errorText number errorNumber
+		end try
+		return theMessage
 	end tell
-	if failure is not missing value then error (item 1 of failure) number (item 2 of failure)
-	error number 9003
 end findMessage
+
+-- What the scripts read of a whole mailbox, kept as properties since a list
+-- in a variable is copied each time an item is taken from it.
+--
+-- Mail reads the whole mailbox from its database for every event that names
+-- its messages, for each message of a range (messages 1 thru 20), and does
+-- nothing else until it has. So a mailbox is read one property of every
+-- message at a time, which takes Mail about a second for each 15,000, and
+-- the matching is done here: a whose filter takes it many times as long.
+property theIds : {}
+property theSubjects : {}
+property theSenders : {}
+property theReads : {}
 `;
 
 /** Mail's scripts, by what each does. */
@@ -281,10 +322,10 @@ end run
 `,
   flag: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
-	set theIndex to (item 6 of argv) as integer
+	set theMessage to my findMessage(item 1 of argv)
+	set theIndex to (item 3 of argv) as integer
 	tell application id "com.apple.mail"
-		if (item 5 of argv) is "true" then
+		if (item 2 of argv) is "true" then
 			set flagged status of theMessage to true
 			if theIndex is not -1 then set flag index of theMessage to theIndex
 		else
@@ -310,19 +351,16 @@ on run argv
 		else
 			set theBox to inbox
 		end if
-		if unreadOnly then
-			set found to (messages of theBox whose read status is false)
-		else
-			set n to count of messages of theBox
-			if n > theLimit then set n to theLimit
-			if n is 0 then return ""
-			set found to messages 1 thru n of theBox
-		end if
+		set my theIds to id of messages of theBox
+		if unreadOnly then set my theReads to read status of messages of theBox
 	end tell
+	if unreadOnly and (count of my theReads) is not (count of my theIds) then error number 9008
 	set out to {}
-	repeat with i from 1 to count of found
-		if i > theLimit then exit repeat
-		set end of out to my messageLine(item i of found)
+	repeat with i from 1 to count of my theIds
+		if (count of out) is theLimit then exit repeat
+		if not unreadOnly or not (item i of my theReads) then
+			set end of out to my summaryLine(my findMessage(item i of my theIds))
+		end if
 	end repeat
 	return my joined(out, RS)
 end run
@@ -361,20 +399,42 @@ end run
 `,
   markRead: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
+	set theMessage to my findMessage(item 1 of argv)
 	tell application id "com.apple.mail"
-		set read status of theMessage to ((item 5 of argv) is "true")
+		set read status of theMessage to ((item 2 of argv) is "true")
 	end tell
 	return my messageLine(theMessage)
 end run
 `,
+  // Mail may download each one from the server and does nothing else until it
+  // arrives, so each is an event of its own and a slow one ends the run.
+  messageIds: `${MAIL_HELPERS}
+on run argv
+	set out to {}
+	set answering to true
+	repeat with i from 1 to count of argv
+		set theMessageId to ""
+		if answering then
+			try
+				with timeout of 5 seconds
+					tell application id "com.apple.mail" to set theMessageId to my str(message id of (my findMessage(item i of argv)))
+				end timeout
+			on error number errorNumber
+				if errorNumber is -1712 then set answering to false
+			end try
+		end if
+		set end of out to theMessageId
+	end repeat
+	return my joined(out, US)
+end run
+`,
   move: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
+	set theMessage to my findMessage(item 1 of argv)
 	tell application id "com.apple.mail"
 		set accountName to my accountNameOf(mailbox of theMessage)
 		try
-			set theBox to my mailboxNamed(my boxesOf(accountName), item 5 of argv)
+			set theBox to my mailboxNamed(my boxesOf(accountName), item 2 of argv)
 		on error errorText number errorNumber
 			if errorNumber is 9002 then error number 9005
 			error errorText number errorNumber
@@ -386,7 +446,7 @@ end run
 `,
   read: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
+	set theMessage to my findMessage(item 1 of argv)
 	tell application id "com.apple.mail"
 		set toList to {}
 		repeat with theRecipient in (to recipients of theMessage)
@@ -404,10 +464,10 @@ end run
 `,
   reply: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
-	set sendNow to (item 5 of argv) is "send"
-	set replyAll to (item 6 of argv) is "all"
-	set theBody to item 7 of argv
+	set theMessage to my findMessage(item 1 of argv)
+	set sendNow to (item 2 of argv) is "send"
+	set replyAll to (item 3 of argv) is "all"
+	set theBody to item 4 of argv
 	tell application id "com.apple.mail"
 		-- A reply made with its window open, from a process in the
 		-- background, drops the content set afterward, so the window opens
@@ -430,39 +490,112 @@ on run argv
 	return theSubject & US & my joined(toList, ",")
 end run
 `,
+  // Mail answers the person between two events, and one it takes too long
+  // over ends the search: it goes on with that event whether or not anyone
+  // waits, so another would only wait behind it.
   search: `${MAIL_HELPERS}
+property SECONDS_TO_START_IN : 75
+
 on run argv
 	set theQuery to item 1 of argv
 	set theLimit to (item 4 of argv) as integer
+	set startedAt to current date
 	set theBoxes to my searchedBoxes(item 2 of argv, item 3 of argv)
-	set out to {}
+	set found to {}
 	set failed to {}
-	tell application id "com.apple.mail"
-		-- Gmail's All Mail has every message its other mailboxes have, so
-		-- only a search that names it looks in it.
-		if (item 3 of argv) is "" then
-			set kept to {}
-			repeat with i from 1 to count of theBoxes
-				set leafName to my str(name of (item i of theBoxes))
-				if leafName is not "All Mail" and leafName does not end with "/All Mail" then set end of kept to item i of theBoxes
-			end repeat
-			set theBoxes to kept
-		end if
-		repeat with i from 1 to count of theBoxes
+	set stopped to false
+	repeat with i from 1 to count of theBoxes
+		if (current date) - startedAt > SECONDS_TO_START_IN then set stopped to true
+		if stopped then
+			set end of failed to my boxPath(item i of theBoxes)
+		else
 			try
-				set found to (messages of (item i of theBoxes) whose subject contains theQuery or sender contains theQuery)
+				set found to found & my matchesIn(item i of theBoxes, theQuery, theLimit)
 			on error number errorNumber
-				set found to {}
+				if errorNumber is -1712 then set stopped to true
 				if errorNumber is not -1728 then set end of failed to my boxPath(item i of theBoxes)
 			end try
-			repeat with k from 1 to count of found
-				if k > theLimit then exit repeat
-				set end of out to my messageLine(item k of found)
-			end repeat
-		end repeat
-	end tell
+		end if
+	end repeat
+	set out to {}
+	set taken to {}
+	repeat with theMatch in my newestFirst(found)
+		if (count of out) is theLimit then exit repeat
+		set theNumber to text ((offset of US in theMatch) + 1) thru -1 of theMatch
+		if taken does not contain theNumber then
+			set end of taken to theNumber
+			set end of out to my summaryLine(my findMessage(theNumber))
+		end if
+	end repeat
 	return my recordsAndFailed(out, failed)
 end run
+
+-- Matches, each its date and then its number, sorted by the date.
+on newestFirst(matches)
+	set sorted to {}
+	repeat with theMatch in matches
+		set theMatch to contents of theMatch
+		set k to count of sorted
+		repeat while k > 0 and (item k of sorted) < theMatch
+			set k to k - 1
+		end repeat
+		if k is 0 then
+			set beginning of sorted to theMatch
+		else if k is (count of sorted) then
+			set end of sorted to theMatch
+		else
+			set sorted to (items 1 thru k of sorted) & {theMatch} & (items (k + 1) thru -1 of sorted)
+		end if
+	end repeat
+	return sorted
+end newestFirst
+
+-- The newest messages of a mailbox whose subject or sender has the words.
+-- Mail lists a mailbox's messages newest first. One that arrives between the
+-- reads puts them out of step, so the mailbox is read again.
+on matchesIn(theBox, theQuery, theLimit)
+	repeat 3 times
+		with timeout of 30 seconds
+			tell application id "com.apple.mail"
+				set my theSubjects to subject of messages of theBox
+				delay 0.1
+				set my theSenders to sender of messages of theBox
+			end tell
+		end timeout
+		if (count of my theSubjects) is (count of my theSenders) then
+			set places to {}
+			repeat with k from 1 to count of my theSubjects
+				if (item k of my theSubjects) contains theQuery or (item k of my theSenders) contains theQuery then
+					set end of places to k
+					if (count of places) is theLimit then exit repeat
+				end if
+			end repeat
+			if (count of places) is 0 then return {}
+			set found to my messagesAt(places, theBox)
+			if found is not missing value then return found
+		end if
+	end repeat
+	error number 9008
+end matchesIn
+
+-- The messages at these places of theSubjects, or missing value where the
+-- mailbox has moved on since they were read.
+on messagesAt(places, theBox)
+	with timeout of 30 seconds
+		tell application id "com.apple.mail"
+			delay 0.1
+			set my theIds to id of messages of theBox
+			if (count of my theIds) is not (count of my theSubjects) then return missing value
+			set out to {}
+			repeat with k in places
+				set theMessage to my findMessage(item k of my theIds)
+				if subject of theMessage is not (item k of my theSubjects) then return missing value
+				set end of out to my iso(date received of theMessage) & US & (item k of my theIds)
+			end repeat
+		end tell
+	end timeout
+	return out
+end messagesAt
 `,
 } as const;
 

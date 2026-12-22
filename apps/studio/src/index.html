@@ -35,12 +35,21 @@
       #root:not(:empty) ~ #boot-drag-region {
         display: none;
       }
+
+      #window-drag-cover {
+        inset: 0;
+        pointer-events: none;
+        position: fixed;
+      }
     </style>
   </head>
 
   <body>
     <div id="root"></div>
     <div aria-hidden="true" id="boot-drag-region"></div>
+    <!-- Over every drag area before it while a menu, a dialog or a full-screen
+         video is up (`window-drag-overlays.ts`). -->
+    <div aria-hidden="true" id="window-drag-cover"></div>
     <script type="module" src="/client/main.tsx"></script>
   </body>
 </html>

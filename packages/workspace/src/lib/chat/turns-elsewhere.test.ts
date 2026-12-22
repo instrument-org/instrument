@@ -838,7 +838,11 @@ describe("a turn this computer asked of another", () => {
       true,
     );
 
-    expect(await answers(chat)).toMatchObject([{ status: "withdrawn" }]);
+    // This computer's own ask of it stands after the one taken back.
+    expect(await answers(chat)).toMatchObject([
+      { status: "withdrawn" },
+      { kind: "turn" },
+    ]);
     expect(sent.map(({ type }) => type)).toEqual(["addMessage"]);
     const ids = (await ChatReads.messageIds(chat))._unsafeUnwrap();
     expect(ids.at(-1)).toBe(sent[0]?.value.message.id);

@@ -1,6 +1,7 @@
-import { renderInBrowser } from "@/tests/render-browser";
-import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { renderInBrowser as render } from "@/tests/render-browser";
+import indexHtml from "@/index.html?raw";
+import { type ReactNode, useState } from "react";
+import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { Button } from "./button";
@@ -29,20 +30,51 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 // A drag area hands a press to the system as a window move, so the document
 // never sees it and an open overlay waiting for a press outside stays open.
-// `globals.css` turns every drag area off while one is open. Chromium computes
-// `-webkit-app-region` outside Electron too, which is what these read; the
-// press itself the system takes cannot be seen here.
+// The page's own `#window-drag-cover` lies over every drag area while one is
+// open. Chromium computes `-webkit-app-region` outside Electron too, and
+// Electron goes by the last area in the document that holds the point, which is
+// what these work out; the press itself the system takes cannot be seen here.
 
 function Band() {
   return <div className="h-10 [-webkit-app-region:drag]" data-testid="band" />;
 }
+
+const shell = new DOMParser().parseFromString(indexHtml, "text/html");
+let added: Element[] = [];
+
+/** Renders into a page that ends as `index.html` does, with the cover last. */
+async function renderInBrowser(ui: ReactNode) {
+  await render(ui);
+  added = [
+    ...shell.querySelectorAll("head style, #root ~ #window-drag-cover"),
+  ].map((element) => document.importNode(element, true));
+  document.body.append(...added);
+}
+
+afterEach(() => {
+  for (const element of added) {
+    element.remove();
+  }
+});
 
 function bandRegion() {
   const band = document.querySelector("[data-testid='band']");
   if (!band) {
     throw new Error("no band in the document");
   }
-  return getComputedStyle(band).getPropertyValue("-webkit-app-region");
+  const { bottom, left } = band.getBoundingClientRect();
+  const areas = [...document.querySelectorAll("*")].flatMap((element) => {
+    const region =
+      getComputedStyle(element).getPropertyValue("-webkit-app-region");
+    const box = element.getBoundingClientRect();
+    const holdsBand =
+      box.left <= left &&
+      box.right > left &&
+      box.top < bottom &&
+      box.bottom >= bottom;
+    return holdsBand && region !== "none" ? [region] : [];
+  });
+  return areas.at(-1);
 }
 
 describe("a window drag area while an overlay is open", () => {

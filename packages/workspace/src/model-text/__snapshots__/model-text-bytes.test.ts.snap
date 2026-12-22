@@ -1654,13 +1654,13 @@ The first time a chat uses Contacts, macOS may ask the person. Exit code 2 means
 - list_mailboxes(account?): The mailboxes of every account that is on, or of one, with how many messages in each are unread.
 - list_messages(account?, limit?, mailbox?, unread?): The newest messages: from every account's inbox, from one account's with account, or from the mailbox named, which goes with account.
 - search_messages(account?, limit?, mailbox?, query): Messages whose subject or sender holds the words, as one phrase, newest first: from every mailbox unless account or mailbox narrows it, and the more mailboxes, the longer it takes.
-- read_message(account?, id, mailbox?): One message whole: who it is from and to, when it came, the names of its attachments, and its text. Passing the account and mailbox list_messages or search_messages printed finds it faster.
+- read_message(id): One message whole: who it is from and to, when it came, the names of its attachments, and its text.
 - draft_message(attachments?, bcc?, body?, cc?, from?, subject?, to?): Open a new message in Mail with all of this filled in, for the person to look over and send themselves.
 - send_message(attachments?, bcc?, body?, cc?, from?, subject?, to): Send a message now. Send only what the person asked you to send, worded as they saw it.
-- move_message(account?, id, mailbox?, to_mailbox): Move a message to another mailbox of its own account, such as Archive or Trash. account and mailbox say where it is now, as list_messages printed them.
-- set_flag(account?, color?, flagged, id, mailbox?): Flag a message, in a color if given, or take its flag off. account and mailbox say where it is, as list_messages printed them.
-- mark_read(account?, id, mailbox?, read): Mark a message read or unread. account and mailbox say where it is, as list_messages printed them.
-- reply_message(account?, all?, body, id, mailbox?, send?): Reply to a message in its thread, from the account it came to: opened in Mail for the person to look over and send themselves, or sent now with send. Send only what the person asked you to send, worded as they saw it. account and mailbox say where the message is, as list_messages printed them.
+- move_message(id, to_mailbox): Move a message to another mailbox of its own account, such as Archive or Trash.
+- set_flag(color?, flagged, id): Flag a message, in a color if given, or take its flag off.
+- mark_read(id, read): Mark a message read or unread.
+- reply_message(all?, body, id, send?): Reply to a message in its thread, from the account it came to: opened in Mail for the person to look over and send themselves, or sent now with send. Send only what the person asked you to send, worded as they saw it.
 
 An item's \`link\`, when it has one, opens it in Mail; when the person would want to open the item, put the link in a Markdown link in your reply.
 
@@ -1763,6 +1763,10 @@ The user took over tab tab_1, at https://example.com, and that stopped your work
     "The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page and say what to change there. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.",
     undefined,
   ],
+  "repeatedSteps": "
+<instrument-system-note>
+Your last 3 steps made the same tool calls and got the same results. The turn is stopped at 5 in a row.
+</instrument-system-note>",
   "restoredFile": "
 <instrument-system-note>
 The user restored /Users/mac-user/Instrument/faq.md to v2. That is the file now, v6, kept at /Users/mac-user/.instrument/work/Instrument/chat/Versions/faq.md/v6.md.
@@ -1788,6 +1792,9 @@ Sound started in tab tab_1, muted. \`agent-browser unmute\` plays it aloud; do t
 The user unmuted tab tab_1. You can mute and unmute it again.",
   "tabSoundUnmuted": "✓ Unmuted tab tab_1. It plays sound aloud once its page makes some.
 ",
+  "timeNotice": "<time>
+It is 3:12 PM on Tuesday, December 22. The user last wrote or answered a question in this chat 2 hours ago.
+</time>",
   "timeZoneRegion": "Central European Time",
   "unanswered": "This call was stopped before it returned: it never ran, or was interrupted while it ran.",
   "undoneBookmarks": "
@@ -2441,7 +2448,7 @@ exports[`the exported text constants > diskSpace 1`] = `{}`;
 
 exports[`the exported text constants > environmentModelText 1`] = `
 {
-  "ADD_PROVIDER_LINK": "[add a provider](instrument://settings/providers)",
+  "ADD_PROVIDER_LINK": "[add a provider](instrument://settings/video-model)",
   "IMAGE_MODEL_SETTING_LINK": "[Image model](instrument://settings/image-model)",
   "NO_IMAGE_MODEL_TEXT": "Nothing connected makes images, so no image model is set. The user adds one at [Image model](instrument://settings/image-model).",
   "NO_VIDEO_MODEL_TEXT": "Nothing connected makes videos yet. Call it all the same when the user wants one: that shows them a card to sign in from.",
@@ -2525,6 +2532,8 @@ exports[`the exported text constants > messageGap 1`] = `{}`;
 
 exports[`the exported text constants > modelChange 1`] = `{}`;
 
+exports[`the exported text constants > movedFrom 1`] = `{}`;
+
 exports[`the exported text constants > nativeSandboxRefusals 1`] = `{}`;
 
 exports[`the exported text constants > officeCommand 1`] = `
@@ -2576,7 +2585,7 @@ First write one sentence on why. Then, on the last line, write only one word: do
 
 exports[`the exported text constants > scheduleCommand 1`] = `
 {
-  "SCHEDULED_CHATS_LINE": "Scheduled chats are on here, which overrides the system prompt's line that nothing of yours runs later: \`instrument chats schedule\` runs this chat again by itself at the times a rule gives, each run a new turn in this chat. So "every weekday at 8, check these pages" or "on Friday, remind me" is a schedule on this chat, never a job on the computer (cron and launchctl stay refused). \`instrument chats schedule --help\` says how.",
+  "SCHEDULED_CHATS_LINE": "Work of yours can run later here, as a scheduled chat: \`instrument chats schedule\` runs this chat again by itself at the times a rule gives, each run a new turn in this chat. So "every weekday at 8, check these pages" or "on Friday, remind me" is a schedule on this chat, never a job on the computer (cron and launchctl stay refused). \`instrument chats schedule --help\` says how.",
   "SCHEDULE_HELP": "With no arguments, shows this chat's schedule and its next runs.
 Setting one runs this chat by itself at those times, each run a new turn
 here that starts from a note saying which run it is; the user sees the
@@ -2689,6 +2698,17 @@ exports[`the exported text constants > taskCommand 1`] = `
 `;
 
 exports[`the exported text constants > taskEvent 1`] = `{}`;
+
+exports[`the exported text constants > timeNotice 1`] = `{}`;
+
+exports[`the exported text constants > turnNotes 1`] = `
+{
+  "LENGTH_NOTE": "
+<instrument-system-note>
+Your last reply was cut off at the output limit, mid-word. Carry on from exactly where it stops, without repeating what is already there and without starting over. Write less at a time.
+</instrument-system-note>",
+}
+`;
 
 exports[`the exported text constants > unshownRefusals 1`] = `
 {
@@ -3218,6 +3238,21 @@ The user switched this chat's model from A to B. From this turn on you run on B;
 ]
 `;
 
+exports[`the notes a stored data part renders > movedFrom 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-movedFrom",
+    "</user_message>",
+    "
+<instrument-system-note>
+The user's last message was being answered on Studio Mac, which stopped partway; what it had done is above. The user moved the message to this computer. Carry on from there. Before you do anything with an effect outside this conversation (something sent, posted, bought, moved or deleted), check whether it is already done.
+</instrument-system-note>",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > outputLimit 1`] = `
 [
   [
@@ -3567,7 +3602,7 @@ exports[`the notes a stored data part renders > videoEvent 1`] = `
 <instrument-system-note>
 A video this chat asked for has finished:
 - \`./clip.mp4\` is made, with A video model on Grok.
-Nobody typed anything; this note is why you are awake. Hand each finished file to the user in your reply, with one short line naming the video and the model that made it, and go on with anything that waited for it.
+Nobody typed anything; this note is why you are awake. Hand each finished file to the user in your reply, with one short line naming the video, and go on with anything that waited for it. The chat shows the model's name under the video, so leave it out.
 </instrument-system-note>",
   ],
 ]

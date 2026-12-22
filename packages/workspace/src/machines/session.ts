@@ -43,14 +43,6 @@ import { type StopNotice } from "../schemas/stop-notice";
 import { type StopReason } from "./execute-tool-call";
 import { STOP_FAILSAFE_MS } from "../lib/chat/stop-failsafe";
 
-/**
- * How many steps a session takes in one run before it stops and offers to
- * carry on. A backstop against a run that never ends rather than a budget
- * for work: a run that goes this far has nothing left to finish on its own,
- * and the person's yes is cheaper than another thousand steps.
- */
-const UNATTENDED_STEPS = 500;
-
 export type SessionMachineParentEvent = {
   type: "session.done";
   value: {
@@ -171,7 +163,6 @@ export const sessionMachine = setup({
             agent: context.agent,
             baseLLMRetryDelayMs: context.baseLLMRetryDelayMs,
             llmRequestChunkTimeoutMs: context.llmRequestChunkTimeoutMs,
-            maxStepCount: context.maxStepCount,
             model: context.model,
             parentMessageId,
             parentRef: self,
@@ -349,7 +340,6 @@ export const sessionMachine = setup({
       /** Queued messages a stop held; see `holdQueued`. */
       heldMessageIds: StoreId.Message[];
       llmRequestChunkTimeoutMs: number;
-      maxStepCount: number;
       model: AIGatewayModel.Type;
       parentRef: ParentActorRef;
       queuedMessages: SessionMessage.UserWithParts[];
@@ -378,7 +368,6 @@ export const sessionMachine = setup({
       agent: AnyAgent;
       baseLLMRetryDelayMs: number;
       llmRequestChunkTimeoutMs: number;
-      maxStepCount?: number;
       model: AIGatewayModel.Type;
       parentRef: ParentActorRef;
       queuedMessages: SessionMessage.UserWithParts[];
@@ -410,7 +399,6 @@ export const sessionMachine = setup({
       baseLLMRetryDelayMs: input.baseLLMRetryDelayMs,
       heldMessageIds: [],
       llmRequestChunkTimeoutMs: input.llmRequestChunkTimeoutMs,
-      maxStepCount: input.maxStepCount ?? UNATTENDED_STEPS,
       model: input.model,
       parentRef: input.parentRef,
       queuedMessages: input.queuedMessages,

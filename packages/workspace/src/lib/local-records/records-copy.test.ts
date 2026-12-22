@@ -215,7 +215,10 @@ describe("sending", () => {
       onWrote: (each) => writes.push(each),
       steadyMs: 0,
     });
-    write(local(`${DEVICE_A}/blobs/sha256-1.png`), "picture");
+    const picture = local(`${DEVICE_A}/blobs/sha256-1.png`);
+    write(picture, "picture");
+    // Behind the clock, or a try in the same tick leaves it as still changing.
+    fs.utimesSync(picture, new Date(T0), new Date(T0));
     const rename = vi
       .spyOn(fs.promises, "rename")
       .mockRejectedValueOnce(new Error("held"));

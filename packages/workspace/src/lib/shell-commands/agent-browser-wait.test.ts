@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  cappedWaitResult,
   capWait,
   NETWORK_IDLE_GAVE_UP,
   namedWaitGaveUp,
-  uncappedWait,
+  waitOf,
+  waitResult,
 } from "./agent-browser-wait";
 
-const capped = (args: string[]) => capWait(args, uncappedWait(args));
+const capped = (args: string[]) => capWait(args, waitOf(args));
 
 describe("capWait", () => {
   it.each([
@@ -80,6 +80,20 @@ describe("capWait", () => {
       args: ["wait", "@e5", "--timeout", "2000"],
       expected: ["wait", "@e5", "--timeout", "2000"],
     },
+    // The state is out of the way before the selector is read.
+    {
+      args: ["wait", "--state", "hidden", "#spinner"],
+      expected: ["wait", "--state", "hidden", "#spinner", "--timeout", "10000"],
+    },
+    // Upstream refuses the first, and does not read the second as a timeout.
+    {
+      args: ["wait", "#results", "--timeout"],
+      expected: ["wait", "#results", "--timeout"],
+    },
+    {
+      args: ["wait", "--text", "Saved", "--timeout=3500"],
+      expected: ["wait", "--text", "Saved", "--timeout=3500"],
+    },
     // Waits the harness leaves alone.
     {
       args: ["wait", "--fn", "document.body.dataset.ready"],
@@ -103,10 +117,11 @@ describe("capWait", () => {
   });
 
   // Upstream reads `--url` before `--load`, so this waits for the address.
-  it("caps a wait the way upstream reads it", () => {
-    expect(
-      uncappedWait(["wait", "--load", "networkidle", "--url", "**/a"]),
-    ).toEqual({ condition: "**/a", kind: "url" });
+  it("reads a wait the way upstream does", () => {
+    expect(waitOf(["wait", "--load", "networkidle", "--url", "**/a"])).toEqual({
+      condition: "**/a",
+      kind: "url",
+    });
   });
 });
 
@@ -140,10 +155,35 @@ describe("namedWaitGaveUp", () => {
   });
 });
 
-describe("cappedWaitResult", () => {
+describe("namedWaitGaveUp after the agent's own timeout", () => {
+  it.each([
+    [
+      1000,
+      "within 1 second, so",
+      "longer `--timeout`, such as `--timeout 30000`.",
+    ],
+    [30_000, "within 30 seconds, so", "wait again with a longer `--timeout`."],
+  ])("fits its words to a %i ms wait", (agentTimeoutMs, waited, advice) => {
+    const told = namedWaitGaveUp({
+      agentTimeoutMs,
+      condition: "Saved",
+      kind: "text",
+    });
+    expect(told).toContain(waited);
+    expect(told.trimEnd().endsWith(advice)).toBe(true);
+  });
+});
+
+describe("waitResult", () => {
+  const timedOutAfter = (ms: number) => ({
+    exitCode: 1,
+    stderr: `✗ Wait timed out after ${ms}ms\n`,
+    stdout: "",
+  });
+
   it("turns the capped network-idle timeout into a loaded page with a busy network", () => {
     expect(
-      cappedWaitResult(
+      waitResult(
         { kind: "networkidle" },
         {
           exitCode: 1,
@@ -166,9 +206,9 @@ describe("cappedWaitResult", () => {
     "✗ CDP error (Page.navigate): CDP command timed out: Page.navigate\n",
   ])("passes another timeout through: %s", (stderr) => {
     const result = { exitCode: 1, stderr, stdout: "" };
-    expect(cappedWaitResult({ kind: "networkidle" }, result)).toBe(result);
+    expect(waitResult({ kind: "networkidle" }, result)).toBe(result);
     expect(
-      cappedWaitResult(
+      waitResult(
         { condition: "#a", kind: "selector", state: undefined },
         result,
       ),
@@ -178,12 +218,47 @@ describe("cappedWaitResult", () => {
   it("keeps a named wait's timeout a failure and says what to do next", () => {
     const wait = { condition: "Added to Cart", kind: "text" as const };
     expect(
-      cappedWaitResult(wait, {
+      waitResult(wait, {
         exitCode: 1,
         stderr: "✗ Wait timed out after 10000ms\n",
         stdout: "",
       }),
     ).toEqual({ exitCode: 1, stderr: namedWaitGaveUp(wait), stdout: "" });
+  });
+
+  it.each([
+    {
+      args: ["wait", "--text", "Added to Cart", "--timeout", "3500"],
+      gaveUp: 'The text "Added to Cart" did not appear within 3.5 seconds, so',
+    },
+    {
+      args: ["wait", "--url", "**/checkout", "--timeout", "3500"],
+      gaveUp:
+        'The page address did not match "**/checkout" within 3.5 seconds, so',
+    },
+    {
+      args: ["wait", "--timeout", "3500", "#results"],
+      gaveUp: 'Nothing on the page matched "#results" within 3.5 seconds, so',
+    },
+    {
+      args: ["wait", "#spinner", "--timeout", "3500", "--state", "hidden"],
+      gaveUp: '"#spinner" did not become hidden within 3.5 seconds, so',
+    },
+  ])("explains a timeout the agent named: $args", ({ args, gaveUp }) => {
+    const wait = waitOf(args);
+    expect(capWait(args, wait)).toEqual(args);
+    const result = wait && waitResult(wait, timedOutAfter(3500));
+    expect(result).toMatchObject({ exitCode: 1, stdout: "" });
+    expect(result?.stderr.startsWith(gaveUp)).toBe(true);
+  });
+
+  it.each([
+    ["wait", "--load", "networkidle", "--timeout", "3500"],
+    ["wait", "--fn", "document.body.dataset.ready", "--timeout", "3500"],
+    ["wait", "--download", "report.pdf", "--timeout", "3500"],
+    ["wait", "2000", "--timeout", "3500"],
+  ])("leaves the timeout of %s %s %s %s %s to upstream", (...args) => {
+    expect(waitOf(args)).toBeUndefined();
   });
 
   it("passes a named wait's timeout through when it names another timeout", () => {
@@ -192,7 +267,7 @@ describe("cappedWaitResult", () => {
       stderr: "✗ Wait timed out after 25000ms\n",
       stdout: "",
     };
-    expect(cappedWaitResult({ condition: "Added", kind: "text" }, result)).toBe(
+    expect(waitResult({ condition: "Added", kind: "text" }, result)).toBe(
       result,
     );
   });
@@ -201,9 +276,9 @@ describe("cappedWaitResult", () => {
     { exitCode: 0, stderr: "", stdout: "✓ Done\n" },
     { exitCode: 1, stderr: "✗ Browser not launched\n", stdout: "" },
   ])("passes $stdout$stderr through", (result) => {
-    expect(cappedWaitResult({ kind: "networkidle" }, result)).toBe(result);
+    expect(waitResult({ kind: "networkidle" }, result)).toBe(result);
     expect(
-      cappedWaitResult(
+      waitResult(
         { condition: "#a", kind: "selector", state: undefined },
         result,
       ),

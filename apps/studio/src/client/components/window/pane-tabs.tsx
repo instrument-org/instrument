@@ -116,7 +116,7 @@ export function PaneTabs({
   side?: 0 | 1;
   /** What a tab's menu does with the group's sides; none for a strip of no group's. */
   split?: SplitMenuActions;
-  tabs: WindowTab[];
+  tabs: readonly WindowTab[];
   taskTitles: ScreenNames["taskTitles"];
   /** What the row keeps at its right end: the room for the caption buttons off the Mac. */
   trailing?: ReactNode;
@@ -641,7 +641,7 @@ function PaneTabMenu({
   onRename: () => void;
   split?: SplitMenuActions;
   tab: WindowTab;
-  tabs: WindowTab[];
+  tabs: readonly WindowTab[];
   /** What the tab is called, which a bookmark of it is named. */
   title: string;
 }) {

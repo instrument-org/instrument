@@ -137,7 +137,7 @@ export function recommendedModel(
   );
 }
 
-export function isShortList(models: AIGatewayModel.Type[]): boolean {
+export function isShortList(models: readonly unknown[]): boolean {
   return models.length <= SHORT_LIST_MOST;
 }
 

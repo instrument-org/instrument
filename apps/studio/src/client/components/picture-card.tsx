@@ -451,6 +451,7 @@ export function PictureCard({
  */
 export function PictureLine({
   canCopy,
+  detail,
   file,
   name,
   resolveOpenTarget,
@@ -458,6 +459,8 @@ export function PictureLine({
   title,
 }: {
   canCopy: boolean;
+  /** What stands after the name in place of the size. */
+  detail?: React.ReactNode;
   file: ViewerFile;
   name: string;
   resolveOpenTarget: boolean;
@@ -492,7 +495,13 @@ export function PictureLine({
             <span className="break-all">{title}</span>
           </TooltipContent>
         </Tooltip>
-        {size !== undefined && (
+        {detail !== undefined && (
+          <span className="flex shrink-0 items-center whitespace-pre">
+            {" · "}
+            {detail}
+          </span>
+        )}
+        {detail === undefined && size !== undefined && (
           <span className="shrink-0 whitespace-pre" data-slot="file-size">
             {" · "}
             {formatByteSize(size)}

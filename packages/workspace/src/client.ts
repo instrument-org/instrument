@@ -147,10 +147,12 @@ export {
 } from "./lib/transcript/transcript-message";
 export {
   type ActivityRow,
+  type ComputerLine,
   FOLD_WAIT_MS,
   type ImageCard,
   imageCardOf,
   isTurnFolded,
+  opensTurn,
   type Turn,
   type TurnOpener,
   type TurnRow,
@@ -162,6 +164,7 @@ export {
   type TurnStep,
   turnsOf,
 } from "./lib/transcript/turns-of";
+export { type TurnVideos, turnVideosOf } from "./lib/transcript/turn-videos";
 export { imageModelName } from "./lib/transcript/image-models";
 export { latestStepIn } from "./lib/chat/step-label";
 export { SUMMARIZING_LINE } from "./lib/summarizing";

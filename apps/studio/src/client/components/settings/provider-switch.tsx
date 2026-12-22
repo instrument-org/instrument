@@ -5,6 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { type AIProviderConfigId, APP_NAME } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
@@ -29,11 +30,47 @@ export function useProviderSwitch() {
     rpcClient.providerConfig.setEnabled.mutationOptions(),
   );
   return {
+    /** Whether which are disabled has been read. */
+    isRead: disabled !== undefined,
     isOff: (id: string) => disabled?.some((entry) => entry === id) ?? false,
     setEnabled: (id: AIProviderConfigId, enabled: boolean) => {
       saveEnabled({ enabled, id });
     },
   };
+}
+
+/** Enables a disabled provider from wherever it is listed, then goes on with it. */
+export function EnableProvider({
+  id,
+  name,
+  onEnabled,
+}: {
+  id: AIProviderConfigId;
+  name: string;
+  onEnabled: () => Promise<void> | void;
+}) {
+  const enable = useMutation(
+    rpcClient.providerConfig.setEnabled.mutationOptions({
+      onError: (error) => {
+        toast.error(`Couldn’t enable ${name}`, { cause: error });
+      },
+      // Given here rather than to `mutate`: the list the button is in reads
+      // the provider as enabled first, which takes the button away.
+      onSuccess: () => onEnabled(),
+    }),
+  );
+  return (
+    <Button
+      aria-label={`Enable ${name}`}
+      disabled={enable.isPending}
+      onClick={() => {
+        enable.mutate({ enabled: true, id });
+      }}
+      size="sm"
+    >
+      Enable
+    </Button>
+  );
 }
 
 /**

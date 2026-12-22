@@ -17,6 +17,7 @@ export function AbsentFileCard({
   absence,
   box,
   filename,
+  label,
   missingGlyph: MissingGlyph,
   outer,
   percent,
@@ -27,14 +28,16 @@ export function AbsentFileCard({
   absence: FileAbsence;
   box: React.CSSProperties;
   filename: string;
+  /** What is said of the file, where that is more than the presence knows. */
+  label?: string;
   /** The card's glyph for a file that is gone. */
   missingGlyph: Icon;
   outer: React.CSSProperties;
   /** How much of a downloading file is here, 0 to 100 (`fileAbsenceLabel`). */
   percent?: number;
-  ref: React.Ref<HTMLSpanElement>;
+  ref?: React.Ref<HTMLSpanElement>;
   /** The service the file is on its way from (`fileAbsenceLabel`). */
-  service: NamedCloudService;
+  service?: NamedCloudService;
   slot: "picture-card" | "video-card";
 }) {
   let Glyph = CloudArrowDownIcon;
@@ -59,7 +62,7 @@ export function AbsentFileCard({
       <span className="mt-1 flex h-6 min-w-0 items-center gap-1 text-xs text-muted-foreground">
         <span className="min-w-0 truncate">{filename}</span>
         <span className="shrink-0 whitespace-pre">
-          · {fileAbsenceLabel(absence, service, percent)}
+          · {label ?? fileAbsenceLabel(absence, service, percent)}
         </span>
       </span>
     </span>

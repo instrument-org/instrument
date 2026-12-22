@@ -12,5 +12,9 @@ export const behindWebsiteWaitAtom = atom<unknown>(null);
  * whose `onCompleted` any other provider answers too.
  */
 export function openAddProvider() {
-  openLogin(undefined, getDefaultStore().get(loginModalAtom)?.onCompleted);
+  const opening = getDefaultStore().get(loginModalAtom);
+  openLogin(
+    { forStoppedChat: opening?.props?.forStoppedChat },
+    opening?.onCompleted,
+  );
 }

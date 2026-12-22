@@ -167,6 +167,12 @@ const LogRecordSchema = z.discriminatedUnion("t", [
     ...envelope,
     /** Who stopped the session's turn. */
     by: StopperSchema,
+    /**
+     * The message that began the turn it ended, when that turn ran on the
+     * device writing it, so one that arrives after another device's turn
+     * began is not read as that turn's end. None from an earlier build.
+     */
+    turn: StoreId.MessageSchema.optional(),
   }),
   z.object({
     t: z.literal("sites"),

@@ -6,16 +6,23 @@ import { renderWithDefaultStore } from "@/tests/render";
 
 import { LoginModal } from "./login-modal";
 
-// The sheet as two buttons: a Google sign-in that went through, and Done.
+const onDefault = vi.hoisted(() => vi.fn());
+// A Google sign-in that went through, Done, a field and a filled button.
 vi.mock("@/client/components/studio-modals/add-provider-sheet", () => ({
   AddProviderSheet: ({
+    onComplete,
     onDone,
     onInstrumentSignedIn,
   }: {
+    onComplete: (picked?: string) => void;
     onDone: () => void;
     onInstrumentSignedIn: (result: unknown) => void;
   }) => (
     <>
+      <input aria-label="API key" />
+      <button data-default="" onClick={onDefault} type="button">
+        Choose
+      </button>
       <button
         onClick={() => {
           onInstrumentSignedIn({});
@@ -23,6 +30,14 @@ vi.mock("@/client/components/studio-modals/add-provider-sheet", () => ({
         type="button"
       >
         Sign in
+      </button>
+      <button
+        onClick={() => {
+          onComplete("picked");
+        }}
+        type="button"
+      >
+        Pick a model
       </button>
       <button onClick={onDone} type="button">
         Done
@@ -39,6 +54,26 @@ vi.mock("@/client/components/studio-modals/instrument-log-in", () => ({
   useHasOwnAI: () => false,
 }));
 
+const held = vi.hoisted(() => ({
+  signals: [] as (AbortSignal | undefined)[],
+}));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    gateway: {
+      videoModels: {
+        live: {
+          choosing: {
+            call: (_: undefined, { signal }: { signal?: AbortSignal }) => {
+              held.signals.push(signal);
+              return new Promise(() => {});
+            },
+          },
+        },
+      },
+    },
+  }),
+}));
+
 describe("LoginModal", () => {
   it("finishes an opening closed after its own sign-in", () => {
     renderWithDefaultStore(<LoginModal />);
@@ -51,6 +86,18 @@ describe("LoginModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
     expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands the model picked in the sheet to what opened it", () => {
+    renderWithDefaultStore(<LoginModal />);
+    const onCompleted = vi.fn();
+
+    act(() => {
+      openLogin(undefined, onCompleted);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Pick a model" }));
+
+    expect(onCompleted.mock.calls).toEqual([["picked"]]);
   });
 
   it("does not finish the next opening with a sign-in from one left by Done", () => {
@@ -86,5 +133,33 @@ describe("LoginModal", () => {
     });
 
     expect(screen.getByText("after: plans")).toBeDefined();
+  });
+
+  it("holds the chats waiting on a video model until the video sheet closes", () => {
+    renderWithDefaultStore(<LoginModal />);
+    act(() => {
+      openLogin({ makes: "image" });
+    });
+    expect(held.signals).toEqual([]);
+
+    act(() => {
+      openLogin({ makes: "video" });
+    });
+    expect(held.signals.map((signal) => signal?.aborted)).toEqual([false]);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(held.signals.map((signal) => signal?.aborted)).toEqual([true]);
+  });
+
+  it("presses the filled button on Return, from anywhere but a field", () => {
+    renderWithDefaultStore(<LoginModal />);
+    act(() => {
+      openLogin({ makes: "video" });
+    });
+    const dialog = screen.getByRole("dialog", { name: "Add a video provider" });
+    expect(document.activeElement).toBe(dialog);
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    expect(onDefault).not.toHaveBeenCalled();
+    fireEvent.keyDown(dialog, { key: "Enter" });
+    expect(onDefault).toHaveBeenCalledTimes(1);
   });
 });

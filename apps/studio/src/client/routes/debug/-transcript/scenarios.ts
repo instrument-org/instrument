@@ -42,7 +42,9 @@ import {
   searchedForSummary,
   searchUnavailable,
   threw,
+  videoCallCutOff,
   videoEvent,
+  videoJob,
   videoUnavailable,
   wrote,
 } from "./tools";
@@ -62,19 +64,76 @@ export type DebugScenario = Scenario & {
   /** Turns shown at first, with the rest asked for as the reader nears the top. */
   pageTurns?: number;
   tasks?: Record<string, DebugTask>;
-  /** The videos still being made for it. */
+  /**
+   * The videos this computer asked for, each from its call until the chat is
+   * told what came of it.
+   */
   videos?: Omit<VideoInTheMaking, "startedAt">[];
+  /** The other computer its messages were sent on. */
+  writtenOn?: string;
 };
 
 const TREE_CLIP = {
-  explanation: "Filming the maples at sunrise",
+  explanation: "Making the tree sale clip",
   filePath: "tree-sale",
+  id: StoreId.newPartId(),
   prompt: "Slow push in on a row of maples at sunrise, light mist, birdsong.",
+};
+const LEAVES_CLIP = {
+  explanation: "Making a close clip of the leaves",
+  filePath: "leaves",
+  id: StoreId.newPartId(),
+  prompt: "Close on red maple leaves turning in a light wind.",
+};
+const TALL_CLIP = {
+  aspectRatio: "9:16",
+  explanation: "Making the clip for the story",
+  filePath: "story",
+  id: StoreId.newPartId(),
+  prompt: "Slow tilt up a young maple to the sky, for a phone.",
 };
 
 const ASKS_FOR_CLIP: Act[] = [
   user("Make a short clip of our maples for the tree sale."),
   activity("Making the tree sale clip"),
+];
+
+const CLIP_ON_ITS_WAY: Act[] = [
+  ...ASKS_FOR_CLIP,
+  askedForVideo(TREE_CLIP),
+  prose(
+    "I’m making a six-second clip now. You can keep chatting while it runs.",
+  ),
+];
+
+/** The person goes on to something else while the clip is being made. */
+const MOVES_ON: Act[] = [
+  stop(),
+  user("What should the caption say?"),
+  prose("“Young maples, ready to plant. This weekend only.”"),
+];
+
+const CLIP_IS_MADE: Act[] = [
+  stop(),
+  user(
+    "",
+    videoEvent({ id: TREE_CLIP.id, path: "tree-sale.mp4", status: "made" }),
+  ),
+];
+const CLIP_IS_REFUSED: Act[] = [
+  stop(),
+  user(
+    "",
+    videoEvent({
+      id: TREE_CLIP.id,
+      path: "tree-sale.mp4",
+      reason: "You’ve reached your weekly limit.",
+      status: "failed",
+    }),
+  ),
+  prose(
+    "Your Grok subscription has reached its weekly limit. You can wait for it to reset, or choose another [video model](instrument://settings/video-model).",
+  ),
 ];
 
 /** A browser command, with the page the browser bridge records it driving. */
@@ -1231,65 +1290,138 @@ export const scenarios: DebugScenario[] = [
       ...ASKS_FOR_CLIP,
       videoUnavailable(TREE_CLIP),
       prose(
-        "I need a video model to make this. If you pay for Grok, sign in and I’ll make the clip. You can also [add a provider](instrument://settings/providers) such as Google or OpenRouter.",
+        "I need a video model to make this. If you pay for Grok, sign in and I’ll make the clip. You can also [add a provider](instrument://settings/video-model) such as Google or OpenRouter.",
       ),
     ],
   },
   {
     id: "video-making",
     name: "A video being made",
-    script: [
-      ...ASKS_FOR_CLIP,
-      askedForVideo(TREE_CLIP),
-      prose(
-        "I’m making a six-second clip now. You can keep chatting while it runs.",
-      ),
-    ],
-    videos: [
-      {
-        id: StoreId.newPartId(),
-        label: TREE_CLIP.explanation,
-        model: { connection: "Grok", name: "Grok Imagine Video 1.5" },
-      },
-    ],
+    script: CLIP_ON_ITS_WAY,
+    videos: [videoJob(TREE_CLIP)],
   },
   {
     id: "video-made",
     name: "A video made",
     script: [
+      ...CLIP_ON_ITS_WAY,
+      ...CLIP_IS_MADE,
+      prose("Here are the maples at sunrise.\n\n```files\ntree-sale.mp4\n```"),
+    ],
+    videos: [videoJob(TREE_CLIP)],
+  },
+  {
+    id: "video-making-moved-on",
+    name: "A video being made after you moved on",
+    script: [...CLIP_ON_ITS_WAY, ...MOVES_ON],
+    videos: [videoJob(TREE_CLIP)],
+  },
+  {
+    id: "video-made-moved-on",
+    name: "A video made after you moved on",
+    script: [
+      ...CLIP_ON_ITS_WAY,
+      ...MOVES_ON,
+      ...CLIP_IS_MADE,
+      prose("Your clip is ready.\n\n```files\ntree-sale.mp4\n```"),
+    ],
+    videos: [videoJob(TREE_CLIP)],
+  },
+  {
+    id: "video-refused",
+    name: "A video that couldn’t be made",
+    script: [...CLIP_ON_ITS_WAY, ...CLIP_IS_REFUSED],
+    videos: [videoJob(TREE_CLIP)],
+  },
+  {
+    id: "video-refused-moved-on",
+    name: "A video that couldn’t be made after you moved on",
+    script: [...CLIP_ON_ITS_WAY, ...MOVES_ON, ...CLIP_IS_REFUSED],
+    videos: [videoJob(TREE_CLIP)],
+  },
+  {
+    id: "video-unknown",
+    name: "A video the app closed on",
+    script: [
       ...ASKS_FOR_CLIP,
-      askedForVideo(TREE_CLIP),
-      prose(
-        "I’m making a six-second clip now. You can keep chatting while it runs.",
-      ),
+      videoCallCutOff(TREE_CLIP),
       stop(),
-      notes(videoEvent({ path: "tree-sale.mp4", status: "made" })),
+      user(
+        "",
+        videoEvent({
+          id: TREE_CLIP.id,
+          path: "tree-sale.mp4",
+          status: "unknown",
+        }),
+      ),
       prose(
-        "Here’s a six-second clip of the maples at sunrise.\n\n```files\ntree-sale.mp4\n```",
+        "The app closed just as I asked for the clip, so I can’t tell whether Grok started it or charged for it. Should I ask again?",
       ),
     ],
   },
   {
-    id: "video-refused",
-    name: "A video the provider refused",
+    id: "video-stopped",
+    name: "A video still being made after Stop",
+    script: [...ASKS_FOR_CLIP, videoCallCutOff(TREE_CLIP), stop()],
+    videos: [videoJob(TREE_CLIP)],
+  },
+  {
+    id: "video-tall",
+    name: "A tall video being made",
     script: [
-      ...ASKS_FOR_CLIP,
-      askedForVideo(TREE_CLIP),
-      prose(
-        "I’m making a six-second clip now. You can keep chatting while it runs.",
+      user("Make a clip of a maple for my story."),
+      askedForVideo(TALL_CLIP),
+      prose("I’m making it now, at the shape of a phone."),
+    ],
+    videos: [videoJob(TALL_CLIP)],
+  },
+  {
+    id: "video-several",
+    name: "Three videos at once",
+    script: [
+      user("Make three clips for the tree sale, one of them for my story."),
+      batch(
+        askedForVideo(TREE_CLIP),
+        askedForVideo(LEAVES_CLIP),
+        askedForVideo(TALL_CLIP),
       ),
+      prose("I’m making all three. You can keep chatting while they run."),
+      ...CLIP_IS_MADE,
+      prose("The sunrise one is ready.\n\n```files\ntree-sale.mp4\n```"),
       stop(),
-      notes(
+      user(
+        "",
         videoEvent({
-          path: "tree-sale.mp4",
-          reason: "You’ve reached your weekly limit.",
+          id: LEAVES_CLIP.id,
+          path: "leaves.mp4",
+          reason: "The prompt was blocked.",
           status: "failed",
         }),
       ),
-      prose(
-        "Your Grok subscription has reached its weekly limit. You can wait for it to reset, or choose another [video model](instrument://settings/video-model).",
-      ),
+      prose("Grok turned down the clip of the leaves."),
     ],
+    videos: [TREE_CLIP, LEAVES_CLIP, TALL_CLIP].map(videoJob),
+  },
+  {
+    id: "video-from-task",
+    name: "A video a task asked for",
+    script: [
+      user("Have a task film the maples."),
+      prose("A task is on it."),
+      ...CLIP_IS_MADE,
+      prose("The task’s clip is ready.\n\n```files\ntree-sale.mp4\n```"),
+    ],
+  },
+  {
+    id: "video-elsewhere",
+    name: "A video being made on another computer",
+    script: CLIP_ON_ITS_WAY,
+    writtenOn: "Studio Mac",
+  },
+  {
+    id: "video-lost",
+    name: "A video nothing says what came of",
+    script: CLIP_ON_ITS_WAY,
   },
   {
     id: "task",

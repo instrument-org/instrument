@@ -1,3 +1,4 @@
+import { loginModalAtom } from "@/client/atoms/login-modal";
 import { continueAfterWebsite } from "@/client/lib/billing-website";
 import { type RPCInput, type RPCOutput } from "@/client/rpc/client";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
@@ -5,6 +6,7 @@ import { renderWithProviders } from "@/tests/render";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { type SessionMessage } from "@instrument-org/workspace/client";
 import { act, fireEvent, screen } from "@testing-library/react";
+import { getDefaultStore } from "jotai";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { AccountSection } from "../settings/account-section";
@@ -24,12 +26,16 @@ function ChatNoteHarness({
   messages,
   modelURI = OURS,
   onContinue,
+  onOpenPicker,
+  onPickModel = () => {},
   picks,
 }: {
   isAgentRunning: boolean;
   messages: SessionMessage.WithParts[];
   modelURI?: AIGatewayModelURI.Type;
   onContinue?: (modelURI?: AIGatewayModelURI.Type) => void;
+  onOpenPicker?: () => void;
+  onPickModel?: (modelURI: AIGatewayModelURI.Type) => void;
   /** The model the picker the note opens hands back, as a person picking it would. */
   picks?: AIGatewayModelURI.Type;
 }) {
@@ -39,10 +45,12 @@ function ChatNoteHarness({
       {note.render({
         nudge: 0,
         openModelPicker: (then) => {
+          onOpenPicker?.();
           if (picks) {
             then?.(picks);
           }
         },
+        pickModel: onPickModel,
       })}
     </div>
   ) : null;
@@ -1530,6 +1538,39 @@ describe("the chat's billing notice", () => {
         await screen.findByRole("button", { name: "Change model" }),
       );
       expect(onContinue.mock.calls).toEqual(runs ? [[CLAUDE]] : []);
+    },
+  );
+
+  it.each([
+    { asksAgain: false, name: "a model of the provider added", picked: CLAUDE },
+    { asksAgain: true, name: "ours, which still can't run", picked: OURS },
+    { asksAgain: true, name: "nothing", picked: undefined },
+  ])(
+    "asks for a model after Add a provider only when its sheet didn't settle one: $name",
+    async ({ asksAgain, picked }) => {
+      platform.status = onBasic({}, 100);
+      const onContinue = vi.fn();
+      const onOpenPicker = vi.fn();
+      const onPickModel = vi.fn();
+      renderWithProviders(
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={refusedTurn({ code: "usage-limit-exceeded", window: "5h" })}
+          onContinue={onContinue}
+          onOpenPicker={onOpenPicker}
+          onPickModel={onPickModel}
+        />,
+      );
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Add a provider" }),
+      );
+      act(() => {
+        getDefaultStore().get(loginModalAtom)?.onCompleted?.(picked);
+      });
+      expect(onOpenPicker).toHaveBeenCalledTimes(asksAgain ? 1 : 0);
+      expect(onPickModel.mock.calls).toEqual(asksAgain ? [] : [[picked]]);
+      expect(onContinue.mock.calls).toEqual(asksAgain ? [] : [[picked]]);
     },
   );
 

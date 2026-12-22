@@ -4,7 +4,7 @@ Status: done. Built 2026-11-27 (checked then): far turns are boxes of their last
 
 ## Why, and what is left to win
 
-A chat opens on its last 20 turns (`TURNS_PER_PAGE`, [feed.ts](../../packages/workspace/src/lib/transcript/feed.ts)), and `OlderTurns` asks for the page before as the reader nears the top. Nothing unmounts a turn after that: a reader who scrolls back through a long chat ends with every turn mounted, each with its folded work, cards and Markdown, for as long as the tab is open, and a kept tab stays open across switches.
+A chat opens on its last few turns (`TURNS_PER_PAGE`, [feed.ts](../../packages/workspace/src/lib/transcript/feed.ts)), and `OlderTurns` asks for the page before as the reader nears the top. Nothing unmounts a turn after that: a reader who scrolls back through a long chat ends with every turn mounted, each with its folded work, cards and Markdown, for as long as the tab is open, and a kept tab stays open across switches.
 
 What virtualizing buys is DOM size, memory and layout for a chat scrolled far back. It is not a per-token render win: React skips every turn but the one changing (`memo(TurnView)` with identity-stable props), so a streamed token renders the last turn whatever the chat's length. On the `long-chat` fixture after those fixes: 27-30 fibers per commit while streaming into a 60-turn chat, 24 in a new one; 1,150 transcript DOM nodes for the first page of 20 short turns and 2,350 with 40 loaded. A chat of tool-heavy turns is several times that per turn, which is where this plan pays.
 

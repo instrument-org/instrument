@@ -80,8 +80,10 @@ export function ImageWaitBloom({ fallback }: { fallback: React.ReactNode }) {
     };
 
     // A box scrolled away, or in a tab that is not showing, stops drawing.
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry?.isIntersecting ?? false;
+    // A box that opens from nothing is reported out of view and in view at once,
+    // so the last report is the one that holds.
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries.at(-1)?.isIntersecting ?? false;
       if (visible && frame === 0) {
         last = performance.now();
         frame = requestAnimationFrame(draw);

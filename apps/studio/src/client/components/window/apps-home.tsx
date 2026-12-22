@@ -663,7 +663,7 @@ export function AppsHome({
     ) : part === "ready" && ready?.length === 0 ? (
       <ReadyEmpty />
     ) : part === "ready" ? (
-      <div className="space-y-8 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-7">
+      <div className="space-y-8 [&>:not(:first-child)]:border-t [&>:not(:first-child)]:border-border [&>:not(:first-child)]:pt-7">
         {READY_FROM.map((where) => {
           const found = (ready ?? []).filter(
             (service) => service.from === where,

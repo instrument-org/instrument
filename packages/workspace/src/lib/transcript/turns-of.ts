@@ -1,3 +1,5 @@
+import { isEqual } from "radashi";
+
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
@@ -105,7 +107,28 @@ export type TurnRow =
       /** The call it stands for. */
       step: StoreId.Part;
     }
-  | { id: StoreId.Part; kind: "text"; part: SessionMessagePart.TextPart };
+  | { id: StoreId.Part; kind: "text"; part: SessionMessagePart.TextPart }
+  | {
+      /** The clips the chat was told of here, to draw where no space takes them (`turnVideosOf`). */
+      id: string;
+      kind: "videos";
+      videos: SessionMessageDataPart.VideoOutcome[];
+    }
+  | {
+      /**
+       * The videos calls asked for, one beside another, each a space of the
+       * clip's shape that the clip fills. They stand in for the calls' steps.
+       */
+      id: string;
+      kind: "video-spaces";
+      steps: TurnStep[];
+    };
+
+/** See `Turn.computerLine`. */
+export interface ComputerLine {
+  computer: string;
+  kind: "ranOn" | "stoppedOn";
+}
 
 /** What opens a turn: what the person sent, or what the chat told a task. */
 export interface TurnOpener {
@@ -187,6 +210,12 @@ export interface Turn {
   /** The folded row the Worked row draws at: where the work starts, under what was said before it. */
   foldLineAt?: string;
   id: StoreId.Message;
+  /**
+   * The computer line above its work, where a message was moved from one
+   * computer to another and both began on it: which one the work was done
+   * on, or, where the one before it stopped partway, which one stopped.
+   */
+  computerLine?: ComputerLine;
   /** What came of the last image it asked for, for the session's card (`imageCardOf`). */
   image?: "made" | UnmadeImagePart;
   /** The last video the turn asked for that nothing connected could make. */
@@ -217,6 +246,8 @@ export interface Turn {
   startedAt: Date;
   /** The line a side call wrote for the Worked row, once it has. */
   summary?: string;
+  /** What came of videos the chat asked for, as the turn's notes tell it. */
+  videoOutcomes?: SessionMessageDataPart.VideoOutcome[];
   /** Every call the Worked row stands for failed, so it wears the warning mark. */
   workFailed?: true;
   /** How long its work took, up to the words it ended on; a turn of only words and thinking, up to its end. */
@@ -230,6 +261,11 @@ export interface TurnsOfOptions {
   isRunning: boolean;
   /** The session being read; a task's history begins with its chat's messages. */
   sessionId?: StoreId.Session;
+  /**
+   * The calls whose videos this computer has as being made, for one that was
+   * cut off before it could say it had asked.
+   */
+  videosInTheMaking?: readonly StoreId.Part[];
 }
 
 /** Each turn from an earlier call, kept while its messages stay the same objects. */
@@ -239,6 +275,8 @@ export type TurnsCache = Map<
     cutAcross: boolean;
     /** It has the note that offers to go on, which that note's row reads. */
     continues: boolean;
+    /** Its cut-off video calls, and whether each is known to have asked (`AskedVideo.cutOff`). */
+    cutOffVideos: { hasAsked: boolean; id: StoreId.Part }[];
     /** It has the last message of the conversation, which its errors' rows read. */
     endsSession: boolean;
     /** No message the person typed comes after it, which its open questions read. */
@@ -261,7 +299,7 @@ export type TurnsCache = Map<
  */
 export function turnsOf(
   messages: readonly TranscriptMessage[],
-  { isRunning, sessionId }: TurnsOfOptions,
+  { isRunning, sessionId, videosInTheMaking = [] }: TurnsOfOptions,
   cache?: TurnsCache,
 ): Turn[] {
   const slices = turnSlices(messages);
@@ -273,6 +311,10 @@ export function turnsOf(
     ([first]) => first !== undefined && opensTurn(first),
   );
   const liveAt = isRunning ? liveTurnAt(slices) : -1;
+  const askedVideos = new Set([
+    ...videosInTheMaking,
+    ...videoOutcomesIn(messages).map(({ id }) => id),
+  ]);
   return slices.flatMap((slice, index) => {
     const [first] = slice;
     if (!first) {
@@ -286,6 +328,11 @@ export function turnsOf(
     const endsSession =
       lastMessage !== undefined && slice.includes(lastMessage);
     const continues = continuesAt !== undefined && slice.includes(continuesAt);
+    const computerLine = computerLineOf(
+      slices[index - 1],
+      slice,
+      slices[index + 1],
+    );
     const kept = cache?.get(first.id);
     if (
       kept &&
@@ -293,6 +340,7 @@ export function turnsOf(
       kept.queued === queued &&
       kept.cutAcross === cutAcross &&
       kept.continues === continues &&
+      isEqual(kept.turn.computerLine, computerLine) &&
       // Any message after it, a wake's included, tells an error it is not the
       // last message.
       (kept.endsSession === endsSession ||
@@ -300,12 +348,16 @@ export function turnsOf(
       // A message the person typed after it closes a question written past.
       (kept.holdsLast === holdsLast ||
         !kept.turn.rows.some((row) => row.kind === "ask" && row.isOpen)) &&
+      kept.cutOffVideos.every(
+        ({ hasAsked, id }) => askedVideos.has(id) === hasAsked,
+      ) &&
       kept.slice.length === slice.length &&
       kept.slice.every((message, at) => message === slice[at])
     ) {
       return [kept.turn];
     }
-    const turn = buildTurn(first, slice, {
+    const built = buildTurn(first, slice, {
+      askedVideos,
       continuesAt,
       cutAcross,
       isLive,
@@ -314,9 +366,15 @@ export function turnsOf(
       sessionId,
       writtenPast: !holdsLast,
     });
+    const turn = computerLine ? { ...built, computerLine } : built;
     cache?.set(first.id, {
       continues,
       cutAcross,
+      cutOffVideos: slice
+        .flatMap((message) => message.parts)
+        .filter(isStepPart)
+        .filter((step) => step.video?.cutOff)
+        .map(({ metadata: { id } }) => ({ hasAsked: askedVideos.has(id), id })),
       endsSession,
       holdsLast,
       isLive,
@@ -360,7 +418,8 @@ const replyEndCache = new WeakMap<Turn, { chain: Turn[]; end: ReplyEnd }>();
  * The replies a session's turns make. A turn a wake opens carries on the turn
  * before it, so the turns from one message to the next read as one reply: one
  * footer, its asked offers and one rating card, under the last of them once it has stopped
- * working. A scheduled run's turn starts a reply of its own, as a message would.
+ * working. A scheduled run's turn starts a reply of its own, as a message would,
+ * and so does the turn of a computer the message was moved to.
  * `ends` is keyed by that last turn, and a turn absent from it draws neither;
  * `carriedOn` names each turn that continues the one above it. An end keeps
  * its object while its turns do, so the turn it ends redraws only when one of
@@ -376,17 +435,7 @@ export function repliesOf(turns: readonly Turn[]): {
   turns.forEach((turn, index) => {
     chain.push(turn);
     const next = turns[index + 1];
-    if (
-      next &&
-      !next.opener &&
-      next.inherited === turn.inherited &&
-      !next.rows.some(
-        (row) =>
-          row.kind === "note" &&
-          row.part.type === "data-scheduledRun" &&
-          row.part.data.nudge === undefined,
-      )
-    ) {
+    if (next && carriesOn(next, turn)) {
       carriedOn.add(next.id);
       return;
     }
@@ -396,6 +445,21 @@ export function repliesOf(turns: readonly Turn[]): {
     chain = [];
   });
   return { carriedOn, ends };
+}
+
+/** Whether a turn carries on the reply of the one before it, as one a wake opens does. */
+export function carriesOn(turn: Turn, before: Turn): boolean {
+  return (
+    !turn.opener &&
+    turn.inherited === before.inherited &&
+    turn.computerLine === undefined &&
+    !turn.rows.some(
+      (row) =>
+        row.kind === "note" &&
+        row.part.type === "data-scheduledRun" &&
+        row.part.data.nudge === undefined,
+    )
+  );
 }
 
 function replyEndOf(chain: Turn[]): ReplyEnd {
@@ -417,7 +481,7 @@ function replyEndOf(chain: Turn[]): ReplyEnd {
   const end: ReplyEnd = {
     hasFooter:
       replies.length > 0 &&
-      last.rows.findLast((row) => row.kind !== "note")?.kind === "text",
+      last.rows.findLast((row) => !isAside(row))?.kind === "text",
     ...(askedOffers.length > 0 && { askedOffers }),
     ...(ratingCard && { ratingCard }),
     replies,
@@ -528,6 +592,7 @@ function turnSlices<T extends TranscriptMessage>(
     } else if (
       !current ||
       opensTurn(message) ||
+      movedFromOn(message) !== undefined ||
       (isWake(message) &&
         (endedInWords(current) || startsScheduledRun(message)))
     ) {
@@ -537,6 +602,62 @@ function turnSlices<T extends TranscriptMessage>(
     }
   }
   return slices;
+}
+
+/**
+ * The computer line of a slice that is one of two computers' work on one
+ * message: the second's says the first stopped partway, or both say whose
+ * they are where the first finished or was never heard to stop. A first with
+ * nothing to show leaves the second's as any other turn.
+ */
+function computerLineOf(
+  before: readonly TranscriptMessage[] | undefined,
+  slice: readonly TranscriptMessage[],
+  after: readonly TranscriptMessage[] | undefined,
+): ComputerLine | undefined {
+  const moved = slice[0] && movedFromOn(slice[0]);
+  const movedOn = after?.[0] && movedFromOn(after[0]);
+  if (moved && hasStopped(moved, before)) {
+    return { computer: moved.computer, kind: "stoppedOn" };
+  }
+  if (moved) {
+    if (!hasReply(before)) {
+      return undefined;
+    }
+    const on = slice[0]?.role === "user" ? slice[0].writtenOn : undefined;
+    return on && { computer: on.name, kind: "ranOn" };
+  }
+  return movedOn && !hasStopped(movedOn, slice) && hasReply(slice)
+    ? { computer: movedOn.computer, kind: "ranOn" }
+    : undefined;
+}
+
+/** Whether the computer a message was moved from stopped partway, when it was moved or since. */
+function hasStopped(
+  moved: SessionMessageDataPart.MovedFromDataPart,
+  run: readonly TranscriptMessage[] | undefined,
+): boolean {
+  const last = run?.findLast((message) => message.role === "assistant");
+  return (
+    moved.standing === "stopped" ||
+    (last?.role === "assistant" && last.metadata.finishReason === "aborted")
+  );
+}
+
+/** Whether a computer's work on a message has anything to show. */
+function hasReply(run: readonly TranscriptMessage[] | undefined): boolean {
+  return (
+    run?.some(
+      (message) => message.role === "assistant" && message.parts.length > 0,
+    ) === true
+  );
+}
+
+/** What the notes a moved message's turn begins with say of the computer before it. */
+function movedFromOn(
+  message: TranscriptMessage,
+): SessionMessageDataPart.MovedFromDataPart | undefined {
+  return message.parts.find((part) => part.type === "data-movedFrom")?.data;
 }
 
 /**
@@ -647,6 +768,8 @@ function joinedMidTurn(message: TranscriptMessage): boolean {
 }
 
 interface BuildOptions {
+  /** The calls known to have asked a provider for their video. */
+  askedVideos: ReadonlySet<StoreId.Part>;
   /** The note that offers to go on (`noteToContinueAt`). */
   continuesAt: TranscriptMessage | undefined;
   cutAcross: boolean;
@@ -715,6 +838,7 @@ function buildTurn(
       (part): part is UnmadeVideoPart =>
         !isStepPart(part) && isUnmadeVideo(part),
     );
+  const videoOutcomes = videoOutcomesIn(body);
   const branchedFrom = body
     .flatMap((message) => message.parts)
     .find(
@@ -749,6 +873,7 @@ function buildTurn(
     ...(summary !== undefined && { summary }),
     ...(isFailedWork(rows, folded.ids) && { workFailed: true as const }),
     ...(unmadeVideo && { unmadeVideo }),
+    ...(videoOutcomes.length > 0 && { videoOutcomes }),
     workedMs: workedMs(rows, startedAt, endedAt),
   };
 }
@@ -784,6 +909,19 @@ function lastImageOf(body: readonly TranscriptMessage[]): Turn["image"] {
     }
   }
   return undefined;
+}
+
+/** What came of videos, as the notes among these messages tell it. */
+function videoOutcomesIn(
+  messages: readonly TranscriptMessage[],
+): SessionMessageDataPart.VideoOutcome[] {
+  return messages.flatMap((message) =>
+    message.role === "user"
+      ? message.parts.flatMap((part) =>
+          part.type === "data-videoEvent" ? part.data.videos : [],
+        )
+      : [],
+  );
 }
 
 function openerOf(message: TranscriptMessage): TurnOpener {
@@ -866,7 +1004,7 @@ function foldedTurnRows(
 
 function rowsOf(
   body: readonly TranscriptMessage[],
-  { continuesAt, isLive, lastMessage, writtenPast }: BuildOptions,
+  { askedVideos, continuesAt, isLive, lastMessage, writtenPast }: BuildOptions,
   { tucksWords }: { tucksWords: boolean },
 ): TurnRow[] {
   const rows: TurnRow[] = [];
@@ -907,14 +1045,64 @@ function rowsOf(
     addStep(open, step, facts.get(step.metadata.id));
   };
 
+  // The videos calls asked for and the clips that came, until something is
+  // drawn after them: they go under the first words, which say what they are,
+  // or above the work that comes first.
+  let asked: StepPart[] = [];
+  let came: Extract<TurnRow, { kind: "videos" }> | undefined;
+  let isWriting = false;
+  const placeVideos = () => {
+    const [first, ...others] = asked.filter((step) => !isRunningStep(step));
+    for (const step of asked.filter(isRunningStep)) {
+      stepInto(step, { isRunEnd: false });
+    }
+    const placed: TurnRow[] = [];
+    if (first) {
+      placed.push({
+        id: `videos-${first.metadata.id}`,
+        kind: "video-spaces",
+        steps: [first, ...others].map((step) => {
+          const measured = facts.get(step.metadata.id);
+          return { ...step, ...(measured && { facts: measured }) };
+        }),
+      });
+    }
+    if (came) {
+      placed.push(came);
+    }
+    if (placed.length > 0) {
+      open = undefined;
+      saidAfter = undefined;
+      rows.push(...placed);
+    }
+    asked = [];
+    came = undefined;
+  };
+
   for (const [index, message] of body.entries()) {
     if (message.role === "user") {
       // A wake. What it says is the app's, and what comes of it is the reply,
       // which may well be the same words as before it.
+      placeVideos();
       open = undefined;
       saidAfter = undefined;
       lastSaid = undefined;
       for (const part of message.parts) {
+        if (part.type === "data-videoEvent") {
+          const made = part.data.videos.filter(
+            ({ status }) => status === "made",
+          );
+          if (made.length > 0) {
+            came = {
+              id: `videos-${part.metadata.id}`,
+              kind: "videos",
+              videos: [...(came?.videos ?? []), ...made],
+            };
+          }
+          if (made.length === part.data.videos.length) {
+            continue;
+          }
+        }
         if (isDataRow(part) && drawsNote(part)) {
           rows.push({
             ...(message === continuesAt && { continues: true }),
@@ -959,11 +1147,26 @@ function rowsOf(
         saidAfter = open ?? saidAfter;
         open = undefined;
         rows.push({ id: kept.metadata.id, kind: "text", part: kept });
+        // Under words still being written nothing shows, so they wait for the end.
+        isWriting = isLive && kept.state === "streaming";
+        if (!isWriting) {
+          placeVideos();
+        }
       } else if (isStepPart(part)) {
         // One going on is Thinking, and one that ended leaves nothing behind.
         if (isThought(part)) {
           continue;
         }
+        if (
+          part.tool === "tool-generate_video" &&
+          (isRunningStep(part) ||
+            (part.video &&
+              (!part.video.cutOff || askedVideos.has(part.metadata.id))))
+        ) {
+          asked.push(part);
+          continue;
+        }
+        placeVideos();
         const started = part.startedTasks ?? [];
         const sent = part.sentTasks ?? [];
         // A call that starts a task or sends one work is its card from the
@@ -1024,6 +1227,7 @@ function rowsOf(
           rows.push({ ...first, id: step }, ...rest);
         }
       } else if (isAsk(part)) {
+        placeVideos();
         open = undefined;
         rows.push({
           id: part.metadata.id,
@@ -1040,6 +1244,7 @@ function rowsOf(
       }
     }
     if (outcome && outcome.draws !== "none") {
+      placeVideos();
       open = undefined;
       rows.push({
         draws: outcome.draws,
@@ -1056,6 +1261,7 @@ function rowsOf(
       endedOnClosedCall(message) &&
       !rows.some((row) => row.kind === "ask" && row.isOpen)
     ) {
+      placeVideos();
       rows.push({
         draws: "cut-off",
         id: `error-${message.id}`,
@@ -1074,7 +1280,27 @@ function rowsOf(
       }
     }
   }
+  if (!isLive) {
+    placeVideos();
+  } else if (!isWriting) {
+    // With nothing after them yet, their calls are what the agent is on.
+    for (const step of asked) {
+      stepInto(step, { isRunEnd: true });
+    }
+  }
   return rows;
+}
+
+/** A row beside the turn's work and words: what happened, or a video it asked for. */
+export function isAside(row: TurnRow): boolean {
+  return (
+    row.kind === "note" || row.kind === "video-spaces" || row.kind === "videos"
+  );
+}
+
+/** A video's space, or a clip that came: always in view, whatever its turn folds. */
+function isVideoRow(row: TurnRow): boolean {
+  return row.kind === "video-spaces" || row.kind === "videos";
 }
 
 /**
@@ -1403,7 +1629,7 @@ function isRunningStep(step: StepPart): boolean {
 
 /** Marks the activity a finished turn's last step was blocked in, when only words come after it. */
 function markDeadEnd(rows: readonly TurnRow[]): void {
-  const drawn = rows.filter((row) => row.kind !== "note");
+  const drawn = rows.filter((row) => !isAside(row));
   const last = drawn.findLast((row) => row.kind !== "text");
   if (
     drawn.at(-1)?.kind === "text" &&
@@ -1429,7 +1655,8 @@ function isRunningRow(row: ActivityRow): boolean {
  * still waiting keeps the whole turn open. What the agent said before it did
  * anything answers the message at once, so it stays above the fold. Notes
  * under the reply (what the turn did to the person's setup or chats) are
- * outside the work and stay in view, so they keep nothing open.
+ * outside the work and stay in view, so they keep nothing open. A video's
+ * space or a clip that came stays in view wherever it is.
  */
 function foldedRows(
   all: readonly TurnRow[],
@@ -1442,8 +1669,7 @@ function foldedRows(
   const abovePrint = replyAbovePrint(all);
   const reply = abovePrint ?? all.findLastIndex((row) => row.kind === "text");
   const rows =
-    abovePrint !== undefined ||
-    all.slice(reply + 1).every((row) => row.kind === "note")
+    abovePrint !== undefined || all.slice(reply + 1).every(isAside)
       ? all.slice(0, reply + 1)
       : all;
   const isWork = (row: TurnRow) =>
@@ -1464,7 +1690,7 @@ function foldedRows(
   const drawsNothing = (row: TurnRow) =>
     row.kind === "error" && row.draws === "nothing";
   const readsAsWords = (row: TurnRow) =>
-    row.kind === "text" || drawsNothing(row);
+    row.kind === "text" || isVideoRow(row) || drawsNothing(row);
   const isSettled = (row: TurnRow) =>
     readsAsWords(row) ||
     isFoldableNote(row) ||
@@ -1484,7 +1710,10 @@ function foldedRows(
   ) {
     return none;
   }
-  return { ids: new Set(work.map((row) => row.id)), lineAt: work[0]?.id };
+  return {
+    ids: new Set(work.filter((row) => !isVideoRow(row)).map((row) => row.id)),
+    lineAt: work[0]?.id,
+  };
 }
 
 /**
@@ -1538,11 +1767,16 @@ function correctedFoldedRows(
   const settled = after.every(
     (row) =>
       row.kind === "text" ||
+      isVideoRow(row) ||
       (row.kind === "activity" &&
         !isRunningRow(row) &&
         !row.steps.some((step) => step.blocked)),
   );
-  if (before.ids.size === 0 || !settled || after.at(-1)?.kind !== "text") {
+  if (
+    before.ids.size === 0 ||
+    !settled ||
+    after.findLast((row) => !isVideoRow(row))?.kind !== "text"
+  ) {
     return { ids: new Set(), lineAt: undefined };
   }
   return {
@@ -1572,9 +1806,7 @@ function replyAbovePrint(rows: readonly TurnRow[]): number | undefined {
     print?.kind !== "activity" ||
     isRunningRow(print) ||
     print.steps.some((step) => step.blocked) ||
-    !rows
-      .slice(answer + 1)
-      .every((row) => row.kind === "text" || row.kind === "note")
+    !rows.slice(answer + 1).every((row) => row.kind === "text" || isAside(row))
   ) {
     return undefined;
   }
@@ -1630,7 +1862,7 @@ function liveOf(
   // its time: a browser's commands take a fraction of a second, with seconds of
   // the model thinking between them, and a line flipping to Thinking for each
   // would only flicker. It says Thinking before there is any work to name.
-  const last = rows.findLast((row) => row.kind !== "note");
+  const last = rows.findLast((row) => !isAside(row));
   // A task's card is the turn's last work: what the chat runs after it is the
   // one line saying so (`shouldContinueAfterHandingOff`), which draws as its
   // words when they come. Thinking under the card would read as more work,

@@ -5,7 +5,6 @@ import { canSaveKeys, KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
 import {
   cancelOpenRouterConnect,
   connectOpenRouter,
-  type OpenRouterConnectResult,
 } from "@/electron-main/lib/openrouter-connect";
 import {
   getAIProviderConfigs,
@@ -26,11 +25,14 @@ import {
   fetchLocalContextLength,
   getAllProviderMetadata,
   getProviderMetadata,
+  imageModelNames,
   ProviderMetadataSchema,
   verifyAPIKey,
+  videoModelNames,
 } from "@instrument-org/ai-gateway";
 import {
   AI_GATEWAY_API_KEY_NOT_NEEDED,
+  type AIProviderConfigId,
   AIProviderConfigIdSchema,
   APP_DOMAIN,
   OUR_PROVIDER_CONFIG,
@@ -207,7 +209,9 @@ function duplicateNameMessage({
     .get("providers")
     .some((p) => p.type === type && p.displayName === displayName);
   return taken
-    ? `A provider of type "${type}" with the name "${displayName ?? ""}" already exists`
+    ? displayName
+      ? `You already have a provider named “${displayName}”.`
+      : `You already added ${getProviderMetadata(type).name}. Name this one to tell them apart.`
     : undefined;
 }
 
@@ -248,7 +252,7 @@ const create = base
 
       if (duplicateProviderByBaseURL) {
         throw errors.BAD_REQUEST({
-          message: `A provider of type "${providerMetadata.name}" with the base URL "${newConfigBaseURL}" already exists.`,
+          message: `You already added ${providerMetadata.name} at ${newConfigBaseURL}.`,
         });
       }
     }
@@ -291,13 +295,14 @@ const create = base
         contextLength !== undefined && contextLength < CHAT_CONTEXT_LENGTH_FLOOR
           ? { needed: CHAT_CONTEXT_LENGTH_FLOOR, reported: contextLength }
           : undefined,
+      id: configToSave.id,
     };
   });
 
 /**
  * Adds OpenRouter by having OpenRouter create a key in the browser rather than
  * by a pasted one, with the name and base URL the form holds. Answers how it
- * ended, with what went wrong when it failed.
+ * ended: with the provider added, or with what went wrong when it failed.
  */
 const connectOpenRouterProvider = base
   .input(
@@ -311,7 +316,9 @@ const connectOpenRouterProvider = base
       context,
       input,
     }): Promise<
-      OpenRouterConnectResult | { error: string; outcome: "failed" }
+      | { error: string; outcome: "failed" }
+      | { id: AIProviderConfigId; outcome: "connected" }
+      | { outcome: "canceled" | "declined" }
     > => {
       try {
         // Checked before the browser opens, so a name or a key that can't be
@@ -330,7 +337,8 @@ const connectOpenRouterProvider = base
         if (!server) {
           throw new Error("The sign-in callback server isn't running");
         }
-        return await connectOpenRouter({
+        let added: AIProviderConfigId | undefined;
+        const { outcome } = await connectOpenRouter({
           callbackPort: server.port,
           // The first config takes the provider's own name, which says
           // nothing on OpenRouter's keys page.
@@ -341,7 +349,7 @@ const connectOpenRouterProvider = base
           // The key was just created for this, so checking it again would only
           // race OpenRouter's own propagation.
           save: async (apiKey) => {
-            await call(
+            const { id } = await call(
               create,
               {
                 config: { ...input, apiKey, type: "openrouter" },
@@ -349,8 +357,16 @@ const connectOpenRouterProvider = base
               },
               { context },
             );
+            added = id;
           },
         });
+        if (outcome !== "connected") {
+          return { outcome };
+        }
+        if (!added) {
+          throw new Error("OpenRouter connected without saving its key");
+        }
+        return { id: added, outcome };
       } catch (error) {
         captureServerException(
           new Error("Connecting OpenRouter failed", { cause: error }),
@@ -446,11 +462,32 @@ const safeStorageInfo = base
     };
   });
 
+const MediaModelNamesSchema = z.object({
+  hasMore: z.boolean(),
+  names: z.array(z.string()),
+});
+
 const listMetadata = base
-  .output(z.array(ProviderMetadataSchema))
-  .handler(() => {
-    return getAllProviderMetadata();
-  });
+  .output(
+    z.array(
+      ProviderMetadataSchema.extend({
+        /** What a key makes images and videos with, for the kinds it makes. */
+        mediaModels: z.object({
+          image: MediaModelNamesSchema.optional(),
+          video: MediaModelNamesSchema.optional(),
+        }),
+      }),
+    ),
+  )
+  .handler(() =>
+    getAllProviderMetadata().map((metadata) => ({
+      ...metadata,
+      mediaModels: {
+        image: imageModelNames(metadata.type),
+        video: videoModelNames(metadata.type),
+      },
+    })),
+  );
 
 export const providerConfig = {
   cancelConnectOpenRouter,

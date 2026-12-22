@@ -24,6 +24,8 @@ import { MAX_RETRY_AFTER_MS, retryDelayMs } from "../lib/provider-retry";
 import { isToolPart } from "../lib/is-tool-part";
 import { logUnhandledEvent } from "../lib/log-unhandled-event";
 import { isArriving } from "../lib/records/arriving";
+import { chatRecords } from "../lib/records/chat-records";
+import { REPEATED_STEPS_MAX, repeatedSteps } from "../lib/repeated-steps";
 import {
   MAX_OUTPUT_LIMIT_REPLIES,
   outputLimitRun,
@@ -50,6 +52,8 @@ import { REQUEST_ABORT_BACKSTOP_MS } from "../lib/chat/stop-failsafe";
 export type ShouldContinueResult = {
   continue: boolean;
   outputLimitContinuations: number;
+  /** The turn stops because its steps kept repeating (`repeatedSteps`). */
+  repeatedSteps?: true;
 };
 
 export type AgentParentEvent =
@@ -140,9 +144,15 @@ export const agentMachine = setup({
       // run (ids are monotonic ULIDs, so id order is creation order). A part
       // left dangling by an earlier run keeps whatever record that run wrote,
       // and reading those messages' parts alone keeps a finish off the rest of
-      // the session, which a long one makes expensive to parse.
+      // the session, which a long one makes expensive to parse. A computer
+      // the message moved from or to may be writing too, and its calls are its
+      // own to settle.
+      const writers = await ChatReads.writers({ chatId: input.chatId });
+      const here = chatRecords().device;
       const runMessageIds = messageIdsResult.value.filter(
-        (messageId) => messageId > input.parentMessageId,
+        (messageId) =>
+          messageId > input.parentMessageId &&
+          (writers.isErr() || (writers.value.get(messageId) ?? here) === here),
       );
 
       // A call still arriving is the turn's own memory rather than anything
@@ -225,57 +235,6 @@ export const agentMachine = setup({
       });
     }),
 
-    saveMaxStepsMessage: fromPromise<
-      void,
-      {
-        maxStepCount: number;
-        sessionId: StoreId.Session;
-        chatId: ChatId;
-      }
-    >(async ({ input }) => {
-      const now = getCurrentDate();
-      const messageId = StoreId.newMessageId();
-
-      const result = await ChatWrites.saveMessageWithParts(
-        {
-          id: messageId,
-          metadata: {
-            createdAt: now,
-            finishReason: "max-steps",
-            modelId: SYNTHETIC_MODEL_ID,
-            providerId: "system",
-            sessionId: input.sessionId,
-            synthetic: true,
-          },
-          // Hidden data part rather than assistant text: the "Resume the agent"
-          // alert is the visible affordance, and the model gets a system note on
-          // the next user turn (see `maxStepsModelNote`) instead of a line that
-          // reads as its own words. `finishReason: "max-steps"` still drives the
-          // UI resume prompt.
-          parts: [
-            {
-              data: { maxStepCount: input.maxStepCount },
-              metadata: {
-                createdAt: now,
-                id: StoreId.newPartId(),
-                messageId,
-                sessionId: input.sessionId,
-              },
-              type: "data-maxSteps",
-            },
-          ],
-          role: "assistant",
-        },
-        input.chatId,
-      );
-
-      if (result.isErr()) {
-        throw new Error(
-          `Failed to save max steps message: ${JSON.stringify(result.error)}`,
-        );
-      }
-    }),
-
     saveOutputLimitMessage: fromPromise<
       void,
       {
@@ -298,8 +257,7 @@ export const agentMachine = setup({
             sessionId: input.sessionId,
             synthetic: true,
           },
-          // The same shape as the max-steps stop, and for the same reason: the
-          // reply above is the model's own words and this is not, so it is a
+          // The reply above is the model's own words and this is not, so it is a
           // hidden data part the transcript draws as a card, and the model
           // reads it as a system note on the next user turn (see
           // `outputLimitModelNote`).
@@ -323,6 +281,43 @@ export const agentMachine = setup({
       if (result.isErr()) {
         throw new Error(
           `Failed to save output limit message: ${JSON.stringify(result.error)}`,
+        );
+      }
+    }),
+
+    /**
+     * Records why a turn whose steps kept repeating stopped: an error on a
+     * message of its own, so the person gets the card a reply that repeated
+     * itself gets and a task's chat hears that it failed.
+     */
+    saveRepeatedStepsMessage: fromPromise<
+      void,
+      { sessionId: StoreId.Session; chatId: ChatId }
+    >(async ({ input }) => {
+      const result = await ChatWrites.saveMessageWithParts(
+        {
+          id: StoreId.newMessageId(),
+          metadata: {
+            createdAt: getCurrentDate(),
+            error: {
+              kind: "repetition",
+              message: `The turn's last ${REPEATED_STEPS_MAX.toString()} steps made the same tool calls and got the same results`,
+              repeatedSteps: true,
+            },
+            finishReason: "error",
+            modelId: SYNTHETIC_MODEL_ID,
+            providerId: "system",
+            sessionId: input.sessionId,
+            synthetic: true,
+          },
+          parts: [],
+          role: "assistant",
+        },
+        input.chatId,
+      );
+      if (result.isErr()) {
+        throw new Error(
+          `Failed to save repeated steps message: ${JSON.stringify(result.error)}`,
         );
       }
     }),
@@ -365,7 +360,8 @@ export const agentMachine = setup({
      * A reply cut off at the output limit is text with no tool call, which the
      * agent's own answer reads as a turn that finished, so the run of `length`
      * finishes is counted here and overrides it: the turn carries on until the
-     * reply is whole or the bound is reached.
+     * reply is whole or the bound is reached. A turn that would go on stops
+     * when its steps only repeat.
      */
     shouldContinue: fromPromise<
       ShouldContinueResult,
@@ -394,10 +390,19 @@ export const agentMachine = setup({
         return { continue: true, outputLimitContinuations: run - 1 };
       }
 
+      const { messages } = messageResults.value;
+      if (repeatedSteps(messages) >= REPEATED_STEPS_MAX) {
+        return {
+          continue: false,
+          outputLimitContinuations: 0,
+          repeatedSteps: true,
+        };
+      }
+
       return {
         continue: await input.agent.shouldContinue({
           chatId: input.chatId,
-          messages: messageResults.value.messages,
+          messages,
           sessionId: input.sessionId,
         }),
         outputLimitContinuations: 0,
@@ -425,7 +430,6 @@ export const agentMachine = setup({
       error?: unknown;
       llmRequestChunkTimeoutMs: number;
       maxAttemptCount: number;
-      maxStepCount: number;
       model: AIGatewayModel.Type;
       /** Replies the turn spent continuing one the output limit cut off, when that is why it stopped. */
       outputLimitContinuations: number;
@@ -470,7 +474,6 @@ export const agentMachine = setup({
       agent: AnyAgent;
       baseLLMRetryDelayMs: number;
       llmRequestChunkTimeoutMs: number;
-      maxStepCount: number;
       model: AIGatewayModel.Type;
       parentMessageId: StoreId.Message;
       parentRef: ParentActorRef;
@@ -486,7 +489,6 @@ export const agentMachine = setup({
     capacityWaitCount: 0,
     llmRequestChunkTimeoutMs: input.llmRequestChunkTimeoutMs,
     maxAttemptCount: MAX_ATTEMPT_COUNT,
-    maxStepCount: input.maxStepCount,
     model: input.model,
     outputLimitContinuations: 0,
     parentMessageId: input.parentMessageId,
@@ -893,6 +895,10 @@ export const agentMachine = setup({
             },
             target: "SavingOutputLimitMessage",
           },
+          {
+            guard: ({ event: { output } }) => output.repeatedSteps === true,
+            target: "SavingRepeatedStepsMessage",
+          },
           { target: "Finishing" },
         ],
         onError: {
@@ -925,13 +931,7 @@ export const agentMachine = setup({
           actions: assign({
             stepCount: ({ context }) => context.stepCount + 1,
           }),
-          guard: ({ context }) => {
-            return context.stepCount + 1 <= context.maxStepCount;
-          },
           target: "LLMStreaming",
-        },
-        {
-          target: "SavingMaxStepsMessage",
         },
       ],
     },
@@ -970,19 +970,6 @@ export const agentMachine = setup({
       },
     },
 
-    SavingMaxStepsMessage: {
-      invoke: {
-        input: ({ context }) => ({
-          maxStepCount: context.maxStepCount,
-          sessionId: context.sessionId,
-          chatId: context.chatId,
-        }),
-        onDone: "Finishing",
-        onError: { actions: "assignEventError", target: "Finishing" },
-        src: "saveMaxStepsMessage",
-      },
-    },
-
     SavingOutputLimitMessage: {
       invoke: {
         input: ({ context }) => ({
@@ -993,6 +980,18 @@ export const agentMachine = setup({
         onDone: "Finishing",
         onError: { actions: "assignEventError", target: "Finishing" },
         src: "saveOutputLimitMessage",
+      },
+    },
+
+    SavingRepeatedStepsMessage: {
+      invoke: {
+        input: ({ context }) => ({
+          sessionId: context.sessionId,
+          chatId: context.chatId,
+        }),
+        onDone: "Finishing",
+        onError: { actions: "assignEventError", target: "Finishing" },
+        src: "saveRepeatedStepsMessage",
       },
     },
 

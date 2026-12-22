@@ -5,10 +5,10 @@ import {
   useCopySignInLink,
 } from "@/client/components/copy-sign-in-link";
 import { rpcClient } from "@/client/rpc/client";
-import { APP_NAME } from "@instrument-org/shared";
+import { type AIProviderConfigId, APP_NAME } from "@instrument-org/shared";
 import { InfoIcon } from "@phosphor-icons/react/Info";
 import { useMutation } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Adds OpenRouter by having it create a key in the browser, so nobody has to
@@ -23,14 +23,21 @@ export function ConnectOpenRouter({
 }: {
   baseURL?: string;
   displayName?: string;
-  onConnected: () => void;
+  onConnected: (id: AIProviderConfigId) => void;
   onFailed: (message: string) => void;
 }) {
   const [waiting, setWaiting] = useState(false);
   const [declined, setDeclined] = useState(false);
   // Counts presses, so a connect that settles after a newer one started
-  // leaves the button to the newer one.
+  // leaves the button to the newer one, and one that settles after the page
+  // was left is dropped.
   const attempts = useRef(0);
+  useEffect(
+    () => () => {
+      attempts.current++;
+    },
+    [],
+  );
   const signInLink = useCopySignInLink("openrouter", waiting);
   const connect = useMutation(
     rpcClient.providerConfig.connectOpenRouter.mutationOptions(),
@@ -55,7 +62,7 @@ export function ConnectOpenRouter({
     setWaiting(false);
     switch (result.outcome) {
       case "connected": {
-        onConnected();
+        onConnected(result.id);
         return;
       }
       case "declined": {

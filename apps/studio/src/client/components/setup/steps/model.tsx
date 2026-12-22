@@ -12,7 +12,10 @@ import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { connectionsOf } from "@/client/lib/model-picker-rows";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { type AIGatewayModel } from "@instrument-org/ai-gateway/client";
+import {
+  type AIGatewayModel,
+  type AIGatewayModelURI,
+} from "@instrument-org/ai-gateway/client";
 import { holdsBackModels } from "@/shared/billing-account";
 import { OUR_MODELS } from "@instrument-org/shared";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
@@ -116,9 +119,14 @@ type MainModelChoice = ReturnType<typeof useMainModelChoice>;
  * (the connection setup just made, when `connection` names one),
  * the one recommended and the one picked, the line under the title, and
  * `save`, which makes the one picked the default for new chats. Instrument's
- * models are offered only while the account can run them.
+ * models are offered only while the account can run them. `startsOnNew` picks
+ * the one recommended to begin with, rather than a default another connection
+ * serves.
  */
-export function useMainModelChoice(connection?: LastConnection) {
+export function useMainModelChoice(
+  connection?: LastConnection,
+  { startsOnNew = false }: { startsOnNew?: boolean } = {},
+) {
   const { data: list, isLoading } = useQuery(
     rpcClient.gateway.models.live.list.experimental_liveOptions(),
   );
@@ -169,31 +177,36 @@ export function useMainModelChoice(connection?: LastConnection) {
   const isWaitingOnOwn = from !== undefined && own.length === 0;
   const models = isWaitingOnOwn && isSlow ? choosable : own;
   // The model new chats use now, when another connection serves it: it
-  // leads the list, picked, so leaving it takes a pick of its own. That
-  // holds for one of Instrument's the account can't run too: main replaces
-  // one the app set, and leaves one the person picked for them to change.
+  // leads the list, picked unless `startsOnNew`, so leaving it takes a pick of
+  // its own. That holds for one of Instrument's the account can't run too: main
+  // replaces one the app set, and leaves one the person picked for them to
+  // change.
   const current = listed.find(
     (model) => model.uri === entry?.defaultURI && !models.includes(model),
   );
   const recommended = recommendedModel(models, entry?.defaultURI);
   const [picked, setPicked] = useState<string | undefined>(undefined);
-  const chosen = picked ?? current?.uri ?? recommended?.uri;
+  const initial = startsOnNew
+    ? (recommended ?? current)
+    : (current ?? recommended);
+  const chosen = picked ?? initial?.uri;
   const isShort = isShortList(models);
 
   const connections = connectionsOf(models);
   const [only] = connections;
-  const subtitle = current
-    ? `Pick another to switch. ${LATER}`
-    : connections.length === 1 && only && !only.isOurs
-      ? `${only.name} is connected${isShort ? "" : `, with ${String(models.length)} models ready`}. ${LATER}`
-      : LATER;
+  const subtitle =
+    current && !startsOnNew
+      ? `Pick another to switch. ${LATER}`
+      : connections.length === 1 && only && !only.isOurs
+        ? `${only.name} is connected${isShort ? "" : `, with ${String(models.length)} models ready`}. ${LATER}`
+        : LATER;
   const switchingTo =
     current && chosen !== current.uri
       ? models.find((candidate) => candidate.uri === chosen)
       : undefined;
 
-  /** Makes the one picked the default, then `onDone`. */
-  const save = (onDone: () => void) => {
+  /** Makes the one picked the default, then `onDone` with it. */
+  const save = (onDone: (saved?: AIGatewayModelURI.Type) => void) => {
     const model = [...(current ? [current] : []), ...models].find(
       (candidate) => candidate.uri === chosen,
     );
@@ -203,7 +216,14 @@ export function useMainModelChoice(connection?: LastConnection) {
       return;
     }
     setHasSaved(true);
-    saveDefault({ modelURI: model.uri }, { onSuccess: onDone });
+    saveDefault(
+      { modelURI: model.uri },
+      {
+        onSuccess: () => {
+          onDone(model.uri);
+        },
+      },
+    );
   };
 
   return {
@@ -287,26 +307,12 @@ export function MainModelList({
           box.
         </p>
       ) : isShort ? (
-        <div className="flex w-140 max-w-full flex-col rounded-2xl border bg-card p-2">
-          <CurrentModel choice={choice} />
-          {shortList(models, recommended).map((model, index, shown) => (
-            <div key={model.uri}>
-              {/* A rule between rows, left blank beside the picked one,
-                whose own fill sets it apart. */}
-              {index > 0 && (
-                <div
-                  className={cn(
-                    "ml-13 h-px",
-                    model.uri !== chosen &&
-                      shown[index - 1]?.uri !== chosen &&
-                      "bg-gray-100 dark:bg-white/5",
-                  )}
-                />
-              )}
-              <ModelRow {...rowProps(model)} />
-            </div>
-          ))}
-        </div>
+        <ShortList
+          chosen={chosen}
+          head={<CurrentModel choice={choice} />}
+          models={shortList(models, recommended)}
+          rowProps={rowProps}
+        />
       ) : (
         <LongList
           count={models.length}
@@ -352,18 +358,55 @@ function CurrentModel({ choice }: { choice: MainModelChoice }) {
   );
 }
 
+/** A few models to pick from, all in sight, in a card inside a `RadioGroup`. */
+export function ShortList<Model extends { uri: string }>({
+  chosen,
+  head,
+  models,
+  rowProps,
+}: {
+  /** The URI of the one picked. */
+  chosen: string | undefined;
+  head?: ReactNode;
+  models: Model[];
+  rowProps: (model: Model) => Parameters<typeof ModelRow>[0];
+}) {
+  return (
+    <div className="flex w-140 max-w-full flex-col rounded-2xl border bg-card p-2">
+      {head}
+      {models.map((model, index) => (
+        <div key={model.uri}>
+          {/* A rule between rows, left blank beside the picked one,
+            whose own fill sets it apart. */}
+          {index > 0 && (
+            <div
+              className={cn(
+                "ml-13 h-px",
+                model.uri !== chosen &&
+                  models[index - 1]?.uri !== chosen &&
+                  "bg-gray-100 dark:bg-white/5",
+              )}
+            />
+          )}
+          <ModelRow {...rowProps(model)} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Frame 28's box: search across the top, and the groups scrolling under it. */
-function LongList({
+export function LongList<Model extends { uri: string }>({
   count,
   groups,
   head,
   rowProps,
 }: {
   count: number;
-  groups: (query: string) => ReturnType<typeof longListGroups>;
+  groups: (query: string) => { label: string; models: Model[] }[];
   /** What sits over the search: the current model, when there is one. */
   head?: ReactNode;
-  rowProps: (model: AIGatewayModel.Type) => Parameters<typeof ModelRow>[0];
+  rowProps: (model: Model) => Parameters<typeof ModelRow>[0];
 }) {
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);

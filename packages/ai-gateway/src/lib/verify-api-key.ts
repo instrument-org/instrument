@@ -2,6 +2,7 @@ import { type AsyncResult, Result } from "typescript-result";
 
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import { TypedError } from "./errors";
+import { keyErrorMessage } from "./key-error-message";
 import { fetchAnthropicModels } from "./fetch-models/anthropic";
 import { fetchGoogleModels } from "./fetch-models/google";
 import { fetchOpenAIModels } from "./fetch-models/openai";
@@ -44,8 +45,10 @@ export function verifyAPIKey(
       }
       return Result.error(
         new TypedError.VerificationFailed(
-          `Unable to verify ${metadata.name} API key`,
-          { cause: result.error },
+          keyErrorMessage(config.type, result.error),
+          {
+            cause: result.error,
+          },
         ),
       );
     });
@@ -58,7 +61,7 @@ export function verifyAPIKey(
     case "ollama": {
       return verifyWithModelsEndpoint({
         config,
-        errorMessage: `${metadata.name} doesn't appear to be running`,
+        errorMessage: () => `${metadata.name} doesn’t appear to be running`,
       });
     }
 
@@ -75,7 +78,7 @@ export function verifyAPIKey(
         }
         return Result.error(
           new TypedError.VerificationFailed(
-            `Unable to verify ${metadata.name} API key`,
+            keyErrorMessage(config.type, result.error),
             { cause: result.error },
           ),
         );
@@ -85,7 +88,7 @@ export function verifyAPIKey(
     default: {
       return verifyWithModelsEndpoint({
         config,
-        errorMessage: `Unable to verify ${metadata.name} API key`,
+        errorMessage: (error) => keyErrorMessage(config.type, error),
       });
     }
   }
@@ -93,10 +96,10 @@ export function verifyAPIKey(
 
 function verifyWithModelsEndpoint({
   config,
-  errorMessage = "Unable to verify API key",
+  errorMessage,
 }: {
   config: VerifyConfig;
-  errorMessage?: string;
+  errorMessage: (error: Error) => string;
 }): AsyncResult<boolean, TypedError.VerificationFailed> {
   return Result.fromAsync(async () => {
     let result;
@@ -123,7 +126,9 @@ function verifyWithModelsEndpoint({
       return Result.ok(true);
     }
     return Result.error(
-      new TypedError.VerificationFailed(errorMessage, { cause: result.error }),
+      new TypedError.VerificationFailed(errorMessage(result.error), {
+        cause: result.error,
+      }),
     );
   });
 }

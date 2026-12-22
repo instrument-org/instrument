@@ -257,6 +257,24 @@ ffmpeg -n -framerate 1/3 \
 
 `-framerate 1/3` displays each image for three seconds. Prefer numbered sequences over shell globbing because glob behavior differs across platforms.
 
+## Slow zoom or pan over a photo
+
+Move the photo with `perspective`. `zoompan` rounds its crop to whole pixels, so a slow move jumps every few frames and the shot shakes.
+
+Push in 6% over 4 seconds (120 frames at 30 fps):
+
+```bash
+ffmpeg -n -loop 1 -framerate 30 -t 4 -i "$PHOTO" \
+  -vf "scale=2880:1620:force_original_aspect_ratio=increase,crop=2880:1620,setsar=1,perspective=x0='W*0.03*in/120':y0='H*0.03*in/120':x1='W-W*0.03*in/120':y1='H*0.03*in/120':x2='W*0.03*in/120':y2='H-H*0.03*in/120':x3='W-W*0.03*in/120':y3='H-H*0.03*in/120':interpolation=cubic:eval=frame,scale=1920:1080" \
+  -c:v libx264 -crf 18 -pix_fmt yuv420p "$OUTPUT"
+```
+
+The four points are the corners of the part of the photo to show: top left, top right, bottom left, bottom right. `in` is the frame number, and `120` is the clip's frame count. Keep the part shown at the output's shape, or the photo stretches.
+
+- Pull out: put `(120-in)` in place of `in`.
+- Pan right: keep the size and move all four corners, as `x0` and `x2` at `W*0.06*in/120`, `x1` and `x3` at `W*(0.94+0.06*in/120)`, `y0` and `y1` at `H*0.03`, `y2` and `y3` at `H*0.97`.
+- Work at 1.5 times the output size, as above (1620x2880 for a 1080x1920 video), so the photo stays sharp.
+
 ## Add subtitles
 
 Burn subtitles into video:

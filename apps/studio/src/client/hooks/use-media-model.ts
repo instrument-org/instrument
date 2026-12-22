@@ -4,14 +4,22 @@ import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { type MediaKind } from "@/client/lib/media-kind";
 import {
+  readMediaModels,
+  saveMediaModel,
+  sayMediaModelNotSaved,
+} from "@/client/lib/media-models";
+import {
   dismissedOffersIn,
   readMediaModelOffer,
   type ReplaceableModel,
 } from "@/client/lib/model-status";
-import { toast } from "@/client/lib/toast";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
-import { APP_NAME } from "@instrument-org/shared";
+import {
+  type AIProviderType,
+  APP_NAME,
+  OUR_MODELS,
+} from "@instrument-org/shared";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 
 /**
@@ -39,9 +47,6 @@ export function useImageModel({ enabled = true }: { enabled?: boolean } = {}) {
     kind: "image",
     list,
     modelURI,
-    readList: () => rpcClient.gateway.imageModels.list.call(),
-    save: (uri) =>
-      rpcClient.preferences.setImageModelURI.call({ modelURI: uri }),
     trial:
       hasToken === false
         ? {
@@ -69,9 +74,6 @@ export function useVideoModel() {
     kind: "video",
     list,
     modelURI,
-    readList: () => rpcClient.gateway.videoModels.list.call(),
-    save: (uri) =>
-      rpcClient.preferences.setVideoModelURI.call({ modelURI: uri }),
   });
 }
 
@@ -88,8 +90,6 @@ function useMediaModel<Model extends ReplaceableModel>({
   kind,
   list: { data: list, isError, isLoading, refetch },
   modelURI,
-  readList,
-  save,
   trial,
 }: {
   kind: MediaKind;
@@ -100,33 +100,34 @@ function useMediaModel<Model extends ReplaceableModel>({
     refetch: () => Promise<unknown>;
   };
   modelURI: AIGatewayModelURI.Type | undefined;
-  readList: () => Promise<{ connections: Connections }>;
-  save: (uri: AIGatewayModelURI.Type) => Promise<unknown>;
   trial?: { label: string; line: string };
 }) {
   const { dismiss, dismissals } = useDismissals();
   const setModel = useMutation({
-    mutationFn: save,
+    mutationFn: (uri: AIGatewayModelURI.Type) => saveMediaModel(kind, uri),
     onError: (error) => {
-      toast.error(`Couldn’t change the ${kind} model`, { cause: error });
+      sayMediaModelNotSaved(kind, error);
     },
   });
-  // The connections listed when a provider is added, so the one it adds is
-  // the new one, and its first pick becomes the model.
-  const pickAdded = () => {
-    const known = new Set(list?.connections.map((connection) => connection.id));
+  // Signing in to Instrument from here makes its first pick the model. Any
+  // other provider added asks for the model where it is added.
+  const pickInstrument = () => {
+    const isOurs = ({ type }: { type: AIProviderType }) =>
+      type === OUR_MODELS.providerType;
+    const hadInstrument = list?.connections.some(isOurs);
     return () => {
-      void readList()
+      if (hadInstrument) {
+        return;
+      }
+      void readMediaModels(kind)
         .then(async ({ connections }) => {
-          const added = connections.find(
-            (connection) => !known.has(connection.id),
-          )?.firstModelURI;
-          if (added) {
-            await save(added);
+          const first = connections.find(isOurs)?.firstModelURI;
+          if (first) {
+            await saveMediaModel(kind, first);
           }
         })
         .catch((error: unknown) => {
-          toast.error(`Couldn’t change the ${kind} model`, { cause: error });
+          sayMediaModelNotSaved(kind, error);
         });
     };
   };
@@ -153,7 +154,7 @@ function useMediaModel<Model extends ReplaceableModel>({
       models: list?.models ?? [],
       modelURI,
       onAddProvider: () => {
-        openLogin({ makes: kind }, pickAdded());
+        openLogin({ makes: kind }, pickInstrument());
       },
       onRetry: () => {
         void refetch();
@@ -164,7 +165,7 @@ function useMediaModel<Model extends ReplaceableModel>({
       trial: trial && {
         ...trial,
         onStart: () => {
-          openLogin({ instrumentOnly: true }, pickAdded());
+          openLogin({ instrumentOnly: true }, pickInstrument());
         },
       },
     },

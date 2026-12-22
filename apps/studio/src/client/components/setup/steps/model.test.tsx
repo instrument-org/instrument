@@ -156,11 +156,14 @@ const openRouter = {
 
 function Choice({
   connection = openRouter,
+  startsOnNew,
 }: {
   connection?: LastConnection | "none";
+  startsOnNew?: boolean;
 }) {
   const choice = useMainModelChoice(
     connection === "none" ? undefined : connection,
+    { startsOnNew },
   );
   useEffect(() => {
     if (!choice.isLoading) {
@@ -253,6 +256,21 @@ describe("useMainModelChoice", () => {
     await waitFor(
       () => {
         expect(state.saved).toEqual([models[1]?.uri]);
+      },
+      { interval: 1 },
+    );
+  });
+
+  it("starts on the new connection's model, the current one still on top, for a stopped chat", async () => {
+    state.defaultURI = elsewhere.uri;
+    renderWithProviders(<Choice startsOnNew />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Switch to First" }),
+    );
+    expect(rows()[0]).toBe("ElsewhereOther keyCurrent");
+    await waitFor(
+      () => {
+        expect(state.saved).toEqual([models[0]?.uri]);
       },
       { interval: 1 },
     );

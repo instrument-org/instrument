@@ -618,3 +618,58 @@ describe("ChatFold", () => {
     expect(fold.chat()).toEqual(foldChat([{ bytes, name }]));
   });
 });
+
+describe("a message asked of a second computer", () => {
+  it("has what the first wrote above what the second did, however late it came", () => {
+    const asked = (seq: number, second: number, device: DeviceId) =>
+      ({
+        ask: {
+          at: at(second),
+          device,
+          from: DEVICE_A,
+          id: `ask-${device}`,
+          kind: "turn",
+          turn: { message: messageId(1) },
+        },
+        at: at(second),
+        seq,
+        t: "deviceAsk",
+      }) satisfies LogRecord;
+    const notes = (n: number, device: DeviceId) => ({
+      id: messageId(n),
+      metadata: {
+        createdAt: at(n),
+        sessionId: chatSession,
+        turnAsk: `ask-${device}`,
+      },
+      role: "user" as const,
+    });
+    const reply = (n: number) =>
+      assistantMessage(chatSession, messageId(n), at(n));
+    const files = [
+      log(DEVICE_A, [
+        HEADER_A,
+        messageRecord(1, user(1)),
+        asked(2, 1, DEVICE_B),
+        asked(3, 4, DEVICE_C),
+      ]),
+      log(DEVICE_B, [
+        header(0, { device: DEVICE_B, id: chatSession }),
+        messageRecord(1, notes(2, DEVICE_B)),
+        messageRecord(2, reply(3)),
+        messageRecord(3, reply(6)),
+      ]),
+      log(DEVICE_C, [
+        header(0, { device: DEVICE_C, id: chatSession }),
+        messageRecord(1, notes(4, DEVICE_C)),
+        messageRecord(2, reply(5)),
+      ]),
+    ];
+
+    for (const order of [files, files.toReversed()]) {
+      expect(foldChat(order).sessions[0]?.messages.map(({ id }) => id)).toEqual(
+        [1, 2, 3, 6, 4, 5].map((n) => messageId(n)),
+      );
+    }
+  });
+});

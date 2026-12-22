@@ -138,6 +138,7 @@ const MARK_OF_PART: Record<
   "data-maxSteps": "limit",
   "data-memory": "memory",
   "data-messageGap": "time",
+  "data-movedFrom": "computer",
   "data-messageSend": "note",
   "data-modelAnswered": "model",
   "data-checklistTicks": "note",
@@ -231,8 +232,10 @@ const REQUEST_NOTE_NAMES: Record<
   budget: "Budget notice",
   correction: "Correction",
   "output-limit": "Output limit note",
+  "repeated-steps": "Repeated steps note",
   rollover: "Rollover notice",
   skill: "Skill note",
+  time: "Time notice",
   turn: "Turn note",
 };
 
@@ -361,6 +364,9 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-adminAskOpen": {
       return named("Admin card up", someOf(part.data.commands));
+    }
+    case "data-movedFrom": {
+      return named("Moved from", part.data.computer);
     }
     case "data-messageGap": {
       return `Time away: ${awayFor(part.data.minutes)}`;
@@ -570,6 +576,10 @@ function rowLabelOf(row: TurnRow): string {
     case "text": {
       return firstWords(row.part.text);
     }
+    case "video-spaces":
+    case "videos": {
+      return "Video";
+    }
   }
 }
 
@@ -583,7 +593,8 @@ function rowsByPart(rows: readonly TurnRow[]): Map<string, Place> {
       rowLabel: rowLabelOf(row),
     };
     switch (row.kind) {
-      case "activity": {
+      case "activity":
+      case "video-spaces": {
         for (const step of row.steps) {
           found.set(step.metadata.id, place);
         }
@@ -593,7 +604,8 @@ function rowsByPart(rows: readonly TurnRow[]): Map<string, Place> {
         found.set(row.step, place);
         break;
       }
-      case "error": {
+      case "error":
+      case "videos": {
         break;
       }
       default: {

@@ -1,9 +1,15 @@
 import { MediaModelPicker } from "@/client/components/media-model-picker";
+import {
+  type SettingsAsk,
+  useSettingsAsk,
+} from "@/client/components/settings/settings-ask";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { SettingsRow } from "@/client/components/settings/settings-layout";
 import { Button } from "@/client/components/ui/button";
+import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useImageModel, useVideoModel } from "@/client/hooks/use-media-model";
 import { ArrowCircleUpIcon } from "@phosphor-icons/react/ArrowCircleUp";
+import { useEffect, useEffectEvent } from "react";
 
 /** The model every chat makes images with. */
 export function ImageModelRow() {
@@ -19,10 +25,12 @@ export function ImageModelRow() {
 
 /**
  * The model every chat makes videos with, shown once something connected
- * makes them: Instrument's own plans don't, so most people have none.
+ * makes them: Instrument's own plans don't, so most people have none. A link
+ * to it with nothing connected opens Add a video provider in its place.
  */
 export function VideoModelRow() {
   const model = useVideoModel();
+  useVideoProviderAsk(model.picker);
   return model.picker.connections.length === 0 ? null : (
     <MediaModelRow
       anchor={settingAnchor("video-model")}
@@ -31,6 +39,36 @@ export function VideoModelRow() {
       title="Video model"
     />
   );
+}
+
+/** The asks for the video model answered already, so each opens the sheet once. */
+const answeredAsks = new WeakSet<SettingsAsk>();
+
+function useVideoProviderAsk({
+  connections,
+  isError,
+  isLoading,
+  onAddProvider,
+}: ReturnType<typeof useVideoModel>["picker"]) {
+  const ask = useSettingsAsk();
+  const isActive = useIsActiveTab();
+  const isRead = !isError && !isLoading;
+  const answer = useEffectEvent((asked: SettingsAsk) => {
+    answeredAsks.add(asked);
+    if (connections.length === 0) {
+      onAddProvider();
+    }
+  });
+  useEffect(() => {
+    if (
+      ask?.setting === "video-model" &&
+      isActive &&
+      isRead &&
+      !answeredAsks.has(ask)
+    ) {
+      answer(ask);
+    }
+  }, [ask, isActive, isRead]);
 }
 
 /**

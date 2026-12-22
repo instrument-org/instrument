@@ -137,6 +137,7 @@ export const MermaidDiagram = ({
       className={
         isDrawn ? "group/block-toolbar relative isolate my-4" : "relative"
       }
+      data-prose-block
       ref={viewportRef}
     >
       {isDrawn ? (

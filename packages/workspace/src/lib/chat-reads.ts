@@ -350,6 +350,22 @@ export namespace ChatReads {
     });
   }
 
+  /** Each device's newest stop of the session, oldest first, whichever turn it ended. */
+  export function stops({
+    chatId,
+    sessionId,
+  }: {
+    chatId: ChatId;
+    sessionId: StoreId.Session;
+  }): ResultAsync<NonNullable<FoldedSession["stops"]>, Failure> {
+    return read(chatId).andThen((chat) => {
+      const found = chat.chat.sessions.find(({ id }) => id === sessionId);
+      return found
+        ? okAsync(found.stops ?? [])
+        : errAsync(missingSession(chatId, sessionId));
+    });
+  }
+
   /**
    * What the chat waits on the person for, each ask as it was last written,
    * and every answer to them from every device, in log order: what

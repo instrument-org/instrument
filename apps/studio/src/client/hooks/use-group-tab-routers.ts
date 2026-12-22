@@ -41,7 +41,7 @@ const filesToPreload = new Set<string>();
  * shown, or a launch would download every file in every tab.
  */
 export function useGroupTabRouters(
-  tabs: WindowTab[],
+  tabs: readonly WindowTab[],
   onMoved: (id: string, moved: { history: TabHistory; href: string }) => void,
 ) {
   const hasCommitted = useRef(false);

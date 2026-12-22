@@ -18,6 +18,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
+import { MOVE_WAIT_MS } from "../chat/moved-turn";
 import { type AskActions, answerAsksHere } from "../chat/tasks-elsewhere";
 import { turnElsewhere } from "../chat/turns-elsewhere";
 import { chatDir, forgetChatFolders, loadChatIndex } from "../record-folders";
@@ -300,6 +301,25 @@ describe("a computer reading the phone's logs", () => {
     expect(stopped).toEqual([chat.sessionId]);
     expect(await states(chat)).toEqual([
       { kind: "stop", reason: undefined, status: "taken" },
+    ]);
+  });
+
+  it("starts a message the phone moved here once it has waited for the computer before it", async () => {
+    const chat = await placed("move");
+    const { actions, ran } = actionsFor();
+    const looksAfter = (ms: number) =>
+      answerAsksHere(chat.chatId, actions, new Date(chat.at.getTime() + ms));
+
+    await looksAfter(MOVE_WAIT_MS - 1000);
+    expect(ran).toEqual([]);
+    await looksAfter(MOVE_WAIT_MS);
+
+    expect(ran).toEqual(["msg_01MAA6APM08K8K8K8K8K8K8K8T"]);
+    // The stop is the other computer's to answer.
+    expect(await states(chat)).toEqual([
+      { kind: "stop", reason: undefined, status: "pending" },
+      { kind: "turn", reason: undefined, status: "taken" },
+      { kind: "turn", reason: undefined, status: "taken" },
     ]);
   });
 

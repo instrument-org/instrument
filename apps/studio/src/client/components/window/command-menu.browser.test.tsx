@@ -1,6 +1,10 @@
-import { commandMenuOpenAtom } from "@/client/atoms/command-menu";
+import {
+  commandMenuAllTabsAtom,
+  commandMenuOpenAtom,
+} from "@/client/atoms/command-menu";
 import { renderInBrowser } from "@/tests/render-browser";
 import { createStore } from "jotai";
+import { flushSync } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -8,28 +12,34 @@ import { CommandMenu } from "./command-menu";
 
 const opened = vi.hoisted(() => ({ page: vi.fn<(url: string) => void>() }));
 
+/** Asked by whatever lists the menu's rows, each time it renders. */
+const shellRead = vi.hoisted(() => vi.fn<() => void>());
+
 // Every query stays pending: the menu's own rows are what is under test.
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
 }));
 
 vi.mock("@/client/components/window/shell-context", () => ({
-  useShell: () => ({
-    goToPlace: () => undefined,
-    newGroup: () => undefined,
-    newTab: () => undefined,
-    projects: [],
-  }),
+  useShell: () => {
+    shellRead();
+    return {
+      goToPlace: () => undefined,
+      newGroup: () => undefined,
+      newTab: () => undefined,
+      projects: [],
+    };
+  },
 }));
 
 vi.mock("@/client/components/theme-provider", () => ({
   useTheme: () => ({ setTheme: () => undefined, theme: "system" }),
 }));
 
-/** The menu Cmd+K opens, open. */
-async function renderMenu() {
+/** The menu Cmd+K opens, open unless said otherwise. */
+async function renderMenu({ isOpen = true } = {}) {
   const store = createStore();
-  store.set(commandMenuOpenAtom, true);
+  store.set(commandMenuOpenAtom, isOpen);
   await renderInBrowser(
     <CommandMenu
       closeGroups={() => undefined}
@@ -41,6 +51,29 @@ async function renderMenu() {
   );
   return store;
 }
+
+// Every window has the menu and renders it on each tab switch, so what lists
+// its rows, which reads every tab, group, chat and page, waits for an opening.
+it("lists no rows while it is closed, before an opening and after", async () => {
+  shellRead.mockClear();
+  const store = await renderMenu({ isOpen: false });
+  expect(shellRead).not.toHaveBeenCalled();
+
+  store.set(commandMenuOpenAtom, true);
+  await expect.element(page.getByText("New Tab Group")).toBeVisible();
+  expect(shellRead).toHaveBeenCalled();
+
+  store.set(commandMenuOpenAtom, false);
+  await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
+  shellRead.mockClear();
+  flushSync(() => {
+    store.set(commandMenuAllTabsAtom, true);
+  });
+  flushSync(() => {
+    store.set(commandMenuAllTabsAtom, false);
+  });
+  expect(shellRead).not.toHaveBeenCalled();
+});
 
 describe("the menu opened again", () => {
   it.each([

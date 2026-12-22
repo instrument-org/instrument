@@ -27,6 +27,14 @@ describe("fixURL", () => {
     );
   });
 
+  it.each([
+    ["localhost:1234/v1", "http://localhost:1234/v1"],
+    ["127.0.0.1:1234/v1", "http://127.0.0.1:1234/v1"],
+    ["localhost.example.com/v1", "https://localhost.example.com/v1"],
+  ])("gives %s the scheme its server answers on", (input, expected) => {
+    expect(fixURL(input)).toBe(expected);
+  });
+
   it("leaves an empty field empty", () => {
     expect(fixURL("   ")).toBe("");
   });

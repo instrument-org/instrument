@@ -25,7 +25,7 @@ One image model for the workspace, chosen in Settings like the Default model, an
 ### Settings
 
 - An Image model row under Default model, opening the chat model picker's panel with image models: connections down the rail, each connection's image models in the list, the maker's icon and the model's name on one line (`ModelMakerIcon`). No "Replaced by" rows.
-- Add a provider from this panel offers only providers that make images, and returns with the new connection's model picked.
+- Add a provider from this panel offers only providers that make images, and ends on choosing one of the new connection's models, or on a toast naming the only one it has.
 - The Grok rail entry switches between Grok accounts with the existing account menu.
 - Signed out with nothing that makes images, the panel offers the trial and Add a provider.
 

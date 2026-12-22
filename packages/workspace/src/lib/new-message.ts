@@ -404,11 +404,14 @@ export async function newMessage({
 export async function computerNotesMessage({
   asked,
   chatId,
+  movedFrom,
   turnAsk,
 }: {
   /** The person's message the turn answers. */
   asked: SessionMessage.UserWithParts;
   chatId: ChatId;
+  /** The computer that was on the message before this one. */
+  movedFrom?: SessionMessageDataPart.MovedFromDataPart | undefined;
   /** The turn ask the notes run the turn for, recorded on them. */
   turnAsk?: string;
 }): Promise<SessionMessage.UserWithParts> {
@@ -429,6 +432,15 @@ export async function computerNotesMessage({
     ...(await instructionsParts(at)),
     ...(mentions ? [mentions] : []),
     ...(await computerNoteParts({ asked, chatId, history, ...at })),
+    ...(movedFrom
+      ? [
+          {
+            data: movedFrom,
+            metadata: { ...at, id: StoreId.newPartId() },
+            type: "data-movedFrom" as const,
+          },
+        ]
+      : []),
   ];
   return {
     id: messageId,

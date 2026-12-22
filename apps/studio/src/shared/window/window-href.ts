@@ -193,8 +193,33 @@ function decoded(segment: string) {
   }
 }
 
-/** What screen an address is. */
-export function matchScreen(href: string): Screen {
+/** How many addresses `matchScreen` remembers, the ones read first let go first: well past the tabs a window has open. */
+const REMEMBERED_SCREENS = 2000;
+
+const screenByHref = new Map<string, Readonly<Screen>>();
+
+/**
+ * What screen an address is, taken apart once and the same object from then
+ * on: every row, tab and command of a window asks it of every tab, thousands
+ * of times for one tab group switch in a window of 60 tabs.
+ */
+export function matchScreen(href: string): Readonly<Screen> {
+  const known = screenByHref.get(href);
+  if (known !== undefined) {
+    return known;
+  }
+  const screen = readScreen(href);
+  if (screenByHref.size >= REMEMBERED_SCREENS) {
+    for (const oldest of screenByHref.keys()) {
+      screenByHref.delete(oldest);
+      break;
+    }
+  }
+  screenByHref.set(href, screen);
+  return screen;
+}
+
+function readScreen(href: string): Screen {
   const { pathname, search } = parseHref(href);
   const at = <T extends string>(template: T) => matchPath(template, pathname);
   if (at(SCREEN_ROUTES.browser)) {
@@ -446,6 +471,9 @@ function parseHref(href: string) {
 
 /** Two addresses are one screen when the route and every search entry agree, however either was encoded. */
 export function sameHref(a: string, b: string) {
+  if (a === b) {
+    return true;
+  }
   const [x, y] = [parseHref(a), parseHref(b)];
   if (x.pathname.replace(/\/$/, "") !== y.pathname.replace(/\/$/, "")) {
     return false;

@@ -1,6 +1,6 @@
 # Whether agent-browser can run without its stream server
 
-**Status:** open · **Check after:** 2026-12-21, or at the next agent-browser upgrade · **Last checked:** 2026-11-23
+**Status:** open · **Check after:** 2027-01-21, or at the next agent-browser upgrade · **Last checked:** 2026-12-22
 
 ## What we're waiting to learn
 
@@ -25,6 +25,8 @@ agent-browser's releases, and those two files at the newest tag (`agent-referenc
 - **Neither:** leave it. The Mac is covered; the other two wait for the switch rather than for a rule of their own, since bubblewrap can only unshare networking whole and the daemon is not under MXC at all. Move the date.
 
 ## Result
+
+Checked at 0.45.1 on 2026-12-22, the newest release: its binary has no `AGENT_BROWSER_NO_STREAM`, so nothing to change yet.
 
 Checked at agent-browser 0.44.0, the release the app moved to.
 

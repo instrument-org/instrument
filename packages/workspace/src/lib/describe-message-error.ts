@@ -152,6 +152,13 @@ export function describeMessageError(
           summary: "Model got stuck thinking",
         };
       }
+      if (error.repeatedSteps) {
+        return {
+          detail:
+            "The model got stuck repeating the same step, so Instrument stopped it. Try again, or switch to another model.",
+          summary: "Model got stuck repeating itself",
+        };
+      }
       return {
         detail:
           "The model got stuck saying the same thing over and over, so Instrument stopped it. Try again, or switch to another model.",

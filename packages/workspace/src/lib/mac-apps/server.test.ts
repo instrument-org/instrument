@@ -722,84 +722,56 @@ describe("the scripted apps' values", () => {
       "apple-mail",
       "move_message",
       {
-        account: "iCloud",
         id: "4242",
-        mailbox: "INBOX",
         to_mailbox: "Archive",
       },
       MAIL_SCRIPTS.move,
-      ["4242", "", "iCloud", "INBOX", "Archive"],
+      ["4242", "Archive"],
     ],
-    [
-      "apple-mail",
-      "read_message",
-      { id: "<CAF1x=abc@mail.example.com>" },
-      MAIL_SCRIPTS.read,
-      ["", "CAF1x=abc@mail.example.com", "", ""],
-    ],
+    ["apple-mail", "read_message", { id: "4242" }, MAIL_SCRIPTS.read, ["4242"]],
     [
       "apple-mail",
       "set_flag",
       {
-        account: "iCloud",
         color: "green",
         flagged: true,
-        id: "CAF1x=abc@mail.example.com",
-        mailbox: "INBOX",
+        id: "4242",
       },
       MAIL_SCRIPTS.flag,
-      ["", "CAF1x=abc@mail.example.com", "iCloud", "INBOX", "true", "3"],
+      ["4242", "true", "3"],
     ],
     [
       "apple-mail",
       "set_flag",
-      { flagged: false, id: "CAF1x=abc@mail.example.com" },
+      { flagged: false, id: "4242" },
       MAIL_SCRIPTS.flag,
-      ["", "CAF1x=abc@mail.example.com", "", "", "false", "-1"],
+      ["4242", "false", "-1"],
     ],
     [
       "apple-mail",
       "mark_read",
-      { id: "CAF1x=abc@mail.example.com", read: false },
+      { id: "4242", read: false },
       MAIL_SCRIPTS.markRead,
-      ["", "CAF1x=abc@mail.example.com", "", "", "false"],
+      ["4242", "false"],
     ],
     [
       "apple-mail",
       "reply_message",
-      { body: "Thursday works.\n", id: "CAF1x=abc@mail.example.com" },
+      { body: "Thursday works.\n", id: "4242" },
       MAIL_SCRIPTS.reply,
-      [
-        "",
-        "CAF1x=abc@mail.example.com",
-        "",
-        "",
-        "draft",
-        "sender",
-        "Thursday works.",
-      ],
+      ["4242", "draft", "sender", "Thursday works."],
     ],
     [
       "apple-mail",
       "reply_message",
       {
-        account: "Work",
         all: true,
         body: "Thursday works.",
-        id: "CAF1x=abc@mail.example.com",
-        mailbox: "INBOX",
+        id: "4242",
         send: true,
       },
       MAIL_SCRIPTS.reply,
-      [
-        "",
-        "CAF1x=abc@mail.example.com",
-        "Work",
-        "INBOX",
-        "send",
-        "all",
-        "Thursday works.",
-      ],
+      ["4242", "send", "all", "Thursday works."],
     ],
     [
       "apple-mail",
@@ -931,91 +903,110 @@ describe("the scripted apps' values", () => {
     expect(scripts).toEqual([]);
   });
 
-  it("lists messages newest first, each by its Message-ID with a link to it", async () => {
-    const line = (number: string, date: string, messageId: string) =>
-      [
-        number,
-        "iCloud",
-        "INBOX",
-        date,
-        "Sam <sam@example.com>",
-        "Hi",
-        "false",
-        "true",
-        messageId,
-      ].join(US);
-    const { backend } = recording(
-      ok(
-        [
-          line("1", "2026-10-01T09:00:00", "<a+b=c@mail.example.com>"),
-          line("2", "2026-10-02T09:00:00", ""),
-        ].join(RS),
-      ),
-    );
-    const client = await connect("apple-mail", backend);
-    const result = await client.callTool({
-      arguments: {},
-      name: "list_messages",
-    });
-    const { messages } = result.structuredContent as {
-      messages: { flagged: boolean; id: string; link: string | null }[];
-    };
-    // One without a Message-ID goes by Mail's own number for it.
-    expect(
-      messages.map(({ flagged, id, link }) => ({ flagged, id, link })),
-    ).toEqual([
-      { flagged: true, id: "2", link: null },
-      {
-        flagged: true,
-        id: "a+b=c@mail.example.com",
-        link: "message://%3Ca%2Bb%3Dc%40mail.example.com%3E",
+  /** A backend whose list and search print `messages`, and Mail's Message-IDs by number. */
+  function mailWith(
+    messages: {
+      account?: string;
+      date: string;
+      mailbox?: string;
+      number: string;
+    }[],
+    messageIds: Record<string, string>,
+  ) {
+    const asked: string[][] = [];
+    const backend: MacAppBackend = {
+      messagesDatabase: NO_HISTORY,
+      messagesHistory,
+      script: (script, values) => {
+        if (script === MAIL_SCRIPTS.messageIds) {
+          asked.push(values);
+          return Promise.resolve(
+            ok(values.map((number) => messageIds[number] ?? "").join(US)),
+          );
+        }
+        return Promise.resolve(
+          ok(
+            messages
+              .map(({ account = "Gmail", date, mailbox = "INBOX", number }) =>
+                [
+                  number,
+                  account,
+                  mailbox,
+                  date,
+                  "Sam <sam@example.com>",
+                  "Invoice",
+                  "false",
+                  "true",
+                ].join(US),
+              )
+              .join(RS),
+          ),
+        );
       },
-    ]);
-  });
+    };
+    return { asked, backend };
+  }
 
-  it("gives a message Gmail shows in several mailboxes once, by its Message-ID", async () => {
-    const line = (number: string, mailbox: string, messageId: string) =>
-      [
-        number,
-        "Gmail",
-        mailbox,
-        "2026-10-01T09:00:00",
-        "sam@example.com",
-        "Invoice",
-        "true",
-        "false",
-        messageId,
-      ].join(US);
-    const { backend } = recording(
-      ok(
-        [
-          line("1", "INBOX", "<a@mail.example.com>"),
-          line("9", "[Gmail]/Important", "<a@mail.example.com>"),
-          line("5", "INBOX", ""),
-          line("5", "Receipts", ""),
-        ].join(RS),
-      ),
-    );
+  async function search(backend: MacAppBackend, limit?: number) {
     const client = await connect("apple-mail", backend);
     const result = await client.callTool({
-      arguments: { query: "invoice" },
+      arguments: { limit, query: "invoice" },
       name: "search_messages",
     });
     const { messages } = result.structuredContent as {
-      messages: { id: string; mailbox: string }[];
+      messages: { id: string; link: string | null }[];
     };
-    expect(messages.map(({ id, mailbox }) => `${id} ${mailbox}`)).toEqual([
-      "a@mail.example.com INBOX",
-      "5 INBOX",
-      "5 Receipts",
+    return messages.map(({ id, link }) => ({ id, link }));
+  }
+
+  // Mail can download a header from the server for each Message-ID it is
+  // asked for, and does nothing else meanwhile.
+  it("answers messages newest first by Mail's number, reading a Message-ID only for those", async () => {
+    const { asked, backend } = mailWith(
+      [
+        { date: "2026-10-01T09:00:00", number: "1" },
+        { date: "2026-10-03T09:00:00", number: "3" },
+        { date: "2026-10-02T09:00:00", number: "2" },
+      ],
+      { "3": "<a+b=c@mail.example.com>" },
+    );
+    expect(await search(backend, 2)).toEqual([
+      { id: "3", link: "message://%3Ca%2Bb%3Dc%40mail.example.com%3E" },
+      { id: "2", link: null },
     ]);
+    expect(asked).toEqual([["3", "2"]]);
+  });
+
+  it("gives a message shown in several mailboxes, or copied to another, once", async () => {
+    const date = "2026-10-01T09:00:00";
+    const { asked, backend } = mailWith(
+      [
+        { date, number: "1" },
+        { date, mailbox: "Receipts", number: "1" },
+        { account: "Work", date, number: "9" },
+      ],
+      { "1": "<a@mail.example.com>", "9": "<a@mail.example.com>" },
+    );
+    expect((await search(backend)).map(({ id }) => id)).toEqual(["1"]);
+    expect(asked).toEqual([["1", "9"]]);
+  });
+
+  it("refuses a Message-ID as a message's id, before anything runs", async () => {
+    const { backend, scripts } = recording(ok(""));
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { id: "abc@mail.example.com" },
+      name: "read_message",
+    });
+    expect(result.isError).toBe(true);
+    expect(scripts).toEqual([]);
   });
 
   it("refuses to send a reply with no body, before anything runs", async () => {
     const { backend, scripts } = recording(ok(""));
     const client = await connect("apple-mail", backend);
     const result = await client.callTool({
-      arguments: { body: " ", id: "abc@mail.example.com", send: true },
+      arguments: { body: " ", id: "4242", send: true },
       name: "reply_message",
     });
     expect(result.isError).toBe(true);
@@ -1112,7 +1103,7 @@ describe("the scripted apps' values", () => {
     });
     expect(result.content).toEqual([
       {
-        text: 'no message has the id "7". Ids come from list_messages and search_messages.',
+        text: 'no message has the id "7". Ids come from list_messages and search_messages, and a message can get a new one when it moves.',
         type: "text",
       },
     ]);

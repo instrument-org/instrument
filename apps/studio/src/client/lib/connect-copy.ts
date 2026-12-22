@@ -353,11 +353,15 @@ function noPlanReason(provider: ConnectProvider) {
  * OpenRouter still serves its free models with no credits, so the line says
  * most models rather than all of them.
  */
-export function noCreditsPageCopy(): ConnectPageCopy {
+export function noCreditsPageCopy() {
   return {
+    otherKey: "Use a different API key",
+    retry: "I’ve added credits. Try again",
+    stillNone:
+      "OpenRouter still shows no credits. It can take a minute for new ones to show up.",
     subtitle: `${APP_NAME} needs credits on the account to use most OpenRouter models. Add some and try again, or choose another way to use AI.`,
     title: "Your OpenRouter account has no credits",
-  };
+  } satisfies ConnectPageCopy & Record<string, string>;
 }
 
 /** "Your limit resets at 3:40 PM.", when the provider said when. */

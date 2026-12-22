@@ -44,6 +44,7 @@ import workingBlack2x from "../../../resources/menu-bar/working-black@2x.png?ass
 import workingWhite from "../../../resources/menu-bar/working-white.png?asset";
 import workingWhite2x from "../../../resources/menu-bar/working-white@2x.png?asset";
 
+import { createDockIcon } from "./dock-icon";
 import { keepsRunning, onMayRunInBackgroundChange } from "./keeps-running";
 import { trayGuidOf } from "./tray-guid";
 import { trayHostPresent, watchTrayHost } from "./tray-host";
@@ -67,13 +68,6 @@ const IS_MAC = process.platform === "darwin";
 const IS_LINUX = process.platform === "linux";
 const { trayQuit } = OS_CONVENTIONS[osOf(process.platform)];
 
-/**
- * How long the Dock icon waits to go once the last window is gone: macOS
- * ignores a hide within a second of the last one, and a window that closes as
- * another opens should not flash the icon.
- */
-const DOCK_HIDE_DELAY_MS = 1100;
-
 /** How often a menu set ahead (Linux) is brought up to the time. */
 const CLOCK_MS = 60_000;
 
@@ -96,7 +90,6 @@ let clockWatch: NodeJS.Timeout | undefined;
 let chats: readonly TrayChat[] = [];
 let shownMenu = "";
 let shownIcon: TrayIcon | undefined;
-let dockHide: NodeJS.Timeout | undefined;
 let reveal: ((id: ChatId) => void) | undefined;
 let here: DeviceId | undefined;
 
@@ -255,14 +248,22 @@ function currentMenu(): Menu {
 
 /**
  * Opens the menu from the icon. In an instance held off screen it is held
- * for the script, as any menu the app pops up there is.
+ * for the script, as any menu the app pops up there is. The Dock icon stays
+ * while it is open (`dockIcon`).
  */
 function openMenu() {
+  const menu = currentMenu();
   if (keepsOffScreen()) {
-    currentMenu().popup();
+    menu.popup();
     return;
   }
-  tray?.popUpContextMenu(currentMenu());
+  menu.on("menu-will-show", () => {
+    dockIcon?.setMenuOpen(true);
+  });
+  menu.on("menu-will-close", () => {
+    dockIcon?.setMenuOpen(false);
+  });
+  tray?.popUpContextMenu(menu);
 }
 
 /**
@@ -424,38 +425,18 @@ function anyWindowUp() {
   );
 }
 
-function showDock() {
-  clearTimeout(dockHide);
-  dockHide = undefined;
-  if (IS_MAC && !app.dock?.isVisible()) {
-    void app.dock?.show();
-  }
-}
-
 /**
  * On a Mac with the icon up, the Dock icon is there only while a window is:
  * with every window gone the app is its menu bar icon. Hidden with the rest
  * of the app (Cmd+H), the windows are still up.
  */
-function syncDock() {
-  if (!IS_MAC) {
-    return;
-  }
-  if (!isTrayUp()) {
-    showDock();
-    return;
-  }
-  if (anyWindowUp() || app.isHidden()) {
-    showDock();
-    return;
-  }
-  dockHide ??= setTimeout(() => {
-    dockHide = undefined;
-    if (isTrayUp() && !anyWindowUp() && !app.isHidden()) {
-      app.dock?.hide();
-    }
-  }, DOCK_HIDE_DELAY_MS);
-}
+const dockIcon =
+  IS_MAC && app.dock
+    ? createDockIcon({
+        dock: app.dock,
+        isNeeded: () => !isTrayUp() || anyWindowUp() || app.isHidden(),
+      })
+    : undefined;
 
 /**
  * Takes the Dock icon away at a launch whose windows wait off screen (one
@@ -463,7 +444,7 @@ function syncDock() {
  * up. Never at any other launch, whose windows are on their way up.
  */
 export function settleDock() {
-  syncDock();
+  dockIcon?.sync();
 }
 
 /**
@@ -523,8 +504,8 @@ function noteStillRunning() {
  * the windows Quit put away, the one in front last. Whether any came back.
  * An instance an agent drives keeps its windows off screen.
  */
-function comeBack() {
-  showDock();
+export function comeBack() {
+  dockIcon?.show();
   if (keepsOffScreen()) {
     return false;
   }
@@ -575,7 +556,7 @@ function quitOrKeepRunning() {
       window.hide();
     }
   }
-  syncDock();
+  dockIcon?.sync();
 }
 
 /**
@@ -599,7 +580,7 @@ function applyKeepsRunning() {
   if (hiddenByQuit.size > 0) {
     openInstrument();
   }
-  showDock();
+  dockIcon?.show();
 }
 
 /**
@@ -615,7 +596,7 @@ function watchWindow(window: BrowserWindow) {
     if (isTrayUp() && !keepsRunning()) {
       applyKeepsRunning();
     }
-    syncDock();
+    dockIcon?.sync();
   };
   const gone = () => {
     changed();
@@ -655,7 +636,7 @@ export function startTray({
   );
   const changed = () => {
     applyKeepsRunning();
-    syncDock();
+    dockIcon?.sync();
   };
   getMachinePreferences().onDidChange("keepRunning", changed);
   onMayRunInBackgroundChange(changed);

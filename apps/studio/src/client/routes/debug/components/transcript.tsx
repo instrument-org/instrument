@@ -428,9 +428,18 @@ const debugSurface: TranscriptSurface = {
   PagePicture: DebugPagePicture,
 };
 
-function lightMessages(messages: Frame["messages"]): TranscriptMessage[] {
+function lightMessages(
+  messages: Frame["messages"],
+  /** The other computer they were sent on. */
+  writtenOn?: string,
+): TranscriptMessage[] {
   return messages.flatMap((message) => {
-    const light = transcriptMessage(message);
+    const light = transcriptMessage(
+      message,
+      writtenOn === undefined
+        ? undefined
+        : { device: writtenOn, here: false, name: writtenOn },
+    );
     return light ? [light] : [];
   });
 }
@@ -893,6 +902,7 @@ function Viewer({ scenario }: { scenario: Playable }) {
                         pageTurns={scenario.pageTurns}
                         tasks={tasks}
                         videos={scenario.videos}
+                        writtenOn={scenario.writtenOn}
                       />
                     </Profiler>
                   </ScrollRelease>
@@ -1154,6 +1164,26 @@ function Viewer({ scenario }: { scenario: Playable }) {
   );
 }
 
+/** Whether a video has been asked for as of these parts, and the chat not told of it. */
+function isBeingMade(
+  id: StoreId.Part,
+  parts: readonly SessionMessagePart.Type[],
+) {
+  return (
+    parts.some(
+      (part) =>
+        part.metadata.id === id &&
+        part.type === "tool-generate_video" &&
+        (part.state === "output-available" || part.state === "output-error"),
+    ) &&
+    !parts.some(
+      (part) =>
+        part.type === "data-videoEvent" &&
+        part.data.videos.some((video) => video.id === id),
+    )
+  );
+}
+
 /**
  * A frame as the transcript draws it, through the same projection the feed uses,
  * and for a scenario that says so, a page of turns at a time as the feed gives them.
@@ -1169,6 +1199,7 @@ function FrameTranscript({
   pageTurns,
   tasks,
   videos,
+  writtenOn,
 }: {
   chat: ChatId | undefined;
   /** How far the frame's dates were moved; see `clockShift` in `Viewer`. */
@@ -1181,10 +1212,11 @@ function FrameTranscript({
   pageTurns: number | undefined;
   tasks: DebugTasks;
   videos: DebugScenario["videos"];
+  writtenOn: DebugScenario["writtenOn"];
 }) {
   const allMessages = useMemo(
-    () => lightMessages(frame.messages),
-    [frame.messages],
+    () => lightMessages(frame.messages, writtenOn),
+    [frame.messages, writtenOn],
   );
   const [shownTurns, setShownTurns] = useState(pageTurns);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
@@ -1263,10 +1295,9 @@ function FrameTranscript({
       developerNotes: noteRead,
       hostPathOf: standInHostPath,
       parts,
-      videos: (videos ?? []).map((video) => ({
-        ...video,
-        startedAt: new Date(startedAgo),
-      })),
+      videos: (videos ?? [])
+        .filter(({ id }) => isBeingMade(id, parts))
+        .map((video) => ({ ...video, startedAt: new Date(startedAgo) })),
       ...taskRecordsAt({
         chat: chat ?? DEBUG_CHAT,
         frameIndex,

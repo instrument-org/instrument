@@ -44,6 +44,12 @@ const cases: Record<string, MessageError> = {
       "The reply opened 100 reasoning parts with no words and no reply, and was stopped",
     reasoningOnly: true,
   },
+  "a turn whose steps repeated": {
+    kind: "repetition",
+    message:
+      "The turn's last 5 steps made the same tool calls and got the same results",
+    repeatedSteps: true,
+  },
   "a turn the user stopped": { kind: "aborted", message: "Aborted" },
   "a reply the provider's content rules blocked": {
     classification: "content-policy",
@@ -105,6 +111,10 @@ describe("describeMessageError", () => {
         "a turn the user stopped": {
           "detail": "This turn was stopped.",
           "summary": "Stopped",
+        },
+        "a turn whose steps repeated": {
+          "detail": "The model got stuck repeating the same step, so Instrument stopped it. Try again, or switch to another model.",
+          "summary": "Model got stuck repeating itself",
         },
         "content the provider refused": {
           "detail": "The model wouldn't accept something in this chat, like an attached file. Starting a new chat leaves it behind.",

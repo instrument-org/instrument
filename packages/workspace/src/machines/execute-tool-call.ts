@@ -2,6 +2,7 @@ import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import { omit } from "radashi";
 import { assign, fromPromise, log, setup } from "xstate";
 
+import { heldAfterWake } from "../lib/chat/wake-hold";
 import { ChatWrites } from "../lib/chat-writes";
 import { getCurrentDate } from "../lib/get-current-date";
 import {
@@ -99,6 +100,8 @@ const executeToolLogic = fromPromise<
     chatId: ChatId;
   }
 >(async ({ input: { model, part, sessionId, chatId }, signal }) => {
+  await heldAfterWake(chatId, signal);
+  signal.throwIfAborted();
   return runToolCall({
     model,
     part,

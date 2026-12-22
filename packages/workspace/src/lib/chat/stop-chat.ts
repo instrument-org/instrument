@@ -54,10 +54,13 @@ export async function stopChat(
   chatId: ChatId,
   {
     captureException,
+    onlyHere = false,
     sessionId,
     takeBack = false,
     workspaceRef,
   }: Pick<WorkspaceConfig, "captureException"> & {
+    /** Leaves the chat's own turn alone where another computer runs it, as when that one took it over. */
+    onlyHere?: boolean;
     sessionId?: StoreId.Session;
     takeBack?: boolean;
     workspaceRef: WorkspaceActorRef;
@@ -130,7 +133,7 @@ export async function stopChat(
       ),
     ),
     // The chat's own turn running on another computer stops there.
-    reachesChat
+    reachesChat && !onlyHere
       ? elsewhereRead(
           askTurnStopElsewhere(chatId, "person"),
           false,
@@ -195,7 +198,7 @@ export async function stopChat(
     // The chat says the user stopped it until a turn starts after the
     // Stop, however far its turn had got, before it began included.
     (stopsOwnTurn || closesQuestions) && (taken?.leavesWork ?? true)
-      ? markChatStopped(chatId, pressedAt)
+      ? markChatStopped(chatId, pressedAt, { endsTurn: stopsOwnTurn })
       : undefined,
   ]);
   // Not waited on, as a turn's end is not: its note waits out the

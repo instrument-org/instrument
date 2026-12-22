@@ -7,8 +7,9 @@ import { FilmSlateIcon } from "@phosphor-icons/react/FilmSlate";
 import { RowLine } from "./transcript/activity-row";
 
 /**
- * The line over the reply a finished video woke the chat for: that it was
- * made, and with which model, or that it couldn’t be, one for each.
+ * What came of the videos a note tells the chat of, a line for each. A
+ * transcript's turns draw a video that was made as the clip itself, and pass
+ * only the ones that weren't.
  */
 export function VideoOutcomeNote({
   data: { videos },

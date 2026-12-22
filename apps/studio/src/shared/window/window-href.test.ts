@@ -313,3 +313,10 @@ it("reads every kind of address", () => {
       }
     `);
 });
+
+describe("an address read twice", () => {
+  it("is the same screen object, which every tab's row and command reads", () => {
+    const href = "/files?path=Trip&root=~";
+    expect(matchScreen(href)).toBe(matchScreen(href));
+  });
+});

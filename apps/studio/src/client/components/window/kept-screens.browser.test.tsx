@@ -139,3 +139,32 @@ it("leaves no size container in a group behind the one up", async () => {
   expect(up?.hasAttribute("data-group-up")).toBe(true);
   expect(containers()).toBe(shown);
 }, 30_000);
+
+// Chromium goes on counting the drag areas of skipped contents, styled as they
+// were on screen, so a computed style read here would find none and also
+// clear them. Where they lie is what keeps a press on the group up its own.
+it("leaves no drag area over the window in a group behind the one up", async () => {
+  await renderAppWindow();
+  window.__studioDrive?.goto("/apps/");
+  await settled();
+  window.__studioDrive?.goto("/apps/", { newTab: true });
+  await settled();
+  const up = document.querySelector("[data-group-up]");
+  const bands = () =>
+    [...(up?.querySelectorAll('[class*="app-region:drag"]') ?? [])]
+      .map((each) => each.getBoundingClientRect())
+      .filter((box) => box.width > 0);
+  expect(bands().some((box) => box.right > 0)).toBe(true);
+
+  runWindowCommand("newChat");
+  await settled();
+  expect(up?.hasAttribute("data-group-up")).toBe(false);
+  expect(up?.isConnected).toBe(true);
+  expect(bands().length).toBeGreaterThan(0);
+  expect(bands().filter((box) => box.right > 0)).toEqual([]);
+
+  runWindowCommand("nextChat");
+  await settled();
+  expect(up?.hasAttribute("data-group-up")).toBe(true);
+  expect(bands().some((box) => box.right > 0)).toBe(true);
+}, 30_000);

@@ -6,7 +6,7 @@ Read one section, `sed -n '/^## Images/,/^## /p'` on this file; the sections are
 
 ## Sources
 
-Every source a chat's model can come from, as the Providers page names it. A key or a local server is added with [Add an AI provider](instrument://settings/add-provider); a service not listed works only through Custom OpenAI-Compatible Provider.
+Every source a chat's model can come from, as the Providers page names it. A key or a local server is added with [Add an AI provider](instrument://settings/add-provider); a service not listed works only as **Another server** there, by its OpenAI-compatible address, and is then called Custom OpenAI-Compatible Provider.
 
 | Source | What it is | Added by | Images | Videos | Web search |
 | --- | --- | --- | --- | --- | --- |

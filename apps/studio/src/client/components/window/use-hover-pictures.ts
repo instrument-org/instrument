@@ -93,12 +93,21 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
       return;
     }
     // Each loaded before a card can show it, so the card draws it with
-    // itself, in the picture's own shape.
+    // itself, in the picture's own shape. Loaded and not decoded: a window
+    // reads every picture there is as it comes up, and each is megabytes
+    // once decoded.
     const loaded = await Promise.all(
       taken.map(async (each) => {
         const image = new Image();
-        image.src = each.url;
-        await image.decode().catch(() => undefined);
+        await new Promise<void>((resolve) => {
+          image.addEventListener("load", () => {
+            resolve();
+          });
+          image.addEventListener("error", () => {
+            resolve();
+          });
+          image.src = each.url;
+        });
         return image.naturalHeight > 0
           ? { ...each, ratio: image.naturalWidth / image.naturalHeight }
           : each;

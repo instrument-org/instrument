@@ -160,6 +160,11 @@ describe("taskEventModelNote", () => {
               url: "https://unscentedco.com/cart",
             },
             { id: "ses_01M48PS7HWJZEM6M3D3PA0CS90", openedBy: "handed" },
+            {
+              id: "tab_01M48PS7HWJZEM6M3D3PA0CS91",
+              theirs: true,
+              url: "https://unscentedco.com/orders",
+            },
           ],
           sessionId: TASK_ID,
           title: "Optimize the cart",
@@ -172,8 +177,8 @@ describe("taskEventModelNote", () => {
       A task you created has finished:
       - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Optimize the cart") finished a turn. It said:
             The cart is ready.
-        Its pages still open in the window: https://unscentedco.com/cart (tab ses_01M48PS7HWJZEM6M3D3PA0CS8Z), a blank page (tab ses_01M48PS7HWJZEM6M3D3PA0CS90).
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it. A result on a page is in the tab listed; \`instrument window show <id>\` it when the user has something to do there.
+        Its pages still open in the window: https://unscentedco.com/cart (tab ses_01M48PS7HWJZEM6M3D3PA0CS8Z), a blank page (tab ses_01M48PS7HWJZEM6M3D3PA0CS90), https://unscentedco.com/orders (tab tab_01M48PS7HWJZEM6M3D3PA0CS91, the user's own).
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it. A result on a page is in the tab listed; \`instrument window show <id>\` it when the user has something to do there. Close the ones it opened that neither the user nor a follow-up needs: \`instrument window close <id>\`.
       </instrument-system-note>"
     `);
   });

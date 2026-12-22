@@ -88,7 +88,7 @@ function drawnPage(id: string, url: string, owner: string): PageTab {
 }
 
 function windowOf(
-  tabs: WindowTab[],
+  tabs: readonly WindowTab[],
   activeByGroup: Record<string, string> = {},
 ): WindowTabs {
   return { activeByGroup, tabs };

@@ -22,17 +22,23 @@ const CLOCK_TIME = new Intl.DateTimeFormat(undefined, {
 /**
  * One row per thing still running: its mark, its name, what it is at, and its
  * clock, which turns into Stop under the pointer. A task's row opens the task;
- * a command's opens onto the command itself. A video has no Stop: its provider
- * goes on with it, and may charge for it, whatever happens here.
+ * a command's opens onto the command itself; a video's goes to its space in
+ * the chat. A video has no Stop: its provider goes on with it, and may charge
+ * for it, whatever happens here.
  */
 export function RunningWorkList({
+  hasSpace,
   items,
   now,
   onOpenTask,
+  onShowSpace,
 }: {
+  /** Whether a video has a space in the chat to go to. */
+  hasSpace: (item: RunningItem) => boolean;
   items: readonly RunningItem[];
   now: number;
   onOpenTask: () => void;
+  onShowSpace: (item: RunningItem) => void;
 }) {
   return (
     <ul className="flex flex-col">
@@ -45,7 +51,18 @@ export function RunningWorkList({
             onOpenTask={onOpenTask}
           />
         ) : item.kind === "video" ? (
-          <VideoRow item={item} key={item.id} now={now} />
+          <VideoRow
+            item={item}
+            key={item.id}
+            now={now}
+            onPress={
+              hasSpace(item)
+                ? () => {
+                    onShowSpace(item);
+                  }
+                : undefined
+            }
+          />
         ) : (
           <CommandRow item={item} key={item.id} now={now} />
         ),
@@ -157,12 +174,16 @@ function TaskRow({
 function VideoRow({
   item,
   now,
+  onPress,
 }: {
   item: Extract<RunningItem, { kind: "video" }>;
   now: number;
+  onPress: (() => void) | undefined;
 }) {
-  return (
-    <li className={ROW}>
+  const className =
+    "flex min-w-0 flex-1 items-center gap-2 rounded-md text-left";
+  const face = (
+    <>
       <span className="flex size-5 shrink-0 items-center justify-center">
         <FilmSlateIcon className="size-4 text-muted-foreground" />
       </span>
@@ -170,6 +191,17 @@ function VideoRow({
       <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
         {item.model}
       </span>
+    </>
+  );
+  return (
+    <li className={ROW}>
+      {onPress ? (
+        <button className={className} onClick={onPress} type="button">
+          {face}
+        </button>
+      ) : (
+        <span className={className}>{face}</span>
+      )}
       <ClockOrStop
         clock={formatElapsed(now - item.startedAt.getTime())}
         label=""

@@ -33,15 +33,15 @@ In `<chat session>.<asking device>.jsonl`. The whole ask each time, the newest r
 | `from` | The device that asked. |
 | `at` | When it was asked, by the asking device's clock. |
 | `withdrawn` | Taken back before an answer: Undo send, Run here, or the give-up time passing. |
-| `turn` | For `turn`: the message, and the `model` and `choice` the send wrote as the chat's settings. |
+| `turn` | For `turn`: the message, the `model` and `choice` the send wrote as the chat's settings, and `after`, the stop asked of the computer the message moves from. |
 | `task` | For `task`: what `taskAsk` carries today. |
-| `stop` | For `stop`: the session to stop and the `turn` or `task` ask that started it there. |
+| `stop` | For `stop`: the session to stop and the `turn` or `task` ask that started it there, and `tasks` to stop the tasks the chat started there too. |
 
 A kind an older build does not know is refused by a build that knows the record (`unknown-kind`), so adding a kind never leaves an ask silently pending.
 
 ### `deviceAnswer`, written by the device the ask names
 
-In `<chat session>.<answering device>.jsonl`: `{ ask, result, reason?, at }`, `result` being `taken` or `refused`. Written once, before acting, and never rewritten. Readers count it only when its log's device is the one the ask names. An ask withdrawn, or older than `GIVE_UP_MS`, gets no answer: the asker has stopped listening, and an answer would only wake an old chat. A stop taken for a task taken and not started carries the reason `unstarted`, and that task never starts. Reasons for a refusal: `expired`, `future` (stamped more than the take window ahead of this clock), `not-taking` (flag off), `no-model` (the ask's model isn't on this computer), `missing-file` (an attachment that never arrived within the take window), `ended` (a stop for a turn already over), `unknown-kind`.
+In `<chat session>.<answering device>.jsonl`: `{ ask, result, reason?, at }`, `result` being `taken` or `refused`. Written once, before acting, and never rewritten. Readers count it only when its log's device is the one the ask names. An ask withdrawn, or older than `GIVE_UP_MS`, gets no answer: the asker has stopped listening, and an answer would only wake an old chat. A stop taken for a task taken and not started carries the reason `unstarted`, and that task never starts. Reasons for a refusal: `expired`, `future` (stamped more than the take window ahead of this clock), `not-taking` (flag off), `no-model` (the ask's model isn't on this computer), `missing-file` (an attachment that never arrived within the take window), `ended` (a stop for a turn already over), `finished` (a message moved here whose reply the first computer finished), `unknown-kind`.
 
 The chat's own session has many writers, so "a reply from that computer exists" is no proof the ask was taken; the answer is what lets the asking device show "Running on MacBook" before the first step, and say why when it wasn't.
 
@@ -55,12 +55,12 @@ Every computer in the Instrument folder answers asks from the devices in it, fla
 
 ### Timing
 
-- `TAKE_MS`, 8 minutes: an ask older than this by the answering device's clock is refused `expired`.
+- `TAKE_MS`, 8 minutes: an ask older than this by the answering device's clock is refused `expired`. A stop that names the ask or the message whose run it stops has no such limit: it can stop nothing else, and the computer it names may have been asleep, so it is carried out however late it is read.
 - `GIVE_UP_MS`, 10 minutes: past this with no answer the asking device writes the ask again `withdrawn` and shows the message as not run, with Run here.
 
 The two-minute margin covers clock skew between the computers, so by their clocks one never takes an ask the other has given up on. A take can still sync to the asker after it gave up, a delay no margin covers: the asker's give-up note says the work may still start there, and it tells the chat when that take arrives, the same rare double run Run here accepts. Run here before then follows [Run here accepts a rare double reply](../decisions/2026-12-19-run-here-accepts-a-rare-double-reply.md): offered at once after a refusal, from two minutes when the other computer's `status.json` says asleep or closed, never while its `taken` is already read here; pressing it withdraws the ask first.
 
-Once taken, a turn is never moved. A computer that quits, sleeps or crashes mid-turn leaves the turn open in its records; its own next launch settles it as it does any cut-off turn, and the asking device shows the age the chat list already uses for a turn open elsewhere (`ChatDigest.openTurn`).
+Once taken, a turn moves only when the person moves it ([a message moved to another computer](../architecture/chat-records.md#a-message-moved-to-another-computer)). A computer that quits, sleeps or crashes mid-turn leaves the turn open in its records; its own next launch settles it as it does any cut-off turn, and the asking device shows the age the chat list already uses for a turn open elsewhere (`ChatDigest.openTurn`).
 
 ### Tasks move onto it
 
@@ -84,7 +84,7 @@ What the person sees:
 
 - The message is an ordinary sent message in the chat from the moment Send is pressed. The outlined "Waiting for" bubble and the New Tab stand-in go.
 - The chat's end line ([chat-end-running-line.md](chat-end-running-line.md)) says where the turn stands: "Waiting for MacBook" (with "asleep since 3:10 PM" from its `status.json` once two minutes pass), then "Running on MacBook" once it is taken, then nothing once the reply ends. After a refusal or the give-up time: "MacBook didn't start this" with the reason and Run here. Words to be settled against the UI copy rules with the screens.
-- The computer picker stays on the computer the chat's open turn runs on. This computer is disabled in it while a turn runs elsewhere, as the picker already disables other computers while one runs here, so two computers never run turns in one session at once.
+- The computer picker stays on the computer the chat's open turn runs on. Picking another one while a turn waits or runs moves the message there.
 - Undo send before the ask is taken withdraws it, retracts the message and releases the draft, through the retract and release a take-back already uses (`lib/chat/take-back.ts`). After it is taken, Stop needs step 5.
 - `ChatDigest.openTurn` and `instrument chats list` name the ask's computer, not the computer that wrote the newest message, which for an asked turn is this one.
 

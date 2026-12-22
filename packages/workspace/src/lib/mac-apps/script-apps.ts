@@ -1,3 +1,4 @@
+import { unique } from "radashi";
 import { z } from "zod";
 
 import {
@@ -83,63 +84,75 @@ type Message = z.output<typeof MessageSchema>;
 /** How many fields the scripts' `messageLine` writes. */
 const MESSAGE_FIELDS = 9;
 
+/** The link that opens a message in Mail, or null for one without a Message-ID. */
+function messageLink(rfcId: string): string | null {
+  const messageId = rfcId.replace(/^<(.*)>$/, "$1");
+  return messageId ? `message://%3C${encodeURIComponent(messageId)}%3E` : null;
+}
+
 /**
- * One message as the scripts' `messageLine` writes it. Its id is its
- * Message-ID, which names it in every mailbox Mail shows it in, or for one
- * without, Mail's own number for it.
+ * One message as the scripts' `messageLine` writes it, or `summaryLine`,
+ * which leaves out the Message-ID its link is made from. Its id is Mail's
+ * own number for it, the same in every mailbox Mail shows it in.
  */
 function messageOf(fields: string[]): Message {
   const [number, account, mailbox, date, from, subject, read, flagged, rfcId] =
     fields;
-  const messageId = (rfcId ?? "").replace(/^<(.*)>$/, "$1");
   return {
     account: account ?? "",
     date: localIso(date ?? ""),
     flagged: flagged === "true",
     from: from ?? "",
-    id: messageId || (number ?? ""),
-    link: messageId ? `message://%3C${encodeURIComponent(messageId)}%3E` : null,
+    id: number ?? "",
+    link: messageLink(rfcId ?? ""),
     mailbox: mailbox ?? "",
     read: read === "true",
     subject: subject ?? "",
   };
 }
 
-/**
- * A message's id as Mail's scripts find it: Mail's own number for it, or
- * its Message-ID, the other one empty.
- */
-function idArgs(id: string): [string, string] {
-  return /^\d+$/.test(id) ? [id, ""] : ["", id.replace(/^<(.*)>$/, "$1")];
-}
-
-const MessageId = z.string().min(1).meta({
-  description:
-    "The message's id, as list_messages or search_messages printed it.",
-});
+const MessageId = z
+  .string()
+  .regex(
+    /^\d+$/,
+    "a message's id is the number list_messages or search_messages prints for it. Find the message again with one of them.",
+  )
+  .meta({
+    description:
+      "The message's id, as list_messages or search_messages printed it.",
+  });
 
 /**
- * Messages newest first, at most `limit` of them, each once: Gmail shows
- * one message in every mailbox it has a label for, all under its one
- * Message-ID. Mail's own number is unique only in its mailbox, so a message
- * going by that is never taken for another.
+ * Messages newest first, at most `limit` of them, each once: Gmail shows one
+ * message in every mailbox it has a label for, and a copy in another mailbox
+ * or account has its Message-ID. Only the messages answered have theirs read,
+ * since Mail may download each one.
  */
-function messagesOf(output: string, limit: number): Message[] {
-  const seen = new Set<string>();
-  return parseRecords(output)
-    .map(messageOf)
-    .filter(({ id, link }) => {
-      if (link === null) {
-        return true;
-      }
-      if (seen.has(id)) {
-        return false;
-      }
-      seen.add(id);
-      return true;
-    })
+async function messagesOf(
+  output: string,
+  limit: number,
+  context: ToolContext,
+): Promise<Message[]> {
+  const newest = unique(parseRecords(output).map(messageOf), ({ id }) => id)
     .toSorted((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
     .slice(0, limit);
+  if (newest.length === 0) {
+    return [];
+  }
+  const rfcIds = (
+    await runScript(
+      context,
+      MAIL_SCRIPTS.messageIds,
+      newest.map(({ id }) => id),
+    )
+  ).split("\u001f");
+  return unique(
+    newest.map((message, i) => ({
+      ...message,
+      link: messageLink(rfcIds[i] ?? ""),
+    })),
+    ({ id, link }) => link ?? id,
+  );
 }
 
 /** The account and mailbox given, refused where a mailbox is named without its account. */
@@ -169,20 +182,15 @@ function mailPlaceErrors({
       : `Mail can't find "${account}"'s inbox. list_mailboxes with that account lists its mailboxes; pass the inbox as mailbox.`,
     9007: (said) =>
       `more than one mailbox has that name: ${said.split("\u001f").join(", ")}. Pass the one you mean by its path.`,
+    9008: "new mail kept arriving while the mailbox was read. Try again.",
   };
 }
 
-/** Where a call looked for a message it could not find, said for the agent. */
-function messageNotFound(
-  id: string,
-  place: { account: string; mailbox: string },
-) {
-  const where = place.mailbox
-    ? ` in ${place.account}'s ${place.mailbox}`
-    : place.account
-      ? ` in ${place.account}`
-      : "";
-  return `no message has the id "${id}"${where}. Ids come from list_messages and search_messages.`;
+/** What Mail's scripts' error for an id no message has means. */
+function messageNotFound(id: string): Record<number, string> {
+  return {
+    9003: `no message has the id "${id}". Ids come from list_messages and search_messages, and a message can get a new one when it moves.`,
+  };
 }
 
 /** Mail's flag colors, in the order of its flag index. */
@@ -367,7 +375,9 @@ export const MAIL_APP: MacAppDefinition = {
           ],
           mailPlaceErrors(place),
         );
-        return { structured: { messages: messagesOf(output, limit) } };
+        return {
+          structured: { messages: await messagesOf(output, limit, context) },
+        };
       },
     }),
     defineTool({
@@ -394,7 +404,7 @@ export const MAIL_APP: MacAppDefinition = {
           ),
         );
         return searchAnswer(
-          { messages: messagesOf(records, limit) },
+          { messages: await messagesOf(records, limit, context) },
           failed,
           "mailboxes",
         );
@@ -402,11 +412,9 @@ export const MAIL_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "One message whole: who it is from and to, when it came, the names of its attachments, and its text. Passing the account and mailbox list_messages or search_messages printed finds it faster.",
+        "One message whole: who it is from and to, when it came, the names of its attachments, and its text.",
       input: {
-        account: MailAccount,
         id: MessageId,
-        mailbox: Mailbox,
       },
       name: "read_message",
       output: {
@@ -419,12 +427,11 @@ export const MAIL_APP: MacAppDefinition = {
       },
       readOnly: true,
       run: async (input, context) => {
-        const place = placeOf(input);
         const output = await runScript(
           context,
           MAIL_SCRIPTS.read,
-          [...idArgs(input.id), place.account, place.mailbox],
-          { ...mailPlaceErrors(place), 9003: messageNotFound(input.id, place) },
+          [input.id],
+          messageNotFound(input.id),
         );
         const fields = parseRecordWithText(output, MESSAGE_FIELDS + 4);
         const message = messageOf(fields);
@@ -488,62 +495,53 @@ export const MAIL_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "Move a message to another mailbox of its own account, such as Archive or Trash. account and mailbox say where it is now, as list_messages printed them.",
+        "Move a message to another mailbox of its own account, such as Archive or Trash.",
       input: {
-        account: MailAccount,
         id: MessageId,
-        mailbox: Mailbox,
         to_mailbox: z.string().min(1),
       },
       name: "move_message",
-      output: { account: z.string(), id: z.string(), mailbox: z.string() },
+      output: { account: z.string(), mailbox: z.string() },
       readOnly: false,
       run: async (input, context) => {
-        const place = placeOf(input);
         const output = await runScript(
           context,
           MAIL_SCRIPTS.move,
-          [...idArgs(input.id), place.account, place.mailbox, input.to_mailbox],
+          [input.id, input.to_mailbox],
           {
-            ...mailPlaceErrors(place),
-            9003: messageNotFound(input.id, place),
+            ...mailPlaceErrors({ account: "", mailbox: input.to_mailbox }),
+            ...messageNotFound(input.id),
             9005: `the message's account has no mailbox named "${input.to_mailbox}". list_mailboxes lists each account's.`,
           },
         );
         const [account = "", mailbox = input.to_mailbox] =
           parseRecords(output)[0] ?? [];
         return {
-          structured: { account, id: input.id, mailbox },
-          text: `Moved message ${input.id} to ${mailbox}${account ? ` in ${account}` : ""}.`,
+          structured: { account, mailbox },
+          text: `Moved message ${input.id} to ${mailbox}${account ? ` in ${account}` : ""}. Its id may be different there.`,
         };
       },
     }),
     defineTool({
-      description:
-        "Flag a message, in a color if given, or take its flag off. account and mailbox say where it is, as list_messages printed them.",
+      description: "Flag a message, in a color if given, or take its flag off.",
       input: {
-        account: MailAccount,
         color: z.enum(FLAG_COLORS).optional(),
         flagged: z.boolean(),
         id: MessageId,
-        mailbox: Mailbox,
       },
       name: "set_flag",
       output: { message: MessageSchema },
       readOnly: false,
       run: async (input, context) => {
-        const place = placeOf(input);
         const output = await runScript(
           context,
           MAIL_SCRIPTS.flag,
           [
-            ...idArgs(input.id),
-            place.account,
-            place.mailbox,
+            input.id,
             String(input.flagged),
             String(input.color ? FLAG_COLORS.indexOf(input.color) : -1),
           ],
-          { ...mailPlaceErrors(place), 9003: messageNotFound(input.id, place) },
+          messageNotFound(input.id),
         );
         const message = messageOf(parseRecords(output)[0] ?? []);
         return {
@@ -553,29 +551,20 @@ export const MAIL_APP: MacAppDefinition = {
       },
     }),
     defineTool({
-      description:
-        "Mark a message read or unread. account and mailbox say where it is, as list_messages printed them.",
+      description: "Mark a message read or unread.",
       input: {
-        account: MailAccount,
         id: MessageId,
-        mailbox: Mailbox,
         read: z.boolean(),
       },
       name: "mark_read",
       output: { message: MessageSchema },
       readOnly: false,
       run: async (input, context) => {
-        const place = placeOf(input);
         const output = await runScript(
           context,
           MAIL_SCRIPTS.markRead,
-          [
-            ...idArgs(input.id),
-            place.account,
-            place.mailbox,
-            String(input.read),
-          ],
-          { ...mailPlaceErrors(place), 9003: messageNotFound(input.id, place) },
+          [input.id, String(input.read)],
+          messageNotFound(input.id),
         );
         const message = messageOf(parseRecords(output)[0] ?? []);
         return {
@@ -586,16 +575,14 @@ export const MAIL_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "Reply to a message in its thread, from the account it came to: opened in Mail for the person to look over and send themselves, or sent now with send. Send only what the person asked you to send, worded as they saw it. account and mailbox say where the message is, as list_messages printed them.",
+        "Reply to a message in its thread, from the account it came to: opened in Mail for the person to look over and send themselves, or sent now with send. Send only what the person asked you to send, worded as they saw it.",
       input: {
-        account: MailAccount,
         all: z.boolean().optional().meta({
           description:
             "Reply to everyone the message went to, not only its sender.",
         }),
         body: z.string(),
         id: MessageId,
-        mailbox: Mailbox,
         send: z.boolean().optional(),
       },
       name: "reply_message",
@@ -606,7 +593,6 @@ export const MAIL_APP: MacAppDefinition = {
       },
       readOnly: false,
       run: async (input, context) => {
-        const place = placeOf(input);
         const sendNow = input.send === true;
         const text = input.body.replace(/[\r\n]+$/, "");
         if (sendNow && text.trim() === "") {
@@ -616,14 +602,12 @@ export const MAIL_APP: MacAppDefinition = {
           context,
           MAIL_SCRIPTS.reply,
           [
-            ...idArgs(input.id),
-            place.account,
-            place.mailbox,
+            input.id,
             sendNow ? "send" : "draft",
             input.all === true ? "all" : "sender",
             text,
           ],
-          { ...mailPlaceErrors(place), 9003: messageNotFound(input.id, place) },
+          messageNotFound(input.id),
         );
         const [subject = "", recipients = ""] = parseRecords(output)[0] ?? [];
         const to = recipients.split(",").filter(Boolean);

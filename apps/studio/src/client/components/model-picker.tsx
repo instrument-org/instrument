@@ -26,6 +26,7 @@ import {
   rowsForSearch,
 } from "@/client/lib/model-picker-rows";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
+import { manageProvider } from "@/client/atoms/manage-provider-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import {
   autoIncludedLine,
@@ -53,6 +54,7 @@ import {
   readModelURI,
 } from "@instrument-org/ai-gateway/client";
 import {
+  type AIProviderType,
   APP_NAME,
   APP_URL,
   CHATGPT_ACCOUNT_PROVIDER_CONFIG,
@@ -789,6 +791,7 @@ function PickerPanel({
               }}
               onOpenLink={onOpenLink}
               openId={openId}
+              provider={openedGroup.provider}
             />
           )}
           <div
@@ -801,6 +804,7 @@ function PickerPanel({
                 <FailedConnection
                   error={opened.failed}
                   isOurs={opened.isOurs}
+                  onOpenLink={onOpenLink}
                   onRetry={() => {
                     onAction({ kind: "retry", label: "Try again" });
                   }}
@@ -1091,11 +1095,14 @@ export function AccountMenu({
   onChoose,
   onOpenLink,
   openId,
+  provider,
 }: {
   accounts: RailEntry[];
   onChoose: (id: string) => void;
   onOpenLink: () => void;
   openId: string | undefined;
+  /** The plan's account type, which names its row in Settings. */
+  provider: AIProviderType;
 }) {
   const openSettings = useOpenSettings();
   const opened = accounts.find((account) => account.id === openId);
@@ -1137,7 +1144,7 @@ export function AccountMenu({
             <DropdownMenuItem
               onSelect={() => {
                 onOpenLink();
-                openSettings({ tab: "Providers" });
+                openSettings({ setting: provider, tab: "Providers" });
               }}
             >
               <PlusIcon />
@@ -1868,13 +1875,20 @@ function MissingConnection({
 export function FailedConnection({
   error,
   isOurs,
+  onOpenLink,
   onRetry,
 }: {
   error: ListError;
   isOurs: boolean;
+  /** Closes the picker, whose panel would sit over what opens. */
+  onOpenLink: () => void;
   onRetry: () => void;
 }) {
   const openSettings = useOpenSettings();
+  const { data: saved } = useQuery({
+    ...rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    select: (configs) => configs.find(({ id }) => id === error.config.id),
+  });
   return (
     <EmptyMessage
       detail={error.message}
@@ -1888,6 +1902,9 @@ export function FailedConnection({
           onClick={() => {
             if (isOurs) {
               openSettings({ tab: "General" });
+            } else if (saved) {
+              onOpenLink();
+              manageProvider(saved);
             } else {
               openSettings({ tab: "Providers" });
             }
@@ -1895,7 +1912,7 @@ export function FailedConnection({
           size="sm"
           variant="outline"
         >
-          {isOurs ? "Check account" : "Edit AI providers"}
+          {isOurs ? "Check account" : saved ? "Manage" : "Edit AI providers"}
         </Button>
       </div>
     </EmptyMessage>

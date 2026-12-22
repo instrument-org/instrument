@@ -9,9 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_TEXT_WAIT_MS, readInMain } from "./agent-tab-reads";
 
 const readPageText = vi.fn<() => Promise<string | undefined>>();
+const pageLoaded = vi.fn<() => Promise<void>>();
 
 vi.mock("@/electron-main/browser-view/manager", () => ({
-  getBrowserViewManager: () => ({ readPageText }),
+  getBrowserViewManager: () => ({ pageLoaded, readPageText }),
 }));
 vi.mock("@/electron-main/bookmarks/serve-bookmarks", () => ({
   readBookmarks: vi.fn(),
@@ -55,6 +56,26 @@ describe("an agent's read of a page tab", () => {
     readPageText.mockResolvedValue("Hello");
 
     await expect(read()).resolves.toMatchObject({ text: "Hello" });
+  });
+
+  it("reads a page still loading its document once it has loaded", async () => {
+    let isLoaded = false;
+    let finishLoad = () => {};
+    pageLoaded.mockReturnValue(
+      new Promise((resolve) => {
+        finishLoad = resolve;
+      }),
+    );
+    readPageText.mockImplementation(() =>
+      Promise.resolve(isLoaded ? "Hello" : ""),
+    );
+
+    const answer = read();
+    await vi.advanceTimersByTimeAsync(0);
+    isLoaded = true;
+    finishLoad();
+
+    await expect(answer).resolves.toMatchObject({ text: "Hello" });
   });
 
   it("gives up on a page that never gives its text", async () => {

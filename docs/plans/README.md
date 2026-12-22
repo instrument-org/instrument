@@ -85,7 +85,6 @@ Each entry is the plan's title and the opening of its status.
 - [Tasks on your other computers](tasks-on-other-computers.md): Step 1 is built: the flag, `device.json` `form`, `status.json` once a second computer uses the folder with `takesTasks`, and Settings › Computers.
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
 - [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only.
-- [Find what slows a window with many tabs](window-speed-at-scale.md): Prepared, not started.
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
 - [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.5 (bumped in place from 3.0.4 by way of 3.1.2), with the contr...
 - [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed.
@@ -184,6 +183,7 @@ Each entry is the plan's title and the opening of its status.
 - [Two sides prototype](two-sides-prototype.md): All six tracks are built and on main.
 - [Make the prompt editor uncontrolled](uncontrolled-prompt-editor.md): Done.
 - [The video model is a setting](video-model-setting.md): done
+- [Find what slows a window with many tabs](window-speed-at-scale.md): Six fixes came of it.
 - [One navigation model per window tab](window-tab-model.md): Done, except as below.
 
 ### Superseded

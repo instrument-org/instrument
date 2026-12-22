@@ -1,8 +1,10 @@
 import { type Draft } from "@/shared/drafts";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { act, renderHook } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chatBoxesAtom } from "./chat-box";
 import { WORDS_SETTLE_MS } from "./settle-words";
 import { draftsAtom, resetDrafts, updateDraftAtom } from "./store";
 import { useComposerWords } from "./use-composer-words";
@@ -17,7 +19,7 @@ const draft = (words: string): Draft => ({
   words,
 });
 
-/** A composer on a draft, in a window with focus, whose editor says what it was told. */
+/** A composer on a draft, whose editor says what it was told. */
 function composer(words = "") {
   resetDrafts([draft(words)]);
   store.sub(draftsAtom, () => undefined);
@@ -31,7 +33,7 @@ function composer(words = "") {
   return { ...rendered, setEditor };
 }
 
-/** What another window wrote into the draft, as it reaches this one. */
+/** What another window, or an edit of its file, wrote into the draft, as it reaches this one. */
 function arrives(words: string) {
   act(() => {
     store.set(updateDraftAtom, {
@@ -55,7 +57,6 @@ function settle() {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(document, "hasFocus").mockReturnValue(true);
 });
 
 afterEach(() => {
@@ -64,40 +65,40 @@ afterEach(() => {
   resetDrafts();
 });
 
-describe("words from another window", () => {
-  it("come into a window just brought to the front, so its next key adds to them", () => {
-    const typed = composer("Plan");
-    arrives("Plan the trip");
-    expect(typed.setEditor).toHaveBeenCalledWith("Plan the trip");
-  });
-
-  it("leave a window being typed in as it is", () => {
+describe("words written elsewhere", () => {
+  it("come into the composer once its own words are written, so its next key adds to them", () => {
     const typed = composer("Plan");
     type(typed, "Plan a");
     settle();
     arrives("Plan the trip");
-    expect(typed.setEditor).not.toHaveBeenCalled();
-    expect(typed.result.current.value).toBe("Plan a");
+    expect(typed.setEditor).toHaveBeenCalledWith("Plan the trip");
   });
 
   it("leave words still on their way into the draft as they are", () => {
     const typed = composer("Plan");
     type(typed, "Plan a");
-    act(() => {
-      window.dispatchEvent(new Event("blur"));
-    });
     arrives("Plan the trip");
     expect(typed.setEditor).not.toHaveBeenCalled();
   });
+});
 
-  it("come in again once the window has lost focus", () => {
-    const typed = composer("Plan");
-    type(typed, "Plan a");
-    settle();
+describe("a chat's box emptied down to spaces", () => {
+  it("keeps its spaces once the reply it wrote into is taken away", () => {
+    const chatId = ChatIdSchema.parse("plan-the-trip");
+    resetDrafts([{ ...draft("Plan"), chatId }]);
+    store.set(chatBoxesAtom, {});
+    store.sub(draftsAtom, () => undefined);
+    const setEditor = vi.fn();
+    const typed = renderHook(() =>
+      useComposerWords(
+        { chatId, scope: "chat" },
+        { current: { setValue: setEditor } },
+      ),
+    );
     act(() => {
-      window.dispatchEvent(new Event("blur"));
+      typed.result.current.setValue(" ");
     });
-    arrives("Plan the trip");
-    expect(typed.setEditor).toHaveBeenCalledWith("Plan the trip");
+    settle();
+    expect(setEditor).not.toHaveBeenCalled();
   });
 });

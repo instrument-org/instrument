@@ -43,7 +43,7 @@ import {
   waitsFromLogin,
 } from "@/electron-main/tray/keeps-running";
 import { keepAutostartCurrent } from "@/electron-main/tray/login-item";
-import { settleDock } from "@/electron-main/tray/tray";
+import { comeBack, settleDock } from "@/electron-main/tray/tray";
 import { trayHostPresent } from "@/electron-main/tray/tray-host";
 import {
   idleRestartTimings,
@@ -677,6 +677,10 @@ function activateApp() {
   // An agent's instance waiting off screen comes up when its Dock icon is
   // clicked.
   if (showHeldWindows()) {
+    return;
+  }
+  // Windows Quit put away behind the menu bar icon come back as they were.
+  if (comeBack()) {
     return;
   }
   // The Dock icon brings a window back once every window is closed. A

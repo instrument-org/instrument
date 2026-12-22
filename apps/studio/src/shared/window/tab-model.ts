@@ -76,7 +76,7 @@ export interface WindowTabs {
   groups?: Record<string, GroupOwn>;
   /** Which tab each was opened from, as this window saw it; never kept on disk. */
   openers?: TabOpeners;
-  tabs: WindowTab[];
+  tabs: readonly WindowTab[];
 }
 
 /** What a group keeps of its own: its pin, the project it is listed in, the name it was given, how its two sides are sized (`sideShare`), whether its side panel was opened or closed, when it last came up, and the one page it only ever shows. */
@@ -178,7 +178,7 @@ export function linkJoins(own: GroupOwn | undefined, name: string) {
 
 /** One side of a group: its tabs in strip order, and the one up. */
 export interface GroupSide {
-  tabs: WindowTab[];
+  tabs: readonly WindowTab[];
   up: string | undefined;
 }
 
@@ -422,7 +422,7 @@ function insertInGroup(
 
 /** A tab put into the list at its place among its group's tabs on a side, by index or after a tab. */
 function spliceIn(
-  tabs: WindowTab[],
+  tabs: readonly WindowTab[],
   tab: WindowTab,
   { after, index, side }: { after?: string; index?: number; side: 0 | 1 },
 ): WindowTab[] {
@@ -872,11 +872,41 @@ export type ScreenTab = Extract<WindowTab, { kind: "screen" }>;
 /** Where a screen tab's router has been, and where along it the tab stands. */
 type ScreenHistory = NonNullable<ScreenTab["history"]>;
 
-/** A group's tabs, in strip order. */
-export function tabsIn(state: WindowTabs, group: string | undefined) {
-  return group === undefined
-    ? []
-    : state.tabs.filter((tab) => tab.group === group);
+const NO_TABS: readonly WindowTab[] = [];
+
+const tabsByGroup = new WeakMap<
+  readonly WindowTab[],
+  ReadonlyMap<string | undefined, readonly WindowTab[]>
+>();
+
+/**
+ * A group's tabs, in strip order. Sorted into groups once for each list of
+ * tabs, which is replaced and never changed in place: the sidebar asks for
+ * every group on every change, and a walk of all the tabs for each is slow in
+ * a window with many.
+ */
+export function tabsIn(
+  { tabs }: Pick<WindowTabs, "tabs">,
+  group: string | undefined,
+): readonly WindowTab[] {
+  if (group === undefined) {
+    return NO_TABS;
+  }
+  let groups = tabsByGroup.get(tabs);
+  if (groups === undefined) {
+    const sorted = new Map<string | undefined, WindowTab[]>();
+    for (const tab of tabs) {
+      const own = sorted.get(tab.group);
+      if (own) {
+        own.push(tab);
+      } else {
+        sorted.set(tab.group, [tab]);
+      }
+    }
+    groups = sorted;
+    tabsByGroup.set(tabs, groups);
+  }
+  return groups.get(group) ?? NO_TABS;
 }
 
 /**
@@ -891,8 +921,14 @@ export function selectedTabIn(
     return undefined;
   }
   const layout = groupLayoutOf(state, group);
-  const up = layout.sides[layout.focused]?.up;
-  return state.tabs.find((tab) => tab.id === up);
+  return tabUpOn(layout.sides[layout.focused]);
+}
+
+/** The tab up on a side. */
+function tabUpOn(
+  side: GroupLayout["sides"][number] | undefined,
+): undefined | WindowTab {
+  return side?.tabs.find((tab) => tab.id === side.up);
 }
 
 /**
@@ -1102,7 +1138,7 @@ export function draftUpIn(
 function tabsUpIn(state: WindowTabs, group: string): WindowTab[] {
   const layout = groupLayoutOf(state, group);
   return [layout.focused, layout.focused === 0 ? 1 : 0].flatMap(
-    (at) => state.tabs.find((tab) => tab.id === layout.sides[at]?.up) ?? [],
+    (at) => tabUpOn(layout.sides[at]) ?? [],
   );
 }
 
@@ -1406,7 +1442,7 @@ export function addScreen(
 
 /** The tabs with one more, right after the tab named, or at the end where none is. */
 function insertAfter(
-  tabs: WindowTab[],
+  tabs: readonly WindowTab[],
   tab: WindowTab,
   after: string | undefined,
 ): WindowTab[] {
@@ -2376,7 +2412,7 @@ export function pageNavigated(
 export function restoreGroup(
   state: WindowTabs,
   group: string,
-  closed: WindowTab[],
+  closed: readonly WindowTab[],
   ups?: { active: number; beside?: number },
 ): WindowTabs {
   const tabs = withFreeIds(
@@ -2476,7 +2512,7 @@ export function reopenSide(
     focused?: boolean;
     group: string;
     side: 0 | 1;
-    tabs: WindowTab[];
+    tabs: readonly WindowTab[];
     up?: number;
   },
 ): WindowTabs {

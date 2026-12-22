@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
+vi.mock("@/electron-main/lib/video-provider-watch", () => ({
+  holdVideoWake: vi.fn(),
+}));
 vi.mock("@/electron-main/lib/claude-account", () => ({
   claudeAccountStatusKnown: mocks.claudeStatusKnown,
 }));

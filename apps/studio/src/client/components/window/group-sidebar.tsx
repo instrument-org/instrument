@@ -676,7 +676,7 @@ export function GroupSidebar({
                 />
               )}
           </AnimatePresence>
-          <AnimatePresence initial={false}>
+          <AnimatePresence initial={false} presenceAffectsLayout={false}>
             {well.shown.map((entry) =>
               listItem(entry, "rest", { isInMovedWell: isMoved, well: id }),
             )}
@@ -687,7 +687,10 @@ export function GroupSidebar({
   };
   const body = (
     <>
-      <AnimatePresence>
+      {/* Motion renders every item again with the list unless
+          `presenceAffectsLayout` is off, for items that measure as others
+          come and go. These measure only as `pinnedKey` changes. */}
+      <AnimatePresence presenceAffectsLayout={false}>
         <ListItem key=":projects" {...moves} {...place(":projects")}>
           <ProjectsHeading
             isUp={projectsGroup !== undefined && projectsGroup === groupUp}

@@ -21,7 +21,8 @@ import { chatPageTabs, pageTabNamed } from "./chat-tabs";
 import { openAsksOf } from "./open-asks";
 import { otherDeviceUsesWorkspace } from "../computers";
 import { takeRoleRefusals } from "../capabilities/role-refusals";
-import { resolveChat, sessionOfChat } from "../record-folders";
+import { getChatState } from "../chat-record";
+import { chatDir, resolveChat, sessionOfChat } from "../record-folders";
 import { shellPath } from "../workspace-fs-layout";
 import { sessionLayout } from "../session-layout";
 import { ChatReads } from "../chat-reads";
@@ -74,6 +75,7 @@ import {
   giveUpTurnAsks,
   watchedTurnAsks,
 } from "./turns-elsewhere";
+import { watchForSleep } from "./wake-hold";
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
@@ -106,6 +108,14 @@ export function wakeChatWithTaskEvent(
   schedule(chatId, event, workspaceRef);
 }
 
+/** Answers a chat's asks of this computer in turn with the arrivals', once the app started it. */
+let answerAsksInTurn: ((chatId: ChatId) => void) | undefined;
+
+/** Has a chat's asks of this computer answered, for one this computer made of itself. */
+export function answerAsksSoon(chatId: ChatId): void {
+  answerAsksInTurn?.(chatId);
+}
+
 /**
  * Wakes a chat when a task it created finishes a turn.
  *
@@ -118,7 +128,7 @@ export function wakeChatWithTaskEvent(
 export function startChatWake(
   workspaceRef: WorkspaceActorRef,
   {
-    askActions: actions,
+    askActions,
     callWaitMs,
   }: {
     /** What this computer does for the asks other devices make of it. */
@@ -130,6 +140,29 @@ export function startChatWake(
   // chat's wake as on its way from the moment it is heard, so the chat never
   // reads as settled while what the task said is being read for the note.
   let previous = Promise.resolve();
+  const answerAsks = (chatId: ChatId) => {
+    previous = previous
+      .then(() => answerAsksHere(chatId, actions))
+      .catch((error: unknown) => {
+        getWorkspaceConfig().captureException(error);
+      });
+  };
+  answerAsksInTurn = answerAsks;
+  watchForSleep();
+  // One look on its way per chat, the newest asked for.
+  const looks = new Map<ChatId, NodeJS.Timeout>();
+  const actions: AskActions = {
+    ...askActions,
+    lookAgain: (chatId, inMs) => {
+      clearTimeout(looks.get(chatId));
+      const look = setTimeout(() => {
+        looks.delete(chatId);
+        answerAsks(chatId);
+      }, inMs);
+      look.unref();
+      looks.set(chatId, look);
+    },
+  };
   publisher.subscribe("session.done", (payload) => {
     const release =
       sessionRole(payload.id, payload.sessionId) === "task" &&
@@ -865,6 +898,12 @@ export async function openTabsOf({
   const acted = tabsActedInBy(sessionId);
   // Each tab by the page drawing it now.
   const listed = acted.length === 0 ? undefined : await chatPageTabs(chatId);
+  // Kept by the tab's id, or by its page's, as an earlier build kept it.
+  const opened = new Set<string>(
+    acted.length === 0
+      ? []
+      : (await getChatState(chatDir(chatId))).openedTabs.map((tab) => tab.id),
+  );
   const open = acted.flatMap((id) => {
     const page = pageTabNamed(listed, id)?.targetId ?? pageOfTab(id);
     return page !== undefined && browser.getTargetMeta(page) !== null
@@ -878,6 +917,7 @@ export async function openTabsOf({
       ...(url === undefined
         ? {}
         : { url: await chatSpellingOfUrl(url, chatId) }),
+      ...(opened.has(id) || opened.has(page) ? {} : { theirs: true as const }),
     });
   }
   return tabs;

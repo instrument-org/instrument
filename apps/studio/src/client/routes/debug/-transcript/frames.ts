@@ -238,7 +238,7 @@ class Playback {
       this.beginStep();
     }
     const opened = calls.map((call) => {
-      const seat = this.newSeat();
+      const seat = this.newSeat(call.id);
       this.put(toolPart(call, seat, "queued"));
       this.snapshot(mark(call, "queued"));
       return { call, seat };
@@ -280,7 +280,7 @@ class Playback {
     // its input is complete, so the wait a batch's members sit through does not
     // exist here -- and drawing it produces a frame where the row has vanished
     // and the agent looks like it is thinking again.
-    const seat = this.newSeat();
+    const seat = this.newSeat(call.id);
     this.lastCall = seat.metadata.id;
     this.put(toolPart(call, seat, "streaming"));
     this.snapshot(mark(call, "streaming"));
@@ -395,10 +395,10 @@ class Playback {
     this.snapshot({ kind: "turn", phase: "capped" });
   }
 
-  private newSeat(): Seat {
+  private newSeat(id?: StoreId.Part): Seat {
     this.toolCallCounter++;
     return {
-      metadata: this.openPartMetadata(),
+      metadata: { ...this.openPartMetadata(), ...(id && { id }) },
       toolCallId: StoreId.ToolCallSchema.parse(
         `call_${this.toolCallCounter.toString()}`,
       ),

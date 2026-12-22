@@ -1,9 +1,17 @@
-import { LENGTH_NOTE } from "../model-text/request/turn-notes";
+import {
+  LENGTH_NOTE,
+  repeatedStepsNote,
+} from "../model-text/request/turn-notes";
 import { givenEndOfTurnNote } from "./end-of-turn-checks";
 import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { ChatReads } from "./chat-reads";
+import {
+  REPEATED_STEPS_MAX,
+  REPEATED_STEPS_TOLD,
+  repeatedSteps,
+} from "./repeated-steps";
 
 /**
  * Whether the next step carries on a reply the output limit cut off: the
@@ -27,7 +35,8 @@ export function cutOffAtOutputLimit(
  * `LENGTH_NOTE` on a step that carries on a reply the output limit cut off,
  * the end-of-turn checks' note on the step that corrects a reply failing one
  * (the note `endOfTurnNote` gave when it decided the turn goes on, never
- * judged again), otherwise none.
+ * judged again), `repeatedStepsNote` on a step after several the same,
+ * otherwise none.
  */
 export async function turnNoteFor({
   sessionId,
@@ -38,7 +47,7 @@ export async function turnNoteFor({
 }): Promise<
   | undefined
   | {
-      kind: "correction" | "output-limit";
+      kind: "correction" | "output-limit" | "repeated-steps";
       text: string;
     }
 > {
@@ -55,6 +64,13 @@ export async function turnNoteFor({
   });
   if (correction !== undefined) {
     return { kind: "correction", text: correction };
+  }
+  const repeated = repeatedSteps(messages.value.messages);
+  if (repeated >= REPEATED_STEPS_TOLD) {
+    return {
+      kind: "repeated-steps",
+      text: repeatedStepsNote(repeated, REPEATED_STEPS_MAX),
+    };
   }
   return undefined;
 }

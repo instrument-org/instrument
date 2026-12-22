@@ -26,7 +26,7 @@ For a subscription, Sign in opens its sign-in in the browser, and its row in Set
 
 - Subscription signed out: **Signed out of <provider>** Sign in again to keep using your <provider> subscription, or switch to another model. [Sign in, Try again, Change model, Details]
 - Instrument account signed out, on a reply to Instrument's models that failed: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Sign in, Try again, Change model]
-- Own key refused: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [[Edit AI providers](instrument://settings/providers), Try again, Change model, Details]
+- Own key refused: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Replace key, Try again, Change model, Details]
 - No key: **No API key** No usable API key was found for this model. Check the model's provider settings. <the provider's words> [[Edit AI providers](instrument://settings/providers), Try again, Change model, Details]
 
 ## Usage limits
@@ -83,6 +83,7 @@ On Instrument's models, as shown here, a card offers Send a report; on any other
 - Stream ended early: **Reply was cut off** The model stopped partway through its reply. Try again. [Try again, Change model, Send a report]
 - Empty reply: **Empty reply** The model sent back an empty reply. Try again. [Try again, Change model, Send a report]
 - Repeating: **Model got stuck repeating itself** The model got stuck saying the same thing over and over, so Instrument stopped it. Try again, or switch to another model. [Try again, Change model, Send a report]
+- Repeating a step: **Model got stuck repeating itself** The model got stuck repeating the same step, so Instrument stopped it. Try again, or switch to another model. [Try again, Change model, Send a report]
 - Thinking with no reply: **Model got stuck thinking** The model kept thinking without replying, so Instrument stopped it. Try again, or switch to another model. [Try again, Change model, Send a report]
 - Bad tool call: **Invalid model request** The model asked for a tool that does not exist. Try again. [Try again, Change model, Send a report]
 - Disk full: **Disk is full** Your disk is full, so Instrument can't save its work. Free up some space, then try again. [Try again, Send a report]

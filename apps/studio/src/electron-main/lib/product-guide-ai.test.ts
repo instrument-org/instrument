@@ -79,7 +79,7 @@ function sourcesSection(sources: ProviderMetadata[]): string[] {
         `| ${source.name} | ${source.description} | ${added[1]} | ${makesImages(source.type) ? "yes" : "no"} | ${makesVideo(source.type) ? "yes" : "no"} | ${source.tags.includes("webSearch") ? "yes" : "no"} |`,
     );
   return [
-    `Every source a chat's model can come from, as the Providers page names it. A key or a local server is added with ${settingLink("Add an AI provider", "add-provider")}; a service not listed works only through Custom OpenAI-Compatible Provider.`,
+    `Every source a chat's model can come from, as the Providers page names it. A key or a local server is added with ${settingLink("Add an AI provider", "add-provider")}; a service not listed works only as **Another server** there, by its OpenAI-compatible address, and is then called Custom OpenAI-Compatible Provider.`,
     "",
     "| Source | What it is | Added by | Images | Videos | Web search |",
     "| --- | --- | --- | --- | --- | --- |",

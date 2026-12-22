@@ -10,6 +10,7 @@ import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import { TypedError } from "./errors";
 import { fetchJson } from "./fetch-json";
 import { internalURL } from "./internal-url";
+import { keyErrorMessage } from "./key-error-message";
 import { internalAPIKey } from "./key-for-provider";
 import { setProviderAuthHeaders } from "./providers/set-auth-headers";
 
@@ -203,9 +204,12 @@ export function verifyOpenCodeApiKey(
         : undefined;
     if (status === 401 || status === undefined) {
       return Result.error(
-        new TypedError.VerificationFailed("Unable to verify OpenCode API key", {
-          cause: result.error,
-        }),
+        new TypedError.VerificationFailed(
+          keyErrorMessage(config.type, result.error),
+          {
+            cause: result.error,
+          },
+        ),
       );
     }
     if (status === 403 && config.type === "opencode-go") {

@@ -2946,7 +2946,9 @@ function createBrowserViewManager(): BrowserViewManager {
             }
             return result;
           });
-        return answered(answer);
+        // Only a navigation changes what the guests' reads say without an
+        // event main hears first: the rest are told as their events come.
+        return NAVIGATIONS.has(method) ? answered(answer) : answer;
       }) satisfies BrowserConfig["sendCommand"],
       setAgentFileRoots: (targetId, roots) => {
         if (roots === null) {
@@ -3633,6 +3635,16 @@ function notifyEntriesChanged() {
   noteLoad();
   tellGuestsChanged();
 }
+
+/**
+ * The commands an agent sends that change what the guests' reads say
+ * (`browserStateOf`) before any event main hears says so.
+ */
+const NAVIGATIONS: ReadonlySet<string> = new Set([
+  "Page.navigate",
+  "Page.navigateToHistoryEntry",
+  "Page.reload",
+]);
 
 /** What `onGuestsChanged` calls. */
 const guestsChanged = new Set<() => void>();

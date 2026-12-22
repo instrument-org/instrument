@@ -1228,6 +1228,48 @@ describe("getBrowserViewManager", () => {
       }).toEqual({ asleep: true, mayLeave: true });
     });
 
+    it("tells what watches the guests after a link's navigation and capture holds, not after its other commands", async () => {
+      const host = Object.assign(hostWith(1481), {
+        isDestroyed: () => false,
+        isFocused: () => false,
+      });
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1481 })
+        .catch(() => undefined);
+      quietGuest(host, targetId, 14801);
+      const linked = manager.browserOverLink(new AbortController().signal);
+      const changed = vi.fn();
+      const stop = manager.onGuestsChanged(changed);
+      const tells = async (change: () => Promise<unknown> | void) => {
+        changed.mockClear();
+        await change();
+        return changed.mock.calls.length > 0;
+      };
+
+      expect({
+        evaluate: await tells(() =>
+          linked.sendCommand(targetId, "Runtime.evaluate", {
+            expression: "1",
+          }),
+        ),
+        navigate: await tells(() =>
+          linked.sendCommand(targetId, "Page.navigate", {
+            url: "https://a.example/",
+          }),
+        ),
+        hold: await tells(() => linked.capture?.hold(targetId)),
+        release: await tells(() => linked.capture?.release(targetId)),
+      }).toEqual({
+        evaluate: false,
+        hold: true,
+        navigate: true,
+        release: true,
+      });
+      stop();
+    });
+
     it("keeps a page a link holds for a capture busy until the link lets go or closes", async () => {
       const host = hostWith(1491);
       const manager = getBrowserViewManager();

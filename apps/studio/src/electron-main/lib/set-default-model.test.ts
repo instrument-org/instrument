@@ -392,6 +392,14 @@ describe("a default that took Auto's place, when a plan starts", () => {
     expect(state.defaultURI).toBe(auto.uri);
   });
 
+  it("goes back to Auto from a model saved as the default just before the note's pick", async () => {
+    defaultSetBy("person");
+    await saveDefaultModelAsPerson(gpt.uri);
+    await saveDefaultModelAsPerson(gpt.uri, { standsInFor: auto.uri });
+    endDefaultModelStandIn(PAID);
+    expect(state.defaultURI).toBe(auto.uri);
+  });
+
   it("stays on a model the person chose since", async () => {
     await connectedIn("trial-ended");
     await saveDefaultModelAsPerson(keyModel.uri);

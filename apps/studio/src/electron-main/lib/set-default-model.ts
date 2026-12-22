@@ -297,11 +297,17 @@ export async function saveDefaultModelAsPerson(
   { standsInFor }: { standsInFor?: AIGatewayModelURI.Type } = {},
 ): Promise<boolean> {
   const stored = getDefaultModelURI();
+  if (stored === modelURI) {
+    // Saved a moment ago by the pick itself; what it stands in for comes after.
+    if (standsInFor) {
+      setDefaultModelURI(modelURI, { standsInFor });
+    }
+    return false;
+  }
   if (
-    stored === modelURI ||
-    (stored === undefined &&
-      isInstrumentModel(modelURI) &&
-      modelURI === (await effectiveDefaultModelURI()))
+    stored === undefined &&
+    isInstrumentModel(modelURI) &&
+    modelURI === (await effectiveDefaultModelURI())
   ) {
     return false;
   }

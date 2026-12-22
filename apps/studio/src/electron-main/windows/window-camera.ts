@@ -2,9 +2,12 @@ import {
   type WindowCamera,
   type WindowMask,
 } from "@instrument-org/workspace/electron";
+import { randomUUID } from "node:crypto";
+
 import {
   BrowserWindow,
   nativeImage,
+  type NativeImage,
   screen,
   type WebFrameMain,
   webContents,
@@ -90,6 +93,24 @@ const WindowBoxesSchema = z.array(
   }),
 );
 
+/**
+ * How long a frame is kept for `masked` once taken: well past the look at the
+ * window that comes between the two, after which a frame never blanked is
+ * let go.
+ */
+const FRAME_KEPT_MS = 30_000;
+
+/** A frame taken and not yet blanked, by the id `capture` answered. */
+const frames = new Map<
+  string,
+  {
+    image: NativeImage;
+    letGo: ReturnType<typeof setTimeout>;
+    pointer: undefined | { x: number; y: number };
+    window: BrowserWindow;
+  }
+>();
+
 /** Looks at windows and their pages for `instrument window look`. */
 export const windowCamera: WindowCamera = {
   capture: async (id) => {
@@ -104,32 +125,43 @@ export const windowCamera: WindowCamera = {
         rejectEmpty: true,
       });
       const pointer = pointerIn(window);
-      return {
-        masked: (mask) => {
-          const { height, width } = image.getSize();
-          const bitmap = image.toBitmap();
-          blank({ bitmap, height, mask, width });
-          if (pointer) {
-            drawPointer({
-              bitmap,
-              height,
-              pointer,
-              scale: width / window.getContentBounds().width,
-              width,
-            });
-          }
-          return nativeImage
-            .createFromBitmap(bitmap, { height, width })
-            .toPNG();
-        },
-        pointer,
-      };
+      const frameId = randomUUID();
+      const letGo = setTimeout(() => {
+        frames.delete(frameId);
+      }, FRAME_KEPT_MS);
+      letGo.unref();
+      frames.set(frameId, { image, letGo, pointer, window });
+      return { frameId, pointer };
     } catch (error) {
       log.info(
         `no frame reason=${error instanceof Error ? error.message : String(error)}`,
       );
       return undefined;
     }
+  },
+  masked: (frameId, mask) => {
+    const frame = frames.get(frameId);
+    if (!frame) {
+      return Promise.resolve(undefined);
+    }
+    frames.delete(frameId);
+    clearTimeout(frame.letGo);
+    const { image, pointer, window } = frame;
+    const { height, width } = image.getSize();
+    const bitmap = image.toBitmap();
+    blank({ bitmap, height, mask, width });
+    if (pointer) {
+      drawPointer({
+        bitmap,
+        height,
+        pointer,
+        scale: width / window.getContentBounds().width,
+        width,
+      });
+    }
+    return Promise.resolve(
+      nativeImage.createFromBitmap(bitmap, { height, width }).toPNG(),
+    );
   },
   pageShows: async (tabId) => {
     const record = [...guests.records()].find(

@@ -183,8 +183,8 @@ const ASYNCHRONOUS = {
   trashItemUndoably: "call",
   videoModelURI: "call",
   webSearch: "call",
-  // Answers `masked` as a function: a second call carrying the mask.
-  "windowCamera.capture": "reshape",
+  "windowCamera.capture": "call",
+  "windowCamera.masked": "call",
   "windowCamera.pageShows": "call",
 } as const satisfies Record<AsyncPath, "call" | "reshape">;
 

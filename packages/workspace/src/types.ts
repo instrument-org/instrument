@@ -329,10 +329,10 @@ export interface WindowMask {
   blanked: WindowBox[];
 }
 
-/** A frame of a window, kept where it was taken until it is blanked. */
+/** A frame of a window, kept where it was taken until it is blanked (`WindowCamera.masked`). */
 interface WindowFrame {
-  /** The frame as a PNG with every part the mask names blanked, and the pointer drawn where it is. */
-  masked: (mask: WindowMask) => Buffer;
+  /** Names the frame to `WindowCamera.masked`. */
+  frameId: string;
   /** Where the mouse pointer is, as fractions of the window's width and height; undefined when it is outside the window. */
   pointer?: { x: number; y: number };
 }
@@ -343,6 +343,12 @@ export interface WindowCamera {
    * gone, hidden or minimized, or has no frame to give.
    */
   capture: (window: number) => Promise<undefined | WindowFrame>;
+  /**
+   * The frame `capture` named `frameId` as a PNG, with every part the mask
+   * names blanked and the pointer drawn where it is. Each frame is blanked
+   * once; undefined for one blanked already or let go of unblanked.
+   */
+  masked: (frameId: string, mask: WindowMask) => Promise<Buffer | undefined>;
   /**
    * What a page's guest shows: the document of every frame in it, as the
    * main process saw each load, where its main frame's password, one-time

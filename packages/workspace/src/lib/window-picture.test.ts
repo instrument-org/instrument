@@ -73,12 +73,11 @@ beforeEach(() => {
     windowCamera: {
       capture: () => {
         captures += 1;
-        return Promise.resolve({
-          masked: (mask) => {
-            masks.push(mask);
-            return Buffer.from("png");
-          },
-        });
+        return Promise.resolve({ frameId: `frame-${captures}` });
+      },
+      masked: (_frameId, mask) => {
+        masks.push(mask);
+        return Promise.resolve(Buffer.from("png"));
       },
       pageShows: (tabId) => Promise.resolve(pages[tabId]),
     },

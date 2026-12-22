@@ -139,11 +139,15 @@ export async function takeWindowPicture({
     if ("error" in after || !isSameWindow(before, after)) {
       continue;
     }
+    const png = await camera.masked(frame.frameId, {
+      blanked: [...after.blanked.parts, ...after.blanked.fields],
+    });
+    if (!png) {
+      continue;
+    }
     return {
       hidden: hiddenParts(after),
-      png: frame.masked({
-        blanked: [...after.blanked.parts, ...after.blanked.fields],
-      }),
+      png,
       pointer: frame.pointer !== undefined,
     };
   }

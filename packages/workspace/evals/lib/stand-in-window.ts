@@ -769,11 +769,8 @@ export function createStandInWindow(chrome?: SharedChrome) {
   /** Takes the case's picture, the frame and its blanking both done when it was captured. */
   const camera: WindowCamera = {
     capture: () =>
-      Promise.resolve(
-        picture === undefined
-          ? undefined
-          : { masked: () => picture ?? Buffer.alloc(0) },
-      ),
+      Promise.resolve(picture === undefined ? undefined : { frameId: "frame" }),
+    masked: () => Promise.resolve(picture ?? Buffer.alloc(0)),
     pageShows: () => Promise.resolve(undefined),
   };
 

@@ -30,6 +30,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import {
+  memo,
   lazy,
   Suspense,
   use,
@@ -464,8 +465,12 @@ const OLDER_TURNS_MIN_PX = 24;
  * on it, so the turns on screen stay put as a page takes its share of it; at
  * a scroll position of 0, where the browser anchors nothing, the scroll owner
  * keeps the place.
+ *
+ * Memoized by hand, since the React Compiler leaves the transcript's own
+ * element of it unmemoized, and it would render with every streamed update
+ * and typed key.
  */
-function OlderTurns({
+const OlderTurns = memo(function OlderTurns({
   count,
   first,
   held,
@@ -553,7 +558,7 @@ function OlderTurns({
       )}
     </div>
   );
-}
+});
 
 /**
  * How tall the room above the turns held is for `count` more turns: from its

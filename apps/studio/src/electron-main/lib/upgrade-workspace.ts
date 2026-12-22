@@ -8,6 +8,7 @@ import {
   type DeviceId,
   FILES_FOLDER_NAME,
   type FolderMoved,
+  fromWireError,
   settleDrafts,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
@@ -628,7 +629,7 @@ async function upgradeAppDataLayout(
       marks.write(marked);
     }
     if ("failed" in migrated) {
-      throw migrated.failed;
+      throw fromWireError(migrated.failed);
     }
     const { migration } = migrated;
     logger.info(

@@ -107,6 +107,7 @@
     "entryExists",
     "filePresence",
     "filePresenceSync",
+    "fromWireError",
     "getAppCatalog",
     "getMimeType",
     "homeDataLayout",

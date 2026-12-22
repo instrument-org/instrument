@@ -11,7 +11,8 @@ import {
   connectionsAsMacosSays,
 } from "../../apps/mac-app";
 import { isMcpManifest } from "../../apps/manifest";
-import { listMcpTools } from "../../apps/mcp/client";
+import { listMcpTools, type McpConnectionError } from "../../apps/mcp/client";
+import { toWireError } from "../../bash-worker/protocol";
 import { removeLocalServer } from "../../apps/mcp/local-server";
 import { beginMcpOAuth, pendingAppUpdate } from "../../apps/mcp/oauth-flow";
 import { withAppMcpClient } from "../../apps/mcp/run";
@@ -49,6 +50,22 @@ function isInspectorRead(tool: {
     tool.annotations.destructiveHint !== true &&
     !/(?:^|_)(?:open|show|focus|select)(?:_|$)/i.test(tool.name)
   );
+}
+
+/**
+ * Why an app's connection failed, with what the connection threw as it
+ * crosses (`toWireError`), for main to carry as an error's cause.
+ */
+function crossingConnectionError({
+  cause,
+  message,
+  reason,
+}: McpConnectionError) {
+  return {
+    ...(cause === undefined ? {} : { cause: toWireError(cause) }),
+    message,
+    reason,
+  };
 }
 
 /**
@@ -97,7 +114,7 @@ async function withInspectorClient<T>({
   if (result.isErr()) {
     return {
       authKind: manifest.auth.kind,
-      error: result.error,
+      error: crossingConnectionError(result.error),
       kind: "failed" as const,
       slug,
     };
@@ -161,7 +178,9 @@ export const apps = {
         relayTokenUrl: oauth.relayTokenUrl,
         store: oauth.store,
       });
-      return result.isOk() ? { begun: result.value } : { error: result.error };
+      return result.isOk()
+        ? { begun: result.value }
+        : { error: crossingConnectionError(result.error) };
     }),
   /**
    * Runs one of an MCP app's tools for the inspector, refused unless the

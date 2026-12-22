@@ -1,6 +1,7 @@
 import { APP_NAME } from "@instrument-org/shared";
 import {
   appCatalogChanges,
+  fromWireError,
   liveRead,
 } from "@instrument-org/workspace/electron";
 import { execFile } from "node:child_process";
@@ -1081,7 +1082,7 @@ async function inspectorAnswer<A extends InspectorAnswer>({
       // stays as it is and the page shows what the server said.
       if (error.reason === "forbidden") {
         throw new ORPCError("FORBIDDEN", {
-          cause: error.cause,
+          cause: error.cause && fromWireError(error.cause),
           message: error.message,
         });
       }
@@ -1097,7 +1098,7 @@ async function inspectorAnswer<A extends InspectorAnswer>({
       // known as a network failure: the page offers a retry, and nothing is
       // captured as a fault.
       throw errors.API_ERROR({
-        cause: error.cause,
+        cause: error.cause && fromWireError(error.cause),
         message: error.message,
       });
     }
@@ -1215,7 +1216,7 @@ const startOAuth = base
       // Carried as the cause so a sign-in that could not start because the
       // network is down is not captured as a fault.
       throw errors.API_ERROR({
-        cause: result.error.cause,
+        cause: result.error.cause && fromWireError(result.error.cause),
         message: result.error.message,
       });
     }
@@ -1270,7 +1271,7 @@ const startUpdate = base
         slug,
       });
       throw errors.API_ERROR({
-        cause: result.error.cause,
+        cause: result.error.cause && fromWireError(result.error.cause),
         message: result.error.message,
       });
     }

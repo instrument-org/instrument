@@ -201,6 +201,7 @@ export {
   stopBashWorker,
   warmBashWorker,
 } from "./lib/bash-worker/client";
+export { fromWireError, type WireError } from "./lib/bash-worker/protocol";
 export { CdpCommandTimeoutError } from "./lib/cdp-command-timeout-error";
 export { setHtmlToMarkdownWorkerFactory } from "./lib/html-to-markdown/convert";
 export { openTabGuest } from "./lib/open-tab-guest";

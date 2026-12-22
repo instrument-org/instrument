@@ -2,6 +2,7 @@ import { EventPublisher, type } from "@orpc/server";
 import { noop } from "radashi";
 
 import { base } from "../../../rpc/base";
+import { toWireError, type WireError } from "../../bash-worker/protocol";
 import { closeAllAgentBrowserSessions } from "../../agent-browser-cleanup";
 import {
   killAllBackgroundProcesses,
@@ -76,7 +77,8 @@ const bootMigrations = {
   /**
    * `migrateWorkspaceLayout` over the marks main keeps of how far it has
    * brought the workspace (`marks`), read before it runs. Answers the marks
-   * it wrote, for main to keep, whether it finished or `failed`.
+   * it wrote, for main to keep, whether it finished or `failed`, the error
+   * as it crosses (`toWireError`).
    */
   migrateWorkspaceLayout: base
     .input(
@@ -93,7 +95,7 @@ const bootMigrations = {
         input: { marks: read, ...input },
       }): Promise<
         { marks: LayoutMarks } & (
-          | { failed: Error }
+          | { failed: WireError }
           | { migration: WorkspaceLayoutMigration }
         )
       > => {
@@ -111,7 +113,7 @@ const bootMigrations = {
           return { marks, migration };
         } catch (error) {
           return {
-            failed: error instanceof Error ? error : new Error(String(error)),
+            failed: toWireError(error),
             marks,
           };
         }
@@ -166,17 +168,17 @@ const start = {
   /**
    * Starts noticing another device's chat records (`startRecordArrivals`),
    * in the workspace's chats folder as its device, and answers each error
-   * it meets as it goes.
+   * it meets as it goes, as it crosses (`toWireError`).
    */
   startRecordArrivals: base.handler(async function* ({ context, signal }) {
-    const errors = new EventPublisher<{ error: unknown }>();
+    const errors = new EventPublisher<{ error: WireError }>();
     const heard = errors.subscribe("error", { signal });
     const { chatsDir, deviceId } = context.workspaceConfig;
     void startRecordArrivals({
       chatsDir,
       device: deviceId,
       onError: (error) => {
-        errors.publish("error", error);
+        errors.publish("error", toWireError(error));
       },
     });
     yield* heard;

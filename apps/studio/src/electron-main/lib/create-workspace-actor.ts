@@ -27,6 +27,7 @@ import { is } from "@electron-toolkit/utils";
 import {
   BACKGROUND_PROCESS_TEARDOWN_MS,
   type DeviceId,
+  fromWireError,
   localRecordsLayout,
   STOP_AGENTS_FOR_QUIT_MS,
 } from "@instrument-org/workspace/electron";
@@ -189,7 +190,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const start = hostClient().internal.control.start;
   void (async () => {
     for await (const error of await start.startRecordArrivals()) {
-      logger.warn("Could not look at another device's chat records", error);
+      logger.warn(
+        "Could not look at another device's chat records",
+        fromWireError(error),
+      );
     }
   })();
   // In the background: a shell builds its mounts per command, so the bundled

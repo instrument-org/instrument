@@ -8,6 +8,7 @@ import {
 } from "@instrument-org/workspace/electron";
 
 import { type InitialRPCContext } from "../context";
+import { isReportableRPCError } from "../report-policy";
 import { wayOfApp } from "@instrument-org/workspace/electron";
 
 import { apps } from "./apps";
@@ -543,6 +544,40 @@ describe("inspect", () => {
       "signed-in",
       undefined,
     );
+  });
+
+  it("keeps a connection the network refused, whose cause crossed from the host, out of the faults", async () => {
+    mocks.inspectorAnswer.mockResolvedValue({
+      authKind: "oauth",
+      error: {
+        cause: {
+          links: [
+            {
+              error: {
+                data: { code: "ECONNREFUSED" },
+                type: "Error",
+                value: "connect ECONNREFUSED 127.0.0.1:4100",
+              },
+              source: "cause",
+            },
+          ],
+          type: "TypeError",
+          value: "fetch failed",
+        },
+        message: "Could not connect to the MCP server: fetch failed",
+        reason: "connect",
+      },
+      kind: "failed",
+      slug: "signed-in",
+    });
+
+    const thrown: unknown = await call(
+      apps.inspect,
+      { slug: "signed-in" },
+      options,
+    ).catch((error: unknown) => error);
+    expect(thrown).toMatchObject({ code: "API_ERROR" });
+    expect(isReportableRPCError(thrown)).toBe(false);
   });
 
   it("has an app's steps looked at when a read's tool refuses, and not when it answers", async () => {

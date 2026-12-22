@@ -73,7 +73,9 @@ describe.skipIf(process.platform === "win32")("the layout upgrade", () => {
     });
 
     expect(answer).toEqual({
-      failed: expect.objectContaining({ code: "EACCES" }),
+      failed: expect.objectContaining({
+        data: expect.objectContaining({ code: "EACCES" }),
+      }),
       marks: { legacyProjectsMigrated: true },
     });
   });
@@ -90,7 +92,7 @@ it("tells main of each error noticing another device's chat records meets", asyn
   const first = await errors.next();
   stop.abort();
 
-  expect(first.value).toMatchObject({ code: "ENOTDIR" });
+  expect(first.value).toMatchObject({ data: { code: "ENOTDIR" } });
 });
 
 /**

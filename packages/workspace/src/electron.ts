@@ -399,6 +399,7 @@ export { serveStaticFile } from "./logic/server/serve-static";
 export {
   type WorkspaceActorRef,
   type WorkspaceEvent,
+  type WorkspaceInput,
   workspaceMachine,
 } from "./machines/workspace";
 export { type MemoryLevel } from "./machines/page-lifetime";

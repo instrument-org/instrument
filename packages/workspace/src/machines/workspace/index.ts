@@ -162,7 +162,7 @@ type WorkspaceInputPath =
  * The workspace config as a caller gives it: its paths as strings, and
  * without the folders the workspace's layout derives from its root.
  */
-type WorkspaceInput = Omit<
+export type WorkspaceInput = Omit<
   WorkspaceConfig,
   "chatsDir" | "legacyTasksDir" | "rootDir" | WorkspaceInputPath
 > & {

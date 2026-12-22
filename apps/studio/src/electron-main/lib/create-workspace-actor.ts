@@ -1,83 +1,20 @@
 import { findInstalledMacApps } from "@/electron-main/lib/file-open-target";
-import {
-  putBackJournaled,
-  trashJournaled,
-} from "@/electron-main/lib/trash-journaled";
-import { PACKAGED_RESOURCES } from "@instrument-org/shared";
 import { writeTabGroupsFileNow } from "@/electron-main/windows/tab-groups-file";
-import { agentSettings } from "@/electron-main/lib/agent-settings";
-import { windowCamera } from "@/electron-main/windows/window-camera";
-import {
-  agentChatTab,
-  answerAgentTabAsk,
-} from "@/electron-main/windows/agent-tab-asks";
-import {
-  appWindowForChat,
-  getAppWindows,
-} from "@/electron-main/windows/app-window";
-import {
-  isHostedFeatureAvailable,
-  isPlatformSearchForEveryModel,
-} from "@/electron-main/lib/hosted-features";
-import {
-  browserHasSiteData,
-  browserSites,
-} from "@/electron-main/browser-view/browser-sites";
-import { approximateLocation } from "@/electron-main/platform-api/location";
+import { getAppWindows } from "@/electron-main/windows/app-window";
 import {
   leavePagesForQuit,
   pageDialogs,
 } from "@/electron-main/browser-view/page-dialogs";
-import { personHistory } from "@/electron-main/browser-view/person-history";
-import { lookUpSentLinkTitles } from "@/electron-main/browser-view/sent-link-titles";
-import { applyDraftOpsInMain } from "@/electron-main/drafts/serve-drafts";
 import { startAppSignInChecks } from "@/electron-main/lib/app-sign-in-check";
-import { guideStepOf } from "@/electron-main/browser-view/page-guides";
-import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
-import { recordPlatformRefusal } from "@/electron-main/lib/platform-refusals";
-import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
-import {
-  getWorkspaceFeatures,
-  getWorkspacePreferences,
-  keepsHistory,
-} from "@/electron-main/stores/workspace/preferences";
-import { tablessPages } from "@/electron-main/stores/workspace/tabless-pages";
-import {
-  refreshExpiredTokens,
-  replaceRefusedToken,
-} from "@/electron-main/lib/chatgpt-account";
-import {
-  refreshExpiredGrokTokens,
-  replaceRefusedGrokToken,
-} from "@/electron-main/lib/grok-account";
-import {
-  getAIProviderConfigs,
-  unavailableProviderConfigIds,
-} from "@/electron-main/lib/get-ai-provider-configs";
+import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
 import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
-import { getSignedInUser } from "@/electron-main/lib/get-signed-in-user";
-import { CLOUD_FILE_CHECKS } from "@/electron-main/lib/dataless";
-import {
-  finderEntries,
-  macAppAccess,
-  macAppsServerPath,
-  macHelperBinPath,
-  macosPromptOnScreen,
-  requestDownload,
-  seatbeltHelperPath,
-  resolveAlias,
-} from "@/electron-main/lib/mac-native";
 import {
   isQuitApproving,
   isQuitGuardForcedInDev,
   requestQuit,
   startQuit,
 } from "@/electron-main/lib/quit";
-import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
-import { diskImageModelCache } from "@/electron-main/stores/machine/image-model-cache";
-import { imageModelURIForUse } from "@/electron-main/lib/image-model";
-import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
 import {
   FINISH_BEFORE_LEAVING_MS,
@@ -85,7 +22,6 @@ import {
 } from "@/electron-main/windows/finish-before-leaving";
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
 import { is } from "@electron-toolkit/utils";
-import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
 import {
   attachChats,
@@ -115,38 +51,28 @@ import {
   registerInstalledApps,
 } from "@instrument-org/workspace/electron";
 import { call } from "@orpc/server";
-import { app, BrowserWindow, dialog, shell } from "electron";
+import { app, BrowserWindow, dialog } from "electron";
 import ms from "ms";
-import path from "node:path";
 import { noop } from "radashi";
 import { createActor, fromPromise } from "xstate";
 
 import { getBrowserViewManager } from "../browser-view/manager";
 import { flushKeptState } from "../stores/workspace/kept-state";
 import { writeSessionCookiesNow } from "../browser-view/session-cookies";
-import { searchWeb } from "../platform-api/web-search";
-import { pagePictures, pdfOfPage } from "./print-preview";
-import { printSilently } from "./print-silently";
-import { effectiveDefaultModelURI } from "./set-default-model";
 import { recordInstalledUpdate } from "./actions";
-import { createAppsConfig, rememberAppsReady } from "./apps";
+import { rememberAppsReady } from "./apps";
 import { timeBootStep } from "./boot-timing";
 import { startBashWorker } from "./bash-worker";
-import { captureFor, captureServerException } from "./capture-server-exception";
+import { captureServerException } from "./capture-server-exception";
 import { isDictationInProgress } from "./dictation-in-progress";
 import { logger } from "./electron-logger";
 import {
-  getUserDataDir,
   getWorkspaceFolder,
   workspaceInAppData,
   workspaceMachineDir,
-  workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
-import { unchosenOutputFolder, workspaceDbFileOf } from "./workspaces";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
-import { ensureOutputFolderIcon } from "./output-folder-icon";
-import { isRefusedFile } from "./refused-files";
 import {
   BROWSER_SESSIONS_CLOSE_MS,
   PAGES_CLOSE_MS,
@@ -154,21 +80,25 @@ import {
 } from "./quit-machine";
 import { quitPrompt, runningJobNames } from "./quit-prompt";
 import { runningDownloadNames } from "@/electron-main/browser-view/download-list";
-import { getRegistryDir } from "./registry-dir";
 import { armQuitWatchdog } from "./quit-watchdog";
 import { startRecordsCopier } from "./records-copier";
 import { startWorkspaceHost } from "./workspace-host";
 import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
-import { getRuntimeDir, removeFormerRuntime } from "./runtime-dir";
-import { windowsDriveNames } from "./windows-drives";
-import {
-  getMxcExecPath,
-  getPNPMBinPath,
-  getUutilsDir,
-  getUvBinPath,
-} from "./setup-bin-directory";
+import { removeFormerRuntime } from "./runtime-dir";
+import { appCredentialsInput } from "./workspace-input/app-credentials";
+import { browserInput } from "./workspace-input/browser";
+import { draftsInput } from "./workspace-input/drafts";
+import { filesInput } from "./workspace-input/files";
+import { modelsInput } from "./workspace-input/models";
+import { personDataInput } from "./workspace-input/person-data";
+import { preferencesInput } from "./workspace-input/preferences";
+import { printingInput } from "./workspace-input/printing";
+import { startValuesInput } from "./workspace-input/start-values";
+import { tabHostInput } from "./workspace-input/tab-host";
+import { telemetryInput } from "./workspace-input/telemetry";
+import { trashInput } from "./workspace-input/trash";
 
 /**
  * What quit teardown allows the skills watcher on top of the slowest thing it
@@ -194,10 +124,6 @@ const QUIT_TEARDOWN_MS =
   HOST_SHUTDOWN_WAIT_MS;
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
-const UNPACKAGED_SYSTEM_SKILLS_DIR = path.resolve(
-  import.meta.dirname,
-  "../../../../packages/workspace/system-skills",
-);
 export async function createWorkspaceActor(deviceId: DeviceId) {
   const rootDir = getWorkspaceFolder();
 
@@ -241,141 +167,18 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
 
   const actor = createActor(workspaceMachine, {
     input: {
-      aiGatewayApp,
-      apps: createAppsConfig(),
-      appSettings: agentSettings,
-      appVersion: app.getVersion(),
-      browser: browserViewManager.browser,
-      windowForChat: appWindowForChat,
-      answerTabAsk: answerAgentTabAsk,
-      chatTabOf: agentChatTab,
-      tablessPages,
-      windowCamera,
-      captureException: captureFor("workspace"),
-      deviceId,
-      ...(process.platform === "win32"
-        ? { driveNames: windowsDriveNames }
-        : {}),
-      ensureOutputFolderIcon,
-      finderEntries,
-      resolveAlias,
-      // Files refuses what the viewers' file channel refuses, by one rule.
-      isRefusedFile: (hostPath) => isRefusedFile(hostPath),
-      ...(process.platform === "darwin"
-        ? {
-            macAppAccess,
-            // The Mac apps' MCP server, run as Node by this executable, so
-            // macOS holds the app responsible for it and what it starts.
-            macAppsServer: {
-              args: [macAppsServerPath()],
-              command: process.execPath,
-            },
-            macosPromptOnScreen,
-          }
-        : {}),
-      macHelperBinPath: macHelperBinPath(),
-      seatbeltHelperPath: seatbeltHelperPath(),
-      mxcExecPath: getMxcExecPath(),
-      programsWithoutSandbox: getMachinePreferences().get(
-        "runProgramsWithoutSandbox",
-      ),
-      getAIProviderConfigs,
-      defaultModelURI: effectiveDefaultModelURI,
-      imageModelCache: diskImageModelCache,
-      imageModelURI: imageModelURIForUse,
-      getUser: getSignedInUser,
-      lookUpSentLinkTitles,
-      draftSent: ({ carried, draftId, messageId }) => {
-        applyDraftOpsInMain([
-          { carried, id: draftId, messageId, type: "sent" },
-        ]);
-      },
-      draftReleased: (draftId) => {
-        applyDraftOpsInMain([{ id: draftId, type: "release" }]);
-      },
-      // This computer's folder, and in it the workspace's: where the
-      // folder rules, the browser profile and the apps' servers are, which
-      // the agent never reaches.
-      userDataDir: getUserDataDir(),
-      // In the workspace's machine folder rather than in the workspace: a
-      // workspace may sit in a synced folder.
-      workspaceDbFile: workspaceDbFileOf(workspaceMachineDir()),
-      workspaceMachineDir: workspaceMachineDir(),
-      workFoldersDir: workspaceWorkFoldersDir(),
-      knownFolders: {
-        desktop: app.getPath("desktop"),
-        documents: app.getPath("documents"),
-        downloads: app.getPath("downloads"),
-        music: app.getPath("music"),
-        pictures: app.getPath("pictures"),
-        videos: app.getPath("videos"),
-      },
-      modelCache: diskModelCache,
-      modelRoutes: {
-        ...workspaceModelRoutes,
-        unavailable: unavailableProviderConfigIds,
-      },
-      nodeExecEnv: {
-        // Required to allow Electron to operate as a node process
-        // See https://www.electronjs.org/docs/latest/api/environment-variables
-        ELECTRON_RUN_AS_NODE: "1",
-      },
-      // A folder the person picked is where their finished work goes too,
-      // and only the app's own data ever held 1.x tasks.
-      ...(inAppData
-        ? {
-            legacyTasks: true,
-            outputDir: unchosenOutputFolder(getUserDataDir()),
-          }
-        : { outputDir: rootDir }),
-      // Passwords and sign-ins stay out of every native command's reach.
-      nativeSandbox: true,
-      hostedLimiter,
-      isHostedFeatureAvailable,
-      isPlatformSearchForEveryModel,
-      isFeatureOn: (feature) => getWorkspaceFeatures()[feature] === true,
-      guideStepOf,
-      mayOfferFeedback: () => getMachinePreferences().get("offerFeedback"),
-      mayShareActions: () =>
-        getWorkspacePreferences().get("shareActionsWithChats"),
-      mayKeepHistory: keepsHistory,
-      maySuggestNextMessage: () =>
-        getWorkspacePreferences().get("suggestNextMessage"),
-      approximateLocation,
-      readBrowserSites: browserSites,
-      browserHasSiteData,
-      readPersonHistory: personHistory,
-      printing: { pagePictures, pdfOfPage, printSilently },
-      pnpmBinPath: getPNPMBinPath(),
-      reportPlatformRefusal: recordPlatformRefusal,
-      refreshExpiredCredentials: async (providerConfigId) => {
-        await Promise.all([
-          refreshExpiredTokens(providerConfigId),
-          refreshExpiredGrokTokens(providerConfigId),
-        ]);
-      },
-      replaceRefusedCredential: async (providerConfigId, refusedKey) => {
-        const replaced = await Promise.all([
-          replaceRefusedToken(providerConfigId, refusedKey),
-          replaceRefusedGrokToken(providerConfigId, refusedKey),
-        ]);
-        return replaced.some(Boolean);
-      },
-      registryDir: getRegistryDir(),
-      rootDir,
-      runtimeDir: getRuntimeDir(),
-      systemSkillsDir: app.isPackaged
-        ? path.join(process.resourcesPath, PACKAGED_RESOURCES.systemSkills)
-        : UNPACKAGED_SYSTEM_SKILLS_DIR,
-      requestDownload,
-      ...CLOUD_FILE_CHECKS,
-      trashItem: (pathToTrash) => shell.trashItem(pathToTrash),
-      trashItemUndoably: (at) => trashJournaled(at, { onlyById: true }),
-      putBackFromTrash: putBackJournaled,
-      uvBinPath: getUvBinPath(),
-      uutilsDir: getUutilsDir(),
-      uutilsOutsideSandbox: true,
-      webSearch: searchWeb,
+      ...startValuesInput({ deviceId, inAppData, rootDir }),
+      ...browserInput(browserViewManager),
+      ...tabHostInput(),
+      ...appCredentialsInput(),
+      ...modelsInput(),
+      ...preferencesInput(),
+      ...filesInput(),
+      ...trashInput(),
+      ...personDataInput(),
+      ...draftsInput(),
+      ...printingInput(),
+      ...telemetryInput(),
     },
   });
   attachChats(actor);

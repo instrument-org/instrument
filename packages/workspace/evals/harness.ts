@@ -591,6 +591,8 @@ export interface EvalCase {
    * connections stay, with no video model to pick from them.
    */
   noVideoProvider?: boolean;
+  /** Nothing connected makes images, for the whole run, as `noVideoProvider`. */
+  noImageProvider?: boolean;
   assertions?: Assertion[];
   /**
    * The Mac's own apps connected before the run, by their bundled server's
@@ -1225,6 +1227,9 @@ export async function runEvals(
         getAIProviderConfigs: () => providerConfigs,
         ...(evals.some((evalCase) => evalCase.noVideoProvider) && {
           videoModelURI: () => Promise.resolve(undefined),
+        }),
+        ...(evals.some((evalCase) => evalCase.noImageProvider) && {
+          imageModelURI: () => Promise.resolve(undefined),
         }),
         // The Mac helper as a checkout builds it (`pnpm --filter
         // @instrument-org/studio build:mac-helper`), so a run reaches

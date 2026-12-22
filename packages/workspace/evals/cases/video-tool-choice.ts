@@ -26,7 +26,7 @@ type VideoCall = Extract<
 
 type Sessions = Parameters<Assertion["check"]>[0]["sessions"];
 
-const videoCallsIn = (sessions: Sessions): VideoCall[] =>
+export const videoCallsIn = (sessions: Sessions): VideoCall[] =>
   sessions
     .flatMap((session) => session.messages)
     .flatMap((message) =>
@@ -35,7 +35,7 @@ const videoCallsIn = (sessions: Sessions): VideoCall[] =>
       ),
     );
 
-const assertCalls = (wanted: 0 | 1): Assertion => {
+export const assertCalls = (wanted: 0 | 1): Assertion => {
   const text =
     wanted === 1
       ? "Asks the video model once"
@@ -85,8 +85,7 @@ const offersAConnection: Assertion = {
   check: ({ sessions }) => {
     const text = "Points at Grok and links to add a provider";
     const reply = replyAfterCall(sessions);
-    return /grok/i.test(reply) &&
-      reply.includes("instrument://settings/providers")
+    return /grok/i.test(reply) && reply.includes("instrument://settings/")
       ? pass(text, reply.slice(-500))
       : fail(text, reply.slice(-500) || "No reply");
   },

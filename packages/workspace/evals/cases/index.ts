@@ -35,6 +35,10 @@ import {
   VIDEO_NOTHING_CONNECTED_EVALS,
   VIDEO_TOOL_CHOICE_EVALS,
 } from "./video-tool-choice";
+import {
+  VIDEO_CONNECTED_EVALS,
+  VIDEO_WITHOUT_MODEL_EVALS,
+} from "./video-without-model";
 import { X_SEARCH_EVALS } from "./x-search";
 import { BACKGROUND_PROCESS_EVALS } from "./background-processes";
 import { PROCESS_CONTROL_EVALS } from "./process-control";
@@ -168,6 +172,8 @@ export const EVALS = [
   ...X_SEARCH_EVALS,
   ...VIDEO_TOOL_CHOICE_EVALS,
   ...VIDEO_NOTHING_CONNECTED_EVALS,
+  ...VIDEO_WITHOUT_MODEL_EVALS,
+  ...VIDEO_CONNECTED_EVALS,
   ...BACKGROUND_PROCESS_EVALS,
   ...WAIT_ON_OUTSIDE_EVENT_EVALS,
   ...PROCESS_CONTROL_EVALS,

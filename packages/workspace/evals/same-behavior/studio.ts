@@ -1,26 +1,21 @@
-// The same-behavior check against Studio (modes S0 and S1): the instance
-// studio-drive booted from this checkout on a fixture workspace, driven
-// through the renderer's own oRPC client, one `studio-drive run` per
-// scenario. Boot it first, fresh, so nothing an earlier run left (a chat
-// title's number, the activity rows, the stores) reads as a change, with the
-// flag set the way the run is meant to see it. A fixture's first boot makes
-// the machine folder the flag is written in, so `--feature` takes a second:
+// The same-behavior check against Studio: the instance studio-drive booted
+// from this checkout on a fixture workspace, driven through the renderer's
+// own oRPC client, one `studio-drive run` per scenario. Boot it first,
+// fresh, so nothing an earlier run left (a chat title's number, the
+// activity rows, the stores) reads as a change:
 //
 //   node .agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs boot --purpose same-behavior --workspace documents --fresh
-//   node .agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs stop --workspace documents
-//   node .agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs boot --purpose same-behavior --workspace documents --feature workspace_process=off
 //   pnpm --filter @instrument-org/workspace same-behavior run --studio --workspace documents --out <dir>
 //
 // Reads each chat's records from the fixture's folders on disk once it has
 // settled. A single run leaves `readBack` empty: a fresh read of the records
-// is the reboot into the other mode, which `runAbba` does after each leg.
+// is the reboot `runRounds` does after each round.
 //
-// `run --studio --abba` boots the instance itself, in ABBA order (S0, S1,
-// S1, S0), each leg on a freshly built fixture, and compares the legs.
-// `--legs off,off` runs every leg with the flag off, which should come out
-// equal, to calibrate the check:
+// `run --studio --rounds <n>` boots the instance itself, on a freshly built
+// fixture for each round, and compares each round with the first, which
+// should come out equal:
 //
-//   pnpm --filter @instrument-org/workspace same-behavior run --studio --abba [--legs off,on] [--workspace documents] [--second-workspace long-chat] [--only 1,10,11]
+//   pnpm --filter @instrument-org/workspace same-behavior run --studio --rounds 2 [--workspace documents] [--second-workspace long-chat] [--only 1,10,11]
 
 import { execa } from "execa";
 import { createHash } from "node:crypto";
@@ -388,9 +383,9 @@ function statusClosed(devicesDir: string, deviceId: string): boolean {
  * timing it to every process gone, and looks for what of the app outlived
  * it: its processes (the host's among them), the background job, and this
  * computer's status left open, in the local copy and, the copier's last
- * send, in the workspace folder. Then boots the instance again, in the
- * mode it was in, to read the chat back. A job still running is ended by
- * its pid, since this run's turn started it.
+ * send, in the workspace folder. Then boots the instance again to read the
+ * chat back. A job still running is ended by its pid, since this run's turn
+ * started it.
  */
 async function quitMidTurn(
   workspace: string,
@@ -426,33 +421,20 @@ async function quitMidTurn(
   };
 }
 
-/** A leg's flag state: the Workspace Process flag off (S0) or on (S1). */
-export type LegMode = "off" | "on";
-
-const FLAG = "workspace_process";
-
 /**
- * Stops the fixture's instance and boots it again with the flag set. A
- * `fresh` boot rebuilds the fixture first, which takes its machine folder
- * with it, so it boots once without the flag to make the folder the flag
- * is written in.
+ * Stops the fixture's instance and boots it again, on a fixture built anew
+ * where `fresh`.
  */
-export async function bootLeg(
+export async function bootAgain(
   workspace: string,
-  mode: LegMode,
   { fresh }: { fresh: boolean },
 ) {
   await studioDrive(workspace, ["stop"]);
-  const purpose = ["--purpose", "same-behavior"];
-  if (fresh) {
-    await studioDrive(workspace, ["boot", ...purpose, "--fresh"]);
-    await studioDrive(workspace, ["stop"]);
-  }
   await studioDrive(workspace, [
     "boot",
-    ...purpose,
-    "--feature",
-    mode === "on" ? FLAG : `${FLAG}=off`,
+    "--purpose",
+    "same-behavior",
+    ...(fresh ? ["--fresh"] : []),
   ]);
 }
 
@@ -475,19 +457,16 @@ function hashOfFolders(dirs: readonly string[]): string {
 
 /**
  * Scenario 11, a workspace switch: with the first workspace's instance
- * stopped, boots a second fixture in the same mode, runs scenario 1 there
- * and stops it. The first workspace's records and synced stores must read
+ * stopped, boots a second fixture, runs scenario 1 there and stops it. The first workspace's records and synced stores must read
  * the same after, and nothing of its instance may be left running. The
  * second's scenario 1 snapshot stands as scenario 11's.
  */
 async function switchWorkspace({
   first,
-  mode,
   out,
   second,
 }: {
   first: StudioRun;
-  mode: LegMode;
   out: string;
   second: string;
 }) {
@@ -496,7 +475,7 @@ async function switchWorkspace({
     .filter((each) => !each.command.includes("chrome_crashpad_handler"))
     .map((each) => new Masker(first.places.masks).text(each.command));
   const before = hashOfFolders(first.writtenDirs);
-  await bootLeg(second, mode, { fresh: true });
+  await bootAgain(second, { fresh: true });
   const secondOut = path.join(out, "second-workspace");
   let switched: StudioRun;
   try {
@@ -529,52 +508,47 @@ async function switchWorkspace({
   });
 }
 
-/** One leg of an ABBA run: where it is written and how it compares. */
-interface AbbaLeg {
+/** One round of `runRounds`: its label and where it is written. */
+interface Round {
   label: string;
-  mode: LegMode;
   out: string;
 }
 
 /**
- * The same-behavior check against Studio in ABBA order: the fixture booted
- * fresh with the flag as `legs[0]` says (S0 for off), then `legs[1]` twice,
- * then `legs[0]` again, the scenarios run on each. After each leg the
- * instance boots again in the other leg's mode and reads every chat it
- * wrote once more (`readBack`), and, with scenario 11 chosen, stops and
- * boots `secondWorkspace` in the leg's mode (scenario 11). Each later leg
- * is compared with the first. With both legs off, every leg should match.
+ * The same-behavior check against Studio, `rounds` times: the fixture booted
+ * fresh and the scenarios run on it, then the instance booted again to read
+ * every chat it wrote once more (`readBack`), and, with scenario 11 chosen,
+ * `secondWorkspace` booted after it stops (scenario 11). Each later round is
+ * compared with the first, which it should match.
  */
-export async function runAbba({
-  legs,
+export async function runRounds({
   only,
   out,
+  rounds,
   secondWorkspace,
   workspace,
 }: {
-  legs: readonly [LegMode, LegMode];
   only?: readonly number[];
   out: string;
+  rounds: number;
   secondWorkspace: string;
   workspace: string;
 }) {
-  const [a, b] = legs;
-  const order = [a, b, b, a];
-  const ran: AbbaLeg[] = [];
-  for (const [index, mode] of order.entries()) {
-    const label = `${index + 1}-${mode === "on" ? "S1" : "S0"}`;
-    const legOut = path.join(out, label);
-    process.stderr.write(`leg ${label}\n`);
-    await bootLeg(workspace, mode, { fresh: true });
+  const ran: Round[] = [];
+  for (let index = 0; index < rounds; index++) {
+    const label = String(index + 1);
+    const roundOut = path.join(out, label);
+    process.stderr.write(`round ${label}\n`);
+    await bootAgain(workspace, { fresh: true });
     let run: StudioRun;
     try {
-      run = await studioRun({ only, out: legOut, workspace });
+      run = await studioRun({ only, out: roundOut, workspace });
     } finally {
       await studioDrive(workspace, ["stop"]);
     }
 
-    // Read back in the other leg's mode: what this mode wrote, the other reads.
-    await bootLeg(workspace, mode === a ? b : a, { fresh: false });
+    // Read back on a launch of its own, as the next launch reads it.
+    await bootAgain(workspace, { fresh: false });
     try {
       for (const chat of run.read) {
         const again = await rpc(workspace, "workspace.message.list", {
@@ -596,25 +570,24 @@ export async function runAbba({
     if (only === undefined || only.includes(11)) {
       await switchWorkspace({
         first: run,
-        mode,
-        out: legOut,
+        out: roundOut,
         second: secondWorkspace,
       });
     }
-    writeJSON(path.join(legOut, "report.json"), run.report);
-    ran.push({ label, mode, out: legOut });
+    writeJSON(path.join(roundOut, "report.json"), run.report);
+    ran.push({ label, out: roundOut });
   }
   const [first, ...rest] = ran;
-  if (!first) throw new Error("No leg ran.");
+  if (!first) throw new Error("No round ran.");
   return {
-    legs: ran,
-    verdicts: rest.map((leg) => ({
+    rounds: ran,
+    verdicts: rest.map((round) => ({
       against: first.label,
-      leg: leg.label,
+      round: round.label,
       ...compareRuns(
         first.out,
-        leg.out,
-        path.join(out, `diffs-${first.label}-${leg.label}`),
+        round.out,
+        path.join(out, `diffs-${first.label}-${round.label}`),
       ),
     })),
   };

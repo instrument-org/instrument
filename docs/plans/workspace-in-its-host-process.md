@@ -188,7 +188,7 @@ Every comparison of stages B and C ran the same build twice with the Workspace P
 
 A development build answers most of these. A preview build is needed for what only a packaged, signed app shows: folder access without `disclaim`, the asar and code signing, Windows Defender scanning the host, the host's name in Activity Monitor, the stack sampler with the inspect fuse off, and absolute numbers.
 
-Tooling built with stage B: the host's watchdog and stall monitor, the host's memory and event-loop delay in the load line, the hold and crash seams (`debug.host.hold`, `debug.host.crash`, development builds only), the same-behavior runner, comparing rounds of one build, and `launch-ab.mjs` taking a Labs flag per side. The rest of the tooling waits in stage D.
+Tooling built with stage B: the host's watchdog and stall monitor, the host's memory and event-loop delay in the load line, the hold and crash seams (`debug.host.hold`, `debug.host.crash`, development and preview builds only), the same-behavior runner, comparing rounds of one build, and `launch-ab.mjs` taking a Labs flag per side. The rest of the tooling waits in stage D.
 
 ## Open questions
 

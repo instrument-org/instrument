@@ -72,6 +72,15 @@ export function markHostSeam(reason: SeamEnd): () => void {
 }
 
 /**
+ * Whether the host's development seams answer (holding and crashing it): in
+ * a development run and a preview build, never in a released one, the gate
+ * of main's own freeze on a signal (`freezeMainOnSignal`).
+ */
+export function hostSeamsOn(): boolean {
+  return !app.isPackaged || APP_FLAVOR.kind === "preview";
+}
+
+/**
  * When the host stopped for good this run, having ended more times than
  * the supervisor starts it again (`HOST_RESTART_LIMIT`), or in a way that
  * starting it again would repeat: Help's notice asks for a restart.
@@ -152,8 +161,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
           nativeModulePath: macModulePath(),
           parentPid: process.pid,
           run,
-          // The gate of main's own freeze on a signal (`freezeMainOnSignal`).
-          seams: !app.isPackaged || APP_FLAVOR.kind === "preview",
+          seams: hostSeamsOn(),
           workspaceMachineDir: machineDir,
         },
       }),

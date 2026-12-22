@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-103 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own. Why each lives in main is `WhyInMain` in `protocol.ts`.
+102 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -69,8 +69,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `config.defaultModelURI` | call | main-store |
 | `config.draftReleased` | notice | main-store |
 | `config.draftSent` | notice | main-store |
-| `config.driveNames` | call | moves |
-| `config.ensureOutputFolderIcon` | call | moves |
+| `config.driveNames` | call | studio-code |
+| `config.ensureOutputFolderIcon` | call | studio-code |
 | `config.getUser` | call | secret |
 | `config.guideStepOf` | call | electron |
 | `config.hostedLimiter.acquire` | call | shared-limit |
@@ -79,7 +79,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `config.imageModelURI` | call | main-store |
 | `config.lookUpSentLinkTitles` | notice | main-store |
 | `config.macAppAccess` | call | person |
-| `config.macosPromptOnScreen` | call | moves |
 | `config.modelCache.write` | notice | main-store |
 | `config.modelRoutes.remember` | notice | main-store |
 | `config.noteHostedRefusal` | notice | secret |
@@ -113,7 +112,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.copier.statuses` | stream | shared-limit |
 | `services.copier.takeIn` | call | shared-limit |
 | `services.copier.takeInOwn` | call | shared-limit |
-| `services.hostSetup.installedApps` | call | moves |
+| `services.hostSetup.installedApps` | call | studio-code |
 | `services.hostSetup.proxyRoute` | call | electron |
 | `services.hostSetup.startValues` | call | electron |
 | `services.layoutMarks.write` | call | main-store |
@@ -151,6 +150,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `isHostedFeatureAvailable` | mirror |
 | `isPlatformSearchForEveryModel` | mirror |
 | `isRefusedFile` | host |
+| `macosPromptOnScreen` | host |
 | `mayKeepHistory` | mirror |
 | `mayOfferFeedback` | mirror |
 | `mayShareActions` | mirror |

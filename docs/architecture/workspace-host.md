@@ -76,16 +76,16 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
-| `call` | host to main | Answered once by main (79 rows). |
+| `call` | host to main | Answered once by main (78 rows). |
 | `stream` | host to main | Items main yields until the call's signal aborts (4 rows: the browser's events and three of the copier's). |
 | `notice` | host to main | Told one way through the notice lane (20 rows). |
 | `mirror` | main to host | Read synchronously from the host's copy of main's state (28 functions). |
-| `host` | none | Answered in the host from its start or its own reads of the system, and the web search it makes of what main hands it for each (7 functions). |
+| `host` | none | Answered in the host from its start or its own reads of the system, and the web search it makes of what main hands it for each (8 functions). |
 | Inbox message | main to host | Told one way in numbered batches (`InboxMessage`). |
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
 | Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
 
-Why each of the 103 rows main serves lives in main (`WHY_IN_MAIN`):
+Why each of the 102 rows main serves lives in main (`WHY_IN_MAIN`):
 
 | Reason | Rows | What holds it in main |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ Why each of the 103 rows main serves lives in main (`WHY_IN_MAIN`):
 | `main-store` | 17 | A store main writes and its windows read: the agent's settings, the default models and the model caches and routes, the drafts, the tabless pages, the person's history, the workspace's layout marks, main's log. |
 | `shared-limit` | 16 | One thing the whole app keeps across runs: the hosted limiter's leases, the records copier, this device's one sender (12 rows), and the process trees main ends when a run does. |
 | `person` | 2 | It waits on, or is attributed to, the person at the app: a tab's ask, and a permission macOS asks on the app's behalf. |
-| `moves` | 4 | Nothing holds it in main: the drive names, the output folder's icon, whether a macOS prompt is on screen, and the installed Mac apps. The host can answer each itself, as it already reads the Finder's answers. |
+| `studio-code` | 3 | It runs the app's own code and files, which the workspace package does not carry: the Instrument folder's icon, Windows' drive names and the installed Mac apps. Each is asked rarely, and a host without the app goes without them. |
 
 ## Secrets
 

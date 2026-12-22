@@ -254,6 +254,10 @@ describe("the Finder's answers and download requests, in the host", () => {
         asked.push(folder);
         return Promise.resolve([]);
       },
+      macosPromptOnScreen: () => {
+        asked.push("prompt on screen");
+        return Promise.resolve(false);
+      },
       requestDownload: (file) => {
         asked.push(file);
         return Promise.resolve();
@@ -274,6 +278,7 @@ describe("the Finder's answers and download requests, in the host", () => {
           folder.endsWith("unreadable")
             ? JSON.stringify({ error: "No such folder" })
             : JSON.stringify({ entries: [{ name: "Photos Library", package: true }] }),
+        promptOnScreen: async () => JSON.stringify({ onScreen: true }),
         resolveAlias: async (at) =>
           JSON.stringify(at.endsWith("alias") ? { path: ${JSON.stringify(dir)} } : { error: "Not an alias" }),
       };`,
@@ -293,6 +298,7 @@ describe("the Finder's answers and download requests, in the host", () => {
     expect(await host.resolveAlias?.(path.join(dir, "notes.md"))).toBe(
       undefined,
     );
+    expect(await host.macosPromptOnScreen?.()).toBe(true);
     expect(asked).toEqual([]);
   });
 
@@ -301,6 +307,7 @@ describe("the Finder's answers and download requests, in the host", () => {
     const { host } = hostConfigOf(mainAsked(asked));
 
     expect(await host.finderEntries?.(dir)).toEqual([]);
+    expect(await host.macosPromptOnScreen?.()).toBe(false);
     expect(await host.resolveAlias?.(path.join(dir, "alias"))).toBe(undefined);
     await host.requestDownload?.(path.join(dir, "kept.md"));
     expect(asked).toEqual([]);

@@ -496,7 +496,6 @@ export const filesRows = {
   driveNames: "call",
   ensureOutputFolderIcon: "call",
   macAppAccess: "call",
-  macosPromptOnScreen: "call",
 } as const satisfies RowTable<WorkspaceConfig>;
 
 /** The hosted limiter, and the platform's refusals of a search for the account's plan. */
@@ -794,16 +793,21 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  * - `shared-limit`: it is one thing the whole app keeps across runs of the
  *   host: the hosted limiter's leases, the records copier, which is this
  *   device's one sender, and the process trees main ends when a run does.
- * - `moves`: nothing holds it in main; the host can answer it itself, as
- *   it already reads the Finder's answers.
+ * - `studio-code`: it runs code and files of the app's own that the
+ *   workspace package does not carry: the Instrument folder's artwork,
+ *   bundled with main, Windows' drive names by the PowerShell lookup main's
+ *   Open With shares, and the installed Mac apps by the Mac bridge's
+ *   Launch Services lookup. Nothing else holds it in main, and each is
+ *   asked rarely: a window's first open, a listing of the drives, a setup
+ *   guide's check. A host without the app goes without them.
  */
 export type WhyInMain =
   | "electron"
   | "main-store"
-  | "moves"
   | "person"
   | "secret"
-  | "shared-limit";
+  | "shared-limit"
+  | "studio-code";
 
 /** Why each row main serves the host lives in main (`WhyInMain`). */
 export const WHY_IN_MAIN = {
@@ -857,8 +861,8 @@ export const WHY_IN_MAIN = {
   "config.defaultModelURI": "main-store",
   "config.draftReleased": "main-store",
   "config.draftSent": "main-store",
-  "config.driveNames": "moves",
-  "config.ensureOutputFolderIcon": "moves",
+  "config.driveNames": "studio-code",
+  "config.ensureOutputFolderIcon": "studio-code",
   "config.getUser": "secret",
   "config.guideStepOf": "electron",
   "config.hostedLimiter.acquire": "shared-limit",
@@ -867,7 +871,6 @@ export const WHY_IN_MAIN = {
   "config.imageModelURI": "main-store",
   "config.lookUpSentLinkTitles": "main-store",
   "config.macAppAccess": "person",
-  "config.macosPromptOnScreen": "moves",
   "config.modelCache.write": "main-store",
   "config.modelRoutes.remember": "main-store",
   "config.noteHostedRefusal": "secret",
@@ -901,7 +904,7 @@ export const WHY_IN_MAIN = {
   "services.copier.statuses": "shared-limit",
   "services.copier.takeIn": "shared-limit",
   "services.copier.takeInOwn": "shared-limit",
-  "services.hostSetup.installedApps": "moves",
+  "services.hostSetup.installedApps": "studio-code",
   "services.hostSetup.proxyRoute": "electron",
   "services.hostSetup.startValues": "electron",
   "services.layoutMarks.write": "main-store",
@@ -950,6 +953,7 @@ export const ANSWERED_IN_HOST = {
   isHostedFeatureAvailable: "mirror",
   isPlatformSearchForEveryModel: "mirror",
   isRefusedFile: "host",
+  macosPromptOnScreen: "host",
   mayKeepHistory: "mirror",
   mayOfferFeedback: "mirror",
   mayShareActions: "mirror",

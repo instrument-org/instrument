@@ -361,7 +361,7 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
               </div>
             ) : selectedFile ? (
               <InlineScrollArea2
-                className="min-w-60 flex-1 contain-inline-size"
+                className="min-w-40 flex-1 contain-inline-size"
                 orientation="vertical"
                 viewportClassName="flex justify-center p-4"
               >

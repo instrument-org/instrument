@@ -64,7 +64,7 @@ export function FileSystemSelectionStack({
   if (updated) rows.push(["Modified", updated]);
   return (
     <InlineScrollArea2
-      className="min-w-60 flex-1 contain-inline-size"
+      className="min-w-40 flex-1 contain-inline-size"
       orientation="vertical"
       viewportClassName="flex justify-center p-4"
     >
@@ -95,7 +95,9 @@ export function FileSystemSelectionStack({
                     src={entry.glyphSrc}
                   />
                 ) : (
-                  <div className="flex w-60 justify-center">
+                  // Short of the pane's width, for the corners the turn swings
+                  // out.
+                  <div className="flex w-60 max-w-4/5 justify-center">
                     {renderFileStage?.(entry) ?? (
                       <FittedFileVisual
                         box={{ height: 20, width: 15 }}

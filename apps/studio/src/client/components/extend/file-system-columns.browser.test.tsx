@@ -186,3 +186,15 @@ it("keeps the last column in view as the pane narrows, unless scrolled back", as
   await resizeTo(300);
   expect(scroller.scrollLeft).toBe(0);
 });
+
+it("fits a file's preview beside its column in a split's width", async () => {
+  await renderColumns(416, 240);
+  rowOf("Start here.md")!.click();
+  await vi.waitFor(() => {
+    expect(document.body.textContent).toContain("Markdown Document");
+  });
+  const scroller = document
+    .querySelector("[data-file-system-listing]")!
+    .closest<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+  expect(scroller.scrollWidth).toBe(scroller.clientWidth);
+});

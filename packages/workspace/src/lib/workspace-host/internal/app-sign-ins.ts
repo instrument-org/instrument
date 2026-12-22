@@ -22,10 +22,15 @@ export const appSignIns = {
   cancelMcpOAuth: base
     .input(type<{ state: string }>())
     .handler(({ input }) => cancelMcpOAuth(input.state)),
-  isPendingAppUpdate: base
-    .input(type<{ state: string }>())
-    .handler(({ input }) => isPendingAppUpdate(input.state)),
-  pendingMcpOAuthSlug: base
-    .input(type<{ state: string }>())
-    .handler(({ input }) => pendingMcpOAuthSlug(input.state)),
+  /**
+   * The app a parked sign-in belongs to and whether it is the app's update,
+   * read together: a second callback tearing the flow down cannot come
+   * between the two.
+   */
+  pendingSignIn: base.input(type<{ state: string }>()).handler(({ input }) => {
+    const slug = pendingMcpOAuthSlug(input.state);
+    return slug === undefined
+      ? undefined
+      : { isUpdate: isPendingAppUpdate(input.state), slug };
+  }),
 };

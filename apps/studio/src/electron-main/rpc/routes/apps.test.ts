@@ -37,9 +37,12 @@ const mocks = vi.hoisted(() => ({
   oauthState: undefined as string | undefined,
   pending: new Map<string, string>(),
   updates: new Set<string>(),
+  /** Runs once while the next read of a sign-in is answered, after the host took its answer. */
+  whileAnswering: undefined as undefined | (() => Promise<void>),
   recordConnection: vi.fn(),
   recordSiteSeen: vi.fn(),
   runAppTest: vi.fn(),
+  searchAppCatalogByMeaning: vi.fn((_asked: object) => Promise.resolve([])),
   startSignInCookies: vi.fn(),
   getAppCredentials: vi.fn((): object[] => []),
   setAppCredentials: vi.fn(),
@@ -109,10 +112,6 @@ vi.mock(import("node:child_process"), async (importOriginal) => ({
     done(null, { stderr: "", stdout: "" });
   }) as unknown as typeof import("node:child_process").execFile,
 }));
-// The model connections, which reach the app's updater and account stores.
-vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
-  getAIProviderConfigs: () => [],
-}));
 vi.mock("@/electron-main/lib/capture-server-exception", () => ({
   captureServerException: mocks.captureServerException,
 }));
@@ -142,6 +141,12 @@ vi.mock(
 // asks for them.
 vi.mock("@/electron-main/lib/workspace-host-client", () => {
   type Options = { signal?: AbortSignal } | undefined;
+  async function answer<T>(value: T): Promise<T> {
+    const meanwhile = mocks.whileAnswering;
+    mocks.whileAnswering = undefined;
+    await meanwhile?.();
+    return value;
+  }
   const internal = {
     appConnections: {
       recordConnection: ({ patch, slug }: { patch: object; slug: string }) =>
@@ -151,10 +156,14 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
       appUpdateEnded: vi.fn(() => Promise.resolve()),
       cancelMcpOAuth: ({ state }: { state: string }) =>
         mocks.cancelMcpOAuth(state),
-      isPendingAppUpdate: ({ state }: { state: string }) =>
-        Promise.resolve(mocks.updates.has(state)),
-      pendingMcpOAuthSlug: ({ state }: { state: string }) =>
-        Promise.resolve(mocks.pending.get(state)),
+      pendingSignIn: ({ state }: { state: string }) => {
+        const slug = mocks.pending.get(state);
+        return answer(
+          slug === undefined
+            ? undefined
+            : { isUpdate: mocks.updates.has(state), slug },
+        );
+      },
     },
     appStore: {
       appChanged: ({ happened, slug }: { happened?: object; slug: string }) =>
@@ -186,6 +195,8 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
       recordSiteSeen: ({ seen, slug }: { seen: object; slug: string }) =>
         mocks.recordSiteSeen(slug, seen),
       runAppTest: (test: object) => mocks.runAppTest(test),
+      searchAppCatalogByMeaning: (asked: object) =>
+        mocks.searchAppCatalogByMeaning(asked),
       // Its own tests are the workspace's; no app here was set up from an
       // older directory.
       setUpAgainIfUnreachable: () => Promise.resolve(false),
@@ -228,6 +239,7 @@ afterEach(() => {
   mocks.standing.clear();
   mocks.cardThrows.clear();
   mocks.started = true;
+  mocks.whileAnswering = undefined;
 });
 
 /** An app in the apps store, as `instrument app new` leaves one. */
@@ -628,11 +640,44 @@ describe("cancelOAuth", () => {
     expect(mocks.appChanged).toHaveBeenCalledWith("gmail");
   });
 
+  it("leaves an app connected when the browser comes back with its update meanwhile", async () => {
+    mocks.oauthState = "open";
+    mocks.pending.set("open", "gmail");
+    mocks.updates.add("open");
+    // The provider sends the browser back while the read of the sign-in is
+    // on its way, and that callback tears the flow down as the host does.
+    mocks.whileAnswering = () => {
+      mocks.pending.delete("open");
+      mocks.updates.delete("open");
+      return Promise.resolve();
+    };
+
+    await call(apps.cancelOAuth, { slug: "gmail" }, options);
+
+    expect(mocks.recordConnection).not.toHaveBeenCalled();
+    expect(mocks.appChanged).toHaveBeenCalledWith("gmail");
+  });
+
   it("says nothing when no sign-in was waiting", async () => {
     await call(apps.cancelOAuth, { slug: "signed-in" }, options);
 
     expect(mocks.recordConnection).not.toHaveBeenCalled();
     expect(mocks.appChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe("catalogByMeaning", () => {
+  it("sends the host the search alone, with no model connections", async () => {
+    await call(apps.catalogByMeaning, { query: "watch movies" }, options);
+
+    expect(mocks.searchAppCatalogByMeaning.mock.calls).toEqual([
+      [
+        {
+          activity: { purpose: "app-search", surface: "apps" },
+          query: "watch movies",
+        },
+      ],
+    ]);
   });
 });
 

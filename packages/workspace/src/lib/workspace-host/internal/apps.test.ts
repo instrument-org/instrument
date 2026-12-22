@@ -1,7 +1,18 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import http from "node:http";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
+import { OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { forgetApps, seedApp } from "../../../test/helpers/seed-app";
@@ -9,6 +20,16 @@ import { appChanged } from "../../apps/changed";
 import { AppSlugSchema } from "../../apps/manifest";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../host-router";
+
+/** The model connections each question to the decision model was asked with. */
+const decisions = vi.hoisted(() => ({ configs: [] as unknown[] }));
+vi.mock(import("../../decision-model"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  askDecisionModel: ({ configs }) => {
+    decisions.configs.push(configs);
+    return Promise.resolve(undefined);
+  },
+}));
 
 let server: http.Server;
 let url: string;
@@ -167,4 +188,29 @@ it("refuses a name an app cannot have as a bad request", async () => {
     code: "BAD_REQUEST",
     message: "An app’s name can’t be empty.",
   });
+});
+
+it("searches the directory by meaning over the host's own model connections", async () => {
+  const connection = {
+    ...OUR_PROVIDER_CONFIG,
+    apiKey: "test-key",
+    baseURL: "https://gateway.example.com",
+  } satisfies AIGatewayProviderConfig.Type;
+  const { apps } = hostClientInProcess({
+    workspaceConfig: {
+      ...getWorkspaceConfig(),
+      getAIProviderConfigs: () => [connection],
+    },
+    // Nothing here reads the actor, as in `host`.
+    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+  }).internal;
+  decisions.configs = [];
+
+  await apps.searchAppCatalogByMeaning({
+    activity: { purpose: "app-search", surface: "apps" },
+    query: "watch movies tonight",
+  });
+
+  expect(decisions.configs.length).toBeGreaterThan(0);
+  expect(decisions.configs).toEqual(decisions.configs.map(() => [connection]));
 });

@@ -22,7 +22,6 @@ import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
 import { IconLooksSchema } from "@/shared/icon-look";
 import { canSaveKeys, KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
-import { getAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
@@ -682,7 +681,6 @@ const catalogByMeaning = base
     const meant = await hostClient().internal.apps.searchAppCatalogByMeaning(
       {
         activity: { purpose: "app-search", surface: "apps" },
-        configs: getAIProviderConfigs(),
         query: input.query,
       },
       { signal },
@@ -1299,12 +1297,13 @@ const cancelOAuth = base
     settleSignIn(input.slug);
     const host = hostClient().internal;
     const state = await appOAuthStore.getState(input.slug);
-    const waiting =
-      state !== undefined &&
-      (await host.appSignIns.pendingMcpOAuthSlug({ state })) === input.slug;
     // Read before the flow is torn down, which forgets it.
-    const isUpdate =
-      waiting && (await host.appSignIns.isPendingAppUpdate({ state }));
+    const pending =
+      state === undefined
+        ? undefined
+        : await host.appSignIns.pendingSignIn({ state });
+    const waiting = pending?.slug === input.slug;
+    const isUpdate = waiting && pending.isUpdate;
     if (state !== undefined) {
       await host.appSignIns.cancelMcpOAuth({ state });
     }

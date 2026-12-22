@@ -4,10 +4,6 @@ import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
 import tls from "node:tls";
 
 import { registerInstalledApps } from "../apps/step-probes";
-import { setHtmlToMarkdownWorkerFactory } from "../html-to-markdown/convert";
-import createHtmlToMarkdownWorker from "../html-to-markdown/worker?nodeWorker";
-import { setPictureWorkerFactory } from "../pictures/run-job";
-import createPictureWorker from "../pictures/worker?nodeWorker";
 import { installAISDKWarningLogger } from "../log-ai-sdk-warnings";
 import { adoptProgramSearchPath } from "../login-shell-path";
 import {
@@ -22,8 +18,9 @@ import { type MainClient } from "./main-contract";
  * Sets up the host process itself before the workspace starts in it, as
  * main sets up its own: the certificates this computer trusts, the AI SDK's
  * warning logger, the proxy dispatcher and Claude Code's proxy (each route
- * asked of main), the html-to-markdown worker, the finder of installed apps
- * (asked of main), and the PATH programs run with, from main.
+ * asked of main), the finder of installed apps (asked of main), and the
+ * PATH programs run with, from main. Its workers are set up by its entry,
+ * which knows where their code is (`host-main.ts`).
  */
 export async function setUpHostProcess(main: MainClient): Promise<void> {
   // V8 keeps 10 frames by default, which an async call through the
@@ -42,10 +39,6 @@ export async function setUpHostProcess(main: MainClient): Promise<void> {
   // of it the model gateway here starts is given the proxy the system names
   // for its API.
   setClaudeCodeSystemProxy(lastKnownInstalledProxyFor);
-  // Pages web_fetch reads turn into Markdown in a thread, under a time limit.
-  setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
-  // Pictures are encoded, joined and drawn in a thread of their own.
-  setPictureWorkerFactory(createPictureWorker);
   registerInstalledApps(
     async (bundleIds) => new Set(await main.hostSetup.installedApps(bundleIds)),
   );
@@ -70,7 +63,7 @@ interface ProcessEvents {
 
 /**
  * Reports an error nothing caught, and a rejection nothing handled, without
- * ending the process, from the host's first line (`host-main.ts`), as main
+ * ending the process, from the host's first line (`run-host.ts`), as main
  * does (`register-crash-diagnostics.ts`): with a listener, Node neither
  * ends the process on an uncaught exception nor turns an unhandled
  * rejection into one. A rejection is routine in an app this size (an

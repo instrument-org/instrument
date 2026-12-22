@@ -1,32 +1,28 @@
 import ms from "ms";
 
-import { setAppExecPath } from "../app-exec-path";
-import { refuseRecordsCopiesHere } from "../local-records/held-copies";
-import { acceptGrant, startInHost } from "./boot";
-import { type HostPort, serveHostPort, watchParent } from "./host";
-import { measureHostLoad } from "./host-load";
-import { logPayloadTotals } from "./host-rpc-interceptors";
-import { watchHostStalls } from "./host-stalls";
-import { setHostStart } from "./host-start";
+import { setHtmlToMarkdownWorkerFactory } from "../html-to-markdown/convert";
+import createHtmlToMarkdownWorker from "../html-to-markdown/worker?nodeWorker";
+import { setPictureWorkerFactory } from "../pictures/run-job";
+import createPictureWorker from "../pictures/worker?nodeWorker";
+import { type HostPort, watchParent } from "./host";
 import { startHostWatchdog } from "./host-watchdog";
-import { reportProcessErrors } from "./process-setup";
+import createWatchdogWorker from "./host-watchdog-worker?nodeWorker";
 import {
-  bundledBuild,
   HOST_BAD_START_EXIT_CODE,
-  HostPortGrantSchema,
   type HostStart,
   HostStartSchema,
 } from "./protocol";
+import { runHost } from "./run-host";
 
 /**
  * The workspace's host process: an Electron utility process the main
  * process forks for one workspace (`workspace-host.ts` in Studio), with the
- * start as its one argument. It answers `hello`, `ping`, `start` and
- * `shutdown` on the control port main grants it, hands every other port
- * main grants to the boot (`boot.ts`), and ends when main does.
+ * start as its one argument. Runs the host (`run-host.ts`) on the ports
+ * main grants it through `process.parentPort`, and ends when main does.
  *
  * Plain Node otherwise: nothing here or below it imports Electron, which
  * the main build's guard enforces (`electron-builder/no-electron-in-workspace.ts`).
+ * `host-worker.ts` runs the same host in a plain Node worker thread.
  */
 
 /** How often the host looks for its main process. */
@@ -48,21 +44,15 @@ function readStart(): HostStart | undefined {
   }
 }
 
-function exitWith(code: number, why: string): never {
-  process.stderr.write(`Workspace host ${process.pid}: ${why}\n`);
+function exitWith(code: number, why?: string): never {
+  if (why !== undefined) {
+    process.stderr.write(`Workspace host ${process.pid}: ${why}\n`);
+  }
   process.exit(code);
 }
 
 // Every import above has loaded by the time this line runs.
 const loadedAt = Date.now();
-
-// First, so that no error nothing catches ends the host, in the migrations
-// run before the start as anywhere else.
-reportProcessErrors(process);
-
-// What the workspace writes here goes out only through the copier main
-// started, never a copy of this process's own.
-refuseRecordsCopiesHere();
 
 // A logout, a stop of the app's process group and Ctrl-C in a terminal
 // signal every process at once. Main's quit stops the workspace here stage
@@ -76,8 +66,6 @@ const start = readStart();
 if (!start) {
   exitWith(HOST_BAD_START_EXIT_CODE, "its start could not be read");
 }
-setAppExecPath(start.execPath);
-setHostStart(start);
 if (!("parentPort" in process)) {
   exitWith(HOST_BAD_START_EXIT_CODE, "not started as a utility process");
 }
@@ -93,51 +81,26 @@ watchParent({
   parentPid: start.parentPid,
 });
 
-const readLoad = measureHostLoad();
+// Where each worker's code is, which only this build knows: Studio's build
+// emits each as a chunk of its own. Pages web_fetch reads turn into Markdown
+// in a thread, under a time limit, and pictures are encoded, joined and
+// drawn in a thread of their own.
+setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
+setPictureWorkerFactory(createPictureWorker);
 
-// The host's own thread watched as main watches its: stalls logged with the
-// calls that ran, and a held thread told to main and its stack taken from a
-// worker before main's heartbeat kills the host.
-const watchdog = startHostWatchdog();
-watchHostStalls({ onTick: watchdog.beat });
-logPayloadTotals((line) => {
-  console.info(line);
-});
+// A held thread told to main and its stack taken from a worker before
+// main's heartbeat kills the host.
+const watchdog = startHostWatchdog(createWatchdogWorker);
 
-parentPort.on("message", ({ data, ports }) => {
-  const grant = HostPortGrantSchema.safeParse(data);
-  const [port] = ports;
-  if (!grant.success || !port) {
-    return;
-  }
-  if (grant.data.name !== "control") {
-    try {
-      acceptGrant(grant.data, port);
-    } catch (error) {
-      process.stderr.write(
-        `Workspace host ${process.pid}: the ${grant.data.name} port it was granted failed: ${String(error)}\n`,
-      );
-    }
-    return;
-  }
-  serveHostPort(port, {
-    build: bundledBuild() ?? start.build,
-    loadedAt,
-    nonce: grant.data.nonce,
-    // Main's port closes when main ends, before the watchdog's next look.
-    onClose: () => {
-      exitWith(0, "its main process let go of its port");
-    },
-    onShutdown: () => {
-      // After the answer is on its way; main waits for the exit, not it.
-      setImmediate(() => {
-        process.exit(0);
-      });
-    },
-    onStart: startInHost,
-    pid: process.pid,
-    ping: readLoad,
-    processStartedAt: performance.timeOrigin,
-    run: start.run,
-  });
+runHost<HostPort>({
+  asHostPort: (port) => port,
+  exit: exitWith,
+  grants: (listener) => {
+    parentPort.on("message", ({ data, ports }) => {
+      listener(data, ports[0]);
+    });
+  },
+  loadedAt,
+  onTick: watchdog.beat,
+  start,
 });

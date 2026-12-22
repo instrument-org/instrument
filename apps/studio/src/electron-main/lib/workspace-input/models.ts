@@ -23,10 +23,13 @@ import {
   hostedLimiter,
 } from "@/electron-main/lib/hosted-limiter";
 import { imageModelURIForUse } from "@/electron-main/lib/image-model";
-import { modelsWrittenByWorkspace } from "@/electron-main/lib/main-state/models";
 import { effectiveDefaultModelURI } from "@/electron-main/lib/set-default-model";
 import { videoModelURIForUse } from "@/electron-main/lib/video-model";
 import { searchWeb } from "@/electron-main/platform-api/web-search";
+import { diskImageModelCache } from "@/electron-main/stores/machine/image-model-cache";
+import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
+import { diskVideoModelCache } from "@/electron-main/stores/machine/video-model-cache";
+import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 
 /** The model connections, what is known of their models, and the platform's hosted services. */
 export function modelsInput(): Pick<
@@ -52,14 +55,14 @@ export function modelsInput(): Pick<
     aiGatewayApp,
     getAIProviderConfigs,
     defaultModelURI: effectiveDefaultModelURI,
-    imageModelCache: modelsWrittenByWorkspace.imageModelCache,
+    imageModelCache: diskImageModelCache,
     imageModelURI: imageModelURIForUse,
-    videoModelCache: modelsWrittenByWorkspace.videoModelCache,
+    videoModelCache: diskVideoModelCache,
     videoModelURI: videoModelURIForUse,
     getUser: getSignedInUser,
-    modelCache: modelsWrittenByWorkspace.modelCache,
+    modelCache: diskModelCache,
     modelRoutes: {
-      ...modelsWrittenByWorkspace.modelRoutes,
+      ...workspaceModelRoutes,
       unavailable: unavailableProviderConfigIds,
     },
     hostedLimiter: hostedLeases(hostedLimiter),

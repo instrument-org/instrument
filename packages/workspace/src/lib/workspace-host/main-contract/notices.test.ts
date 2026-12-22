@@ -35,10 +35,10 @@ describe("the notice lane", () => {
       },
     });
 
-    say({ args: [1], row: "a" });
-    say({ args: [2], row: "b" });
+    void say({ args: [1], row: "a" });
+    void say({ args: [2], row: "b" });
     await nextTick();
-    say({ args: [3], row: "c" });
+    void say({ args: [3], row: "c" });
     await nextTick();
     expect(posted).toEqual([
       [
@@ -71,13 +71,45 @@ describe("the notice lane", () => {
       },
     });
 
-    say({ args: [], row: "a" });
+    void say({ args: [], row: "a" });
     await nextTick();
-    say({ args: [], row: "b" });
+    void say({ args: [], row: "b" });
     await nextTick();
 
     expect(posted.map((batch) => batch[0]?.row)).toEqual(["a", "b"]);
     expect(failures).toEqual([new Error("port closed")]);
+  });
+
+  it("settles each notice once main has applied its batch, or once posting it failed", async () => {
+    const answers: { fail: (error: Error) => void; pass: () => void }[] = [];
+    const say = noticeLane({
+      failed: () => undefined,
+      post: () =>
+        new Promise<void>((resolve, reject) => {
+          answers.push({ fail: reject, pass: resolve });
+        }),
+    });
+    const settled: string[] = [];
+    const note = (row: string) => {
+      void say({ args: [], row }).then(() => {
+        settled.push(row);
+      });
+    };
+
+    note("a");
+    note("b");
+    await nextTick();
+    note("c");
+    await nextTick();
+    expect(settled).toEqual([]);
+
+    answers[0]?.pass();
+    await nextTick();
+    expect(settled).toEqual(["a", "b"]);
+
+    answers[1]?.fail(new Error("port closed"));
+    await nextTick();
+    expect(settled).toEqual(["a", "b", "c"]);
   });
 
   it("applies the notices in the order said, across ticks and a port, and the rest of a batch past one that throws", async () => {
@@ -113,13 +145,13 @@ describe("the notice lane", () => {
       post: (batch) => client.post(batch),
     });
 
-    say({ args: [1], row: "note" });
-    say({ args: [], row: "fail" });
-    say({ args: [2], row: "note" });
+    void say({ args: [1], row: "note" });
+    void say({ args: [], row: "fail" });
+    void say({ args: [2], row: "note" });
     await nextTick();
-    say({ args: [3], row: "note" });
-    say({ args: [], row: "unknown" });
-    say({ args: [4], row: "note" });
+    void say({ args: [3], row: "note" });
+    void say({ args: [], row: "unknown" });
+    void say({ args: [4], row: "note" });
 
     await expect.poll(() => applied).toEqual([1, 2, 3, 4]);
     expect(captured).toEqual(["fail", "unknown"]);

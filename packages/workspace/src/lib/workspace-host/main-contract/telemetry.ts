@@ -51,12 +51,14 @@ export function telemetryFromMain({
   );
   return {
     captureException: (error, context) => {
-      rows.captureException(
+      void rows.captureException(
         toCrossingWireError(error),
         context && contextAsItCrosses(context),
       );
     },
-    reportPlatformRefusal: rows.reportPlatformRefusal,
+    reportPlatformRefusal: (...args) => {
+      void rows.reportPlatformRefusal(...args);
+    },
   };
 }
 

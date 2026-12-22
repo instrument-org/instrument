@@ -4,18 +4,11 @@ import { isEqual } from "radashi";
 /**
  * Where main reads one service's part of the host's state, as
  * `readOnChange` makes it: `check` reads again at once what may change
- * with no event to say so, and `writtenByWorkspace` takes a write the
- * workspace made to its own copy first as already sent.
+ * with no event to say so.
  */
 interface MainStateReadOnChange<T> extends MainStateSource<T> {
   /** Reads again what `readChecked` reads, and pushes the fields that changed. */
   check(): void;
-  /**
-   * Takes the fields `wrote` answers, from what was last sent, as sent:
-   * the workspace wrote them to its copy of main's state before telling
-   * main, so main does not push them back.
-   */
-  writtenByWorkspace(wrote: (sent: T) => Partial<T>): void;
 }
 
 /** One `changes` subscriber, with the state it was last sent. */
@@ -99,11 +92,6 @@ export function readOnChange<T extends object>({
         subscriber.sent = now;
       }
       return now;
-    },
-    writtenByWorkspace: (wrote) => {
-      for (const subscriber of subscribers) {
-        subscriber.sent = { ...subscriber.sent, ...wrote(subscriber.sent) };
-      }
     },
   };
 }

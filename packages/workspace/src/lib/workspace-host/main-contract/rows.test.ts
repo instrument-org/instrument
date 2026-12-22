@@ -95,6 +95,7 @@ function overAPort(toy: Toy) {
   const said: Notice[] = [];
   const rows = rowsFromMain<Toy, typeof toyRows>(toyRows, client, (notice) => {
     said.push(notice);
+    return Promise.resolve();
   });
   return { rows, said };
 }
@@ -167,7 +168,7 @@ describe("rows main serves the host", () => {
     const { toy } = makeToy();
     const { rows, said } = overAPort(toy);
 
-    rows.note("hello");
+    void rows.note("hello");
     expect(said).toEqual([{ args: ["hello"], row: "note" }]);
   });
 
@@ -198,7 +199,7 @@ describe("rows main serves the host", () => {
     const rows = rowsFromMain<Toy, typeof toyRows>(
       toyRows,
       createRouterClient(serveRows(toyRows, toy)),
-      () => undefined,
+      () => Promise.resolve(),
     );
 
     expect(await rows.add(2, 3)).toBe(5);

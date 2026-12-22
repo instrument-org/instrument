@@ -85,8 +85,12 @@ export function browserFromMain(
     loadPage: browser.loadPage,
     sendCommand: browser.sendCommand,
     setAgentFileRoots: browser.setAgentFileRoots,
-    sleepGuest: browser.sleepGuest,
-    stopScreencast: browser.stopScreencast,
+    sleepGuest: (...args) => {
+      void browser.sleepGuest(...args);
+    },
+    stopScreencast: (...args) => {
+      void browser.stopScreencast(...args);
+    },
     tabSound: browser.tabSound,
     takeTabSoundNews: browser.takeTabSoundNews,
     whenTargetDestroyed: (targetId, signal) =>
@@ -100,7 +104,9 @@ export function browserFromMain(
     ...(main.start.hasWindow && {
       humanCheck: browser.humanCheck,
       memoryLevel: browser.memoryLevel,
-      noteRestore: browser.noteRestore,
+      noteRestore: (...args) => {
+        void browser.noteRestore(...args);
+      },
       pageLayout: browser.pageLayout,
       zoomOutForAgent: browser.zoomOutForAgent,
     }),

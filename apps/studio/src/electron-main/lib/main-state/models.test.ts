@@ -84,7 +84,7 @@ caches.image = memoryCache();
 caches.model = memoryCache();
 caches.video = memoryCache();
 
-const { modelsState, modelsWrittenByWorkspace } = await import("./models");
+const { modelsState } = await import("./models");
 
 function publish(event: string) {
   for (const listener of state.events.get(event) ?? []) {
@@ -184,34 +184,6 @@ describe("main's state of the model connections, routes and caches", () => {
       stop();
     },
   );
-
-  it("pushes nothing back that the workspace wrote to its own copy first", async () => {
-    const { pushed, stop } = subscribed();
-
-    modelsWrittenByWorkspace.modelCache.write("openrouter-home", [
-      // Only the cache's keys matter here.
-      { id: "claude" } as never,
-    ]);
-    modelsWrittenByWorkspace.modelRoutes.remember(
-      "openrouter:claude",
-      "openrouter-home",
-    );
-    await nextTick();
-
-    expect(caches.model.lists.get("openrouter-home")).toEqual([
-      { id: "claude" },
-    ]);
-    expect(state.routes).toEqual({ "openrouter:claude": "openrouter-home" });
-    expect(pushed).toEqual([]);
-
-    // A list main writes over it afterwards is pushed.
-    caches.model.write("openrouter-home", [{ id: "gpt" }]);
-    await nextTick();
-    expect(pushed).toEqual([
-      { modelCache: { "openrouter-home": [{ id: "gpt" }] } },
-    ]);
-    stop();
-  });
 
   it("pushes a change no event told of when checked, at once", () => {
     const { pushed, stop } = subscribed();

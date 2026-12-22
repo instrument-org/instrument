@@ -13,6 +13,7 @@ import { type CopierService, copierRows } from "./copier";
 import { draftsFromMain, draftsRows } from "./drafts";
 import { filesFromMain, filesRows } from "./files";
 import { type FromMain } from "./from-main";
+import { heldWrites } from "./held-writes";
 import { hostedFromMain, hostedRows } from "./hosted";
 import {
   type HostSetupService,
@@ -145,7 +146,8 @@ export function serveConfigAsMain(
  */
 export interface MainLink {
   client: unknown;
-  say: (notice: Notice) => void;
+  /** Tells main `notice`; settles once main has applied it (`noticeLane`). */
+  say: (notice: Notice) => Promise<void>;
 }
 
 /** `client` as the host's link to main; a notice batch that fails to post goes to `failed`. */
@@ -164,10 +166,11 @@ export function mainLinkOver(
 }
 
 /** A notice teller for the rows under `group`, which names them from there. */
-function sayUnder(main: MainLink, group: string): (notice: Notice) => void {
-  return (notice) => {
-    main.say({ ...notice, row: `${group}.${notice.row}` });
-  };
+function sayUnder(
+  main: MainLink,
+  group: string,
+): (notice: Notice) => Promise<void> {
+  return (notice) => main.say({ ...notice, row: `${group}.${notice.row}` });
 }
 
 /** Main's services as the host reaches them over `main`. */
@@ -241,8 +244,10 @@ export type ConfigFromMain = Omit<
  * The workspace config the host runs on, each function reaching main over
  * `main`: calls and streams through main's rows, notices through the link's
  * notice lane, and the synchronous reads answered from `state`, the host's
- * copy of main's state. `start` says what main has beyond what every main
- * has; what it lacks is left out, as main leaves it out of its own config.
+ * copy of main's state, with the host's own writes to it held over it until
+ * main has applied them (`heldWrites`). `start` says what main has beyond
+ * what every main has; what it lacks is left out, as main leaves it out of
+ * its own config.
  */
 export function configFromMain({
   main,
@@ -253,11 +258,13 @@ export function configFromMain({
   start: FromMain["start"];
   state: Snapshot<MainState>;
 }): ConfigFromMain {
+  const held = heldWrites(state);
   const parts: FromMain = {
     config: Reflect.get(main.client as object, "config"),
+    hold: held.hold,
     say: sayUnder(main, "config"),
     start,
-    state,
+    state: held.state,
   };
   return {
     ...appCredentialsFromMain(parts),
@@ -271,6 +278,6 @@ export function configFromMain({
     ...tabHostFromMain(parts),
     ...telemetryFromMain(parts),
     ...trashFromMain(parts),
-    browser: { ...browserFromMain(parts), ...browserReads(state) },
+    browser: { ...browserFromMain(parts), ...browserReads(parts.state) },
   };
 }

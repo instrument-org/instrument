@@ -10,8 +10,9 @@ import { type Notice } from "./notices";
  *   signal, and an answer of bytes comes back as a `Buffer`.
  * - `stream`: answered with what it yields, item by item, until the call's
  *   signal aborts or the stream ends.
- * - `notice`: told one way through the notice lane (`notices.ts`), answered
- *   at once with nothing, as the synchronous function it stands for.
+ * - `notice`: told one way through the notice lane (`notices.ts`), returning
+ *   at once, as the synchronous function it stands for does; the host's
+ *   stand-in answers a promise that settles once main has applied it.
  */
 type RowKind = "call" | "notice" | "stream";
 
@@ -48,12 +49,17 @@ interface AnyRowTable {
 
 /**
  * The members of `T` a table `R` names, typed as `T` has them: what the
- * host is handed in place of main's own functions.
+ * host is handed in place of main's own functions, but that each notice
+ * answers a promise that settles once main has applied it (`noticeLane`).
  */
 export type RowsOf<T, R> = {
-  -readonly [K in keyof R & keyof T]-?: R[K] extends RowKind
-    ? NonNullable<T[K]>
-    : RowsOf<NonNullable<T[K]>, R[K]>;
+  -readonly [K in keyof R & keyof T]-?: R[K] extends "notice"
+    ? NonNullable<T[K]> extends (...args: infer A) => unknown
+      ? (...args: A) => Promise<void>
+      : never
+    : R[K] extends RowKind
+      ? NonNullable<T[K]>
+      : RowsOf<NonNullable<T[K]>, R[K]>;
 };
 
 /** `rows` as a table of `T`'s rows, checked to name only members of `T`. */
@@ -218,12 +224,13 @@ export function noticeHandlers(
 /**
  * The functions the host is handed for the rows of `table`, each reaching
  * main through `client` (oRPC's client of what `serveRows` served, over a
- * link or in this process), and each notice told through `say`.
+ * link or in this process), and each notice told through `say`, answering
+ * what `say` answers.
  */
 export function rowsFromMain<T, const R extends RowTable<T>>(
   table: R,
   client: unknown,
-  say: (notice: Notice) => void,
+  say: (notice: Notice) => Promise<void>,
 ): RowsOf<T, R> {
   // Built by walking the table, whose names are checked against `T`.
   return rowsAt(table, client, say, []) as RowsOf<T, R>;
@@ -232,7 +239,7 @@ export function rowsFromMain<T, const R extends RowTable<T>>(
 function rowsAt(
   table: AnyRowTable,
   client: unknown,
-  say: (notice: Notice) => void,
+  say: (notice: Notice) => Promise<void>,
   path: readonly string[],
 ): unknown {
   const rows: Record<string, unknown> = {};
@@ -246,9 +253,7 @@ function rowsAt(
     if (typeof row === "object") {
       rows[name] = rowsAt(row, member, say, where);
     } else if (row === "notice") {
-      rows[name] = (...args: unknown[]) => {
-        say({ args, row: where.join(".") });
-      };
+      rows[name] = (...args: unknown[]) => say({ args, row: where.join(".") });
     } else {
       rows[name] = async (...args: unknown[]) => {
         const { input, signal } = toRowInput(args);

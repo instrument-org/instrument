@@ -11,13 +11,6 @@ import {
 import { diskVideoModelCache } from "@/electron-main/stores/machine/video-model-cache";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 import {
-  type ImageModelCache,
-  type MediaModelCache,
-  type ModelCache,
-  type ModelRoutes,
-  type VideoModelCache,
-} from "@instrument-org/ai-gateway";
-import {
   type ModelsState,
   modelsStateOf,
 } from "@instrument-org/workspace/electron";
@@ -85,68 +78,3 @@ export const modelsState = readOnChange<ModelsState>({
     }),
   readChecked: connectionsNow,
 });
-
-/**
- * `cache` as the workspace writes it: each list also taken as already in
- * the host's copy of the cache, which `listsIn` finds in what was sent and
- * `asSent` puts back.
- */
-function cacheWrittenByWorkspace<Model>(
-  cache: MediaModelCache<Model>,
-  {
-    asSent,
-    listsIn,
-  }: {
-    asSent: (lists: Record<string, Model[]>) => Partial<ModelsState>;
-    listsIn: (sent: ModelsState) => Record<string, Model[]>;
-  },
-): MediaModelCache<Model> {
-  return {
-    read: (cacheIdentifier) => cache.read(cacheIdentifier),
-    write: (cacheIdentifier, models) => {
-      cache.write(cacheIdentifier, models);
-      modelsState.writtenByWorkspace((sent) => {
-        const { [cacheIdentifier]: _written, ...others } = listsIn(sent);
-        // An empty list is a cold cache, which the host's copy leaves out.
-        return asSent(
-          models.length > 0 ? { ...others, [cacheIdentifier]: models } : others,
-        );
-      });
-    },
-  };
-}
-
-/**
- * The model caches and routes as the workspace writes them: to main's own,
- * each write also taken as already in the host's copy of main's state,
- * which the host writes first, so main never pushes a write of the host's
- * back to it.
- */
-export const modelsWrittenByWorkspace: {
-  imageModelCache: ImageModelCache;
-  modelCache: ModelCache;
-  modelRoutes: Omit<ModelRoutes, "unavailable">;
-  videoModelCache: VideoModelCache;
-} = {
-  imageModelCache: cacheWrittenByWorkspace(diskImageModelCache, {
-    asSent: (imageModelCache) => ({ imageModelCache }),
-    listsIn: (sent) => sent.imageModelCache,
-  }),
-  modelCache: cacheWrittenByWorkspace(diskModelCache, {
-    asSent: (modelCache) => ({ modelCache }),
-    listsIn: (sent) => sent.modelCache,
-  }),
-  modelRoutes: {
-    read: () => workspaceModelRoutes.read(),
-    remember: (key, providerConfigId) => {
-      workspaceModelRoutes.remember(key, providerConfigId);
-      modelsState.writtenByWorkspace((sent) => ({
-        modelRoutes: { ...sent.modelRoutes, [key]: providerConfigId },
-      }));
-    },
-  },
-  videoModelCache: cacheWrittenByWorkspace(diskVideoModelCache, {
-    asSent: (videoModelCache) => ({ videoModelCache }),
-    listsIn: (sent) => sent.videoModelCache,
-  }),
-};

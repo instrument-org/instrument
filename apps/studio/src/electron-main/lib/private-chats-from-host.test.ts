@@ -67,6 +67,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 const KEPT = ChatIdSchema.parse("01kprivate0000000000000000");
 const NORMAL = ChatIdSchema.parse("01knormal00000000000000000");
 const grant = () => undefined;
+const start = () => Promise.resolve();
 
 let stop: () => void = () => undefined;
 beforeEach(() => {
@@ -84,7 +85,7 @@ describe("which chats are private, as the host says", () => {
 
     const feed = new Feed();
     feeds.push(feed);
-    emitHostRun({ grant, pid: 10, run: 1 });
+    emitHostRun({ grant, pid: 10, run: 1, start });
     await settle();
 
     expect(isPrivateChat(NORMAL)).toBe(true);
@@ -94,7 +95,7 @@ describe("which chats are private, as the host says", () => {
   it("answers by id from the run's latest snapshot", async () => {
     const feed = new Feed();
     feeds.push(feed);
-    emitHostRun({ grant, pid: 10, run: 1 });
+    emitHostRun({ grant, pid: 10, run: 1, start });
     feed.push([KEPT]);
     await settle();
 
@@ -115,7 +116,7 @@ describe("which chats are private, as the host says", () => {
     const first = new Feed();
     const second = new Feed();
     feeds.push(first, second);
-    emitHostRun({ grant, pid: 10, run: 1 });
+    emitHostRun({ grant, pid: 10, run: 1, start });
     first.push([KEPT]);
     await settle();
 
@@ -124,7 +125,7 @@ describe("which chats are private, as the host says", () => {
     expect(forgotten).toEqual([[KEPT]]);
     expect(isPrivateChat(NORMAL)).toBe(true);
 
-    emitHostRun({ grant, pid: 11, run: 2 });
+    emitHostRun({ grant, pid: 11, run: 2, start });
     // A snapshot the ended run's stream still had goes nowhere.
     first.push([]);
     second.push([NORMAL]);

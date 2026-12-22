@@ -336,22 +336,12 @@ export const MAIN_OVERRIDES: {
     return {};
   },
 
-  // screencastFrameAck is a flow-control signal back to the browser; since
-  // we drive the capture loop ourselves we can silently acknowledge it.
-  "Page.screencastFrameAck": () => ({}),
-
   // Electron's debugger does not expose Page.startScreencast / stopScreencast.
-  // Emulate them by polling webContents.capturePage() and emitting synthetic
-  // Page.screencastFrame events into the event listener set.
-  "Page.startScreencast": ({ entry, params }) => {
-    const p = (params ?? {}) as Protocol.Page.StartScreencastRequest;
-    startScreencast({
-      entry,
-      format: p.format ?? "jpeg",
-      maxHeight: p.maxHeight ?? 720,
-      maxWidth: p.maxWidth ?? 1280,
-      quality: p.quality ?? 80,
-    });
+  // The workspace's CDP bridge takes the frames itself, as pixels
+  // (`captureScreencastFrame`), and encodes them; main keeps the guest awake
+  // while it does.
+  "Page.startScreencast": ({ entry }) => {
+    startScreencast(entry);
     return {};
   },
 

@@ -43,6 +43,7 @@ export function browserFromMain(
       release: (...args) => {
         void browser.capture.release(...args);
       },
+      screencastFrame: browser.capture.screencastFrame,
     },
     closeTarget: browser.closeTarget,
     contentBlocking: browser.contentBlocking,

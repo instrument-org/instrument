@@ -239,7 +239,7 @@ import {
   startMuted,
   takeSoundNews,
 } from "./tab-sound";
-import { stopScreencast } from "./screencast";
+import { captureScreencastFrame, stopScreencast } from "./screencast";
 import { offerChordToPage } from "./unused-page-chords";
 import {
   isSignInTab,
@@ -2564,6 +2564,8 @@ function createBrowserViewManager(): BrowserViewManager {
         releaseCapture(entry);
       }
     },
+    screencastFrame: async (targetId, rect, judged) =>
+      captureScreencastFrame(await guestToCapture(targetId, judged), rect),
   };
 
   const browser: BrowserConfig = {

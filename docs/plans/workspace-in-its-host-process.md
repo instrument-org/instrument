@@ -87,7 +87,7 @@ Closures passed as arguments (`notePersonUsedTab(targetId, () => keptOpenerOfTab
 
 ### Large payloads
 
-CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, app icons, the activity CSV and feedback pictures. Posting the buffers as they are makes that a copy, not an encode. Main does only what it alone can to a picture: a page's viewport and a window's frame cross as their pixels (`toBitmap`), a printed page as the PDF's bytes, and a capture larger than the viewport as the debugger's pieces while main holds the page awake (`BrowserConfig.capture`). The host's picture worker (`packages/workspace/src/lib/pictures/`) encodes, joins and blanks them and draws a PDF's pages, and the bridge answers agent-browser in base64 (`answerCapture`). Screencast frames (`agent-browser record`) are still encoded in main, a PNG every 100 ms while a recording runs. Their cost is the encode, which main pays however the frame then reaches agent-browser, so main serving the CDP WebSocket itself would not lower it. Answering them as pixels saves main only what `toPNG` costs past `toBitmap`, about 20 ms a frame on a page of text at 2x and about 150 ms on one of random pixels, for about 15 MB a frame across the port.
+CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, app icons, the activity CSV and feedback pictures. Posting the buffers as they are makes that a copy, not an encode. Main does only what it alone can to a picture: a page's viewport and a window's frame cross as their pixels (`toBitmap`), a printed page as the PDF's bytes, and a capture larger than the viewport as the debugger's pieces while main holds the page awake (`BrowserConfig.capture`). The host's picture worker (`packages/workspace/src/lib/pictures/`) encodes, joins and blanks them and draws a PDF's pages, and the bridge answers agent-browser in base64 (`answerCapture`). Screencast frames (`agent-browser record`) cross as pixels too: the bridge asks main for one every 100 ms (`capture.screencastFrame`) and encodes it in the picture worker while main takes the next, one taken at a time and at most two waiting to be sent (`startScreencast` in `lib/pictures/screencast.ts`). Main still reads each frame's pixels (`toBitmap`), about 30 ms at 2x, and posts about 15 MB across the port; what it no longer pays is the PNG past that, which is little on a page of text and about 150 ms a frame on one of random pixels. A recording gets as many frames as the worker encodes, so fewer than before on a page whose PNG is slow.
 
 ### Quit, crash and processes the agent started
 
@@ -143,7 +143,7 @@ Scheduled Chats loses its flag with it. The `schedule` command and the scheduler
 
 Also built in this stage:
 
-- **The browser work main did for the agent.** Page captures are encoded and PDF pages rasterized in the host; main sends pixels. Screencast frames are still encoded in main (open questions).
+- **The browser work main did for the agent.** Page captures and screencast frames are encoded and PDF pages rasterized in the host; main sends pixels.
 - **The config the actor runs on.** The process that runs the workspace builds its config once (`workspaceConfigOf`), publishes it and starts the actor on that same object, so in the host `getWorkspaceConfig()`, the actor's context and every route's context are one object, and the workspace machine never publishes one. The model gateway is passed beside the config, not in it. The getter itself stays: ending it touches about 430 files, and no AsyncLocalStorage store carries config, so that half had nothing to remove.
 - **A host that ends.** A tool, a reply or a task a host crash cut off reads as interrupted when chats restarted, a stop reason of its own (`restarted`), not the quit's; a scheduled run it cut off is taken up by the next run. Windows are told at once when no run will follow, the launch's upgrades run again when the host ends under them, the quit starts no run once it has begun, a wait the Mac slept through is waited again, and an answer of main's that errors waits behind the inbox like any other.
 - **What main imports.** The barrel loads none of the actor, machines, routers or shell, a lint rule and the startup check hold that, and main takes the contract's types from the protocol entry.
@@ -158,7 +158,7 @@ Still to do:
 - Read the host's event-loop delay under load, the seven-chat case, and input from the system's event queue during a hold, which the measurement sent through CDP.
 - Choose the copy a host crash shows: the interrupted tool and reply, "Chats stopped working" and its body, and the crash's problem titles.
 - Decide whether `check:host-link`, the port parity run, joins CI on every push.
-- Build what the measurement leaves wanting of the tooling deferred from B: `studio-drive --inspect-host`, a log reader that splits main and host lines, the seven-chat fixtures, a heap limit for the host, and main serving screencast frames, each only once a number asks for it.
+- Build what the measurement leaves wanting of the tooling deferred from B: `studio-drive --inspect-host`, a log reader that splits main and host lines, the seven-chat fixtures, and a heap limit for the host, each only once a number asks for it.
 
 Deleted with the flag: the in-process path (main's start and stop of the workspace in its own process, its in-process clients of the host and of main, and the workspace router mounted on main's own) and the `INSTRUMENT_BASH_WORKER=0` switch. The workspace package's tests, evals and headless same-behavior check still run the workspace in plain Node, over ports or a test-only harness main never imports. Left: the "main thread" comments that no longer describe where code runs.
 
@@ -208,7 +208,6 @@ Tooling built with stage B: the host's watchdog and stall monitor, the host's me
 
 ## Open questions
 
-- Whether screencast frames cross as pixels for the picture worker to encode, as a viewport capture does, given the trade above.
 - Whether file watchers get a worker of their own in each process. On macOS `FSWatcher.close()` waits for the system's file events service, so a close while files are changing fast holds the thread that calls it: 30 closes under churn held it 36 seconds in a probe, the worst 6.4 seconds, and the same closes from a worker held it 5 ms at most. The move takes the watchers of memory, skills, project folders, record arrivals and the workspace's synced stores into the host, where a slow close holds every chat in it. Main keeps those of drafts and its own synced stores (bookmarks, guides, onboarding), where one still holds the windows. So the move changes who a slow close holds and does not remove it.
 - Whether the host's heap gets its own `--max-old-space-size`, so a runaway is killed at a number rather than at the system's limit.
 

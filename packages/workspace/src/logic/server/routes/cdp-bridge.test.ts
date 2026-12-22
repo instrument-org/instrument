@@ -298,6 +298,21 @@ describe("openTargetSession on a local page", () => {
               width: 1,
             }),
     );
+    // Main's pixels of a screencast frame, judged as `sendCommand` judges.
+    const screencastFrame = vi.fn(
+      (
+        _target: unknown,
+        _rect: unknown,
+        judged?: JudgedDocument,
+      ): Promise<Bitmap> =>
+        judged && judged.url !== guest.url
+          ? Promise.reject(new DocumentChangedError(guest.url))
+          : Promise.resolve({
+              data: new Uint8Array([0, 255, 0, 255]),
+              height: 1,
+              width: 1,
+            }),
+    );
     const config = {
       browser: {
         ...(withCapture && {
@@ -306,6 +321,7 @@ describe("openTargetSession on a local page", () => {
             hold: () => Promise.resolve({ pageZoom: 1 }),
             printToPDF: () => Promise.resolve(new Uint8Array()),
             release: vi.fn(),
+            screencastFrame,
           },
         }),
         getTargetMeta: () =>
@@ -375,6 +391,7 @@ describe("openTargetSession on a local page", () => {
       },
       guest,
       owns: session.owns,
+      screencastFrame,
       sendCommand,
       sent,
       setAgentFileRoots,
@@ -388,8 +405,11 @@ describe("openTargetSession on a local page", () => {
       .filter(isKnownCdpMethod)
       .filter((method) => !method.startsWith("Target.")),
   )("handles %s as the table of CDP methods says", async (method) => {
-    const { command, sendCommand } = connect(targetId, { withCapture: true });
+    const { close, command, sendCommand } = connect(targetId, {
+      withCapture: true,
+    });
     const reply = await command(method);
+    close();
     const forwarded = sendCommand.mock.calls.some(
       ([, sent]) => sent === method,
     );
@@ -532,6 +552,110 @@ describe("openTargetSession on a local page", () => {
       pixel: [0, 0, 255, 255],
       sentToDebugger: false,
       triedFrames: 2,
+    });
+  });
+
+  describe("a screencast", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const castFrames = (sent: unknown[]) =>
+      sent.filter(
+        (frame) =>
+          (frame as { method?: string }).method === "Page.screencastFrame",
+      ) as {
+        params: { data: string; metadata: { deviceWidth: number } };
+        sessionId: string;
+      }[];
+
+    it("casts the page's pixels from main on its own session, one frame on its way at a time, until it stops", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      const { command, screencastFrame, sendCommand, sent } = connect(
+        targetId,
+        { withCapture: true },
+      );
+      await command("Page.enable");
+      let releaseFirst: (() => void) | undefined;
+      const pixels = screencastFrame.getMockImplementation();
+      screencastFrame.mockImplementationOnce(
+        (...args) =>
+          new Promise((resolve) => {
+            releaseFirst = () => resolve(pixels!(...args));
+          }),
+      );
+      await command("Page.startScreencast", {
+        format: "png",
+        maxHeight: 600,
+        maxWidth: 800,
+      });
+      await vi.advanceTimersByTimeAsync(300);
+      const askedWhileOnItsWay = screencastFrame.mock.calls.length;
+      releaseFirst?.();
+      await flush();
+      await vi.advanceTimersByTimeAsync(100);
+      await flush();
+      const ack = await command("Page.screencastFrameAck", { sessionId: 1 });
+      await command("Page.stopScreencast");
+      const askedBeforeStop = screencastFrame.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(500);
+
+      const frames = castFrames(sent);
+      const first = frames.at(0);
+      expect({
+        ack: ack.result,
+        askedAfterStop: screencastFrame.mock.calls.length - askedBeforeStop,
+        askedWhileOnItsWay,
+        frames: frames.length,
+        pixel: [
+          ...decodePng(Buffer.from(first?.params.data ?? "", "base64")).data,
+        ],
+        rect: screencastFrame.mock.calls.at(0)?.[1],
+        sentToDebugger: sendCommand.mock.calls
+          .map(([, method]) => method)
+          .filter((method) => /screencast/i.test(method)),
+        sessionId: first?.sessionId,
+        width: first?.params.metadata.deviceWidth,
+      }).toEqual({
+        ack: {},
+        askedAfterStop: 0,
+        askedWhileOnItsWay: 1,
+        frames: 2,
+        pixel: [0, 255, 0, 255],
+        rect: { height: 600, width: 800 },
+        sentToDebugger: ["Page.startScreencast", "Page.stopScreencast"],
+        sessionId: `session-${targetId}`,
+        width: 800,
+      });
+    });
+
+    it("takes no frame while the tab is outside, nor once the connection ends", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      const { close, command, emit, guest, screencastFrame, sent } = connect(
+        targetId,
+        { withCapture: true },
+      );
+      await command("Page.enable");
+      await command("Page.startScreencast", { format: "png" });
+      await flush();
+      guest.url = secret;
+      await emit("Page.loadEventFired", {});
+      const before = screencastFrame.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(300);
+      const outside = screencastFrame.mock.calls.length - before;
+      guest.url = own;
+      await emit("Page.loadEventFired", {});
+      await vi.advanceTimersByTimeAsync(100);
+      await flush();
+      const back = screencastFrame.mock.calls.length - before;
+      close();
+      await vi.advanceTimersByTimeAsync(300);
+      expect({
+        afterEnd: screencastFrame.mock.calls.length - before - back,
+        back,
+        frames: castFrames(sent).length,
+        outside,
+      }).toEqual({ afterEnd: 0, back: 1, frames: 2, outside: 0 });
     });
   });
 

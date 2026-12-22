@@ -32,6 +32,7 @@ import {
   setRasterBudget,
 } from "./guest-surface";
 import { log } from "./log";
+import { captureScreencastFrame } from "./screencast";
 import { noteAgentLeaving } from "./page-dialogs";
 
 vi.mock("./page-dialogs", async (importOriginal) => ({
@@ -179,21 +180,6 @@ describe("sendCommand", () => {
     await dispatch({ byAgent: true, entries, method, params: {} });
 
     expect(vi.mocked(noteAgentLeaving).mock.calls.length > 0).toBe(leaves);
-  });
-
-  it("acknowledges Page.screencastFrameAck locally without hitting the debugger", async () => {
-    const wcSendCommand = vi.fn();
-    const entry = makeEntry({ sendCommand: wcSendCommand });
-    const entries = new Map([[TARGET_ID, entry]]);
-
-    const result = await dispatch({
-      entries,
-      method: "Page.screencastFrameAck",
-      params: undefined,
-    });
-
-    expect(result).toEqual({});
-    expect(wcSendCommand).not.toHaveBeenCalled();
   });
 
   it("delegates Browser.setDownloadBehavior to applyDownloadBehavior", async () => {
@@ -586,6 +572,27 @@ describe("sendCommand", () => {
       expect(frame).toEqual({ data: PIXELS, height: 1, width: 1 });
     });
 
+    it("reads a screencast frame's pixels of its rect, with the agent's pointer as the person sees it", async () => {
+      const capturePage = vi.fn().mockResolvedValue(fakeImage());
+      const entry = makeEntry({ capturePage });
+
+      const frame = await captureScreencastFrame(entry, {
+        height: 720,
+        width: 1280,
+      });
+
+      expect(capturePage).toHaveBeenCalledWith({
+        height: 720,
+        width: 1280,
+        x: 0,
+        y: 0,
+      });
+      expect(
+        entry.webContents?.executeJavaScriptInIsolatedWorld,
+      ).not.toHaveBeenCalled();
+      expect(frame).toEqual({ data: PIXELS, height: 1, width: 1 });
+    });
+
     // A page navigated to while the window is covered has no frame until the
     // window itself draws; until then its capture fails at once.
     it("makes the window draw so a guest with no frame yet can be captured", async () => {
@@ -896,44 +903,20 @@ describe("sendCommand", () => {
   });
 
   describe("screencast", () => {
-    it("returns {} for Page.startScreencast and {} for Page.stopScreencast", async () => {
-      vi.useFakeTimers();
-      try {
-        const entry = makeEntry();
-        // capturePage is required by startScreencast's setInterval body.
-        // It's never observed in this assertion but must exist.
-        Object.assign(entry.webContents ?? {}, {
-          capturePage: vi.fn().mockResolvedValue({
-            toJPEG: () => Buffer.from(""),
-            toPNG: () => Buffer.from(""),
-          }),
-        });
-        const entries = new Map([[TARGET_ID, entry]]);
+    it("keeps the guest cast from Page.startScreencast to Page.stopScreencast, without the debugger", async () => {
+      const wcSendCommand = vi.fn();
+      const entry = makeEntry({ sendCommand: wcSendCommand });
+      const entries = new Map([[TARGET_ID, entry]]);
 
-        const startResult = await dispatch({
-          entries,
-          method: "Page.startScreencast",
-          params: {
-            format: "jpeg",
-            maxHeight: 720,
-            maxWidth: 1280,
-            quality: 80,
-          },
-        });
-        expect(startResult).toEqual({});
-        expect(entry.screencastInterval).not.toBeNull();
-        expect(entry.screencastSessionId).toBe(1);
-
-        const stopResult = await dispatch({
-          entries,
-          method: "Page.stopScreencast",
-          params: undefined,
-        });
-        expect(stopResult).toEqual({});
-        expect(entry.screencastInterval).toBeNull();
-      } finally {
-        vi.useRealTimers();
-      }
+      await expect(
+        dispatch({ entries, method: "Page.startScreencast", params: {} }),
+      ).resolves.toEqual({});
+      expect(entry.screencasting).toBe(true);
+      await expect(
+        dispatch({ entries, method: "Page.stopScreencast", params: undefined }),
+      ).resolves.toEqual({});
+      expect(entry.screencasting).toBe(false);
+      expect(wcSendCommand).not.toHaveBeenCalled();
     });
   });
 

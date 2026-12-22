@@ -46,12 +46,7 @@ describe("mayGuestSleep", () => {
 
   it.each([
     ["shown", (entry: BrowserEntry) => (entry.shown = true), idle],
-    [
-      "recorded",
-      (entry: BrowserEntry) =>
-        (entry.screencastInterval = setInterval(() => {}, 1e6)),
-      idle,
-    ],
+    ["recorded", (entry: BrowserEntry) => (entry.screencasting = true), idle],
     ["busy", () => {}, { busy: true, fullScreen: false }],
     ["in full screen", () => {}, { busy: false, fullScreen: true }],
     [
@@ -63,9 +58,6 @@ describe("mayGuestSleep", () => {
     const entry = makeEntry(makeGuest().guest);
     change(entry);
     expect(mayGuestSleep(entry, state)).toBe(false);
-    if (entry.screencastInterval) {
-      clearInterval(entry.screencastInterval);
-    }
   });
 });
 

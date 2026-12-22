@@ -13,6 +13,12 @@ import {
   vi,
 } from "vitest";
 
+import {
+  freeAccountStatus,
+  trialEndingStatus,
+  trialModeStatus,
+} from "@/client/routes/debug/-trial-modes";
+
 import { AddProviderSheet } from "./add-provider-sheet";
 
 const phases = vi.hoisted(() => ({
@@ -53,6 +59,11 @@ const plans = vi.hoisted(() => ({
   grok: false,
 }));
 vi.mock("@/client/lib/connect-toast", () => ({ showConnectToast: vi.fn() }));
+const openPlans = vi.hoisted(() => vi.fn());
+vi.mock("@/client/lib/billing-website", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  openPlans,
+}));
 const said = vi.hoisted(() => vi.fn());
 vi.mock("@/client/lib/toast", () => ({
   toast: { error: said, success: said, warning: said },
@@ -71,6 +82,7 @@ const account = vi.hoisted(() => ({
   hasToken: true,
   offerSnapshot: undefined as unknown,
   readOffer: (): Promise<unknown> => Promise.resolve(null),
+  readStatus: (): Promise<unknown> => new Promise(() => {}),
 }));
 /** The model a connection makes videos with, by its place in the catalog. */
 const videoModel = (id: string, providerConfigId = "new") => ({
@@ -114,6 +126,12 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     billing: {
+      status: {
+        queryOptions: () => ({
+          queryFn: () => account.readStatus(),
+          queryKey: ["status"],
+        }),
+      },
       offer: {
         queryOptions: () => ({
           initialData: account.offerSnapshot,
@@ -342,6 +360,70 @@ describe("AddProviderSheet", () => {
         setTimeout(resolve, 10);
       });
       expect(screen.getByText("Try Instrument free")).toBeTruthy();
+    });
+  });
+
+  describe("signed in with no plan", () => {
+    const signedIn = (makes?: "image" | "video") => (
+      <AddProviderSheet
+        makes={makes}
+        onComplete={vi.fn()}
+        onDone={vi.fn()}
+        onInstrumentSignedIn={vi.fn()}
+      />
+    );
+    const instrumentRow = () =>
+      document.querySelector('[data-connect-row="instrument"]');
+    const noPlan = trialModeStatus("paused");
+
+    beforeEach(() => {
+      account.readStatus = () => Promise.resolve(noPlan);
+    });
+    afterEach(() => {
+      account.readStatus = () => new Promise(() => {});
+      openPlans.mockClear();
+    });
+
+    it("offers the step the account needs, for chats and images", async () => {
+      const { unmount } = renderWithProviders(signedIn());
+      expect(
+        await screen.findByText("Choose a plan to use Instrument’s AI models."),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Choose a plan" }));
+      expect(openPlans).toHaveBeenCalledTimes(1);
+      unmount();
+
+      renderWithProviders(signedIn("image"));
+      expect(
+        await screen.findByRole("button", { name: "Choose a plan" }),
+      ).toBeTruthy();
+    });
+
+    it("offers nothing for videos, for images it makes already, or once models work", async () => {
+      const video = renderWithProviders(signedIn("video"));
+      await screen.findByText("Omni and Omni Lite");
+      await vi.waitFor(() => {
+        expect(video.queryClient.getQueryData(["status"])).toBeTruthy();
+      });
+      expect(instrumentRow()).toBeNull();
+      video.unmount();
+
+      account.readStatus = () => Promise.resolve(freeAccountStatus("paused"));
+      const image = renderWithProviders(signedIn("image"));
+      await screen.findByText("Flare and more");
+      await vi.waitFor(() => {
+        expect(image.queryClient.getQueryData(["status"])).toBeTruthy();
+      });
+      expect(instrumentRow()).toBeNull();
+      image.unmount();
+
+      account.readStatus = () => Promise.resolve(trialEndingStatus());
+      const chat = renderWithProviders(signedIn());
+      await screen.findByText("Anthropic");
+      await vi.waitFor(() => {
+        expect(chat.queryClient.getQueryData(["status"])).toBeTruthy();
+      });
+      expect(instrumentRow()).toBeNull();
     });
   });
 

@@ -65,7 +65,9 @@ import {
   type PlanProvider,
   useConnectedPlans,
 } from "@/client/hooks/use-connected-plans";
+import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { type OfferCopy, useOfferCopy } from "@/client/hooks/use-offer-copy";
+import { includedFeatures, modelsHeldBack } from "@/client/lib/billing";
 import {
   CONNECT_NAMES,
   CONNECT_PLANS,
@@ -82,6 +84,7 @@ import {
   saveMediaModel,
   sayMediaModelNotSaved,
 } from "@/client/lib/media-models";
+import { takePlanStep } from "@/client/lib/take-plan-step";
 import { toast } from "@/client/lib/toast";
 import {
   LongList,
@@ -129,7 +132,8 @@ type View =
  * over, in setup's words, with the other providers beside it and a way to
  * try again. Signed out of Instrument, its free trial is offered too, and its
  * Google sign-in hands the account to what comes next
- * (`onInstrumentSignedIn`). A key goes on its provider's own page. Once a
+ * (`onInstrumentSignedIn`); signed in with no plan, the step its account
+ * needs is offered in that row's place. A key goes on its provider's own page. Once a
  * plan connects, or a key is added, the sheet asks for the main model the way
  * setup does, which is where the default for new chats changes. For the image
  * model or the video model (`makes`) it lists only the providers that make
@@ -169,6 +173,10 @@ export function AddProviderSheet({
   const { data: hasToken } = useQuery(
     rpcClient.auth.live.hasToken.experimental_liveOptions(),
   );
+  const { data: billingStatus } = useBillingStatus();
+  const hasFreeImages =
+    billingStatus !== undefined &&
+    includedFeatures(billingStatus).includes("images");
   const { data: providerConfigs } = useQuery(
     rpcClient.providerConfig.live.list.experimental_liveOptions(),
   );
@@ -350,8 +358,36 @@ export function AddProviderSheet({
   };
   // Instrument's plans make images and no videos.
   const offersInstrument = makes !== "video";
-  const trialRow =
-    offersInstrument && hasToken === false && rowFor("instrument");
+  // Signed in with no plan, what stands in the way of its models, in the
+  // words the model picker says it in. Images come with a free account.
+  const planStep =
+    offersInstrument && (makes !== "image" || !hasFreeImages)
+      ? modelsHeldBack(billingStatus, new Date())
+      : undefined;
+  const planAction = planStep?.action;
+  const instrumentRow =
+    offersInstrument && hasToken === false ? (
+      rowFor("instrument")
+    ) : planStep && planAction ? (
+      <ProviderRow
+        data-connect-row="instrument"
+        end={
+          <Button
+            onClick={() => {
+              takePlanStep(planAction);
+            }}
+            size="sm"
+            variant="brand"
+          >
+            {planAction.label}
+          </Button>
+        }
+        key="instrument"
+        line={planStep.title}
+        mark={<BrandMark className="size-8" />}
+        name={APP_NAME}
+      />
+    ) : undefined;
 
   if (view.kind === "model") {
     return <ModelView connection={view.connection} onDone={onComplete} />;
@@ -417,7 +453,7 @@ export function AddProviderSheet({
         rows={
           <>
             {planProviders.map((provider) => rowFor(provider))}
-            {trialRow}
+            {instrumentRow}
             <ProviderRow
               end={
                 <CaretRightIcon className="size-3.5 text-muted-foreground" />
@@ -485,7 +521,7 @@ export function AddProviderSheet({
               .map((provider) =>
                 rowFor(provider, `Use ${CONNECT_NAMES[provider]} instead`),
               )}
-            {view.provider !== "instrument" && trialRow}
+            {view.provider !== "instrument" && instrumentRow}
             <ProviderRow
               end={
                 <CaretRightIcon className="size-3.5 text-muted-foreground" />
@@ -535,11 +571,11 @@ export function AddProviderSheet({
           }}
           query={query}
           subscriptions={[
-            ...(trialRow
+            ...(instrumentRow
               ? [
                   {
-                    row: trialRow,
-                    words: `${APP_NAME} ${offerCopy.title} ${offerCopy.line}`,
+                    row: instrumentRow,
+                    words: `${APP_NAME} ${planStep?.title ?? `${offerCopy.title} ${offerCopy.line}`}`,
                   },
                 ]
               : []),

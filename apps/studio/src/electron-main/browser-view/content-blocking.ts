@@ -48,6 +48,16 @@ import createEngineWorker from "./content-blocking-worker?nodeWorker";
 /** How long a built engine serves before the lists are fetched again. */
 const REFRESH_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * The built engine under userData. The number goes up when the way the lists
+ * are read changes, so an engine built the old way is not served for the rest
+ * of its week. `content-blocking-engine.bin`, with no number, is what builds
+ * up to 3.1.13 wrote, some with rules in it that blocked most sites' scripts
+ * (`MISREAD_RULE` in the worker).
+ */
+const ENGINE_FILE = "content-blocking-engine-2.bin";
+const OLD_ENGINE_FILE = "content-blocking-engine.bin";
+
 const UBLOCK_ORIGIN =
   "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/";
 
@@ -439,10 +449,9 @@ export function adBlockingReport(): {
  * nothing on disk either, pages load unblocked until the next launch.
  */
 async function loadEngine() {
-  const cachePath = path.join(
-    app.getPath("userData"),
-    "content-blocking-engine.bin",
-  );
+  const userData = app.getPath("userData");
+  const cachePath = path.join(userData, ENGINE_FILE);
+  void fs.rm(path.join(userData, OLD_ENGINE_FILE), { force: true }).catch(noop);
   // The library and the engine on disk are read at once.
   const [library, cached] = await Promise.all([
     import("@ghostery/adblocker").catch((error: unknown) => {

@@ -40,6 +40,31 @@ describe("buildEngine", () => {
     ]).toEqual([true, false]);
   });
 
+  it("leaves out a rule whose last option's pattern ends in a dollar sign", async () => {
+    const engine = FiltersEngine.deserialize(
+      await buildEngine(start, {
+        lists: [
+          String.raw`/^https:\/\/[a-z]{6,12}\.com\/$/$script,3p,to=com|de|in,ipaddress=/^64\.120\.1[34]$/`,
+          String.raw`/^https:\/\/[a-z]{6,12}\.com\/$/$script,3p,to=com|de|in,header=etag:/^[0-9a-f]{32}$/`,
+          String.raw`/^https:\/\/tracker\.example\/[a-z]+$/`,
+        ].join("\n"),
+        resources: NO_RESOURCES,
+      }),
+    );
+    const blocked = (url: string) =>
+      engine.match(
+        Request.fromRawDetails({
+          sourceUrl: "https://news.example/",
+          type: "script",
+          url,
+        }),
+      ).match;
+    expect([
+      blocked("https://news.example/index.js"),
+      blocked("https://tracker.example/pixel"),
+    ]).toEqual([false, true]);
+  });
+
   // Parsing real lists takes seconds on a slow computer, during which a main
   // thread doing it answers nothing: no window loads and no call returns.
   it("leaves the thread that asks free while the lists are parsed", async () => {

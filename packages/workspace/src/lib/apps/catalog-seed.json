@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-17T20:55:54.000Z",
-  "entriesHash": "74c739176e100d94",
+  "revision": "2026-12-21T23:57:29.000Z",
+  "entriesHash": "49459a052925732f",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -19842,6 +19842,9 @@
       "benefit": "find and edit your content",
       "description": "Sanity's MCP server queries a dataset with GROQ, reads the schema behind it, and writes documents back through the same shape.",
       "domain": "sanity.io",
+      "addresses": [
+        "https://*.sanity.studio"
+      ],
       "authMethods": [
         {
           "type": "oauth2",

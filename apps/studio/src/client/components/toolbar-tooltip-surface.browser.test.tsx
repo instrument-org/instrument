@@ -6,8 +6,15 @@ import {
   useSharedTooltips,
   useSharedTooltipTrigger,
 } from "@/client/components/toolbar-tooltip-surface";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/client/components/ui/context-menu";
 import { Slot } from "@radix-ui/react-slot";
 import { useEffect, useId, useState } from "react";
+import { settled } from "@/tests/render-count";
 import { renderInBrowser } from "@/tests/render-browser";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -199,6 +206,43 @@ describe("ToolbarTooltipProvider", () => {
       expect(tooltip.element().getBoundingClientRect().left).toBeGreaterThan(
         row.right,
       );
+    });
+
+    it("shows nothing for the rows around an open right-click menu", async () => {
+      await renderInBrowser(
+        <ToolbarTooltipProvider>
+          <ContextMenu modal={false}>
+            <ContextMenuTrigger asChild>
+              <div>
+                <Row delay={0} name="One" />
+              </div>
+            </ContextMenuTrigger>
+            <ContextMenuContent>
+              <ContextMenuItem>Close</ContextMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
+          <Row delay={0} name="Two" />
+        </ToolbarTooltipProvider>,
+      );
+      const tooltip = page.getByRole("tooltip");
+      const one = page.getByRole("button", { name: "One" });
+      const menu = page.getByRole("menu");
+
+      await userEvent.click(one, {
+        button: "right",
+        position: { x: 150, y: 4 },
+      });
+      await expect.element(menu).toBeVisible();
+      await userEvent.hover(page.getByRole("menuitem", { name: "Close" }));
+      await userEvent.hover(one, { position: { x: 10, y: 10 } });
+      // A tooltip due at once is up within the frames this takes.
+      await settled();
+      expect(tooltip.query()).toBeNull();
+
+      await userEvent.keyboard("{Escape}");
+      await expect.element(menu).not.toBeInTheDocument();
+      await userEvent.hover(page.getByRole("button", { name: "Two" }));
+      await expect.element(tooltip).toMatchTextContent("Two picture");
     });
 
     // A picture not yet loaded measures nothing tall when the card is placed.

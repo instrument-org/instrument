@@ -5,6 +5,7 @@ import {
 import {
   newDeviceId,
   projectFoldersAdopted,
+  WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
@@ -139,6 +140,22 @@ it("marks the workspace once every chat is on its records and has no settings.js
   expect(readWorkspaceIdentity(rootDir)).toMatchObject({
     chatRecordsConverted: true,
     chatSettingsConverted: true,
+  });
+});
+
+it("keeps the marks of how far the layout upgrade brought the workspace", async () => {
+  const {
+    layoutVersion: _,
+    legacyProjectsMigrated: __,
+    ...identity
+  } = readWorkspaceIdentity(rootDir);
+  writeWorkspaceIdentity(rootDir, identity);
+
+  await upgrade();
+
+  expect(readWorkspaceIdentity(rootDir)).toMatchObject({
+    layoutVersion: WORKSPACE_LAYOUT_VERSION,
+    legacyProjectsMigrated: true,
   });
 });
 

@@ -18,6 +18,19 @@ export function localDevicesDir(machineDir: string): string {
 /** The copier the app started for the workspace it runs (`installRecordsCopier`). */
 let installed: CopierClient | undefined;
 
+/** Whether this process is the workspace's host (`refuseRecordsCopiesHere`). */
+let copiesRefused = false;
+
+/**
+ * Says this process is the workspace's host, where the copier main started
+ * is the one sender of what the workspace writes: with none installed,
+ * `recordsCopyOf` throws rather than building a copy of its own, which
+ * would send beside the copier and duplicate or tear its lines.
+ */
+export function refuseRecordsCopiesHere(): void {
+  copiesRefused = true;
+}
+
 /** One copy per workspace and device in the process, started on first use, with its watch's stop. */
 const copies = new Map<string, { copy: RecordsCopy; stopWatch: () => void }>();
 
@@ -45,7 +58,8 @@ export function installedRecordsCopier(): CopierClient | undefined {
  * The local copy of the devices folder of the workspace this process runs,
  * as the device it runs as: the only workspace whose machine folder and
  * `workspace.db` it knows. The app's copier, for its workspace and device;
- * with none installed, one in this process (tests, scripts). Undefined for
+ * with none installed, one in this process (tests, scripts), except in the
+ * workspace's host, where it throws (`refuseRecordsCopiesHere`). Undefined for
  * any other workspace or device (tests and scripts that name a folder of
  * their own, or write as another device), which is then read and written
  * where it is.
@@ -78,6 +92,11 @@ export function recordsCopyOf({
   const key = `${path.resolve(rootDir)}\0${local}\0${device}`;
   let held = copies.get(key);
   if (!held) {
+    if (copiesRefused) {
+      throw new Error(
+        "The workspace's host has no records copier installed, and copies only through the one main started",
+      );
+    }
     const copy = new RecordsCopy({
       device,
       folderDir: workspaceLayout(rootDir).devicesDir,

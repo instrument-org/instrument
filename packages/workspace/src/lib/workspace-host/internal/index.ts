@@ -10,7 +10,9 @@ import { control } from "./control";
 import { events } from "./events";
 import { inbox } from "./inbox";
 import { projects } from "./projects";
+import { schedules } from "./schedules";
 import { settings } from "./settings";
+import { tray } from "./tray";
 
 /**
  * What main asks of the running workspace beyond what a window asks
@@ -29,5 +31,7 @@ export const hostInternalRouter = {
   events,
   inbox,
   projects,
+  schedules,
   settings,
+  tray,
 };

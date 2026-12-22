@@ -2,7 +2,6 @@ import {
   ChatIdSchema,
   liveRead,
   StoreId,
-  videoProviderConnected,
 } from "@instrument-org/workspace/electron";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { getAllAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
@@ -17,7 +16,10 @@ import {
   signOutOfGrok,
 } from "@/electron-main/lib/grok-account";
 import { PlanSignInOpensInSchema } from "@/electron-main/lib/plan-sign-in-page";
-import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import {
+  hostClient,
+  postToHost,
+} from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { setProviderConfigEnabled } from "@/electron-main/stores/workspace/provider-configs";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
@@ -76,7 +78,10 @@ const signIn = base
           result.account?.state === "signed-in"
         ) {
           if (forVideo) {
-            videoProviderConnected(forVideo);
+            postToHost({
+              forSession: forVideo,
+              type: "videoProviderConnected",
+            });
           }
           // In the chain, so a workspace not started yet is caught below as
           // X's setup failing.

@@ -24,39 +24,15 @@ import {
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
 import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedules";
 import { is } from "@electron-toolkit/utils";
-import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
 import {
-  attachChats,
   BACKGROUND_PROCESS_TEARDOWN_MS,
-  closeAllAgentBrowserSessions,
   type DeviceId,
-  ensurePythonBase,
-  killAllBackgroundProcesses,
-  linkDarklineIfInstalled,
-  linkOfficeIfInstalled,
-  loadChatIndex,
   localRecordsLayout,
-  lookAgainAtBundledMacApps,
-  prepareBundledSkills,
-  setBashWorkerFactory,
-  stopBashWorker,
-  setHtmlToMarkdownWorkerFactory,
-  setWorkspaceInFront,
-  startRecordArrivals,
   STOP_AGENTS_FOR_QUIT_MS,
-  stopAgentsForQuit,
-  stopRecordArrivals,
-  chatRecords,
-  warmBashWorker,
-  workspaceMachine,
-  workspaceRouter,
-  registerInstalledApps,
 } from "@instrument-org/workspace/electron";
-import { call } from "@orpc/server";
 import { app, BrowserWindow, dialog } from "electron";
 import ms from "ms";
-import { noop } from "radashi";
-import { createActor, fromPromise } from "xstate";
+import { fromPromise } from "xstate";
 
 import { getBrowserViewManager } from "../browser-view/manager";
 import { flushKeptState } from "../stores/workspace/kept-state";
@@ -90,7 +66,13 @@ import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
-import { bindHost } from "./workspace-host-client";
+import {
+  hostClient,
+  postToHost,
+  startHost,
+  startHostShell,
+  stopHost,
+} from "./workspace-host-client";
 import { appCredentialsInput } from "./workspace-input/app-credentials";
 import { browserInput } from "./workspace-input/browser";
 import { draftsInput } from "./workspace-input/drafts";
@@ -142,11 +124,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // Every agent shell runs in one process of its own, so neither a long walk
   // nor running out of memory there reaches the window, unless
   // INSTRUMENT_BASH_WORKER=0.
-  setBashWorkerFactory(startBashWorker);
-  warmBashWorker();
-  // Pages web_fetch reads turn into Markdown in a thread, under a time limit.
-  setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
-  registerInstalledApps(findInstalledMacApps);
+  startHostShell(startBashWorker);
 
   // Before anything opens a chat or a synced store: the workspace's records
   // are read and written in the local copy, which the copier keeps in step
@@ -162,18 +140,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     ? startWorkspaceHost()
     : undefined;
 
-  // Read before the actor publishes the workspace config, which every use of
-  // the chat index needs, so each one after it answers from memory.
-  await timeBootStep("loadChatIndex", () =>
-    loadChatIndex(localRecordsLayout(workspaceMachineDir()).chatsDir),
-  );
-
-  const browserViewManager = getBrowserViewManager();
-
-  const actor = createActor(workspaceMachine, {
-    input: {
+  await startHost({
+    buildInput: () => ({
       ...startValuesInput({ deviceId, inAppData, rootDir }),
-      ...browserInput(browserViewManager),
+      ...browserInput(getBrowserViewManager()),
       ...tabHostInput(),
       ...appCredentialsInput(),
       ...modelsInput(),
@@ -184,22 +154,11 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       ...draftsInput(),
       ...printingInput(),
       ...telemetryInput(),
-    },
+    }),
+    chatsDir: localRecordsLayout(workspaceMachineDir()).chatsDir,
+    findInstalledApps: findInstalledMacApps,
   });
-  attachChats(actor);
-  await timeBootStep("actor.start", () => actor.start());
-
-  const snapshot = actor.getSnapshot();
-  if (snapshot.status === "error") {
-    const error = new Error("Failed to create workspace actor", {
-      cause: snapshot.error,
-    });
-    captureServerException(error);
-    throw error;
-  }
-
-  const workspaceConfig = snapshot.context.config;
-  bindHost({ workspaceConfig, workspaceRef: actor });
+  const browserViewManager = getBrowserViewManager();
   // In the background, once the copier has looked: the upgrades that write
   // the synced stores, against the local copy.
   void upgradeWorkspaceStores({ deviceId, records: recordsCopier, rootDir });
@@ -209,33 +168,36 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   startAppSignInChecks();
   // What another device writes is looked for by the workspace whenever a
   // window comes forward and every minute while one is in front.
-  setWorkspaceInFront(BrowserWindow.getFocusedWindow() !== null);
+  postToHost({
+    front: BrowserWindow.getFocusedWindow() !== null,
+    type: "setWorkspaceInFront",
+  });
   app.on("browser-window-focus", () => {
-    setWorkspaceInFront(true);
+    postToHost({ front: true, type: "setWorkspaceInFront" });
     recordsCopier.look();
     // The person may have come back from System Settings.
-    void lookAgainAtBundledMacApps();
+    postToHost({ type: "lookAgainAtBundledMacApps" });
   });
   app.on("browser-window-blur", () => {
     // After the focus moving to another of the app's windows lands.
     setTimeout(() => {
       if (BrowserWindow.getFocusedWindow() === null) {
-        setWorkspaceInFront(false);
+        postToHost({ front: false, type: "setWorkspaceInFront" });
       }
     });
   });
-  void startRecordArrivals({
-    chatsDir: workspaceConfig.chatsDir,
-    device: deviceId,
-    onError: (error: unknown) => {
+  const start = hostClient().internal.control.start;
+  void (async () => {
+    for await (const error of await start.startRecordArrivals()) {
       logger.warn("Could not look at another device's chat records", error);
-    },
-  });
+    }
+  })();
   // In the background: a shell builds its mounts per command, so the bundled
   // skills appear in the shell for the first command after this lands. What
   // the runtime folder replaced goes once its skills are in place, the `bin`
   // links having been made before the workspace started.
-  prepareBundledSkills(workspaceConfig)
+  start
+    .prepareBundledSkills()
     .catch((error: unknown) => {
       logger.warn("Could not prepare the bundled skills", error);
     })
@@ -246,17 +208,17 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // In the background too, so the first chart or spreadsheet a chat makes
   // finds its packages already there. Until it lands, `python` has what
   // `pip` installed; offline, the next chat's first Python use tries again.
-  void ensurePythonBase().then((failure) => {
+  void start.ensurePythonBase().then((failure) => {
     if (failure) {
       logger.warn("Could not install the base Python packages", failure);
     }
   });
   // The `soffice` a script finds on its PATH, where LibreOffice is
   // installed, since a launch may have made the `bin/` links anew.
-  linkOfficeIfInstalled().catch((error: unknown) => {
+  start.linkOfficeIfInstalled().catch((error: unknown) => {
     logger.warn("Could not link soffice", error);
   });
-  linkDarklineIfInstalled().catch((error: unknown) => {
+  start.linkDarklineIfInstalled().catch((error: unknown) => {
     logger.warn("Could not link darkline", error);
   });
 
@@ -291,11 +253,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   };
 
   const countRunningAgents = async () => {
-    const { count } = await call(
-      workspaceRouter.chats.agentStatus.aliveAgentCount,
-      undefined,
-      { context: { workspaceConfig, workspaceRef: actor } },
-    );
+    const { count } =
+      await hostClient().workspace.chats.agentStatus.aliveAgentCount();
     return count;
   };
 
@@ -307,11 +266,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const confirmQuitWithRunningWork = async (): Promise<boolean> => {
     let chatCount = 0;
     try {
-      ({ count: chatCount } = await call(
-        workspaceRouter.chats.agentStatus.aliveChatCount,
-        undefined,
-        { context: { workspaceConfig, workspaceRef: actor } },
-      ));
+      ({ count: chatCount } =
+        await hostClient().workspace.chats.agentStatus.aliveChatCount());
     } catch (error) {
       captureServerException(error);
       return true;
@@ -320,7 +276,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     const prompt = quitPrompt({
       chatCount,
       downloadNames: runningDownloadNames(),
-      jobNames: runningJobNames(),
+      jobNames: await runningJobNames(),
       scheduledCount: isQuitByPerson() ? await scheduledChatsQuitStops() : 0,
     });
     if (!prompt) {
@@ -358,7 +314,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           armQuitWatchdog(QUIT_TEARDOWN_MS + QUIT_WATCHDOG_SLACK_MS);
         },
         exit: () => {
-          actor.stop();
+          stopHost();
           // Where teardown ran out before the host shut down. Were this
           // thread stuck, the quit watchdog ends main and the host's own
           // watch on main ends it.
@@ -413,7 +369,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
               quitAsksAgain = 0;
             });
         }),
-        closeBrowserSessions: fromPromise(() => closeAllAgentBrowserSessions()),
+        closeBrowserSessions: fromPromise(() =>
+          hostClient().internal.control.quit.closeBrowserSessions(),
+        ),
         closePages: fromPromise(() => browserViewManager.closePagesForQuit()),
         finishWindows: fromPromise(() => {
           browserViewManager.saveHistoriesForQuit();
@@ -422,23 +380,23 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           );
         }),
         stopAgents: fromPromise(() =>
-          stopAgentsForQuit(actor).catch((error: unknown) => {
-            captureServerException(error);
-          }),
-        ),
-        stopServices: fromPromise(async () => {
-          // Agent-started servers and watchers outlive the turn that started
-          // them, so quitting is what ends them.
-          await killAllBackgroundProcesses().catch(noop);
-          stopBashWorker();
-          stopRecordArrivals();
-          // Last, so what the agents wrote as they stopped is on disk: every
-          // chat's records are landed and synced before the process goes.
-          await chatRecords()
-            .dispose()
+          hostClient()
+            .internal.control.quit.stopAgents()
             .catch((error: unknown) => {
               captureServerException(error);
-            });
+            }),
+        ),
+        stopServices: fromPromise(async () => {
+          const { quit } = hostClient().internal.control;
+          // Agent-started servers and watchers outlive the turn that started
+          // them, so quitting is what ends them, then the shell's process and
+          // the look at another device's records.
+          await quit.stopServices();
+          // Last, so what the agents wrote as they stopped is on disk: every
+          // chat's records are landed and synced before the process goes.
+          await quit.disposeRecords().catch((error: unknown) => {
+            captureServerException(error);
+          });
           // The workspace's records are on this computer already, and the
           // next launch's copier sends what this one had not, so the copier
           // gets a moment to send what was just written, this device's last
@@ -465,7 +423,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         agents: await countRunningAgents(),
         dictating: isDictationInProgress(),
         downloads: runningDownloadNames().length,
-        jobs: runningJobNames().length,
+        jobs: (await runningJobNames()).length,
       }),
     },
   );
@@ -501,15 +459,5 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     requestQuit();
   });
 
-  return {
-    actor,
-    recordsCopier,
-    workspaceConfig,
-  };
+  return { recordsCopier };
 }
-
-/**
- * Bring what earlier builds kept apart into the workspace's `workspace.db`
- * before the workspace opens it. Every workspace, wherever it is kept; a
- * failure must not block boot.
- */

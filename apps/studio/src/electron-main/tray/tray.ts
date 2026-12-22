@@ -1,5 +1,6 @@
 import { logger } from "@/electron-main/lib/electron-logger";
 import { isQuitApproved, requestQuitByPerson } from "@/electron-main/lib/quit";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { countScheduledHere } from "@/electron-main/schedules/scheduled-here";
 import { getMachineState } from "@/electron-main/stores/machine/state";
@@ -24,9 +25,7 @@ import { APP_FLAVOR, APP_NAME } from "@instrument-org/shared";
 import {
   type Chat,
   type ChatId,
-  computerName,
   type DeviceId,
-  liveChatList,
 } from "@instrument-org/workspace/electron";
 import {
   app,
@@ -353,7 +352,10 @@ function refresh() {
 /** Follows the chat list for the icon and the menu, until `signal` stops it. */
 async function followChats(signal: AbortSignal) {
   try {
-    for await (const list of liveChatList(signal)) {
+    for await (const list of await hostClient().internal.tray.liveChatList(
+      undefined,
+      { signal },
+    )) {
       chats = list;
       readComputerNames();
       refresh();
@@ -374,16 +376,18 @@ function readComputerNames() {
     }
     // Empty while it is read, so it is read once.
     computerNames.set(device, "");
-    computerName(device).then(
-      (name) => {
-        computerNames.set(device, name);
-        refresh();
-      },
-      (error: unknown) => {
-        computerNames.delete(device);
-        log.warn(`Could not read the name of ${device}`, error);
-      },
-    );
+    hostClient()
+      .internal.tray.computerName({ device })
+      .then(
+        (name) => {
+          computerNames.set(device, name);
+          refresh();
+        },
+        (error: unknown) => {
+          computerNames.delete(device);
+          log.warn(`Could not read the name of ${device}`, error);
+        },
+      );
   }
 }
 

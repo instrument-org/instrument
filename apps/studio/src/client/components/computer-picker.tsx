@@ -288,6 +288,29 @@ export function modelToMoveOn({
   );
 }
 
+/**
+ * The name of the model a message under way would change to on another
+ * computer (`modelToMoveOn`), for the menu to warn of. None where it keeps
+ * its model, through another kind of provider included, or where what that
+ * computer runs is not known here.
+ */
+export function newModelOn({
+  asked,
+  computer,
+  ownName,
+  ownURI,
+}: Parameters<typeof modelToMoveOn>[0] & {
+  /** What this computer calls the chat's own model. */
+  ownName: string | undefined;
+}): string | undefined {
+  const runsOn = asked ?? kindOfURI(ownURI);
+  const model = modelToMoveOn({ asked, computer, ownURI });
+  if (!runsOn || !model || model.id === runsOn.id) {
+    return undefined;
+  }
+  return computer.thisDevice ? ownName : model.name;
+}
+
 /** A model URI's kind of provider and canonical id, the way another computer lists it. */
 function kindOfURI(uri: string | undefined): ModelKind | undefined {
   const read = uri === undefined ? null : readModelURI(uri);
@@ -412,6 +435,8 @@ export function useModelPickerThere({
 export interface ComputerMove {
   /** The computer the message waits for or runs on, by device id. */
   from: string;
+  /** The model the message would change to on a computer, where it would (`newModelOn`). */
+  newModelOn: (computer: WorkspaceDevice) => string | undefined;
   /** What the message takes that no other computer has, which keeps it where it is. */
   onlyHere?: "file" | "folder" | undefined;
   onMove: (device: string) => void;
@@ -511,6 +536,10 @@ export function ComputerMenu({
       {choice.computers.map((device) => {
         const isOn = device.device === on;
         const onlyHere = isOn ? undefined : move?.onlyHere;
+        const newModel = isOn ? undefined : move?.newModelOn(device);
+        const line = device.thisDevice
+          ? device.name
+          : deviceLine(device, getSharedNow());
         return (
           <DropdownMenuCheckboxItem
             checked={isOn}
@@ -534,12 +563,19 @@ export function ComputerMenu({
             <DeviceIcon form={device.form} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate">{nameOf(device)}</span>
-              <span className="truncate text-xs text-muted-foreground">
+              <span
+                className={cn(
+                  "text-xs text-muted-foreground",
+                  // The model it changes to is read whole.
+                  (onlyHere !== undefined || newModel === undefined) &&
+                    "truncate",
+                )}
+              >
                 {onlyHere
                   ? `The ${onlyHere} is only on ${lineNameOf(on, choice)}`
-                  : device.thisDevice
-                    ? device.name
-                    : deviceLine(device, getSharedNow())}
+                  : [line, newModel && `Uses ${newModel}`]
+                      .filter(Boolean)
+                      .join(" · ")}
               </span>
             </span>
           </DropdownMenuCheckboxItem>

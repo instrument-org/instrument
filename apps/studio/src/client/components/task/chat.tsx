@@ -120,9 +120,11 @@ import {
   ComputerPicker,
   lineNameOf,
   modelToMoveOn,
+  newModelOn,
   useComputerChoice,
   useModelPickerThere,
 } from "../computer-picker";
+import { type WorkspaceDevice } from "../settings/computers-section";
 import {
   isAsleepAWhile,
   keptHereBy,
@@ -999,6 +1001,15 @@ export function ChatConversation({
       ? undefined
       : {
           from: runsOnNow,
+          newModelOn: (computer: WorkspaceDevice) =>
+            newModelOn({
+              asked: turnElsewhere?.model,
+              computer,
+              ownName: modelsData?.models.find(
+                (model) => model.uri === selectedModelURI,
+              )?.name,
+              ownURI: selectedModelURI,
+            }),
           onlyHere: keptHereBy(messages, workspaceFolder),
           onMove: moveTo,
         };

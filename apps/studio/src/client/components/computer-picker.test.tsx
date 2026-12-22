@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ListedModel,
   modelOnComputer,
+  newModelOn,
   offeredComputers,
   pickedComputer,
   pickerModelsOf,
@@ -86,6 +87,64 @@ describe("the model a message runs on at another computer", () => {
     expect(
       modelOnComputer({ models, own: undefined, picked: undefined, ...given }),
     ).toEqual(expected);
+  });
+});
+
+describe("the model a message moved to a computer changes to", () => {
+  const SONNET_HERE =
+    "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=here";
+  const listing = (...models: ListedModel[]): WorkspaceDevice => ({
+    ...other("dev_STUD1001", true),
+    models,
+  });
+  const sonnet: ListedModel = {
+    id: "claude-sonnet-5-5",
+    name: "Claude Sonnet 5.5",
+    provider: "anthropic",
+  };
+  const gpt: ListedModel = {
+    default: true,
+    id: "gpt-6.3",
+    name: "GPT 6.3",
+    provider: "openai",
+  };
+
+  it.each([
+    [
+      "is that computer's default where it lacks it",
+      {},
+      listing(gpt),
+      gpt.name,
+    ],
+    ["is none where it has it", {}, listing(gpt, sonnet), undefined],
+    [
+      "is none where its default is the same model through another provider",
+      {},
+      listing({ ...sonnet, default: true, provider: "claude-account" }),
+      undefined,
+    ],
+    [
+      "is none where it lists nothing",
+      {},
+      other("dev_STUD1001", true),
+      undefined,
+    ],
+    [
+      "is the chat's own here, after another was picked for the other computer",
+      { asked: gpt },
+      HERE,
+      "Sonnet as named here",
+    ],
+  ])("%s", (_case, given, computer, expected) => {
+    expect(
+      newModelOn({
+        asked: undefined,
+        computer,
+        ownName: "Sonnet as named here",
+        ownURI: SONNET_HERE,
+        ...given,
+      }),
+    ).toBe(expected);
   });
 });
 

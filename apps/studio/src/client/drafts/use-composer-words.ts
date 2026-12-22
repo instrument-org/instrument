@@ -47,9 +47,12 @@ export function useComposerWords(
   );
   // The draft changed elsewhere (the same box in another window, another
   // device, an edit of its file): its words come in here, unless this
-  // composer has words of its own on their way, which are newer.
+  // composer has words of its own on their way, which are newer. A chat's
+  // box emptied down to spaces writes into no reply (`keepChatBoxAtom`), so
+  // a draft with no words is then this box's own write.
   const takeStoredWords = useEffectEvent((words: string) => {
-    if (words !== value && !hasWaitingWords(keyed)) {
+    const isOwnEmptying = words === "" && value.trim() === "";
+    if (words !== value && !isOwnEmptying && !hasWaitingWords(keyed)) {
       editor.current?.setValue(words);
     }
   });

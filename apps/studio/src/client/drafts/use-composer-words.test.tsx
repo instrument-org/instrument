@@ -1,8 +1,10 @@
 import { type Draft } from "@/shared/drafts";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { act, renderHook } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chatBoxesAtom } from "./chat-box";
 import { WORDS_SETTLE_MS } from "./settle-words";
 import { draftsAtom, resetDrafts, updateDraftAtom } from "./store";
 import { useComposerWords } from "./use-composer-words";
@@ -77,5 +79,26 @@ describe("words written elsewhere", () => {
     type(typed, "Plan a");
     arrives("Plan the trip");
     expect(typed.setEditor).not.toHaveBeenCalled();
+  });
+});
+
+describe("a chat's box emptied down to spaces", () => {
+  it("keeps its spaces once the reply it wrote into is taken away", () => {
+    const chatId = ChatIdSchema.parse("plan-the-trip");
+    resetDrafts([{ ...draft("Plan"), chatId }]);
+    store.set(chatBoxesAtom, {});
+    store.sub(draftsAtom, () => undefined);
+    const setEditor = vi.fn();
+    const typed = renderHook(() =>
+      useComposerWords(
+        { chatId, scope: "chat" },
+        { current: { setValue: setEditor } },
+      ),
+    );
+    act(() => {
+      typed.result.current.setValue(" ");
+    });
+    settle();
+    expect(setEditor).not.toHaveBeenCalled();
   });
 });

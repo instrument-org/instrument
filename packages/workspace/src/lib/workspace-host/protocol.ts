@@ -1,3 +1,4 @@
+import type { WorkspaceConfig } from "../../types";
 import { z } from "zod";
 
 /**
@@ -248,3 +249,17 @@ export const HostResponseSchema = z.union([
   }),
 ]);
 export type HostResponse = z.output<typeof HostResponseSchema>;
+
+/**
+ * The calls main answers the host that may change what the host reads of
+ * main's state with no event to say so: an account's token, which a refresh
+ * writes without telling anyone (and a refresh on a timer, which the next
+ * provider request's `refreshExpiredCredentials` catches). Main reads those
+ * parts of its state again after answering one, and pushes what changed
+ * before the answer goes out (`checkMainStateAfterAnswer`). Each is the
+ * call's path in what main serves.
+ */
+export const CHANGES_STATE_WITH_NO_EVENT: readonly string[] = [
+  "config.refreshExpiredCredentials",
+  "config.replaceRefusedCredential",
+] satisfies `config.${keyof WorkspaceConfig & string}`[];

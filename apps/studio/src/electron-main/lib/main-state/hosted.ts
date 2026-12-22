@@ -26,7 +26,7 @@ function hostedNow(): HostedState {
  * Main's state of the platform's hosted features, as the host reads it:
  * read again after each billing status read, each Instrument sign-in or
  * sign-out, and when a usage window the platform named comes back, and
- * after each answer main gives the host (`check`).
+ * after each call to main that may change it with no event (`check`).
  */
 export const hostedState = readOnChange<HostedState>({
   onChange: (readSoon) => {

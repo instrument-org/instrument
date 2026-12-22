@@ -87,7 +87,7 @@ Closures passed as arguments (`notePersonUsedTab(targetId, () => keptOpenerOfTab
 
 ### Large payloads
 
-CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, app icons, the activity CSV and feedback pictures. Posting the buffers as they are makes that a copy, not an encode. Main does only what it alone can to a picture: a page's viewport and a window's frame cross as their pixels (`toBitmap`), a printed page as the PDF's bytes, and a capture larger than the viewport as the debugger's pieces while main holds the page awake (`BrowserConfig.capture`). The host's picture worker (`packages/workspace/src/lib/pictures/`) encodes, joins and blanks them and draws a PDF's pages, and the bridge answers agent-browser in base64 (`answerCapture`). Screencast frames are still encoded in main. If they show up in measurement, the alternative is main serving the CDP WebSocket itself so only the address crosses; do not build it ahead of a number.
+CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, app icons, the activity CSV and feedback pictures. Posting the buffers as they are makes that a copy, not an encode. Main does only what it alone can to a picture: a page's viewport and a window's frame cross as their pixels (`toBitmap`), a printed page as the PDF's bytes, and a capture larger than the viewport as the debugger's pieces while main holds the page awake (`BrowserConfig.capture`). The host's picture worker (`packages/workspace/src/lib/pictures/`) encodes, joins and blanks them and draws a PDF's pages, and the bridge answers agent-browser in base64 (`answerCapture`). Screencast frames (`agent-browser record`) are still encoded in main, a PNG every 100 ms while a recording runs. Their cost is the encode, which main pays however the frame then reaches agent-browser, so main serving the CDP WebSocket itself would not lower it. Answering them as pixels saves main only what `toPNG` costs past `toBitmap`, about 20 ms a frame on a page of text at 2x and about 150 ms on one of random pixels, for about 15 MB a frame across the port.
 
 ### Quit, crash and processes the agent started
 
@@ -192,7 +192,7 @@ Tooling built with stage B: the host's watchdog and stall monitor, the host's me
 
 ## Open questions
 
-- Whether CDP screencast frames cost enough across the port to move the CDP WebSocket into main.
+- Whether screencast frames cross as pixels for the picture worker to encode, as a viewport capture does, given the trade above.
 - Whether file watchers get a worker of their own in each process. On macOS `FSWatcher.close()` waits for the system's file events service, so a close while files are changing fast holds the thread that calls it: 30 closes under churn held it 36 seconds in a probe, the worst 6.4 seconds, and the same closes from a worker held it 5 ms at most. The move takes the watchers of memory, skills, project folders, record arrivals and the workspace's synced stores into the host, where a slow close holds every chat in it. Main keeps those of drafts and its own synced stores (bookmarks, guides, onboarding), where one still holds the windows. So the move changes who a slow close holds and does not remove it.
 - Whether the host's heap gets its own `--max-old-space-size`, so a runaway is killed at a number rather than at the system's limit.
 

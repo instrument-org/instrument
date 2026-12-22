@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { isInterruptedByClosing } from "../../constants";
+import {
+  isInterruptedByClosing,
+  isInterruptedByRestart,
+} from "../../constants";
 import { type SessionMessage } from "../../schemas/session/message";
 import { asClause } from "../as-clause";
 import { describeMessageError } from "../describe-message-error";
@@ -92,6 +95,13 @@ export function appClosedLine(step: string | undefined): string {
   return step
     ? `The app closed while ${asClause(step)}`
     : "The app closed before it finished";
+}
+
+/** The line for a turn chats restarting ended, with the app open throughout, as `appClosedLine` says the app's closing. */
+function restartedLine(step: string | undefined): string {
+  return step
+    ? `Chats restarted while ${asClause(step)}`
+    : "Chats restarted before it finished";
 }
 
 /**
@@ -219,13 +229,15 @@ async function statusAtRest(ref: SessionRef): Promise<Derived<TaskStatus>> {
   const settle = messages.isOk() && session.isOk() ? kept : unkept;
   // Ahead of the rest: a turn the app's quitting cut off may have said words
   // or asked something on an earlier step, and neither is where it ended.
-  if (
-    (session.isOk() && session.value.stoppedBy === "app") ||
-    endedByAppClosing(transcript)
-  ) {
+  const stoppedByQuit = session.isOk() && session.value.stoppedBy === "app";
+  if (stoppedByQuit || endedByAppClosing(transcript)) {
+    const step = latestStepIn(transcript);
     return settle({
       kind: "failed",
-      line: appClosedLine(latestStepIn(transcript)),
+      line:
+        !stoppedByQuit && endedByAppClosing(transcript, isInterruptedByRestart)
+          ? restartedLine(step)
+          : appClosedLine(step),
     });
   }
   // Read whole and cut after: the line is chosen from the reply's shape, and a
@@ -249,14 +261,20 @@ async function statusAtRest(ref: SessionRef): Promise<Derived<TaskStatus>> {
 
 /**
  * Whether the last turn ended on a call the app's closing cut off, which is
- * what the store's open-time sweep writes on a call left in flight. Covers a
- * process that ended without marking its tasks, as a crash does.
+ * what the store's open-time sweep writes on a call left in flight; with
+ * `isInterruptedByRestart`, one chats restarting cut off. Covers a process
+ * that ended without marking its tasks, as a crash does.
  */
-function endedByAppClosing(messages: SessionMessage.WithParts[]): boolean {
+function endedByAppClosing(
+  messages: SessionMessage.WithParts[],
+  isInterrupted: (
+    errorText: string | undefined,
+  ) => boolean = isInterruptedByClosing,
+): boolean {
   const last = messages.findLast((message) => message.role === "assistant");
   return (
     last?.parts.some(
-      (part) => "errorText" in part && isInterruptedByClosing(part.errorText),
+      (part) => "errorText" in part && isInterrupted(part.errorText),
     ) ?? false
   );
 }

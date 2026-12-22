@@ -740,6 +740,11 @@ describe("ChatRow", () => {
       status: "failed" as const,
       stoppedFor: "closing" as const,
     },
+    {
+      expected: "Interrupted when chats restarted",
+      status: "failed" as const,
+      stoppedFor: "restarted" as const,
+    },
     { expected: "Stopped at a usage limit", stoppedFor: "usage" as const },
     { expected: "Stopped: needs a plan", stoppedFor: "plan" as const },
     {

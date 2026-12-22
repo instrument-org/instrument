@@ -144,7 +144,7 @@ function renderError({
 }: {
   canChooseModel?: boolean;
   canRunAgain?: boolean;
-  draws?: "card" | "nothing" | "online-retry";
+  draws?: "card" | "cut-off" | "nothing" | "online-retry";
   error?: MessageErrorData;
   isAgentRunning?: boolean;
   isLastMessage?: boolean;
@@ -198,6 +198,33 @@ describe("MessageError", () => {
     expect(screen.getByText("Couldn’t continue")).not.toBeNull();
     expect(screen.getByText("The chat has no model chosen.")).not.toBeNull();
   });
+
+  it.each([
+    {
+      expected: "Instrument closed before this reply finished.",
+      restarted: false,
+    },
+    {
+      expected: "Chats restarted before this reply finished.",
+      restarted: true,
+    },
+  ])(
+    "says $expected on a reply cut off with restarted $restarted",
+    ({ expected, restarted }) => {
+      renderError({
+        draws: "cut-off",
+        error: {
+          appClosed: true,
+          kind: "aborted",
+          message: "Aborted",
+          reason: "unknown",
+          ...(restarted && { restarted: true }),
+        },
+      });
+
+      expect(screen.getByText(expected)).not.toBeNull();
+    },
+  );
 
   it("keeps the provider's own text out of the transcript", () => {
     const { container } = renderError({});

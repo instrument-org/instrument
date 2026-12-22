@@ -15,6 +15,7 @@ const STOPPED_FOR_WORDS = {
   closing: "interrupted when the app closed",
   payment: "stopped: the user's payment failed",
   plan: "stopped: needs a plan",
+  restarted: "interrupted when chats restarted",
   usage: STATUS_WORDS.limited,
 } as const;
 

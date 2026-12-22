@@ -43,6 +43,7 @@ import { isProject } from "./projects";
 import { hasWakeOnItsWay } from "./wake-queue";
 import {
   closedOnAt,
+  isRestartedOn,
   isAppClosedNote,
   isStopNote,
   lastBeforeClosing,
@@ -141,9 +142,12 @@ export const ChatSchema = z.object({
    * does not have (`plan`, Instrument's refusal for a missing or lapsed
    * plan), a plan whose last payment failed (`payment`), or a usage window
    * spent (`usage`). While it is `failed`, `closing` when the app closed on
-   * the chat's work rather than anything going wrong with it.
+   * the chat's work rather than anything going wrong with it, and
+   * `restarted` when chats restarting did, with the app open throughout.
    */
-  stoppedFor: z.enum(["closing", "payment", "plan", "usage"]).optional(),
+  stoppedFor: z
+    .enum(["closing", "payment", "plan", "restarted", "usage"])
+    .optional(),
   /**
    * Whether the chat's last turn stopped at a usage window that a later
    * answer on the same connection, in any chat, shows has come back.
@@ -619,6 +623,8 @@ interface ChatDigest {
   failed: boolean;
   /** Whether the app closed on the chat's last turn, or on the tasks it left at work, with nothing sent since. */
   closedOn: boolean;
+  /** Whether that closing was chats restarting, with the app open throughout (`isRestartedOn`). */
+  restartedOn: boolean;
   /** Whether that error was a usage limit, which `failed` then leaves out. */
   limited: boolean;
   /** While `limited` for a spent usage window: when, on what, and when it resets. */
@@ -807,7 +813,11 @@ async function chatFor(
       stoppedFor: digest.planRefusal ?? ("usage" as const),
     }),
     ...(status === "failed" &&
-      digest.closedOn && { stoppedFor: "closing" as const }),
+      digest.closedOn && {
+        stoppedFor: digest.restartedOn
+          ? ("restarted" as const)
+          : ("closing" as const),
+      }),
     ...(usageBack && { usageBack }),
     ...(digest.branched && { branched: true as const }),
     firstAsk: digest.firstAsk,
@@ -939,6 +949,11 @@ function digestOf(
     !endedInError &&
     ((reached !== undefined && closedOnAt(reached) !== undefined) ||
       (last !== undefined && isAppClosedNote(last)));
+  const restartedOn =
+    closedOn &&
+    reached !== undefined &&
+    closedOnAt(reached) !== undefined &&
+    isRestartedOn(reached);
   // A plan or usage window that ran out stopped the turn without anything
   // going wrong, so it is told apart from a failure.
   const limited =
@@ -976,6 +991,7 @@ function digestOf(
     calledApps: appsCalledIn(messages),
     closedOn,
     failed,
+    restartedOn,
     lastAsk: lastUser ? firstLine(textOf(lastUser)) : "",
     ...(lastMessageAt !== undefined && { lastMessageAt }),
     ...(lastReplyAt !== undefined && { lastReplyAt }),

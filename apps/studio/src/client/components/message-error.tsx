@@ -175,6 +175,7 @@ export function MessageError({
   if (draws === "cut-off") {
     return (
       <AppClosedLine
+        isRestart={error?.kind === "aborted" && error.restarted === true}
         onContinue={
           isAgentRunning || chatStatus === "stopped" || !onRunAgain
             ? undefined
@@ -912,17 +913,22 @@ function providerSentence(error: MessageErrorData): string {
 }
 
 /**
- * A reply the app closed on, by a quit or a crash, with the way on: the turn
- * runs again from where its records end, only when the person asks.
+ * A reply the app closed on, by a quit or a crash, or that chats restarting
+ * ended while the window stayed open (`isRestart`), with the way on: the
+ * turn runs again from where its records end, only when the person asks.
  */
 function AppClosedLine({
+  isRestart,
   onContinue,
 }: {
+  isRestart: boolean;
   onContinue: (() => void) | undefined;
 }) {
   return (
     <StopRow mark={<PauseCircleIcon className="size-3 text-foreground/70" />}>
-      {APP_NAME} closed before this reply finished.
+      {isRestart
+        ? "Chats restarted before this reply finished."
+        : `${APP_NAME} closed before this reply finished.`}
       {onContinue && (
         <Button
           className="-my-1 font-medium text-foreground"

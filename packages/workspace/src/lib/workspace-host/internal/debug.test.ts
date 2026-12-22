@@ -20,6 +20,7 @@ async function debugClient(start: Partial<HostStart>) {
     hasCamera: true,
     hasPersonHistory: true,
     hasWindow: true,
+    launchedAt: 0,
     parentPid: process.pid,
     run: 1,
     seams: true,

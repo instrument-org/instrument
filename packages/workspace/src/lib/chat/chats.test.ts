@@ -1061,6 +1061,13 @@ describe("listChats", () => {
       status: "failed",
       stoppedFor: "closing",
     },
+    {
+      appClosed: true,
+      reason: "unknown",
+      restarted: true,
+      status: "failed",
+      stoppedFor: "restarted",
+    },
     { reason: "manual", status: "idle" },
     { reason: undefined, status: "idle" },
   ] as const)(
@@ -1080,6 +1087,7 @@ describe("listChats", () => {
               message: "Aborted",
               ...(reason ? { reason } : {}),
               ...("appClosed" in rest && { appClosed: rest.appClosed }),
+              ...("restarted" in rest && { restarted: rest.restarted }),
             },
             finishReason: "aborted",
             finishedAt: at(2),

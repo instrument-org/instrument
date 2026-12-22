@@ -1,4 +1,7 @@
-import { isInterruptedByClosing } from "../../constants";
+import {
+  isInterruptedByClosing,
+  isInterruptedByRestart,
+} from "../../constants";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
@@ -112,6 +115,31 @@ export function closedOnAt({
     }
   }
   return undefined;
+}
+
+/**
+ * Whether what closed on a reply (`closedOnAt`) was chats restarting, a run
+ * of the workspace's host process ending while the app stayed open, rather
+ * than the app closing.
+ */
+export function isRestartedOn({
+  metadata: { error },
+  parts,
+  role,
+}: ReplyLike): boolean {
+  if (role !== "assistant") {
+    return false;
+  }
+  if (error) {
+    return error.kind === "aborted" && error.restarted === true;
+  }
+  return parts.some(
+    (part) =>
+      part.type !== "step" &&
+      isToolPart(part) &&
+      part.state === "output-error" &&
+      isInterruptedByRestart(part.errorText),
+  );
 }
 
 /**

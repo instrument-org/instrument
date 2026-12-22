@@ -32,6 +32,12 @@ export const HostStartSchema = z.object({
   /** Whether main answers the config's `windowForChat`: whether there are windows. */
   hasWindow: z.boolean(),
   /**
+   * When main's process started, in epoch ms: what this device's records
+   * left in flight from then on was cut off by an earlier run of this
+   * process ending while the app stayed open (`ChatRecordsOptions.launchedAt`).
+   */
+  launchedAt: z.number(),
+  /**
    * The Mac's own module (`instrument-mac.node`), where main loads it from;
    * absent off macOS and in a build without it.
    */

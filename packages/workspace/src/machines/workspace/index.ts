@@ -177,6 +177,11 @@ export type WorkspaceInput = Omit<
    * did only in the app's own data: then `legacyTasksDir` is its `tasks/`.
    */
   legacyTasks?: boolean;
+  /**
+   * When the app launched, in epoch ms, where the workspace runs in its
+   * host process (`ChatRecordsOptions.launchedAt`).
+   */
+  launchedAt?: number;
   rootDir: string;
 };
 
@@ -292,7 +297,7 @@ export const workspaceMachine = setup({
     const rootDir = WorkspaceDirSchema.parse(input.rootDir);
     const layout = workspaceLayout(rootDir);
     const workspaceConfig: WorkspaceConfig = {
-      ...omit(input, ["aiGatewayApp", "legacyTasks"]),
+      ...omit(input, ["aiGatewayApp", "launchedAt", "legacyTasks"]),
       chatsDir: AbsolutePathSchema.parse(
         installedRecordsCopier()
           ? localRecordsLayout(input.workspaceMachineDir).chatsDir
@@ -328,6 +333,9 @@ export const workspaceMachine = setup({
         app: workspaceConfig.appVersion,
         device: workspaceConfig.deviceId,
         dirOf: chatDir,
+        ...(input.launchedAt !== undefined && {
+          launchedAt: new Date(input.launchedAt),
+        }),
         onError: workspaceConfig.captureException,
         workspaceRoot: workspaceConfig.rootDir,
       }),

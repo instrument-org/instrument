@@ -60,6 +60,14 @@ reportProcessErrors(process);
 // started, never a copy of this process's own.
 refuseRecordsCopiesHere();
 
+// A logout, a stop of the app's process group and Ctrl-C in a terminal
+// signal every process at once. Main's quit stops the workspace here stage
+// by stage and then ends this process, and its port closing or its pid
+// going ends it where main is gone (`watchParent`).
+for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => undefined);
+}
+
 const start = readStart();
 if (!start) {
   exitWith(HOST_BAD_START_EXIT_CODE, "its start could not be read");

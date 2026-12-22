@@ -95,7 +95,7 @@ async function describeDevice(deviceId: DeviceId): Promise<void> {
     const { copy, devicesDir } = mainDevicesFolder();
     const file = path.posix.join(deviceId, DEVICE_FILE_NAME);
     // Fields another build wrote are kept only from the file as it stands.
-    await copy?.ownReady(file, OWN_FILE_WAIT_MS);
+    await copy.ownReady(file, OWN_FILE_WAIT_MS);
     await writeDeviceFile({
       device: deviceId,
       devicesDir,

@@ -12,6 +12,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { getSharedNow } from "@/client/lib/relative-time";
@@ -258,6 +259,35 @@ export function modelOnComputer({
   );
 }
 
+/**
+ * The model a message under way is moved to another computer on, as that
+ * computer lists it: the one it was asked for on, or the chat's own. This
+ * computer finds the chat's own by its kind.
+ */
+export function modelToMoveOn({
+  asked,
+  computer,
+  ownURI,
+}: {
+  /** The model the message was asked for on, where another computer was asked. */
+  asked: (ModelKind & { name: string }) | undefined;
+  computer: WorkspaceDevice;
+  ownURI: string | undefined;
+}): (ModelKind & { name: string }) | undefined {
+  const own = kindOfURI(ownURI);
+  if (computer.thisDevice) {
+    return own && { ...own, name: asked?.id === own.id ? asked.name : own.id };
+  }
+  const listed = modelOnComputer({
+    models: computer.models,
+    own: asked ?? own,
+    picked: undefined,
+  });
+  return (
+    listed && { id: listed.id, name: listed.name, provider: listed.provider }
+  );
+}
+
 /** A model URI's kind of provider and canonical id, the way another computer lists it. */
 function kindOfURI(uri: string | undefined): ModelKind | undefined {
   const read = uri === undefined ? null : readModelURI(uri);
@@ -378,27 +408,41 @@ export function useModelPickerThere({
   return { model, pickerProps };
 }
 
+/** The chat's message under way, which picking a computer in the menu moves there. */
+export interface ComputerMove {
+  /** The computer the message waits for or runs on, by device id. */
+  from: string;
+  /** What the message takes that no other computer has, which keeps it where it is. */
+  onlyHere?: "file" | "folder" | undefined;
+  onMove: (device: string) => void;
+}
+
 /**
  * The chip beside a composer's plus naming the computer the next message
  * runs on, by its name and an icon for its form, with a menu that opens up
- * from it listing each computer and how it stands now, this one first. Not
+ * from it listing each computer and how it stands now, this one first.
+ * While a message is under way the menu moves it to another computer. Not
  * there while there is nothing to choose. In a narrow composer it is the
  * icon alone, its name in the label.
  */
 export function ComputerPicker({
   choice,
   disabled = false,
+  move,
   onReturnFocus,
 }: {
   choice: ComputerChoice;
-  /** Shows this computer and opens nothing: while this computer runs the chat. */
+  /** Shows this computer and opens nothing: while only the chat's tasks run, here. */
   disabled?: boolean;
+  move?: ComputerMove | undefined;
   /** Puts the caret back in the prompt once the menu closes. */
   onReturnFocus: () => void;
 }) {
-  const shown = disabled
-    ? choice.computers.find((device) => device.thisDevice)
-    : choice.picked;
+  const on = move?.from;
+  const shown =
+    choice.computers.find((device) =>
+      disabled ? device.thisDevice : device.device === on,
+    ) ?? choice.picked;
   if (shown === undefined) {
     return null;
   }
@@ -426,40 +470,98 @@ export function ComputerPicker({
           <CaretDownIcon className="size-2.5 shrink-0 @max-sm/composer:hidden" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        className="w-64"
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          onReturnFocus();
-        }}
-        side="top"
-      >
-        {choice.computers.map((device) => (
+      <ComputerMenu
+        choice={choice}
+        move={move}
+        onReturnFocus={onReturnFocus}
+        on={shown.device}
+      />
+    </DropdownMenu>
+  );
+}
+
+/**
+ * The person's computers and how each stands, as a menu: a pick is where
+ * the next message goes, and with `move` where the message under way goes
+ * too.
+ */
+export function ComputerMenu({
+  choice,
+  move,
+  on,
+  onReturnFocus,
+}: {
+  choice: ComputerChoice;
+  move: ComputerMove | undefined;
+  /** The computer checked, by device id. */
+  on: string;
+  onReturnFocus: () => void;
+}) {
+  return (
+    <DropdownMenuContent
+      align="start"
+      className="w-64"
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        onReturnFocus();
+      }}
+      side="top"
+    >
+      {move && <DropdownMenuLabel>Run this message on</DropdownMenuLabel>}
+      {choice.computers.map((device) => {
+        const isOn = device.device === on;
+        const onlyHere = isOn ? undefined : move?.onlyHere;
+        return (
           <DropdownMenuCheckboxItem
-            checked={device.device === shown.device}
+            checked={isOn}
+            // A turn being stopped keeps its computer until it has.
             disabled={
-              choice.runsOn !== undefined && device.device !== choice.runsOn
+              onlyHere !== undefined ||
+              (!isOn && !move && choice.runsOn !== undefined)
             }
             key={device.device}
             onSelect={() => {
-              choice.pick(device.device);
+              if (isOn) {
+                return;
+              }
+              if (move) {
+                move.onMove(device.device);
+              } else {
+                choice.pick(device.device);
+              }
             }}
           >
             <DeviceIcon form={device.form} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate">{nameOf(device)}</span>
               <span className="truncate text-xs text-muted-foreground">
-                {device.thisDevice
-                  ? device.name
-                  : deviceLine(device, getSharedNow())}
+                {onlyHere
+                  ? `The ${onlyHere} is only on ${lineNameOf(on, choice)}`
+                  : device.thisDevice
+                    ? device.name
+                    : deviceLine(device, getSharedNow())}
               </span>
             </span>
           </DropdownMenuCheckboxItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        );
+      })}
+    </DropdownMenuContent>
   );
+}
+
+/** A computer as a line names it mid-sentence: this one as “this Mac”, another by its own name. */
+export function lineNameOf(
+  device: string,
+  choice: Pick<ComputerChoice, "here" | "nameOf">,
+): string {
+  return device === choice.here
+    ? thisComputerInLine()
+    : (choice.nameOf(device) ?? "the other computer");
+}
+
+/** This computer as a line names it mid-sentence: “this Mac”. */
+export function thisComputerInLine(): string {
+  return osConventions().computer.replace(/^This /, "this ");
 }
 
 /** A computer as the chip names it: this one as its system calls it, another by its own name. */

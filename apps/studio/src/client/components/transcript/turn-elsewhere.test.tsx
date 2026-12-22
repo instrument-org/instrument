@@ -3,6 +3,7 @@ import { StoreId } from "@instrument-org/workspace/client";
 import { afterEach, expect, it } from "vitest";
 
 import {
+  keptHereBy,
   onlyHereName,
   type TurnElsewhere,
   turnElsewhereNote,
@@ -27,12 +28,20 @@ const refused = (reason: string): NonNullable<TurnElsewhere> => ({
 /** The buttons the note over the box offers. */
 function buttons(
   turn: NonNullable<TurnElsewhere>,
-  { canChooseModel = true, isRunningHere = false } = {},
+  {
+    asleep = false,
+    canChooseModel = true,
+    isRunningHere = false,
+    offer,
+  }: Partial<Parameters<typeof turnElsewhereNote>[0]> = {},
 ) {
   const note = turnElsewhereNote({
-    asleep: false,
+    asleep,
     canChooseModel,
+    fromName: "Studio Mac",
     isRunningHere,
+    offer,
+    onDismiss: () => {},
     name: "MacBook Air",
     onChooseModel: () => {},
     onRunHere: () => {},
@@ -55,6 +64,68 @@ it("takes Run here away once pressed", () => {
   expect(buttons(refused("expired"), { isRunningHere: true })).toEqual([
     "Try again",
   ]);
+});
+
+it("offers another computer awake beside this one while a message waits on one asleep", () => {
+  expect(
+    buttons(
+      { ...refused(""), status: "waiting" },
+      { asleep: true, offer: { name: "Office PC", onRun: () => {} } },
+    ),
+  ).toEqual(["Run here", "Run on Office PC"]);
+});
+
+it("offers to run a moved message its first computer finished on the new one too", () => {
+  expect(buttons(refused("finished"))).toEqual(["Run on MacBook Air too", ""]);
+  screen.getByText("Studio Mac finished before it could stop");
+});
+
+it.each([
+  ["workspace:/Notes/plan.md", undefined],
+  ["attachments/msg/plan.md", undefined],
+  ["/Users/mac-user/Instrument/plan.md", undefined],
+  ["/Users/mac-user/Desktop/plan.md", "file"],
+  [String.raw`C:\Users\windows-user\plan.md`, "file"],
+])("keeps a message with %s where it was sent: %s", (filePath, kept) => {
+  const id = StoreId.newMessageId();
+  const sessionId = StoreId.newSessionId();
+  const createdAt = new Date(0);
+  const metadata = {
+    createdAt,
+    id: StoreId.newPartId(),
+    messageId: id,
+    sessionId,
+  };
+  expect(
+    keptHereBy(
+      [
+        {
+          id,
+          metadata: { createdAt, sessionId },
+          parts: [
+            {
+              data: {
+                files: [
+                  {
+                    filename: "plan.md",
+                    // As the records name it, which the check reads.
+                    filePath: filePath as never,
+                    mimeType: "text/plain",
+                    modifiedAt: 0,
+                    size: 1,
+                  },
+                ],
+              },
+              metadata,
+              type: "data-attachments",
+            },
+          ],
+          role: "user",
+        },
+      ],
+      "/Users/mac-user/Instrument",
+    ),
+  ).toBe(kept);
 });
 
 it("names the first file, folder or marked file outside the Instrument folder", () => {

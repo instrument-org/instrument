@@ -1,22 +1,34 @@
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
-import { notServedYet } from "../not-served-yet";
 import { type FromMain } from "./from-main";
-import { rowTable } from "./rows";
+import { rowsFromMain, rowTable } from "./rows";
 
-/** The Trash: the rows main serves the host, by their place in the config (S7-files-trash). */
-export const trashRows = rowTable<WorkspaceConfig>()({});
+/** The Trash: the rows main serves the host, by their place in the config. */
+export const trashRows = rowTable<WorkspaceConfig>()({
+  putBackFromTrash: "call",
+  trashItem: "call",
+  trashItemUndoably: "call",
+});
 
-/** The Trash, as the host reaches them through main (S7-files-trash). */
+/**
+ * The Trash, as the host reaches it through main: each call over the link,
+ * where main has it.
+ */
 export function trashFromMain(
-  _main: FromMain,
+  main: FromMain,
 ): Pick<
   WorkspaceInput,
   "putBackFromTrash" | "trashItem" | "trashItemUndoably"
 > {
+  const rows = rowsFromMain<WorkspaceConfig, typeof trashRows>(
+    trashRows,
+    main.config,
+    main.say,
+  );
+  const { has } = main.state.current().files;
   return {
-    putBackFromTrash: notServedYet("putBackFromTrash"),
-    trashItem: notServedYet("trashItem"),
-    trashItemUndoably: notServedYet("trashItemUndoably"),
+    ...(has.putBackFromTrash && { putBackFromTrash: rows.putBackFromTrash }),
+    trashItem: rows.trashItem,
+    ...(has.trashItemUndoably && { trashItemUndoably: rows.trashItemUndoably }),
   };
 }

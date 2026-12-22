@@ -58,6 +58,15 @@ export type LinkInterceptor = (options: {
   next: () => Promise<unknown>;
 }) => Promise<unknown>;
 
+/** Wraps each call a port serves, knowing which procedure it is and when its caller gave up on it. */
+export type ServedCallInterceptor = (options: {
+  next: () => Promise<unknown>;
+  /** The procedure called, by its path in the router. */
+  path: readonly string[];
+  /** Aborts once the caller gave up on the call. */
+  signal?: AbortSignal;
+}) => Promise<unknown>;
+
 /** Whether `port` has to be started before it delivers messages: Electron's `MessagePortMain`, and Node's. */
 function isStartable(
   port: SupportedMessagePort,
@@ -79,7 +88,10 @@ function closedSignal(port: SupportedMessagePort): AbortSignal {
   return closing.signal;
 }
 
-function isStream(value: unknown): value is AsyncIteratorObject<unknown> {
+/** Whether `value` is an answer that streams (an oRPC event iterator). */
+export function isStream(
+  value: unknown,
+): value is AsyncIteratorObject<unknown> {
   return (
     typeof value === "object" && value !== null && Symbol.asyncIterator in value
   );
@@ -142,7 +154,7 @@ export function serveOnPort(
   router: AnyRouter,
   port: SupportedMessagePort,
   context: object,
-  { interceptors = [] }: { interceptors?: LinkInterceptor[] } = {},
+  { interceptors = [] }: { interceptors?: ServedCallInterceptor[] } = {},
 ): { closed: AbortSignal } {
   const closed = closedSignal(port);
   new RPCHandler(router, {

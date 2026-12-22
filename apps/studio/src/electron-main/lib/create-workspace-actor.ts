@@ -546,7 +546,9 @@ function startHostProcess({
   onHostStoppedForGood(() => {
     runs.stoppedForGood();
   });
-  supervisor = startWorkspaceHost();
+  // Before the fork too: a fork that fails to launch stops the host for
+  // good at once, and a window never told so waits for a port forever.
   startWindowHostPorts();
+  supervisor = startWorkspaceHost();
   return { runs, supervisor };
 }

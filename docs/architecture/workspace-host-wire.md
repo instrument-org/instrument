@@ -165,7 +165,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-119 procedures only main may call, and the 174 of the window port below.
+119 procedures only main may call, and the 176 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -314,7 +314,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-174 procedures, served to each window on a port of its own and to main on the host port.
+176 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -364,6 +364,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.live.usageSummary` | stream |
 | `workspace.chats.live.videosInTheMaking` | stream |
 | `workspace.chats.markdown` | call |
+| `workspace.chats.moveTurn` | call |
 | `workspace.chats.ofSession` | call |
 | `workspace.chats.putBack` | call |
 | `workspace.chats.rateReply` | call |
@@ -381,6 +382,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.settleFeedbackOffer` | call |
 | `workspace.chats.settleRatingCard` | call |
 | `workspace.chats.star` | call |
+| `workspace.chats.startMovedTurn` | call |
 | `workspace.chats.state` | call |
 | `workspace.chats.tasks` | call |
 | `workspace.chats.tick` | call |

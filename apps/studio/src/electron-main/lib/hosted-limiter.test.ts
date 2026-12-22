@@ -34,3 +34,36 @@ it("rejects a request whose signal aborts while it waits", async () => {
   await expect(waiting).rejects.toThrow("gave up");
   expect(limiter.snapshot()).toMatchObject({ inFlight: 1, queued: 0 });
 });
+
+it("releases every lease of a link when it closes, so a request waiting behind one goes ahead", async () => {
+  const limiter = createHostedLimiter({
+    limits: { maxInFlight: 1, perMinute: 100 },
+  });
+  const link = new AbortController();
+  const fromHost = hostedLeases(limiter, { closed: link.signal });
+  await fromHost.acquire({ key: "a" });
+  const fromMain = hostedLeases(limiter);
+  const waiting = fromMain.acquire({ key: "b" });
+  expect(limiter.snapshot()).toMatchObject({ inFlight: 1, queued: 1 });
+
+  link.abort();
+
+  await expect(waiting).resolves.toMatchObject({ lease: expect.any(String) });
+  expect(limiter.snapshot()).toMatchObject({ inFlight: 1, queued: 0 });
+});
+
+it("takes a link's waiting request out of the queue when it closes", async () => {
+  const limiter = createHostedLimiter({
+    limits: { maxInFlight: 1, perMinute: 100 },
+  });
+  await hostedLeases(limiter).acquire({ key: "a" });
+  const link = new AbortController();
+  const waiting = hostedLeases(limiter, { closed: link.signal }).acquire({
+    key: "b",
+  });
+
+  link.abort(new Error("the host went away"));
+
+  await expect(waiting).rejects.toThrow("the host went away");
+  expect(limiter.snapshot()).toMatchObject({ inFlight: 1, queued: 0 });
+});

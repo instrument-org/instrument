@@ -25,18 +25,37 @@ export function recordHostedLimits(limits: HostedLimits | undefined) {
 
 /**
  * `limiter` as the workspace reaches it: each slot it acquires is named by a
- * lease, which its release names.
+ * lease, which its release names. Given `closed`, the signal of the link
+ * the workspace reaches it over, every lease still held when it fires is
+ * released, and every request still waiting gives up its place, since a
+ * host process that went away releases nothing.
  */
 export function hostedLeases(
   limiter: HostedLimiter,
+  { closed }: { closed?: AbortSignal } = {},
 ): NonNullable<WorkspaceConfig["hostedLimiter"]> {
   const releases = new Map<string, HostedRelease>();
+  closed?.addEventListener(
+    "abort",
+    () => {
+      for (const release of releases.values()) {
+        release();
+      }
+      releases.clear();
+    },
+    { once: true },
+  );
   return {
     acquire: async (request, options) => {
-      const release = await limiter.acquire({
-        ...request,
-        signal: options?.signal,
-      });
+      const signal =
+        closed && options?.signal
+          ? AbortSignal.any([options.signal, closed])
+          : (closed ?? options?.signal);
+      const release = await limiter.acquire({ ...request, signal });
+      if (closed?.aborted) {
+        release();
+        closed.throwIfAborted();
+      }
       const lease = randomUUID();
       releases.set(lease, release);
       return { lease };

@@ -114,9 +114,16 @@ export const HelloParamsSchema = z.object({
 
 export const HelloResultSchema = z.object({
   build: z.string(),
+  /**
+   * When the host's script began, its modules loaded, in milliseconds since
+   * the epoch, which tells main how much of the wait for `hello` was loading.
+   */
+  loadedAt: z.number(),
   nonce: z.string(),
   /** The host's own process, as the operating system names it. */
   pid: z.number().int(),
+  /** When the host's process started, in milliseconds since the epoch (`performance.timeOrigin`). */
+  processStartedAt: z.number(),
   protocolVersion: z.number().int(),
   /** The run the host was started as (`HostStart.run`). */
   run: z.number().int(),

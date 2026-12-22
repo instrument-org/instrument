@@ -27,16 +27,20 @@ export function serveHostPort(
   port: HostPort,
   {
     build,
+    loadedAt,
     nonce,
     onClose,
     onShutdown,
     onStart,
     pid,
     ping,
+    processStartedAt,
     run,
   }: {
     /** The host's own build, which `hello` has to carry. */
     build: string;
+    /** When the host's script began, which `hello` answers. */
+    loadedAt: number;
     nonce: string;
     /** The client's end went away. */
     onClose: () => void;
@@ -47,6 +51,8 @@ export function serveHostPort(
     pid: number;
     /** How the host has been since the ping before, which `ping` answers. */
     ping: () => HostPing;
+    /** When the host's process started, which `hello` answers. */
+    processStartedAt: number;
     /** The run this host was started as, which `hello` answers. */
     run: number;
   },
@@ -106,8 +112,10 @@ export function serveHostPort(
         jsonrpc: "2.0",
         result: {
           build,
+          loadedAt,
           nonce,
           pid,
+          processStartedAt,
           protocolVersion: HOST_PROTOCOL_VERSION,
           run,
         },

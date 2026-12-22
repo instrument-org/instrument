@@ -363,8 +363,10 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       hello = { ...result.data, at: Date.now() };
       const { pid } = hello;
       this.#greetedPid = pid;
+      // Both clocks are this computer's, so the wait splits into the
+      // process starting, its script loading and the answer coming back.
       this.#log.info(
-        `Workspace process ${pid} answered hello in ${ms(hello.at - startedAt)} as run ${run} (protocol ${hello.protocolVersion}, build ${hello.build})`,
+        `Workspace process ${pid} answered hello in ${ms(hello.at - startedAt)} as run ${run} (protocol ${hello.protocolVersion}, build ${hello.build}): its process started ${Math.round(hello.processStartedAt - startedAt)}ms after the fork, loaded its script in ${Math.round(hello.loadedAt - hello.processStartedAt)}ms and answered ${hello.at - hello.loadedAt}ms later`,
       );
       let starting: Promise<void> | undefined;
       this.#runs?.started({

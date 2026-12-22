@@ -24,7 +24,11 @@ const PAST_EVERY_DELAY = ms("1 minute");
 type FakeHost = {
   /** Answers the pings sent so far, saying whether its inspector is open. */
   answerPings: (inspecting?: boolean) => void;
-  answerHello: (asRun?: number) => void;
+  /** Answers hello, as run `asRun`, saying when its process started and its script loaded. */
+  answerHello: (
+    asRun?: number,
+    times?: { loadedAt: number; processStartedAt: number },
+  ) => void;
   answerStart: () => void;
   end: (end: HostEnd) => void;
   /** Answers the start with the failure the workspace met. */
@@ -42,6 +46,7 @@ function fakeHosts() {
   const started: FakeHost[] = [];
   const runs: string[] = [];
   const startedRuns: SupervisedRun<ReturnType<typeof connect>>[] = [];
+  const logged: string[] = [];
   /** How many times the computer went to sleep, as the supervisor reads it. */
   let sleeps = 0;
   const connect = ({ nonce, run }: { nonce: string; run: number }) => {
@@ -66,7 +71,10 @@ function fakeHosts() {
       }
     };
     const host: FakeHost = {
-      answerHello: (asRun = run) => {
+      answerHello: (
+        asRun = run,
+        times = { loadedAt: Date.now(), processStartedAt: Date.now() },
+      ) => {
         onMessage({
           id: hello().id,
           jsonrpc: "2.0",
@@ -76,6 +84,7 @@ function fakeHosts() {
             pid,
             protocolVersion: HOST_PROTOCOL_VERSION,
             run: asRun,
+            ...times,
           },
         });
       },
@@ -144,7 +153,12 @@ function fakeHosts() {
   const supervisor = new HostSupervisor({
     build: "1.0.0",
     connect,
-    log: { info: () => undefined, warn: () => undefined },
+    log: {
+      info: (line: string) => {
+        logged.push(line);
+      },
+      warn: () => undefined,
+    },
     runs: {
       ended: ({ next, reason, run }: SupervisedEnd) => {
         runs.push(`end ${run} ${reason} ${next}`);
@@ -175,7 +189,7 @@ function fakeHosts() {
   const sleep = () => {
     sleeps += 1;
   };
-  return { last, runs, sleep, started, startWorkspace, supervisor };
+  return { last, logged, runs, sleep, started, startWorkspace, supervisor };
 }
 
 /** Lets the started host's pings go unanswered until the heartbeat kills it, or 5 minutes pass. */
@@ -204,6 +218,20 @@ describe("the workspace host's supervisor", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("logs how much of the wait for hello the host's process took to start and to load", () => {
+    const { last, logged, supervisor } = fakeHosts();
+    const forkedAt = Date.now();
+    supervisor.start();
+    vi.advanceTimersByTime(600);
+    last().answerHello(undefined, {
+      loadedAt: forkedAt + 540,
+      processStartedAt: forkedAt + 40,
+    });
+    expect(logged).toContain(
+      `Workspace process 100 answered hello in 600ms as run 1 (protocol ${HOST_PROTOCOL_VERSION}, build 1.0.0): its process started 40ms after the fork, loaded its script in 500ms and answered 60ms later`,
+    );
   });
 
   it("starts a host that keeps ending again at most HOST_RESTART_LIMIT times in a row", () => {

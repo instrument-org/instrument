@@ -1,0 +1,32 @@
+# Where the workspace process's restart spends its wait for hello
+
+**Status:** open · **Check after:** 2027-01-12, or the next time the workspace process ends and restarts on a Windows computer running a build with this line · **Last checked:** never
+
+## What we're waiting to learn
+
+Why the workspace's host process took about 6 s to answer `hello` when it was started again after a crash on a Windows computer, when its first start there took 554 ms and a restart on a Mac 349 ms. What is already ruled out, on the same Windows computer:
+
+- **Electron and Crashpad.** A bare utility process forked 1 s after another one crashed, with the crash reporter started, answered in about 80 ms, as its first start did.
+- **Loading the host's script.** The host's own bundle, forked and asked `hello` outside the app, answered in about 500 ms each time, 1 s after the one before it was killed as well as first.
+- **Main's thread.** The main thread's delay over the minute of the restart was 34 ms at most.
+
+So the time goes to something only the running app does around a crash: what main and the host's other processes do as the run ends, or the crashed process's files and processes still going away. Each `hello` carries when the host's process started and when its script loaded, so the log line splits the wait.
+
+## The signal
+
+`Workspace process <pid> answered hello in <N> as run <run> (...): its process started <A>ms after the fork, loaded its script in <B>ms and answered <C>ms later` from `apps/studio/src/electron-main/lib/workspace-host-supervisor.ts`, for runs after the first. Compare A, B and C with run 1's on the same computer.
+
+## Where to look
+
+The main log of a Windows computer that crashed the workspace process on purpose (the `debug.host.crash` seam, in a development or preview build) or for real; the line is in every build's log.
+
+## What each answer means
+
+- **A is long:** the operating system or Chromium is slow to start the process while the crashed one goes away. Look at what main does in that second (the run's processes ended with `taskkill`, the browser sessions closed) and at whether the crashed process's children are still exiting.
+- **B is long:** loading the script is slow on a restart only, as when antivirus scans the files the crash left or the host's files again. Compare with a restart after a kill rather than a crash.
+- **C is long:** the host was held between loading and answering (its watchdog worker starting, its port grant arriving late), or main took long to read the answer.
+- **All short again:** the 6 s was that one run; close this.
+
+## Result
+
+Not checked yet.

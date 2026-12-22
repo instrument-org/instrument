@@ -39,12 +39,14 @@ function fakePort({
   const onStarted = vi.fn(onStart);
   serveHostPort(port, {
     build: "1.0.0",
+    loadedAt: 1500,
     nonce: "granted",
     onClose: () => undefined,
     onShutdown,
     onStart: onStarted,
     pid: 42,
     ping: () => load,
+    processStartedAt: 1000,
     run: 3,
   });
   return {
@@ -76,7 +78,7 @@ const ping = { id: 3, jsonrpc: "2.0", method: "ping" };
 const start = (id: number) => ({ id, jsonrpc: "2.0", method: "start" });
 
 describe("the workspace host's port", () => {
-  it("answers hello with its pid, its run and the nonce the port was granted with", () => {
+  it("answers hello with its pid, its run, when it started and loaded, and the nonce the port was granted with", () => {
     const port = fakePort();
     port.send(hello());
     expect(port.answers).toEqual([
@@ -85,8 +87,10 @@ describe("the workspace host's port", () => {
         jsonrpc: "2.0",
         result: {
           build: "1.0.0",
+          loadedAt: 1500,
           nonce: "granted",
           pid: 42,
+          processStartedAt: 1000,
           protocolVersion: HOST_PROTOCOL_VERSION,
           run: 3,
         },

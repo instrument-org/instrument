@@ -53,6 +53,9 @@ function exitWith(code: number, why: string): never {
   process.exit(code);
 }
 
+// Every import above has loaded by the time this line runs.
+const loadedAt = Date.now();
+
 // First, so that no error nothing catches ends the host, in the migrations
 // run before the start as anywhere else.
 reportProcessErrors(process);
@@ -119,6 +122,7 @@ parentPort.on("message", ({ data, ports }) => {
   }
   serveHostPort(port, {
     build: bundledBuild() ?? start.build,
+    loadedAt,
     nonce: grant.data.nonce,
     // Main's port closes when main ends, before the watchdog's next look.
     onClose: () => {
@@ -133,6 +137,7 @@ parentPort.on("message", ({ data, ports }) => {
     onStart: startInHost,
     pid: process.pid,
     ping: readLoad,
+    processStartedAt: performance.timeOrigin,
     run: start.run,
   });
 });

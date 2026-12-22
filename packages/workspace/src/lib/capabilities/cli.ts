@@ -4,11 +4,7 @@ import { z } from "zod";
 
 import { INSTRUMENT_COMMAND } from "../../model-text/commands/instrument-command";
 import { subprocessStdin } from "../shell-commands/utils";
-import {
-  recordWindowPicture,
-  type WindowPictures,
-  withWindowPictures,
-} from "../shell-commands/window-pictures";
+import { type WindowPictures } from "../shell-commands/window-pictures";
 import { refusedForRole, unavailableReason } from "./admit";
 import { noteRoleRefusal } from "./role-refusals";
 import {
@@ -441,21 +437,22 @@ function cliSubcommand(
       const ctx = capabilityContexts(scope, "cli", (named) =>
         shell.fs.readFileBuffer(shell.fs.resolvePath(shell.cwd, named)),
       )(shell.signal, shell);
-      // A picture of the window the call takes is collected here as well as
-      // for the bash call, so `--out` writes the picture rather than the
-      // words that point the model at it.
+      // A picture of the window the call takes is kept here as well as for
+      // the bash call, so `--out` writes the picture rather than the words
+      // that point the model at it.
       const pictures: WindowPictures = {};
-      const answer = await withWindowPictures(pictures, () =>
-        dispatch(
-          capability.name,
-          rawInput(capability, input, shell.stdin),
-          ctx,
-          registry,
-        ),
+      const answer = await dispatch(
+        capability.name,
+        rawInput(capability, input, shell.stdin),
+        {
+          ...ctx,
+          windowPicture: (png) => {
+            pictures.last = png;
+            ctx.windowPicture(png);
+          },
+        },
+        registry,
       );
-      if (pictures.last !== undefined) {
-        recordWindowPicture(pictures.last);
-      }
       if ("error" in answer) {
         const { kind, message } = answer.error;
         if (kind === "read-first" || kind === "card") {

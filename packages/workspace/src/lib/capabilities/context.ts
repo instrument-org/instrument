@@ -21,6 +21,7 @@ import {
   type Role,
   type ShellPath,
 } from "./define";
+import { recordWindowPicture } from "../shell-commands/window-pictures";
 
 /** What a shell knows about the bash call it runs, from which each call's context is made. */
 export interface CapabilityScope {
@@ -259,5 +260,6 @@ export function capabilityContexts(
         }),
     ...(signal === undefined ? {} : { signal }),
     surface,
+    windowPicture: recordWindowPicture,
   });
 }

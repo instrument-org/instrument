@@ -904,5 +904,39 @@
         "text": "Browse the web"
       }
     ]
+  },
+  {
+    "id": 55,
+    "question": "How do I get Instrument to make videos?",
+    "answer": "Connect something of your own that makes them: a Grok subscription, or a key from OpenRouter, Google, Vercel AI Gateway or xAI. The Video model link in Settings › AI providers opens Add a video provider while nothing connected makes them, and asks which model to use once one is added; then ask for a video in a chat. Instrument's own plans make none.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/settings/media-model-rows.tsx",
+        "text": "useVideoProviderAsk(model.picker)"
+      },
+      {
+        "file": "apps/studio/src/client/components/add-provider/provider-words.ts",
+        "text": "Add a video provider"
+      }
+    ]
+  },
+  {
+    "id": 56,
+    "question": "My OpenAI key stopped working and I have a new one. Where do I put it?",
+    "answer": "Settings › AI providers, under Keys and local models: Manage on the OpenAI row, then Replace beside the key, and Save. A chat that stopped on the old key has a Replace key button that opens the same place.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/message-error.tsx",
+        "text": "label: \"Replace key\""
+      },
+      {
+        "file": "apps/studio/src/client/components/ai-provider-edit-dialog.tsx",
+        "text": "setReplacingKey(true)"
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/providers-section.tsx",
+        "text": "manageProvider(config)"
+      }
+    ]
   }
 ]

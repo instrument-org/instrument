@@ -1,29 +1,45 @@
-import { createActor, type InputFrom } from "xstate";
+import {
+  type Actor,
+  type ActorOptions,
+  createActor,
+  type InputFrom,
+} from "xstate";
 
 import { workspaceMachine } from "../../machines/workspace";
-import { type WorkspaceRPCContext } from "../../rpc/base";
 import { attachChats } from "../chat/attach";
 import { loadChatIndex } from "../record-folders";
 import { setWorkspaceConfig } from "../workspace-config";
+import { type WorkspaceConfig } from "../../types";
 
 /**
- * Starts the workspace in this process, its host, on the config the host
- * built (`workspaceConfigOf`): its chat index read from the config's chats
+ * Starts the workspace in this process on the config its process built
+ * (`workspaceConfigOf`): its chat index read from the config's chats
  * folder, then the config published as the one `getWorkspaceConfig()`
- * reads, then its actor on that config, with the chats attached. Throws
- * where the actor fails to start, leaving the report to main, which the
- * start's failed answer reaches; answers the context the workspace's calls
- * are served with.
+ * reads, then its actor on that config, with the chats attached. The one
+ * way the workspace starts: in its host (`boot.ts`), and in the evals and
+ * scripts that run it in their own process. `inspect` is xstate's, for a
+ * script that logs what the actor does. Throws where the actor fails to
+ * start, leaving the report to the caller; answers the context the
+ * workspace's calls are served with, the actor as its `workspaceRef`.
  */
 export async function startWorkspaceActor(
   input: InputFrom<typeof workspaceMachine>,
-): Promise<WorkspaceRPCContext> {
+  {
+    inspect,
+  }: { inspect?: ActorOptions<typeof workspaceMachine>["inspect"] } = {},
+): Promise<{
+  workspaceConfig: WorkspaceConfig;
+  workspaceRef: Actor<typeof workspaceMachine>;
+}> {
   // Read before the config is published, which every use of the chat index
   // needs, so each one after it answers from memory.
   await loadChatIndex(input.config.chatsDir);
   setWorkspaceConfig(input.config);
 
-  const actor = createActor(workspaceMachine, { input });
+  const actor = createActor(workspaceMachine, {
+    input,
+    ...(inspect ? { inspect } : {}),
+  });
   attachChats(actor);
   actor.start();
 

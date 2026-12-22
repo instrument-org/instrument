@@ -144,7 +144,7 @@ Scheduled Chats loses its flag with it. The `schedule` command and the scheduler
 Also built in this stage:
 
 - **The browser work main did for the agent.** Page captures are encoded and PDF pages rasterized in the host; main sends pixels. Screencast frames are still encoded in main (open questions).
-- **The config the actor runs on.** The process that runs the workspace builds its config once (`workspaceConfigOf`), publishes it and starts the actor on that same object, so in the host `getWorkspaceConfig()`, the actor's context and every route's context are one object, and the workspace machine never publishes one. The model gateway is passed beside the config, not in it. The getter itself stays: ending it touches about 430 files, and no AsyncLocalStorage store carries config, so that half had nothing to remove.
+- **The config the actor runs on.** The process that runs the workspace builds its config once (`workspaceConfigOf`), publishes it and starts the actor on that same object, so in the host `getWorkspaceConfig()`, the actor's context and every route's context are one object, and the workspace machine never publishes one. The model gateway is passed beside the config, not in it. The getter itself stays: ending it touches about 430 files ([the plan for it](#the-workspace-config-after-the-split)), and no AsyncLocalStorage store carries config, so that half had nothing to remove.
 - **A host that ends.** A tool, a reply or a task a host crash cut off reads as interrupted when chats restarted, a stop reason of its own (`restarted`), not the quit's; a scheduled run it cut off is taken up by the next run. Windows are told at once when no run will follow, the launch's upgrades run again when the host ends under them, the quit starts no run once it has begun, a wait the Mac slept through is waited again, and an answer of main's that errors waits behind the inbox like any other. The chat index's version (`INDEX_VERSION`) moved to 33 with it, since a build from before reads a task a host crash cut off as the app closing and keeps the chat's digest without `restartedOn`, and the row's value cannot always tell its line apart from a real app close: a build from before and one from after on one computer each rebuild the index from the records when they find the other's.
 - **What main imports.** The barrel loads none of the actor, machines, routers or shell, a lint rule and the startup check hold that, and main takes the contract's types from the protocol entry.
 
@@ -164,6 +164,31 @@ Deleted with the flag: the in-process path (main's start and stop of the workspa
 What crosses is listed in one file, `protocol.ts` (`packages/workspace/src/lib/workspace-host/`): the control messages and the host's start, main's state, every row main serves with why it lives in main (`WHY_IN_MAIN`), every function of the workspace config sorted once (`CROSSINGS`), the inbox messages with their rules, the host's streams and the errors that cross. How they cross is in `crossing.ts`, the map is [workspace-host.md](../architecture/workspace-host.md), and [workspace-host-wire.md](../architecture/workspace-host-wire.md) lists every procedure on every port, generated from the routers. The wire protocol has a version, and `hello` refuses a host of another build than main's own, which only relaunching the app answers.
 
 The barrel main imports from, `@instrument-org/workspace/electron`, re-exports only what main uses, from modules that load none of the workspace's actor, machines, routers or shell; main takes the contract's types from `@instrument-org/workspace/workspace-host-protocol`. `startup-imports.test.ts` checks main's source against `MAIN_STARTUP_BANS` (`apps/studio/scripts/check-startup-bundle.ts`), just-bash included. Still to do with the barrel: split it into the pure helpers' own entries in the package's `exports`, so main can import nothing else from the package and the `exports` map is the boundary. The packages stay source-imported and unversioned, since they ship together in one app.
+
+### The workspace config after the split
+
+`WorkspaceConfig` (`packages/workspace/src/types.ts`) is one object the workspace reads through `getWorkspaceConfig()`: 390 reads in 188 of the package's own files, and 17 `hasWorkspaceConfig()` branches in 16. The host builds it once from what main serves and its start values and starts the actor on it (`startInHost`, `startWorkspaceActor`); evals and scripts start the actor through the same `startWorkspaceActor`. What it holds, and who owns each part once the split is finished:
+
+| Part | What | Owner after the split |
+| --- | --- | --- |
+| Start values (`StartValues`) | The workspace's folders, the machine folder, the programs the workspace runs, the device's id, the app's version, the sandbox switch | Main decides them once per run and hands them over at the start; the host keeps them as a plain, read-only value of its own (the host's places), passed to what reads them |
+| Derived places | The chats folder (local records where a copier runs), the legacy tasks folder, the paths parsed | The host, computed from the start values (`workspaceConfigOf`) |
+| Main's rows (`MAIN_ROWS.config`, 12 groups) | The browser, credentials, drafts, files, the hosted limiter, models, person data, preferences, printing, the tab host, telemetry, the Trash | Main, as service interfaces in `MainServices`; the host holds a client of them and nothing of the config |
+| Main's state (`mirror` rows) | Provider connections, model caches and routes, preferences and flags, the browser's guests | Main; the host reads its copy (`MainState`) directly, not through the config |
+| The reporter (`captureException`) | Every error the workspace reports, 109 of the getter's reads | The host's process, installed once at its composition root with the call breadcrumbs, crossing to main as a notice |
+| Host state (`programsWithoutSandbox`) | Whether the person let programs run outside the sandbox | The host, as a value of the sandbox's own |
+
+The order, each step landing alone with behavior unchanged:
+
+1. Main serves only services (about 70 files): the 12 row groups move from `MAIN_ROWS.config` into `MainServices`, the host adapters take a `MainClient`, main's `*Input()` builders and `serveConfigAsMain` go, `HOST_PROTOCOL_VERSION` goes to 3, and the wire reference is regenerated.
+2. The reporter (53 files, 109 calls): `lib/` calls `report(error, context)` from a reporter the host installs at its root; the config keeps the field only for what crosses.
+3. Plain values by subsystem, biggest first (`chat/` 41 files, top-level `lib/` 57, `apps/` 17, `shell-commands/` 14, `capabilities/` 13): each subsystem takes the places it reads from an object its entry point is handed, starting where one already reaches it (a route's `context.workspaceConfig`, the session machine's context, the tool factories' options). The instructions and permissions routes take their config from the call; `computer.places`, which a window can ask for before the start, waits for step 4.
+4. The `hasWorkspaceConfig()` branches: each becomes an answer its caller gives, the bash worker getting functions of its own and a test passing what it needs.
+5. The bash worker's config as a parameter: `entry.ts` hands the worker's subset to the command it runs instead of installing it.
+6. Tests off the global (about 170 files): `src/test/setup.ts`'s config becomes a per-test fixture, folder by folder.
+7. Delete `getWorkspaceConfig`, `hasWorkspaceConfig`, `setWorkspaceConfig` and `refuseWorkspaceConfigHere`.
+
+Steps 2 to 7 together are about 430 files, most of them mechanical. Each is past what one change should carry beside other work in the package, so each lands on its own once the package is quiet.
 
 ## The protections main has grown
 

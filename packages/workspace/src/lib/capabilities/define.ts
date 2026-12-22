@@ -92,6 +92,12 @@ export interface CapabilityContext {
   resolveShellPath?: (named: string) => string;
   signal?: AbortSignal;
   surface: Exclude<Surface, "tool">;
+  /**
+   * Takes the picture of the window a capability took, as a PNG, for the
+   * bash call's result to show the model (`recordWindowPicture`); the
+   * command line also keeps it for `--out`.
+   */
+  windowPicture: (png: Buffer) => void;
 }
 
 /** A path the command line named, as the shell resolved it, and what is there. */

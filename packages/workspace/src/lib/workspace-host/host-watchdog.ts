@@ -1,8 +1,8 @@
 import { measureHoldsWith } from "@instrument-org/shared/process-holds";
 import { url as inspectorUrl } from "node:inspector";
+import { type Worker, type WorkerOptions } from "node:worker_threads";
 
 import { type HostWatchdogData } from "./host-thread-watch";
-import createWatchdogWorker from "./host-watchdog-worker?nodeWorker";
 import {
   HOST_PING_EVERY_MS,
   HOST_UNANSWERED_PINGS_LIMIT,
@@ -25,14 +25,17 @@ const STACK_AFTER_MS =
 
 /**
  * Starts the host's watchdog (`host-thread-watch.ts`) in a worker thread of
- * its own, which tells main of a held thread on stderr and takes its stack
- * before main's heartbeat kills it, and has the time the whole process was
+ * its own, `host-watchdog-worker.ts` as `createWatchdogWorker` starts it,
+ * which tells main of a held thread on stderr and takes its stack before
+ * main's heartbeat kills it, and has the time the whole process was
  * held read as `heldMs` from then on. Gives back the beat for the host
  * thread's timer to call. The worker is unref'd, so it never keeps the host
  * from exiting; one that does not start is logged and leaves the host
  * without a watchdog.
  */
-export function startHostWatchdog(): { beat: () => void } {
+export function startHostWatchdog(
+  createWatchdogWorker: (options: WorkerOptions) => Worker,
+): { beat: () => void } {
   const beats = new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMENT);
   const counts = new Int32Array(beats);
   const held = new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT);

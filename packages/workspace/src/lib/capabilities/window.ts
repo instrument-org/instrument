@@ -75,7 +75,6 @@ import { noteTabAskedFor, shownBefore, tabToReuse } from "../chat/tab-reuse";
 import { noteTabCommand } from "../tab-activity";
 import { agentPathOfFileUrl, isLocalAddress } from "../local-page-address";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
-import { recordWindowPicture } from "../shell-commands/window-pictures";
 import { windowJustSentFrom } from "../chat/window-sends";
 import { takeWindowPicture } from "../window-picture";
 import {
@@ -591,7 +590,7 @@ export const windowLook = defineCapability({
     if ("error" in picture) {
       throw new Error(picture.error);
     }
-    recordWindowPicture(picture.png);
+    ctx.windowPicture(picture.png);
     return { hidden: picture.hidden, pointer: picture.pointer };
   },
   summary:

@@ -1,6 +1,6 @@
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type ProxyRoute } from "../../system-proxy";
-import { rowTable } from "./rows";
+import { rowTable } from "../crossing";
 
 /**
  * The plain values the workspace starts with, which main reads where it

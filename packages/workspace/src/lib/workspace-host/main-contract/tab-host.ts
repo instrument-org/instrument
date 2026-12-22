@@ -7,7 +7,7 @@ import {
 import { type MainState } from "../main-state";
 import { tabHostReads } from "../main-state/tab-host";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
+import { rowsFromMain, rowTable } from "../crossing";
 
 /** The windows and tabs main keeps: the rows main serves the host, by their place in the config. */
 export const tabHostRows = rowTable<WorkspaceConfig>()({

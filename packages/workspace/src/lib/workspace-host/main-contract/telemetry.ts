@@ -12,7 +12,7 @@ import { type WorkspaceConfig } from "../../../types";
 import { isRecord } from "../../is-record";
 import { fromCrossingWireError, toCrossingWireError } from "../wire-error";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
+import { rowsFromMain, rowTable } from "../crossing";
 
 /** Exceptions and the platform's refusals: the rows main serves the host, by their place in the config. */
 export const telemetryRows = rowTable<WorkspaceConfig>()({

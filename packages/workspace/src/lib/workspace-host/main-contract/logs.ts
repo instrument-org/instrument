@@ -1,4 +1,4 @@
-import { rowTable } from "./rows";
+import { rowTable } from "../crossing";
 
 /** One line the host logged, at its level. */
 export interface HostLogLine {

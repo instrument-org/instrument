@@ -7,7 +7,7 @@ import {
   type CopiedKind,
   type TakenIn,
 } from "../../local-records/records-copy";
-import { rowTable } from "./rows";
+import { rowTable } from "../crossing";
 
 /**
  * Main's records copier as the host reaches it: main relays its one copier

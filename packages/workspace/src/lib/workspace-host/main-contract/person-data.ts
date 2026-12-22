@@ -1,7 +1,7 @@
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
+import { rowsFromMain, rowTable } from "../crossing";
 
 /** What the person did and where they are: the rows main serves the host, by their place in the config. */
 export const personDataRows = rowTable<WorkspaceConfig>()({

@@ -1,5 +1,5 @@
 import { type LayoutMarks } from "../../layout-marks";
-import { rowTable } from "./rows";
+import { rowTable } from "../crossing";
 
 /**
  * The workspace's layout marks, which main keeps in `workspace.json`,

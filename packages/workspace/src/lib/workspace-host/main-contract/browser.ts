@@ -3,7 +3,7 @@ import { noop } from "radashi";
 import { type BrowserConfig, type WorkspaceConfig } from "../../../types";
 import { type BrowserReadName } from "../main-state/browser";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
+import { rowsFromMain, rowTable } from "../crossing";
 
 /** The in-app browser: the rows main serves the host, by their place in the config. */
 export const browserRows = rowTable<WorkspaceConfig>()({

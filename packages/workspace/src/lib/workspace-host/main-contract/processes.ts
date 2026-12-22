@@ -1,4 +1,4 @@
-import { rowTable } from "./rows";
+import { rowTable } from "../crossing";
 
 /** A process tree run `run` of the host started under `pid`. */
 export interface HostTree {

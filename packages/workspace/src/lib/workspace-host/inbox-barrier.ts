@@ -1,7 +1,7 @@
 import { mapEventIterator, ORPCError } from "@orpc/client";
 
-import { whenInboxApplied } from "./internal/inbox";
-import { type LinkInterceptor } from "./link";
+import { whenInboxApplied } from "./crossing";
+import { isStream, type LinkInterceptor } from "./link";
 
 /** Where a stamped answer names the last inbox batch main had posted before giving it. */
 const AT_SEQ = "__atInboxSeq__";
@@ -10,12 +10,6 @@ const AT_SEQ = "__atInboxSeq__";
 interface Stamped {
   [AT_SEQ]: number;
   answer: unknown;
-}
-
-function isStream(value: unknown): value is AsyncIteratorObject<unknown> {
-  return (
-    typeof value === "object" && value !== null && Symbol.asyncIterator in value
-  );
 }
 
 /** An error's `data` as main gave it, with the inbox batch the error follows. */

@@ -5,7 +5,7 @@ import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
 import { type CachedModels } from "../main-state/models";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
+import { rowsFromMain, rowTable } from "../crossing";
 
 /** The model connections, credentials and caches: the rows main serves the host, by their place in the config. */
 export const modelsRows = rowTable<WorkspaceConfig>()({

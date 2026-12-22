@@ -1,6 +1,115 @@
 import { type AnyRouter, os, type } from "@orpc/server";
+import { AsyncLocalStorage } from "node:async_hooks";
 
-import { type Notice } from "./notices";
+/*
+ * How what `protocol.ts` lists crosses: the rows main serves the host and
+ * the host's stand-ins for them, the notice lane the host tells main
+ * through, and the order the host applies main's inbox batches in.
+ */
+
+/**
+ * One thing the host tells main one way: the row it stands for, by its
+ * dotted path (`browser.sleepGuest`, `captureException`), and the
+ * arguments it was told with.
+ */
+export interface Notice {
+  args: unknown[];
+  row: string;
+}
+
+/**
+ * Whether `error` is a message refused before it was sent, for holding a
+ * value no structured clone carries (a function, a class's instance of the
+ * runtime's own): Node's port throws a `DataCloneError`, and V8's
+ * serializer under Electron's an `Error` saying the same.
+ */
+function isCloneFailure(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "DataCloneError" ||
+      // oxlint-disable-next-line studio/no-word-matching -- V8's serializer's own message, the one sign of a clone failure it gives under Electron
+      /could not be cloned/.test(error.message))
+  );
+}
+
+/**
+ * The host's side of the notice lane: notices said in one tick go to main
+ * as one batch, posted once the batch before it has been answered, so main
+ * applies them in the order they were said. `say` returns at once, as the
+ * synchronous function each notice stands for does, with a promise that
+ * settles once main has applied the batch the notice went in, or once
+ * posting it failed; it never rejects. A batch that fails to post goes to
+ * `failed`, and the next batch still posts. A batch refused for a notice no
+ * message can carry was never sent, so its notices are then posted one at a
+ * time, in order, and only the ones refused alone go to `failed`.
+ */
+export function noticeLane({
+  failed,
+  post,
+}: {
+  failed: (error: unknown) => void;
+  post: (batch: Notice[]) => Promise<unknown>;
+}): (notice: Notice) => Promise<void> {
+  /** This tick's batch, until the tick ends. */
+  let gathering: { applied: Promise<void>; notices: Notice[] } | undefined;
+  let posting = Promise.resolve();
+  return (notice) => {
+    if (gathering) {
+      gathering.notices.push(notice);
+      return gathering.applied;
+    }
+    const notices = [notice];
+    const gathered = new Promise<void>((resolve) => {
+      queueMicrotask(() => {
+        gathering = undefined;
+        resolve();
+      });
+    });
+    const applied = Promise.all([posting, gathered]).then(async () => {
+      try {
+        await post(notices);
+      } catch (error) {
+        if (notices.length === 1 || !isCloneFailure(error)) {
+          failed(error);
+          return;
+        }
+        for (const one of notices) {
+          try {
+            await post([one]);
+          } catch (alone) {
+            failed(alone);
+          }
+        }
+      }
+    });
+    gathering = { applied, notices };
+    posting = applied;
+    return applied;
+  };
+}
+
+/**
+ * Main's side of the notice lane: applies each notice of `batch` in order,
+ * through the handler its row names. Each stands alone: one that throws,
+ * or whose row has no handler, goes to `capture`, and the rest still apply.
+ */
+export function applyNotices(
+  batch: readonly Notice[],
+  handlers: ReadonlyMap<string, (...args: unknown[]) => unknown>,
+  capture: (error: unknown, notice: Notice) => void,
+): void {
+  for (const notice of batch) {
+    try {
+      const apply = handlers.get(notice.row);
+      if (!apply) {
+        throw new Error(`Main has no notice "${notice.row}"`);
+      }
+      apply(...notice.args);
+    } catch (error) {
+      capture(error, notice);
+    }
+  }
+}
 
 /**
  * How one function main serves the host crosses:
@@ -10,7 +119,7 @@ import { type Notice } from "./notices";
  *   signal, and an answer of bytes comes back as a `Buffer`.
  * - `stream`: answered with what it yields, item by item, until the call's
  *   signal aborts or the stream ends.
- * - `notice`: told one way through the notice lane (`notices.ts`), returning
+ * - `notice`: told one way through the notice lane (`noticeLane`), returning
  *   at once, as the synchronous function it stands for does; the host's
  *   stand-in answers a promise that settles once main has applied it.
  */
@@ -268,4 +377,110 @@ function rowsAt(
     }
   }
   return rows;
+}
+
+/**
+ * Batches applied strictly in `seq` order, whatever order they arrive in:
+ * one that arrives after a gap is held until the batches before it have
+ * applied. A batch already applied or held is ignored, so main may post a
+ * number again with no messages where posting it failed. Answers from main
+ * wait on `applied` (`inbox-barrier.ts`).
+ */
+function inboxInSeqOrder() {
+  let appliedSeq = 0;
+  const held = new Map<
+    number,
+    {
+      apply: () => Promise<void>;
+      reject: (error: unknown) => void;
+      resolve: () => void;
+    }
+  >();
+  const waiting = new Set<{ resolve: () => void; seq: number }>();
+  /** The seq of the batch whose messages are being applied, through everything its handlers start. */
+  const applying = new AsyncLocalStorage<number>();
+  let draining = false;
+
+  const drain = async () => {
+    if (draining) {
+      return;
+    }
+    draining = true;
+    for (
+      let next = held.get(appliedSeq + 1);
+      next;
+      next = held.get(appliedSeq + 1)
+    ) {
+      const seq = appliedSeq + 1;
+      held.delete(seq);
+      try {
+        await applying.run(seq, next.apply);
+        next.resolve();
+      } catch (error) {
+        next.reject(error);
+      }
+      appliedSeq = seq;
+      for (const waiter of waiting) {
+        if (waiter.seq <= appliedSeq) {
+          waiting.delete(waiter);
+          waiter.resolve();
+        }
+      }
+    }
+    draining = false;
+  };
+
+  return {
+    /**
+     * Settles once every batch up to `seq` has applied. A call made while a
+     * batch's own messages apply waits for nothing: the batch it would wait
+     * for may be the one applying, which is waiting on that call. Work that
+     * batch started (a timer, a stream) keeps its seq after it has applied,
+     * and waits as any other call does from then.
+     */
+    applied(seq: number): Promise<void> {
+      const startedBy = applying.getStore();
+      if (
+        seq <= appliedSeq ||
+        (startedBy !== undefined && startedBy > appliedSeq)
+      ) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve) => {
+        waiting.add({ resolve, seq });
+      });
+    },
+    /** Applies batch `seq` with `apply` once those before it have; settles as it does. */
+    post(seq: number, apply: () => Promise<void>): Promise<void> {
+      if (seq <= appliedSeq || held.has(seq)) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve, reject) => {
+        held.set(seq, { apply, reject, resolve });
+        void drain();
+      });
+    },
+  };
+}
+
+/** This process's inbox from main, in the order main numbered its batches. */
+const inOrder = inboxInSeqOrder();
+
+/**
+ * Applies batch `seq` with `apply` in this process's inbox once every batch
+ * numbered before it has applied (`inboxInSeqOrder`'s `post`).
+ */
+export function postInboxBatch(
+  seq: number,
+  apply: () => Promise<void>,
+): Promise<void> {
+  return inOrder.post(seq, apply);
+}
+
+/**
+ * Settles once this process's inbox has applied every batch up to `seq`
+ * (`inboxInSeqOrder`'s `applied`).
+ */
+export function whenInboxApplied(seq: number): Promise<void> {
+  return inOrder.applied(seq);
 }

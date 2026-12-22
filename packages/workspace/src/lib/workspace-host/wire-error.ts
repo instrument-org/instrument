@@ -14,6 +14,7 @@ import { TypedError } from "../errors";
 import { FolderHeldUpError } from "../local-records/folder-gate";
 import { SubprocessTreeTerminationError } from "../subprocess-tree";
 import { WorkspaceNotStartedError } from "../workspace-not-started-error";
+import { isStream } from "./link";
 
 /**
  * The errors that arrive as their own class across a link (`link.ts`): each
@@ -141,12 +142,6 @@ export function fromCrossingWireError(wire: WireError): Error {
   const error = fromWireError(wire);
   restoreCrossingClasses(error, wire);
   return error;
-}
-
-function isStream(value: unknown): value is AsyncIteratorObject<unknown> {
-  return (
-    typeof value === "object" && value !== null && Symbol.asyncIterator in value
-  );
 }
 
 /** `error` as an `ORPCError` that carries it across; an `ORPCError` crosses as itself. */

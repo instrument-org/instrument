@@ -21,12 +21,19 @@ import {
 import { type LayoutMarksService, layoutMarksRows } from "./layout-marks";
 import { type LogsService, logsRows } from "./logs";
 import { modelsFromMain, modelsRows } from "./models";
-import { applyNotices, type Notice, noticeLane } from "./notices";
 import { personDataFromMain, personDataRows } from "./person-data";
 import { preferencesFromMain, preferencesRows } from "./preferences";
 import { printingFromMain, printingRows } from "./printing";
 import { type ProcessesService, processesRows } from "./processes";
-import { noticeHandlers, rowsFromMain, rowTable, serveRows } from "./rows";
+import {
+  applyNotices,
+  type Notice,
+  noticeHandlers,
+  noticeLane,
+  rowsFromMain,
+  rowTable,
+  serveRows,
+} from "../crossing";
 import { type ShellService, shellRows } from "./shell";
 import { tabHostFromMain, tabHostRows } from "./tab-host";
 import { captureFromHost, telemetryFromMain, telemetryRows } from "./telemetry";

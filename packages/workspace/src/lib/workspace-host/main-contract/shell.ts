@@ -1,4 +1,4 @@
-import { rowTable } from "./rows";
+import { rowTable } from "../crossing";
 
 /**
  * The agent's shell processes, which main forks and grants the host a port

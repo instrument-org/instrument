@@ -11,7 +11,7 @@ import { isRefusedFile } from "../../refused-files";
 import { keptByNameOnly } from "../../workspace-files";
 import { cloudServiceFrom } from "../main-state/files";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
+import { rowsFromMain, rowTable } from "../crossing";
 
 /** The computer's files as main sees them: the rows main serves the host, by their place in the config. */
 export const filesRows = rowTable<WorkspaceConfig>()({

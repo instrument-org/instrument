@@ -2,7 +2,7 @@ import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
 import { preferencesReads } from "../main-state/preferences";
 import { type FromMain } from "./from-main";
-import { rowsFromMain, rowTable } from "./rows";
+import { rowsFromMain, rowTable } from "../crossing";
 
 /** The person's settings and the Developer flags: the rows main serves the host, by their place in the config. */
 export const preferencesRows = rowTable<WorkspaceConfig>()({

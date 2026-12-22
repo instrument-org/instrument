@@ -1,6 +1,6 @@
 # Run the workspace in its host process
 
-Status: open. Planned. Only the guard that keeps main's reach into the running workspace from growing is built (stage A, item 4). This is step 5 of [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), the step that moves the workspace actor into the utility process step 3 built, plus what steps 6 and 7 need from it. That plan owns the direction and the survey; this one owns the build: what crosses the boundary, in what order, what happens to the protections main has grown, and how the move is measured before it becomes the default.
+Status: open. Stage A is built except for three parts, and stages B to D are planned. What remains of A: the synchronous config reads sorted as snapshots, which nothing posts to the host yet (`MainState` has no fields); main's read of the agent's downloads folder inside `will-download` (`browser-view/downloads.ts`); and `openTabGuest` (`stores/workspace/tab-guests.ts`), which still sends to the actor directly, since a call through the host client lost a race against the agent's restore of the tab. This is step 5 of [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), the step that moves the workspace actor into the utility process step 3 built, plus what steps 6 and 7 need from it. That plan owns the direction and the survey; this one owns the build: what crosses the boundary, in what order, what happens to the protections main has grown, and how the move is measured before it becomes the default.
 
 ## Why
 
@@ -14,7 +14,7 @@ The host is still one JavaScript thread serving every chat in its workspace. A s
 
 `apps/studio/src/electron-main/workspace-boundary.json` is the count, kept exact by its test: every value main imports from the workspace package, sorted as pure (either process can import it) or reaching the running workspace, with the files that import each. Reaching values become calls to the host or move into it (actor start and teardown in `create-workspace-actor.ts`, the boot migrations in `upgrade-workspace.ts` but `settleDrafts`, which stays since main owns drafts); about 14 of them only read config main itself supplied and become pure once the values are arguments.
 
-`src/shared` and the preload import only types and schemas.
+`src/shared` and the preload import only pure values: types, schemas, constants and helpers that read nothing of the running workspace. The guard holds `src/shared` to that too.
 
 Main also reaches the running workspace without importing a symbol: nine in-process `call(workspaceRouter.*)` sites, the actor ref (`workspaceRef.send` in `stores/workspace/tab-guests.ts`, `stopAgentsForQuit(actor)`, `attachChats(actor)`), and Studio routes that read main's own callbacks back out of `context.workspaceConfig` (`rpc/routes/gateway.ts`, `apps.ts`, `debug.ts`).
 
@@ -22,7 +22,7 @@ The other direction is larger than the parent plan says. The actor's input (`Wor
 
 ## Interfaces
 
-Both directions are oRPC over the port step 3 established, so each side gets a typed client from a router it already has or a small new one. That replaces the parent plan's `ProxyChannel` idea: the typed interface already exists, and the renderer already speaks it. Buffers travel as transferred `ArrayBuffer`s on the `MessagePort`, never Base64.
+Both directions are oRPC over the port step 3 established, so each side gets a typed client from a router it already has or a small new one. That replaces the parent plan's `ProxyChannel` idea: the typed interface already exists, and the renderer already speaks it. Buffers travel as `ArrayBuffer`s in the structured message on the `MessagePort`, copied, never Base64: `MessagePortMain` transfers ports, not buffers.
 
 ### Host serves, main calls
 
@@ -87,7 +87,7 @@ Closures passed as arguments (`notePersonUsedTab(targetId, () => keptOpenerOfTab
 
 ### Large payloads
 
-CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, page pictures, app icons, the activity CSV and feedback pictures. Transferred buffers make that a copy, not an encode. If screencast frames show up in measurement, the alternative is main serving the CDP WebSocket itself so only the address crosses; do not build it ahead of a number.
+CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, page pictures, app icons, the activity CSV and feedback pictures. Posting the buffers as they are makes that a copy, not an encode. If screencast frames show up in measurement, the alternative is main serving the CDP WebSocket itself so only the address crosses; do not build it ahead of a number.
 
 ### Quit, crash and processes the agent started
 
@@ -106,7 +106,7 @@ No process work and no behavior change. Main reaches the running workspace only 
 1. Main stops opening the workspace's synced stores and chat records: apps, projects and chat reads go through the host interface.
 2. The 14 config-only helpers take their values as arguments.
 3. Synchronous calls in both directions become snapshots or `await`s, per the rule above. Closures become values or subscriptions.
-4. An import guard, built as a ratchet: `apps/studio/src/electron-main/workspace-boundary.test.ts` sorts every value main imports from the workspace package into pure or reaching (`workspace-boundary.json`), fails on a reaching value imported in a file not listed for it, on a new value not yet sorted, and on a listed file that no longer imports it, so the list only shrinks. It also holds the files that use the RPC context's `workspaceConfig` or `workspaceRef`. Stage A is done when both lists name only the in-process side of the interfaces, which stage B replaces with the port.
+4. An import guard, built as a ratchet: `apps/studio/src/electron-main/workspace-boundary.test.ts` sorts every value main and `src/shared` import from the workspace package into pure or reaching (`workspace-boundary.json`), fails on a reaching value imported in a file not listed for it, on a new value not yet sorted, and on a listed file that no longer imports it, so the list only shrinks. It also holds the files that use the RPC context's `workspaceConfig` or `workspaceRef`. Stage A is done when both lists name only the in-process side of the interfaces, which stage B replaces with the port: `lib/workspace-host-client.ts`, `lib/start-workspace.ts` (its `startRun(hostContext())`), `lib/workspace-run.ts`, `rpc/context.ts`, `rpc/initialize.ts` and `rpc/routes/index.ts`.
 
 5. The PATH that programs run with becomes a value the workspace package owns, and main's `process.env.PATH` stays as the app was launched with. Today main's environment carries it: `setupBinDirectory` puts the runtime `bin/` in front and the login shell's answer is written over it, and the workspace reads `process.env.PATH` in 11 files (the agent's shell and the PATH each bash worker message carries, local app servers, uv, ffmpeg, git, pnpm, the office install, the sign-in and step probes). That reaches every child of main, not only the programs the agent runs. The runtime `bin/node` is the app's own program and is `node` only beside `ELECTRON_RUN_AS_NODE` (`nodeExecEnv`), which is merged in at each spawn, so the folder reaches places the variable does not: a relaunched app inherits it, and a login shell started with it whose rc files run `node` starts the app. Three guards stop that from repeating (the PATH read leaves the folder out, a launch started from inside the read exits at entry, and the read starts only once the launch holds its lock), and they stay. The change:
    - One function in the workspace package answers "the PATH a program runs with": the runtime `bin/`, then the login shell's PATH, then the launch PATH. `startLoginShellPath` keeps starting at launch, in the background, since the first command waits on it, and stores its answer there in place of writing `process.env.PATH`. The saved copy and the fallback folders stand in as they do now.

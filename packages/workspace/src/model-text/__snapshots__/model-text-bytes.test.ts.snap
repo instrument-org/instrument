@@ -2585,7 +2585,7 @@ First write one sentence on why. Then, on the last line, write only one word: do
 
 exports[`the exported text constants > scheduleCommand 1`] = `
 {
-  "SCHEDULED_CHATS_LINE": "Work of yours can run later here, as a scheduled chat: \`instrument chats schedule\` runs this chat again by itself at the times a rule gives, each run a new turn in this chat. So "every weekday at 8, check these pages" or "on Friday, remind me" is a schedule on this chat, never a job on the computer (cron and launchctl stay refused). \`instrument chats schedule --help\` says how.",
+  "SCHEDULED_CHATS_LINE": "Work of yours can run later here, as a scheduled chat: \`instrument chats schedule\` runs this chat again by itself at the times a rule gives, each run a new turn in this chat. So "every weekday at 8, check these pages" is a schedule on this chat, never a job on the computer (cron and launchctl stay refused). "On Friday, remind me" can be one too: offer it beside the other places a reminder could go. \`instrument chats schedule --help\` says how.",
   "SCHEDULE_HELP": "With no arguments, shows this chat's schedule and its next runs.
 Setting one runs this chat by itself at those times, each run a new turn
 here that starts from a note saying which run it is; the user sees the

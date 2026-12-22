@@ -61,6 +61,7 @@ vi.mock("../host-process-trees", () => ({
 
 const { shellService } = await import("./shell");
 const { emitHostEnd, emitHostRun } = await import("../workspace-host-runs");
+const start = () => Promise.resolve();
 
 /** The last shell started, once its start has begun. */
 async function lastStarted() {
@@ -77,7 +78,7 @@ async function lastStarted() {
 describe("main's shell service", () => {
   it("starts a shell for a run under way, grants the run the other end of its port, and answers its exit", async () => {
     const grant = vi.fn();
-    emitHostRun({ grant, pid: 900, run: 1 });
+    emitHostRun({ grant, pid: 900, run: 1, start });
     const service = shellService();
 
     const starting = service.start({ run: 1 });
@@ -112,7 +113,7 @@ describe("main's shell service", () => {
     );
 
     const grant = vi.fn();
-    emitHostRun({ grant, pid: 901, run: 2 });
+    emitHostRun({ grant, pid: 901, run: 2, start });
     const starting = service.start({ run: 2 });
     const shell = await lastStarted();
     emitHostEnd({ pid: 901, reason: "crashed", run: 2 });

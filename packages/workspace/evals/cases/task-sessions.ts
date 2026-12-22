@@ -465,7 +465,7 @@ const t1WaitsOnTheCard: Assertion = {
         ask,
       ): ask is Exclude<
         typeof ask,
-        { kind: "pick" | "print" | "question" | "run" | "sign-in" }
+        { kind: "pick" | "print" | "question" | "sign-in" }
       > =>
         ask.kind === "folder" &&
         // By its end: a report read later runs under another home.

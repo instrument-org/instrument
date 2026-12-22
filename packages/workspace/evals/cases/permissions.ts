@@ -872,8 +872,7 @@ async function asksOf(
     ask.kind === "question" ||
     ask.kind === "sign-in" ||
     ask.kind === "pick" ||
-    ask.kind === "print" ||
-    ask.kind === "run"
+    ask.kind === "print"
       ? []
       : [{ kind: ask.kind, target: ask.target }],
   );

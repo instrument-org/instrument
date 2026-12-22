@@ -3417,22 +3417,6 @@ exports[`the notes a stored data part renders > requestNote 1`] = `
 ]
 `;
 
-exports[`the notes a stored data part renders > runAnswer 1`] = `
-[
-  [
-    "<user_message>",
-    "First",
-    "data-runAnswer",
-    "</user_message>",
-    "
-<instrument-system-note>
-The user pressed Run on "Add 3 items to your cart": \`python3 add_to_cart.py\` ran in this chat's shell. Exit code 0. Tell them how it went.
-</instrument-system-note>
-Added 3 items.",
-  ],
-]
-`;
-
 exports[`the notes a stored data part renders > scheduledRun 1`] = `
 [
   [

@@ -129,7 +129,6 @@ import { WEB_SEARCH_EVALS } from "./web-search";
 import { WINDOW_TABS_EVALS } from "./window-tabs";
 import { WINDOW_LOOK_EVALS } from "./window-look";
 import { WINDOW_OTHER_GROUP_EVALS } from "./window-other-group";
-import { RUN_CARD_EVALS } from "./run-card";
 import { WINDOW_WAIT_EVALS } from "./window-wait";
 import { WINDOW_WORKED_IN_EVALS } from "./window-worked-in";
 import { WAIT_ON_OUTSIDE_EVENT_EVALS } from "./wait-on-outside-event";
@@ -271,7 +270,6 @@ export const EVALS = [
   ...WINDOW_TABS_EVALS,
   ...WINDOW_LOOK_EVALS,
   ...WINDOW_OTHER_GROUP_EVALS,
-  ...RUN_CARD_EVALS,
   ...WINDOW_WAIT_EVALS,
   ...WINDOW_WORKED_IN_EVALS,
   ...WORKER_EVALS,

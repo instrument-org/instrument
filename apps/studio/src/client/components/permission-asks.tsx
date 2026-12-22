@@ -47,7 +47,6 @@ import { ShieldWarningIcon } from "@phosphor-icons/react/ShieldWarning";
 
 import { ButtonRow } from "./button-row";
 import { PrintAskCard } from "./print-ask-card";
-import { RunAskCard } from "./run-ask-card";
 import { BashCommandPreview } from "./message-part/bash-command-section";
 import { ComposerDock } from "./composer-dock";
 import { CopyButton } from "./copy-button";
@@ -80,7 +79,7 @@ function useAskTargetName(
 
 type Ask = Exclude<
   NonNullable<ReturnType<typeof useChatAsks>>[number],
-  { kind: "pick" | "print" | "question" | "run" | "sign-in" }
+  { kind: "pick" | "print" | "question" | "sign-in" }
 >;
 type PickAsk = Extract<
   NonNullable<ReturnType<typeof useChatAsks>>[number],
@@ -90,12 +89,8 @@ type PrintAsk = Extract<
   NonNullable<ReturnType<typeof useChatAsks>>[number],
   { kind: "print" }
 >;
-type RunAsk = Extract<
-  NonNullable<ReturnType<typeof useChatAsks>>[number],
-  { kind: "run" }
->;
-/** A card the dock draws: a permission card, one asking the person to choose files, one to print, or one to run a command. */
-type DockAsk = Ask | PickAsk | PrintAsk | RunAsk;
+/** A card the dock draws: a permission card, one asking the person to choose files, or one to print. */
+type DockAsk = Ask | PickAsk | PrintAsk;
 
 /**
  * What a card sends once the person chose files on it: the files, and the
@@ -115,17 +110,10 @@ function useChatAsks(chatId: ChatId) {
   ).data;
 }
 
-/**
- * The chat's open permission, pick, print and run cards; its questions and
- * sign-ins are drawn apart, and a run card goes once its command runs, which
- * the chat's end shows.
- */
+/** The chat's open permission, pick and print cards; its questions and sign-ins are drawn apart. */
 function useAsks(chatId: ChatId) {
   return useChatAsks(chatId)?.filter(
-    (ask): ask is DockAsk =>
-      ask.kind !== "question" &&
-      ask.kind !== "sign-in" &&
-      !(ask.kind === "run" && ask.running !== undefined),
+    (ask): ask is DockAsk => ask.kind !== "question" && ask.kind !== "sign-in",
   );
 }
 
@@ -216,19 +204,6 @@ export function PermissionAsksFoot({
             ) : null}
             {first.kind === "print" ? (
               <PrintAskCard
-                ask={first}
-                chatId={chatId}
-                key={first.id}
-                stackControls={
-                  stack.length > 1 ? (
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {`1 of ${stack.length}`}
-                    </span>
-                  ) : null
-                }
-              />
-            ) : first.kind === "run" ? (
-              <RunAskCard
                 ask={first}
                 chatId={chatId}
                 key={first.id}

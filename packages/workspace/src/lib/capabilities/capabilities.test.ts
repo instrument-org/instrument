@@ -567,7 +567,6 @@ describe("the registry", () => {
         "bookmarks.newFolder": "only the chat changes the user's bookmarks. Say in your report what the chat should change.",
         "bookmarks.remove": "only the chat changes the user's bookmarks. Say in your report what the chat should change.",
         "bookmarks.rename": "only the chat changes the user's bookmarks. Say in your report what the chat should change.",
-        "card.run": "only the chat puts up a run card. Say in your report what to run.",
         "chats.archive": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",
         "chats.list": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",
         "chats.mark_read": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",

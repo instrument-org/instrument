@@ -93,21 +93,6 @@ function printAsk(change: Partial<PrintAsk> = {}): PrintAsk {
   } as PrintAsk; // the device id is branded
 }
 
-type RunAsk = Extract<Ask, { kind: "run" }>;
-
-function runAsk(change: Partial<RunAsk> = {}): RunAsk {
-  return {
-    ...base,
-    answerable: true,
-    command: "python3 add_to_cart.py",
-    kind: "run",
-    reason: "Adds the 3 items you picked to your cart.",
-    running: false,
-    title: "Add 3 items to your cart",
-    ...change,
-  } as RunAsk; // the device id is branded
-}
-
 describe("cardNotice", () => {
   it("offers Allow and Don’t allow on a folder card", () => {
     expect(cardNotice(folderAsk())).toMatchInlineSnapshot(`
@@ -213,7 +198,6 @@ describe("settledNotice", () => {
     ["a sign-in", signInAsk(), false, "Connect Slack"],
     ["a pick", pickAsk(), false, "Choose your signed lease"],
     ["a print", printAsk(), false, "Print “lease.pdf”?"],
-    ["a run", runAsk({ here: false }), false, "Add 3 items to your cart"],
   ])(
     "tells of %s card a turn that said nothing left, by its line",
     (_name, ask, buttons, line) => {
@@ -250,14 +234,6 @@ describe("settledNotice", () => {
     ["a print card", printAsk({ here: false })],
   ])("says nothing of %s that is another computer’s", (_name, ask) => {
     expect(settled([ask])).toBeUndefined();
-  });
-
-  it("says nothing of a run card already answered from another device", () => {
-    expect(
-      settled([
-        runAsk({ answered: { by: "Phone", decision: "run", taken: false } }),
-      ]),
-    ).toBeUndefined();
   });
 
   it("tells of the first card this computer can answer", () => {

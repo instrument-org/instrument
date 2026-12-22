@@ -319,19 +319,10 @@ function StepMark({
       {warns ? (
         <WarningMark />
       ) : (
-        <IconMark>
+        <span className="flex size-5 items-center justify-center rounded-lg bg-black/5 dark:bg-white/5">
           {Icon && <Icon className="size-3 text-foreground/70" />}
-        </IconMark>
+        </span>
       )}
-    </span>
-  );
-}
-
-/** The quiet square a step's icon sits in at the start of its row. */
-export function IconMark({ children }: { children?: ReactNode }) {
-  return (
-    <span className="flex size-5 items-center justify-center rounded-lg bg-black/5 dark:bg-white/5">
-      {children}
     </span>
   );
 }

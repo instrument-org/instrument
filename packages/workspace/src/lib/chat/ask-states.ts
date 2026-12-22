@@ -108,8 +108,8 @@ function isRepliedPast(ask: AskRecord, moved: MovedPast | undefined): boolean {
 
 /**
  * Whether the person moved past an open question, sign-in or pick card, or
- * a permission or run card the chat itself asked: wrote after its call
- * (after it was asked, for a permission or a run), or stopped since. A permission card a task
+ * a permission card the chat itself asked: wrote after its call (after it
+ * was asked, for a permission), or stopped since. A permission card a task
  * asked, or one a running command waits on, and a print card stay until
  * they are answered.
  */
@@ -117,7 +117,7 @@ function isMovedPast(ask: AskRecord, moved: MovedPast | undefined): boolean {
   if (ask.kind === "print" || ask.stage.is !== "open" || !moved) {
     return false;
   }
-  if (ask.kind === "permission" || ask.kind === "run") {
+  if (ask.kind === "permission") {
     return (
       ask.askers.every(
         (asker) => asker.sessionId === moved.session && !asker.waits,

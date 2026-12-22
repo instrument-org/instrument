@@ -5,6 +5,11 @@ import { router as workspaceRouter } from "../../rpc";
 import { isReportableRPCError } from "../../rpc/report-policy";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 import { hostCallContext } from "./host-context";
+import {
+  breadcrumbCalls,
+  meterPayloads,
+  trackCallsForStalls,
+} from "./host-rpc-interceptors";
 import { isStream, serveOnPort, type ServedCallInterceptor } from "./link";
 
 /**
@@ -60,6 +65,8 @@ const captureWindowCallErrors: ServedCallInterceptor = async ({
  * Serves the workspace's router to one window over the port main granted
  * for it, named by its `webContents` id, which every call from the port
  * carries in its context: the id comes from the grant, never from a call.
+ * Each call is noted for the host's stall monitor and as a breadcrumb, and
+ * what it sends the window is added to the payload totals.
  * Once the port closes, as when the window closes or loads again, every
  * call it was making sees its signal abort.
  */
@@ -68,6 +75,11 @@ export function serveWindowPort(
   webContentsId: number,
 ): void {
   serveOnPort(windowRouter, port, hostCallContext(webContentsId), {
-    interceptors: [captureWindowCallErrors],
+    interceptors: [
+      trackCallsForStalls,
+      breadcrumbCalls,
+      meterPayloads,
+      captureWindowCallErrors,
+    ],
   });
 }

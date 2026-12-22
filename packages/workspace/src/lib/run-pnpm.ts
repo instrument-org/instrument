@@ -4,6 +4,7 @@ import { execa } from "execa";
 
 import { type AbsolutePath } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
+import { appExecPath } from "./app-exec-path";
 import { nodeToolsEnv } from "./tool-isolation";
 import { nodeBuildEnvFor, nodeInstallEnvFor } from "./tool-isolation-env";
 import { ensureBinPrograms } from "./bin-programs";
@@ -128,8 +129,8 @@ export async function runPnpmOutsideSandbox({
 }) {
   const sink = currentShellOutputSink();
   const { nodeExecEnv, pnpmBinPath, runtimeDir } = getWorkspaceConfig();
-  recordProgramStart(process.execPath, "skipped");
-  const subprocess = execa(process.execPath, [pnpmBinPath, ...args], {
+  recordProgramStart(appExecPath(), "skipped");
+  const subprocess = execa(appExecPath(), [pnpmBinPath, ...args], {
     all: true,
     cancelSignal: sink ? undefined : signal,
     cwd,

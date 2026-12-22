@@ -16,6 +16,7 @@ import { type Rules } from "../permissions/rules";
 import { runtimeLayout } from "../runtime-dir";
 import { getWorkspaceConfig } from "../workspace-config";
 import { windowsSystemProgram } from "../windows-system-program";
+import { appExecPath } from "../app-exec-path";
 
 /**
  * Whether MXC holds on this machine, decided by running it rather than by
@@ -300,7 +301,7 @@ function runInFolder(
   };
   const spawned = launch(
     { readOnly: [], readWrite: [], rules },
-    process.execPath,
+    appExecPath(),
     [
       "-e",
       CANARY_SCRIPT,

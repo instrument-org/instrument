@@ -16,6 +16,7 @@ import { skillSourceRoots } from "../skills";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { readPermissionSettings, type Rules, rulesFor } from "./rules";
+import { appExecPath } from "../app-exec-path";
 
 /**
  * The rules one chat's shell is held to: Settings › Permissions, the chat's
@@ -110,9 +111,7 @@ function toolBinFolders(toolBinDir: string): string[] {
  * The Mac app bundle the running binary is in, which a chat's `node` is: its
  * outermost `.app`. Undefined for a binary in no bundle.
  */
-export function runningAppBundle(
-  execPath = process.execPath,
-): string | undefined {
+export function runningAppBundle(execPath = appExecPath()): string | undefined {
   const parts = execPath.split("/");
   const app = parts.findIndex((part) => part.endsWith(".app"));
   return app > 0 ? parts.slice(0, app + 1).join("/") : undefined;

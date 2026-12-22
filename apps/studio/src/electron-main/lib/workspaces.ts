@@ -1168,7 +1168,7 @@ function executableNameOf(pid: number): string | undefined {
       }
       default:
         return path.basename(
-          ask("ps", ["-p", pid.toString(), "-o", "comm="]).trim(),
+          ask("/bin/ps", ["-p", pid.toString(), "-o", "comm="]).trim(),
         );
     }
   } catch {

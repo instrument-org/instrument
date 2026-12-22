@@ -26,6 +26,7 @@ import {
   stringArray,
 } from "./utils";
 import { workDir } from "../work-dir";
+import { appExecPath } from "../app-exec-path";
 
 // Unrecognized flags are forwarded to node as-is; these are refused instead,
 // because they park the process on a debugger or a file watcher that nothing
@@ -58,7 +59,7 @@ export async function execNode(
     ));
   try {
     return await run(
-      process.execPath,
+      appExecPath(),
       [...preload, ...args],
       {
         ...(scriptChannel && { scriptChannel }),

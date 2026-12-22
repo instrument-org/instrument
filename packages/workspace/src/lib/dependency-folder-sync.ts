@@ -9,6 +9,7 @@ import {
 } from "../schemas/cloud-service";
 import { findCloudService } from "./cloud-service";
 import { reachOf } from "./permissions/rules";
+import { programEnv } from "./program-search-path";
 import {
   classifyHostPath,
   type WorkspaceFsLayout,
@@ -61,7 +62,7 @@ export interface SyncMarks {
 
 function succeeds(program: string, args: string[]): Promise<boolean> {
   return new Promise((resolve) => {
-    execFile(program, args, { timeout: 5000 }, (error) => {
+    execFile(program, args, { env: programEnv(), timeout: 5000 }, (error) => {
       resolve(error === null);
     });
   });

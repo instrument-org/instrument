@@ -28,6 +28,7 @@
     "./page-title": "./src/lib/page-title.ts",
     "./program-runner": "./src/lib/program-runner.ts",
     "./records-copier": "./src/lib/local-records/copier-main.ts",
+    "./bare-name-spawns": "./src/test/helpers/bare-name-spawns.ts",
     "./browser-target-id": "./src/schemas/browser-target-id.ts",
     "./record-file-names": "./src/lib/records/file-names.ts",
     "./report-outline": "./src/lib/report-outline.ts",

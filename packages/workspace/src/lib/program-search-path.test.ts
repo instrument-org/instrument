@@ -1,13 +1,34 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
 // trace to the change that breaks it, so scripts/land.sh always runs it.
-// turn end: packages/workspace/src/**/*.ts with process\.env
+// turn end: packages/workspace/src/**/*.ts with process\.env|child_process|execa
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { bareNameSpawns } from "../test/helpers/bare-name-spawns";
 import { programEnv, setProgramSearchPath } from "./program-search-path";
 
 const SRC = path.resolve(import.meta.dirname, "..");
+
+/** The package's own source files, by path under `src/`, tests left out. */
+function sourceFiles(): string[] {
+  return readdirSync(SRC, { recursive: true })
+    .map((file) => String(file).split(path.sep).join("/"))
+    .filter(
+      (file) =>
+        /\.(ts|tsx|mts)$/.test(file) &&
+        !/\.test\.tsx?$/.test(file) &&
+        !file.startsWith("test/"),
+    );
+}
+
+/**
+ * Programs the package may start by a bare name with no `env`, as
+ * `<path under src/>: <program>`, each found in a folder the PATH the app is
+ * launched with always has. Everything else is started by its whole path or
+ * with the PATH programs run with (`programEnv`).
+ */
+const BARE_NAMES_ALLOWED = new Set<string>([]);
 
 /**
  * Where the package may read or write `process.env.PATH`, by path under
@@ -29,19 +50,62 @@ const READS_PATH =
 
 describe("the PATH programs run with", () => {
   it("is read only through programSearchPath", () => {
-    const readers = readdirSync(SRC, { recursive: true })
-      .map((file) => String(file).split(path.sep).join("/"))
-      .filter(
-        (file) =>
-          /\.(ts|tsx|mts)$/.test(file) &&
-          !/\.test\.tsx?$/.test(file) &&
-          !file.startsWith("test/") &&
-          !ALLOWED.has(file),
-      )
+    const readers = sourceFiles()
+      .filter((file) => !ALLOWED.has(file))
       .filter((file) =>
         READS_PATH.test(readFileSync(path.join(SRC, file), "utf8")),
       );
     expect(readers).toEqual([]);
+  });
+
+  it("is given to every program started by a bare name", () => {
+    const started = sourceFiles().flatMap((file) =>
+      bareNameSpawns(readFileSync(path.join(SRC, file), "utf8")).map(
+        ({ line, program }) => ({ file, line, program }),
+      ),
+    );
+    expect(
+      started.filter(
+        ({ file, program }) => !BARE_NAMES_ALLOWED.has(`${file}: ${program}`),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("bareNameSpawns", () => {
+  it("finds a bare name started with no env, however the file names the call", () => {
+    const source = [
+      'import { execFile, spawn } from "node:child_process";',
+      "const run = promisify(execFile);",
+      'spawn("du", ["-sk", dir]);',
+      'await run("ioreg", [',
+      "  // the machine's own",
+      "]);",
+      'spawn("du", ["-sk", dir], { env: programEnv() });',
+      'spawn("/usr/bin/du", ["-sk", dir]);',
+      'execSync(["dbus-send --session", method].join(" "));',
+      'execFile("getfattr", [process.env.HOME], { timeout: 5000 });',
+    ].join("\n");
+    expect(bareNameSpawns(source)).toMatchInlineSnapshot(`
+      [
+        {
+          "line": 3,
+          "program": "du",
+        },
+        {
+          "line": 4,
+          "program": "ioreg",
+        },
+        {
+          "line": 9,
+          "program": "dbus-send",
+        },
+        {
+          "line": 10,
+          "program": "getfattr",
+        },
+      ]
+    `);
   });
 });
 

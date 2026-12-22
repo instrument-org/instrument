@@ -13,6 +13,7 @@ import {
   windowsPowerShell,
   windowsSystemProgram,
 } from "../windows-system-program";
+import { appExecPath } from "../app-exec-path";
 
 // Windows' ransomware protection (Controlled folder access) keeps programs
 // it does not trust from changing the folders it guards, and a blocked
@@ -216,7 +217,7 @@ export function pathsTouch(a: string, b: string): boolean {
 export function isOurProgram(
   program: string,
   {
-    installDir = nodePath.dirname(process.execPath),
+    installDir = nodePath.dirname(appExecPath()),
     ran = [],
     runtimeDir,
   }: { installDir?: string; ran?: readonly string[]; runtimeDir: string },

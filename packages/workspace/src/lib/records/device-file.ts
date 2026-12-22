@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { readJsonRecord, updateJsonRecord } from "../json-record-file";
 import { watchDevices } from "../synced-store/watch-devices";
+import { windowsPowerShell } from "../windows-system-program";
 import { type DeviceId, DeviceIdSchema } from "./device-id";
 
 /**
@@ -352,10 +353,14 @@ export async function readComputerName(
 ): Promise<string> {
   if (platform === "darwin") {
     try {
-      const { stdout } = await run("scutil", ["--get", "ComputerName"], {
-        encoding: "utf8",
-        timeout: 5000,
-      });
+      const { stdout } = await run(
+        "/usr/sbin/scutil",
+        ["--get", "ComputerName"],
+        {
+          encoding: "utf8",
+          timeout: 5000,
+        },
+      );
       const name = stdout.trim();
       if (name !== "") {
         return name;
@@ -432,7 +437,7 @@ export async function readComputerForm(
 ): Promise<ComputerForm | undefined> {
   try {
     if (platform === "darwin") {
-      const { stdout } = await run("pmset", ["-g", "batt"], {
+      const { stdout } = await run("/usr/bin/pmset", ["-g", "batt"], {
         encoding: "utf8",
         timeout: 5000,
       });
@@ -440,7 +445,7 @@ export async function readComputerForm(
     }
     if (platform === "win32") {
       const { stdout } = await run(
-        "powershell.exe",
+        windowsPowerShell(),
         [
           "-NoProfile",
           "-NonInteractive",

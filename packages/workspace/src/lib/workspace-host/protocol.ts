@@ -17,6 +17,12 @@ export const HOST_PROTOCOL_VERSION = 1;
 export const HostStartSchema = z.object({
   /** The app's version, which `hello` answers with. */
   build: z.string(),
+  /**
+   * The app's own program (main's `process.execPath`): this process runs
+   * Electron's helper program, which the workspace must not start as Node or
+   * name in its rules (`appExecPath`).
+   */
+  execPath: z.string(),
   /** The main process, whose end the host watches for (`watchParent`). */
   parentPid: z.number().int(),
   /** The workspace's machine folder: the one workspace this process hosts. */

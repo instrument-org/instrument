@@ -19,6 +19,7 @@ import { appProgramPath } from "../app-program";
 import { appProgramLaunch } from "../catalog";
 import { type LocalMcpAppManifest } from "../manifest";
 import { workspaceMachineDir } from "../../workspace-machine-dir";
+import { appExecPath } from "../../app-exec-path";
 
 /** How a local server is started: what to run, with what, in what environment. */
 export interface LocalServerLaunch {
@@ -109,7 +110,7 @@ export async function prepareLocalServer({
   const searchPath = programSearchPath();
   return ok({
     args: [installed.value, ...(manifest.args ?? [])],
-    command: process.execPath,
+    command: appExecPath(),
     env: {
       ...getWorkspaceConfig().nodeExecEnv,
       ...(searchPath ? { PATH: searchPath } : {}),
@@ -267,8 +268,9 @@ async function installNodePackage({
 
   const { nodeExecEnv, pnpmBinPath, runtimeDir } = getWorkspaceConfig();
   // pnpm ships as a script for node to run, and the node that runs it is the
-  // one this process is: the same way every other install in the app goes out
-  // (see run-pnpm.ts), and the reason no `node` has to be on PATH.
+  // app's own program (`appExecPath`): the same way every other install in
+  // the app goes out (see run-pnpm.ts), and the reason no `node` has to be on
+  // PATH.
   const result = await execa(
     pnpmBinPath,
     ["add", manifest.package, "--ignore-workspace"],
@@ -296,6 +298,7 @@ async function installNodePackage({
       },
       node: true,
       nodeOptions: [],
+      nodePath: appExecPath(),
       reject: false,
       timeout: INSTALL_TIMEOUT_MS,
     },

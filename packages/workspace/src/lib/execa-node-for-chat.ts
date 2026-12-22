@@ -19,6 +19,7 @@ import {
 } from "./native-sandbox";
 import { getWorkspaceConfig } from "./workspace-config";
 import { workDir } from "./work-dir";
+import { appExecPath } from "./app-exec-path";
 
 export function execaNodeForChat<
   OptionsType extends Omit<Options, "cwd"> = Omit<Options, "cwd">,
@@ -39,7 +40,7 @@ export function execaNodeForChat<
   // would put process.execPath in front of sandbox-exec, is replaced by
   // naming it in the arguments.
   const spawned = wrapNativeCommand(
-    process.execPath,
+    appExecPath(),
     [file instanceof URL ? fileURLToPath(file) : file, ...arguments_],
     reach ?? null,
   );

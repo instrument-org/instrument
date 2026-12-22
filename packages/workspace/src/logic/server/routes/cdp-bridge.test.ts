@@ -251,6 +251,7 @@ describe("openTargetSession on a local page", () => {
 
   function connect(target = targetId, { withCapture = false } = {}) {
     const guest = {
+      isAsleep: false,
       isGone: false,
       // Main's answer to the page's document fails, as it does once the
       // link to main has closed.
@@ -320,6 +321,7 @@ describe("openTargetSession on a local page", () => {
           guest.readFails
             ? Promise.reject(new Error("The link to main closed"))
             : Promise.resolve(guest.url),
+        isGuestAsleep: () => guest.isAsleep,
         listTargets: () => Promise.resolve([]),
         sendCommand: judgingBy(() => guest.url, sendCommand),
         setAgentFileRoots,
@@ -742,19 +744,52 @@ describe("openTargetSession on a local page", () => {
     expect(pageEvents[0]).toContain("confine.html");
   });
 
-  it("puts back what the agent changed about the page when it leaves", async () => {
+  it("puts back only what the agent changed about the page when it leaves", async () => {
     const { close, command, sendCommand } = connect();
     await command("Page.enable");
+    await command("Fetch.enable");
+    await command("Network.setBlockedURLs", { urls: ["*.png"] });
+    await command("Runtime.evaluate", { expression: "document.title" });
+    sendCommand.mockClear();
     close();
-    const methods = sendCommand.mock.calls.map(([, method]) => method);
-    expect(methods).toEqual(
-      expect.arrayContaining([
-        "Network.setBlockedURLs",
-        "Emulation.setScriptExecutionDisabled",
-        "Emulation.setCPUThrottlingRate",
-        "Network.emulateNetworkConditions",
-      ]),
+    expect(
+      sendCommand.mock.calls.map(([, method, params]) => [method, params]),
+    ).toEqual([
+      ["Fetch.disable", {}],
+      ["Network.setBlockedURLs", { urls: [] }],
+    ]);
+  });
+
+  it("puts back a setting whose command the page never answered", async () => {
+    const { close, command, sendCommand } = connect();
+    await command("Page.enable");
+    sendCommand.mockImplementationOnce(() =>
+      Promise.reject(new Error("CDP command timed out")),
     );
+    await command("Emulation.setScriptExecutionDisabled", { value: true });
+    sendCommand.mockClear();
+    close();
+    expect(
+      sendCommand.mock.calls.map(([, method, params]) => [method, params]),
+    ).toEqual([["Emulation.setScriptExecutionDisabled", { value: false }]]);
+  });
+
+  it("answers agent-browser's check of a page asleep without sending it anything", async () => {
+    const { close, command, guest, sendCommand } = connect();
+    await command("Page.enable");
+    guest.isAsleep = true;
+    sendCommand.mockClear();
+    const check = await command("Runtime.evaluate", { expression: "1" });
+    expect(check).toMatchObject({
+      result: { result: { type: "number", value: 1 } },
+    });
+    close();
+    expect(sendCommand).not.toHaveBeenCalled();
+
+    const other = connect();
+    other.guest.isAsleep = true;
+    await other.command("Runtime.evaluate", { expression: "document.title" });
+    expect(other.sendCommand).toHaveBeenCalledOnce();
   });
 
   it("takes back the scripts, bindings, and switched-off checks the agent left when it leaves", async () => {
@@ -892,9 +927,6 @@ describe("openTargetSession on a local page", () => {
       );
       await page.command(method, params);
       page.close();
-      const atClose = page.sendCommand.mock.calls.map(
-        ([, sent, sentParams]) => [sent, sentParams],
-      );
       page.sendCommand.mockClear();
       return {
         ...page,
@@ -906,7 +938,6 @@ describe("openTargetSession on a local page", () => {
             sentParams,
           ]);
         },
-        atClose,
       };
     }
 
@@ -953,8 +984,7 @@ describe("openTargetSession on a local page", () => {
         ["Runtime.removeBinding", { name: "leak" }],
       ],
     ])("puts %s back when its answer arrives", async (method, params, undo) => {
-      const { answers, atClose } = await leavesBeforeAnswer(method, params);
-      expect(atClose).not.toContainEqual(undo);
+      const { answers } = await leavesBeforeAnswer(method, params);
       expect(await answers()).toEqual([undo]);
     });
 
@@ -1039,12 +1069,22 @@ describe("openTargetSession on a local page", () => {
     );
     const first = connect(target);
     const second = connect(target);
-    await first.command("Page.enable");
+    await first.command("Fetch.enable");
+    await first.command("Target.setAutoAttach", { autoAttach: true });
     await second.command("Page.enable");
     first.close();
-    expect(first.sendCommand).toHaveBeenCalledWith(target, "Fetch.disable", {});
+    expect(first.sendCommand).toHaveBeenLastCalledWith(
+      target,
+      "Fetch.disable",
+      {},
+    );
     expect(first.setAgentFileRoots).not.toHaveBeenCalledWith(target, null);
     second.close();
+    expect(second.sendCommand).toHaveBeenLastCalledWith(
+      target,
+      "Target.setAutoAttach",
+      { autoAttach: false, flatten: true, waitForDebuggerOnStart: false },
+    );
     expect(second.setAgentFileRoots).toHaveBeenCalledWith(target, null);
   });
 });
@@ -1359,8 +1399,9 @@ describe("openTargetSession with a frame in a process of its own", () => {
 
   it("puts back what the agent left on a frame, and stops attaching frames, when it leaves", async () => {
     const { attaches, close, command, sendCommand, target } = connect();
-    await command("Page.enable");
+    await command("Target.setAutoAttach", { autoAttach: true });
     await attaches("iframe", "https://booking.example/widget");
+    await command("Fetch.enable", {}, FRAME);
     await command(
       "Page.addScriptToEvaluateOnNewDocument",
       { source: "1" },

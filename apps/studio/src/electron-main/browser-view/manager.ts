@@ -34,9 +34,8 @@ import {
   type JudgedDocument,
   type LeftOnPage,
   noteLeftOnPage,
-  RELEASED_ON_LEAVING,
+  noteSetting,
   StoreId,
-  TEARDOWN_RESETS,
   undoLeftOnPage,
   USE_MARK_RETRY_MS,
 } from "@instrument-org/workspace/electron";
@@ -2416,11 +2415,13 @@ function createBrowserViewManager(): BrowserViewManager {
   /**
    * The guest a command or a capture is for, once it can be sent one: not
    * being taken down, with the document `judged` names still loaded, and
-   * woken, and drawing, when asleep. Undefined for a target with no guest.
+   * woken, and drawing, when asleep, unless `asleep` says it may stay so.
+   * Undefined for a target with no guest.
    */
   async function readyGuest(
     targetId: BrowserTargetId,
     judged: JudgedDocument | undefined,
+    { asleep = false }: { asleep?: boolean } = {},
   ): Promise<BrowserEntry | undefined> {
     const entry = entries.get(targetId);
     if (entry?.closing) {
@@ -2432,7 +2433,7 @@ function createBrowserViewManager(): BrowserViewManager {
         throw new DocumentChangedError(loaded);
       }
     }
-    if (entry) {
+    if (entry && !asleep) {
       await wakeGuest(entry, notifyEntriesChanged);
     }
     return entry;
@@ -2452,7 +2453,8 @@ function createBrowserViewManager(): BrowserViewManager {
 
   /**
    * Every command reaches the page through here, so a sleeping guest is
-   * woken, and has drawn a frame, before any of them is sent. Only an
+   * woken, and has drawn a frame, before any of them is sent, except the one
+   * the browser answers itself: which frames the debugger attaches to. Only an
    * agent's commands keep the page in its window (`isInUse`): the app's own
    * load of a page opened or brought back is no one's work in it. A guest
    * being taken down is neither woken nor sent anything: the commands that
@@ -2465,7 +2467,9 @@ function createBrowserViewManager(): BrowserViewManager {
     frameSession: string | undefined,
     { byAgent, judged }: { byAgent: boolean; judged?: JudgedDocument },
   ) {
-    await readyGuest(targetId, judged);
+    await readyGuest(targetId, judged, {
+      asleep: method === "Target.setAutoAttach",
+    });
     const dispatch = () =>
       sendCommand({
         byAgent,
@@ -2827,11 +2831,7 @@ function createBrowserViewManager(): BrowserViewManager {
             continue;
           }
           const putBack = (left: LeftOnPage, frameSession?: string) => {
-            for (const [method, params] of [
-              ...RELEASED_ON_LEAVING,
-              ...TEARDOWN_RESETS,
-              ...undoLeftOnPage(left),
-            ]) {
+            for (const [method, params] of undoLeftOnPage(left)) {
               void sendToGuest(targetId, method, params, frameSession, {
                 byAgent: false,
               }).catch(noop);
@@ -2920,6 +2920,7 @@ function createBrowserViewManager(): BrowserViewManager {
           left = leftOnTarget.frames.get(frameSession) ?? emptyLeftOnPage();
           leftOnTarget.frames.set(frameSession, left);
         }
+        noteSetting(left, method);
         if (method === "Page.startScreencast") {
           casting.add(targetId);
         }

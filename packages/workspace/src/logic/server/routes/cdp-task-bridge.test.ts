@@ -250,6 +250,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
           : undefined,
       getLoadedDocumentUrl: (targetId: BrowserTargetId) =>
         Promise.resolve(loadedDocumentOf(targetId)),
+      isGuestAsleep: () => false,
       listTargets: () =>
         Promise.resolve(
           [...live].map((id) => ({

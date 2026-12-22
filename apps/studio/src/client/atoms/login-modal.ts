@@ -1,4 +1,5 @@
 import type { AfterSignInPage } from "@/client/lib/connect-answers";
+import type { MediaKind } from "@/client/lib/media-kind";
 import type { ConnectResult } from "@/client/hooks/use-connect-flow";
 
 import { studioModalAtom } from "@/client/atoms/studio-modal";
@@ -13,10 +14,10 @@ export interface LoginModalProps {
   // Instrument itself. Otherwise the Add a provider sheet opens, with
   // Instrument's free trial in it while signed out.
   instrumentOnly?: boolean;
-  // The Add a provider sheet with only the providers that make images, for
-  // Settings › Image model: one added finishes the flow with no main model
-  // step after it.
-  imagesOnly?: boolean;
+  // The Add a provider sheet with only the providers that make images, or
+  // videos, for Settings › Image model and Video model and a chat's card: one
+  // added finishes the flow with no main model step after it.
+  makes?: MediaKind;
   // Back in the Add a provider sheet's footer, to what opened it.
   onBack?: () => void;
   // Why it opened: `dictation` is a press of the mic while signed out, and

@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import { ImageModelResetToast } from "./image-model-reset-toast";
+import { MediaModelResetToast } from "./media-model-reset-toast";
 
 const mocks = vi.hoisted(() => ({
   openSettings: vi.fn(),
@@ -45,7 +45,7 @@ vi.mock(import("@/client/atoms/settings-modal"), () => ({
 }));
 
 it("says the image model was reset, naming the next one, with Change opening its row", async () => {
-  render(<ImageModelResetToast />);
+  render(<MediaModelResetToast kind="image" />);
 
   await vi.waitFor(() => {
     expect(mocks.toast).toHaveBeenCalledWith("Image model reset", {

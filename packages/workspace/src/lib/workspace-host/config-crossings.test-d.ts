@@ -120,6 +120,8 @@ const SYNCHRONOUS = {
   "tablessPages.backToNoGroup": "notice",
   "tablessPages.keep": "notice",
   "tablessPages.list": "snapshot",
+  "videoModelCache.read": "snapshot",
+  "videoModelCache.write": "notice",
   windowForChat: "snapshot",
 } as const satisfies Record<
   SyncPath,
@@ -181,6 +183,7 @@ const ASYNCHRONOUS = {
   resolveAlias: "call",
   trashItem: "call",
   trashItemUndoably: "call",
+  videoModelURI: "call",
   webSearch: "call",
   // Answers `masked` as a function: a second call carrying the mask.
   "windowCamera.capture": "reshape",

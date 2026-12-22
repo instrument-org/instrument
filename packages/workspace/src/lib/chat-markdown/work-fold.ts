@@ -77,6 +77,7 @@ const UNLABELED: Record<string, string> = {
   [TOOL_NAMES.bash]: "Ran a command",
   [TOOL_NAMES.editFile]: "Edited a file",
   [TOOL_NAMES.generateImage]: "Made an image",
+  [TOOL_NAMES.generateVideo]: "Asked for a video",
   [TOOL_NAMES.loadSkill]: "Loaded a skill",
   [TOOL_NAMES.readFile]: "Read a file",
   [TOOL_NAMES.webFetch]: "Opened a page",
@@ -168,6 +169,7 @@ function kindOf(tool: string): string | undefined {
   switch (tool) {
     case TOOL_NAMES.bash:
     case TOOL_NAMES.generateImage:
+    case TOOL_NAMES.generateVideo:
     case TOOL_NAMES.loadSkill:
     case TOOL_NAMES.readFile:
     case TOOL_NAMES.webFetch:
@@ -196,6 +198,11 @@ function fact(
     }
     case TOOL_NAMES.generateImage: {
       return count === 1 ? "made an image" : `made ${count.toString()} images`;
+    }
+    case TOOL_NAMES.generateVideo: {
+      return count === 1
+        ? "asked for a video"
+        : `asked for ${count.toString()} videos`;
     }
     case TOOL_NAMES.loadSkill: {
       return count === 1

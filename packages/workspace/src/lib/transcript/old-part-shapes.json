@@ -844,5 +844,28 @@
     "note": "as written on 2026-12-09",
     "reads": "data-guideStep",
     "type": "data-guideStep"
+  },
+  {
+    "data": {
+      "videos": [
+        {
+          "id": "prt_01M0000000000000000000000T",
+          "model": { "connection": "Grok", "name": "Grok Imagine Video 1.5" },
+          "path": "clip-2.mp4",
+          "askedPath": "clip.mp4",
+          "status": "made"
+        },
+        {
+          "id": "prt_01M0000000000000000000000V",
+          "model": { "connection": "Grok", "name": "Grok Imagine Video 1.5" },
+          "path": "intro.mp4",
+          "reason": "The prompt was blocked.",
+          "status": "failed"
+        }
+      ]
+    },
+    "note": "as written on 2026-12-21",
+    "reads": "data-videoEvent",
+    "type": "data-videoEvent"
   }
 ]

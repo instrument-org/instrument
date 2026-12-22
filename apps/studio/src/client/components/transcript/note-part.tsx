@@ -20,6 +20,7 @@ import { ScheduledRunNote } from "../scheduled-run-note";
 import { ScheduleStoppedLine } from "../schedule-stopped-line";
 import { SetupChangesNote } from "../setup-changes-note";
 import { TaskEventNote } from "../task-event-note";
+import { VideoOutcomeNote } from "../video-outcome-note";
 import { SentAsksNote } from "../window/ask-pills";
 
 /**
@@ -147,6 +148,9 @@ export function renderDataPart(
       ) ? (
         <TaskEventNote data={part.data} key={part.metadata.id} />
       ) : null;
+    }
+    case "data-videoEvent": {
+      return <VideoOutcomeNote data={part.data} key={part.metadata.id} />;
     }
     default: {
       return null;

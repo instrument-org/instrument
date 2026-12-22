@@ -7,7 +7,10 @@ import { ProviderConfigListItem } from "@/client/components/provider-config-list
 import { ChatGPTAccountCard } from "@/client/components/settings/chatgpt-account-card";
 import { ClaudeAccountCard } from "@/client/components/settings/claude-account-card";
 import { GrokAccountCard } from "@/client/components/settings/grok-account-card";
-import { ImageModelRow } from "@/client/components/settings/image-model-row";
+import {
+  ImageModelRow,
+  VideoModelRow,
+} from "@/client/components/settings/media-model-rows";
 import { InstrumentAccountCard } from "@/client/components/settings/instrument-account-card";
 import { useProviderSwitch } from "@/client/components/settings/provider-switch";
 import {
@@ -55,6 +58,7 @@ export function ProvidersSection() {
           }}
         />
         <ImageModelRow />
+        <VideoModelRow />
       </SettingsCard>
       <SettingsSection
         // copy: neil

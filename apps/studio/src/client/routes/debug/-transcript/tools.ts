@@ -7,9 +7,10 @@ import {
 import {
   type ChooseQuestion,
   RelativePathSchema,
+  StoreId,
 } from "@instrument-org/workspace/client";
 
-import { call, type ToolCall, type ToolOutput } from "./script";
+import { call, type DataPart, type ToolCall, type ToolOutput } from "./script";
 
 // A fixed mtime. Nothing here writes a file, so it is only ever the version
 // stamp the asset URL a card builds depends on, and a fixed one means a
@@ -219,6 +220,67 @@ export function imageRefused({
     },
     type: "tool-generate_image",
   });
+}
+
+const VIDEO_MODEL = { connection: "Grok", name: "Grok Imagine Video 1.5" };
+
+/** A video asked for, which the provider took and makes in the background. */
+export function askedForVideo({
+  explanation,
+  filePath,
+  prompt,
+}: {
+  explanation: string;
+  filePath: string;
+  prompt: string;
+}): ToolCall {
+  return call({
+    input: { explanation, filePath, prompt },
+    output: {
+      filePath: `${filePath}.mp4`,
+      ignored: [],
+      settings: { aspectRatio: "16:9", duration: 6, resolution: "720p" },
+      state: "started",
+      videoModel: VIDEO_MODEL,
+    },
+    type: "tool-generate_video",
+  });
+}
+
+/** A video nothing connected makes. */
+export function videoUnavailable({
+  explanation,
+  filePath,
+  prompt,
+}: {
+  explanation: string;
+  filePath: string;
+  prompt: string;
+}): ToolCall {
+  return call({
+    input: { explanation, filePath, prompt },
+    output: {
+      errorMessage: "No AI provider that makes videos is connected.",
+      errorType: "no-video-model",
+      state: "failure",
+    },
+    type: "tool-generate_video",
+  });
+}
+
+/** The note a finished video wakes the chat with. */
+export function videoEvent(
+  outcome: { path: string } & (
+    | { reason: string; status: "failed" }
+    | { status: "made" }
+  ),
+): DataPart {
+  return {
+    data: {
+      videos: [{ id: StoreId.newPartId(), model: VIDEO_MODEL, ...outcome }],
+    },
+    type: "data-videoEvent",
+  };
 }
 
 export function loadedSkill({

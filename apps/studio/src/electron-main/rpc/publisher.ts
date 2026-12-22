@@ -1,5 +1,5 @@
 import { type GettingStartedGroups } from "@/shared/getting-started";
-import { type ImageModelReset } from "@/shared/image-model";
+import { type MediaModelReset } from "@/shared/media-model";
 import { type MenuActionId } from "@/shared/menu-actions";
 import { type ChatId } from "@instrument-org/workspace/electron";
 import { type BillingStatus } from "@/electron-main/lib/billing-status";
@@ -217,7 +217,10 @@ interface PublisherEvents {
   // The image model Settings names was set or cleared.
   "image-model.updated": null;
   // The image model was cleared with the connection it was on.
-  "image-model.reset": ImageModelReset;
+  "image-model.reset": MediaModelReset;
+  // The same two for the video model.
+  "video-model.updated": null;
+  "video-model.reset": MediaModelReset;
   "preferences.updated": null;
   "provider-config.updated": null;
   "session.apiBearerToken.updated": null;

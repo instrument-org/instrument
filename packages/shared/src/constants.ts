@@ -379,6 +379,14 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * `preferences.json` whole with only the keys it knows.
    */
   imageModel: "image-model.json",
+  /** The video model Settings › Video model names, kept as `imageModel` is. */
+  videoModel: "video-model.json",
+  /**
+   * The videos AI providers are making for this computer's chats, by the call
+   * that asked for each, from before it is asked for until its chat is told
+   * what came of it (`lib/chat/video-jobs.ts` in the workspace package).
+   */
+  videoJobs: "video-jobs.json",
   /** Settings › Permissions, whose folder rules name this computer's paths. */
   permissions: "permissions.json",
   /**

@@ -31,6 +31,10 @@ import { APP_CATALOG_BROWSE_EVALS } from "./app-catalog-browse";
 import { APP_COMMAND_ON_THIS_COMPUTER_EVALS } from "./app-command-on-this-computer";
 import { SIGN_IN_COOKIE_SITES_EVALS } from "./sign-in-cookie-sites";
 import { SITE_GUIDE_EVALS } from "./site-guides";
+import {
+  VIDEO_NOTHING_CONNECTED_EVALS,
+  VIDEO_TOOL_CHOICE_EVALS,
+} from "./video-tool-choice";
 import { X_SEARCH_EVALS } from "./x-search";
 import { BACKGROUND_PROCESS_EVALS } from "./background-processes";
 import { PROCESS_CONTROL_EVALS } from "./process-control";
@@ -162,6 +166,8 @@ export const EVALS = [
   ...SIGN_IN_COOKIE_SITES_EVALS,
   ...SITE_GUIDE_EVALS,
   ...X_SEARCH_EVALS,
+  ...VIDEO_TOOL_CHOICE_EVALS,
+  ...VIDEO_NOTHING_CONNECTED_EVALS,
   ...BACKGROUND_PROCESS_EVALS,
   ...WAIT_ON_OUTSIDE_EVENT_EVALS,
   ...PROCESS_CONTROL_EVALS,

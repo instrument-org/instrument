@@ -114,7 +114,7 @@ const PROVIDER_METADATA = {
     description: "Google AI Studio with Gemini and other models",
     name: "Google",
     quirks: { supportsMultipartToolResults: true },
-    tags: ["imageGeneration", "webSearch"],
+    tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "google",
     url: addRef("https://ai.google.dev/gemini-api/docs"),
   },
@@ -128,7 +128,7 @@ const PROVIDER_METADATA = {
     name: "Grok",
     // Searches with xAI's hosted `web_search` and `x_search` tools, and draws
     // with Grok Imagine.
-    tags: ["imageGeneration", "webSearch"],
+    tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "grok-account",
     url: addRef("https://grok.com"),
   },
@@ -284,7 +284,7 @@ const PROVIDER_METADATA = {
     description: "Access an extensive catalog of models across providers",
     name: "OpenRouter",
     quirks: { supportsMultipartToolResults: true },
-    tags: ["recommended", "imageGeneration", "webSearch"],
+    tags: ["recommended", "imageGeneration", "videoGeneration", "webSearch"],
     type: "openrouter",
     url: "https://openrouter.ai",
   },
@@ -324,7 +324,7 @@ const PROVIDER_METADATA = {
     },
     description: "Access hundreds of models across many providers",
     name: "Vercel AI Gateway",
-    tags: ["imageGeneration", "webSearch"],
+    tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "vercel",
     url: addRef("https://vercel.com/ai-gateway"),
   },
@@ -336,7 +336,7 @@ const PROVIDER_METADATA = {
     },
     description: "Grok models from xAI",
     name: "xAI Grok",
-    tags: ["imageGeneration", "webSearch"],
+    tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "x-ai",
     url: addRef("https://x.ai"),
   },
@@ -352,25 +352,20 @@ const PROVIDER_METADATA = {
   },
 } as const satisfies Record<AIProviderType, ProviderMetadataInput>;
 
-export type ImageGenerationProviderType = {
+/** The kinds of connection whose metadata has a tag. */
+type ProviderTypeTagged<Tag extends string> = {
   [K in keyof typeof PROVIDER_METADATA]: (typeof PROVIDER_METADATA)[K] extends {
     tags: infer Tags extends readonly string[];
   }
-    ? "imageGeneration" extends Tags[number]
+    ? Tag extends Tags[number]
       ? K
       : never
     : never;
 }[keyof typeof PROVIDER_METADATA];
 
-export type WebSearchProviderType = {
-  [K in keyof typeof PROVIDER_METADATA]: (typeof PROVIDER_METADATA)[K] extends {
-    tags: infer Tags extends readonly string[];
-  }
-    ? "webSearch" extends Tags[number]
-      ? K
-      : never
-    : never;
-}[keyof typeof PROVIDER_METADATA];
+export type ImageGenerationProviderType = ProviderTypeTagged<"imageGeneration">;
+export type VideoGenerationProviderType = ProviderTypeTagged<"videoGeneration">;
+export type WebSearchProviderType = ProviderTypeTagged<"webSearch">;
 
 /** Whether a kind of connection makes images. */
 export function makesImages(
@@ -379,16 +374,11 @@ export function makesImages(
   return getProviderMetadata(providerType).tags.includes("imageGeneration");
 }
 
-export function filterImageGenerationConfigs(
-  configs: AIGatewayProviderConfig.Type[],
-): (AIGatewayProviderConfig.Type & { type: ImageGenerationProviderType })[] {
-  return configs.filter(
-    (
-      c,
-    ): c is AIGatewayProviderConfig.Type & {
-      type: ImageGenerationProviderType;
-    } => makesImages(c.type),
-  );
+/** Whether a kind of connection makes video. */
+export function makesVideo(
+  providerType: AIProviderType,
+): providerType is VideoGenerationProviderType {
+  return getProviderMetadata(providerType).tags.includes("videoGeneration");
 }
 
 export function filterWebSearchConfigs(

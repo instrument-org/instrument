@@ -81,6 +81,7 @@ import * as undoneChanges from "./notes/undone-changes-model-text";
 import { DATA_PART_SAMPLES } from "../lib/transcript/developer-note-samples";
 import * as runCheckInstructions from "./request/run-check-instructions";
 import * as summaryInstruction from "./request/summary-instruction";
+import * as videoEvent from "./notes/video-event-model-text";
 import * as viewContext from "./notes/view-context-model-text";
 import {
   getWorkspaceConfig,
@@ -172,6 +173,7 @@ const ENVIRONMENT: Environment = {
   outputFolder: "/Users/mac-user/Instrument/Files",
   platform: "darwin",
   timeZone: "America/Los_Angeles",
+  videoOptions: "- duration: 3 to 15 seconds",
   workspaceSkillsFolder: "/Users/mac-user/Instrument/Skills",
 };
 
@@ -254,6 +256,7 @@ const MODULES = {
   setupNews,
   signInProgress,
   signedIn,
+  videoEvent,
   skillChanges,
   stoppedToolCall,
   systemNote,
@@ -605,6 +608,15 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
             "user",
           ),
         ),
+      ),
+      stoppedVideo: errorText(
+        stoppedToolCall.withStoppedToolCallModelText({
+          ...tool(
+            { errorText: STOPPED_TOOL_CALL_ERROR_TEXT, state: "output-error" },
+            "user",
+          ),
+          type: "tool-generate_video",
+        } as SessionMessagePart.Type),
       ),
       timeZoneRegion: environmentModelText.timeZoneRegion("Europe/Berlin"),
       xGuide: xGuide.xToolsGuide("x"),

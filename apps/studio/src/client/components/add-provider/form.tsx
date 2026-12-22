@@ -1,3 +1,4 @@
+import { type MediaKind } from "@/client/lib/media-kind";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
@@ -67,15 +68,15 @@ const initialState: AddProviderState = {
 };
 
 export function AddProviderForm({
-  imagesOnly = false,
+  makes,
   onBack,
   onSuccess,
   providers,
   showTitle = true,
   submitLabel = "Save",
 }: {
-  /** Lists only the providers that make images. */
-  imagesOnly?: boolean;
+  /** Lists only the providers that make these. */
+  makes?: MediaKind;
   onBack?: () => void;
   onSuccess: () => void;
   providers: ClientAIProviderConfig[];
@@ -318,7 +319,7 @@ export function AddProviderForm({
         </div>
 
         <ProviderPicker
-          imagesOnly={imagesOnly}
+          makes={makes}
           onSelect={handleProviderSelect}
           selectedProvider={state.selectedProviderType}
         />

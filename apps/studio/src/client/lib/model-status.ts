@@ -316,29 +316,33 @@ export function readModelStatus({
   return models.length > 0 ? { kind: "none-chosen" } : { kind: "no-models" };
 }
 
-type ImageModel = RPCOutput["gateway"]["imageModels"]["list"]["models"][number];
+/** What a newer release of an image or a video model is read from. */
+export type ReplaceableModel = Pick<
+  RPCOutput["gateway"]["imageModels"]["list"]["models"][number],
+  "id" | "maker" | "name" | "replacedBy" | "uri"
+>;
 
-/** A newer release of the image model, the `newer` status of a chat model. */
-export interface ImageModelOffer {
-  model: ImageModel;
-  newer: ImageModel;
+/** A newer release of the image or video model, the `newer` status of a chat model. */
+export interface MediaModelOffer<Model extends ReplaceableModel> {
+  model: Model;
+  newer: Model;
   offerKey: string;
 }
 
 /**
- * The image model's newer release, offered as a chat model's is: the model
- * its `replacedBy` names on the same connection, while the offer has not been
- * dismissed. Auto and Instrument's other models are never replaced.
+ * The image or video model's newer release, offered as a chat model's is: the
+ * model its `replacedBy` names on the same connection, while the offer has not
+ * been dismissed. Auto and Instrument's other models are never replaced.
  */
-export function readImageModelOffer({
+export function readMediaModelOffer<Model extends ReplaceableModel>({
   dismissedOffers,
   models = [],
   modelURI,
 }: {
   dismissedOffers: ReadonlySet<string>;
-  models?: readonly ImageModel[];
+  models?: readonly Model[];
   modelURI: AIGatewayModelURI.Type | undefined;
-}): ImageModelOffer | undefined {
+}): MediaModelOffer<Model> | undefined {
   const model = models.find((entry) => entry.uri === modelURI);
   const replacedBy = model?.replacedBy;
   if (!model || !replacedBy) {
@@ -358,7 +362,9 @@ export function readImageModelOffer({
 }
 
 /** The image model's offer, in the chat model offer's words. */
-export function imageNoticeFor(offer: ImageModelOffer): ModelNotice {
+export function imageNoticeFor(
+  offer: MediaModelOffer<ReplaceableModel>,
+): ModelNotice {
   return {
     action: { kind: "switch-image", label: "Switch", uri: offer.newer.uri },
     dismissible: true,

@@ -38,9 +38,9 @@ import { answerCommands, keyboardPlace } from "@/client/lib/keyboard-place";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { ReplyNote } from "@/client/components/reply-note";
 import {
-  findsImageModels,
-  ImageModelsPanel,
-} from "@/client/components/image-model-picker";
+  findsMediaModels,
+  MediaModelsPanel,
+} from "@/client/components/media-model-picker";
 import { ModelNoticeRow } from "@/client/components/model-notice";
 import { ModelPicker } from "@/client/components/model-picker";
 import { Button } from "@/client/components/ui/button";
@@ -76,7 +76,7 @@ import {
   reachModel,
   readModelStatus,
 } from "@/client/lib/model-status";
-import { useImageModel } from "@/client/hooks/use-image-model";
+import { useImageModel } from "@/client/hooks/use-media-model";
 import {
   clipboardFilesBeyondEvent,
   shouldAttachClipboardItem,
@@ -1632,9 +1632,9 @@ export const PromptInput = ({
                     hasShortcut
                     images={{
                       finds: (query) =>
-                        findsImageModels(imageModel.picker.models, query),
+                        findsMediaModels(imageModel.picker.models, query),
                       panel: ({ lead: tabs, onClose, query }) => (
-                        <ImageModelsPanel
+                        <MediaModelsPanel
                           {...imageModel.picker}
                           initialQuery={query}
                           lead={tabs}

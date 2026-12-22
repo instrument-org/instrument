@@ -38,6 +38,7 @@ export * from "./lib/get-ai-sdk-image-model";
 export * from "./lib/get-ai-sdk-web-search-model";
 export * from "./lib/hosted-limiter";
 export * from "./lib/image-capabilities";
+export { connectionName, MediaModelUnavailable } from "./lib/media-models";
 export { isRouterModel } from "./lib/is-router-model";
 export * from "./lib/model-cache";
 export {
@@ -68,8 +69,12 @@ export {
   getAllProviderMetadata,
   getProviderMetadata,
   makesImages,
+  makesVideo,
 } from "./lib/providers/metadata";
-export type { ImageGenerationProviderType } from "./lib/providers/metadata";
+export type {
+  ImageGenerationProviderType,
+  VideoGenerationProviderType,
+} from "./lib/providers/metadata";
 export {
   catalogEffort,
   REASONING_EFFORTS,
@@ -77,6 +82,8 @@ export {
 } from "./lib/reasoning-effort";
 export * from "./lib/select-provider-configs";
 export * from "./lib/stream-image";
+export * from "./lib/video-jobs";
+export * from "./lib/video-models";
 export { verifyAPIKey } from "./lib/verify-api-key";
 export {
   CHAT_CONTEXT_LENGTH_FLOOR,
@@ -88,4 +95,5 @@ export * from "./schemas/model-choice";
 export * from "./schemas/model-uri";
 export * from "./schemas/provider-config";
 export * from "./schemas/provider-metadata";
+export * from "./schemas/video-model";
 export type * from "./types";

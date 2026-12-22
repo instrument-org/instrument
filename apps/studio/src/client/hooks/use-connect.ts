@@ -94,9 +94,15 @@ async function finishOnWeb(
   }
 }
 
+/** The session whose card for an image or a video was pressed. */
+export interface MediaSession {
+  chatId: ChatId;
+  sessionId: StoreId.Session;
+}
+
 type InstrumentInput = {
   /** The session whose card for an image was pressed, which goes on with it once signed in. */
-  forImage?: { chatId: ChatId; sessionId: StoreId.Session };
+  forImage?: MediaSession;
   /** Setup waits on its own page; everywhere else the app-wide dialog does. */
   place?: WebsiteWaitPlace;
   plans?: boolean;
@@ -288,14 +294,20 @@ export function useClaudeConnect(options?: FlowOptions) {
   return { ...flow, status };
 }
 
-type GrokInput = (SignInPlace & { chatId?: ChatId; forApp?: string }) | void;
+type GrokInput =
+  | (SignInPlace & {
+      chatId?: ChatId;
+      forApp?: string;
+      forVideo?: MediaSession;
+    })
+  | void;
 
 /**
  * Signing in with Grok through xAI's device code. xAI names the plan at
  * sign-in, so an account without an eligible paid plan answers at once.
  * `forApp` is the app whose card row asked for the plan, which a sign-in
  * turned down on xAI's page turns down too, and `chatId` the chat whose card
- * it is on.
+ * it is on. `forVideo` is the session that goes on with its video once signed in.
  */
 const grokConnect: ConnectRun<GrokInput> = connectRun({
   onCancel: (phase) => {
@@ -310,6 +322,7 @@ const grokConnect: ConnectRun<GrokInput> = connectRun({
         {
           chatId: input?.chatId,
           forApp: input?.forApp,
+          forVideo: input?.forVideo,
           opensIn: input?.opensIn,
         },
         { signal },

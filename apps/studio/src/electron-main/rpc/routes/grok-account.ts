@@ -3,11 +3,14 @@ import {
   ChatIdSchema,
   grokPlanSignedInHere,
   liveRead,
+  StoreId,
+  videoProviderConnected,
   waitInChat,
 } from "@instrument-org/workspace/electron";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { getAllAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
 import { forgetImageModelOf } from "@/electron-main/lib/image-model";
+import { forgetVideoModelOf } from "@/electron-main/lib/video-model";
 import {
   cancelGrokSignIn,
   checkGrokSubscriptions,
@@ -50,12 +53,16 @@ const signIn = base
       chatId: ChatIdSchema.optional(),
       /** The app whose sign-in card row asked for the plan. */
       forApp: z.string().optional(),
+      /** The session whose card for a video nothing could make was pressed. */
+      forVideo: z
+        .object({ chatId: ChatIdSchema, sessionId: StoreId.SessionSchema })
+        .optional(),
       opensIn: PlanSignInOpensInSchema,
     }),
   )
   .handler(
     async ({
-      input: { chatId, forApp, opensIn },
+      input: { chatId, forApp, forVideo, opensIn },
     }): Promise<GrokSignInResult | { error: string; outcome: "failed" }> => {
       try {
         if (forApp !== undefined && chatId !== undefined) {
@@ -66,6 +73,9 @@ const signIn = base
           result.outcome === "signed-in" &&
           result.account?.state === "signed-in"
         ) {
+          if (forVideo) {
+            videoProviderConnected(forVideo);
+          }
           await grokPlanSignedInHere().catch((error: unknown) => {
             captureServerException(
               new Error("Setting up X after a Grok sign-in failed", {
@@ -106,6 +116,7 @@ const signOut = base
     // Signing out forgets the account, and a sign-in again is a new one.
     if (account) {
       forgetImageModelOf(account);
+      forgetVideoModelOf(account);
     }
   });
 

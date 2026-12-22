@@ -100,6 +100,9 @@ export const SETTING_ANSWERS = {
   theme: "theme",
   "use-folders-without-asking": PERMISSION,
   version: NO_SWITCH,
+  "video-model": {
+    not: "the model chats make videos with, which decides what the person is billed",
+  },
   "working-files": {
     not: "moves files to the Trash, which `instrument settings` never does",
   },

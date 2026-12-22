@@ -160,6 +160,7 @@ const MARK_OF_PART: Record<
   "data-setupChanges": "skill",
   "data-setupNews": "skill",
   "data-signedIn": "apps",
+  "data-videoEvent": "file",
   "data-skillMentions": "skill",
   "data-projectMentions": "project",
   "data-stepFacts": "note",
@@ -215,6 +216,7 @@ const ENVIRONMENT_NAMES: Record<string, string> = {
   computer: "Computer",
   homeFolder: "Home folder",
   imageOptions: "Image options",
+  videoOptions: "Video options",
   localNetwork: "Local network",
   outputFolder: "Output folder",
   platform: "Platform",
@@ -467,6 +469,12 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
       return named(
         "Setup changed",
         someOf(part.data.changes.map((one) => one.name)),
+      );
+    }
+    case "data-videoEvent": {
+      return named(
+        "Video finished",
+        someOf(part.data.videos.map((one) => one.path)),
       );
     }
     case "data-signedIn": {

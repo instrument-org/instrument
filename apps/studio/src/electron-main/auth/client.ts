@@ -34,7 +34,7 @@ import {
 import { APP_DOMAIN, LEGACY_APP_DOMAIN } from "@instrument-org/shared";
 import {
   accountSignedIn,
-  type ImageSession,
+  type MediaSession,
 } from "@instrument-org/workspace/electron";
 import { createAuthClient } from "better-auth/client";
 import { app } from "electron";
@@ -157,7 +157,7 @@ export async function signInSocial({
   windowId,
 }: {
   /** The session whose card for an image was pressed, which the sign-in wakes to make it. */
-  forImage?: ImageSession;
+  forImage?: MediaSession;
   place: WebsiteWaitPlace;
   purpose: SignInPurpose;
   windowId: number;

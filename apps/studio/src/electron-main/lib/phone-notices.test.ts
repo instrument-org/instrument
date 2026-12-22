@@ -133,6 +133,21 @@ describe("createPhoneNotices", () => {
     expect(saved.map(({ title }) => title)).toEqual(["trip"]);
   });
 
+  it("tells of a chat left on screen, whose mark goes the moment it lands", async () => {
+    const leftAt = Date.now() - MINUTE;
+    place = {
+      ...AWAY,
+      get idleSeconds() {
+        return (Date.now() - leftAt) / 1000;
+      },
+    };
+    await create().offer(news("trip"), { fromPhone: false });
+    standings.set("trip", { open: false, unread: false });
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(saved.map(({ title }) => title)).toEqual(["trip"]);
+    expect(removed).toEqual([]);
+  });
+
   it("gathers chats that finish together, and lets a question through", async () => {
     const phone = create();
     await phone.offer(news("one"), { fromPhone: false });

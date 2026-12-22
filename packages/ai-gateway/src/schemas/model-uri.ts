@@ -21,7 +21,7 @@ export namespace AIGatewayModelURI {
   export const CanonicalIdSchema = z
     .string()
     .brand<"AIGatewayCanonicalModelId">();
-  type CanonicalId = z.output<typeof CanonicalIdSchema>;
+  export type CanonicalId = z.output<typeof CanonicalIdSchema>;
 
   export const Schema = z
     .string()

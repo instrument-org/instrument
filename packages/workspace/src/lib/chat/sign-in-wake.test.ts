@@ -11,9 +11,10 @@ import { readDismissals } from "../dismissals";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   accountSignedIn,
-  type ImageSession,
+  type MediaSession,
   startSignInWake,
-  waitForSignIn,
+  videoProviderConnected,
+  waitForConnection,
 } from "./sign-in-wake";
 import { enqueueWake } from "./wake-queue";
 
@@ -51,7 +52,7 @@ const woken = { data: { waitedFor: "image" }, type: "data-signedIn" };
 const histories = new Map<StoreId.Session, Message[]>();
 let writtenOn = newDeviceId();
 
-function session(...messages: Message[]): ImageSession {
+function session(...messages: Message[]): MediaSession {
   const asked = {
     chatId: ChatIdSchema.parse(`chat-${histories.size}`),
     sessionId: StoreId.newSessionId(),
@@ -64,7 +65,7 @@ function session(...messages: Message[]): ImageSession {
  * The sessions a sign-in woke. Nothing under the wake here leaves the
  * microtask queue, so it is over by the next macrotask.
  */
-async function wokenBy(forImage?: ImageSession) {
+async function wokenBy(forImage?: MediaSession) {
   accountSignedIn(forImage);
   await new Promise((resolve) => setImmediate(resolve));
   return vi.mocked(enqueueWake).mock.calls.map(([{ sessionId }]) => sessionId);
@@ -137,8 +138,8 @@ describe("a sign-in from an image's card", () => {
       said("assistant", failed("no-image-model")),
       said("user", typed),
     );
-    waitForSignIn(asked.chatId, asked.sessionId);
-    waitForSignIn(movedOn.chatId, movedOn.sessionId);
+    waitForConnection("image", asked);
+    waitForConnection("image", movedOn);
     expect(await wokenBy(asked)).toEqual([asked.sessionId]);
   });
 });
@@ -175,17 +176,55 @@ describe("a sign-in from anywhere else", () => {
     ],
   ])("%s", async (_label, messages, wakes) => {
     const asked = session(...messages);
-    waitForSignIn(asked.chatId, asked.sessionId);
+    waitForConnection("image", asked);
     expect(await wokenBy()).toEqual(wakes ? [asked.sessionId] : []);
   });
 
   it("leaves an image the person answered Not now", async () => {
     const part = failed("no-image-model");
     const asked = session(said("assistant", part));
-    waitForSignIn(asked.chatId, asked.sessionId);
+    waitForConnection("image", asked);
     vi.mocked(readDismissals).mockResolvedValue({
       [`image-offer/${part.metadata.id}`]: { at: 1 },
     });
     expect(await wokenBy()).toEqual([]);
+  });
+});
+
+describe("a provider that makes videos", () => {
+  const video = (output: object) => ({
+    ...image(output),
+    type: "tool-generate_video",
+  });
+  const unmade = () => video({ errorType: "no-video-model", state: "failure" });
+
+  it("wakes the session waiting for a video, and none waiting for an image", async () => {
+    const asked = session(said("assistant", unmade()));
+    const forImage = session(said("assistant", failed("no-image-model")));
+    waitForConnection("video", asked);
+    waitForConnection("image", forImage);
+    videoProviderConnected();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(vi.mocked(enqueueWake).mock.calls).toMatchObject([
+      [
+        {
+          part: { data: { waitedFor: "video" }, type: "data-signedIn" },
+          sessionId: asked.sessionId,
+        },
+      ],
+    ]);
+  });
+
+  it("wakes it once when the card's sign-in is heard both ways", async () => {
+    const asked = session(said("assistant", unmade()));
+    waitForConnection("video", asked);
+    vi.mocked(enqueueWake).mockImplementation(({ part }) => {
+      histories.get(asked.sessionId)?.push(said("user", part));
+      return Promise.resolve();
+    });
+    videoProviderConnected();
+    videoProviderConnected(asked);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(enqueueWake).toHaveBeenCalledTimes(1);
   });
 });

@@ -8,6 +8,7 @@ import { Choose } from "./choose";
 import { ConnectApp } from "./connect-app";
 import { EditFile } from "./edit-file";
 import { GenerateImage } from "./generate-image";
+import { GenerateVideo } from "./generate-video";
 import { LoadSkill } from "./load-skill";
 import { OfferFeedback } from "./offer-feedback";
 import { PickFiles } from "./pick-files";
@@ -24,6 +25,7 @@ export const TOOLS = {
   ConnectApp,
   EditFile,
   GenerateImage,
+  GenerateVideo,
   LoadSkill,
   OfferFeedback,
   PickFiles,
@@ -43,6 +45,7 @@ export const TOOLS_BY_NAME = {
   [TOOLS.ConnectApp.name]: TOOLS.ConnectApp,
   [TOOLS.EditFile.name]: TOOLS.EditFile,
   [TOOLS.GenerateImage.name]: TOOLS.GenerateImage,
+  [TOOLS.GenerateVideo.name]: TOOLS.GenerateVideo,
   [TOOLS.LoadSkill.name]: TOOLS.LoadSkill,
   [TOOLS.OfferFeedback.name]: TOOLS.OfferFeedback,
   [TOOLS.PickFiles.name]: TOOLS.PickFiles,

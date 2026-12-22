@@ -16,8 +16,13 @@ import {
   effectiveImageModelURI,
   saveImageModelAsPerson,
 } from "@/electron-main/lib/image-model";
+import {
+  effectiveVideoModelURI,
+  saveVideoModelAsPerson,
+} from "@/electron-main/lib/video-model";
 import { getImageModelURI } from "@/electron-main/stores/workspace/image-model";
-import { ImageModelResetSchema } from "@/shared/image-model";
+import { getVideoModelURI } from "@/electron-main/stores/workspace/video-model";
+import { MediaModelResetSchema } from "@/shared/media-model";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps";
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
@@ -442,14 +447,68 @@ const setImageModelURI = base
     changed: saveImageModelAsPerson(input.modelURI),
   }));
 
-/** What moves the image model: the choice itself, and the connections it may be on. */
-function imageModelChanges(signal: AbortSignal | undefined) {
-  return [
-    publisher.subscribe("image-model.updated", { signal }),
-    publisher.subscribe("provider-config.updated", { signal }),
-    publisher.subscribe("session.apiBearerToken.updated", { signal }),
-  ];
+/** The same for the video model. */
+const setVideoModelURI = base
+  .input(z.object({ modelURI: AIGatewayModelURI.Schema }))
+  .handler(({ input }) => ({
+    changed: saveVideoModelAsPerson(input.modelURI),
+  }));
+
+/** The streams of one media model setting, the image model's or the video model's. */
+function mediaModelLive({
+  effectiveURI,
+  storedURI,
+  topic,
+}: {
+  effectiveURI: () => AIGatewayModelURI.Type | undefined;
+  storedURI: () => AIGatewayModelURI.Type | undefined;
+  topic: "image-model" | "video-model";
+}) {
+  return {
+    /**
+     * The model used: the stored one, or with none stored, the one the next
+     * use would store.
+     */
+    effective: base
+      .output(eventIterator(AIGatewayModelURI.Schema.optional()))
+      .handler(async function* ({ signal }) {
+        yield* liveRead({
+          changes: [
+            publisher.subscribe(`${topic}.updated`, { signal }),
+            publisher.subscribe("provider-config.updated", { signal }),
+            publisher.subscribe("session.apiBearerToken.updated", { signal }),
+          ],
+          read: () => Promise.resolve(effectiveURI()),
+        });
+      }),
+    /** Each time it is cleared with the connection it was on. */
+    reset: base
+      .output(eventIterator(MediaModelResetSchema))
+      .handler(async function* ({ signal }) {
+        yield* publisher.subscribe(`${topic}.reset`, { signal });
+      }),
+    /** The model with nothing standing in for one not stored. */
+    stored: base
+      .output(eventIterator(AIGatewayModelURI.Schema.optional()))
+      .handler(async function* ({ signal }) {
+        yield* liveRead({
+          changes: [publisher.subscribe(`${topic}.updated`, { signal })],
+          read: () => Promise.resolve(storedURI()),
+        });
+      }),
+  };
 }
+
+const imageModelLive = mediaModelLive({
+  effectiveURI: effectiveImageModelURI,
+  storedURI: getImageModelURI,
+  topic: "image-model",
+});
+const videoModelLive = mediaModelLive({
+  effectiveURI: effectiveVideoModelURI,
+  storedURI: getVideoModelURI,
+  topic: "video-model",
+});
 
 const get = base.output(PreferencesSchema).handler(() => {
   return getPreferencesData();
@@ -491,33 +550,12 @@ const live = {
         read: storedDefaultModelURI,
       });
     }),
-  /**
-   * The image model images are made with: the stored one, or with none
-   * stored, the one the next image would store.
-   */
-  imageModelURI: base
-    .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-    .handler(async function* ({ signal }) {
-      yield* liveRead({
-        changes: imageModelChanges(signal),
-        read: () => Promise.resolve(effectiveImageModelURI()),
-      });
-    }),
-  /** The same with nothing standing in for one not stored. */
-  storedImageModelURI: base
-    .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-    .handler(async function* ({ signal }) {
-      yield* liveRead({
-        changes: [publisher.subscribe("image-model.updated", { signal })],
-        read: () => Promise.resolve(getImageModelURI()),
-      });
-    }),
-  /** Each time the image model is cleared with the connection it was on. */
-  imageModelReset: base
-    .output(eventIterator(ImageModelResetSchema))
-    .handler(async function* ({ signal }) {
-      yield* publisher.subscribe("image-model.reset", { signal });
-    }),
+  imageModelReset: imageModelLive.reset,
+  imageModelURI: imageModelLive.effective,
+  storedImageModelURI: imageModelLive.stored,
+  storedVideoModelURI: videoModelLive.stored,
+  videoModelReset: videoModelLive.reset,
+  videoModelURI: videoModelLive.effective,
   get: base.handler(async function* ({ context, signal }) {
     yield* liveRead({
       changes: [publisher.subscribe("preferences.updated", { signal })],
@@ -549,6 +587,7 @@ export const preferences = {
   setDefaultModelURI,
   setDeveloperMode,
   setImageModelURI,
+  setVideoModelURI,
   setDownloadUpdatesAutomatically,
   setKeepRunning,
   setOpenAtLogin,

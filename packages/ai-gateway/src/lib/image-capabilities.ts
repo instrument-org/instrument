@@ -1,6 +1,7 @@
 import { OUR_IMAGE_MODELS, OUR_MODELS } from "@instrument-org/shared";
 
 import { type AIGatewayImageModel } from "../schemas/image-model";
+import { type KnownMediaModel, type KnownMediaModels } from "./media-models";
 import { type ImageGenerationProviderType } from "./providers/metadata";
 
 // Hand-maintained catalog of the image models each kind of connection runs,
@@ -15,16 +16,8 @@ import { type ImageGenerationProviderType } from "./providers/metadata";
 // listings: update by hand when one serves a new image model, and name it as
 // `replacedBy` on each earlier version of its series that it replaces.
 
-/** One model as a kind of connection lists it, before it is tied to one connection. */
-export type KnownImageModel = Omit<
-  AIGatewayImageModel.Type,
-  "replacedBy" | "uri"
-> & {
-  /** The id the model's URI names it by, after its maker. */
-  canonicalId: string;
-  /** The `canonicalId` of the model of this kind that replaced it. */
-  replacedBy?: string;
-};
+/** One image model as a kind of connection lists it. */
+export type KnownImageModel = KnownMediaModel<AIGatewayImageModel.Type>;
 
 type ImageKnob = keyof AIGatewayImageModel.Params;
 
@@ -167,9 +160,9 @@ function ours(
  * chosen one (`defaultId`): the model each kind made images with before the
  * setting existed.
  */
-const KNOWN_IMAGE_MODELS: Record<
+export const KNOWN_IMAGE_MODELS: KnownMediaModels<
   ImageGenerationProviderType,
-  { defaultId: string; models: readonly KnownImageModel[] }
+  AIGatewayImageModel.Type
 > = {
   deepinfra: {
     defaultId: "black-forest-labs/FLUX-1-schnell",

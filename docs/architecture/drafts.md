@@ -110,6 +110,4 @@ Each chat's box writes into one reply at a time (`chatBoxesAtom`, per window, in
 
 The composer holds the words being typed. The draft gets them a beat later, and the inbox and the Drafts list read the draft. A composer that unmounts or moves to another draft writes its waiting words at once, and so does anything that adds to a draft with no composer showing it, so the next reader starts from them. Nothing else holds a copy of the typed words that could outlive its composer.
 
-## What a draft does not do yet
-
-- An open composer does not follow an edit made elsewhere to the words it is showing: its next write replaces them. Words changed elsewhere reach a composer as it next mounts.
+Words the draft takes from elsewhere (the same box in another window, another device, an edit of its file) come into an open composer (`useComposerWords`), so its next write adds to them. Only words typed there and still waiting to be written stand: they are newer, and replace them a beat later.

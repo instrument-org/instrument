@@ -5,13 +5,7 @@ import {
   typedWordsAtom,
 } from "@/client/atoms/prompt-value";
 import { useAtomValue, useSetAtom } from "jotai";
-import {
-  type RefObject,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from "react";
+import { type RefObject, useEffect, useEffectEvent, useState } from "react";
 
 import { cancelWords, flushWords, hasWaitingWords } from "./settle-words";
 
@@ -33,19 +27,6 @@ export function useComposerWords(
     setShown({ key: keyed, words: storedWords });
   }
   const value = shown.key === keyed ? shown.words : storedWords;
-  // A window is being typed in from its first key until it loses focus. One
-  // only just come to the front is not: words typed in the window it came from
-  // can still be on their way here.
-  const isBeingTyped = useRef(false);
-  useEffect(() => {
-    const onBlur = () => {
-      isBeingTyped.current = false;
-    };
-    window.addEventListener("blur", onBlur);
-    return () => {
-      window.removeEventListener("blur", onBlur);
-    };
-  }, []);
   const setValue = (words: string) => {
     setShown({ key: keyed, words });
     // Back to what the draft has, which is also how words from another window
@@ -53,7 +34,6 @@ export function useComposerWords(
     if (words === storedWords) {
       cancelWords(keyed);
     } else {
-      isBeingTyped.current = true;
       typeWords({ key: draftKey, words });
     }
   };
@@ -65,10 +45,11 @@ export function useComposerWords(
     },
     [keyed],
   );
-  // The same chat's box in another window: what is typed there comes in here,
-  // unless this is the window being typed in, or has words on their way.
+  // The draft changed elsewhere (the same box in another window, another
+  // device, an edit of its file): its words come in here, unless this
+  // composer has words of its own on their way, which are newer.
   const takeStoredWords = useEffectEvent((words: string) => {
-    if (words !== value && !isBeingTyped.current && !hasWaitingWords(keyed)) {
+    if (words !== value && !hasWaitingWords(keyed)) {
       editor.current?.setValue(words);
     }
   });

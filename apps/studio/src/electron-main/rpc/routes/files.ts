@@ -105,10 +105,8 @@ import {
 } from "@/shared/instrument-folders";
 import { moveFavorites } from "@/shared/favorite-places";
 import { StoryboardSchema } from "@/shared/video-storyboard";
-import {
-  listProjects,
-  resolveThroughAliases,
-} from "@instrument-org/workspace/electron";
+import { resolveThroughAliases } from "@instrument-org/workspace/electron";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { eventIterator, ORPCError } from "@orpc/server";
 import { clipboard, ClipboardItem, shell, webContents } from "electron";
 import { createHash, randomUUID } from "node:crypto";
@@ -868,7 +866,7 @@ async function judgedProjectFolder(projectId: string) {
         ? undefined
         : "Instrument suggests new projects’ folders here, so it stays where it is."),
     key: pathKey,
-    projects: await listProjects(),
+    projects: await hostClient().internal.chats.listProjects(),
   });
 }
 

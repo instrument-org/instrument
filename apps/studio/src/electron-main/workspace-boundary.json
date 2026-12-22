@@ -262,7 +262,6 @@
     "convertProjectsToProjectFiles": ["lib/upgrade-workspace.ts"],
     "convertWorkspaceChats": ["lib/convert-chat-records.ts"],
     "countOwnActivity": ["rpc/routes/activity.ts"],
-    "createProject": ["getting-started/make-getting-started.ts"],
     "describeLocalLaunch": ["rpc/routes/apps.ts"],
     "dropServiceToSetUp": ["rpc/routes/apps.ts"],
     "endedAppUpdate": ["rpc/routes/apps.ts"],
@@ -296,16 +295,8 @@
     ],
     "listChats": ["schedules/start-schedules.ts"],
     "listMcpTools": ["rpc/routes/apps.ts"],
-    "listProjects": [
-      "getting-started/make-getting-started.ts",
-      "lib/outside-links.ts",
-      "rpc/routes/files.ts"
-    ],
     "listRunningBackgroundProcesses": ["lib/quit-prompt.ts"],
-    "listServicesToSetUp": [
-      "getting-started/make-getting-started.ts",
-      "rpc/routes/apps.ts"
-    ],
+    "listServicesToSetUp": ["rpc/routes/apps.ts"],
     "liveChatList": ["tray/tray.ts"],
     "loadApp": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "loadChatIndex": ["lib/create-workspace-actor.ts"],
@@ -332,7 +323,6 @@
     "pendingAppUpdate": ["rpc/routes/apps.ts"],
     "pendingMcpOAuthSlug": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "prepareBundledSkills": ["lib/create-workspace-actor.ts"],
-    "projectDetails": ["getting-started/make-getting-started.ts"],
     "projectFoldersAdopted": ["lib/upgrade-workspace.ts"],
     "publishAppSignIns": ["lib/app-sign-in-check.ts"],
     "readActions": ["lib/problem-reports.ts", "rpc/routes/activity.ts"],
@@ -376,7 +366,6 @@
     "stopAgentsForQuit": ["lib/create-workspace-actor.ts"],
     "stopRecordArrivals": ["lib/create-workspace-actor.ts"],
     "switchWayIn": ["rpc/routes/apps.ts"],
-    "updateProject": ["getting-started/make-getting-started.ts"],
     "videoProviderConnected": [
       "lib/video-provider-watch.ts",
       "rpc/routes/grok-account.ts"

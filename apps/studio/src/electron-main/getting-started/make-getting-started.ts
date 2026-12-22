@@ -14,21 +14,17 @@ import { listGettingStarted } from "@/electron-main/windows/app-window";
 import { type Draft, type DraftOp } from "@/shared/drafts";
 import { projectWellCommand } from "@/shared/project-wells";
 import {
-  createProject,
   type DeviceId,
   DeviceIdSchema,
-  listProjects,
-  listServicesToSetUp,
   openSyncedStore,
-  projectDetails,
   readDeviceFile,
   type SyncedStore,
-  updateProject,
 } from "@instrument-org/workspace/electron";
 import {
   mainDevicesFolder,
   mainStoreFolders,
 } from "@/electron-main/lib/main-place";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { app } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -194,7 +190,7 @@ async function make(
   const { device } = place;
   const groups = groupsForPicks({
     scheduledChats: getWorkspaceFeatures().scheduled_chats,
-    toSetUp: await listServicesToSetUp(),
+    toSetUp: await hostClient().internal.appStore.listServicesToSetUp(),
   });
   const project = await projectFor(previous?.project, groups, refresh);
   changeProjectWells(projectWellCommand("pin", { id: project }));
@@ -251,7 +247,7 @@ async function showHere(synced: SyncedStore): Promise<void> {
   if (!isOwedHere(synced, device)) {
     return;
   }
-  const project = (await listProjects()).find(
+  const project = (await hostClient().internal.chats.listProjects()).find(
     (each) =>
       each.id === made.project &&
       each.aliasOf === undefined &&
@@ -337,19 +333,23 @@ async function projectFor(
   groups: readonly GettingStartedGroup[],
   refresh: boolean,
 ): Promise<string> {
-  const projects = await listProjects();
+  const host = hostClient();
+  const projects = await host.internal.chats.listProjects();
   const kept = projects.find(
     (project) => project.id === previous && project.aliasOf === undefined,
   );
   if (kept !== undefined) {
-    await updateProject(kept.id, {
-      // Make again takes up a changed mark, as it does changed groups.
-      ...(refresh && {
-        color: GETTING_STARTED.color,
-        icon: GETTING_STARTED.icon,
-      }),
-      instructions: await placeAndInstruct(kept.folder, groups, refresh),
-      retired: false,
+    await host.internal.projects.updateProject({
+      change: {
+        // Make again takes up a changed mark, as it does changed groups.
+        ...(refresh && {
+          color: GETTING_STARTED.color,
+          icon: GETTING_STARTED.icon,
+        }),
+        instructions: await placeAndInstruct(kept.folder, groups, refresh),
+        retired: false,
+      },
+      projectId: kept.id,
     });
     return kept.id;
   }
@@ -357,13 +357,15 @@ async function projectFor(
     (project) =>
       project.name.toLowerCase() === GETTING_STARTED.name.toLowerCase(),
   );
-  const created = await createProject({
+  const created = await host.internal.projects.createProject({
     color: GETTING_STARTED.color,
     icon: GETTING_STARTED.icon,
     name: GETTING_STARTED.name,
   });
   if (!isNamed) {
-    const details = await projectDetails(created.id);
+    const details = await host.internal.projects.projectDetails({
+      projectId: created.id,
+    });
     const instructions = await placeAndInstruct(
       details?.folder ?? created.folder,
       groups,
@@ -372,7 +374,10 @@ async function projectFor(
     // A folder that was already there keeps any instructions file in it,
     // which may be the person's.
     if (details?.instructionsPath === undefined) {
-      await updateProject(created.id, { instructions });
+      await host.internal.projects.updateProject({
+        change: { instructions },
+        projectId: created.id,
+      });
     }
   }
   return created.id;

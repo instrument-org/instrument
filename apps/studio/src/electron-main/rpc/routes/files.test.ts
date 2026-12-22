@@ -120,10 +120,16 @@ vi.mock(
           ...where,
           installDir: String.raw`C:\Users\windows-user\AppData\Local\Instrument\current`,
         }),
-      listProjects: () => Promise.resolve(listed.projects),
     };
   },
 );
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: {
+      chats: { listProjects: () => Promise.resolve(listed.projects) },
+    },
+  }),
+}));
 
 // The app's runtime folder, as a Windows install has it.
 vi.mock("@/electron-main/lib/runtime-dir", () => ({

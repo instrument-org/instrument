@@ -7,7 +7,7 @@ import { Temporal } from "temporal-polyfill";
 import { describe, expect, it, vi } from "vitest";
 
 import { countScheduledHere } from "../schedules/scheduled-here";
-import { trayView } from "./tray-view";
+import { chatsAfterRunEnded, trayView } from "./tray-view";
 
 // Electron's V8 has Temporal; the Node that runs the tests has none.
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -270,5 +270,19 @@ describe("countScheduledHere", () => {
         NOW,
       ),
     ).toBe(1);
+  });
+});
+
+describe("the menu once the run of the workspace's process that listed its chats ended", () => {
+  it("shows the icon idle and no chat working, still listing the scheduled ones", () => {
+    const daily = chat({
+      schedule: schedule("2026-12-07T09:00", "daily"),
+      status: "working",
+      title: "Morning brief",
+    });
+    const view = trayView(chatsAfterRunEnded([daily]), SCHEDULES);
+
+    expect(view.icon).toBe("idle");
+    expect(view.sections.map(({ label }) => label)).toEqual(["Scheduled"]);
   });
 });

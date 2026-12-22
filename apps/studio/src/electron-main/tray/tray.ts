@@ -60,6 +60,7 @@ import {
   setTrayUp,
 } from "./tray-up";
 import {
+  chatsAfterRunEnded,
   type TrayIcon,
   type TraySchedules,
   type TraySection,
@@ -319,6 +320,11 @@ function followChats(signal: AbortSignal) {
       each: (list) => {
         chats = list;
         readComputerNames();
+        refresh();
+      },
+      // Where no run follows, the icon stays idle rather than working.
+      lost: () => {
+        chats = chatsAfterRunEnded(chats);
         refresh();
       },
       signal,

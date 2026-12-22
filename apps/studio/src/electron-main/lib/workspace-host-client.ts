@@ -5,10 +5,12 @@ import {
   type CopierClient,
   type HostClient,
   hostClientInProcess,
+  type InboxBatch,
   type InboxMessage,
   inboxBeforeStart,
   installRecordsCopier,
   loadChatIndex,
+  type MainState,
   registerInstalledApps,
   setBashWorkerFactory,
   setHtmlToMarkdownWorkerFactory,
@@ -18,10 +20,13 @@ import {
   WorkspaceNotStartedError,
   type WorkspaceRPCContext,
 } from "@instrument-org/workspace/electron";
+import { createORPCClient } from "@orpc/client";
+import ms from "ms";
 import { type Actor, createActor } from "xstate";
 
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
+import { onHostEnd } from "./workspace-host-runs";
 
 /**
  * Thrown by a call to the workspace made before it started: the workspace
@@ -31,10 +36,16 @@ export { WorkspaceNotStartedError };
 
 let bound: WorkspaceRPCContext | undefined;
 let client: HostClient | undefined;
-let markReady: () => void = () => undefined;
-const ready = new Promise<void>((resolve) => {
-  markReady = resolve;
-});
+/** Who waits for the workspace to start (`whenHostReady`), in this process or in a run of its host process. */
+const startWaiters = new Set<() => void>();
+
+/** Wakes every `whenHostReady` waiting for the workspace to start. */
+function wakeStartWaiters(): void {
+  for (const wake of startWaiters) {
+    wake();
+  }
+  startWaiters.clear();
+}
 
 /**
  * Connects main to the workspace it started, once its actor is up. Every
@@ -45,7 +56,331 @@ const ready = new Promise<void>((resolve) => {
 export function bindHost(context: WorkspaceRPCContext): void {
   bound = context;
   client = hostClientInProcess(context);
-  markReady();
+  wakeStartWaiters();
+}
+
+/**
+ * How long a call through `hostClient()` made between two runs of the host
+ * process waits for the next run to start before it fails with
+ * `WorkspaceNotStartedError`.
+ */
+export const HOST_RUN_WAIT_MS = ms("10 seconds");
+
+/** A run of the host process main has linked (`bindHostRun`). */
+interface LinkedRun {
+  client: HostClient;
+  closed: AbortSignal;
+  /** The batch of messages told this tick, numbered already and posted at the tick's end. */
+  gathering?: InboxBatch;
+  run: number;
+  /** The number of the last inbox batch main posted to this run, from 1. */
+  seq: number;
+}
+
+/** Whether main reaches the workspace in its host process (`useHostProcess`). */
+let inHostProcess = false;
+let linkedRun: LinkedRun | undefined;
+let startedRun: LinkedRun | undefined;
+/** Whether a run of the host process has started since launch. */
+let hostStartedOnce = false;
+/** Who waits for a run to link or to start. */
+const runWaiters = new Set<{
+  take: (run: LinkedRun) => void;
+  until: "linked" | "started";
+}>();
+
+/**
+ * Has main reach the workspace in its host process from now on, a run at a
+ * time (`bindHostRun`), in place of in this process (`startHost`). Called
+ * as the Workspace Process flag is read, before the host is forked.
+ */
+export function useHostProcess(): void {
+  inHostProcess = true;
+}
+
+/**
+ * The run that has linked or started (`until`), once one has: at once
+ * where one has, else when one does. Fails with `signal`'s reason where it
+ * aborts first, and with `WorkspaceNotStartedError` after `waitMs` where
+ * given.
+ */
+async function whenRun(
+  until: "linked" | "started",
+  { signal, waitMs }: { signal?: AbortSignal; waitMs?: number } = {},
+): Promise<LinkedRun> {
+  const now = until === "linked" ? linkedRun : startedRun;
+  if (now) {
+    return now;
+  }
+  signal?.throwIfAborted();
+  const reached = await new Promise<LinkedRun | undefined>((resolve) => {
+    const settle = (run: LinkedRun | undefined) => {
+      runWaiters.delete(waiter);
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(run);
+    };
+    const waiter = { take: settle, until };
+    const onAbort = () => {
+      settle(undefined);
+    };
+    const timer =
+      waitMs === undefined
+        ? undefined
+        : setTimeout(() => {
+            settle(undefined);
+          }, waitMs);
+    runWaiters.add(waiter);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+  if (reached) {
+    return reached;
+  }
+  signal?.throwIfAborted();
+  throw new WorkspaceNotStartedError();
+}
+
+/** Hands `run` to everyone waiting for a run to reach `until`. */
+function wakeRunWaiters(until: "linked" | "started", run: LinkedRun): void {
+  for (const waiter of runWaiters) {
+    if (waiter.until === until) {
+      waiter.take(run);
+    }
+  }
+}
+
+/**
+ * A client of the workspace whose every call goes to the run `reach`
+ * answers when the call is made, so a call made between runs reaches the
+ * next.
+ */
+function clientOfRun(
+  reach: (signal: AbortSignal | undefined) => Promise<LinkedRun>,
+): HostClient {
+  return createORPCClient<HostClient>({
+    call: async (path, input, options) => {
+      const run = await reach(options.signal);
+      // oRPC's client is a proxy that answers every name along a path, and
+      // a procedure at its end.
+      const procedure = path.reduce<unknown>(
+        (node, key) => Reflect.get(node as object, key),
+        run.client,
+      );
+      return (
+        procedure as (input: unknown, options: unknown) => Promise<unknown>
+      )(input, options);
+    },
+  });
+}
+
+/** The started run's workspace, a call made between runs waiting for the next. */
+const startedRunClient = clientOfRun((signal) =>
+  whenRun("started", { signal, waitMs: HOST_RUN_WAIT_MS }),
+);
+
+/** The linked run's control group, a call made before a run links waiting for one. */
+const linkedRunControl = clientOfRun((signal) => whenRun("linked", { signal }))
+  .internal.control;
+
+/**
+ * Messages a run's first batch sends whole (`mainState`) or again from
+ * what main last told (`toldAgainEachRun`), so one told while no run is
+ * linked is not kept for the next.
+ */
+const SENT_IN_FIRST_BATCH = new Set<InboxMessage["type"]>([
+  "applyServedAppCatalog",
+  "mainState",
+  "mainStateChanged",
+  "noteConnection",
+  "setWorkspaceInFront",
+]);
+
+/**
+ * Changes of the network's status kept to tell each run again: twice the
+ * drops the workspace keeps (`connection-drops.ts`), a start and an end
+ * each.
+ */
+const CONNECTION_NOTES_KEPT = 200;
+
+let inFront: Extract<InboxMessage, { type: "setWorkspaceInFront" }> | undefined;
+const connectionNotes: Extract<InboxMessage, { type: "noteConnection" }>[] = [];
+let servedCatalog:
+  | Extract<InboxMessage, { type: "applyServedAppCatalog" }>
+  | undefined;
+
+/** Keeps what a run of the host process needs told again from `message`. */
+function rememberForRuns(message: InboxMessage): void {
+  switch (message.type) {
+    case "applyServedAppCatalog": {
+      servedCatalog = message;
+      return;
+    }
+    case "noteConnection": {
+      if (connectionNotes.at(-1)?.connected === message.connected) {
+        return;
+      }
+      connectionNotes.push(message);
+      if (connectionNotes.length > CONNECTION_NOTES_KEPT) {
+        connectionNotes.shift();
+      }
+      return;
+    }
+    case "setWorkspaceInFront": {
+      inFront = message;
+      return;
+    }
+    default:
+  }
+}
+
+/**
+ * What main told the workspace that lives in the host's memory, told again
+ * to each run: whether a window is in front, the network's changes, and
+ * the app catalog our API served.
+ */
+function toldAgainEachRun(): InboxMessage[] {
+  return [
+    ...(inFront ? [inFront] : []),
+    ...connectionNotes,
+    ...(servedCatalog ? [servedCatalog] : []),
+  ];
+}
+
+/** Messages told while no run was linked that wait for the next. */
+const waitingForRun: InboxMessage[] = [];
+
+/** Posts `batch` to `run`; where it fails, posts its number again empty, since the host holds every later batch until it has it. */
+function sendBatch(run: LinkedRun, batch: InboxBatch): void {
+  const failed = (error: unknown) => {
+    if (!run.closed.aborted) {
+      captureServerException(error);
+    }
+  };
+  run.client.internal.inbox.post(batch).catch((error: unknown) => {
+    failed(error);
+    if (!run.closed.aborted) {
+      run.client.internal.inbox
+        .post({ messages: [], seq: batch.seq })
+        .catch(failed);
+    }
+  });
+}
+
+/** Tells `message` to the linked run in this tick's batch. */
+function gatherForRun(run: LinkedRun, message: InboxMessage): void {
+  if (run.gathering) {
+    run.gathering.messages.push(message);
+    return;
+  }
+  run.seq += 1;
+  const batch: InboxBatch = { messages: [message], seq: run.seq };
+  run.gathering = batch;
+  queueMicrotask(() => {
+    run.gathering = undefined;
+    sendBatch(run, batch);
+  });
+}
+
+/**
+ * Tells the host process `message`: in this tick's batch to the linked
+ * run, where `inboxBeforeStart` would not drop it before the run started.
+ * Told while no run is linked, it waits for the next unless the next
+ * run's first batch sends it anyway (`SENT_IN_FIRST_BATCH`).
+ */
+function tellHostRun(message: InboxMessage): void {
+  const drops = inboxBeforeStart[message.type] === "drop";
+  if (!linkedRun) {
+    if (!drops && !SENT_IN_FIRST_BATCH.has(message.type)) {
+      waitingForRun.push(message);
+    }
+    return;
+  }
+  if (drops && startedRun !== linkedRun) {
+    return;
+  }
+  gatherForRun(linkedRun, message);
+}
+
+/** Forgets run `run` as linked and as started, once it has ended. */
+function endHostRun(run: number): void {
+  if (startedRun?.run === run) {
+    startedRun = undefined;
+  }
+  if (linkedRun?.run === run) {
+    linkedRun = undefined;
+  }
+}
+
+onHostEnd(({ run }) => {
+  endHostRun(run);
+});
+
+/**
+ * Links main to run `run` of the host process over `client`, the
+ * connection main's own calls and subscribers use, until `closed` fires or
+ * the run ends (`onHostEnd`). Posts the run's first inbox batch at once:
+ * `state`, all of main's state the host reads synchronously as main has it
+ * now (`fullMainState`), what the workspace keeps in memory that main told
+ * it before (which window is in front, the network's changes, the served
+ * app catalog), then what waited for a run. From here calls through
+ * `hostControl()` reach this run; `hostClient()` and `whenHostReady()`
+ * reach it once it has started (`noteHostStarted`).
+ */
+export function bindHostRun({
+  client: runClient,
+  closed,
+  run,
+  state,
+}: {
+  client: HostClient;
+  closed: AbortSignal;
+  run: number;
+  state: MainState;
+}): void {
+  const linking: LinkedRun = { client: runClient, closed, run, seq: 1 };
+  if (startedRun && startedRun.run !== run) {
+    startedRun = undefined;
+  }
+  linkedRun = linking;
+  closed.addEventListener(
+    "abort",
+    () => {
+      endHostRun(run);
+    },
+    { once: true },
+  );
+  sendBatch(linking, {
+    messages: [
+      { state, type: "mainState" },
+      ...toldAgainEachRun(),
+      ...waitingForRun.splice(0),
+    ],
+    seq: 1,
+  });
+  wakeRunWaiters("linked", linking);
+}
+
+/**
+ * The host process answered control `start` for run `run`: calls through
+ * `hostClient()` and `whenHostReady()` reach it from now until it ends.
+ */
+export function noteHostStarted(run: number): void {
+  if (linkedRun?.run !== run) {
+    return;
+  }
+  startedRun = linkedRun;
+  hostStartedOnce = true;
+  wakeRunWaiters("started", linkedRun);
+  wakeStartWaiters();
+}
+
+/**
+ * The number of the last inbox batch main posted to run `run`, which each
+ * answer main gives that run is stamped with (`stampInboxSeq`); 0 where it
+ * is not the linked run.
+ */
+export function postedInboxSeq(run: number): number {
+  return linkedRun?.run === run ? linkedRun.seq : 0;
 }
 
 /**
@@ -60,8 +395,19 @@ export function hostContext(): WorkspaceRPCContext {
   return bound;
 }
 
-/** The running workspace; throws `WorkspaceNotStartedError` before it started. */
+/**
+ * The running workspace; throws `WorkspaceNotStartedError` before it
+ * started. In the host process, once a run has started, a call made
+ * between runs waits for the next to start (`HOST_RUN_WAIT_MS`), and one in
+ * flight on a run that ends fails.
+ */
 export function hostClient(): HostClient {
+  if (inHostProcess) {
+    if (!hostStartedOnce) {
+      throw new WorkspaceNotStartedError();
+    }
+    return startedRunClient;
+  }
   if (!client) {
     throw new WorkspaceNotStartedError();
   }
@@ -87,9 +433,13 @@ let beforeStart: HostClient | undefined;
  * The host's control group (`internal.control`): starting the workspace and
  * its boot migrations, which answer from before the workspace has started.
  * A call that needs the running workspace before then throws
- * `WorkspaceNotStartedError`.
+ * `WorkspaceNotStartedError`. In the host process each call goes to the
+ * linked run, waiting for one to link.
  */
 export function hostControl(): HostClient["internal"]["control"] {
+  if (inHostProcess) {
+    return linkedRunControl;
+  }
   return (client ?? (beforeStart ??= hostClientInProcess(notStarted))).internal
     .control;
 }
@@ -163,10 +513,21 @@ export function stopHost(): void {
   started?.stop();
 }
 
-/** Settles with the running workspace once it has started. */
+/**
+ * Settles with the running workspace once it has started: in the host
+ * process, with the started run's own client, which fails once that run
+ * ends, after which this settles with the next run's.
+ */
 export async function whenHostReady(): Promise<HostClient> {
-  await ready;
-  return hostClient();
+  for (;;) {
+    const ready = inHostProcess ? startedRun?.client : client;
+    if (ready) {
+      return ready;
+    }
+    await new Promise<void>((resolve) => {
+      startWaiters.add(resolve);
+    });
+  }
 }
 
 const waiting: InboxMessage[] = [];
@@ -177,9 +538,16 @@ let posting = Promise.resolve();
  * Tells the running workspace something one way. Messages told in one tick
  * go together, and each batch after the one before it, so the workspace
  * applies them in the order they were told. One told before it started
- * waits for it or is dropped, as `inboxBeforeStart` says of its type.
+ * waits for it or is dropped, as `inboxBeforeStart` says of its type. In
+ * the host process each run's batches are numbered from 1, and the host
+ * applies them in that order (`tellHostRun`).
  */
 export function postToHost(message: InboxMessage): void {
+  rememberForRuns(message);
+  if (inHostProcess) {
+    tellHostRun(message);
+    return;
+  }
   if (!client && inboxBeforeStart[message.type] === "drop") {
     return;
   }
@@ -194,6 +562,16 @@ export function postToHost(message: InboxMessage): void {
     posting = posting
       .then(async () => {
         const host = await whenHostReady();
+        if (inHostProcess) {
+          // Told before main used the host process: what each run's first
+          // batch does not send again goes to the run like any other.
+          for (const told of batch) {
+            if (!SENT_IN_FIRST_BATCH.has(told.type)) {
+              tellHostRun(told);
+            }
+          }
+          return;
+        }
         await host.internal.inbox.post(batch);
       })
       .catch((error: unknown) => {

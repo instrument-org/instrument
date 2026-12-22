@@ -2,6 +2,7 @@ import {
   INTERRUPTED_TOOL_CALL_ERROR_TEXT,
   STOPPED_TOOL_CALL_ERROR_TEXT,
   SUPERSEDED_TOOL_CALL_ERROR_TEXT,
+  TIMED_OUT_TOOL_CALL_ERROR_TEXT,
 } from "../../constants";
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { isToolPart } from "../../lib/is-tool-part";
@@ -10,6 +11,7 @@ const CUT_OFF = new Set([
   INTERRUPTED_TOOL_CALL_ERROR_TEXT,
   STOPPED_TOOL_CALL_ERROR_TEXT,
   SUPERSEDED_TOOL_CALL_ERROR_TEXT,
+  TIMED_OUT_TOOL_CALL_ERROR_TEXT,
 ]);
 
 /** A request for a video is seen through whatever becomes of the call that made it. */
@@ -17,11 +19,12 @@ const VIDEO_SEEN_THROUGH =
   "The provider may be making the video all the same, and charging for it: if it took the request, you are woken with the file. Do not ask for it again unless the user says to, knowing they may pay twice.";
 
 /**
- * A call a stop cut off, as the model reads it: who stopped it, and that a
- * stop is a decision rather than a failure to retry. The stored words are the
- * person's ("stopped by you"), which a model reading "you" as itself, or as
- * nobody in particular, took as leave to run the call again on the user's
- * next message, however unrelated. Any other part passes through.
+ * A call that was cut off, as the model reads it: where a stop did it, who
+ * stopped it, and that a stop is a decision rather than a failure to retry.
+ * The stored words are the person's ("stopped by you"), which a model reading
+ * "you" as itself, or as nobody in particular, took as leave to run the call
+ * again on the user's next message, however unrelated. Any other part passes
+ * through.
  */
 export function withStoppedToolCallModelText(
   part: SessionMessagePart.Type,

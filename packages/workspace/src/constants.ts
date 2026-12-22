@@ -252,6 +252,10 @@ export const STOPPED_TOOL_CALL_ERROR_TEXT = "This action was stopped by you.";
 export const SUPERSEDED_TOOL_CALL_ERROR_TEXT =
   "This action was interrupted by a newer message from the user, and may not have finished.";
 
+/** What a tool call reads when it ran past the time its tool gives it. */
+export const TIMED_OUT_TOOL_CALL_ERROR_TEXT =
+  "This action was stopped because it took too long.";
+
 /**
  * What a chat is called until it is named: its session's title, and its
  * settings' name, until the first exchange retitles it.

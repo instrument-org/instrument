@@ -121,7 +121,9 @@ const generateVideoCapability = defineCapability({
       name: "generate_video",
       output: OutputSchema,
       readOnly: false,
-      timeoutMs: () => ms("2 minutes"),
+      // Well past what a provider gets to take the request, so the call has its
+      // answer to give unless the work before the request is what is slow.
+      timeoutMs: () => ms("5 minutes"),
       toModelOutput: ({ output }) =>
         output.state === "started"
           ? { type: "text", value: startedForModel(output) }

@@ -19,17 +19,13 @@ import { settleConnection } from "@/electron-main/lib/app-connection";
 import { APP_DOMAIN, PORTS } from "@instrument-org/shared";
 import { platformApiOriginFromLegacy } from "@/shared/platform-api-server";
 import {
-  cancelMcpOAuth,
   catalogEntryForApp,
-  completeMcpOAuth,
-  findAppIcon,
-  isPendingAppUpdate,
-  loadApp,
-  appChanged,
-  appUpdateEnded,
-  pendingMcpOAuthSlug,
   type WorkspaceConfig,
 } from "@instrument-org/workspace/electron";
+import {
+  hostClient,
+  WorkspaceNotStartedError,
+} from "@/electron-main/lib/workspace-host-client";
 
 // Whether the workspace has booted, so its apps can be read: the sign-in
 // callback names an app by its manifest and runs outside any RPC context
@@ -52,18 +48,21 @@ const DEFAULT_PORT =
 /** Tell the window and the chat that a sign-in just went through. */
 export async function announceConnected(slug: string) {
   const connection = await appConnectionStore.get(slug);
-  await appChanged(slug, {
-    ...(connection?.toolCount === undefined
-      ? {}
-      : { detail: `${connection.toolCount} tools` }),
-    event: "connected",
+  await hostClient().internal.appStore.appChanged({
+    happened: {
+      ...(connection?.toolCount === undefined
+        ? {}
+        : { detail: `${connection.toolCount} tools` }),
+      event: "connected",
+    },
+    slug,
   });
 }
 
 /** The app's own name for a note, falling back to the slug when the app is gone. */
 export async function appName(slug: string): Promise<string> {
-  const loaded = await loadApp(slug);
-  return loaded.isOk() ? loaded.value.name : slug;
+  const loaded = await hostClient().internal.appStore.loadApp({ slug });
+  return loaded.app?.name ?? slug;
 }
 
 /**
@@ -71,14 +70,17 @@ export async function appName(slug: string): Promise<string> {
  * icon, else the directory's for the service it reaches.
  */
 export async function appMark(slug: string): Promise<string | undefined> {
-  const loaded = await loadApp(slug);
-  if (loaded.isErr()) {
+  const { appStore } = hostClient().internal;
+  const { app } = await appStore.loadApp({ slug });
+  if (app === undefined) {
     return undefined;
   }
-  const { manifest } = loaded.value;
-  const own = await findAppIcon(loaded.value.slug).catch(() => undefined);
+  const { manifest } = app;
+  const own = await appStore
+    .findAppIcon({ slug: app.slug })
+    .catch(() => undefined);
   if (own) {
-    return iconDataUri(own.bytes, own.fileName);
+    return iconDataUri(Buffer.from(own.bytes), own.fileName);
   }
   const entry = catalogEntryForApp(slug, manifest);
   return entry ? directoryIconDataUri(entry.slug) : undefined;
@@ -159,7 +161,10 @@ export async function disconnectApp(
   removeAppCredentials(slug);
   clearAppOAuth(slug);
   await appConnectionStore.remove(slug);
-  await appChanged(slug, { event });
+  await hostClient().internal.appStore.appChanged({
+    happened: { event },
+    slug,
+  });
 }
 
 /** How a sign-in that came back to the app callback ended, for its page. */
@@ -218,11 +223,16 @@ async function settleUpdate(
     | { ended?: "refused"; error: string; status: "failed" }
     | { status: "declined" },
 ): Promise<void> {
+  const { appSignIns } = hostClient().internal;
   if (outcome.status === "declined") {
-    await appUpdateEnded(slug, "declined");
+    await appSignIns.appUpdateEnded({ ended: "declined", slug });
     return;
   }
-  await appUpdateEnded(slug, outcome.ended ?? "failed", outcome.error);
+  await appSignIns.appUpdateEnded({
+    ended: outcome.ended ?? "failed",
+    error: outcome.error,
+    slug,
+  });
 }
 
 /**
@@ -240,10 +250,19 @@ export async function receiveAppCallback(
   const oauthError = params.get("error") ?? undefined;
   const oauthErrorDescription = params.get("error_description") ?? undefined;
   const readable = appsReady();
-  const slug = state === undefined ? undefined : pendingMcpOAuthSlug(state);
+  const host = startedHost();
+  if (!host) {
+    // Sign-ins wait only in a workspace that started, so none waits on this.
+    return { outcome: "expired" };
+  }
+  const { appConnections, appSignIns } = host.internal;
+  const slug =
+    state === undefined
+      ? undefined
+      : await appSignIns.pendingMcpOAuthSlug({ state });
   // Read before the flow is torn down, which forgets it.
   const settle =
-    state !== undefined && isPendingAppUpdate(state)
+    state !== undefined && (await appSignIns.isPendingAppUpdate({ state }))
       ? settleUpdate
       : settleConnection;
   // The sign-in's pages in the window's browser end with this one: where
@@ -254,7 +273,7 @@ export async function receiveAppCallback(
   if (state !== undefined && (oauthError !== undefined || code === undefined)) {
     // Denied, refused, or abandoned in the provider's page: the flow is torn
     // down.
-    await cancelMcpOAuth(state);
+    await appSignIns.cancelMcpOAuth({ state });
     if (slug === undefined || !readable) {
       return { outcome: "expired" };
     }
@@ -286,8 +305,8 @@ export async function receiveAppCallback(
   if (code === undefined || state === undefined) {
     return { outcome: "expired" };
   }
-  const result = await completeMcpOAuth({ code, state });
-  if (result.isErr()) {
+  const result = await appConnections.completeMcpOAuth({ code, state });
+  if (result.error !== undefined) {
     // No flow was waiting for this state: an old tab or a second visit.
     if (slug === undefined) {
       return { outcome: "expired" };
@@ -301,11 +320,23 @@ export async function receiveAppCallback(
     return { error: result.error.message, outcome: "failed", slug };
   }
   if (readable) {
-    await announceConnected(result.value.slug);
+    await announceConnected(result.connected.slug);
   }
   return {
-    opensIn: result.value.opensIn,
+    opensIn: result.connected.opensIn,
     outcome: "connected",
-    slug: result.value.slug,
+    slug: result.connected.slug,
   };
+}
+
+/** The running workspace, or undefined before it started. */
+function startedHost() {
+  try {
+    return hostClient();
+  } catch (error) {
+    if (error instanceof WorkspaceNotStartedError) {
+      return undefined;
+    }
+    throw error;
+  }
 }

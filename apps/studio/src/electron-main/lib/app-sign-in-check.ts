@@ -1,12 +1,9 @@
-import {
-  checkAppSignIns,
-  publishAppSignIns,
-} from "@instrument-org/workspace/electron";
 import { app } from "electron";
 
 import { appsReady } from "./apps";
 import { createScopedLogger } from "./electron-logger";
 import { getNetworkStatus } from "./network-status";
+import { hostClient } from "./workspace-host-client";
 
 const log = createScopedLogger("AppSignIns");
 
@@ -30,9 +27,11 @@ export function startAppSignInChecks(): void {
   // Where each app stands here, for the workspace's other computers to
   // read: written on every change, and once as the workspace starts for
   // what a build before this one recorded.
-  void publishAppSignIns().catch((error: unknown) => {
-    log.warn(new Error("Could not publish app sign-ins", { cause: error }));
-  });
+  void hostClient()
+    .internal.appConnections.publishAppSignIns()
+    .catch((error: unknown) => {
+      log.warn(new Error("Could not publish app sign-ins", { cause: error }));
+    });
   void checkNow();
   if (started) {
     return;
@@ -51,7 +50,7 @@ function checkNow(): Promise<void> {
   }
   inFlight ??= (async () => {
     try {
-      const lost = await checkAppSignIns();
+      const lost = await hostClient().internal.appConnections.checkAppSignIns();
       checkedAt = Date.now();
       if (lost.length > 0) {
         log.info(

@@ -61,13 +61,13 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
   verifyAPIKey: mocks.verifyAPIKey,
 }));
-vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    grokPlanSwitchedOnHere: mocks.grokPlanSwitchedOnHere,
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: {
+      appConnections: { grokPlanSwitchedOnHere: mocks.grokPlanSwitchedOnHere },
+    },
   }),
-);
+}));
 
 // Nothing of the context is read on these paths.
 const options = { context: {} as unknown as InitialRPCContext };

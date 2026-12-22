@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   calls: [] as unknown[],
   complete: vi.fn(),
   pending: new Map<string, string>(),
+  started: true,
   updates: new Set<string>(),
 }));
 
@@ -30,22 +31,51 @@ vi.mock("@/electron-main/lib/app-connection", () => ({
   },
 }));
 vi.mock("@instrument-org/workspace/electron", () => ({
-  appChanged: (slug: string, happened: unknown) => {
-    mocks.calls.push(["appChanged", slug, happened]);
-    return Promise.resolve();
-  },
-  cancelMcpOAuth: (state: string) => {
-    mocks.calls.push(["cancelMcpOAuth", state]);
-    return Promise.resolve();
-  },
-  completeMcpOAuth: mocks.complete,
-  appUpdateEnded: (slug: string, ended: string, error?: string) => {
-    mocks.calls.push(["appUpdateEnded", slug, ended, error]);
-    return Promise.resolve();
-  },
-  isPendingAppUpdate: (state: string) => mocks.updates.has(state),
-  pendingMcpOAuthSlug: (state: string) => mocks.pending.get(state),
+  catalogEntryForApp: vi.fn(),
 }));
+vi.mock("@/electron-main/lib/workspace-host-client", () => {
+  class WorkspaceNotStartedError extends Error {}
+  const internal = {
+    appConnections: { completeMcpOAuth: mocks.complete },
+    appSignIns: {
+      appUpdateEnded: ({
+        ended,
+        error,
+        slug,
+      }: {
+        ended: string;
+        error?: string;
+        slug: string;
+      }) => {
+        mocks.calls.push(["appUpdateEnded", slug, ended, error]);
+        return Promise.resolve();
+      },
+      cancelMcpOAuth: ({ state }: { state: string }) => {
+        mocks.calls.push(["cancelMcpOAuth", state]);
+        return Promise.resolve();
+      },
+      isPendingAppUpdate: ({ state }: { state: string }) =>
+        Promise.resolve(mocks.updates.has(state)),
+      pendingMcpOAuthSlug: ({ state }: { state: string }) =>
+        Promise.resolve(mocks.pending.get(state)),
+    },
+    appStore: {
+      appChanged: ({ happened, slug }: { happened: unknown; slug: string }) => {
+        mocks.calls.push(["appChanged", slug, happened]);
+        return Promise.resolve();
+      },
+    },
+  };
+  return {
+    hostClient: () => {
+      if (!mocks.started) {
+        throw new WorkspaceNotStartedError();
+      }
+      return { internal };
+    },
+    WorkspaceNotStartedError,
+  };
+});
 
 import {
   appOAuthRelayUrl,
@@ -59,9 +89,9 @@ beforeEach(() => {
   mocks.calls.length = 0;
   mocks.updates.clear();
   mocks.pending = new Map([["waiting", "linear"]]);
+  mocks.started = true;
   mocks.complete.mockResolvedValue({
-    isErr: () => false,
-    value: { opensIn: "app", slug: "linear" },
+    connected: { opensIn: "app", slug: "linear" },
   });
   // Branded as the workspace brands it, whose schemas are mocked away here.
   rememberAppsReady();
@@ -203,8 +233,7 @@ describe("receiveAppCallback", () => {
 
   it("records a sign-in that failed to finish", async () => {
     mocks.complete.mockResolvedValue({
-      error: { message: "token refused" },
-      isErr: () => true,
+      error: { message: "token refused", reason: "unauthorized" },
     });
     const outcome = await receiveAppCallback(
       new URLSearchParams("state=waiting&code=code"),
@@ -232,6 +261,19 @@ describe("receiveAppCallback", () => {
         },
       }
     `);
+  });
+});
+
+describe("receiveAppCallback before the workspace started", () => {
+  it("finds no sign-in waiting", async () => {
+    mocks.started = false;
+    const outcome = await receiveAppCallback(
+      new URLSearchParams("state=waiting&code=code"),
+    );
+    expect({ calls: mocks.calls, outcome }).toEqual({
+      calls: [],
+      outcome: { outcome: "expired" },
+    });
   });
 });
 

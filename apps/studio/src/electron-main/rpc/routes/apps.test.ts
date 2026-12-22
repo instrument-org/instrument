@@ -10,7 +10,7 @@ import { apps } from "./apps";
 
 const mocks = vi.hoisted(() => ({
   canSaveKeys: vi.fn(() => true),
-  appChanged: vi.fn(() => Promise.resolve()),
+  appChanged: vi.fn((_slug: string, _happened?: unknown) => Promise.resolve()),
   /** The apps store, by slug: what each app's setup says and what it is called. */
   apps: new Map<string, { manifest: Record<string, unknown>; name: string }>(),
   beginMcpOAuth: vi.fn(),
@@ -105,6 +105,22 @@ vi.mock(import("node:child_process"), async (importOriginal) => ({
   ) => {
     done(null, { stderr: "", stdout: "" });
   }) as unknown as typeof import("node:child_process").execFile,
+}));
+// The connection a sign-in settles (`settleConnection`), recorded through
+// the running workspace, which has none here.
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: {
+      appConnections: {
+        recordConnection: ({ patch, slug }: { patch: unknown; slug: string }) =>
+          mocks.recordConnection(slug, patch),
+      },
+      appStore: {
+        appChanged: ({ happened, slug }: { happened: unknown; slug: string }) =>
+          mocks.appChanged(slug, happened),
+      },
+    },
+  }),
 }));
 vi.mock("@/electron-main/lib/capture-server-exception", () => ({
   captureServerException: mocks.captureServerException,

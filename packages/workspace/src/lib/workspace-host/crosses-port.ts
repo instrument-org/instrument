@@ -5,11 +5,12 @@ import { StandardRPCJsonSerializer } from "@orpc/client/standard";
  * another process: a function, a symbol, or a class instance other than the
  * few it keeps (`Date`, `Map`, `Set`, `URL`, `RegExp`, a `Blob`) and the
  * binary data the port's structured message copies. An error is a class
- * instance like any other: the serializer has no type for one, so it would
- * arrive without its class, its `cause` or its message. In process such a
- * value passes through a call untouched, so this is what tells a procedure
- * that will break across a port before it is ever sent across one. `where`
- * names the call in the error.
+ * instance like any other: the serializer has no type for one, so a
+ * structured clone of it arrives without its own properties (a `code`) or
+ * a class of the app's own, and a JSON one as an empty object. In process
+ * such a value passes through a call untouched, so this is what tells a
+ * procedure that will break across a port before it is ever sent across
+ * one. `where` names the call in the error.
  */
 export function assertCrossesPort(value: unknown, where: string): void {
   const problem = whatCannotCross(value, new Set(), "");

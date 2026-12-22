@@ -295,12 +295,13 @@ function backgroundPidOf(messages: unknown[]): number | undefined {
 }
 
 /**
- * Crashes the host once a `bash` call of the turn is running, or stops the
- * chat where the crash is refused, then checks what the scenario's checks
- * ask: a call made in the gap answers, the open turn settles, the
- * background process the turn started is gone, and a next message gets its
- * reply. A background process still running at the end is ended by its pid,
- * since this run's turn started it.
+ * Crashes the host once the turn's background job has printed its pid and a
+ * `bash` call of the turn is running, or stops the chat where the crash is
+ * refused, then checks what the scenario's checks ask: a call made in the
+ * gap answers, the open turn settles, the background process the turn
+ * started is gone, and a next message gets its reply. A background process
+ * still running at the end is ended by its pid, since this run's turn
+ * started it.
  */
 async function crashOnceRunning(
   client: CheckClient,
@@ -321,16 +322,16 @@ async function crashOnceRunning(
     timings: ScenarioRun["timings"];
   },
 ): Promise<HostCrashFindings> {
-  let messages: unknown[] = [];
+  let backgroundPid: number | undefined;
   while (Date.now() < deadline) {
-    messages = await listMessages(client, chatId, sessionId);
+    const messages = await listMessages(client, chatId, sessionId);
     timings.firstPartMs ??= hasReplyPart(messages)
       ? Date.now() - sentAt
       : undefined;
-    if (bashRunning(messages)) break;
+    backgroundPid = backgroundPidOf(messages);
+    if (backgroundPid !== undefined && bashRunning(messages)) break;
     await sleep(50);
   }
-  const backgroundPid = backgroundPidOf(messages);
   const crash = client.crashHost
     ? await client.crashHost()
     : { crashed: false, why: "no host to crash" };

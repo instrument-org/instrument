@@ -128,8 +128,8 @@ describe("startupProblems", () => {
       startupProblems("main", startup, {
         banned: [],
         bannedModules: [
-          "packages/workspace/src/machines/workspace/index.ts",
-          "packages/workspace/src/rpc/index.ts",
+          /^packages\/workspace\/src\/machines\//,
+          /^packages\/workspace\/src\/rpc\/index\.ts$/,
         ],
         budgetBytes: 4 * 1024 * 1024,
         moduleHint: "Keep it in the host.",

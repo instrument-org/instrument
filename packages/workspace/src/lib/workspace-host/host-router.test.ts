@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../rpc/base";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
@@ -101,5 +101,40 @@ describe("applyInbox", () => {
     ];
     await applyInbox(messages, context(), byType);
     expect(applied).toEqual(["slow 1", "fast 2"]);
+  });
+
+  it("applies the rest of a batch past one that fails, capturing its type", async () => {
+    const applied: number[] = [];
+    const captureException = vi.fn();
+    const byType = {
+      fails: () => {
+        throw new Error("no such tab");
+      },
+      noted: (message: { n: number }) => {
+        applied.push(message.n);
+      },
+    };
+    const messages = [
+      { n: 1, type: "noted" },
+      { type: "fails" },
+      { type: "gone" },
+      { n: 2, type: "noted" },
+    ];
+    await applyInbox(
+      messages,
+      {
+        ...context(),
+        workspaceConfig: { ...getWorkspaceConfig(), captureException },
+      },
+      byType,
+    );
+    expect(applied).toEqual([1, 2]);
+    expect(captureException.mock.calls).toEqual([
+      [new Error("no such tab"), { area: "inbox", data: { type: "fails" } }],
+      [
+        new Error('The host has no inbox for "gone"'),
+        { area: "inbox", data: { type: "gone" } },
+      ],
+    ]);
   });
 });

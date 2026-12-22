@@ -28,7 +28,9 @@ export type InboxMessage = {
 
 /**
  * Applies `messages` to the running workspace one at a time, in the order
- * main sent them, each after the one before it has finished.
+ * main sent them, each after the one before it has finished. Each message
+ * stands alone: one that fails, or that the host has no handler for, is
+ * captured with its type, and the rest still apply.
  */
 export async function applyInbox(
   messages: readonly { type: string }[],
@@ -36,13 +38,20 @@ export async function applyInbox(
   byType: InboxHandlers = handlers,
 ): Promise<void> {
   for (const message of messages) {
-    const handle = byType[message.type];
-    if (!handle) {
-      throw new Error(`The host has no inbox for "${message.type}"`);
+    try {
+      const handle = byType[message.type];
+      if (!handle) {
+        throw new Error(`The host has no inbox for "${message.type}"`);
+      }
+      // The message's own `type` chose its handler, which TypeScript cannot
+      // tie to the message's fields.
+      await handle(message as never, context);
+    } catch (error) {
+      context.workspaceConfig.captureException(error, {
+        area: "inbox",
+        data: { type: message.type },
+      });
     }
-    // The message's own `type` chose its handler, which TypeScript cannot
-    // tie to the message's fields.
-    await handle(message as never, context);
   }
 }
 

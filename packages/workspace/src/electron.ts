@@ -419,7 +419,7 @@ export {
   listChats,
   settleIsNews,
 } from "./lib/chat/chats";
-export { liveChatList } from "./lib/chat/live-chat-list";
+export { type TrayChat, trayChatsOf } from "./lib/chat/tray-chats";
 export { notificationLine } from "./lib/chat/notification-text";
 
 export { getBrowserSessionDir } from "./lib/chat-dir-utils";

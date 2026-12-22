@@ -28,6 +28,7 @@ import {
   type StepCheck,
   appProgramLaunch,
   catalogEntryAppProgram,
+  isAppServerCommand,
   isServedByApp,
 } from "../apps/catalog";
 import { nameAppAccount, recordSiteSeen } from "../apps/connection";
@@ -83,6 +84,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import {
   APP_COMMAND,
   APP_SETUP_IS_THE_CHATS,
+  appServerNotCommand,
   APPS_ARE_THE_CHATS,
   askUnnamedService,
   noSignInInBrowser,
@@ -824,6 +826,11 @@ async function runNew(input: z.output<typeof NewInput>) {
       "a command takes no --auth: it signs in its own way, on this computer.",
     );
   }
+  if (command && input.arg.length > 0) {
+    throw new Error(
+      `--arg goes with --local: a --command is run in bash, with its words typed there, and ${APP_NAME} starts no MCP server from one. \`${APP_COMMAND.name} catalog ${entry?.slug ?? "<name>"}\` has the set-up line for a service.`,
+    );
+  }
   // A web app the directory knows starts its sign-in where the directory
   // says, so the card opens the sign-in and not a signed-out home page.
   const fromDirectory =
@@ -1055,8 +1062,8 @@ async function drawnWithInitial(slug: AppSlug, manifest: AppManifest) {
  * Refuses a set-up that is known not to connect, before any card is shown:
  * a hosted MCP server whose sign-in takes only clients its vendor issued
  * ahead of time (the directory's word for one it lists, the server's own
- * metadata for one it does not), and a local server whose package its
- * registry has never heard of.
+ * metadata for one it does not), a local server whose package its registry
+ * has never heard of, and an app's own server given as a command.
  */
 async function refuseWhatCannotConnect(
   slug: AppSlug,
@@ -1085,6 +1092,14 @@ async function refuseWhatCannotConnect(
           : `${manifest.url} is not ${listed.name}'s MCP server; the directory has ${hosts.join(", ")}. Set it up the way \`${APP_COMMAND.name} catalog ${listed.slug}\` says.`,
       );
     }
+  }
+  const service = catalogEntryForApp(slug, manifest);
+  if (
+    manifest.type === "cli" &&
+    service &&
+    isAppServerCommand(service, manifest.command)
+  ) {
+    throw new Error(appServerNotCommand(service, manifest.command));
   }
   if (
     manifest.type === "api" &&

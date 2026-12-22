@@ -24,6 +24,7 @@ import {
 } from "./connection";
 import { connectedElsewhere } from "./elsewhere";
 import { connectionsAsMacosSays } from "./mac-app";
+import { serviceNamesAccount } from "./service-siblings";
 import { signsInDirectly, siteOfSignIn } from "./site";
 import { installedAppsHereAmong } from "./step-probes";
 import { grokPlanSignedIn, isXApp } from "./x-site";
@@ -178,9 +179,7 @@ export function accountUnnamed(
   connection: AppConnection | undefined,
 ): boolean {
   return (
-    (app.manifest.type === "web" ||
-      ((app.manifest.type === "mcp" || app.manifest.type === "api") &&
-        app.manifest.auth.kind !== "none")) &&
+    (app.manifest.type === "web" || serviceNamesAccount(app.manifest)) &&
     app.manifest.account === undefined &&
     connection?.account === undefined &&
     isConnected(connection, app.manifestHash)

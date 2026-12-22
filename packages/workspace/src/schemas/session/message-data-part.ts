@@ -1651,6 +1651,11 @@ export namespace SessionMessageDataPart {
           ]),
           name: z.string(),
           /**
+           * For an app that connected with no account of a service to name:
+           * one that runs on this computer, or takes no sign-in or key.
+           */
+          noAccount: z.literal(true).optional(),
+          /**
            * For an X app, that what connected or was turned down is the
            * Grok plan its search runs on, never its site.
            */

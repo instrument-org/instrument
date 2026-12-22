@@ -95,6 +95,22 @@ describe("the note an app event wakes the chat with", () => {
     `);
   });
 
+  it("asks for no account of an app that has none", () => {
+    expect(
+      appEventModelNote({
+        apps: {},
+        events: [
+          {
+            event: "connected",
+            name: "Drafts",
+            noAccount: true,
+            slug: "drafts",
+          },
+        ],
+      }),
+    ).not.toContain("account");
+  });
+
   it("asks for the account of another app of the service that names none", () => {
     expect(
       appEventModelNote({

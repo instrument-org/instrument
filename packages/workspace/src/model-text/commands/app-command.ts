@@ -92,6 +92,18 @@ export function lapsedSignInOnSite({
 }
 
 /**
+ * Why a command is not set up as an app: it is the server the service's own
+ * app ships inside itself, so a card asking for the command would never be
+ * done.
+ */
+export function appServerNotCommand(
+  service: { name: string; slug: string },
+  command: string,
+): string {
+  return `${command} is the MCP server inside the ${service.name} app, which ${APP_NAME} starts itself, not a command run in bash. Set it up with the line \`${APP_COMMAND.name} catalog ${service.slug}\` gives.`;
+}
+
+/**
  * Said once under the list every chat starts with: the guides are not in
  * the context, so each is read where it is before its app is first used,
  * a web app's before its site is opened.

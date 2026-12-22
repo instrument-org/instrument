@@ -13,10 +13,10 @@ import { type ChatId } from "@instrument-org/workspace/electron";
 import {
   actionsFeedback,
   chatFeedback,
-  FEEDBACK_LOG_PATH,
   newestRecordsOnly,
   redactedAction,
 } from "./feedback-description";
+import { FEEDBACK_LOG_PATH } from "./feedback-report";
 import { type EndedSession } from "./problem-reports";
 
 // Loaded fresh for each test, so its store opens in that test's folder.
@@ -60,15 +60,15 @@ const {
 }));
 
 // The worker runs what it is handed here, in the test's own thread.
-vi.mock("./feedback-description", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("./feedback-description")>();
+vi.mock("./feedback-report", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./feedback-report")>();
+  const { describeFeedbackSources } = await import("./feedback-description");
   return {
     ...actual,
     describeInWorker: (
       _start: unknown,
-      sources: Parameters<typeof actual.describeFeedbackSources>[0],
-    ) => actual.describeFeedbackSources(sources),
+      sources: Parameters<typeof describeFeedbackSources>[0],
+    ) => describeFeedbackSources(sources),
   };
 });
 

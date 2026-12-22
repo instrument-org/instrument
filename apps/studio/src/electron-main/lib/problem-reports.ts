@@ -78,7 +78,7 @@ import {
   FEEDBACK_LOG_PATH,
   jsonBytes,
   redactEvent,
-} from "./feedback-description";
+} from "./feedback-report";
 import createFeedbackWorker from "./feedback-description-worker?nodeWorker";
 
 const log = createScopedLogger("ProblemReports");

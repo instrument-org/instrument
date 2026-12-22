@@ -16,7 +16,7 @@ import path from "node:path";
 
 import { createScopedLogger, logger } from "./electron-logger";
 import { readHostLoadWith } from "./load-note";
-import { macModulePath } from "./mac-native";
+import { macModulePath, recordsCopierLauncherPath } from "./mac-native";
 import { appViewRule } from "./refused-files";
 import {
   emitHostEnd,
@@ -146,6 +146,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
         start: {
           build,
           canAnswerTabAsks: true,
+          downloader: recordsCopierLauncherPath(),
           execPath: process.execPath,
           hasCamera: true,
           hasPersonHistory: true,

@@ -27,6 +27,13 @@ export const HostStartSchema = z.object({
   execPath: z.string(),
   /** Whether main answers the config's `answerTabAsk`. */
   canAnswerTabAsks: z.boolean(),
+  /**
+   * The launcher that asks the service syncing a folder to download a file
+   * it keeps by name only (`download`), the one the records copier starts
+   * with: the workspace's `requestDownload` runs it. Absent off macOS and in
+   * a build without it.
+   */
+  downloader: z.string().optional(),
   /** Whether main answers the config's `windowCamera`. */
   hasCamera: z.boolean(),
   /** Whether main answers the config's `readPersonHistory`. */

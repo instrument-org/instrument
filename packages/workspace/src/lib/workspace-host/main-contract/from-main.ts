@@ -28,9 +28,11 @@ export interface FromMain {
   start: Pick<
     HostStart,
     | "canAnswerTabAsks"
+    | "downloader"
     | "hasCamera"
     | "hasPersonHistory"
     | "hasWindow"
+    | "nativeModulePath"
     | "viewRule"
   >;
   /**

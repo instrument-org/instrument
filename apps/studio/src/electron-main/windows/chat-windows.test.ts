@@ -86,6 +86,10 @@ describe("the window each chat's asks go to, as the host reads it", () => {
     const hearing = { ...second, hears: true };
     steps.push(["the second hearing", [hearing, first]]);
     steps.push(["the first in front", [first, hearing]]);
+    steps.push([
+      "the first listing the group the second has up",
+      [{ ...first, listed: ["g2", "g5"] }, hearing],
+    ]);
     const behind = { ...first, strip: strip(["/chats/c1", "/chats/c6"], 1) };
     steps.push(["a route change in the first", [behind, hearing]]);
     const routed = { ...hearing, strip: strip(["/chats/c1", "/apps"]) };
@@ -129,6 +133,7 @@ describe("the window each chat's asks go to, as the host reads it", () => {
       ["a second opening", [1, 1, 1, 1, 1, 1, 1]],
       ["the second hearing", [1, 1, 2, 2, 2, 1, 2]],
       ["the first in front", [1, 1, 1, 2, 2, 1, 1]],
+      ["the first listing the group the second has up", [1, 1, 1, 2, 2, 1, 1]],
       ["a route change in the first", [1, 1, 1, 2, 2, 1, 1]],
       ["a route change in the second", [2, 1, 1, 2, 2, 1, 1]],
       ["the first closed", [2, 2, 2, 2, 2, 2, 2]],

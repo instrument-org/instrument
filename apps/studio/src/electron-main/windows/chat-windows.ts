@@ -134,15 +134,43 @@ export function windowsOfChats<W>(
       }
     }
   }
-  for (const { href } of grouped()) {
-    const chat = href === undefined ? undefined : chatOfAddress(href);
-    if (chat !== undefined) {
-      chats.add(chat);
+  // A strip shows a chat only at a tab at the chat's address, so a chat no
+  // strip has is read against each window's tab that is up alone, which
+  // still says the group the window has up.
+  const inStrips = new Set(chats);
+  const upOnly = read.map((window) => ({
+    ...window,
+    strip: readOnce(() => {
+      const strip = window.strip();
+      return {
+        ...strip,
+        tabs: strip.tabs.filter(({ id }) => id === strip.selectedId),
+      };
+    }),
+  }));
+  // Each chat's tabs in groups, the only ones `workingTabOf` counts for it.
+  const groupedOfChat = new Map<string, GroupedTab[]>();
+  for (const tab of grouped()) {
+    const chat = tab.href === undefined ? undefined : chatOfAddress(tab.href);
+    if (chat === undefined) {
+      continue;
+    }
+    chats.add(chat);
+    const own = groupedOfChat.get(chat);
+    if (own === undefined) {
+      groupedOfChat.set(chat, [tab]);
+    } else {
+      own.push(tab);
     }
   }
   const windowOfChat = new Map<string, W>();
   for (const chat of chats) {
-    const window = windowForChatAmong(chat, read, grouped, homeDir);
+    const window = windowForChatAmong(
+      chat,
+      inStrips.has(chat) ? read : upOnly,
+      () => groupedOfChat.get(chat) ?? [],
+      homeDir,
+    );
     if (window !== undefined && window !== frontWindow) {
       windowOfChat.set(chat, window);
     }

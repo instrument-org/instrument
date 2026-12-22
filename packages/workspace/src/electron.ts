@@ -69,6 +69,10 @@ export {
   videoProviderConnected,
 } from "./lib/chat/sign-in-wake";
 export { chatWorkingIn, isDrivenByWorkingAgent } from "./lib/chat/driven-tabs";
+export {
+  RELEASED_ON_LEAVING,
+  TEARDOWN_RESETS,
+} from "./logic/server/routes/cdp-bridge";
 export { isPageWork } from "./logic/server/routes/cdp-task-bridge";
 export {
   type AccountCheck,

@@ -4,10 +4,15 @@ import {
   type BrowserTargetId,
   browserTargetOf,
   DocumentChangedError,
+  RELEASED_ON_LEAVING,
   StoreId,
+  TEARDOWN_RESETS,
 } from "@instrument-org/workspace/electron";
 import { type WebContents } from "electron";
 import { EventEmitter } from "node:events";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerExtensionTab } from "./extensions";
@@ -1138,6 +1143,59 @@ describe("getBrowserViewManager", () => {
 
       stop();
       expect(tells(() => guest.emit("devtools-closed"))).toBe(false);
+    });
+
+    it("ends what a link to the host left running on a page once the link closes", async () => {
+      const host = hostWith(1471);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1471 })
+        .catch(() => undefined);
+      const { calls, guest } = quietGuest(host, targetId, 14701);
+      const closing = new AbortController();
+      const linked = manager.browserOverLink(closing.signal);
+      const work = path.join(os.tmpdir(), "linked-agent", "work");
+      const outside = pathToFileURL(
+        path.join(os.tmpdir(), "linked-agent", "elsewhere.txt"),
+      ).href;
+      /** Whether the page may take its tab to `outside`, as a link on it would. */
+      const mayLeave = () => {
+        const preventDefault = vi.fn();
+        guest.emit("will-frame-navigate", {
+          isMainFrame: true,
+          preventDefault,
+          url: outside,
+        });
+        return preventDefault.mock.calls.length === 0;
+      };
+
+      const events = (
+        await linked.events(targetId, new AbortController().signal)
+      )[Symbol.asyncIterator]();
+      const ended = events.next();
+      await linked.sendCommand(targetId, "Page.startScreencast", {});
+      await linked.setAgentFileRoots(targetId, [work]);
+      // A page being cast stays awake.
+      linked.sleepGuest(targetId);
+      expect({
+        asleep: manager.browser.isGuestAsleep(targetId),
+        mayLeave: mayLeave(),
+      }).toEqual({ asleep: false, mayLeave: false });
+      calls.length = 0;
+
+      closing.abort();
+      await vi.advanceTimersByTimeAsync(0);
+
+      await expect(ended).resolves.toEqual({ done: true, value: undefined });
+      expect(calls).toEqual(
+        [...RELEASED_ON_LEAVING, ...TEARDOWN_RESETS].map(([method]) => method),
+      );
+      manager.browser.sleepGuest(targetId);
+      expect({
+        asleep: manager.browser.isGuestAsleep(targetId),
+        mayLeave: mayLeave(),
+      }).toEqual({ asleep: true, mayLeave: true });
     });
 
     describe("keeping a spare guest for the next page tab", () => {

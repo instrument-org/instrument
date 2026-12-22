@@ -30,7 +30,9 @@ import {
   createEventStream,
   DocumentChangedError,
   type JudgedDocument,
+  RELEASED_ON_LEAVING,
   StoreId,
+  TEARDOWN_RESETS,
   USE_MARK_RETRY_MS,
 } from "@instrument-org/workspace/electron";
 import {
@@ -318,14 +320,22 @@ export interface BrowserViewManager {
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
   browser: BrowserConfig;
+  // `browser` as one link to the workspace's host process reaches it, until
+  // `closed` fires as the link closes: then what the link left running
+  // ends, since a host that went away sends nothing more. Its guests'
+  // events stop, the screencasts it started stop, the pages it confined to
+  // an agent's folders are let go of, and each page it sent commands to is
+  // put back as the CDP bridge puts one back when its agent leaves.
+  browserOverLink: (closed: AbortSignal) => BrowserConfig;
   // Every target a guest is kept for, a spare's included: each one
   // `browser.getTargetMeta` answers for.
   targetIds: () => BrowserTargetId[];
   // Has `changed` called as what `browser`'s synchronous reads answer may
   // have changed: a guest made, gone, put to sleep or woken; a page
   // committing, moving within itself or failing to load; its sound starting
-  // or stopping; DevTools opening or closing on it; and a person's input in
-  // it. Answers what stops it.
+  // or stopping; DevTools opening or closing on it; a person's input in it;
+  // and the answer to each call through `browserOverLink` that can change
+  // them. Answers what stops it.
   onGuestsChanged: (changed: () => void) => () => void;
   // Calls `listener` once the target's guest is destroyed, at once for a
   // target with none; answers what stops it.
@@ -2729,6 +2739,104 @@ function createBrowserViewManager(): BrowserViewManager {
     },
   };
 
+  function browserOverLink(closed: AbortSignal): BrowserConfig {
+    // What the link started on each page that outlives its calls.
+    const casting = new Set<BrowserTargetId>();
+    const confined = new Set<BrowserTargetId>();
+    const driven = new Set<BrowserTargetId>();
+    closed.addEventListener(
+      "abort",
+      () => {
+        for (const targetId of casting) {
+          const entry = entries.get(targetId);
+          if (entry) {
+            stopScreencast(entry);
+          }
+        }
+        for (const targetId of confined) {
+          const entry = entries.get(targetId);
+          if (entry) {
+            entry.agentFileRoots = null;
+          }
+        }
+        for (const targetId of driven) {
+          if (!entries.has(targetId)) {
+            continue;
+          }
+          for (const [method, params] of [
+            ...RELEASED_ON_LEAVING,
+            ...TEARDOWN_RESETS,
+          ]) {
+            void sendToGuest(targetId, method, params, undefined, {
+              byAgent: false,
+            }).catch(noop);
+          }
+        }
+        log.info(
+          `browser link closed screencasts=${String(casting.size)} confined=${String(confined.size)} driven=${String(driven.size)}`,
+        );
+      },
+      { once: true },
+    );
+    // Each answer goes back once the guests' reads that follow it are told
+    // to whoever reads them again, so a read right after it sees them.
+    const answered = <T>(answer: Promise<T>): Promise<T> =>
+      answer.finally(tellGuestsChanged);
+    return {
+      ...browser,
+      closeTarget: (targetId) => answered(browser.closeTarget(targetId)),
+      contentBlocking: (targets, blocking) =>
+        answered(browser.contentBlocking(targets, blocking)),
+      createTarget: (targetId, partitionDir, host, restoreUrl) =>
+        answered(
+          browser.createTarget(targetId, partitionDir, host, restoreUrl),
+        ),
+      discardTarget: (targetId) => answered(browser.discardTarget(targetId)),
+      events: (targetId, signal, options) =>
+        browser.events(targetId, AbortSignal.any([signal, closed]), options),
+      loadPage: (targetId, url) => answered(browser.loadPage(targetId, url)),
+      sendCommand: ((
+        targetId: BrowserTargetId,
+        method: string,
+        params?: unknown,
+        frameSession?: string,
+        judged?: JudgedDocument,
+      ) => {
+        driven.add(targetId);
+        if (method === "Page.startScreencast") {
+          casting.add(targetId);
+        }
+        if (method === "Page.stopScreencast") {
+          casting.delete(targetId);
+        }
+        return answered(
+          browser.sendCommand(targetId, method, params, frameSession, judged),
+        );
+      }) satisfies BrowserConfig["sendCommand"],
+      setAgentFileRoots: (targetId, roots) => {
+        if (roots === null) {
+          confined.delete(targetId);
+        } else {
+          confined.add(targetId);
+        }
+        return answered(browser.setAgentFileRoots(targetId, roots));
+      },
+      stopScreencast: (targetId) => {
+        casting.delete(targetId);
+        browser.stopScreencast(targetId);
+      },
+      tabSound: (targetId, muted) =>
+        answered(browser.tabSound(targetId, muted)),
+      takeTabSoundNews: (targetId) =>
+        answered(browser.takeTabSoundNews(targetId)),
+      whenTargetDestroyed: (targetId, signal) =>
+        browser.whenTargetDestroyed(
+          targetId,
+          AbortSignal.any([signal, closed]),
+        ),
+    };
+  }
+
   /**
    * The address of the document in the guest's main frame, as main saw it
    * arrive; undefined for a target with no live guest.
@@ -2866,6 +2974,7 @@ function createBrowserViewManager(): BrowserViewManager {
       hiddenPageChanged = changed;
     },
     browser,
+    browserOverLink,
     targetIds: () => [...entries.keys()],
     onGuestsChanged: (changed) => {
       guestsChanged.add(changed);

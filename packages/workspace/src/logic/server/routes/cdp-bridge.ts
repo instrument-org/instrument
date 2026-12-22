@@ -253,7 +253,7 @@ function frameAutoAttach(
  * an interception or a debugger it set up would otherwise go on holding them
  * for the person with nobody left to release it.
  */
-const RELEASED_ON_LEAVING: [string, Record<string, unknown>][] = [
+export const RELEASED_ON_LEAVING: [string, Record<string, unknown>][] = [
   ["Fetch.disable", {}],
   ["Debugger.disable", {}],
 ];
@@ -273,7 +273,7 @@ const WITHHELD_EVENTS =
 const ADDRESSED_EVENTS = /^(?:Network|Fetch|Page)\./;
 
 /** The overrides a closing connection puts back, each as its neutral value. */
-const TEARDOWN_RESETS: [string, Record<string, unknown>][] = [
+export const TEARDOWN_RESETS: [string, Record<string, unknown>][] = [
   ["Network.setBlockedURLs", { urls: [] }],
   ["Network.setExtraHTTPHeaders", { headers: {} }],
   ["Network.setCacheDisabled", { cacheDisabled: false }],

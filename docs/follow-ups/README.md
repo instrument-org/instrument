@@ -49,6 +49,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether extension native helpers stay one per connection](extension-native-helpers.md): closed 2026-12-20: one helper per connection holds · Check after: 2026-12-16 · Last checked: 2026-12-19
 - [Whether agents choose from a closed select's folded options as well as from option lines](folded-select-options.md): open · Check after: 2026-12-15, or at the next agent-browser upgrade · Last checked: never
 - [How often drawing falls back to software, and what ends the GPU process](gpu-fallbacks.md): open · Check after: 2027-01-11, once a build that records causes has been out for two weeks · Last checked: never
+- [What the workspace process's calls cost main](host-calls-on-main.md): open · Check after: 2027-01-12, or once a beta with the workspace process has run on the team's computers for a week · Last checked: never
 - [Keys that go nowhere](keys-that-go-nowhere.md): open · Check after: 2027-01-05, or the next report of keys that stop working · Last checked: 2026-12-15
 - [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2027-01-05, after two weeks of landings that wait on CI · Last checked: 2026-12-19
 - [Whether CI before landing keeps main green for what it costs a landing](landing-ci.md): open · Check after: 2027-01-08, after three weeks of landings through it · Last checked: never

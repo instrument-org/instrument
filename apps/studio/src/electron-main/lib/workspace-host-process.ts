@@ -33,6 +33,7 @@ import {
   postToHost,
   withheldChats,
 } from "./workspace-host-client";
+import { trackRPCForStalls } from "./main-thread-stalls";
 import { type HostRun } from "./workspace-host-runs";
 
 /**
@@ -158,6 +159,10 @@ export function serveHostRuns<P extends SupportedMessagePort>({
         {},
         {
           interceptors: [
+            // Named in the stall log under `host.`, apart from a window's
+            // calls of main's own routes.
+            ({ next, path }) =>
+              trackRPCForStalls({ next, path: ["host", ...path] }),
             throwWireErrors,
             stampInboxSeq(() => postedInboxSeq(run.run)),
             state.checkAfterAnswer,

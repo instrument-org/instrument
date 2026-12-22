@@ -36,6 +36,21 @@ vi.mock(
   }),
 );
 
+/** The calls main's stall log was told of, by path. */
+const tracked = vi.hoisted((): string[] => []);
+vi.mock("./main-thread-stalls", () => ({
+  trackRPCForStalls: ({
+    next,
+    path,
+  }: {
+    next: () => Promise<unknown>;
+    path: readonly string[];
+  }) => {
+    tracked.push(path.join("."));
+    return next();
+  },
+}));
+
 const ports: MessagePort[] = [];
 const folders: string[] = [];
 
@@ -274,6 +289,21 @@ describe("main's side of each run of the host process", () => {
       { messages: [{ changed, type: "mainStateChanged" }], seq: 2 },
     ]);
     expect(answer).toEqual({ __atInboxSeq__: 2, answer: "start values" });
+  });
+
+  it("names each call a run makes of main in main's stall log", async () => {
+    const main = await freshMain();
+    const { runs } = serveRuns(main);
+    const first = hostRun(1);
+    void runs.linked(first.served);
+    await settle();
+    tracked.length = 0;
+
+    await first
+      .main()
+      ?.services.hostSetup.startValues({ args: [], signals: [] });
+
+    expect(tracked).toEqual(["host.services.hostSetup.startValues"]);
   });
 
   it("ends what a run's link held once the run ends, or a port to it closes", async () => {

@@ -1,5 +1,4 @@
 import ms from "ms";
-import { watch as fsWatch } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -14,6 +13,7 @@ import {
 } from "./computer";
 import { compareEntries } from "./computer-entry-order";
 import { diffFolder } from "./computer-folder-patch";
+import { watch as fsWatch } from "../watcher-worker/client";
 
 /** How long a folder stays quiet before what changed in it is read. */
 const SETTLE_MS = ms("150 milliseconds");

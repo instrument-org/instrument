@@ -15,6 +15,7 @@ import {
   installProxyDispatcher,
   lastKnownInstalledProxyFor,
 } from "../system-proxy";
+import { installWatcherWorker } from "../watcher-worker/install";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 import { type MainClient } from "./main-contract";
 
@@ -22,8 +23,9 @@ import { type MainClient } from "./main-contract";
  * Sets up the host process itself before the workspace starts in it, as
  * main sets up its own: the certificates this computer trusts, the AI SDK's
  * warning logger, the proxy dispatcher and Claude Code's proxy (each route
- * asked of main), the html-to-markdown worker, the finder of installed apps
- * (asked of main), and the PATH programs run with, from main.
+ * asked of main), the html-to-markdown, picture and watcher workers, the
+ * finder of installed apps (asked of main), and the PATH programs run with,
+ * from main.
  */
 export async function setUpHostProcess(main: MainClient): Promise<void> {
   // V8 keeps 10 frames by default, which an async call through the
@@ -46,6 +48,9 @@ export async function setUpHostProcess(main: MainClient): Promise<void> {
   setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
   // Pictures are encoded, joined and drawn in a thread of their own.
   setPictureWorkerFactory(createPictureWorker);
+  // Folder watchers open and close in a thread of their own, where a slow
+  // close holds no chat.
+  installWatcherWorker();
   registerInstalledApps(
     async (bundleIds) => new Set(await main.hostSetup.installedApps(bundleIds)),
   );

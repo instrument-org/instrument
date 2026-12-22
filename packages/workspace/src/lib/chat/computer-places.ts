@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { watch as fsWatch } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -9,6 +8,7 @@ import { z } from "zod";
 
 import { type KnownFolder, type WorkspaceConfig } from "../../types";
 import { isSystemClutter } from "../system-clutter";
+import { watch as fsWatch } from "../watcher-worker/client";
 import { hasWorkspaceConfig, getWorkspaceConfig } from "../workspace-config";
 import { iCloudContainersPath, iCloudDrivePath } from "./icloud-drive";
 

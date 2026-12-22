@@ -1,5 +1,5 @@
 import ms from "ms";
-import { type FSWatcher, readdirSync, statSync, watch } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { afterFolderAppears, isFolder } from "./folder-appears";
@@ -7,6 +7,7 @@ import { folderFingerprint } from "./folder-fingerprint";
 import { lookWhileInFront } from "./in-front";
 import { SKILL_ARTIFACT_IGNORE } from "./skill-artifact-ignore";
 import { watchedFolderGone } from "./watched-folder-gone";
+import { type Watcher, watch } from "./watcher-worker/client";
 
 /** Long enough that a save and the editor's rename around it are one change. */
 const SETTLE_MS = ms("150 milliseconds");
@@ -122,7 +123,7 @@ function startWatching(
   let stopped = false;
   // Each folder's watcher, with the folder's identity when it was set, so a
   // folder removed and made again under the same name is watched afresh.
-  let watchers = new Map<string, { identity: string; watcher: FSWatcher }>();
+  let watchers = new Map<string, { identity: string; watcher: Watcher }>();
   let stopWaiting: (() => void) | undefined;
   let settle: NodeJS.Timeout | undefined;
   // What the folder held when last read; undefined until the first read.
@@ -141,7 +142,7 @@ function startWatching(
   };
 
   /** Closes one folder's watcher, so the next `arm` sets it up again. */
-  const drop = (folder: string, watcher: FSWatcher) => {
+  const drop = (folder: string, watcher: Watcher) => {
     if (watchers.get(folder)?.watcher === watcher) {
       watchers.delete(folder);
     }
@@ -160,9 +161,11 @@ function startWatching(
 
   /**
    * Watches the folder and the folders in it, to `depth`, leaving a watcher
-   * that still has its folder as it is. Closing one holds the thread: on
-   * macOS it waits on the system's file events service, seconds at a time
-   * when that is busy, and this runs after every change read.
+   * that still has its folder as it is. Closing one holds the thread that
+   * closes it: on macOS it waits on the system's file events service,
+   * seconds at a time when that is busy, and this runs after every change
+   * read. So each opens in the process's watcher worker where it has one
+   * (`watcher-worker/client.ts`), whose thread a slow close holds instead.
    */
   const arm = () => {
     const wanted = new Map<string, string>();

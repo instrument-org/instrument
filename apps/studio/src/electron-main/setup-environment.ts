@@ -2,6 +2,7 @@ import { is, platform } from "@electron-toolkit/utils";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
 import { installAISDKWarningLogger } from "@instrument-org/workspace/launch";
 import { testCopy } from "@instrument-org/workspace/test-copy";
+import { installWatcherWorker } from "@instrument-org/workspace/watcher-worker";
 import { app, systemPreferences } from "electron";
 
 import { initializeElectronLogging, logger } from "./lib/electron-logger";
@@ -111,6 +112,9 @@ initializeElectronLogging();
 installAISDKWarningLogger();
 noteStage("trust-system-certificates");
 trustSystemCertificates();
+// Folder watchers open and close in a thread of their own, where a slow
+// close holds no window.
+installWatcherWorker();
 
 /**
  * Settles which workspace this process runs, makes a move to a folder the

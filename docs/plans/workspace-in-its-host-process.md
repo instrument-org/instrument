@@ -179,6 +179,7 @@ Each was added because one stall froze the window. After the move a stall costs 
 | ripgrep's 8 MB cap, edit_file's budget, read_file's chunking, the held body, decode once, image limits, JPEG screenshots | Keep | These bound model requests and memory, not just main's thread. |
 | Async access to the workspace folder | Keep | A synchronous read of an evicted file blocks the host and every chat in it. |
 | Thread pool size | Keep | Each process sizes its own; the sum stays under the cap. |
+| File watchers | A worker thread of their own in each process | On macOS `FSWatcher.close()` waits for the system's file events service, so a close while files change fast holds the thread that calls it: 30 closes under churn held it 36 seconds in one probe, the worst 6.4 seconds. Moving the workspace's watchers (memory, skills, project folders, record arrivals, synced stores, Files folders) into the host would only change whom a slow close holds, every chat instead of every window, and main keeps its own (drafts, its synced stores, the Local Network rules). So main and the host each open theirs in a watcher worker ([`watcher-worker/client.ts`](../../packages/workspace/src/lib/watcher-worker/client.ts)), and the calling thread only posts the close. The copier keeps its watches on its own thread: it closes them only as it exits. |
 | Freeze watchdog, stall monitor, event-loop delay sampling | Keep in main, add a copy in the host | Main's copy now watches the window; the host's copy is the only way to see a held workspace. |
 | The load line in logs | Split by process | Memory and event-loop delay per process, so a report says which one was held. |
 | `process-holds` | Simplify | Fewer reasons main is held once the workspace is gone. |
@@ -209,7 +210,6 @@ Tooling built with stage B: the host's watchdog and stall monitor, the host's me
 ## Open questions
 
 - Whether screencast frames cross as pixels for the picture worker to encode, as a viewport capture does, given the trade above.
-- Whether file watchers get a worker of their own in each process. On macOS `FSWatcher.close()` waits for the system's file events service, so a close while files are changing fast holds the thread that calls it: 30 closes under churn held it 36 seconds in a probe, the worst 6.4 seconds, and the same closes from a worker held it 5 ms at most. The move takes the watchers of memory, skills, project folders, record arrivals and the workspace's synced stores into the host, where a slow close holds every chat in it. Main keeps those of drafts and its own synced stores (bookmarks, guides, onboarding), where one still holds the windows. So the move changes who a slow close holds and does not remove it.
 - Whether the host's heap gets its own `--max-old-space-size`, so a runaway is killed at a number rather than at the system's limit.
 
 ## Related

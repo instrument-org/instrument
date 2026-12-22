@@ -89,7 +89,7 @@ Each entry is the plan's title and the opening of its status.
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
 - [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.5 (bumped in place from 3.0.4 by way of 3.1.2), with the contr...
 - [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed.
-- [Run the workspace in its host process](workspace-in-its-host-process.md): Stage A is built except for three parts, and stages B to D are planned.
+- [Run the workspace in its host process](workspace-in-its-host-process.md): Stages A to C are built, B and C behind the Developer flag Workspace Process, which is off by default.
 - [The workspace is a folder you pick; this machine keeps the rest](workspace-layout.md): Built and landed on main (through 17a6cf898).
 
 ### Done

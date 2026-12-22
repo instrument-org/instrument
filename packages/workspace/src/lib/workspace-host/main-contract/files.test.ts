@@ -161,14 +161,16 @@ describe("the cloud checks the host answers itself", () => {
 });
 
 describe("whether a file is kept by name only, in the host", () => {
+  const fileWith = (blocks: number) =>
+    ({
+      blocks,
+      isFile: () => true,
+      size: 2048,
+    }) satisfies Partial<Stats> as Stats;
   // A file with contents and no blocks on disk: the only kind macOS can
   // keep by name only.
-  const noBlocks = {
-    blocks: 0,
-    isFile: () => true,
-    size: 2048,
-  } satisfies Partial<Stats> as Stats;
-  const onDisk = { ...noBlocks, blocks: 8 } satisfies Partial<Stats> as Stats;
+  const noBlocks = fileWith(0);
+  const onDisk = fileWith(8);
   const onMac = process.platform === "darwin";
 
   it("asks the Mac's module where it loads, for a file with no blocks only", () => {

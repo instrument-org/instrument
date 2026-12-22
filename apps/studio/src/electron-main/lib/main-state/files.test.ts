@@ -48,7 +48,10 @@ describe("main's state of the cloud folders, as the host reads it", () => {
         ...cloud,
         syncsToICloud: (folder) => cloud.syncsToICloud[folder],
       });
-      expect(inHost, file).toBe(CLOUD_FILE_CHECKS.cloudServiceOf(file));
+      expect({ file, service: inHost }).toEqual({
+        file,
+        service: CLOUD_FILE_CHECKS.cloudServiceOf(file),
+      });
     }
   });
 });

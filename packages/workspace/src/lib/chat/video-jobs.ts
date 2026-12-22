@@ -119,7 +119,13 @@ function videoCheckWaitMs(ageMs: number): number {
   return ageMs < ms("30 minutes") ? ms("30 seconds") : SLOWEST_CHECK_MS;
 }
 
-let waits = { checkMs: videoCheckWaitMs, wakeMs: WAKE_DEBOUNCE_MS };
+const PACE = {
+  checkMs: videoCheckWaitMs,
+  tries: TRIES,
+  wakeMs: WAKE_DEBOUNCE_MS,
+};
+
+let pace = PACE;
 
 /** The videos of a chat still being made, oldest first. */
 export function videosInTheMaking(chatId: ChatId): VideoInTheMaking[] {
@@ -140,9 +146,9 @@ export function videosInTheMaking(chatId: ChatId): VideoInTheMaking[] {
  * provider, which nothing here can tell, so the chat is told that.
  */
 export async function startVideoJobs(
-  options: Partial<typeof waits> = {},
+  options: Partial<typeof PACE> = {},
 ): Promise<void> {
-  waits = { checkMs: videoCheckWaitMs, wakeMs: WAKE_DEBOUNCE_MS, ...options };
+  pace = { ...PACE, ...options };
   const read = await readJsonRecord(jobsFile());
   if (read.kind === "missing") {
     return;
@@ -249,7 +255,7 @@ async function ask({
   // Followed whether or not this is kept: the provider is making it.
   await keep(id, asked).catch(report);
   publisher.publish("videoJobs.changed", { id: job.chatId });
-  follow(id, waits.checkMs(0));
+  follow(id, pace.checkMs(0));
   return ok(undefined);
 }
 
@@ -266,7 +272,7 @@ function followAgain(id: StoreId.Part) {
   const job = jobs.get(id);
   if (job) {
     // Further apart the longer it goes wrong, which gives a disk time to be cleared.
-    const checkMs = waits.checkMs(Date.now() - job.askedAt);
+    const checkMs = pace.checkMs(Date.now() - job.askedAt);
     const times = 1 + (wentWrong.get(id) ?? 0);
     follow(id, Math.max(checkMs, Math.min(checkMs * times, SLOWEST_CHECK_MS)));
   }
@@ -298,7 +304,7 @@ async function step(id: StoreId.Part): Promise<void> {
   if (!(await isTold(id, job))) {
     await enqueueWake({
       chatId: job.chatId,
-      debounceMs: waits.wakeMs,
+      debounceMs: pace.wakeMs,
       key: "videos",
       merge: together,
       part: { data: { videos: [outcome] }, type: "data-videoEvent" },
@@ -327,11 +333,11 @@ async function outcomeOf(
   });
   const { connection } = job.model;
   const standing = await standingOf(job);
-  /** What came of it once it has gone wrong `TRIES` times in a row. */
+  /** What came of it once it has gone wrong `pace.tries` times in a row. */
   const wrong = (reason: string) => {
     const times = (wentWrong.get(id) ?? 0) + 1;
     wentWrong.set(id, times);
-    return times < TRIES ? undefined : failed(reason);
+    return times < pace.tries ? undefined : failed(reason);
   };
   const isOld = Date.now() - job.askedAt >= GIVE_UP_MS;
   switch (standing.is) {

@@ -100,9 +100,9 @@ beforeEach(async () => {
   await launch();
 });
 
-/** Goes on with what the file holds, as a launch does, without its waits. */
+/** Goes on with what the file holds, as a launch does, without its waits and with fewer tries. */
 function launch(checkMs = () => 0) {
-  return startVideoJobs({ checkMs, wakeMs: 5 });
+  return startVideoJobs({ checkMs, tries: 3, wakeMs: 5 });
 }
 
 async function kept(): Promise<Record<string, unknown>> {

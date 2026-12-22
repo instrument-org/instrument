@@ -3,6 +3,7 @@ import {
   type AbsolutePath,
   type BrowserTargetId,
   browserTargetOf,
+  DocumentChangedError,
   StoreId,
 } from "@instrument-org/workspace/electron";
 import { type WebContents } from "electron";
@@ -654,6 +655,34 @@ describe("getBrowserViewManager", () => {
         .catch(() => undefined);
       expect(idsIn(1202)).not.toContain(another);
       hidden.emit("destroyed");
+    });
+
+    it("sends a judged command only while the page has the document it was judged against", async () => {
+      const host = hostWith(1301);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1301 })
+        .catch(() => undefined);
+      const { calls } = attachGuest(host, targetId, 13001);
+      const judgedOn = (url?: string) =>
+        manager.browser.sendCommand(
+          targetId,
+          "Runtime.evaluate",
+          {},
+          undefined,
+          url === undefined ? {} : { url },
+        );
+
+      const refused = await judgedOn("https://a.example/").catch(
+        (error: unknown) => error,
+      );
+      expect(refused).toBeInstanceOf(DocumentChangedError);
+      expect(refused).toMatchObject({ documentUrl: undefined });
+      expect(calls).not.toContain("Runtime.evaluate");
+
+      await judgedOn();
+      expect(calls).toContain("Runtime.evaluate");
     });
 
     it("opens a page's tab in front until an agent has used the page, however late the tab comes", async () => {

@@ -5,20 +5,23 @@ import { getWorkspaceConfig } from "./workspace-config";
 
 /**
  * Hears what a guest tells (`BrowserConfig.events`) until the answer is
- * called: each event of its debugger as `onEvent`, its page setting its
- * title as `onTitle` where given, and `onDetach` once its debugger lets go
- * of it, at once for a target with no guest. Nothing is heard after the
- * answer is called.
+ * called: each event of its debugger as `onEvent`, where given after
+ * `onDocument` with the document of its main frame as main had it then, its
+ * page setting its title as `onTitle` where given, and `onDetach` once its
+ * debugger lets go of it, at once for a target with no guest. Nothing is
+ * heard after the answer is called.
  */
 export function watchBrowserEvents(
   browser: Pick<BrowserConfig, "events">,
   targetId: BrowserTargetId,
   {
     onDetach,
+    onDocument,
     onEvent,
     onTitle,
   }: {
     onDetach?: () => void;
+    onDocument?: (url: string | undefined) => void;
     onEvent?: (method: string, params: unknown, frameSession?: string) => void;
     onTitle?: () => void;
   },
@@ -26,11 +29,10 @@ export function watchBrowserEvents(
   const stopped = new AbortController();
   const { signal } = stopped;
   const hear = async () => {
-    const events = await browser.events(
-      targetId,
-      signal,
-      onTitle === undefined ? undefined : { titles: true },
-    );
+    const events = await browser.events(targetId, signal, {
+      documents: onDocument !== undefined,
+      titles: onTitle !== undefined,
+    });
     for await (const event of events) {
       if (signal.aborted) {
         return;
@@ -42,6 +44,9 @@ export function watchBrowserEvents(
       if (event.type === "title") {
         onTitle?.();
       } else {
+        if (event.document) {
+          onDocument?.(event.document.url);
+        }
         onEvent?.(event.method, event.params, event.frameSession);
       }
     }

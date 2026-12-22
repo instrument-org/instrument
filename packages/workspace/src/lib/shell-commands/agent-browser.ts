@@ -2184,16 +2184,17 @@ async function recordDrivenTabHosts({
 }) {
   const { browser } = getWorkspaceConfig();
   try {
-    const urls = tabsActedInBy(sessionId)
-      .filter((tabId) => (lastActOf(tabId, sessionId) ?? 0) >= since)
-      .flatMap((tabId) => {
-        const targetId = pageOfTab(tabId);
-        const url =
-          targetId === undefined
-            ? undefined
+    const loaded = await Promise.all(
+      tabsActedInBy(sessionId)
+        .filter((tabId) => (lastActOf(tabId, sessionId) ?? 0) >= since)
+        .map((tabId) => {
+          const targetId = pageOfTab(tabId);
+          return targetId === undefined
+            ? Promise.resolve(undefined)
             : browser.getLoadedDocumentUrl(targetId);
-        return url ? [url] : [];
-      });
+        }),
+    );
+    const urls = loaded.flatMap((url) => (url ? [url] : []));
     if (callPartId !== undefined) {
       recordStepPages(callPartId, sessionId, urls);
     }

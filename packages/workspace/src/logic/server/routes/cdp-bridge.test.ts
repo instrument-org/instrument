@@ -1,5 +1,5 @@
 import path from "node:path";
-import { eventsOf } from "../../../test/helpers/browser-events";
+import { eventsOf, judgingBy } from "../../../test/helpers/browser-events";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -285,16 +285,19 @@ describe("openTargetSession on a local page", () => {
                 sessionId: "ses_00000000018888888888888888",
               },
         getTargetAddress: () => guest.url,
-        getLoadedDocumentUrl: () => guest.url,
+        getLoadedDocumentUrl: () => Promise.resolve(guest.url),
         listTargets: () => Promise.resolve([]),
-        sendCommand,
+        sendCommand: judgingBy(() => guest.url, sendCommand),
         setAgentFileRoots,
         stopScreencast: vi.fn(),
-        events: eventsOf((_target, onDetach, onEvent) => {
-          events.detach = onDetach;
-          events.emit = onEvent;
-          return vi.fn();
-        }),
+        events: eventsOf(
+          (_target, onDetach, onEvent) => {
+            events.detach = onDetach;
+            events.emit = onEvent;
+            return vi.fn();
+          },
+          () => guest.url,
+        ),
       },
       captureException: vi.fn(),
     } as unknown as WorkspaceConfig;
@@ -390,6 +393,35 @@ describe("openTargetSession on a local page", () => {
       expression: "document.title",
     });
     expect(read.error?.message).toContain("outside the folders you can read");
+  });
+
+  it("sends a command again when the guest has moved to another page the agent can read", async () => {
+    const { command, guest, sendCommand } = connect();
+    await command("Page.enable");
+    const next = fileUrl(path.join(TASK, "output", "next.html"));
+    guest.url = next;
+    sendCommand.mockClear();
+    const read = await command("Runtime.evaluate", {
+      expression: "document.title",
+    });
+    expect(read.error).toBeUndefined();
+    expect(sendCommand).toHaveBeenCalledExactlyOnceWith(
+      targetId,
+      "Runtime.evaluate",
+      { expression: "document.title" },
+    );
+  });
+
+  it("answers a command once the guest has left the file, heard of or not", async () => {
+    const { command, emit, guest } = connect();
+    await command("Page.enable");
+    guest.url = secret;
+    await emit("Page.loadEventFired", {});
+    guest.url = own;
+    const read = await command("Runtime.evaluate", {
+      expression: "document.title",
+    });
+    expect(read.error).toBeUndefined();
   });
 
   it("withholds the page's content events while the tab is outside", async () => {
@@ -977,14 +1009,17 @@ describe("openTargetSession with a frame in a process of its own", () => {
       browser: {
         getTargetMeta: () => ({ partitionDir: "/tmp/profile" }),
         getTargetAddress: () => guest.url,
-        getLoadedDocumentUrl: () => guest.url,
-        sendCommand,
+        getLoadedDocumentUrl: () => Promise.resolve(guest.url),
+        sendCommand: judgingBy(() => guest.url, sendCommand),
         setAgentFileRoots: vi.fn(() => Promise.resolve()),
         stopScreencast: vi.fn(),
-        events: eventsOf((_target, _onDetach, onEvent) => {
-          events.emit = onEvent;
-          return vi.fn();
-        }),
+        events: eventsOf(
+          (_target, _onDetach, onEvent) => {
+            events.emit = onEvent;
+            return vi.fn();
+          },
+          () => guest.url,
+        ),
       },
       captureException: vi.fn(),
     } as unknown as WorkspaceConfig;

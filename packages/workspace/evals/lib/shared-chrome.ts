@@ -13,11 +13,13 @@ import path from "node:path";
 import { WebSocket } from "ws";
 
 import { AbsolutePathSchema } from "../../src/schemas/paths";
+import { DocumentChangedError } from "../../src/lib/document-changed-error";
 import { createEventStream } from "../../src/lib/event-stream";
 import {
   type BrowserConfig,
   type BrowserEvent,
   type BrowserTargetId,
+  type JudgedDocument,
 } from "../../src/types";
 
 /**
@@ -518,7 +520,8 @@ export async function launchSharedChrome(
       getTargetAddress: (targetId) => pages.get(targetId)?.url,
       getTargetMeta: (targetId) =>
         pages.has(targetId) ? { partitionDir } : null,
-      getLoadedDocumentUrl: (targetId) => pages.get(targetId)?.url,
+      getLoadedDocumentUrl: (targetId) =>
+        Promise.resolve(pages.get(targetId)?.url),
       hasNoWindow: false,
       listTargets: () =>
         Promise.resolve(
@@ -598,10 +601,14 @@ export async function launchSharedChrome(
         method: string,
         params: unknown,
         frameSession?: string,
+        judged?: JudgedDocument,
       ) => {
         const page = pages.get(targetId);
         if (!page) {
           return Promise.reject(new Error(`No target ${targetId}`));
+        }
+        if (judged && judged.url !== page.url) {
+          return Promise.reject(new DocumentChangedError(page.url));
         }
         // agent-browser's `set viewport` resizes the window to match, which
         // the app answers itself without touching the guest.
@@ -658,7 +665,7 @@ export async function launchSharedChrome(
         return send(method, params, frameSession ?? page.session);
         // The overloads of sendCommand are one function at runtime.
       }) as BrowserConfig["sendCommand"],
-      events: (targetId, signal) => {
+      events: (targetId, signal, options) => {
         const { end, push, stream } = createEventStream<BrowserEvent>(signal);
         const page = pages.get(targetId);
         if (!page) {
@@ -672,10 +679,14 @@ export async function launchSharedChrome(
             end();
           },
           onEvent: (method: string, params: unknown, frameSession?: string) => {
+            const url = pages.get(targetId)?.url;
+            const document = options?.documents
+              ? { document: url === undefined ? {} : { url } }
+              : {};
             push(
               frameSession === undefined
-                ? { method, params, type: "cdp" }
-                : { frameSession, method, params, type: "cdp" },
+                ? { ...document, method, params, type: "cdp" }
+                : { ...document, frameSession, method, params, type: "cdp" },
             );
           },
         };

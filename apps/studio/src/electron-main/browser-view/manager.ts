@@ -28,6 +28,8 @@ import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
   createEventStream,
+  DocumentChangedError,
+  type JudgedDocument,
   StoreId,
 } from "@instrument-org/workspace/electron";
 import {
@@ -2359,11 +2361,17 @@ function createBrowserViewManager(): BrowserViewManager {
     method: string,
     params: unknown,
     frameSession: string | undefined,
-    { byAgent }: { byAgent: boolean },
+    { byAgent, judged }: { byAgent: boolean; judged?: JudgedDocument },
   ) {
     const entry = entries.get(targetId);
     if (entry?.closing) {
       throw new Error(`Browser target closing: ${targetId}`);
+    }
+    if (judged) {
+      const loaded = loadedDocumentOf(targetId);
+      if (judged.url !== loaded) {
+        throw new DocumentChangedError(loaded);
+      }
     }
     if (entry) {
       await wakeGuest(entry, notifyEntriesChanged);
@@ -2550,13 +2558,8 @@ function createBrowserViewManager(): BrowserViewManager {
         ? guests.addressOf(guest.id, guest.mainFrame)
         : undefined;
     },
-    getLoadedDocumentUrl: (targetId) => {
-      const entry = entries.get(targetId);
-      const guest = entry?.webContents;
-      return guest && !guest.isDestroyed()
-        ? guests.documentOf(guest.id, guest.mainFrame)
-        : undefined;
-    },
+    getLoadedDocumentUrl: (targetId) =>
+      Promise.resolve(loadedDocumentOf(targetId)),
     contentBlocking: (targets, blocking) => {
       const task = guests.setAdBlocking(targets, blocking);
       if (blocking !== undefined) {
@@ -2605,9 +2608,11 @@ function createBrowserViewManager(): BrowserViewManager {
       method: string,
       params?: unknown,
       frameSession?: string,
+      judged?: JudgedDocument,
     ) =>
       sendToGuest(targetId, method, params, frameSession, {
         byAgent: true,
+        ...(judged === undefined ? {} : { judged }),
       })) satisfies BrowserConfig["sendCommand"],
     sleepGuest: (targetId) => {
       const entry = entries.get(targetId);
@@ -2662,10 +2667,13 @@ function createBrowserViewManager(): BrowserViewManager {
           end();
         },
         onEvent: (method, params, frameSession) => {
+          const document = options?.documents
+            ? { document: judgedDocumentOf(targetId) }
+            : {};
           push(
             frameSession === undefined
-              ? { method, params, type: "cdp" }
-              : { frameSession, method, params, type: "cdp" },
+              ? { ...document, method, params, type: "cdp" }
+              : { ...document, frameSession, method, params, type: "cdp" },
           );
         },
         targetId,
@@ -2676,6 +2684,23 @@ function createBrowserViewManager(): BrowserViewManager {
       return Promise.resolve(stream);
     },
   };
+
+  /**
+   * The address of the document in the guest's main frame, as main saw it
+   * arrive; undefined for a target with no live guest.
+   */
+  function loadedDocumentOf(targetId: BrowserTargetId) {
+    const guest = entries.get(targetId)?.webContents;
+    return guest && !guest.isDestroyed()
+      ? guests.documentOf(guest.id, guest.mainFrame)
+      : undefined;
+  }
+
+  /** The document a command is judged against (`loadedDocumentOf`). */
+  function judgedDocumentOf(targetId: BrowserTargetId): JudgedDocument {
+    const url = loadedDocumentOf(targetId);
+    return url === undefined ? {} : { url };
+  }
 
   /**
    * Calls `onTitle` each time the guest's page sets its title, by a load or

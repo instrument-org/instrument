@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   eventsOf,
+  judgingBy,
   whenDestroyedOf,
 } from "../../../test/helpers/browser-events";
 import { WebSocket } from "ws";
@@ -208,6 +209,13 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
       // The bridge's own frames, which are JSON objects.
       sent.push(JSON.parse(data) as Record<string, unknown>),
   };
+  /** The document a live page's main frame has, as main reads it. */
+  const loadedDocumentOf = (targetId: BrowserTargetId) =>
+    live.has(targetId)
+      ? (pages.get(targetId)?.url ??
+        windowList.find((entry) => entry.id === targetId)?.url ??
+        "https://example.com/")
+      : undefined;
   const sendCommand = vi.fn(
     (..._args: unknown[]): Promise<unknown> => Promise.resolve({ ok: true }),
   );
@@ -241,11 +249,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
             "https://example.com/")
           : undefined,
       getLoadedDocumentUrl: (targetId: BrowserTargetId) =>
-        live.has(targetId)
-          ? (pages.get(targetId)?.url ??
-            windowList.find((entry) => entry.id === targetId)?.url ??
-            "https://example.com/")
-          : undefined,
+        Promise.resolve(loadedDocumentOf(targetId)),
       listTargets: () =>
         Promise.resolve(
           [...live].map((id) => ({
@@ -256,7 +260,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
           })),
         ),
       personInputAt: () => undefined,
-      sendCommand,
+      sendCommand: judgingBy(loadedDocumentOf, sendCommand),
       setAgentFileRoots: vi.fn(() => Promise.resolve()),
       stopScreencast: vi.fn(),
       events: eventsOf((targetId, onDetach, onEvent, onTitle) => {
@@ -271,7 +275,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
           ]);
         }
         return vi.fn();
-      }),
+      }, loadedDocumentOf),
     },
     answerTabAsk: ({ action }: { action: WindowTabAction }) =>
       Promise.resolve(windowAnswer(action) ?? { error: "no answer" }),

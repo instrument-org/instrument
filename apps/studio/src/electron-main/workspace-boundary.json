@@ -25,6 +25,7 @@
     "DIRECTORY_ICON_FILE_PATTERN",
     "DRAFT_FILE_NAME",
     "DeviceIdSchema",
+    "DocumentChangedError",
     "EventPublisherWithDropAlarm",
     "FFMPEG_PATH",
     "FFPROBE_PATH",

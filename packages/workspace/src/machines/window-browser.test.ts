@@ -54,7 +54,7 @@ function makeBrowser() {
     // Every guest is live until the browser tells of its end.
     getTargetMeta: () => ({ partitionDir: PROFILE }),
     getTargetAddress: () => undefined,
-    getLoadedDocumentUrl: () => undefined,
+    getLoadedDocumentUrl: () => Promise.resolve(undefined),
     hasNoWindow: false,
     guestCost: () => null,
     isGuestAsleep: (targetId) => asleep.has(targetId),

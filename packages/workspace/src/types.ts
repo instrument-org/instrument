@@ -101,11 +101,13 @@ export interface BrowserConfig {
   /**
    * The address of the document in the guest's main frame, as the main process
    * saw it arrive; undefined for a target with no live guest. What the CDP
-   * bridge judges a command against, rather than the last navigation event it
-   * happened to see, and never an address a page gave itself with
-   * `history.pushState`.
+   * bridge judges a command against (`sendCommand`'s `judged`), rather than
+   * the last navigation event it happened to see, and never an address a
+   * page gave itself with `history.pushState`.
    */
-  getLoadedDocumentUrl: (targetId: BrowserTargetId) => string | undefined;
+  getLoadedDocumentUrl: (
+    targetId: BrowserTargetId,
+  ) => Promise<string | undefined>;
   /**
    * True where there is no window behind this config, so a task should be left
    * to start a browser of its own rather than pointed at the CDP bridge.
@@ -236,13 +238,17 @@ export interface BrowserConfig {
   /**
    * `frameSession` sends the command to a frame of the page that runs in a
    * process of its own, by the session id the guest's debugger attached it
-   * under (`Target.attachedToTarget`), rather than to the page.
+   * under (`Target.attachedToTarget`), rather than to the page. `judged` is
+   * the document of the guest's main frame the command was judged against
+   * (`getLoadedDocumentUrl`): where main has another loaded, the command is
+   * refused with a `DocumentChangedError` naming it.
    */
   sendCommand(
     targetId: BrowserTargetId,
     method: string,
     params: unknown,
     frameSession?: string,
+    judged?: JudgedDocument,
   ): Promise<unknown>;
   /**
    * Stops a guest drawing while no slot shows it: no frames, no animation
@@ -273,8 +279,13 @@ export interface BrowserConfig {
   events: (
     targetId: BrowserTargetId,
     signal: AbortSignal,
-    options?: { titles?: boolean },
+    options?: { documents?: boolean; titles?: boolean },
   ) => Promise<AsyncIterable<BrowserEvent>>;
+}
+
+/** The document of a guest's main frame a command was judged against; `url` absent for none. */
+export interface JudgedDocument {
+  url?: string;
 }
 
 /** What a guest tells an agent's connection (`BrowserConfig.events`). */
@@ -282,9 +293,17 @@ export type BrowserEvent =
   /**
    * An event of the guest's debugger. `frameSession` is set on an event from
    * a frame attached under a session of its own (see `sendCommand`), and
-   * absent on the page's own.
+   * absent on the page's own. `document` is the document of the guest's main
+   * frame as main had it when it heard the event (`getLoadedDocumentUrl`),
+   * set where `documents` asks for it.
    */
-  | { frameSession?: string; method: string; params: unknown; type: "cdp" }
+  | {
+      document?: JudgedDocument;
+      frameSession?: string;
+      method: string;
+      params: unknown;
+      type: "cdp";
+    }
   /**
    * The debugger let go of the guest: its tab closed, or another window
    * took its page. Nothing follows it.

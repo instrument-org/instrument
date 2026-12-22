@@ -9,7 +9,8 @@ import { getWorkspaceConfig } from "./workspace-config";
  * `onDocument` with the document of its main frame as main had it then, its
  * page setting its title as `onTitle` where given, and `onDetach` once its
  * debugger lets go of it, at once for a target with no guest. Nothing is
- * heard after the answer is called.
+ * heard after the answer is called. What `events` throws as it is called is
+ * thrown here.
  */
 export function watchBrowserEvents(
   browser: Pick<BrowserConfig, "events">,
@@ -28,12 +29,12 @@ export function watchBrowserEvents(
 ): () => void {
   const stopped = new AbortController();
   const { signal } = stopped;
+  const events = browser.events(targetId, signal, {
+    documents: onDocument !== undefined,
+    titles: onTitle !== undefined,
+  });
   const hear = async () => {
-    const events = await browser.events(targetId, signal, {
-      documents: onDocument !== undefined,
-      titles: onTitle !== undefined,
-    });
-    for await (const event of events) {
+    for await (const event of await events) {
       if (signal.aborted) {
         return;
       }

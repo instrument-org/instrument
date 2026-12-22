@@ -2653,11 +2653,6 @@ function createBrowserViewManager(): BrowserViewManager {
         stopTitle();
       };
       signal.addEventListener("abort", stop, { once: true });
-      if (options?.titles) {
-        stopTitle = subscribeTitle(targetId, () => {
-          push({ type: "title" });
-        });
-      }
       stopEvents = subscribeEvents({
         ensureDebuggerAttached,
         entries,
@@ -2678,6 +2673,11 @@ function createBrowserViewManager(): BrowserViewManager {
         },
         targetId,
       });
+      if (options?.titles) {
+        stopTitle = subscribeTitle(targetId, () => {
+          push({ type: "title" });
+        });
+      }
       if (signal.aborted) {
         stop();
       }

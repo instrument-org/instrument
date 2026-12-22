@@ -63,6 +63,16 @@ describe("watchBrowserEvents", () => {
     expect(heard).not.toHaveBeenCalled();
     expect(letGo).toHaveBeenCalledOnce();
   });
+  it("throws what the browser throws as it starts hearing", () => {
+    const browser = {
+      events: () => {
+        throw new Error("Another debugger is already attached");
+      },
+    };
+    expect(() => watchBrowserEvents(browser, targetId, {})).toThrow(
+      "Another debugger is already attached",
+    );
+  });
 });
 
 describe("onTargetDestroyed", () => {

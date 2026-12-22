@@ -19,6 +19,11 @@ import {
 } from "../../lib/chat/computer";
 import { computerFileTitles } from "../../lib/chat/computer-titles";
 import { iCloudAppOf } from "../../lib/chat/icloud-drive";
+import { outputFolderPath } from "../../lib/chat/output-folder";
+import {
+  getWorkspaceConfig,
+  hasWorkspaceConfig,
+} from "../../lib/workspace-config";
 import {
   LocatedPathSchema,
   locateComputerPath,
@@ -118,9 +123,14 @@ const locate = base
   .handler(({ input }) => locateComputerPath(input.path));
 
 /** The folders the computer is entered from, and its volumes. */
-const places = base
-  .output(ComputerPlacesSchema)
-  .handler(() => computerPlaces());
+const places = base.output(ComputerPlacesSchema).handler(() => {
+  const config = hasWorkspaceConfig() ? getWorkspaceConfig() : undefined;
+  return computerPlaces({
+    driveNames: config?.driveNames,
+    knownFolders: config?.knownFolders,
+    outputDir: outputFolderPath(),
+  });
+});
 
 /**
  * Says each time the disks or cloud folders `places` lists may have changed,

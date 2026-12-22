@@ -1,11 +1,15 @@
+import {
+  type CopierClient,
+  DeviceIdSchema,
+} from "@instrument-org/workspace/electron";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { startDeviceStatus, writeDeviceStatusClosed } from "./device-status";
+import { startMainPlace } from "@/tests/main-place";
 
-const folder = vi.hoisted(() => ({ devicesDir: "" }));
+import { startDeviceStatus, writeDeviceStatusClosed } from "./device-status";
 
 vi.mock(
   import("electron"),
@@ -26,9 +30,6 @@ vi.mock(
     readDarkWake: () => Promise.resolve(undefined),
   }),
 );
-vi.mock(import("./main-place"), () => ({
-  mainDevicesFolder: () => ({ devicesDir: folder.devicesDir }) as never,
-}));
 // The model listing is its own test; here it would load the key store.
 vi.mock(import("./device-models"), () => ({ startDeviceModels: vi.fn() }));
 
@@ -37,25 +38,32 @@ vi.mock(import("./electron-logger"), () => ({
     ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }) as never,
 }));
 
-const HERE = "dev_AAAAAAAA";
+const HERE = DeviceIdSchema.parse("dev_AAAAAAAA");
 const OTHER_COMPUTER = "dev_BBBBBBBB";
 
+let rootDir = "";
+let copier: CopierClient;
+/** The devices folder in main's place, with no workspace config set. */
+const devicesDir = () => copier.localDir;
+
 beforeEach(async () => {
-  folder.devicesDir = await fs.mkdtemp(
-    path.join(os.tmpdir(), "device-status-"),
-  );
+  rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "device-status-"));
+  copier = startMainPlace({ device: HERE, rootDir });
 });
 
 afterEach(async () => {
   writeDeviceStatusClosed();
-  await fs.rm(folder.devicesDir, { force: true, recursive: true });
+  copier.stop();
+  await fs.rm(rootDir, { force: true, recursive: true });
 });
 
 describe("startDeviceStatus", () => {
   it("says it takes tasks once a second computer uses the folder, with no flag on", async () => {
-    await fs.mkdir(path.join(folder.devicesDir, OTHER_COMPUTER));
+    await fs.mkdir(path.join(devicesDir(), OTHER_COMPUTER), {
+      recursive: true,
+    });
     await fs.writeFile(
-      path.join(folder.devicesDir, OTHER_COMPUTER, "device.json"),
+      path.join(devicesDir(), OTHER_COMPUTER, "device.json"),
       JSON.stringify({
         name: "Studio",
         platform: "darwin",
@@ -65,10 +73,10 @@ describe("startDeviceStatus", () => {
 
     startDeviceStatus({
       countBusy: () => Promise.resolve(0),
-      deviceId: HERE as never, // a well-formed device id, checked by the file's writer
+      deviceId: HERE,
     });
 
-    const file = path.join(folder.devicesDir, HERE, "status.json");
+    const file = path.join(devicesDir(), HERE, "status.json");
     await vi.waitFor(async () => {
       expect(JSON.parse(await fs.readFile(file, "utf8"))).toMatchObject({
         state: "awake",

@@ -184,6 +184,7 @@
     "startLoginShellPath",
     "startedByShellPathProbe",
     "startupPaths",
+    "storeFoldersInCopy",
     "testCopy",
     "trashLeftInDraft",
     "unsendableKey",

@@ -81,6 +81,7 @@ import {
 import { quitPrompt, runningJobNames } from "./quit-prompt";
 import { runningDownloadNames } from "@/electron-main/browser-view/download-list";
 import { armQuitWatchdog } from "./quit-watchdog";
+import { setMainPlace } from "./main-place";
 import { startRecordsCopier } from "./records-copier";
 import { startWorkspaceHost } from "./workspace-host";
 import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
@@ -148,6 +149,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // are read and written in the local copy, which the copier keeps in step
   // with the workspace folder.
   const recordsCopier = startRecordsCopier({ deviceId, rootDir });
+  setMainPlace({ copier: recordsCopier, device: deviceId, rootDir });
   // What setup reads of the chats waits on the copier's first look, before
   // which a first launch's local copy has none of them.
   void recordsCopier.lookedOnce().then(noteRecordsLookedOnce);

@@ -329,8 +329,14 @@ export {
 export {
   openSyncedStore,
   type SyncedStore,
+  type SyncedStoreOptions,
 } from "./lib/synced-store/synced-store";
-export { closeHeldStores, storeFolders } from "./lib/synced-store/held-stores";
+export { type SyncedDomain } from "./lib/synced-store/domains";
+export {
+  closeHeldStores,
+  storeFolders,
+  storeFoldersInCopy,
+} from "./lib/synced-store/held-stores";
 export {
   installedRecordsCopier,
   installRecordsCopier,

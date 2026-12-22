@@ -502,7 +502,7 @@ function noteStillRunning() {
  * the windows Quit put away, the one in front last. Whether any came back.
  * An instance an agent drives keeps its windows off screen.
  */
-function comeBack() {
+export function comeBack() {
   dockIcon?.show();
   if (keepsOffScreen()) {
     return false;

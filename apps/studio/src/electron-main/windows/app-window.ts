@@ -777,6 +777,9 @@ function bringForward(window: BrowserWindow) {
   if (!isHeldOffScreen(window)) {
     if (window.isMinimized()) {
       window.restore();
+    } else if (!window.isVisible()) {
+      // One Quit put away behind the menu bar icon, which focus leaves hidden.
+      window.show();
     }
     window.focus();
   }

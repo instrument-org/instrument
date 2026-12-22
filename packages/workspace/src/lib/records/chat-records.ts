@@ -2281,6 +2281,8 @@ function withSetting(
       return { ...settings, title: setting };
     case "project":
       return { ...settings, project: setting };
+    case "schedule":
+      return { ...settings, schedule: setting };
     case "unread":
       return { ...settings, unread: setting };
   }

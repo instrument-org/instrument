@@ -27,6 +27,7 @@ import { printAnswerModelNote } from "../../model-text/notes/print-answer-model-
 import { runAnswerModelNote } from "../../model-text/notes/run-answer-model-text";
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { pageTakeoverModelNote } from "../../model-text/notes/page-takeover-model-text";
+import { scheduledRunModelNote } from "../../model-text/notes/scheduled-run-model-text";
 import { signedInModelNote } from "../../model-text/notes/signed-in-model-text";
 import { asksModelNote } from "../../model-text/notes/asks-model-text";
 import { folderChangesModelNote } from "../../model-text/notes/folder-changes-model-text";
@@ -35,6 +36,7 @@ import { dateChangeModelNote } from "../../model-text/notes/date-change-model-te
 import { diskSpaceModelNote } from "../../model-text/notes/disk-space-model-text";
 import { environmentChangeModelNote } from "../../model-text/context/environment-model-text";
 import {
+  scheduleStoppedModelNote,
   undoneChatsModelNote,
   undoneMemoriesModelNote,
   undoneProjectsModelNote,
@@ -623,6 +625,12 @@ export namespace SessionMessage {
               ? [{ at: Date.parse(part.data.undone.at), part, text }]
               : [];
           }
+          if (part.type === "data-chatChanges" && part.data.by === "person") {
+            const text = scheduleStoppedModelNote(part.data);
+            return text
+              ? [{ at: part.metadata.createdAt.getTime(), part, text }]
+              : [];
+          }
           if (part.type === "data-chatChanges") {
             const text = undoneChatsModelNote(part.data);
             return part.data.undone && text
@@ -988,6 +996,7 @@ const USER_TURN_NOTES = [
   noted("intent", ({ data }) => data.text),
   noted("taskEvent", ({ data }) => taskEventModelNote(data)),
   noted("jobEvent", ({ data }) => jobEventModelNote(data)),
+  noted("scheduledRun", ({ data }) => scheduledRunModelNote(data)),
   noted("appEvent", ({ data }) => appEventModelNote(data)),
   noted("permissionAnswer", ({ data }) => permissionAnswerModelNote(data)),
   noted("pageTakeover", ({ data }) => pageTakeoverModelNote(data)),

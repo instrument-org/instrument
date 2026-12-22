@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ScheduleSchema } from "../schedule";
 import { StopperSchema } from "../stop-notice";
 
 import { StoreId } from "../store-id";
@@ -92,6 +93,8 @@ export namespace Session {
      * it.
      */
     project: z.string().optional(),
+    /** When the chat runs by itself; absent when it has no schedule. */
+    schedule: ScheduleSchema.optional(),
     /** When the user starred the chat; absent while it is not starred. */
     starredAt: z.date().optional(),
     /**

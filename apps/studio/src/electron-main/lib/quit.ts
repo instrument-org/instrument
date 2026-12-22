@@ -1,3 +1,5 @@
+import { isTrayUp, quitFromAppMenu } from "@/electron-main/tray/tray-up";
+import { app } from "electron";
 import { type Actor, createActor, waitFor } from "xstate";
 
 import { quitMachine } from "./quit-machine";
@@ -5,6 +7,7 @@ import { quitMachine } from "./quit-machine";
 let quit: Actor<typeof quitMachine> | null = null;
 let forcedInDev = false;
 let countRunningWork: (() => Promise<RunningWork>) | undefined;
+let byPerson = false;
 
 /** What quitting now would stop. */
 export type RunningWork = {
@@ -15,12 +18,16 @@ export type RunningWork = {
 };
 
 /**
- * Whether closing the last window quits the app. On macOS the app stays in
- * the Dock, its agents and their jobs keep working, and the Dock icon brings
- * a window back; Cmd+Q is the quit. Elsewhere a process with no window has
- * nothing to come back from, so the last close is the quit.
+ * Whether closing the last window quits the app. On macOS the app stays,
+ * in the Dock or behind its menu bar icon, its jobs keep working, and the
+ * Dock icon or the menu bar's Open Instrument brings a window back. Elsewhere
+ * it stays only while its tray icon is up to bring one back (the setting on
+ * and a workspace started); without it a process with no window has nothing
+ * to come back from, so the last close is the quit.
  */
-export const quitsWithLastWindow = process.platform !== "darwin";
+export function quitsWithLastWindow(): boolean {
+  return process.platform !== "darwin" && !isTrayUp();
+}
 
 /**
  * True once this quit is approved; no further prompt is needed. Before boot
@@ -62,6 +69,39 @@ export async function requestQuitApproval(): Promise<boolean> {
   quit.send({ type: "approvalRequested" });
   const settled = await waitFor(quit, (state) => !state.matches("approving"));
   return settled.hasTag("approved");
+}
+
+/**
+ * Whether the quit being asked about is one a person started: from a menu,
+ * its shortcut or the icon (`requestQuitByPerson`), or from outside the
+ * app, such as the Dock (`requestQuit`). Only that quit counts
+ * the scheduled chats it stops: one the app starts itself (a restart, an
+ * update, a workspace switch) brings them straight back, and an unattended
+ * one asks nothing.
+ */
+export function isQuitByPerson() {
+  return byPerson;
+}
+
+/**
+ * Quits as a person asked from a menu, its shortcut or the icon: asks
+ * first, counting the scheduled chats the quit stops, then quits once
+ * approved. A prompt already open is shared and stays the quit it was.
+ */
+export async function requestQuitByPerson() {
+  const asks = quit?.getSnapshot().matches("idle") === true;
+  if (asks) {
+    byPerson = true;
+  }
+  try {
+    if (await requestQuitApproval()) {
+      app.quit();
+    }
+  } finally {
+    if (asks) {
+      byPerson = false;
+    }
+  }
 }
 
 /**
@@ -111,9 +151,30 @@ export function withdrawQuitApproval() {
 /**
  * What `before-quit` reports: approval if it is still needed, then the
  * teardown that ends in `app.exit`. Repeats while either runs are ignored.
+ *
+ * Every quit the app starts itself approves first or is unattended, so one
+ * that arrives with nothing approved or asking is a person's: the Dock's
+ * Quit on a Mac, which reaches here with no menu row behind it, or a quit
+ * another app sends. It asks as the app menu's Quit does, counting the
+ * scheduled chats it stops, and on a Mac with the icon up it puts the
+ * windows away as Cmd+Q does (`quitFromAppMenu`), leaving the app running.
+ * A logout or shutdown is unattended before it gets here
+ * (`unattended-quit.ts`), so it is never put away.
  */
 export function requestQuit() {
-  quit?.send({ type: "quitRequested" });
+  if (!quit?.getSnapshot().matches("idle")) {
+    quit?.send({ type: "quitRequested" });
+    return;
+  }
+  if (process.platform === "darwin" && isTrayUp()) {
+    quitFromAppMenu();
+    return;
+  }
+  byPerson = true;
+  quit.send({ type: "quitRequested" });
+  void waitFor(quit, (state) => !state.matches("approving")).finally(() => {
+    byPerson = false;
+  });
 }
 
 /**

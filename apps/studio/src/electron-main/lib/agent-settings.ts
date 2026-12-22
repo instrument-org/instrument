@@ -1,4 +1,5 @@
 import { microphones } from "@/electron-main/lib/list-microphones";
+import { opensAtLogin } from "@/electron-main/tray/login-item";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import {
   changeKeptState,
@@ -6,6 +7,7 @@ import {
 } from "@/electron-main/stores/workspace/kept-state";
 import {
   AgentCompletionNotificationModeSchema,
+  getWorkspaceFeatures,
   getWorkspacePreferences,
   WorkspacePreferencesSchema,
 } from "@/electron-main/stores/workspace/preferences";
@@ -208,6 +210,7 @@ const ACCESS: Record<AgentSettingId, Access> = {
     },
   ),
   "keep-history": onOff(() => getWorkspacePreferences().get("keepHistory")),
+  "keep-running": onOff(() => getMachinePreferences().get("keepRunning")),
   notifications: {
     choices: () => NOTIFICATIONS,
     read: () =>
@@ -222,6 +225,7 @@ const ACCESS: Record<AgentSettingId, Access> = {
       );
     },
   },
+  "open-at-login": onOff(opensAtLogin),
   "offer-feedback": onOff(
     () => getMachinePreferences().get("offerFeedback"),
     (on) => {
@@ -323,7 +327,15 @@ async function settingOf(id: AgentSettingId): Promise<AppSetting> {
 
 /** The app's settings as `instrument settings` reads and sets them. */
 export const agentSettings: AppSettings = {
-  list: () => Promise.all(IDS.map(settingOf)),
+  list: () => {
+    const features = getWorkspaceFeatures();
+    return Promise.all(
+      IDS.filter((id) => {
+        const setting = AGENT_SETTINGS[id];
+        return !("feature" in setting) || features[setting.feature];
+      }).map(settingOf),
+    );
+  },
   set: async (id, value) => {
     if (!isId(id)) {
       throw new Error(`no setting "${id}".`);

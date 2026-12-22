@@ -1,6 +1,8 @@
 # Stay in the Dock when the last window closes, on macOS
 
 > Partly superseded by [Closing a window stops the chats at work in it](2026-11-24-closing-a-window-stops-its-chats.md) (2026-11-24): a close stops the window's working chats, asking first.
+>
+> Partly superseded by [Keep running behind a menu bar icon](2026-12-07-keep-running-behind-a-menu-bar-icon.md) (2026-12-07): with the icon up, Cmd+Q puts the windows away, the Dock icon goes with no window up, and closing the last window on Windows and Linux leaves the app running.
 
 Supersedes [Quit when the last window closes, on macOS too](2026-07-25-quit-when-the-last-window-closes.md).
 

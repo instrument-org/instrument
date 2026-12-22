@@ -111,7 +111,7 @@ function useChatAsks(chatId: ChatId) {
 }
 
 /** The chat's open permission, pick and print cards; its questions and sign-ins are drawn apart. */
-function useAsks(chatId: ChatId) {
+export function useAsks(chatId: ChatId) {
   return useChatAsks(chatId)?.filter(
     (ask): ask is DockAsk => ask.kind !== "question" && ask.kind !== "sign-in",
   );

@@ -58,15 +58,8 @@ export function offeredProject({
   return project;
 }
 
-/**
- * A slim row over a chat's box offering to file the chat under the project
- * whose well its group sits in (`offeredProject`): Add for a chat with no
- * project, Move for one filed elsewhere. It goes when the person answers,
- * presses ×, or sends, which leaves the chat where it is, folding away
- * (`BAR_MOTION`). An answer shows a toast whose Undo puts the chat back
- * where it was and turns the offer down, so it does not come straight back.
- */
-export function ProjectOffer({ chatId }: { chatId: ChatId }) {
+/** The project the chat is offered now (`offeredProject`), and what turning it down writes. */
+export function useProjectOffer(chatId: ChatId) {
   const projects =
     useQuery(rpcClient.workspace.projects.list.queryOptions()).data ??
     NO_PROJECTS;
@@ -77,8 +70,6 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
   );
   const { dismiss, dismissals } = useDismissals();
   const declinedKey = dismissalKey.projectOffer(chatId);
-  const setChatProject = useSetChatProject();
-  const isReduced = useReducedMotion() === true;
   const project =
     chat === undefined || dismissals === undefined
       ? undefined
@@ -89,6 +80,21 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
             group === undefined ? undefined : groupOwn[group]?.project,
           projects,
         });
+  return { chat, declinedKey, dismiss, project };
+}
+
+/**
+ * A slim row over a chat's box offering to file the chat under the project
+ * whose well its group sits in (`offeredProject`): Add for a chat with no
+ * project, Move for one filed elsewhere. It goes when the person answers,
+ * presses ×, or sends, which leaves the chat where it is, folding away
+ * (`BAR_MOTION`). An answer shows a toast whose Undo puts the chat back
+ * where it was and turns the offer down, so it does not come straight back.
+ */
+export function ProjectOffer({ chatId }: { chatId: ChatId }) {
+  const { chat, declinedKey, dismiss, project } = useProjectOffer(chatId);
+  const setChatProject = useSetChatProject();
+  const isReduced = useReducedMotion() === true;
   const decline = () => {
     if (project !== undefined) {
       dismiss(declinedKey, project.id);

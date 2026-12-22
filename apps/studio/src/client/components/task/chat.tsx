@@ -68,6 +68,7 @@ import { createMessageOptions } from "@/client/lib/message-sends";
 import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
 import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
+import { NotificationsOffer } from "@/client/components/notifications-offer";
 import {
   PermissionAsksFoot,
   type PickedSend,
@@ -1815,6 +1816,18 @@ export function ChatConversation({
       }
       modelURI={selectedModelURI}
       note={note}
+      offer={
+        draftKey.scope === "chat" &&
+        !isLookingBack && (
+          <NotificationsOffer
+            chatId={draftKey.chatId}
+            isAgentRunning={isAgentRunning}
+            isQuestionUp={questionDock.docked.length > 0}
+            messages={messages}
+            replyId={replyDraft?.id}
+          />
+        )
+      }
       onChatDropped={
         draftKey.scope === "chat"
           ? (chat) => {

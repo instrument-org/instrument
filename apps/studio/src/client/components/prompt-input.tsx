@@ -305,6 +305,8 @@ interface PromptInputProps {
    * note that says it holds sends, holds a send and flashes the note.
    */
   note?: ChatNote;
+  /** Something offered above the box, in the notes' place, while there is no note. */
+  offer?: React.ReactNode;
   /**
    * Opens what the box holds, while Return opens it and sends nothing: Send
    * then points right, is named Go, and does this.
@@ -414,6 +416,7 @@ export const PromptInput = ({
   modelChoice,
   modelURI,
   note,
+  offer,
   goSearches = false,
   onGo,
   onStop,
@@ -840,6 +843,9 @@ export const PromptInput = ({
           pickModel: changeModel,
         })
       : undefined;
+  const hasNote = Boolean(
+    chatNote || noticeRow || imageNoticeRow || choiceNote,
+  );
   // Having no provider yet is a quiet note, yet a send has nothing to run on
   // until one is added, so it is held like a problem's.
   const holdsSend =
@@ -1552,7 +1558,7 @@ export const PromptInput = ({
           model's, nearest the words it holds back. They fade at their full
           height, as the box's attachments row does (`composer-frame.tsx`). */}
       <AnimatePresence initial={false}>
-        {(chatNote || noticeRow || imageNoticeRow || choiceNote) && (
+        {hasNote && (
           <motion.div
             animate={{ opacity: 1 }}
             className="shrink-0 overflow-hidden"
@@ -1573,6 +1579,7 @@ export const PromptInput = ({
           </motion.div>
         )}
       </AnimatePresence>
+      {!hasNote && offer}
       <FileDropRegion
         enabled={isActiveTab}
         note="Drop to attach to your message"

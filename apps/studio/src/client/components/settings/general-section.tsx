@@ -33,10 +33,13 @@ import {
   SEARCH_ENGINES,
   SearchEngineIdSchema,
 } from "@/shared/search-engines";
+import {
+  OPEN_NOTIFICATION_SETTINGS,
+  useNotificationPermission,
+} from "@/client/hooks/use-notification-permission";
 import { useEditWorkspaceInstructions } from "@/client/hooks/use-edit-workspace-instructions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import { useEffect } from "react";
 import { toast } from "@/client/lib/toast";
 
 export function GeneralSection() {
@@ -317,55 +320,15 @@ function Notifications() {
   const sendTestNotificationMutation = useMutation(
     rpcClient.preferences.sendTestNotification.mutationOptions(),
   );
-  const openNotificationSettingsMutation = useMutation(
-    rpcClient.preferences.openNotificationSettings.mutationOptions(),
-  );
   const { data: canOpenNotificationSettings = false } = useQuery(
     rpcClient.preferences.canOpenNotificationSettings.queryOptions(),
   );
-  // What macOS says about the app's notifications, read again each time the
-  // window takes focus, which is when someone returns from System Settings
-  // having changed it. Switching apps leaves the page visible, so the query
-  // library's own refetch-on-focus never fires here.
-  const permission = useQuery(
-    rpcClient.mac.notifications.status.queryOptions(),
-  );
-  const { data: windowFocusChanged } = useQuery(
-    rpcClient.utils.events.windowFocusChanged.experimental_liveOptions(),
-  );
-  const refetchPermission = permission.refetch;
-  useEffect(() => {
-    void refetchPermission();
-  }, [windowFocusChanged, refetchPermission]);
-  const requestPermission = useMutation(
-    rpcClient.mac.notifications.request.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t ask macOS about notifications", {
-          cause: error,
-        });
-      },
-      onSettled: () => {
-        void permission.refetch();
-      },
-      onSuccess: ({ error }) => {
-        // macOS refused without asking anyone: in development because the
-        // build is not signed, which is the one case worth explaining.
-        if (error !== undefined) {
-          toast.error("macOS didn’t allow notifications", {
-            cause: error,
-            description: import.meta.env.DEV
-              ? "Development builds aren’t signed, and macOS lets only a signed app notify."
-              : undefined,
-          });
-        }
-      },
-    }),
-  );
-  const status = permission.data?.status;
+  const permission = useNotificationPermission();
+  const { status } = permission;
   // Where the app is allowed but banners are off, nothing shows on screen.
   const isQuiet =
     status === "provisional" ||
-    (status === "allowed" && permission.data?.alerts === false);
+    (status === "allowed" && permission.alerts === false);
 
   const mode = preferences?.agentCompletionNotifications ?? "unfocused";
   const triggerLabel =
@@ -392,9 +355,7 @@ function Notifications() {
       action: canOpenNotificationSettings
         ? {
             label: "Open settings",
-            onClick: () => {
-              openNotificationSettingsMutation.mutate(undefined);
-            },
+            onClick: permission.openSettings,
           }
         : undefined,
       description: `Not seeing it? Turn on notifications for ${APP_NAME}.`,
@@ -464,13 +425,9 @@ function Notifications() {
             </SettingsRow>
           ) : (
             <NotificationsPermission
-              isPending={requestPermission.isPending}
-              onAllow={() => {
-                requestPermission.mutate(undefined);
-              }}
-              onOpenSettings={() => {
-                openNotificationSettingsMutation.mutate(undefined);
-              }}
+              isPending={permission.isRequesting}
+              onAllow={permission.request}
+              onOpenSettings={permission.openSettings}
               state={gate}
             />
           )}
@@ -572,7 +529,7 @@ function NotificationsPermission({
         onClick={state === "not-asked" ? onAllow : onOpenSettings}
         size="sm"
       >
-        {state === "not-asked" ? "Allow" : "Open System Settings"}
+        {state === "not-asked" ? "Allow" : OPEN_NOTIFICATION_SETTINGS}
       </Button>
     </SettingsRow>
   );

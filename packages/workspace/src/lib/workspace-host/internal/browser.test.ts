@@ -1,9 +1,16 @@
+import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
+import { ChatIdSchema } from "../../../schemas/chat-id";
 import { StoreId } from "../../../schemas/store-id";
+import {
+  createMockChatConfig,
+  MOCK_WORKSPACE_DIRS,
+} from "../../../test/helpers/mock-chat-config";
 import { browserTargetOf } from "../../../types";
 import { noteBrowserAgentActivity } from "../../browser-agent-activity";
+import { forgetTab, noteTabCommand } from "../../tab-activity";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../host-router";
 import { applyMapChanges } from "../map-changes";
@@ -120,6 +127,35 @@ describe("what main asks the host of the in-app browser", () => {
     const next = (await activity.next()).value;
     expect(next?.whole).toBe(false);
     expect(next?.entries).toEqual([[later, expect.any(Number)]]);
+    controller.abort();
+  });
+
+  it("streams the downloads folder of the chat driving each page, then each page whose folder changed", async () => {
+    const chatId = ChatIdSchema.parse("2026-11-27-reports");
+    createMockChatConfig(chatId);
+    const controller = new AbortController();
+    const folders = await browser().browser.live.agentDownloadsFolders(
+      undefined,
+      { signal: controller.signal },
+    );
+    const page = newPage();
+
+    expect((await folders.next()).value).toMatchObject({ whole: true });
+    noteTabCommand(
+      { tabId: page, targetId: page },
+      { chatId, sessionId: StoreId.newSessionId() },
+    );
+    expect((await folders.next()).value).toEqual({
+      entries: [
+        [page, path.join(MOCK_WORKSPACE_DIRS.work, chatId, "downloads")],
+      ],
+      whole: false,
+    });
+    forgetTab(page);
+    expect((await folders.next()).value).toEqual({
+      entries: [[page, null]],
+      whole: false,
+    });
     controller.abort();
   });
 

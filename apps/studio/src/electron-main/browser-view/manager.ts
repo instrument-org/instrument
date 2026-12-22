@@ -160,6 +160,7 @@ import { askBeforeSendingFormAgain, notePageForm } from "./form-resubmit";
 import { log } from "./log";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
+  followAgentDownloadsFolders,
   followBrowserAgentActivity,
   lastBrowserAgentActivity,
   notePageOpenedTab,
@@ -562,6 +563,7 @@ function createBrowserViewManager(): BrowserViewManager {
     ReturnType<typeof openPopupAgentOverlay>
   >();
   followBrowserAgentActivity();
+  followAgentDownloadsFolders();
   servePageDialogs({
     dialogs: pageDialogs,
     entryOf: (guestId) => guests.entryOf(guestId),

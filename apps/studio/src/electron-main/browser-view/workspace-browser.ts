@@ -3,10 +3,13 @@ import {
   type BrowserTargetId,
   type HostClient,
   type MapChanges,
+  ownFolder,
   type PagePicker,
 } from "@instrument-org/workspace/electron";
+import path from "node:path";
 import { sleep } from "radashi";
 
+import { workspaceWorkFoldersDir } from "../lib/get-workspace-folder";
 import {
   hostClient,
   postToHost,
@@ -74,6 +77,52 @@ export function lastBrowserAgentActivity(
   targetId: BrowserTargetId,
 ): number | undefined {
   return agentActivity.get(targetId);
+}
+
+/**
+ * The downloads folder of the chat whose session last acted in each tab, by
+ * the pages drawing them, as the workspace last said.
+ */
+const agentDownloadsFolders = new Map<BrowserTargetId, string>();
+
+/**
+ * Keeps the downloads folder of the chat driving each tab as the workspace
+ * says it, from once it has started, so `agentDownloadsFolder` answers at
+ * once inside a download's start.
+ */
+export function followAgentDownloadsFolders(): void {
+  followMap(agentDownloadsFolders, "the agents' downloads folders", (host) =>
+    host.internal.browser.live.agentDownloadsFolders(),
+  );
+}
+
+/**
+ * The downloads folder of the chat whose session last acted in the tab a
+ * page draws, made where it is missing, where a download the agent's own
+ * click or navigation started goes. Undefined for a page no session acted
+ * in, whose downloads are the person's, and for a folder reached through a
+ * link or that cannot be made, whose download goes to the person's place
+ * too: the browser saves there as the app, outside every sandbox, and a
+ * program the agent ran can put a link at any name in the work folder, so
+ * nothing from the work folders' own folder down may be one (`ownFolder`).
+ */
+export function agentDownloadsFolder(
+  targetId: BrowserTargetId,
+): string | undefined {
+  const folder = agentDownloadsFolders.get(targetId);
+  if (folder === undefined) {
+    return undefined;
+  }
+  try {
+    ownFolder({
+      dir: folder,
+      folder: path.dirname(workspaceWorkFoldersDir()),
+      make: true,
+    });
+  } catch {
+    return undefined;
+  }
+  return folder;
 }
 
 /**

@@ -381,10 +381,8 @@ export { linkOfficeIfInstalled } from "./lib/office/run";
 export { linkDarklineIfInstalled } from "./lib/darkline/install";
 export { lastBrowserAgentActivity } from "./lib/browser-agent-activity";
 export { notePageOpenedTab } from "./lib/chat/popup-tabs";
-export {
-  agentDownloadsFolder,
-  notePageDownload,
-} from "./lib/chat/page-downloads";
+export { notePageDownload } from "./lib/chat/page-downloads";
+export { ownFolder } from "./lib/own-file";
 export {
   notePageRefusedPicker,
   type PagePicker,

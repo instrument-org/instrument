@@ -153,6 +153,7 @@
     "openSyncedStore",
     "osName",
     "outlineSessionLog",
+    "ownFolder",
     "ownsDraftFolder",
     "pageTitle",
     "parseBrowserTargetId",
@@ -224,7 +225,6 @@
     "@instrument-org/workspace/html-to-markdown-worker?nodeWorker": [
       "lib/workspace-host-client.ts"
     ],
-    "agentDownloadsFolder": ["browser-view/downloads.ts"],
     "attachChats": ["lib/workspace-host-client.ts"],
     "hostClientInProcess": ["lib/workspace-host-client.ts"],
     "installRecordsCopier": ["lib/workspace-host-client.ts"],

@@ -8,6 +8,8 @@ import {
   onBrowserAgentActivity,
 } from "../../browser-agent-activity";
 import { isDrivenByWorkingAgent } from "../../chat/driven-tabs";
+import { agentDownloadsFolders } from "../../chat/page-downloads";
+import { onTabActsChange } from "../../tab-activity";
 import { mapChanges } from "../map-changes";
 
 /** When an agent last worked in each guest, as `lastBrowserAgentActivity` answers. */
@@ -37,6 +39,19 @@ export const browser = {
       mapChanges({
         onChange: onBrowserAgentActivity,
         read: everyAgentActivity,
+        signal,
+      }),
+    ),
+    /**
+     * The downloads folder of the chat whose session last acted in a tab, by
+     * each page that may draw one (`agentDownloadsFolders`): all of them,
+     * then the pages whose folder changed each time a session acts in a tab
+     * or a page is named drawing one.
+     */
+    agentDownloadsFolders: base.handler(({ signal }) =>
+      mapChanges({
+        onChange: onTabActsChange,
+        read: agentDownloadsFolders,
         signal,
       }),
     ),

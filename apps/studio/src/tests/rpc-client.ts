@@ -51,7 +51,8 @@ function connection(route: string[], answers: Answers): object {
       context?: { [OPERATION_CONTEXT_SYMBOL]?: { type: string } };
     },
   ) => {
-    const type = options?.context?.[OPERATION_CONTEXT_SYMBOL]?.type;
+    const operation = options?.context?.[OPERATION_CONTEXT_SYMBOL];
+    const type = operation?.type;
     const answer =
       type === undefined
         ? answers.call

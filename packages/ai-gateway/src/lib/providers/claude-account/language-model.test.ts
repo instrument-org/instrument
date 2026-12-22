@@ -81,8 +81,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
     };
     let received = 0;
     void (async () => {
-      for await (const input of prompt) {
-        void input;
+      for await (const _ of prompt) {
         received += 1;
       }
     })();

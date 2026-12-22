@@ -456,6 +456,7 @@ export {
 } from "./machines/workspace";
 export { type MemoryLevel } from "./machines/page-lifetime";
 export { router as workspaceRouter } from "./rpc";
+export { isReportableRPCError, RPC_ERROR_CODES } from "./rpc/report-policy";
 export {
   type HostClient,
   hostClientInProcess,

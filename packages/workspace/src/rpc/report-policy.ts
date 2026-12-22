@@ -8,7 +8,7 @@ import { ORPCError, ValidationError } from "@orpc/server";
  * name already taken, a file gone, signed out, nothing to undo). It is a
  * `fault` when it wraps a failure nobody planned for, which is worth a look.
  *
- * `report-policy.test.ts` fails when a procedure throws a code missing here,
+ * Studio's `report-policy.test.ts` fails when a procedure throws a code missing here,
  * so a new code is classified when it is added rather than reported by default.
  */
 export const RPC_ERROR_CODES = {
@@ -71,9 +71,10 @@ function isClassifiedCode(code: string): code is keyof typeof RPC_ERROR_CODES {
 
 /**
  * Whether an error an RPC procedure threw is a fault to record. This is the
- * one place that decides it for every procedure; the interceptor in
- * `initialize.ts` records what this says to, and a route throws without
- * recording anything itself.
+ * one place that decides it for every procedure; the interceptors that serve
+ * a window record what this says to, main's (Studio's `rpc/initialize.ts`)
+ * and the host's (`window-ports.ts`), and a route throws without recording
+ * anything itself.
  *
  * An expected code is never recorded. A fault is, unless what it wraps is the
  * person's network (offline, DNS, a timeout) or a platform API route that

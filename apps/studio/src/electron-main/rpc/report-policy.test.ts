@@ -1,12 +1,14 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
 // trace to the change that breaks it, so scripts/land.sh always runs it.
 // turn end: apps/studio/src/electron-main/**/*.ts with rrors\.[A-Z]|ORPCError, packages/workspace/src/**/*.ts with rrors\.[A-Z]|ORPCError
+import {
+  isReportableRPCError,
+  RPC_ERROR_CODES,
+} from "@instrument-org/workspace/electron";
 import { ORPCError, ValidationError } from "@orpc/server";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-
-import { isReportableRPCError, RPC_ERROR_CODES } from "./report-policy";
 
 function fetchFailed() {
   return new TypeError("fetch failed", {

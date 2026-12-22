@@ -128,6 +128,11 @@ declare global {
       // are formatted by. Absent outside Electron or when the OS names none.
       systemRegion?: string;
       windowType?: "app" | "pages";
+      // Where this launch runs the workspace in its host process: what the
+      // preload's handover of each port to it carries
+      // (`client/rpc/host-link.ts`). Absent where main runs the workspace,
+      // and outside Electron.
+      workspacePortNonce?: string;
     };
     electron: ElectronAPI;
   }

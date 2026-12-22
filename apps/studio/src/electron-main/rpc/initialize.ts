@@ -1,6 +1,7 @@
 import { logger } from "@/electron-main/lib/electron-logger";
 import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
 import {
+  isReportableRPCError,
   type WorkspaceActorRef,
   type WorkspaceConfig,
 } from "@instrument-org/workspace/electron";
@@ -17,7 +18,6 @@ import { type AppUpdaterHandle } from "../lib/create-app-updater";
 import { type InitialRPCContext } from "./context";
 import { createErrorClientInterceptor } from "./error-interceptor";
 import { actionsOfCall } from "./person-actions";
-import { isReportableRPCError } from "./report-policy";
 import { router } from "./routes";
 
 // We expect more than the default of 10 active listeners

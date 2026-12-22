@@ -172,7 +172,7 @@ async function freshClient() {
 /** The client afresh, reaching the workspace in its host process. */
 async function inHostProcess() {
   const fresh = await freshClient();
-  fresh.useHostProcess();
+  fresh.reachHostProcess();
   return fresh;
 }
 
@@ -428,7 +428,7 @@ describe("main's link to each run of the host process", () => {
     host.postToHost({ path: "/runtime/bin", type: "programSearchPath" });
     host.postToHost({ at: 10, connected: false, type: "noteConnection" });
     await settle();
-    host.useHostProcess();
+    host.reachHostProcess();
 
     const first = hostRun(1);
     void host.bindHostRun(first.bind);

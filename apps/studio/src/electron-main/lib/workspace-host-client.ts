@@ -93,7 +93,7 @@ interface LinkedRun {
   seq: number;
 }
 
-/** Whether main reaches the workspace in its host process (`useHostProcess`). */
+/** Whether main reaches the workspace in its host process (`reachHostProcess`). */
 let inHostProcess = false;
 let linkedRun: LinkedRun | undefined;
 let startedRun: LinkedRun | undefined;
@@ -116,11 +116,11 @@ const runWaiters = new Set<{
  * time (`bindHostRun`), in place of in this process (`startHost`). Called
  * as the Workspace Process flag is read, before the host is forked.
  */
-export function useHostProcess(): void {
+export function reachHostProcess(): void {
   inHostProcess = true;
 }
 
-/** Whether main reaches the workspace in its host process (`useHostProcess`). */
+/** Whether main reaches the workspace in its host process (`reachHostProcess`). */
 export function isInHostProcess(): boolean {
   return inHostProcess;
 }

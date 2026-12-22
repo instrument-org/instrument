@@ -47,7 +47,11 @@ import { quitsWithLastWindow } from "./quit";
 import { adoptFinderViewOnce } from "./finder-view";
 import { logWorkspacePlace } from "./workspace-cloud";
 import { startRun } from "./workspace-run";
-import { hostClient, hostContext } from "./workspace-host-client";
+import {
+  hostClient,
+  hostContext,
+  isInHostProcess,
+} from "./workspace-host-client";
 import { startSchedules } from "../schedules/start-schedules";
 import { startTray } from "../tray/tray";
 
@@ -216,7 +220,7 @@ export function startWorkspace(): Promise<void> {
       startTray({ deviceId, revealChat });
     });
     timeBootStepSync("startRun", () => {
-      startRun(hostContext());
+      startRun(isInHostProcess() ? undefined : hostContext());
     });
   })().catch((error: unknown) => {
     starting = undefined;

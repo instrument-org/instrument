@@ -29,14 +29,23 @@ import {
   fromWireError,
   localRecordsLayout,
   mainClientInProcess,
+  type MainServices,
   setMainClient,
   STOP_AGENTS_FOR_QUIT_MS,
+  type WorkspaceInput,
 } from "@instrument-org/workspace/electron";
-import { app, BrowserWindow, dialog } from "electron";
+import { app, BrowserWindow, dialog, MessageChannelMain } from "electron";
 import ms from "ms";
 import { fromPromise } from "xstate";
 
 import { getBrowserViewManager } from "../browser-view/manager";
+import { hostedLeases, hostedLimiter } from "./hosted-limiter";
+import {
+  checkMainStateAfterAnswer,
+  fullMainState,
+  pushMainStateChanges,
+} from "./main-state-sources";
+import { followPrivateChats } from "./private-chats-from-host";
 import { flushKeptState } from "../stores/workspace/kept-state";
 import { writeSessionCookiesNow } from "../browser-view/session-cookies";
 import { recordInstalledUpdate } from "./actions";
@@ -64,7 +73,19 @@ import { armQuitWatchdog } from "./quit-watchdog";
 import { setMainPlace } from "./main-place";
 import { mainServices } from "./main-services";
 import { startRecordsCopier } from "./records-copier";
-import { startWorkspaceHost } from "./workspace-host";
+import {
+  startWorkspaceHost,
+  workspaceProcessStoppedAt,
+} from "./workspace-host";
+import {
+  prepareMainForHostProcess,
+  serveHostRuns,
+} from "./workspace-host-process";
+import {
+  onHostEnd,
+  onHostRun,
+  onHostStoppedForGood,
+} from "./workspace-host-runs";
 import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
 import { startWindowHostPorts } from "./window-host-ports";
 import { workspaceProcessThisLaunch } from "./workspace-process-launch";
@@ -122,24 +143,57 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // (`upgradeWorkspace`), which is also the only one that ever held 1.x
   // tasks.
   const inAppData = workspaceInAppData();
-  // Before anything in the workspace reaches main's services, which it does
-  // through the same client wherever it runs.
-  setMainClient(
-    mainClientInProcess(
-      mainServices({
-        startValues: () => startValuesInput({ deviceId, inAppData, rootDir }),
-      }),
-      captureServerException,
-    ),
-  );
-  await timeBootStep("upgradeWorkspace", () =>
-    upgradeWorkspace({ deviceId, inAppData, rootDir }),
-  );
+  const services = mainServices({
+    startValues: () => startValuesInput({ deviceId, inAppData, rootDir }),
+  });
+  const buildInput = () => ({
+    ...startValuesInput({ deviceId, inAppData, rootDir }),
+    ...browserInput(getBrowserViewManager()),
+    ...tabHostInput(),
+    ...appCredentialsInput(),
+    ...modelsInput(),
+    ...preferencesInput(),
+    ...filesInput(),
+    ...trashInput(),
+    ...personDataInput(),
+    ...draftsInput(),
+    ...printingInput(),
+    ...telemetryInput(),
+  });
+  // The workspace's own process, only behind its Developer flag, so a run
+  // without it pays no memory for one. Forked before the launch's upgrades,
+  // whose boot migrations run in it.
+  const hostProcess = workspaceProcessThisLaunch()
+    ? startHostProcess({ buildInput, services })
+    : undefined;
+  const workspaceHost = hostProcess?.supervisor;
+  if (!hostProcess) {
+    // Before anything in the workspace reaches main's services, which it
+    // does through the same client wherever it runs.
+    setMainClient(mainClientInProcess(services, captureServerException));
+  }
+  try {
+    await timeBootStep("upgradeWorkspace", () =>
+      upgradeWorkspace({ deviceId, inAppData, rootDir }),
+    );
+  } catch (error) {
+    // The host process stopped for good before the upgrades were done: the
+    // app opens without the workspace, and Help says chats stopped working.
+    if (workspaceProcessStoppedAt() === undefined) {
+      throw error;
+    }
+    logger.warn(
+      "The launch's upgrades stopped with the workspace process",
+      error,
+    );
+  }
 
-  // Every agent shell runs in one process of its own, so neither a long walk
-  // nor running out of memory there reaches the window, unless
-  // INSTRUMENT_BASH_WORKER=0.
-  startHostShell(startBashWorker);
+  if (!hostProcess) {
+    // Every agent shell runs in one process of its own, so neither a long
+    // walk nor running out of memory there reaches the window, unless
+    // INSTRUMENT_BASH_WORKER=0. The host process starts its own.
+    startHostShell(startBashWorker);
+  }
 
   // Before anything opens a chat or a synced store: the workspace's records
   // are read and written in the local copy, which the copier keeps in step
@@ -149,33 +203,24 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // What setup reads of the chats waits on the copier's first look, before
   // which a first launch's local copy has none of them.
   void recordsCopier.lookedOnce().then(noteRecordsLookedOnce);
-  // The workspace's own process, hosting nothing yet: only behind its
-  // Developer flag, so a run without it pays no memory for one.
-  const workspaceHost = workspaceProcessThisLaunch()
-    ? startWorkspaceHost()
-    : undefined;
-  if (workspaceHost) {
-    startWindowHostPorts();
-  }
 
-  await startHost({
-    buildInput: () => ({
-      ...startValuesInput({ deviceId, inAppData, rootDir }),
-      ...browserInput(getBrowserViewManager()),
-      ...tabHostInput(),
-      ...appCredentialsInput(),
-      ...modelsInput(),
-      ...preferencesInput(),
-      ...filesInput(),
-      ...trashInput(),
-      ...personDataInput(),
-      ...draftsInput(),
-      ...printingInput(),
-      ...telemetryInput(),
-    }),
-    chatsDir: localRecordsLayout(workspaceMachineDir()).chatsDir,
-    findInstalledApps: findInstalledMacApps,
-  });
+  let started = true;
+  if (hostProcess) {
+    // Its first run starts once main's records copier and place are set,
+    // which the workspace reaches through main.
+    started = await timeBootStep("startHostRuns", () =>
+      hostProcess.runs.startRuns(),
+    );
+    if (!started) {
+      logger.warn("The workspace process stopped before the workspace started");
+    }
+  } else {
+    await startHost({
+      buildInput,
+      chatsDir: localRecordsLayout(workspaceMachineDir()).chatsDir,
+      findInstalledApps: findInstalledMacApps,
+    });
+  }
   const browserViewManager = getBrowserViewManager();
   // In the background, once the copier has looked: the upgrades that write
   // the synced stores, against the local copy.
@@ -204,44 +249,47 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       }
     });
   });
-  const start = hostClient().internal.control.start;
-  void (async () => {
-    for await (const error of await start.startRecordArrivals()) {
-      logger.warn(
-        "Could not look at another device's chat records",
-        fromWireError(error),
-      );
-    }
-  })();
-  // In the background: a shell builds its mounts per command, so the bundled
-  // skills appear in the shell for the first command after this lands. What
-  // the runtime folder replaced goes once its skills are in place, the `bin`
-  // links having been made before the workspace started.
-  start
-    .prepareBundledSkills()
-    .catch((error: unknown) => {
-      logger.warn("Could not prepare the bundled skills", error);
-    })
-    .then(() => removeFormerRuntime())
-    .catch((error: unknown) => {
-      logger.warn("Could not remove the former runtime folders", error);
+  // What the workspace does in the background once it has started.
+  if (started) {
+    const start = hostClient().internal.control.start;
+    void (async () => {
+      for await (const error of await start.startRecordArrivals()) {
+        logger.warn(
+          "Could not look at another device's chat records",
+          fromWireError(error),
+        );
+      }
+    })();
+    // In the background: a shell builds its mounts per command, so the bundled
+    // skills appear in the shell for the first command after this lands. What
+    // the runtime folder replaced goes once its skills are in place, the `bin`
+    // links having been made before the workspace started.
+    start
+      .prepareBundledSkills()
+      .catch((error: unknown) => {
+        logger.warn("Could not prepare the bundled skills", error);
+      })
+      .then(() => removeFormerRuntime())
+      .catch((error: unknown) => {
+        logger.warn("Could not remove the former runtime folders", error);
+      });
+    // In the background too, so the first chart or spreadsheet a chat makes
+    // finds its packages already there. Until it lands, `python` has what
+    // `pip` installed; offline, the next chat's first Python use tries again.
+    void start.ensurePythonBase().then((failure) => {
+      if (failure) {
+        logger.warn("Could not install the base Python packages", failure);
+      }
     });
-  // In the background too, so the first chart or spreadsheet a chat makes
-  // finds its packages already there. Until it lands, `python` has what
-  // `pip` installed; offline, the next chat's first Python use tries again.
-  void start.ensurePythonBase().then((failure) => {
-    if (failure) {
-      logger.warn("Could not install the base Python packages", failure);
-    }
-  });
-  // The `soffice` a script finds on its PATH, where LibreOffice is
-  // installed, since a launch may have made the `bin/` links anew.
-  start.linkOfficeIfInstalled().catch((error: unknown) => {
-    logger.warn("Could not link soffice", error);
-  });
-  start.linkDarklineIfInstalled().catch((error: unknown) => {
-    logger.warn("Could not link darkline", error);
-  });
+    // The `soffice` a script finds on its PATH, where LibreOffice is
+    // installed, since a launch may have made the `bin/` links anew.
+    start.linkOfficeIfInstalled().catch((error: unknown) => {
+      logger.warn("Could not link soffice", error);
+    });
+    start.linkDarklineIfInstalled().catch((error: unknown) => {
+      logger.warn("Could not link darkline", error);
+    });
+  }
 
   // The window a quit's question hangs from: none while the app runs behind
   // its menu bar icon with its windows put away, where a sheet on one would
@@ -481,4 +529,56 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   });
 
   return { recordsCopier };
+}
+
+/**
+ * Has main reach the workspace in its host process
+ * (`prepareMainForHostProcess`), then forks it and serves each of its runs
+ * (`serveHostRuns`): the config `buildInput` makes, with the browser and
+ * the hosted services' slots as one run's link reaches them, which let go
+ * of what it left once the link closes; main's `services`; and main's
+ * state. Main follows the host's private chats through each run, and the
+ * windows' ports to it.
+ */
+function startHostProcess({
+  buildInput,
+  services,
+}: {
+  buildInput: () => WorkspaceInput;
+  services: MainServices;
+}) {
+  prepareMainForHostProcess(buildInput());
+  followPrivateChats();
+  let supervisor: ReturnType<typeof startWorkspaceHost> | undefined;
+  const runs = serveHostRuns({
+    capture: captureServerException,
+    config: (closed) => ({
+      ...buildInput(),
+      browser: getBrowserViewManager().browserOverLink(closed),
+      hostedLimiter: hostedLeases(hostedLimiter, { closed }),
+    }),
+    giveUp: (reason, why) => {
+      supervisor?.giveUp(reason, why);
+    },
+    makeChannel: () => new MessageChannelMain(),
+    services,
+    state: {
+      changes: pushMainStateChanges,
+      checkAfterAnswer: checkMainStateAfterAnswer,
+      full: fullMainState,
+    },
+  });
+  // Before the fork, whose failure to launch is told at once.
+  onHostRun((run) => {
+    void runs.linked(run);
+  });
+  onHostEnd(({ run }) => {
+    runs.ended(run);
+  });
+  onHostStoppedForGood(() => {
+    runs.stoppedForGood();
+  });
+  supervisor = startWorkspaceHost();
+  startWindowHostPorts();
+  return { runs, supervisor };
 }

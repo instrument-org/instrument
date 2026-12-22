@@ -24,12 +24,18 @@ export type WorkspaceRun =
       machineDir: string;
     }
   | { kind: "placed"; workspace: OpenWorkspace }
-  | {
-      kind: "started";
-      workspace: OpenWorkspace;
-      workspaceConfig: WorkspaceConfig;
-      workspaceRef: WorkspaceActorRef;
-    };
+  | ({ kind: "started"; workspace: OpenWorkspace } & (
+      | WorkspaceInProcess
+      // Where it runs in its host process, which main reaches a run of the
+      // host at a time (`hostClient`).
+      | { workspaceConfig?: undefined; workspaceRef?: undefined }
+    ));
+
+/** The config and actor of a workspace that runs in this process. */
+type WorkspaceInProcess = {
+  workspaceConfig: WorkspaceConfig;
+  workspaceRef: WorkspaceActorRef;
+};
 
 let run: undefined | WorkspaceRun;
 
@@ -70,16 +76,19 @@ export function placeRun(workspace: OpenWorkspace): void {
   run = { kind: "placed", workspace };
 }
 
-/** Records the placed workspace as running (`startWorkspace`). */
-export function startRun(started: {
-  workspaceConfig: WorkspaceConfig;
-  workspaceRef: WorkspaceActorRef;
-}): void {
+/**
+ * Records the placed workspace as running (`startWorkspace`): with its
+ * config and actor where it runs in this process (`inProcess`), and
+ * without where it runs in its host process.
+ */
+export function startRun(inProcess?: WorkspaceInProcess): void {
   const current = getWorkspaceRun();
   if (current.kind !== "placed") {
     throw new Error(`A workspace ${current.kind} can't start`);
   }
-  run = { kind: "started", workspace: current.workspace, ...started };
+  run = inProcess
+    ? { kind: "started", workspace: current.workspace, ...inProcess }
+    : { kind: "started", workspace: current.workspace };
 }
 
 /**

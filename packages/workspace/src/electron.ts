@@ -474,6 +474,7 @@ export {
 export { stampInboxSeq } from "./lib/workspace-host/inbox-barrier";
 export { setMainClient } from "./lib/workspace-host/main-client";
 export {
+  type ConfigFromMain,
   type MainClient,
   mainClientInProcess,
   type MainServices,

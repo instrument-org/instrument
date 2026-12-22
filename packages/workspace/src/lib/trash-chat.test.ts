@@ -14,6 +14,8 @@ import { setDenied } from "./permissions/denials";
 import { readPermissionSettings } from "./permissions/rules";
 import { forgetChatFolders, resolveChat, chatDir } from "./record-folders";
 import { putBackChat, trashChat } from "./trash-chat";
+import { type RecordChanged } from "./record-changes";
+import { publisher } from "../rpc/publisher";
 import { listChildTasks } from "./chat/children";
 import { updateSessionTitle } from "./update-session-title";
 import { workDir } from "./work-dir";
@@ -417,13 +419,20 @@ describe("trashChat", () => {
     expect(putBack).toEqual(["item-0", "item-1"]);
     expect(resolveChat(chat)).toBeUndefined();
 
+    const heard: RecordChanged[] = [];
+    const stop = publisher.subscribe("record.changed", (change) => {
+      heard.push(change);
+    });
     await putBackChat({
       id: chat,
       putBack: putBack ?? [],
       workspaceConfig: getWorkspaceConfig(),
     });
+    stop();
 
     expect(resolveChat(chat)).toBe(chat);
+    // What reads chats by their changes (a schedule) hears it is back.
+    expect(heard).toContainEqual({ id: chat, kind: "session" });
     expect((await listChildTasks(chat)).map((task) => task.title)).toEqual([
       "First task",
     ]);

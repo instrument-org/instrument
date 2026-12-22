@@ -61,6 +61,7 @@ import { KeptOpen, KeptOpenContext } from "./kept-open";
 import { ROW_GAP, TURN_GAP } from "./card-motion";
 import { RunningLine } from "./running-line";
 import { runningLineItems } from "./running-work";
+import { ScheduleLine } from "./schedule-line";
 import { useIsCardAway, useRunningWork } from "./transcript-data";
 import { TurnView } from "./turn-view";
 import {
@@ -314,6 +315,12 @@ export function Transcript({
               <RunningLine items={inLine} />
             </MessageScrollerItem>
           )}
+          {chatEnd &&
+            !chatEnd.isWaiting &&
+            !isRunning &&
+            running.length === 0 && (
+              <ScheduleLine chatId={chatId} key="schedule" />
+            )}
           {pausedAtMaxSteps && onContinue && (
             <MessageScrollerItem key="continue">
               <Alert className="mt-4" variant="warning">

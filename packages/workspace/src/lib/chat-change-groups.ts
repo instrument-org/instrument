@@ -45,6 +45,11 @@ function groupOf(change: ChatChange): Omit<ChatChangeGroup, "changes"> {
             verb: "Moved",
           };
     }
+    case "schedule": {
+      return change.after === null
+        ? { key: "unscheduled", verb: "Stopped scheduling" }
+        : { key: "scheduled", verb: "Scheduled" };
+    }
   }
 }
 

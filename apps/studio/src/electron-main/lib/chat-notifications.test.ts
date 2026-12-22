@@ -59,3 +59,19 @@ it("leaves alone one the person already answered", () => {
   notifications.chatOnScreen("main", CHAT, { focused: true, up: true });
   expect(close).not.toHaveBeenCalled();
 });
+
+it("closes a chat's earlier scheduled run notification as the next run's goes up", () => {
+  const notifications = createChatNotifications<string>();
+  const reply = vi.fn<() => void>();
+  const firstRun = vi.fn<() => void>();
+  const otherChatRun = vi.fn<() => void>();
+  notifications.add(CHAT, { close: reply, overApp: false });
+  notifications.add(CHAT, { close: firstRun, overApp: false, run: true });
+  notifications.add(OTHER, { close: otherChatRun, overApp: true, run: true });
+  const secondRun = vi.fn<() => void>();
+  notifications.add(CHAT, { close: secondRun, overApp: true, run: true });
+  expect(firstRun).toHaveBeenCalledTimes(1);
+  expect(reply).not.toHaveBeenCalled();
+  expect(otherChatRun).not.toHaveBeenCalled();
+  expect(secondRun).not.toHaveBeenCalled();
+});

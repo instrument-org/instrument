@@ -536,6 +536,9 @@ export class ChatFold {
       case "choice":
         settings.choice = newer(settings.choice, record, place);
         break;
+      case "schedule":
+        settings.schedule = newer(settings.schedule, record, place);
+        break;
       case "computer":
         settings.computer = newer(settings.computer, record, place);
         break;
@@ -931,6 +934,7 @@ function foldedSettings(settings: SettingState): FoldedSettings {
     ...(settings.starred && { starred: made(settings.starred.value) }),
     ...(settings.title && { title: made(settings.title.value) }),
     ...(settings.project && { project: made(settings.project.value) }),
+    ...(settings.schedule && { schedule: made(settings.schedule.value) }),
     ...(settings.unread && { unread: made(settings.unread.value) }),
   };
 }

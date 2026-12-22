@@ -1,7 +1,7 @@
 import {
+  drawsEntry,
   SETTINGS_INDEX,
   SETTINGS_PAGES,
-  type SettingsEntry,
   settingsTabTitle,
 } from "@/client/components/settings/settings-index";
 import { AGENT_SETTINGS } from "@/shared/agent-settings";
@@ -77,7 +77,9 @@ function settingsSection() {
 function rowLines(tab: string, bullet: string) {
   return SETTINGS_INDEX.filter(
     (entry): entry is Extract<typeof entry, { detail: string }> =>
-      entry.tab === tab && "detail" in entry && !isDeveloperOnly(entry),
+      entry.tab === tab &&
+      "detail" in entry &&
+      drawsEntry(entry, { developerMode: false }),
   ).map((row) => {
     const labels = SETTINGS_INDEX.filter(
       (entry) => "mark" in entry && entry.mark === row.id,
@@ -167,10 +169,6 @@ function isChangeable(id: string) {
   return Object.entries(AGENT_SETTINGS).some(
     ([setting, { changeable }]) => setting === id && changeable,
   );
-}
-
-function isDeveloperOnly(entry: SettingsEntry) {
-  return entry.developerOnly === true;
 }
 
 /** A detail as a sentence, since some are written as a phrase. */

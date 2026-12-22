@@ -56,8 +56,12 @@ export type TranscriptFeedEvent =
 /** The computer each message the person sent was sent on, by message. */
 export type WrittenOnByMessage = ReadonlyMap<StoreId.Message, WrittenOn>;
 
-/** How many turns a reader is given at a time. */
-const TURNS_PER_PAGE = 20;
+/**
+ * How many turns a reader is given at a time. A page is drawn and laid out in
+ * one frame, so its length is how long the window freezes as a chat opens and
+ * each time a reader nears the top; it only has to fill a tall window.
+ */
+const TURNS_PER_PAGE = 8;
 
 /**
  * The messages of the last `turns` turns of `messages` (a session, oldest

@@ -18,7 +18,6 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { startHostWorker } from "../../test/helpers/host-worker-from-source";
 import { StoreId } from "../../schemas/store-id";
-import { unavailableWebSearchClient } from "../../schemas/web-search";
 import { type ConfigFromMain } from "./main-contract";
 import { copierServiceOf } from "./main-contract/copier";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
@@ -108,10 +107,9 @@ describe("the host in a worker thread", () => {
       lookUpSentLinkTitles: () => undefined,
       modelCache: noopModelCache,
       readBrowserSites: () => Promise.resolve([]),
-      refreshExpiredCredentials: () => Promise.resolve(),
+      refreshExpiredCredentials: () => Promise.resolve(false),
       trashItem: () => Promise.resolve(),
       videoModelURI: () => Promise.resolve(undefined),
-      webSearch: unavailableWebSearchClient,
     } satisfies ConfigFromMain;
     const start = {
       build: "0.0.0-test",

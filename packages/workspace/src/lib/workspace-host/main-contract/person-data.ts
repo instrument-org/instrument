@@ -1,16 +1,27 @@
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
-import { notServedYet } from "../not-served-yet";
 import { type FromMain } from "./from-main";
-import { rowTable } from "./rows";
+import { rowsFromMain, rowTable } from "./rows";
 
-/** What the person did and where they are: the rows main serves the host, by their place in the config (S8-person-printing). */
-export const personDataRows = rowTable<WorkspaceConfig>()({});
+/** What the person did and where they are: the rows main serves the host, by their place in the config. */
+export const personDataRows = rowTable<WorkspaceConfig>()({
+  approximateLocation: "call",
+  browserHasSiteData: "call",
+  lookUpSentLinkTitles: "notice",
+  readBrowserSites: "call",
+  readPersonHistory: "call",
+});
 
-/** What the person did and where they are, as the host reaches them through main (S8-person-printing). */
-export function personDataFromMain(
-  _main: FromMain,
-): Pick<
+/**
+ * What the person did and where they are, as the host reaches them through
+ * main. `readPersonHistory` is left out where main has no history to read
+ * (`hasPersonHistory`), as main leaves it out of its own config.
+ */
+export function personDataFromMain({
+  config,
+  say,
+  start,
+}: FromMain): Pick<
   WorkspaceInput,
   | "approximateLocation"
   | "browserHasSiteData"
@@ -18,11 +29,12 @@ export function personDataFromMain(
   | "readBrowserSites"
   | "readPersonHistory"
 > {
+  const { readPersonHistory, ...rows } = rowsFromMain<
+    WorkspaceConfig,
+    typeof personDataRows
+  >(personDataRows, config, say);
   return {
-    approximateLocation: notServedYet("approximateLocation"),
-    browserHasSiteData: notServedYet("browserHasSiteData"),
-    lookUpSentLinkTitles: notServedYet("lookUpSentLinkTitles"),
-    readBrowserSites: notServedYet("readBrowserSites"),
-    readPersonHistory: notServedYet("readPersonHistory"),
+    ...rows,
+    ...(start.hasPersonHistory && { readPersonHistory }),
   };
 }

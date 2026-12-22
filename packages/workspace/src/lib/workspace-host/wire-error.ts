@@ -137,7 +137,7 @@ function restoreCrossingClasses(error: unknown, wire: WireError): void {
 }
 
 /** The error a `toCrossingWireError` was made from, its class restored where `CROSSING_ERRORS` has it. */
-function fromCrossingWireError(wire: WireError): Error {
+export function fromCrossingWireError(wire: WireError): Error {
   const error = fromWireError(wire);
   restoreCrossingClasses(error, wire);
   return error;

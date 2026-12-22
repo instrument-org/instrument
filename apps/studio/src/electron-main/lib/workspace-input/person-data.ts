@@ -22,6 +22,6 @@ export function personDataInput(): Pick<
     approximateLocation,
     readBrowserSites: browserSites,
     browserHasSiteData,
-    readPersonHistory: personHistory,
+    readPersonHistory: async (range) => personHistory(range),
   };
 }

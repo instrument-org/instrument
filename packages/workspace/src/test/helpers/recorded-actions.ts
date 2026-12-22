@@ -47,13 +47,15 @@ export function recordActions(actions: [at: number, RecordedAction][]) {
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     readPersonHistory: ({ limit, since, until }) =>
-      history
-        .filter((each) => {
-          const at = Date.parse(each.at);
-          return at >= since && at <= until;
-        })
-        .toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at))
-        .slice(0, limit),
+      Promise.resolve(
+        history
+          .filter((each) => {
+            const at = Date.parse(each.at);
+            return at >= since && at <= until;
+          })
+          .toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at))
+          .slice(0, limit),
+      ),
   });
 }
 

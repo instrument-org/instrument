@@ -107,7 +107,7 @@ function setPlatform(platform: NodeJS.Platform) {
 /** Every tab Settings could have, by its title, each looked for by name. */
 const SETTINGS_TITLES = [
   "General",
-  "Instrument account",
+  "Account",
   "AI providers",
   "Apps",
   "Permissions",
@@ -168,7 +168,7 @@ describe("Settings tabs in the command menu in developer mode", () => {
 
     expect(listed()).toEqual(
       [
-        "Instrument account",
+        "Account",
         "Apps Settings",
         "History Settings",
         "Developer",

@@ -44,7 +44,7 @@ export function AccountInfo() {
               }}
               title="Connection error"
               writeup={{
-                text: `Settings › Instrument account couldn’t load the account: ${error.message}`,
+                text: `Settings › Account couldn’t load the account: ${error.message}`,
                 title: "Account didn’t load",
               }}
             >

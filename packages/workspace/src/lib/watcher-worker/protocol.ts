@@ -22,7 +22,11 @@ export type WatcherError = {
   syscall?: string;
 };
 
-/** What happened to one watch: an event `fs.watch` reported, or the error that ended it. */
+/**
+ * What happened to one watch: an event `fs.watch` reported, or the error that
+ * ended it, with whether `fs.watch` threw it at the open (`atOpen`) rather
+ * than a watch that had opened failing.
+ */
 export type WatcherNote =
   | { event: string; filename: null | string; id: number; t: "event" }
-  | { error: WatcherError; id: number; t: "error" };
+  | { atOpen: boolean; error: WatcherError; id: number; t: "error" };

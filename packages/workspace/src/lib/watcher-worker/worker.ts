@@ -26,9 +26,9 @@ if (port) {
     notes.push(next);
   };
 
-  const ended = (id: number, error: unknown) => {
+  const ended = (id: number, error: unknown, atOpen: boolean) => {
     watchers.delete(id);
-    note({ error: describe(error), id, t: "error" });
+    note({ atOpen, error: describe(error), id, t: "error" });
   };
 
   port.on("message", (message: ToWatcherWorker) => {
@@ -45,13 +45,13 @@ if (port) {
       });
       // Node closes a watcher that errors.
       watcher.on("error", (error) => {
-        ended(id, error);
+        ended(id, error, false);
       });
       // The client keeps the process alive while it has a watch that should.
       watcher.unref();
       watchers.set(id, watcher);
     } catch (error) {
-      ended(id, error);
+      ended(id, error, true);
     }
   });
 }

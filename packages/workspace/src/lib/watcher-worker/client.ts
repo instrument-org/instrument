@@ -35,6 +35,15 @@ let running:
 /** The worker ended on its own: watches open on the calling thread from then on. */
 let gaveUp = false;
 let nextId = 1;
+/**
+ * The paths whose last open in the worker `fs.watch` threw at, with what it
+ * threw. The next open of one throws that here, as `fs.watch` on this thread
+ * would have, so a caller that sets a failed watch up again (`watchFolder`,
+ * `liveComputerFolder`) gives the folder up at its second try, as it does
+ * where `fs.watch` throws, rather than trying again each time the failure
+ * arrives.
+ */
+const refusedOpens = new Map<string, WatcherError>();
 
 /**
  * Opens watches in a worker thread from now on, or, with nothing, on the
@@ -46,6 +55,7 @@ export function setWatcherWorkerFactory(
 ): void {
   factory = next;
   gaveUp = false;
+  refusedOpens.clear();
   const stopping = running;
   running = undefined;
   if (stopping) {
@@ -64,7 +74,8 @@ export function setWatcherWorkerFactory(
  *
  * A path that is not there throws here, as `fs.watch` does; any other
  * failure to open, and every later one, is the watch's `error`, after which
- * it is closed. The watch opens in the worker just after this returns, so a
+ * it is closed, and a failure to open is thrown here at the path's next open
+ * too (`refusedOpens`). The watch opens in the worker just after this returns, so a
  * change in between may go unreported, as one does while a macOS watcher's
  * stream starts.
  */
@@ -95,7 +106,12 @@ export function watch(
       : fsWatch(path, optionsOrListener, listener);
   }
   statSync(path);
-  const watcher = new WorkerWatcher(nextId++, listener, persistent);
+  const refused = refusedOpens.get(path);
+  if (refused) {
+    refusedOpens.delete(path);
+    throw errorFrom(refused);
+  }
+  const watcher = new WorkerWatcher(nextId++, path, listener, persistent);
   worker.watchers.set(watcher.id, watcher);
   send(worker, { id: watcher.id, path, recursive, t: "watch" });
   keepAliveAsNeeded(worker);
@@ -104,13 +120,20 @@ export function watch(
 
 class WorkerWatcher implements Watcher {
   readonly id: number;
+  readonly path: string;
   readonly #errorListeners: ((error: Error) => void)[] = [];
   readonly #listener: WatchListener;
   #open = true;
   #ref: boolean;
 
-  constructor(id: number, listener: WatchListener, persistent: boolean) {
+  constructor(
+    id: number,
+    path: string,
+    listener: WatchListener,
+    persistent: boolean,
+  ) {
     this.id = id;
+    this.path = path;
     this.#listener = listener;
     this.#ref = persistent;
   }
@@ -202,6 +225,9 @@ function runningWorker(
       const watcher = started.watchers.get(note.id);
       if (note.t === "error") {
         ended = started.watchers.delete(note.id) || ended;
+        if (note.atOpen && watcher) {
+          refusedOpens.set(watcher.path, note.error);
+        }
       }
       watcher?.heard(note);
     }

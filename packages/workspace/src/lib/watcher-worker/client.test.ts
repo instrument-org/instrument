@@ -119,6 +119,43 @@ describe("watch with a watcher worker", () => {
     expect(heard).toEqual([]);
   });
 
+  it("throws a failure to open at the path's next open, as fs.watch does", async () => {
+    // A worker whose `fs.watch` throws at every open, as Linux's does once
+    // the system's watch limit is reached.
+    setWatcherWorkerFactory(
+      (options) =>
+        new Worker(
+          `const { parentPort } = require("node:worker_threads");
+          parentPort.on("message", ({ id, t }) => {
+            if (t === "watch") {
+              parentPort.postMessage([
+                { t: "error", id, atOpen: true, error: { code: "ENOSPC", message: "no space" } },
+              ]);
+            }
+          });`,
+          { ...options, eval: true },
+        ),
+    );
+    const errors: Error[] = [];
+    watch(dir, () => undefined).on("error", (error) => {
+      errors.push(error);
+    });
+    await vi.waitFor(() => {
+      expect(errors).toHaveLength(1);
+    }, WAIT);
+    expect(() => watch(dir, () => undefined)).toThrow(
+      expect.objectContaining({ code: "ENOSPC" }),
+    );
+    // Once: the open after it asks the worker again.
+    const again: Error[] = [];
+    watch(dir, () => undefined).on("error", (error) => {
+      again.push(error);
+    });
+    await vi.waitFor(() => {
+      expect(again).toEqual([expect.objectContaining({ code: "ENOSPC" })]);
+    }, WAIT);
+  });
+
   it("ends open watches when the worker stops on its own, and opens later ones on this thread", async () => {
     setWatcherWorkerFactory(
       (options) =>

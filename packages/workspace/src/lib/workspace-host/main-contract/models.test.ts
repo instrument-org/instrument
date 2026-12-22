@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
+import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot, type Snapshot } from "../../snapshot";
 import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
 import { type InboxBatch, inbox } from "../internal/inbox";
@@ -67,6 +68,7 @@ function makeConfig() {
   let apiKey = "expired-key";
   const listed = [model("claude-sonnet")];
   const config: Partial<WorkspaceConfig> = {
+    apps: createMemoryAppsConfig(),
     captureException: (error: unknown) => {
       told.push({ captured: error });
     },

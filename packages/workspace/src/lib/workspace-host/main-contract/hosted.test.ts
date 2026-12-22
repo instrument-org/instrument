@@ -6,6 +6,7 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type HostedLeases, type WorkspaceConfig } from "../../../types";
+import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot } from "../../snapshot";
 import { overPort, serveOnPort } from "../link";
 import { type MainState, mainStateOf } from "../main-state";
@@ -45,6 +46,7 @@ function makeConfig() {
     },
   };
   const config: Partial<WorkspaceConfig> = {
+    apps: createMemoryAppsConfig(),
     captureException: () => undefined,
     hostedLimiter,
     isHostedFeatureAvailable: () => false,

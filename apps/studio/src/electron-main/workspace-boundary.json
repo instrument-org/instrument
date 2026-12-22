@@ -265,17 +265,15 @@
     "@instrument-org/workspace/html-to-markdown-worker?nodeWorker": [
       "lib/workspace-host-client.ts"
     ],
-    "attachChats": ["lib/workspace-host-client.ts"],
     "hostClientInProcess": ["lib/workspace-host-client.ts"],
     "installRecordsCopier": ["lib/workspace-host-client.ts"],
-    "loadChatIndex": ["lib/workspace-host-client.ts"],
     "openTabGuest": ["stores/workspace/tab-guests.ts"],
     "registerInstalledApps": ["lib/workspace-host-client.ts"],
     "setBashWorkerFactory": ["lib/workspace-host-client.ts"],
     "setHtmlToMarkdownWorkerFactory": ["lib/workspace-host-client.ts"],
     "setMainClient": ["lib/create-workspace-actor.ts"],
+    "startWorkspaceActor": ["lib/workspace-host-client.ts"],
     "warmBashWorker": ["lib/workspace-host-client.ts"],
-    "workspaceMachine": ["lib/workspace-host-client.ts"],
     "workspaceRouter": ["rpc/routes/index.ts"]
   },
   "readsRunningWorkspace": [

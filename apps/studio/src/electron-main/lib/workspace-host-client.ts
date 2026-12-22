@@ -1,6 +1,5 @@
 import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
 import {
-  attachChats,
   type BashWorkerFactory,
   type CopierClient,
   type HostClient,
@@ -9,21 +8,20 @@ import {
   type InboxMessage,
   inboxBeforeStart,
   installRecordsCopier,
-  loadChatIndex,
   type MainState,
   registerInstalledApps,
   setBashWorkerFactory,
   setHtmlToMarkdownWorkerFactory,
+  startWorkspaceActor,
   warmBashWorker,
+  type WorkspaceActorRef,
   type WorkspaceInput,
-  workspaceMachine,
   WorkspaceNotStartedError,
   type WorkspaceRPCContext,
 } from "@instrument-org/workspace/electron";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { createORPCClient } from "@orpc/client";
 import ms from "ms";
-import { type Actor, createActor } from "xstate";
 
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
@@ -528,9 +526,9 @@ export function startHostShell(startProcess: BashWorkerFactory): void {
 /**
  * Starts the workspace in this process and connects main to it
  * (`bindHost`): the html-to-markdown thread and the finder of installed
- * apps it uses, then its chat index from `chatsDir`, then its actor on the
- * input `buildInput` makes once the index is read. Throws, reported, where
- * the actor fails to start.
+ * apps it uses, then the workspace itself (`startWorkspaceActor`), on the
+ * input `buildInput` makes once its chat index is read from `chatsDir`.
+ * Throws, reported, where the actor fails to start.
  */
 export async function startHost({
   buildInput,
@@ -544,28 +542,17 @@ export async function startHost({
   // Pages web_fetch reads turn into Markdown in a thread, under a time limit.
   setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
   registerInstalledApps(findInstalledApps);
-  // Read before the actor publishes the workspace config, which every use of
-  // the chat index needs, so each one after it answers from memory.
-  await timeBootStep("loadChatIndex", () => loadChatIndex(chatsDir));
-
-  const actor = createActor(workspaceMachine, { input: buildInput() });
-  attachChats(actor);
-  await timeBootStep("actor.start", () => actor.start());
-
-  const snapshot = actor.getSnapshot();
-  if (snapshot.status === "error") {
-    const error = new Error("Failed to create workspace actor", {
-      cause: snapshot.error,
-    });
-    captureServerException(error);
-    throw error;
-  }
-
-  started = actor;
-  bindHost({ workspaceConfig: snapshot.context.config, workspaceRef: actor });
+  const context = await startWorkspaceActor({
+    buildInput,
+    captureException: captureServerException,
+    chatsDir,
+    timeStep: timeBootStep,
+  });
+  started = context.workspaceRef;
+  bindHost(context);
 }
 
-let started: Actor<typeof workspaceMachine> | undefined;
+let started: WorkspaceActorRef | undefined;
 
 /**
  * Stops the workspace's actor `startHost` started, as the last of the quit

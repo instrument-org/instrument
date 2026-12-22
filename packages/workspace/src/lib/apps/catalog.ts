@@ -1034,13 +1034,6 @@ export function catalogKeyHelp(
   return keyName ? { keyName } : undefined;
 }
 
-/** True when an entry offers a simple key or token path beside OAuth. */
-export function catalogEntrySupportsApiKey(entry: AppCatalogEntry): boolean {
-  return entry.authMethods.some((method) =>
-    ["api_key", "pat", "token"].includes(method.type),
-  );
-}
-
 /**
  * The directory's entry for an app being set up: the one its slug names, or
  * failing that the one whose endpoint it points at, since the agent picks the

@@ -19,7 +19,7 @@ import { isUnmadeVideo } from "../unmade-video";
 import { imageModelOf } from "./image-models";
 
 /** Where a tool call has got to. */
-export type StepStatus = "done" | "failed" | "queued" | "running" | "writing";
+type StepStatus = "done" | "failed" | "queued" | "running" | "writing";
 
 /**
  * What a call can draw on a card: a file or picture read off the call itself,

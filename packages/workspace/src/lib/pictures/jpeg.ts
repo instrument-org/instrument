@@ -7,7 +7,7 @@ import { type Bitmap } from "./png";
  * ffmpeg's JPEG scale for a quality of 0 to 100 as the debugger takes one:
  * 2 is its best and 31 its worst.
  */
-export function jpegScaleOf(quality: number): number {
+function jpegScaleOf(quality: number): number {
   return Math.min(31, Math.max(2, Math.round((100 - quality) / 3.5)));
 }
 

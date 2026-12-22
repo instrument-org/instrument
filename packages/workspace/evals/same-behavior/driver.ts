@@ -72,7 +72,7 @@ interface StudioApp {
 }
 
 /** A client over a Studio instance, whose workspace routes sit under `workspace.`. */
-export function studioCheckClient(app: StudioApp): CheckClient {
+function studioCheckClient(app: StudioApp): CheckClient {
   return {
     call: (dotted, input) => app.rpc(`workspace.${dotted}`, input),
     crashHost: async () => {
@@ -93,7 +93,7 @@ export function studioCheckClient(app: StudioApp): CheckClient {
  * A new session id, as a window makes one for a new chat: a ULID, so the
  * chat's session logs sort in the order they were made.
  */
-export const newSessionId = () => `ses_${ulid()}`;
+const newSessionId = () => `ses_${ulid()}`;
 
 /** What a scenario that crashes the host found around the crash. */
 export interface HostCrashFindings {
@@ -604,6 +604,8 @@ export async function settledProcesses(
  *
  *   node studio-drive.mjs run packages/workspace/evals/same-behavior/driver.ts --args '{"scenario":{…},"modelURI":"…"}'
  *   node studio-drive.mjs run packages/workspace/evals/same-behavior/driver.ts --args '{"register":{"baseURL":"…","modelId":"…"}}'
+ *
+ * @public
  */
 export default async (
   app: StudioApp,

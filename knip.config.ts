@@ -22,6 +22,9 @@ const config: KnipConfig = {
   // exports it never uses included, so its releases apply to them.
   ignoreIssues: {
     "packages/electron-chrome-*/src/**": ["exports", "types", "enumMembers"],
+    // Vitest loads each in place of the package it is named after, so the
+    // package's importers read these exports.
+    "packages/workspace/__mocks__/*": ["exports", "types"],
   },
   // Namespace members are exported for organization (see AGENTS.md), not always
   // consumed cross-file. knip 5 did not check them; keep that scope under knip 6.
@@ -109,6 +112,9 @@ const config: KnipConfig = {
     },
     "packages/typescript-config": {},
     "packages/workspace": {
+      // Its entries are what Studio may import, so an export nothing imports
+      // is reported there too.
+      includeEntryExports: true,
       // The eval and script trees are reached through package.json scripts, which
       // knip drops in production mode; name them so only tests get dropped there.
       // The default run calls `evals/cli.ts!` redundant for that reason: keep it.

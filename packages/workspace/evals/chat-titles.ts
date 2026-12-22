@@ -67,7 +67,7 @@ import { list } from "radashi";
 import { ulid } from "ulid";
 import { createActor } from "xstate";
 
-import { attachChats } from "../src/electron";
+import { attachChats } from "../src/lib/chat/attach";
 import { loadChatIndex } from "../src/lib/record-folders";
 import { workspaceLayout } from "../src/lib/workspace-layout";
 import { workspaceMachine } from "../src/machines/workspace";

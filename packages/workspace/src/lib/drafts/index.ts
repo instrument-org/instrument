@@ -16,7 +16,6 @@ export {
   contextLineOf,
   type DraftContextEntry,
   pastedFileOf,
-  pastedPathOf,
 } from "./context-line";
 export {
   type DraftFile,
@@ -25,14 +24,11 @@ export {
   renderDraftFile,
 } from "./draft-file";
 export { isSystemClutter } from "../system-clutter";
-export { removeSentFromDraft, type SentFromDraft } from "./send-from-folder";
+export { removeSentFromDraft } from "./send-from-folder";
 export {
   draftFolderItems,
-  type DraftFolderItem,
   type DraftOnDisk,
   draftsFolderDir,
-  ensureDraftFolder,
-  findDraft,
   makeDraftFolder,
   draftFolderItemAt,
   namedByOtherDrafts,

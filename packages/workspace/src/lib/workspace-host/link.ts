@@ -25,7 +25,7 @@ import { RPCHandler } from "@orpc/server/message-port";
  * and leaves it out, and writes form data as bytes. The stream's items follow
  * as messages of their own, each a structured clone.
  */
-export const LINK_OPTIONS = {
+const LINK_OPTIONS = {
   experimental_transfer: (message: readonly unknown[]): object[] | null => {
     const payload = message[2];
     return typeof payload === "object" &&

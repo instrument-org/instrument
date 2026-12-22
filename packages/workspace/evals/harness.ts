@@ -22,11 +22,8 @@ import { createActor } from "xstate";
 
 import type { Session } from "../src/schemas/session";
 
-import {
-  attachChats,
-  ensurePythonBase,
-  prepareBundledSkills,
-} from "../src/electron";
+import { attachChats } from "../src/lib/chat/attach";
+import { prepareBundledSkills } from "../src/lib/prepare-bundled-skills";
 import {
   type WorkspaceActorRef,
   type WorkspaceInput,
@@ -35,7 +32,7 @@ import {
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { siteOf } from "../src/lib/apps/same-site";
 import { registerInstalledApps } from "../src/lib/apps/step-probes";
-import { pythonBaseReady } from "../src/lib/python-base";
+import { ensurePythonBase, pythonBaseReady } from "../src/lib/python-base";
 import { workspaceLayout } from "../src/lib/workspace-layout";
 import { setBashWorkerFactory } from "../src/lib/bash-worker/client";
 import { isToolPart } from "../src/lib/is-tool-part";

@@ -38,6 +38,7 @@ import {
   type McpServerGuidance,
   readMcpResource,
 } from "../apps/mcp/client";
+import { withSlackPageCards } from "../apps/slack-page-cards";
 import { noteServerGuidance, notedServerGuidance } from "../apps/mcp/guidance";
 import { withAppMcpClient } from "../apps/mcp/run";
 import { SignInAgainError } from "../apps/mcp/tool-auth";
@@ -686,7 +687,11 @@ export const appsCall = defineCapability({
           );
         }
         let name = tool;
-        let called = await callMcpTool(client, { args: sent, name, signal });
+        let called = await callMcpTool(client, {
+          args: withSlackPageCards(manifest, name, sent),
+          name,
+          signal,
+        });
         // A Mac app's files were checked under the name given, so only that
         // name is called.
         const spelled =
@@ -695,7 +700,11 @@ export const appsCall = defineCapability({
             : undefined;
         if (spelled !== undefined) {
           name = spelled;
-          called = await callMcpTool(client, { args: sent, name, signal });
+          called = await callMcpTool(client, {
+            args: withSlackPageCards(manifest, name, sent),
+            name,
+            signal,
+          });
         }
         // macOS saying no has nothing to do with the arguments, and its card
         // is up already: no listing to check them against.

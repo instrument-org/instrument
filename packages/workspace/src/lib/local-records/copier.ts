@@ -54,7 +54,8 @@ import {
  * whatever a watch missed. A file the sync service keeps by name only is
  * asked for, never read, and taken in once it is here; one whose download
  * failed is looked at again every 15 seconds, since nothing says when a
- * download the service finished late lands.
+ * download the service finished late lands. A folder another device made can
+ * arrive by name only too, and its listing is asked for the same way.
  *
  * Once its first look is done, it removes the task records splitting a
  * chat's records set aside once they are four weeks old, there and in the
@@ -70,6 +71,8 @@ export interface CopierOptions {
   databaseRetryMs?: readonly number[];
   /** Downloads a file kept by name only; by the start's `downloader` or a read by default. */
   download?: (file: string) => Promise<void>;
+  /** Brings down the listing of a folder kept by name only; by the start's `downloader` or a listing by default. */
+  downloadListing?: (dir: string) => Promise<void>;
   isKeptByNameOnly?: (file: string, stats: fs.Stats) => boolean;
   /** How often the whole workspace folder is looked at for what a watch missed. */
   lookEveryMs?: number;
@@ -155,6 +158,14 @@ export function runCopier(
       : async (file: string) => {
           await fs.promises.readFile(file);
         });
+  const { downloader } = start;
+  const downloadListing =
+    options.downloadListing ??
+    (downloader
+      ? async (dir: string) => {
+          await run(downloader, ["list", dir], { timeout: DOWNLOAD_WAIT_MS });
+        }
+      : undefined);
 
   /** Chats a file of which could not be copied, with why, until a look at the chat goes through. */
   const failed = new Map<string, string>();
@@ -164,6 +175,7 @@ export function runCopier(
   const devices = new RecordsCopy({
     device,
     download,
+    downloadListing,
     downloadsAtOnce: DOWNLOADS_AT_ONCE,
     folderDir: folderDevices,
     gate,
@@ -190,6 +202,7 @@ export function runCopier(
   const chats = new RecordsCopy({
     device,
     download,
+    downloadListing,
     downloadsAtOnce: DOWNLOADS_AT_ONCE,
     folderDir: folderChats,
     gate,

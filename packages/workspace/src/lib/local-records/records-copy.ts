@@ -169,6 +169,11 @@ export interface RecordsCopyOptions {
   device: DeviceId;
   /** Downloads a file kept by name only; a read of it by default. */
   download?: (file: string) => Promise<void>;
+  /**
+   * Brings down the listing of a folder kept by name only, and of the
+   * folders under it, but none of their files; a listing of it by default.
+   */
+  downloadListing?: (dir: string) => Promise<void>;
   /** How long a download may take before its place goes to the next. */
   downloadMs?: number;
   /** How many downloads of other devices' files run at once. */
@@ -285,6 +290,7 @@ export class RecordsCopy implements DevicesCopy {
   readonly localDir: string;
   #closed = false;
   readonly #download: (file: string) => Promise<void>;
+  readonly #downloadListing: (dir: string) => Promise<void>;
   readonly #downloadMs: number;
   readonly #downloadsAtOnce: number;
   readonly #ownDownloadsAtOnce: number;
@@ -402,6 +408,11 @@ export class RecordsCopy implements DevicesCopy {
       options.download ??
       (async (file) => {
         await fs.promises.readFile(file);
+      });
+    this.#downloadListing =
+      options.downloadListing ??
+      (async (dir) => {
+        await fs.promises.readdir(dir, { recursive: true });
       });
     this.#downloadMs = options.downloadMs ?? DOWNLOAD_MS;
     this.#downloadsAtOnce = options.downloadsAtOnce ?? DOWNLOADS_AT_ONCE;
@@ -1305,9 +1316,32 @@ export class RecordsCopy implements DevicesCopy {
       return await this.#inFolder(dir, () =>
         nested ? filesUnder(dir, keepsSystemFile) : namesIn(dir),
       );
-    } catch {
+    } catch (error) {
+      if (isKeptError(error)) {
+        this.#fetchListing(keptFolderOf(error, dir));
+      }
       return undefined;
     }
+  }
+
+  /**
+   * Brings down the listing of a folder in a group that the service keeps by
+   * name only, then takes the group in. A folder another device makes
+   * arrives so, and listing it fails until something asks for it. One still
+   * kept a moment after it was brought down is left to the next recheck.
+   */
+  #fetchListing(dir: string): void {
+    const folder = path.relative(this.folderDir, dir).split(path.sep).join("/");
+    const group = folder.split("/")[0];
+    if (!group || group === ".." || this.#downloads.has(folder)) {
+      return;
+    }
+    const fetchedAt = this.#fetchedAt.get(folder);
+    if (fetchedAt !== undefined && Date.now() - fetchedAt < FETCHED_MS) {
+      this.#notDownloaded.add(folder);
+      return;
+    }
+    void this.#fetch(folder, { group });
   }
 
   /**
@@ -1352,7 +1386,7 @@ export class RecordsCopy implements DevicesCopy {
 
   #forgetNotDownloaded(group: string): void {
     for (const file of this.#notDownloaded) {
-      if (file.startsWith(`${group}/`)) {
+      if (file === group || file.startsWith(`${group}/`)) {
         this.#notDownloaded.delete(file);
       }
     }
@@ -1377,10 +1411,10 @@ export class RecordsCopy implements DevicesCopy {
    * and this device's take places apart, so a store waiting to open on its
    * own file never waits behind other devices'.
    */
-  #fetch(file: string): Promise<void> {
+  #fetch(file: string, folder?: KeptFolder): Promise<void> {
     let download = this.#downloads.get(file);
     if (!download) {
-      download = this.#downloadInTurn(file).finally(() => {
+      download = this.#downloadInTurn(file, folder).finally(() => {
         this.#downloads.delete(file);
       });
       this.#downloads.set(file, download);
@@ -1388,7 +1422,7 @@ export class RecordsCopy implements DevicesCopy {
     return download;
   }
 
-  async #downloadInTurn(file: string): Promise<void> {
+  async #downloadInTurn(file: string, folder?: KeptFolder): Promise<void> {
     const found = this.#kindOf(file);
     const own =
       found !== undefined &&
@@ -1416,7 +1450,7 @@ export class RecordsCopy implements DevicesCopy {
       await this.#inFolder(
         from,
         async () => {
-          await this.#download(from);
+          await (folder ? this.#downloadListing(from) : this.#download(from));
           const now = Date.now();
           // Only a download within FETCHED_MS says anything.
           for (const [each, at] of this.#fetchedAt) {
@@ -1441,11 +1475,12 @@ export class RecordsCopy implements DevicesCopy {
       }
       waiters.shift()?.();
     }
-    if (found) {
+    const group = folder?.group ?? found?.group;
+    if (group !== undefined) {
       // The whole group, so a group that waited on this file is placed once
       // it is the last.
       // The queue reports a failure.
-      void this.#enqueue(() => this.#takeIn(this.#kinds, found.group)).catch(
+      void this.#enqueue(() => this.#takeIn(this.#kinds, group)).catch(
         () => undefined,
       );
     }
@@ -1515,6 +1550,12 @@ export class RecordsCopy implements DevicesCopy {
         if (names === undefined) {
           groupBehind = true;
           recordsBehind ||= !once;
+          if (this.#downloads.has(group)) {
+            // The group's own folder is on its way: nothing in it can be
+            // listed until then.
+            recordsBehind = true;
+            break;
+          }
           continue;
         }
         for (const name of names) {
@@ -2651,6 +2692,18 @@ function isKeptError(error: unknown): boolean {
   );
 }
 
+/** A folder kept by name only whose listing is brought down, by the group it is in. */
+type KeptFolder = { group: string };
+
+/** The folder a listing of `dir` found kept by name only: the one the error names, under `dir` or `dir` itself. */
+function keptFolderOf(error: unknown, dir: string): string {
+  const named =
+    error instanceof Error && "path" in error ? error.path : undefined;
+  return typeof named === "string" && named.startsWith(dir + path.sep)
+    ? named
+    : dir;
+}
+
 /** The bytes up to and including the last newline. */
 function wholeLines(bytes: Uint8Array): Uint8Array {
   return bytes.subarray(0, wholeLength(bytes));
@@ -2769,7 +2822,8 @@ function groupOfInterruptedMove(name: string): string | undefined {
 
 /**
  * Every file in `dir` and the folders under it, by its path there: none
- * when it is not there, `undefined` when it could not be listed. A
+ * when it is not there, `undefined` when it could not be listed. One kept
+ * by name only throws ({@link isKeptError}). A
  * temporary or system file ({@link isTemporaryOrSystemName}) is left out,
  * and so is every file in a temporary folder, but an iCloud Drive
  * placeholder is listed as the name it stands for. A system file at a
@@ -2819,6 +2873,9 @@ async function filesUnder(
     }
     return [...files];
   } catch (error) {
+    if (isKeptError(error)) {
+      throw error;
+    }
     return isMissing(error) ? [] : undefined;
   }
 }
@@ -2826,6 +2883,7 @@ async function filesUnder(
 /**
  * The names in `dir`, an iCloud Drive placeholder's as the name it stands
  * for: none when it is not there, `undefined` when it could not be listed.
+ * One kept by name only throws ({@link isKeptError}).
  */
 async function namesIn(dir: string): Promise<string[] | undefined> {
   try {
@@ -2834,6 +2892,9 @@ async function namesIn(dir: string): Promise<string[] | undefined> {
       ...new Set(names.map((name) => nameBehindPlaceholder(name) ?? name)),
     ];
   } catch (error) {
+    if (isKeptError(error)) {
+      throw error;
+    }
     return isMissing(error) ? [] : undefined;
   }
 }

@@ -366,6 +366,25 @@ describe("a turn asked of this computer", () => {
     expect(ran).toEqual([chat.messageId]);
   });
 
+  it("holds a later message behind one still waiting for its file", async () => {
+    const attachment = "attachments/m1/photo.jpg";
+    const chat = await chatWithMessage(attachment);
+    await askedHere(chat);
+    const second = await chatWithMessageIn(chat);
+    await askedHere({ ...chat, messageId: second });
+    const { actions, ran } = actionsFor();
+
+    await answerAsksHere(chat.chatId, actions);
+    expect(ran).toEqual([]);
+
+    const file = path.join(chatDir(chat.chatId), attachment);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, "photo");
+    await answerAsksAgain(actions);
+
+    expect(ran).toEqual([chat.messageId, second]);
+  });
+
   it("waits for a folder sent from a draft, and runs once it arrives", async () => {
     const chat = await chatWithMessage();
     const copy = path.join(chatDir(chat.chatId), "attachments", "m2", "Photos");

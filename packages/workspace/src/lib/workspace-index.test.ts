@@ -161,6 +161,31 @@ describe("indexedByRecords", () => {
     expect(derived).toBe(2);
   });
 
+  // A build from before a value gained something leaves rows without it,
+  // which the reader says are stale rather than the version moving.
+  it("derives again a row its reader says is stale, and keeps the new one", async () => {
+    let derived = 0;
+    const derive = (said: string) => () => {
+      derived += 1;
+      return Promise.resolve(kept({ said }));
+    };
+    await nextLaunch()(chatId, SESSION, derive("before"));
+
+    const read = () => {
+      closeWorkspaceDb();
+      return indexedByRecords<{ said: string }>("task_statuses", {
+        stale: (value) => value.said === "before",
+      });
+    };
+    expect(await read()(chatId, SESSION, derive("after"))).toEqual({
+      said: "after",
+    });
+    expect(await read()(chatId, SESSION, derive("again"))).toEqual({
+      said: "after",
+    });
+    expect(derived).toBe(2);
+  });
+
   it("keeps nothing read around a failure, in memory or across launches", async () => {
     let derived = 0;
     const failing = () => {

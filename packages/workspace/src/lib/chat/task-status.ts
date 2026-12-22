@@ -20,12 +20,22 @@ import { needsNamedIn } from "../parse-needs-block";
 import { sessionOfChat } from "../record-folders";
 import { isRestartedOn } from "./wake-event";
 
+/** How `appClosedLine` opens. */
+const APP_CLOSED = "The app closed";
+
 /**
  * Where a task with no agent at work stands, read from its store alone, so it
  * holds until something writes there. The list asks for every task it shows
  * each time it is read, and this is a whole transcript or more per task.
+ *
+ * A row saying the app closed may be a build's from before chats restarting
+ * was told apart, which read a task a host crash cut off that way, so it is
+ * read again.
  */
-const settledStatus = indexedByRecords<TaskStatus>("task_statuses");
+const settledStatus = indexedByRecords<TaskStatus>("task_statuses", {
+  stale: (status) =>
+    status.kind === "failed" && status.line.startsWith(APP_CLOSED),
+});
 
 /**
  * How a turn ended when it ended without words: whether a model error ended
@@ -91,8 +101,8 @@ export async function endedWithoutWords(ref: SessionRef): Promise<TaskEnding> {
  */
 export function appClosedLine(step: string | undefined): string {
   return step
-    ? `The app closed while ${asClause(step)}`
-    : "The app closed before it finished";
+    ? `${APP_CLOSED} while ${asClause(step)}`
+    : `${APP_CLOSED} before it finished`;
 }
 
 /** The line for a turn chats restarting ended, with the app open throughout, as `appClosedLine` says the app's closing. */

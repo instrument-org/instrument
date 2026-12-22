@@ -2,6 +2,7 @@ import { liveRead } from "@instrument-org/workspace/electron";
 import { refreshExpiredTokens } from "@/electron-main/lib/chatgpt-account";
 import { claudeAccountStatusKnown } from "@/electron-main/lib/claude-account";
 import { refreshExpiredGrokTokens } from "@/electron-main/lib/grok-account";
+import { holdVideoWake } from "@/electron-main/lib/video-provider-watch";
 import { base } from "@/electron-main/rpc/base";
 import { type InitialRPCContext } from "@/electron-main/rpc/context";
 import {
@@ -337,8 +338,40 @@ const videoModels = mediaModelRoutes({
   model: AIGatewayVideoModel.Schema,
 });
 
+/**
+ * Open for as long as a window asks which video provider and model to use:
+ * chats waiting on a video wait for the answer (`holdVideoWake`). It ends with
+ * the call, so a window that closes, reloads or crashes ends it too.
+ */
+const choosingVideoModel = base
+  .output(eventIterator(z.object({ isHeld: z.literal(true) })))
+  .handler(async function* ({ signal }) {
+    const release = holdVideoWake();
+    try {
+      yield { isHeld: true as const };
+      await new Promise<void>((resolve) => {
+        if (!signal || signal.aborted) {
+          resolve();
+          return;
+        }
+        signal.addEventListener(
+          "abort",
+          () => {
+            resolve();
+          },
+          { once: true },
+        );
+      });
+    } finally {
+      release();
+    }
+  });
+
 export const gateway = {
   imageModels,
   models,
-  videoModels,
+  videoModels: {
+    ...videoModels,
+    live: { ...videoModels.live, choosing: choosingVideoModel },
+  },
 };

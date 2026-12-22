@@ -102,6 +102,21 @@ function makeEnv() {
   async function kill(processId: string) {
     return bash(`kill ${processId}`, 30_000);
   }
+  /**
+   * Follows a running process until it has printed `text`, with what it
+   * printed until then: a loaded machine can take longer than any yield to
+   * start `node`, so a test waits on the line rather than a time.
+   */
+  async function readUntil(processId: string, text: string, since = "") {
+    let output = since;
+    for (let tries = 0; !output.includes(text); tries++) {
+      if (tries === 40) {
+        throw new Error(`${processId} never printed ${text}: ${output}`);
+      }
+      output += (await read(processId, 400)).output;
+    }
+    return output;
+  }
   return {
     bash,
     get chatId() {
@@ -110,6 +125,7 @@ function makeEnv() {
     chatRoot,
     kill,
     read,
+    readUntil,
     sessionId,
     setup,
     toolOptions,
@@ -133,7 +149,7 @@ describe(
   { concurrent: process.platform !== "win32" },
   () => {
     it("promotes a command that outlives its yield and streams its output", async ({
-      env: { bash, chatRoot, kill, read },
+      env: { bash, chatRoot, kill, read, readUntil },
     }) => {
       await fs.writeFile(
         path.join(chatRoot, "work", "tick.js"),
@@ -146,10 +162,9 @@ describe(
       // Still running, so it has an id and no exit code.
       expect(started.processId).toBeDefined();
       expect(started.exitCode).toBeUndefined();
-      // Streamed while it ran, which is the part a doubled test cannot prove.
-      expect(started.output).toContain("tick");
-
       const processId = started.processId ?? "";
+      // Streamed while it ran, which is the part a doubled test cannot prove.
+      await readUntil(processId, "tick", started.output);
       const readOutput = await read(processId, 400);
       expect(readOutput.output).toContain("is still running");
       // Only what arrived since the promoting call, not the whole log again.
@@ -195,7 +210,7 @@ describe(
     // Windows has no SIGTERM: a kill there ends the process before any handler runs.
     it.skipIf(process.platform === "win32")(
       "captures output a killed process writes while shutting down",
-      async ({ env: { bash, chatRoot, kill, read } }) => {
+      async ({ env: { bash, chatRoot, kill, read, readUntil } }) => {
         await fs.writeFile(
           path.join(chatRoot, "work", "graceful.js"),
           [
@@ -211,6 +226,8 @@ describe(
 
         const started = await bash("node work/graceful.js", 500);
         const processId = started.processId ?? "";
+        // Its handler is in place once it beats.
+        await readUntil(processId, "beat", started.output);
 
         await kill(processId);
 
@@ -225,7 +242,7 @@ describe(
 
     it.runIf(process.platform !== "win32")(
       "does not return from a kill until descendants are gone",
-      async ({ env: { bash, chatRoot, kill } }) => {
+      async ({ env: { bash, chatRoot, kill, readUntil } }) => {
         const childPidPath = path.join(chatRoot, "work", "child.pid");
         await fs.writeFile(
           path.join(chatRoot, "work", "parent.js"),
@@ -234,6 +251,7 @@ describe(
             'const fs = require("node:fs");',
             "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
             'fs.writeFileSync("work/child.pid", String(child.pid));',
+            'console.log("ready");',
             "setInterval(() => {}, 1000);",
             "",
           ].join("\n"),
@@ -242,6 +260,7 @@ describe(
 
         const started = await bash("node work/parent.js", 500);
         const processId = started.processId ?? "";
+        await readUntil(processId, "ready", started.output);
         const childPid = Number(await fs.readFile(childPidPath, "utf8"));
 
         try {

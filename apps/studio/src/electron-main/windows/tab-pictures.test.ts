@@ -4,10 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hoverPictureUrl } from "@/shared/hover-pictures";
-
 let folder = "";
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "hover-pictures-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "tab-pictures-"));
 
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   workspaceBrowserDir: () => folder,
@@ -45,52 +43,77 @@ vi.mock("@/electron-main/browser-view/capture-frame", () => ({
     }),
 }));
 
+// The addresses of pictures the windows were told to let go of.
+const told = vi.hoisted(() => [] as string[]);
+vi.mock("@/electron-main/rpc/publisher", () => ({
+  publisher: {
+    publish: (_: string, { urls }: { urls: string[] }) => told.push(...urls),
+  },
+}));
+// The address every guest is at.
+const guest = vi.hoisted(() => ({ url: "" }));
+vi.mock("electron", () => ({
+  webContents: {
+    fromId: () => ({
+      getType: () => "webview",
+      getURL: () => guest.url,
+      isDestroyed: () => false,
+    }),
+  },
+}));
+
+/** The store and what takes its pictures, as a launch has them. */
 const load = async () => {
   vi.resetModules();
-  return import("./hover-pictures");
+  return {
+    ...(await import("./tab-pictures")),
+    ...(await import("./take-pictures")),
+  };
 };
 // Only what the module asks of a contents before the capture, which is mocked.
 const contents = { isDestroyed: () => false } as unknown as WebContents;
 const rect = { height: 400, width: 800, x: 300, y: 10 };
-const a = { key: "group:a", rect, shows: "one" };
+const a = { key: "group:a", pages: [] as string[], rect, shows: "one" };
 type Pictures = Awaited<ReturnType<typeof load>>;
 /** Asks for pictures, has their frame come, and keeps them. */
 const taken = async (
   pictures: Pictures,
-  asked: Parameters<Pictures["takeHoverPictures"]>[1],
+  asked: Parameters<Pictures["takeWindowPictures"]>[1],
   before?: () => Promise<void>,
 ) => {
-  const taking = pictures.takeHoverPictures(contents, asked);
+  const taking = pictures.takeWindowPictures(contents, asked);
   await before?.();
   frames.at(-1)?.("frame");
-  return pictures.keepHoverPictures((await taking) ?? -1);
+  return pictures.keepWindowPictures((await taking) ?? -1);
 };
 /** What each picture kept shows, read from the file its address names. */
 const shown = (kept: { url?: string }[]) =>
   kept.map(({ url }) =>
     fs
       .readFileSync(
-        path.join(folder, "hover-pictures", url?.split("/").at(-1) ?? ""),
+        path.join(folder, "tab-pictures", url?.split("/").at(-1) ?? ""),
       )
       .toString(),
   );
-const onDisk = () => fs.readdirSync(path.join(folder, "hover-pictures"));
+const onDisk = () => fs.readdirSync(path.join(folder, "tab-pictures"));
 
 beforeEach(() => {
   folder = fs.mkdtempSync(path.join(root, "each-"));
   frames.length = 0;
+  told.length = 0;
 });
 afterAll(() => {
   fs.rmSync(root, { force: true, recursive: true });
 });
 
-describe("hover pictures", () => {
+describe("tab pictures", () => {
   it("cuts each part from one frame, in the frame's own pixels", async () => {
     const pictures = await load();
     const kept = await taken(pictures, [
       a,
       {
         key: "tab:b",
+        pages: [],
         rect: { height: 500, width: 200, x: 700, y: 110 },
         shows: "two",
       },
@@ -104,28 +127,23 @@ describe("hover pictures", () => {
 
   it("keeps none of what the window did not ask to keep", async () => {
     const pictures = await load();
-    const taking = pictures.takeHoverPictures(contents, [a]);
+    const taking = pictures.takeWindowPictures(contents, [a]);
     frames[0]?.("frame");
     await taking;
-    expect(
-      await pictures.readHoverPictures([{ key: a.key, shows: "one" }]),
-    ).toEqual([]);
+    expect(await pictures.readPictures([{ key: a.key, shows: "one" }])).toEqual(
+      [],
+    );
   });
 
-  it("comes back after a quit, only of what it shows, its bytes only when they are new", async () => {
+  it("comes back after a quit, only of what it shows", async () => {
     const [kept] = await taken(await load(), [a]);
     const second = await load();
-    expect(
-      await second.readHoverPictures([{ key: a.key, shows: "one" }]),
-    ).toEqual([kept]);
-    expect(
-      await second.readHoverPictures([
-        { have: kept?.at, key: a.key, shows: "one" },
-      ]),
-    ).toEqual([{ at: kept?.at, key: a.key }]);
-    expect(
-      await second.readHoverPictures([{ key: a.key, shows: "other" }]),
-    ).toEqual([]);
+    expect(await second.readPictures([{ key: a.key, shows: "one" }])).toEqual([
+      kept,
+    ]);
+    expect(await second.readPictures([{ key: a.key, shows: "other" }])).toEqual(
+      [],
+    );
   });
 
   it("keeps one file per key, a replaced one served a minute longer", async () => {
@@ -150,8 +168,8 @@ describe("hover pictures", () => {
       const pictures = await load();
       const kept = await taken(pictures, [a], () =>
         how === "forget"
-          ? pictures.forgetHoverPictures([a.key])
-          : pictures.clearHoverPictures(),
+          ? pictures.forgetPictures([a.key])
+          : pictures.clearPictures(),
       );
       expect(kept).toEqual([]);
       expect(onDisk()).toEqual([]);
@@ -159,13 +177,44 @@ describe("hover pictures", () => {
     },
   );
 
+  it("tells the windows what it threw away, a replaced picture still on disk included", async () => {
+    const pictures = await load();
+    const [older] = await taken(pictures, [a]);
+    const [newer] = await taken(pictures, [{ ...a, shows: "two" }]);
+    await taken(pictures, [{ ...a, key: "group:b" }]);
+    await pictures.forgetPictures([a.key]);
+    expect(told.toSorted()).toEqual([older?.url, newer?.url].toSorted());
+    expect(onDisk()).toHaveLength(1);
+  });
+
+  it("deletes the pictures earlier builds kept, which do not say their sites", async () => {
+    for (const name of ["hover-pictures", "page-thumbnails"]) {
+      fs.mkdirSync(path.join(folder, name));
+      fs.writeFileSync(path.join(folder, name, "aa.bb.1.jpg"), "old");
+    }
+    const { readPictures } = await load();
+    expect(await readPictures([a])).toEqual([]);
+    expect(fs.readdirSync(folder)).toEqual([]);
+  });
+
+  it("never names an address or a site in a file's name", async () => {
+    await taken(await load(), [
+      {
+        ...a,
+        pages: ["https://my.bank.example/"],
+        shows: "https://my.bank.example/",
+      },
+    ]);
+    expect(onDisk().join()).not.toMatch(/bank|example/);
+  });
+
   it("throws away every picture but those asked to keep", async () => {
     const pictures = await load();
     await taken(pictures, [a, { ...a, key: "group:b" }]);
-    await pictures.keepOnlyHoverPictures(["group:b"]);
+    await pictures.keepOnlyPictures(["group:b"]);
     expect(
       (
-        await pictures.readHoverPictures([
+        await pictures.readPictures([
           { key: "group:a", shows: "one" },
           { key: "group:b", shows: "one" },
         ])
@@ -177,11 +226,11 @@ describe("hover pictures", () => {
     const pictures = await load();
     const [kept] = await taken(pictures, [a]);
     const name = kept?.url?.split("/").at(-1) ?? "";
-    expect(kept?.url).toBe(hoverPictureUrl(name));
-    expect((await pictures.hoverPictureBytes(name))?.toString()).toBe(
+    expect(kept?.url).toMatch(/^[a-z-]+:\/\/tab-picture\/[^/]+$/);
+    expect((await pictures.pictureBytes(name))?.toString()).toBe(
       "frame 0,0 1600x800 at 1280",
     );
     fs.writeFileSync(path.join(folder, "secret.jpg"), "secret");
-    expect(await pictures.hoverPictureBytes("../secret.jpg")).toBeUndefined();
+    expect(await pictures.pictureBytes("../secret.jpg")).toBeUndefined();
   });
 });

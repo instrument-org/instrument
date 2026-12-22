@@ -16,7 +16,7 @@ import { seedAppTabsAtom } from "./app-tabs";
 import { closedGroupsOf } from "./closed-groups";
 import { GROUP_PICTURE_LOOK } from "./hover-picture";
 import { useClosedGroupPicture } from "./use-closed-group-picture";
-import { useHousekeeping } from "./use-hover-pictures";
+import { usePictureHousekeeping } from "./use-picture-housekeeping";
 import { seedWindowTabsAtom } from "./window-tabs";
 
 /** Each ask of the pictures, by its route's name, and what `read` answers. */
@@ -30,11 +30,11 @@ vi.mock("@/client/rpc/client", async () => ({
     {},
     {
       call: (route, input) => {
-        if (route.startsWith("hoverPictures.")) {
-          asked.push([route.replace("hoverPictures.", ""), input]);
+        if (route.startsWith("tabPictures.")) {
+          asked.push([route.replace("tabPictures.", ""), input]);
         }
-        return route === "hoverPictures.read" && kept.url !== undefined
-          ? [{ at: 1, key: "group:a", url: kept.url }]
+        return route === "tabPictures.read" && kept.url !== undefined
+          ? [{ at: 1, key: "group:a", shows: "group", url: kept.url }]
           : [];
       },
     },
@@ -67,7 +67,7 @@ describe("pictures as tab groups close and come back", () => {
       store.set(seedWindowTabsAtom, { activeByGroup: {}, tabs: next });
     };
     seed(tabs, recentlyClosed);
-    renderHook(useHousekeeping, {
+    renderHook(usePictureHousekeeping, {
       wrapper: ({ children }: { children: ReactNode }) => (
         <Provider store={store}>{children}</Provider>
       ),
@@ -85,11 +85,13 @@ describe("pictures as tab groups close and come back", () => {
   const b = tab("b1", "b");
   const openA = [tab("a1", "a"), tab("a2", "a")];
   const keysOfA = ["tab:a1", "group:a", "tab:a2"];
+  /** Their pages' own, which no closed list keeps. */
+  const pagesOfA = ["page:a1", "page:a2"];
 
   it("tells main a closed group's are still listed, then that they are gone with its entry", () => {
     const { goTo } = windowOf([b, ...openA]);
     expect(goTo([b], [closedA])).toEqual([
-      ["forget", { closed: keysOfA, keys: keysOfA }],
+      ["forget", { closed: keysOfA, keys: [...keysOfA, ...pagesOfA] }],
     ]);
     expect(goTo([b], [])).toEqual([
       ["forget", { closed: [], keys: ["group:a", "tab:a1", "tab:a2"] }],
@@ -112,7 +114,10 @@ describe("pictures as tab groups close and come back", () => {
 
   it("reads none of the closed ones as the window comes up", () => {
     windowOf([b], [closedA]);
-    expect(asked).toEqual([["keepOnly", { keys: ["tab:b1", "group:b"] }]]);
+    expect(asked.map(([route]) => route)).toEqual([
+      "sweep",
+      "events.thrownAway",
+    ]);
   });
 });
 
@@ -123,6 +128,8 @@ describe("a closed group's row", () => {
     vi.stubGlobal(
       "Image",
       class extends EventTarget {
+        naturalHeight = 1;
+        naturalWidth = 1;
         set src(_: string) {
           queueMicrotask(() => this.dispatchEvent(new Event("load")));
         }
@@ -167,7 +174,7 @@ describe("a closed group's row", () => {
   };
 
   it("shows the picture to a pointer that comes to rest, and hides it on a press", async () => {
-    kept.url = "app://hover-picture/a.jpg";
+    kept.url = "app://tab-picture/a.jpg";
     await rest();
     expect(
       screen.getByRole("tooltip").querySelector("img")?.getAttribute("src"),

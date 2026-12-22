@@ -3,7 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { APP_TABS_KEY } from "@/shared/kept-state";
+import {
+  APP_TABS_KEY,
+  TAB_GROUPS_KEY,
+  WINDOW_TABS_KEY,
+} from "@/shared/kept-state";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "closed-pictures-"));
 let dir = "";
@@ -21,14 +25,14 @@ vi.mock("electron", () => ({
   BrowserWindow: { getAllWindows: () => [] },
   ipcMain: { on: () => undefined },
 }));
-vi.mock("./hover-pictures", () => ({
-  forgetHoverPictures: (keys: string[]) => {
+vi.mock("./tab-pictures", () => ({
+  forgetPictures: (keys: string[]) => {
     for (const key of keys) {
       pictures.delete(key);
     }
     return Promise.resolve();
   },
-  keepOnlyHoverPictures: (keys: string[]) => {
+  keepOnlyPictures: (keys: string[]) => {
     for (const key of pictures) {
       if (!keys.includes(key)) {
         pictures.delete(key);
@@ -51,9 +55,25 @@ const closedGroup = (name: string) => ({
   pathname: "/",
 });
 
-/** A launch with each window's closed list on disk. */
+/** The members of a kept tab file that hold one tab in a group or a surface. */
+const holding = (id: string, member: string) => ({
+  [`${WINDOW_TABS_KEY}/${member}`]: {
+    focused: 0,
+    sides: [{ tabs: [{ href: "/settings", id, kind: "screen" }], up: id }],
+  },
+});
+
+/** A launch with each window's closed list on disk, and one tab open in a group. */
 async function launch(windows: Record<string, object[]>) {
   vi.resetModules();
+  fs.writeFileSync(
+    path.join(dir, "groups.json"),
+    JSON.stringify(holding("open", "o")),
+  );
+  fs.writeFileSync(
+    path.join(dir, "windows", "up.json"),
+    JSON.stringify({ [TAB_GROUPS_KEY]: ["o"] }),
+  );
   for (const [id, recentlyClosed] of Object.entries(windows)) {
     fs.writeFileSync(
       path.join(dir, "windows", `${id}.json`),
@@ -78,10 +98,21 @@ afterAll(() => {
   fs.rmSync(root, { force: true, recursive: true });
 });
 
+it("a sweep keeps what any window has open, a page drawn inside a window not up yet included", async () => {
+  const { sweepPictures } = await launch({});
+  fs.writeFileSync(
+    path.join(dir, "windows", "two.json"),
+    JSON.stringify(holding("inside", "page:open")),
+  );
+  pictures.add("page:inside");
+  await sweepPictures();
+  expect([...pictures]).toEqual(["tab:open", "page:inside"]);
+});
+
 describe("a closed tab group's pictures", () => {
   it("outlive a launch while any window's closed list has the group", async () => {
-    const { sweepHoverPictures } = await launch({ two: [closedGroup("b")] });
-    await sweepHoverPictures(["tab:open"]);
+    const { sweepPictures } = await launch({ two: [closedGroup("b")] });
+    await sweepPictures();
     expect([...pictures]).toEqual(["group:b", "tab:b1", "tab:open"]);
   });
 
@@ -120,7 +151,7 @@ describe("a closed tab group's pictures", () => {
   });
 
   it("are never kept with history off, by a close, a launch or turning it off", async () => {
-    const { forgetClosedPictures, forgetUnlistedPictures, sweepHoverPictures } =
+    const { forgetClosedPictures, forgetUnlistedPictures, sweepPictures } =
       await launch({ one: [closedGroup("a")], two: [closedGroup("b")] });
     settings.keepsHistory = false;
     await forgetUnlistedPictures({
@@ -132,7 +163,7 @@ describe("a closed tab group's pictures", () => {
     await forgetClosedPictures();
     expect([...pictures]).toEqual(["tab:open"]);
     pictures.add("group:b");
-    await sweepHoverPictures(["tab:open"]);
+    await sweepPictures();
     expect([...pictures]).toEqual(["tab:open"]);
   });
 });

@@ -1,24 +1,25 @@
-import { APP_PROTOCOL } from "@instrument-org/shared";
-
 import { closedSideOf, closedTabGroupOf } from "./window/closed-entry";
-
-/** Where a tab's or a group's hover picture is served (`hover-pictures.ts` in the main process). */
-export const HOVER_PICTURE_HOST = "hover-picture";
+import { everyTabId, type WindowTabs } from "./window/tab-model";
 
 /**
- * A kept picture's file name: whose it is, what it shows and when it was
- * taken, so a name is never served with other bytes. What the host serves,
- * and nothing else.
+ * Whose picture one is. A tab can have two: how it last stood in the window,
+ * its address row included (`tabPictureKey`), and its page alone, taken as a
+ * chat works in it (`pagePictureKey`).
  */
-export const HOVER_PICTURE_NAME_PATTERN =
-  /^([0-9a-f]+)\.([0-9a-f]+)\.(\d+)\.jpg$/;
-
-export function hoverPictureUrl(file: string): string {
-  return `${APP_PROTOCOL}://${HOVER_PICTURE_HOST}/${file}`;
-}
-
 export const groupPictureKey = (group: string) => `group:${group}`;
+export const pagePictureKey = (tab: string) => `page:${tab}`;
 export const tabPictureKey = (tab: string) => `tab:${tab}`;
+
+/** Whose pictures open tabs keep: theirs, their groups' and their pages', those back and forward in a tab's history included. */
+export function openPictureKeys(state: WindowTabs): string[] {
+  return [
+    ...state.tabs.flatMap(({ group, id }) => [
+      tabPictureKey(id),
+      ...(group === undefined ? [] : [groupPictureKey(group)]),
+    ]),
+    ...[...everyTabId(state)].map(pagePictureKey),
+  ];
+}
 
 /**
  * Whose pictures a closed list's entry keeps: a whole group's, which its row

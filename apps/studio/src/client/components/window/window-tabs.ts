@@ -33,7 +33,6 @@ import {
   draftOfTab,
   groupLayoutOf,
   type GroupLayout,
-  everyTabId,
   type GroupOwn,
   moveTabTo,
   type Placing,
@@ -59,6 +58,7 @@ import {
   type TabOpArgs,
   type TabOpValue,
 } from "@/shared/window/tab-ops";
+import { openPictureKeys } from "@/shared/tab-pictures";
 import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
 import { useIsGroupOpen } from "./open-groups";
 import { openLinkAddress } from "./open-link-address";
@@ -225,8 +225,10 @@ export const groupOnScreenAtom = atom((get) => {
     : undefined;
 });
 
-/** Every tab id the window holds, past and future visits included, so nothing is opened twice. */
-export const everyTabIdAtom = atom((get) => everyTabId(get(shownTabsAtom)));
+/** Whose pictures the window's tabs keep. */
+export const openPictureKeysAtom = atom(
+  (get) => new Set(openPictureKeys(get(shownTabsAtom))),
+);
 
 /** No glints, one map for every reader. */
 const NO_GLINTS: ReadonlyMap<string, number> = new Map();

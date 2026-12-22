@@ -13,7 +13,7 @@ import { browserExtensions } from "./browser-extensions";
 import { browserImport } from "./browser-import";
 import { browsingData } from "./browsing-data";
 import { captures } from "./captures";
-import { hoverPictures } from "./hover-pictures";
+import { tabPictures } from "./tab-pictures";
 import { chatLocation } from "./chat-location";
 import { chatgptAccount } from "./chatgpt-account";
 import { claudeAccount } from "./claude-account";
@@ -57,7 +57,7 @@ export const router = {
   browserImport,
   browsingData,
   captures,
-  hoverPictures,
+  tabPictures,
   chatLocation,
   chatgptAccount,
   claudeAccount,

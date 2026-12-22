@@ -1,12 +1,11 @@
 import { getBrowserSessionDir } from "@instrument-org/workspace/electron";
 import { getExternalAppLinksStore } from "@/electron-main/stores/workspace/external-app-links";
 import { type Cookie, type Session } from "electron";
-import { getDomain } from "tldts";
 
+import { registrableDomainOf } from "./group-sites";
 import { configureGuestSession } from "./guest-session";
-import { clearHoverPictures } from "@/electron-main/windows/hover-pictures";
+import { clearPictures } from "@/electron-main/windows/tab-pictures";
 import { forgetSiteCapture } from "./page-capture";
-import { keepOnlyPageThumbnails } from "./page-thumbnails";
 import { forgetSessionCookies } from "./session-cookies";
 
 /** The in-app browser's session, opened if no page has opened it yet this run. */
@@ -47,16 +46,6 @@ export function cookieSitesOf(cookies: Pick<Cookie, "domain">[]): string[] {
       ([a, countA], [b, countB]) => countB - countA || a.localeCompare(b),
     )
     .map(([site]) => site);
-}
-
-/**
- * The site a host or a cookie's domain is part of, by its registrable domain
- * (`accounts.google.com` and `.google.com` are both `google.com`), or the
- * host itself where it has none (`localhost`, an IP address).
- */
-export function registrableDomainOf(host: string): string {
-  const bare = host.replace(/^\./, "");
-  return getDomain(bare, { allowPrivateDomains: true }) ?? bare;
 }
 
 /** What the browser holds that the clearing dialog can say something about. */
@@ -149,7 +138,7 @@ export async function clearBrowsingData({
   }
   // The pictures kept of pages are what the sites showed, signed in or not.
   if (cache || siteData) {
-    await Promise.all([clearHoverPictures(), keepOnlyPageThumbnails([])]);
+    await clearPictures();
   }
   if (cache) {
     await ses.clearCache();

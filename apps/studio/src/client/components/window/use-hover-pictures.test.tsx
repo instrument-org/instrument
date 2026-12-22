@@ -10,7 +10,7 @@ import { useHoverPictures } from "./use-hover-pictures";
 const take = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
-    hoverPictures: { take: { call: take } },
+    tabPictures: { take: { call: take } },
   }),
 }));
 vi.mock("./window-tabs", () => ({

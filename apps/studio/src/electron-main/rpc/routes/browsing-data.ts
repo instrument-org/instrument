@@ -3,9 +3,9 @@ import {
   browsingDataSummary,
   clearBrowsingData,
   deleteSiteData,
-  registrableDomainOf,
   siteDataOf,
 } from "@/electron-main/browser-view/browsing-data";
+import { registrableDomainOf } from "@/electron-main/browser-view/group-sites";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import {
   catalogEntryForApp,

@@ -12,7 +12,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { tabShows, useTabPictures } from "./hover-pictures";
+import { tabShows, useTabPictures } from "./tab-pictures";
 import { OverPage } from "./over-page";
 
 /** The longest a page's picture stands in for it. */

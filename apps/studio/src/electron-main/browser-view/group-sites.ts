@@ -22,11 +22,12 @@ export interface SiteReads {
 }
 
 /**
- * The site a host is on: its registrable domain (`google.com` for
- * `mail.google.com`, `someone.github.io` for itself), or the host itself
- * where it has none (`localhost`, an IP address).
+ * The site a host or a cookie's domain is part of, by its registrable domain
+ * (`accounts.google.com` and `.google.com` are both `google.com`,
+ * `someone.github.io` is itself), or the host itself where it has none
+ * (`localhost`, an IP address).
  */
-function siteOfHost(host: string): string {
+export function registrableDomainOf(host: string): string {
   const bare = host.replace(/^\./, "");
   return getDomain(bare, { allowPrivateDomains: true }) ?? bare;
 }
@@ -70,7 +71,7 @@ export function keepsAnythingFor(
   const wanted = new Set(
     addresses.flatMap((address) => {
       const url = URL.parse(address);
-      return url?.hostname ? [siteOfHost(url.hostname)] : [];
+      return url?.hostname ? [registrableDomainOf(url.hostname)] : [];
     }),
   );
   return (
@@ -93,7 +94,7 @@ export function groupSites(reads: SiteReads): BrowserSite[] {
     BrowserSite & { hostSet: Set<string>; kinds: Set<SiteDataKind> }
   >();
   const rowOf = (host: string) => {
-    const site = siteOfHost(host);
+    const site = registrableDomainOf(host);
     let row = rows.get(site);
     if (row === undefined) {
       row = {
@@ -139,7 +140,7 @@ export function groupSites(reads: SiteReads): BrowserSite[] {
   }
   for (const { slug, url } of reads.apps) {
     const host = URL.parse(url)?.hostname;
-    const row = host ? rows.get(siteOfHost(host)) : undefined;
+    const row = host ? rows.get(registrableDomainOf(host)) : undefined;
     row?.setUpAs.push(slug);
   }
   return [...rows.values()].map(({ hostSet, kinds, ...row }) => ({

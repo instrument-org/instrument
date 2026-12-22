@@ -39,7 +39,7 @@ import {
   usePickedTabCommands,
 } from "./command-menu-all-tabs-actions";
 import { GroupRowLines } from "./group-row-lines";
-import { useTabPictureRatios, useTabPictures } from "./hover-pictures";
+import { useTabPictureRatios, useTabPictures } from "./tab-pictures";
 import { type OpenGroupRow, useOpenGroupRows } from "./open-group-rows";
 import { windowTabGroupsAtom } from "./open-groups";
 import { askForSecondClose, pinnedGroupCloses } from "./pinned-group-close";

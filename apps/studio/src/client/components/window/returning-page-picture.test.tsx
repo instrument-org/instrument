@@ -3,8 +3,8 @@ import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { hoverPicturesAtom } from "./hover-pictures";
-import { tabPictureKey } from "@/shared/hover-pictures";
+import { tabPicturesAtom } from "./tab-pictures";
+import { tabPictureKey } from "@/shared/tab-pictures";
 import {
   ReturningPagePicture,
   useReturningPage,
@@ -68,8 +68,10 @@ const setDrawn = (drawn: boolean) => {
 function show(facts: Partial<typeof usual> = {}, shows = URL_WAS) {
   const { rerender, store } = renderWithProviders(<></>);
   store.set(
-    hoverPicturesAtom,
-    new Map([[tabPictureKey(id), { at: 1, shows, url: "app://picture.jpg" }]]),
+    tabPicturesAtom,
+    new Map([
+      [tabPictureKey(id), { at: 1, ratio: 1, shows, url: "app://picture.jpg" }],
+    ]),
   );
   const render = (next: Partial<typeof usual>) => {
     rerender(<Panel {...usual} {...facts} {...next} />);

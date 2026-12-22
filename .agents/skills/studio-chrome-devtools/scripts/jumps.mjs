@@ -40,7 +40,7 @@ const ADDRESS_UP = `(() => {
 })()`;
 /** Routes let straight through: what the window cannot draw without, what only tells main something, and what a development run's own strip along the bottom shows. */
 const LET_THROUGH =
-  /^workspace\/window\/ensure$|\/events\/|^browser\/|^window\/|^debug\/|\/note[A-Z]|hoverPictures|measureIcons|appCommands|^utils\/live\/exceptions$|^preferences\/platformApiServer$/;
+  /^workspace\/window\/ensure$|\/events\/|^browser\/|^window\/|^debug\/|\/note[A-Z]|tabPictures|measureIcons|appCommands|^utils\/live\/exceptions$|^preferences\/platformApiServer$/;
 
 /** Runs in the page, before the app's own code when the window loads with it. */
 function holdAnswers({ firstMs, letThrough, minPx, slotMs }) {

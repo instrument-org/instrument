@@ -71,7 +71,7 @@ import { useDrafts } from "./use-drafts";
 import { useOpeners } from "./use-openers";
 import { CommandMenu } from "./command-menu";
 import { useHoverPictures } from "./use-hover-pictures";
-import { usePageThumbnailHousekeeping } from "./use-page-thumbnail-housekeeping";
+import { usePictureHousekeeping } from "./use-picture-housekeeping";
 import { useWindowSteps } from "./use-tab-steps";
 import { useSetChatProject } from "./use-set-chat-project";
 import { useWindowDropFallback } from "./use-window-drop-fallback";
@@ -362,7 +362,7 @@ export function WindowShell({
     windowTabs,
   });
 
-  usePageThumbnailHousekeeping();
+  usePictureHousekeeping();
   useHoverPictures();
   useSignInLanding(openScreen);
   useSiteSignInsEnd();

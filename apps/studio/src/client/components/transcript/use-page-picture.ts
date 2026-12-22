@@ -3,13 +3,21 @@ import { useTargetAgentLastAt } from "@/client/hooks/use-target-agent-activity";
 import { getGuest } from "@/client/lib/browser-pool";
 import { rpcClient } from "@/client/rpc/client";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { safe } from "@orpc/client";
+import { useAtomValue, useStore } from "jotai";
+import { selectAtom } from "jotai/utils";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import { type WindowTab } from "@/shared/window/window-tab";
 
-import { useTabPictures } from "../window/hover-pictures";
-import { thumbnailKey } from "../window/use-page-thumbnail-housekeeping";
+import { pagePictureKey } from "@/shared/tab-pictures";
+import {
+  holdPictures,
+  readPictures,
+  type TabPicture,
+  tabPicturesAtom,
+  useTabPictures,
+} from "../window/tab-pictures";
 
 /** How long after a page loads, moves, or renames itself its picture is taken. */
 const CHANGE_SETTLE_MS = 500;
@@ -26,56 +34,46 @@ const RETRY_MS = 2000;
 /** How many pictures in a row may fail, while none is shown, before the next change is waited for. */
 const RETRIES = 3;
 
-/** A picture, and the address of the page it shows when known. */
-type Picture = { page?: string; url: null | string };
-
 /** Two addresses for one page, whatever their fragment or a trailing slash. */
 const sameAddress = (one: string, other: string) => {
   const plain = (url: string) => url.replace(/#.*$/, "").replace(/\/+$/, "");
   return plain(one) === plain(other);
 };
 
-/**
- * Whether a picture shows the page at `page`: one that was taken of it, or
- * one read back from disk, which does not say and was the tab's last.
- */
-const shows = (picture: Picture | undefined, page: string | undefined) =>
-  !!picture?.url &&
-  (picture.page === undefined ||
-    page === undefined ||
-    sameAddress(picture.page, page));
+/** Whether a picture shows the page at `page`; any does for a tab with no address yet. */
+const isOf = (picture: TabPicture | undefined, page: string | undefined) =>
+  picture !== undefined &&
+  (page === undefined || sameAddress(picture.shows, page));
 
-/** The last picture taken under `key`, read back from the main process once. */
-function useKeptPicture(key: string) {
-  const queryClient = useQueryClient();
-  const queryKey = thumbnailKey(key);
-  return useQuery({
-    queryFn: async (): Promise<Picture> => {
-      const kept = await rpcClient.browser.thumbnails.get.call({ key });
-      // A picture taken while the kept one was being read is the newer.
-      const taken = queryClient.getQueryData<Picture>(queryKey);
-      return taken?.url ? taken : kept;
-    },
-    queryKey,
-    staleTime: Infinity,
-  });
+/** The page picture on hand under `key`, one of `page` read back from the main process as that page comes up here. */
+function useKeptPicture(
+  key: string,
+  page: string | undefined,
+): TabPicture | undefined {
+  const store = useStore();
+  useEffect(() => {
+    if (page !== undefined) {
+      void readPictures(store, [{ key, shows: page }]);
+    }
+  }, [key, page, store]);
+  return useAtomValue(
+    useMemo(() => selectAtom(tabPicturesAtom, (held) => held.get(key)), [key]),
+  );
 }
 
 /**
  * A picture already kept of a page out of sight, at the address its tab has
  * now: the one taken as a chat worked in it, else the one taken while the tab
  * was up in the window. It takes none, since a page out of sight is soon put to
- * sleep and has no frame to give. A kept picture that does not say its address is passed over.
+ * sleep and has no frame to give.
  */
 export function useKeptPagePicture(
   tab: Extract<WindowTab, { kind: "page" }>,
 ): string | undefined {
-  const kept = useKeptPicture(tab.id).data;
-  const seen = useTabPictures([tab]).get(tab.id);
   const page = tab.url ?? tab.openedUrl;
-  return page !== undefined && kept?.url && kept.page === page
-    ? kept.url
-    : seen;
+  const kept = useKeptPicture(pagePictureKey(tab.id), page);
+  const seen = useTabPictures([tab]).get(tab.id);
+  return kept !== undefined && kept.shows === page ? kept.url : seen;
 }
 
 /**
@@ -89,13 +87,13 @@ export function useKeptPagePicture(
  * another's name.
  */
 export function usePagePicture(
-  key: string,
+  tab: string,
   targetId: BrowserTargetId,
   page: string | undefined,
 ): string | undefined {
-  const queryClient = useQueryClient();
-  const queryKey = thumbnailKey(key);
-  const picture = useKeptPicture(key);
+  const store = useStore();
+  const key = pagePictureKey(tab);
+  const picture = useKeptPicture(key, page);
   const guest = useGuest(targetId);
   // Captures asked for and not yet answered, failures in a row since the page
   // last changed, the one retry waiting, and whether the card is still up.
@@ -119,11 +117,13 @@ export function usePagePicture(
       // The main process keeps the newest picture that worked and answers
       // nothing for one a newer capture already replaced, so every picture
       // that comes back is the one to show.
-      const answered = (taken: Picture) => {
+      void safe(
+        rpcClient.tabPictures.takePage.call({ key, webContentsId }),
+      ).then(({ data: taken }) => {
         inFlight.current -= 1;
-        if (taken.url) {
+        if (taken) {
           misses.current = 0;
-          queryClient.setQueryData<Picture>(queryKey, taken);
+          void holdPictures(store, [taken]);
           return;
         }
         // A capture still on its way answers for this one, which may only
@@ -134,19 +134,14 @@ export function usePagePicture(
         misses.current += 1;
         if (
           misses.current <= RETRIES &&
-          !shows(queryClient.getQueryData<Picture>(queryKey), page)
+          !isOf(store.get(tabPicturesAtom).get(key), page)
         ) {
           clearTimeout(retry.current);
           retry.current = setTimeout(() => {
             capture.current({ isRetry: true });
           }, RETRY_MS);
         }
-      };
-      void rpcClient.browser.thumbnails.capture
-        .call({ key, webContentsId })
-        .then(answered, () => {
-          answered({ url: null });
-        });
+      });
     };
   });
   useEffect(() => {
@@ -196,7 +191,5 @@ export function usePagePicture(
       clearTimeout(pending);
     };
   }, [agentAt]);
-  return shows(picture.data, page)
-    ? (picture.data?.url ?? undefined)
-    : undefined;
+  return isOf(picture, page) ? picture?.url : undefined;
 }

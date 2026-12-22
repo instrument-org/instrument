@@ -5,20 +5,18 @@ import {
   useSharedTooltipTrigger,
 } from "@/client/components/toolbar-tooltip-surface";
 import { showsFocusRing } from "@/client/lib/focus-ring";
-import { rpcClient } from "@/client/rpc/client";
-import { groupPictureKey } from "@/shared/hover-pictures";
-import { safe } from "@orpc/client";
-import {
-  type FocusEvent,
-  type PointerEvent,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { groupPictureKey } from "@/shared/tab-pictures";
+import { useStore } from "jotai";
+import { type FocusEvent, type PointerEvent, useId, useRef } from "react";
 
 import { type ClosedGroup } from "./closed-groups";
 import { HoverPicture } from "./hover-picture";
-import { GROUP_SHOWS } from "./hover-pictures";
+import {
+  GROUP_SHOWS,
+  readPictures,
+  tabPicturesAtom,
+  useGroupPicture,
+} from "./tab-pictures";
 
 /**
  * The last picture of a closed group, in the shared tooltip its row or card
@@ -33,7 +31,8 @@ export function useClosedGroupPicture(
   const group = sides[0].up.group;
   const id = useId();
   const tooltips = useSharedTooltips();
-  const [picture, setPicture] = useState<string>();
+  const store = useStore();
+  const picture = useGroupPicture(group ?? "");
   /** The row while the pointer or the focus is on it. */
   const reached = useRef<HTMLElement>(null);
   const trigger = useSharedTooltipTrigger(
@@ -46,14 +45,9 @@ export function useClosedGroupPicture(
     if (group === undefined) {
       return;
     }
-    const { data } = await safe(
-      rpcClient.hoverPictures.read.call({
-        wanted: [{ key: groupPictureKey(group), shows: GROUP_SHOWS }],
-      }),
-    );
-    const url = data?.[0]?.url;
-    const shown = url !== undefined && (await loads(url)) ? url : undefined;
-    setPicture(shown);
+    const key = groupPictureKey(group);
+    await readPictures(store, [{ key, shows: GROUP_SHOWS }]);
+    const shown = store.get(tabPicturesAtom).get(key)?.url;
     // A pointer that came to rest meanwhile sends no move to show it by.
     if (shown !== undefined && reached.current === row) {
       tooltips?.reach(id, row, tipOf(shown, look), at);
@@ -96,18 +90,4 @@ function tipOf(url: string, look: SharedTooltipLook): SharedTip {
     ),
     look,
   };
-}
-
-/** Loads a picture ahead of its card, so the card opens at its shape; false for one that is gone. */
-function loads(url: string) {
-  return new Promise<boolean>((resolve) => {
-    const image = new Image();
-    image.addEventListener("load", () => {
-      resolve(true);
-    });
-    image.addEventListener("error", () => {
-      resolve(false);
-    });
-    image.src = url;
-  });
 }

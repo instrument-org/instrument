@@ -3,26 +3,23 @@ import { isShownPageBlank, onShownPageLoaded } from "@/client/lib/browser-pool";
 import { isPointerHeld } from "@/client/lib/page-pointer";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
-import { useAtomValue, useStore } from "jotai";
-import { useEffect, useRef } from "react";
+import { useStore } from "jotai";
+import { useEffect } from "react";
 
 import {
   GROUP_SHOWS,
   groupShows,
-  hoverPicturesAtom,
+  holdPictures,
+  readPictures,
   tabShows,
-} from "./hover-pictures";
-import {
-  closedPictureKeys,
-  groupPictureKey,
-  tabPictureKey,
-} from "@/shared/hover-pictures";
+} from "./tab-pictures";
+import { groupPictureKey, tabPictureKey } from "@/shared/tab-pictures";
 import {
   type GroupLayout,
   groupLayoutOf,
   type WindowTabs,
 } from "@/shared/window/tab-model";
-import { recentlyClosedAtom } from "./app-tabs";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
 /** What the pointer comes to when it may be about to hover a tab or a group. */
@@ -77,7 +74,6 @@ interface Up {
 export function useHoverPictures() {
   const store = useStore();
   useEffect(() => watchForPictures(store), [store]);
-  useHousekeeping();
 }
 
 /** Takes and reads the pictures of a window; answers what stops it. */
@@ -91,43 +87,6 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
   // How often what is up has changed, and when it last did.
   let changes = 0;
   let changedAt = Date.now();
-  const keep = async (
-    taken: { at: number; key: string; shows: string; url: string }[],
-  ) => {
-    if (taken.length === 0) {
-      return;
-    }
-    // Each loaded before a card can show it, so the card draws it with
-    // itself, in the picture's own shape. Loaded and not decoded: a window
-    // reads every picture there is as it comes up, and each is megabytes
-    // once decoded.
-    const loaded = await Promise.all(
-      taken.map(async (each) => {
-        const image = new Image();
-        await new Promise<void>((resolve) => {
-          image.addEventListener("load", () => {
-            resolve();
-          });
-          image.addEventListener("error", () => {
-            resolve();
-          });
-          image.src = each.url;
-        });
-        return image.naturalHeight > 0
-          ? { ...each, ratio: image.naturalWidth / image.naturalHeight }
-          : each;
-      }),
-    );
-    store.set(hoverPicturesAtom, (held) => {
-      const next = new Map(held);
-      for (const { key, ...picture } of loaded) {
-        if ((next.get(key)?.at ?? 0) < picture.at) {
-          next.set(key, picture);
-        }
-      }
-      return next;
-    });
-  };
   let isTaking = false;
   /** Takes what is up, unless something is over it or a page in it has drawn nothing; answers whether it could. */
   const take = (): boolean => {
@@ -149,7 +108,7 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
     }
     const before = changes;
     isTaking = true;
-    void safe(rpcClient.hoverPictures.take.call({ parts })).then(
+    void safe(rpcClient.tabPictures.take.call({ parts })).then(
       async ({ data: id }) => {
         isTaking = false;
         // Something that came over the group while the frame was on its way,
@@ -162,52 +121,13 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
         ) {
           return;
         }
-        const { data } = await safe(rpcClient.hoverPictures.keep.call({ id }));
-        const shows = new Map(parts.map((each) => [each.key, each.shows]));
-        await keep(
-          (data ?? []).flatMap(({ at, key, url }) => {
-            const of = shows.get(key);
-            return url === undefined || of === undefined
-              ? []
-              : [{ at, key, shows: of, url }];
-          }),
-        );
+        const { data } = await safe(rpcClient.tabPictures.keep.call({ id }));
+        await holdPictures(store, data ?? []);
       },
     );
     return true;
   };
-  const read = async () => {
-    const held = store.get(hoverPicturesAtom);
-    const wanted = wantedOf(store.get(windowTabsAtom)).map((each) => {
-      const have = held.get(each.key);
-      return have?.shows === each.shows ? { ...each, have: have.at } : each;
-    });
-    const { data } = await safe(rpcClient.hoverPictures.read.call({ wanted }));
-    if (!data) {
-      return;
-    }
-    const shows = new Map(wanted.map((each) => [each.key, each.shows]));
-    const found = new Set(data.map(({ key }) => key));
-    // What is on hand and not on disk was thrown away, as by clearing
-    // browsing data.
-    store.set(hoverPicturesAtom, (now) => {
-      const next = new Map(now);
-      for (const [key, picture] of held) {
-        if (!found.has(key) && next.get(key) === picture) {
-          next.delete(key);
-        }
-      }
-      return next;
-    });
-    await keep(
-      data.flatMap(({ at, key, url }) => {
-        const of = shows.get(key);
-        return url === undefined || of === undefined
-          ? []
-          : [{ at, key, shows: of, url }];
-      }),
-    );
-  };
+  const read = () => readPictures(store, wantedOf(store.get(windowTabsAtom)));
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const soon = (delay: number, left: number) => {
@@ -279,64 +199,6 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
   };
 }
 
-/**
- * At startup every picture but those of the tabs there are and of the closed
- * lists is thrown away, and from then on one goes with its tab or group, or
- * with the closed entry that kept it. Main knows the other windows' closed
- * lists and whether history is saved, so it has the last word on what goes.
- */
-export function useHousekeeping() {
-  const store = useStore();
-  const { tabs } = useAtomValue(windowTabsAtom);
-  const recentlyClosed = useAtomValue(recentlyClosedAtom);
-  const previous = useRef<{
-    closed: ReadonlySet<string>;
-    open: ReadonlySet<string>;
-  }>(undefined);
-  const hasSwept = useRef(false);
-  useEffect(() => {
-    const open = new Set(
-      tabs.flatMap((tab) => [
-        tabPictureKey(tab.id),
-        ...(tab.group === undefined ? [] : [groupPictureKey(tab.group)]),
-      ]),
-    );
-    const closed = new Set(recentlyClosed.flatMap(closedPictureKeys));
-    const before = previous.current;
-    previous.current = { closed, open };
-    // An empty window keeps everything: it may not be the tabs yet.
-    if (!hasSwept.current && open.size > 0) {
-      hasSwept.current = true;
-      void safe(rpcClient.hoverPictures.keepOnly.call({ keys: [...open] }));
-    }
-    if (before === undefined) {
-      return;
-    }
-    const shut = [...before.open].filter((key) => !open.has(key));
-    if (shut.length > 0) {
-      store.set(hoverPicturesAtom, (held) => {
-        const next = new Map(held);
-        for (const key of shut) {
-          next.delete(key);
-        }
-        return next;
-      });
-    }
-    const unlisted = [...before.closed].filter(
-      (key) => !closed.has(key) && !open.has(key),
-    );
-    const gone = [...new Set([...shut, ...unlisted])];
-    if (gone.length > 0) {
-      void safe(
-        rpcClient.hoverPictures.forget.call({
-          closed: gone.filter((key) => closed.has(key)),
-          keys: gone,
-        }),
-      );
-    }
-  }, [store, tabs, recentlyClosed]);
-}
-
 const isEqualUp = (one: undefined | Up, other: undefined | Up) =>
   one === undefined || other === undefined
     ? one === other
@@ -383,19 +245,33 @@ function partsOf({ group, layout }: Up) {
       element: row,
       key: groupPictureKey(group),
       shows: GROUP_SHOWS,
+      // Its strips name every tab, not only the ones up.
+      tabs: layout.sides.flatMap(({ tabs }) => tabs),
     },
     ...layout.sides.flatMap((side, at) => {
       const tab = side.tabs.find((each) => each.id === side.up);
       const element = cards[at]?.querySelector("[data-side-page]");
       return tab && element
-        ? [{ element, key: tabPictureKey(tab.id), shows: tabShows(tab) }]
+        ? [
+            {
+              element,
+              key: tabPictureKey(tab.id),
+              shows: tabShows(tab),
+              tabs: [tab],
+            },
+          ]
         : [];
     }),
   ];
-  return parts.flatMap(({ element, key, shows }) => {
+  return parts.flatMap(({ element, key, shows, tabs }) => {
     const rect = seenOf(element.getBoundingClientRect(), view);
-    return rect ? [{ key, rect, shows }] : [];
+    return rect ? [{ key, pages: pagesOf(tabs), rect, shows }] : [];
   });
+}
+
+/** The addresses of the web pages among these tabs. */
+function pagesOf(tabs: readonly WindowTab[]) {
+  return tabs.flatMap((tab) => (tab.kind === "page" ? [tabShows(tab)] : []));
 }
 
 /** What of `box` the row of sides shows, in whole px; a side scrolled mostly out of it has no picture. */

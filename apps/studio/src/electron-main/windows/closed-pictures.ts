@@ -1,14 +1,17 @@
 import {
   everyClosedEntry,
+  everyKeptTabs,
   forgetWindowKeptState,
   getWindowKeptState,
 } from "@/electron-main/stores/workspace/kept-state";
 import { closedListOf } from "@/electron-main/stores/workspace/closed-list";
 import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
-import { closedPictureKeys } from "@/shared/hover-pictures";
+import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
 import { APP_TABS_KEY } from "@/shared/kept-state";
+import { closedPictureKeys, openPictureKeys } from "@/shared/tab-pictures";
+import { joinTabGroups } from "@/shared/window/tab-members";
 
-import { forgetHoverPictures, keepOnlyHoverPictures } from "./hover-pictures";
+import { forgetPictures, keepOnlyPictures } from "./tab-pictures";
 
 /**
  * How long a closed tab group's pictures live: as long as an entry on some
@@ -34,22 +37,22 @@ export async function forgetUnlistedPictures({
   const kept = keepsHistory()
     ? new Set([...closed, ...listedKeys({ except: from })])
     : new Set<string>();
-  await forgetHoverPictures(keys.filter((key) => !kept.has(key)));
+  await forgetPictures(keys.filter((key) => !kept.has(key)));
 }
 
-/** Throws away every picture but those of `keys`, the open tabs, and of the closed lists. */
-export async function sweepHoverPictures(
-  keys: readonly string[],
-): Promise<void> {
-  await keepOnlyHoverPictures([
-    ...keys,
+/** Throws away every picture but those of the tabs any window keeps, open or to come back, and of the closed lists. */
+export async function sweepPictures(): Promise<void> {
+  await keepOnlyPictures([
+    ...everyKeptTabs().flatMap(({ file, keys }) =>
+      openPictureKeys(joinTabGroups(new Map(tabMembersIn(file, keys)))),
+    ),
     ...(keepsHistory() ? listedKeys() : []),
   ]);
 }
 
 /** Throws away every closed tab group's pictures, as history is turned off. */
 export async function forgetClosedPictures(): Promise<void> {
-  await forgetHoverPictures(listedKeys());
+  await forgetPictures(listedKeys());
 }
 
 /** Forgets a window that can no longer come back (`forgetWindowKeptState`), and the pictures only its closed list kept. */

@@ -2,26 +2,27 @@ import { renderInBrowser } from "@/tests/render-browser";
 import { BrowserTargetIdSchema } from "@instrument-org/workspace/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hoverPicturesAtom } from "../window/hover-pictures";
-import { tabPictureKey } from "@/shared/hover-pictures";
-import { thumbnailKey } from "../window/use-page-thumbnail-housekeeping";
+import { pagePictureKey, tabPictureKey } from "@/shared/tab-pictures";
+import {
+  dropPictures,
+  type TabPicture,
+  tabPicturesAtom,
+} from "../window/tab-pictures";
 import { useKeptPagePicture, usePagePicture } from "./use-page-picture";
 
-type Picture = { page?: string; url: null | string };
+type Kept = Omit<TabPicture, "ratio"> & { key: string };
 
 // The main process's two answers, each settled by the test when it likes.
 const rpc = vi.hoisted(() => ({
   capture:
     vi.fn<
-      (input: { key: string; webContentsId: number }) => Promise<Picture>
+      (input: { key: string; webContentsId: number }) => Promise<Kept | null>
     >(),
-  get: vi.fn<(input: { key: string }) => Promise<Picture>>(),
+  read: vi.fn<() => Promise<Kept[]>>(),
 }));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
-    browser: {
-      thumbnails: { capture: { call: rpc.capture }, get: { call: rpc.get } },
-    },
+    tabPictures: { read: { call: rpc.read }, takePage: { call: rpc.capture } },
   }),
 }));
 
@@ -43,11 +44,21 @@ vi.mock("@/client/hooks/use-target-agent-activity", () => ({
 }));
 
 const TAB = "tab_01M6Y425TKVX7ETRAJ07DGTRNP";
+const ONE = "https://one.example/";
+const TWO = "https://two.example/";
+/** A picture that loads, told from others by its name, which the tests read off the card. */
+const pictured = (name: string, at: number, shows = ONE): Kept => ({
+  at,
+  key: pagePictureKey(TAB),
+  shows,
+  url: `data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=#${name}`,
+});
+const nameOf = (url: string | undefined) => url?.split("#").at(-1) ?? "none";
 const GUEST = { on: () => () => undefined, webContentsId: 7 };
 
-function Picture({ page }: { page?: string }) {
+function Picture({ page = ONE }: { page?: string }) {
   const url = usePagePicture(TAB, BrowserTargetIdSchema.parse(TAB), page);
-  return <output>{url ?? "none"}</output>;
+  return <output>{nameOf(url)}</output>;
 }
 
 function deferred<T>() {
@@ -69,25 +80,23 @@ afterEach(() => {
   activity.lastAt = undefined;
   pool.guest = null;
   rpc.capture.mockReset();
-  rpc.get.mockReset();
+  rpc.read.mockReset();
 });
 
 describe("usePagePicture", () => {
   it("takes a picture once the guest is ready, with nothing else happening in the page", async () => {
-    rpc.get.mockResolvedValue({ url: null });
-    rpc.capture.mockResolvedValue({ url: "data:first" });
+    rpc.read.mockResolvedValue([]);
+    rpc.capture.mockResolvedValue(pictured("first", 1));
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
     await vi.advanceTimersByTimeAsync(500);
-    await expect
-      .element(view.getByRole("status"))
-      .toHaveTextContent("data:first");
+    await expect.element(view.getByRole("status")).toHaveTextContent("first");
   });
 
   it("keeps a picture taken while the kept one was still being read", async () => {
-    const kept = deferred<Picture>();
-    rpc.get.mockReturnValue(kept.promise);
-    rpc.capture.mockResolvedValue({ url: "data:taken" });
+    const kept = deferred<Kept[]>();
+    rpc.read.mockReturnValue(kept.promise);
+    rpc.capture.mockResolvedValue(pictured("taken", 2));
     activity.lastAt = 1;
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
@@ -95,18 +104,14 @@ describe("usePagePicture", () => {
     await expect
       .poll(() => rpc.capture.mock.calls.length)
       .toBeGreaterThanOrEqual(1);
-    kept.resolve({ url: null });
-    await expect
-      .element(view.getByRole("status"))
-      .toHaveTextContent("data:taken");
+    kept.resolve([pictured("kept", 1)]);
+    await expect.element(view.getByRole("status")).toHaveTextContent("taken");
   });
 
   it("shows an older picture that worked when a newer one fails", async () => {
-    rpc.get.mockResolvedValue({ url: null });
-    const older = deferred<Picture>();
-    rpc.capture
-      .mockReturnValueOnce(older.promise)
-      .mockResolvedValue({ url: null });
+    rpc.read.mockResolvedValue([]);
+    const older = deferred<Kept | null>();
+    rpc.capture.mockReturnValueOnce(older.promise).mockResolvedValue(null);
     activity.lastAt = 1;
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
@@ -121,17 +126,15 @@ describe("usePagePicture", () => {
     await expect
       .poll(() => rpc.capture.mock.calls.length)
       .toBeGreaterThanOrEqual(2);
-    older.resolve({ url: "data:older" });
-    await expect
-      .element(view.getByRole("status"))
-      .toHaveTextContent("data:older");
+    older.resolve(pictured("older", 1));
+    await expect.element(view.getByRole("status")).toHaveTextContent("older");
   });
 
   it("asks again while no picture could be taken", async () => {
-    rpc.get.mockResolvedValue({ url: null });
+    rpc.read.mockResolvedValue([]);
     rpc.capture
-      .mockResolvedValueOnce({ url: null })
-      .mockResolvedValue({ url: "data:second" });
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(pictured("second", 2));
     // No agent command, so only the retry asks a second time.
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
@@ -140,36 +143,28 @@ describe("usePagePicture", () => {
       .poll(() => rpc.capture.mock.calls.length)
       .toBeGreaterThanOrEqual(1);
     await vi.advanceTimersByTimeAsync(2000);
-    await expect
-      .element(view.getByRole("status"))
-      .toHaveTextContent("data:second");
+    await expect.element(view.getByRole("status")).toHaveTextContent("second");
     expect(rpc.capture).toHaveBeenCalledTimes(2);
   });
 
   it("shows no picture of the page the tab has left until one of its new page arrives", async () => {
-    const ONE = "https://one.example/";
-    const TWO = "https://two.example/";
-    rpc.get.mockResolvedValue({ page: ONE, url: "data:one" });
-    const second = deferred<Picture>();
+    rpc.read.mockResolvedValue([pictured("one", 1)]);
+    const second = deferred<Kept | null>();
     rpc.capture.mockReturnValue(second.promise);
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture page={`${ONE}#top`} />);
-    await expect
-      .element(view.getByRole("status"))
-      .toHaveTextContent("data:one");
+    await expect.element(view.getByRole("status")).toHaveTextContent("one");
     await view.rerender(<Picture page={TWO} />);
     await expect.element(view.getByRole("status")).toHaveTextContent("none");
     await vi.advanceTimersByTimeAsync(500);
     await expect.poll(() => rpc.capture.mock.calls.length).toBeGreaterThan(0);
-    second.resolve({ page: TWO, url: "data:two" });
-    await expect
-      .element(view.getByRole("status"))
-      .toHaveTextContent("data:two");
+    second.resolve(pictured("two", 2, TWO));
+    await expect.element(view.getByRole("status")).toHaveTextContent("two");
   });
 
   it("asks nothing more once the card is gone", async () => {
-    rpc.get.mockResolvedValue({ url: null });
-    const first = deferred<Picture>();
+    rpc.read.mockResolvedValue([]);
+    const first = deferred<Kept | null>();
     rpc.capture.mockReturnValueOnce(first.promise);
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
@@ -178,7 +173,7 @@ describe("usePagePicture", () => {
       .poll(() => rpc.capture.mock.calls.length)
       .toBeGreaterThanOrEqual(1);
     await view.unmount();
-    first.resolve({ url: null });
+    first.resolve(null);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(rpc.capture).toHaveBeenCalledTimes(1);
   });
@@ -194,32 +189,49 @@ describe("useKeptPagePicture", () => {
       openedAt: 1,
       url: PAGE,
     });
-    return <output>{url ?? "none"}</output>;
+    return <output>{nameOf(url)}</output>;
   }
 
-  it.each([
-    ["the page", PAGE, "data:kept"],
-    ["another address", "https://desk.example/signin#/other", "none"],
-    ["an address it does not say", undefined, "none"],
-  ])(
-    "given a picture the chat's work left of %s",
-    async (_case, page, shown) => {
-      rpc.get.mockResolvedValue({ ...(page && { page }), url: "data:kept" });
-      const { getByRole, queryClient } = await renderInBrowser(<Kept />);
-      await expect
-        .poll(() => queryClient.getQueryData(thumbnailKey(TAB)))
-        .toBeDefined();
-      await expect.element(getByRole("status")).toHaveTextContent(shown);
-    },
-  );
+  it("shows the picture the chat's work left of the page, across a restart", async () => {
+    rpc.read.mockResolvedValue([pictured("kept", 1, PAGE)]);
+    const view = await renderInBrowser(<Kept />);
+    await expect.element(view.getByRole("status")).toHaveTextContent("kept");
+    expect(rpc.read).toHaveBeenCalledWith({
+      wanted: [{ key: pagePictureKey(TAB), shows: PAGE }],
+    });
+  });
 
-  it("falls back to the picture of the tab from when it was up", async () => {
-    rpc.get.mockResolvedValue({ url: null });
+  it("falls back to the picture of the tab from when it was up, not one of another address", async () => {
+    rpc.read.mockResolvedValue([]);
     const { getByRole, store } = await renderInBrowser(<Kept />);
-    store.set(
-      hoverPicturesAtom,
-      new Map([[tabPictureKey(TAB), { at: 1, shows: PAGE, url: "app:seen" }]]),
+    const elsewhere = pictured(
+      "other",
+      1,
+      "https://desk.example/signin#/other",
     );
-    await expect.element(getByRole("status")).toHaveTextContent("app:seen");
+    const hold = (key: string, picture: Kept) => {
+      store.set(
+        tabPicturesAtom,
+        (held) => new Map([...held, [key, { ...picture, ratio: 1 }]]),
+      );
+    };
+    hold(pagePictureKey(TAB), elsewhere);
+    await expect.element(getByRole("status")).toHaveTextContent("none");
+    hold(tabPictureKey(TAB), pictured("seen", 1, PAGE));
+    await expect.element(getByRole("status")).toHaveTextContent("seen");
+  });
+
+  it("lets go of a picture thrown away, and takes in none that was still loading", async () => {
+    const picture = pictured("gone", 1, PAGE);
+    const read = deferred<Kept[]>();
+    rpc.read.mockReturnValue(read.promise);
+    const { getByRole, store } = await renderInBrowser(<Kept />);
+    dropPictures(store, [picture.url]);
+    const other = pictured("left", 1, PAGE);
+    read.resolve([picture, { ...other, key: tabPictureKey(TAB) }]);
+    await expect.element(getByRole("status")).toHaveTextContent("left");
+    expect(store.get(tabPicturesAtom).has(pagePictureKey(TAB))).toBe(false);
+    dropPictures(store, [other.url]);
+    await expect.element(getByRole("status")).toHaveTextContent("none");
   });
 });

@@ -97,7 +97,7 @@ import {
 } from "@/client/components/toolbar-tooltip-surface";
 import { Slot } from "@radix-ui/react-slot";
 import { GROUP_PICTURE_LOOK, HoverPicture } from "./hover-picture";
-import { useGroupPicture } from "./hover-pictures";
+import { useGroupPicture } from "./tab-pictures";
 import { groupTitleOf, leadTabOf, rowSidesOf } from "./group-leads";
 import { GroupLeadItems } from "./group-lead-items";
 import { ChatTabRenameField } from "./chat-tab-menu";

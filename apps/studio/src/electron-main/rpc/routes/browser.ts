@@ -51,12 +51,6 @@ import {
   sharePage,
   viewPageSource,
 } from "@/electron-main/browser-view/page-actions";
-import {
-  capturePageThumbnail,
-  forgetPageThumbnails,
-  keepOnlyPageThumbnails,
-  readPageThumbnail,
-} from "@/electron-main/browser-view/page-thumbnails";
 import { pageCertificates } from "@/electron-main/browser-view/page-certificates";
 import { pageDialogs } from "@/electron-main/browser-view/page-dialogs";
 import {
@@ -686,45 +680,6 @@ const rememberPageIcon = base
     ]);
     return { stored: site || page };
   });
-
-/** A page's picture, and the address of the page it shows when known. */
-const PagePictureOutput = z.object({
-  page: z.string().optional(),
-  url: z.string().nullable(),
-});
-
-/**
- * A browser tab's page as a picture, for the tiles that stand for it: taken
- * of the guest by its contents id while it is on screen, and read back by the
- * tab's id whenever the tile is drawn, including after a relaunch.
- */
-const thumbnails = {
-  capture: base
-    .input(z.object({ key: z.string(), webContentsId: z.number() }))
-    .output(PagePictureOutput)
-    .handler(
-      async ({ input }) => (await capturePageThumbnail(input)) ?? { url: null },
-    ),
-  get: base
-    .input(z.object({ key: z.string() }))
-    .output(PagePictureOutput)
-    .handler(
-      async ({ input }) =>
-        (await readPageThumbnail(input.key)) ?? { url: null },
-    ),
-  /** The pictures of tabs that are gone, a closed tab's or a trashed chat's. */
-  forget: base
-    .input(z.object({ keys: z.array(z.string()) }))
-    .handler(async ({ input }) => {
-      await forgetPageThumbnails(input.keys);
-    }),
-  /** Every picture but those of the tabs the window holds, at startup. */
-  keepOnly: base
-    .input(z.object({ keys: z.array(z.string()) }))
-    .handler(async ({ input }) => {
-      await keepOnlyPageThumbnails(input.keys);
-    }),
-};
 
 /** What a person can do to a download on the browser's list. */
 const downloads = {
@@ -1365,6 +1320,5 @@ export const browser = {
   noteChordLeftAlone,
   noteKeyWentNowhere,
   noteWheelMissedPage,
-  thumbnails,
   turnOnAdBlocking,
 };

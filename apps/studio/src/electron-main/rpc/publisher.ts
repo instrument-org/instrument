@@ -189,6 +189,9 @@ interface PublisherEvents {
   // Fired whenever the set of browser targets (entries) changes, so the
   // renderer pool can reconcile its `<webview>` guests to the desired set.
   "browser.targets-changed": null;
+  // Pictures of tabs, pages or tab groups were deleted, by the addresses they
+  // were served at.
+  "tab-pictures.thrown-away": { urls: string[] };
   // The ChatGPT account's sign-in state changed: signed in or out, a sign-in
   // started or ended, or a token was refreshed.
   "chatgpt-account.updated": null;

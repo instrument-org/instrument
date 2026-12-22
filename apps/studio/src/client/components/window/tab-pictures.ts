@@ -1,24 +1,106 @@
+import { rpcClient } from "@/client/rpc/client";
 import { type WindowTab } from "@/shared/window/window-tab";
-import { atom, useAtomValue } from "jotai";
+import { safe } from "@orpc/client";
+import { atom, type createStore, useAtomValue } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { useMemo } from "react";
 
-import { groupPictureKey, tabPictureKey } from "@/shared/hover-pictures";
+import { groupPictureKey, tabPictureKey } from "@/shared/tab-pictures";
 import { type GroupLayout } from "@/shared/window/tab-model";
 
-/** A picture on hand: when it was taken and what it is shown of. */
-export interface HoverPicture {
+/** A picture on hand: when it was asked for and what it is shown of. */
+export interface TabPicture {
   at: number;
-  /** How wide it is for its height; none for one that would not load. */
-  ratio?: number;
+  /** How wide it is for its height. */
+  ratio: number;
   shows: string;
   url: string;
 }
 
-/** The pictures on hand, by key (`groupPictureKey`, `tabPictureKey`). */
-export const hoverPicturesAtom = atom<ReadonlyMap<string, HoverPicture>>(
-  new Map<string, HoverPicture>(),
+/** The pictures on hand, by key (`shared/tab-pictures.ts`). */
+export const tabPicturesAtom = atom<ReadonlyMap<string, TabPicture>>(
+  new Map<string, TabPicture>(),
 );
+
+type Store = ReturnType<typeof createStore>;
+
+/** The addresses of pictures thrown away, so none still loading as it was is put on hand. */
+const thrownAway = new Set<string>();
+
+/**
+ * Puts pictures the main process answered with on hand, each once it has
+ * loaded, so a card draws one with itself, in the picture's own shape. Loaded
+ * and not decoded: a window reads every tab's and group's as it comes up, and
+ * each is megabytes once decoded. One older than the one on hand, or that
+ * does not load, is passed over.
+ */
+export async function holdPictures(
+  store: Store,
+  kept: (Omit<TabPicture, "ratio"> & { key: string })[],
+) {
+  const isNewer = ({ at, key }: { at: number; key: string }) =>
+    (store.get(tabPicturesAtom).get(key)?.at ?? 0) < at;
+  const loaded = await Promise.all(
+    kept.filter(isNewer).map(async ({ key, ...picture }) => {
+      const image = new Image();
+      await new Promise((resolve) => {
+        image.addEventListener("load", resolve);
+        image.addEventListener("error", resolve);
+        image.src = picture.url;
+      });
+      const ratio = image.naturalWidth / image.naturalHeight;
+      return { key, picture: { ...picture, ratio } };
+    }),
+  );
+  const fresh = loaded.filter(
+    ({ key, picture }) =>
+      picture.ratio > 0 &&
+      !thrownAway.has(picture.url) &&
+      isNewer({ at: picture.at, key }),
+  );
+  if (fresh.length > 0) {
+    store.set(
+      tabPicturesAtom,
+      (held) =>
+        new Map([
+          ...held,
+          ...fresh.map(({ key, picture }) => [key, picture] as const),
+        ]),
+    );
+  }
+}
+
+/** Reads in the pictures kept of what is asked for, and lets go of one on hand that is no longer kept. */
+export async function readPictures(
+  store: Store,
+  wanted: { key: string; shows: string }[],
+) {
+  const held = store.get(tabPicturesAtom);
+  const { data } = await safe(rpcClient.tabPictures.read.call({ wanted }));
+  if (!data) {
+    return;
+  }
+  const found = new Set(data.map(({ key }) => key));
+  dropPictures(
+    store,
+    wanted.flatMap(({ key, shows }) => {
+      const picture = held.get(key);
+      return picture?.shows === shows && !found.has(key) ? [picture.url] : [];
+    }),
+  );
+  await holdPictures(store, data);
+}
+
+/** Lets go of pictures thrown away, by their addresses. */
+export function dropPictures(store: Store, urls: string[]) {
+  for (const url of urls) {
+    thrownAway.add(url);
+  }
+  store.set(tabPicturesAtom, (held) => {
+    const left = [...held].filter(([, { url }]) => !thrownAway.has(url));
+    return left.length === held.size ? held : new Map(left);
+  });
+}
 
 /** What a tab shows, which its picture is of: its address. */
 export function tabShows(tab: WindowTab): string {
@@ -47,7 +129,7 @@ export function groupShows(layout: GroupLayout): string {
 
 /** The address of a key's picture, where there is one of what it shows. */
 function pictureUrl(
-  pictures: ReadonlyMap<string, HoverPicture>,
+  pictures: ReadonlyMap<string, TabPicture>,
   key: string,
   shows: string,
 ): string | undefined {
@@ -62,7 +144,7 @@ function pictureUrl(
 export function useGroupPicture(group: string): string | undefined {
   const picture = useMemo(
     () =>
-      selectAtom(hoverPicturesAtom, (held) =>
+      selectAtom(tabPicturesAtom, (held) =>
         pictureUrl(held, groupPictureKey(group), GROUP_SHOWS),
       ),
     [group],
@@ -82,7 +164,7 @@ export function useTabPictures(
   const pictures = useMemo(
     () =>
       selectAtom(
-        hoverPicturesAtom,
+        tabPicturesAtom,
         (held) =>
           new Map(
             wanted.split("\n").flatMap((line) => {
@@ -110,13 +192,13 @@ export function useTabPictureRatios(
   const ratios = useMemo(
     () =>
       selectAtom(
-        hoverPicturesAtom,
+        tabPicturesAtom,
         (held) =>
           new Map(
             wanted.split("\n").flatMap((line) => {
               const [id = "", shows = ""] = line.split("\t");
               const picture = held.get(tabPictureKey(id));
-              return picture?.shows === shows && picture.ratio !== undefined
+              return picture?.shows === shows
                 ? [[id, picture.ratio] as const]
                 : [];
             }),

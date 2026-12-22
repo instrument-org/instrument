@@ -16,6 +16,12 @@ const posted: unknown[][] = [];
 
 /** All of main's state the host reads, as main hands it to each run's link. */
 const fullState: MainState = {
+  imageModelCache: {},
+  modelCache: {},
+  modelRoutes: {},
+  providerConfigs: [],
+  unavailableProviders: [],
+  videoModelCache: {},
   tabs: { tabOfChat: {}, tabless: [], windowOfChat: { "chat-a": 1 } },
 };
 
@@ -48,6 +54,12 @@ const {
 
 /** Main's state, as little of it as there can be. */
 const state: MainState = {
+  imageModelCache: {},
+  modelCache: {},
+  modelRoutes: {},
+  providerConfigs: [],
+  unavailableProviders: [],
+  videoModelCache: {},
   tabs: { tabOfChat: {}, tabless: [], windowOfChat: {} },
 };
 

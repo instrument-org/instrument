@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The tab host's source reads main's windows, which a node test has none of.
+// The tab host's and the models' sources read main's windows and stores,
+// which a node test has none of.
+vi.mock("./main-state/models", () => ({
+  modelsState: { changes: () => () => undefined, full: () => ({}) },
+}));
 vi.mock("./main-state/tab-host", () => ({
   tabHostState: { changes: () => () => undefined, full: () => ({}) },
 }));

@@ -154,6 +154,7 @@
     "makeDraftFolder",
     "mergeEntrySync",
     "modelWords",
+    "modelsStateOf",
     "moveEntrySync",
     "namedByOtherDrafts",
     "newDeviceId",

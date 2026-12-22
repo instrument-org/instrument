@@ -7,13 +7,13 @@
     "What files did I change this week?",
     "Find my most recent PDFs"
   ],
-  "description": "Dropbox's MCP server searches a Dropbox, reads what it finds, and follows the sharing a file already carries.",
+  "description": "Dropbox's MCP server searches a Dropbox, reads what it finds, and follows the sharing a file already carries. Reached through that server after you sign in with Dropbox, or on the web.",
   "domain": "dropbox.com",
   "authMethods": [
     {
       "type": "oauth2",
       "label": "Dropbox sign-in",
-      "note": "Signs in on Dropbox's own site in Instrument's browser. Dropbox's MCP sign-in takes only apps it has approved, which Instrument is not."
+      "note": "Signs in with OAuth in the browser through Instrument's own Dropbox client, so there is no key to paste."
     }
   ],
   "interfaces": [
@@ -22,8 +22,10 @@
       "name": "Dropbox MCP server",
       "endpoint": "https://mcp.dropbox.com/mcp",
       "auth": "oauth-client",
-      "approval": {
-        "why": "Dropbox registers only the MCP partners it has approved"
+      "clientId": "0qceq2hxnvlovm3",
+      "scope": "account_info.read file_requests.read file_requests.write files.content.read files.content.write files.metadata.read files.metadata.write sharing.read sharing.write",
+      "authorizationParams": {
+        "token_access_type": "offline"
       }
     }
   ],

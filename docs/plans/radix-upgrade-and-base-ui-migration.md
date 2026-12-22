@@ -87,7 +87,7 @@ Not covered: a real press inside a page while a modal Base menu is up, whether a
 
 ## Phase 2: adopt Base UI where it adds capability, not where it re-litigates working code
 
-Both libraries coexist in one app without conflict. The low-risk entry point is new surfaces rather than replacements: Base UI has Combobox, Autocomplete, `useFilteredItems`, Number Field, Field/Form, Toast, Drawer, Meter, and OTP Field, none of which Radix will ever have. Our mention autocomplete in [prompt-editor.tsx](../../apps/studio/src/client/components/prompt-editor.tsx), [provider-picker.tsx](../../apps/studio/src/client/components/provider-picker.tsx), and the cmdk palette are all hand-built approximations of Combobox/Autocomplete.
+Both libraries coexist in one app without conflict. The low-risk entry point is new surfaces rather than replacements: Base UI has Combobox, Autocomplete, `useFilteredItems`, Number Field, Field/Form, Toast, Drawer, Meter, and OTP Field, none of which Radix will ever have. Our mention autocomplete in [prompt-editor.tsx](../../apps/studio/src/client/components/prompt-editor.tsx) and the cmdk palette are both hand-built approximations of Combobox/Autocomplete.
 
 ## Phase 3: progressive wrapper migration
 

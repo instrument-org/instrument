@@ -1,7 +1,7 @@
 import { APP_NAME } from "@instrument-org/shared";
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import { openLogin } from "@/client/atoms/login-modal";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
-import { AddProviderDialog } from "@/client/components/add-provider/dialog";
 import { AIProviderEditDialog } from "@/client/components/ai-provider-edit-dialog";
 import { ProviderConfigListItem } from "@/client/components/provider-config-list-item";
 import { ChatGPTAccountCard } from "@/client/components/settings/chatgpt-account-card";
@@ -44,7 +44,6 @@ export function ProvidersSection() {
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const providerSwitch = useProviderSwitch();
 
-  const [showAddProvider, setShowAddProvider] = useState(false);
   const [selectedConfig, setSelectedConfig] =
     useState<ClientAIProviderConfig | null>(null);
 
@@ -52,11 +51,7 @@ export function ProvidersSection() {
     <SettingsPageBody>
       <SettingsPageHead title="AI providers" />
       <SettingsCard>
-        <DefaultModelRow
-          onAddProvider={() => {
-            setShowAddProvider(true);
-          }}
-        />
+        <DefaultModelRow />
         <ImageModelRow />
         <VideoModelRow />
       </SettingsCard>
@@ -76,7 +71,7 @@ export function ProvidersSection() {
         actions={
           <Button
             onClick={() => {
-              setShowAddProvider(true);
+              openLogin();
             }}
             size="sm"
             {...settingAnchor("add-provider")}
@@ -128,27 +123,12 @@ export function ProvidersSection() {
           open={Boolean(selectedConfig)}
         />
       )}
-
-      {showAddProvider && (
-        <AddProviderDialog
-          onOpenChange={(open) => {
-            if (!open) {
-              setShowAddProvider(false);
-            }
-          }}
-          onSuccess={() => {
-            setShowAddProvider(false);
-          }}
-          open={showAddProvider}
-          providers={providerConfigs ?? []}
-        />
-      )}
     </SettingsPageBody>
   );
 }
 
 /** The model new chats start with, chosen in the picker a chat's composer uses. */
-function DefaultModelRow({ onAddProvider }: { onAddProvider: () => void }) {
+function DefaultModelRow() {
   const [modelURI, setModelURI, saveModelURI, choice, setChoice] =
     useDefaultModelURI();
   const {
@@ -191,7 +171,9 @@ function DefaultModelRow({ onAddProvider }: { onAddProvider: () => void }) {
         look="select"
         models={modelsData?.models}
         modelURI={reached.uri}
-        onAddProvider={onAddProvider}
+        onAddProvider={() => {
+          openLogin();
+        }}
         onChoiceChange={(next) => {
           if (reached.uri) {
             setChoice(next);

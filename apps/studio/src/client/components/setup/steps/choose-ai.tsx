@@ -1,4 +1,11 @@
-import { AddProviderForm } from "@/client/components/add-provider/form";
+import { AddProviderFields } from "@/client/components/add-provider/fields";
+import {
+  ProviderList,
+  ProviderSearch,
+} from "@/client/components/add-provider/provider-list";
+import { ADD_PROVIDER_TITLES } from "@/client/components/add-provider/provider-words";
+import { useAddProvider } from "@/client/components/add-provider/use-add-provider";
+import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { BrandMark } from "@/client/components/brand-mark";
 import { BrowserHandoffButton } from "@/client/components/browser-handoff-button";
@@ -35,11 +42,17 @@ import {
   type ConnectOutcome,
   type ConnectProvider,
 } from "@/shared/connect-outcome";
-import { type AIProviderConfigId, APP_NAME } from "@instrument-org/shared";
+import { type ClientAIProviderConfig } from "@/shared/schemas/provider";
+import {
+  type AIProviderConfigId,
+  type AIProviderType,
+  APP_NAME,
+} from "@instrument-org/shared";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useQuery } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
 import { type ReactNode, useState } from "react";
 import { FcGoogle } from "react-icons/fc";
 
@@ -61,6 +74,8 @@ export type ChooseAIPage =
   /** Signed in to Instrument with an invite the sign-in claimed. */
   | { invite: ClaimedInvite; kind: "invite" }
   | { kind: "key" }
+  /** One provider's own page, where its key goes. */
+  | { connectsNow?: boolean; kind: "provider"; type: AIProviderType }
   /** An OpenRouter key just added, on an account with nothing to spend. */
   | { kind: "no-credits"; providerId: AIProviderConfigId }
   | { kind: "outcome"; outcome: ConnectOutcome; provider: ConnectProvider }
@@ -162,6 +177,12 @@ export function ChooseAI({
 
   // Where Back returns to from the key page.
   const [keyFrom, setKeyFrom] = useState<ChooseAIPage>(initial);
+  const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
+  const { data: providerConfigs } = useQuery(
+    rpcClient.providerConfig.live.list.experimental_liveOptions(),
+  );
+  // Kept here, so Back from a provider's page finds the list as it was.
+  const [providerQuery, setProviderQuery] = useState("");
   const openKey = () => {
     flows.instrument.cancel();
     hold();
@@ -282,19 +303,45 @@ export function ChooseAI({
       case "key": {
         return (
           <KeyPage
-            onAdded={(providerConfigId) => {
-              if (providerConfigId) {
-                noteConnection({ kind: "key", providerConfigId });
-              }
-              onDone();
-            }}
+            configs={providerConfigs}
             onBack={() => {
               setPage(keyFrom);
             }}
-            onNoCredits={(providerId) => {
-              setPage({ kind: "no-credits", providerId });
+            onOpen={(type, connectsNow) => {
+              setPage({ connectsNow, kind: "provider", type });
             }}
+            onQuery={setProviderQuery}
+            query={providerQuery}
           />
+        );
+      }
+      case "provider": {
+        const provider = providerMetadataMap.get(page.type);
+        return (
+          provider && (
+            <ProviderPage
+              connectsNow={page.connectsNow}
+              isAddedAlready={
+                providerConfigs?.some(({ type }) => type === page.type) ?? false
+              }
+              key={page.type}
+              onAdded={async ({ id, type }) => {
+                if (type === "openrouter" && (await hasNoCredits(id))) {
+                  setPage({ kind: "no-credits", providerId: id });
+                  return;
+                }
+                noteConnection({ kind: "key", providerConfigId: id });
+                onDone();
+              }}
+              onBack={() => {
+                setPage({ kind: "key" });
+              }}
+              onOtherServer={() => {
+                setPage({ kind: "provider", type: "openai-compatible" });
+              }}
+              provider={provider}
+            />
+          )
         );
       }
       case "no-credits": {
@@ -331,7 +378,8 @@ export function ChooseAI({
 const PAGE_DEPTH: Record<ChooseAIPage["kind"], number> = {
   invite: 1,
   key: 1,
-  "no-credits": 2,
+  "no-credits": 3,
+  provider: 2,
   outcome: 3,
   subscriptions: 1,
   waiting: 2,
@@ -861,58 +909,96 @@ async function hasNoCredits(providerId: AIProviderConfigId) {
 }
 
 /**
- * The key choice: the app's Add a provider form, with OpenRouter's browser
- * sign-in inside it. A key the provider accepts ends the step, unless it's
- * an OpenRouter key on an account with no credits.
+ * The key choice: the providers the Add a provider sheet lists, without the
+ * subscriptions the page before offers. Each opens its own page.
  */
 function KeyPage({
-  onAdded,
+  configs,
   onBack,
-  onNoCredits,
+  onOpen,
+  onQuery,
+  query,
 }: {
-  /** The key added, by its config, when the list says which it is. */
-  onAdded: (providerConfigId?: AIProviderConfigId) => void;
+  /** The keys and servers added already, once read. */
+  configs: ClientAIProviderConfig[] | undefined;
   onBack: () => void;
-  onNoCredits: (providerId: AIProviderConfigId) => void;
+  onOpen: (type: AIProviderType, connectsNow: boolean) => void;
+  onQuery: (query: string) => void;
+  query: string;
 }) {
-  const { data: providers } = useQuery(
-    rpcClient.providerConfig.live.list.experimental_liveOptions(),
-  );
-  // The configs from before this page, so the one the form adds is the new one.
-  const [known, setKnown] = useState<Set<AIProviderConfigId>>();
-  if (providers && !known) {
-    setKnown(new Set(providers.map((provider) => provider.id)));
-  }
-  const added = async () => {
-    const list = await rpcClient.providerConfig.list
-      .call({})
-      .catch(() => undefined);
-    const fresh = known
-      ? list?.find((provider) => !known.has(provider.id))
-      : undefined;
-    if (fresh?.type === "openrouter" && (await hasNoCredits(fresh.id))) {
-      onNoCredits(fresh.id);
-    } else {
-      onAdded(fresh?.id);
-    }
-  };
   return (
     <SetupPage
       footer={<SetupFooter next="none" onBack={onBack} />}
+      scrolls="content"
       subtitle="Use your own key from an AI company, or a model running on your computer."
-      title="Add an AI provider"
+      title={ADD_PROVIDER_TITLES.chat}
     >
-      <div className="mt-6 w-120 max-w-full">
-        <AddProviderForm
-          onSuccess={() => {
-            void added();
-          }}
-          providers={providers ?? []}
-          showTitle={false}
-          submitLabel="Continue"
-        />
+      <div className="mt-6 flex min-h-0 w-130 max-w-full flex-1 flex-col">
+        <ProviderSearch onChange={onQuery} value={query} />
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto scroll-fade-y px-1 pb-1">
+          {configs && (
+            <ProviderList
+              configs={configs}
+              onConnect={(type) => {
+                onOpen(type, true);
+              }}
+              onOpen={(type) => {
+                onOpen(type, false);
+              }}
+              query={query}
+            />
+          )}
+        </div>
       </div>
     </SetupPage>
+  );
+}
+
+/**
+ * One provider's own page: its key, or its address, with OpenRouter's browser
+ * connect inside it. One the provider accepts ends the step, unless it's an
+ * OpenRouter key on an account with no credits.
+ */
+function ProviderPage({
+  onBack,
+  onOtherServer,
+  ...adding
+}: Parameters<typeof useAddProvider>[0] & {
+  onBack: () => void;
+  onOtherServer: () => void;
+}) {
+  const page = useAddProvider(adding);
+  return (
+    <form
+      className="contents"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void page.add();
+      }}
+    >
+      <SetupPage
+        footer={
+          <SetupFooter
+            label={page.isBusy ? "Checking…" : "Continue"}
+            next={page.isPasting ? (page.isReady ? "primary" : "off") : "none"}
+            onBack={onBack}
+            pending={page.isBusy}
+            submits
+          />
+        }
+        hero={
+          <BrandTile>
+            <AIProviderIcon colored type={adding.provider.type} />
+          </BrandTile>
+        }
+        subtitle={page.line}
+        title={page.title}
+      >
+        <div className="w-120 max-w-full pb-1">
+          <AddProviderFields onOtherServer={onOtherServer} page={page} />
+        </div>
+      </SetupPage>
+    </form>
   );
 }
 

@@ -143,6 +143,7 @@ export function SetupFooter({
   onContinue,
   pending = false,
   skip,
+  submits = false,
 }: {
   back?: boolean;
   /** What Continue says. */
@@ -154,6 +155,8 @@ export function SetupFooter({
   pending?: boolean;
   /** A quiet link in Continue's place, on a page whose way on is a skip ("Not now"). */
   skip?: { label: string; onClick: () => void };
+  /** Continue submits the form the page is in, in place of `onContinue`. */
+  submits?: boolean;
 }) {
   return (
     <div className="flex shrink-0 items-center justify-between px-8 pt-5 pb-6">
@@ -162,6 +165,7 @@ export function SetupFooter({
           <Button
             className="h-9 gap-2.5 px-5"
             onClick={onBack}
+            type="button"
             variant="ghost-muted"
           >
             <span className="grid size-4 place-items-center">
@@ -186,6 +190,7 @@ export function SetupFooter({
             className="h-10 px-5 text-base"
             disabled={next === "off" || pending}
             onClick={onContinue}
+            type={submits ? "submit" : "button"}
             variant={next === "quiet" ? "default" : "brand"}
           >
             {label}

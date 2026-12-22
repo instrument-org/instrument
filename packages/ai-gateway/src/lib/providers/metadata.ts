@@ -284,7 +284,7 @@ const PROVIDER_METADATA = {
     description: "Access an extensive catalog of models across providers",
     name: "OpenRouter",
     quirks: { supportsMultipartToolResults: true },
-    tags: ["recommended", "imageGeneration", "videoGeneration", "webSearch"],
+    tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "openrouter",
     url: "https://openrouter.ai",
   },

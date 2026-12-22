@@ -1,39 +1,48 @@
 import { atomWithoutSuspense } from "@/client/lib/atom-without-suspense";
 import { logger } from "@/client/lib/logger";
-import { rpcClient } from "@/client/rpc/client";
-import { type ProviderMetadata } from "@instrument-org/ai-gateway/client";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { type AIProviderType } from "@instrument-org/shared";
 import { atom } from "jotai";
 import { sort } from "radashi";
 
+/** What the app knows of a provider, with the models its key makes media with. */
+export type AddableProvider =
+  RPCOutput["providerConfig"]["metadata"]["list"][number];
+
 interface ProviderMetadataData {
-  providerMetadataMap: Map<AIProviderType, ProviderMetadata>;
-  sortedProviderMetadata: ProviderMetadata[];
+  /** The providers added with a key or an address, in the order they are listed. */
+  addableProviders: AddableProvider[];
+  providerMetadataMap: Map<AIProviderType, AddableProvider>;
 }
 
 const defaultProviderMetadata: ProviderMetadataData = {
+  addableProviders: [],
   providerMetadataMap: new Map(),
-  sortedProviderMetadata: [],
 };
+
+/** The providers most people bring a key from, first in the list. */
+const LEADING: AIProviderType[] = [
+  "openrouter",
+  "anthropic",
+  "openai",
+  "google",
+];
 
 const baseProviderMetadataAtom = atom(async () => {
   try {
     const list = await rpcClient.providerConfig.metadata.list.call();
-    const metadataMap = new Map(list.map((item) => [item.type, item]));
-
     return {
-      providerMetadataMap: metadataMap,
-      sortedProviderMetadata: sort(
-        [...metadataMap.values()],
-        (metadata) => {
-          // OpenAI compatible provider should be at the bottom
-          if (metadata.type === "openai-compatible") {
-            return -1;
-          }
-          return Number(metadata.tags.includes("recommended"));
+      addableProviders: sort(
+        list.filter((provider) => provider.canAddManually),
+        ({ type }) => {
+          const place = LEADING.indexOf(type);
+          return place !== -1
+            ? place
+            : // A server the app has no name for goes after those it knows.
+              LEADING.length + Number(type === "openai-compatible");
         },
-        true,
       ),
+      providerMetadataMap: new Map(list.map((item) => [item.type, item])),
     };
   } catch (error) {
     logger.error(`Error fetching provider metadata`, error);

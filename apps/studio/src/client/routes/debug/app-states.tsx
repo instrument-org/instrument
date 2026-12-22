@@ -79,13 +79,30 @@ function RouteComponent() {
               }}
             />
           </StateRow>
-          <StateRow description="Opens the sign-in dialog." id="sign-in">
-            <StateButton
-              label="Open"
-              onClick={() => {
-                openLogin();
-              }}
-            />
+          <StateRow
+            description="Opens the Add a provider sheet, for chats or for what makes images or videos."
+            id="add-provider"
+          >
+            <div className="flex gap-2">
+              <StateButton
+                label="Chat"
+                onClick={() => {
+                  openLogin();
+                }}
+              />
+              <StateButton
+                label="Image"
+                onClick={() => {
+                  openLogin({ makes: "image" });
+                }}
+              />
+              <StateButton
+                label="Video"
+                onClick={() => {
+                  openLogin({ makes: "video" });
+                }}
+              />
+            </div>
           </StateRow>
           <StateRow
             description="Opens the list of keyboard shortcuts."

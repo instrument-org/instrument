@@ -4,6 +4,8 @@ import {
   type LoginModalProps,
 } from "@/client/atoms/login-modal";
 import { behindWebsiteWaitAtom } from "@/client/atoms/website-wait";
+import { ADD_PROVIDER_TITLES } from "@/client/components/add-provider/provider-words";
+import { PROVIDER_DIALOG_WIDTH } from "@/client/components/add-provider/sheet-frame";
 import { FreeAccountPage } from "@/client/components/setup/steps/free-account";
 import { AddProviderSheet } from "@/client/components/studio-modals/add-provider-sheet";
 import {
@@ -18,6 +20,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/client/components/ui/dialog";
+import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { useDeferredModalState } from "@/client/hooks/use-deferred-modal-state";
@@ -26,7 +29,9 @@ import {
   checkInstrumentSignIn,
   type SignInTaker,
 } from "@/client/lib/connect-answers";
+import { captureException } from "@/client/lib/capture-exception";
 import { cn } from "@/client/lib/utils";
+import { rpcClient } from "@/client/rpc/client";
 import { type SignInPurpose } from "@/shared/website-wait";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useAtom, useAtomValue } from "jotai";
@@ -70,6 +75,7 @@ export function LoginModal() {
   };
 
   useModalBack(close, isOpen);
+  useVideoWakeHold(isOpen && state.props?.makes === "video");
 
   return (
     <Dialog
@@ -130,6 +136,8 @@ function LoginModalContent({
   // Where the sign-in goes once the account is read, when it isn't done.
   const [next, setNext] = useState(props?.after?.next);
   const isSheet = !instrumentOnly && next === undefined;
+  // A key typed in the sheet, which closing asks about before it goes.
+  const [hasTyped, setHasTyped] = useState(false);
   const taker = useSignInTaker(isOpen, {
     onFinish: onComplete,
     onNext: setNext,
@@ -142,19 +150,25 @@ function LoginModalContent({
         "flex w-full flex-col gap-0 overflow-hidden bg-background p-0 outline-none focus:outline-none focus-visible:outline-none",
         isBehindWait && "invisible",
       )}
-      maxWidth={isSheet ? "560px" : "760px"}
+      edits={hasTyped ? "unsaved" : undefined}
+      maxWidth={isSheet ? PROVIDER_DIALOG_WIDTH : "760px"}
       onExitComplete={onExitComplete}
-      // Radix auto-focuses the first focusable element on open, painting a
-      // focus ring the user never asked for. Prevent it (the focus trap still
-      // works once they tab); focus moves to the content container instead.
+      onKeyDown={pressDefaultOnReturn}
+      // The keyboard starts on the dialog itself, with nothing ringed: Return
+      // and Esc answer it, and Tab reaches the rows and buttons.
       onOpenAutoFocus={(event) => {
         event.preventDefault();
+        if (event.currentTarget instanceof HTMLElement) {
+          event.currentTarget.focus({ preventScroll: true });
+        }
       }}
       overlayClassName={isBehindWait ? "invisible" : undefined}
       showCloseButton={false}
     >
       <DialogTitle className="sr-only">
-        {instrumentOnly ? "Sign in" : "Add an AI provider"}
+        {instrumentOnly
+          ? "Sign in"
+          : ADD_PROVIDER_TITLES[props?.makes ?? "chat"]}
       </DialogTitle>
       <div className="absolute top-3 right-3 z-10">
         <DialogClose asChild>
@@ -198,11 +212,43 @@ function LoginModalContent({
               setSignedIn({ from, result });
               checkInstrumentSignIn(result, taker);
             }}
+            onTyped={setHasTyped}
           />
         </div>
       )}
     </DialogContent>
   );
+}
+
+/**
+ * While the sheet asks which provider and model make videos, chats waiting on
+ * one wait for the answer: the call stays open for as long as `isAsking`, and
+ * a window that goes away ends it as closing the sheet does.
+ */
+function useVideoWakeHold(isAsking: boolean) {
+  useEffect(() => {
+    if (!isAsking) {
+      return;
+    }
+    const answered = new AbortController();
+    const hold = async () => {
+      const held = await rpcClient.gateway.videoModels.live.choosing.call(
+        undefined,
+        { signal: answered.signal },
+      );
+      for await (const _ of held) {
+        // Nothing to read: it is the open call that holds.
+      }
+    };
+    hold().catch((error: unknown) => {
+      if (!answered.signal.aborted) {
+        captureException(error);
+      }
+    });
+    return () => {
+      answered.abort();
+    };
+  }, [isAsking]);
 }
 
 /**
@@ -247,6 +293,7 @@ function SignInFromPage({
   onComplete,
   onDismiss,
   onSignedIn,
+  onTyped,
   purpose,
 }: {
   freeAccount: boolean;
@@ -256,6 +303,7 @@ function SignInFromPage({
   onComplete: () => void;
   onDismiss: () => void;
   onSignedIn: (from: "log-in" | "sheet", result: ConnectResult) => void;
+  onTyped: (hasTyped: boolean) => void;
   purpose: SignInPurpose;
 }) {
   return freeAccount ? (
@@ -284,6 +332,7 @@ function SignInFromPage({
       onInstrumentSignedIn={(result) => {
         onSignedIn("sheet", result);
       }}
+      onTyped={onTyped}
     />
   );
 }

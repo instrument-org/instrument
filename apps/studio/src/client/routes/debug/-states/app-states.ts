@@ -3,7 +3,7 @@ import { type DebugStateEntry } from "./types";
 /** The states this page draws, each reached at its `?state=`. */
 export const appStates = [
   { id: "settings", label: "Settings" },
-  { id: "sign-in", label: "Sign in" },
+  { id: "add-provider", label: "Add a provider" },
   { id: "keyboard-shortcuts", label: "Keyboard shortcuts" },
   { id: "update-downloading", label: "Downloading" },
   { id: "update-check-fails", label: "Check fails" },

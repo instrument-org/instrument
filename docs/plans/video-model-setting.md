@@ -8,10 +8,11 @@ Someone who pays for Grok, or has a key with Google, xAI, OpenRouter or Vercel A
 
 ## What it is
 
-- **Video model** in Settings › AI providers, under Image model and shown only once something connected makes videos. It uses the image model's code for everything that is the same: the first pick, the reset when its connection is removed, the picker over the connections that make it, a provider added from the picker. It has its own file, `video-model.json` in the workspace's machine folder.
+- **Video model** in Settings › AI providers, under Image model and shown only once something connected makes videos. It uses the image model's code for everything that is the same: the first pick, the reset when its connection is removed, the picker over the connections that make it, and Add a provider, which lists only what makes videos and ends on choosing the model. It has its own file, `video-model.json` in the workspace's machine folder.
 - **`generate_video`** starts a video and answers at once. The agent never waits on it: the chat hears when it is done.
 - **The job file**, `video-jobs.json` in the machine folder, holds every video under way. A job is written before the provider is asked, so a quit or a crash never loses a video that was started: the next launch goes on checking, and one whose answer never arrived is told of as unknown.
-- **A connection made later** wakes the chats waiting on one.
+- **A connection made later** wakes the chats waiting on one. While a window has Add a video provider open, main holds that wake (`video-provider-watch.ts`), so the chat carries on with the model chosen there; closing the sheet, or the window going away, lets it go.
+- **The way in** when nothing makes videos is the link in the agent's reply, `instrument://settings/video-model`, which opens Add a video provider over Settings.
 - **The defaults** are the best model each connection has that takes a starting picture, about six seconds at 720p. A cheaper, weaker one is listed and never picked by the app.
 
 ## Rules

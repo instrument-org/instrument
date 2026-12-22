@@ -15,8 +15,8 @@ export interface LoginModalProps {
   // Instrument's free trial in it while signed out.
   instrumentOnly?: boolean;
   // The Add a provider sheet with only the providers that make images, or
-  // videos, for Settings › Image model and Video model and a chat's card: one
-  // added finishes the flow with no main model step after it.
+  // videos, for Settings › Image model and Video model: it ends on the model
+  // that makes them rather than on the main model step.
   makes?: MediaKind;
   // Back in the Add a provider sheet's footer, to what opened it.
   onBack?: () => void;

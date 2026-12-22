@@ -47,21 +47,22 @@ const VercelVideoModelSchema = z.object({
 /**
  * The models each gateway's picker lists first, in this order, and the first
  * of them the one the app picks: a short list that covers the best clips, the
- * longest and the most realistic.
+ * longest and the most realistic. The names are the catalog's, for naming
+ * them before there is a key to read it with.
  */
-const RECOMMENDED = {
+export const RECOMMENDED_VIDEO_MODELS = {
   openrouter: [
-    "x-ai/grok-imagine-video-1.5",
-    "meta/muse-video-2",
-    "bytedance/seedance-2.6",
-    "google/veo-3.1",
-    "runway/gen-4.5",
+    { id: "x-ai/grok-imagine-video-1.5", name: "Grok Imagine Video 1.5" },
+    { id: "meta/muse-video-2", name: "Muse Video 2" },
+    { id: "bytedance/seedance-2.6", name: "Seedance 2.6" },
+    { id: "google/veo-3.1", name: "Veo 3.1" },
+    { id: "runway/gen-4.5", name: "Gen-4.5" },
   ],
   vercel: [
-    "klingai/kling-4.0",
-    "meta/muse-video-2.0",
-    "bytedance/seedance-2.6",
-    "google/veo-3.1-generate-001",
+    { id: "klingai/kling-4.0", name: "Kling 4.0" },
+    { id: "meta/muse-video-2.0", name: "Muse Video 2.0" },
+    { id: "bytedance/seedance-2.6", name: "Seedance 2.6" },
+    { id: "google/veo-3.1-generate-001", name: "Veo 3.1" },
   ],
 } as const;
 
@@ -154,7 +155,7 @@ export function parseVercelVideoModels(data: unknown) {
 
 function parseCatalog(
   data: unknown,
-  type: keyof typeof RECOMMENDED,
+  type: keyof typeof RECOMMENDED_VIDEO_MODELS,
   read: (
     raw: unknown,
   ) => Pick<KnownVideoModel, "id" | "name" | "params"> | undefined,
@@ -166,7 +167,9 @@ function parseCatalog(
         cause: error,
       }),
   ).map(({ data: entries }) => {
-    const recommended: readonly string[] = RECOMMENDED[type];
+    const recommended = RECOMMENDED_VIDEO_MODELS[type].map(
+      ({ id }): string => id,
+    );
     const models = entries.flatMap((raw): KnownVideoModel[] => {
       const model = read(raw);
       const [maker, canonicalId] = model?.id.split("/") ?? [];

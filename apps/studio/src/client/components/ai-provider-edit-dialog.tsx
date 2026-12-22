@@ -1,15 +1,19 @@
+import { Field } from "@/client/components/add-provider/fields";
+import {
+  DefaultButton,
+  PROVIDER_DIALOG_WIDTH,
+  ProviderTile,
+  SheetFrame,
+} from "@/client/components/add-provider/sheet-frame";
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
-  DialogBody,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { Input } from "@/client/components/ui/input";
-import { Label } from "@/client/components/ui/label";
+import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
 import { rpcClient } from "@/client/rpc/client";
 import { type ClientAIProviderConfig } from "@/shared/schemas/provider";
 import { isDefinedError } from "@orpc/client";
@@ -18,7 +22,6 @@ import { useAtomValue } from "jotai";
 import { useState } from "react";
 
 import { providerMetadataAtom } from "../atoms/provider-metadata";
-import { AIProviderIcon } from "./ai-provider-icon";
 import { ConfirmRemoveProvider } from "./provider-config-list-item";
 import { Alert, AlertDescription } from "./ui/alert";
 
@@ -95,10 +98,6 @@ export function AIProviderEditDialog({
     );
   };
 
-  const handleClose = () => {
-    handleOpenChange(false);
-  };
-
   const hasChanges =
     displayName.trim() !== (config.displayName || "") || newKey !== "";
 
@@ -107,155 +106,188 @@ export function AIProviderEditDialog({
   }
 
   const label = config.displayName ?? providerMetadata.name;
+  const isServer = config.type === "openai-compatible";
 
   return (
     <Dialog onOpenChange={handleOpenChange} open={open}>
       <DialogContent
+        aria-describedby={undefined}
+        className="flex flex-col gap-0 overflow-hidden bg-background p-0"
         edits={
           apiKey !== "" || displayName !== (config.displayName || "")
             ? "unsaved"
             : undefined
         }
-        maxWidth="425px"
+        maxWidth={PROVIDER_DIALOG_WIDTH}
+        onKeyDown={pressDefaultOnReturn}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) {
+            event.currentTarget.focus({ preventScroll: true });
+          }
+        }}
       >
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <AIProviderIcon type={config.type} />
-            {label}
-          </DialogTitle>
-          <DialogDescription>{providerMetadata.description}</DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <div className="space-y-4 py-4">
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <Label htmlFor="display-name">Name</Label>
-                <div className="text-xs text-muted-foreground">
-                  Custom name to identify this provider
-                </div>
-              </div>
-              <Input
-                id="display-name"
-                onChange={(e) => {
-                  setDisplayName(e.target.value);
-                  setErrorMessage(null);
-                }}
-                placeholder={`E.g. ${providerMetadata.name}`}
-                spellCheck={false}
-                type="text"
-                value={displayName}
-              />
-            </div>
-
-            {config.baseURL && (
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <Label htmlFor="base-url">Base URL</Label>
-                </div>
-                <Input
-                  className="font-mono"
-                  disabled
-                  id="base-url"
-                  readOnly
-                  spellCheck={false}
-                  type="text"
-                  value={config.baseURL}
-                />
-              </div>
-            )}
-            {providerMetadata.requiresAPIKey && (
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <Label htmlFor="api-key">API Key</Label>
-                </div>
-
-                {config.maskedApiKey && !replacingKey ? (
-                  <div className="flex items-center gap-2">
+        <DialogTitle className="sr-only">{label}</DialogTitle>
+        <form
+          className="contents"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (hasChanges && !updateMutation.isPending) {
+              handleSave();
+            }
+          }}
+        >
+          <SheetFrame
+            footer={
+              <>
+                <Button
+                  disabled={updateMutation.isPending}
+                  onClick={() => {
+                    setConfirmingRemove(true);
+                  }}
+                  type="button"
+                  variant="ghost-destructive"
+                >
+                  Remove…
+                </Button>
+                <span className="flex gap-2">
+                  <Button
+                    onClick={() => {
+                      handleOpenChange(false);
+                    }}
+                    type="button"
+                    variant="outline"
+                  >
+                    Cancel
+                    <span aria-hidden className="contents">
+                      <ShortcutKeys accelerator="Escape" />
+                    </span>
+                  </Button>
+                  <DefaultButton
+                    disabled={!hasChanges || updateMutation.isPending}
+                  >
+                    {updateMutation.isPending
+                      ? newKey
+                        ? "Checking…"
+                        : "Saving…"
+                      : "Save"}
+                  </DefaultButton>
+                </span>
+              </>
+            }
+            line={
+              config.maskedApiKey
+                ? "Added with an API key."
+                : isServer
+                  ? "A server that works with the OpenAI API."
+                  : `${providerMetadata.description}.`
+            }
+            mark={<ProviderTile type={config.type} />}
+            title={label}
+          >
+            <div className="mt-5 flex flex-col gap-5">
+              {config.baseURL && (
+                <Field
+                  label={
+                    providerMetadata.requiresAPIKey && !isServer
+                      ? "Base URL"
+                      : "Address"
+                  }
+                >
+                  {(id) => (
                     <Input
                       className="font-mono"
                       disabled
-                      id="api-key"
+                      id={id}
                       readOnly
                       spellCheck={false}
-                      type="text"
-                      value={config.maskedApiKey}
+                      value={config.baseURL}
                     />
-                    <Button
-                      onClick={() => {
-                        setReplacingKey(true);
-                      }}
-                      type="button"
-                      variant="outline"
-                    >
-                      Replace
-                    </Button>
-                  </div>
-                ) : (
+                  )}
+                </Field>
+              )}
+              {providerMetadata.requiresAPIKey && (
+                <Field label={isServer ? "API key (optional)" : "API key"}>
+                  {(id) =>
+                    config.maskedApiKey && !replacingKey ? (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          className="font-mono"
+                          disabled
+                          id={id}
+                          readOnly
+                          spellCheck={false}
+                          value={config.maskedApiKey}
+                        />
+                        <Button
+                          onClick={() => {
+                            setReplacingKey(true);
+                          }}
+                          type="button"
+                          variant="outline"
+                        >
+                          Replace
+                        </Button>
+                      </div>
+                    ) : (
+                      <Input
+                        autoFocus={replacingKey}
+                        className="font-mono"
+                        data-secret-field=""
+                        id={id}
+                        onChange={(event) => {
+                          handleApiKeyChange(event.target.value);
+                        }}
+                        placeholder={
+                          isServer
+                            ? undefined
+                            : `${providerMetadata.api.keyFormat ?? ""}...xyz123`
+                        }
+                        spellCheck={false}
+                        type="text"
+                        value={apiKey}
+                      />
+                    )
+                  }
+                </Field>
+              )}
+              <Field label="Name">
+                {(id) => (
                   <Input
-                    autoFocus={replacingKey}
-                    className="font-mono"
-                    data-secret-field=""
-                    id="api-key"
-                    onChange={(e) => {
-                      handleApiKeyChange(e.target.value);
+                    id={id}
+                    onChange={(event) => {
+                      setDisplayName(event.target.value);
+                      setErrorMessage(null);
                     }}
-                    placeholder={`${providerMetadata.api.keyFormat ?? ""}...xyz123`}
+                    placeholder={`E.g. ${providerMetadata.name}`}
                     spellCheck={false}
                     type="text"
-                    value={apiKey}
+                    value={displayName}
                   />
                 )}
-              </div>
-            )}
-            {errorMessage && (
-              <Alert variant="destructive">
-                <AlertDescription className="flex flex-col gap-2">
-                  <div>{errorMessage}</div>
-                  {keyRefused && (
-                    <Button
-                      className="w-fit"
-                      onClick={() => {
-                        handleSave(true);
-                      }}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      Save anyway
-                    </Button>
-                  )}
-                </AlertDescription>
-              </Alert>
-            )}
-          </div>
-        </DialogBody>
-        <DialogFooter className="flex items-center">
-          <Button
-            disabled={updateMutation.isPending}
-            onClick={() => {
-              setConfirmingRemove(true);
-            }}
-            variant="ghost-destructive"
-          >
-            Remove…
-          </Button>
-          <div className="flex-1" />
-          <Button onClick={handleClose} type="button" variant="outline">
-            Cancel
-          </Button>
-          <Button
-            disabled={!hasChanges || updateMutation.isPending}
-            onClick={() => {
-              handleSave();
-            }}
-          >
-            {updateMutation.isPending
-              ? newKey
-                ? "Checking…"
-                : "Saving..."
-              : "Save"}
-          </Button>
-        </DialogFooter>
+              </Field>
+              {errorMessage && (
+                <Alert variant="destructive">
+                  <AlertDescription className="gap-2 text-foreground">
+                    {errorMessage}
+                    {keyRefused && (
+                      <Button
+                        onClick={() => {
+                          handleSave(true);
+                        }}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        Save anyway
+                      </Button>
+                    )}
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
+          </SheetFrame>
+        </form>
       </DialogContent>
       <ConfirmRemoveProvider
         id={config.id}

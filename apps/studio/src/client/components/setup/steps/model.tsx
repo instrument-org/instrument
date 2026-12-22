@@ -287,26 +287,12 @@ export function MainModelList({
           box.
         </p>
       ) : isShort ? (
-        <div className="flex w-140 max-w-full flex-col rounded-2xl border bg-card p-2">
-          <CurrentModel choice={choice} />
-          {shortList(models, recommended).map((model, index, shown) => (
-            <div key={model.uri}>
-              {/* A rule between rows, left blank beside the picked one,
-                whose own fill sets it apart. */}
-              {index > 0 && (
-                <div
-                  className={cn(
-                    "ml-13 h-px",
-                    model.uri !== chosen &&
-                      shown[index - 1]?.uri !== chosen &&
-                      "bg-gray-100 dark:bg-white/5",
-                  )}
-                />
-              )}
-              <ModelRow {...rowProps(model)} />
-            </div>
-          ))}
-        </div>
+        <ShortList
+          chosen={chosen}
+          head={<CurrentModel choice={choice} />}
+          models={shortList(models, recommended)}
+          rowProps={rowProps}
+        />
       ) : (
         <LongList
           count={models.length}
@@ -352,18 +338,55 @@ function CurrentModel({ choice }: { choice: MainModelChoice }) {
   );
 }
 
+/** A few models to pick from, all in sight, in a card inside a `RadioGroup`. */
+export function ShortList<Model extends { uri: string }>({
+  chosen,
+  head,
+  models,
+  rowProps,
+}: {
+  /** The URI of the one picked. */
+  chosen: string | undefined;
+  head?: ReactNode;
+  models: Model[];
+  rowProps: (model: Model) => Parameters<typeof ModelRow>[0];
+}) {
+  return (
+    <div className="flex w-140 max-w-full flex-col rounded-2xl border bg-card p-2">
+      {head}
+      {models.map((model, index) => (
+        <div key={model.uri}>
+          {/* A rule between rows, left blank beside the picked one,
+            whose own fill sets it apart. */}
+          {index > 0 && (
+            <div
+              className={cn(
+                "ml-13 h-px",
+                model.uri !== chosen &&
+                  models[index - 1]?.uri !== chosen &&
+                  "bg-gray-100 dark:bg-white/5",
+              )}
+            />
+          )}
+          <ModelRow {...rowProps(model)} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Frame 28's box: search across the top, and the groups scrolling under it. */
-function LongList({
+export function LongList<Model extends { uri: string }>({
   count,
   groups,
   head,
   rowProps,
 }: {
   count: number;
-  groups: (query: string) => ReturnType<typeof longListGroups>;
+  groups: (query: string) => { label: string; models: Model[] }[];
   /** What sits over the search: the current model, when there is one. */
   head?: ReactNode;
-  rowProps: (model: AIGatewayModel.Type) => Parameters<typeof ModelRow>[0];
+  rowProps: (model: Model) => Parameters<typeof ModelRow>[0];
 }) {
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);

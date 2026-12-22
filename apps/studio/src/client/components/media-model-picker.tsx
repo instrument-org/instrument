@@ -30,6 +30,7 @@ import {
   OUR_MODELS,
 } from "@instrument-org/shared";
 import { type MediaKind } from "@/client/lib/media-kind";
+import { type MediaModel } from "@/client/lib/media-models";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -54,13 +55,6 @@ import {
 import { ModelMakerIcon } from "./model-maker-icon";
 
 type ImageList = RPCOutput["gateway"]["imageModels"]["list"];
-type VideoModel = RPCOutput["gateway"]["videoModels"]["list"]["models"][number];
-
-/** What the panel reads of an image or a video model. */
-type MediaModel = Pick<
-  VideoModel,
-  "id" | "maker" | "name" | "recommended" | "replacedBy" | "uri"
->;
 
 /** What each kind's picker says. */
 const WORDS: Record<

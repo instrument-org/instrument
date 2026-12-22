@@ -6,7 +6,8 @@ import { renderWithDefaultStore } from "@/tests/render";
 
 import { LoginModal } from "./login-modal";
 
-// The sheet as two buttons: a Google sign-in that went through, and Done.
+const onDefault = vi.hoisted(() => vi.fn());
+// A Google sign-in that went through, Done, a field and a filled button.
 vi.mock("@/client/components/studio-modals/add-provider-sheet", () => ({
   AddProviderSheet: ({
     onDone,
@@ -16,6 +17,10 @@ vi.mock("@/client/components/studio-modals/add-provider-sheet", () => ({
     onInstrumentSignedIn: (result: unknown) => void;
   }) => (
     <>
+      <input aria-label="API key" />
+      <button data-default="" onClick={onDefault} type="button">
+        Choose
+      </button>
       <button
         onClick={() => {
           onInstrumentSignedIn({});
@@ -37,6 +42,26 @@ vi.mock("@/client/components/studio-modals/instrument-log-in", () => ({
   ),
   InstrumentLogInPage: () => null,
   useHasOwnAI: () => false,
+}));
+
+const held = vi.hoisted(() => ({
+  signals: [] as (AbortSignal | undefined)[],
+}));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    gateway: {
+      videoModels: {
+        live: {
+          choosing: {
+            call: (_: undefined, { signal }: { signal?: AbortSignal }) => {
+              held.signals.push(signal);
+              return new Promise(() => {});
+            },
+          },
+        },
+      },
+    },
+  }),
 }));
 
 describe("LoginModal", () => {
@@ -86,5 +111,33 @@ describe("LoginModal", () => {
     });
 
     expect(screen.getByText("after: plans")).toBeDefined();
+  });
+
+  it("holds the chats waiting on a video model until the video sheet closes", () => {
+    renderWithDefaultStore(<LoginModal />);
+    act(() => {
+      openLogin({ makes: "image" });
+    });
+    expect(held.signals).toEqual([]);
+
+    act(() => {
+      openLogin({ makes: "video" });
+    });
+    expect(held.signals.map((signal) => signal?.aborted)).toEqual([false]);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(held.signals.map((signal) => signal?.aborted)).toEqual([true]);
+  });
+
+  it("presses the filled button on Return, from anywhere but a field", () => {
+    renderWithDefaultStore(<LoginModal />);
+    act(() => {
+      openLogin({ makes: "video" });
+    });
+    const dialog = screen.getByRole("dialog", { name: "Add a video provider" });
+    expect(document.activeElement).toBe(dialog);
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    expect(onDefault).not.toHaveBeenCalled();
+    fireEvent.keyDown(dialog, { key: "Enter" });
+    expect(onDefault).toHaveBeenCalledTimes(1);
   });
 });

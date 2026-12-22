@@ -1,4 +1,5 @@
 import { renderWithProviders } from "@/tests/render";
+import { ORPCError } from "@orpc/client";
 import { fireEvent, screen } from "@testing-library/react";
 import {
   afterEach,
@@ -50,6 +51,10 @@ const plans = vi.hoisted(() => ({
   grok: false,
 }));
 vi.mock("@/client/lib/connect-toast", () => ({ showConnectToast: vi.fn() }));
+const said = vi.hoisted(() => vi.fn());
+vi.mock("@/client/lib/toast", () => ({
+  toast: { error: said, success: said, warning: said },
+}));
 vi.mock("@/client/hooks/use-connected-plans", () => ({
   useConnectedPlans: () => plans,
 }));
@@ -64,6 +69,20 @@ const account = vi.hoisted(() => ({
   hasToken: true,
   offerSnapshot: undefined as unknown,
   readOffer: (): Promise<unknown> => Promise.resolve(null),
+}));
+/** The model a connection makes videos with, by its place in the catalog. */
+const videoModel = (id: string, providerConfigId = "new") => ({
+  id,
+  maker: "google",
+  name: `Model ${id}`,
+  uri: `google/${id}?provider=google&providerConfigId=${providerConfigId}`,
+});
+const gateway = vi.hoisted(() => ({
+  create: vi.fn(
+    (_: unknown): Promise<unknown> => Promise.resolve({ id: "new" }),
+  ),
+  setVideoModelURI: vi.fn(() => Promise.resolve()),
+  videoModels: [] as unknown[],
 }));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
@@ -101,26 +120,62 @@ vi.mock("@/client/rpc/client", async () => ({
         }),
       },
     },
+    gateway: {
+      videoModels: {
+        list: {
+          call: () =>
+            Promise.resolve({
+              connections: [
+                { id: "k1", type: "google" },
+                {
+                  firstModelURI: videoModel("a").uri,
+                  id: "new",
+                  type: "google",
+                },
+              ],
+              errors: [],
+              models: gateway.videoModels,
+            }),
+        },
+      },
+    },
+    preferences: { setVideoModelURI: { call: gateway.setVideoModelURI } },
     claudeAccount: { live: { status: live("claude", { kind: "signed-out" }) } },
     grokAccount: { live: { status: live("grok", { accounts: [] }) } },
     providerConfig: {
+      create: {
+        mutationOptions: () => ({ mutationFn: gateway.create }),
+      },
       metadata: {
         list: {
           call: () =>
             Promise.resolve(
               [
-                ["anthropic", "Anthropic", []],
-                ["google", "Google", ["imageGeneration", "videoGeneration"]],
-                ["openai", "OpenAI", ["imageGeneration"]],
-                ["together", "Together AI", []],
-              ].map(([type, name, tags]) => ({
+                ["anthropic", "Anthropic", {}],
+                [
+                  "google",
+                  "Google",
+                  {
+                    image: { hasMore: false, names: ["Banana"] },
+                    video: { hasMore: false, names: ["Omni", "Omni Lite"] },
+                  },
+                ],
+                ["ollama", "Ollama", {}],
+                [
+                  "openai",
+                  "OpenAI",
+                  { image: { hasMore: true, names: ["Flare"] } },
+                ],
+                ["openai-compatible", "Custom provider", {}],
+              ].map(([type, name, mediaModels]) => ({
                 api: { defaultBaseURL: "https://example.com" },
                 canAddManually: true,
                 description: `${String(name)} models`,
+                mediaModels,
                 name,
                 quirks: { supportsMultipartToolResults: false },
-                requiresAPIKey: true,
-                tags,
+                requiresAPIKey: type !== "ollama",
+                tags: [],
                 type,
                 url: "https://example.com",
               })),
@@ -129,12 +184,8 @@ vi.mock("@/client/rpc/client", async () => ({
       },
       live: {
         list: live("keys", [
-          {
-            displayName: "OpenRouter",
-            id: "k1",
-            maskedApiKey: "sk-o····4f2a",
-            type: "openrouter",
-          },
+          { displayName: "Google", id: "k1", type: "google" },
+          { displayName: "Mac Studio", id: "k2", type: "openai-compatible" },
         ]),
       },
     },
@@ -149,6 +200,16 @@ const sheet = (
   />
 );
 
+/** A row that opens a provider's own page. */
+const row = (name: string) =>
+  screen.getByRole("button", { name: new RegExp(`^${name}`) });
+const listed = () =>
+  screen.getAllByRole("region").map((section) => ({
+    [section.getAttribute("aria-label") ?? ""]: [
+      ...section.querySelectorAll(".truncate.font-medium"),
+    ].map((name) => name.textContent),
+  }));
+
 describe("AddProviderSheet", () => {
   it("marks what is connected in its own row, with Manage", async () => {
     plans.chatgpt = true;
@@ -156,12 +217,13 @@ describe("AddProviderSheet", () => {
     renderWithProviders(sheet);
     const chatgpt = await screen.findByText("Connected as sam@example.com");
     expect(chatgpt.closest('[data-connect-row="chatgpt"]')).not.toBeNull();
-    expect(screen.getByText("OpenRouter added")).toBeTruthy();
-    // ChatGPT's row and the key row; Claude's still offers Continue.
-    expect(screen.getAllByRole("button", { name: "Manage" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Manage" })).toHaveLength(1);
     expect(
       document.querySelector('[data-connect-row="claude"] button')?.textContent,
-    ).toBe("Continue");
+    ).toBe("Sign in");
+    expect(row("Google").textContent).toContain("Added");
+    expect(row("Anthropic").textContent).not.toContain("Added");
+    expect(row("Another server").textContent).toContain("Mac Studio added");
     plans.chatgpt = false;
   });
 
@@ -181,7 +243,7 @@ describe("AddProviderSheet", () => {
   });
 
   describe("signed out", () => {
-    const row = (provider: string) =>
+    const connectRow = (provider: string) =>
       document.querySelector(`[data-connect-row="${provider}"]`);
 
     beforeEach(() => {
@@ -201,17 +263,16 @@ describe("AddProviderSheet", () => {
     it("shows every provider and the snapshot's trial while the offer is unanswered", async () => {
       account.readOffer = () => new Promise(() => {});
       renderWithProviders(sheet);
-      expect(await screen.findByText("An API key")).toBeTruthy();
+      expect(await screen.findByText("Try Instrument free")).toBeTruthy();
       for (const provider of ["chatgpt", "claude", "grok"]) {
-        expect(row(provider)).not.toBeNull();
+        expect(connectRow(provider)).not.toBeNull();
       }
-      expect(screen.getByText("Try Instrument free")).toBeTruthy();
       expect(
         screen.getByText(
           "Sign in with Google for 7 days free. No card needed.",
         ),
       ).toBeTruthy();
-      const signIn = row("instrument")?.querySelector("button");
+      const signIn = connectRow("instrument")?.querySelector("button");
       expect(signIn?.textContent).toBe("Continue");
       expect(signIn?.disabled).toBe(false);
     });
@@ -236,10 +297,34 @@ describe("AddProviderSheet", () => {
     });
   });
 
+  it("finds providers by name or by what they offer", async () => {
+    renderWithProviders(sheet);
+    const search = await screen.findByRole("textbox", {
+      name: "Search providers",
+    });
+    await screen.findByText("Anthropic");
+    fireEvent.change(search, { target: { value: "models ANTH" } });
+    expect(listed()).toEqual([{ "API keys": ["Anthropic"] }]);
+    fireEvent.change(search, { target: { value: "mac studio" } });
+    expect(listed()).toEqual([{ "Local models": ["Another server"] }]);
+    fireEvent.change(search, { target: { value: "nothing like it" } });
+    expect(screen.queryAllByRole("region")).toEqual([]);
+    expect(screen.getByText("No results for “nothing like it”")).toBeTruthy();
+  });
+
+  it("asks for a name when the provider is added already", async () => {
+    renderWithProviders(sheet);
+    fireEvent.click(await screen.findByRole("button", { name: /^Anthropic/ }));
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(row("Google"));
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeTruthy();
+  });
+
   describe("for the image or video model", () => {
-    const imageSheet = (onComplete = vi.fn()) => (
+    const mediaSheet = (makes: "image" | "video", onComplete = vi.fn()) => (
       <AddProviderSheet
-        makes="image"
+        makes={makes}
         onComplete={onComplete}
         onDone={vi.fn()}
         onInstrumentSignedIn={vi.fn()}
@@ -248,77 +333,140 @@ describe("AddProviderSheet", () => {
 
     afterEach(() => {
       finished.grok = undefined;
+      gateway.create.mockReset().mockResolvedValue({ id: "new" });
+      gateway.setVideoModelURI.mockClear();
+      gateway.videoModels = [];
+      said.mockClear();
     });
 
-    it("offers Grok and a key, and finishes once Grok connects, with no main model step", async () => {
+    it("lists what makes images, with the trial while signed out", async () => {
+      phases.chatgpt = "idle";
+      account.hasToken = false;
+      account.offerSnapshot = {
+        plans: [],
+        trial: { cardRequired: false, days: 7 },
+      };
+      onTestFinished(() => {
+        account.hasToken = true;
+        account.offerSnapshot = undefined;
+      });
+      renderWithProviders(mediaSheet("image"));
+      expect(await screen.findByText("Flare and more")).toBeTruthy();
+      expect(listed()).toEqual([
+        { Subscriptions: ["Try Instrument free", "Grok"] },
+        { "API keys": ["OpenAI", "Google"] },
+      ]);
+    });
+
+    it("lists what makes videos, naming nothing that doesn't", async () => {
+      account.hasToken = false;
+      onTestFinished(() => {
+        account.hasToken = true;
+      });
+      const { container } = renderWithProviders(mediaSheet("video"));
+      expect(await screen.findByText("Omni and Omni Lite")).toBeTruthy();
+      expect(listed()).toEqual([
+        { Subscriptions: ["Grok"] },
+        { "API keys": ["Google"] },
+      ]);
+      expect(container.textContent).not.toContain("Mac Studio");
+    });
+
+    const addGoogleKey = async (onComplete = vi.fn()) => {
+      renderWithProviders(mediaSheet("video", onComplete));
+      fireEvent.click(await screen.findByRole("button", { name: /^Google/ }));
+      fireEvent.change(screen.getByRole("textbox", { name: "API key" }), {
+        target: { value: "test-key" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Add" }));
+      return onComplete;
+    };
+
+    it("ends a key with several models on choosing one of its own", async () => {
+      gateway.videoModels = [
+        videoModel("z", "k1"),
+        videoModel("b"),
+        videoModel("a"),
+      ];
+      const onComplete = await addGoogleKey();
+      expect(await screen.findByText("Choose a video model")).toBeTruthy();
+      // The app's own pick first, and none of the other key's.
+      const radios = screen.getAllByRole("radio");
+      expect(radios.map((radio) => radio.id)).toEqual([
+        `media-model-${videoModel("a").uri}`,
+        `media-model-${videoModel("b").uri}`,
+      ]);
+      expect(radios[0]?.getAttribute("aria-checked")).toBe("true");
+      expect(onComplete).not.toHaveBeenCalled();
+
+      fireEvent.click(radios[1] as HTMLElement);
+      fireEvent.click(screen.getByRole("button", { name: "Done" }));
+      await vi.waitFor(() => {
+        expect(onComplete).toHaveBeenCalledTimes(1);
+      });
+      expect(gateway.setVideoModelURI).toHaveBeenCalledExactlyOnceWith({
+        modelURI: videoModel("b").uri,
+      });
+    });
+
+    it("leaves the setting alone on Skip", async () => {
+      gateway.videoModels = [videoModel("a"), videoModel("b")];
+      const onComplete = await addGoogleKey();
+      fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+      expect(onComplete).toHaveBeenCalledTimes(1);
+      expect(gateway.setVideoModelURI).not.toHaveBeenCalled();
+    });
+
+    it("ends a key with one model on a toast that names it", async () => {
+      gateway.videoModels = [videoModel("a")];
+      const onComplete = await addGoogleKey();
+      await vi.waitFor(() => {
+        expect(onComplete).toHaveBeenCalledTimes(1);
+      });
+      expect(gateway.setVideoModelURI).toHaveBeenCalledExactlyOnceWith({
+        modelURI: videoModel("a").uri,
+      });
+      expect(said).toHaveBeenCalledExactlyOnceWith(
+        "Google key added",
+        expect.objectContaining({
+          description: "Chats now make videos with Model a.",
+        }),
+      );
+    });
+
+    it("says under the field why a key was refused, and adds it anyway", async () => {
+      gateway.videoModels = [videoModel("a")];
+      gateway.create.mockRejectedValueOnce(
+        new ORPCError("VERIFICATION_FAILED", {
+          defined: true,
+          message: "Google didn’t accept this key.",
+        }),
+      );
+      const onComplete = await addGoogleKey();
+      expect(
+        await screen.findByText("Google didn’t accept this key."),
+      ).toBeTruthy();
+      expect(onComplete).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Add anyway" }));
+      await vi.waitFor(() => {
+        expect(onComplete).toHaveBeenCalledTimes(1);
+      });
+      expect(
+        gateway.create.mock.calls.map(
+          ([input]) => (input as { skipValidation: boolean }).skipValidation,
+        ),
+      ).toEqual([false, true]);
+    });
+
+    it("finishes once Grok connects, with no main model step", async () => {
       phases.chatgpt = "idle";
       finished.grok = { outcome: { kind: "ready" } };
       const onComplete = vi.fn();
-      renderWithProviders(imageSheet(onComplete));
-      expect(await screen.findByText("An API key")).toBeTruthy();
-      const rows = [...document.querySelectorAll("[data-connect-row]")].map(
-        (row) => row.getAttribute("data-connect-row"),
-      );
-      expect(rows).toEqual(["grok"]);
-
-      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      renderWithProviders(mediaSheet("video", onComplete));
+      fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
       await vi.waitFor(() => {
         expect(onComplete).toHaveBeenCalledTimes(1);
       });
     });
-
-    it.each([
-      { makes: "image", rows: ["instrument", "grok"] },
-      { makes: "video", rows: ["grok"] },
-    ] as const)(
-      "offers the free trial signed out only where it makes $makes",
-      async ({ makes, rows }) => {
-        phases.chatgpt = "idle";
-        account.hasToken = false;
-        onTestFinished(() => {
-          account.hasToken = true;
-        });
-        renderWithProviders(
-          <AddProviderSheet
-            makes={makes}
-            onComplete={vi.fn()}
-            onDone={vi.fn()}
-            onInstrumentSignedIn={vi.fn()}
-          />,
-        );
-        await screen.findByText("An API key");
-        expect(
-          [...document.querySelectorAll("[data-connect-row]")].map((row) =>
-            row.getAttribute("data-connect-row"),
-          ),
-        ).toEqual(rows);
-      },
-    );
-
-    it.each([
-      { listed: ["Google", "OpenAI"], makes: "image" },
-      { listed: ["Google"], makes: "video" },
-    ] as const)(
-      "lists only the providers whose keys make $makes",
-      async ({ listed, makes }) => {
-        phases.chatgpt = "idle";
-        renderWithProviders(
-          <AddProviderSheet
-            makes={makes}
-            onComplete={vi.fn()}
-            onDone={vi.fn()}
-            onInstrumentSignedIn={vi.fn()}
-          />,
-        );
-        fireEvent.click(await screen.findByRole("button", { name: "Add key" }));
-        fireEvent.click(screen.getByRole("combobox", { name: "Provider" }));
-        const options = (await screen.findAllByRole("option")).map(
-          (option) => option.textContent,
-        );
-        expect(options).toEqual(
-          listed.map((name) => expect.stringContaining(name) as string),
-        );
-      },
-    );
   });
 });

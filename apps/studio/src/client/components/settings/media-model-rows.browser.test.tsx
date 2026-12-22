@@ -2,7 +2,12 @@ import { renderInBrowser } from "@/tests/render-browser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { ActiveTabProvider } from "@/client/hooks/use-active-tab";
+
+import { useVideoModel } from "@/client/hooks/use-media-model";
+
 import { ImageModelRow, VideoModelRow } from "./media-model-rows";
+import { type SettingsAsk, SettingsAskContext } from "./settings-ask";
 
 const uri = (model: string, provider: string, providerConfigId: string) =>
   `${model}?provider=${provider}&providerConfigId=${providerConfigId}`;
@@ -114,41 +119,39 @@ describe("ImageModelRow", () => {
     ]);
   });
 
-  it("offers only what makes images, and makes the provider added the image model", async () => {
-    answers.query.set("auth.live.hasToken", true);
-    answers.query.set("gateway.imageModels.live.list", CONNECTED);
-    answers.query.set("preferences.live.imageModelURI", auto.uri);
+  it("makes Instrument's first model the image model once signed in, and leaves a key's to the sheet", async () => {
+    answers.query.set("auth.live.hasToken", false);
+    answers.query.set("gateway.imageModels.live.list", {
+      connections: [],
+      errors: [],
+      models: [],
+    });
     const screen = await renderInBrowser(<ImageModelRow />);
-
-    await userEvent.click(
-      screen.getByRole("combobox", { name: "Image model" }),
-    );
+    const trigger = screen.getByRole("combobox", { name: "Image model" });
+    await userEvent.click(trigger);
     await userEvent.click(page.getByRole("button", { name: "Add a provider" }));
-    expect(openLogin).toHaveBeenCalledWith(
-      { makes: "image" },
-      expect.any(Function),
-    );
+    const finish = openLogin.mock.lastCall?.[1] as () => void;
 
-    // The sheet finished with a Google key added.
-    const google = uri(
-      "google/gemini-3.1-flash-lite-image",
-      "google",
-      "google-key",
-    );
+    answers.call.set("gateway.imageModels.list", {
+      ...CONNECTED,
+      connections: [{ firstModelURI: "a-key", id: "key", type: "google" }],
+    });
+    finish();
     answers.call.set("gateway.imageModels.list", {
       ...CONNECTED,
       connections: [
-        ...CONNECTED.connections,
-        { firstModelURI: google, id: "google-key", type: "google" },
+        { firstModelURI: "a-key", id: "key", type: "google" },
+        { firstModelURI: auto.uri, id: "instrument", type: "instrument" },
       ],
     });
-    const finished = openLogin.mock.lastCall?.[1] as () => void;
-    finished();
+    finish();
     await vi.waitFor(() => {
-      expect(calls).toContainEqual({
-        input: { modelURI: google },
-        path: "preferences.setImageModelURI",
-      });
+      expect(saved()).toEqual([
+        {
+          input: { modelURI: auto.uri },
+          path: "preferences.setImageModelURI",
+        },
+      ]);
     });
   });
 
@@ -259,6 +262,48 @@ describe("VideoModelRow", () => {
     );
     await expect.element(page.getByText("Drawn")).toBeVisible();
     expect(row().query()).toBeNull();
+  });
+
+  it("opens Add a video provider once for each link to it with nothing connected", async () => {
+    answers.query.set("gateway.videoModels.live.list", {
+      connections: [],
+      errors: [],
+      models: [],
+    });
+    // In the page once the list is read, in the same draw as the row's.
+    const Read = () => !useVideoModel().picker.isLoading && <p>Read</p>;
+    const read = () => page.getByText("Read");
+    const rowAsked = (ask: SettingsAsk, isActive = true) => (
+      <ActiveTabProvider isActive={isActive}>
+        <SettingsAskContext value={ask}>
+          <VideoModelRow />
+          <Read />
+        </SettingsAskContext>
+      </ActiveTabProvider>
+    );
+    const first: SettingsAsk = { n: 1, setting: "video-model" };
+    // A tab behind another waits until it is up.
+    const screen = await renderInBrowser(rowAsked(first, false));
+    await expect.element(read()).toBeVisible();
+    expect(openLogin).not.toHaveBeenCalled();
+    await screen.rerender(rowAsked(first));
+    await vi.waitFor(() => {
+      expect(openLogin).toHaveBeenCalledExactlyOnceWith(
+        { makes: "video" },
+        expect.any(Function),
+      );
+    });
+    // Leaving Settings and coming back isn't another ask.
+    await screen.unmount();
+    const again = await renderInBrowser(rowAsked(first));
+    await expect.element(read()).toBeVisible();
+    expect(openLogin).toHaveBeenCalledTimes(1);
+    await again.rerender(rowAsked({ n: 2, setting: "video-model" }));
+    await vi.waitFor(() => {
+      expect(openLogin).toHaveBeenCalledTimes(2);
+    });
+    await again.rerender(rowAsked({ n: 3, setting: "image-model" }));
+    expect(openLogin).toHaveBeenCalledTimes(2);
   });
 
   it("leads a long catalog with the models it recommends, and saves the one picked", async () => {

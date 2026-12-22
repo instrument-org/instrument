@@ -120,6 +120,34 @@ export async function computerPlaces(): Promise<ComputerPlaces> {
   };
 }
 
+/** The directory's services that keep a folder in step on a computer, by what the folder is called here. */
+const SERVICE_OF_CLOUD_FOLDER = [
+  ["Box", "box"],
+  ["Dropbox", "dropbox"],
+  ["Google Drive", "google-drive"],
+  ["iCloud Drive", "icloud"],
+  ["OneDrive", "onedrive"],
+] as const;
+
+/** The folders cloud services keep in step here, each by its name with the directory's service it is of. */
+export async function cloudServiceFolders(): Promise<
+  { name: string; path: string; service: string }[]
+> {
+  const [iCloudDrive, clouds] = await Promise.all([
+    iCloudDrivePlace(),
+    cloudPlaces(os.homedir()),
+  ]);
+  return [...(iCloudDrive ? [iCloudDrive] : []), ...clouds].flatMap((place) => {
+    // "OneDrive - Contoso" and "Dropbox (Personal)" are each their service's.
+    const known = SERVICE_OF_CLOUD_FOLDER.find(
+      ([name]) => place.name === name || place.name.startsWith(`${name} `),
+    );
+    return known
+      ? [{ name: place.name, path: place.path, service: known[1] }]
+      : [];
+  });
+}
+
 /** How long the mounts stay still before a change to them is said. */
 const VOLUMES_SETTLE_MS = 300;
 

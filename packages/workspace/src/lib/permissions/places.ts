@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { SYSTEM_DRIVE } from "../disk-root";
 import { iCloudDrivePath } from "../chat/icloud-drive";
+import { oneDriveDirsHere } from "../cloud-service";
 import { outputFolderPath } from "../chat/output-folder";
 
 /**
@@ -31,6 +32,7 @@ export const PlaceIdSchema = z.enum([
   "documents",
   "downloads",
   "icloud",
+  "cloudStorage",
   "drives",
   "appFiles",
   "photos",
@@ -41,6 +43,7 @@ export type PlaceId = z.output<typeof PlaceIdSchema>;
 
 export const PLACE_DEFAULTS = {
   appFiles: "ask",
+  cloudStorage: "ask",
   desktop: "ask",
   documents: "ask",
   downloads: "ask",
@@ -392,6 +395,10 @@ export function placePaths(
   if (mac) {
     places.push(
       { id: "icloud", paths: [inOwnHome(iCloudDrivePath())] },
+      {
+        id: "cloudStorage",
+        paths: inHome("Library/CloudStorage", "Dropbox", "Box"),
+      },
       { id: "drives", paths: ["/Volumes"] },
       // Listed, so a program sees what is in it without opening a file. But
       // not the apps' containers: macOS asks the person before a program
@@ -420,6 +427,7 @@ export function placePaths(
     );
   } else if (platform === "linux") {
     places.push(
+      { id: "cloudStorage", paths: inHome("Dropbox") },
       // The system's own /mnt, where Linux mounts a drive by hand.
       { id: "drives", paths: ["/media", "/run/media", "/mnt"] },
       // Where a Linux program keeps its settings and its data, which is what
@@ -434,6 +442,15 @@ export function placePaths(
     );
   } else {
     places.push(
+      {
+        id: "cloudStorage",
+        paths: [
+          ...new Set([
+            ...inHome("Dropbox", "Box", "iCloudDrive"),
+            ...oneDriveDirsHere(),
+          ]),
+        ],
+      },
       { id: "drives", paths: windowsDrives() },
       {
         closedUnlessAllowed: inHome(...WINDOWS_ACTIVITY_PLACES),

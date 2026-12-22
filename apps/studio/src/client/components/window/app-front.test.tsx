@@ -15,6 +15,7 @@ const served = vi.hoisted(() => ({
   commandLines: [] as unknown[],
   calls: [] as [string, unknown][],
   catalog: [] as unknown[],
+  cloudFolders: [] as unknown[],
   extensions: [] as unknown[],
   mutations: [] as [string, unknown][],
 }));
@@ -45,6 +46,8 @@ vi.mock("@/client/rpc/client", async () => ({
               invalid: [],
               toSetUp: [],
             };
+          case "workspace.permissions.cloudFolders":
+            return served.cloudFolders;
           case "browserExtensions.live.list":
             return served.extensions;
           default:
@@ -160,6 +163,7 @@ function setApps(
 
 beforeEach(() => {
   served.calls = [];
+  served.cloudFolders = [];
   served.commandLines = [];
   served.mutations = [];
 });
@@ -446,6 +450,77 @@ describe("a signed-out account with a sign-in due", () => {
 
     expect(openPage).toHaveBeenCalledTimes(1);
     expect(showTab).not.toHaveBeenCalled();
+  });
+});
+
+describe("a service with a folder on this computer", () => {
+  const folder = {
+    level: "ask",
+    name: "Gmail",
+    path: "/home/sam/Gmail",
+    service: "gmail",
+  };
+  const changes = () =>
+    served.calls.filter(([route]) =>
+      ["apps.setUp", "workspace.permissions.setFolder"].includes(route),
+    );
+
+  it("offers the folder first, and Allow adds the app with no sign-in", async () => {
+    const { onToApps, wrap } = setUp([]);
+    served.cloudFolders = [folder, { ...folder, service: "other" }];
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    expect(await screen.findByText(/^Use the Gmail folder on/)).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /^Use the website/ }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    await waitFor(() => {
+      expect(changes()).toEqual([
+        [
+          "workspace.permissions.setFolder",
+          { level: "allow", path: folder.path },
+        ],
+        ["apps.setUp", { add: true, slug: "gmail", way: "site" }],
+      ]);
+    });
+  });
+
+  it("waits for the choice when a Connect pressed elsewhere opened it", async () => {
+    const { onToApps, wrap } = setUp([]);
+    served.cloudFolders = [folder];
+    const { store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    expect(await screen.findByText(/^Use the Gmail folder on/)).toBeTruthy();
+    act(() => {
+      store.set(connectsDueAtom, new Map([["gmail", { another: false }]]));
+    });
+    await waitFor(() => {
+      expect(store.get(connectsDueAtom).size).toBe(0);
+    });
+    expect(changes()).toEqual([]);
+  });
+
+  it("turns the folder off from the page of an app that uses it", async () => {
+    const { onToApps, wrap } = setUp([gmail]);
+    served.cloudFolders = [{ ...folder, level: "allow" }];
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Turn off" }));
+    await waitFor(() => {
+      expect(changes()).toEqual([
+        [
+          "workspace.permissions.setFolder",
+          { level: "ask", path: folder.path },
+        ],
+      ]);
+    });
   });
 });
 

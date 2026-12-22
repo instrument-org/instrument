@@ -33,9 +33,15 @@ import {
 import { PageSection } from "@/client/components/window/page-section";
 import {
   AppWaysIn,
+  CloudFolderRow,
   CommandLineRow,
   hasWaysIn,
 } from "@/client/components/window/app-ways-in";
+import {
+  type CloudFolder,
+  useCloudFolderLevel,
+  useCloudFolders,
+} from "@/client/components/window/use-cloud-folders";
 import { AppMenuButton } from "@/client/components/window/app-menu";
 import {
   AppStepsCard,
@@ -215,6 +221,7 @@ export function AppFront({
   // beside the first (gmail-2) shares with it.
   const service = app?.service ?? serviceOf ?? slug;
   const entry = catalog.data?.find((candidate) => candidate.slug === service);
+  const cloudFolders = useCloudFolders(service);
   // Added as a Chrome extension (a password manager): what the page stands
   // on is the extension in this browser, not an app of the workspace.
   const extensionWay = app === undefined ? entry?.extension : undefined;
@@ -263,7 +270,13 @@ export function AppFront({
   // (`connectsDueAtom`). Taken from the store at once, so a second page of
   // the same service drawn in the window doesn't connect it again.
   const store = useStore();
-  const isConnectDue = useAtomValue(connectsDueAtom).has(entry?.slug ?? "");
+  // A folder of the service's on this computer is the page's to offer first,
+  // so the press only opens the page there.
+  const offersFolder =
+    app === undefined && cloudFolders !== undefined && cloudFolders.length > 0;
+  const isConnectDue =
+    useAtomValue(connectsDueAtom).has(entry?.slug ?? "") &&
+    cloudFolders !== undefined;
   const connectDue = useEffectEvent(() => {
     const due =
       entry === undefined
@@ -277,6 +290,9 @@ export function AppFront({
       next.delete(entry.slug);
       return next;
     });
+    if (offersFolder && !due.another) {
+      return;
+    }
     connect(entry, due.another ? { another: true, opensPage: false } : {});
   });
   useEffect(() => {
@@ -308,7 +324,7 @@ export function AppFront({
     title: name,
     url: `${APP_NAME_SLUG}://app/${slug}`,
   });
-  if (list.isPending || catalog.isPending) {
+  if (list.isPending || catalog.isPending || cloudFolders === undefined) {
     return (
       <div className="flex h-full items-center justify-center">
         <Spinner className="size-6" />
@@ -538,6 +554,7 @@ export function AppFront({
           ) : (
             <AppSetUp
               app={app}
+              cloudFolders={cloudFolders}
               entry={entry}
               isConnectingHere={isConnecting}
               name={name}
@@ -610,6 +627,15 @@ export function AppFront({
                 }}
               />
             ) : null}
+          </AccountsCard>
+        ) : null}
+
+        {/* Before anything is set up, the card itself offers the folder. */}
+        {cloudFolders.length > 0 && app ? (
+          <AccountsCard>
+            {cloudFolders.map((folder) => (
+              <CloudFolderRow folder={folder} key={folder.path} />
+            ))}
           </AccountsCard>
         ) : null}
 
@@ -1092,12 +1118,15 @@ function AccountAvatar({ title }: { title?: string }) {
  */
 function AppSetUp({
   app,
+  cloudFolders,
   entry,
   isConnectingHere,
   name,
   slug,
 }: {
   app: Exclude<App, { type: "cli" }> | undefined;
+  /** The folders the service keeps in step on this computer. */
+  cloudFolders: CloudFolder[];
   entry: CatalogEntry | undefined;
   /** The page's own Connect running, as one pressed off the page runs it. */
   isConnectingHere: boolean;
@@ -1210,6 +1239,27 @@ function AppSetUp({
     }),
   );
   const isSwitching = switchWay.isPending || setUpOnWay.isPending;
+  const { allow } = useCloudFolderLevel();
+  // The app is added on its site, which waits on no sign-in, so the folder
+  // alone makes it one of the person's.
+  const allowFolder = useMutation({
+    mutationFn: async (service: string) => {
+      await allow(cloudFolders);
+      return rpcClient.apps.setUp.call({
+        add: true,
+        slug: service,
+        way: "site",
+      });
+    },
+    onError: (error) => {
+      toast.error(`Couldn’t set up ${name}`, { cause: error });
+    },
+    onSuccess: (result) => {
+      if (result.kind === "set-up" && result.slug !== slug) {
+        openScreen(`/apps/${result.slug}`);
+      }
+    },
+  });
   const chooseKey = () => {
     if (app) {
       switchWay.mutate({ slug, to: "token" });
@@ -1361,6 +1411,61 @@ function AppSetUp({
         slug={slug}
       />
     ) : undefined;
+  // A folder already on this computer needs no sign-in, so it is offered
+  // first, with the way the card would lead with under it.
+  if (app === undefined && entry !== undefined && cloudFolders.length > 0) {
+    return (
+      <>
+        <AskCard
+          end={
+            <Button
+              disabled={isConnecting || allowFolder.isPending}
+              onClick={() => {
+                allowFolder.mutate(entry.slug);
+              }}
+              size="sm"
+              variant="brand"
+            >
+              {cloudFolders.every((folder) => folder.level === "allow")
+                ? "Connect"
+                : "Allow"}
+            </Button>
+          }
+          line="Instrument can then work with the files in it, with no sign-in."
+          title={`Use the ${
+            cloudFolders.length === 1
+              ? `${cloudFolders[0]?.name ?? name} folder`
+              : `${name} folders`
+          } on ${osConventions().thisComputer}`}
+        />
+        <OtherWays
+          disabled={isConnecting || isSwitching || allowFolder.isPending}
+          onChoose={(way) => {
+            if (way === "first") {
+              connect(entry);
+            } else if (way === "agent") {
+              askAgent(`Connect ${appMentionToken({ name, slug })}`);
+            } else {
+              setUpOnWay.mutate({ slug: entry.slug, way });
+            }
+          }}
+          ways={[
+            {
+              id: "first",
+              label:
+                signInKind === "web"
+                  ? "Use the website"
+                  : signInKind === "sign-in"
+                    ? `Sign in to ${name}`
+                    : `Connect ${name}`,
+              line: gets,
+            },
+            ...otherWays,
+          ]}
+        />
+      </>
+    );
+  }
   return (
     <>
       <AskCard

@@ -2,12 +2,15 @@ import { APP_NAME } from "@instrument-org/shared";
 
 import {
   APP_COMMAND,
+  cloudFoldersHere,
   googleAccountsHere as googleAccountsLine,
   READ_THE_GUIDE_FIRST,
   WEB_ACCOUNT_NOT_NAMED,
   WEB_APPS_UNCHECKED,
 } from "../../model-text/commands/app-command";
+import { cloudFolders } from "../permissions/cloud-folders";
 import { getWorkspaceConfig } from "../workspace-config";
+import { shellPath } from "../workspace-fs-layout";
 import {
   catalogEntryCli,
   catalogEntryExtension,
@@ -87,12 +90,25 @@ export async function buildAppsContextText(): Promise<string> {
     .join(", ");
   const websites = catalog.filter(isWebsiteEntry).length;
 
+  const services = new Map(
+    apps.map((app) => [
+      catalogEntryForApp(app.slug, app.manifest)?.slug,
+      app.slug,
+    ]),
+  );
+  const folders = (await cloudFolders()).flatMap(({ level, path, service }) => {
+    const app = services.get(service);
+    return level === "allow" && app !== undefined
+      ? [{ app, path: shellPath(path) }]
+      : [];
+  });
+
   const installed = await installedNotConnected(apps);
   const toSetUp = toSetUpText(await listServicesToSetUp());
 
   const lines = [
     rows.length > 0
-      ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}\n${READ_THE_GUIDE_FIRST}${webUnchecked ? `\n${WEB_APPS_UNCHECKED}` : ""}${webUnnamed ? `\n${WEB_ACCOUNT_NOT_NAMED}` : ""}${googleListed ? `\n${googleAccountsLine(googleAccounts)}` : ""}`
+      ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}\n${READ_THE_GUIDE_FIRST}${webUnchecked ? `\n${WEB_APPS_UNCHECKED}` : ""}${webUnnamed ? `\n${WEB_ACCOUNT_NOT_NAMED}` : ""}${googleListed ? `\n${googleAccountsLine(googleAccounts)}` : ""}${folders.length > 0 ? `\n${cloudFoldersHere(folders)}` : ""}`
       : `No apps are connected yet. An app is a service you reach with the \`${APP_COMMAND.name}\` command once it is set up with it.`,
     `The directory (\`${APP_COMMAND.name} catalog <words>\`) knows these services and how they are reached: ${known}.${websites > 0 ? ` It also lists ${websites} websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`${APP_COMMAND.name} catalog <name>\`: its row sets it up as an app worked in the browser.` : ""}${xSearchHint(apps)}`,
     ...(installed.length > 0

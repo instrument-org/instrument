@@ -111,6 +111,16 @@ export function appServerNotCommand(
 export const READ_THE_GUIDE_FIRST = `Before first using an app, read its guide: \`${APP_COMMAND.name} guide <app>\`, printed whole. It says how the app is worked and what earlier chats found out. A web app's guide comes before opening its site.`;
 
 /**
+ * The folders on this computer that the apps in the list keep in step, which
+ * the user allowed, said once under the list every chat starts with.
+ */
+export function cloudFoldersHere(
+  folders: { app: string; path: string }[],
+): string {
+  return `On this computer, allowed for every chat: ${folders.map(({ app, path }) => `${app}'s files at \`${path}\``).join(", ")}. Find, read and change those files there with the shell and file tools, with no sign-in and no guide to read. Use the app itself only for what the folder can't do, such as a sharing link or a file that isn't in it. A Google Docs, Sheets or Slides file in a folder is only a link to the document.`;
+}
+
+/**
  * What the list every chat starts with asks of the connected web apps it
  * marks as not named, said once under it: named only from a page that
  * already shows the account, since naming one can move it to that

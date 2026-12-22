@@ -105,6 +105,7 @@ const PLACE_ORDER = [
   "documents",
   "downloads",
   "icloud",
+  "cloudStorage",
   "drives",
   "appFiles",
   "photos",
@@ -868,6 +869,16 @@ function PlaceRow({
           line: null,
           mark: tile(<CloudIcon />),
           name: "iCloud Drive",
+        };
+      }
+      case "cloudStorage": {
+        const found = volumes?.filter((volume) =>
+          place.paths.some((root) => isInside(volume.path, root)),
+        );
+        return {
+          line: found?.map((volume) => volume.name).join(", ") || null,
+          mark: tile(<CloudIcon />),
+          name: "Cloud storage",
         };
       }
       case "drives": {

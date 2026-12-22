@@ -102,6 +102,7 @@ export async function folderReach(
  * stay reachable only through the home folder.
  */
 const WORK_PLACES = new Set<PlaceId>([
+  "cloudStorage",
   "desktop",
   "documents",
   "downloads",

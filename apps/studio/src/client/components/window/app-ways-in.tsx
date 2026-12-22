@@ -7,8 +7,13 @@ import { type SignInDestinationOrLink } from "@/client/components/window/use-sig
 import { formatRelativeTime } from "@/client/lib/relative-time";
 import { cn, osConventions } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
+import {
+  type CloudFolder,
+  useCloudFolderLevel,
+} from "@/client/components/window/use-cloud-folders";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
+import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { PlugIcon } from "@phosphor-icons/react/Plug";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { useMutation } from "@tanstack/react-query";
@@ -109,6 +114,41 @@ export function CommandLineRow({
             : `Signed in as ${connection.account}`
         } on ${osConventions().thisComputer}`}
         title="Command line"
+      />
+    </div>
+  );
+}
+
+/** A folder the service keeps in step on this computer, and whether every chat may use it. */
+export function CloudFolderRow({ folder }: { folder: CloudFolder }) {
+  const { isPending, setLevel } = useCloudFolderLevel();
+  const { thisComputer } = osConventions();
+  const isAllowed = folder.level === "allow";
+  return (
+    <div className="py-2">
+      <WayRow
+        end={
+          <Button
+            className="text-foreground"
+            disabled={isPending}
+            onClick={() => {
+              setLevel([folder], isAllowed ? "ask" : "allow");
+            }}
+            size="sm"
+            variant="outline"
+          >
+            {isAllowed ? "Turn off" : "Allow"}
+          </Button>
+        }
+        icon={FolderIcon}
+        line={
+          {
+            allow: `Allowed on ${thisComputer}`,
+            ask: `Asks first on ${thisComputer}`,
+            never: `Not allowed on ${thisComputer}`,
+          }[folder.level]
+        }
+        title={`${folder.name} folder`}
       />
     </div>
   );

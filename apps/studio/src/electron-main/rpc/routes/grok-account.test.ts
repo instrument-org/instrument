@@ -43,12 +43,18 @@ vi.mock(
   import("@instrument-org/workspace/electron"),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    appChanged: mocks.appChanged,
-    grokPlanSignedInHere: mocks.grokPlanSignedInHere,
     videoProviderConnected: mocks.videoProviderConnected,
-    waitInChat: mocks.waitInChat,
   }),
 );
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: {
+      appConnections: { grokPlanSignedInHere: mocks.grokPlanSignedInHere },
+      appStore: { appChanged: mocks.appChanged },
+      chatInfo: { waitInChat: mocks.waitInChat },
+    },
+  }),
+}));
 
 // Nothing of the context is read on these paths.
 const options = { context: {} as unknown as InitialRPCContext };
@@ -94,9 +100,9 @@ describe("grokAccount.signIn", () => {
     await call(grokAccount.signIn, { forApp: "x", opensIn: "app" }, options);
 
     // The plan's, never the site's connection.
-    expect(mocks.appChanged).toHaveBeenCalledWith("x", {
-      event: "declined",
-      plan: "grok",
+    expect(mocks.appChanged).toHaveBeenCalledWith({
+      happened: { event: "declined", plan: "grok" },
+      slug: "x",
     });
   });
 
@@ -115,7 +121,7 @@ describe("grokAccount.signIn", () => {
     await call(grokAccount.signIn, { opensIn: "app" }, options);
 
     expect(mocks.waitInChat.mock.calls).toEqual([
-      ["x", "2026-11-27-x", { plan: "grok" }],
+      [{ chatId: "2026-11-27-x", plan: "grok", slug: "x" }],
     ]);
   });
 

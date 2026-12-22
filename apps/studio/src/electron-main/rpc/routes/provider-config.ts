@@ -1,7 +1,4 @@
-import {
-  grokPlanSwitchedOnHere,
-  liveRead,
-} from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/electron";
 import { startAuthCallbackServer } from "@/electron-main/auth/server";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { canSaveKeys, KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
@@ -18,6 +15,7 @@ import { recordPersonAction } from "@/electron-main/lib/actions";
 import { forgetImageModelOf } from "@/electron-main/lib/image-model";
 import { forgetVideoModelOf } from "@/electron-main/lib/video-model";
 import { setDefaultModel } from "@/electron-main/lib/set-default-model";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { ClientAIProviderConfigSchema } from "@/shared/schemas/provider";
 import {
@@ -122,14 +120,20 @@ const setEnabled = base
         (config) => config.id === input.id && config.type === "grok-account",
       )
     ) {
-      await grokPlanSwitchedOnHere().catch((error: unknown) => {
-        captureServerException(
-          new Error("Telling X a Grok account is back on failed", {
-            cause: error,
-          }),
-          { area: "auth" },
-        );
-      });
+      // In the chain, so a workspace not started yet is caught below as
+      // telling X failing.
+      await Promise.resolve()
+        .then(() =>
+          hostClient().internal.appConnections.grokPlanSwitchedOnHere(),
+        )
+        .catch((error: unknown) => {
+          captureServerException(
+            new Error("Telling X a Grok account is back on failed", {
+              cause: error,
+            }),
+            { area: "auth" },
+          );
+        });
     }
   });
 

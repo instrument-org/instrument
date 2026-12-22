@@ -224,21 +224,15 @@
     "allowProgramsWithoutSandbox": ["rpc/routes/preferences.ts"],
     "allowThroughProtection": ["rpc/routes/files.ts"],
     "appCatalogChanges": ["rpc/routes/apps.ts"],
-    "appChanged": [
-      "lib/app-connection.ts",
-      "lib/apps.ts",
-      "rpc/routes/apps.ts",
-      "rpc/routes/grok-account.ts"
-    ],
+    "appChanged": ["rpc/routes/apps.ts"],
     "appListChanges": ["rpc/routes/apps.ts"],
     "appSteps": ["rpc/routes/apps.ts"],
-    "appUpdateEnded": ["lib/apps.ts", "rpc/routes/apps.ts"],
-    "applyServedAppCatalog": ["lib/app-catalog.ts"],
+    "appUpdateEnded": ["rpc/routes/apps.ts"],
     "askMacosForBundledApp": ["rpc/routes/apps.ts"],
     "attachChats": ["lib/create-workspace-actor.ts"],
     "beginMcpOAuth": ["rpc/routes/apps.ts"],
     "bundledMacApp": ["rpc/routes/apps.ts"],
-    "cancelMcpOAuth": ["lib/apps.ts", "rpc/routes/apps.ts"],
+    "cancelMcpOAuth": ["rpc/routes/apps.ts"],
     "chatDir": ["lib/problem-reports.ts"],
     "chatIds": ["lib/problem-reports.ts"],
     "chatIsWorking": ["schedules/start-schedules.ts"],
@@ -248,10 +242,8 @@
     "chatSessions": ["lib/problem-reports.ts"],
     "chatSettles": ["schedules/start-schedules.ts"],
     "chatStartedWithApp": ["lib/problem-reports.ts"],
-    "checkAppSignIns": ["lib/app-sign-in-check.ts"],
     "clearOwnActivity": ["rpc/routes/activity.ts"],
     "closeAllAgentBrowserSessions": ["lib/create-workspace-actor.ts"],
-    "completeMcpOAuth": ["lib/apps.ts"],
     "computerName": ["tray/tray.ts"],
     "computerPlaces": ["lib/system-sidebar.ts"],
     "computersConnectedOn": ["rpc/routes/apps.ts"],
@@ -267,15 +259,12 @@
     "endedAppUpdate": ["rpc/routes/apps.ts"],
     "enqueueWake": ["schedules/start-schedules.ts"],
     "ensurePythonBase": ["lib/create-workspace-actor.ts"],
-    "findAppIcon": ["lib/apps.ts", "rpc/routes/apps.ts"],
+    "findAppIcon": ["rpc/routes/apps.ts"],
     "getBrowserSessionDir": [
-      "browser-view/browser-sites.ts",
       "browser-view/browsing-data.ts",
       "browser-view/guest-session.ts",
       "rpc/routes/browser.ts"
     ],
-    "grokPlanSignedInHere": ["rpc/routes/grok-account.ts"],
-    "grokPlanSwitchedOnHere": ["rpc/routes/provider-config.ts"],
     "hostClientInProcess": ["lib/workspace-host-client.ts"],
     "installRecordsCopier": ["lib/records-copier.ts"],
     "isDrivenByWorkingAgent": [
@@ -284,7 +273,7 @@
       "browser-view/page-dialogs.ts"
     ],
     "isOurProgram": ["rpc/routes/files.ts"],
-    "isPendingAppUpdate": ["lib/apps.ts", "rpc/routes/apps.ts"],
+    "isPendingAppUpdate": ["rpc/routes/apps.ts"],
     "killAllBackgroundProcesses": ["lib/create-workspace-actor.ts"],
     "lastBrowserAgentActivity": [
       "browser-view/manager.ts",
@@ -293,12 +282,7 @@
     "lastScheduledRunDue": ["schedules/start-schedules.ts"],
     "linkDarklineIfInstalled": ["lib/create-workspace-actor.ts"],
     "linkOfficeIfInstalled": ["lib/create-workspace-actor.ts"],
-    "listApps": [
-      "browser-view/browser-sites.ts",
-      "lib/problem-reports.ts",
-      "rpc/routes/apps.ts",
-      "rpc/routes/browsing-data.ts"
-    ],
+    "listApps": ["lib/problem-reports.ts", "rpc/routes/apps.ts"],
     "listChats": ["schedules/start-schedules.ts"],
     "listMcpTools": ["rpc/routes/apps.ts"],
     "listProjects": [
@@ -312,7 +296,7 @@
       "rpc/routes/apps.ts"
     ],
     "liveChatList": ["tray/tray.ts"],
-    "loadApp": ["lib/apps.ts", "rpc/routes/apps.ts"],
+    "loadApp": ["rpc/routes/apps.ts"],
     "loadChatIndex": ["lib/create-workspace-actor.ts"],
     "lookAgainAtBundledMacApps": ["lib/create-workspace-actor.ts"],
     "makeHeldLegacyProjects": ["lib/upgrade-workspace.ts"],
@@ -335,23 +319,18 @@
     "notePersonUsedTab": ["browser-view/manager.ts"],
     "openTabGuest": ["stores/workspace/tab-guests.ts"],
     "pendingAppUpdate": ["rpc/routes/apps.ts"],
-    "pendingMcpOAuthSlug": ["lib/apps.ts", "rpc/routes/apps.ts"],
+    "pendingMcpOAuthSlug": ["rpc/routes/apps.ts"],
     "prepareBundledSkills": ["lib/create-workspace-actor.ts"],
     "projectDetails": ["getting-started/make-getting-started.ts"],
     "projectFoldersAdopted": ["lib/upgrade-workspace.ts"],
-    "publishAppSignIns": ["lib/app-sign-in-check.ts"],
     "readActions": ["lib/problem-reports.ts", "rpc/routes/activity.ts"],
     "readActionsNewestFirst": [
       "rpc/routes/actions.ts",
       "windows/agent-tab-reads.ts"
     ],
-    "readConnection": ["rpc/routes/apps.ts", "rpc/routes/browsing-data.ts"],
+    "readConnection": ["rpc/routes/apps.ts"],
     "recordAction": ["lib/actions.ts"],
     "recordChanges": ["schedules/start-schedules.ts"],
-    "recordConnection": [
-      "lib/app-connection.ts",
-      "rpc/routes/browsing-data.ts"
-    ],
     "recordSiteSeen": ["rpc/routes/apps.ts"],
     "registerInstalledApps": ["lib/create-workspace-actor.ts"],
     "removeApp": ["rpc/routes/apps.ts"],
@@ -399,7 +378,7 @@
       "lib/video-provider-watch.ts",
       "rpc/routes/grok-account.ts"
     ],
-    "waitInChat": ["rpc/routes/apps.ts", "rpc/routes/grok-account.ts"],
+    "waitInChat": ["rpc/routes/apps.ts"],
     "warmBashWorker": ["lib/create-workspace-actor.ts"],
     "withAppMcpClient": ["rpc/routes/apps.ts"],
     "withholdChats": ["lib/upgrade-workspace.ts"],

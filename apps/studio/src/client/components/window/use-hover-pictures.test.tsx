@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ReturningPagePicture } from "./returning-page-picture";
 import { useHoverPictures } from "./use-hover-pictures";
 
-const take = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
+const take = vi.hoisted(() => vi.fn((_: unknown) => Promise.resolve(null)));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     tabPictures: { take: { call: take } },
@@ -25,6 +25,14 @@ vi.mock("./window-tabs", () => ({
         openedAt: 0,
         url: "https://plans.example/",
       },
+      { group: "g", href: "/settings", id: "b", kind: "screen" },
+      {
+        group: "g",
+        id: "c",
+        kind: "page",
+        openedAt: 0,
+        url: "https://behind.example/",
+      },
     ],
   }),
 }));
@@ -39,6 +47,7 @@ function Window({ isReturning }: { isReturning: boolean }) {
         <div data-group-sides="">
           <div data-group-side="" data-tab-up="a">
             <div data-side-page="">
+              <img alt="" data-page-picture="https://card.example/" />
               {isReturning && (
                 <ReturningPagePicture
                   isLeaving
@@ -62,6 +71,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  take.mockClear();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -77,4 +87,22 @@ it("takes no picture while a returning page's own stands in for it", () => {
     vi.advanceTimersByTime(1000);
   });
   expect(take).toHaveBeenCalledTimes(1);
+});
+
+it("says every site seen in a picture: a tab behind the one up, whose title a strip shows, and a card's page", () => {
+  renderWithProviders(<Window isReturning={false} />);
+  act(() => {
+    vi.advanceTimersByTime(1000);
+  });
+  const own = "https://plans.example/";
+  const card = "https://card.example/";
+  expect(take).toHaveBeenCalledWith({
+    parts: [
+      expect.objectContaining({
+        key: "group:g",
+        pages: [own, "https://behind.example/", card],
+      }),
+      expect.objectContaining({ key: "tab:a", pages: [own, card] }),
+    ],
+  });
 });

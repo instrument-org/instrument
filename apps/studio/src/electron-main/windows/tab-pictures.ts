@@ -146,6 +146,15 @@ export async function forgetPictures(keys: string[]): Promise<void> {
   await throwAway(({ key }) => gone.has(key));
 }
 
+/** Throws away every picture a site (`registrableDomainOf`) is seen in. */
+export async function forgetSitePictures(site: string): Promise<void> {
+  const mark = markOf(site);
+  await throwAway(
+    ({ sites }) =>
+      sites === "every" || sites.match(/.{4}/g)?.includes(mark) === true,
+  );
+}
+
 /** Throws away every picture. */
 export async function clearPictures(): Promise<void> {
   await throwAway(() => true);

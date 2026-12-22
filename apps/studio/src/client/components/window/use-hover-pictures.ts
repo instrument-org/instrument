@@ -265,13 +265,18 @@ function partsOf({ group, layout }: Up) {
   ];
   return parts.flatMap(({ element, key, shows, tabs }) => {
     const rect = seenOf(element.getBoundingClientRect(), view);
-    return rect ? [{ key, pages: pagesOf(tabs), rect, shows }] : [];
+    return rect ? [{ key, pages: pagesIn(element, tabs), rect, shows }] : [];
   });
 }
 
-/** The addresses of the web pages among these tabs. */
-function pagesOf(tabs: readonly WindowTab[]) {
-  return tabs.flatMap((tab) => (tab.kind === "page" ? [tabShows(tab)] : []));
+/** The addresses of the web pages seen in `element`, which draws `tabs`: theirs, and those a chat's cards show pictures of. */
+function pagesIn(element: Element, tabs: readonly WindowTab[]) {
+  return [
+    ...tabs.flatMap((tab) => (tab.kind === "page" ? [tabShows(tab)] : [])),
+    ...[...element.querySelectorAll("[data-page-picture]")].flatMap(
+      (card) => card.getAttribute("data-page-picture") ?? [],
+    ),
+  ];
 }
 
 /** What of `box` the row of sides shows, in whole px; a side scrolled mostly out of it has no picture. */

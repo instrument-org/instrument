@@ -18,7 +18,10 @@ vi.mock("@/electron-main/lib/electron-logger", () => ({
 // was cut and how wide it was made.
 const frames = vi.hoisted(() => [] as ((name: string) => void)[]);
 vi.mock("@/electron-main/browser-view/capture-frame", () => ({
-  captureFrame: (_: unknown, { rect }: { rect: { width: number } }) =>
+  captureFrame: (
+    _: unknown,
+    { rect = { width: 400 } }: { rect?: { width: number } },
+  ) =>
     new Promise((resolve) => {
       frames.push((name) => {
         const size = { width: rect.width * 2 };
@@ -185,6 +188,65 @@ describe("tab pictures", () => {
     await pictures.forgetPictures([a.key]);
     expect(told.toSorted()).toEqual([older?.url, newer?.url].toSorted());
     expect(onDisk()).toHaveLength(1);
+  });
+
+  describe("of a site whose data is deleted", () => {
+    const of = (key: string, pages: string[]) => ({ ...a, key, pages });
+    const MANY = Array.from(
+      { length: 40 },
+      (_, at) => `https://site${at}.example/`,
+    );
+    const left = async (pictures: Pictures, keys: string[]) =>
+      (
+        await pictures.readPictures(keys.map((key) => ({ key, shows: "one" })))
+      ).map(({ key }) => key);
+
+    it("go from tabs on any of its hosts and groups with it in them, after a restart too", async () => {
+      const asked = [
+        of("tab:host", ["https://bank.example/"]),
+        of("tab:subdomain", ["https://my.bank.example:8443/account?id=1"]),
+        of("group:both", [
+          "https://news.example/",
+          "https://www.bank.example/",
+        ]),
+        of("group:many", MANY),
+        of("tab:other", ["https://news.example/bank.example"]),
+        of("tab:chat", []),
+      ];
+      await taken(await load(), asked);
+      const pictures = await load();
+      await pictures.forgetSitePictures("bank.example");
+      expect(
+        await left(
+          pictures,
+          asked.map(({ key }) => key),
+        ),
+      ).toEqual(["tab:other", "tab:chat"]);
+      expect(onDisk()).toHaveLength(2);
+      expect(told).toHaveLength(4);
+    });
+
+    it("are not kept when they were on their way, from the window or a page out of sight", async () => {
+      const pictures = await load();
+      guest.url = "https://my.bank.example/";
+      const page = pictures.takePagePicture({
+        key: "page:b",
+        webContentsId: 1,
+      });
+      const [pageFrame] = frames.splice(0);
+      const kept = await taken(
+        pictures,
+        [
+          of("group:both", ["https://bank.example/"]),
+          of("tab:other", ["https://news.example/"]),
+        ],
+        () => pictures.forgetSitePictures("bank.example"),
+      );
+      pageFrame?.("page");
+      expect(await page).toBeNull();
+      expect(kept.map(({ key }) => key)).toEqual(["tab:other"]);
+      expect(onDisk()).toHaveLength(1);
+    });
   });
 
   it("deletes the pictures earlier builds kept, which do not say their sites", async () => {

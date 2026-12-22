@@ -4,7 +4,10 @@ import { type Cookie, type Session } from "electron";
 
 import { registrableDomainOf } from "./group-sites";
 import { configureGuestSession } from "./guest-session";
-import { clearPictures } from "@/electron-main/windows/tab-pictures";
+import {
+  clearPictures,
+  forgetSitePictures,
+} from "@/electron-main/windows/tab-pictures";
 import { forgetSiteCapture } from "./page-capture";
 import { forgetSessionCookies } from "./session-cookies";
 
@@ -81,8 +84,9 @@ export async function siteDataOf(
 
 /**
  * Deletes what the browser keeps for the site a page is on: every cookie set
- * for any of its hosts, and the storage of the page's own origin, which is
- * all of a site's storage Electron can name. Answers the site.
+ * for any of its hosts, the storage of the page's own origin, which is all of
+ * a site's storage Electron can name, and every picture kept with a page of
+ * the site in it. Answers the site.
  */
 export async function deleteSiteData(url: string): Promise<string | undefined> {
   const parsed = URL.parse(url);
@@ -108,6 +112,7 @@ export async function deleteSiteData(url: string): Promise<string | undefined> {
     storages: SITE_STORAGES.filter((storage) => storage !== "cookies"),
   });
   await ses.cookies.flushStore();
+  await forgetSitePictures(site);
   return site;
 }
 

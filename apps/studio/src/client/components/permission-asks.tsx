@@ -1207,6 +1207,7 @@ function WaitingPagePicture({
     <img
       alt=""
       className="size-full object-cover object-top"
+      data-page-picture={tab.url ?? tab.openedUrl}
       draggable={false}
       src={url}
     />

@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-102 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own. Why each lives in main is `WhyInMain` in `protocol.ts`.
+103 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -82,6 +82,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `config.macosPromptOnScreen` | call | moves |
 | `config.modelCache.write` | notice | main-store |
 | `config.modelRoutes.remember` | notice | main-store |
+| `config.noteHostedRefusal` | notice | secret |
+| `config.platformSearchRequest` | call | secret |
 | `config.printing.pdfOfPage` | call | electron |
 | `config.printing.printSilently` | call | electron |
 | `config.putBackFromTrash` | call | electron |
@@ -96,7 +98,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `config.trashItemUndoably` | call | electron |
 | `config.videoModelCache.write` | notice | main-store |
 | `config.videoModelURI` | call | main-store |
-| `config.webSearch` | call | secret |
 | `config.windowCamera.capture` | call | electron |
 | `config.windowCamera.frame` | call | electron |
 | `config.windowCamera.pageShows` | call | electron |
@@ -161,6 +162,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `resolveAlias` | host |
 | `tablessPages.list` | mirror |
 | `videoModelCache.read` | mirror |
+| `webSearch` | host |
 | `windowForChat` | mirror |
 
 ## Host port: main calls the workspace

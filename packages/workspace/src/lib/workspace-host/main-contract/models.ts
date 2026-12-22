@@ -1,7 +1,6 @@
 import { type MediaModelCache } from "@instrument-org/ai-gateway";
 
 import { type WorkspaceInput } from "../../../machines/workspace";
-import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
 import { type CachedModels } from "../main-state/models";
 import { type FromMain } from "./from-main";
@@ -49,7 +48,8 @@ function cacheFromMain<Model>({
 }
 
 /**
- * The model connections, credentials and caches, as the host reaches them
+ * The model connections, credentials and caches, and what a web search is
+ * sent with, as the host reaches them
  * through main: the calls and the cache and route writes over the link,
  * and the reads from the host's copy of main's state, which has each write
  * at once, held until main has applied it (`FromMain.hold`).
@@ -65,11 +65,11 @@ export function modelsFromMain(
   | "imageModelURI"
   | "modelCache"
   | "modelRoutes"
+  | "platformSearchRequest"
   | "refreshExpiredCredentials"
   | "replaceRefusedCredential"
   | "videoModelCache"
   | "videoModelURI"
-  | "webSearch"
 > {
   const rows = rowsFromMain<WorkspaceConfig, typeof modelsRows>(
     modelsRows,
@@ -113,6 +113,7 @@ export function modelsFromMain(
       },
       unavailable: () => new Set(main.state.current().unavailableProviders),
     },
+    platformSearchRequest: rows.platformSearchRequest,
     refreshExpiredCredentials: rows.refreshExpiredCredentials,
     replaceRefusedCredential: rows.replaceRefusedCredential,
     videoModelCache: cacheFromMain({
@@ -126,18 +127,5 @@ export function modelsFromMain(
       write: rows.videoModelCache.write,
     }),
     videoModelURI: rows.videoModelURI,
-    webSearch: async (request) => {
-      try {
-        return await rows.webSearch(request);
-      } catch (error) {
-        // Main answers a search its signal ends as canceled, but the call
-        // fails here as soon as the signal aborts, before that answer
-        // crosses.
-        if (request.signal.aborted) {
-          return WEB_SEARCH_CANCELED;
-        }
-        throw error;
-      }
-    },
   };
 }

@@ -98,7 +98,11 @@ export function configThroughMain(
     services?: MainServices;
     start?: FromMain["start"];
   },
-): { close: () => void; config: ConfigFromMain; main: MainClient } {
+): {
+  close: () => void;
+  config: ReturnType<typeof configFromMain>;
+  main: MainClient;
+} {
   const targets = new Set<BrowserTargetId>();
   const served: ConfigFromMain = {
     ...config,

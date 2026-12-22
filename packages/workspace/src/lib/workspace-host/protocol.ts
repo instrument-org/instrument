@@ -499,12 +499,13 @@ export const filesRows = {
   macosPromptOnScreen: "call",
 } as const satisfies RowTable<WorkspaceConfig>;
 
-/** The hosted limiter. */
+/** The hosted limiter, and the platform's refusals of a search for the account's plan. */
 export const hostedRows = {
   hostedLimiter: { acquire: "call", release: "notice" },
+  noteHostedRefusal: "notice",
 } as const satisfies RowTable<WorkspaceConfig>;
 
-/** The models, their caches and routes, the account and web search. */
+/** The models, their caches and routes, the account and what a web search is sent with. */
 export const modelsRows = {
   defaultModelURI: "call",
   getUser: "call",
@@ -512,11 +513,11 @@ export const modelsRows = {
   imageModelURI: "call",
   modelCache: { write: "notice" },
   modelRoutes: { remember: "notice" },
+  platformSearchRequest: "call",
   refreshExpiredCredentials: "call",
   replaceRefusedCredential: "call",
   videoModelCache: { write: "notice" },
   videoModelURI: "call",
-  webSearch: "call",
 } as const satisfies RowTable<WorkspaceConfig>;
 
 /** What the app knows of the person: their history, sites and location. */
@@ -869,6 +870,8 @@ export const WHY_IN_MAIN = {
   "config.macosPromptOnScreen": "moves",
   "config.modelCache.write": "main-store",
   "config.modelRoutes.remember": "main-store",
+  "config.noteHostedRefusal": "secret",
+  "config.platformSearchRequest": "secret",
   "config.printing.pdfOfPage": "electron",
   "config.printing.printSilently": "electron",
   "config.putBackFromTrash": "electron",
@@ -883,7 +886,6 @@ export const WHY_IN_MAIN = {
   "config.trashItemUndoably": "electron",
   "config.videoModelCache.write": "main-store",
   "config.videoModelURI": "main-store",
-  "config.webSearch": "secret",
   "config.windowCamera.capture": "electron",
   "config.windowCamera.frame": "electron",
   "config.windowCamera.pageShows": "electron",
@@ -921,8 +923,9 @@ export const WHY_IN_MAIN = {
  * The functions of the workspace config main serves no row for:
  *
  * - `mirror`: answered from the host's copy of main's state (`MainState`).
- * - `host`: answered in the host, with no call to main: from its start, or
- *   by its own reads of the system.
+ * - `host`: answered in the host: from its start, by its own reads of the
+ *   system, or, for a web search, made in the host of the rows that hand
+ *   it what the request is sent with (`platformWebSearch`).
  */
 export const ANSWERED_IN_HOST = {
   "apps.oauth.redirectUrl": "mirror",
@@ -958,6 +961,7 @@ export const ANSWERED_IN_HOST = {
   resolveAlias: "host",
   "tablessPages.list": "mirror",
   "videoModelCache.read": "mirror",
+  webSearch: "host",
   windowForChat: "mirror",
 } as const satisfies Record<string, Exclude<Crossing, RowKind>>;
 

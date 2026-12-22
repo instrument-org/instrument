@@ -1,6 +1,7 @@
 import { type AnyRouter, os, type } from "@orpc/server";
 
 import { type WorkspaceInput } from "../../../machines/workspace";
+import { platformWebSearch } from "../../platform-web-search";
 import { type Snapshot } from "../../snapshot";
 import { browserReads } from "../main-state/browser";
 import { appCredentialsFromMain } from "./app-credentials";
@@ -133,18 +134,23 @@ export function mainClientOver(main: MainLink): MainClient {
 
 /**
  * The workspace config as the host has it from main: everything but the
- * start values (`hostSetup.startValues`).
+ * start values (`hostSetup.startValues`) and the web search, which the host
+ * makes itself of what main hands it for each search (`platformWebSearch`).
  */
-export type ConfigFromMain = Omit<WorkspaceInput, keyof StartValues>;
+export type ConfigFromMain = Omit<
+  WorkspaceInput,
+  keyof StartValues | "webSearch"
+>;
 
 /**
  * The workspace config the host runs on, each function reaching main over
  * `main`: calls and streams through main's rows, notices through the link's
  * notice lane, and the synchronous reads answered from `state`, the host's
  * copy of main's state, with the host's own writes to it held over it until
- * main has applied them (`heldWrites`). `start` says what main has beyond
- * what every main has; what it lacks is left out, as main leaves it out of
- * its own config.
+ * main has applied them (`heldWrites`), and a web search made here of what
+ * main hands it for each (`platformWebSearch`). `start` says what main has
+ * beyond what every main has; what it lacks is left out, as main leaves it
+ * out of its own config.
  */
 export function configFromMain({
   main,
@@ -154,7 +160,7 @@ export function configFromMain({
   main: MainLink;
   start: FromMain["start"];
   state: Snapshot<MainState>;
-}): ConfigFromMain {
+}): Omit<WorkspaceInput, keyof StartValues> {
   const held = heldWrites(state);
   const parts: FromMain = {
     config: Reflect.get(main.client as object, "config"),
@@ -163,12 +169,14 @@ export function configFromMain({
     start,
     state: held.state,
   };
+  const hosted = hostedFromMain(parts);
+  const models = modelsFromMain(parts);
   return {
     ...appCredentialsFromMain(parts),
     ...draftsFromMain(parts),
     ...filesFromMain(parts),
-    ...hostedFromMain(parts),
-    ...modelsFromMain(parts),
+    ...hosted,
+    ...models,
     ...personDataFromMain(parts),
     ...preferencesFromMain(parts),
     ...printingFromMain(parts),
@@ -176,5 +184,10 @@ export function configFromMain({
     ...telemetryFromMain(parts),
     ...trashFromMain(parts),
     browser: { ...browserFromMain(parts), ...browserReads(parts.state) },
+    webSearch: platformWebSearch({
+      limiter: hosted.hostedLimiter,
+      noteRefusal: hosted.noteHostedRefusal,
+      request: models.platformSearchRequest,
+    }),
   };
 }

@@ -313,8 +313,8 @@ async function requestPlatformSearch({
     sessionId: cacheSessionFor({ chatId, sessionId }),
     signal,
   });
-  // Our endpoint is reached from the app's main process rather than through
-  // the model proxy or the AI SDK, so it is recorded here.
+  // Our endpoint is reached by its own request (`platformWebSearch`), not
+  // through the model proxy or the AI SDK, so it is recorded here.
   recordActivity(
     {
       connection: {

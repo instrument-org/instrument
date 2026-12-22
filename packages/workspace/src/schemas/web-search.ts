@@ -56,6 +56,18 @@ export type WebSearchClientResult =
       responseBody?: string;
     };
 
+/**
+ * What a web search through the platform is sent with, which the app hands
+ * over for each search: where it goes, the headers that sign it with the
+ * account's token, and the country the system's region names.
+ */
+export interface PlatformSearchRequest {
+  headers: Record<string, string>;
+  url: string;
+  /** Biases ranking toward local results ("weather", "DMV hours"). */
+  userLocation?: string;
+}
+
 /** Why the platform refused a search for the account's plan, as it said. */
 export type PlatformSearchRefusal = PlanRefusal;
 

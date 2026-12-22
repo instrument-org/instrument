@@ -74,7 +74,10 @@ vi.mock(import("./copier-from-main"), () => ({
 vi.mock(import("./main-contract"), async (importOriginal) => ({
   ...(await importOriginal()),
   // The config this test made, as `standIn` holds it.
-  configFromMain: () => standIn.config as ConfigFromMain,
+  configFromMain: () => ({
+    ...(standIn.config as ConfigFromMain),
+    webSearch: unavailableWebSearchClient,
+  }),
 }));
 
 const dir = withTempDir("host-boot");
@@ -160,7 +163,6 @@ function makeMain() {
     getAIProviderConfigs: () => [],
     modelCache: noopModelCache,
     trashItem: () => Promise.resolve(),
-    webSearch: unavailableWebSearchClient,
   } satisfies ConfigFromMain;
   standIn.config = fromMain;
   // Main's own config holds its paths parsed; none of these rows reads them.

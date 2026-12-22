@@ -78,6 +78,10 @@ function makeConfig() {
     defaultModelURI: () => Promise.resolve(listed[0]?.uri),
     getAIProviderConfigs: () => [providerConfig(apiKey)],
     getUser: () => Promise.resolve({ email: "sam@example.com", name: "Sam" }),
+    hostedLimiter: {
+      acquire: () => Promise.resolve({ lease: "lease-1" }),
+      release: () => undefined,
+    },
     imageModelCache: { read: () => undefined, write: () => undefined },
     imageModelURI: () => Promise.resolve(undefined),
     modelCache: {
@@ -103,14 +107,17 @@ function makeConfig() {
       Promise.resolve(refusedKey === "expired-key"),
     videoModelCache: { read: () => undefined, write: () => undefined },
     videoModelURI: () => Promise.resolve(undefined),
-    webSearch: ({ signal }) =>
-      new Promise((_resolve, reject) => {
-        told.push({ searching: true });
-        signal.addEventListener("abort", () => {
-          told.push({ searchAborted: true });
-          reject(new Error("search ended"));
-        });
-      }),
+    platformSearchRequest: () => {
+      told.push({ searchRequestAsked: true });
+      return Promise.resolve({
+        headers: { authorization: "Bearer account-token" },
+        url: "https://api.example.com/search",
+      });
+    },
+    webSearch: () => {
+      told.push({ searchedInMain: true });
+      return Promise.resolve(WEB_SEARCH_CANCELED);
+    },
   };
   // Only the members above are reached.
   return { config: config as WorkspaceConfig, told };
@@ -195,25 +202,30 @@ describe("the models service over a port", () => {
     ).toBe(true);
   });
 
-  it("ends main's web search when the host's signal aborts, and answers it canceled as main does", async () => {
+  it("searches the web from the host, asking main only what the request is sent with", async () => {
     const { config, told } = makeConfig();
     const { host } = linked(config);
-    const controller = new AbortController();
+    const fetched = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ results: [] }));
 
-    const searching = host.webSearch({
+    const result = await host.webSearch({
       input: { query: "tide tables" },
       sessionId: "session-1",
-      signal: controller.signal,
+      signal: new AbortController().signal,
     });
-    await vi.waitFor(() => {
-      expect(told).toContainEqual({ searching: true });
-    });
-    controller.abort(new Error("stopped"));
 
-    await expect(searching).resolves.toEqual(WEB_SEARCH_CANCELED);
-    await vi.waitFor(() => {
-      expect(told).toContainEqual({ searchAborted: true });
-    });
+    expect(result).toEqual({ data: { results: [] }, ok: true });
+    expect(fetched).toHaveBeenCalledWith(
+      "https://api.example.com/search",
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          authorization: "Bearer account-token",
+        }),
+      }),
+    );
+    expect(told).toEqual([{ searchRequestAsked: true }]);
+    fetched.mockRestore();
   });
 
   it("writes a cache list and a route to the host's copy at once, and tells main", async () => {

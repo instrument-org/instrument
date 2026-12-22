@@ -288,18 +288,9 @@
     "grokPlanSwitchedOnHere": ["rpc/routes/provider-config.ts"],
     "hostClientInProcess": ["lib/workspace-host-client.ts"],
     "installRecordsCopier": ["lib/records-copier.ts"],
-    "isDrivenByWorkingAgent": [
-      "browser-view/agent-pointer.ts",
-      "browser-view/extension-open-tabs.ts",
-      "browser-view/page-dialogs.ts"
-    ],
     "isOurProgram": ["rpc/routes/files.ts"],
     "isPendingAppUpdate": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "killAllBackgroundProcesses": ["lib/create-workspace-actor.ts"],
-    "lastBrowserAgentActivity": [
-      "browser-view/manager.ts",
-      "browser-view/page-edits.ts"
-    ],
     "lastScheduledRunDue": ["schedules/start-schedules.ts"],
     "linkDarklineIfInstalled": ["lib/create-workspace-actor.ts"],
     "linkOfficeIfInstalled": ["lib/create-workspace-actor.ts"],
@@ -337,18 +328,10 @@
     "nameAppAccount": ["rpc/routes/apps.ts"],
     "nativeSandboxOff": ["lib/notices.ts"],
     "noteConnection": ["lib/network-status.ts"],
-    "notePageDownload": ["browser-view/downloads.ts"],
-    "notePageOpenedTab": [
-      "browser-view/extensions.ts",
-      "browser-view/manager.ts"
-    ],
-    "notePageRefusedPicker": ["browser-view/agent-pickers.ts"],
-    "notePersonUsedTab": ["browser-view/manager.ts"],
     "openAsks": [
       "lib/agent-completion-notifications.ts",
       "lib/app-icon-attention.ts"
     ],
-    "openTabGuest": ["stores/workspace/tab-guests.ts"],
     "pendingAppUpdate": ["rpc/routes/apps.ts"],
     "pendingMcpOAuthSlug": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "prepareBundledSkills": ["lib/create-workspace-actor.ts"],
@@ -442,7 +425,6 @@
     "rpc/routes/apps.ts",
     "rpc/routes/debug.ts",
     "rpc/routes/gateway.ts",
-    "schedules/start-schedules.ts",
-    "stores/workspace/tab-guests.ts"
+    "schedules/start-schedules.ts"
   ]
 }

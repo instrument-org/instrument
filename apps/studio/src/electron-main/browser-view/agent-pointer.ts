@@ -1,9 +1,6 @@
 import type { WebContents } from "electron";
 
-import {
-  isDrivenByWorkingAgent,
-  isPageWork,
-} from "@instrument-org/workspace/electron";
+import { isPageWork } from "@instrument-org/workspace/electron";
 import { getAppZoom } from "@/electron-main/stores/workspace/window-state";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { noop } from "radashi";
@@ -11,6 +8,7 @@ import { noop } from "radashi";
 import type { BrowserEntry } from "./entry";
 
 import { emulationScaleOf } from "./device-emulation";
+import { isDrivenByWorkingAgent } from "./workspace-browser";
 
 /**
  * The agent's pointer: a dart drawn in the page where an agent works, so the

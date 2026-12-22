@@ -1,10 +1,10 @@
-import { isDrivenByWorkingAgent } from "@instrument-org/workspace/electron";
 import type { WebContents, WebFrameMain } from "electron";
 import { z } from "zod";
 
 import { guests } from "./guest-registry";
 import { log } from "./log";
 import { isCapturing } from "./page-capture";
+import { isDrivenByWorkingAgent } from "./workspace-browser";
 
 /** How recent an agent's command keeps its tab as it is, as another window's take does. */
 const AGENT_RECENT_MS = 30_000;

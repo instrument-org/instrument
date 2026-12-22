@@ -12,9 +12,7 @@ import {
 } from "./agent-pickers";
 
 const notePageRefusedPicker = vi.hoisted(() => vi.fn());
-vi.mock("@instrument-org/workspace/electron", () => ({
-  notePageRefusedPicker,
-}));
+vi.mock("./workspace-browser", () => ({ notePageRefusedPicker }));
 vi.mock("./log", () => ({ log: { info: vi.fn(), warn: vi.fn() } }));
 
 // The page's own globals the hold wraps, and what each answers unwrapped.

@@ -1,10 +1,10 @@
 import { PAGE_EDIT_CHANNEL } from "@/shared/browser-guest-channels";
-import { lastBrowserAgentActivity } from "@instrument-org/workspace/electron";
 import { type Input, ipcMain, type WebContents } from "electron";
 
 import { personJustUsedTab, USER_INPUT_WINDOW_MS } from "./external-app-links";
 import { type GuestRecord, guests } from "./guest-registry";
 import { log } from "./log";
+import { lastBrowserAgentActivity } from "./workspace-browser";
 
 /**
  * Whether something entered into a tab's page is a person's. An agent's

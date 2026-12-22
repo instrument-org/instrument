@@ -38,14 +38,11 @@ vi.mock("./page-dialogs", () => ({
   servePageDialogs: vi.fn(),
   takePageDialogs: vi.fn(),
 }));
-// Keeping a tab the person used reads the workspace's config, which none here has.
-vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    notePersonUsedTab: vi.fn(),
-  }),
-);
+// What the in-app browser tells the workspace, which none here has started.
+vi.mock(import("./workspace-browser"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  notePersonUsedTab: vi.fn(),
+}));
 vi.mock("./page-guides", () => ({ serveGuides: vi.fn() }));
 vi.mock("./guide-window", () => ({ guideWindow: {} }));
 vi.mock("@/electron-main/rpc/publisher", () => ({

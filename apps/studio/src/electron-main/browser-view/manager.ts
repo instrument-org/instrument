@@ -26,9 +26,6 @@ import {
   type BrowserTarget,
   type BrowserTargetId,
   BrowserTargetIdSchema,
-  lastBrowserAgentActivity,
-  notePageOpenedTab,
-  notePersonUsedTab,
   StoreId,
 } from "@instrument-org/workspace/electron";
 import {
@@ -157,6 +154,12 @@ import { createFailedLoadRetry } from "./failed-load-retry";
 import { askBeforeSendingFormAgain, notePageForm } from "./form-resubmit";
 import { log } from "./log";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
+import {
+  followBrowserAgentActivity,
+  lastBrowserAgentActivity,
+  notePageOpenedTab,
+  notePersonUsedTab,
+} from "./workspace-browser";
 import {
   askBeforeClosingPage,
   closePageAfterAsking,
@@ -539,6 +542,7 @@ function createBrowserViewManager(): BrowserViewManager {
     BrowserTargetId,
     ReturnType<typeof openPopupAgentOverlay>
   >();
+  followBrowserAgentActivity();
   servePageDialogs({
     dialogs: pageDialogs,
     entryOf: (guestId) => guests.entryOf(guestId),
@@ -1247,7 +1251,7 @@ function createBrowserViewManager(): BrowserViewManager {
         );
       }
       if (isPersonUse(type, byAgent)) {
-        notePersonUsedTab(targetId, () => keptOpenerOfTab(targetId));
+        notePersonUsedTab(targetId, keptOpenerOfTab(targetId));
       }
       if (byPerson && type === "mouseDown") {
         // A press takes the page's keyboard even where the window fires no

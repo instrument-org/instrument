@@ -23,8 +23,7 @@ vi.mock("electron", () => ({
   webFrameMain: { fromId: () => undefined },
 }));
 vi.mock("./log", () => ({ log: { info: vi.fn() } }));
-vi.mock("@instrument-org/workspace/electron", async (original) => ({
-  ...(await original<typeof import("@instrument-org/workspace/electron")>()),
+vi.mock("./workspace-browser", () => ({
   lastBrowserAgentActivity: (targetId: string) => agentAt.get(targetId),
 }));
 

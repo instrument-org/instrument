@@ -1,7 +1,8 @@
 // The PATH the programs the app starts run with, kept as a value rather than
 // on this process's environment, so the app's own PATH stays as it was
 // launched with and a process started from it inherits only that. The one
-// place in the package that reads or writes `process.env.PATH`
+// place in the package that reads or writes `process.env.PATH`, beside the
+// shell's worker setting its own from each command
 // (`program-search-path.test.ts` holds the rest of the package to that).
 
 let given: string | undefined;
@@ -21,7 +22,10 @@ export function setProgramSearchPath(value: string): void {
   given = value;
 }
 
-/** The PATH this process was started with, which nothing in it rewrites. */
+/**
+ * The PATH this process was started with, which nothing in it rewrites
+ * outside the shell's worker.
+ */
 export function launchPath(): string | undefined {
   return process.env.PATH;
 }

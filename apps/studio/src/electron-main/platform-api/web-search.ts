@@ -13,6 +13,7 @@ import {
   type PlatformSearchRefusal,
   type WebSearchClient,
   WebSearchResponseSchema,
+  WEB_SEARCH_CANCELED,
 } from "@instrument-org/workspace/electron";
 import { z } from "zod";
 
@@ -21,12 +22,6 @@ import { getPlatformApiHeaders } from "./headers";
 const ErrorResponseSchema = z.object({
   error: z.string(),
 });
-
-const CANCELED = {
-  errorMessage: "Web search was cancelled.",
-  errorType: "request-failed",
-  ok: false,
-} as const;
 
 /**
  * Searches once there is room under what the platform admits, waiting in the
@@ -48,7 +43,7 @@ export const searchWeb: WebSearchClient = async (request) => {
       signal: request.signal,
     });
   } catch {
-    return CANCELED;
+    return WEB_SEARCH_CANCELED;
   }
   let refusal: string | undefined;
   try {
@@ -77,7 +72,7 @@ const sendSearch: WebSearchClient = async ({ input, sessionId, signal }) => {
     });
   } catch (error) {
     return signal.aborted
-      ? CANCELED
+      ? WEB_SEARCH_CANCELED
       : {
           errorMessage: `Web search request failed: ${error instanceof Error ? error.message : "unknown error"}.`,
           errorType: "request-failed",

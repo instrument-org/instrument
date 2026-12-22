@@ -1,6 +1,7 @@
 import { type MediaModelCache } from "@instrument-org/ai-gateway";
 
 import { type WorkspaceInput } from "../../../machines/workspace";
+import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
 import { type CachedModels } from "../main-state/models";
 import { type FromMain } from "./from-main";
@@ -123,6 +124,18 @@ export function modelsFromMain(
       write: rows.videoModelCache.write,
     }),
     videoModelURI: rows.videoModelURI,
-    webSearch: rows.webSearch,
+    webSearch: async (request) => {
+      try {
+        return await rows.webSearch(request);
+      } catch (error) {
+        // Main answers a search its signal ends as canceled, but the call
+        // fails here as soon as the signal aborts, before that answer
+        // crosses.
+        if (request.signal.aborted) {
+          return WEB_SEARCH_CANCELED;
+        }
+        throw error;
+      }
+    },
   };
 }

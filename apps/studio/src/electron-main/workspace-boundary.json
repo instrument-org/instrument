@@ -53,6 +53,7 @@
     "TASKS_DIR_NAME",
     "USE_MARK_RETRY_MS",
     "VisitIdSchema",
+    "WEB_SEARCH_CANCELED",
     "WORKSPACE_LAYOUT_VERSION",
     "WebSearchResponseSchema",
     "WorkspaceNotStartedError",

@@ -7,6 +7,7 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
+import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
 import { createSnapshot, type Snapshot } from "../../snapshot";
 import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
@@ -189,7 +190,7 @@ describe("the models service over a port", () => {
     ).toBe(true);
   });
 
-  it("ends main's web search when the host's signal aborts", async () => {
+  it("ends main's web search when the host's signal aborts, and answers it canceled as main does", async () => {
     const { config, told } = makeConfig();
     const { host } = linked(config);
     const controller = new AbortController();
@@ -204,7 +205,7 @@ describe("the models service over a port", () => {
     });
     controller.abort(new Error("stopped"));
 
-    await expect(searching).rejects.toThrow("stopped");
+    await expect(searching).resolves.toEqual(WEB_SEARCH_CANCELED);
     await vi.waitFor(() => {
       expect(told).toContainEqual({ searchAborted: true });
     });

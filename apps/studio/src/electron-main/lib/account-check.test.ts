@@ -10,10 +10,12 @@ const mocks = vi.hoisted(() => ({
   claudeUsage: vi.fn(),
   defaultModel: undefined as string | undefined,
   grokAccounts: [] as { id: string; plan?: string; state: string }[],
+  inHostProcess: false,
   models: vi.fn(),
   setChatGPT: vi.fn(),
   setClaude: vi.fn(),
   setGrok: vi.fn(),
+  workspaceServerURL: vi.fn(),
 }));
 
 vi.mock("@/electron-main/stores/machine/model-cache", () => ({
@@ -50,6 +52,12 @@ vi.mock("@instrument-org/ai-gateway", () => ({
   chatGPTAccountDefaultModel: (models: { uri: string }[]) => models[0],
   fetchModelResultsForProviders: mocks.models,
 }));
+vi.mock("./workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: { settings: { workspaceServerURL: mocks.workspaceServerURL } },
+  }),
+  isInHostProcess: () => mocks.inHostProcess,
+}));
 vi.mock("@instrument-org/workspace/electron", () => ({
   checkAccountWithRequest: mocks.checkAccountWithRequest,
 }));
@@ -60,6 +68,8 @@ beforeEach(() => {
   mocks.chatGPTAccounts = [{ id: "gpt-1", state: "signed-in" }];
   mocks.grokAccounts = [];
   mocks.defaultModel = undefined;
+  mocks.inHostProcess = false;
+  mocks.workspaceServerURL.mockResolvedValue("http://127.0.0.1:4518");
   mocks.models.mockResolvedValue([
     { ok: true, value: [{ tags: ["default"], uri: "gpt/model" }] },
   ]);
@@ -98,6 +108,20 @@ describe("checkAccount", () => {
     mocks.checkAccountWithRequest.mockResolvedValue(row.check);
     await expect(checkAccount({ provider: "chatgpt" })).resolves.toEqual(
       row.expected,
+    );
+  });
+
+  it("sends the request through the workspace server where it listens: in the host process there, else in this one", async () => {
+    await checkAccount({ provider: "chatgpt" });
+    expect(mocks.checkAccountWithRequest).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ workspaceServerURL: expect.anything() }),
+    );
+    expect(mocks.workspaceServerURL).not.toHaveBeenCalled();
+
+    mocks.inHostProcess = true;
+    await checkAccount({ provider: "chatgpt" });
+    expect(mocks.checkAccountWithRequest).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workspaceServerURL: "http://127.0.0.1:4518" }),
     );
   });
 

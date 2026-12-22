@@ -1,4 +1,5 @@
 import { AIGatewayModelURI, fetchAISDKModel } from "@instrument-org/ai-gateway";
+import { type WorkspaceServerURL } from "@instrument-org/shared";
 import { APICallError, generateText } from "ai";
 
 import { getWorkspaceServerURL } from "../logic/server/url";
@@ -35,12 +36,15 @@ export type AccountCheck =
  * it works, and a refusal says why it doesn't. It runs once, without the
  * retries a turn gets, and draws on the plan's own usage. `signal` ends the
  * request itself; an aborted check rejects with the signal's reason, so the
- * caller can tell its own cancel from its deadline.
+ * caller can tell its own cancel from its deadline. `workspaceServerURL`
+ * is where the workspace server listens, this process's own where not
+ * given.
  */
 export async function checkAccountWithRequest({
   modelURI,
   config,
   signal,
+  workspaceServerURL = getWorkspaceServerURL(),
 }: {
   modelURI: AIGatewayModelURI.Type;
   /** What the request reads its connection and models from. */
@@ -49,13 +53,14 @@ export async function checkAccountWithRequest({
     "captureException" | "getAIProviderConfigs" | "modelCache"
   >;
   signal?: AbortSignal;
+  workspaceServerURL?: WorkspaceServerURL;
 }): Promise<AccountCheck> {
   const model = await fetchAISDKModel({
     captureException: config.captureException,
     configs: config.getAIProviderConfigs(),
     modelCache: config.modelCache,
     modelURI,
-    workspaceServerURL: getWorkspaceServerURL(),
+    workspaceServerURL,
   });
   signal?.throwIfAborted();
   if (!model.ok) {

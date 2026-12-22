@@ -98,6 +98,11 @@ export function useHostProcess(): void {
   inHostProcess = true;
 }
 
+/** Whether main reaches the workspace in its host process (`useHostProcess`). */
+export function isInHostProcess(): boolean {
+  return inHostProcess;
+}
+
 /**
  * The run that has linked or started (`until`), once one has: at once
  * where one has, else when one does. Fails with `signal`'s reason where it

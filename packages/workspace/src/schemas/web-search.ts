@@ -65,6 +65,13 @@ export type WebSearchResult = z.output<typeof WebSearchResultSchema>;
 
 type WebSearchResponse = z.output<typeof WebSearchResponseSchema>;
 
+/** What a search answers once its signal ends it. */
+export const WEB_SEARCH_CANCELED = {
+  errorMessage: "Web search was cancelled.",
+  errorType: "request-failed",
+  ok: false,
+} as const satisfies WebSearchClientResult;
+
 export const unavailableWebSearchClient: WebSearchClient = () =>
   Promise.resolve({
     errorMessage: "Web search is unavailable in this environment.",

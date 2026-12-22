@@ -499,8 +499,14 @@ export {
   type FilesState,
   filesStateOf,
 } from "./lib/workspace-host/main-state/files";
-export { type HostedState } from "./lib/workspace-host/main-state/hosted";
-export { type ModelsState } from "./lib/workspace-host/main-state/models";
+export {
+  type HostedState,
+  hostedStateOf,
+} from "./lib/workspace-host/main-state/hosted";
+export {
+  type ModelsState,
+  modelsStateOf,
+} from "./lib/workspace-host/main-state/models";
 export {
   type PreferencesState,
   preferencesStateOf,
@@ -567,6 +573,7 @@ export {
   type WebSearchClientResult,
   type WebSearchRequest,
   WebSearchResponseSchema,
+  WEB_SEARCH_CANCELED,
 } from "./schemas/web-search";
 export {
   type BrowserConfig,

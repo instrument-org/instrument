@@ -1,21 +1,34 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The settings, sign-in, files and tab host sources read main's stores, its
-// apps, its Mac module and its windows, which each have a test of their own.
-vi.mock("./main-state/credentials", () => ({
-  credentialsState: { changes: () => () => undefined, full: () => ({}) },
-}));
-vi.mock("./main-state/files", () => ({
-  filesState: { changes: () => () => undefined, full: () => ({}) },
-}));
-vi.mock("./main-state/preferences", () => ({
-  preferencesState: { changes: () => () => undefined, full: () => ({}) },
-}));
-vi.mock("./main-state/tab-host", () => ({
-  tabHostState: { changes: () => () => undefined, full: () => ({}) },
-}));
+const told = vi.hoisted(() => [] as string[]);
 
-const { fullMainState, pushMainStateChanges } =
+/**
+ * A source of main's state with nothing in it, noting each check. The real
+ * ones read main's windows and stores, which a node test has none of.
+ */
+function source(name: string) {
+  return {
+    changes: () => () => undefined,
+    check: () => {
+      told.push(`${name} checked`);
+    },
+    full: () => ({}),
+  };
+}
+
+vi.mock("./main-state/browser", () => ({ browserState: source("browser") }));
+vi.mock("./main-state/credentials", () => ({
+  credentialsState: source("credentials"),
+}));
+vi.mock("./main-state/files", () => ({ filesState: source("files") }));
+vi.mock("./main-state/hosted", () => ({ hostedState: source("hosted") }));
+vi.mock("./main-state/models", () => ({ modelsState: source("models") }));
+vi.mock("./main-state/preferences", () => ({
+  preferencesState: source("preferences"),
+}));
+vi.mock("./main-state/tab-host", () => ({ tabHostState: source("tab host") }));
+
+const { checkMainStateAfterAnswer, fullMainState, pushMainStateChanges } =
   await import("./main-state-sources");
 
 describe("main's state the host reads", () => {
@@ -26,5 +39,23 @@ describe("main's state the host reads", () => {
 
     expect(fullMainState()).toEqual({});
     expect(pushed).toEqual([]);
+  });
+
+  it("is checked where no event tells a change once a call is answered, before the answer goes on", async () => {
+    told.length = 0;
+    const answer = await checkMainStateAfterAnswer({
+      next: () => {
+        told.push("answered");
+        return Promise.resolve("the answer");
+      },
+    });
+    told.push(`passed on ${String(answer)}`);
+
+    expect(told).toEqual([
+      "answered",
+      "hosted checked",
+      "models checked",
+      "passed on the answer",
+    ]);
   });
 });

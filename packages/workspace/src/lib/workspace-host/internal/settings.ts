@@ -1,5 +1,6 @@
 import { type } from "@orpc/server";
 
+import { getWorkspaceServerURL } from "../../../logic/server/url";
 import { base } from "../../../rpc/base";
 import {
   allowProgramsWithoutSandbox,
@@ -24,4 +25,6 @@ export const settings = {
     .handler(({ input }) => {
       simulateSandboxOff(input.off);
     }),
+  /** Where the workspace server listens, which a model request made outside the workspace goes through (`checkAccountWithRequest`). */
+  workspaceServerURL: base.handler(() => getWorkspaceServerURL()),
 };

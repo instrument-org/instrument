@@ -1,24 +1,35 @@
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
-import { notServedYet, notServedYetGroup } from "../not-served-yet";
 import { type FromMain } from "./from-main";
-import { rowTable } from "./rows";
+import { rowsFromMain, rowTable } from "./rows";
 
-/** The hosted limiter and the platform's hosted features: the rows main serves the host, by their place in the config (S5-hosted). */
-export const hostedRows = rowTable<WorkspaceConfig>()({});
+/** The hosted limiter: the rows main serves the host, by their place in the config. */
+export const hostedRows = rowTable<WorkspaceConfig>()({
+  hostedLimiter: { acquire: "call", release: "notice" },
+});
 
-/** The hosted limiter and the platform's hosted features, as the host reaches them through main (S5-hosted). */
+/**
+ * The hosted limiter and the platform's hosted features, as the host
+ * reaches them through main: a lease acquired over the link and released
+ * through the notice lane, and the features read from the host's copy of
+ * main's state.
+ */
 export function hostedFromMain(
-  _main: FromMain,
+  main: FromMain,
 ): Pick<
   WorkspaceInput,
   "hostedLimiter" | "isHostedFeatureAvailable" | "isPlatformSearchForEveryModel"
 > {
+  const rows = rowsFromMain<WorkspaceConfig, typeof hostedRows>(
+    hostedRows,
+    main.config,
+    main.say,
+  );
   return {
-    hostedLimiter: notServedYetGroup("hostedLimiter"),
-    isHostedFeatureAvailable: notServedYet("isHostedFeatureAvailable"),
-    isPlatformSearchForEveryModel: notServedYet(
-      "isPlatformSearchForEveryModel",
-    ),
+    hostedLimiter: rows.hostedLimiter,
+    isHostedFeatureAvailable: (feature) =>
+      main.state.current().hosted.available[feature],
+    isPlatformSearchForEveryModel: () =>
+      main.state.current().hosted.searchForEveryModel,
   };
 }

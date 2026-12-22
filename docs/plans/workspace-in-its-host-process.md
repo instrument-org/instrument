@@ -154,7 +154,7 @@ Still to do:
 
 - Measure a packaged build's memory and code signing, and run the stack sampler with the inspect fuse off.
 - Run the same-behavior check's quit mid-turn on Windows, and the checks there with Defender scanning the host.
-- Put the windows up while the host boots rather than after its upgrades, and find the Intel Mac's slower quit and first turn.
+- Put the windows up while the host boots rather than after its upgrades, and find the Intel Mac's slower first turn.
 - Read the host's event-loop delay under load, the seven-chat case, and input from the system's event queue during a hold, which the measurement sent through CDP.
 - Choose the copy a host crash shows: the interrupted tool and reply, "Chats stopped working" and its body, and the crash's problem titles.
 - Build what the measurement leaves wanting of the tooling deferred from B: `studio-drive --inspect-host`, a log reader that splits main and host lines, the seven-chat fixtures, a heap limit for the host, and main serving screencast frames, each only once a number asks for it.

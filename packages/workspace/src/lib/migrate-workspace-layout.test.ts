@@ -159,6 +159,37 @@ describe("migrateWorkspaceLayout", () => {
     expect(marks.legacyProjectsMigrated).toBe(true);
   });
 
+  // A process that dies partway through the sweep keeps the mark of the
+  // pass before it, so the next launch does not run that pass again.
+  it("keeps the first pass's mark before the sweep starts", async () => {
+    const kept: LayoutMarks[] = [];
+    let keptWhenSweeping: LayoutMarks[] = [];
+    vi.mocked(migrateLegacyTasks).mockImplementation(() => {
+      keptWhenSweeping = [...kept];
+      return Promise.reject(new Error("The sweep stopped"));
+    });
+
+    await expect(
+      migrateWorkspaceLayout({
+        filesDir: path.join(machineDir, "Files"),
+        machineDir,
+        marks: {
+          read: () => marks,
+          // Kept a turn of the event loop later, as a write to another
+          // process is.
+          write: async (change) => {
+            await new Promise((resolve) => setImmediate(resolve));
+            kept.push(change);
+          },
+        },
+        rootDir,
+        workFoldersDir: path.join(machineDir, "work"),
+      }),
+    ).rejects.toThrow("The sweep stopped");
+
+    expect(keptWhenSweeping).toEqual([{ legacyProjectsMigrated: true }]);
+  });
+
   it("removes the 1.x tasks/ folder once nothing is left in it", async () => {
     fs.mkdirSync(path.join(rootDir, "tasks"));
 

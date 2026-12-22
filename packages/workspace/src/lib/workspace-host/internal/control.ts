@@ -47,6 +47,7 @@ import {
 import { settleWorkspaceDb } from "../../settle-workspace-db";
 import { moveSkillsToFolder } from "../../skills-move";
 import { type WorkspacePlace } from "../../synced-store/held-stores";
+import { mainClient } from "../main-client";
 
 /**
  * The launch's upgrades of the workspace folder, each the workspace's own
@@ -76,9 +77,9 @@ const bootMigrations = {
     .handler(({ input }) => markedWhereNoSettings(input.machineDir)),
   /**
    * `migrateWorkspaceLayout` over the marks main keeps of how far it has
-   * brought the workspace (`marks`), read before it runs. Answers the marks
-   * it wrote, for main to keep, whether it finished or `failed`, the error
-   * as it crosses (`toWireError`).
+   * brought the workspace (`marks`), read before it runs, each mark kept
+   * through main's `layoutMarks.write` as its step finishes. Answers whether
+   * it finished or `failed`, the error as it crosses (`toWireError`).
    */
   migrateWorkspaceLayout: base
     .input(
@@ -94,28 +95,23 @@ const bootMigrations = {
       async ({
         input: { marks: read, ...input },
       }): Promise<
-        { marks: LayoutMarks } & (
-          | { failed: WireError }
-          | { migration: WorkspaceLayoutMigration }
-        )
+        { failed: WireError } | { migration: WorkspaceLayoutMigration }
       > => {
-        const marks: LayoutMarks = {};
+        const written: LayoutMarks = {};
         try {
           const migration = await migrateWorkspaceLayout({
             ...input,
             marks: {
-              read: () => ({ ...read, ...marks }),
-              write: (change) => {
-                Object.assign(marks, change);
+              read: () => ({ ...read, ...written }),
+              write: async (change) => {
+                await mainClient().layoutMarks.write(change);
+                Object.assign(written, change);
               },
             },
           });
-          return { marks, migration };
+          return { migration };
         } catch (error) {
-          return {
-            failed: toWireError(error),
-            marks,
-          };
+          return { failed: toWireError(error) };
         }
       },
     ),

@@ -4,18 +4,23 @@ import {
   copierInThisProcess,
   type DeviceId,
   installRecordsCopier,
+  mainClientInProcess,
+  notServedYetGroup,
+  setMainClient,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
+import { layoutMarksService } from "@/electron-main/lib/main-services/layout-marks";
 import {
   upgradeWorkspace,
   upgradeWorkspaceStores,
 } from "@/electron-main/lib/upgrade-workspace";
 
 /**
- * A launch's upgrades as `createWorkspaceActor` runs them: those over the
- * workspace folder, then the copier (in this process), then those over the
+ * A launch's upgrades as `createWorkspaceActor` runs them: main's layout
+ * marks set for the workspace to reach, those over the workspace folder,
+ * then the copier (in this process), then those over the
  * synced stores once it has looked, and what they wrote sent on to the
  * workspace folder. The copier is stopped after.
  */
@@ -28,6 +33,22 @@ export async function runLaunchUpgrades({
   inAppData: boolean;
   rootDir: string;
 }): Promise<void> {
+  setMainClient(
+    mainClientInProcess(
+      {
+        copier: notServedYetGroup("services.copier"),
+        hostSetup: notServedYetGroup("services.hostSetup"),
+        layoutMarks: layoutMarksService(),
+        logs: notServedYetGroup("services.logs"),
+        processes: notServedYetGroup("services.processes"),
+        schedules: notServedYetGroup("services.schedules"),
+        shell: notServedYetGroup("services.shell"),
+      },
+      (error) => {
+        throw error;
+      },
+    ),
+  );
   await upgradeWorkspace({ deviceId, inAppData, rootDir });
   const machineDir = workspaceMachineDir();
   const folderDataDir = workspaceLayout(rootDir).dataDir;

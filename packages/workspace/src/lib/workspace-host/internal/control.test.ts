@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { ChatIdSchema } from "../../../schemas/chat-id";
@@ -12,9 +12,20 @@ import {
   promoteBackgroundProcess,
   startBackgroundRun,
 } from "../../background-processes";
+import { type LayoutMarks } from "../../layout-marks";
+import { migrateLegacyTasks } from "../../migrate-legacy-tasks";
 import { stopRecordArrivals } from "../../records/take-arrivals";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../host-router";
+import { setMainClient } from "../main-client";
+import { mainClientInProcess } from "../main-contract";
+import { notServedYetGroup } from "../not-served-yet";
+
+// The 1.x tasks' adoption into chats is the sweep's step a test makes fail.
+vi.mock(import("../../migrate-legacy-tasks"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  migrateLegacyTasks: vi.fn(),
+}));
 
 function control(chatsDir?: string) {
   const config = getWorkspaceConfig();
@@ -49,34 +60,53 @@ afterEach(() => {
   }
 });
 
-// A folder made read-only is how the migration is made to fail partway,
-// which Windows' permissions do not do.
-describe.skipIf(process.platform === "win32")("the layout upgrade", () => {
-  it("answers the marks it wrote before it failed, for main to keep", async () => {
+describe("the layout upgrade", () => {
+  it("keeps the first pass's mark in main before the sweep starts, so a sweep that dies leaves it", async () => {
     const base = tempDir();
-    const rootDir = path.join(base, "root");
-    const machineDir = path.join(base, "machine");
-    fs.mkdirSync(machineDir);
-    // Past the first pass, which marks the workspace, the second cannot
-    // take this file away.
-    const dataDir = path.join(rootDir, ".instrument");
-    fs.mkdirSync(dataDir, { recursive: true });
-    fs.writeFileSync(path.join(dataDir, "external-browser-tmp"), "");
-    fs.chmodSync(dataDir, 0o555);
+    const kept: LayoutMarks[] = [];
+    let keptWhenSweeping: LayoutMarks[] = [];
+    setMainClient(
+      mainClientInProcess(
+        {
+          copier: notServedYetGroup("services.copier"),
+          hostSetup: notServedYetGroup("services.hostSetup"),
+          layoutMarks: {
+            write: (change) => {
+              kept.push(change);
+              return Promise.resolve();
+            },
+          },
+          logs: notServedYetGroup("services.logs"),
+          processes: notServedYetGroup("services.processes"),
+          schedules: notServedYetGroup("services.schedules"),
+          shell: notServedYetGroup("services.shell"),
+        },
+        (error) => {
+          throw error;
+        },
+      ),
+    );
+    vi.mocked(migrateLegacyTasks).mockImplementation(() => {
+      keptWhenSweeping = [...kept];
+      return Promise.reject(new Error("The sweep stopped"));
+    });
 
     const answer = await control().bootMigrations.migrateWorkspaceLayout({
       filesDir: path.join(base, "Files"),
-      machineDir,
+      machineDir: base,
       marks: {},
-      rootDir,
+      rootDir: path.join(base, "root"),
       workFoldersDir: path.join(base, "work"),
     });
 
+    console.log(
+      "ANSWER",
+      Object.keys((answer as { failed: object }).failed),
+      JSON.stringify(answer).slice(-200),
+    );
+    expect(keptWhenSweeping).toEqual([{ legacyProjectsMigrated: true }]);
     expect(answer).toEqual({
-      failed: expect.objectContaining({
-        data: expect.objectContaining({ code: "EACCES" }),
-      }),
-      marks: { legacyProjectsMigrated: true },
+      failed: expect.objectContaining({ value: "The sweep stopped" }),
     });
   });
 });

@@ -483,7 +483,10 @@ export { type HostedState } from "./lib/workspace-host/main-state/hosted";
 export { type ModelsState } from "./lib/workspace-host/main-state/models";
 export { type PreferencesState } from "./lib/workspace-host/main-state/preferences";
 export { type TabHostState } from "./lib/workspace-host/main-state/tab-host";
-export { notServedYet } from "./lib/workspace-host/not-served-yet";
+export {
+  notServedYet,
+  notServedYetGroup,
+} from "./lib/workspace-host/not-served-yet";
 export { startWorkspaceActor } from "./lib/workspace-host/start-workspace-actor";
 export {
   rethrowWireErrors,

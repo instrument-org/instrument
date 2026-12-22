@@ -36,9 +36,11 @@ export interface LayoutMarks {
 
 /**
  * Where the marks are kept, by whoever owns the workspace's own record (the
- * app keeps them in its `workspace.json`). A write names only what changed.
+ * app keeps them in its `workspace.json`). A write names only what changed;
+ * one that answers a promise is kept once it settles, and the migration
+ * waits for it before its next step.
  */
 export interface LayoutMarkStore {
   read(): LayoutMarks;
-  write(change: LayoutMarks): void;
+  write(change: LayoutMarks): Promise<void> | void;
 }

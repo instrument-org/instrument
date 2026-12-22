@@ -440,6 +440,7 @@ async function interruptedEvent(task: ChatTask): Promise<TaskEvent> {
   const running = leftRunning(task.id);
   return {
     activeMs: usage.activeMs,
+    cachedTokens: usage.inputTokenDetails.cacheReadTokens,
     ended: appClosedLine(await latestStep(ref)),
     handle: task.handle,
     ...(running.length > 0 ? { running } : {}),
@@ -645,6 +646,7 @@ async function onSessionDone(
         );
   const event: TaskEvent = {
     activeMs: usage.activeMs,
+    cachedTokens: usage.inputTokenDetails.cacheReadTokens,
     ...(chatQuestions.length > 0 ? { chatQuestions } : {}),
     ...(ending
       ? {

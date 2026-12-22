@@ -9,6 +9,13 @@
 // reply is text, or `{ tool, input }` for one tool call, or
 // `{ text, tools: [{ tool, input }] }`. Once the script runs out, every turn
 // is answered "Done.".
+//
+// With `scripts`, a turn whose latest marked message from the person opens
+// with `[sb:<name>]` takes its reply from `scripts[name]` instead, picked by
+// how many replies the conversation has had since that message, so the same
+// script gives the same calls on every run and in every chat at once. Such a
+// reply may also set `paceMs`, and `hold`, a name the reply waits on until
+// `release(name)`. Its tool calls have ids of their own script and step.
 
 import { createServer } from "node:http";
 
@@ -24,8 +31,15 @@ function chunk(id, delta, finish = null) {
   })}\n\n`;
 }
 
-/** The SSE body for one reply. Exported for its test. */
-export function streamOf(reply, id = "stand-in") {
+/**
+ * The SSE body for one reply. `callIdOf` names each tool call by its index.
+ * Exported for its test.
+ */
+export function streamOf(
+  reply,
+  id = "stand-in",
+  callIdOf = (index) => `call_${index}_${Math.random().toString(36).slice(2, 8)}`,
+) {
   const parts = [chunk(id, { content: "", role: "assistant" })];
   const shaped =
     typeof reply === "string"
@@ -46,7 +60,7 @@ export function streamOf(reply, id = "stand-in") {
               arguments: JSON.stringify(call.input ?? {}),
               name: call.tool,
             },
-            id: `call_${index}_${Math.random().toString(36).slice(2, 8)}`,
+            id: callIdOf(index),
             index,
             type: "function",
           },
@@ -74,9 +88,24 @@ export function streamOf(reply, id = "stand-in") {
  * With `paceMs`, a turn's reply arrives a piece at a time that far apart, as
  * a model's does; without, in one write.
  */
-export async function startModelStub(replies = [], { paceMs = 0 } = {}) {
+export async function startModelStub(replies = [], { paceMs = 0, scripts = {} } = {}) {
   const queue = [...replies];
   const requests = [];
+  const holds = new Map();
+  const holdOf = (name) => {
+    if (!holds.has(name)) {
+      let release;
+      let reach;
+      const released = new Promise((resolve) => {
+        release = resolve;
+      });
+      const reached = new Promise((resolve) => {
+        reach = resolve;
+      });
+      holds.set(name, { reach, reached, release, released });
+    }
+    return holds.get(name);
+  };
   const server = createServer((request, response) => {
     // When the request reached the stand-in, in epoch ms, before its body.
     const at = Date.now();
@@ -113,10 +142,16 @@ export async function startModelStub(replies = [], { paceMs = 0 } = {}) {
         const lastUser = [...(parsed.messages ?? [])]
           .reverse()
           .find((message) => message.role === "user");
-        const reply = isTurn ? (queue.shift() ?? "Done.") : sideReply(replies);
+        const scripted = isTurn ? scriptStep(parsed.messages ?? [], scripts) : undefined;
+        const reply = scripted
+          ? (scripted.reply ?? "Done.")
+          : isTurn
+            ? (queue.shift() ?? "Done.")
+            : sideReply(replies);
         requests.push({
           at,
           kind: isTurn ? "turn" : "side",
+          ...(scripted && { script: scripted.name, step: scripted.step }),
           prompt:
             typeof lastUser?.content === "string"
               ? lastUser.content.slice(0, 200)
@@ -141,20 +176,17 @@ export async function startModelStub(replies = [], { paceMs = 0 } = {}) {
           "cache-control": "no-cache",
           "content-type": "text/event-stream",
         });
-        if (paceMs > 0 && isTurn) {
-          const pieces = streamOf(reply).split(/(?<=\n\n)/);
-          const timer = setInterval(() => {
-            const piece = pieces.shift();
-            if (piece === undefined || response.destroyed) {
-              clearInterval(timer);
-              response.end();
-              return;
-            }
-            response.write(piece);
-          }, paceMs);
+        const stream = scripted
+          ? streamOf(reply, "stand-in", (index) => `call_${scripted.name}_${scripted.step}_${index}`)
+          : streamOf(reply);
+        const pace = scripted ? (reply.paceMs ?? 0) : isTurn ? paceMs : 0;
+        const hold = scripted && typeof reply === "object" ? reply.hold : undefined;
+        if (hold) {
+          holdOf(hold).reach();
+          void holdOf(hold).released.then(() => send(response, stream, pace));
           return;
         }
-        response.end(streamOf(reply));
+        send(response, stream, pace);
         return;
       }
       response.writeHead(404);
@@ -173,8 +205,56 @@ export async function startModelStub(replies = [], { paceMs = 0 } = {}) {
         server.close(() => resolve());
       }),
     modelId: MODEL_ID,
+    /** Resolves once a request reaches the reply that waits on `name`. */
+    reached: (name) => holdOf(name).reached,
+    /** Lets the reply that waits on `name` go, now or once it arrives. */
+    release: (name) => holdOf(name).release(),
     requests,
   };
+}
+
+/** Writes the SSE body whole, or a piece at a time `pace` ms apart. */
+function send(response, stream, pace) {
+  if (pace <= 0) {
+    response.end(stream);
+    return;
+  }
+  const pieces = stream.split(/(?<=\n\n)/);
+  const timer = setInterval(() => {
+    const piece = pieces.shift();
+    if (piece === undefined || response.destroyed) {
+      clearInterval(timer);
+      response.end();
+      return;
+    }
+    response.write(piece);
+  }, pace);
+}
+
+const MARKER = /\[sb:([\w-]+)\]/;
+
+/**
+ * The script a turn follows and its step: from the latest message from the
+ * person that carries a marker, the number of replies after it. Undefined
+ * for a conversation with no marker of a known script.
+ */
+function scriptStep(messages, scripts) {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message.role !== "user") continue;
+    const name = textOf(message.content).match(MARKER)?.[1];
+    if (name === undefined || !Object.hasOwn(scripts, name)) continue;
+    const step = messages.slice(index + 1).filter((each) => each.role === "assistant").length;
+    return { name, reply: scripts[name][step], step };
+  }
+  return undefined;
+}
+
+function textOf(content) {
+  if (typeof content === "string") return content;
+  return Array.isArray(content)
+    ? content.map((part) => (typeof part?.text === "string" ? part.text : "")).join("\n")
+    : "";
 }
 
 function sideReply(replies) {

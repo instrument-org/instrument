@@ -44,12 +44,14 @@ import {
   type WindowCloseAnswer,
 } from "@/shared/window-close";
 import { type SetupState } from "@/shared/setup";
+import { WORKSPACE_PORT_ARGUMENT } from "@/shared/workspace-port";
 import { electronAPI } from "@electron-toolkit/preload";
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import { injectBrowserAction } from "electron-chrome-extensions/browser-action";
 import os from "node:os";
 
 import { keptChangeFeed, tabsChangedFeed } from "./kept-changes";
+import { forwardWorkspacePorts } from "./workspace-port";
 
 /**
  * The window's shape the launch draws while main loads (`launch-page.ts`),
@@ -506,6 +508,15 @@ const systemRegion = process.argv
 
 if (systemRegion) {
   api.systemRegion = systemRegion;
+}
+
+// Where this launch runs the workspace in its host process, the page calls
+// it over a port of its own; the nonce tells the page this preload's
+// handover of one from anything else posted to it.
+if (process.argv.includes(WORKSPACE_PORT_ARGUMENT)) {
+  const nonce = crypto.randomUUID();
+  api.workspacePortNonce = nonce;
+  forwardWorkspacePorts({ ipc: ipcRenderer, nonce, window });
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

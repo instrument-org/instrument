@@ -2,7 +2,12 @@ import { OFFER_SNAPSHOT_OPTIONS } from "@/client/lib/billing-offer-snapshot";
 import { countCall } from "@/client/lib/calls-in-flight";
 import { captureException } from "@/client/lib/capture-exception";
 import { type router } from "@/electron-main/rpc/routes";
-import { createORPCClient } from "@orpc/client";
+import { WORKSPACE_PORT_WANTED } from "@/shared/workspace-port";
+import {
+  type ClientContext,
+  type ClientLink,
+  createORPCClient,
+} from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import {
   type InferRouterInputs,
@@ -10,6 +15,8 @@ import {
   type RouterClient,
 } from "@orpc/server";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+
+import { HostLink, hostPortOf, routeWorkspaceToHost } from "./host-link";
 
 const { port1: clientPort, port2: serverPort } = new MessageChannel();
 
@@ -47,7 +54,33 @@ clientPort.addEventListener("close", () => {
   location.reload();
 });
 
-const baseClient: RouterClient<typeof router> = createORPCClient(link);
+/**
+ * Where this launch runs the workspace in its host process, `workspace.*`
+ * goes there over a port of its own, which the preload hands this page for
+ * each run of the host, and the rest to main; elsewhere everything goes to
+ * main. A port to the host closing never reloads the page: the next run's
+ * port takes its place.
+ */
+function pageLink(main: ClientLink<ClientContext>): ClientLink<ClientContext> {
+  // Absent outside Electron.
+  const nonce = "api" in window ? window.api.workspacePortNonce : undefined;
+  if (nonce === undefined) {
+    return main;
+  }
+  const host = new HostLink({ interceptors: [countCall] });
+  window.addEventListener("message", (event) => {
+    const port = hostPortOf(event, { nonce, window });
+    if (port) {
+      host.usePort(port);
+    }
+  });
+  window.postMessage(WORKSPACE_PORT_WANTED, "*");
+  return routeWorkspaceToHost({ host, main });
+}
+
+const baseClient: RouterClient<typeof router> = createORPCClient(
+  pageLink(link),
+);
 
 // A request only a server can answer waits out being offline, unlike one this
 // computer answers (`local-rpc-defaults.ts`): trying could only replace what

@@ -1,0 +1,222 @@
+import { createORPCClient } from "@orpc/client";
+import { os, type RouterClient } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/message-port";
+import { afterEach, describe, expect, it } from "vitest";
+
+import {
+  HostLink,
+  hostPortOf,
+  LinkClosedError,
+  routeWorkspaceToHost,
+} from "./host-link";
+
+/** What one run of the host was asked. */
+type Run = { calls: string[]; number: number };
+
+const base = os.$context<{ run: Run }>();
+const router = {
+  workspace: {
+    /** Answers which run it reached, and notes the call. */
+    echo: base.handler(({ context: { run }, input }) => {
+      run.calls.push(`echo ${String(input)}`);
+      return { input, run: run.number };
+    }),
+    /** Never answers on its own. */
+    hang: base.handler(({ context: { run }, signal }) => {
+      run.calls.push("hang");
+      return new Promise((_, reject) => {
+        signal?.addEventListener("abort", () => {
+          reject(signal.reason as Error);
+        });
+      });
+    }),
+    /** A subscription: the run it reached, whole, then nothing more until it is stopped. */
+    live: base.handler(async function* ({ context: { run }, signal }) {
+      run.calls.push("live");
+      yield `snapshot from run ${run.number}`;
+      await new Promise((resolve) => {
+        signal?.addEventListener("abort", resolve);
+      });
+    }),
+  },
+};
+
+const channels: MessageChannel[] = [];
+afterEach(() => {
+  for (const { port1, port2 } of channels.splice(0)) {
+    port1.close();
+    port2.close();
+  }
+});
+
+/** A run of the host serving `router`, and the page's end of a port to it. */
+function hostRun(number: number) {
+  const channel = new MessageChannel();
+  channels.push(channel);
+  const run: Run = { calls: [], number };
+  new RPCHandler(router).upgrade(channel.port2, { context: { run } });
+  channel.port2.start();
+  return {
+    /** Ends the run, as the host's process ending closes its end of the port. */
+    end: () => {
+      channel.port2.close();
+    },
+    pagePort: channel.port1,
+    run,
+  };
+}
+
+function clientOver(link: HostLink): RouterClient<typeof router> {
+  return createORPCClient(link);
+}
+
+describe("HostLink", () => {
+  it("holds a call made before a port arrives, and answers it once one does", async () => {
+    const link = new HostLink();
+    const client = clientOver(link);
+    const answer = client.workspace.echo("early");
+    const first = hostRun(1);
+
+    link.usePort(first.pagePort);
+
+    await expect(answer).resolves.toEqual({ input: "early", run: 1 });
+  });
+
+  it("fails a call no port arrives for in time", async () => {
+    const client = clientOver(new HostLink({ waitMs: 1 }));
+
+    await expect(client.workspace.echo("alone")).rejects.toThrow(
+      "No port to the workspace’s process arrived in time for the call",
+    );
+  });
+
+  it("fails a call in flight when its port closes, and never makes it again", async () => {
+    const link = new HostLink();
+    const client = clientOver(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    const hanging = client.workspace.hang();
+    await expect.poll(() => first.run.calls).toEqual(["hang"]);
+
+    first.end();
+    await expect(hanging).rejects.toBeInstanceOf(LinkClosedError);
+    const second = hostRun(2);
+    link.usePort(second.pagePort);
+
+    await expect(client.workspace.echo("after")).resolves.toEqual({
+      input: "after",
+      run: 2,
+    });
+    expect(second.run.calls).toEqual(["echo after"]);
+  });
+
+  it("calls a subscription again on the next run's port, and reads on from there", async () => {
+    const link = new HostLink();
+    const client = clientOver(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    const stream = await client.workspace.live();
+    await expect(stream.next()).resolves.toEqual({
+      done: false,
+      value: "snapshot from run 1",
+    });
+    const reading = stream.next();
+
+    first.end();
+    const second = hostRun(2);
+    link.usePort(second.pagePort);
+
+    await expect(reading).resolves.toEqual({
+      done: false,
+      value: "snapshot from run 2",
+    });
+    expect(second.run.calls).toEqual(["live"]);
+    await stream.return(undefined);
+  });
+
+  it("moves calls to a port that takes the place of one still open", async () => {
+    const link = new HostLink();
+    const client = clientOver(link);
+    // A port that, as in Chromium, hears nothing of its own close: and here
+    // nothing at all, so a call on it is only ever answered by the swap.
+    link.usePort({
+      addEventListener: () => undefined,
+      close: () => undefined,
+      postMessage: () => undefined,
+      start: () => undefined,
+    });
+    const hanging = client.workspace.hang();
+    const second = hostRun(2);
+
+    link.usePort(second.pagePort);
+
+    await expect(hanging).rejects.toBeInstanceOf(LinkClosedError);
+    await expect(client.workspace.echo("now")).resolves.toEqual({
+      input: "now",
+      run: 2,
+    });
+  });
+});
+
+describe("routeWorkspaceToHost", () => {
+  it("sends workspace calls to the host and every other call to main", async () => {
+    const reached: string[] = [];
+    const linkTo = (name: string) => ({
+      call: (path: readonly string[]) => {
+        reached.push(`${name}: ${path.join(".")}`);
+        return Promise.resolve(null);
+      },
+    });
+    const client = createORPCClient<{
+      preferences: { get: () => Promise<null> };
+      workspace: { chats: { list: () => Promise<null> } };
+    }>(routeWorkspaceToHost({ host: linkTo("host"), main: linkTo("main") }));
+
+    await client.workspace.chats.list();
+    await client.preferences.get();
+
+    expect(reached).toEqual([
+      "host: workspace.chats.list",
+      "main: preferences.get",
+    ]);
+  });
+});
+
+describe("hostPortOf", () => {
+  const page = {};
+  const channel = () => {
+    const made = new MessageChannel();
+    channels.push(made);
+    return made.port1;
+  };
+  const handover = (nonce: string) => ({
+    nonce,
+    run: 1,
+    type: "workspace-port",
+  });
+
+  it("takes the port the preload handed this page with its nonce", () => {
+    const port = channel();
+    expect(
+      hostPortOf(
+        { data: handover("nonce-1"), ports: [port], source: page },
+        { nonce: "nonce-1", window: page },
+      ),
+    ).toBe(port);
+  });
+
+  it.each([
+    [
+      "posted by a frame inside the page",
+      { data: handover("nonce-1"), source: {} },
+    ],
+    ["carrying another nonce", { data: handover("nonce-2"), source: page }],
+  ])("refuses a port %s", (_case, event) => {
+    expect(
+      hostPortOf(
+        { ...event, ports: [channel()] },
+        { nonce: "nonce-1", window: page },
+      ),
+    ).toBeUndefined();
+  });
+});

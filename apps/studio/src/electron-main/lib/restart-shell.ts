@@ -36,8 +36,8 @@ export function startAgainWithShell(more: readonly string[] = []) {
 /**
  * The shell that waits for `pid` to exit and then becomes `executable` with
  * `argv`. Its one program found by name, `sleep`, is looked for on the
- * system's own PATH (`command -p`), not the app's, whose first folder is the
- * runtime folder's `bin/`; `kill` is the shell's own. The PATH it inherits
+ * system's own PATH (`command -p`), not the one it inherits; `kill` is the
+ * shell's own. The PATH it inherits
  * is left as it is, since the app it starts inherits it in turn.
  */
 export function restartCommand({

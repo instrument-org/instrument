@@ -1,6 +1,6 @@
 import { EventPublisher } from "@orpc/server";
 
-import { type RecordsCopier } from "../../local-records/copier-client";
+import { type CopierClient } from "../../local-records/copier-client";
 import { type CopyStatus } from "../../local-records/copier-protocol";
 import { DEVICES_KINDS } from "../../local-records/device-files";
 import {
@@ -18,7 +18,7 @@ import { rowTable } from "./rows";
 export interface CopierService {
   /** Each set of files of the local copy that taking in or a set-aside changed (`subscribe`). */
   changes(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
-  /** Says a chat is back in the local copy (`chatPutBack`). */
+  /** Says a chat is back in the local copy, whose note the host took away (`sendPutBack`). */
   chatPutBack(chat: string): Promise<void>;
   /** Says the local copy of a chat is in the Trash (`chatTrashed`). */
   chatTrashed(chat: string): Promise<void>;
@@ -99,7 +99,7 @@ function heardUntil<T>(
  * one client of the copier, read when the call comes, since main starts the
  * copier after it builds its services.
  */
-export function copierServiceOf(copier: () => RecordsCopier): CopierService {
+export function copierServiceOf(copier: () => CopierClient): CopierService {
   return {
     changes: (signal) =>
       Promise.resolve(
@@ -112,7 +112,7 @@ export function copierServiceOf(copier: () => RecordsCopier): CopierService {
         ),
       ),
     chatPutBack: (chat) => {
-      copier().chatPutBack(chat);
+      copier().sendPutBack(chat);
       return Promise.resolve();
     },
     chatTrashed: (chat) => {

@@ -222,7 +222,7 @@ describe("the host's records copier, through main", () => {
     write(dataDir("chats", chat, log), line);
     const { copier, mainCopier } = hostCopierOverMain();
     const told = {
-      putBack: vi.spyOn(mainCopier, "chatPutBack"),
+      putBack: vi.spyOn(mainCopier, "sendPutBack"),
       trashed: vi.spyOn(mainCopier, "chatTrashed"),
     };
     await copier.settled();
@@ -248,6 +248,25 @@ describe("the host's records copier, through main", () => {
     await copier.settled();
     expect(told.putBack).toHaveBeenCalledTimes(2);
     expect(read(dataDir("chats", chat, log))).toBe(line);
+  });
+
+  it("keeps the note of a chat going to the Trash again just after it was put back", async () => {
+    const chat = "2026-12-04-pond-pump-7q3w";
+    const { deviceId } = place();
+    write(
+      path.join(local().chatsDir, chat, `${sessionId(1)}.${deviceId}.jsonl`),
+      recordLine(header(0, { device: deviceId, id: sessionId(1) })),
+    );
+    const { copier, mainCopier } = hostCopierOverMain();
+    const told = vi.spyOn(mainCopier, "sendPutBack");
+
+    copier.chatPutBack(chat);
+    // The put back is still on its way to main.
+    copier.chatTrashing(chat);
+    await copier.settled();
+
+    expect(told).toHaveBeenCalledWith(chat);
+    expect(fs.readdirSync(local().trashedDir)).toEqual([chat]);
   });
 
   it("tells of a log of this device's the copier took into a chat already here", async () => {

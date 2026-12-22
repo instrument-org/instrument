@@ -267,6 +267,15 @@ export class CopierClient implements RecordsCopier {
     this.#send({ chat, t: "putBack" });
   }
 
+  /**
+   * Says a chat is back, as `chatPutBack` does, and leaves its note alone:
+   * for the workspace's host, which takes the note away itself, so a note
+   * it writes after cannot be taken away by a message still on its way.
+   */
+  sendPutBack(chat: string): void {
+    this.#send({ chat, t: "putBack" });
+  }
+
   /** Asks the copier to look at the workspace folder: a window came forward. */
   look(): void {
     this.#send({ t: "look" });

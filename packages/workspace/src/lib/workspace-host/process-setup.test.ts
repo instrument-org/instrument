@@ -26,7 +26,7 @@ import {
   type MainServices,
   serveConfigAsMain,
 } from "./main-contract";
-import { notServedYet } from "./not-served-yet";
+import { notServedYet, notServedYetGroup } from "./not-served-yet";
 import { reportProcessErrors, setUpHostProcess } from "./process-setup";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 
@@ -65,7 +65,7 @@ async function settledNow(promise: Promise<unknown>): Promise<boolean> {
 /** Main's services as a stand-in main answers them: only its setup's. */
 function hostSetupMain(): MainServices {
   return {
-    copier: { lookedOnce: notServedYet("copier.lookedOnce") },
+    copier: notServedYetGroup("copier"),
     hostSetup: {
       installedApps: (bundleIds) => {
         asked.installedApps.push(bundleIds);

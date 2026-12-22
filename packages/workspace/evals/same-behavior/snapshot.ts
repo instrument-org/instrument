@@ -23,7 +23,7 @@ export interface ScenarioSnapshot {
 }
 
 /** What has to hold when one workspace's instance stops and another's boots. */
-export interface WorkspaceSwitchFindings {
+interface WorkspaceSwitchFindings {
   /** Whether the first workspace's records and synced stores read the same after the second ran. */
   firstUnchanged: boolean;
   /** Processes of the first workspace's instance still running once it stopped. */

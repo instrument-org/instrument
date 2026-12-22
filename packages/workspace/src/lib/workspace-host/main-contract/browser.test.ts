@@ -365,7 +365,15 @@ describe("the in-app browser across a port", () => {
     await expect.poll(() => listeners.destroyed.size).toBe(2);
     stop.abort();
     await expect.poll(() => listeners.destroyed.size).toBe(1);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    const later = host.whenTargetDestroyed(
+      targetId,
+      new AbortController().signal,
+    );
+    await expect.poll(() => listeners.destroyed.size).toBe(2);
+    for (const listener of listeners.destroyed) {
+      listener();
+    }
+    await expect(later).resolves.toBeUndefined();
     expect(settled).toBe(false);
   });
 

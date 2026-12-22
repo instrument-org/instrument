@@ -10,9 +10,7 @@ import { workspaceLayoutMarks } from "../workspaces";
  */
 export function layoutMarksService(): LayoutMarksService {
   return {
-    write: (change) => {
-      workspaceLayoutMarks(getWorkspaceFolder()).write(change);
-      return Promise.resolve();
-    },
+    write: (change) =>
+      Promise.resolve(workspaceLayoutMarks(getWorkspaceFolder()).write(change)),
   };
 }

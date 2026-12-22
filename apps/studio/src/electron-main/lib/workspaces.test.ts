@@ -577,7 +577,7 @@ describe("registerWorkspaceFolder", () => {
 });
 
 describe("layout marks", () => {
-  it("keeps the layout sweep's marks in workspace.json beside the rest", () => {
+  it("keeps the layout sweep's marks in workspace.json beside the rest", async () => {
     const dir = defaultWorkspacePath(userDataDir);
     writeWorkspaceIdentity(dir, {
       color: "teal",
@@ -592,8 +592,8 @@ describe("layout marks", () => {
       legacyProjectsMigrated: undefined,
     });
 
-    marks.write({ legacyProjectsMigrated: true });
-    marks.write({ layoutVersion: 4 });
+    await marks.write({ legacyProjectsMigrated: true });
+    await marks.write({ layoutVersion: 4 });
 
     expect(marks.read()).toEqual({
       layoutVersion: 4,

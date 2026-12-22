@@ -94,12 +94,12 @@ vi.mock("./extensions", () => ({
 vi.mock("../windows/on-screen", () => ({ isDrivenInstance: () => false }));
 // The tabs' histories kept for the next launch, in a folder of the run's own.
 vi.mock("@/electron-main/lib/get-workspace-folder", async () => {
-  const [fs, os, path] = await Promise.all([
+  const [fs, { tmpdir }, { join }] = await Promise.all([
     import("node:fs"),
     import("node:os"),
     import("node:path"),
   ]);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "manager-browser-"));
+  const dir = fs.mkdtempSync(join(tmpdir(), "manager-browser-"));
   return { workspaceBrowserDir: () => dir, workspaceWindowDir: () => dir };
 });
 vi.mock(

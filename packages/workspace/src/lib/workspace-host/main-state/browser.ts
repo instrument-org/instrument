@@ -2,7 +2,7 @@ import { type AbsolutePath } from "../../../schemas/paths";
 import { type BrowserConfig, type BrowserTargetId } from "../../../types";
 
 /** What main knows of one in-app browser view, for each synchronous read of it. */
-export interface GuestState {
+interface GuestState {
   /** `getTargetAddress`; absent with no live guest. */
   address?: string;
   /** `isGuestAsleep`. */

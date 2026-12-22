@@ -840,14 +840,9 @@ async function chatFor(
   };
 }
 
-/**
- * Each chat's digest, kept until its own session changes. A digest of a
- * closing without `restartedOn` is a build's from before chats restarting
- * was told apart, and is read again.
- */
+/** Each chat's digest, kept until its own session changes. */
 const chatDigests = indexedByRecords<ChatDigest | undefined>("chat_digests", {
   isSettled: (chatId) => !mayBeWorking(chatId),
-  stale: (digest) => digest?.closedOn === true && !("restartedOn" in digest),
 });
 
 /** A chat's digest, or none when its record or its messages cannot be read. */

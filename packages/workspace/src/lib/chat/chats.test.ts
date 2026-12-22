@@ -2632,63 +2632,6 @@ describe("liveChatRows", () => {
       closeWorkspaceDb();
     }
   });
-
-  // A build from before chats restarting was told apart shares the index and
-  // keeps a digest of the same records without `restartedOn`.
-  it("reads a restart again from a digest an earlier build kept", async () => {
-    const chatId = await freshChat();
-    const config = getWorkspaceConfig();
-    const databaseFile = path.join(config.rootDir, "machine", "workspace.db");
-    setWorkspaceConfig({
-      ...config,
-      workspaceDbFile: AbsolutePathSchema.parse(databaseFile),
-    });
-    try {
-      const sessionId = await session(chatId, "Documents", 1);
-      await userSays(chatId, sessionId, "what's in my Documents?", 1);
-      const reply = await ChatWrites.saveMessageWithParts(
-        {
-          id: StoreId.newMessageId(),
-          metadata: {
-            createdAt: at(2),
-            error: {
-              appClosed: true,
-              kind: "aborted",
-              message: "Aborted",
-              reason: "unknown",
-              restarted: true,
-            },
-            finishReason: "aborted",
-            finishedAt: at(2),
-            modelId: "glm-5.3-flash",
-            providerId: "openai-compatible",
-            sessionId,
-          },
-          parts: [],
-          role: "assistant",
-        },
-        await chatFor(sessionId),
-      );
-      expect(reply.isOk()).toBe(true);
-      const [listed] = await listChats();
-      expect(listed?.stoppedFor).toBe("restarted");
-      closeWorkspaceDb();
-
-      const { DatabaseSync } = await import("node:sqlite");
-      const database = new DatabaseSync(databaseFile);
-      database.exec(
-        "UPDATE chat_digests SET value = json_remove(value, '$.json.restartedOn')",
-      );
-      database.close();
-      // Nothing held in memory, as at the next launch.
-      bumpChatGeneration(listed?.id ?? chatId, sessionId);
-
-      const [chat] = await listChats();
-      expect(chat?.stoppedFor).toBe("restarted");
-    } finally {
-      closeWorkspaceDb();
-    }
-  });
 });
 
 describe("startChatListFile", () => {

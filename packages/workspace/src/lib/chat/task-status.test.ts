@@ -1,22 +1,15 @@
 import { STREAM_ENDED_EARLY_MESSAGE } from "@instrument-org/shared";
-import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { ChatIdSchema } from "../../schemas/chat-id";
-import { AbsolutePathSchema } from "../../schemas/paths";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import {
   INTERRUPTED_TOOL_CALL_ERROR_TEXT,
   RESTARTED_TOOL_CALL_ERROR_TEXT,
 } from "../../constants";
-import { bumpChatGeneration } from "../chat-generation";
 import { ChatWrites } from "../chat-writes";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { closeWorkspaceDb } from "../workspace-db";
 import { markTaskStopped } from "./children";
 import { taskStatus } from "./task-status";
 
@@ -407,68 +400,6 @@ describe("taskStatus", () => {
         "line": "Chats restarted while fetching page 7 of 20",
       }
     `);
-  });
-
-  // A build from before chats restarting was told apart shares the index and
-  // keeps the app-closed line for the same records.
-  it("reads a restart again from a line an earlier build kept", async () => {
-    const chatId = freshChat();
-    const config = getWorkspaceConfig();
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "task-status-"));
-    const databaseFile = path.join(root, "workspace.db");
-    setWorkspaceConfig({
-      ...config,
-      workspaceDbFile: AbsolutePathSchema.parse(databaseFile),
-    });
-    try {
-      const sessionId = await withSession(chatId);
-      await ChatWrites.saveMessageWithParts(
-        assistant(
-          sessionId,
-          [
-            (ids) => ({
-              errorText: RESTARTED_TOOL_CALL_ERROR_TEXT,
-              input: {
-                command: "curl -s https://example.com/page/7",
-                yieldMs: 30_000,
-                explanation: "Fetching page 7 of 20",
-              },
-              metadata: { ...partMetadata(ids), endedAt: new Date() },
-              state: "output-error",
-              toolCallId: "call_1",
-              type: "tool-bash",
-            }),
-          ],
-          { finishReason: "tool-calls" },
-        ),
-        chatId,
-      );
-      const ref = { chatId, isRunning: false, sessionId };
-      expect((await taskStatus(ref)).line).toBe(
-        "Chats restarted while fetching page 7 of 20",
-      );
-      closeWorkspaceDb();
-
-      const { DatabaseSync } = await import("node:sqlite");
-      const database = new DatabaseSync(databaseFile);
-      try {
-        database.exec(
-          "UPDATE task_statuses SET value = json_set(value, '$.json.line', 'The app closed while fetching page 7 of 20')",
-        );
-      } finally {
-        database.close();
-      }
-      // Nothing held in memory, as at the next launch.
-      bumpChatGeneration(chatId, sessionId);
-
-      expect((await taskStatus(ref)).line).toBe(
-        "Chats restarted while fetching page 7 of 20",
-      );
-    } finally {
-      closeWorkspaceDb();
-      setWorkspaceConfig(config);
-      await fs.rm(root, { force: true, recursive: true });
-    }
   });
 
   it("keeps the case of a step that opens on an acronym", async () => {

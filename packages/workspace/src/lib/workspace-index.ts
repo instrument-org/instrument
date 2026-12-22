@@ -17,13 +17,8 @@ import { versionMatches, workspaceTables } from "./workspace-db";
  * release that leaves it alone reads the rows an earlier one wrote. An index
  * built under another version is thrown away and rebuilt from the records as it
  * is read: the index is derived, so it is never migrated. Its tables are in `workspace.db`, beside tables it never touches.
- *
- * A change whose rows an earlier build would derive differently only for some
- * values, which a row's value shows, can instead leave this alone and have
- * `stale` derive those rows again, so the two builds share one index rather
- * than each throwing away what the other built.
  */
-const INDEX_VERSION = 32;
+const INDEX_VERSION = 33;
 
 /**
  * What the index keeps, one row per session: each a value derived from that
@@ -83,14 +78,7 @@ export function unkept<Value>(value: Value): Derived<Value> {
  */
 export function indexedByRecords<Value>(
   table: IndexTable,
-  {
-    isSettled = () => true,
-    stale = () => false,
-  }: {
-    isSettled?: (chatId: ChatId) => boolean;
-    /** Whether a row's value may be one an earlier build derived without what this one reads, so it is derived again. */
-    stale?: (value: Value) => boolean;
-  } = {},
+  { isSettled = () => true }: { isSettled?: (chatId: ChatId) => boolean } = {},
 ) {
   /** The stamp of each value held in memory that has yet to go in the index. */
   const unsaved = new WeakMap<Derived<Value>, string>();
@@ -116,7 +104,7 @@ export function indexedByRecords<Value>(
           const parsed = guarded(() => ({
             value: superjson.parse<Value>(value),
           }));
-          if (parsed && !stale(parsed.value)) {
+          if (parsed) {
             return kept(parsed.value);
           }
         }

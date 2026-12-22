@@ -1,6 +1,7 @@
 import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import { type SupportedMessagePort } from "@orpc/client/message-port";
 
+import { warmBashWorker } from "../bash-worker/client";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { type Snapshot } from "../snapshot";
 import { installCopierFromMain } from "./copier-from-main";
@@ -21,7 +22,7 @@ import { mainState } from "./main-state";
 import { setUpHostProcess } from "./process-setup";
 import { type HostPortGrant } from "./protocol";
 import { reportTreesToMain } from "./report-trees";
-import { acceptShellPort } from "./shell-from-main";
+import { acceptShellPort, setShellsFromMain } from "./shell-from-main";
 import { startWorkspaceActor } from "./start-workspace-actor";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { serveWindowPort } from "./window-ports";
@@ -34,8 +35,9 @@ let processSetUp: Promise<void> | undefined;
 /**
  * Takes a port main granted this host besides its control port, by the
  * name it was granted under: `main`, the host's calls to main, through
- * which the host's logs and process trees go to main from then on and the
- * process begins setting itself up, so the boot migrations main asks for
+ * which the host's logs and process trees go to main from then on, the
+ * agent's shell runs in processes main starts, and the process begins
+ * setting itself up, so the boot migrations main asks for
  * before the start run with its error handlers in place; `host`, main's
  * calls to the workspace, served at once, so the boot migrations
  * answer before the start and a call that needs the running workspace
@@ -59,6 +61,7 @@ export function acceptGrant(
       setMainClient(main);
       forwardHostLogs(main);
       reportTreesToMain(main);
+      setShellsFromMain(main);
       processSetUp = setUpHostProcess(main);
       // The start awaits it and answers its failure; until then, a failure
       // must not go unhandled.
@@ -107,7 +110,7 @@ function whenSentWhole<T extends object>(state: Snapshot<T>): Promise<void> {
  * Starts the workspace in this process, on control `start`: the process
  * set up, then, with main's start values and once main's state has arrived
  * whole, the records copier over main and the workspace's actor on the
- * config main serves. Calls on the ports this host serves reach that
+ * config main serves, then the agent's shell ahead of its first command. Calls on the ports this host serves reach that
  * workspace from then on.
  */
 export async function startInHost(): Promise<void> {
@@ -132,4 +135,7 @@ export async function startInHost(): Promise<void> {
       chatsDir: localRecordsLayout(values.workspaceMachineDir).chatsDir,
     }),
   );
+  // Once the workspace reports through its config, which a shell that
+  // fails to start does.
+  warmBashWorker();
 }

@@ -88,9 +88,15 @@ function hostSetupMain(): MainServices {
     },
     layoutMarks: { write: notServedYet("layoutMarks.write") },
     logs: { write: notServedYet("logs.write") },
-    processes: { treeStarted: notServedYet("processes.treeStarted") },
+    processes: {
+      treeSettled: notServedYet("processes.treeSettled"),
+      treeStarted: notServedYet("processes.treeStarted"),
+    },
     schedules: { isDarkWake: notServedYet("schedules.isDarkWake") },
-    shell: { start: notServedYet("shell.start") },
+    shell: {
+      exited: notServedYet("shell.exited"),
+      start: notServedYet("shell.start"),
+    },
   };
 }
 

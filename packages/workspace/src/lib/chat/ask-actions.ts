@@ -1,12 +1,14 @@
 import { type WorkspaceActorRef } from "../../machines/workspace";
 import { startAskedTask } from "../capabilities/task/fork";
+import { type ChatId } from "../../schemas/chat-id";
+import { sessionOfChat } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import { isWorking } from "./activity";
 import { closeAsksOf } from "./asks";
-import { sessionRole } from "./children";
+import { listChildTasks, sessionRole } from "./children";
 import { openAsksOf } from "./open-asks";
 import { stopChat } from "./stop-chat";
-import { type AskActions } from "./tasks-elsewhere";
+import { type AskActions, taskAsks } from "./tasks-elsewhere";
 import {
   defaultModelHere,
   modelForListed,
@@ -14,6 +16,36 @@ import {
 } from "./turns-elsewhere";
 import { noteTaskStoppedOnCard } from "./wake";
 import { saveFailedTurn } from "./wake-queue";
+
+/**
+ * Ends the chat's own turn on this computer and the tasks it started here,
+ * wherever they run, as its message moves to another computer. A task that
+ * computer starts, or any other, is not this one's to stop.
+ */
+export async function stopTurnAndTasksHere(
+  chatId: ChatId,
+  workspaceRef: WorkspaceActorRef,
+): Promise<void> {
+  const { captureException, deviceId } = getWorkspaceConfig();
+  const asks = await taskAsks(chatId);
+  const asked = new Map(asks.map((ask) => [ask.id, ask]));
+  const tasks = [
+    ...(await listChildTasks(chatId))
+      .map(({ id }) => id)
+      .filter((id) => isWorking(chatId, id) && !asked.has(id)),
+    ...asks.filter(({ from }) => from === deviceId).map(({ id }) => id),
+  ];
+  for (const sessionId of [sessionOfChat(chatId), ...tasks]) {
+    if (sessionId) {
+      await stopChat(chatId, {
+        captureException,
+        onlyHere: true,
+        sessionId,
+        workspaceRef,
+      });
+    }
+  }
+}
 
 /**
  * What this computer does for an ask another of the person's devices made
@@ -40,14 +72,22 @@ export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
         turnAsk: ask,
         workspaceRef,
       }),
-    stop: async (chatId, sessionId, by) => {
+    stop: async (
+      chatId,
+      sessionId,
+      by,
+      { tasks = false } = { tasks: false },
+    ) => {
       // The chat's own turn, stopped as its Stop button here stops it.
       if (sessionRole(chatId, sessionId) !== "task") {
-        await stopChat(chatId, {
-          captureException: getWorkspaceConfig().captureException,
-          sessionId,
-          workspaceRef,
-        });
+        await (tasks
+          ? stopTurnAndTasksHere(chatId, workspaceRef)
+          : stopChat(chatId, {
+              captureException: getWorkspaceConfig().captureException,
+              onlyHere: true,
+              sessionId,
+              workspaceRef,
+            }));
         return;
       }
       // The computer that asked tells the chat of the stop, from the log.

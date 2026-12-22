@@ -24,6 +24,7 @@ import { MAX_RETRY_AFTER_MS, retryDelayMs } from "../lib/provider-retry";
 import { isToolPart } from "../lib/is-tool-part";
 import { logUnhandledEvent } from "../lib/log-unhandled-event";
 import { isArriving } from "../lib/records/arriving";
+import { chatRecords } from "../lib/records/chat-records";
 import {
   MAX_OUTPUT_LIMIT_REPLIES,
   outputLimitRun,
@@ -151,9 +152,15 @@ export const agentMachine = setup({
       // run (ids are monotonic ULIDs, so id order is creation order). A part
       // left dangling by an earlier run keeps whatever record that run wrote,
       // and reading those messages' parts alone keeps a finish off the rest of
-      // the session, which a long one makes expensive to parse.
+      // the session, which a long one makes expensive to parse. A computer
+      // the message moved from or to may be writing too, and its calls are its
+      // own to settle.
+      const writers = await ChatReads.writers({ chatId: input.chatId });
+      const here = chatRecords().device;
       const runMessageIds = messageIdsResult.value.filter(
-        (messageId) => messageId > input.parentMessageId,
+        (messageId) =>
+          messageId > input.parentMessageId &&
+          (writers.isErr() || (writers.value.get(messageId) ?? here) === here),
       );
 
       // A call still arriving is the turn's own memory rather than anything

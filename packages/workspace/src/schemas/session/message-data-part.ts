@@ -72,6 +72,7 @@ export namespace SessionMessageDataPart {
     "maxSteps",
     "memory",
     "messageGap",
+    "movedFrom",
     "messageSend",
     "modelAnswered",
     "modelChange",
@@ -237,6 +238,8 @@ export namespace SessionMessageDataPart {
     // note telling the model how long the user was away, which the user knows
     // better than the model does.
     messageGap: { author: "any", cadence: "event", shown: "dev" },
+    // The computer the message was on before this one's turn for it.
+    movedFrom: { author: "any", cadence: "event", shown: "dev" },
     // The message card the person pressed Send on, for the agent to send: the
     // card reads it to show it is being sent, and the person's words beside
     // it are all the transcript shows of it.
@@ -2330,6 +2333,18 @@ export namespace SessionMessageDataPart {
    * change: the chat moved to another computer, the OS updated, the time zone
    * or a folder moved. Never rewrites the baseline that told the old values.
    */
+  /**
+   * On the notes a computer's turn begins with, when another computer was on
+   * the message before: that computer's name, and how far it had got as the
+   * records then said.
+   */
+  const MovedFromDataPartSchema = z.object({
+    computer: z.string(),
+    standing: z.enum(["finished", "stopped", "working"]),
+  });
+
+  export type MovedFromDataPart = z.output<typeof MovedFromDataPartSchema>;
+
   const EnvironmentChangeDataPartSchema = EnvironmentChangeSchema;
 
   export type EnvironmentChangeDataPart = z.output<
@@ -2730,6 +2745,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.maxSteps]: MaxStepsDataPartSchema,
     [NameSchema.enum.memory]: MemoryDataPartSchema,
     [NameSchema.enum.messageGap]: MessageGapDataPartSchema,
+    [NameSchema.enum.movedFrom]: MovedFromDataPartSchema,
     [NameSchema.enum.messageSend]: MessageSendDataPartSchema,
     [NameSchema.enum.modelAnswered]: ModelAnsweredDataPartSchema,
     [NameSchema.enum.checklistTicks]: ChecklistTicksDataPartSchema,

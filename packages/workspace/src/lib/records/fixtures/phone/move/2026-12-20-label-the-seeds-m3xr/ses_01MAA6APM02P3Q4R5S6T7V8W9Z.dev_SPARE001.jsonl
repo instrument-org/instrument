@@ -1,0 +1,4 @@
+{"t":"session","seq":0,"at":"2026-12-20T17:00:05.000Z","format":1,"id":"ses_01MAA6APM02P3Q4R5S6T7V8W9Z","chat":"2026-12-20-label-the-seeds-m3xr","createdAt":"2026-12-20T17:00:00.000Z","device":"dev_SPARE001","app":"3.4.0","startedAs":"Label the seed packets","continues":{"dev_PHNE0001":3}}
+{"t":"deviceAnswer","seq":1,"at":"2026-12-20T17:00:05.000Z","ask":"01MAA6APM04D4D4D4D4D4D4D4E","result":"taken"}
+{"t":"message","seq":2,"at":"2026-12-20T17:00:05.000Z","message":{"id":"msg_01MAA6AVG80N0N0N0N0N0N0N0P","metadata":{"createdAt":"2026-12-20T17:00:05.000Z","sessionId":"ses_01MAA6APM02P3Q4R5S6T7V8W9Z","turnAsk":"01MAA6APM04D4D4D4D4D4D4D4E"},"role":"user"}}
+{"t":"message","seq":3,"at":"2026-12-20T17:00:07.000Z","message":{"id":"msg_01MAA6AWFG0R0R0R0R0R0R0R0T","metadata":{"createdAt":"2026-12-20T17:00:06.000Z","sessionId":"ses_01MAA6APM02P3Q4R5S6T7V8W9Z","modelId":"claude-sonnet-5-5","providerId":"anthropic","finishReason":"tool-calls"},"role":"assistant"}}

@@ -54,10 +54,13 @@ export async function stopChat(
   chatId: ChatId,
   {
     captureException,
+    onlyHere = false,
     sessionId,
     takeBack = false,
     workspaceRef,
   }: Pick<WorkspaceConfig, "captureException"> & {
+    /** Leaves the chat's own turn alone where another computer runs it, as when that one took it over. */
+    onlyHere?: boolean;
     sessionId?: StoreId.Session;
     takeBack?: boolean;
     workspaceRef: WorkspaceActorRef;
@@ -130,7 +133,7 @@ export async function stopChat(
       ),
     ),
     // The chat's own turn running on another computer stops there.
-    reachesChat
+    reachesChat && !onlyHere
       ? elsewhereRead(
           askTurnStopElsewhere(chatId, "person"),
           false,

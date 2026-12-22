@@ -63,6 +63,7 @@ import { memoryModelNote } from "../../model-text/notes/memory-model-text";
 import { setupNewsModelNote } from "../../model-text/notes/setup-news-model-text";
 import { adminAskOpenModelNote } from "../../model-text/notes/admin-command-model-text";
 import { messageGapModelNote } from "../../model-text/notes/message-gap-model-text";
+import { movedFromModelNote } from "../../model-text/notes/moved-from-model-text";
 import { checklistTicksModelNote } from "../../model-text/notes/checklist-ticks-model-text";
 import { neutralizeTags } from "../../model-text/notes/system-note";
 import {
@@ -974,6 +975,7 @@ const USER_TURN_NOTES = [
   noted("dateChange", ({ data }) => dateChangeModelNote(data)),
   noted("diskSpace", ({ data }) => diskSpaceModelNote(data)),
   noted("environmentChange", ({ data }) => environmentChangeModelNote(data)),
+  noted("movedFrom", ({ data }) => movedFromModelNote(data)),
   noted("messageGap", ({ data }) => messageGapModelNote(data)),
   noted("backgroundProcesses", ({ data }) =>
     backgroundProcessesModelNote(data),

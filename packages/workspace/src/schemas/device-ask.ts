@@ -47,6 +47,14 @@ const DeviceAskTurnSchema = z.object({
     .catch(undefined),
   /** Read as none when it is not one this build knows, so the ask still reads and is refused. */
   choice: ModelChoiceSchema.optional().catch(undefined),
+  /**
+   * The stop asked of the computer the message moved from, by its ask's id:
+   * the named computer starts once that one has stopped, is asleep or
+   * closed, or has said nothing for `MOVE_WAIT_MS`. None to start at once,
+   * which the asking device writes the ask again with for Run now, and
+   * which a build that does not know the field does.
+   */
+  after: z.string().optional(),
 });
 
 /** A turn or task the named device runs, for it to stop. */
@@ -71,6 +79,12 @@ const DeviceAskStopSchema = z.object({
    * this build does not know reads as the person.
    */
   by: StopperSchema.catch("person"),
+  /**
+   * Whether the tasks the chat started on that computer stop too, as when
+   * its message moved to another one. A build that does not know the field
+   * stops the turn alone.
+   */
+  tasks: z.boolean().optional(),
 });
 
 type DeviceAskKind = "stop" | "task" | "turn";
@@ -125,7 +139,9 @@ export type DeviceRefusal =
   /** Something the ask names never arrived within the time it takes asks. */
   | "missing-file"
   /** The model a turn asks for is not one the device can run. */
-  | "no-model";
+  | "no-model"
+  /** The computer a turn moved from finished its reply before it could stop. */
+  | "finished";
 
 export const DeviceAnswerSchema = z.object({
   /** The ask it answers, by id; the log's device is the one that answered. */

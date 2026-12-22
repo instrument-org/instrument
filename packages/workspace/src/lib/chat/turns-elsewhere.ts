@@ -4,6 +4,7 @@ import {
   fetchModel,
   type ModelChoice,
 } from "@instrument-org/ai-gateway";
+import path from "node:path";
 import { ulid } from "ulid";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -14,6 +15,7 @@ import {
   type DeviceAskState,
 } from "../../schemas/device-ask";
 import { type SessionMessage } from "../../schemas/session/message";
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { type Stopper } from "../../schemas/stop-notice";
 import { type WorkspaceActorRef } from "../../machines/workspace";
@@ -21,21 +23,29 @@ import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import {
   chatModelURI,
+  setChatComputer,
   setChatModel,
   setChatModelChoice,
 } from "../chat-settings";
+import { listComputers } from "../computers";
 import { TypedError } from "../errors";
 import { isUntitledChatSessionTitle } from "../generate-session-title";
 import { getCurrentDate } from "../get-current-date";
 import { createWriteQueue } from "../create-write-queue";
 import { computerNotesMessage } from "../new-message";
+import { pathIsWithin } from "../path-is-within";
 import { sessionOfChat } from "../record-folders";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { chatRecords } from "../records/chat-records";
+import { runsOf } from "../records/run-order";
 import { isPhone } from "../records/device-file";
 import { updateSessionTitle } from "../update-session-title";
 import { getWorkspaceConfig } from "../workspace-config";
+import { isWorking } from "./activity";
 import { nameChat } from "./chat-name";
+import { chatTurnElsewhere } from "./chats";
+import { earlierRun, moveStep, runRecords } from "./moved-turn";
+import { startsTurn } from "./starts-turn";
 import { type TakenBack } from "./take-back";
 import {
   deviceAskStates,
@@ -56,14 +66,20 @@ import {
 /** A turn ask with its payload. */
 type TurnAsk = NonNullable<ReturnType<typeof askOfKind<"turn">>>;
 
-/** Asks another computer to run the chat's turn for a message already written here. */
+/**
+ * Asks a computer to run the chat's turn for a message already in its
+ * records: another one, or this one where the turn moves here.
+ */
 export async function askTurnElsewhere({
+  after,
   chatId,
   choice,
   device,
   message,
   model,
 }: {
+  /** The stop asked of the computer the message moves from, which this one's start waits on. */
+  after?: string | undefined;
   chatId: ChatId;
   choice?: ModelChoice | undefined;
   device: DeviceId;
@@ -76,13 +92,14 @@ export async function askTurnElsewhere({
   }
   const id = ulid();
   const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
-    at: getCurrentDate(),
+    at: await laterThanAskedOf(chatId, message),
     device,
     from: getWorkspaceConfig().deviceId,
     id,
     kind: "turn",
     turn: {
       message,
+      ...(after === undefined ? {} : { after }),
       ...(model ? { model } : {}),
       ...(choice ? { choice } : {}),
     },
@@ -92,6 +109,22 @@ export async function askTurnElsewhere({
   }
   chatsWithTurnAsks.add(chatId);
   return id;
+}
+
+/**
+ * Now, or just after the newest ask of a message when that was stamped by a
+ * clock ahead of this one: which of a message's asks is newest is read from
+ * when each was asked.
+ */
+async function laterThanAskedOf(
+  chatId: ChatId,
+  message: StoreId.Message,
+): Promise<Date> {
+  const newest = (await turnAskStates(chatId))
+    .filter(({ ask }) => ask.turn.message === message)
+    .at(-1)?.ask.at;
+  const now = getCurrentDate();
+  return newest && newest >= now ? new Date(newest.getTime() + 1) : now;
 }
 
 /** The turn asks of a chat, each with where it stands. */
@@ -172,12 +205,16 @@ export type TurnElsewhere = {
   device: DeviceId;
   message: StoreId.Message;
   model?: ListedModelRef;
+  /** The computer it was moved from, which was asked to stop. */
+  movedFrom?: DeviceId;
   /** Why it was refused, for `refused`. */
   reason?: string;
   status:
     | "refused"
     | "running"
     | "stopping"
+    /** Moved to `device`, which waits for `movedFrom` to stop. */
+    | "switching"
     /** Taken back by the give-up time with no answer. */
     | "unanswered"
     | "waiting";
@@ -198,11 +235,15 @@ export async function turnElsewhere(
   }
   const here = getWorkspaceConfig().deviceId;
   const asks = await turnAskStates(chatId);
-  const newest = asks.findLast(({ ask }) => ask.from === here);
-  if (!newest) {
+  const newestFromHere = asks.findLast(({ ask }) => ask.from === here);
+  if (!newestFromHere) {
     return undefined;
   }
-  const { ask, state } = newest;
+  // Another device may have moved the message on since.
+  const { ask, state } =
+    asks.findLast(
+      (each) => each.ask.turn.message === newestFromHere.ask.turn.message,
+    ) ?? newestFromHere;
   const history = await ChatReads.history({ chatId, sessionId: chatSessionId });
   if (history.isErr()) {
     return undefined;
@@ -225,14 +266,25 @@ export async function turnElsewhere(
       message.role === "assistant" ||
       (message.role === "user" && message.metadata.turnAsk === ask.id),
   );
+  const stopFirst =
+    ask.turn.after === undefined
+      ? undefined
+      : (await deviceAskStates(chatId, chatSessionId)).find(
+          (each) => each.ask.id === ask.turn.after,
+        );
   const fields = {
     askId: ask.id,
     at: ask.at,
     device: ask.device,
     message: ask.turn.message,
+    ...(stopFirst ? { movedFrom: stopFirst.ask.device } : {}),
     ...(ask.turn.model ? { model: ask.turn.model } : {}),
   };
   if (state.status === "taken") {
+    // Moved here: this computer's own turn, shown as any other.
+    if (ask.device === here) {
+      return undefined;
+    }
     const session = await ChatReads.session({
       chatId,
       sessionId: chatSessionId,
@@ -269,13 +321,21 @@ export async function turnElsewhere(
       status: "refused",
     };
   }
+  if (state.status === "withdrawn" && (await stopsAskOf(chatId, ask.id))) {
+    return undefined;
+  }
   if (
     state.status === "withdrawn" ||
     getCurrentDate().getTime() - ask.at.getTime() >= GIVE_UP_MS
   ) {
     return { ...fields, status: "unanswered" };
   }
-  return { ...fields, status: "waiting" };
+  const records = await runRecords(chatId, chatSessionId);
+  const step = records && (await moveStep(ask, records, 0));
+  return {
+    ...fields,
+    status: step?.kind === "wait" ? "switching" : "waiting",
+  };
 }
 
 /**
@@ -303,41 +363,239 @@ function withoutEarlierRuns(
       )
       .map(({ id }) => id),
   );
-  // The message each device's turn began with, as its messages go by.
-  const openers = new Map<DeviceId | undefined, SessionMessage.UserWithParts>();
+  const runs = runsOf(messages, writtenBy);
   return messages.filter((message) => {
-    const writer = writtenBy.get(message.id);
-    if (message.role === "user") {
-      openers.set(writer, message);
-    }
-    const opener = openers.get(writer);
-    if (opener === undefined || message.id === ask.turn.message) {
+    const run = runs.get(message.id);
+    if (run === undefined) {
       return true;
     }
-    return opener.id === ask.turn.message
-      ? message.metadata.createdAt >= ask.at
-      : opener.metadata.turnAsk === undefined ||
-          !earlier.has(opener.metadata.turnAsk);
+    return run.ask === undefined
+      ? run.message !== ask.turn.message || message.metadata.createdAt >= ask.at
+      : !earlier.has(run.ask);
   });
 }
 
-/** Asks the computer running the chat's own turn to stop it. */
+/** Whether the chat's records have a stop of the turn an ask is for. */
+async function stopsAskOf(chatId: ChatId, askId: string): Promise<boolean> {
+  const chatSessionId = sessionOfChat(chatId);
+  return (
+    chatSessionId !== undefined &&
+    (await deviceAskStates(chatId, chatSessionId)).some(
+      ({ ask }) => askOfKind(ask, "stop")?.stop.ask === askId,
+    )
+  );
+}
+
+/**
+ * Asks the computer running the chat's own turn to stop it. One moved to a
+ * computer that has not taken it yet is taken back too.
+ */
 export async function askTurnStopElsewhere(
   chatId: ChatId,
   by: Stopper,
 ): Promise<boolean> {
   const chatSessionId = sessionOfChat(chatId);
   const turn = await turnElsewhere(chatId);
-  if (chatSessionId === undefined || turn?.status !== "running") {
+  if (chatSessionId === undefined || turn === undefined) {
     return false;
   }
+  const isMoving =
+    turn.movedFrom !== undefined &&
+    (turn.status === "switching" || turn.status === "waiting");
+  if (turn.status !== "running" && !isMoving) {
+    return false;
+  }
+  if (isMoving) {
+    await withdrawTurnAsk(chatId, turn.askId);
+  }
+  await askStop(chatId, chatSessionId, turn.device, { ask: turn.askId, by });
+  return true;
+}
+
+/** Asks a computer to stop the chat's turn, and answers with the ask's id. */
+async function askStop(
+  chatId: ChatId,
+  chatSessionId: StoreId.Session,
+  device: DeviceId,
+  stop: {
+    ask?: string;
+    by: Stopper;
+    message?: StoreId.Message;
+    tasks?: boolean;
+  },
+): Promise<string> {
+  const id = ulid();
   const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
     at: getCurrentDate(),
-    device: turn.device,
+    device,
     from: getWorkspaceConfig().deviceId,
-    id: ulid(),
+    id,
     kind: "stop",
-    stop: { ask: turn.askId, by, session: chatSessionId },
+    stop: { ...stop, session: chatSessionId },
+  });
+  if (written.isErr()) {
+    throw written.error;
+  }
+  return id;
+}
+
+/** The chat's turn under way or asked for, wherever it is, and the message it answers. */
+async function turnToMove(
+  chatId: ChatId,
+  chatSessionId: StoreId.Session,
+): Promise<
+  | {
+      ask?: { ask: TurnAsk; state: DeviceAskState };
+      device: DeviceId;
+      message: StoreId.Message;
+      /** What the message takes that only one computer has, by its path there. */
+      onlyThere?: string;
+    }
+  | undefined
+> {
+  const here = getWorkspaceConfig().deviceId;
+  const history = await ChatReads.history({ chatId, sessionId: chatSessionId });
+  const opener = history.isOk()
+    ? history.value.messages.findLast(startsTurn)
+    : undefined;
+  if (opener?.role !== "user") {
+    return undefined;
+  }
+  const asks = await turnAskStates(chatId);
+  const runs = opener.metadata.turnAsk;
+  const message =
+    asks.find(({ ask }) => ask.id === runs)?.ask.turn.message ?? opener.id;
+  const ask = asks.findLast((each) => each.ask.turn.message === message);
+  const asked = history.isOk()
+    ? history.value.messages.find(({ id }) => id === message)
+    : undefined;
+  const only = asked && takenFromOutside(asked);
+  const found = { message, ...(only === undefined ? {} : { onlyThere: only }) };
+  if (isWorking(chatId, chatSessionId)) {
+    return { ...found, device: here, ...(ask ? { ask } : {}) };
+  }
+  if (ask) {
+    return { ...found, ask, device: ask.ask.device };
+  }
+  const open = await chatTurnElsewhere(chatId);
+  return open ? { ...found, device: open.device } : undefined;
+}
+
+/**
+ * The first file or folder a message takes from outside the Instrument
+ * folder, which no other computer has: one named by its absolute path, where
+ * a file in the folder is named by its place there and a copy by its place
+ * in the chat.
+ */
+function takenFromOutside(
+  message: SessionMessage.WithParts,
+): string | undefined {
+  const { rootDir } = getWorkspaceConfig();
+  return message.parts
+    .flatMap((part) =>
+      part.type === "data-attachments"
+        ? [
+            ...part.data.files.map(({ filePath }) => filePath),
+            ...(part.data.folders ?? []).map((folder) => folder.path),
+          ]
+        : part.type === "data-asks"
+          ? part.data.asks.map(({ file }) => file.path)
+          : [],
+    )
+    .find((at) => isAbsoluteAnywhere(at) && !pathIsWithin(at, rootDir));
+}
+
+/** Whether a path is absolute on any computer the records reach. */
+function isAbsoluteAnywhere(at: string): boolean {
+  return path.posix.isAbsolute(at) || path.win32.isAbsolute(at);
+}
+
+/**
+ * Moves the chat's turn to another of the person's computers, or to this
+ * one: the computer on it is asked to stop, with the tasks the chat started
+ * there, and `device` to answer the message once it has (`moveStep`). The
+ * chat's next messages go there too. False when the chat has no turn to
+ * move, it is `device`'s already, or its message takes a file from outside
+ * the Instrument folder.
+ */
+export async function moveTurn({
+  chatId,
+  device,
+  model,
+  stopHere,
+}: {
+  chatId: ChatId;
+  device: DeviceId;
+  /** The model to run it on, as `device` lists it; its default otherwise. */
+  model?: ListedModelRef | undefined;
+  /** Ends the chat's turn on this computer, with the tasks it started here. */
+  stopHere: () => Promise<unknown>;
+}): Promise<boolean> {
+  const chatSessionId = sessionOfChat(chatId);
+  const turn =
+    chatSessionId === undefined
+      ? undefined
+      : await turnToMove(chatId, chatSessionId);
+  if (
+    chatSessionId === undefined ||
+    turn === undefined ||
+    turn.device === device ||
+    turn.onlyThere !== undefined
+  ) {
+    return false;
+  }
+  const here = getWorkspaceConfig().deviceId;
+  let after: string | undefined;
+  if (isWorking(chatId, chatSessionId)) {
+    await stopHere();
+  } else if (
+    turn.ask === undefined ||
+    turn.ask.state.status === "taken" ||
+    turn.ask.state.status === "pending"
+  ) {
+    after = await askStop(chatId, chatSessionId, turn.device, {
+      ...(turn.ask ? { ask: turn.ask.ask.id } : { message: turn.message }),
+      by: "person",
+      tasks: true,
+    });
+  }
+  if (turn.ask?.state.status === "pending" && turn.ask.ask.from === here) {
+    await withdrawTurnAsk(chatId, turn.ask.ask.id);
+  }
+  const kept = await setChatComputer(chatId, device === here ? null : device);
+  if (kept.isErr()) {
+    throw kept.error;
+  }
+  const choice = turn.ask?.ask.turn.choice;
+  await askTurnElsewhere({
+    after,
+    chatId,
+    ...(choice ? { choice } : {}),
+    device,
+    message: turn.message,
+    model,
+  });
+  return true;
+}
+
+/**
+ * Run now: the turn moved to a computer that waits for the one before it to
+ * stop, asked to start without waiting. False when none waits.
+ */
+export async function startMovedTurnNow(chatId: ChatId): Promise<boolean> {
+  const chatSessionId = sessionOfChat(chatId);
+  const newest = await newestTurnAskFromHere(chatId);
+  if (
+    chatSessionId === undefined ||
+    newest?.state.status !== "pending" ||
+    newest.ask.turn.after === undefined
+  ) {
+    return false;
+  }
+  const { after: _after, ...turn } = newest.ask.turn;
+  const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
+    ...newest.ask,
+    turn,
   });
   if (written.isErr()) {
     throw written.error;
@@ -426,7 +684,9 @@ export async function runTurnForMessage({
     (await computerNotesMessage({
       asked: message,
       chatId,
-      ...(turnAsk ? { turnAsk } : {}),
+      ...(turnAsk
+        ? { movedFrom: await movedFrom(chatId, sessionId, turnAsk), turnAsk }
+        : {}),
     }));
   if (!written) {
     const saved = await ChatWrites.saveMessageWithParts(notes, chatId);
@@ -454,6 +714,26 @@ export async function runTurnForMessage({
       getWorkspaceConfig().captureException(error);
     });
   }
+}
+
+/** The computer that was on a turn's message before its ask, for the notes its turn begins with. */
+async function movedFrom(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  turnAsk: string,
+): Promise<SessionMessageDataPart.MovedFromDataPart | undefined> {
+  const records = await runRecords(chatId, sessionId);
+  const run = records && earlierRun(turnAsk, records);
+  if (!run || run.standing === "unstarted") {
+    return undefined;
+  }
+  const computer = (await listComputers()).find(
+    ({ device }) => device === run.device,
+  );
+  return {
+    computer: computer?.name ?? "another of the user's computers",
+    standing: run.standing === "atWork" ? "working" : run.standing,
+  };
 }
 
 /** The newest turn ask this computer made in a chat, with where it stands. */
@@ -484,9 +764,12 @@ export async function takeBackAskedTurn(
     return "sent";
   }
   const history = await ChatReads.history({ chatId, sessionId: chatSessionId });
-  const message = history.isOk()
-    ? history.value.messages.find(({ id }) => id === messageId)
-    : undefined;
+  const messages = history.isOk() ? history.value.messages : [];
+  const message = messages.find(({ id }) => id === messageId);
+  // A computer it was moved from has begun on it.
+  if (message && messages.at(-1) !== message) {
+    return "sent";
+  }
   const draftId =
     message?.role === "user" ? message.metadata.fromDraft : undefined;
   if (draftId === undefined) {
@@ -560,12 +843,28 @@ async function runAskedTurnHereNow({
   if (!model) {
     throw new TypedError.NotFound("No model on this computer runs this chat");
   }
+  // An ask of this computer, taken as it is made: the computer the message
+  // was asked of gives way to it however late it reads it.
+  const turnAsk = await askTurnElsewhere({
+    chatId,
+    choice: newest.ask.turn.choice,
+    device: newest.ask.from,
+    message: message.id,
+    model: newest.ask.turn.model,
+  });
+  const taken = await ChatWrites.deviceAnswer(chatId, chatSessionId, {
+    ask: turnAsk,
+    result: "taken",
+  });
+  if (taken.isErr()) {
+    throw taken.error;
+  }
   await runTurnForMessage({
     chatId,
     ...(newest.ask.turn.choice ? { choice: newest.ask.turn.choice } : {}),
     message,
     model,
-    turnAsk: newest.ask.id,
+    turnAsk,
     workspaceRef,
   });
   return true;

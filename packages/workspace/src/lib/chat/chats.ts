@@ -1010,26 +1010,33 @@ async function openTurnOf(
   stop: { at: Date } | undefined,
 ): Promise<ChatDigest["openTurn"]> {
   const last = messages.at(-1);
+  const started = messages.findLast(startsTurn);
+  const sessionId = sessionOfChat(chatId);
   if (
     last === undefined ||
-    !messages.some(startsTurn) ||
-    turnEndedAt(messages, stop) !== undefined
+    started?.role !== "user" ||
+    sessionId === undefined
   ) {
     return undefined;
   }
   // A turn asked of another computer is that computer's from the ask,
-  // before anything it writes arrives.
-  const started = messages.findLast(startsTurn);
-  const sessionId = sessionOfChat(chatId);
-  const asked =
-    started === undefined || sessionId === undefined
-      ? undefined
-      : (await deviceAskStates(chatId, sessionId)).findLast(
-          (state) =>
-            askOfKind(state.ask, "turn")?.turn.message === started.id &&
-            (state.status === "taken" ||
-              (state.status === "pending" && !state.ask.withdrawn)),
-        );
+  // before anything it writes arrives, and one moved on from a computer
+  // that stopped partway is the next one's.
+  const states = await deviceAskStates(chatId, sessionId);
+  const ran = states.find(({ ask }) => ask.id === started.metadata.turnAsk);
+  const message =
+    (ran && askOfKind(ran.ask, "turn")?.turn.message) ?? started.id;
+  const asked = states.findLast(
+    (state) =>
+      askOfKind(state.ask, "turn")?.turn.message === message &&
+      (state.status === "taken" || state.status === "pending"),
+  );
+  if (
+    asked?.status !== "pending" &&
+    turnEndedAt(messages, stop) !== undefined
+  ) {
+    return undefined;
+  }
   const writers = await ChatReads.writers({ chatId });
   const device =
     asked?.ask.device ??

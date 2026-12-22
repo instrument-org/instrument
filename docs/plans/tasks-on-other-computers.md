@@ -8,7 +8,7 @@ People who run Instrument on more than one computer ask for work that belongs on
 
 ## Rules that hold throughout
 
-- **One computer runs a session.** A task names its computer when it is asked, and only that computer writes its log. Other devices write messages and answers into a chat as they do today, never turns.
+- **One computer runs a session.** A task names its computer when it is asked, and only that computer writes its log. Other devices write messages and answers into a chat as they do today, never turns. Moving a message to another computer stops the tasks the chat started on the first, and the second starts its own.
 - **The agent sends work elsewhere only when the person asks, or when the work can't be done on this computer** (a Windows-only check, a file only there). Never for speed. A chat on a computer with a second one must never be worse than on a computer alone.
 - **Nothing waits in silence.** A task not started is reported, and one never started ends.
 - **Results go where they sync.** A chat's work folder stays on its computer; anything the person should see goes in the Instrument folder.

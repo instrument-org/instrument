@@ -44,6 +44,7 @@ import * as macAppGuide from "./guides/mac-app-guide";
 import * as maxSteps from "./notes/max-steps-model-text";
 import * as memory from "./notes/memory-model-text";
 import * as messageGap from "./notes/message-gap-model-text";
+import * as movedFrom from "./notes/moved-from-model-text";
 import * as modelChange from "./notes/model-change-model-text";
 import * as nativeSandboxRefusals from "./commands/package-scope-note";
 import * as outputLimit from "./notes/output-limit-model-text";
@@ -245,6 +246,7 @@ const MODULES = {
   memoryCommand,
   messageCommand,
   messageGap,
+  movedFrom,
   modelChange,
   nativeSandboxRefusals,
   officeCommand,

@@ -1,10 +1,16 @@
 import { eventIterator, type } from "@orpc/server";
 import { z } from "zod";
 
+import { stopTurnAndTasksHere } from "../../lib/chat/ask-actions";
+import { MOVE_WAIT_MS } from "../../lib/chat/moved-turn";
+import { answerAsksSoon } from "../../lib/chat/wake";
+import { DeviceIdSchema } from "../../schemas/device-id";
 import { GIVE_UP_MS } from "../../lib/chat/tasks-elsewhere";
 import {
   askTurnAgain,
+  moveTurn,
   runAskedTurnHere,
+  startMovedTurnNow,
   turnElsewhere,
 } from "../../lib/chat/turns-elsewhere";
 import { recordChanges } from "../../lib/record-changes";
@@ -28,15 +34,24 @@ const TurnElsewhereSchema = z
     device: z.string(),
     message: StoreId.MessageSchema,
     model: ListedModelSchema.optional(),
+    movedFrom: z.string().optional(),
     reason: z.string().optional(),
-    status: z.enum(["refused", "running", "stopping", "unanswered", "waiting"]),
+    status: z.enum([
+      "refused",
+      "running",
+      "stopping",
+      "switching",
+      "unanswered",
+      "waiting",
+    ]),
   })
   .nullable();
 
 /**
  * Where the newest turn this computer asked another one to run in the chat
- * stands, for its end line, read again as the chat's records move and at
- * the give-up time; null when there is nothing to say.
+ * stands, for its end line, read again as the chat's records move, at the
+ * give-up time, and when a computer it moved to stops waiting; null when
+ * there is nothing to say.
  */
 const liveTurnElsewhereRoute = base
   .input(z.object({ id: ChatIdSchema }))
@@ -59,7 +74,9 @@ const liveTurnElsewhereRoute = base
           givesUp.set(
             turn?.status === "waiting"
               ? turn.at.getTime() + GIVE_UP_MS
-              : undefined,
+              : turn?.status === "switching"
+                ? turn.at.getTime() + MOVE_WAIT_MS
+                : undefined,
           );
           return turn ? { ...turn, at: turn.at.getTime() } : null;
         },
@@ -98,8 +115,55 @@ const askAgainRoute = base
     }),
   }));
 
+/**
+ * The chat's turn moved to another computer, or to this one, on `model`
+ * as that computer lists it (`moveTurn`).
+ */
+const moveRoute = base
+  .input(
+    z.object({
+      device: DeviceIdSchema,
+      id: ChatIdSchema,
+      model: ListedModelSchema.optional(),
+    }),
+  )
+  .output(type<{ moved: boolean }>())
+  .handler(async ({ context, errors, input }) => {
+    try {
+      const moved = await moveTurn({
+        chatId: input.id,
+        device: input.device,
+        ...(input.model ? { model: input.model } : {}),
+        stopHere: () => stopTurnAndTasksHere(input.id, context.workspaceRef),
+      });
+      if (moved && input.device === context.workspaceConfig.deviceId) {
+        answerAsksSoon(input.id);
+      }
+      return { moved };
+    } catch (error) {
+      throw error instanceof TypedError.NotFound ||
+        error instanceof TypedError.Storage
+        ? toORPCError(error, errors)
+        : error;
+    }
+  });
+
+/** Run now: the turn moved to a computer that waits for the one before it, started without waiting. */
+const startNowRoute = base
+  .input(z.object({ id: ChatIdSchema }))
+  .output(type<{ started: boolean }>())
+  .handler(async ({ input }) => {
+    const started = await startMovedTurnNow(input.id);
+    if (started) {
+      answerAsksSoon(input.id);
+    }
+    return { started };
+  });
+
 export const turnElsewhereRoutes = {
   askAgain: askAgainRoute,
   liveTurnElsewhere: liveTurnElsewhereRoute,
+  move: moveRoute,
   runHere: runHereRoute,
+  startNow: startNowRoute,
 };

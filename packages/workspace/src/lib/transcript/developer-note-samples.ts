@@ -92,6 +92,7 @@ export const DATA_PART_SAMPLES = {
     told: {},
   },
   messageGap: { minutes: 90 },
+  movedFrom: { computer: "Studio Mac", standing: "stopped" },
   modelAnswered: { modelId: "maker/model" },
   checklistTicks: {
     items: [{ checked: true, item: "Book the venue", part: "prt_sample" }],

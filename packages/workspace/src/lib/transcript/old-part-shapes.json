@@ -349,6 +349,15 @@
   },
   {
     "data": {
+      "computer": "Studio Mac",
+      "standing": "stopped"
+    },
+    "note": "as written on 2026-12-22",
+    "reads": "data-movedFrom",
+    "type": "data-movedFrom"
+  },
+  {
+    "data": {
       "items": [
         { "checked": true, "item": "Book the venue", "part": "prt_sample" }
       ]

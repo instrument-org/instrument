@@ -39,6 +39,7 @@ import { ownMessages } from "./activity";
 import { addChildTask, type ChatTask } from "./children";
 import { openOwnFileToRead, ownFolder } from "../own-file";
 import { openAsksOf } from "./open-asks";
+import { movedOnTo, moveStep, runRecords } from "./moved-turn";
 import { startsTurn } from "./starts-turn";
 import { saveFailedTurn } from "./wake-queue";
 
@@ -641,6 +642,7 @@ const REFUSED_BECAUSE: Record<DeviceRefusal, string> = {
   future: "the clocks of the two computers disagree",
   "missing-file": "what the task carries on from never reached it",
   "no-model": "it cannot run the model asked for",
+  finished: "another computer had already finished it",
   "unknown-kind": "its Instrument is older than this one",
 };
 
@@ -762,11 +764,15 @@ export interface AskActions {
    * at work, or one that ended on a card still waiting for the person.
    */
   stoppable: (chatId: ChatId, sessionId: StoreId.Session) => Promise<boolean>;
-  /** Ends a session's turn here, or takes it off its cards, writing the stop as `by`. */
+  /**
+   * Ends a session's turn here, or takes it off its cards, writing the stop
+   * as `by`; with `tasks`, the tasks the chat started on this computer too.
+   */
   stop: (
     chatId: ChatId,
     sessionId: StoreId.Session,
     by: Stopper,
+    also?: { tasks: boolean },
   ) => Promise<unknown>;
   /**
    * The model a turn asks for, on this computer, as another computer listed
@@ -791,6 +797,8 @@ export interface AskActions {
       notes?: SessionMessage.UserWithParts | undefined;
     },
   ) => Promise<unknown>;
+  /** Has the chat's asks looked at again in a while: a turn waits on another computer. */
+  lookAgain?: (chatId: ChatId, inMs: number) => void;
   /** Ends a turn taken here that cannot run, with an error reply the asker reads. */
   failTurn: (chatId: ChatId, sessionId: StoreId.Session) => Promise<unknown>;
 }
@@ -917,6 +925,9 @@ async function endUnstarted(
 /** The turn asks this process has run, each once. */
 const turnsRunHere = new Set<string>();
 
+/** When this process first read each turn ask that waits on another computer, in ms. */
+const heldSince = new Map<string, number>();
+
 /**
  * Answers each ask of a chat that names this computer and that it has not
  * answered: refused with the first reason that holds, otherwise taken, then
@@ -927,8 +938,11 @@ const turnsRunHere = new Set<string>();
  * this computer's to start, however long ago it was taken, unless a stop
  * was asked for it first. One whose start failed on what waiting can bring
  * is tried again on the next look, for `START_RETRY_MS`; any other failed
- * start ends the task failed in its log, once. Callers run it one call at a
- * time, so one ask is answered once.
+ * start ends the task failed in its log, once. A turn whose message has
+ * since been asked of another computer is never begun here, and is stopped
+ * when it has. One moved here from another computer waits on that one
+ * (`moveStep`), and is looked at again. Callers run it one call at a time,
+ * so one ask is answered once.
  */
 export async function answerAsksHere(
   chatId: ChatId,
@@ -1040,12 +1054,24 @@ export async function answerAsksHere(
   // An earlier message still waits for its files, so no later one is
   // answered before it: the person's messages run in the order sent.
   let earlierTurnWaits = false;
+  let lookInMs: number | undefined;
   for (const state of states) {
     if (state.ask.device !== here || state.status === "refused") {
       continue;
     }
     const task = taskAskOf(state);
     const turn = askOfKind(state.ask, "turn");
+    if (turn && movedOnTo(turn, states)) {
+      if (
+        state.status === "taken" &&
+        !turnStopsAsked.has(turn.id) &&
+        (await turnBegunHere(chatId, chatSessionId, turn.id)) === "newest" &&
+        (await actions.stoppable(chatId, chatSessionId))
+      ) {
+        await actions.stop(chatId, chatSessionId, "person", { tasks: true });
+      }
+      continue;
+    }
     if (state.status === "taken") {
       if (task) {
         await start(task);
@@ -1096,7 +1122,21 @@ export async function answerAsksHere(
         earlierTurnWaits = true;
         chatsToLookAgain.add(chatId);
       } else {
-        if (await actions.turnModel(turn.turn.model)) {
+        const records = await runRecords(chatId, chatSessionId);
+        const heldAt = heldSince.get(turn.id) ?? now.getTime();
+        const step =
+          records &&
+          (await moveStep(turn, records, now.getTime() - heldAt, now));
+        if (step?.kind === "wait") {
+          heldSince.set(turn.id, heldAt);
+          earlierTurnWaits = true;
+          lookInMs = Math.min(lookInMs ?? Infinity, step.lookInMs);
+          continue;
+        }
+        heldSince.delete(turn.id);
+        if (step?.kind === "finished") {
+          await refuse("finished");
+        } else if (await actions.turnModel(turn.turn.model)) {
           await answer({ result: "taken" });
           await runTurn(turn.id, turn.turn);
         } else {
@@ -1130,7 +1170,9 @@ export async function answerAsksHere(
           (await actions.stoppable(chatId, chatSessionId))
         ) {
           await answer({ result: "taken" });
-          await actions.stop(chatId, chatSessionId, stop.stop.by);
+          await actions.stop(chatId, chatSessionId, stop.stop.by, {
+            tasks: stop.stop.tasks === true,
+          });
         } else {
           await refuse("ended");
         }
@@ -1157,7 +1199,9 @@ export async function answerAsksHere(
           (await actions.stoppable(chatId, chatSessionId))
         ) {
           await answer({ result: "taken" });
-          await actions.stop(chatId, chatSessionId, stop.stop.by);
+          await actions.stop(chatId, chatSessionId, stop.stop.by, {
+            tasks: stop.stop.tasks === true,
+          });
         } else {
           await refuse("ended");
         }
@@ -1175,6 +1219,9 @@ export async function answerAsksHere(
         await refuse("ended");
       }
     }
+  }
+  if (lookInMs !== undefined) {
+    actions.lookAgain?.(chatId, lookInMs);
   }
 }
 

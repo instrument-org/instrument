@@ -100,6 +100,14 @@ export function wakeChatWithTaskEvent(
   schedule(chatId, event, workspaceRef);
 }
 
+/** Answers a chat's asks of this computer in turn with the arrivals', once the app started it. */
+let answerAsksInTurn: ((chatId: ChatId) => void) | undefined;
+
+/** Has a chat's asks of this computer answered, for one this computer made of itself. */
+export function answerAsksSoon(chatId: ChatId): void {
+  answerAsksInTurn?.(chatId);
+}
+
 /**
  * Wakes a chat when a task it created finishes a turn.
  *
@@ -112,7 +120,7 @@ export function wakeChatWithTaskEvent(
 export function startChatWake(
   workspaceRef: WorkspaceActorRef,
   {
-    askActions: actions,
+    askActions,
     callWaitMs,
   }: {
     /** What this computer does for the asks other devices make of it. */
@@ -124,6 +132,28 @@ export function startChatWake(
   // chat's wake as on its way from the moment it is heard, so the chat never
   // reads as settled while what the task said is being read for the note.
   let previous = Promise.resolve();
+  const answerAsks = (chatId: ChatId) => {
+    previous = previous
+      .then(() => answerAsksHere(chatId, actions))
+      .catch((error: unknown) => {
+        getWorkspaceConfig().captureException(error);
+      });
+  };
+  answerAsksInTurn = answerAsks;
+  // One look on its way per chat, the newest asked for.
+  const looks = new Map<ChatId, NodeJS.Timeout>();
+  const actions: AskActions = {
+    ...askActions,
+    lookAgain: (chatId, inMs) => {
+      clearTimeout(looks.get(chatId));
+      const look = setTimeout(() => {
+        looks.delete(chatId);
+        answerAsks(chatId);
+      }, inMs);
+      look.unref();
+      looks.set(chatId, look);
+    },
+  };
   publisher.subscribe("session.done", (payload) => {
     const release =
       sessionRole(payload.id, payload.sessionId) === "task" &&

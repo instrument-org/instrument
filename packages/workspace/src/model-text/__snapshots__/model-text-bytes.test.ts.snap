@@ -2525,6 +2525,8 @@ exports[`the exported text constants > messageGap 1`] = `{}`;
 
 exports[`the exported text constants > modelChange 1`] = `{}`;
 
+exports[`the exported text constants > movedFrom 1`] = `{}`;
+
 exports[`the exported text constants > nativeSandboxRefusals 1`] = `{}`;
 
 exports[`the exported text constants > officeCommand 1`] = `
@@ -3213,6 +3215,21 @@ exports[`the notes a stored data part renders > modelChange 1`] = `
     "
 <instrument-system-note>
 The user switched this chat's model from A to B. From this turn on you run on B; this supersedes the model named above.
+</instrument-system-note>",
+  ],
+]
+`;
+
+exports[`the notes a stored data part renders > movedFrom 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-movedFrom",
+    "</user_message>",
+    "
+<instrument-system-note>
+The user's last message was being answered on Studio Mac, which stopped partway; what it had done is above. The user moved the message to this computer. Carry on from there. Before you do anything with an effect outside this conversation (something sent, posted, bought, moved or deleted), check whether it is already done.
 </instrument-system-note>",
   ],
 ]

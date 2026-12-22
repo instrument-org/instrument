@@ -138,6 +138,7 @@ const MARK_OF_PART: Record<
   "data-maxSteps": "limit",
   "data-memory": "memory",
   "data-messageGap": "time",
+  "data-movedFrom": "computer",
   "data-messageSend": "note",
   "data-modelAnswered": "model",
   "data-checklistTicks": "note",
@@ -361,6 +362,9 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-adminAskOpen": {
       return named("Admin card up", someOf(part.data.commands));
+    }
+    case "data-movedFrom": {
+      return named("Moved from", part.data.computer);
     }
     case "data-messageGap": {
       return `Time away: ${awayFor(part.data.minutes)}`;

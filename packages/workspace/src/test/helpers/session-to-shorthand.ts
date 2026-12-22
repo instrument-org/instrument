@@ -228,6 +228,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-memory": {
       return `<data-memory>${part.data.memories.map((memory) => memory.name).join(",")}</data-memory>`;
     }
+    case "data-movedFrom": {
+      return `<data-movedFrom computer="${part.data.computer}" standing="${part.data.standing}" />`;
+    }
     case "data-messageGap": {
       return `<data-messageGap minutes="${part.data.minutes}" />`;
     }

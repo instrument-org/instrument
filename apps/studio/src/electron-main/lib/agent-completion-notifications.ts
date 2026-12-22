@@ -4,11 +4,7 @@ import {
   getWorkspacePreferences,
 } from "@/electron-main/stores/workspace/preferences";
 import { NOTIFICATION_SOUNDS } from "@instrument-org/shared";
-import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import {
-  FILES_FENCE,
-  MESSAGE_FENCE,
-  parseMessage,
   type Ask,
   type StoreId,
   type ChatId,
@@ -16,6 +12,7 @@ import {
   type HostClient,
   askTargetName,
   isInPasswordsPlace,
+  notificationLine,
   siteOf,
   settleIsNews,
 } from "@instrument-org/workspace/electron";
@@ -30,7 +27,6 @@ import { deleteNotice, saveNotice } from "./mac-native";
 import { createPhoneNotices } from "./phone-notices";
 
 const MAX_BUFFERED_COMPLETION_EVENTS = 100;
-const MAX_NOTIFICATION_BODY_LENGTH = 200;
 
 // Keep notifications reachable until dismissed or clicked so their event
 // handlers stay alive.
@@ -70,7 +66,6 @@ export function unmarkTurnFromPhone(id: ChatId) {
 type Chat = NonNullable<
   Awaited<ReturnType<HostClient["workspace"]["chats"]["byId"]>>
 >;
-type Messages = Awaited<ReturnType<HostClient["workspace"]["message"]["list"]>>;
 
 /** A folder card's buttons, in order, with the answer each gives. */
 const FOLDER_BUTTONS = [
@@ -104,7 +99,7 @@ export function cardNotice(
       : undefined;
   }
   if (ask.kind === "question") {
-    const line = truncated(notificationText(ask.question));
+    const line = notificationLine(ask.question);
     return ask.answerable && line ? { buttons: false, line } : undefined;
   }
   if (ask.kind === "sign-in") {
@@ -372,11 +367,10 @@ export function startAgentCompletionNotifications({
 
     let body: string | undefined;
     try {
-      const messages = await hostClient().workspace.message.list({
-        id,
+      body = await hostClient().internal.chats.latestTurnText({
+        chatId: id,
         sessionId,
       });
-      body = latestTurnText(messages);
     } catch (error) {
       logger
         .scope("agentCompletionNotifications")
@@ -596,40 +590,6 @@ export function startAgentCompletionNotifications({
 }
 
 /**
- * The last thing a turn said, from its text parts in order: the last that
- * still reads as something once its fences and Markdown go, so a preamble
- * before the work ("I'll compare the transcripts") gives way to the answer.
- */
-export function finalReplyText(texts: string[]): string | undefined {
-  const text = texts.map(notificationText).findLast((said) => said.length > 0);
-
-  return text === undefined ? undefined : truncated(text);
-}
-
-/** Text cut to the length a notification's body runs to, ending in an ellipsis when cut. */
-function truncated(text: string): string {
-  return text.length > MAX_NOTIFICATION_BODY_LENGTH
-    ? `${text.slice(0, MAX_NOTIFICATION_BODY_LENGTH).trimEnd()}…`
-    : text;
-}
-
-/**
- * A reply as a notification reads it: a files fence is a list of paths for
- * the app to draw as cards, so it goes; a message fence reads as the message
- * under its headers; and the rest loses its Markdown, since a notification
- * renders none, and its line breaks.
- */
-export function notificationText(reply: string): string {
-  const words = reply
-    .replaceAll(FILES_FENCE, "")
-    .replaceAll(MESSAGE_FENCE, (...match: unknown[]) => {
-      const groups = match.at(-1) as { body?: string }; // named groups of MESSAGE_FENCE
-      return parseMessage(groups.body ?? "").body;
-    });
-  return stripMarkdown(words).replaceAll(/\s+/g, " ").trim();
-}
-
-/**
  * Tells the person a chat's scheduled run stopped short of what its schedule
  * is for, after nudging it on didn't help.
  */
@@ -683,27 +643,6 @@ function canShowAgentCompletionNotification({
     isSupported: Notification.isSupported(),
     mode: getWorkspacePreferences().get("agentCompletionNotifications"),
   });
-}
-
-/**
- * What a chat's turn ended on: the last words among the assistant messages
- * since the last thing that woke it, since a turn is one message per step and
- * its last step may only act. Nothing when the turn only acted.
- */
-function latestTurnText(messages: Messages): string | undefined {
-  const turnStart = messages.findLastIndex(
-    (message) => message.role === "user",
-  );
-  return finalReplyText(
-    messages
-      .slice(turnStart + 1)
-      .filter((message) => message.role === "assistant")
-      .flatMap((message) =>
-        message.parts.flatMap((part) =>
-          part.type === "text" ? [part.text] : [],
-        ),
-      ),
-  );
 }
 
 function presentNotification({

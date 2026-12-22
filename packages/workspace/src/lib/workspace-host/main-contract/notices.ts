@@ -18,6 +18,7 @@ function isCloneFailure(error: unknown): boolean {
   return (
     error instanceof Error &&
     (error.name === "DataCloneError" ||
+      // oxlint-disable-next-line studio/no-word-matching -- V8's serializer's own message, the one sign of a clone failure it gives under Electron
       /could not be cloned/.test(error.message))
   );
 }

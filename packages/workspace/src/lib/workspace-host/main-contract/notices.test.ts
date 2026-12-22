@@ -182,11 +182,11 @@ describe("the notice lane", () => {
       post: (batch) => client.post(batch),
     });
 
-    say({ args: [1], row: "note" });
-    say({ args: [{ answer: () => 2 }], row: "note" });
-    say({ args: [3], row: "note" });
+    void say({ args: [1], row: "note" });
+    void say({ args: [{ answer: () => 2 }], row: "note" });
+    void say({ args: [3], row: "note" });
     await nextTick();
-    say({ args: [4], row: "note" });
+    void say({ args: [4], row: "note" });
 
     await expect.poll(() => applied).toEqual([1, 3, 4]);
     expect(failures).toEqual([

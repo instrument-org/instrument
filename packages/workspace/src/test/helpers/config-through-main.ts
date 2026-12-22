@@ -40,11 +40,15 @@ function startOf(config: ConfigFromMain): FromMain["start"] {
  * config's functions whatever main has, since Studio's main has them all,
  * so this stands in for a main whose config leaves one out.
  */
-function leaveOutWhatMainLacks<T extends object>(host: T, main: unknown): T {
+function leaveOutWhatMainLacks<T extends object>(
+  host: T | undefined,
+  main: unknown,
+): T {
   const kept: Record<string, unknown> = {};
   // Nothing, from a test that stands in for `configFromMain` before it has
   // a config to answer (`boot.test.ts`).
-  for (const [name, member] of Object.entries(host ?? {})) {
+  const members: [string, unknown][] = Object.entries(host ?? {});
+  for (const [name, member] of members) {
     const mains: unknown =
       typeof main === "object" && main !== null
         ? Reflect.get(main, name)

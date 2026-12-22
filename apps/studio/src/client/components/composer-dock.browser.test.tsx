@@ -10,9 +10,9 @@ type Card = { height?: number; id: string };
  * on show, as a chat popped out of its tab is, with the tab's own reply box
  * beside it.
  */
-function Column({ cards }: { cards: Card[] }) {
+function Column({ cards, zoom }: { cards: Card[]; zoom?: number }) {
   return (
-    <div>
+    <div style={{ zoom }}>
       <div data-app-tab-active="">
         <div data-keyboard-home="1">
           <div aria-label="Tab reply" contentEditable role="textbox" />
@@ -158,5 +158,21 @@ it("eases from one card's height to the next's as it takes its place", async () 
   expect(heights).toEqual(heights.toSorted((a, b) => b - a));
   expect(new Set(heights).size).toBe(heights.length);
   ease?.finish();
+  expect(dockOf(screen.container).offsetHeight).toBe(40);
+});
+
+it("ends a card's ease at its own height when the app is zoomed", async () => {
+  const screen = await renderInBrowser(
+    <Column cards={[{ height: 120, id: "a" }]} zoom={2} />,
+  );
+  expect((await heightsOf(screen.container)).at(-1)).toBe(120);
+
+  await screen.rerender(<Column cards={[{ height: 40, id: "b" }]} zoom={2} />);
+  const [ease] = dockOf(screen.container).getAnimations();
+  ease?.pause();
+  if (ease) {
+    ease.currentTime = 239.9;
+  }
+  expect(ease).toBeDefined();
   expect(dockOf(screen.container).offsetHeight).toBe(40);
 });

@@ -1,3 +1,5 @@
+import { zoomedRadius } from "@/client/lib/guest-bottom-radius";
+import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { visitIdOf } from "@/shared/window/tab-history";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -198,7 +200,10 @@ export function ExtensionSidePanelView({
         // held tab or gutter (`page-pointer.ts`) and an open modal layer
         // turn them off here as they do for everything else on the body.
         Object.assign(webview.style, {
-          borderRadius: getComputedStyle(slot).borderRadius,
+          borderRadius: zoomedRadius(
+            getComputedStyle(slot).borderRadius,
+            cssZoomOf(slot),
+          ),
           height: `${rect.height}px`,
           left: `${rect.x}px`,
           pointerEvents: "",

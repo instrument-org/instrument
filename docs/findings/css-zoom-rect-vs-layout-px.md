@@ -33,6 +33,11 @@ Safe by contrast:
 - Values passed to a **native** scroll (`scrollIntoView`, `scrollTo({top:0})`) or a native Electron overlay are already in the space the engine expects.
 - Pointer coordinate mixing (`event.clientX - rect.left`) inside a zoomed subtree needs a `/ zoom` correction; see `studio-sidebar-rail.tsx` for the reference pattern. Placing something at that point rather than measuring from it is the same correction: `useWindowPointStyle` (`hooks/use-app-zoom.ts`) turns a window coordinate into the `left`/`top` an element inside the zoom root needs, and `window-point.browser.test.tsx` presses a real button in real Chromium to hold it.
 
+Two shapes that heuristic misses, because no rect is read at the site:
+
+- **A float on `document.body` that nothing zooms.** It is placed right and drawn at 1x beside text drawn larger. A float placed by hand gets two boxes: an outer one that floating-ui measures and moves in on-screen px, and the card inside it, which zooms itself (`useAppZoomStyle` in React, `mountFloat` in the Markdown editor). One box can't do both, since floating-ui reads its size in layout px. List them with `rg 'document\.body' apps/studio/src/client`.
+- **A length Radix measured.** `--radix-*-trigger-width`, `--radix-popper-anchor-width` and the `available` pair are on-screen px, and the content reading them zooms itself, so each is divided by `var(--content-zoom)`. `use-app-zoom.test.tsx` fails on one that isn't.
+
 ## Third-party libraries
 
 A library that maps the pointer onto its own layout makes the same mistake in code we don't own, often in dozens of places. Two fixes, chosen by whether its content should follow the app's zoom:
@@ -54,6 +59,11 @@ Content inside an iframe or a `<webview>` is safe: the frame's own clientX, rect
 - Fixed: PDF text selection (`@embedpdf/plugin-interaction-manager`'s `PagePointerProvider` divides the pointer's on-screen offset by the document's scale only). `pdf-viewer.tsx` hands it the on-screen scale, the document's times the app's zoom.
 - Fixed: the data grid's column resizing (`@tanstack/table-core`'s resize handler adds the on-screen drag to a layout-px width). `data-grid.tsx` runs the drag itself with the delta over `cssZoomOf`.
 - Fixed: Radix scroll area's scrollbar drag (`@radix-ui/react-scroll-area`, the Files views): pointer offsets against `clientWidth`/`clientHeight`. A `pnpm patch` divides them by `currentCSSZoom`.
+
+- Fixed: popovers as wide as their field (`omnibar-list.tsx`, `search-field.tsx`, `file-system-search-field.tsx`), which were `zoom x` too wide, and the model picker's width cap.
+- Fixed: floats left at 1x: the Comment button and card (`ask-selection.tsx`, `ask-popover.tsx`), and the Markdown editor's block menu, language list and HTML source popover.
+- Fixed: `composer-dock.tsx` eased a card taking another's place to a rect height set as a layout height.
+- Fixed: the corners a web page and an extension's side panel are cut to (`zoomedRadius`), which stayed at 1x while the frame's own grew.
 
 ### Open
 

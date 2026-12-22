@@ -14,6 +14,8 @@
 import { syntaxLanguages } from "@/shared/syntax-highlight";
 import { LanguageDescription } from "@codemirror/language";
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
+
+import { mountFloat, placeFloat } from "./placement";
 import { codeBlockSchema } from "@milkdown/kit/preset/commonmark";
 import { type Node as PMNode } from "@milkdown/kit/prose/model";
 import { type EditorView } from "@milkdown/kit/prose/view";
@@ -264,13 +266,14 @@ function openLanguagePicker(
       close();
     }
   };
+  const box = mountFloat(pop, anchor);
   function close() {
     if (openPicker !== close) {
       return;
     }
     openPicker = null;
     document.removeEventListener("pointerdown", onDown, true);
-    pop.remove();
+    box.remove();
   }
   const pick = (e: Entry) => {
     close();
@@ -354,7 +357,6 @@ function openLanguagePicker(
     mark();
   });
   openPicker = close;
-  document.body.append(pop);
   document.addEventListener("pointerdown", onDown, true);
   render();
   // Open on the current language so a glance shows it.
@@ -363,12 +365,12 @@ function openLanguagePicker(
     active = cur;
     mark();
   }
-  void computePosition(anchor, pop, {
+  void computePosition(anchor, box, {
     middleware: [offset(4), flip(), shift({ padding: 8 })],
     placement: "bottom-start",
     strategy: "fixed",
-  }).then(({ x, y }) => {
-    Object.assign(pop.style, { left: `${x}px`, top: `${y}px` });
+  }).then((at) => {
+    placeFloat(box, at);
   });
   input.focus({ preventScroll: true });
 }

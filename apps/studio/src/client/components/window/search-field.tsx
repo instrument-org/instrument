@@ -266,7 +266,7 @@ export function SearchField<T extends string>({
       </PopoverAnchor>
       <PopoverContent
         align="start"
-        className="w-(--radix-popover-trigger-width) min-w-48 p-1"
+        className="w-[calc(var(--radix-popover-trigger-width)/var(--content-zoom))] min-w-48 p-1"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
         }}

@@ -1,3 +1,4 @@
+import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { useReducedMotion } from "motion/react";
 import {
   type ReactNode,
@@ -140,7 +141,8 @@ function DockFold({
     if (!dock || from === undefined || !isOpen || isReduced === true) {
       return;
     }
-    const to = dock.getBoundingClientRect().height;
+    // Layout px, as the observer reads `from` and the keyframes take both.
+    const to = dock.getBoundingClientRect().height / cssZoomOf(dock);
     if (Math.abs(to - from) < 0.5) {
       return;
     }

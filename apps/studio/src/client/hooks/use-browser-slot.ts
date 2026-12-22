@@ -1,3 +1,5 @@
+import { zoomedRadius } from "@/client/lib/guest-bottom-radius";
+import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { setPaintHost, showOverSlot } from "@/client/lib/browser-pool";
 import {
   slotTakesPointer,
@@ -159,8 +161,11 @@ export function useBrowserSlot({
         const style = getComputedStyle(slot);
         // A frame around the slot says how round its bottom corners are
         // through `--guest-bottom-radius`; unsaid, the pool's own default.
-        const radius =
-          style.getPropertyValue("--guest-bottom-radius").trim() || undefined;
+        // The guest is on the body, outside the zoom the frame is drawn at.
+        const radius = zoomedRadius(
+          style.getPropertyValue("--guest-bottom-radius"),
+          cssZoomOf(slot),
+        );
         takesPointer = slotTakesPointer(slot);
         const place = JSON.stringify([
           rect,

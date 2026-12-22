@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
+import { useCloseArchivedChat } from "./archived-chat-tabs";
 import { type OpenAddress } from "./bookmark-menu";
 import { useChatActionsFor } from "./chat-actions";
 import { type RowDensity } from "./chat-list-view";
@@ -135,13 +136,24 @@ export function RecentChatRow({
   const shell = useShell();
   const appsBySlug = useAppsBySlug();
   const actionsFor = useChatActionsFor();
+  const closeArchivedChat = useCloseArchivedChat();
   const setChatProject = useSetChatProject();
   const now = useMinuteClock();
   const projects =
     useQuery(rpcClient.workspace.projects.list.queryOptions()).data ?? [];
   return (
     <ChatRow
-      actions={actionsFor(chat)}
+      actions={actionsFor(chat).map((action) =>
+        action.id === "archive"
+          ? {
+              ...action,
+              run: () => {
+                action.run();
+                closeArchivedChat(chat);
+              },
+            }
+          : action,
+      )}
       appsBySlug={appsBySlug}
       chat={chat}
       density={density}

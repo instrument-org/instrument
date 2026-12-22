@@ -1,10 +1,14 @@
 import {
+  BROWSER_FOLDER_NAMES,
   type CopierClient,
   type DeviceId,
   storeFoldersInCopy,
   type SyncedDomain,
   type SyncedStoreOptions,
 } from "@instrument-org/workspace/electron";
+import path from "node:path";
+
+import { workspaceBrowserDir } from "./get-workspace-folder";
 
 /**
  * Where main's own records of the workspace are: the device it writes as,
@@ -50,4 +54,9 @@ export function mainStoreFolders(
   domain: SyncedDomain,
 ): Pick<SyncedStoreOptions, "copy" | "devicesDir"> {
   return storeFoldersInCopy(domain, mainPlace().copier);
+}
+
+/** The in-app browser's Chromium profile, in the workspace's machine folder. */
+export function browserSessionDir(): string {
+  return path.join(workspaceBrowserDir(), BROWSER_FOLDER_NAMES.session);
 }

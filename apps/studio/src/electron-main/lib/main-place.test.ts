@@ -11,10 +11,12 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  browserSessionDir,
   mainDevicesFolder,
   mainStoreFolders,
   setMainPlace,
 } from "./main-place";
+import { beginWorkspaceRun } from "./workspace-run";
 
 const device = DeviceIdSchema.parse("dev_0123ABCD");
 let uninstall: () => void = () => undefined;
@@ -53,5 +55,13 @@ describe("main's place", () => {
       copy: copier,
       devicesDir: storeFolders("bookmarks", { device, rootDir }).devicesDir,
     });
+  });
+
+  it("finds the browser's profile in the machine folder before the workspace starts", () => {
+    const machineDir = path.join(os.tmpdir(), "main-place-machine");
+    beginWorkspaceRun({ id: "w1", kind: "unplaced", machineDir });
+    expect(browserSessionDir()).toBe(
+      path.join(machineDir, "browser", "browser-session"),
+    );
   });
 });

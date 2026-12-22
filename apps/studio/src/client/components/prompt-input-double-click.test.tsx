@@ -1,0 +1,53 @@
+import { renderWithProviders } from "@/tests/render";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
+import { fireEvent, screen } from "@testing-library/react";
+import { useState } from "react";
+import { expect, it, vi } from "vitest";
+
+import { PromptInput } from "./prompt-input";
+
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
+vi.mock("@/client/components/theme-provider", () => ({
+  useTheme: () => ({ setTheme: () => undefined, theme: "system" }),
+}));
+
+/**
+ * The chat's composer as `chat.tsx` holds it: sending empties the box and
+ * starts the chat, which offers Stop. What it sends is the attachments lead
+ * and the model is another computer's, so nothing here waits on a catalog.
+ */
+function ChatComposer({ onStop }: { onStop: () => void }) {
+  const [isRunning, setIsRunning] = useState(false);
+  return (
+    <PromptInput
+      attachmentsLead={isRunning ? undefined : <span>quote.pdf</span>}
+      draftKey={{ id: "composer", scope: "transient" }}
+      hasAttachmentsLead={!isRunning}
+      isLoading={false}
+      modelElsewhere={<span>Model</span>}
+      modelURI={AIGatewayModelURI.Schema.parse(
+        "test/model?provider=openrouter&providerConfigId=x",
+      )}
+      onModelChange={() => undefined}
+      onSubmit={() => {
+        setIsRunning(true);
+      }}
+      {...(isRunning ? { onStop } : {})}
+    />
+  );
+}
+
+it("does not stop the chat on the second click of a double click on Send", () => {
+  const onStop = vi.fn();
+  renderWithProviders(<ChatComposer onStop={onStop} />);
+  fireEvent.click(screen.getByRole("button", { name: /^send/i }), {
+    detail: 1,
+  });
+  const stop = screen.getByRole("button", { name: "Stop" });
+  fireEvent.click(stop, { detail: 2 });
+  expect(onStop).not.toHaveBeenCalled();
+  fireEvent.click(stop, { detail: 1 });
+  expect(onStop).toHaveBeenCalledOnce();
+});

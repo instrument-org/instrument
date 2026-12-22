@@ -44,7 +44,8 @@ export interface Agent<T extends AgentTools> {
    * The system prompt `getMessages` puts in the baseline. Built from code
    * alone, never from the task or the computer, so it reads the same in every
    * chat on every computer. A chat keeps the one it started with until its
-   * window rolls over; see `session-baseline.ts`.
+   * window rolls over or the person comes back to it after hours away; see
+   * `session-baseline.ts`.
    */
   systemPrompt: () => string;
 }

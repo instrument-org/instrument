@@ -1,5 +1,7 @@
 # A chat's start is written once, and what changes is told after it
 
+Narrowed by [A new system prompt reaches a chat after hours away](2026-12-22-a-new-prompt-reaches-a-chat-after-hours-away.md).
+
 Date: 2026-10-15
 
 Builds on [plans/immutable-session-context.md](../plans/immutable-session-context.md), which made the baseline survive a clock and left compaction open.

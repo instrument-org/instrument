@@ -800,7 +800,7 @@ describe("prepareModelMessages", () => {
 
     it("keeps a baseline whose system prompt this build no longer writes", async () => {
       // What an app update and a chat moving to another computer both look
-      // like. The new prompt reaches the chat at its next rollover.
+      // like. The new prompt waits for a rollover or a long absence.
       await save(
         contextMessage(new Date(), "The prompt the previous build wrote."),
       );
@@ -813,6 +813,114 @@ describe("prepareModelMessages", () => {
       expect(getMessages).not.toHaveBeenCalled();
       expect(request).toContain("The prompt the previous build wrote.");
       expect(request).not.toContain("The prompt this build writes.");
+    });
+
+    describe("when the person comes back to an older prompt", () => {
+      const HOUR_MS = 60 * 60 * 1000;
+      const repliedAt = new Date(2026, 11, 1, 9);
+
+      /** A chat this build's prompt differs from, last answered at `repliedAt`. */
+      async function chatOnOlderPrompt(
+        contextVersion = SESSION_CONTEXT_VERSION,
+      ) {
+        const stored = contextMessage(repliedAt, "The prompt it began with.");
+        await save({
+          ...stored,
+          metadata: { ...stored.metadata, contextVersion },
+        });
+        await save(userMessage("first"));
+        const reply = assistantMessage("Done.");
+        await save({
+          ...reply,
+          metadata: {
+            ...reply.metadata,
+            createdAt: new Date(repliedAt.getTime() - HOUR_MS),
+            finishedAt: repliedAt,
+          },
+        });
+        contextMessages = [
+          contextMessage(new Date(), "The prompt this build writes."),
+        ];
+      }
+
+      function sentAfter(gapMs: number) {
+        const message = userMessage("I'm back");
+        return {
+          ...message,
+          metadata: {
+            ...message.metadata,
+            createdAt: new Date(repliedAt.getTime() + gapMs),
+          },
+        };
+      }
+
+      it("writes the baseline again once the cache has gone cold", async () => {
+        await chatOnOlderPrompt();
+        await save(sentAfter(4 * HOUR_MS));
+
+        const first = await prepare();
+
+        expect(JSON.stringify(first)).toContain(
+          "The prompt this build writes.",
+        );
+        expect(JSON.stringify(first)).not.toContain(
+          "The prompt it began with.",
+        );
+
+        // A request sent again before any reply, as after a failure, reads
+        // back what the first one wrote.
+        await prepare();
+        expect(getMessages).toHaveBeenCalledOnce();
+      });
+
+      it("keeps the baseline while a cache could still hold it", async () => {
+        await chatOnOlderPrompt();
+        await save(sentAfter(4 * HOUR_MS - 1));
+
+        await prepare();
+
+        expect(getMessages).not.toHaveBeenCalled();
+      });
+
+      it("keeps a baseline whose prompt this build still writes", async () => {
+        await chatOnOlderPrompt();
+        contextMessages = [
+          contextMessage(new Date(), "The prompt it began with."),
+        ];
+        await save(sentAfter(4 * HOUR_MS));
+
+        await prepare();
+
+        expect(getMessages).not.toHaveBeenCalled();
+      });
+
+      it("keeps the baseline on a wake, which carries no notes of what changed", async () => {
+        await chatOnOlderPrompt();
+        const wake = sentAfter(4 * HOUR_MS);
+        await save({
+          ...wake,
+          parts: [
+            {
+              data: { minutes: 240 },
+              metadata: partMetadata(wake.id),
+              type: "data-messageGap",
+            },
+          ],
+        });
+
+        await prepare();
+
+        expect(getMessages).not.toHaveBeenCalled();
+      });
+
+      it("keeps a baseline marked with a newer shape", async () => {
+        await chatOnOlderPrompt(SESSION_CONTEXT_VERSION + 1);
+        await save(sentAfter(4 * HOUR_MS));
+
+        await prepare();
+
+        expect(getMessages).not.toHaveBeenCalled();
+      });
     });
 
     it("starts each request with the whole of the one before it", async () => {

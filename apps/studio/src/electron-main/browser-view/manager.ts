@@ -23,9 +23,11 @@ import {
 import {
   type AbsolutePath,
   type BrowserConfig,
+  type BrowserEvent,
   type BrowserTarget,
   type BrowserTargetId,
   BrowserTargetIdSchema,
+  createEventStream,
   StoreId,
 } from "@instrument-org/workspace/electron";
 import {
@@ -312,6 +314,12 @@ export interface BrowserViewManager {
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
   browser: BrowserConfig;
+  // Calls `listener` once the target's guest is destroyed, at once for a
+  // target with none; answers what stops it.
+  onTargetDestroyed: (
+    targetId: BrowserTargetId,
+    listener: () => void,
+  ) => () => void;
   // The targets one window's renderer mounts and whether each guest has
   // attached yet. Its pool mounts a guest for every id; the UI treats only
   // attached ones as live.
@@ -2587,7 +2595,11 @@ function createBrowserViewManager(): BrowserViewManager {
       });
     },
     noteRestore: noteRestored,
-    onTargetDestroyed,
+    whenTargetDestroyed: (targetId, signal) =>
+      new Promise((resolve) => {
+        const stop = onTargetDestroyed(targetId, resolve);
+        signal.addEventListener("abort", stop, { once: true });
+      }),
     sendCommand: ((
       targetId: BrowserTargetId,
       method: string,
@@ -2627,27 +2639,60 @@ function createBrowserViewManager(): BrowserViewManager {
         stopScreencast(entry);
       }
     },
-    subscribeEvents: (targetId, onDetach, onEvent) =>
-      subscribeEvents({
+    events: (targetId, signal, options) => {
+      const { end, push, stream } = createEventStream<BrowserEvent>(signal);
+      let stopTitle: () => void = noop;
+      let stopEvents: () => void = noop;
+      const stop = () => {
+        stopEvents();
+        stopTitle();
+      };
+      signal.addEventListener("abort", stop, { once: true });
+      if (options?.titles) {
+        stopTitle = subscribeTitle(targetId, () => {
+          push({ type: "title" });
+        });
+      }
+      stopEvents = subscribeEvents({
         ensureDebuggerAttached,
         entries,
-        onDetach,
-        onEvent,
+        onDetach: () => {
+          stop();
+          push({ type: "detached" });
+          end();
+        },
+        onEvent: (method, params, frameSession) => {
+          push(
+            frameSession === undefined
+              ? { method, params, type: "cdp" }
+              : { frameSession, method, params, type: "cdp" },
+          );
+        },
         targetId,
-      }),
-    subscribeTitle: (targetId, onTitle) => {
-      const guest = entries.get(targetId)?.webContents;
-      if (!guest || guest.isDestroyed()) {
-        return noop;
+      });
+      if (signal.aborted) {
+        stop();
       }
-      guest.on("page-title-updated", onTitle);
-      return () => {
-        if (!guest.isDestroyed()) {
-          guest.off("page-title-updated", onTitle);
-        }
-      };
+      return Promise.resolve(stream);
     },
   };
+
+  /**
+   * Calls `onTitle` each time the guest's page sets its title, by a load or
+   * from script, which no event of its debugger says. Answers what stops it.
+   */
+  function subscribeTitle(targetId: BrowserTargetId, onTitle: () => void) {
+    const guest = entries.get(targetId)?.webContents;
+    if (!guest || guest.isDestroyed()) {
+      return noop;
+    }
+    guest.on("page-title-updated", onTitle);
+    return () => {
+      if (!guest.isDestroyed()) {
+        guest.off("page-title-updated", onTitle);
+      }
+    };
+  }
 
   // The panel calls this to reconcile a guest's device emulation to the
   // currently-desired state every time it shows the guest (and whenever the
@@ -2752,6 +2797,7 @@ function createBrowserViewManager(): BrowserViewManager {
       hiddenPageChanged = changed;
     },
     browser,
+    onTargetDestroyed,
     continueDespiteCertificate,
     reenableCertificateWarnings,
     lastLoadOf: (targetId) => {

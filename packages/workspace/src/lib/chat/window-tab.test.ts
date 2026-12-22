@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { whenDestroyedOf } from "../../test/helpers/browser-events";
 
 import { publisher } from "../../rpc/publisher";
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -63,10 +64,10 @@ beforeEach(() => {
         return Promise.resolve();
       },
       getTargetAddress: () => "https://example.com/menu",
-      onTargetDestroyed: (id, listener) => {
+      whenTargetDestroyed: whenDestroyedOf((id, listener) => {
         going.set(id, listener);
         return () => going.delete(id);
-      },
+      }),
     },
   });
   host.tablessPages.keep({ chatId, tabId, url: "https://example.com/menu" });

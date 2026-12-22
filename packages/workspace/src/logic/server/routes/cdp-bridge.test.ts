@@ -1,4 +1,5 @@
 import path from "node:path";
+import { eventsOf } from "../../../test/helpers/browser-events";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -289,19 +290,11 @@ describe("openTargetSession on a local page", () => {
         sendCommand,
         setAgentFileRoots,
         stopScreencast: vi.fn(),
-        subscribeEvents: (
-          _target: unknown,
-          onDetach: () => void,
-          onEvent: (
-            method: string,
-            params: unknown,
-            frameSession?: string,
-          ) => void,
-        ) => {
+        events: eventsOf((_target, onDetach, onEvent) => {
           events.detach = onDetach;
           events.emit = onEvent;
           return vi.fn();
-        },
+        }),
       },
       captureException: vi.fn(),
     } as unknown as WorkspaceConfig;
@@ -333,11 +326,13 @@ describe("openTargetSession on a local page", () => {
     return {
       close: session.end,
       command,
-      detach: () => {
+      detach: async () => {
         events.detach?.();
+        await flush();
       },
-      emit: (m: string, p: unknown, frameSession?: string) => {
+      emit: async (m: string, p: unknown, frameSession?: string) => {
         events.emit?.(m, p, frameSession);
+        await flush();
       },
       guest,
       owns: session.owns,
@@ -401,7 +396,7 @@ describe("openTargetSession on a local page", () => {
     const { command, emit, guest, sent } = connect();
     await command("Page.enable");
     guest.url = secret;
-    emit("Runtime.consoleAPICalled", { args: [{ value: "the secret" }] });
+    await emit("Runtime.consoleAPICalled", { args: [{ value: "the secret" }] });
     expect(
       sent.some(
         (frame) =>
@@ -538,8 +533,11 @@ describe("openTargetSession on a local page", () => {
     await command("Page.enable");
     guest.url = secret;
     sendCommand.mockClear();
-    emit("Fetch.requestPaused", { request: { url: secret }, requestId: "r7" });
-    emit("Network.requestWillBeSent", { request: { url: secret } });
+    await emit("Fetch.requestPaused", {
+      request: { url: secret },
+      requestId: "r7",
+    });
+    await emit("Network.requestWillBeSent", { request: { url: secret } });
     expect(sendCommand).toHaveBeenCalledWith(
       expect.anything(),
       "Fetch.continueRequest",
@@ -554,12 +552,15 @@ describe("openTargetSession on a local page", () => {
     const { command, emit, sendCommand, sent } = connect();
     await command("Page.enable");
     sendCommand.mockClear();
-    emit("Network.requestWillBeSent", {
+    await emit("Network.requestWillBeSent", {
       documentURL: secret,
       request: { url: secret },
     });
-    emit("Fetch.requestPaused", { request: { url: secret }, requestId: "r9" });
-    emit("Network.requestWillBeSent", { request: { url: own } });
+    await emit("Fetch.requestPaused", {
+      request: { url: secret },
+      requestId: "r9",
+    });
+    await emit("Network.requestWillBeSent", { request: { url: own } });
     const urls = sent
       .filter((frame) => (frame as { method?: string }).method !== undefined)
       .map(
@@ -580,7 +581,7 @@ describe("openTargetSession on a local page", () => {
     await command("Page.enable");
     guest.url = secret;
     sendCommand.mockClear();
-    emit("Network.requestIntercepted", {
+    await emit("Network.requestIntercepted", {
       interceptionId: "i3",
       request: { url: secret },
     });
@@ -624,9 +625,9 @@ describe("openTargetSession on a local page", () => {
   it("holds back a page event about a hidden file, and passes the agent's own", async () => {
     const { command, emit, sent } = connect();
     await command("Page.enable");
-    emit("Page.frameStartedNavigating", { url: secret });
-    emit("Page.frameNavigated", { frame: { id: "f", url: secret } });
-    emit("Page.frameNavigated", { frame: { id: "f", url: own } });
+    await emit("Page.frameStartedNavigating", { url: secret });
+    await emit("Page.frameNavigated", { frame: { id: "f", url: secret } });
+    await emit("Page.frameNavigated", { frame: { id: "f", url: own } });
     const pageEvents = sent
       .filter((frame) =>
         (frame as { method?: string }).method?.startsWith("Page.frame"),
@@ -903,14 +904,15 @@ describe("openTargetSession on a local page", () => {
   it.each([
     [
       "went away",
-      (page: ReturnType<typeof connect>) => {
-        page.detach();
+      async (page: ReturnType<typeof connect>) => {
+        await page.detach();
       },
     ],
     [
       "is gone",
       (page: ReturnType<typeof connect>) => {
         page.guest.isGone = true;
+        return Promise.resolve();
       },
     ],
   ])("sends nothing to a page that %s as its agent leaves", async (_, go) => {
@@ -920,7 +922,7 @@ describe("openTargetSession on a local page", () => {
     const page = connect(target);
     await page.command("Page.enable");
     page.sendCommand.mockClear();
-    go(page);
+    await go(page);
     page.close();
     expect(page.sendCommand).not.toHaveBeenCalled();
     expect(page.setAgentFileRoots).toHaveBeenCalledWith(target, null);
@@ -979,18 +981,10 @@ describe("openTargetSession with a frame in a process of its own", () => {
         sendCommand,
         setAgentFileRoots: vi.fn(() => Promise.resolve()),
         stopScreencast: vi.fn(),
-        subscribeEvents: (
-          _target: unknown,
-          _onDetach: unknown,
-          onEvent: (
-            method: string,
-            params: unknown,
-            frameSession?: string,
-          ) => void,
-        ) => {
+        events: eventsOf((_target, _onDetach, onEvent) => {
           events.emit = onEvent;
           return vi.fn();
-        },
+        }),
       },
       captureException: vi.fn(),
     } as unknown as WorkspaceConfig;
@@ -1019,17 +1013,22 @@ describe("openTargetSession with a frame in a process of its own", () => {
         result?: unknown;
       };
     };
-    const emit = (method: string, params: unknown, frameSession?: string) => {
+    const emit = async (
+      method: string,
+      params: unknown,
+      frameSession?: string,
+    ) => {
       events.emit?.(method, params, frameSession);
+      await flush();
     };
     /** The page's frame attaching, as the guest reports it once auto-attach is on. */
-    const attaches = (
+    const attaches = async (
       type: string,
       url: string,
       attached = FRAME,
       on?: string,
     ) => {
-      emit(
+      await emit(
         "Target.attachedToTarget",
         {
           sessionId: attached,
@@ -1107,7 +1106,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
     const { attaches, command, emit, owns, sendCommand, target, toAgent } =
       connect();
     await command("Page.enable");
-    attaches("iframe", "https://booking.example/widget");
+    await attaches("iframe", "https://booking.example/widget");
 
     expect(toAgent("Target.attachedToTarget")).toEqual([
       expect.objectContaining({ sessionId: "page-session" }),
@@ -1115,7 +1114,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
     expect(owns(FRAME)).toBe(true);
 
     const reply = await command("Accessibility.getFullAXTree", {}, FRAME);
-    emit("Runtime.consoleAPICalled", { args: [] }, FRAME);
+    await emit("Runtime.consoleAPICalled", { args: [] }, FRAME);
 
     expect(reply.error).toBeUndefined();
     expect(sendCommand).toHaveBeenCalledWith(
@@ -1132,7 +1131,11 @@ describe("openTargetSession with a frame in a process of its own", () => {
   it("lets go of anything attached that is not a frame, and never tells the agent of it", async () => {
     const { attaches, command, owns, sendCommand, target, toAgent } = connect();
     await command("Page.enable");
-    attaches("worker", "https://booking.example/worker.js", "worker-session");
+    await attaches(
+      "worker",
+      "https://booking.example/worker.js",
+      "worker-session",
+    );
 
     expect(sendCommand).toHaveBeenCalledWith(
       target,
@@ -1149,12 +1152,12 @@ describe("openTargetSession with a frame in a process of its own", () => {
   it("closes a frame to the agent while its page shows a file it may not see", async () => {
     const { attaches, command, emit, guest, sendCommand, toAgent } = connect();
     await command("Page.enable");
-    attaches("iframe", "https://booking.example/widget");
+    await attaches("iframe", "https://booking.example/widget");
     sendCommand.mockClear();
 
     guest.url = secret;
     const read = await command("Runtime.evaluate", {}, FRAME);
-    emit("Runtime.consoleAPICalled", { args: [] }, FRAME);
+    await emit("Runtime.consoleAPICalled", { args: [] }, FRAME);
 
     expect(read.error?.message).toContain("outside the folders you can read");
     expect(sendCommand).not.toHaveBeenCalled();
@@ -1164,8 +1167,8 @@ describe("openTargetSession with a frame in a process of its own", () => {
   it("closes a frame to the agent once it shows a file it may not see", async () => {
     const { attaches, command, emit, sendCommand, toAgent } = connect();
     await command("Page.enable");
-    attaches("iframe", "https://booking.example/widget");
-    emit(
+    await attaches("iframe", "https://booking.example/widget");
+    await emit(
       "Page.frameNavigated",
       { frame: { id: `${FRAME}-target`, parentId: "main", url: secret } },
       FRAME,
@@ -1173,7 +1176,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
     sendCommand.mockClear();
 
     const read = await command("Runtime.evaluate", {}, FRAME);
-    emit("Fetch.requestPaused", { requestId: "r1" }, FRAME);
+    await emit("Fetch.requestPaused", { requestId: "r1" }, FRAME);
 
     expect(read.error?.message).toContain("This frame is showing a file");
     expect(toAgent("Fetch.requestPaused")).toEqual([]);
@@ -1187,7 +1190,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
     await command("Page.enable");
     guest.url = secret;
 
-    attaches("iframe", "https://booking.example/widget");
+    await attaches("iframe", "https://booking.example/widget");
 
     expect(toAgent("Target.attachedToTarget")).toEqual([]);
     expect(owns(FRAME)).toBe(false);
@@ -1208,15 +1211,19 @@ describe("openTargetSession with a frame in a process of its own", () => {
           `${(frame as unknown as { params: { requestId: string } }).params.requestId}@${frame.sessionId}`,
       );
 
-    started("widget-doc", "Document");
-    started("widget-xhr", "XHR");
-    attaches("iframe", "https://booking.example/widget");
-    emit("Network.loadingFinished", { requestId: "widget-doc" }, FRAME);
-    emit("Network.loadingFinished", { requestId: "widget-xhr" }, FRAME);
-    started("pay-doc", "Document", FRAME);
-    attaches("iframe", "https://pay.example/", "inner-session", FRAME);
-    emit("Network.loadingFinished", { requestId: "pay-doc" }, "inner-session");
-    emit("Network.loadingFinished", { requestId: "widget-doc" }, FRAME);
+    await started("widget-doc", "Document");
+    await started("widget-xhr", "XHR");
+    await attaches("iframe", "https://booking.example/widget");
+    await emit("Network.loadingFinished", { requestId: "widget-doc" }, FRAME);
+    await emit("Network.loadingFinished", { requestId: "widget-xhr" }, FRAME);
+    await started("pay-doc", "Document", FRAME);
+    await attaches("iframe", "https://pay.example/", "inner-session", FRAME);
+    await emit(
+      "Network.loadingFinished",
+      { requestId: "pay-doc" },
+      "inner-session",
+    );
+    await emit("Network.loadingFinished", { requestId: "widget-doc" }, FRAME);
 
     expect(finishes()).toEqual([
       `widget-doc@${FRAME}`,
@@ -1231,10 +1238,10 @@ describe("openTargetSession with a frame in a process of its own", () => {
   it("forgets a frame that detaches, and every frame inside it", async () => {
     const { attaches, command, emit, owns, toAgent } = connect();
     await command("Page.enable");
-    attaches("iframe", "https://booking.example/widget");
-    attaches("iframe", "https://pay.example/", "inner-session", FRAME);
+    await attaches("iframe", "https://booking.example/widget");
+    await attaches("iframe", "https://pay.example/", "inner-session", FRAME);
 
-    emit("Target.detachedFromTarget", { sessionId: FRAME });
+    await emit("Target.detachedFromTarget", { sessionId: FRAME });
 
     expect([owns(FRAME), owns("inner-session")]).toEqual([false, false]);
     expect(
@@ -1245,7 +1252,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
   it("puts back what the agent left on a frame, and stops attaching frames, when it leaves", async () => {
     const { attaches, close, command, sendCommand, target } = connect();
     await command("Page.enable");
-    attaches("iframe", "https://booking.example/widget");
+    await attaches("iframe", "https://booking.example/widget");
     await command(
       "Page.addScriptToEvaluateOnNewDocument",
       { source: "1" },
@@ -1281,7 +1288,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
   it("puts back on its frame what a frame's command left when it is answered after the agent left", async () => {
     const { attaches, close, command, sendCommand, target } = connect();
     await command("Page.enable");
-    attaches("iframe", "https://booking.example/widget");
+    await attaches("iframe", "https://booking.example/widget");
     let answer!: (result: unknown) => void;
     sendCommand.mockImplementationOnce(
       () =>

@@ -220,10 +220,14 @@ export interface BrowserConfig {
   tabsWithSoundNews: () => BrowserTargetId[];
   /** What changed in a tab's sound that the agent has not been told, once. */
   takeTabSoundNews: (targetId: BrowserTargetId) => Promise<TabSoundNews[]>;
-  onTargetDestroyed: (
+  /**
+   * Resolves once the target's guest is destroyed, and at once for a target
+   * with none. Never settles once `signal` aborts first.
+   */
+  whenTargetDestroyed: (
     targetId: BrowserTargetId,
-    listener: () => void,
-  ) => () => void;
+    signal: AbortSignal,
+  ) => Promise<void>;
   sendCommand<M extends CdpMethod>(
     targetId: BrowserTargetId,
     method: M,
@@ -260,24 +264,34 @@ export interface BrowserConfig {
   ) => Promise<void>;
   stopScreencast: (targetId: BrowserTargetId) => void;
   /**
-   * Every event of the guest's debugger. `frameSession` is set on an event
-   * from a frame attached under a session of its own (see `sendCommand`), and
+   * What the guest tells, in the order it happened, until `signal` aborts
+   * (`BrowserEvent`): every event of its debugger, the page setting its
+   * title where `titles` asks for that, and last its debugger letting go of
+   * it. Hearing starts as this is called, so a command sent after it is
+   * heard; a target with no guest is let go of at once.
+   */
+  events: (
+    targetId: BrowserTargetId,
+    signal: AbortSignal,
+    options?: { titles?: boolean },
+  ) => Promise<AsyncIterable<BrowserEvent>>;
+}
+
+/** What a guest tells an agent's connection (`BrowserConfig.events`). */
+export type BrowserEvent =
+  /**
+   * An event of the guest's debugger. `frameSession` is set on an event from
+   * a frame attached under a session of its own (see `sendCommand`), and
    * absent on the page's own.
    */
-  subscribeEvents: (
-    targetId: BrowserTargetId,
-    onDetach: () => void,
-    onEvent: (method: string, params: unknown, frameSession?: string) => void,
-  ) => () => void;
+  | { frameSession?: string; method: string; params: unknown; type: "cdp" }
   /**
-   * Calls `onTitle` each time the guest's page sets its title, by a load or
-   * from script, which no event of its debugger says. Answers what stops it.
+   * The debugger let go of the guest: its tab closed, or another window
+   * took its page. Nothing follows it.
    */
-  subscribeTitle?: (
-    targetId: BrowserTargetId,
-    onTitle: () => void,
-  ) => () => void;
-}
+  | { type: "detached" }
+  /** The page set its title, by a load or from script, which no event of its debugger says. */
+  | { type: "title" };
 
 export interface BrowserTarget {
   id: BrowserTargetId;

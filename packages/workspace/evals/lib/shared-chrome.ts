@@ -13,7 +13,12 @@ import path from "node:path";
 import { WebSocket } from "ws";
 
 import { AbsolutePathSchema } from "../../src/schemas/paths";
-import { type BrowserConfig, type BrowserTargetId } from "../../src/types";
+import { createEventStream } from "../../src/lib/event-stream";
+import {
+  type BrowserConfig,
+  type BrowserEvent,
+  type BrowserTargetId,
+} from "../../src/types";
 
 /**
  * The browser a case with `sharedBrowser` runs: `INSTRUMENT_EVAL_CHROME`, or
@@ -573,11 +578,21 @@ export async function launchSharedChrome(
         noteViewport({ applied, takenOver: targetId, zoom });
         return zoom;
       },
-      onTargetDestroyed: (targetId, listener) => {
-        const page = pages.get(targetId);
-        page?.destroyed.add(listener);
-        return () => page?.destroyed.delete(listener);
-      },
+      whenTargetDestroyed: (targetId, signal) =>
+        new Promise((resolve) => {
+          const page = pages.get(targetId);
+          if (!page) {
+            resolve();
+            return;
+          }
+          const listener = () => {
+            resolve();
+          };
+          page.destroyed.add(listener);
+          signal.addEventListener("abort", () => {
+            page.destroyed.delete(listener);
+          });
+        }),
       sendCommand: ((
         targetId: BrowserTargetId,
         method: string,
@@ -643,15 +658,32 @@ export async function launchSharedChrome(
         return send(method, params, frameSession ?? page.session);
         // The overloads of sendCommand are one function at runtime.
       }) as BrowserConfig["sendCommand"],
-      subscribeEvents: (targetId, onDetach, onEvent) => {
+      events: (targetId, signal) => {
+        const { end, push, stream } = createEventStream<BrowserEvent>(signal);
         const page = pages.get(targetId);
         if (!page) {
-          onDetach();
-          return () => undefined;
+          push({ type: "detached" });
+          end();
+          return Promise.resolve(stream);
         }
-        const listener = { onDetach, onEvent };
+        const listener = {
+          onDetach: () => {
+            push({ type: "detached" });
+            end();
+          },
+          onEvent: (method: string, params: unknown, frameSession?: string) => {
+            push(
+              frameSession === undefined
+                ? { method, params, type: "cdp" }
+                : { frameSession, method, params, type: "cdp" },
+            );
+          },
+        };
         page.listeners.add(listener);
-        return () => page.listeners.delete(listener);
+        signal.addEventListener("abort", () => {
+          page.listeners.delete(listener);
+        });
+        return Promise.resolve(stream);
       },
     }),
     close: () => {

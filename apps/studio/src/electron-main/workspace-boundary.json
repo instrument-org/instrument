@@ -85,6 +85,7 @@
     "connectedElsewhereClauses",
     "contextEntryOf",
     "contextLineOf",
+    "createEventStream",
     "createProxyRoutes",
     "credentialOrigin",
     "dataHome",

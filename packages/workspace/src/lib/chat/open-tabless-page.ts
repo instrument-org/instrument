@@ -11,6 +11,7 @@ import {
   type WorkspaceConfig,
 } from "../../types";
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
+import { watchBrowserEvents } from "../browser-events";
 import { getBrowserSessionDir } from "../chat-dir-utils";
 import { noteTabCommand } from "../tab-activity";
 import { getWorkspaceActorRef } from "../workspace-actor-ref";
@@ -115,15 +116,13 @@ export async function loadInNewTab(
   url: string,
 ): Promise<string | undefined> {
   const gate = createMainFrameLoadGate();
-  const stop = browser.subscribeEvents(
-    targetId,
-    noop,
-    (method, params, frame) => {
+  const stop = watchBrowserEvents(browser, targetId, {
+    onEvent: (method, params, frame) => {
       if (frame === undefined) {
         gate.observe(method, params);
       }
     },
-  );
+  });
   try {
     await browser.sendCommand(targetId, "Page.enable", {});
     const load = gate.nextMainFrameLoad(NAVIGATE_HOLD_CAP_MS);
@@ -147,8 +146,4 @@ export async function loadInNewTab(
   } finally {
     stop();
   }
-}
-
-function noop() {
-  // A best-effort command on a guest that may already be gone.
 }

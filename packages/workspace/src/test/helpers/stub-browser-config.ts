@@ -1,6 +1,7 @@
 import { noop } from "radashi";
 
-import { type BrowserConfig } from "../../types";
+import { createEventStream } from "../../lib/event-stream";
+import { type BrowserConfig, type BrowserEvent } from "../../types";
 
 /**
  * A browser with no guest ever live, for code that runs a workspace without
@@ -33,11 +34,12 @@ export function createStubBrowserConfig(): BrowserConfig {
     },
     listTargets: () => Promise.resolve([]),
     loadPage: () => Promise.resolve(),
-    onTargetDestroyed: () => noop,
+    whenTargetDestroyed: () => new Promise(noop),
     sendCommand: () => Promise.resolve({}),
     setAgentFileRoots: () => Promise.resolve(),
     sleepGuest: noop,
     stopScreencast: noop,
-    subscribeEvents: () => noop,
+    events: (_targetId, signal) =>
+      Promise.resolve(createEventStream<BrowserEvent>(signal).stream),
   };
 }

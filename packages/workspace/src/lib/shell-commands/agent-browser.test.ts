@@ -1,4 +1,5 @@
 import { Bash, createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
+import { eventsOf } from "../../test/helpers/browser-events";
 import {
   mkdirSync,
   mkdtempSync,
@@ -1386,10 +1387,10 @@ describe("agent-browser routing", () => {
       const sentTo: string[] = [];
       let emit: (method: string, params: unknown) => void = () => undefined;
       const { browser } = getWorkspaceConfig();
-      browser.subscribeEvents = (_targetId, _onDetach, onEvent) => {
+      browser.events = eventsOf((_targetId, _onDetach, onEvent) => {
         emit = onEvent;
         return () => undefined;
-      };
+      });
       // The fake answers every command alike, which its overloads cannot say.
       browser.sendCommand = ((to: string, _method: string, params: unknown) => {
         sentTo.push(to);

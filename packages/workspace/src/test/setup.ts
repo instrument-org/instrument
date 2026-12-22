@@ -10,6 +10,7 @@ import path from "node:path";
 import { afterAll, beforeAll } from "vitest";
 
 import { createMemoryAppsConfig } from "../lib/apps/memory-config";
+import { createEventStream } from "../lib/event-stream";
 import { readChatIndexOnFirstUse } from "../lib/chat-index-first-use";
 import {
   mxcTestConfig,
@@ -24,6 +25,7 @@ import { workspaceLayout } from "../lib/workspace-layout";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { unavailableWebSearchClient } from "../schemas/web-search";
 import { newDeviceId } from "../lib/records/device-id";
+import { type BrowserEvent } from "../types";
 
 // A worker in the forks pool outlives its run when the run is killed (a hook's
 // deadline, a shell timeout, Ctrl-C), and one in a test that never settles
@@ -49,9 +51,6 @@ const machineDir = fs.mkdtempSync(
 );
 const noop = () => {
   return;
-};
-const noopCleanup = () => {
-  return noop;
 };
 const rejectBrowserTarget = () => {
   return Promise.reject(new Error("browser not available in test setup"));
@@ -94,12 +93,13 @@ setWorkspaceConfig({
     },
     listTargets: () => Promise.resolve([]),
     loadPage: () => Promise.resolve(),
-    onTargetDestroyed: noopCleanup,
+    whenTargetDestroyed: () => new Promise(noop),
     sendCommand: () => Promise.resolve({}),
     setAgentFileRoots: () => Promise.resolve(),
     sleepGuest: noop,
     stopScreencast: noop,
-    subscribeEvents: noopCleanup,
+    events: (_targetId, signal) =>
+      Promise.resolve(createEventStream<BrowserEvent>(signal).stream),
   },
   captureException: noop,
   deviceId: newDeviceId(),

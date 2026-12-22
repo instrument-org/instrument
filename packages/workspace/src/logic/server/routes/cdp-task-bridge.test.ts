@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  eventsOf,
+  whenDestroyedOf,
+} from "../../../test/helpers/browser-events";
 import { WebSocket } from "ws";
 
 import { cdpMethodsHandled } from "../../../lib/cdp-methods";
@@ -217,13 +221,13 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
         }
         return Promise.resolve();
       },
-      onTargetDestroyed: (targetId: BrowserTargetId, listener: () => void) => {
+      whenTargetDestroyed: whenDestroyedOf((targetId, listener) => {
         destroyedListeners.set(targetId, [
           ...(destroyedListeners.get(targetId) ?? []),
           listener,
         ]);
         return () => undefined;
-      },
+      }),
       createTarget: (targetId: BrowserTargetId) => {
         live.add(targetId);
         return Promise.resolve();
@@ -255,28 +259,19 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
       sendCommand,
       setAgentFileRoots: vi.fn(() => Promise.resolve()),
       stopScreencast: vi.fn(),
-      subscribeEvents: (
-        targetId: BrowserTargetId,
-        onDetach: () => void,
-        onEvent: (
-          method: string,
-          params: unknown,
-          frameSession?: string,
-        ) => void,
-      ) => {
+      events: eventsOf((targetId, onDetach, onEvent, onTitle) => {
         subscribers.set(targetId, [
           ...(subscribers.get(targetId) ?? []),
           { onDetach, onEvent },
         ]);
+        if (onTitle) {
+          titleWatchers.set(targetId, [
+            ...(titleWatchers.get(targetId) ?? []),
+            onTitle,
+          ]);
+        }
         return vi.fn();
-      },
-      subscribeTitle: (targetId: BrowserTargetId, onTitle: () => void) => {
-        titleWatchers.set(targetId, [
-          ...(titleWatchers.get(targetId) ?? []),
-          onTitle,
-        ]);
-        return vi.fn();
-      },
+      }),
     },
     answerTabAsk: ({ action }: { action: WindowTabAction }) =>
       Promise.resolve(windowAnswer(action) ?? { error: "no answer" }),
@@ -1130,6 +1125,7 @@ describe("a session's browser", () => {
     });
 
     closeByUser(closing.targetId);
+    await flush();
 
     expect(events("Target.detachedFromTarget")).toEqual([
       { sessionId: `session-${closing.tabId}`, targetId: closing.tabId },

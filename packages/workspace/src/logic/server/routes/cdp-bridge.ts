@@ -4,6 +4,7 @@ import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 import { z } from "zod";
 
 import { noteBrowserAgentActivity } from "../../../lib/browser-agent-activity";
+import { watchBrowserEvents } from "../../../lib/browser-events";
 import {
   agentPathOfFileUrl,
   isLocalAddress,
@@ -887,14 +888,13 @@ export function openTargetSession({
     }
   };
 
-  unsubscribe = workspaceConfig.browser.subscribeEvents(
-    targetId,
-    () => {
+  unsubscribe = watchBrowserEvents(workspaceConfig.browser, targetId, {
+    onDetach: () => {
       pageGone = true;
       onDetach();
     },
     onEvent,
-  );
+  });
 
   const handleCommand = async (message: CdpRequest) => {
     const { id, method } = message;

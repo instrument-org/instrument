@@ -152,7 +152,7 @@ const FUNCTIONS = {
   isFeatureOn: "mirror",
   isHostedFeatureAvailable: "mirror",
   isPlatformSearchForEveryModel: "mirror",
-  isRefusedFile: "row",
+  isRefusedFile: "host",
   lookUpSentLinkTitles: "notice",
   macAppAccess: "row",
   macosPromptOnScreen: "row",
@@ -347,6 +347,7 @@ function hostConfigOverPort(reached: Set<string>) {
       hasCamera: true,
       hasPersonHistory: true,
       hasWindow: true,
+      viewRule: { chatCopies: [], refused: [], viewable: [], work: [] },
     },
     state,
   });

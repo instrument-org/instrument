@@ -1,4 +1,5 @@
 import type { WorkspaceConfig } from "../../types";
+import type { ViewRule } from "../refused-files";
 import { z } from "zod";
 
 /**
@@ -46,6 +47,20 @@ export const HostStartSchema = z.object({
   run: z.number().int().positive(),
   /** Whether the development seams (holding and crashing the host) answer. */
   seams: z.boolean(),
+  /**
+   * The rule the app's own ways of showing a file refuse by, each folder
+   * also where it really is, as main makes it for itself (`appViewRule`):
+   * the workspace's `isRefusedFile` answers by it. Absent where main
+   * refuses no file.
+   */
+  viewRule: z
+    .object({
+      chatCopies: z.array(z.string()).readonly(),
+      refused: z.array(z.string()).readonly(),
+      viewable: z.array(z.string()).readonly(),
+      work: z.array(z.string()).readonly(),
+    })
+    .optional() satisfies z.ZodType<ViewRule | undefined>,
   /** The workspace's machine folder: the one workspace this process hosts. */
   workspaceMachineDir: z.string(),
 });

@@ -15,6 +15,7 @@ import { type MainState, mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
 import { datalessCheck } from "./files";
+import { type FromMain } from "./from-main";
 
 const channels: MessageChannel[] = [];
 let dir: string;
@@ -33,7 +34,10 @@ afterEach(() => {
  * The workspace config the host builds from main's `config`, served over a
  * node MessageChannel, with the host's copy of main's state.
  */
-function hostConfigOf(config: WorkspaceConfig) {
+function hostConfigOf(
+  config: WorkspaceConfig,
+  start: Partial<FromMain["start"]> = {},
+) {
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
@@ -56,6 +60,7 @@ function hostConfigOf(config: WorkspaceConfig) {
       hasCamera: false,
       hasPersonHistory: false,
       hasWindow: false,
+      ...start,
     },
     state,
   });
@@ -202,6 +207,44 @@ describe("whether a file is kept by name only, in the host", () => {
   });
 });
 
+describe("whether a file is refused, in the host", () => {
+  it("answers by the rule main started it with, asking main nothing", async () => {
+    const keys = made(dir, "app data", "keys");
+    const shown = made(dir, "app data", "workspaces", "Home");
+    const asked: string[] = [];
+    const { host } = hostConfigOf(
+      mainConfig({
+        isRefusedFile: (hostPath) => {
+          asked.push(hostPath);
+          return Promise.resolve(false);
+        },
+      }),
+      {
+        viewRule: {
+          chatCopies: [],
+          refused: [path.join(dir, "app data")],
+          viewable: [path.join(dir, "app data", "workspaces")],
+          work: [],
+        },
+      },
+    );
+
+    expect(await host.isRefusedFile?.(path.join(keys, "key.json"))).toBe(true);
+    expect(await host.isRefusedFile?.(path.join(shown, "notes.md"))).toBe(
+      false,
+    );
+    expect(asked).toEqual([]);
+  });
+
+  it("refuses nothing where main started it with no rule", () => {
+    const { host } = hostConfigOf(
+      mainConfig({ isRefusedFile: () => Promise.resolve(true) }),
+    );
+
+    expect(host.isRefusedFile).toBeUndefined();
+  });
+});
+
 describe("the file and Trash calls the host makes through main", () => {
   it("moves a thing to main's Trash and puts it back, over a port", async () => {
     const trash = made(dir, "Trash");
@@ -235,17 +278,13 @@ describe("the file and Trash calls the host makes through main", () => {
   });
 
   it("reaches each file function main has, and leaves out those it has not", async () => {
-    const refused = path.join(dir, "keys");
     const { host } = hostConfigOf(
       mainConfig({
-        isRefusedFile: (hostPath) => Promise.resolve(hostPath === refused),
         resolveAlias: (at) =>
           Promise.resolve(at.endsWith("alias") ? dir : undefined),
       }),
     );
 
-    expect(await host.isRefusedFile?.(refused)).toBe(true);
-    expect(await host.isRefusedFile?.(dir)).toBe(false);
     expect(await host.resolveAlias?.(path.join(dir, "alias"))).toBe(dir);
     expect(host.driveNames).toBeUndefined();
     expect(host.macAppAccess).toBeUndefined();

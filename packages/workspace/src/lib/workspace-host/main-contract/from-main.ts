@@ -27,7 +27,11 @@ export interface FromMain {
   /** What main has for the workspace beyond what every main has. */
   start: Pick<
     HostStart,
-    "canAnswerTabAsks" | "hasCamera" | "hasPersonHistory" | "hasWindow"
+    | "canAnswerTabAsks"
+    | "hasCamera"
+    | "hasPersonHistory"
+    | "hasWindow"
+    | "viewRule"
   >;
   /**
    * The host's copy of main's state, which the synchronous reads answer

@@ -86,6 +86,9 @@ vi.mock("./capture-server-exception", () => ({
 }));
 vi.mock("./load-note", () => ({ readHostLoadWith: vi.fn() }));
 vi.mock("./mac-native", () => ({ macModulePath: () => undefined }));
+vi.mock("./refused-files", () => ({
+  appViewRule: () => ({ chatCopies: [], refused: [], viewable: [], work: [] }),
+}));
 vi.mock("./workspace-run", () => ({
   getLocalWorkspace: () => ({
     id: "w1",

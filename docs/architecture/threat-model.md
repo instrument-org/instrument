@@ -53,7 +53,7 @@ Some commands also check their own arguments before they run, as a second layer 
 
 Leaving the app's own data out of an `rg` or `du` walk keeps their output clean on macOS and Linux, where the system refuses those folders anyway.
 
-The app's own ways of showing the person a file, the file viewers through the file channel and a local page in the in-app browser, hold to a second rule of their own, by name (`apps/studio/src/electron-main/lib/refused-files.ts`). It refuses a workspace's records and the machine folder, so the person's own screens stay out of the app's data whatever they are asked to open.
+The app's own ways of showing the person a file, the file viewers through the file channel and a local page in the in-app browser, hold to a second rule of their own, by name (`packages/workspace/src/lib/refused-files.ts`, over the folders `apps/studio/src/electron-main/lib/refused-files.ts` names). It refuses a workspace's records and the machine folder, so the person's own screens stay out of the app's data whatever they are asked to open.
 
 ## Defenses that hold these lines
 

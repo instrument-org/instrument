@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 
 import { type WorkspaceInput } from "../../../machines/workspace";
 import { type WorkspaceConfig } from "../../../types";
+import { isRefusedFile } from "../../refused-files";
 import { keptByNameOnly } from "../../workspace-files";
 import { hostStart } from "../host-start";
 import { cloudServiceFrom } from "../main-state/files";
@@ -14,7 +15,6 @@ export const filesRows = rowTable<WorkspaceConfig>()({
   driveNames: "call",
   ensureOutputFolderIcon: "call",
   finderEntries: "call",
-  isRefusedFile: "call",
   macAppAccess: "call",
   macosPromptOnScreen: "call",
   requestDownload: "call",
@@ -59,7 +59,8 @@ export function datalessCheck(
  * main: the calls over the link, each where main has it, and the cloud
  * checks answered in the host, `cloudServiceOf` from the host's copy of
  * main's state and `isDataless` from the Mac's module, which the host loads
- * from where main does (`HostStart.nativeModulePath`).
+ * from where main does (`HostStart.nativeModulePath`), and `isRefusedFile`
+ * by the rule main starts the host with (`HostStart.viewRule`).
  */
 export function filesFromMain(
   main: FromMain,
@@ -82,6 +83,7 @@ export function filesFromMain(
     main.say,
   );
   const { cloud, has } = main.state.current().files;
+  const { viewRule } = main.start;
   return {
     ...(cloud && { cloudServiceOf: cloudServiceFrom(main.state) }),
     ...(has.driveNames && { driveNames: rows.driveNames }),
@@ -92,7 +94,9 @@ export function filesFromMain(
     ...(has.isDataless && {
       isDataless: datalessCheck(hostStart()?.nativeModulePath),
     }),
-    ...(has.isRefusedFile && { isRefusedFile: rows.isRefusedFile }),
+    ...(viewRule && {
+      isRefusedFile: (hostPath: string) => isRefusedFile(hostPath, viewRule),
+    }),
     ...(has.macAppAccess && { macAppAccess: rows.macAppAccess }),
     ...(has.macosPromptOnScreen && {
       macosPromptOnScreen: rows.macosPromptOnScreen,

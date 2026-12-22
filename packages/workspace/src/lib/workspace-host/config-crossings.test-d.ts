@@ -21,8 +21,9 @@ import { type WorkspaceConfig } from "../../types";
  * `snapshot`, `host` and `unused`: every `notice`, `await` and
  * `subscription` there leaves it as its function changes shape.
  *
- * An asynchronous function is a `call`, or `reshape` where an argument or
- * its answer carries a function, which no message can.
+ * An asynchronous function is a `call`, `reshape` where an argument or
+ * its answer carries a function, which no message can, or `host` where the
+ * host answers it from its own start values, with no call to main.
  */
 
 type AnyFunction = (...args: never[]) => unknown;
@@ -165,7 +166,7 @@ const ASYNCHRONOUS = {
   guideStepOf: "call",
   "hostedLimiter.acquire": "call",
   imageModelURI: "call",
-  isRefusedFile: "call",
+  isRefusedFile: "host",
   macAppAccess: "call",
   macosPromptOnScreen: "call",
   "printing.pagePictures": "call",
@@ -185,7 +186,7 @@ const ASYNCHRONOUS = {
   "windowCamera.capture": "call",
   "windowCamera.masked": "call",
   "windowCamera.pageShows": "call",
-} as const satisfies Record<AsyncPath, "call" | "reshape">;
+} as const satisfies Record<AsyncPath, "call" | "host" | "reshape">;
 
 describe("the workspace config's crossings to the host", () => {
   it("sorts every function the config carries", () => {

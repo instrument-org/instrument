@@ -340,6 +340,22 @@ const getAppEnvironment = devOnly
     worktree: worktreeName(),
   }));
 
+/**
+ * The development seams of the workspace's host (`internal.debug`): holding
+ * the thread the workspace runs on, which is main's own with the Workspace
+ * Process flag off and the host's with it on, and crashing the host.
+ */
+const host = {
+  crash: devOnly.handler(async () => {
+    await hostClient().internal.debug.crash();
+  }),
+  hold: devOnly
+    .input(z.object({ seconds: z.number().positive().max(120) }))
+    .handler(async ({ input }) => {
+      await hostClient().internal.debug.hold(input);
+    }),
+};
+
 async function openFolder(folderPath: string) {
   const errorMessage = await openPathOnComputer(folderPath);
   if (errorMessage) {
@@ -376,6 +392,7 @@ export const debug = {
   drive,
   getAppEnvironment,
   getQuitGuardForced,
+  host,
   openUserDataFolder,
   openWorkspaceFolder,
   setQuitGuardForced,

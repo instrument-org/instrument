@@ -156,3 +156,33 @@ it("fits a column to its names on a double-click, and each one with Option", asy
   });
   expect(onColumnWidthChange).not.toHaveBeenCalled();
 });
+
+it("keeps the last column in view as the pane narrows, unless scrolled back", async () => {
+  await renderColumns(1000, 240);
+  await select("Plans/", 2);
+  await select("Plans/Old/", 3);
+  const pane = document.querySelector<HTMLElement>('[data-testid="pane"]')!;
+  const scroller = pane
+    .querySelector("[data-file-system-listing]")!
+    .closest<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+  const resizeTo = async (width: number) => {
+    pane.style.width = `${width}px`;
+    // The observer, then the scroll it makes, each a frame later.
+    for (let frame = 0; frame < 4; frame += 1) {
+      await new Promise(requestAnimationFrame);
+    }
+  };
+  const isLastInView = () => {
+    const last = columns().at(-1)!.getBoundingClientRect();
+    return last.right <= scroller.getBoundingClientRect().right + 1;
+  };
+  for (const width of [500, 360, 420, 360]) {
+    await resizeTo(width);
+    expect(isLastInView()).toBe(true);
+  }
+
+  scroller.scrollLeft = 0;
+  await resizeTo(360);
+  await resizeTo(300);
+  expect(scroller.scrollLeft).toBe(0);
+});

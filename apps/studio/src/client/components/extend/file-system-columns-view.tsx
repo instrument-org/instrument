@@ -215,6 +215,21 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
     const container = scrollContainerRef.current;
     if (container) container.scrollLeft = container.scrollWidth;
   }, [columnPaths.length, deferredSelectedPath]);
+  // A pane made narrower or wider keeps the end of the trail in view, unless
+  // the person scrolled back from it.
+  const isAtEndRef = React.useRef(true);
+  const paneWidthRef = React.useRef(0);
+  React.useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (container.clientWidth === paneWidthRef.current) return;
+      paneWidthRef.current = container.clientWidth;
+      if (isAtEndRef.current) container.scrollLeft = container.scrollWidth;
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
   // After the last hook, where the compiler can keep them the same functions.
   const resizeColumn = (path: string, width: number, isForAll: boolean) => {
     setOpenColumns((columns) =>
@@ -249,7 +264,22 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
         <InlineScrollArea2
           orientation="horizontal"
           viewportClassName="overscroll-x-contain"
-          viewportProps={{ disableImplicitContentElement: true }}
+          viewportProps={{
+            disableImplicitContentElement: true,
+            onScroll: ({ currentTarget, target }) => {
+              // A column's own scroll bubbles here, and one read while the
+              // pane is changing width says nothing of where the person is.
+              if (
+                target !== currentTarget ||
+                currentTarget.clientWidth !== paneWidthRef.current
+              ) {
+                return;
+              }
+              isAtEndRef.current =
+                currentTarget.scrollLeft + currentTarget.clientWidth >=
+                currentTarget.scrollWidth - 1;
+            },
+          }}
           viewportRef={scrollContainerRef}
         >
           {/* The Content part's ResizeObserver tells the scroll area when the

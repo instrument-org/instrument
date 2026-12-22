@@ -29,7 +29,7 @@ import { type SessionStop } from "../records/standing-stop";
 export const MOVE_WAIT_MS = ms("30 seconds");
 
 /** How often it looks at how the first stands meanwhile, which no arrival in the chat says. */
-export const MOVE_LOOK_MS = ms("5 seconds");
+const MOVE_LOOK_MS = ms("5 seconds");
 
 type TurnAsk = NonNullable<ReturnType<typeof askOfKind<"turn">>>;
 
@@ -37,7 +37,7 @@ type TurnAsk = NonNullable<ReturnType<typeof askOfKind<"turn">>>;
  * How far a computer got with a message, as its records say: it never
  * began, it may still be on it, it stopped partway, or it finished.
  */
-export type RunStanding = "atWork" | "finished" | "stopped" | "unstarted";
+type RunStanding = "atWork" | "finished" | "stopped" | "unstarted";
 
 export interface EarlierRun {
   device: DeviceId;

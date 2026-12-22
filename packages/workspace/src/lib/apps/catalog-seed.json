@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-22T00:14:39.000Z",
-  "entriesHash": "a7491e7bab7b41ae",
+  "revision": "2026-12-22T00:36:36.000Z",
+  "entriesHash": "68fba677df645483",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -21415,6 +21415,7 @@
           "name": "Slack MCP",
           "endpoint": "https://mcp.slack.com/mcp",
           "auth": "oauth-client",
+          "scope": "canvases:read canvases:write channels:history channels:read channels:write chat:write emoji:read files:read files:write groups:history groups:read groups:write im:history im:read im:write lists:read lists:write mpim:history mpim:read mpim:write reactions:read reactions:write search:read.files search:read.im search:read.mpim search:read.private search:read.public search:read.users todos:read todos:write users:read users:read.email",
           "approval": {
             "why": "Slack takes only apps in its Marketplace, and Instrument's is not listed there yet"
           }

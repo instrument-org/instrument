@@ -1,13 +1,13 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import { getSessionStore } from "@/electron-main/stores/workspace/session";
-import { applyServedAppCatalog } from "@instrument-org/workspace/electron";
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
 import { createScopedLogger } from "./electron-logger";
+import { whenHostReady } from "./workspace-host-client";
 
 /**
  * The app directory as our API serves it, so a fix to the directory (a moved
@@ -59,6 +59,14 @@ function writeState(state: State) {
   }
 }
 
+/** Hands the workspace a directory our API served, once it has started. */
+async function applyServedCatalog(
+  document: unknown,
+): Promise<"older" | "same" | "unreadable" | "used"> {
+  const host = await whenHostReady();
+  return host.internal.appConnections.applyServedAppCatalog({ document });
+}
+
 /**
  * Asks for the directory, sending the last ETag so an unchanged one is a 304.
  * A copy is kept only once it has been used, so one this build refuses is
@@ -88,7 +96,7 @@ export function fetchAppCatalog(): Promise<void> {
         throw new Error(`The app directory answered ${response.status}`);
       }
       const document: unknown = await response.json();
-      const outcome = applyServedAppCatalog(document);
+      const outcome = await applyServedCatalog(document);
       if (outcome !== "used") {
         if (outcome !== "same") {
           log.warn(
@@ -120,14 +128,16 @@ export function fetchAppCatalog(): Promise<void> {
  */
 export function startAppCatalog() {
   const { document } = readState();
-  if (document !== undefined) {
-    const outcome = applyServedAppCatalog(document);
-    if (outcome !== "used") {
-      // Older than this build's own, which it was updated past.
-      writeState({ fetchedAt: 0 });
-    }
-  }
-  void fetchAppCatalog();
+  const keptCopyUsed =
+    document === undefined
+      ? Promise.resolve()
+      : applyServedCatalog(document).then((outcome) => {
+          if (outcome !== "used") {
+            // Older than this build's own, which it was updated past.
+            writeState({ fetchedAt: 0 });
+          }
+        });
+  void keptCopyUsed.then(fetchAppCatalog);
   setInterval(() => void fetchAppCatalog(), POLL_MS);
   app.on("browser-window-focus", () => {
     if (Date.now() - readState().fetchedAt > POLL_MS) {

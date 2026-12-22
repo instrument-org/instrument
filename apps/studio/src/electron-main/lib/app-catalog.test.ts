@@ -18,8 +18,16 @@ vi.mock("@/electron-main/platform-api/headers", () => ({
 vi.mock("@/electron-main/stores/workspace/session", () => ({
   getSessionStore: () => ({ onDidChange: vi.fn() }),
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
-  applyServedAppCatalog: apply,
+vi.mock("./workspace-host-client", () => ({
+  whenHostReady: () =>
+    Promise.resolve({
+      internal: {
+        appConnections: {
+          applyServedAppCatalog: ({ document }: { document: unknown }) =>
+            Promise.resolve(apply(document)),
+        },
+      },
+    }),
 }));
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }),
@@ -94,8 +102,12 @@ describe("app catalog", () => {
     const { startAppCatalog } = await load();
     fetchMock.mockReturnValueOnce(new Promise(() => {}));
     startAppCatalog();
+    await new Promise((resolve) => setImmediate(resolve));
 
     expect(apply).toHaveBeenCalledWith(served);
+    expect(apply.mock.invocationCallOrder[0]).toBeLessThan(
+      fetchMock.mock.invocationCallOrder.at(-1) ?? 0,
+    );
   });
 
   it.each(["older", "unreadable"] as const)(

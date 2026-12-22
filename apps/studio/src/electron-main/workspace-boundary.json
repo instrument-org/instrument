@@ -227,7 +227,6 @@
     "appListChanges": ["rpc/routes/apps.ts"],
     "appSteps": ["rpc/routes/apps.ts"],
     "appUpdateEnded": ["rpc/routes/apps.ts"],
-    "applyServedAppCatalog": ["lib/app-catalog.ts"],
     "askMacosForBundledApp": ["rpc/routes/apps.ts"],
     "attachChats": ["lib/create-workspace-actor.ts"],
     "beginMcpOAuth": ["rpc/routes/apps.ts"],

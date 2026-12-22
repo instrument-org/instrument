@@ -6,6 +6,9 @@ import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
+import { type WindowTab } from "@/shared/window/window-tab";
+
+import { useTabPictures } from "../window/hover-pictures";
 import { thumbnailKey } from "../window/use-page-thumbnail-housekeeping";
 
 /** How long after a page loads, moves, or renames itself its picture is taken. */
@@ -42,6 +45,39 @@ const shows = (picture: Picture | undefined, page: string | undefined) =>
     page === undefined ||
     sameAddress(picture.page, page));
 
+/** The last picture taken under `key`, read back from the main process once. */
+function useKeptPicture(key: string) {
+  const queryClient = useQueryClient();
+  const queryKey = thumbnailKey(key);
+  return useQuery({
+    queryFn: async (): Promise<Picture> => {
+      const kept = await rpcClient.browser.thumbnails.get.call({ key });
+      // A picture taken while the kept one was being read is the newer.
+      const taken = queryClient.getQueryData<Picture>(queryKey);
+      return taken?.url ? taken : kept;
+    },
+    queryKey,
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * A picture already kept of a page out of sight, at the address its tab has
+ * now: the one taken as a chat worked in it, else the one taken while the tab
+ * was up in the window. It takes none, since a page out of sight is soon put to
+ * sleep and has no frame to give. A kept picture that does not say its address is passed over.
+ */
+export function useKeptPagePicture(
+  tab: Extract<WindowTab, { kind: "page" }>,
+): string | undefined {
+  const kept = useKeptPicture(tab.id).data;
+  const seen = useTabPictures([tab]).get(tab.id);
+  const page = tab.url ?? tab.openedUrl;
+  return page !== undefined && kept?.url && kept.page === page
+    ? kept.url
+    : seen;
+}
+
 /**
  * A picture of the page at `page`, the tab's address, taken once its guest is
  * ready, again shortly after it loads, moves or renames itself and after each
@@ -59,16 +95,7 @@ export function usePagePicture(
 ): string | undefined {
   const queryClient = useQueryClient();
   const queryKey = thumbnailKey(key);
-  const picture = useQuery({
-    queryFn: async (): Promise<Picture> => {
-      const kept = await rpcClient.browser.thumbnails.get.call({ key });
-      // A picture taken while the kept one was being read is the newer.
-      const taken = queryClient.getQueryData<Picture>(queryKey);
-      return taken?.url ? taken : kept;
-    },
-    queryKey,
-    staleTime: Infinity,
-  });
+  const picture = useKeptPicture(key);
   const guest = useGuest(targetId);
   // Captures asked for and not yet answered, failures in a row since the page
   // last changed, the one retry waiting, and whether the card is still up.

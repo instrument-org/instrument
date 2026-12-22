@@ -410,7 +410,7 @@ describe("the page wait card, clicked", () => {
   function waitOn(
     named: WindowTab,
     hosted: WindowTab[] = [],
-  ): ReturnType<typeof renderWithProviders>["store"] {
+  ): Pick<ReturnType<typeof renderWithProviders>, "queryClient" | "store"> {
     const { queryClient, store } = renderWithProviders(
       <PermissionAsksFoot chatId={chatId} />,
     );
@@ -443,7 +443,7 @@ describe("the page wait card, clicked", () => {
         },
       ],
     );
-    return store;
+    return { queryClient, store };
   }
 
   it.each([
@@ -501,13 +501,30 @@ describe("the page wait card, clicked", () => {
   ] satisfies [string, WindowTab, WindowTab[]][])(
     "brings up %s, by the id the agent names it by",
     async (_case, named, hosted) => {
-      const store = waitOn(named, hosted);
+      const { store } = waitOn(named, hosted);
 
       fireEvent.click(await screen.findByText(/Waiting for you on/));
 
       expect(selectedTabIn(store.get(windowTabsAtom), "g")?.id).toBe(named.id);
     },
   );
+
+  it("asks for a tab beside the chat for a page kept in no group", async () => {
+    const { queryClient } = waitOn({
+      id: "tab_agent",
+      kind: "page",
+      openedAt: 1,
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Show Page" }));
+
+    expect(
+      queryClient
+        .getMutationCache()
+        .getAll()
+        .map((mutation) => mutation.state.variables),
+    ).toEqual([{ chatId, tabId: "tab_agent" }]);
+  });
 });
 
 describe("an admin command's card", () => {

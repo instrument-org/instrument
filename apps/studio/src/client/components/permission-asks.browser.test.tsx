@@ -8,16 +8,35 @@ import { describe, expect, it, vi } from "vitest";
 
 import { renderInBrowser } from "../../tests/render-browser";
 import { PermissionAsksFoot } from "./permission-asks";
+import { TabIdSchema } from "@/shared/tabs";
+import { groupHref } from "@/shared/window/window-href";
+import { seedAppTabsAtom } from "./window/app-tabs";
+import { seedWindowTabsAtom } from "./window/window-tabs";
 
 const chatId = ChatIdSchema.parse("test-chat");
 const REASON = "The record page asks you to show you are a person first.";
 
-async function showPageWait(width: number) {
-  const { queryClient } = await renderInBrowser(
+/** The wait card in a column `width` wide, with the page beside the chat or, `isAway`, behind it. */
+async function showPageWait(width: number, { isAway = false } = {}) {
+  const { queryClient, store } = await renderInBrowser(
     <div style={{ width }}>
       <PermissionAsksFoot chatId={chatId} />
     </div>,
   );
+  const windowTab = TabIdSchema.parse("window");
+  store.set(seedAppTabsAtom, {
+    recentlyClosed: [],
+    selectedId: windowTab,
+    tabs: [{ id: windowTab, pathname: groupHref("g") }],
+  });
+  store.set(seedWindowTabsAtom, {
+    activeByGroup: { g: isAway ? "chat" : "tab_1" },
+    groups: {},
+    tabs: [
+      { group: "g", href: "/chat/test-chat", id: "chat", kind: "screen" },
+      { group: "g", id: "tab_1", kind: "page", openedAt: 1 },
+    ],
+  });
   queryClient.setQueryData(
     rpcClient.workspace.chats.live.asks.experimental_liveOptions({
       input: { id: chatId },
@@ -70,6 +89,14 @@ describe("the page wait card", () => {
   it("keeps its reason beside the icon when there is room", async () => {
     const { button, reason } = await showPageWait(600);
     expect(reason?.left).toBeGreaterThan(button.left + 36);
+  });
+
+  it("keeps Skip, Done and Show Page in one row with the page away, however narrow", async () => {
+    await showPageWait(340, { isAway: true });
+    const tops = ["Skip", "Done", "Show Page"].map(
+      (name) => button(name).getBoundingClientRect().top,
+    );
+    expect(new Set(tops).size).toBe(1);
   });
 });
 

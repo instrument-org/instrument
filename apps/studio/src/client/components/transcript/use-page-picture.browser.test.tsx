@@ -2,7 +2,9 @@ import { renderInBrowser } from "@/tests/render-browser";
 import { BrowserTargetIdSchema } from "@instrument-org/workspace/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { usePagePicture } from "./use-page-picture";
+import { hoverPicturesAtom, tabPictureKey } from "../window/hover-pictures";
+import { thumbnailKey } from "../window/use-page-thumbnail-housekeeping";
+import { useKeptPagePicture, usePagePicture } from "./use-page-picture";
 
 type Picture = { page?: string; url: null | string };
 
@@ -178,5 +180,45 @@ describe("usePagePicture", () => {
     first.resolve({ url: null });
     await vi.advanceTimersByTimeAsync(10_000);
     expect(rpc.capture).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useKeptPagePicture", () => {
+  const PAGE = "https://desk.example/signin#/start";
+
+  function Kept() {
+    const url = useKeptPagePicture({
+      id: TAB,
+      kind: "page",
+      openedAt: 1,
+      url: PAGE,
+    });
+    return <output>{url ?? "none"}</output>;
+  }
+
+  it.each([
+    ["the page", PAGE, "data:kept"],
+    ["another address", "https://desk.example/signin#/other", "none"],
+    ["an address it does not say", undefined, "none"],
+  ])(
+    "given a picture the chat's work left of %s",
+    async (_case, page, shown) => {
+      rpc.get.mockResolvedValue({ ...(page && { page }), url: "data:kept" });
+      const { getByRole, queryClient } = await renderInBrowser(<Kept />);
+      await expect
+        .poll(() => queryClient.getQueryData(thumbnailKey(TAB)))
+        .toBeDefined();
+      await expect.element(getByRole("status")).toHaveTextContent(shown);
+    },
+  );
+
+  it("falls back to the picture of the tab from when it was up", async () => {
+    rpc.get.mockResolvedValue({ url: null });
+    const { getByRole, store } = await renderInBrowser(<Kept />);
+    store.set(
+      hoverPicturesAtom,
+      new Map([[tabPictureKey(TAB), { at: 1, shows: PAGE, url: "app:seen" }]]),
+    );
+    await expect.element(getByRole("status")).toHaveTextContent("app:seen");
   });
 });

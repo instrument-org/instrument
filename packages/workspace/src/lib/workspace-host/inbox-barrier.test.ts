@@ -4,10 +4,11 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../rpc/base";
+import { getWorkspaceConfig } from "../workspace-config";
 import { awaitInboxSeq, stampInboxSeq } from "./inbox-barrier";
 import { type InboxBatch, inbox } from "./internal/inbox";
 import { type LinkInterceptor, overPort, serveOnPort } from "./link";
-import { mainState } from "./main-state";
+import { mainState, mainStateOf } from "./main-state";
 
 const channels: MessageChannel[] = [];
 
@@ -113,7 +114,7 @@ describe("the barrier between main's inbox and its answers", () => {
     });
     numbered([
       {
-        state: { tabs: { tabOfChat: {}, tabless: [], windowOfChat: {} } },
+        state: mainStateOf(getWorkspaceConfig()),
         type: "mainState",
       },
     ])();

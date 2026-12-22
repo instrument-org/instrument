@@ -1,6 +1,7 @@
 import { MessageChannel } from "node:worker_threads";
 import { onTestFinished } from "vitest";
 
+import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { overPort, serveOnPort } from "../../lib/workspace-host/link";
 import {
   configFromMain,
@@ -32,14 +33,18 @@ const EVERY_CAPABILITY: FromMain["start"] = {
  * `config` as the host has it from main: served by `serveConfigAsMain` over
  * a node MessageChannel, closed when the test ends, and read back through
  * `configFromMain`. `config` needs only the members the test reaches, and
- * `captureException`, which main's side of the notice lane reports to.
+ * `captureException`, which main's side of the notice lane reports to; apps
+ * are kept in memory where the test gives none.
  */
 export function configOverPort(
   config: Partial<WorkspaceConfig> & Pick<WorkspaceConfig, "captureException">,
   start: Partial<FromMain["start"]> = {},
 ): ConfigFromMain {
   // Only the members a test reaches are given.
-  const served = config as WorkspaceConfig;
+  const served = {
+    apps: createMemoryAppsConfig(),
+    ...config,
+  } as WorkspaceConfig;
   const channel = new MessageChannel();
   onTestFinished(() => {
     channel.port1.close();

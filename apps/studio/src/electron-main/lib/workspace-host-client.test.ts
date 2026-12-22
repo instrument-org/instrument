@@ -14,10 +14,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const posted: unknown[][] = [];
 
-/** All of main's state the host reads, as main hands it to each run's link. */
-const fullState: MainState = {
+/**
+ * Main's state as main hands it to each run's link. The host here only
+ * passes it along, so the tabs alone stand for all of it.
+ */
+const fullState = {
   tabs: { tabOfChat: {}, tabless: [], windowOfChat: { "chat-a": 1 } },
-};
+} satisfies Partial<MainState> as never;
 
 vi.mock(import("@instrument-org/workspace/electron"), async (original) => ({
   inboxBeforeStart: (await original()).inboxBeforeStart,
@@ -45,11 +48,6 @@ const {
   whenHostReady,
   WorkspaceNotStartedError,
 } = await import("./workspace-host-client");
-
-/** Main's state, as little of it as there can be. */
-const state: MainState = {
-  tabs: { tabOfChat: {}, tabless: [], windowOfChat: {} },
-};
 
 describe("the workspace host client", () => {
   it("answers the host's control group before the workspace starts, where its context is not read", () => {

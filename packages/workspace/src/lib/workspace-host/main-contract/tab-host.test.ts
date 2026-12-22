@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { StoreId } from "../../../schemas/store-id";
 import { browserTargetOf, type WorkspaceConfig } from "../../../types";
+import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot } from "../../snapshot";
 import { overPort, serveOnPort } from "../link";
 import { type MainState, mainStateOf } from "../main-state";
@@ -31,6 +32,7 @@ function makeConfig() {
       Promise.resolve(
         request.action.kind === "list" ? { group: "g1" } : undefined,
       ),
+    apps: createMemoryAppsConfig(),
     captureException: (error: unknown) => {
       told.push({ captured: error });
     },

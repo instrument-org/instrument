@@ -213,10 +213,8 @@ export function notOpenedBehind(
       ? layout.sides[0]?.tabs.find((tab) => tab.isUp && !tab.isThisChat)
       : undefined;
   const side = chatSide === -1 ? undefined : chatSide === 1 ? 0 : 1;
-  const up =
-    side === undefined
-      ? undefined
-      : layout?.sides[side]?.tabs.find((tab) => tab.isUp);
+  const otherSide = side === undefined ? undefined : layout?.sides[side];
+  const up = otherSide?.tabs.find((tab) => tab.isUp);
   const chatSideName =
     layout?.sides[chatSide]?.tabs.find((tab) => tab.isUp)?.isThisChat === true
       ? SIDE_NAMES[chatSide]

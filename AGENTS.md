@@ -143,7 +143,7 @@ Move its pin with `pnpm scripts:update-registry`, which takes the skills repo's 
 - Use `radashi` for common lodash-style functions.
 - A `check:types` error listing members the file on disk does not have is a stale `apps/studio/tsconfig.tsbuildinfo` (the app config is incremental): delete it and run again.
 - Scripts run as `node x.ts` with Node's type stripping. `import { type X } from` still loads the module; take a type from a module that can't load under plain node with a top-level `import type`, and give relative imports their `.ts`.
-- `tsc` is TypeScript 7, the native compiler; run it through `check:types` (below) or lean on built-in diagnostics. `typescript` 7 has no compiler JS API, so a tool that needs one cannot use it.
+- `tsc` is TypeScript 7, the native compiler; run it through `check:types` (below), which waits for one of the two type check slots every checkout on the computer shares, or lean on built-in diagnostics. `typescript` 7 has no compiler JS API, so a tool that needs one cannot use it.
 
 ## Tailwind
 
@@ -179,7 +179,7 @@ It does not cover type errors, tests in another package that import what you edi
 `package.json` files show `"catalog:"` instead of version numbers. Real versions are in `pnpm-workspace.yaml` under `catalog:`. The ones where a stale assumption changes the code you write:
 
 - **React** 19.3 / **react-dom** 19.3
-- **TypeScript** 7.0 (the native compiler)
+- **TypeScript** 7.1 (the native compiler)
 - **Zod** 4.x
 - **Vite** 8.x (Rolldown/Oxc) / **Vitest** 5.x (browser locators and `toHaveTextContent` match exactly; `toMatchTextContent` takes a substring or RegExp)
 - **AI SDK** 7.x

@@ -17,7 +17,7 @@
   },
   "scripts": {
     "check:lint": "oxlint --type-aware",
-    "check:types": "tsc --noEmit",
+    "check:types": "node ../../scripts/tsc.ts --noEmit",
     "directory:assemble": "node scripts/assemble-directory.ts",
     "fix:lint": "oxlint --type-aware --fix",
     "postinstall": "node scripts/assemble-directory.ts"

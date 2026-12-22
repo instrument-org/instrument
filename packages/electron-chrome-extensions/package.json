@@ -30,7 +30,7 @@
   "scripts": {
     "build": "tsc && node esbuild.config.js",
     "check:lint": "oxlint --type-aware",
-    "check:types": "tsc --noEmit",
+    "check:types": "node ../../scripts/tsc.ts --noEmit",
     "fix:lint": "oxlint --type-aware --fix",
     "postinstall": "tsc && node esbuild.config.js"
   },

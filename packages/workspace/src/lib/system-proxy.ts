@@ -429,7 +429,7 @@ export function installProxyDispatcher({
   routes: ProxyRoutes;
 }) {
   const global = globalThis as GlobalWithDispatcher;
-  void globalThis.Response;
+  Reflect.get(globalThis, "Response");
   const direct = global[GLOBAL_DISPATCHER];
   if (direct === undefined) {
     log("System proxy: Node's fetch has no dispatcher, left as is");

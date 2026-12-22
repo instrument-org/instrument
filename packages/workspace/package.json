@@ -43,7 +43,7 @@
   },
   "scripts": {
     "check:lint": "oxlint --type-aware",
-    "check:types": "tsc --noEmit",
+    "check:types": "node ../../scripts/tsc.ts --noEmit",
     "eval": "node --disable-warning=ExperimentalWarning --import tsx evals/cli.ts",
     "eval:activity-grouping": "node --disable-warning=ExperimentalWarning --import tsx evals/activity-grouping.ts",
     "eval:chat-titles": "node --disable-warning=ExperimentalWarning --import tsx evals/chat-titles.ts",

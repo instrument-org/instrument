@@ -825,6 +825,34 @@ describe("getBrowserViewManager", () => {
       await expect(sent[0]).rejects.toThrow("Browser target closing");
     });
 
+    it("keeps a page asleep as its frames stop being watched, and wakes it for a command the page answers", async () => {
+      const host = hostWith(622);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 622 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 6202);
+      guests.track(guest as unknown as WebContents, "webview");
+      Object.assign(guest, {
+        isAudioMuted: () => true,
+        isCurrentlyAudible: () => false,
+        isDevToolsOpened: () => false,
+      });
+      manager.browser.sleepGuest(targetId);
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+
+      void manager.browser
+        .sendCommand(targetId, "Target.setAutoAttach", { autoAttach: false })
+        .catch(() => undefined);
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+
+      void manager.browser
+        .sendCommand(targetId, "Runtime.evaluate", { expression: "1" })
+        .catch(() => undefined);
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(false);
+    });
+
     it("lets a closing tab's page run its leave handlers before its guest goes", async () => {
       const host = hostWith(631);
       const manager = getBrowserViewManager();

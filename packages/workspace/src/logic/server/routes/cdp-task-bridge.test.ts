@@ -242,6 +242,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
             windowList.find((entry) => entry.id === targetId)?.url ??
             "https://example.com/")
           : undefined,
+      isGuestAsleep: () => false,
       listTargets: () =>
         Promise.resolve(
           [...live].map((id) => ({

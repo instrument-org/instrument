@@ -2340,7 +2340,8 @@ function createBrowserViewManager(): BrowserViewManager {
 
   /**
    * Every command reaches the page through here, so a sleeping guest is
-   * woken, and has drawn a frame, before any of them is sent. Only an
+   * woken, and has drawn a frame, before any of them is sent, except the one
+   * the browser answers itself: which frames the debugger attaches to. Only an
    * agent's commands keep the page in its window (`isInUse`): the app's own
    * load of a page opened or brought back is no one's work in it. A guest
    * being taken down is neither woken nor sent anything: the commands that
@@ -2357,7 +2358,7 @@ function createBrowserViewManager(): BrowserViewManager {
     if (entry?.closing) {
       throw new Error(`Browser target closing: ${targetId}`);
     }
-    if (entry) {
+    if (entry && method !== "Target.setAutoAttach") {
       await wakeGuest(entry, notifyEntriesChanged);
     }
     const dispatch = () =>

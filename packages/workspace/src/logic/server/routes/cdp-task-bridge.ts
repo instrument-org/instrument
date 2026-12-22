@@ -40,6 +40,7 @@ import {
   createLocalFileGate,
   filesOfCommand,
   isExtensionPage,
+  isLivenessCheck,
   notYourFile,
   notYourFiles,
   notYourPage,
@@ -983,16 +984,6 @@ export function isPageWork(method: string, params: unknown): boolean {
     PAGE_COMMANDS.has(method) ||
     PAGE_DOMAINS.some((domain) => method.startsWith(domain))
   );
-}
-
-/** The `1` agent-browser evaluates in a tab to see whether its page answers. */
-function isLivenessCheck(method: string, params: unknown): boolean {
-  if (method !== "Runtime.evaluate") {
-    return false;
-  }
-  const expression = (params as undefined | { expression?: unknown })
-    ?.expression;
-  return typeof expression === "string" && expression.trim() === "1";
 }
 
 /**

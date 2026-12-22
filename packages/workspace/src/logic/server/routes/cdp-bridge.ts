@@ -235,16 +235,6 @@ function frameAutoAttach(
 }
 
 /**
- * What a closing connection lets go of on a page and on each of its frames:
- * an interception or a debugger it set up would otherwise go on holding them
- * for the person with nobody left to release it.
- */
-const RELEASED_ON_LEAVING: [string, Record<string, unknown>][] = [
-  ["Fetch.disable", {}],
-  ["Debugger.disable", {}],
-];
-
-/**
  * Events that carry a page's content or its addresses, held back while the
  * gate is closed.
  */
@@ -258,43 +248,42 @@ const WITHHELD_EVENTS =
  */
 const ADDRESSED_EVENTS = /^(?:Network|Fetch|Page)\./;
 
-/** The overrides a closing connection puts back, each as its neutral value. */
-const TEARDOWN_RESETS: [string, Record<string, unknown>][] = [
-  ["Network.setBlockedURLs", { urls: [] }],
-  ["Network.setExtraHTTPHeaders", { headers: {} }],
-  ["Network.setCacheDisabled", { cacheDisabled: false }],
-  [
-    "Network.emulateNetworkConditions",
-    {
-      downloadThroughput: -1,
-      latency: 0,
-      offline: false,
-      uploadThroughput: -1,
-    },
-  ],
-  ["Emulation.setScriptExecutionDisabled", { value: false }],
-  ["Emulation.setCPUThrottlingRate", { rate: 1 }],
-  ["Emulation.setEmulatedMedia", { features: [], media: "" }],
-];
-
 /**
  * Connections to each target, so the main process forgets an agent's folders
  * only once no agent is connected to the tab.
  */
 const connectionsByTarget = new Map<BrowserTargetId, number>();
 
+/** The targets an agent asked for the frames of, which the last connection to leave each stops. */
+const watchedForFrames = new Set<BrowserTargetId>();
+
 /**
  * Settings an agent can change on its page that would go on acting for the
- * person after it leaves, each with the command that puts it back: a check
+ * person after it leaves, each with the command that puts it back: an
+ * interception or a debugger that would hold the page with nobody left to
+ * release it, blocked addresses, a slowed network or CPU, scripts or a check
  * switched off, an emulated place, time, language or browser, a trace left
  * running.
  */
 const UNDONE_ON_LEAVING: Record<string, [string, Record<string, unknown>]> = {
+  "Debugger.enable": ["Debugger.disable", {}],
+  "Emulation.setCPUThrottlingRate": [
+    "Emulation.setCPUThrottlingRate",
+    { rate: 1 },
+  ],
+  "Emulation.setEmulatedMedia": [
+    "Emulation.setEmulatedMedia",
+    { features: [], media: "" },
+  ],
   "Emulation.setGeolocationOverride": [
     "Emulation.clearGeolocationOverride",
     {},
   ],
   "Emulation.setLocaleOverride": ["Emulation.setLocaleOverride", {}],
+  "Emulation.setScriptExecutionDisabled": [
+    "Emulation.setScriptExecutionDisabled",
+    { value: false },
+  ],
   "Emulation.setTimezoneOverride": [
     "Emulation.setTimezoneOverride",
     { timezoneId: "" },
@@ -306,6 +295,25 @@ const UNDONE_ON_LEAVING: Record<string, [string, Record<string, unknown>]> = {
   "Emulation.setUserAgentOverride": [
     "Emulation.setUserAgentOverride",
     { userAgent: "" },
+  ],
+  "Fetch.enable": ["Fetch.disable", {}],
+  "Network.emulateNetworkConditions": [
+    "Network.emulateNetworkConditions",
+    {
+      downloadThroughput: -1,
+      latency: 0,
+      offline: false,
+      uploadThroughput: -1,
+    },
+  ],
+  "Network.setBlockedURLs": ["Network.setBlockedURLs", { urls: [] }],
+  "Network.setCacheDisabled": [
+    "Network.setCacheDisabled",
+    { cacheDisabled: false },
+  ],
+  "Network.setExtraHTTPHeaders": [
+    "Network.setExtraHTTPHeaders",
+    { headers: {} },
   ],
   "Page.setBypassCSP": ["Page.setBypassCSP", { enabled: false }],
   "Security.setIgnoreCertificateErrors": [
@@ -329,6 +337,16 @@ interface LeftOnPage {
 
 function emptyLeftOnPage(): LeftOnPage {
   return { bindings: new Set(), changed: new Set(), scripts: new Set() };
+}
+
+/**
+ * Notes a setting as the agent's command for it is sent, so one the page
+ * never answered, which may have taken effect, is put back too.
+ */
+function noteSetting(left: LeftOnPage, method: string) {
+  if (method in UNDONE_ON_LEAVING) {
+    left.changed.add(method);
+  }
 }
 
 function noteLeftOnPage(
@@ -368,9 +386,7 @@ function noteLeftOnPage(
       return;
     }
     default: {
-      if (method in UNDONE_ON_LEAVING) {
-        left.changed.add(method);
-      }
+      noteSetting(left, method);
     }
   }
 }
@@ -423,8 +439,6 @@ interface Frame {
   parent: string | undefined;
   /** The address of its document, as its attachment and its own navigations name it. */
   url: string | undefined;
-  /** Whether the agent sent it anything, so a closing connection knows what to put back. */
-  used: boolean;
 }
 
 /**
@@ -761,7 +775,6 @@ export function openTargetSession({
       left: emptyLeftOnPage(),
       parent,
       url: targetInfo.url,
-      used: false,
     };
     frames.set(attached, frame);
     if (frameIsClosed(frame)) {
@@ -990,6 +1003,18 @@ export function openTargetSession({
       return;
     }
 
+    // agent-browser checks every tab it attached to this way as it connects,
+    // to start in one whose page answers. A page asleep would, and asking it
+    // would wake every sleeping page of the chat at once.
+    if (
+      frame === undefined &&
+      isLivenessCheck(method, params) &&
+      workspaceConfig.browser.isGuestAsleep(targetId)
+    ) {
+      send({ id, result: ALIVE });
+      return;
+    }
+
     // Real inbound command from agent-browser: count it as agent activity and
     // make the page known to the browser's lifetime. The agent is the only
     // writer on this page so this matches real agent command rate without
@@ -1012,8 +1037,9 @@ export function openTargetSession({
         ? loadGate.nextMainFrameLoad(NAVIGATE_HOLD_CAP_MS)
         : undefined;
 
-    if (frame) {
-      frame.used = true;
+    noteSetting(frame?.left ?? leftOnPage, method);
+    if (method === "Target.setAutoAttach") {
+      watchedForFrames.add(targetId);
     }
     toGuest(method, params ?? {}, frameSession)
       .then(async (result) => {
@@ -1078,28 +1104,18 @@ export function openTargetSession({
     // addresses, disabled scripts, a throttled CPU or network, anything it
     // left to run on every later load, or a check it switched off. A page
     // that has gone, or is going, keeps none of it, and a command sent to it
-    // would only wake a guest on its way out.
+    // would only wake a guest on its way out. Nothing is sent for what the
+    // agent never changed, since that would wake a page asleep for nothing.
     const isGone =
       pageGone || workspaceConfig.browser.getTargetMeta(targetId) === null;
     if (!isGone) {
-      for (const [method, params] of [
-        ...RELEASED_ON_LEAVING,
-        ...TEARDOWN_RESETS,
-        ...undoLeftOnPage(leftOnPage),
-      ]) {
+      for (const [method, params] of undoLeftOnPage(leftOnPage)) {
         void workspaceConfig.browser
           .sendCommand(targetId, method, params)
           .catch(noop);
       }
       for (const [frameSession, frame] of frames) {
-        if (!frame.used) {
-          continue;
-        }
-        for (const [method, params] of [
-          ...RELEASED_ON_LEAVING,
-          ...TEARDOWN_RESETS,
-          ...undoLeftOnPage(frame.left),
-        ]) {
+        for (const [method, params] of undoLeftOnPage(frame.left)) {
           void toGuest(method, params, frameSession).catch(noop);
         }
       }
@@ -1116,7 +1132,7 @@ export function openTargetSession({
       connectionsByTarget.delete(targetId);
       workspaceConfig.browser.setAgentFileRoots(targetId, null);
       // With no agent left, nothing is watching the page's frames.
-      if (!isGone) {
+      if (watchedForFrames.delete(targetId) && !isGone) {
         void workspaceConfig.browser
           .sendCommand(targetId, "Target.setAutoAttach", frameAutoAttach(false))
           .catch(noop);
@@ -1135,6 +1151,21 @@ export function openTargetSession({
     sessionId,
     targetId,
   };
+}
+
+/** What a page answers the `1` of a liveness check with. */
+const ALIVE = {
+  result: { description: "1", type: "number", value: 1 },
+} satisfies Protocol.Runtime.EvaluateResponse;
+
+/** The `1` agent-browser evaluates in a tab to see whether its page answers. */
+export function isLivenessCheck(method: string, params: unknown): boolean {
+  if (method !== "Runtime.evaluate") {
+    return false;
+  }
+  const expression = (params as undefined | { expression?: unknown })
+    ?.expression;
+  return typeof expression === "string" && expression.trim() === "1";
 }
 
 /** A command from the agent, or undefined for a frame that is not one: not JSON, or with no id or method. */

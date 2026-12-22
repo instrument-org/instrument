@@ -48,10 +48,14 @@ import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
  *
  * The image and video options are for the models Settings names, the ones
  * every chat makes images and videos with, so a change of either reaches a
- * running chat as a change of this.
+ * running chat as a change of this. They come from each provider's list as
+ * last read, since every message waits for this. Before a list has been read
+ * at all, a chat keeps what it was `told` of the same model, so the first
+ * read is no news to it.
  */
 export async function currentEnvironment(
   _chatId?: ChatId,
+  told?: Environment,
 ): Promise<Environment> {
   // Imported when asked: the shell's module reaches this one through the
   // commands that send a task a message.
@@ -60,38 +64,56 @@ export async function currentEnvironment(
     commands: computerCommandsText(),
     computer: await getSystemInfo(),
     homeFolder: shellPath(os.homedir()),
-    imageOptions: await imageOptions(),
+    imageOptions: await imageOptions(told?.imageOptions),
     localNetwork: localNetworkText(await readLocalNetworkAccess(APP_BUNDLE_ID)),
     outputFolder: shellPath(filesFolderPath()),
     platform: process.platform,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    videoOptions: await videoOptions(),
+    videoOptions: await videoOptions(told?.videoOptions),
     workspaceSkillsFolder: shellPath(getWorkspaceSkillsDir()),
   };
 }
 
 /** What `generate_image` takes from the image model Settings names. */
-async function imageOptions(): Promise<string> {
-  const selected = await selectImageModel(getWorkspaceConfig());
+async function imageOptions(told: string | undefined): Promise<string> {
+  const selected = await selectImageModel(getWorkspaceConfig(), {
+    lastRead: true,
+  });
   if (selected.isOk()) {
-    return imageOptionsText({
+    const options = imageOptionsText({
       ...selectedModelWords(selected.value),
       parameters: describeImageParameters(selected.value.model),
     });
+    return selected.value.isUnread && isSameModel(told, options)
+      ? told
+      : options;
   }
   return selected.error instanceof NoMediaProvider
     ? NO_IMAGE_MODEL_TEXT
     : unreachableImageModelText(selected.error.message);
 }
 
+/** Whether options a chat was told are for the model of these, which their first line names. */
+function isSameModel(
+  told: string | undefined,
+  options: string,
+): told is string {
+  return told?.split("\n")[0] === options.split("\n")[0];
+}
+
 /** What `generate_video` takes from the video model Settings names. */
-async function videoOptions(): Promise<string> {
-  const selected = await selectVideoModel(getWorkspaceConfig());
+async function videoOptions(told: string | undefined): Promise<string> {
+  const selected = await selectVideoModel(getWorkspaceConfig(), {
+    lastRead: true,
+  });
   if (selected.isOk()) {
-    return videoOptionsText({
+    const options = videoOptionsText({
       ...selectedModelWords(selected.value),
       parameters: describeVideoParameters(selected.value.model),
     });
+    return selected.value.isUnread && isSameModel(told, options)
+      ? told
+      : options;
   }
   return selected.error instanceof NoMediaProvider
     ? NO_VIDEO_MODEL_TEXT
@@ -225,7 +247,7 @@ export async function detectEnvironmentChange({
   const change =
     told === undefined
       ? undefined
-      : environmentChange(told, await currentEnvironment(chatId));
+      : environmentChange(told, await currentEnvironment(chatId, told));
   if (change === undefined) {
     return undefined;
   }

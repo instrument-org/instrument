@@ -213,6 +213,33 @@ export function mediaModels<
   };
 
   /**
+   * A connection's models without waiting for its provider: a catalog's as
+   * last read, undefined where it never was, while a fresh read goes on for
+   * the next to ask. A caller that keeps no lists has none to be given, so it
+   * gets the fresh one.
+   */
+  const listLastRead = async (
+    config: ConfigOf<Type>,
+    {
+      cache,
+      captureException,
+    }: {
+      cache?: MediaModelCache<Model>;
+      captureException?: CaptureExceptionFunction;
+    },
+  ): Promise<Result<Model[], Error> | undefined> => {
+    const fresh = list(config, { cache, captureException });
+    if (!cache || !kind.catalogs[config.type]) {
+      return fresh;
+    }
+    fresh.catch((error: unknown) => {
+      captureException?.(error);
+    });
+    const last = cache.read(config.cacheIdentifier);
+    return last && Result.ok(last);
+  };
+
+  /**
    * The model the app picks when nobody has chosen one: the first connection
    * of `firstOrder` that is on, at its kind's default. Undefined when nothing
    * connected makes this kind of media.
@@ -271,21 +298,28 @@ export function mediaModels<
   /**
    * The stored model on its own connection, exactly: never another
    * connection's, and never another model. A model whose catalog can't be
-   * read is still tried, with no settings, since the request may well work
-   * where the listing did not.
+   * read is still tried, with the settings it is known to take, if any, since
+   * the request may well work where the listing did not. `lastRead` answers
+   * from the catalog as last read rather than wait for the provider, and
+   * `isUnread` says that it never was.
    */
   const find = async ({
     cache,
     captureException,
     configs,
+    lastRead = false,
     uri,
   }: {
     cache?: MediaModelCache<Model>;
     captureException?: CaptureExceptionFunction;
     configs: AIGatewayProviderConfig.Type[];
+    lastRead?: boolean;
     uri: AIGatewayModelURI.Type;
   }): Promise<
-    Result<{ config: ConfigOf<Type>; model: Model }, MediaModelUnavailable>
+    Result<
+      { config: ConfigOf<Type>; isUnread: boolean; model: Model },
+      MediaModelUnavailable
+    >
   > => {
     const named = words(uri, configs);
     const parsed = AIGatewayModelURI.parse(uri);
@@ -300,8 +334,15 @@ export function mediaModels<
       );
     }
     const { author, canonicalId } = parsed.value;
-    const listed = await list(config, { cache, captureException });
-    const model = listed.ok
+    const listed = await (lastRead ? listLastRead : list)(config, {
+      cache,
+      captureException,
+    });
+    const known = kind.known[config.type].models.find(
+      (candidate) =>
+        candidate.maker === author && candidate.canonicalId === canonicalId,
+    );
+    const model = listed?.ok
       ? listed.value.find((candidate) => {
           const each = AIGatewayModelURI.parse(candidate.uri);
           return (
@@ -310,20 +351,22 @@ export function mediaModels<
             each.value.canonicalId === canonicalId
           );
         })
-      : // Every field `MediaModel` requires; what a kind adds is optional.
-        ({
-          id: `${author}/${canonicalId}`,
-          maker: author,
-          name: named.model,
-          params: kind.noParams,
-          uri,
-        } as unknown as Model);
+      : known
+        ? onConnection(known, config)
+        : // Every field `MediaModel` requires; what a kind adds is optional.
+          ({
+            id: `${author}/${canonicalId}`,
+            maker: author,
+            name: named.model,
+            params: kind.noParams,
+            uri,
+          } as unknown as Model);
     if (!model) {
       return Result.error(
         new MediaModelUnavailable({ ...named, reason: "not-listed" }),
       );
     }
-    return Result.ok({ config, model });
+    return Result.ok({ config, isUnread: listed === undefined, model });
   };
 
   return { find, firstURI, list, words };

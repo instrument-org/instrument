@@ -2,7 +2,7 @@ import {
   AIGatewayModelURI,
   AIGatewayProviderConfig,
 } from "@instrument-org/ai-gateway/schemas";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChatReads } from "./chat-reads";
 import { ownHistory } from "./records/fold";
@@ -21,6 +21,7 @@ import {
 import {
   environmentChangeModelNote,
   NO_IMAGE_MODEL_TEXT,
+  NO_VIDEO_MODEL_TEXT,
 } from "../model-text/context/environment-model-text";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
@@ -186,6 +187,122 @@ describe("currentEnvironment", () => {
       - quality: one of auto, low, medium, high, xhigh, max
       Other values are ignored."
     `);
+  });
+});
+
+describe("the video options where the models come from a provider's catalog", () => {
+  let connections = 0;
+  const catalog = (durations: number[]) =>
+    Response.json({
+      data: [
+        {
+          generate_audio: true,
+          id: "x-ai/grok-imagine-video-1.5",
+          name: "xAI: Grok Imagine Video 1.5",
+          supported_aspect_ratios: ["16:9"],
+          supported_durations: durations,
+          supported_resolutions: ["720p"],
+        },
+      ],
+    });
+
+  /** The one connection, the video model set on it, and its lists kept as the app keeps them. */
+  function connect() {
+    const lists = new Map<string, never[]>();
+    const cache = {
+      read: (id: string) => lists.get(id),
+      write: (id: string, models: unknown[]) => {
+        lists.set(id, models as never[]);
+      },
+    };
+    // A key of its own, since a list read with one is kept in memory for it.
+    const openrouter = AIGatewayProviderConfig.Schema.parse({
+      apiKey: `key-${++connections}`,
+      cacheIdentifier: "openrouter-cache",
+      id: "openrouter-config",
+      type: "openrouter",
+    });
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      getAIProviderConfigs: () => [openrouter],
+      imageModelCache: cache,
+      imageModelURI: () => Promise.resolve(undefined),
+      videoModelCache: cache,
+      videoModelURI: () =>
+        Promise.resolve(
+          AIGatewayModelURI.Schema.parse(
+            "x-ai/grok-imagine-video-1.5?provider=openrouter&providerConfigId=openrouter-config",
+          ),
+        ),
+    });
+    return lists;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      getAIProviderConfigs: () => [],
+      imageModelCache: undefined,
+      imageModelURI: undefined,
+      videoModelCache: undefined,
+      videoModelURI: undefined,
+    });
+  });
+
+  it("are told without waiting for the provider, from the list last read", async () => {
+    const lists = connect();
+    let answer: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+      ),
+    );
+
+    // Never read: what the app knows of the model stands in.
+    const first = await currentEnvironment();
+    expect(first.videoOptions).toContain("- duration: 1 to 15 seconds");
+
+    // The read that send started is there for the next one.
+    answer(catalog([4, 8]));
+    await vi.waitFor(() => expect(lists.size).toBe(1));
+    expect((await currentEnvironment()).videoOptions).toContain(
+      "- duration: 4, 8 seconds",
+    );
+  });
+
+  it("stay as a chat was told them while the list is not read yet", async () => {
+    connect();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(catalog([4, 8])));
+    await currentEnvironment();
+    const told = await vi.waitFor(async () => {
+      const environment = await currentEnvironment();
+      expect(environment.videoOptions).toContain("4, 8 seconds");
+      return environment;
+    });
+
+    connect();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    expect(
+      environmentChange(told, await currentEnvironment(undefined, told)),
+    ).toBeUndefined();
+    // What it was told of another model says nothing about this one.
+    expect(
+      environmentChange(
+        { ...told, videoOptions: NO_VIDEO_MODEL_TEXT },
+        await currentEnvironment(undefined, {
+          ...told,
+          videoOptions: NO_VIDEO_MODEL_TEXT,
+        }),
+      )?.videoOptions,
+    ).toContain("Grok Imagine Video 1.5 on OpenRouter");
   });
 });
 

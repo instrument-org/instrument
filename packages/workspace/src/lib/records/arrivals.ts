@@ -5,6 +5,7 @@ import { unique } from "radashi";
 import { type StoreId } from "../../schemas/store-id";
 import { lookWhileInFront } from "../in-front";
 import { watchedFolderGone } from "../watched-folder-gone";
+import { watch as fsWatch } from "../watcher-worker/client";
 import { keptByNameOnly } from "../workspace-files";
 import { type DeviceId } from "./device-id";
 import { parseRecordFileName } from "./file-names";
@@ -78,7 +79,7 @@ interface RecordArrivalsOptions {
   settleMs?: number;
   /** Whether to watch at all; off in tests that drive `look` themselves. */
   watch?: boolean;
-  /** Starts a folder's watch: `fs.watch`, or a test's own to fire events by hand. */
+  /** Starts a folder's watch: `watch` (`watcher-worker/client.ts`), or a test's own to fire events by hand. */
   watchFs?: WatchFs;
 }
 
@@ -136,7 +137,7 @@ export class RecordArrivals {
     settleMs = SETTLE_MS,
     unread = () => false,
     watch = true,
-    watchFs = fs.watch,
+    watchFs = fsWatch,
   }: RecordArrivalsOptions) {
     this.#chatsDir = chatsDir;
     this.#device = device;

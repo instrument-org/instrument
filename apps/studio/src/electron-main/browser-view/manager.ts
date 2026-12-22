@@ -318,6 +318,15 @@ export interface BrowserViewManager {
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
   browser: BrowserConfig;
+  // Every target a guest is kept for, a spare's included: each one
+  // `browser.getTargetMeta` answers for.
+  targetIds: () => BrowserTargetId[];
+  // Has `changed` called as what `browser`'s synchronous reads answer may
+  // have changed: a guest made, gone, put to sleep or woken; a page
+  // committing, moving within itself or failing to load; its sound starting
+  // or stopping; DevTools opening or closing on it; and a person's input in
+  // it. Answers what stops it.
+  onGuestsChanged: (changed: () => void) => () => void;
   // Calls `listener` once the target's guest is destroyed, at once for a
   // target with none; answers what stops it.
   onTargetDestroyed: (
@@ -1124,6 +1133,14 @@ function createBrowserViewManager(): BrowserViewManager {
         closeIfPlaying(targetId);
       }
     });
+    // What the guest's synchronous reads answer (`onGuestsChanged`): its
+    // address, whether it is edited, busy or has sound news.
+    guest.on("audio-state-changed", tellGuestsChanged);
+    guest.on("did-frame-navigate", tellGuestsChanged);
+    guest.on("did-navigate-in-page", tellGuestsChanged);
+    guest.on("did-fail-load", tellGuestsChanged);
+    guest.on("devtools-opened", tellGuestsChanged);
+    guest.on("devtools-closed", tellGuestsChanged);
     const failedLoadRetry = createFailedLoadRetry({
       clearTimer: clearTimeout,
       isOnline: () => net.isOnline(),
@@ -1283,6 +1300,7 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       if (byPerson) {
         allowSoundForPerson(guest);
+        tellGuestsChanged();
       }
     };
     guest.on("before-mouse-event", (_event, mouse) => {
@@ -2848,6 +2866,13 @@ function createBrowserViewManager(): BrowserViewManager {
       hiddenPageChanged = changed;
     },
     browser,
+    targetIds: () => [...entries.keys()],
+    onGuestsChanged: (changed) => {
+      guestsChanged.add(changed);
+      return () => {
+        guestsChanged.delete(changed);
+      };
+    },
     onTargetDestroyed,
     continueDespiteCertificate,
     reenableCertificateWarnings,
@@ -3362,6 +3387,17 @@ function markNavigated(entry: BrowserEntry, url: string) {
 function notifyEntriesChanged() {
   publisher.publish("browser.targets-changed", null);
   noteLoad();
+  tellGuestsChanged();
+}
+
+/** What `onGuestsChanged` calls. */
+const guestsChanged = new Set<() => void>();
+
+/** Tells each `onGuestsChanged` listener that what the guests answer may have changed. */
+function tellGuestsChanged() {
+  for (const changed of guestsChanged) {
+    changed();
+  }
 }
 
 /**

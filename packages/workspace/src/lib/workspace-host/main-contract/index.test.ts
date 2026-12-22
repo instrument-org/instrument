@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { type WorkspaceConfig } from "../../../types";
 import { type LayoutMarks } from "../../layout-marks";
 import { createSnapshot } from "../../snapshot";
+import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { type MainState, mainStateOf } from "../main-state";
 import { notServedYet } from "../not-served-yet";
@@ -57,16 +58,16 @@ function makeServices() {
   return { marks, services, trees };
 }
 
-/** Main's config, as much of it as these tests reach. */
+/** Main's config: the tests' own, noting what it captures. */
 function makeConfig() {
   const captured: unknown[] = [];
-  const config = {
+  const config: WorkspaceConfig = {
+    ...getWorkspaceConfig(),
     captureException: (error: unknown, context?: unknown) => {
       captured.push({ context, error });
     },
-  } satisfies Partial<WorkspaceConfig>;
-  // Only `captureException` is reached: no config row is served yet.
-  return { captured, config: config as WorkspaceConfig };
+  };
+  return { captured, config };
 }
 
 /** What main serves the host over a node MessageChannel, and the host's link to it. */
@@ -105,9 +106,6 @@ describe("main's contract with the host", () => {
 
     expect(served.browser.createTarget).toThrow(
       "not served yet: browser.createTarget",
-    );
-    expect(served.browser.isGuestAsleep).toThrow(
-      "not served yet: browser.isGuestAsleep",
     );
     expect(served.apps.oauth?.store.getTokens).toThrow(
       "not served yet: apps.oauth.store.getTokens",

@@ -115,6 +115,8 @@ describe("crossPort", () => {
 describe("the in-process client", () => {
   it("hands a procedure a copy of its input, as a port would", async () => {
     const state = {
+      guests: {},
+      pageTabCount: 0,
       tabs: { tabOfChat: {}, tabless: [], windowOfChat: { "chat-a": 2 } },
     };
     await hostClientInProcess(context()).internal.inbox.post([

@@ -5,6 +5,7 @@ import { ChatIdSchema } from "../../../schemas/chat-id";
 import { StoreId } from "../../../schemas/store-id";
 import { browserTargetOf, type WorkspaceConfig } from "../../../types";
 import { createSnapshot } from "../../snapshot";
+import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { type MainState, mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
@@ -80,8 +81,13 @@ function makeConfig() {
     },
     windowForChat: (chatId) => (chatId === chat ? 4 : 3),
   };
-  // Only the members above are reached.
-  return { config: config as WorkspaceConfig, frame, told };
+  // The members above over the tests' own config, whose every member a
+  // `Partial` spread leaves typed as optional.
+  return {
+    config: { ...getWorkspaceConfig(), ...config } as WorkspaceConfig,
+    frame,
+    told,
+  };
 }
 
 /** The host's config from main over a node MessageChannel, with its copy of main's state. */

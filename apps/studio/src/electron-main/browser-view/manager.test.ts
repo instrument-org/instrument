@@ -1058,6 +1058,88 @@ describe("getBrowserViewManager", () => {
       expect(manager.isHostOf(502, targetId)).toBe(true);
     });
 
+    /** A guest that may sleep: silent, with DevTools closed. */
+    const quietGuest = (
+      host: EventEmitter,
+      targetId: BrowserTargetId,
+      guestId: number,
+    ) => {
+      const attached = attachGuest(host, targetId, guestId);
+      guests.track(attached.guest as unknown as WebContents, "webview");
+      Object.assign(attached.guest, {
+        isAudioMuted: () => true,
+        isCurrentlyAudible: () => false,
+        isDevToolsOpened: () => false,
+      });
+      return attached;
+    };
+
+    it("tells what watches the guests as a guest sleeps, sounds, navigates, opens DevTools or is used by a person", () => {
+      // Gone, so a person's input names no window in its log line.
+      const host = Object.assign(hostWith(1461), { isDestroyed: () => true });
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1461 })
+        .catch(() => undefined);
+      const { guest } = quietGuest(host, targetId, 14601);
+      const changed = vi.fn();
+      const stop = manager.onGuestsChanged(changed);
+      const tells = (change: () => void) => {
+        changed.mockClear();
+        change();
+        return changed.mock.calls.length > 0;
+      };
+
+      expect({
+        devTools: tells(() => guest.emit("devtools-opened")),
+        loadFailed: tells(() =>
+          // Called off, which asks nothing of the network.
+          guest.emit("did-fail-load", {}, -3, "", "https://a.example/", true),
+        ),
+        movedInPage: tells(() =>
+          guest.emit("did-navigate-in-page", {}, "https://a.example/#b", true),
+        ),
+        navigated: tells(() =>
+          guest.emit(
+            "did-frame-navigate",
+            {},
+            "https://a.example/",
+            200,
+            "OK",
+            true,
+            1,
+            1,
+          ),
+        ),
+        personInput: tells(() =>
+          guest.emit(
+            "before-mouse-event",
+            {},
+            { type: "mouseDown", x: 1, y: 1 },
+          ),
+        ),
+        sleeps: tells(() => {
+          manager.browser.sleepGuest(targetId);
+        }),
+        sound: tells(() =>
+          guest.emit("audio-state-changed", { audible: false }),
+        ),
+      }).toEqual({
+        devTools: true,
+        loadFailed: true,
+        movedInPage: true,
+        navigated: true,
+        personInput: true,
+        sleeps: true,
+        sound: true,
+      });
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+
+      stop();
+      expect(tells(() => guest.emit("devtools-closed"))).toBe(false);
+    });
+
     describe("keeping a spare guest for the next page tab", () => {
       beforeEach(() => {
         spareKeeping.on = true;

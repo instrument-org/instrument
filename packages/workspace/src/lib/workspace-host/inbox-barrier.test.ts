@@ -113,7 +113,11 @@ describe("the barrier between main's inbox and its answers", () => {
     });
     numbered([
       {
-        state: { tabs: { tabOfChat: {}, tabless: [], windowOfChat: {} } },
+        state: {
+          guests: {},
+          pageTabCount: 0,
+          tabs: { tabOfChat: {}, tabless: [], windowOfChat: {} },
+        },
         type: "mainState",
       },
     ])();

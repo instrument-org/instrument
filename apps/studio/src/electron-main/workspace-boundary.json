@@ -69,6 +69,7 @@
     "asidesOf",
     "askTargetName",
     "boundTo",
+    "browserStateOf",
     "browserTargetOf",
     "browserTargetOrNull",
     "bundledMacApp",

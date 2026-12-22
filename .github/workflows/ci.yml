@@ -223,6 +223,16 @@ jobs:
           echo "Missing libraries:${missing:- no Chromium binary to check}"
           pnpm --filter @instrument-org/studio exec playwright install-deps chromium
       - run: pnpm --filter @instrument-org/studio run test:browser --shard=${{ matrix.shard }}/${{ matrix.shards }}
+      # The workspace's link between processes over Electron's own ports, to
+      # a utility process, which the unit tests can only fake with Node's.
+      # It opens no window, but Electron on Linux still wants a display, and
+      # Chromium's sandbox the user namespaces AppArmor closes by default here.
+      - if: ${{ !cancelled() && matrix.shard == 1 }}
+        name: Check the host link in Electron
+        run: |
+          command -v xvfb-run > /dev/null || sudo apt-get install -y --no-install-recommends xvfb
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a pnpm --filter @instrument-org/studio check:host-link
       - if: ${{ !cancelled() }}
         name: Upload failure screenshots
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

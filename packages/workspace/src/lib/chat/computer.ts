@@ -30,8 +30,9 @@ import {
 
 /**
  * How many entries one listing carries. A folder past this keeps the ones
- * modified last (`newestOf`). The listing runs in the main process, when a
- * folder opens and again when something is added to it or taken out of it
+ * modified last (`newestOf`). The listing runs on the thread every chat runs
+ * on (the workspace's host process in the app), when a folder opens and
+ * again when something is added to it or taken out of it
  * (`liveComputerFolder`), so this bounds how long each of those reads holds
  * the event loop: about 30 ms at 10,000 entries, 400 ms at 50,000.
  */
@@ -400,7 +401,7 @@ export async function describeNamedEntries(
  * in a folder that large (screenshots, downloads) is what came in lately, and
  * one rule keeps every reader of the folder agreeing on what is in it. Read
  * a batch at a time, so a large folder does not settle tens of thousands of
- * reads on the main process in one turn of the event loop.
+ * reads on the workspace's thread in one turn of the event loop.
  */
 async function newestOf(
   folder: string,

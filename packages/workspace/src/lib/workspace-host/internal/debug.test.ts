@@ -1,18 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { getWorkspaceConfig } from "../../workspace-config";
+import { setHostStart } from "../host-start";
 import { type HostStart } from "../protocol";
 
-/**
- * The debug group over a fresh copy of the modules, in a host started with
- * `start`.
- */
-async function debugClient(start: Partial<HostStart>) {
-  vi.resetModules();
-  const { setHostStart } = await import("../host-start");
-  const { hostClientInProcess } =
-    await import("../../../test/helpers/host-client-in-process");
+/** The debug group in a host started with `start`. */
+function debugClient(start: Partial<HostStart>) {
   setHostStart({
     build: "0.0.0-test",
     canAnswerTabAsks: true,
@@ -42,7 +37,7 @@ afterEach(() => {
 
 describe("hold", () => {
   it("holds the thread for the time asked in a host with the seams", async () => {
-    const debug = await debugClient({ seams: true });
+    const debug = debugClient({ seams: true });
     let ticked = false;
     const tick = setTimeout(() => {
       ticked = true;
@@ -58,7 +53,7 @@ describe("hold", () => {
   });
 
   it("refuses in a host started without the seams", async () => {
-    const debug = await debugClient({ seams: false });
+    const debug = debugClient({ seams: false });
     await expect(debug.hold({ seconds: 0.2 })).rejects.toThrow(
       "The host's hold seam is off in this build",
     );
@@ -72,7 +67,7 @@ describe("crash", () => {
       configurable: true,
       value: crash,
     });
-    const debug = await debugClient({ seams: false });
+    const debug = debugClient({ seams: false });
     await expect(debug.crash()).rejects.toThrow(
       "The host's crash seam is off in this build",
     );
@@ -85,7 +80,7 @@ describe("crash", () => {
       configurable: true,
       value: crash,
     });
-    const debug = await debugClient({ seams: true });
+    const debug = debugClient({ seams: true });
     await debug.crash();
     expect(crash).toHaveBeenCalledOnce();
   });

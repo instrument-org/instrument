@@ -117,18 +117,19 @@ export function walkBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
  * `du`, walked in a worker thread against the real directories behind the
  * sandbox's mounts.
  *
- * just-bash's own `du` walks the virtual filesystem on the Electron main thread,
- * where every entry is a blocking `realpathSync` and `lstatSync` in front of
- * the read: over an attached home folder it spends the whole traversal budget
- * in about half a minute and prints nothing. A folder's size is a question the
- * agent is asked in plain words and has no other command for, so a slow `du`
- * is a question it cannot answer.
+ * just-bash's own `du` walks the virtual filesystem on the interpreter's
+ * thread, where every entry is a blocking `realpathSync` and `lstatSync` in
+ * front of the read: over an attached home folder it spends the whole
+ * traversal budget in about half a minute and prints nothing. A folder's size
+ * is a question the agent is asked in plain words and has no other command
+ * for, so a slow `du` is a question it cannot answer.
  *
- * Here the walk runs in a worker with synchronous filesystem calls, so the main
- * thread only receives the finished text, and no traversal budget applies: a
- * long walk costs time rather than the window, and outlives `yieldMs` the way
- * any long command does. Output follows GNU `du`: disk usage in 1024-byte units
- * unless `--apparent-size` or `-b` asks for the bytes files and links hold, children before parents,
+ * Here the walk runs in a worker with synchronous filesystem calls, so the
+ * interpreter's thread only receives the finished text, and no traversal
+ * budget applies: a long walk costs time rather than every other chat's
+ * commands, and outlives `yieldMs` the way any long command does. Output
+ * follows GNU `du`: disk usage in 1024-byte units unless `--apparent-size`
+ * or `-b` asks for the bytes files and links hold, children before parents,
  * `-h` rounding up. Windows reports no block counts, so there each file's size
  * is rounded up to a 4 KiB cluster.
  *

@@ -52,6 +52,7 @@
     "WORKSPACE_LAYOUT_VERSION",
     "WebSearchResponseSchema",
     "addressOnThisComputer",
+    "allowThroughProtection",
     "appBundleId",
     "appHomeFor",
     "appKeySlots",
@@ -82,6 +83,7 @@
     "closeAgentBrowserSessionsOfEndedApps",
     "cloudServiceOf",
     "commandSignInFor",
+    "confirmedBlock",
     "connectedElsewhereClauses",
     "contextEntryOf",
     "contextLineOf",
@@ -115,6 +117,7 @@
     "isLowOnSpace",
     "isMcpManifest",
     "isOfferedOn",
+    "isOurProgram",
     "isPageWork",
     "isSameDeviceStatus",
     "isSameModelList",
@@ -222,7 +225,6 @@
     "adoptProjectFolders": ["lib/upgrade-workspace.ts"],
     "agentDownloadsFolder": ["browser-view/downloads.ts"],
     "allowProgramsWithoutSandbox": ["rpc/routes/preferences.ts"],
-    "allowThroughProtection": ["rpc/routes/files.ts"],
     "appCatalogChanges": ["rpc/routes/apps.ts"],
     "appChanged": [
       "lib/app-connection.ts",
@@ -255,7 +257,6 @@
     "computerName": ["tray/tray.ts"],
     "computerPlaces": ["lib/system-sidebar.ts"],
     "computersConnectedOn": ["rpc/routes/apps.ts"],
-    "confirmedBlock": ["rpc/routes/files.ts"],
     "connectionsAsMacosSays": ["rpc/routes/apps.ts"],
     "convertChatSettingsFiles": ["lib/upgrade-workspace.ts"],
     "convertProjectsToProjectFiles": ["lib/upgrade-workspace.ts"],
@@ -278,7 +279,6 @@
       "browser-view/extension-open-tabs.ts",
       "browser-view/page-dialogs.ts"
     ],
-    "isOurProgram": ["rpc/routes/files.ts"],
     "isPendingAppUpdate": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "killAllBackgroundProcesses": ["lib/create-workspace-actor.ts"],
     "lastBrowserAgentActivity": [

@@ -10,7 +10,7 @@ vi.mock("./electron-logger", () => ({
 class Run {
   readonly opens: number[] = [];
   private readonly sent: string[] = [];
-  private failure: unknown;
+  private failure: Error | undefined;
   private wake: (() => void) | undefined;
 
   readonly client = {
@@ -26,7 +26,7 @@ class Run {
   }
 
   /** Ends the stream with `error`, as a run's closed link or a failure in it does. */
-  fail(error: unknown): void {
+  fail(error: Error): void {
     this.failure = error;
     this.wake?.();
   }
@@ -38,6 +38,7 @@ class Run {
     try {
       while (!signal.aborted) {
         if (this.failure !== undefined) {
+          // oxlint-disable-next-line typescript/only-throw-error -- an Error, set by fail() while the loop waits
           throw this.failure;
         }
         const next = this.sent.shift();

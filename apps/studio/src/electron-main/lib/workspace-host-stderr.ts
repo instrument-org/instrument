@@ -88,7 +88,7 @@ const OUT_OF_REACH_MS = 50;
  * A watchdog's note in words, for the log and the report of the host's
  * end: `Host thread held for 20 s; stack: a (x.js:1:2) < b (x.js:3:4)`.
  */
-export function describeNote({ heldMs, inspecting, stack }: HostWatchdogNote) {
+function describeNote({ heldMs, inspecting, stack }: HostWatchdogNote) {
   const held = `Host thread held for ${Math.round(heldMs / 1000)} s`;
   if (!stack) {
     return inspecting ? `${held}, with its inspector open` : held;

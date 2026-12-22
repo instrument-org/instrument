@@ -23,16 +23,11 @@ function untilAborted<T>(
       resolve(undefined);
     };
     signal.addEventListener("abort", onAbort, { once: true });
-    promise.then(
-      (value) => {
+    promise
+      .finally(() => {
         signal.removeEventListener("abort", onAbort);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener("abort", onAbort);
-        reject(error);
-      },
-    );
+      })
+      .then(resolve, reject);
   });
 }
 
@@ -92,6 +87,7 @@ export function followHost<T>(
       if (host === endedOn) {
         await wait(pause, signal);
         pause = Math.min(pause * 2, FOLLOW_AGAIN_MOST_MS);
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts during the wait
         if (signal.aborted) {
           return;
         }
@@ -103,12 +99,14 @@ export function followHost<T>(
           await each(item);
           pause = FOLLOW_AGAIN_FIRST_MS;
         }
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the stream is awaited
         if (!signal.aborted) {
           log.warn(`The stream of ${what} ended; following it again`);
         }
       } catch (error) {
         // One that ended with its run is followed on the next, said by the
         // supervisor's own log.
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the stream is awaited
         if (!signal.aborted && !isWorkspaceNotStarted(error)) {
           log.error(`Lost the stream of ${what}; following it again`, error);
         }
@@ -166,6 +164,7 @@ export async function hostChanges<T>({
   await untilAborted(firstOpen, signal);
   return (async function* () {
     while (!signal.aborted) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by fire() while the loop waits
       if (!fired) {
         await new Promise<void>((resolve) => {
           wake = resolve;

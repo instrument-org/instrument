@@ -64,7 +64,7 @@ const HELLO_WAIT_MS = ms("10 seconds");
  * the hold seam held it. Each starts the next run after the first delay,
  * and counts toward no restart limit.
  */
-export const SEAM_ENDS = ["crashed-by-seam", "held-by-seam"] as const;
+const SEAM_ENDS = ["crashed-by-seam", "held-by-seam"] as const;
 export type SeamEnd = (typeof SEAM_ENDS)[number];
 
 function isSeamEnd(reason: string): reason is SeamEnd {

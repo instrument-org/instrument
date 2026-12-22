@@ -298,18 +298,19 @@ describe("main's side of each run of the host process", () => {
   it("gives up on the host where no run links in time after the fork or a run's end", async () => {
     vi.useFakeTimers();
     const main = await freshMain();
+    const { HOST_LINK_WAIT_MS } = await import("./workspace-host-process");
     const neverLinked = serveRuns(main);
-    vi.advanceTimersByTime(main.HOST_LINK_WAIT_MS);
+    vi.advanceTimersByTime(HOST_LINK_WAIT_MS);
     expect(neverLinked.gaveUp).toEqual(["link-timeout"]);
 
     const { gaveUp, runs } = serveRuns(main);
-    vi.advanceTimersByTime(main.HOST_LINK_WAIT_MS - 1);
+    vi.advanceTimersByTime(HOST_LINK_WAIT_MS - 1);
     void runs.linked(hostRun(1).served);
-    vi.advanceTimersByTime(main.HOST_LINK_WAIT_MS);
+    vi.advanceTimersByTime(HOST_LINK_WAIT_MS);
     expect(gaveUp).toEqual([]);
 
     runs.ended(1);
-    vi.advanceTimersByTime(main.HOST_LINK_WAIT_MS - 1);
+    vi.advanceTimersByTime(HOST_LINK_WAIT_MS - 1);
     expect(gaveUp).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(gaveUp).toEqual(["link-timeout"]);

@@ -1,4 +1,3 @@
-import { featuresAtom } from "@/client/atoms/features";
 import { appendToPromptAtom } from "@/client/atoms/prompt-value";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -26,7 +25,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useSetAtom } from "jotai";
 
 import { ScheduleBubble } from "../schedule-bubble";
 import { MessageScrollerItem } from "../ui/message-scroller";
@@ -57,13 +56,12 @@ function useOtherComputer(device: string | undefined): string | undefined {
  * message set to send later does: its bubble dashed, named for that run,
  * with when it sends over it, or Paused with Resume beside it. Nothing once
  * the schedule has no run left, since its last run's bubble shows it ran, nor
- * where none will come: the chat archived, or scheduled chats off. Pressing it
+ * where none will come: the chat archived. Pressing it
  * opens the schedule in words, the next run times with Skip, then Run Now
  * (only on the computer that runs it), Pause or Resume, Change Schedule…
  * and Stop Scheduling.
  */
 export function ScheduleLine({ chatId }: { chatId: ChatId }) {
-  const isOn = useAtomValue(featuresAtom).scheduled_chats;
   const { data: schedule } = useQuery({
     ...chatListOptions(),
     select: (list) =>
@@ -78,7 +76,7 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
   const computer = useOtherComputer(schedule?.runsOn);
   const runs = schedule ? nextRunTimes(schedule.rule, now, RUNS_LISTED) : [];
   const next = runs[0];
-  if (!isOn || !schedule || next === undefined) {
+  if (!schedule || next === undefined) {
     return null;
   }
   const caption = waitingCaption({

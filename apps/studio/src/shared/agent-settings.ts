@@ -1,7 +1,5 @@
 import { APP_NAME } from "@instrument-org/shared";
 
-import { type FeatureName } from "./features";
-
 /**
  * The settings a chat reads and changes with `instrument settings`, by id.
  * One with a row in Settings has that row's id (`settings-index.ts`), which a
@@ -11,8 +9,7 @@ import { type FeatureName } from "./features";
  * `changeable: false` is the person's to change: a chat says what it is and
  * links it. Permissions, sign-ins, keys, the plan, the models chats run on
  * (which decide what the person is billed) and anything that deletes are not
- * here at all, and never become changeable here. One with a `feature` is
- * listed only while that flag is on.
+ * here at all, and never become changeable here.
  */
 export const AGENT_SETTINGS = {
   theme: {
@@ -106,15 +103,13 @@ export const AGENT_SETTINGS = {
     title: "Save history",
   },
   "keep-running": {
-    feature: "scheduled_chats",
     changeable: false,
-    detail: `${APP_NAME} keeps running behind its icon in the menu bar or system tray with every window closed, and quitting from the app menu on a Mac only closes the windows. Quit from that icon stops it.`,
+    detail: `While a chat is scheduled, ${APP_NAME} keeps running behind its icon in the menu bar or system tray with every window closed, and quitting from the app menu on a Mac only closes the windows. Quit from that icon stops it.`,
     title: "Keep running in the menu bar",
   },
   "open-at-login": {
-    feature: "scheduled_chats",
     changeable: false,
-    detail: `The computer opens ${APP_NAME} when the user logs in, with no window up.`,
+    detail: `The computer opens ${APP_NAME} when the user logs in, with no window up while a chat is scheduled. Turned off when the last scheduled chat goes.`,
     title: "Open at login",
   },
   "share-activity": {
@@ -139,8 +134,6 @@ export const AGENT_SETTINGS = {
     afterChange?: string;
     changeable: boolean;
     detail: string;
-    /** The flag it comes with, listed only while that is on. */
-    feature?: FeatureName;
     row?: false | string;
     title: string;
   }

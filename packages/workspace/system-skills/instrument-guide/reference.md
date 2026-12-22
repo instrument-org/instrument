@@ -17,6 +17,8 @@ How Instrument looks, notifications, suggested messages, and dictation: its micr
 - **Notify when tasks finish** (`notifications`): Show a desktop notification when a task finishes. You can change it. On it: Send a test notification (`test-notification`).
 - **Alert when a chat needs you** (`app-icon-alert`): Bounce or flash the app icon when a chat asks you something. You can change it.
 - **Badge the app icon** (`app-icon-badge`): Show how many chats are waiting for your answer on the app icon. You can change it.
+- **Keep running in the menu bar** (`keep-running`): With a chat scheduled, keep Instrument running behind its icon in the menu bar or system tray with every window closed.
+- **Open at login** (`open-at-login`): Open Instrument when you log in to this computer.
 - **Dictation microphone** (`dictation-microphone`): Pick the microphone you dictate into. You can change it.
 - **Dictation language** (`dictation-language`): Pick the language you speak, or let dictation detect it. You can change it.
 - **Dictation sounds** (`dictation-sounds`): A sound when dictation starts and stops. You can change it.
@@ -141,7 +143,7 @@ Link one as `[Label](instrument://screen/<name>)`. A row listed under one is lin
 On a Mac these are the menu bar’s menus, the first named for Instrument; on Windows and Linux the same menus are across the top of the window, opened by a click, F10 or Alt (Alt+F for File), with Settings and Quit at the end of File and updates and About at the end of Help.
 
 - **Instrument**: Check for Updates…, Settings…, Quit Instrument
-- **File**: New Tab Group, New Tab, New Window, Open Location…, Close Tab, Close Tab Group, Close Window, Reopen Closed Tab, Reopen Closed Window, Save Page As…, Share…, Info, Print…
+- **File**: New Tab Group, New Scheduled Chat…, New Tab, New Window, Open Location…, Close Tab, Close Tab Group, Close Window, Reopen Closed Tab, Reopen Closed Window, Save Page As…, Share…, Info, Print…
 - **Edit**: Find, Speech
 - **View**: Show Sidebar, Show Side Panel, Hide Bookmarks Bar, Command Menu, All Tabs, Next Tab Group, Previous Tab Group, Reload Page, View Page Source, Actual Size, Zoom In, Zoom Out
 - **Chat**: Choose Model, Dictate, Stop Chat, Stop All Chats, Rename Chat…, Add to Project…, Copy, Delete Chat

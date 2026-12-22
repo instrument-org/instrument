@@ -1,5 +1,4 @@
 import { DictationSettings } from "@/client/components/settings/dictation-settings";
-import { featuresAtom } from "@/client/atoms/features";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
   SettingsCard,
@@ -35,7 +34,6 @@ import {
 } from "@/shared/search-engines";
 import { useEditWorkspaceInstructions } from "@/client/hooks/use-edit-workspace-instructions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAtomValue } from "jotai";
 import { useEffect } from "react";
 import { toast } from "@/client/lib/toast";
 
@@ -222,12 +220,11 @@ function NextMessageSuggestions() {
 /**
  * Whether the app keeps running behind its menu bar or tray icon once its
  * windows are gone, and whether the system opens it at login, as the
- * system itself has it. Shown with the Scheduled Chats feature, which both
- * come with.
+ * system itself has it. Both apply only while a chat is scheduled, and show
+ * whether or not one is.
  */
 function Background() {
   const queryClient = useQueryClient();
-  const features = useAtomValue(featuresAtom);
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
@@ -259,19 +256,16 @@ function Background() {
     }),
   );
   const { trayPlace } = osConventions();
-  if (!features.scheduled_chats) {
-    return null;
-  }
   return (
-    <SettingsSection feature="scheduled_chats" title="Background">
+    <SettingsSection title="Background">
       <SettingsCard>
         <SettingsSwitchRow
           description={
             isMacOS()
-              ? `When you quit, your chats keep working and the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
+              ? `When you quit with a chat scheduled, your chats keep working and the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
               : trayHost.data === false
                 ? `This desktop has no system tray, so closing the last window quits ${APP_NAME}.`
-                : `When you close the last window, the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
+                : `When you close the last window with a chat scheduled, the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
           }
           title={`Keep running in ${trayPlace}`}
           {...settingAnchor("keep-running")}

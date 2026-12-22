@@ -4,10 +4,15 @@ import {
   type BrowserTargetId,
   browserTargetOf,
   DocumentChangedError,
+  RELEASED_ON_LEAVING,
   StoreId,
+  TEARDOWN_RESETS,
 } from "@instrument-org/workspace/electron";
 import { type WebContents } from "electron";
 import { EventEmitter } from "node:events";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerExtensionTab } from "./extensions";
@@ -1056,6 +1061,171 @@ describe("getBrowserViewManager", () => {
       // have it shown there instead.
       expect(manager.isHostOf(501, targetId)).toBe(false);
       expect(manager.isHostOf(502, targetId)).toBe(true);
+    });
+
+    /** A guest that may sleep: silent, with DevTools closed. */
+    const quietGuest = (
+      host: EventEmitter,
+      targetId: BrowserTargetId,
+      guestId: number,
+    ) => {
+      const attached = attachGuest(host, targetId, guestId);
+      guests.track(attached.guest as unknown as WebContents, "webview");
+      Object.assign(attached.guest, {
+        isAudioMuted: () => true,
+        isCurrentlyAudible: () => false,
+        isDevToolsOpened: () => false,
+      });
+      return attached;
+    };
+
+    it("tells what watches the guests as a guest sleeps, sounds, navigates, opens DevTools or is used by a person", () => {
+      // Gone, so a person's input names no window in its log line.
+      const host = Object.assign(hostWith(1461), { isDestroyed: () => true });
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1461 })
+        .catch(() => undefined);
+      const { guest } = quietGuest(host, targetId, 14601);
+      const changed = vi.fn();
+      const stop = manager.onGuestsChanged(changed);
+      const tells = (change: () => void) => {
+        changed.mockClear();
+        change();
+        return changed.mock.calls.length > 0;
+      };
+
+      expect({
+        devTools: tells(() => guest.emit("devtools-opened")),
+        loadFailed: tells(() =>
+          // Called off, which asks nothing of the network.
+          guest.emit("did-fail-load", {}, -3, "", "https://a.example/", true),
+        ),
+        movedInPage: tells(() =>
+          guest.emit("did-navigate-in-page", {}, "https://a.example/#b", true),
+        ),
+        navigated: tells(() =>
+          guest.emit(
+            "did-frame-navigate",
+            {},
+            "https://a.example/",
+            200,
+            "OK",
+            true,
+            1,
+            1,
+          ),
+        ),
+        personInput: tells(() =>
+          guest.emit(
+            "before-mouse-event",
+            {},
+            { type: "mouseDown", x: 1, y: 1 },
+          ),
+        ),
+        sleeps: tells(() => {
+          manager.browser.sleepGuest(targetId);
+        }),
+        sound: tells(() =>
+          guest.emit("audio-state-changed", { audible: false }),
+        ),
+      }).toEqual({
+        devTools: true,
+        loadFailed: true,
+        movedInPage: true,
+        navigated: true,
+        personInput: true,
+        sleeps: true,
+        sound: true,
+      });
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+
+      stop();
+      expect(tells(() => guest.emit("devtools-closed"))).toBe(false);
+    });
+
+    it("ends what a link to the host left running on a page once the link closes", async () => {
+      const host = hostWith(1471);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1471 })
+        .catch(() => undefined);
+      const { calls, guest, sendCommand } = quietGuest(host, targetId, 14701);
+      const closing = new AbortController();
+      const linked = manager.browserOverLink(closing.signal);
+      const work = path.join(os.tmpdir(), "linked-agent", "work");
+      const outside = pathToFileURL(
+        path.join(os.tmpdir(), "linked-agent", "elsewhere.txt"),
+      ).href;
+      /** Whether the page may take its tab to `outside`, as a link on it would. */
+      const mayLeave = () => {
+        const preventDefault = vi.fn();
+        guest.emit("will-frame-navigate", {
+          isMainFrame: true,
+          preventDefault,
+          url: outside,
+        });
+        return preventDefault.mock.calls.length === 0;
+      };
+
+      const events = (
+        await linked.events(targetId, new AbortController().signal)
+      )[Symbol.asyncIterator]();
+      const ended = events.next();
+      await linked.sendCommand(targetId, "Page.startScreencast", {});
+      await linked.sendCommand(
+        targetId,
+        "Page.addScriptToEvaluateOnNewDocument",
+        { source: "void 0" },
+      );
+      await linked.sendCommand(
+        targetId,
+        "Security.setIgnoreCertificateErrors",
+        { ignore: true },
+      );
+      await linked.sendCommand(
+        targetId,
+        "Runtime.addBinding",
+        { name: "toAgent" },
+        "frame-session",
+      );
+      await linked.setAgentFileRoots(targetId, [work]);
+      // A page being cast stays awake.
+      linked.sleepGuest(targetId);
+      expect({
+        asleep: manager.browser.isGuestAsleep(targetId),
+        mayLeave: mayLeave(),
+      }).toEqual({ asleep: false, mayLeave: false });
+      calls.length = 0;
+      sendCommand.mockClear();
+
+      closing.abort();
+      await vi.advanceTimersByTimeAsync(0);
+
+      await expect(ended).resolves.toEqual({ done: true, value: undefined });
+      const putBack = [...RELEASED_ON_LEAVING, ...TEARDOWN_RESETS].map(
+        ([method]) => method,
+      );
+      const sentTo = (frameSession?: string) =>
+        sendCommand.mock.calls
+          .filter((call) => Reflect.get(call, 2) === frameSession)
+          .map(([method]) => method);
+      expect({ frame: sentTo("frame-session"), page: sentTo() }).toEqual({
+        frame: [...putBack, "Runtime.removeBinding"],
+        page: [
+          ...putBack,
+          "Page.removeScriptToEvaluateOnNewDocument",
+          "Security.setIgnoreCertificateErrors",
+          "Target.setAutoAttach",
+        ],
+      });
+      manager.browser.sleepGuest(targetId);
+      expect({
+        asleep: manager.browser.isGuestAsleep(targetId),
+        mayLeave: mayLeave(),
+      }).toEqual({ asleep: true, mayLeave: true });
     });
 
     describe("keeping a spare guest for the next page tab", () => {

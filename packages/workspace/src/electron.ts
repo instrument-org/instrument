@@ -69,6 +69,15 @@ export {
   videoProviderConnected,
 } from "./lib/chat/sign-in-wake";
 export { chatWorkingIn, isDrivenByWorkingAgent } from "./lib/chat/driven-tabs";
+export {
+  emptyLeftOnPage,
+  frameAutoAttach,
+  type LeftOnPage,
+  noteLeftOnPage,
+  RELEASED_ON_LEAVING,
+  TEARDOWN_RESETS,
+  undoLeftOnPage,
+} from "./logic/server/routes/cdp-bridge";
 export { isPageWork } from "./logic/server/routes/cdp-task-bridge";
 export {
   type AccountCheck,
@@ -490,7 +499,10 @@ export {
   type MainState,
   type MainStateSource,
 } from "./lib/workspace-host/main-state";
-export { type BrowserState } from "./lib/workspace-host/main-state/browser";
+export {
+  type BrowserState,
+  browserStateOf,
+} from "./lib/workspace-host/main-state/browser";
 export {
   type CredentialsState,
   credentialsStateOf,

@@ -239,7 +239,7 @@ const PASSES_CLOSED_FILE_GATE =
  * letting it run. Turning it off carries no filter, which the browser refuses
  * ("Target filter should be empty when disabling auto-attach").
  */
-function frameAutoAttach(
+export function frameAutoAttach(
   autoAttach: boolean,
 ): Protocol.Target.SetAutoAttachRequest {
   const base = { autoAttach, flatten: true, waitForDebuggerOnStart: false };
@@ -253,7 +253,7 @@ function frameAutoAttach(
  * an interception or a debugger it set up would otherwise go on holding them
  * for the person with nobody left to release it.
  */
-const RELEASED_ON_LEAVING: [string, Record<string, unknown>][] = [
+export const RELEASED_ON_LEAVING: [string, Record<string, unknown>][] = [
   ["Fetch.disable", {}],
   ["Debugger.disable", {}],
 ];
@@ -273,7 +273,7 @@ const WITHHELD_EVENTS =
 const ADDRESSED_EVENTS = /^(?:Network|Fetch|Page)\./;
 
 /** The overrides a closing connection puts back, each as its neutral value. */
-const TEARDOWN_RESETS: [string, Record<string, unknown>][] = [
+export const TEARDOWN_RESETS: [string, Record<string, unknown>][] = [
   ["Network.setBlockedURLs", { urls: [] }],
   ["Network.setExtraHTTPHeaders", { headers: {} }],
   ["Network.setCacheDisabled", { cacheDisabled: false }],
@@ -335,17 +335,17 @@ const UNDONE_ON_LEAVING: Record<string, [string, Record<string, unknown>]> = {
  * that reads a password field as it is typed, say), a binding the page can
  * call, a setting in `UNDONE_ON_LEAVING`.
  */
-interface LeftOnPage {
+export interface LeftOnPage {
   bindings: Set<string>;
   changed: Set<string>;
   scripts: Set<string>;
 }
 
-function emptyLeftOnPage(): LeftOnPage {
+export function emptyLeftOnPage(): LeftOnPage {
   return { bindings: new Set(), changed: new Set(), scripts: new Set() };
 }
 
-function noteLeftOnPage(
+export function noteLeftOnPage(
   left: LeftOnPage,
   method: string,
   params: unknown,
@@ -390,7 +390,9 @@ function noteLeftOnPage(
 }
 
 /** The commands that take back what a connection left on its page. */
-function undoLeftOnPage(left: LeftOnPage): [string, Record<string, unknown>][] {
+export function undoLeftOnPage(
+  left: LeftOnPage,
+): [string, Record<string, unknown>][] {
   return [
     ...[...left.scripts].map(
       (identifier): [string, Record<string, unknown>] => [
@@ -1036,10 +1038,12 @@ export function openTargetSession({
     // opened (a link, a script setting `location`), and the person can open
     // one in a tab the agent drives. Until the tab leaves it, the agent may
     // navigate away and nothing else. A refusal is judged against main's
-    // document read again, since the one the bridge last heard can be older.
+    // document read again, since the one the bridge last heard can be older,
+    // and against that one where main could not answer (its link to this
+    // process gone), so the agent hears the refusal rather than waiting.
     const judged = !PASSES_CLOSED_FILE_GATE.test(method);
     if (judged && closedTo(frame) !== undefined) {
-      await readDocument();
+      await readDocument().catch(workspaceConfig.captureException);
     }
     const gateRefusal = judged ? closedTo(frame) : undefined;
     if (gateRefusal !== undefined) {

@@ -2,15 +2,12 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type WorkspaceConfig } from "../../../types";
-import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { type LayoutMarks } from "../../layout-marks";
-import { createSnapshot } from "../../snapshot";
+import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
-import { type MainState, mainStateOf } from "../main-state";
 import { notServedYet, notServedYetGroup } from "../not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import {
-  configFromMain,
   mainClientInProcess,
   mainClientOver,
   mainLinkOver,
@@ -62,18 +59,16 @@ function makeServices() {
   return { marks, services, trees };
 }
 
-/** Main's config, as much of it as these tests reach. */
+/** Main's config: the tests' own, noting what it captures. */
 function makeConfig() {
   const captured: unknown[] = [];
-  const config = {
-    apps: createMemoryAppsConfig(),
+  const config: WorkspaceConfig = {
+    ...getWorkspaceConfig(),
     captureException: (error: unknown, context?: unknown) => {
       captured.push({ context, error });
     },
-  } satisfies Partial<WorkspaceConfig>;
-  // Only these are reached: what main's state is read from, and
-  // `captureException`.
-  return { captured, config: config as WorkspaceConfig };
+  };
+  return { captured, config };
 }
 
 /** What main serves the host over a node MessageChannel, and the host's link to it. */
@@ -95,29 +90,6 @@ function linked(config: WorkspaceConfig, services: MainServices) {
 }
 
 describe("main's contract with the host", () => {
-  it("throws for a row no work serves yet, naming it", () => {
-    const { config } = makeConfig();
-    const state = createSnapshot<MainState>("Main's state");
-    state.set(mainStateOf(config));
-    const served = configFromMain({
-      main: linked(config, makeServices().services),
-      start: {
-        canAnswerTabAsks: true,
-        hasCamera: true,
-        hasPersonHistory: true,
-        hasWindow: true,
-      },
-      state,
-    });
-
-    expect(served.browser.createTarget).toThrow(
-      "not served yet: browser.createTarget",
-    );
-    expect(served.browser.isGuestAsleep).toThrow(
-      "not served yet: browser.isGuestAsleep",
-    );
-  });
-
   it("reaches main's services over a port, and captures a notice main fails to apply", async () => {
     const { captured, config } = makeConfig();
     const { marks, services, trees } = makeServices();

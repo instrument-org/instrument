@@ -76,7 +76,8 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
-| `call` | host to main | Answered once by main (79 rows). |
+| `call` | host to main | Answered once by main (78 rows). |
+| `json` | host to main | Answered once by main as JSON text, which costs main one `JSON.stringify` where a large object would cost it oRPC's walk and a structured clone (1 row: the browser's CDP commands). |
 | `stream` | host to main | Items main yields until the call's signal aborts (4 rows: the browser's events and three of the copier's). |
 | `notice` | host to main | Told one way through the notice lane (19 rows). |
 | `mirror` | main to host | Read synchronously from the host's copy of main's state (28 functions). |

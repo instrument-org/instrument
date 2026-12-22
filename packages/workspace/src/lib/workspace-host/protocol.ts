@@ -378,25 +378,29 @@ export type MainState = BrowserState &
  * - `call`: answered once; its arguments go as they are, an `AbortSignal`
  *   among them, or in an options argument's `signal`, as the call's own
  *   signal, and an answer of bytes comes back as a `Buffer`.
+ * - `json`: a `call` whose answer crosses as JSON text, for a large answer
+ *   of JSON's own values (a CDP answer): one `JSON.stringify` and the clone
+ *   of one string, where an object takes oRPC's walk of every value and a
+ *   structured clone of the whole.
  * - `stream`: answered with what it yields, item by item, until the call's
  *   signal aborts or the stream ends.
  * - `notice`: told one way through the notice lane (`noticeLane`), returning
  *   at once, as the synchronous function it stands for does; the host's
  *   stand-in answers a promise that settles once main has applied it.
  */
-export type RowKind = "call" | "notice" | "stream";
+export type RowKind = "call" | "json" | "notice" | "stream";
 
 /**
  * How a function answering `R` may cross, so the host's stand-in answers as
  * the function's own type says: a promise of an async iterable as a
- * `stream`, any other promise as a `call`, and nothing as a `notice`. A
- * function answering a value at once crosses no way: the host reads it from
- * its copy of main's state instead.
+ * `stream`, any other promise as a `call` or `json`, and nothing as a
+ * `notice`. A function answering a value at once crosses no way: the host
+ * reads it from its copy of main's state instead.
  */
 type RowKindOf<R> = [R] extends [PromiseLike<infer A>]
   ? [A] extends [AsyncIterable<unknown>]
     ? "stream"
-    : "call"
+    : "call" | "json"
   : [R] extends [undefined | void]
     ? "notice"
     : never;
@@ -474,7 +478,7 @@ export const browserRows = {
     memoryLevel: "call",
     noteRestore: "notice",
     pageLayout: "call",
-    sendCommand: "call",
+    sendCommand: "json",
     setAgentFileRoots: "call",
     sleepGuest: "notice",
     stopScreencast: "notice",

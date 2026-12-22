@@ -50,6 +50,7 @@ async function macMenuBar() {
     return createAppWindowMenu({
       canMerge: true,
       canReopenClosed: true,
+      hasScheduledChats: false,
       isAnswered: () => true,
       mergeAll: () => {},
       offered: new Map(),
@@ -57,6 +58,7 @@ async function macMenuBar() {
       openWindows: [],
       openNew: () => {},
       openNewWithChat: () => {},
+      openNewScheduledChat: () => {},
       reopenClosed: () => {},
       reopenEntry: () => {},
       recentlyClosed: [],

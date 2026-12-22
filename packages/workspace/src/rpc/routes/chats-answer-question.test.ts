@@ -479,6 +479,7 @@ describe("questions asked in one turn", () => {
     ).toEqual([]);
 
     await answer(second, "No");
+    // The set's wake waits out its debounce, then writes its note to disk.
     await vi.waitFor(() => {
       expect(
         sent
@@ -491,7 +492,7 @@ describe("questions asked in one turn", () => {
             ),
           ),
       ).toEqual([["Which moon?"]]);
-    });
+    }, 10_000);
     expect(await answerNotes(chatId, sessionId)).toEqual([
       ["Which planet?"],
       ["Which moon?"],

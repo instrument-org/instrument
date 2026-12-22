@@ -60,6 +60,7 @@ export function sessionOf(session: FoldedSession): Session.Type {
     ...(settings.archived?.value && { archivedAt: settings.archived.at }),
     ...(settings.starred?.value && { starredAt: settings.starred.at }),
     ...(settings.project?.value && { project: settings.project.value }),
+    ...(settings.schedule?.value && { schedule: settings.schedule.value }),
     ...(unread?.value && {
       unreadAt: unread.at,
       ...(unread.value === "marked" && { unreadByUser: true }),

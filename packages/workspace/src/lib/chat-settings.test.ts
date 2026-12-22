@@ -4,10 +4,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { chatFor } from "../test/helpers/chat-record";
-import { chatModelURI, setChatModel } from "./chat-settings";
+import { chatModelURI, chatSchedule, setChatModel } from "./chat-settings";
 import { ChatWrites } from "./chat-writes";
 import { chatDir, sessionOfChat } from "./record-folders";
 import { parseRecordFileName } from "./records/file-names";
+import { DeviceIdSchema } from "../schemas/device-id";
 
 const GLM = AIGatewayModelURI.Schema.parse(
   "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -58,5 +59,35 @@ describe("the chat's model", () => {
     )._unsafeUnwrap();
 
     expect(await chatModelURI(chatId)).toBeUndefined();
+  });
+});
+
+describe("the chat's schedule", () => {
+  it("says when the chat is archived, which the scheduler runs none of", async () => {
+    const chatId = await chatFor();
+    const sessionId = sessionOfChat(chatId);
+    if (!sessionId) {
+      throw new Error("expected the chat's session");
+    }
+    (
+      await ChatWrites.setting(chatId, sessionId, {
+        field: "schedule",
+        value: {
+          name: "Morning paper",
+          paused: false,
+          rule: { start: "2036-01-03T09:00:00", timeZone: "Europe/London" },
+          runsOn: DeviceIdSchema.parse("dev_7Q2M4K9X"),
+        },
+      })
+    )._unsafeUnwrap();
+    expect(await chatSchedule(chatId)).toMatchObject({ archived: false });
+
+    (
+      await ChatWrites.setting(chatId, sessionId, {
+        field: "archived",
+        value: true,
+      })
+    )._unsafeUnwrap();
+    expect(await chatSchedule(chatId)).toMatchObject({ archived: true });
   });
 });

@@ -1,6 +1,8 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { type SettingsTab } from "@/client/atoms/settings-modal";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import {
+  drawsEntry,
   featureTab,
   matchSettings,
   SETTINGS_INDEX,
@@ -92,6 +94,7 @@ function useSettingsEntries({
   tabs: SettingsTab[];
 }): SettingsEntry[] {
   const isDeveloperMode = useDeveloperMode();
+  const features = useAtomValue(featuresAtom);
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const { data: providers = [] } = useQuery(
     rpcClient.providerConfig.live.list.experimental_liveOptions({
@@ -112,9 +115,8 @@ function useSettingsEntries({
   );
   const entries: SettingsEntry[] = [
     ...pages,
-    ...SETTINGS_INDEX.filter(
-      (entry) =>
-        isDeveloperMode || !("developerOnly" in entry && entry.developerOnly),
+    ...SETTINGS_INDEX.filter((entry) =>
+      drawsEntry(entry, { developerMode: isDeveloperMode, features }),
     ),
     ...providers.map((config) => ({
       detail: providerMetadataMap.get(config.type)?.name,

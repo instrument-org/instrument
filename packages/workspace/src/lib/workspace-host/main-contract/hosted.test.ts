@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type HostedLeases, type WorkspaceConfig } from "../../../types";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot } from "../../snapshot";
+import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { type MainState, mainStateOf } from "../main-state";
 import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
@@ -47,6 +48,7 @@ function makeConfig() {
   };
   const config: Partial<WorkspaceConfig> = {
     apps: createMemoryAppsConfig(),
+    browser: getWorkspaceConfig().browser,
     captureException: () => undefined,
     hostedLimiter,
     isHostedFeatureAvailable: () => false,

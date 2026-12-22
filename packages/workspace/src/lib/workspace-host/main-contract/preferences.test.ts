@@ -5,6 +5,7 @@ import { type WorkspaceConfig } from "../../../types";
 import { type AppSetting } from "../../app-settings";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot } from "../../snapshot";
+import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { type MainState, mainStateOf } from "../main-state";
 import { preferencesStateOf } from "../main-state/preferences";
@@ -58,6 +59,7 @@ function mainConfig(preferences: Partial<WorkspaceConfig>) {
   // `captureException` are reached.
   return {
     apps: createMemoryAppsConfig(),
+    browser: getWorkspaceConfig().browser,
     captureException: () => undefined,
     ...preferences,
   } satisfies Partial<WorkspaceConfig> as WorkspaceConfig;

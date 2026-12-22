@@ -11,6 +11,7 @@ import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot, type Snapshot } from "../../snapshot";
+import { getWorkspaceConfig } from "../../workspace-config";
 import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
 import { type InboxBatch, inbox } from "../internal/inbox";
 import { type LinkInterceptor, overPort, serveOnPort } from "../link";
@@ -69,6 +70,7 @@ function makeConfig() {
   const listed = [model("claude-sonnet")];
   const config: Partial<WorkspaceConfig> = {
     apps: createMemoryAppsConfig(),
+    browser: getWorkspaceConfig().browser,
     captureException: (error: unknown) => {
       told.push({ captured: error });
     },

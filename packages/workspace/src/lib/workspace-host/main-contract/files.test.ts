@@ -9,6 +9,7 @@ import { type WorkspaceConfig } from "../../../types";
 import { type CloudService } from "../../cloud-service";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot } from "../../snapshot";
+import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { type MainState, mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
@@ -67,6 +68,7 @@ function mainConfig(files: Partial<WorkspaceConfig>) {
   // `captureException` are reached.
   return {
     apps: createMemoryAppsConfig(),
+    browser: getWorkspaceConfig().browser,
     captureException: () => undefined,
     trashItem: () => Promise.resolve(),
     ...files,

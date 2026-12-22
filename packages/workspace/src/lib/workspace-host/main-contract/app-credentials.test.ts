@@ -6,6 +6,7 @@ import { type AppConnection } from "../../apps/connection";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { type McpOAuthStore } from "../../apps/mcp/oauth-provider";
 import { createSnapshot } from "../../snapshot";
+import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { type MainState, mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
@@ -79,9 +80,11 @@ function memoryOAuthStore(): McpOAuthStore {
 
 /** Main's config, as much of it as these tests reach. */
 function mainConfig(apps: WorkspaceAppsConfig) {
-  // Only `apps` and `captureException` are reached.
+  // Only what main's state is read from, `apps` and `captureException`
+  // are reached.
   const config: Partial<WorkspaceConfig> = {
     apps,
+    browser: getWorkspaceConfig().browser,
     captureException: () => undefined,
   };
   return config as WorkspaceConfig;

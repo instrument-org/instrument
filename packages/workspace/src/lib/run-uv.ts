@@ -10,6 +10,7 @@ import {
   withSystemCertificates,
   withSystemProxy,
 } from "./native-env";
+import { programEnv } from "./program-search-path";
 import { writeRuntimeFile } from "./capabilities/runtime-file";
 import { chatNativeReach } from "./chat-native-reach";
 import {
@@ -94,7 +95,7 @@ export async function runUvCommand({
   }
   const env = withSystemCertificates(
     withSystemProxy({
-      ...inheritedEnv(process.env, spawned),
+      ...inheritedEnv(programEnv(), spawned),
       ...(lockfilePinned ? pinnedEnv : { ...pinnedEnv, UV_EXCLUDE_NEWER }),
     }),
   );

@@ -16,6 +16,7 @@ import {
   outsidePlan,
   projectFolder,
 } from "../pnpm-outside";
+import { programSearchPath } from "../program-search-path";
 import { PNPM_NAME, runPnpmCommand } from "../run-pnpm";
 import { systemNote } from "../../model-text/notes/system-note";
 import { chatMayMake, keepOutOfSync } from "../dependency-folder-sync";
@@ -142,9 +143,10 @@ export function createPnpmCommand(chatId: ChatId, layout: WorkspaceFsLayout) {
 
     // The host's PATH, which the shell's own does not carry: pnpm's shims
     // call sed, uname and node from it.
+    const searchPath = programSearchPath();
     const env = {
       ...Object.fromEntries(ctx.env),
-      ...(process.env.PATH && { PATH: process.env.PATH }),
+      ...(searchPath && { PATH: searchPath }),
     };
 
     // The shell's cwd as a host path.

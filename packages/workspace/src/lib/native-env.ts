@@ -4,6 +4,7 @@ import path from "node:path";
 import { getCACertificates } from "node:tls";
 
 import { type NativeReach, reachesSshKeys } from "./native-sandbox";
+import { programEnv } from "./program-search-path";
 import { runtimeLayout } from "./runtime-dir";
 import { lastKnownInstalledProxyFor } from "./system-proxy";
 import { getWorkspaceConfig } from "./workspace-config";
@@ -80,7 +81,8 @@ const INHERITED = new Set(
 );
 
 /**
- * The app's environment as a native command may see it. Names compare
+ * The app's environment as a native command may see it, by default with
+ * the PATH programs run with (`programSearchPath`). Names compare
  * without case, as Windows does, and every locale variable (`LC_*`) is kept.
  * The ssh-agent's socket is kept for a command whose rules allow `~/.ssh`,
  * so `ssh` signs in with the keys the agent holds once the person allowed
@@ -88,7 +90,7 @@ const INHERITED = new Set(
  * command to them: one nothing holds could read the keys themselves.
  */
 export function inheritedEnv(
-  env: NodeJS.ProcessEnv = process.env,
+  env: NodeJS.ProcessEnv = programEnv(),
   /** The command as `wrapNativeCommand` left it. */
   spawned?: { reach?: NativeReach; unheld?: NativeReach },
 ): Record<string, string> {

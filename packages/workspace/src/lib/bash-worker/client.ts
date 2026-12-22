@@ -14,6 +14,7 @@ import { ensureVenv } from "../venv";
 import { keepOriginal } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
 import { ensurePythonEnvironmentHere } from "../skill-environments";
+import { programSearchPath } from "../program-search-path";
 import { refreshPythonBaseIfDue } from "../python-base";
 import {
   type CommandRuns,
@@ -235,7 +236,7 @@ export function createRemoteBash(
             execOptions,
             id,
             chat: chatId ? { dir: chatDir(chatId), id: chatId } : undefined,
-            path: process.env.PATH,
+            path: programSearchPath(),
             projects,
             stream: sink !== undefined,
             type: "exec",

@@ -12,6 +12,7 @@ import { absolutePathJoin } from "../../absolute-path-join";
 import { commandLineToolsEnv } from "../../command-line-tools-env";
 import { nodeBuildEnvFor, uvBuildEnvFor } from "../../tool-isolation-env";
 import { shellPathReady } from "../../login-shell-path";
+import { programSearchPath } from "../../program-search-path";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { macAppNamed } from "../../mac-apps/bundled-apps";
 import { appProgramPath } from "../app-program";
@@ -166,6 +167,7 @@ async function appProgramLaunchFor(
   if ("error" in program) {
     return err(program.error);
   }
+  const searchPath = programSearchPath();
   return ok({
     args: listed.args,
     command: program.path,
@@ -173,7 +175,7 @@ async function appProgramLaunchFor(
     // of this app's own settings.
     env: {
       HOME: os.homedir(),
-      ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
+      ...(searchPath ? { PATH: searchPath } : {}),
       TMPDIR: os.tmpdir(),
       USER: os.userInfo().username,
     },
@@ -335,13 +337,13 @@ function packageName(spec: string): string {
  */
 function uvEnv(): Record<string, string> {
   const { runtimeDir, uvBinPath } = getWorkspaceConfig();
+  const searchPath = programSearchPath();
   return {
     ...commandLineToolsEnv(),
     ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
-    PATH: [
-      path.dirname(uvBinPath),
-      ...(process.env.PATH ? [process.env.PATH] : []),
-    ].join(path.delimiter),
+    PATH: [path.dirname(uvBinPath), ...(searchPath ? [searchPath] : [])].join(
+      path.delimiter,
+    ),
     TERM: "dumb",
     ...pick(uvBuildEnvFor(runtimeDir), [
       "UV_CACHE_DIR",

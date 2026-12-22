@@ -10,6 +10,7 @@ import {
   withSystemCertificates,
   withSystemProxy,
 } from "../native-env";
+import { programEnv } from "../program-search-path";
 import { SCRIPT_CHANNEL_FD, type ScriptChannel } from "../capabilities/channel";
 
 import {
@@ -222,7 +223,7 @@ export async function execShim(
   const { launch, spawnEnv, stderrJoined, tokenLine } = launchWithChannel(
     spawned,
     {
-      ...(ownEnvOnly ? {} : inheritedEnv(process.env, spawned)),
+      ...(ownEnvOnly ? {} : inheritedEnv(programEnv(), spawned)),
       ...subprocessOptions.env,
     },
     scriptChannel,

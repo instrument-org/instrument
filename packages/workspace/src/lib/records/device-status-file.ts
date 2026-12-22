@@ -293,7 +293,7 @@ export async function readDarkWake(
   }
   try {
     const { stdout } = await run(
-      "ioreg",
+      "/usr/sbin/ioreg",
       ["-n", "IOPMrootDomain", "-r", "-d1"],
       { encoding: "utf8", timeout: 5000 },
     );

@@ -48,6 +48,7 @@ vi.mock("electron", async () => {
       on: (event: string, listener: (...args: unknown[]) => void) =>
         appEvents.on(event, listener),
     },
+    powerMonitor: new Emitter(),
     MessageChannelMain: class {
       port1 = port();
       port2 = port();
@@ -130,8 +131,10 @@ function lastHost() {
           jsonrpc: "2.0",
           result: {
             build: "1.0.0",
+            loadedAt: Date.now(),
             nonce: hello.params.nonce,
             pid: child.pid,
+            processStartedAt: Date.now(),
             protocolVersion: 2,
             run: start.run,
           },

@@ -88,7 +88,7 @@ export interface SupervisedRun<C extends HostConnection> {
    * starts once it is answered, either way, so a long start (the boot
    * migrations, the workspace's own start) is never taken for a stuck host.
    */
-  start(): Promise<void>;
+  start: () => Promise<void>;
 }
 
 /** How a started host ended, and what the supervisor does next. */

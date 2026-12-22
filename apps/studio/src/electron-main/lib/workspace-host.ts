@@ -64,7 +64,7 @@ export function workspaceProcessStoppedAt(): string | undefined {
 /** A forked host: its control connection, and the grant of more ports to it. */
 type ForkedHost = HostConnection & {
   /** Posts `port` to the process, named by `grant`. */
-  grant(grant: HostPortGrant, port: MessagePortMain): void;
+  grant: (grant: HostPortGrant, port: MessagePortMain) => void;
 };
 
 /** The host's entry, built beside the main process's own (`electron.vite.config.ts`). */

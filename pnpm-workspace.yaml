@@ -35,7 +35,7 @@ catalog:
   hono: ^4.13.23
   react: ^19.3.1
   react-dom: ^19.3.1
-  typescript: 7.0.2
+  typescript: 7.1.2
   typescript-result: ^3.5.2
   vite: ^8.4.2
   vitest: ^5.1.2
@@ -91,6 +91,37 @@ minimumReleaseAgeExclude:
   # Taken ahead of the age cutoff: it names Claude Code 2.1.354, the first
   # release that lists Claude Opus 5.6 and Sonnet 5.6 for a Claude account.
   - "@anthropic-ai/claude-agent-sdk@0.3.354"
+  # Taken ahead of the age cutoff: TypeScript 7.1 checks the largest package in
+  # under half the memory of 7.0, and type-aware lint runs on the same compiler.
+  - "typescript@7.1.2"
+  - "@typescript/typescript-win32-x64@7.1.2"
+  - "@typescript/typescript-win32-arm64@7.1.2"
+  - "@typescript/typescript-linux-x64@7.1.2"
+  - "@typescript/typescript-linux-arm@7.1.2"
+  - "@typescript/typescript-linux-arm64@7.1.2"
+  - "@typescript/typescript-darwin-x64@7.1.2"
+  - "@typescript/typescript-darwin-arm64@7.1.2"
+  - "@typescript/typescript-aix-ppc64@7.1.2"
+  - "@typescript/typescript-android-arm64@7.1.2"
+  - "@typescript/typescript-freebsd-arm64@7.1.2"
+  - "@typescript/typescript-freebsd-x64@7.1.2"
+  - "@typescript/typescript-linux-loong64@7.1.2"
+  - "@typescript/typescript-linux-mips64el@7.1.2"
+  - "@typescript/typescript-linux-ppc64@7.1.2"
+  - "@typescript/typescript-linux-riscv64@7.1.2"
+  - "@typescript/typescript-linux-s390x@7.1.2"
+  - "@typescript/typescript-netbsd-arm64@7.1.2"
+  - "@typescript/typescript-netbsd-x64@7.1.2"
+  - "@typescript/typescript-openbsd-arm64@7.1.2"
+  - "@typescript/typescript-openbsd-x64@7.1.2"
+  - "@typescript/typescript-sunos-x64@7.1.2"
+  - "oxlint-tsgolint@7.1.2000"
+  - "@oxlint-tsgolint/win32-x64@7.1.2000"
+  - "@oxlint-tsgolint/win32-arm64@7.1.2000"
+  - "@oxlint-tsgolint/linux-x64@7.1.2000"
+  - "@oxlint-tsgolint/linux-arm64@7.1.2000"
+  - "@oxlint-tsgolint/darwin-x64@7.1.2000"
+  - "@oxlint-tsgolint/darwin-arm64@7.1.2000"
 
 overrides:
   # The node-abi electron-builder resolves can predate the Electron Studio builds

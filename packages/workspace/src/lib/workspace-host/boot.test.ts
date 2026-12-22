@@ -1,4 +1,5 @@
 import { noopModelCache } from "@instrument-org/ai-gateway/model-cache";
+import ms from "ms";
 import fs from "node:fs";
 import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
@@ -21,6 +22,7 @@ import { StoreId } from "../../schemas/store-id";
 import { unavailableWebSearchClient } from "../../schemas/web-search";
 import { type WorkspaceConfig } from "../../types";
 import { type HostClient } from "./host-router";
+import { stampInboxSeq } from "./inbox-barrier";
 import { overPort, serveOnPort } from "./link";
 import {
   type ConfigFromMain,
@@ -195,9 +197,16 @@ type Main = ReturnType<typeof makeMain>;
 /**
  * One run of the host, as a process of its own would be: the boot's modules
  * loaded anew, its start set, and main's ports to it granted on new
- * channels. Answers main's client of the host port and the boot's start.
+ * channels, main's answers stamped with `postedSeq()` where given, as main
+ * stamps them with the last inbox batch it posted the run
+ * (`stampInboxSeq`). Answers main's client of the host port and the boot's
+ * start.
  */
-async function bootHost(main: Main, run: number) {
+async function bootHost(
+  main: Main,
+  run: number,
+  { postedSeq }: { postedSeq?: () => number } = {},
+) {
   vi.resetModules();
   const { acceptGrant, startInHost } = await import("./boot");
   const { setHostStart } = await import("./host-start");
@@ -227,7 +236,10 @@ async function bootHost(main: Main, run: number) {
     toMain.port2,
     {},
     {
-      interceptors: [throwWireErrors],
+      interceptors: [
+        throwWireErrors,
+        ...(postedSeq ? [stampInboxSeq(postedSeq)] : []),
+      ],
     },
   );
   acceptGrant({ name: "main", t: "port" }, toMain.port1);
@@ -308,6 +320,58 @@ describe("the host's boot", () => {
         path.join(localRecordsLayout(main.machineDir).chatsDir, id),
       ),
     ).not.toEqual([]);
+  });
+
+  it("starts where main's answers wait for batches main told before the start", async () => {
+    const main = makeMain();
+    let posted = 0;
+    const { host, start } = await bootHost(main, 1, {
+      postedSeq: () => posted,
+    });
+
+    // Main's first batch, then one of messages that wait for no start, as
+    // main tells a run it has linked before asking it to start.
+    void host.internal.inbox.post({
+      messages: [{ state: mainStateOf(main.config), type: "mainState" }],
+      seq: 1,
+    });
+    void host.internal.inbox.post({
+      messages: [
+        { front: true, type: "setWorkspaceInFront" },
+        { path: process.env.PATH ?? "", type: "programSearchPath" },
+      ],
+      seq: 2,
+    });
+    posted = 2;
+
+    // The start values main answers are stamped with batch 2.
+    await start();
+
+    await expect(host.workspace.decision.available()).resolves.toBe(false);
+  });
+
+  it("fails the start where main's state has not arrived in time", async () => {
+    const main = makeMain();
+    const { start } = await bootHost(main, 1);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    closing.push(() => {
+      vi.useRealTimers();
+    });
+
+    let failure: unknown;
+    start().catch((error: unknown) => {
+      failure = error;
+    });
+    while (!standIn.happened.includes("start values answered")) {
+      await settle();
+    }
+    vi.advanceTimersByTime(ms("30 seconds") - 1);
+    await settle();
+    expect(failure).toBe(undefined);
+    vi.advanceTimersByTime(1);
+    await settle();
+
+    expect(failure).toEqual(new Error("Main's state did not arrive in 30s"));
   });
 
   it("starts again as run 2 on new ports, over what run 1 wrote", async () => {

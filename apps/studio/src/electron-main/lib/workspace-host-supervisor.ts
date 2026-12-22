@@ -21,18 +21,28 @@ export const HOST_RESTART_LIMIT = 3;
 /**
  * Ends after which the host is never started again, since a new one would
  * end the same way: Chromium could not launch the process or found its code
- * changed on disk, the host could not read its start, or it speaks another
- * protocol version (the app's files were replaced under the running app).
+ * changed on disk, the host could not read its start, it speaks another
+ * protocol version (the app's files were replaced under the running app),
+ * or its workspace failed to start or did not start in time.
  */
 const NEVER_RETRIED: readonly string[] = [
   "launch-failed",
   "integrity-failure",
   "bad-start",
   "protocol-mismatch",
+  "start-failed",
+  "start-timeout",
 ];
 
 /** How long the quit waits for the host to exit once asked, before killing it. */
 export const HOST_SHUTDOWN_WAIT_MS = ms("1 second");
+
+/**
+ * How long a host has to answer control `start` before it is killed: its
+ * workspace's own start (the chat index read, the actor up), which no ping
+ * checks, with room for a large workspace on a slow disk.
+ */
+export const HOST_START_WAIT_MS = ms("2 minutes");
 
 /** How long after each end the host is started again, the last repeated. */
 const RESTART_DELAYS_MS = [ms("1 second"), ms("5 seconds"), ms("15 seconds")];
@@ -85,8 +95,10 @@ export interface SupervisedRun<C extends HostConnection> {
   run: number;
   /**
    * Sends control `start`, and settles with its answer. The heartbeat
-   * starts once it is answered, either way, so a long start (the boot
-   * migrations, the workspace's own start) is never taken for a stuck host.
+   * starts once it is answered, so a long start (the boot migrations, the
+   * workspace's own start) is never taken for a stuck host; one not
+   * answered in `HOST_START_WAIT_MS`, or answered with a failure, ends the
+   * host, and no other is started.
    */
   start: () => Promise<void>;
 }
@@ -117,6 +129,8 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   #connection: C | undefined;
   /** When each host that ended on its own ended, within `RESTART_WINDOW_MS`. */
   #endedAt: number[] = [];
+  /** Why the supervisor gave up on the host for the rest of the app's run (`giveUp`). */
+  #gaveUp: string | undefined;
   /** The host's pid, as its `hello` said, while that host runs. */
   #greetedPid: number | undefined;
   #heartbeat: NodeJS.Timeout | undefined;
@@ -127,6 +141,8 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   #nextRun = 1;
   readonly #onEnd = new Set<() => void>();
   readonly #onPing: ((ping: HostPing, pid: number) => void) | undefined;
+  /** Ends the running host, told as ending for the reason given, while one runs. */
+  #refuse: ((reason: string, why: string) => void) | undefined;
   readonly #restartDelaysMs: readonly number[];
   #restartTimer: NodeJS.Timeout | undefined;
   readonly #runs:
@@ -172,9 +188,9 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     this.#runs = runs;
   }
 
-  /** Starts the host, where none is running and the supervisor is not stopped. */
+  /** Starts the host, where none is running and the supervisor neither stopped nor gave up. */
   start(): void {
-    if (this.#stopped || this.#connection) {
+    if (this.#stopped || this.#gaveUp || this.#connection) {
       return;
     }
     const nonce = this.#makeNonce();
@@ -211,6 +227,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       endedFor = reason;
       connection.kill();
     };
+    this.#refuse = refuse;
     const ask = (
       method: "ping" | "start",
       answered: (message: HostResponse) => void,
@@ -318,20 +335,40 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
               reject(new Error(`Workspace process ${pid} has ended`));
               return;
             }
+            const waitMs = HOST_START_WAIT_MS;
+            const timer = setTimeout(() => {
+              ended = undefined;
+              reject(
+                new Error(
+                  `Workspace process ${pid} did not start in ${ms(waitMs)}`,
+                ),
+              );
+              refuse(
+                "start-timeout",
+                `did not start in ${ms(waitMs)}; killing it`,
+              );
+            }, waitMs);
+            timer.unref();
             ended = () => {
+              clearTimeout(timer);
               reject(
                 new Error(`Workspace process ${pid} ended before it started`),
               );
             };
             ask("start", (answer) => {
+              clearTimeout(timer);
               ended = undefined;
-              startHeartbeat(pid);
               if ("error" in answer) {
                 reject(
                   new Error(answer.error.message, { cause: answer.error.data }),
                 );
+                refuse(
+                  "start-failed",
+                  `did not start (${answer.error.message}); killing it`,
+                );
                 return;
               }
+              startHeartbeat(pid);
               resolve();
             });
           });
@@ -344,6 +381,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
         return;
       }
       this.#connection = undefined;
+      this.#refuse = undefined;
       this.#greetedPid = undefined;
       clearTimeout(this.#helloTimer);
       clearInterval(this.#heartbeat);
@@ -422,6 +460,33 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     connection.kill();
   }
 
+  /**
+   * Stops starting the host for the rest of the app's run, as after an end
+   * no new run would help, saying `why`: ends the running host, its end told
+   * as `reason` with no other following, or, between runs, starts no next
+   * one and tells the last run's end again so. Nothing once the quit or an
+   * earlier give-up stopped it.
+   */
+  giveUp(reason: string, why: string): void {
+    if (this.#stopped || this.#gaveUp) {
+      return;
+    }
+    this.#gaveUp = reason;
+    clearTimeout(this.#restartTimer);
+    if (this.#refuse) {
+      this.#refuse(reason, why);
+      return;
+    }
+    this.#log.warn(`Workspace process: ${why}; not starting it again`);
+    this.#runs?.ended({
+      exitCode: null,
+      next: "none",
+      pid: undefined,
+      reason,
+      run: this.#nextRun - 1,
+    });
+  }
+
   /** Kills the host at once and starts no other: the quit's last step, whatever teardown reached. */
   kill(): void {
     this.#stopped = true;
@@ -442,7 +507,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     }
     const which = `Workspace process${ran.pid === undefined ? "" : ` ${ran.pid}`}`;
     const how = `${end.reason}${end.exitCode === null ? "" : `, code ${end.exitCode}`}`;
-    if (NEVER_RETRIED.includes(end.reason)) {
+    if (this.#gaveUp || NEVER_RETRIED.includes(end.reason)) {
       this.#log.warn(`${which} ended (${how}); not starting it again`);
       tell("none");
       return;

@@ -1,5 +1,6 @@
 import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import { type SupportedMessagePort } from "@orpc/client/message-port";
+import ms from "ms";
 
 import { warmBashWorker } from "../bash-worker/client";
 import { localRecordsLayout } from "../local-records/local-layout";
@@ -88,11 +89,26 @@ export function acceptGrant(
   }
 }
 
-/** Settles once `state` has been sent whole. */
-function whenSentWhole<T extends object>(state: Snapshot<T>): Promise<void> {
-  return new Promise((resolve) => {
+/**
+ * How long the start waits for main's state, which main posts in each run's
+ * first inbox batch before it asks for the start, so it is there unless that
+ * batch was lost.
+ */
+const MAIN_STATE_WAIT_MS = ms("30 seconds");
+
+/** Settles once `state` has been sent whole; fails where it has not been in `waitMs`. */
+function whenSentWhole<T extends object>(
+  state: Snapshot<T>,
+  waitMs: number,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error(`Main's state did not arrive in ${ms(waitMs)}`));
+    }, waitMs);
     const stop = state.subscribe(() => {
       stop();
+      clearTimeout(timer);
       resolve();
     });
     try {
@@ -102,6 +118,7 @@ function whenSentWhole<T extends object>(state: Snapshot<T>): Promise<void> {
       return;
     }
     stop();
+    clearTimeout(timer);
     resolve();
   });
 }
@@ -109,9 +126,11 @@ function whenSentWhole<T extends object>(state: Snapshot<T>): Promise<void> {
 /**
  * Starts the workspace in this process, on control `start`: the process
  * set up, then, with main's start values and once main's state has arrived
- * whole, the records copier over main and the workspace's actor on the
- * config main serves, then the agent's shell ahead of its first command. Calls on the ports this host serves reach that
- * workspace from then on.
+ * whole (`MAIN_STATE_WAIT_MS`), the records copier over main and the
+ * workspace's actor on the config main serves, then the agent's shell
+ * ahead of its first command. Calls on the ports this host serves reach
+ * that workspace from then on. A start that fails is reported by main,
+ * which the failed answer reaches.
  */
 export async function startInHost(): Promise<void> {
   const start = hostStart();
@@ -123,15 +142,12 @@ export async function startInHost(): Promise<void> {
   const main = mainClient();
   await processSetUp;
   const { values } = await main.hostSetup.startValues();
-  await whenSentWhole(mainState);
+  await whenSentWhole(mainState, MAIN_STATE_WAIT_MS);
   installCopierFromMain(main, values);
   const fromMain = configFromMain({ main: mainLink, start, state: mainState });
   setHostContext(
     await startWorkspaceActor({
       buildInput: () => ({ ...fromMain, ...values, aiGatewayApp }),
-      captureException: (error) => {
-        fromMain.captureException(error);
-      },
       chatsDir: localRecordsLayout(values.workspaceMachineDir).chatsDir,
     }),
   );

@@ -79,6 +79,8 @@ const handler = new RPCHandler<InitialRPCContext>(router, {
  * started can't reach, which throws on any use. A first launch's window
  * connects before setup places the workspace, draws only setup, and reloads
  * once the workspace runs, so nothing it asks for reaches one of these.
+ * Where the workspace runs in its host process, every window's connection
+ * has them, since a window reaches the workspace over a port of its own.
  */
 function notStarted<T extends object>(): T {
   // Typed as the part it stands in for: no route that reads one gets past
@@ -123,9 +125,9 @@ ipcMain.on("start-orpc-server", (event) => {
 });
 
 /**
- * Opens the router to a window's port, with the running workspace in its
- * context, or the stand-ins for a window that connects before the workspace
- * starts.
+ * Opens the router to a window's port, with the workspace running in this
+ * process in its context, or the stand-ins for a window that connects before
+ * it starts or where it runs in its host process.
  */
 function connect(
   serverPort: MessagePortMain,
@@ -145,7 +147,7 @@ function connect(
     context: {
       appUpdater: updater,
       webContentsId,
-      ...(run.kind === "started"
+      ...(run.kind === "started" && run.workspaceConfig
         ? {
             workspaceConfig: run.workspaceConfig,
             workspaceRef: run.workspaceRef,

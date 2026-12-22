@@ -211,7 +211,7 @@ export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
   }
   const run = getWorkspaceRun();
   const targetId = browserTargetOrNull(guest.id);
-  if (run.kind !== "started" || targetId === null) {
+  if (run.kind !== "started" || !run.workspaceConfig || targetId === null) {
     return;
   }
   const { workspaceConfig, workspaceRef } = run;

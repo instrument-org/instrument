@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   HOST_RESTART_LIMIT,
+  HOST_START_WAIT_MS,
   type HostEnd,
   HostSupervisor,
   type SupervisedEnd,
@@ -25,6 +26,8 @@ type FakeHost = {
   answerHello: (asRun?: number) => void;
   answerStart: () => void;
   end: (end: HostEnd) => void;
+  /** Answers the start with the failure the workspace met. */
+  failStart: (message: string) => void;
   killed: boolean;
   refuseHello: (code: number) => void;
   run: number;
@@ -82,6 +85,21 @@ function fakeHosts() {
       },
       end: (end) => {
         onEnd(end);
+      },
+      failStart: (message) => {
+        const request = host.sent.find(({ method }) => method === "start");
+        if (!request) {
+          throw new Error("No start was sent");
+        }
+        onMessage({
+          error: {
+            code: HOST_ERROR.startFailed,
+            data: { type: "Error", value: message },
+            message: "The workspace did not start",
+          },
+          id: request.id,
+          jsonrpc: "2.0",
+        });
       },
       killed: false,
       refuseHello: (code) => {
@@ -266,14 +284,80 @@ describe("the workspace host's supervisor", () => {
     expect(runs).toEqual(["run 1", "end 1 unresponsive start-again"]);
   });
 
-  it("pings no host before its workspace has started, however long the start takes", () => {
+  it("pings no host before its workspace has started", () => {
     const { last, startWorkspace, supervisor } = fakeHosts();
     supervisor.start();
     last().answerHello();
     void startWorkspace();
-    vi.advanceTimersByTime(ms("5 minutes"));
+    vi.advanceTimersByTime(HOST_START_WAIT_MS - 1);
     expect(last().sent.map(({ method }) => method)).toEqual(["hello", "start"]);
     expect(last().killed).toBe(false);
+  });
+
+  it("kills a host whose workspace does not start in time, and starts no other", async () => {
+    const { last, runs, started, startWorkspace, supervisor } = fakeHosts();
+    supervisor.start();
+    last().answerHello();
+    const starting = startWorkspace();
+    vi.advanceTimersByTime(HOST_START_WAIT_MS - 1);
+    expect(last().killed).toBe(false);
+    vi.advanceTimersByTime(1);
+
+    await expect(starting).rejects.toThrow("did not start in 2m");
+    expect(last().killed).toBe(true);
+    last().end({ exitCode: null, reason: "killed" });
+    vi.advanceTimersByTime(PAST_EVERY_DELAY);
+    expect(started).toHaveLength(1);
+    expect(runs).toEqual(["run 1", "end 1 start-timeout none"]);
+  });
+
+  it("kills a host whose workspace failed to start, and starts no other", async () => {
+    const { last, runs, started, startWorkspace, supervisor } = fakeHosts();
+    supervisor.start();
+    last().answerHello();
+    const starting = startWorkspace();
+    last().failStart("The chat index could not be read");
+
+    await expect(starting).rejects.toMatchObject({
+      cause: { value: "The chat index could not be read" },
+      message: "The workspace did not start",
+    });
+    expect(last().killed).toBe(true);
+    last().end({ exitCode: null, reason: "killed" });
+    vi.advanceTimersByTime(PAST_EVERY_DELAY);
+    expect(started).toHaveLength(1);
+    expect(runs).toEqual(["run 1", "end 1 start-failed none"]);
+    // Ended, so no ping is ever sent.
+    expect(last().sent.map(({ method }) => method)).toEqual(["hello", "start"]);
+  });
+
+  it("gives up on the running host: ends it, and starts no other", () => {
+    const { last, runs, started, supervisor } = fakeHosts();
+    supervisor.start();
+    last().answerHello();
+
+    supervisor.giveUp("link-failed", "could not be linked");
+    expect(last().killed).toBe(true);
+    last().end({ exitCode: null, reason: "killed" });
+    vi.advanceTimersByTime(PAST_EVERY_DELAY);
+    expect(started).toHaveLength(1);
+    expect(runs).toEqual(["run 1", "end 1 link-failed none"]);
+  });
+
+  it("gives up between runs: starts no next one, and tells the last end again as followed by none", () => {
+    const { last, runs, started, supervisor } = fakeHosts();
+    supervisor.start();
+    last().answerHello();
+    last().end(crashed);
+
+    supervisor.giveUp("link-timeout", "linked no run in time");
+    vi.advanceTimersByTime(PAST_EVERY_DELAY);
+    expect(started).toHaveLength(1);
+    expect(runs).toEqual([
+      "run 1",
+      "end 1 crashed start-again",
+      "end 1 link-timeout none",
+    ]);
   });
 
   it("counts no unanswered ping while the host's inspector is open", async () => {

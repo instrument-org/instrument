@@ -25,6 +25,19 @@ export interface WorkspacePlace {
 /** One store per workspace, device and domain in this process, opened on first use. */
 const stores = new Map<string, Promise<SyncedStore>>();
 
+/** Whether the workspace's host process holds its stores (`refuseHeldStoresHere`). */
+let heldInHost = false;
+
+/**
+ * Said by main where the workspace runs in its host process, which then
+ * holds every store of the workspace: one held here as well would be a
+ * second writer of this device's file. Main's own stores open through
+ * `openSyncedStore` and are untouched.
+ */
+export function refuseHeldStoresHere(): void {
+  heldInHost = true;
+}
+
 /**
  * The workspace this process runs. A launch step that runs before the
  * workspace is up names its own.
@@ -63,12 +76,19 @@ export function storeFoldersInCopy(
 
 /**
  * The store of a domain, held open from its first use on, since a file has
- * one writer in the process.
+ * one writer in the process. Throws in main where the workspace runs in its
+ * host process (`refuseHeldStoresHere`).
  */
 export function heldStore(
   domain: SyncedDomain,
-  { device, rootDir }: WorkspacePlace = runningPlace(),
+  place?: WorkspacePlace,
 ): Promise<SyncedStore> {
+  if (heldInHost) {
+    throw new Error(
+      "The workspace's synced stores are held in its host process",
+    );
+  }
+  const { device, rootDir } = place ?? runningPlace();
   const key = `${path.resolve(workspaceLayout(rootDir).devicesDir)}\0${device}\0${domain}`;
   let store = stores.get(key);
   if (!store) {

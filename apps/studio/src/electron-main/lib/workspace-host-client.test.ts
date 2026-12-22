@@ -172,7 +172,7 @@ async function freshClient() {
 /** The client afresh, reaching the workspace in its host process. */
 async function inHostProcess() {
   const fresh = await freshClient();
-  fresh.useHostProcess();
+  fresh.reachHostProcess();
   return fresh;
 }
 
@@ -193,7 +193,7 @@ describe("main's link to each run of the host process", () => {
     await settle();
 
     const first = hostRun(1);
-    host.bindHostRun(first.bind);
+    void host.bindHostRun(first.bind);
     await settle();
     const toldAgain = [
       { front: true, type: "setWorkspaceInFront" },
@@ -220,7 +220,7 @@ describe("main's link to each run of the host process", () => {
     host.postToHost({ front: false, type: "setWorkspaceInFront" });
 
     const second = hostRun(2);
-    host.bindHostRun(second.bind);
+    void host.bindHostRun(second.bind);
     await settle();
     expect(second.batches).toEqual([
       {
@@ -249,7 +249,7 @@ describe("main's link to each run of the host process", () => {
     });
 
     const first = hostRun(1);
-    host.bindHostRun(first.bind);
+    void host.bindHostRun(first.bind);
     expect(await migrating).toBe("run 1");
     // Linked but not started: the workspace is not there yet.
     expect(() => host.hostClient()).toThrow(host.WorkspaceNotStartedError);
@@ -265,7 +265,7 @@ describe("main's link to each run of the host process", () => {
   it("holds a call made between runs for the next, and starts waiting for it as a run ends", async () => {
     const host = await inHostProcess();
     const first = hostRun(1);
-    host.bindHostRun(first.bind);
+    void host.bindHostRun(first.bind);
     host.noteHostStarted(1);
     expect(
       await (await host.whenHostReady()).internal.chats.listProjects(),
@@ -289,7 +289,7 @@ describe("main's link to each run of the host process", () => {
     await expect(held).rejects.toBeInstanceOf(LinkClosedError);
 
     const second = hostRun(2);
-    host.bindHostRun(second.bind);
+    void host.bindHostRun(second.bind);
     await settle();
     expect(answered).toBe(undefined);
     expect(ready).toBe(undefined);
@@ -302,7 +302,7 @@ describe("main's link to each run of the host process", () => {
   it("fails a call made between runs once no run has started in time", async () => {
     const host = await inHostProcess();
     const first = hostRun(1);
-    host.bindHostRun(first.bind);
+    void host.bindHostRun(first.bind);
     host.noteHostStarted(1);
     first.end();
     await settle();
@@ -324,7 +324,7 @@ describe("main's link to each run of the host process", () => {
   it("fails a call made between runs at once once no run follows, and one waiting already", async () => {
     const host = await inHostProcess();
     const first = hostRun(1);
-    host.bindHostRun(first.bind);
+    void host.bindHostRun(first.bind);
     host.noteHostStarted(1);
     first.end();
     await settle();
@@ -341,11 +341,36 @@ describe("main's link to each run of the host process", () => {
     ).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
   });
 
+  it("fails a call waiting for a run once the quit stops main reaching the host", async () => {
+    const host = await inHostProcess();
+    const first = hostRun(1);
+    void host.bindHostRun(first.bind);
+    host.noteHostStarted(1);
+    first.end();
+    await settle();
+    let failed: unknown;
+    host
+      .hostClient()
+      .internal.chats.listProjects()
+      .catch((error: unknown) => {
+        failed = error;
+      });
+    await settle();
+    expect(failed).toBe(undefined);
+
+    host.stopHost();
+    await settle();
+    expect(failed).toBeInstanceOf(host.WorkspaceNotStartedError);
+    await expect(
+      host.hostControl().bootMigrations.withholdChats({ folders: [] }),
+    ).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
+  });
+
   it("fails a call that does not wait for the next run at once between runs", async () => {
     const host = await inHostProcess();
     expect(() => host.hostClientNow()).toThrow(host.WorkspaceNotStartedError);
     const first = hostRun(1);
-    host.bindHostRun(first.bind);
+    void host.bindHostRun(first.bind);
     host.noteHostStarted(1);
     expect(await host.hostClientNow().internal.chats.listProjects()).toBe(
       "run 1",
@@ -373,7 +398,7 @@ describe("main's link to each run of the host process", () => {
   it("numbers each run's batches from 1, a tick's messages in one, and stamps answers with the last", async () => {
     const host = await inHostProcess();
     const first = hostRun(1);
-    host.bindHostRun(first.bind);
+    void host.bindHostRun(first.bind);
     expect(host.postedInboxSeq(1)).toBe(1);
 
     // A started run alone takes what a run drops before its start.
@@ -403,10 +428,10 @@ describe("main's link to each run of the host process", () => {
     host.postToHost({ path: "/runtime/bin", type: "programSearchPath" });
     host.postToHost({ at: 10, connected: false, type: "noteConnection" });
     await settle();
-    host.useHostProcess();
+    host.reachHostProcess();
 
     const first = hostRun(1);
-    host.bindHostRun(first.bind);
+    void host.bindHostRun(first.bind);
     host.noteHostStarted(1);
     await settle();
     expect(first.batches).toEqual([
@@ -427,7 +452,7 @@ describe("main's link to each run of the host process", () => {
   it("posts a batch's number again with nothing in it where posting it failed", async () => {
     const host = await inHostProcess();
     const first = hostRun(1);
-    host.bindHostRun(first.bind);
+    void host.bindHostRun(first.bind);
     host.noteHostStarted(1);
     await settle();
 

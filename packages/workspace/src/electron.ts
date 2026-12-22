@@ -321,7 +321,7 @@ export {
   moveProjectsToFolder,
   type ProjectsMoved,
 } from "./lib/projects-move";
-export { chatRecords } from "./lib/records/chat-records";
+export { chatRecords, refuseChatRecordsHere } from "./lib/records/chat-records";
 export {
   chooseDeviceId,
   type DeviceId,
@@ -372,9 +372,11 @@ export {
 export { type SyncedDomain } from "./lib/synced-store/domains";
 export {
   closeHeldStores,
+  refuseHeldStoresHere,
   storeFolders,
   storeFoldersInCopy,
 } from "./lib/synced-store/held-stores";
+export { refuseWorkspaceConfigHere } from "./lib/workspace-config";
 export {
   installedRecordsCopier,
   installRecordsCopier,
@@ -437,7 +439,10 @@ export {
   withholdChats,
 } from "./lib/record-folders";
 export { workDir } from "./lib/work-dir";
-export { outputFolderPath } from "./lib/chat/output-folder";
+export {
+  outputFolderPath,
+  setOutputFolderHere,
+} from "./lib/chat/output-folder";
 export {
   chatDeveloperDetailsText,
   chatForAgentText,
@@ -469,6 +474,7 @@ export {
 export { stampInboxSeq } from "./lib/workspace-host/inbox-barrier";
 export { setMainClient } from "./lib/workspace-host/main-client";
 export {
+  type ConfigFromMain,
   type MainClient,
   mainClientInProcess,
   type MainServices,

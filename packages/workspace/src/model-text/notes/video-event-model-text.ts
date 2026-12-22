@@ -17,7 +17,7 @@ export function videoEventModelNote({
     ${[
       "Nobody typed anything; this note is why you are awake.",
       made &&
-        "Hand each finished file to the user in your reply, with a line about it, and go on with anything that waited for it. You have not watched it, so do not describe what it shows as if you had.",
+        "Hand each finished file to the user in your reply, with one short line naming the video and the model that made it, and go on with anything that waited for it.",
       unmade &&
         `Tell the user plainly what went wrong and link ${VIDEO_MODEL_SETTING_LINK} when another model might make it. Do not ask for a video again unless they say to: every try can cost them.`,
     ]

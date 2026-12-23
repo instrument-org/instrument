@@ -646,6 +646,8 @@ describe("a session's browser", () => {
         const { closeByUser, disconnect, only } = await acted();
         if (how === "its page goes") {
           closeByUser(only.targetId);
+          // The browser tells the page going as an event, heard a turn later.
+          await flush();
         } else {
           disconnect();
         }

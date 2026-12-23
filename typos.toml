@@ -19,6 +19,10 @@ extend-ignore-identifiers-re = ["\\b[0-9a-f]{7,40}\\b"]
 imput = "imput"
 # The misspelled button name studio-drive's tests look for, to check a miss offers "Send".
 Sned = "Sned"
+# German column names in the `netstat -ano` output studio-drive's tests read.
+Aktive = "Aktive"
+Lokale = "Lokale"
+Adresse = "Adresse"
 # PNG's fifth row filter, named for Alan Paeth, which the picture worker's codec reads.
 paeth = "paeth"
 # SQLite declared-type prefix, matched by the numeric-column regex.

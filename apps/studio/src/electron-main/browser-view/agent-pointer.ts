@@ -97,10 +97,12 @@ function stateOf(entry: BrowserEntry): PointerState {
 }
 
 /**
- * Shows an agent's command to a tab's page before it is sent. A mouse move
- * resolves once the pointer has glided to its point, or after
- * `GLIDE_WAIT_MS`, so the move and the press after it reach the page as the
- * pointer lands; everything else resolves at once. Only the page's own
+ * Shows an agent's command to a tab's page before it is sent. In a tab a slot
+ * shows, a mouse move resolves once the pointer has glided to its point, or
+ * after `GLIDE_WAIT_MS`, so the move and the press after it reach the page as
+ * the pointer lands, and everything else once the page has it. In a tab no
+ * slot shows, nothing waits: the acts still go to the page in order, so the
+ * pointer is where the agent last acted when the tab is shown. Only the page's own
  * commands place it: one to a frame in a process of its own is in the
  * frame's coordinates, and only says the agent is at work. Never throws, so
  * it cannot fail the command it shows.
@@ -123,7 +125,8 @@ export function showAgentCommand(
     return Promise.resolve();
   }
   arrive(entry, state);
-  return send(entry, state, act);
+  const sent = send(entry, state, act);
+  return entry.shown ? sent : Promise.resolve();
 }
 
 function actOf(

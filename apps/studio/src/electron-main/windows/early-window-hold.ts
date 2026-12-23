@@ -21,7 +21,9 @@ const QUIT_WAIT_MS = 10_000;
  * asked again, or after `QUIT_WAIT_MS`. Closing the window waits too: on
  * macOS boot would bring the window back anyway, and elsewhere, where
  * closing it is how the app is quit, it counts as asking to quit. Once a
- * quit is asked, a close goes ahead. A second launch brings the window
+ * quit is asked, a close goes ahead. A quit asked once the workspace's own
+ * quit is set up (`quitIsHandled`) is that quit's to ask about, and is
+ * neither held nor asked again here. A second launch brings the window
  * forward at once, when `canFocus` says it is on screen.
  */
 export function holdThroughBoot(
@@ -29,7 +31,12 @@ export function holdThroughBoot(
   {
     canFocus,
     isMac = process.platform === "darwin",
-  }: { canFocus: () => boolean; isMac?: boolean },
+    quitIsHandled,
+  }: {
+    canFocus: () => boolean;
+    isMac?: boolean;
+    quitIsHandled: () => boolean;
+  },
 ): () => void {
   let quitAsked = false;
   let quitWait: ReturnType<typeof setTimeout> | undefined;
@@ -49,7 +56,7 @@ export function holdThroughBoot(
     }
   };
   const holdQuit = (event: Electron.Event) => {
-    if (quitAsked) {
+    if (quitAsked || quitIsHandled()) {
       return;
     }
     event.preventDefault();

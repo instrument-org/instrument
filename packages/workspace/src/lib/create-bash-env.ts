@@ -677,7 +677,7 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
   },
   {
     description: VALIDATE_SKILL_COMMAND.description,
-    factory: () => createValidateSkillCommand(),
+    factory: ({ layout }) => createValidateSkillCommand(layout),
     listInDescription: true,
     name: VALIDATE_SKILL_COMMAND.name,
   },

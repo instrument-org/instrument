@@ -1,10 +1,16 @@
-import { defineCommand } from "just-bash";
+import { type CommandContext, defineCommand } from "just-bash";
 import fs from "node:fs/promises";
+import path from "node:path";
 import { dedent } from "radashi";
 
-import { type AbsolutePath } from "../../schemas/paths";
+import { type AbsolutePath, AbsolutePathSchema } from "../../schemas/paths";
 import { absolutePathJoin } from "../absolute-path-join";
 import { pathExists } from "../path-exists";
+import {
+  daysAgo,
+  type DownloadedSkillReview,
+  reviewDownloadedSkill,
+} from "../review-downloaded-skill";
 import { findSkills, getSkillSources } from "../skills";
 import {
   type SkillFinding,
@@ -12,7 +18,14 @@ import {
   validateSkill,
 } from "../validate-skill";
 import { getWorkspaceConfig } from "../workspace-config";
-import { getWorkspaceSkillsDir, shellPath } from "../workspace-fs-layout";
+import {
+  getWorkspaceSkillsDir,
+  hostPathOf,
+  reachedPath,
+  shellPath,
+  shellPathOfHostSpelling,
+  type WorkspaceFsLayout,
+} from "../workspace-fs-layout";
 
 const VALIDATE_SKILL_NAME = "validate-skill";
 
@@ -23,8 +36,19 @@ export const VALIDATE_SKILL_COMMAND = {
   name: VALIDATE_SKILL_NAME,
 } as const;
 
-export function createValidateSkillCommand() {
+/**
+ * Checks a skill someone else published while it is still a download, which
+ * `skill-creator` runs before adding one. Left out of the description the
+ * agent always reads, since only adding a skill needs it.
+ */
+export const DOWNLOAD_USAGE = `${VALIDATE_SKILL_NAME} --download <folder> --from <address>`;
+
+export function createValidateSkillCommand(layout: WorkspaceFsLayout) {
   return defineCommand(VALIDATE_SKILL_COMMAND.name, async (args, ctx) => {
+    if (args.includes("--download") || args.includes("--from")) {
+      return await checkDownload(layout, args, ctx);
+    }
+
     const skillsDir = getWorkspaceSkillsDir();
     const skillsPath = shellPath(skillsDir);
 
@@ -34,7 +58,9 @@ export function createValidateSkillCommand() {
       toSkillName(argument, skillsPath),
     );
     if (names.includes(null)) {
-      return fail(`only skills under ${skillsPath}/ can be checked.`);
+      return fail(
+        `only skills under ${skillsPath}/ can be checked. For one just downloaded: ${DOWNLOAD_USAGE}`,
+      );
     }
 
     const targets =
@@ -90,6 +116,85 @@ export function createValidateSkillCommand() {
         : reports.map(formatReport).join("\n"),
     };
   });
+}
+
+/**
+ * Exits 1 when there is something to ask the user about, so a copy chained
+ * after the check with `&&` does not run.
+ */
+async function checkDownload(
+  layout: WorkspaceFsLayout,
+  args: string[],
+  ctx: CommandContext,
+) {
+  const parsed = parseDownloadArgs(args);
+  if (parsed === null) {
+    return fail(`usage: ${DOWNLOAD_USAGE}`);
+  }
+  const hostCwd = hostPathOf(ctx.fs.resolvePath(ctx.cwd, "."));
+  const folder =
+    shellPathOfHostSpelling(parsed.folder, { hostCwd }) ??
+    ctx.fs.resolvePath(ctx.cwd, parsed.folder);
+  const reached = reachedPath(layout, folder, "read");
+  if ("refusal" in reached) {
+    return fail(reached.refusal);
+  }
+  const skillDir = AbsolutePathSchema.parse(reached.hostPath);
+  if (!(await pathExists(absolutePathJoin(skillDir, "SKILL.md")))) {
+    return fail(
+      `${folder} has no SKILL.md. Name the folder that holds the skill's own.`,
+    );
+  }
+  const review = await reviewDownloadedSkill({
+    from: parsed.from,
+    signal: ctx.signal ?? AbortSignal.timeout(30_000),
+    skillDir,
+  });
+  return {
+    exitCode: review.findings.length > 0 ? 1 : 0,
+    stderr: "",
+    stdout: formatReview(path.basename(skillDir), review),
+  };
+}
+
+function parseDownloadArgs(args: string[]) {
+  const values: Partial<Record<"--download" | "--from", string>> = {};
+  for (let index = 0; index < args.length; index += 2) {
+    const flag = args[index];
+    const value = args[index + 1];
+    if (
+      (flag !== "--download" && flag !== "--from") ||
+      values[flag] !== undefined ||
+      value === undefined ||
+      value === "" ||
+      value.startsWith("--")
+    ) {
+      return null;
+    }
+    values[flag] = value;
+  }
+  const { "--download": folder, "--from": from } = values;
+  return folder === undefined || from === undefined ? null : { folder, from };
+}
+
+function formatReview(
+  name: string,
+  { findings, repository }: DownloadedSkillReview,
+) {
+  if (findings.length > 0) {
+    return [
+      `${name}: not added. The user decides whether they still want it, once they know this:`,
+      ...findings.map((finding) => `  - ${finding}`),
+      "",
+    ].join("\n");
+  }
+  const age =
+    repository.state === "known"
+      ? `github.com/${repository.repository} was created ${daysAgo(repository.days)}.`
+      : repository.state === "unknown"
+        ? `GitHub did not say when github.com/${repository.repository} was created.`
+        : "It is not from a GitHub repository, so how old its source is isn't known.";
+  return `${name}: no packages or encoded text in its files. ${age} What its SKILL.md and scripts do is not checked here.\n`;
 }
 
 function fail(message: string) {

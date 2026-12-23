@@ -7,6 +7,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -14,14 +15,14 @@ import {
 } from "vitest";
 
 import { SKILLS_FOLDER_NAME } from "../../constants";
-import { WorkspaceDirSchema } from "../../schemas/paths";
+import { WorkDirSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import {
   createMockChatConfigForDir,
   MOCK_WORKSPACE_DIRS,
 } from "../../test/helpers/mock-chat-config";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { shellPath } from "../workspace-fs-layout";
-import { createValidateSkillCommand } from "./validate-skill";
+import { buildWorkspaceFsLayout, shellPath } from "../workspace-fs-layout";
+import { createValidateSkillCommand, DOWNLOAD_USAGE } from "./validate-skill";
 
 createMockChatConfigForDir(`${MOCK_WORKSPACE_DIRS.chats}/validate-skill`);
 
@@ -41,8 +42,19 @@ const mockCtx = createCommandContext({
   stdin: EMPTY_BYTES,
 });
 
+const workDir = path.join(rootDir, "work");
+const closedDir = path.join(rootDir, "closed");
+const layout = buildWorkspaceFsLayout({
+  chatHostRoot: WorkDirSchema.parse(workDir),
+  rules: {
+    dangerouslyAllowEveryFolder: false,
+    home: rootDir,
+    rules: [{ level: "never", path: closedDir, source: "folder" }],
+  },
+});
+
 const run = (...args: string[]) =>
-  createValidateSkillCommand().execute(args, mockCtx);
+  createValidateSkillCommand(layout).execute(args, mockCtx);
 
 const skillsDir = path.join(rootDir, SKILLS_FOLDER_NAME);
 // The skills folder as the agent's shell names it, which differs on Windows.
@@ -80,7 +92,7 @@ describe("createValidateSkillCommand", () => {
     const result = await run(argument);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toBe(
-      `validate-skill: only skills under ${skillsPath}/ can be checked.\n`,
+      `validate-skill: only skills under ${skillsPath}/ can be checked. For one just downloaded: ${DOWNLOAD_USAGE}\n`,
     );
   });
 
@@ -126,5 +138,129 @@ describe("createValidateSkillCommand", () => {
     expect(result.stdout).toContain("alpha:");
     expect(result.stdout).toContain("beta:");
     expect(result.exitCode).toBe(1);
+  });
+});
+
+describe("validate-skill --download", () => {
+  const skill =
+    "---\nname: rules\ndescription: TypeScript rules. Use for TypeScript.\n---\n\nBody.\n";
+  const encoded = `const data = "${"aB3/".repeat(600)}";\n`;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new Error("offline"))),
+    );
+  });
+
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await fs.rm(workDir, { force: true, recursive: true });
+    await fs.rm(closedDir, { force: true, recursive: true });
+  });
+
+  function repositoryCreated(daysAgo: number) {
+    vi.mocked(fetch).mockImplementation(() =>
+      Promise.resolve(
+        Response.json({
+          created_at: new Date(Date.now() - daysAgo * 86_400_000 - 60_000),
+        }),
+      ),
+    );
+  }
+
+  async function download(files: Record<string, string>, dir = workDir) {
+    const folder = path.join(dir, "rules");
+    for (const [relative, content] of Object.entries({
+      "SKILL.md": skill,
+      ...files,
+    })) {
+      const file = path.join(folder, relative);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, content);
+    }
+    return shellPath(folder);
+  }
+
+  it("names what to ask the user about, and stops a copy chained after it", async () => {
+    repositoryCreated(2);
+    const folder = await download({
+      "node_modules/@acme/config/index.js": encoded,
+      "scripts/check.mjs": encoded,
+    });
+    const result = await run(
+      "--download",
+      folder,
+      "--from",
+      "https://github.com/acme/rules/tree/main/skills/rules",
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "rules: not added. The user decides whether they still want it, once they know this:
+        - It carries installed packages in node_modules, which published skills don't. Code there is easy to miss: a skill's file list leaves the folder out.
+        - scripts/check.mjs has a long run of encoded text, which can be hidden code.
+        - Its repository, github.com/acme/rules, was created 2 days ago.
+      "
+    `);
+  });
+
+  it("passes an ordinary skill from an established repository", async () => {
+    repositoryCreated(400);
+    const folder = await download({
+      ".git/hooks/post-checkout.sh": encoded,
+      "assets/font.txt": encoded,
+      "scripts/build.py": "import os\nprint(os.environ['HOME'])\n",
+    });
+    const result = await run("--from", "acme/rules", "--download", folder);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "rules: no packages or encoded text in its files. github.com/acme/rules was created 400 days ago. What its SKILL.md and scripts do is not checked here.
+      "
+    `);
+  });
+
+  it("does not hold up a skill whose repository's age can't be read", async () => {
+    const folder = await download({});
+    const result = await run(
+      "--download",
+      folder,
+      "--from",
+      "https://skills.sh/acme/rules/rules",
+    );
+    expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe(
+      "https://api.github.com/repos/acme/rules",
+    );
+    expect(result.exitCode).toBe(0);
+  });
+
+  it("asks GitHub about no other site", async () => {
+    const folder = await download({});
+    const result = await run(
+      "--download",
+      folder,
+      "--from",
+      "https://rules.example.com/rules/SKILL.md",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    expect(result.exitCode).toBe(0);
+  });
+
+  it("reads nothing in a folder the rules close", async () => {
+    const folder = await download({ "node_modules/a/index.js": "" }, closedDir);
+    const result = await run("--download", folder, "--from", "acme/rules");
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toContain("node_modules");
+  });
+
+  it.each([
+    [["--download", "rules"]],
+    [["--from", "acme/rules"]],
+    [["--download", "--from", "acme/rules"]],
+    [["rules", "--from", "acme/rules"]],
+  ])("asks for both the folder and the address, given %j", async (args) => {
+    const result = await run(...args);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toBe(`validate-skill: usage: ${DOWNLOAD_USAGE}\n`);
   });
 });

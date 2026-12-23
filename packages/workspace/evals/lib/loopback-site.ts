@@ -1,6 +1,6 @@
 import http from "node:http";
 
-type Page = { body: string; type: string };
+type Page = { body: Buffer | string; type: string };
 
 /**
  * Serves fixed pages on a loopback port for the life of the process, so a

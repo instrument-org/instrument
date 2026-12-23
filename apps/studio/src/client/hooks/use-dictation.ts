@@ -951,12 +951,14 @@ export function useDictation({
       });
     }
 
+    const { here } = current;
+    // Picked out here: the React Compiler takes no condition inside a `try`.
+    const open = here
+      ? () => SampleCapture.open(microphone.deviceId, here.hear)
+      : () => MicCapture.open(microphone.deviceId);
     let capture: MicCapture | SampleCapture;
     try {
-      const { here } = current;
-      capture = here
-        ? await SampleCapture.open(microphone.deviceId, here.hear)
-        : await MicCapture.open(microphone.deviceId);
+      capture = await open();
     } catch (error) {
       giveUp(
         error instanceof MicrophoneError

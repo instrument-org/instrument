@@ -21,7 +21,7 @@ export function ChatBox({
     <div
       {...props}
       className={cn(
-        "chat-box w-full min-w-0 px-3.5 py-3",
+        "w-full min-w-0 chat-box px-3.5 py-3",
         !isWide && "max-w-140",
         className,
       )}

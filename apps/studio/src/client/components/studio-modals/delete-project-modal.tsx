@@ -177,7 +177,9 @@ function DeleteProjectSheet({
             onClick={() => {
               onClose();
               deleteNow(project, {
-                chats: isChatsGoing ? chats.map((chat) => chat.id) : [],
+                chats: isChatsGoing
+                  ? chats.map(({ id, title }) => ({ id, title }))
+                  : [],
                 folderName: isFolderGoing ? folderName : undefined,
               });
             }}

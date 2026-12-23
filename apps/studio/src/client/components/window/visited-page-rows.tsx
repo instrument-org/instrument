@@ -37,13 +37,13 @@ export function VisitedPageRows({
   visits: { page: HistoryPage }[];
 }) {
   const clicksFor = usePageClicks();
-  const menuFor = (url: string) => ({
+  const menuFor = (page: HistoryPage) => ({
     onOpen,
     onRemove: () => {
-      removeFromHistory(url);
+      removeFromHistory(page);
     },
     removeLabel: "Remove from Recent Pages",
-    url,
+    url: page.url,
   });
   if (isCompact) {
     return (
@@ -52,7 +52,7 @@ export function VisitedPageRows({
           <PageDrag key={page.url} page={page}>
             {(dragProps) => (
               <li className="min-w-0">
-                <PageContextMenu {...menuFor(page.url)}>
+                <PageContextMenu {...menuFor(page)}>
                   <PageTooltip title={page.title} url={page.url}>
                     {/* Each page on a tint of its own, so the list reads as things
                   to press rather than as text; under the pointer, a step
@@ -108,7 +108,7 @@ export function VisitedPageRows({
         <PageDrag key={page.url} page={page}>
           {(dragProps) => (
             <li>
-              <PageContextMenu {...menuFor(page.url)}>
+              <PageContextMenu {...menuFor(page)}>
                 <PageTooltip title={page.title} url={page.url}>
                   <button
                     className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-accent/40 data-[state=open]:bg-accent/40"

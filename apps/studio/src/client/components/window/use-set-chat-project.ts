@@ -3,7 +3,11 @@ import { type ChatId } from "@instrument-org/workspace/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/client/lib/toast";
 
-import { type ChatRowPainting, paintChatRow } from "./chat-list-query";
+import {
+  chatListOptions,
+  type ChatRowPainting,
+  paintChatRow,
+} from "./chat-list-query";
 
 /**
  * Files a chat under a project, or under none with `null`, and paints the
@@ -15,9 +19,14 @@ export function useSetChatProject() {
   const queryClient = useQueryClient();
   const mutation = useMutation(
     rpcClient.workspace.chats.setProject.mutationOptions<ChatRowPainting>({
-      onError: (error, _input, painting) => {
+      onError: (error, { id }, painting) => {
         painting?.failed();
-        toast.error("Couldn’t change the chat’s project", { cause: error });
+        toast.error("Couldn’t change the chat’s project", {
+          cause: error,
+          line: queryClient
+            .getQueryData(chatListOptions().queryKey)
+            ?.find((chat) => chat.id === id)?.title,
+        });
       },
       onMutate: (input) =>
         paintChatRow(queryClient, input.id, {

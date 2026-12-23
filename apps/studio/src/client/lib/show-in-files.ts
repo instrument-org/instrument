@@ -161,16 +161,24 @@ export function openFolderLabel() {
  * Shows a project's primary folder, as `showInFolder` shows any folder,
  * saying so where the project has none on this computer.
  */
-export async function showProjectInFiles(project: { id: string }) {
+export async function showProjectInFiles(project: {
+  id: string;
+  name: string;
+}) {
   const [error, found] = await safe(
     rpcClient.workspace.projects.get.call({ projectId: project.id }),
   );
   if (error) {
-    toast.error("Couldn’t find the project’s folder", { cause: error });
+    toast.error("Couldn’t find the project’s folder", {
+      cause: error,
+      line: project.name,
+    });
     return;
   }
   if (found?.folder === undefined || found.missing) {
-    toast.info("This project’s folder isn’t on this computer");
+    toast.info("This project’s folder isn’t on this computer", {
+      line: project.name,
+    });
     return;
   }
   await showInFolder(found.folder, { kind: "folder" });

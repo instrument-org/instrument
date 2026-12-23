@@ -133,6 +133,17 @@ export function troubledFiles(files: readonly FileSubject[]): {
       };
 }
 
+/** The first of several names, and how many more there are. */
+export function firstAndMore(names: readonly string[]) {
+  const [first] = names;
+  return first === undefined
+    ? undefined
+    : {
+        text: first,
+        ...(names.length > 1 && { after: moreWords(names.length - 1) }),
+      };
+}
+
 /** What follows the first name of several. */
 export function moreWords(more: number) {
   return `and ${more.toLocaleString(displayLocale)} more`;

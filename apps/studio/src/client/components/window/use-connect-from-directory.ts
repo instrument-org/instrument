@@ -111,8 +111,11 @@ export function useConnectFromDirectory() {
         slug: entry.slug,
       }),
     }),
-    onError: (error) => {
-      toast.error("Couldn’t set up the app", { cause: error });
+    onError: (error, { entry }) => {
+      toast.error("Couldn’t set up the app", {
+        cause: error,
+        line: entry.name,
+      });
     },
     onSuccess: ({ another, entry, opensPage, result }) => {
       if (result.kind === "set-up") {

@@ -1,11 +1,14 @@
 import { displayLocale } from "@/client/lib/display-locale";
 import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { deleteProjectModalAtom } from "@/client/atoms/delete-project-modal";
-import { fileLine, ProjectLead } from "@/client/components/toast-leads";
+import {
+  fileLine,
+  firstAndMore,
+  ProjectLead,
+} from "@/client/components/toast-leads";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { type ChatId } from "@instrument-org/workspace/client";
 import {
   type QueryClient,
   useMutation,
@@ -15,7 +18,7 @@ import { useSetAtom } from "jotai";
 import { createElement } from "react";
 
 import { trashChat } from "./chat-actions";
-import { type Project } from "./chats";
+import { type Chat, type Project } from "./chats";
 import { type ProjectMarkSpec } from "./project-mark";
 import { toastWithUndo } from "./undo-offers";
 
@@ -36,10 +39,13 @@ export function useDeleteProject(): (project: ProjectToDelete) => void {
   };
 }
 
+/** A chat going with its project, by the title a trouble with it names. */
+type ChatToDelete = Pick<Chat, "id" | "title">;
+
 /** What goes with a project, as its Delete Project… sheet was answered. */
 export interface ProjectDeleteChoice {
   /** The chats to delete, each as deleting it from the sidebar does. */
-  chats: readonly ChatId[];
+  chats: readonly ChatToDelete[];
   /** Its primary folder's name, to move it to the Trash; nothing to leave it. */
   folderName?: string | undefined;
 }
@@ -124,6 +130,9 @@ async function deleteProject(
   );
 }
 
+/** A chat that went to the Trash, with the journal entries that put it back. */
+type TrashedChat = ChatToDelete & { putBack: string[] };
+
 /**
  * Moves the folder and the chats to the Trash, each failure said on its
  * own: the folder's journal entry (null where the Trash took it but it
@@ -149,24 +158,25 @@ async function trashTheRest(
       });
     }
   }
-  const chats: { id: ChatId; putBack: string[] }[] = [];
-  let failed = 0;
-  for (const id of choice.chats) {
+  const chats: TrashedChat[] = [];
+  const failed: string[] = [];
+  for (const { id, title } of choice.chats) {
     try {
       const { putBack } = await trashChat(queryClient, id);
-      chats.push({ id, putBack: putBack ?? [] });
+      chats.push({ id, putBack: putBack ?? [], title });
     } catch {
-      failed += 1;
+      failed.push(title);
     }
   }
-  if (failed > 0) {
+  if (failed.length > 0) {
     toast.error(
-      failed === 1
+      failed.length === 1
         ? "Couldn’t delete a chat"
-        : `Couldn’t delete ${failed.toLocaleString(displayLocale)} chats`,
+        : `Couldn’t delete ${failed.length.toLocaleString(displayLocale)} chats`,
       {
         description:
           "Close anything using their folders, like an editor, a terminal or a server, and try again.",
+        line: firstAndMore(failed),
       },
     );
   }
@@ -177,7 +187,7 @@ async function trashTheRest(
 async function putBackFromTrash(
   folder: null | string | undefined,
   folderName: string | undefined,
-  chats: readonly { id: ChatId; putBack: string[] }[],
+  chats: readonly TrashedChat[],
 ) {
   if (typeof folder === "string") {
     try {
@@ -193,6 +203,7 @@ async function putBackFromTrash(
       });
     }
   }
+  const failed: { error: unknown; title: string }[] = [];
   for (const chat of chats) {
     if (chat.putBack.length === 0) {
       continue;
@@ -203,8 +214,19 @@ async function putBackFromTrash(
         putBack: chat.putBack,
       });
     } catch (error) {
-      toast.error("Couldn’t put the chat back", { cause: error });
+      failed.push({ error, title: chat.title });
     }
+  }
+  if (failed.length > 0) {
+    toast.error(
+      failed.length === 1
+        ? "Couldn’t put the chat back"
+        : `Couldn’t put ${failed.length.toLocaleString(displayLocale)} chats back`,
+      {
+        cause: failed[0]?.error,
+        line: firstAndMore(failed.map(({ title }) => title)),
+      },
+    );
   }
 }
 

@@ -12,6 +12,7 @@ import {
   ACTIONS_KEY,
   REQUESTS_KEY,
 } from "@/client/components/activity/activity-keys";
+import { firstAndMore } from "@/client/components/toast-leads";
 import { useModelName } from "@/client/components/activity/activity-requests";
 import {
   acrossSeam,
@@ -409,27 +410,35 @@ export function ActivityPage({
     setLiveSince(now);
   };
 
-  const remove = useMutation(
-    rpcClient.activity.remove.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t remove that from History", { cause: error });
-      },
-      onSuccess: ({ requestsKept }) => {
-        setChecked(new Set());
-        pick(undefined);
-        startOver();
-        if (requestsKept > 0) {
-          toast.info(
-            "AI usage from your other computers can only be removed there",
-          );
-        }
-      },
-    }),
-  );
+  const isMixed = show === undefined;
+  const remove = useMutation({
+    mutationFn: (taken: readonly TimelineEntry[]) =>
+      rpcClient.activity.remove.call(removalOf(taken)),
+    onError: (error, taken) => {
+      toast.error("Couldn’t remove that from History", {
+        cause: error,
+        line: firstAndMore(
+          taken.map(
+            (entry) => entryText(entry, { isMixed, modelName, words }).title,
+          ),
+        ),
+      });
+    },
+    onSuccess: ({ requestsKept }) => {
+      setChecked(new Set());
+      pick(undefined);
+      startOver();
+      if (requestsKept > 0) {
+        toast.info(
+          "AI usage from your other computers can only be removed there",
+        );
+      }
+    },
+  });
   const removeEntries = (removed: readonly TimelineEntry[]) => {
     const taken = removed.filter(isRemovable);
     if (taken.length > 0) {
-      remove.mutate(removalOf(taken));
+      remove.mutate(taken);
     } else {
       setChecked(new Set());
       pick(undefined);
@@ -449,7 +458,6 @@ export function ActivityPage({
   );
 
   const empty = shown.length === 0 && !isLoading;
-  const isMixed = show === undefined;
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   const closedGroups = closed
     .filter(({ words: found }) => terms.every((term) => found.includes(term)))

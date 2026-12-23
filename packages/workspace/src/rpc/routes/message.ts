@@ -100,6 +100,35 @@ const listWithParts = base
   });
 
 /**
+ * Whether the session has a message of its own sent from the draft
+ * (`fromDraft`): for a window whose send met the end of the host's run, which
+ * may have stored the message before it ended. Read from the stored history,
+ * with no part or blob read back.
+ */
+const sentFromDraft = base
+  .input(
+    z.object({
+      draftId: z.string(),
+      id: ChatIdSchema,
+      sessionId: StoreId.SessionSchema,
+    }),
+  )
+  .output(z.boolean())
+  .handler(async ({ errors, input }) => {
+    const history = await ChatReads.history({
+      chatId: input.id,
+      sessionId: input.sessionId,
+    });
+    if (history.isErr()) {
+      throw toORPCError(history.error, errors);
+    }
+    return history.value.own.some(
+      (each) =>
+        each.role === "user" && each.metadata.fromDraft === input.draftId,
+    );
+  });
+
+/**
  * One send at a time per chat, in the order they arrived. The opening
  * message of a chat reads the other chats before it is stored, which can
  * take a moment, and a message sent into the chat meanwhile would otherwise
@@ -954,5 +983,6 @@ export const message = {
     whole: liveWhole,
   },
   older,
+  sentFromDraft,
   version,
 };

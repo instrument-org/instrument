@@ -71,10 +71,10 @@ Eight readers took one area each of the `workspace-host` branch, which moves the
 
 ### K. A message lands while the app says it failed
 
-- Status: open
-- Where: [chat.tsx](/apps/studio/src/client/components/task/chat.tsx)
+- Status: fixed
+- Where: [chat.tsx](/apps/studio/src/client/components/task/chat.tsx), [message-sends.ts](/apps/studio/src/client/lib/message-sends.ts)
 - What: the host stores a message and then ends before it answers; the window says the send failed and gives the draft back.
-- Note: `6bdf5fc46` fixes a new chat's first message. A reply from a chat's box still fails; the fix would be a host route that says whether a session has a message from a given draft, asked before `failReplySend`.
+- Note: `6bdf5fc46` fixes a new chat's first message, and a reply asks the next run whether its session has a message from the draft (`message.sentFromDraft`). Where that read fails too, the send still fails and the draft comes back beside the message. Never run in the app across a real host crash.
 
 ### L. Nothing says scheduled runs stopped when the host stops for good with no window open
 

@@ -27,7 +27,7 @@ import {
   workspaceMachineDirOf,
   writeWorkspaceIdentity,
   WORKSPACE_FORMAT_VERSION,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
 
 const WORKSPACE_ID = "01K0000000000000000000MOVE";
 

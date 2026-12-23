@@ -14,7 +14,7 @@ import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
 import {
   chatsOnThisComputer,
   readRegistry,
-} from "@/electron-main/lib/workspaces";
+} from "@instrument-org/workspace/launch";
 import { workspaceTestedBefore } from "@/electron-main/lib/tested-before";
 import { createSetupAccountAnswers } from "@/electron-main/lib/setup-account-answers";
 import {

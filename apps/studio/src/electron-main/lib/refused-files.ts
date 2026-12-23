@@ -1,6 +1,10 @@
 import { getResolvedWorkspace } from "./workspace-run";
 import { homeDataLayout } from "@instrument-org/workspace/layout";
-import { localRecordsLayout } from "@instrument-org/workspace/launch";
+import {
+  localRecordsLayout,
+  createdWorkspacesDir,
+  defaultWorkspacePath,
+} from "@instrument-org/workspace/launch";
 import {
   isRecordByName as isRecordByNameIn,
   isRefusedByName as isRefusedByNameIn,
@@ -12,7 +16,6 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { getUserDataDir } from "./get-workspace-folder";
-import { createdWorkspacesDir, defaultWorkspacePath } from "./workspaces";
 
 /**
  * The files the app's own ways of showing one refuse, whoever asks: the file

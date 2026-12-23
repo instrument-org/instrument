@@ -148,7 +148,7 @@ A safety and security audit of everything landed since the 2026-11-14 review, as
 ### Z. `workspace.json` drops fields a newer build wrote
 
 - Status: fixed `faf899fa1`
-- Where: [workspaces.ts:116](/apps/studio/src/electron-main/lib/workspaces.ts#L116)
+- Where: [workspaces.ts:116](/packages/workspace/src/lib/launch/workspaces.ts)
 
 ### AA. A deleted chat's id goes out in report events
 

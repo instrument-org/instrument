@@ -1,17 +1,10 @@
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { WORKSPACE_LAYOUT_VERSION } from "@instrument-org/workspace/electron";
-import { removeEntrySync } from "@instrument-org/workspace/launch";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
-import fs from "node:fs";
-import path from "node:path";
-
-import { flushStoreWrites } from "../stores/store";
-import { pathKey, pathWithin, samePath } from "./path-identity";
 import {
-  CURRENT_SETTINGS_VERSION,
-  workspaceSettingsDirOf,
-} from "./settings-migration";
-import {
+  removeEntrySync,
+  pathKey,
+  pathWithin,
+  samePath,
   createdWorkspacesDir,
   DEFAULT_WORKSPACE_ID,
   hasWorkspaceIdentity,
@@ -27,7 +20,16 @@ import {
   writeJsonAtomic,
   writeWorkspaceIdentity,
   WORKSPACE_FORMAT_VERSION,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
+import { workspaceLayout } from "@instrument-org/workspace/layout";
+import fs from "node:fs";
+import path from "node:path";
+
+import { flushStoreWrites } from "../stores/store";
+import {
+  CURRENT_SETTINGS_VERSION,
+  workspaceSettingsDirOf,
+} from "./settings-migration";
 
 /**
  * Listing, creating, and removing workspaces, for developer settings. Plain file

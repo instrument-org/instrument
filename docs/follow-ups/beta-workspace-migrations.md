@@ -11,7 +11,7 @@ The beta-only migrations:
 - `chats-folder/` (except `folder-moves.ts`): empties `Chats/<name>/` and its `CHAT.md` into `Files/`, the records and the drafts.
 - `app-folders-to-store.ts` (`moveAppFoldersToStore`): takes `Apps/<Name>/APP.md` and `.instrument/apps/<slug>/` into the apps store.
 - The front matter takeovers `moveMemoryFrontMatterToStore` (`memory/store.ts`) and `moveProjectFrontMatterToStore` (`projects-move.ts`), which move what a memory file's or an `AGENTS.md`'s front matter recorded into the memory and projects stores, and the `Topics/` move in `projects-move.ts`.
-- Their steps in `apps/studio/src/electron-main/lib/upgrade-workspace.ts`.
+- Their steps in `packages/workspace/src/lib/launch/upgrade-workspace.ts`.
 
 These stay, whatever the answer:
 

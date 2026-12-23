@@ -1,6 +1,6 @@
 import { type LostFolder } from "@/shared/setup";
 
-import { type OpenWorkspace } from "./workspaces";
+import { type OpenWorkspace } from "@instrument-org/workspace/launch";
 
 /**
  * Where the workspace this process runs is, in its one order: no folder yet

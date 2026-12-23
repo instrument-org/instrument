@@ -6,14 +6,15 @@ import {
   installRecordsCopier,
 } from "@instrument-org/workspace/electron";
 import { hostRunInThisProcess } from "@instrument-org/workspace/host-run-in-this-process";
+import {
+  upgradeWorkspace,
+  upgradeWorkspaceStores,
+} from "@instrument-org/workspace/upgrade";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
 import { layoutMarksService } from "@/electron-main/lib/main-services/layout-marks";
-import {
-  upgradeWorkspace,
-  upgradeWorkspaceStores,
-} from "@/electron-main/lib/upgrade-workspace";
+import { launchUpgrades } from "@/electron-main/lib/upgrade-workspace";
 import { bindHostRun } from "@/electron-main/lib/workspace-host-client";
 
 /** The number of the last run `runLaunchUpgrades` linked, so the end of one never ends the next. */
@@ -50,7 +51,7 @@ export async function runLaunchUpgrades({
     state: {} as never,
   });
   try {
-    await upgradeWorkspace({ deviceId, inAppData, rootDir });
+    await upgradeWorkspace({ ...launchUpgrades(deviceId, rootDir), inAppData });
     const machineDir = workspaceMachineDir();
     const folderDataDir = workspaceLayout(rootDir).dataDir;
     const copier = new CopierClient({
@@ -66,7 +67,10 @@ export async function runLaunchUpgrades({
     const uninstall = installRecordsCopier(copier);
     copier.start();
     try {
-      await upgradeWorkspaceStores({ deviceId, records: copier, rootDir });
+      await upgradeWorkspaceStores({
+        ...launchUpgrades(deviceId, rootDir),
+        records: copier,
+      });
       await copier.settled();
     } finally {
       // The stores were held on this copier, which goes with them.

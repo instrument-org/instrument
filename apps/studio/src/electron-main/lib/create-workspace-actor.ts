@@ -26,6 +26,10 @@ import {
   fromWireError,
   STOP_AGENTS_FOR_QUIT_MS,
 } from "@instrument-org/workspace/electron";
+import {
+  upgradeWorkspace,
+  upgradeWorkspaceStores,
+} from "@instrument-org/workspace/upgrade";
 import { type StartValues } from "@instrument-org/workspace/workspace-host-protocol";
 import { app, BrowserWindow, dialog, MessageChannelMain } from "electron";
 import ms from "ms";
@@ -51,7 +55,7 @@ import { isDictationInProgress } from "./dictation-in-progress";
 import { flushLog, logger } from "./electron-logger";
 import { installPythonBaseInEachRun } from "./install-python-base";
 import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
-import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
+import { launchUpgrades } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
 import { quitMachine } from "./quit-machine";
 import { jobNamesOf, quitPrompt } from "./quit-prompt";
@@ -68,7 +72,7 @@ import { runningDownloadNames } from "@/electron-main/browser-view/download-list
 import { armQuitWatchdog } from "./quit-watchdog";
 import { setMainPlace } from "./main-place";
 import { mainServices } from "./main-services";
-import { workspaceStartValues } from "./main-services/start-values";
+import { appStartValues } from "./main-services/start-values";
 import { startRecordsCopier } from "./records-copier";
 import {
   computerSleeps,
@@ -159,8 +163,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // (`upgradeWorkspace`), which is also the only one that ever held 1.x
   // tasks.
   const inAppData = workspaceInAppData();
-  const startValues = () =>
-    workspaceStartValues({ deviceId, inAppData, rootDir });
+  const startValues = () => appStartValues({ deviceId, inAppData, rootDir });
   // The workspace's own process, forked before the launch's upgrades, whose
   // boot migrations run in it.
   const startedAfresh =
@@ -178,7 +181,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     // Each step is idempotent, so a run that ends under one costs only the
     // upgrades made again on the next run.
     await timeBootStep("upgradeWorkspace", () =>
-      againOnNextRun(() => upgradeWorkspace({ deviceId, inAppData, rootDir })),
+      againOnNextRun(() =>
+        upgradeWorkspace({ ...launchUpgrades(deviceId, rootDir), inAppData }),
+      ),
     );
   } catch (error) {
     // The host process stopped for good before the upgrades were done: the
@@ -215,7 +220,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const browserViewManager = getBrowserViewManager();
   // In the background, once the copier has looked: the upgrades that write
   // the synced stores, against the local copy.
-  void upgradeWorkspaceStores({ deviceId, records: recordsCopier, rootDir });
+  void upgradeWorkspaceStores({
+    ...launchUpgrades(deviceId, rootDir),
+    records: recordsCopier,
+  });
   startGettingStarted({ device: deviceId, records: recordsCopier });
   rememberAppsReady();
   recordInstalledUpdate();

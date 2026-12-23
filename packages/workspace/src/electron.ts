@@ -132,7 +132,6 @@ export {
   renameChatDatabases,
 } from "./lib/migrate-workspace-layout";
 export { makeHeldLegacyProjects } from "./lib/migrate-legacy-tasks";
-export { type ChatRecordsSplit } from "./lib/split-chat-records";
 export { projectFoldersAdopted } from "./lib/chat/project-folders-file";
 export { listProjects } from "./lib/chat/projects";
 export { STOP_AGENTS_FOR_QUIT_MS } from "./lib/chat/stop-failsafe";
@@ -144,17 +143,8 @@ export {
   isOurProgram,
 } from "./lib/permissions/windows-protection";
 export { settleWorkspaceDb } from "./lib/settle-workspace-db";
-export {
-  BROWSER_FOLDER_NAMES,
-  CHAT_DB_FILE_NAME,
-  FILES_FOLDER_NAME,
-  TASKS_DIR_NAME,
-} from "./constants";
-export {
-  type ChatConversion,
-  convertWorkspaceChats,
-  type WorkspaceConversion,
-} from "./lib/records/convert/convert-chat";
+export { BROWSER_FOLDER_NAMES, TASKS_DIR_NAME } from "./constants";
+export { convertWorkspaceChats } from "./lib/records/convert/convert-chat";
 export { convertChatSettingsFiles } from "./lib/records/convert/convert-chat-settings";
 export { nextRunTimes } from "./lib/schedule/run-times";
 export { type Schedule } from "./schemas/schedule";
@@ -168,7 +158,6 @@ export {
 export { DocumentChangedError } from "./lib/document-changed-error";
 export { createEventStream } from "./lib/event-stream";
 export { moveMemoriesToFolder } from "./lib/memory/move";
-export { type FolderMoved } from "./lib/move-out-of-data-dir";
 export { moveSkillsToFolder } from "./lib/skills-move";
 export {
   convertProjectsToProjectFiles,
@@ -176,7 +165,6 @@ export {
 } from "./lib/projects-move";
 export { chatRecords, refuseChatRecordsHere } from "./lib/records/chat-records";
 export {
-  chooseDeviceId,
   type DeviceId,
   DeviceIdSchema,
   newDeviceId,
@@ -209,7 +197,6 @@ export {
   readDeviceModels,
   writeDeviceModelsFile,
 } from "./lib/records/device-models-file";
-export { readMachineId } from "./lib/records/machine-id";
 export {
   openSyncedStore,
   type SyncedStore,

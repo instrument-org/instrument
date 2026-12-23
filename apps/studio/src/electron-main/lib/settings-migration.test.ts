@@ -13,7 +13,7 @@ import {
   readWorkspaceIdentity,
   type ResolvedWorkspace,
   writeWorkspaceIdentity,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
 
 let userDataDir: string;
 

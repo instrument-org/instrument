@@ -24,7 +24,7 @@ import {
   type ResolvedWorkspace,
   resolveWorkspace,
   workspaceMachineDirOf,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
 
 /**
  * How long the launch waits, with no window up yet, for a workspace's record

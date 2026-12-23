@@ -18,7 +18,7 @@ import {
   registerWorkspaceFolder,
   type ResolvedWorkspace,
   updateRegistry,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
 
 type Unplaced = Extract<WorkspaceRun, { kind: "unplaced" }>;
 

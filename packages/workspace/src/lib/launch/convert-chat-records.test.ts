@@ -1,14 +1,14 @@
-import {
-  CHAT_DB_FILE_NAME,
-  type ChatConversion,
-  type convertWorkspaceChats,
-  newDeviceId,
-} from "@instrument-org/workspace/electron";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
+import { CHAT_DB_FILE_NAME } from "../../constants";
+import {
+  type ChatConversion,
+  type convertWorkspaceChats,
+} from "../records/convert/convert-chat";
+import { newDeviceId } from "../records/device-id";
 import { convertChatRecords } from "./convert-chat-records";
 import {
   readWorkspaceIdentity,
@@ -20,9 +20,9 @@ import {
  * The launch step over a workspace's chats: what it sets aside, what it
  * marks, and what it leaves for the next launch.
  *
- * The conversion itself is the workspace package's
+ * The conversion itself is tested on its own
  * (`records/convert/convert-chat.test.ts`), and it is handed in here rather
- * than run: what each outcome means to the app is the thing under test, and
+ * than run: what each outcome means to the launch is the thing under test, and
  * a folder built to produce one outcome pins how the conversion classifies
  * folders as a side effect, which is how the database of a chat whose records
  * came from another computer came to be moved out of the workspace with

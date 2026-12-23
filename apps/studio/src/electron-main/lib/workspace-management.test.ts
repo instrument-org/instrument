@@ -27,7 +27,7 @@ import {
   updateRegistry,
   writeWorkspaceIdentity,
   WORKSPACE_FORMAT_VERSION,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
 
 let userDataDir: string;
 let resolved: ResolvedWorkspace;

@@ -176,6 +176,7 @@
             "src/lib/generate-title-from-user-message.ts": 2,
             "src/lib/get-error-action.ts": 1,
             "src/lib/keyless-web-search.ts": 1,
+            "src/lib/launch/upgrade-workspace.ts": 1,
             "src/lib/mac-apps/tool.ts": 2,
             "src/lib/native-sandbox/mxc-canary.ts": 1,
             "src/lib/native-sandbox/seatbelt.ts": 1,
@@ -226,6 +227,7 @@
             "src/lib/fold-task-work-dir.ts": 1,
             "src/lib/get-system-info.ts": 2,
             "src/lib/handoff-notes.ts": 2,
+            "src/lib/launch/workspaces.ts": 3,
             "src/lib/mac-apps/backend.ts": 1,
             "src/lib/migrate-legacy-tasks.ts": 2,
             "src/lib/migrate-workspace-layout.ts": 1,
@@ -328,6 +330,7 @@
         // Local disk: the machine folder, the runtime folder, userData, the
         // app's own files and the system's.
         "src/lib/chat/project-folders-file.ts",
+        "src/lib/launch/launch-device-id.ts",
         "src/lib/login-shell-path.ts",
         "src/lib/native-sandbox/bwrap.ts",
         "src/lib/native-sandbox/mxc-canary.ts",
@@ -340,6 +343,11 @@
         "src/lib/agent-browser-guide-source.ts",
         // Where the sync wrappers are defined; the rule reports their callers.
         "src/lib/json-record-file.ts",
+        // Synchronous on purpose: readWorkspaceIdentity has about fifteen
+        // synchronous callers, mostly launch and move code, and the launch
+        // reads the open workspace's workspace.json first. The rest of its
+        // reads are pid files in the machine folder.
+        "src/lib/launch/workspaces.ts",
         // Synchronous on purpose: a read, render and rename that relies on
         // running in one go (its temp name is per process), for projects and
         // memory.

@@ -3,6 +3,15 @@ import {
   entryExists,
   moveEntrySync,
   removeEntrySync,
+  openElsewhereBy,
+  readWorkspaceIdentity,
+  readWorkspaceIdentityToChange,
+  type ResolvedWorkspace,
+  settleWorkspace,
+  MACHINE_DATA_FORMAT_VERSION,
+  workspaceMachineDirOf,
+  writeJsonAtomic,
+  writeWorkspaceIdentity,
 } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { FeatureNameSchema } from "@/shared/features";
@@ -14,17 +23,6 @@ import {
   takeInUnfinished,
   workspaceSettingsDirOf,
 } from "./settings-migration";
-import {
-  openElsewhereBy,
-  readWorkspaceIdentity,
-  readWorkspaceIdentityToChange,
-  type ResolvedWorkspace,
-  settleWorkspace,
-  MACHINE_DATA_FORMAT_VERSION,
-  workspaceMachineDirOf,
-  writeJsonAtomic,
-  writeWorkspaceIdentity,
-} from "./workspaces";
 
 /**
  * Present in the machine folder while a move runs, removed once every entry

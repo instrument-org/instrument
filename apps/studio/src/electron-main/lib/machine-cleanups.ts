@@ -6,6 +6,10 @@ import {
   CHAT_FOLDER_NAMES,
   entryExists,
   moveEntrySync,
+  pathWithin,
+  MACHINE_DATA_FORMAT_VERSION,
+  readWorkspaceIdentity,
+  type ResolvedWorkspace,
 } from "@instrument-org/workspace/launch";
 import {
   MACHINE_PREFERENCES_NAME,
@@ -15,13 +19,7 @@ import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import path from "node:path";
 
-import { pathWithin } from "./path-identity";
 import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
-import {
-  MACHINE_DATA_FORMAT_VERSION,
-  readWorkspaceIdentity,
-  type ResolvedWorkspace,
-} from "./workspaces";
 
 /**
  * The root settings 1.x and the 2.0 betas wrote, each replaced by a store

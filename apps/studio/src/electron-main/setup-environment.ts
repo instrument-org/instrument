@@ -1,6 +1,11 @@
 import { is, platform } from "@electron-toolkit/utils";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
-import { installAISDKWarningLogger } from "@instrument-org/workspace/launch";
+import {
+  installAISDKWarningLogger,
+  defaultWorkspacePath,
+  markWorkspaceOpen,
+  releaseOpenMark,
+} from "@instrument-org/workspace/launch";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 import { installWatcherWorker } from "@instrument-org/workspace/watcher-worker";
 import { app, systemPreferences } from "electron";
@@ -20,13 +25,11 @@ import {
   settleMachineFolders,
 } from "./lib/open-workspace";
 import { setupDBusEnvironment } from "./lib/setup-dbus-env";
-import { defaultWorkspacePath } from "./lib/workspaces";
 import { trustSystemCertificates } from "./lib/system-certificates";
 import { settlePlatformApiServer } from "./platform-api/base-url";
 import { getMachinePreferences } from "./stores/machine/preferences";
 import { setWorkspaceRefusal } from "./lib/workspace-refusal";
 import { beginWorkspaceRun } from "./lib/workspace-run";
-import { markWorkspaceOpen, releaseOpenMark } from "./lib/workspaces";
 
 // V8 keeps 10 frames by default, which an async call through the workspace
 // uses up before reaching the code that started it. As many as an event keeps.

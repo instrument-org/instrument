@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { readWorkspaceIdentity } from "../workspaces";
+import { readWorkspaceIdentity } from "@instrument-org/workspace/launch";
 import { layoutMarksService } from "./layout-marks";
 
 const folders = vi.hoisted(() => ({ running: "" }));

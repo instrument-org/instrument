@@ -20,7 +20,7 @@ import {
   workspaceMachineDirOf,
   writeJsonAtomic,
   writeWorkspaceIdentity,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
 
 vi.mock("./dataless", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./dataless")>()),

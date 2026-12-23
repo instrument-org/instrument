@@ -107,13 +107,19 @@ vi.mock("./get-workspace-folder", () => ({
   getWorkspaceFolder: () => "workspace",
   workspaceMachineDir: () => "machine",
 }));
-vi.mock("./launch-device-id", () => ({
+vi.mock("@instrument-org/workspace/launch", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@instrument-org/workspace/launch")
+  >()),
   chooseLaunchDeviceId: counted("chooseLaunchDeviceId", () =>
     Promise.resolve("dev_7Q2M4K9X"),
   ),
+}));
+vi.mock("./launch-device-id", () => ({
   describeLaunchDevice: counted("describeLaunchDevice", () =>
     Promise.resolve(),
   ),
+  machineStateDevice: vi.fn(),
 }));
 vi.mock("./quit", () => ({ quitsWithLastWindow: () => false }));
 vi.mock("./finder-view", () => ({

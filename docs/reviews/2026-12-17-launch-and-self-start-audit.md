@@ -20,7 +20,7 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 - Status: fixed `568eec90d`
 - Impact: critical (the app never opens, one core pinned per launch attempt, every further launch joins it)
-- Where: [workspaces.ts](/apps/studio/src/electron-main/lib/workspaces.ts) `withRegistryLock`, [workspace-move.ts](/apps/studio/src/electron-main/lib/workspace-move.ts) `withMoveLock`
+- Where: [workspaces.ts](/packages/workspace/src/lib/launch/workspaces.ts) `withRegistryLock`, [workspace-move.ts](/apps/studio/src/electron-main/lib/workspace-move.ts) `withMoveLock`
 - What: `withRegistryLock` skipped both its two-second deadline and its wait whenever the lock file could not be created for a reason other than existing (a data folder that can't be written, a full disk that refuses the create) or a stale lock could not be removed. `withMoveLock` looped without waiting on a lock that exists and can't be read.
 - Verification: the registry loop body, copied, was still looping after six seconds against a read-only folder. Both tests show 5000 tries against the code before the fix.
 
@@ -106,19 +106,19 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 - Status: open
 - Impact: medium on Windows, where pids are reused quickly and helper processes run as the same program
-- Where: [workspace-move.ts](/apps/studio/src/electron-main/lib/workspace-move.ts) `withMoveLock`, [workspaces.ts](/apps/studio/src/electron-main/lib/workspaces.ts) `liveHolderOf`
+- Where: [workspace-move.ts](/apps/studio/src/electron-main/lib/workspace-move.ts) `withMoveLock`, [workspaces.ts](/packages/workspace/src/lib/launch/workspaces.ts) `liveHolderOf`
 
 ### M. Every registry path is resolved synchronously, several times, before any window
 
 - Status: open
 - Impact: low to medium (a slow or hung launch with nothing on screen while any registered folder is on a share that is unreachable but not cleanly gone)
-- Where: [path-identity.ts](/apps/studio/src/electron-main/lib/path-identity.ts), [workspaces.ts](/apps/studio/src/electron-main/lib/workspaces.ts)
+- Where: [path-identity.ts](/packages/workspace/src/lib/launch/path-identity.ts), [workspaces.ts](/packages/workspace/src/lib/launch/workspaces.ts)
 
 ### N. The registry is rewritten every launch without a sync, and a damaged store resets silently
 
 - Status: open
 - Impact: low to medium (after a power cut the app asks for its folder as if it were lost; a store that fails to parse is replaced by defaults on its next write, with no copy kept)
-- Where: [workspaces.ts](/apps/studio/src/electron-main/lib/workspaces.ts), [preferences.ts](/apps/studio/src/electron-main/stores/workspace/preferences.ts)
+- Where: [workspaces.ts](/packages/workspace/src/lib/launch/workspaces.ts), [preferences.ts](/apps/studio/src/electron-main/stores/workspace/preferences.ts)
 
 ### O. A chat delete interrupted mid-trash leaves a note that drops the chat from sync
 

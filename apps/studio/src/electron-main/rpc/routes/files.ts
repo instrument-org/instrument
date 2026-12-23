@@ -18,7 +18,7 @@ import {
   trashJournaled,
 } from "@/electron-main/lib/trash-journaled";
 import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
-import { pathKey } from "@/electron-main/lib/path-identity";
+import { pathKey } from "@instrument-org/workspace/launch";
 import { judgeProjectFolder } from "@/electron-main/lib/project-folder-trash";
 import {
   executePlacing,

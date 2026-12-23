@@ -13,7 +13,7 @@ import {
   getLocalWorkspace,
   getWorkspaceRun,
 } from "@/electron-main/lib/workspace-run";
-import { writeJsonAtomic } from "@/electron-main/lib/workspaces";
+import { writeJsonAtomic } from "@instrument-org/workspace/launch";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { app } from "electron";
 import fs from "node:fs";

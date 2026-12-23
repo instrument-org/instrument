@@ -156,15 +156,37 @@ const STORE_SUFFIXES = ["", "-wal", "-shm", "-journal"];
  */
 const CHATS_AT_ONCE = 8;
 
+/** The chat folders in a workspace's chats folder, sorted. */
+async function chatFolders(chatsDir: string): Promise<string[]> {
+  return (await fs.readdir(chatsDir, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+    .map((entry) => path.join(chatsDir, entry.name))
+    .toSorted();
+}
+
+/**
+ * The chat folders in `chatsDir` whose conversation is in `chat.db` alone
+ * (`onDatabaseAlone`), read from their files without converting any, for
+ * when the conversion could not be made. An empty list where the folder
+ * cannot be listed.
+ */
+export async function chatsOnDatabaseAlone(
+  chatsDir: string,
+  device: DeviceId,
+): Promise<string[]> {
+  const dirs = await chatFolders(chatsDir).catch(() => []);
+  const alone = await parallel({ limit: CHATS_AT_ONCE }, dirs, (dir) =>
+    holdsDatabaseAlone(dir, device),
+  );
+  return dirs.filter((_, at) => alone[at]);
+}
+
 /** Converts every chat in a workspace's chats folder. */
 export async function convertWorkspaceChats(
   chatsDir: string,
   options: ConvertOptions,
 ): Promise<WorkspaceConversion> {
-  const dirs = (await fs.readdir(chatsDir, { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
-    .map((entry) => path.join(chatsDir, entry.name))
-    .toSorted();
+  const dirs = await chatFolders(chatsDir);
   const chats: WorkspaceConversion["chats"] = await parallel(
     { limit: CHATS_AT_ONCE },
     dirs,

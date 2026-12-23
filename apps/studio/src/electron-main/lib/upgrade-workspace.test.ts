@@ -24,12 +24,18 @@ import {
 import { layoutMarksService } from "./main-services/layout-marks";
 import { resolveLaunchWorkspace, settleMachineFolders } from "./open-workspace";
 import { readQuitReasons } from "./quit-reasons";
-import { upgradeWorkspace } from "./upgrade-workspace";
+import { noteChatsLeftBehind } from "@/electron-main/lib/notices";
+import {
+  leaveUpgradesToNextLaunch,
+  upgradeWorkspace,
+} from "./upgrade-workspace";
 import {
   againOnNextRun,
   bindHostRun,
   expectHostRuns,
   stopHost,
+  withheldChats,
+  withholdChatsFromNextRuns,
 } from "./workspace-host-client";
 import { runLaunchUpgrades } from "@/tests/launch-upgrades";
 
@@ -336,6 +342,69 @@ it("names the folder's update to a quit only while a step with work runs", async
 
   expect(named.get("upgrade.convertChatSettings")).toBe(true);
   expect(named.get("upgrade.moveDraftsIn")).toBe(false);
+});
+
+it("withholds from the runs after the chats still on their databases where two runs ended under converting them", async () => {
+  // A chat a build before 3.0 left in its database alone.
+  const onDatabase = path.join(
+    workspaceLayout(rootDir).chatsDir,
+    "chat_ONDATABASE",
+  );
+  fs.mkdirSync(onDatabase);
+  fs.writeFileSync(path.join(onDatabase, "chat.db"), "");
+  const {
+    chatRecordsConverted: _,
+    chatSettingsConverted: __,
+    ...identity
+  } = readWorkspaceIdentity(rootDir);
+  writeWorkspaceIdentity(rootDir, identity);
+  const run = () =>
+    hostRunInThisProcess({ layoutMarks: layoutMarksService() }, (error) => {
+      throw error;
+    });
+  const runs: ReturnType<typeof run>[] = [];
+  /** Binds a run whose conversion crashes it, the supervisor linking the next. */
+  const bindCrashing = (at: number): Promise<void> => {
+    const host = run();
+    runs.push(host);
+    return bindHostRun({
+      client: answeringAt(
+        host.client,
+        "internal.control.bootMigrations.convertWorkspaceChats",
+        () => {
+          host.close();
+          void bindCrashing(at + 1);
+          return Promise.reject(new LinkClosedError());
+        },
+      ),
+      closed: host.closed,
+      run: at,
+      // `as`: the upgrades read none of main's state.
+      state: {} as never,
+    });
+  };
+  await bindCrashing(3000);
+  try {
+    await expect(
+      againOnNextRun(() =>
+        upgradeWorkspace({
+          deviceId: DEVICE,
+          inAppData: workspaceInAppData(),
+          rootDir,
+        }),
+      ),
+    ).rejects.toThrow();
+    await leaveUpgradesToNextLaunch({ deviceId: DEVICE, rootDir });
+
+    expect(withheldChats()).toEqual([onDatabase]);
+    expect(noteChatsLeftBehind).toHaveBeenLastCalledWith(1);
+  } finally {
+    for (const host of runs) {
+      host.close();
+    }
+    fs.rmSync(onDatabase, { force: true, recursive: true });
+    withholdChatsFromNextRuns([]);
+  }
 });
 
 // Last: it stops the host for good, as a quit's exit does.

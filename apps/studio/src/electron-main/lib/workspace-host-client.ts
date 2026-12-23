@@ -538,6 +538,15 @@ export function withholdChats(folders: string[]): Promise<void> {
   return hostControl().bootMigrations.withholdChats({ folders });
 }
 
+/**
+ * Keeps the chat folders named out of the chat list of the runs to come,
+ * each told them before its start, without asking a run now: for when the
+ * run the launch's upgrades asked ended under them.
+ */
+export function withholdChatsFromNextRuns(folders: string[]): void {
+  withheld = folders;
+}
+
 /** The chat folders the workspace keeps out of its chat list, as main last asked (`withholdChats`). */
 export function withheldChats(): string[] {
   return withheld;

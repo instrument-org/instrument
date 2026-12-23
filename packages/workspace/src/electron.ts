@@ -154,6 +154,7 @@ export {
 } from "./constants";
 export {
   type ChatConversion,
+  chatsOnDatabaseAlone,
   convertWorkspaceChats,
   type WorkspaceConversion,
 } from "./lib/records/convert/convert-chat";

@@ -52,7 +52,11 @@ import { isDictationInProgress } from "./dictation-in-progress";
 import { flushLog, logger } from "./electron-logger";
 import { installPythonBaseInEachRun } from "./install-python-base";
 import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
-import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
+import {
+  leaveUpgradesToNextLaunch,
+  upgradeWorkspace,
+  upgradeWorkspaceStores,
+} from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
 import { quitMachine } from "./quit-machine";
 import { addQuitReason, confirmQuit } from "./quit-reasons";
@@ -214,7 +218,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     // The host process stopped for good before the upgrades were done: the
     // app opens without the workspace, and Help says Instrument needs to
     // restart. A second run ending under them leaves them to the next
-    // launch, as a quit does, rather than keeping the workspace from opening.
+    // launch, as a quit does, with the chats still on their databases kept
+    // out of the list, rather than keeping the workspace from opening.
     const secondRunEnded = runEndedUnder(error);
     if (
       !isQuitUnderWay() &&
@@ -223,8 +228,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     ) {
       throw error;
     }
-    if (secondRunEnded) {
+    if (secondRunEnded && !isQuitUnderWay()) {
       captureServerException(error);
+      await leaveUpgradesToNextLaunch({ deviceId, rootDir });
     }
     logger.warn(
       "The launch's upgrades stopped with the workspace process",

@@ -6,6 +6,7 @@ import { isQuitUnderWay } from "@/electron-main/lib/quit";
 import {
   type ChatRecordsSplit,
   type CopierClient,
+  chatsOnDatabaseAlone,
   type DeviceId,
   FILES_FOLDER_NAME,
   type FolderMoved,
@@ -31,6 +32,7 @@ import {
   hostControl,
   runEndedUnder,
   withholdChats,
+  withholdChatsFromNextRuns,
 } from "./workspace-host-client";
 import { getOpenedWithoutRecords } from "./workspace-run";
 import {
@@ -229,6 +231,28 @@ function layoutUpgraded(rootDir: string): boolean {
     legacyProjectsMigrated === true &&
     layoutVersion === WORKSPACE_LAYOUT_VERSION
   );
+}
+
+/**
+ * Leaves the launch's upgrades to the next launch where a second run of the
+ * host ended under them: the chats whose conversation is in `chat.db` alone,
+ * read from their files in main since no run can be asked, are kept out of
+ * the chat list of the runs to come, and Help says how many, as a
+ * conversion that left them does (`convertChatDatabases`).
+ */
+export async function leaveUpgradesToNextLaunch({
+  deviceId,
+  rootDir,
+}: {
+  deviceId: DeviceId;
+  rootDir: string;
+}): Promise<void> {
+  const folders = await chatsOnDatabaseAlone(
+    workspaceLayout(rootDir).chatsDir,
+    deviceId,
+  );
+  withholdChatsFromNextRuns(folders);
+  noteChatsLeftBehind(folders.length);
 }
 
 /**

@@ -93,7 +93,7 @@ Every finding marked *test* was reproduced by a test that was run again by a sec
 
 ### L. A turn asked of a computer runs without a correction that has not reached it
 
-- Status: open
+- Status: declined. It takes three devices or a laptop closed before it uploaded, and waiting for earlier messages would delay replies asked for from a phone
 - Impact: serious, rare (three devices, or a laptop closed before it uploaded)
 - Where: [tasks-elsewhere.ts:1113](/packages/workspace/src/lib/chat/tasks-elsewhere.ts#L1113)
 - What: the computer waits for the message it was asked to answer, not for the earlier ones the asker had read, though the asker's log names them. *Test.*
@@ -114,14 +114,14 @@ Every finding marked *test* was reproduced by a test that was run again by a sec
 
 ### O. A paused or stopped schedule still runs when its computer wakes
 
-- Status: open
+- Status: fixed `2b2d364eb`
 - Impact: serious, behind the `scheduled_chats` flag
 - Where: [start-schedules.ts](/apps/studio/src/electron-main/schedules/start-schedules.ts)
 - What: a run owed from sleep starts before the change made on another computer has been read. *Test.*
 
 ### P. `sed -i` damages a text file that is not UTF-8
 
-- Status: open
+- Status: fixed `18fb6a2ba`, by refusing the file; the `-i.bak` suffix is still ignored
 - Impact: serious, rare
 - Where: just-bash's `sed`
 - What: every byte that is not UTF-8 is replaced, and the suffix in `-i.bak` is ignored. The file's earlier contents are kept in the chat's versions. *Test.*

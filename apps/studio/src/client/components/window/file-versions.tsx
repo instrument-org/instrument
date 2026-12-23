@@ -29,6 +29,7 @@ import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
 import { getFileType } from "@/shared/get-file-type";
 import { takeInFileWrites } from "@/client/lib/live-file";
+import { aboutFile, fileLine } from "@/client/components/toast-leads";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -549,7 +550,7 @@ function VersionModeRow({
             void restore({
               copy,
               file,
-              said: `Restored v${String(viewing.number)}`,
+              said: `Restored version ${String(viewing.number)}`,
             }).then((isDone) => {
               if (isDone) {
                 onOpen(file);
@@ -699,6 +700,7 @@ export function useRestoreFileVersion(chatId: ChatId | undefined) {
         toast.error("Couldn’t restore that version", {
           cause: error,
           description: spokenMessage(error, ["CANNOT_RESTORE"]),
+          line: fileLine({ path: file }),
         });
         return undefined;
       });
@@ -709,12 +711,14 @@ export function useRestoreFileVersion(chatId: ChatId | undefined) {
     await queryClient.invalidateQueries({
       queryKey: rpcClient.workspace.chats.fileVersions.key(),
     });
-    const { replaced } = done;
+    const { modifiedAt, replaced } = done;
+    const about = aboutFile({ isThere: true, path: file, version: modifiedAt });
     if (replaced === undefined || said === "Undone") {
-      toast(said);
+      toast(said, about);
       return true;
     }
     toast(said, {
+      ...about,
       action: {
         label: UNDO_LABEL,
         onClick: () => {

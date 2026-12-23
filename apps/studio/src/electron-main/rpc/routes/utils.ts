@@ -625,7 +625,12 @@ function readWindowState(webContentsId: number) {
  */
 const saveTextFile = base
   .input(z.object({ fileName: z.string().min(1), text: z.string() }))
-  .output(z.object({ status: z.enum(["canceled", "saved"]) }))
+  .output(
+    z.discriminatedUnion("status", [
+      z.object({ status: z.literal("canceled") }),
+      z.object({ path: z.string(), status: z.literal("saved") }),
+    ]),
+  )
   .handler(async ({ context, input }) => {
     const parent = getCallingWindow(context.webContentsId);
     const options = {
@@ -641,7 +646,7 @@ const saveTextFile = base
       return { status: "canceled" as const };
     }
     await fs.writeFile(result.filePath, input.text, "utf8");
-    return { status: "saved" as const };
+    return { path: result.filePath, status: "saved" as const };
   });
 
 /**

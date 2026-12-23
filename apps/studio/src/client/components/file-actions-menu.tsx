@@ -1,3 +1,4 @@
+import { copiedFile } from "@/client/components/toast-leads";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
@@ -118,7 +119,7 @@ export function FileActionsMenuItems({
       await copyFile(file);
       // The menu is gone by now and the file is not on screen as what was
       // copied, so the toast says which.
-      toast.success(`Copied ${file.filename}`);
+      toast.success("Copied", copiedFile(file.hostPath));
     } catch {
       // copyFile already toasts on error
     }

@@ -1,3 +1,4 @@
+import { toastMissedPath } from "@/client/lib/locate-typed-path";
 import { fileAddressOf } from "@/shared/bookmark-address";
 import {
   FileSystemFolderGlyph,
@@ -136,7 +137,7 @@ export function PathChip({ path }: { path: TypedPath }) {
   const open = (options?: OpenAsk) => {
     void locateTypedPath(path).then((located) => {
       if (located.kind === "failed") {
-        toast(missedPathNotice(located, path.shown));
+        toastMissedPath(located, path.shown);
         return;
       }
       // A path with nothing at it opens a tab at it that says it can't find it.

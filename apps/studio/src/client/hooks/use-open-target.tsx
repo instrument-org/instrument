@@ -1,3 +1,4 @@
+import { fileLine } from "@/client/components/toast-leads";
 import { useAddBookmark } from "@/client/bookmarks/actions";
 import { useBookmarkEdits } from "@/client/components/window/bookmark-edits";
 import { type Bookmark } from "@/shared/bookmarks";
@@ -796,11 +797,17 @@ export function useOutsideOf() {
             rpcClient.utils.openPath
               .call({ filepath: found })
               .catch((error: unknown) => {
-                toast.error("Couldn’t open the file", { cause: error });
+                toast.error("Couldn’t open the file", {
+                  cause: error,
+                  line: fileLine({ path: found }),
+                });
               });
           },
           (error: unknown) => {
-            toast.error("Couldn’t find it on this computer", { cause: error });
+            toast.error("Couldn’t find it on this computer", {
+              cause: error,
+              line: target.path,
+            });
           },
         );
       },

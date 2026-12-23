@@ -1,3 +1,4 @@
+import { toast } from "@/client/lib/toast";
 import {
   type TypedPath,
   typedPathOf,
@@ -55,14 +56,32 @@ export function missedPathNotice(missed: MissedPath, written: string) {
   if (missed.kind === "missing") {
     return `Can’t find ${shown}`;
   }
+  const why = whyMissed(missed);
+  return `Couldn’t open ${shown}.${why ? ` ${why}` : ""}`;
+}
+
+/** Says in a toast why a typed path didn't open. */
+export function toastMissedPath(missed: MissedPath, written: string) {
+  toast.error(
+    missed.kind === "missing"
+      ? "Can’t find that path"
+      : "Couldn’t open that path",
+    {
+      description: missed.kind === "missing" ? undefined : whyMissed(missed),
+      line: withoutTrailingSeparators(written),
+    },
+  );
+}
+
+function whyMissed(missed: Extract<MissedPath, { kind: "failed" }>) {
   // Windows has no code of its own for a share that can't be reached, so
   // the read fails as UNKNOWN; on a share, that is what it nearly always is.
-  const why =
+  return (
     (missed.code === undefined ? undefined : FAILURES[missed.code]) ??
     (missed.code === "UNKNOWN" && missed.path.startsWith("\\\\")
       ? "The network share it’s on isn’t answering."
-      : undefined);
-  return `Couldn’t open ${shown}.${why ? ` ${why}` : ""}`;
+      : undefined)
+  );
 }
 
 /** The failures a person can do something about, said the way they would say them. */

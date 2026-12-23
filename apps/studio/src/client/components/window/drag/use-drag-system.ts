@@ -1,3 +1,4 @@
+import { aboutFile } from "@/client/components/toast-leads";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { opensWhenDropped } from "@/shared/bookmark-address";
@@ -34,7 +35,6 @@ import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { type BrowserTabsHandle } from "../browser-tabs";
-import { segmentsOf } from "@/shared/window/host-path";
 import { settleTabMove } from "../move-tab";
 import { nextUpAfter, NO_OPENERS } from "@/shared/window/tab-openers";
 import { useTabTitle } from "../tab-title";
@@ -163,7 +163,8 @@ export function useDragSystem({
 function removeFavorite(path: string, favorites: readonly string[]) {
   rpcClient.preferences.removeFavoritePlace.call({ path }).then(
     () => {
-      toast(`Removed ${segmentsOf(path).at(-1) ?? path} from Favorites`, {
+      toast("Removed from Favorites", {
+        ...aboutFile({ isFolder: true, path }),
         action: {
           label: UNDO_LABEL,
           onClick: () => {

@@ -141,8 +141,9 @@ function useOpenFileNamedByTask(chatId: ChatId) {
       );
       const hostPath = hostPaths?.[bare];
       if (error || !hostPath) {
-        toast(`Nothing at “${filePath}”`, {
-          description: "The task can’t reach this path.",
+        toast.info("Nothing at that path", {
+          description: "The task can’t reach it.",
+          line: filePath,
         });
         return;
       }

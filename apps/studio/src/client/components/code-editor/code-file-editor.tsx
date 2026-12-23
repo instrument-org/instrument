@@ -1,3 +1,4 @@
+import { FileLead, fileLine } from "@/client/components/toast-leads";
 import "./code-editor.css";
 
 import { FileLoading } from "@/client/components/file-loading";
@@ -194,9 +195,9 @@ function LiveCodeDocument({
         changedAt.current = change.at;
         onUpdated();
         if (change.overlapped) {
-          toast.message("Merged the agent’s edit with yours", {
-            description:
-              "You and the agent changed the same lines, and both edits were kept.",
+          toast("Kept both edits", {
+            description: `You and Instrument changed the same lines of ${filename}.`,
+            lead: <FileLead path={hostPath} />,
           });
         }
         // Measured once the editor has laid the change out.
@@ -208,7 +209,10 @@ function LiveCodeDocument({
       onStatus: (next, detail) => {
         setStatus(next);
         if (next === "error") {
-          toast.error("Couldn’t save your changes", { cause: detail });
+          toast.error("Couldn’t save your changes", {
+            cause: detail,
+            line: fileLine({ path: hostPath }),
+          });
         }
       },
       onUnsaveable: () => {

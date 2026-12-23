@@ -1,3 +1,5 @@
+import { fileLine } from "@/client/components/toast-leads";
+import { osConventions } from "@/client/lib/utils";
 import { stageIntoDraft, trashFromDraft } from "@/client/drafts/store";
 import { toast } from "@/client/lib/toast";
 import {
@@ -64,7 +66,10 @@ export function useDraftStaging({
 
   const trash = (draftId: string, path: string) => {
     trashFromDraft({ draftId, path }).catch((error: unknown) => {
-      toast.error("Couldn’t move that file to the Trash", { cause: error });
+      toast.error(`Couldn’t move the file to the ${osConventions().trash}`, {
+        cause: error,
+        line: fileLine({ path }),
+      });
     });
   };
 

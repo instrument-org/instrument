@@ -1,3 +1,4 @@
+import { fileLine } from "@/client/components/toast-leads";
 import { zoomAtom } from "@/client/atoms/zoom";
 import { ReadOnlyNote } from "@/client/components/read-only-note";
 import { SaveFailedPill } from "@/client/components/save-failed-pill";
@@ -452,7 +453,9 @@ function useXlsxSaves(
       onState: (saveState) => {
         setState(saveState);
         if (saveState.status === "error") {
-          toast.error("Couldn’t save your changes");
+          toast.error("Couldn’t save your changes", {
+            line: fileLine({ path: editing.hostPath }),
+          });
         }
       },
       original: editing.original,

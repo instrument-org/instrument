@@ -5,13 +5,16 @@ import type {
   FileSystemItem,
 } from "@/client/components/extend/file-system-types";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
-import { currentOs, isMacOS } from "@/client/lib/utils";
+import { currentOs, isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { keptInPlaceReason } from "@/shared/instrument-folders";
 import { expandHomePath } from "@instrument-org/shared";
 import { type ComputerRefusal } from "@instrument-org/workspace/client";
 import { ORPCError } from "@orpc/client";
+import { fileLine } from "@/client/components/toast-leads";
 import { spokenMessage, toast } from "@/client/lib/toast";
+import type { ToastLine } from "@/client/lib/toast-list";
+import { nameOf } from "@/shared/window/host-path";
 
 /**
  * A press Quick Look holds, made again for the listing's selected row with
@@ -46,8 +49,12 @@ const SPOKEN_FILE_ERRORS = [
   "PROTECTED",
 ];
 
-/** Says a file action didn't happen, with the reason when it is one a person can use. */
-export function fileActionFailed(title: string, error: unknown) {
+/** Says a file action didn't happen, with what it was about and the reason when it is one a person can use. */
+export function fileActionFailed(
+  title: string,
+  error: unknown,
+  line?: ToastLine,
+) {
   const protection = protectionOf(error);
   if (protection) {
     protectionBlocked(protection);
@@ -56,6 +63,7 @@ export function fileActionFailed(title: string, error: unknown) {
   toast.error(title, {
     cause: error,
     description: spokenMessage(error, SPOKEN_FILE_ERRORS),
+    line,
   });
 }
 
@@ -125,8 +133,12 @@ export function useKeptInPlace() {
 }
 
 /** Says an action was left undone, and why the folder stays where it is. */
-export function keptInPlaceToast(title: string, reason: string) {
-  toast.error(title, { description: reason });
+export function keptInPlaceToast(
+  title: string,
+  reason: string,
+  line?: ToastLine,
+) {
+  toast.error(title, { description: reason, line });
 }
 
 /** What Windows' ransomware protection kept out, from a files route's error. */
@@ -165,8 +177,8 @@ export function protectionBlocked({
   folder: string;
   programs: string[];
 }) {
-  const name = folder.split(/[\\/]/).at(-1) ?? folder;
-  toast.error(`Windows is blocking Instrument from changing “${name}”`, {
+  const line = fileLine({ isFolder: true, path: folder });
+  toast.warning("Windows blocked that change", {
     action: {
       label: "Allow",
       onClick: () => {
@@ -174,23 +186,29 @@ export function protectionBlocked({
           .call({ programs })
           .then(({ outcome }) => {
             if (outcome === "allowed") {
-              toast(`Instrument can change “${name}” now. Try that again.`);
+              toast.success("Instrument can change this folder now", {
+                description: "Try that again.",
+                line,
+              });
             } else if (outcome === "failed") {
-              toast.error(`Couldn’t let Instrument into “${name}”`, {
+              toast.error("Couldn’t let Instrument into the folder", {
                 description:
                   "You can allow it under Ransomware protection in Windows Security.",
+                line,
               });
             }
           })
           .catch((error: unknown) => {
-            toast.error(`Couldn’t let Instrument into “${name}”`, {
+            toast.error("Couldn’t let Instrument into the folder", {
               cause: error,
+              line,
             });
           });
       },
     },
     description:
       "Ransomware protection only lets programs it trusts change this folder.",
+    line,
   });
 }
 
@@ -201,29 +219,84 @@ export function hostPathOfItem(item: FileSystemItem | undefined) {
 }
 
 /**
- * What a toast says a drop or paste did: what was moved or copied into the
- * folder, and how many of them replaced something. Skipped ones are named
- * only when nothing else happened. Null when there is nothing to say.
+ * What the one toast says a drop or paste did: what was moved or copied into
+ * the folder, then what became of anything it replaced and of anything left
+ * where it was, so nothing that stopped short goes unmentioned. `named` is
+ * what its line and picture are of. Null when there is nothing to say.
  */
-export function placedMessage({
+export function placedWords({
+  changed,
   folderName,
+  mode,
   placed,
   skipped,
+  there,
 }: {
+  /** The things that changed before they could be put there. */
+  changed: readonly string[];
   folderName: string;
+  mode: "copy" | "move";
   placed: readonly {
     how: "copied" | "moved";
     path: string;
     replaced: boolean;
   }[];
+  /** How many the person chose to skip, said only when nothing was placed. */
   skipped: number;
-}) {
-  if (placed.length === 0) {
-    return skipped === 0
-      ? null
-      : `You skipped ${skipped === 1 ? "it" : "them"}, so nothing changed.`;
+  /** The things in the folder already. */
+  there: readonly string[];
+}): {
+  description?: string;
+  named: "nothing" | "placed" | "there";
+  title: string;
+} | null {
+  const done = mode === "move" ? "moved" : "copied";
+  const count = (items: readonly unknown[]) =>
+    `${items.length.toLocaleString(displayLocale)} items`;
+  const [onlyThere] = there;
+  const [onlyChanged] = changed;
+  const leftBehind = [
+    onlyThere === undefined
+      ? undefined
+      : there.length === 1
+        ? `${nameOf(onlyThere)} was already there.`
+        : `${count(there)} were already there.`,
+    onlyChanged === undefined
+      ? undefined
+      : changed.length === 1
+        ? `${nameOf(onlyChanged)} changed before it could be ${done}, so it was left where it was.`
+        : `${count(changed)} changed before they could be ${done}, so they were left where they were.`,
+  ];
+  const [only] = placed;
+  if (!only) {
+    if (skipped === 0 && changed.length === 0) {
+      return there.length === 0
+        ? null
+        : { named: "there", title: `Already in “${folderName}”` };
+    }
+    return {
+      ...sentences(leftBehind),
+      named: "nothing",
+      title:
+        skipped === 0
+          ? `Nothing was ${done}`
+          : `You skipped ${skipped === 1 ? "it" : "them"}, so nothing changed`,
+    };
   }
 
+  const { trash } = osConventions();
+  if (placed.length === 1) {
+    return {
+      ...sentences([
+        only.replaced ? `The old one is in the ${trash}.` : undefined,
+        ...leftBehind,
+      ]),
+      named: "placed",
+      title: only.replaced
+        ? `Replaced “${nameOf(only.path)}”`
+        : `${only.how === "moved" ? "Moved" : "Copied"} to “${folderName}”`,
+    };
+  }
   const moved = placed.filter((each) => each.how === "moved").length;
   const verb =
     moved === placed.length
@@ -231,21 +304,24 @@ export function placedMessage({
       : moved === 0
         ? "Copied"
         : "Moved and copied";
-  const replaced = placed.filter((each) => each.replaced).length;
-  const inTrash =
-    replaced === 0
-      ? ""
-      : placed.length === 1
-        ? " The one it replaced is in the Trash."
-        : replaced === 1
-          ? " The one they replaced is in the Trash."
-          : ` The ${replaced.toLocaleString(displayLocale)} items they replaced are in the Trash.`;
-  const [only] = placed;
-  if (placed.length === 1 && only) {
-    const name = only.path.split(/[\\/]/).at(-1) ?? only.path;
-    return `${verb} “${name}” into “${folderName}”${inTrash ? `.${inTrash}` : ""}`;
-  }
-  return `${verb} ${placed.length.toLocaleString(displayLocale)} items into “${folderName}”${inTrash ? `.${inTrash}` : ""}`;
+  const replaced = placed.filter((each) => each.replaced);
+  return {
+    ...sentences([
+      replaced.length === 0
+        ? undefined
+        : replaced.length === 1
+          ? `The one they replaced is in the ${trash}.`
+          : `The ${count(replaced)} they replaced are in the ${trash}.`,
+      ...leftBehind,
+    ]),
+    named: "placed",
+    title: `${verb} ${count(placed)} to “${folderName}”`,
+  };
+}
+
+function sentences(each: readonly (string | undefined)[]) {
+  const said = each.filter((sentence) => sentence !== undefined);
+  return said.length === 0 ? {} : { description: said.join(" ") };
 }
 
 /** The disk a path on a Mac is on, by where disks are mounted. */

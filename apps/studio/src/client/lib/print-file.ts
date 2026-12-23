@@ -1,3 +1,4 @@
+import { fileLine } from "@/client/components/toast-leads";
 import { rpcClient } from "@/client/rpc/client";
 import { toast } from "@/client/lib/toast";
 import { safe } from "@orpc/client";
@@ -8,6 +9,9 @@ export async function printFile(hostPath: string) {
     rpcClient.utils.printFile.call({ filepath: hostPath }),
   );
   if (error) {
-    toast.error("Couldn’t print the file", { cause: error });
+    toast.error("Couldn’t print the file", {
+      cause: error,
+      line: fileLine({ path: hostPath }),
+    });
   }
 }

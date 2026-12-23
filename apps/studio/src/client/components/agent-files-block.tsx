@@ -302,7 +302,11 @@ export function FilePathsGrid({
               showChatFile(copy);
             },
             restore: () => {
-              void restore({ copy, file, said: `Restored v${String(number)}` });
+              void restore({
+                copy,
+                file,
+                said: `Restored version ${String(number)}`,
+              });
             },
           },
     );

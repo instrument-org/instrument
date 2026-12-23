@@ -1,3 +1,4 @@
+import { fileLine } from "@/client/components/toast-leads";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 
 import { spokenMessage, toast } from "./toast";
@@ -23,12 +24,6 @@ export function isZipName(name: string) {
  */
 export function zipOpensInPlace() {
   return isWindows();
-}
-
-function nameOf(hostPath: string) {
-  return hostPath.slice(
-    Math.max(hostPath.lastIndexOf("/"), hostPath.lastIndexOf("\\")) + 1,
-  );
 }
 
 /**
@@ -60,8 +55,9 @@ export async function extractZip(
     }
     return undefined;
   } catch (error) {
-    toast.error(`Couldn’t extract “${nameOf(hostPath)}”`, {
+    toast.error("Couldn’t extract the file", {
       cause: error,
+      line: fileLine({ path: hostPath }),
       description: spokenMessage(error, ["EXTRACT_FAILED"]),
     });
     return undefined;
@@ -73,6 +69,9 @@ export function cancelZipExtraction(hostPath: string) {
   rpcClient.files.cancelExtract
     .call({ path: hostPath })
     .catch((error: unknown) => {
-      toast.error("Couldn’t stop extracting", { cause: error });
+      toast.error("Couldn’t stop extracting", {
+        cause: error,
+        line: fileLine({ path: hostPath }),
+      });
     });
 }

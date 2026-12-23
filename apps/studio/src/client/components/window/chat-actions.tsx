@@ -1,3 +1,6 @@
+import { aboutChat, aboutFile } from "@/client/components/toast-leads";
+import { revealInFileManager } from "@/client/lib/show-in-files";
+import { osConventions } from "@/client/lib/utils";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
@@ -44,6 +47,11 @@ import { type RowAction } from "./row-shell";
 /** Which chat a call is about, as every chat mutation takes it. */
 interface ChatInput {
   id: ChatId;
+}
+
+/** A chat as its toasts take it: named, where the caller has its title. */
+interface NamedChat extends ChatInput {
+  title?: string;
 }
 
 /**
@@ -190,7 +198,7 @@ export function useChatActionsFor(): (chat: Chat) => RowAction[] {
           id: "unarchive",
           label: "Unarchive",
           run: () => {
-            setArchived(queryClient, input, false);
+            setArchived(queryClient, chat, false);
           },
         }
       : {
@@ -198,7 +206,7 @@ export function useChatActionsFor(): (chat: Chat) => RowAction[] {
           id: "archive",
           label: "Archive",
           run: () => {
-            setArchived(queryClient, input, true);
+            setArchived(queryClient, chat, true);
           },
         };
     const mark: RowAction = chat.unread
@@ -246,7 +254,7 @@ export function useChatActionsFor(): (chat: Chat) => RowAction[] {
       label: "Export as Markdown…",
       menuOnly: true,
       run: () => {
-        void exportChat(chat.id);
+        void exportChat(chat);
       },
     };
     const feedback: RowAction = {
@@ -272,7 +280,7 @@ export function useChatActionsFor(): (chat: Chat) => RowAction[] {
  * Saves the chat as a Markdown file wherever the person picks, offered
  * under its title in Downloads. Closing the save dialog says nothing.
  */
-async function exportChat(id: ChatId) {
+async function exportChat({ id, title }: Pick<Chat, "id" | "title">) {
   const [error, saved] = await safe(
     rpcClient.workspace.chats.markdown
       .call({ id })
@@ -281,11 +289,20 @@ async function exportChat(id: ChatId) {
       ),
   );
   if (error) {
-    toast.error("Couldn’t export the chat", { cause: error });
+    toast.error("Couldn’t export the chat", { cause: error, line: title });
     return;
   }
   if (saved.status === "saved") {
-    toast.success("Exported the chat");
+    const { path } = saved;
+    toast("Exported the chat", {
+      ...aboutFile({ path }),
+      action: {
+        label: osConventions().showInFileManager,
+        onClick: () => {
+          void revealInFileManager(path);
+        },
+      },
+    });
   }
 }
 
@@ -339,6 +356,7 @@ export function useChatBookmarkChord(
     }
     addChatBookmark(store, chat);
     toast("Bookmark added", {
+      ...aboutChat(chat.title),
       action: {
         label: UNDO_LABEL,
         onClick: () => {
@@ -394,10 +412,11 @@ function chatBookmarkOf(state: Bookmarks, chat: ChatId) {
  */
 export function setArchived(
   queryClient: QueryClient,
-  input: ChatInput,
+  chat: NamedChat,
   archived: boolean,
   { isUndo = false } = {},
 ) {
+  const input = { id: chat.id };
   // A quick Undo paints over the paint it undoes, so the row never shows
   // the first request's answer in between.
   const painting = paintChatRow(queryClient, input.id, { archived });
@@ -408,10 +427,11 @@ export function setArchived(
     (at) => {
       painting.landed(at);
       toast(archived ? "Archived" : "Unarchived", {
+        ...(chat.title !== undefined && aboutChat(chat.title)),
         action: {
           label: isUndo ? "Undo" : UNDO_LABEL,
           onClick: () => {
-            setArchived(queryClient, input, !archived, { isUndo: !isUndo });
+            setArchived(queryClient, chat, !archived, { isUndo: !isUndo });
           },
         },
       });
@@ -422,7 +442,7 @@ export function setArchived(
         archived
           ? "Couldn’t archive the chat"
           : "Couldn’t move the chat to the inbox",
-        { cause: error },
+        { cause: error, line: chat.title },
       );
     },
   );

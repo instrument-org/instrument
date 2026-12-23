@@ -16,7 +16,7 @@ vi.mock("@/client/rpc/client", async () => ({
   }),
 }));
 vi.mock("@/client/lib/toast", () => ({
-  toast: Object.assign(toast, { error: vi.fn() }),
+  toast: Object.assign(vi.fn(), { error: vi.fn(), info: toast }),
 }));
 
 const SKILLS = [
@@ -67,7 +67,8 @@ describe("showSkillFolder", () => {
     await showSkillFolder("gone");
     expect(opened).toEqual([]);
     expect(toast).toHaveBeenCalledWith(
-      "No skill by that name is installed on this computer.",
+      "That skill isn’t installed on this computer",
+      { line: "gone" },
     );
   });
 });

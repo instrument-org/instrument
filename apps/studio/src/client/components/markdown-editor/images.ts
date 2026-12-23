@@ -1,3 +1,4 @@
+import { troubledFiles } from "@/client/components/toast-leads";
 import { pictureAbsenceLabel } from "@/client/hooks/use-file-presence";
 import { isWebImageSource } from "@/client/lib/blocked-image";
 import { remarkObsidianEmbeds } from "@/client/lib/remark-obsidian-embeds";
@@ -87,10 +88,10 @@ async function placeFiles(folder: string, files: File[]): Promise<Placed[]> {
   try {
     return await Promise.all(files.map((file) => placeFile(folder, file)));
   } catch (error) {
-    toast.error(
-      files.length === 1 ? "Couldn’t add the file" : "Couldn’t add the files",
-      { cause: error },
+    const { line, what } = troubledFiles(
+      files.map((file) => ({ path: file.name })),
     );
+    toast.error(`Couldn’t add ${what}`, { cause: error, line });
     return [];
   }
 }

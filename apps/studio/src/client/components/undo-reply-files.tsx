@@ -1,6 +1,8 @@
 import { useTheme } from "@/client/components/theme-provider";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
+import { aboutFiles } from "@/client/components/toast-leads";
+import { displayLocale } from "@/client/lib/display-locale";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -101,10 +103,16 @@ export function UndoReplyFiles({
       return;
     }
     setOpen(false);
+    const { restored } = done;
+    if (restored.length === 0) {
+      toast.info("Those files already match how they were before this reply");
+      return;
+    }
     toast(
-      done.restored.length === 0
-        ? "Those files already match how they were before this reply."
-        : `Put back ${done.restored.join(", ")}`,
+      restored.length === 1
+        ? "Put back the file"
+        : `Put back ${restored.length.toLocaleString(displayLocale)} files`,
+      aboutFiles(restored.map((path) => ({ path }))),
     );
   };
   const named = stay.slice(0, MOST_NAMED).join(", ");

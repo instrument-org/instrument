@@ -119,7 +119,7 @@ describe("answerCapture", () => {
       if (method === "Page.getLayoutMetrics") {
         return Promise.resolve({
           cssContentSize: { height: 5, width: 2, x: 0, y: 0 },
-          cssLayoutViewport: { clientHeight: 2, clientWidth: 2 },
+          cssVisualViewport: { clientHeight: 2, clientWidth: 2 },
         });
       }
       const { clip } = params as Protocol.Page.CaptureScreenshotRequest;
@@ -152,7 +152,7 @@ describe("answerCapture", () => {
       if (method === "Page.getLayoutMetrics") {
         return Promise.resolve({
           cssContentSize: { height: 5, width: 2, x: 0, y: 0 },
-          cssLayoutViewport: { clientHeight: 2, clientWidth: 2 },
+          cssVisualViewport: { clientHeight: 2, clientWidth: 2 },
         });
       }
       const { clip } = params as Protocol.Page.CaptureScreenshotRequest;
@@ -198,7 +198,7 @@ describe("answerCapture", () => {
     const send = vi.fn((method: string) =>
       Promise.resolve(
         method === "Page.getLayoutMetrics"
-          ? { cssLayoutViewport: { clientHeight: 1600, clientWidth: 2560 } }
+          ? { cssVisualViewport: { clientHeight: 1600, clientWidth: 2560 } }
           : { data: encodePng(rowsFrom(250, 150, 0)).toString("base64") },
       ),
     );
@@ -217,7 +217,8 @@ describe("answerCapture", () => {
       "Page.captureScreenshot",
       {
         captureBeyondViewport: true,
-        clip: { height: 150, scale: 1, width: 250, x: 50, y: 950 },
+        clip: { height: 800, scale: 1, width: 1280, x: 50, y: 950 },
+        format: "png",
       },
     ]);
   });
@@ -242,7 +243,7 @@ describe("answerCapture", () => {
       method === "Page.getLayoutMetrics"
         ? Promise.resolve({
             cssContentSize: { height: 5, width: 2, x: 0, y: 0 },
-            cssLayoutViewport: { clientHeight: 2, clientWidth: 2 },
+            cssVisualViewport: { clientHeight: 2, clientWidth: 2 },
           })
         : Promise.reject(new Error("not drawn")),
     );

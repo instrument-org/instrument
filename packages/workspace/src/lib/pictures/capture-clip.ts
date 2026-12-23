@@ -8,7 +8,8 @@ type Clip = Protocol.Page.Viewport;
 
 /**
  * One capture of a clip cut into several: what to capture, and how much of
- * its left and top, in the clip's units, an earlier piece already holds.
+ * its left and top, in the clip's units, to leave out, which an earlier
+ * piece already holds.
  */
 export interface Piece {
   clip: Clip;
@@ -56,34 +57,30 @@ export function cappedClip(
 }
 
 /**
- * A clip cut into rows of pieces no larger than the viewport, left to right
- * and top down. A clip the viewport has room for is its own one piece.
+ * A clip cut into rows of pieces the viewport's size, left to right and top
+ * down. A clip the viewport has room for is one piece, reaching past it to
+ * the right and down.
  *
- * Every piece is the same size: the last of a row or a column reaches back
- * over the one before it rather than being smaller, and says how much of it
- * to skip. The guest returns a capture exactly the viewport's size in the
- * display's color space and says so, and a smaller one in the same space
- * without saying so, so pieces of two sizes come back as two different
- * colors for the same pixel.
+ * Every piece is the viewport's size: the last of a row or a column reaches
+ * back over the one before it rather than being smaller, and says how much
+ * of it to skip, and a piece reaching past the clip is cut where the image
+ * ends. The guest returns a capture exactly the viewport's size in the
+ * display's color space and says so, and any other size in the same space
+ * without saying so, so pieces of another size come back as colors nothing
+ * can tell apart from sRGB's.
  */
 export function viewportPiecesOf(
   clip: Clip,
   viewport: Pick<Protocol.Page.LayoutViewport, "clientHeight" | "clientWidth">,
 ): Piece[][] {
-  const width = Math.min(
-    clip.width,
-    Math.max(1, Math.floor(viewport.clientWidth / clip.scale)),
-  );
-  const height = Math.min(
-    clip.height,
-    Math.max(1, Math.floor(viewport.clientHeight / clip.scale)),
-  );
+  const width = Math.max(1, Math.floor(viewport.clientWidth / clip.scale));
+  const height = Math.max(1, Math.floor(viewport.clientHeight / clip.scale));
   const rows: Piece[][] = [];
   for (let top = 0; top < clip.height; top += height) {
-    const y = Math.min(top, clip.height - height);
+    const y = Math.max(0, Math.min(top, clip.height - height));
     const row: Piece[] = [];
     for (let left = 0; left < clip.width; left += width) {
-      const x = Math.min(left, clip.width - width);
+      const x = Math.max(0, Math.min(left, clip.width - width));
       row.push({
         clip: {
           height,
@@ -110,7 +107,8 @@ export function viewportPiecesOf(
  * the scroll position it is at, and each capture moves only what is drawn,
  * so an element fixed to the viewport is in the image once, where that
  * scroll position puts it. Only the pieces' sizes are read here, from their
- * headers: decoding, joining and encoding are `join`'s.
+ * headers: decoding, joining and encoding are `join`'s, even of a clip
+ * one piece holds, which is cut out of it there.
  *
  * The image is at most `maxPixels` on either side: a clip that would come
  * out larger is cut there, from its top left corner.
@@ -138,13 +136,14 @@ export async function captureClip({
   viewport: Pick<Protocol.Page.LayoutViewport, "clientHeight" | "clientWidth">;
 }): Promise<unknown> {
   const request = { ...asked, clip: clipAtZoom(asked.clip, pageZoom) };
+  // In the guest's units the viewport is whole pixels, which the zoomed
+  // page measures as a fraction of its own.
   const viewport = {
-    clientHeight: laidOut.clientHeight * pageZoom,
-    clientWidth: laidOut.clientWidth * pageZoom,
+    clientHeight: Math.round(laidOut.clientHeight * pageZoom),
+    clientWidth: Math.round(laidOut.clientWidth * pageZoom),
   };
-  const whole = viewportPiecesOf(request.clip, viewport);
-  const firstClip = whole[0]?.[0]?.clip;
-  if (!firstClip || (whole.length === 1 && whole[0]?.length === 1)) {
+  const firstClip = viewportPiecesOf(request.clip, viewport)[0]?.[0]?.clip;
+  if (!firstClip) {
     return await send(request);
   }
   const { quality: _quality, ...rest } = request;
@@ -172,55 +171,47 @@ export async function captureClip({
   const capped = cappedClip(request.clip, pixelsPerUnit, maxPixels);
   const rows = viewportPiecesOf(capped, viewport);
   const pieces: PiecesToJoin["pieces"] = [];
-  let size: undefined | { height: number; width: number };
+  let width: number | undefined;
   let top = 0;
   for (const row of rows) {
-    const taken: { piece: typeof first; skip: Piece["skip"] }[] = [];
-    for (const { clip, skip } of row) {
-      taken.push({
-        piece:
-          clip.width === firstClip.width &&
-          clip.height === firstClip.height &&
-          clip.x === firstClip.x &&
-          clip.y === firstClip.y
-            ? first
-            : await take(clip),
-        skip: {
-          x: Math.round(skip.x * pixelsPerUnit.x),
-          y: Math.round(skip.y * pixelsPerUnit.y),
-        },
-      });
-    }
-    // As wide as the first row came out, and as tall as the rows could come
-    // out with each rounded up, which the end cuts back to what they did.
-    size ??= {
-      height: Math.min(
-        maxPixels,
-        Math.ceil(capped.height * pixelsPerUnit.y) + rows.length,
-      ),
-      width: Math.min(
-        maxPixels,
-        taken.reduce(
-          (sum, { piece, skip }) => sum + placedSize(piece, skip).width,
-          0,
-        ),
-      ),
-    };
     let left = 0;
     let rowHeight = 0;
-    for (const { piece, skip } of taken) {
-      pieces.push({ left, png: piece.png, skip, top });
-      const placed = placedSize(piece, skip);
+    for (const { clip, skip } of row) {
+      const piece =
+        clip.width === firstClip.width &&
+        clip.height === firstClip.height &&
+        clip.x === firstClip.x &&
+        clip.y === firstClip.y
+          ? first
+          : await take(clip);
+      const skipped = {
+        x: Math.round(skip.x * pixelsPerUnit.x),
+        y: Math.round(skip.y * pixelsPerUnit.y),
+      };
+      pieces.push({ left, png: piece.png, skip: skipped, top });
+      const placed = placedSize(piece, skipped);
       left += placed.width;
       rowHeight = placed.height;
     }
+    width ??= left;
     top += rowHeight;
   }
-  if (!size) {
-    return await send(request);
-  }
+  // As large as the clip comes out, rounded up, where the pieces reach
+  // past it, and no larger than what they hold.
   const joined = await join(
-    { height: Math.min(size.height, top), pieces, width: size.width },
+    {
+      height: Math.min(
+        maxPixels,
+        Math.ceil(capped.height * pixelsPerUnit.y),
+        top,
+      ),
+      pieces,
+      width: Math.min(
+        maxPixels,
+        Math.ceil(capped.width * pixelsPerUnit.x),
+        width ?? 0,
+      ),
+    },
     request.format,
     request.quality,
   );

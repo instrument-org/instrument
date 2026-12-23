@@ -98,7 +98,9 @@ export async function answerCapture({
       "Page.getLayoutMetrics",
       {},
     )) as Partial<Protocol.Page.GetLayoutMetricsResponse>;
-    const viewport = metrics.cssLayoutViewport;
+    // The visual viewport's size, unlike the layout viewport's, keeps the
+    // fraction of a pixel a zoomed page measures the viewport as.
+    const viewport = metrics.cssVisualViewport;
     const clip =
       asked.clip ??
       (metrics.cssContentSize && documentClip(metrics.cssContentSize));

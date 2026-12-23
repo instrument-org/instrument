@@ -1,3 +1,4 @@
+import { ProjectLead } from "@/client/components/toast-leads";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { BAR_MOTION } from "@/client/lib/motion";
@@ -122,6 +123,8 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
     const offeredId = project.id;
     setChatProject(chatId, offeredId);
     toast(`${verb === "Add" ? "Added" : "Moved"} to “${project.name}”`, {
+      lead: <ProjectLead project={project} />,
+      line: chat.title,
       action: {
         label: UNDO_LABEL,
         onClick: () => {

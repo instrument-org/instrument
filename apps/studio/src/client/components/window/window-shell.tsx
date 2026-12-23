@@ -448,6 +448,7 @@ export function WindowShell({
     groupUp,
     groups,
     isReady: opened !== undefined,
+    names,
     openScreen,
     projects,
     reopenClosed,

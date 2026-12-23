@@ -1,3 +1,4 @@
+import { ProjectLead } from "@/client/components/toast-leads";
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { useChatNote } from "@/client/components/billing/chat-note";
@@ -56,7 +57,7 @@ import { omit } from "radashi";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import {
   locateTypedPath,
-  missedPathNotice,
+  toastMissedPath,
   typedPathHere,
 } from "@/client/lib/locate-typed-path";
 import { type TypedPath } from "@/shared/typed-path";
@@ -347,7 +348,7 @@ export function NewChatView({
       );
     }
     if (isSentElsewhere) {
-      toast("Draft sent from another device");
+      toast.info("Draft sent from another device");
     }
   });
   useEffect(() => {
@@ -440,6 +441,7 @@ export function NewChatView({
    */
   const sayDeletedElsewhere = (project: Project) => {
     toast(`“${project.name}” was deleted`, {
+      lead: <ProjectLead project={project} />,
       action: {
         label: UNDO_LABEL,
         onClick: () => {
@@ -794,7 +796,7 @@ export function NewChatView({
   const openPath = async (path: TypedPath) => {
     const located = await locateTypedPath(path);
     if (located.kind === "failed") {
-      toast.error(missedPathNotice(located, path.shown));
+      toastMissedPath(located, path.shown);
       return;
     }
     takeBackWords();

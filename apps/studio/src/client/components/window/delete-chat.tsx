@@ -1,6 +1,7 @@
 import { deleteChatModalAtom } from "@/client/atoms/delete-chat-modal";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
+import { aboutChat } from "@/client/components/toast-leads";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/client/lib/toast";
@@ -83,42 +84,39 @@ async function trashAndOfferUndo(
     trashed = await trashChat(queryClient, chat.id);
   } catch (error) {
     toast.error("Couldn’t delete the chat", {
+      action: {
+        label: "Try again",
+        onClick: () => {
+          void deleteChat(queryClient, chat, onDeleted);
+        },
+      },
       cause: error,
       description:
-        "Close anything using its folders, like an editor, a terminal or a server, and try again.",
+        "Close anything using its folders, like an editor, a terminal or a server.",
+      line: chat.title,
     });
     return;
   }
   onDeleted?.();
   const { putBack } = trashed;
   toastWithUndo(
-    `Moved “${chat.title}” to the ${osConventions().trash}`,
+    `Moved to ${osConventions().trash}`,
     putBack === null
       ? null
       : {
           journalIds: putBack,
           undo: () => {
-            void putChatBack(chat.id, putBack);
+            void putChatBack(chat, putBack);
           },
         },
-    { description: tasksGoneLine(tasks) },
+    aboutChat(chat.title, tasks),
   );
 }
 
-/** What the toast says of the chat's tasks, which went with it; nothing when it started none. */
-export function tasksGoneLine(tasks: number) {
-  if (tasks === 0) {
-    return undefined;
-  }
-  return tasks === 1
-    ? "The task it started went too."
-    : `The ${tasks} tasks it started went too.`;
-}
-
-async function putChatBack(id: ChatId, putBack: string[]) {
+async function putChatBack({ id, title }: Chat, putBack: string[]) {
   try {
     await rpcClient.workspace.chats.putBack.call({ id, putBack });
   } catch (error) {
-    toast.error("Couldn’t put the chat back", { cause: error });
+    toast.error("Couldn’t put the chat back", { cause: error, line: title });
   }
 }

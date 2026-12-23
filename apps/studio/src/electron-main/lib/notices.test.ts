@@ -494,7 +494,7 @@ describe("notices", () => {
     expect(stopped).toMatchObject({
       action: { restart: true },
       severity: "critical",
-      title: "Chats stopped working",
+      title: "Instrument needs to restart",
     });
     expect(await notices.claimNoticeToast(stopped?.id ?? "")).toBe(true);
   });

@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { HourglassIcon } from "@phosphor-icons/react/Hourglass";
@@ -58,7 +59,7 @@ export function TaskEventNote({
             <span>
               {event.stoppedBy === "app"
                 ? event.restarted
-                  ? "Interrupted when chats restarted: "
+                  ? `Interrupted when ${APP_NAME} ran into a problem: `
                   : "Interrupted when the app closed: "
                 : event.stoppedBy === "person"
                   ? "You stopped: "

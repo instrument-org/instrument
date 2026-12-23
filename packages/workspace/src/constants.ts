@@ -227,7 +227,7 @@ export const INTERRUPTED_TOOL_CALL_ERROR_TEXT =
  * with these words.
  */
 export const RESTARTED_TOOL_CALL_ERROR_TEXT =
-  "This action was interrupted when chats restarted. It may have finished anyway, so check before doing it again.";
+  "This action was interrupted when Instrument ran into a problem. It may have finished anyway, so check before doing it again.";
 
 /**
  * Whether a call's error says the process running it ended on it: the app

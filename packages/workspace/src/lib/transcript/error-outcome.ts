@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type TranscriptMessage } from "./transcript-message";
 
@@ -100,7 +101,9 @@ export function errorOutcomeOf(
   if (error.kind === "aborted") {
     if (error.appClosed) {
       return {
-        cause: error.restarted ? "Chats restarted" : "The app closed",
+        cause: error.restarted
+          ? `${APP_NAME} ran into a problem`
+          : "The app closed",
         draws: isLastMessage && !isLive ? "cut-off" : "none",
       };
     }

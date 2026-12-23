@@ -494,12 +494,12 @@ function runningSlowlyNotice(since: string): Omit<BellNotice, "seen"> {
 function chatsStoppedNotice(since: string): Omit<BellNotice, "seen"> {
   return {
     ...(canRelaunch() && { action: { label: "Restart", restart: true } }),
-    body: `Restart ${APP_NAME} to use your chats again.`,
+    body: `${APP_NAME} ran into a problem and can’t continue your chats until it restarts.`,
     id: `chats-stopped-${since}`,
     kind: "slowdown",
     publishedAt: since,
     severity: "critical",
-    title: "Chats stopped working",
+    title: `${APP_NAME} needs to restart`,
   };
 }
 

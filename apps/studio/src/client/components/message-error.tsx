@@ -945,7 +945,7 @@ function AppClosedLine({
   return (
     <StopRow mark={<PauseCircleIcon className="size-3 text-foreground/70" />}>
       {isRestart
-        ? "Chats restarted before this reply finished."
+        ? `${APP_NAME} ran into a problem before this reply finished.`
         : `${APP_NAME} closed before this reply finished.`}
       {onContinue && (
         <Button

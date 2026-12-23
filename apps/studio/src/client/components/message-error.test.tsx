@@ -224,7 +224,7 @@ describe("MessageError", () => {
       restarted: false,
     },
     {
-      expected: "Chats restarted before this reply finished.",
+      expected: "Instrument ran into a problem before this reply finished.",
       restarted: true,
     },
   ])(
@@ -274,7 +274,9 @@ describe("MessageError", () => {
     );
 
     expect(
-      screen.getByText("Chats restarted before this reply finished."),
+      screen.getByText(
+        "Instrument ran into a problem before this reply finished.",
+      ),
     ).not.toBeNull();
   });
 

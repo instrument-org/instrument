@@ -422,12 +422,12 @@ describe("problem reports", () => {
       {
         count: 1,
         fingerprint: "crash:workspace-host:oom",
-        title: "Chats crashed (oom)",
+        title: "Instrument ran into a problem (oom)",
       },
       {
         count: 1,
         fingerprint: "crash:workspace-host:unresponsive",
-        title: "Chats stopped responding",
+        title: "Instrument stopped responding",
       },
     ]);
     expect(pending[0]).toMatchObject({ hostOnly: true, kind: "crash" });

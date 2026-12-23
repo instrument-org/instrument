@@ -397,7 +397,7 @@ describe("taskStatus", () => {
     expect(status).toMatchInlineSnapshot(`
       {
         "kind": "failed",
-        "line": "Chats restarted while fetching page 7 of 20",
+        "line": "Instrument ran into a problem while fetching page 7 of 20",
       }
     `);
   });

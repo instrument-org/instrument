@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import {
@@ -373,8 +374,8 @@ export async function recordHostCrash({
     lastAt: Date.now(),
     title:
       reason === "unresponsive"
-        ? "Chats stopped responding"
-        : `Chats crashed (${ended})`,
+        ? `${APP_NAME} stopped responding`
+        : `${APP_NAME} ran into a problem (${ended})`,
     version: app.getVersion(),
   });
 }

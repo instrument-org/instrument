@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { z } from "zod";
 
 import { isInterruptedByClosing } from "../../constants";
@@ -98,8 +99,8 @@ export function appClosedLine(step: string | undefined): string {
 /** The line for a turn chats restarting ended, with the app open throughout, as `appClosedLine` says the app's closing. */
 export function restartedLine(step: string | undefined): string {
   return step
-    ? `Chats restarted while ${asClause(step)}`
-    : "Chats restarted before it finished";
+    ? `${APP_NAME} ran into a problem while ${asClause(step)}`
+    : `${APP_NAME} ran into a problem before it finished`;
 }
 
 /**

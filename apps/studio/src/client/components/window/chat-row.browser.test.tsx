@@ -741,7 +741,7 @@ describe("ChatRow", () => {
       stoppedFor: "closing" as const,
     },
     {
-      expected: "Interrupted when chats restarted",
+      expected: "Interrupted when Instrument ran into a problem",
       status: "failed" as const,
       stoppedFor: "restarted" as const,
     },

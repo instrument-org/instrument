@@ -1722,7 +1722,7 @@ describe("listChats", () => {
         data: {
           events: [
             {
-              ended: "Chats restarted while counting",
+              ended: "Instrument ran into a problem while counting",
               handle: "t1",
               restarted: true,
               sessionId: StoreId.newSessionId(),

@@ -284,7 +284,7 @@ function Background() {
           />
         </SettingsSwitchRow>
         <SettingsSwitchRow
-          description={`Scheduled chats run only while ${APP_NAME} is running.`}
+          description={`Open ${APP_NAME} when you log in, so scheduled chats run on time.`}
           title="Open at login"
           {...settingAnchor("open-at-login")}
         >

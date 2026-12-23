@@ -3,7 +3,7 @@ import { stripPastedText } from "@instrument-org/shared/pasted-text";
 import { type ChatId, type ChatStatus } from "@instrument-org/workspace/client";
 import { type RPCOutput } from "@/client/rpc/client";
 import { noResultsFor } from "@/client/lib/no-results";
-import { placeholderTitle } from "@instrument-org/shared";
+import { APP_NAME, placeholderTitle } from "@instrument-org/shared";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { format } from "date-fns/format";
@@ -274,8 +274,8 @@ const PAYMENT_FAILED = "Stopped: payment didn’t go through";
 /** Said once the app closed on the chat's work, which is not an error. */
 const INTERRUPTED = "Interrupted when the app closed";
 
-/** Said once chats restarted on the chat's work, with the window open throughout. */
-const RESTARTED = "Interrupted when chats restarted";
+/** Said once a run of the workspace host ended on the chat's work, with the window open throughout. */
+const RESTARTED = `Interrupted when ${APP_NAME} ran into a problem`;
 
 /** What a chat says whose turn stopped short without an error, by what stopped it. */
 export function stoppedForText(chat: Pick<Chat, "stoppedFor">) {

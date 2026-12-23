@@ -223,7 +223,7 @@ const XARGS_LONG_VALUE = new Set([
 
 /**
  * Asks for parallel runs (`-P N`, `-ON`, `-0P4`, `--max-procs=N`), in the
- * options before the command xargs starts. uutils xargs 0.10.0 accepts `-P`
+ * options before the command xargs starts. uutils xargs 0.11.0 accepts `-P`
  * and runs one at a time; the builtin runs that many at once.
  */
 export function xargsRunsParallel(args: string[]): boolean {
@@ -290,7 +290,7 @@ function scanXargs(args: string[]): {
 
 /**
  * Not here, so the builtin answers: `tr` (ties the builtin and runs in
- * loops), `mktemp` (ties the builtin, and on Windows uutils 0.12.0 drops the
+ * loops), `mktemp` (ties the builtin, and on Windows uutils 0.13.0 drops the
  * `/` before the X's of `dir/XXXXXX`, creating `dirXXXXXX` in the working
  * folder), `diff`, `sed` and `awk` (the uutils ones fail cases the builtins
  * pass).
@@ -506,14 +506,7 @@ const NATIVE_TEXT_ROUTES: readonly NativeTextRoute[] = [
   // them, because they run with UUTILS_PATH_SEPARATOR (pathSeparatorEnv).
   { binary: "grep", name: "grep" },
   // On Windows what `find -exec` starts is found as xargs' programs are.
-  {
-    binary: "find",
-    name: "find",
-    builtinFor: {
-      args: "`-newermt` and the other `-newerXt` forms",
-      matches: (args) => findComparesWithATime(args),
-    },
-  },
+  { binary: "find", name: "find" },
   // What xargs starts is a program on the PATH. Windows has no `echo` or
   // `printf` of its own, so there xargs' PATH starts with links to the
   // coreutils it carries (coreutilsLinks) and xargs names the program by its
@@ -528,22 +521,11 @@ const NATIVE_TEXT_ROUTES: readonly NativeTextRoute[] = [
   },
 ];
 
-/**
- * Compares a file's time with a time given as text (`-newermt DATE`,
- * `-newerat`, `-newerBt`, `-newerct`), in find's expression. uutils find
- * 0.10.0 reads no date for any of them, the forms GNU takes included; the
- * builtin reads `-newermt`.
- */
-export function findComparesWithATime(args: string[]): boolean {
-  return splitFind(args).expression.some((arg) => /^-newer[aBcm]t$/.test(arg));
-}
-
 /** find's own options before its start points. */
 const FIND_LEADING = /^-(?:[HLP]|D|O\d?)$/;
 
-/** A find command line split into its options, start points and expression. */
+/** A find command line's leading options and start points. */
 function splitFind(args: string[]): {
-  expression: string[];
   options: string[];
   starts: string[];
 } {
@@ -564,7 +546,7 @@ function splitFind(args: string[]): {
     starts.push(args[index] ?? "");
     index += 1;
   }
-  return { expression: args.slice(index), options, starts };
+  return { options, starts };
 }
 
 /**

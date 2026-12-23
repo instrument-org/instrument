@@ -156,6 +156,23 @@ describe("a native program's stdout shown as the shell's output", () => {
     expect(result.stdout).toBe("https://***@example.com\n");
   });
 
+  it.each([
+    ["a redirect", "node secret.js > out.txt"],
+    ["grep", "grep -v user secret.txt > out.txt"],
+    ["sort", "sort secret.txt > out.txt"],
+    ["a pipe into tee", "node secret.js | tee out.txt"],
+    ["a variable", 'x=$(node secret.js); echo "$x" > out.txt'],
+  ])("writes credentials to a file as they are: %s", async (_, command) => {
+    await fs.writeFile(
+      path.join(chatRoot, "secret.js"),
+      'console.log("password=hunter2")',
+    );
+    const result = await run(command);
+    expect(result.exitCode).toBe(0);
+    expect((await read("out.txt")).toString()).toContain("password=hunter2");
+    expect(result.stdout).not.toContain("hunter2");
+  });
+
   // A file it reaches holds the bytes themselves; the shell's output shows
   // the UTF-8 around a stray byte as text, and the byte as its Latin-1 char.
   const MIXED = Buffer.concat([

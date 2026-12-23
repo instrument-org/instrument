@@ -12,7 +12,7 @@ import {
 import nodePath from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
-import { filterShellOutput } from "../filter-shell-output";
+import { shellSpelledOutput } from "../filter-shell-output";
 import { inheritedEnv } from "../native-env";
 import { isAtOrUnder } from "../path-containment";
 import { macosRefusalNote } from "../chat/asks";
@@ -1074,17 +1074,17 @@ export function createNativeTextCommand(
         },
         (result) => {
           // Text tools print data rather than progress, so there is no
-          // carriage return redraw to collapse; what they print is still
-          // filtered for credentials like any native output.
+          // carriage return redraw to collapse.
           const named =
             wcName === undefined || result.exitCode !== 0
               ? result
               : { ...result, stdout: withWcName(result.stdout, wcName) };
           const streams = mapStreams(shimOutput(named, route.name), (text) =>
-            filterShellOutput(text),
+            shellSpelledOutput(text),
           );
           return {
             exitCode: leftOut === "" ? (result.exitCode ?? 1) : 2,
+            shownAs: streams.shownAs,
             stderr: `${
               route.name === "find"
                 ? quietRefusedFolders(

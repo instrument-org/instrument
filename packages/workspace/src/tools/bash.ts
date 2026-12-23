@@ -567,7 +567,10 @@ const bashCapability = defineCapability({
                     withAppGuideHandOffs(appGuides, () =>
                       withBrowserFollowUp(browserFollowUp, () =>
                         withWindowPictures(windowPictures, () =>
-                          bash.exec(input.command, { signal: runSignal }),
+                          bash.exec(input.command, {
+                            joinOutput: true,
+                            signal: runSignal,
+                          }),
                         ),
                       ),
                     ),
@@ -579,7 +582,9 @@ const bashCapability = defineCapability({
                     (command): command is string => typeof command === "string",
                   )
                 : [];
-              stderr = keptStderr(result.stderr);
+              stderr = keptStderr(
+                `${result.joinedStderr ?? ""}${result.stderr}`,
+              );
               return {
                 exitCode: result.exitCode,
                 output: [result.stdout, result.stderr]

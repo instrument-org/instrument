@@ -207,7 +207,13 @@ export type WireError = SerializedError;
 /** A command's result as it crosses to or from the worker, internal fields dropped. */
 export type WireResult = Pick<
   BashExecResult,
-  "env" | "exitCode" | "metadata" | "stderr" | "stdout" | "stdoutKind"
+  | "env"
+  | "exitCode"
+  | "joinedStderr"
+  | "metadata"
+  | "stderr"
+  | "stdout"
+  | "stdoutKind"
 >;
 
 export type WorkerConfig = Pick<
@@ -254,6 +260,7 @@ export function toWireResult(result: BashExecResult): WireResult {
   return {
     env: result.env,
     exitCode: result.exitCode,
+    joinedStderr: result.joinedStderr,
     metadata: result.metadata,
     stderr: result.stderr,
     stdout: result.stdout,

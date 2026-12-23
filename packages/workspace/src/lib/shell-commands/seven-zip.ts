@@ -1,5 +1,5 @@
 import { type ChatId } from "../../schemas/chat-id";
-import { filterShellOutput } from "../filter-shell-output";
+import { shellSpelledOutput } from "../filter-shell-output";
 import { SEVEN_ZIP_PATH } from "../seven-zip";
 import { getWorkspaceConfig } from "../workspace-config";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
@@ -79,7 +79,7 @@ export function createSevenZipCommand(chatId: ChatId, name: string) {
       },
       (result) => {
         const streams = mapStreams(shimOutput(result, name), (text) =>
-          filterShellOutput(text),
+          shellSpelledOutput(text),
         );
         return {
           exitCode: result.exitCode ?? 1,

@@ -1310,12 +1310,13 @@ export async function createLocalBashEnv({
           (run) => run.sandbox === "seatbelt" || run.sandbox === "bwrap",
         ));
     if (heldBySandbox) {
+      const errors = `${result.joinedStderr ?? ""}${result.stderr}`;
       for (const note of seatbeltRefusalNotes(
-        [...(programRefusals?.refused ?? []), ...pathsNamedIn(result.stderr)],
+        [...(programRefusals?.refused ?? []), ...pathsNamedIn(errors)],
         layout.rules,
         shellPath,
       )) {
-        if (!result.stderr.includes(note)) {
+        if (!errors.includes(note)) {
           refusals.add(note);
         }
       }

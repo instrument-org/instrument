@@ -189,6 +189,26 @@ describe(
       expect(killed.output).toContain(`Stopped ${processId}`);
     }, 30_000);
 
+    it("shows each error where it happened", async ({ env: { bash } }) => {
+      const result = await bash(
+        'for f in a b; do echo "== $f"; node -e \'console.error(process.argv[1])\' "lost $f"; done; echo end',
+        30_000,
+      );
+      expect(result.output).toBe("== a\nlost a\n== b\nlost b\nend\n");
+    }, 30_000);
+
+    it("keeps a redirected error out of the output", async ({
+      env: { bash },
+    }) => {
+      const result = await bash(
+        "cat missing 2>/dev/null; cat missing 2> err.txt; echo a; cat err.txt",
+        30_000,
+      );
+      expect(result.output).toBe(
+        "a\ncat: missing: No such file or directory\n",
+      );
+    }, 30_000);
+
     // The whole path the header list reads: the model's own `explanation` on the
     // tool call, through promotion, onto what the task reports as running. Proved
     // here rather than at `startBackgroundRun`, because every earlier link -- the

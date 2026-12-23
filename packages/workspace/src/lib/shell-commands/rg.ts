@@ -3,10 +3,7 @@ import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import nodePath from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
-import {
-  filterShellOutput,
-  shellSpelledSlashedPaths,
-} from "../filter-shell-output";
+import { shellSpelledSlashedPaths } from "../filter-shell-output";
 import { hostPathWithin, realHostPath } from "../host-path";
 import { nativeCommandsSandboxed } from "../native-sandbox";
 import { isAtOrUnder } from "../path-containment";
@@ -194,15 +191,11 @@ export function createRgCommand({
         }
         const streams = mapStreams(
           shimOutput(result, RG_COMMAND.name),
-          (text) =>
-            filterShellOutput(
-              // `--path-separator=/` makes ripgrep print its paths with `/`,
-              // so only the drive on them is left to respell. The separator
-              // rewrite would take the backslashes inside a matched line and
-              // a `--json` escape with it.
-              shellSpelledSlashedPaths(text),
-              { rewriteSeparators: false },
-            ),
+          // `--path-separator=/` makes ripgrep print its paths with `/`, so
+          // only the drive on them is left to respell. The separator rewrite
+          // would take the backslashes inside a matched line and a `--json`
+          // escape with it.
+          (text) => shellSpelledSlashedPaths(text),
         );
         return {
           exitCode: leftOut === "" ? (result.exitCode ?? 1) : 2,

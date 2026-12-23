@@ -397,10 +397,16 @@ describe("shimOutput", () => {
 });
 
 describe("mapStreams", () => {
-  it("applies the transform to both streams", () => {
-    expect(
-      mapStreams({ stderr: "b", stdout: "a" }, (text) => text.toUpperCase()),
-    ).toEqual({ stderr: "B", stdout: "A" });
+  it("applies the transform to both streams, leaving stdout's credentials to the shell", () => {
+    const { shownAs, ...streams } = mapStreams(
+      { stderr: "password=b", stdout: "password=a" },
+      (text) => `${text}!`,
+    );
+    expect(streams).toEqual({
+      stderr: "password=***",
+      stdout: "password=a!",
+    });
+    expect(shownAs(streams.stdout)).toBe("password=***");
   });
 });
 

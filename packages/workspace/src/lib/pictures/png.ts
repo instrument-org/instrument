@@ -64,8 +64,9 @@ function filteredRows({ data, height, width }: Bitmap): FilteredRows {
     width * height,
   );
   let opaque = true;
-  for (const pixel of pixels) {
-    if (pixel >>> 24 !== 0xff) {
+  // Indexed: a typed array's iterator is many times slower here.
+  for (let at = 0; at < pixels.length; at += 1) {
+    if ((pixels[at] ?? 0) >>> 24 !== 0xff) {
       opaque = false;
       break;
     }

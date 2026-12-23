@@ -432,9 +432,9 @@ function externalizeJustBashInDev(): Plugin {
 
 export default defineConfig(({ command }) => {
   const require = createRequire(import.meta.url);
-  // In dev, ffmpeg and 7-Zip run from the copies `ffmpeg:download` and
-  // `7zip:download` vendor into resources/; a packaged build finds them
-  // under its own resources path.
+  // In dev, ffmpeg, 7-Zip, jq and sqlite3 run from the copies
+  // `ffmpeg:download`, `7zip:download` and `data-tools:download` vendor into
+  // resources/; a packaged build finds them under its own resources path.
   const ffmpegDir =
     command === "serve"
       ? path.resolve(import.meta.dirname, "resources/ffmpeg")
@@ -442,6 +442,10 @@ export default defineConfig(({ command }) => {
   const sevenZipDir =
     command === "serve"
       ? path.resolve(import.meta.dirname, "resources/7zip")
+      : null;
+  const dataToolsDir =
+    command === "serve"
+      ? path.resolve(import.meta.dirname, "resources/data-tools")
       : null;
   const agentBrowserDir =
     command === "serve"
@@ -531,6 +535,7 @@ export default defineConfig(({ command }) => {
           process.env.INSTRUMENT_VELOPACK_FEED_URL ?? "",
         ),
         __AGENT_BROWSER_DIR__: JSON.stringify(agentBrowserDir),
+        __DATA_TOOLS_DIR__: JSON.stringify(dataToolsDir),
         __FFMPEG_DIR__: JSON.stringify(ffmpegDir),
         __SEVEN_ZIP_DIR__: JSON.stringify(sevenZipDir),
       },

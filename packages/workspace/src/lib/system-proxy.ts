@@ -83,7 +83,7 @@ function proxyUri(scheme: "http" | "https", hostPort: string) {
  * never goes through a proxy: loopback, a Unix socket, or a scheme other than
  * HTTP. A WebSocket URL is looked up as the HTTP origin it opens on.
  */
-function proxiedOrigin(url: string | URL | undefined) {
+export function proxiedOrigin(url: string | URL | undefined) {
   if (url === undefined) {
     return undefined;
   }

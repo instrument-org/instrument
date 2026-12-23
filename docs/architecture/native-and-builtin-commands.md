@@ -1,14 +1,14 @@
 # Native and builtin commands
 
-Which commands in the agent's shell run as real programs and which run as just-bash builtins (TypeScript inside the shell), per platform, and how a name is routed to one or the other. The table of GNU text commands below is generated from the code, so it is what runs. Why it is shaped this way, with the measurements, is in [the uutils finding](../findings/gnu-text-commands-on-bundled-uutils.md); how native programs are held to the rules is in [agent-sandbox.md](agent-sandbox.md).
+Which commands in the agent's shell run as real programs and which run as just-bash builtins (TypeScript inside the shell), per platform, and how a name is routed to one or the other. The table of native commands below is generated from the code, so it is what runs. Why it is shaped this way, with the measurements, is in [the uutils finding](../findings/gnu-text-commands-on-bundled-uutils.md); how native programs are held to the rules is in [agent-sandbox.md](agent-sandbox.md).
 
 ## How a name is routed
 
 `create-bash-env.ts` builds the shell. A command name resolves in this order:
 
 1. **The shell's own builtins and keywords** (`cd`, `export`, `printf`, `test`, `[[`, functions the script defines). Nothing shadows these.
-2. **Our custom commands**, registered after just-bash's bundled commands so each shadows the bundled command of the same name: the GNU text commands below, `rg`, `du`, `git`, the interpreters, the Mac helpers, `which`, `jobs`/`fg`/`kill`, and `instrument`, whose subcommands are Instrument's own: `app`, `memory`, `task`, `window` and `x`, where a task's shell only reads with `memory` and `window` and has no `task`.
-3. **just-bash's bundled commands** (`cat`, `ls`, `sed`, `awk`, `jq`, `curl`, ...), less `which`, which ours replaces.
+2. **Our custom commands**, registered after just-bash's bundled commands so each shadows the bundled command of the same name: the native commands in the table below, `rg`, `du`, `git`, the interpreters, the Mac helpers, `which`, `jobs`/`fg`/`kill`, and `instrument`, whose subcommands are Instrument's own: `app`, `memory`, `task`, `window` and `x`, where a task's shell only reads with `memory` and `window` and has no `task`.
+3. **just-bash's bundled commands** (`cat`, `ls`, `sed`, `awk`, `yq`, ...), less `which`, which ours replaces.
 4. **Any program on the computer's PATH**, through the `resolveExternalCommand` hook our just-bash patch adds (`shell-commands/path-program.ts`): the first regular file this user may execute, or on Windows the name with each PATHEXT extension. A name with a `/` runs natively when it names a `#!` script or a Mach-O, ELF or PE binary.
 
 A name found nowhere is `command not found`, status 127. `command -v`, `type` and our `which` answer from the same lookup, naming a native command by the program it runs.
@@ -27,9 +27,9 @@ The order is re-checked on each uutils release and whenever a builtin is patched
 
 The routed set came from three passes. The first corpus held only the commands models write often or that failed in the record, and those were routed where uutils scored better; a second pass added the coreutils just-bash lacks (below); a third scored the commands both just-bash and uutils have that the first had left out (`sha1sum`, `base64`, `basename`, `dirname`, `expand`, `unexpand`, `fold`, `mktemp`, `nl`, `paste`, `readlink`, `split`, `tac`). uutils answered every one of those at least as GNU does where the builtin did not, so all are routed but `mktemp`, which ties the builtin (scores in [the uutils finding](../findings/gnu-text-commands-on-bundled-uutils.md#the-commands-both-have)). Scoring another is the same corpus run.
 
-## GNU text commands on uutils or the system
+## Native commands: uutils, bundled programs and the system's
 
-The commands below run the bundled uutils (MIT; `apps/studio/scripts/download-uutils.ts` vendors them into `resources/uutils`, pinned by sha256, from [instrument-org/uutils-build](https://github.com/instrument-org/uutils-build), which builds the upstream releases with the patches listed in its README) on the platforms marked, and the just-bash builtin elsewhere, or the computer's PATH for a command just-bash lacks. Each runs as a native command: under the native sandbox, with the shell's working directory, environment, stdin and cancellation, and every argument that names an existing path is first held to the rules, so a card names the exact path a builtin would. On Windows every argument goes to uutils quoted, since it expands `*`, `?` and `[...]` in an unquoted one, and the backslashes `realpath`, `readlink`, `basename` and `dirname` print become slashes. A row marked `system` runs the computer's own program from a fixed location (`/usr/bin`, `/bin` on Linux, `System32` on Windows) the same way, and the builtin answers on a computer without it.
+The commands below run the bundled uutils (MIT; `apps/studio/scripts/download-uutils.ts` vendors them into `resources/uutils`, pinned by sha256, from [instrument-org/uutils-build](https://github.com/instrument-org/uutils-build), which builds the upstream releases with the patches listed in its README) on the platforms marked, and the just-bash builtin elsewhere, or the computer's PATH for a command just-bash lacks. Each runs as a native command: under the native sandbox, with the shell's working directory, environment, stdin and cancellation, and every argument that names an existing path is first held to the rules, so a card names the exact path a builtin would. On Windows every argument goes to uutils quoted, since it expands `*`, `?` and `[...]` in an unquoted one, and the backslashes `realpath`, `readlink`, `basename` and `dirname` print become slashes. A row marked `bundled` runs its own project's build (`apps/studio/scripts/download-data-tools.ts` vendors them into `resources/data-tools`, pinned by hash). A row marked `system` runs the computer's own program from a fixed location (`/usr/bin`, `/bin` on Linux, `System32` on Windows) the same way, and the builtin answers on a computer without it.
 
 <!-- generated: native-text routes; `pnpm fix` writes this -->
 
@@ -44,6 +44,7 @@ The commands below run the bundled uutils (MIT; `apps/studio/scripts/download-uu
 | `cksum` | uutils | uutils | uutils | uutils coreutils |  |
 | `cmp` | uutils | uutils | uutils | uutils diffutils |  |
 | `comm` | uutils | uutils | uutils | uutils coreutils |  |
+| `curl` | system | system | system | system |  |
 | `cut` | uutils | uutils | uutils | uutils coreutils |  |
 | `date` | uutils | uutils | uutils | uutils coreutils |  |
 | `dd` | uutils | uutils | uutils | uutils coreutils |  |
@@ -60,6 +61,7 @@ The commands below run the bundled uutils (MIT; `apps/studio/scripts/download-uu
 | `head` | uutils | uutils | uutils | uutils coreutils |  |
 | `id` | uutils | uutils | PATH | uutils coreutils |  |
 | `join` | uutils | uutils | uutils | uutils coreutils |  |
+| `jq` | bundled | bundled | bundled | jq |  |
 | `log` | system | PATH | PATH | system |  |
 | `md5sum` | uutils | uutils | uutils | uutils coreutils |  |
 | `nl` | uutils | uutils | uutils | uutils coreutils |  |
@@ -80,6 +82,7 @@ The commands below run the bundled uutils (MIT; `apps/studio/scripts/download-uu
 | `shuf` | uutils | uutils | uutils | uutils coreutils |  |
 | `sort` | uutils | uutils | uutils | uutils coreutils |  |
 | `split` | uutils | uutils | uutils | uutils coreutils |  |
+| `sqlite3` | system | system | bundled | SQLite |  |
 | `stat` | uutils | uutils | builtin | uutils coreutils |  |
 | `tac` | uutils | uutils | uutils | uutils coreutils |  |
 | `tail` | uutils | uutils | uutils | uutils coreutils |  |
@@ -102,6 +105,12 @@ Most of the table replaces a builtin. The rest fills gaps: `arch`, `b2sum`, `bas
 `file` runs the system's too, which macOS and Linux both carry; it is the same program on both, so there is no corpus score, and the comparison is against what it reports. Over 27 files of common types the builtin named 3 wrong (64 random bytes as UTF-8 text, UTF-8 text as ASCII, an SVG as XML), went by the extension for CSV and Markdown, and gave no image size, page count or architecture, which the system's does. In 33 real `file` calls the builtin's failures were not wrong answers: five were a `process.env` error the env-write patch since fixed, two an old stub's "file is not available", and two files that really were missing; where it ran, it named every PNG, JPEG, PDF and text file right.
 
 `tar` runs the system's on every platform: bsdtar on macOS and in Windows' `System32` (Windows 10 and later), GNU tar on Linux. The builtin builds the whole archive in memory, refuses any file over the shell's 256 MB read cap (`EFBIG`), and has no xz without `node-liblzma`'s native build; the system's streams, and reads xz and zstd. The failures in older real calls (`tar czf` answering "You must specify one of -c, -r, -u, -x, or -t", or "non-functional in the sandboxed environment") came from earlier builds, and the current builtin answers those calls. What tar writes is held to the rules before it starts: the archive it creates or adds to, and the folder it extracts into (`-C`, or the working directory), so extracting into a closed folder raises the card rather than failing on the sandbox's `Operation not permitted`. It runs with `--exclude=.instrument` when it creates or extracts, as `find` gets its prune, and on macOS with `COPYFILE_DISABLE=1`, so no `._` file of metadata lands beside each file. Extraction is held by the OS sandbox like any native command: Seatbelt, bubblewrap, or MXC on Windows where its canary passed. An archive written to stdout (`-f -`, or no `-f`, which it is given as `-f -` since bsdtar on Windows would write to a tape drive) runs natively too and reaches the shell as bytes even when it decodes as UTF-8, as an uncompressed archive of text does, so the redaction text gets never touches it; reading one from stdin works natively. `gzip`, `gunzip` and `zcat` stay builtins.
+
+`jq`, `sqlite3` and `curl` run as the real programs because just-bash's are rewrites that answer some calls wrong without saying so, or not at all. What they print is data, so it reaches a file, a pipe and the reader byte for byte, and each has a parser beside it naming the arguments that are paths (`jq-args.ts`, `sqlite3-args.ts`, `curl-args.ts`), since a jq filter like `..` would otherwise be held to the rules as a folder.
+
+- **`jq`** is bundled on every platform. The builtin differed from jq 1.8 on 42 of 123 cases, several at exit 0 (`del(.[] | select(...))` left matches, `walk`, a `sort_by` on several keys); the shell's now answers all 123 as jq does. On Windows it gets `-b`, or each line would end in CR LF. A start costs about 10 ms on macOS, which a loop of a hundred pays as a second.
+- **`sqlite3`** is macOS's own and the distribution's on Linux, where a computer without one keeps the builtin, and bundled on Windows, which has none. sqlite.org's builds for the other two need macOS 26 and glibc 2.38, newer than many computers the app runs on. The builtin loads the database file alone, so it missed rows still in another app's `-wal`, and it has no dot commands. A database the chat may only read opens with `-readonly`, and one in WAL mode with nothing waiting in its `-wal` as `immutable`, since opening it otherwise means creating a `-shm` file beside it, which the sandbox refuses. A failed write is followed by what to ask for. An empty `-init` keeps the person's `~/.sqliterc` out.
+- **`curl`** is the computer's own on every platform. The builtin fetched only the last of several URLs, refused many options and reported every failed connection as `fetch failed`. It runs with `-q`, which keeps the person's `~/.curlrc` out, and `-sS` unless the call asks for silence, since curl draws a progress meter whenever its output is not a terminal. It goes the way the system's proxy settings send the first URL's origin (`curlProxyEnv`), as the app's own requests do, where other native programs get one proxy for every site. On Windows a certificate whose revocation list can't be reached passes (`--ssl-revoke-best-effort`), and `/dev/null` is `NUL`.
 
 On Windows `find` and `grep` run with `UUTILS_PATH_SEPARATOR=slash`, which the uutils-build patch reads: the paths they walk come back joined with `/`, as the shell spells them, and `-path` and `-prune` patterns written with `/` match (uutils/findutils#907, uutils/grep#143). `stat` stays the builtin there, since uutils does not build it for Windows. `xargs` runs natively there with a folder of hard links to the coreutils binary first on its PATH (`echo.exe`, `printf.exe`, `basename.exe`; not `expand`, `hostname`, `more`, `timeout` or `whoami`, which System32 also has), then the bundled `find` and `grep`, since what it starts is a program on the PATH and Windows has none of those. The app hands it that program's full path, because under MXC a coreutils link looked up by bare name often comes back `Command not found`, though `git` and `python` found the same way do not. `rg` is left off that PATH, so `xargs rg` is not found: started that way it would skip the flags the shell's `rg` refuses. `find -exec`, `-execdir`, `-ok` and `-okdir` find what they start the same way.
 
@@ -155,7 +164,7 @@ Measured when streaming landed: a 34 MB `sort | uniq -c | wc -l` went from 3.6 s
 - `diff` on Windows, which has no diff of its own: uutils diffutils lacks `-r`, `-w`, `-i` and `-y` (its `cmp` is in the table).
 - `sed`: uutils sed ties the builtin and lacks `-z` in a release, and BSD sed on macOS scores below it (11 of 14 against 12).
 - `awk`: no permissive awk matches gawk; goawk fails the same cases the builtin does, and BSD awk on macOS scores below it (9 of 12 against 10).
-- `jq`, `yq`, `xan`, `sqlite3`, `curl` and the other bundled commands with no GNU counterpart.
+- `yq`, `xan` and the other bundled commands with no program the build carries.
 - `printf`, `echo`, `test` and the rest of the shell's own: they are the interpreter's and cannot be shadowed.
 
 ## Calls that skip the OS sandbox

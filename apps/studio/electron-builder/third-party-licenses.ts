@@ -149,6 +149,24 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
       "",
   },
   {
+    // Vendored by scripts/download-data-tools.ts, which writes jq's license
+    // text beside the programs.
+    files: ["COPYING.jq"],
+    id: "data-tools",
+    license: (platform) =>
+      `MIT, with ICU, BSD and other permissive licenses for some code${platform === "win32" ? " (jq); public domain (SQLite)" : ""}`,
+    name: "jq, and on Windows SQLite (sqlite3)",
+    origin: { dir: path.join(STUDIO_DIR, "resources", "data-tools") },
+    ships: ["resources/data-tools/"],
+    version: (dir) => {
+      const [jq = "", sqlite = ""] = readFileSync(
+        path.join(dir, ".version"),
+        "utf8",
+      ).split(" ");
+      return `jq ${jq}, SQLite ${sqlite}`;
+    },
+  },
+  {
     checkedIn: ["COPYING"],
     files: [{ from: "LICENSE", to: "LICENSE.dugite" }],
     id: "git",

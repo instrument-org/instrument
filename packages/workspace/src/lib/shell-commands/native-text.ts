@@ -12,6 +12,7 @@ import {
 import nodePath from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { DATA_TOOLS_DIR } from "../data-tools";
 import { shellSpelledOutput } from "../filter-shell-output";
 import { inheritedEnv } from "../native-env";
 import { isAtOrUnder } from "../path-containment";
@@ -24,6 +25,8 @@ import {
   hostPathOf,
   otherFolders,
   outsideFolderRefusal,
+  type ReachedPath,
+  reachedPath,
   resolveHostPath,
   shellPath,
   shellPathOfHostSpelling,
@@ -31,7 +34,19 @@ import {
 } from "../workspace-fs-layout";
 import { recordBuiltinAnswered, recordRefusals } from "./command-runs";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
+import {
+  curlProgramArgs,
+  curlProxyEnv,
+  curlReads,
+  curlWrites,
+} from "./curl-args";
+import { jqReads } from "./jq-args";
 import { defineNativeCommand } from "./pipe-stage";
+import {
+  sqlite3ProgramArgs,
+  sqlite3Reads,
+  sqlite3Unwritten,
+} from "./sqlite3-args";
 import { tarProgramArgs, tarWrites, tarWritesStdout } from "./tar-args";
 import {
   classifyProcessList,
@@ -48,18 +63,30 @@ import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 /** The bundled uutils binaries, by their base name. */
 type UutilsBinary = "coreutils" | "diffutils" | "find" | "grep" | "xargs";
 
+/** The programs of their own project the build bundles, by their base name. */
+const DATA_TOOLS = ["jq", "sqlite3"] as const;
+type DataTool = (typeof DATA_TOOLS)[number];
+
+/** What a route's hooks may ask about the paths in its arguments. */
+interface RoutePaths {
+  /** Where an operand really is, when the chat may read it there. */
+  reached: (arg: string) => ReachedPath | undefined;
+  /** What the rules say to writing there, or undefined where they allow it. */
+  writeRefusal: (arg: string) => string | undefined;
+}
+
 /**
- * A GNU text command the bundled uutils or the computer's own program
- * answer, every time it runs on the platforms it lists. Which commands are
+ * A command the build's own program or the computer's answers: the GNU text
+ * tools from uutils, `jq`, `sqlite3`, and the system's own, every time it runs on the platforms it lists. Which commands are
  * here is a fixed table rather than a decision made per call, so a command
  * answers the same way in a loop as on its own.
  */
 interface NativeTextRoute {
-  binary: UutilsBinary | "system";
+  binary: DataTool | UutilsBinary | "system";
   /**
-   * For `system`, where the computer keeps the program on each platform,
-   * first match winning. A computer without it leaves the name to the
-   * builtin.
+   * Where the computer keeps the program on each platform, first match
+   * winning, for `system` and for a target the build bundles none for. A
+   * computer without it leaves the name to the builtin.
    */
   system?: Partial<Record<NodeJS.Platform, () => string[]>>;
   name: string;
@@ -78,6 +105,11 @@ interface NativeTextRoute {
    */
   opensNothing?: boolean;
   /**
+   * The operands it reads, held to the rules. Without this every argument
+   * that is not an option is, which refuses a jq filter like `..`.
+   */
+  reads?: (args: string[]) => string[];
+  /**
    * Arguments the program accepts but does not honor, which send the call
    * to the builtin; `args` is how the generated table names them.
    */
@@ -85,9 +117,19 @@ interface NativeTextRoute {
   /** Arguments that make it write data to stdout (an archive) rather than text. */
   writesData?: (args: string[]) => boolean;
   /** The arguments as the program gets them, when they differ. */
-  programArgs?: (args: string[]) => string[];
+  programArgs?: (
+    args: string[],
+    paths: RoutePaths,
+  ) => Promise<string[]> | string[];
   /** Variables the program runs with besides the shell's own. */
   env?: Record<string, string>;
+  /** Variables that depend on the call. */
+  envFor?: (
+    args: string[],
+    env: Record<string, string>,
+  ) => Promise<Record<string, string>>;
+  /** The path a failed call could not write, going by what it printed. */
+  unwritten?: (args: string[], stderr: string) => string | undefined;
   /**
    * Reads what the sandbox would hide or keep it from starting (the person's
    * processes, the system log): runs outside the sandbox, from a program the
@@ -416,6 +458,50 @@ const NATIVE_TEXT_ROUTES: readonly NativeTextRoute[] = [
     writes: tarWrites,
     writesData: tarWritesStdout,
   },
+  // The builtins below are rewrites that answer some calls wrong without
+  // saying so. All three print data, which goes on byte for byte.
+  {
+    binary: "jq",
+    name: "jq",
+    // Windows' jq otherwise ends each line it prints with CR LF.
+    programArgs: (args) =>
+      process.platform === "win32" ? ["-b", ...args] : args,
+    reads: jqReads,
+    writesData: () => true,
+  },
+  {
+    binary: "sqlite3",
+    name: "sqlite3",
+    programArgs: (args, paths) => sqlite3ProgramArgs(args, paths),
+    reads: sqlite3Reads,
+    // The build carries one for Windows alone.
+    system: {
+      darwin: () => ["/usr/bin/sqlite3"],
+      linux: () => linuxBin("sqlite3"),
+    },
+    unwritten: sqlite3Unwritten,
+    writesData: () => true,
+  },
+  {
+    binary: "system",
+    envFor: curlProxyEnv,
+    name: "curl",
+    programArgs: (args) => curlProgramArgs(args),
+    reads: curlReads,
+    system: {
+      darwin: () => ["/usr/bin/curl"],
+      linux: () => linuxBin("curl"),
+      win32: () => [
+        nodePath.win32.join(
+          process.env.SystemRoot ?? "C:\\Windows",
+          "System32",
+          "curl.exe",
+        ),
+      ],
+    },
+    writes: curlWrites,
+    writesData: () => true,
+  },
   // On Windows both join the paths they walk with `/`, as the shell spells
   // them, because they run with UUTILS_PATH_SEPARATOR (pathSeparatorEnv).
   { binary: "grep", name: "grep" },
@@ -518,7 +604,7 @@ function coreutilsLinks(): string | null {
     return linksDir;
   }
   linksDir = null;
-  const coreutils = uutilsProgram("coreutils");
+  const coreutils = bundledProgram("coreutils");
   if (coreutils === undefined) {
     return linksDir;
   }
@@ -702,6 +788,8 @@ const BINARY_PROJECTS: Record<NativeTextRoute["binary"], string> = {
   diffutils: "uutils diffutils",
   find: "uutils findutils",
   grep: "uutils grep",
+  jq: "jq",
+  sqlite3: "SQLite",
   system: "system",
   xargs: "uutils findutils",
 };
@@ -716,9 +804,11 @@ export function nativeTextRoutesTable(): string {
   // Where the route does not answer, the builtin does, or else the PATH.
   const cell = (route: NativeTextRoute, platform: NodeJS.Platform) =>
     (route.platforms?.includes(platform) ?? true)
-      ? route.binary === "system"
+      ? route.binary === "system" || route.system?.[platform] !== undefined
         ? "system"
-        : "uutils"
+        : isDataTool(route.binary)
+          ? "bundled"
+          : "uutils"
       : builtins.has(route.name)
         ? "builtin"
         : "PATH";
@@ -735,9 +825,15 @@ export function nativeTextRoutesTable(): string {
   ].join("\n");
 }
 
+function isDataTool(binary: NativeTextRoute["binary"]): binary is DataTool {
+  return DATA_TOOLS.some((tool) => tool === binary);
+}
+
 /** The bundled program for a route, when this build carries it. */
-function uutilsProgram(binary: UutilsBinary): string | undefined {
-  const dir = getWorkspaceConfig().uutilsDir;
+function bundledProgram(binary: DataTool | UutilsBinary): string | undefined {
+  const dir = isDataTool(binary)
+    ? DATA_TOOLS_DIR
+    : getWorkspaceConfig().uutilsDir;
   if (dir === undefined) {
     return undefined;
   }
@@ -749,17 +845,27 @@ function uutilsProgram(binary: UutilsBinary): string | undefined {
 }
 
 /**
- * The program a route runs here: the bundled uutils one, or the computer's
- * own, when this build and this computer carry it.
+ * The program a route runs here: the bundled one, or the computer's own,
+ * when this build and this computer carry it.
  */
 export function routeProgram(route: NativeTextRoute): string | undefined {
-  return route.binary === "system"
-    ? route.system?.[process.platform]?.().find((file) => existsSync(file))
-    : uutilsProgram(route.binary);
+  const bundled =
+    route.binary === "system" ? undefined : bundledProgram(route.binary);
+  return (
+    bundled ??
+    route.system?.[process.platform]?.().find((file) => existsSync(file))
+  );
+}
+
+/** Whether the build's own program or the computer's answers a route here. */
+export function routeSource(route: NativeTextRoute): "bundled" | "system" {
+  return route.binary !== "system" && bundledProgram(route.binary) !== undefined
+    ? "bundled"
+    : "system";
 }
 
 /**
- * The commands the build's own uutils answer on every platform: the same
+ * The commands the build's own programs answer on every platform: the same
  * list wherever it runs, for a tool description that may not differ between
  * computers. A route only one platform has, or one the computer's own
  * program answers, is that computer's to tell.
@@ -783,10 +889,10 @@ export function nativeTextRoutes(): NativeTextRoute[] {
  * Why the command may not run with these operands, naming the exact path a
  * card asks for: each argument that names an existing path is held to the
  * rules for a read (or a write, for `writes`), the way the shell's own
- * commands hold the paths they open. Which arguments are paths would take
- * parsing every command's options, so every non-option is asked; a pattern
- * or a key names nothing on disk and passes. A folder the program walks past
- * is the native sandbox's to refuse, quietly.
+ * commands hold the paths they open. A route that parses its options says
+ * which arguments are paths (`reads`); for the rest every non-option is
+ * asked, and a pattern or a key names nothing on disk and passes. A folder
+ * the program walks past is the native sandbox's to refuse, quietly.
  */
 function operandRefusals(
   route: NativeTextRoute,
@@ -798,13 +904,11 @@ function operandRefusals(
     return [];
   }
   const refusals: { at: number; message: string }[] = [];
-  const roots = [layout.chat, ...otherFolders(layout)].map(
-    (folder) => folder.shellRoot,
-  );
   const written = new Set(route.writes?.(args) ?? []);
   const hostCwd = hostPathOf(resolvePath("."));
-  let operandsOnly = false;
-  for (const [at, arg] of [...args, ...written].entries()) {
+  const reads = route.reads?.(args);
+  let operandsOnly = reads !== undefined;
+  for (const [at, arg] of [...(reads ?? args), ...written].entries()) {
     const isOperand = written.has(arg) || operandsOnly || !arg.startsWith("-");
     operandsOnly ||= arg === "--";
     if (!isOperand || arg === "" || arg === "-") {
@@ -815,9 +919,7 @@ function operandRefusals(
     // file as its shell spelling, and meets the same rules.
     const resolved =
       shellPathOfHostSpelling(arg, { hostCwd }) ?? resolvePath(arg);
-    const refusal = roots.some((root) => isAtOrUnder(root, resolved))
-      ? mountedRefusal(layout, resolved, op)
-      : outsideFolderRefusal(layout, resolved, op);
+    const refusal = pathRefusal(layout, resolved, op);
     if (refusal) {
       refusals.push({
         at,
@@ -840,6 +942,19 @@ function skippableOperands(route: NativeTextRoute, operands: string[]) {
     : route.name === "grep"
       ? skippablePaths(operands)
       : new Set<number>();
+}
+
+/** The rules' answer for a path, wherever it is. */
+function pathRefusal(
+  layout: WorkspaceFsLayout,
+  resolved: string,
+  op: "read" | "write",
+): string | undefined {
+  return [layout.chat, ...otherFolders(layout)].some((folder) =>
+    isAtOrUnder(folder.shellRoot, resolved),
+  )
+    ? mountedRefusal(layout, resolved, op)
+    : outsideFolderRefusal(layout, resolved, op);
 }
 
 /** The rules' answer for a path inside a folder the chat reaches. */
@@ -965,6 +1080,11 @@ export function createNativeTextCommand(
           };
     }
     const resolvePath = (arg: string) => ctx.fs.resolvePath(ctx.cwd, arg);
+    // An operand spelled the way this computer spells a path names the same
+    // file as its shell spelling.
+    const shellPathOf = (arg: string) =>
+      shellPathOfHostSpelling(arg, { hostCwd: hostPathOf(resolvePath(".")) }) ??
+      resolvePath(arg);
     // find's arguments after its start points are an expression, patterns
     // rather than paths.
     const starts = route.name === "find" ? splitFind(args).starts : undefined;
@@ -1013,14 +1133,28 @@ export function createNativeTextCommand(
     // Nothing inside a chat's folder is masked on this layout, so a find
     // needs no pruning: what the app keeps closed is the workspace's own
     // folder, which no mount reaches.
+    const paths: RoutePaths = {
+      reached: (arg) => {
+        const at = reachedPath(layout, shellPathOf(arg), "read");
+        return "hostPath" in at ? at.hostPath : undefined;
+      },
+      writeRefusal: (arg) => {
+        const at = reachedPath(layout, shellPathOf(arg), "write");
+        return "refusal" in at ? at.refusal : undefined;
+      },
+    };
     const programArgs = outside
       ? outside.args
-      : (route.programArgs?.(args) ?? args);
+      : ((await route.programArgs?.(args, paths)) ?? args);
     const context = resolveCommandContext(chatId, ctx);
     const { hostCwd } = context;
     const env = outside
       ? unsandboxedEnv({ ...inheritedEnv(), ...context.env })
-      : { ...context.env, ...route.env };
+      : {
+          ...context.env,
+          ...route.env,
+          ...(await route.envFor?.(args, context.env)),
+        };
     const stdin = subprocessStdin(ctx.stdin);
     // The name wc prints for the file, as the program would have been given
     // it.
@@ -1030,7 +1164,7 @@ export function createNativeTextCommand(
         : undefined;
     const multicall =
       route.binary === "coreutils" || route.binary === "diffutils";
-    // A system program takes Node's own quoting; uutils needs its own.
+    // A system program takes Node's own quoting; the bundled ones need theirs.
     const windows = process.platform === "win32" && route.binary !== "system";
     const startingEnv =
       windows && !outside && (route.name === "xargs" || route.name === "find")
@@ -1048,8 +1182,8 @@ export function createNativeTextCommand(
     try {
       return await run(
         program,
-        // uutils on Windows expands `*`, `?` and `[...]` in any argument that
-        // reached it unquoted, and Node quotes only those holding a space:
+        // The bundled programs on Windows expand `*`, `?` and `[...]` in any
+        // argument that reached them unquoted, and Node quotes only those holding a space:
         // `cut -d '*'` would get file names. Every argument goes quoted.
         windows ? argv.map((arg) => quoteWindowsArgument(arg)) : argv,
         {
@@ -1082,6 +1216,15 @@ export function createNativeTextCommand(
           const streams = mapStreams(shimOutput(named, route.name), (text) =>
             shellSpelledOutput(text),
           );
+          const unwritten =
+            result.exitCode === 0
+              ? undefined
+              : route.unwritten?.(args, streams.stderr);
+          const refusal =
+            unwritten === undefined ? undefined : paths.writeRefusal(unwritten);
+          if (refusal !== undefined) {
+            recordRefusals([refusal]);
+          }
           return {
             exitCode: leftOut === "" ? (result.exitCode ?? 1) : 2,
             shownAs: streams.shownAs,
@@ -1094,7 +1237,7 @@ export function createNativeTextCommand(
                     shellPath,
                   )
                 : streams.stderr
-            }${leftOut}`,
+            }${leftOut}${refusal === undefined ? "" : `${refusal}\n`}`,
             stdout:
               route.printsPaths && process.platform === "win32"
                 ? streams.stdout.replaceAll("\\", "/")

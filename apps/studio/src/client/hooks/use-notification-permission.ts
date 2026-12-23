@@ -25,11 +25,6 @@ export function useNotificationPermission({
   const { data: windowFocusChanged } = useQuery(
     rpcClient.utils.events.windowFocusChanged.experimental_liveOptions(),
   );
-  useEffect(() => {
-    if (enabled) {
-      void refetch();
-    }
-  }, [enabled, windowFocusChanged, refetch]);
   const { isPending: isRequesting, mutate: request } = useMutation(
     rpcClient.mac.notifications.request.mutationOptions({
       onError: (error) => {
@@ -56,6 +51,13 @@ export function useNotificationPermission({
       },
     }),
   );
+  // macOS says "denied" while its own prompt is still up, so nothing is read
+  // until the prompt is answered.
+  useEffect(() => {
+    if (enabled && !isRequesting) {
+      void refetch();
+    }
+  }, [enabled, isRequesting, windowFocusChanged, refetch]);
   const { mutate: openSettings } = useMutation(
     rpcClient.preferences.openNotificationSettings.mutationOptions(),
   );

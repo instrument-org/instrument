@@ -10,7 +10,7 @@ import { LinkAddressBubble, shownAddressOf } from "./link-address-bubble";
 
 const TARGET = browserTargetOf(StoreId.newTabId());
 
-const { pointers, useGuest } = vi.hoisted(() => {
+const { pointers, useGuest, useGuestShown } = vi.hoisted(() => {
   // The pointer events main sends, pushed by a test as it needs them.
   const queue: { targetId: string; x: number; y: number }[] = [];
   let wake: (() => void) | undefined;
@@ -34,10 +34,14 @@ const { pointers, useGuest } = vi.hoisted(() => {
       },
     },
     useGuest: vi.fn(),
+    useGuestShown: vi.fn(),
   };
 });
 
-vi.mock("@/client/hooks/use-browser-targets", () => ({ useGuest }));
+vi.mock("@/client/hooks/use-browser-targets", () => ({
+  useGuest,
+  useGuestShown,
+}));
 vi.mock("@/client/lib/browser-pool", () => ({
   getGuestElement: () => document.createElement("div"),
   pagePointInWindow: (_targetId: string, point: { x: number; y: number }) =>
@@ -94,6 +98,7 @@ function bubble() {
 beforeEach(() => {
   vi.useFakeTimers();
   useGuest.mockReset();
+  useGuestShown.mockReset().mockReturnValue(true);
   // A page 800 by 600 at the window's corner, and a bubble 200 by 20.
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
     function (this: Element) {
@@ -223,6 +228,38 @@ describe("LinkAddressBubble", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(bubble()?.corner).toBe("right");
+  });
+
+  it("goes with a page that leaves the screen, and stays gone when it is back", () => {
+    const guest = fakeGuest();
+    useGuest.mockReturnValue(guest);
+    // A tab out of sight stays mounted, and its page says nothing more.
+    const bubbleOf = (isShown: boolean) => {
+      useGuestShown.mockReturnValue(isShown);
+      return (
+        <LinkAddressBubble
+          pageUrl={`https://example.com/?shown=${isShown}`}
+          targetId={TARGET}
+        />
+      );
+    };
+    const { rerender } = render(bubbleOf(true));
+    guest.point("https://other.org/pears");
+    act(() => {
+      vi.advanceTimersByTime(80);
+    });
+    expect(bubble()?.text).toBe("other.org/pears");
+
+    rerender(bubbleOf(false));
+    expect(bubble()).toBeNull();
+
+    rerender(bubbleOf(true));
+    expect(bubble()).toBeNull();
+    guest.point("https://other.org/plums");
+    act(() => {
+      vi.advanceTimersByTime(80);
+    });
+    expect(bubble()?.text).toBe("other.org/plums");
   });
 
   it("shows nothing for a page with no guest", () => {

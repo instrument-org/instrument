@@ -1,5 +1,5 @@
 import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
-import { useGuest } from "@/client/hooks/use-browser-targets";
+import { useGuest, useGuestShown } from "@/client/hooks/use-browser-targets";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { getGuestElement, pagePointInWindow } from "@/client/lib/browser-pool";
 import { cn } from "@/client/lib/utils";
@@ -130,16 +130,23 @@ export function LinkAddressBubble({
   );
 }
 
-/** The address of the link under the pointer in a target's page; null while there is none. */
+/**
+ * The address of the link under the pointer in a target's page; null while
+ * there is none, or while no slot shows the page. A page that leaves the
+ * screen under the pointer (its link opened another tab) never says the
+ * pointer left the link, and the bubble, on the body, would stand over
+ * whatever took the page's place.
+ */
 function useHoveredLink(targetId: BrowserTargetId): null | string {
   const guest = useGuest(targetId);
+  const isShown = useGuestShown(targetId);
   const [hovered, setHovered] = useState<null | {
     href: string;
     targetId: BrowserTargetId;
   }>(null);
 
   useEffect(() => {
-    if (!guest) {
+    if (!guest || !isShown) {
       return;
     }
     let showing = false;
@@ -174,7 +181,7 @@ function useHoveredLink(targetId: BrowserTargetId): null | string {
       }
       hide();
     };
-  }, [guest]);
+  }, [guest, isShown]);
 
   return hovered?.targetId === targetId ? hovered.href : null;
 }

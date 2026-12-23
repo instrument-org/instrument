@@ -38,11 +38,7 @@ import { fromPromise } from "xstate";
 import { getBrowserViewManager } from "../browser-view/manager";
 import { CLOUD_FILE_CHECKS } from "./dataless";
 import { requestDownload } from "./mac-native";
-import {
-  checkMainStateAfterAnswer,
-  fullMainState,
-  pushMainStateChanges,
-} from "./main-state-sources";
+import { fullMainState, pushMainStateChanges } from "./main-state-sources";
 import { followPrivateChats } from "./private-chats-from-host";
 import { flushKeptState } from "../stores/workspace/kept-state";
 import { writeSessionCookiesNow } from "../browser-view/session-cookies";
@@ -539,7 +535,6 @@ function startHostProcess({ startValues }: { startValues: () => StartValues }) {
     sleeps: computerSleeps,
     state: {
       changes: pushMainStateChanges,
-      checkAfterAnswer: checkMainStateAfterAnswer,
       full: fullMainState,
     },
   });

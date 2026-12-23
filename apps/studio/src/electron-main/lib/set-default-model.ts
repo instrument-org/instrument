@@ -49,43 +49,19 @@ export async function isDefaultModelChosen(
 }
 
 /**
- * Makes an account's model the default, as signing in to it is asked for to
- * use its plan: ChatGPT's and Grok's only for the first account of their
- * kind, Claude's for the one named or the first. Answers with the model's
- * name, so the sign-in can say what changed.
+ * Makes the Claude account's model the default, as signing in to it is
+ * asked for to use its plan: the one named or the first. Answers with the
+ * model's name, so the sign-in can say what changed.
  */
-async function setAccountDefaultModel(
-  provider: "chatgpt" | "claude" | "grok",
-  accountId: string | undefined,
-): Promise<string | undefined> {
+export async function setClaudeAccountDefaultModel({
+  accountId,
+}: { accountId?: string } = {}): Promise<string | undefined> {
   const { atInboxSeq, models } = await hostModels();
   return models.setAccountDefault({
     ...(accountId !== undefined && { accountId }),
     atInboxSeq,
-    provider,
+    provider: "claude",
   });
-}
-
-export function setChatGPTAccountDefaultModel({
-  accountId,
-}: {
-  accountId: string;
-}): Promise<string | undefined> {
-  return setAccountDefaultModel("chatgpt", accountId);
-}
-
-export function setClaudeAccountDefaultModel({
-  accountId,
-}: { accountId?: string } = {}): Promise<string | undefined> {
-  return setAccountDefaultModel("claude", accountId);
-}
-
-export function setGrokAccountDefaultModel({
-  accountId,
-}: {
-  accountId: string;
-}): Promise<string | undefined> {
-  return setAccountDefaultModel("grok", accountId);
 }
 
 /**

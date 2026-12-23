@@ -181,7 +181,7 @@ function hostRun(run: number) {
 /**
  * Serves the host's runs as main does, over node ports: what main reported
  * and why it gave up are kept, each run's `closed` too, and main's state
- * changes by `changedOnAnswer` as each call it answers is checked.
+ * changes by `changedOnAnswer` as the one call here is answered.
  */
 function serveRuns(
   main: Awaited<ReturnType<typeof freshMain>>,
@@ -209,7 +209,14 @@ function serveRuns(
       // The one service a call here reaches, and where a notice main fails
       // to apply is captured.
       return {
-        hostSetup: { startValues: () => Promise.resolve("start values") },
+        hostSetup: {
+          startValues: () => {
+            if (changedOnAnswer) {
+              push?.(changedOnAnswer);
+            }
+            return Promise.resolve("start values");
+          },
+        },
         telemetry: { captureException: () => undefined },
       } as never;
     },
@@ -218,13 +225,6 @@ function serveRuns(
       changes: (pushChange) => {
         push = pushChange;
         return () => undefined;
-      },
-      checkAfterAnswer: async ({ next }) => {
-        const output = await next();
-        if (changedOnAnswer) {
-          push?.(changedOnAnswer);
-        }
-        return output;
       },
       full: () => fullState,
     },

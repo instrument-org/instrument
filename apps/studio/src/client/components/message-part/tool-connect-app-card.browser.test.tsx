@@ -72,10 +72,12 @@ vi.mock("@/client/rpc/client", async () => ({
       ),
       startWebSignIn: mutation(() => Promise.resolve()),
     },
-    grokAccount: {
-      live: { status: query("grok", () => Promise.resolve({ accounts: [] })) },
-    },
     workspace: {
+      grokAccount: {
+        live: {
+          status: query("grok", () => Promise.resolve({ accounts: [] })),
+        },
+      },
       providerConfig: {
         live: { disabled: query("disabled", () => Promise.resolve([])) },
       },

@@ -1,4 +1,4 @@
-import { createLoopbackSignIn } from "@/electron-main/auth/loopback-sign-in";
+import { createLoopbackSignIn } from "@instrument-org/workspace/electron";
 import { AUTH_CALLBACK_PATHS } from "@/electron-main/auth/routes";
 import { rememberSignInLink } from "@/electron-main/lib/sign-in-links";
 import { APP_NAME } from "@instrument-org/shared";

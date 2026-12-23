@@ -1,27 +1,11 @@
-import {
-  openPlanSignInPage,
-  type PlanSignInOpensIn,
-} from "@/electron-main/lib/plan-sign-in-page";
-import { createLoopbackSignIn } from "@/electron-main/auth/loopback-sign-in";
-import { AUTH_CALLBACK_PATHS } from "@/electron-main/auth/routes";
-import { logger } from "@/electron-main/lib/electron-logger";
-import { noteSignedOut } from "@/electron-main/lib/notices";
-import { workspaceKeysDir } from "@/electron-main/lib/get-workspace-folder";
-import {
-  keyFileDeserializer,
-  keyFileSerializer,
-  KEY_FILE_EXTENSION,
-  KEY_STORE_NAMES,
-} from "@/electron-main/lib/key-file";
-import { publisher } from "@/electron-main/rpc/publisher";
 import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/electron";
 import {
   AIProviderConfigIdSchema,
   APP_NAME,
   CHATGPT_ACCOUNT_PROVIDER_CONFIG,
+  type PlanSignInOpensIn,
+  type SignInOutcome,
 } from "@instrument-org/shared";
-import { type SignInOutcome } from "@/shared/sign-in-outcome";
-import Store from "@/electron-main/stores/store";
 import {
   createHash,
   createPublicKey,
@@ -34,6 +18,9 @@ import { ulid } from "ulid";
 import { type Actor, createActor, fromPromise, waitFor } from "xstate";
 import { z } from "zod";
 
+import { publisher } from "../../rpc/publisher";
+import { type AccountPerson, type WorkspaceConfig } from "../../types";
+import { getWorkspaceConfig } from "../workspace-config";
 import { grantMachine, type RefreshOutcome } from "./chatgpt-grant";
 import {
   BUILT_IN_SIGN_IN_SETUP,
@@ -41,6 +28,8 @@ import {
   type SignInSetup,
   SignInSetupSchema,
 } from "./chatgpt-sign-in-setup";
+import { keyStore } from "./key-store";
+import { createLoopbackSignIn } from "./loopback-sign-in";
 
 /**
  * Sign in with ChatGPT for the user's own plans: an OAuth public client that
@@ -54,11 +43,22 @@ import {
  * here moves a request from one account to another: OpenAI's Sign in with
  * ChatGPT Terms forbid rotating accounts to get past usage limits.
  *
- * Tokens never leave the main process; the gateway reads the current ones
- * through the synthesized provider configs.
+ * Tokens never leave the host: the gateway reads the current ones through
+ * the synthesized provider configs, and main only seals the file they are
+ * kept in (`keyStore`).
  */
 
-const log = logger.scope("chatgpt-account");
+const log = {
+  error: (...args: unknown[]) => {
+    console.error("[chatgpt-account]", ...args);
+  },
+  info: (...args: unknown[]) => {
+    console.info("[chatgpt-account]", ...args);
+  },
+  warn: (...args: unknown[]) => {
+    console.warn("[chatgpt-account]", ...args);
+  },
+};
 
 const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
 // Long enough for a slow network; short enough that a hung request can't hold
@@ -110,11 +110,23 @@ const StoreSchema = z.object({
 });
 type StoreShape = z.output<typeof StoreSchema>;
 
-let STORE: null | Store<StoreShape> = null;
+const STORE = keyStore<StoreShape>({
+  fallback: () => ({ registrations: {} }),
+  file: "chatgpt-account",
+  log,
+  parse: (json) => StoreSchema.parse(json),
+});
+STORE.onDidAnyChange(() => {
+  publisher.publish("chatgptAccount.changed", null);
+  publisher.publish("connections.changed", null);
+  publisher.publish("models.changed", null);
+  publisher.publish("defaultModel.changed", null);
+  noteSignedOutAccounts();
+});
 
 const signIns = createLoopbackSignIn<ChatGPTSignInResult>({
   onSettled: () => {
-    publisher.publish("chatgpt-account.updated", null);
+    publisher.publish("chatgptAccount.changed", null);
   },
   timedOut: () => new Error("ChatGPT sign-in timed out"),
   timeoutMs: SIGN_IN_TIMEOUT_MS,
@@ -187,28 +199,8 @@ export function chatGPTAccountProviderConfigs(): AIGatewayProviderConfig.Type[] 
   });
 }
 
-/**
- * Who the first signed-in ChatGPT account belongs to, as its ID token named
- * them: the email, and the name when the token carried one. Undefined while
- * no account is signed in.
- */
-export function chatGPTAccountUser():
-  | undefined
-  | { email: string; name?: string } {
-  const registration = registrations().find(
-    (candidate) => candidate.refreshToken && candidate.email,
-  );
-  return registration?.email
-    ? { email: registration.email, name: registration.name }
-    : undefined;
-}
-
 /** Everyone a ChatGPT account kept here names, signed in or not. */
-export function chatGPTAccountPeople(): {
-  email: string;
-  name?: string;
-  providerConfigId: string;
-}[] {
+export function chatGPTAccountPeople(): AccountPerson[] {
   return registrations().flatMap((registration) =>
     registration.email
       ? [
@@ -216,6 +208,8 @@ export function chatGPTAccountPeople(): {
             email: registration.email,
             name: registration.name,
             providerConfigId: registration.id,
+            signedIn: registration.refreshToken !== undefined,
+            type: CHATGPT_ACCOUNT_PROVIDER_CONFIG.type,
           },
         ]
       : [],
@@ -359,35 +353,24 @@ function registrationById(id: string): Registration | undefined {
   return getStore().get("registrations")[id];
 }
 
-function getStore(): Store<StoreShape> {
-  if (!STORE) {
-    const defaults: StoreShape = { registrations: {} };
-    STORE = new Store<StoreShape>({
-      cwd: workspaceKeysDir(),
-      defaults,
-      deserialize: keyFileDeserializer({
-        fallback: () => ({ registrations: {} }),
-        log,
-        lost: "its ChatGPT sign-ins",
-        name: "the ChatGPT account store",
-        parse: (json) => StoreSchema.parse(json),
-      }),
-      fileExtension: KEY_FILE_EXTENSION,
-      name: KEY_STORE_NAMES.chatgptAccount,
-      serialize: keyFileSerializer({
-        dir: workspaceKeysDir,
-        log,
-        name: KEY_STORE_NAMES.chatgptAccount,
-      }),
-    });
-    STORE.onDidAnyChange(() => {
-      publisher.publish("chatgpt-account.updated", null);
-      publisher.publish("provider-config.updated", null);
-      noteSignedOutAccounts();
-    });
-    noteSignedOutAccounts();
-  }
+function getStore() {
   return STORE;
+}
+
+/** Where the accounts signed out without the person asking are told (`noteSignedOut`). */
+let tellSignedOut: WorkspaceConfig["noteSignedOut"];
+
+/**
+ * Reads the accounts from their key file, through main, and keeps every
+ * account's token fresh from then on; called once as the host starts.
+ */
+export async function loadChatGPTAccounts({
+  keyFiles,
+  noteSignedOut,
+}: Pick<WorkspaceConfig, "keyFiles" | "noteSignedOut">): Promise<void> {
+  tellSignedOut = noteSignedOut;
+  await STORE.load(keyFiles);
+  scheduleRefresh();
 }
 
 /**
@@ -397,7 +380,7 @@ function getStore(): Store<StoreShape> {
  */
 function noteSignedOutAccounts() {
   const all = registrations();
-  noteSignedOut(
+  tellSignedOut?.(
     CHATGPT_ACCOUNT_PROVIDER_CONFIG.type,
     all
       .filter((registration) => !registration.refreshToken)
@@ -516,12 +499,13 @@ export function receiveChatGPTCallback(
  */
 export function signInWithChatGPT({
   accountId,
-  callbackPort,
   opensIn = "external",
+  redirectURI,
 }: {
   accountId?: string;
-  callbackPort: number;
   opensIn?: PlanSignInOpensIn;
+  /** Where the browser comes back to, on main's sign-in callback server. */
+  redirectURI: string;
 }): Promise<ChatGPTSignInResult> {
   const target = accountId ? registrationById(accountId) : undefined;
   const grant = target ? grantOf(target.id) : undefined;
@@ -531,7 +515,7 @@ export function signInWithChatGPT({
     return runSignIn({
       opensIn,
       received,
-      redirectURI: `http://127.0.0.1:${String(callbackPort)}${AUTH_CALLBACK_PATHS.chatgpt}`,
+      redirectURI,
       state,
       target,
     }).finally(() => {
@@ -539,7 +523,7 @@ export function signInWithChatGPT({
       grant?.send({ type: "signInEnded" });
     });
   });
-  publisher.publish("chatgpt-account.updated", null);
+  publisher.publish("chatgptAccount.changed", null);
   return promise;
 }
 
@@ -646,7 +630,7 @@ async function runSignIn({
     // Asked again after the plan was declined: show the consent screen.
     params.set("prompt", "consent");
   }
-  await openPlanSignInPage({
+  await getWorkspaceConfig().planSignIns?.openPage({
     opensIn,
     provider: "chatgpt",
     url: `${setup.authorizeUrl}?${params.toString()}`,

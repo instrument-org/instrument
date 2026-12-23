@@ -18,12 +18,6 @@ vi.mock("@/electron-main/rpc/base", async () => ({
 vi.mock("@/electron-main/lib/claude-account", () => ({
   claudeAccountStatusKnown: vi.fn(),
 }));
-vi.mock("@/electron-main/lib/chatgpt-account", () => ({
-  refreshExpiredTokens: vi.fn(),
-}));
-vi.mock("@/electron-main/lib/grok-account", () => ({
-  refreshExpiredGrokTokens: vi.fn(),
-}));
 vi.mock("./get-ai-provider-configs", () => ({
   getAIProviderConfigs: () => connected.types.map((type) => ({ type })),
 }));

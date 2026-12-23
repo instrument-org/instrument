@@ -1,29 +1,17 @@
-import {
-  openPlanSignInPage,
-  type PlanSignInOpensIn,
-} from "@/electron-main/lib/plan-sign-in-page";
-import { logger } from "@/electron-main/lib/electron-logger";
-import { noteSignedOut } from "@/electron-main/lib/notices";
-import { workspaceKeysDir } from "@/electron-main/lib/get-workspace-folder";
-import {
-  keyFileDeserializer,
-  keyFileSerializer,
-  KEY_FILE_EXTENSION,
-  KEY_STORE_NAMES,
-} from "@/electron-main/lib/key-file";
-import { publisher } from "@/electron-main/rpc/publisher";
-import { focusAppWindow } from "@/electron-main/windows/foreground";
 import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/electron";
 import {
   AIProviderConfigIdSchema,
   GROK_ACCOUNT_PROVIDER_CONFIG,
+  type PlanSignInOpensIn,
+  type SignInOutcome,
 } from "@instrument-org/shared";
-import { type SignInOutcome } from "@/shared/sign-in-outcome";
-import Store from "@/electron-main/stores/store";
 import { ulid } from "ulid";
 import { type Actor, createActor, fromPromise, waitFor } from "xstate";
 import { z } from "zod";
 
+import { publisher } from "../../rpc/publisher";
+import { type AccountPerson, type WorkspaceConfig } from "../../types";
+import { getWorkspaceConfig } from "../workspace-config";
 import { grantMachine, type RefreshOutcome } from "./chatgpt-grant";
 import {
   BUILT_IN_GROK_SIGN_IN_SETUP,
@@ -31,6 +19,7 @@ import {
   type GrokSignInSetup,
   GrokSignInSetupSchema,
 } from "./grok-sign-in-setup";
+import { keyStore } from "./key-store";
 
 /**
  * Sign in with a Grok subscription (SuperGrok, or X Premium through a linked
@@ -39,11 +28,22 @@ import {
  * on xAI's API. A person can hold several accounts, and each is its own
  * provider config, so a chat runs on the account its model names.
  *
- * Tokens never leave the main process; the gateway reads the current ones
- * through the synthesized provider configs.
+ * Tokens never leave the host: the gateway reads the current ones through
+ * the synthesized provider configs, and main only seals the file they are
+ * kept in (`keyStore`).
  */
 
-const log = logger.scope("grok-account");
+const log = {
+  error: (...args: unknown[]) => {
+    console.error("[grok-account]", ...args);
+  },
+  info: (...args: unknown[]) => {
+    console.info("[grok-account]", ...args);
+  },
+  warn: (...args: unknown[]) => {
+    console.warn("[grok-account]", ...args);
+  },
+};
 
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 
@@ -123,7 +123,19 @@ const StoreSchema = z.object({
 });
 type StoreShape = z.output<typeof StoreSchema>;
 
-let STORE: null | Store<StoreShape> = null;
+const STORE = keyStore<StoreShape>({
+  fallback: () => ({ registrations: {} }),
+  file: "grok-account",
+  log,
+  parse: (json) => StoreSchema.parse(json),
+});
+STORE.onDidAnyChange(() => {
+  publisher.publish("grokAccount.changed", null);
+  publisher.publish("connections.changed", null);
+  publisher.publish("models.changed", null);
+  publisher.publish("defaultModel.changed", null);
+  noteSignedOutAccounts();
+});
 
 export type GrokAccountState = "no-subscription" | "signed-in" | "signed-out";
 
@@ -190,11 +202,7 @@ export function grokAccountProviderConfigs(): AIGatewayProviderConfig.Type[] {
 }
 
 /** Everyone a Grok account kept here names, signed in or not. */
-export function grokAccountPeople(): {
-  email: string;
-  name?: string;
-  providerConfigId: string;
-}[] {
+export function grokAccountPeople(): AccountPerson[] {
   return registrations().flatMap((registration) =>
     registration.email
       ? [
@@ -202,6 +210,8 @@ export function grokAccountPeople(): {
             email: registration.email,
             name: registration.name,
             providerConfigId: registration.id,
+            signedIn: registration.refreshToken !== undefined,
+            type: GROK_ACCOUNT_PROVIDER_CONFIG.type,
           },
         ]
       : [],
@@ -272,35 +282,24 @@ function registrationById(id: string): Registration | undefined {
   return getStore().get("registrations")[id];
 }
 
-function getStore(): Store<StoreShape> {
-  if (!STORE) {
-    const defaults: StoreShape = { registrations: {} };
-    STORE = new Store<StoreShape>({
-      cwd: workspaceKeysDir(),
-      defaults,
-      deserialize: keyFileDeserializer({
-        fallback: () => ({ registrations: {} }),
-        log,
-        lost: "its Grok sign-ins",
-        name: "the Grok account store",
-        parse: (json) => StoreSchema.parse(json),
-      }),
-      fileExtension: KEY_FILE_EXTENSION,
-      name: KEY_STORE_NAMES.grokAccount,
-      serialize: keyFileSerializer({
-        dir: workspaceKeysDir,
-        log,
-        name: KEY_STORE_NAMES.grokAccount,
-      }),
-    });
-    STORE.onDidAnyChange(() => {
-      publisher.publish("grok-account.updated", null);
-      publisher.publish("provider-config.updated", null);
-      noteSignedOutAccounts();
-    });
-    noteSignedOutAccounts();
-  }
+function getStore() {
   return STORE;
+}
+
+/** Where the accounts signed out without the person asking are told (`noteSignedOut`). */
+let tellSignedOut: WorkspaceConfig["noteSignedOut"];
+
+/**
+ * Reads the accounts from their key file, through main, and keeps every
+ * account's token fresh from then on; called once as the host starts.
+ */
+export async function loadGrokAccounts({
+  keyFiles,
+  noteSignedOut,
+}: Pick<WorkspaceConfig, "keyFiles" | "noteSignedOut">): Promise<void> {
+  tellSignedOut = noteSignedOut;
+  await STORE.load(keyFiles);
+  scheduleGrokRefresh();
 }
 
 /**
@@ -310,7 +309,7 @@ function getStore(): Store<StoreShape> {
  */
 function noteSignedOutAccounts() {
   const all = registrations();
-  noteSignedOut(
+  tellSignedOut?.(
     GROK_ACCOUNT_PROVIDER_CONFIG.type,
     all
       .filter((registration) => !registration.refreshToken)
@@ -651,8 +650,8 @@ export async function signInWithGrok({
       code: { userCode: device.user_code, verificationUri },
       controller,
     };
-    publisher.publish("grok-account.updated", null);
-    await openPlanSignInPage({
+    publisher.publish("grokAccount.changed", null);
+    await getWorkspaceConfig().planSignIns?.openPage({
       opensIn,
       provider: "grok",
       url: verificationUri,
@@ -727,7 +726,7 @@ export async function signInWithGrok({
       // The person approved on xAI's page in a browser of their own; bring
       // them back to the app.
       if (opensIn !== "app") {
-        focusAppWindow();
+        getWorkspaceConfig().planSignIns?.focusApp();
       }
       const saved = registrationById(registration.id) ?? registration;
       return {
@@ -744,7 +743,7 @@ export async function signInWithGrok({
   } finally {
     if (pending?.controller === controller) {
       pending = undefined;
-      publisher.publish("grok-account.updated", null);
+      publisher.publish("grokAccount.changed", null);
     }
   }
 }

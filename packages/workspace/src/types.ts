@@ -6,6 +6,7 @@ import {
   type AIGatewayEnv,
   type AIGatewayModelURI,
   type AIGatewayProviderConfig,
+  type ClaudeAccountUsage,
   type GetProviderConfigs,
   type HostedLane,
   type ImageModelCache,
@@ -16,7 +17,10 @@ import {
   type ReasoningEffort,
   type VideoModelCache,
 } from "@instrument-org/ai-gateway";
-import { type CaptureExceptionFunction } from "@instrument-org/shared";
+import {
+  type CaptureExceptionFunction,
+  type PlanSignInOpensIn,
+} from "@instrument-org/shared";
 
 import { type HistoryAction } from "./lib/actions/schema";
 import { type AppSettings } from "./lib/app-settings";
@@ -471,7 +475,7 @@ export interface HostedLeases {
 }
 
 /** A key file main seals, by its name in the machine folder's `keys/`. */
-export type KeyFileName = "providers";
+export type KeyFileName = "chatgpt-account" | "grok-account" | "providers";
 
 /** A key file as main read it: its JSON text, no file, or one it couldn't read or unseal. */
 export type KeyFileRead =
@@ -481,6 +485,23 @@ export type KeyFileRead =
 
 /** A connection as main is told of it: everything but its key. */
 type KeylessConnection = Omit<AIGatewayProviderConfig.Type, "apiKey">;
+
+/** Someone a ChatGPT or Grok account kept here names, as main is told of them. */
+export interface AccountPerson {
+  email: string;
+  name?: string;
+  providerConfigId: string;
+  /** Whether the account still has a session, so it isn't one signed out elsewhere. */
+  signedIn: boolean;
+  type: "chatgpt-account" | "grok-account";
+}
+
+/** Claude Code's sign-ins as main read them, as far as an account check reads them. */
+interface ClaudeAccountsRead {
+  accounts: { id: string; kind: string; plan?: string }[];
+  /** `not-installed` while there is no Claude Code here. */
+  kind: string;
+}
 
 export interface WorkspaceConfig {
   apps: WorkspaceAppsConfig;
@@ -646,9 +667,48 @@ export interface WorkspaceConfig {
    * and video model settings, and the model list a window shows first.
    */
   noteConnections?: (connections: {
+    /** The ChatGPT and Grok accounts with a session, without their tokens. */
+    accounts: KeylessConnection[];
     disabled: string[];
     keys: KeylessConnection[];
+    /** In the order the accounts were first signed in to, ChatGPT's first. */
+    people: AccountPerson[];
   }) => void;
+  /**
+   * Tells main which of an account type's accounts are signed out without
+   * the person asking, for its notices: all of them, each time.
+   */
+  noteSignedOut?: (
+    type: "chatgpt-account" | "grok-account",
+    accounts: { id: string; label?: string }[],
+  ) => void;
+  /**
+   * What a ChatGPT or Grok sign-in needs of main: the page opened where
+   * `opensIn` says, the app's window brought to the front after a sign-in
+   * in the person's own browser, the address ChatGPT's sign-in comes back
+   * to on main's sign-in callback server (started if it isn't), and the
+   * sign-in setup our platform serves now, as it answered (undefined when
+   * it can't be reached in time).
+   */
+  planSignIns?: {
+    chatGPTRedirectURI(): Promise<string>;
+    focusApp(): void;
+    openPage(page: {
+      opensIn: PlanSignInOpensIn;
+      provider: "chatgpt" | "grok";
+      url: string;
+    }): Promise<void>;
+    setup(provider: "chatgpt" | "grok"): Promise<unknown>;
+  };
+  /**
+   * Claude Code's sign-ins, which main reads by running it: `status` reads
+   * them again (`force` even when read moments ago), and `usage` reads an
+   * account's usage windows, null when it can't.
+   */
+  claudeAccount?: {
+    status(options: { force?: boolean }): Promise<ClaudeAccountsRead>;
+    usage(accountId: string): Promise<ClaudeAccountUsage | null>;
+  };
   /**
    * Clears Settings' image and video models where they are on a connection
    * just removed, saying so with the ones that take their place.

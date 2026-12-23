@@ -1,7 +1,6 @@
-import { logger } from "@/electron-main/lib/electron-logger";
-import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
-import { getAnonymousPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import { z } from "zod";
+
+import { getWorkspaceConfig } from "../workspace-config";
 
 /**
  * Where Sign in with Grok goes and what it asks for, served by our API so a
@@ -11,10 +10,6 @@ import { z } from "zod";
  * app was built with stand in whenever the API cannot be reached or answers
  * with something unusable.
  */
-
-const log = logger.scope("grok-sign-in-setup");
-
-const FETCH_TIMEOUT_MS = 3000;
 
 /**
  * Only xAI's own hosts, over https: a compromised or mistaken API must not be
@@ -69,36 +64,31 @@ export const BUILT_IN_GROK_SIGN_IN_SETUP: GrokSignInSetup = {
 
 /**
  * The setup our API serves now, or undefined when it cannot be reached in
- * time or answers with one that fails validation. Sent without the account
- * token, so a signed-in person's sign-in stays unlinked to their account.
+ * time or answers with one that fails validation. Main asks, without the
+ * account token, so a signed-in person's sign-in stays unlinked to their
+ * account.
  */
 export async function fetchGrokSignInSetup(
   /** Ends the wait when the sign-in that asked is given up. */
   signal?: AbortSignal,
 ): Promise<GrokSignInSetup | undefined> {
-  const base = platformApiBaseUrl();
-  if (!base) {
-    return undefined;
-  }
-  try {
-    const response = await fetch(`${base}/grok/sign-in-setup`, {
-      headers: getAnonymousPlatformApiHeaders(),
-      signal: signal
-        ? AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)])
-        : AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  const asked = getWorkspaceConfig().planSignIns?.setup("grok");
+  const ended = new Promise<undefined>((resolve) => {
+    signal?.addEventListener("abort", () => {
+      resolve(undefined);
     });
-    if (!response.ok) {
-      log.warn(`Grok sign-in setup answered ${String(response.status)}`);
-      return undefined;
-    }
-    const parsed = GrokSignInSetupSchema.safeParse(await response.json());
-    if (!parsed.success) {
-      log.warn("Grok sign-in setup failed validation", parsed.error);
-      return undefined;
-    }
-    return parsed.data;
-  } catch (error) {
-    log.warn("Grok sign-in setup could not be fetched", error);
+  });
+  const served = await Promise.race([asked, ended]).catch((error: unknown) => {
+    console.warn("Grok sign-in setup could not be fetched", error);
+    return undefined;
+  });
+  if (served === undefined) {
     return undefined;
   }
+  const parsed = GrokSignInSetupSchema.safeParse(served);
+  if (!parsed.success) {
+    console.warn("Grok sign-in setup failed validation", parsed.error);
+    return undefined;
+  }
+  return parsed.data;
 }

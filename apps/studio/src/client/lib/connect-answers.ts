@@ -1,7 +1,7 @@
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { type BillingNotice } from "@/client/lib/billing";
 import { type RPCOutput } from "@/client/rpc/client";
-import { type ConnectProvider } from "@/shared/connect-outcome";
+import { type ConnectProvider } from "@instrument-org/shared";
 import { useSyncExternalStore } from "react";
 
 /**

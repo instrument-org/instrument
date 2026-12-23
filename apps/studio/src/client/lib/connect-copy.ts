@@ -1,7 +1,7 @@
 import {
   type ConnectOutcome,
   type ConnectProvider,
-} from "@/shared/connect-outcome";
+} from "@instrument-org/shared";
 import { type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 

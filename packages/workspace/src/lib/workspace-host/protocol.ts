@@ -47,7 +47,6 @@ import { z } from "zod";
 
 // The contract's types that live beside their code.
 export type { WorkspaceRouter } from "../../rpc";
-export type { AccountCheck } from "../check-account";
 export type {
   BrowserConfig,
   BrowserEvent,
@@ -572,13 +571,14 @@ const hostedRows = {
  */
 export type ModelsService = Pick<
   WorkspaceConfig,
+  | "claudeAccount"
   | "getUser"
   | "imageModelURI"
   | "keyFiles"
   | "noteConnections"
+  | "noteSignedOut"
+  | "planSignIns"
   | "platformSearchRequest"
-  | "refreshExpiredCredentials"
-  | "replaceRefusedCredential"
   | "videoModelURI"
 > & {
   accountState?: Pick<NonNullable<WorkspaceConfig["accountState"]>, "read">;
@@ -601,6 +601,7 @@ export type ModelsService = Pick<
 
 const modelsRows = {
   accountState: { read: "call" },
+  claudeAccount: { status: "call", usage: "call" },
   forgetMediaModelsOf: "notice",
   getUser: "call",
   imageModelCache: { write: "notice" },
@@ -609,9 +610,14 @@ const modelsRows = {
   modelCache: { write: "notice" },
   modelRoutes: { remember: "notice" },
   noteConnections: "notice",
+  noteSignedOut: "notice",
+  planSignIns: {
+    chatGPTRedirectURI: "call",
+    focusApp: "notice",
+    openPage: "call",
+    setup: "call",
+  },
   platformSearchRequest: "call",
-  refreshExpiredCredentials: "call",
-  replaceRefusedCredential: "call",
   storedDefaultModel: { save: "call" },
   videoModelCache: { write: "notice" },
   videoModelURI: "call",
@@ -924,8 +930,9 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   key files the host keeps (`keyFiles`).
  * - `secret`: it reads or writes a credential main keeps encrypted, or
  *   sends a request signed with one: only main opens the stores those
- *   credentials are kept in. The saved keys are not among them: the host
- *   keeps them, in a key file main seals for it.
+ *   credentials are kept in. The saved keys and the ChatGPT and Grok
+ *   accounts are not among them: the host keeps them, in key files main
+ *   seals for it.
  * - `person`: it waits on, or is attributed to, the person at the app:
  *   an ask in a window, or a permission the system asks on the app's
  *   behalf.
@@ -939,9 +946,12 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   workspace package does not carry: the Instrument folder's artwork,
  *   bundled with main, Windows' drive names by the PowerShell lookup main's
  *   Open With shares, and the installed Mac apps by the Mac bridge's
- *   Launch Services lookup. Nothing else holds it in main, and each is
- *   asked rarely: a window's first open, a listing of the drives, a setup
- *   guide's check. A host without the app goes without them.
+ *   Launch Services lookup, the address and anonymous headers our API's
+ *   sign-in setup is asked with, and Claude Code's sign-ins and usage,
+ *   read by running the copy of Claude Code main downloads. Nothing else
+ *   holds it in main, and each is asked rarely: a window's first open, a
+ *   listing of the drives, a setup guide's check, a sign-in, an account
+ *   check. A host without the app goes without them.
  */
 export type WhyInMain =
   | "electron"
@@ -953,10 +963,10 @@ export type WhyInMain =
 
 /** Why each row main serves the host lives in main (`WhyInMain`). */
 export const WHY_IN_MAIN = {
-  "services.appCredentials.connections.get": "secret",
-  "services.appCredentials.connections.list": "secret",
-  "services.appCredentials.connections.remove": "secret",
-  "services.appCredentials.connections.set": "secret",
+  "services.appCredentials.connections.get": "main-store",
+  "services.appCredentials.connections.list": "main-store",
+  "services.appCredentials.connections.remove": "main-store",
+  "services.appCredentials.connections.set": "main-store",
   "services.appCredentials.disconnect": "secret",
   "services.appCredentials.getCredentials": "secret",
   "services.appCredentials.oauth.store.clearClientInformation": "secret",
@@ -1021,6 +1031,8 @@ export const WHY_IN_MAIN = {
   "services.layoutMarks.write": "main-store",
   "services.logs.write": "main-store",
   "services.models.accountState.read": "secret",
+  "services.models.claudeAccount.status": "studio-code",
+  "services.models.claudeAccount.usage": "studio-code",
   "services.models.forgetMediaModelsOf": "main-store",
   "services.models.getUser": "secret",
   "services.models.imageModelCache.write": "main-store",
@@ -1031,9 +1043,12 @@ export const WHY_IN_MAIN = {
   "services.models.modelCache.write": "main-store",
   "services.models.modelRoutes.remember": "main-store",
   "services.models.noteConnections": "main-store",
+  "services.models.noteSignedOut": "main-store",
+  "services.models.planSignIns.chatGPTRedirectURI": "electron",
+  "services.models.planSignIns.focusApp": "electron",
+  "services.models.planSignIns.openPage": "electron",
+  "services.models.planSignIns.setup": "studio-code",
   "services.models.platformSearchRequest": "secret",
-  "services.models.refreshExpiredCredentials": "secret",
-  "services.models.replaceRefusedCredential": "secret",
   "services.models.storedDefaultModel.save": "main-store",
   "services.models.videoModelCache.write": "main-store",
   "services.models.videoModelURI": "main-store",
@@ -1051,7 +1066,7 @@ export const WHY_IN_MAIN = {
   "services.shell.exited": "electron",
   "services.shell.start": "electron",
   "services.tabHost.answerTabAsk": "person",
-  "services.tabHost.guideStepOf": "electron",
+  "services.tabHost.guideStepOf": "main-store",
   "services.tabHost.tablessPages.backToNoGroup": "main-store",
   "services.tabHost.tablessPages.keep": "main-store",
   "services.tabHost.windowCamera.capture": "electron",
@@ -1133,6 +1148,8 @@ export const ANSWERED_IN_HOST = {
   "modelCache.read": "mirror",
   "modelRoutes.read": "mirror",
   "modelRoutes.unavailable": "mirror",
+  refreshExpiredCredentials: "host",
+  replaceRefusedCredential: "host",
   requestDownload: "host",
   resolveAlias: "host",
   "storedDefaultModel.read": "mirror",
@@ -1392,21 +1409,6 @@ export const CROSSING_ERROR_NAMES = [
 
 /** The code of an `ORPCError` that carries an error as it crossed. */
 export const WORKSPACE_ERROR = "WORKSPACE_ERROR";
-
-/**
- * The calls main answers the host that may change what the host reads of
- * main's state, an account's token, where the host reads the change as the
- * answer arrives. Each answers whether it changed anything: true where a
- * token had expired or was replaced. Main reads those parts of its state
- * again after an answer of true or an error, and pushes what changed before
- * the answer goes out (`checkMainStateAfterAnswer`); after false it reads
- * nothing, so the call made before each model step costs main the token
- * stores' reads alone. Each is the call's path in what main serves.
- */
-export const CHANGES_STATE_WITH_NO_EVENT: readonly string[] = [
-  "services.models.refreshExpiredCredentials",
-  "services.models.replaceRefusedCredential",
-] satisfies MainRowPath[];
 
 /**
  * The build both main and the host process were bundled as, which the app's

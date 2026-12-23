@@ -4,6 +4,15 @@ import { isEqual } from "radashi";
 import { publisher } from "../../../rpc/publisher";
 import { effectiveDefaultModelURI } from "../../model-access/default-model";
 import {
+  refreshExpiredTokens,
+  replaceRefusedToken,
+} from "../../model-access/chatgpt-account";
+import {
+  refreshExpiredGrokTokens,
+  replaceRefusedGrokToken,
+} from "../../model-access/grok-account";
+import {
+  accountConnections,
   disabledConnectionIds,
   keyConnections,
 } from "../../model-access/provider-connections";
@@ -91,6 +100,7 @@ export function modelsFromMain(
   WorkspaceInput,
   | "accountState"
   | "allAIProviderConfigs"
+  | "claudeAccount"
   | "defaultModelURI"
   | "disabledProviderConfigIds"
   | "forgetMediaModelsOf"
@@ -102,6 +112,8 @@ export function modelsFromMain(
   | "modelCache"
   | "modelRoutes"
   | "noteConnections"
+  | "noteSignedOut"
+  | "planSignIns"
   | "platformSearchRequest"
   | "refreshExpiredCredentials"
   | "replaceRefusedCredential"
@@ -115,6 +127,7 @@ export function modelsFromMain(
       lastRead: () => main.state.current().hosted.accountState,
       read: rows.accountState.read,
     },
+    claudeAccount: rows.claudeAccount,
     defaultModelURI: effectiveDefaultModelURI,
     disabledProviderConfigIds: disabledConnectionIds,
     forgetMediaModelsOf: (removed) => {
@@ -122,14 +135,16 @@ export function modelsFromMain(
     },
     allAIProviderConfigs: () => [
       ...main.state.current().providerConfigs,
+      ...accountConnections(),
       ...keyConnections(),
     ],
-    // Instrument's and the accounts' from main, then the saved keys, all
-    // but the ones turned off.
+    // Instrument's and Claude's from main, then the ChatGPT and Grok
+    // accounts and the saved keys, all but the ones turned off.
     getAIProviderConfigs: () => {
       const disabled = disabledConnectionIds();
       return [
         ...main.state.current().providerConfigs,
+        ...accountConnections(),
         ...keyConnections(),
       ].filter(({ id }) => !disabled.has(id));
     },
@@ -176,9 +191,30 @@ export function modelsFromMain(
     noteConnections: (connections) => {
       void rows.noteConnections(connections);
     },
+    noteSignedOut: (type, accounts) => {
+      void rows.noteSignedOut(type, accounts);
+    },
+    planSignIns: {
+      ...rows.planSignIns,
+      focusApp: () => {
+        void rows.planSignIns.focusApp();
+      },
+    },
     platformSearchRequest: rows.platformSearchRequest,
-    refreshExpiredCredentials: rows.refreshExpiredCredentials,
-    replaceRefusedCredential: rows.replaceRefusedCredential,
+    refreshExpiredCredentials: async (providerConfigId) => {
+      const refreshed = await Promise.all([
+        refreshExpiredTokens(providerConfigId),
+        refreshExpiredGrokTokens(providerConfigId),
+      ]);
+      return refreshed.some(Boolean);
+    },
+    replaceRefusedCredential: async (providerConfigId, refusedKey) => {
+      const replaced = await Promise.all([
+        replaceRefusedToken(providerConfigId, refusedKey),
+        replaceRefusedGrokToken(providerConfigId, refusedKey),
+      ]);
+      return replaced.some(Boolean);
+    },
     storedDefaultModel: {
       read: () => main.state.current().preferences.storedDefaultModel,
       save: (modelURI, { standsInFor }) => {

@@ -9,50 +9,48 @@ const { noteSignedOut, openExternal } = vi.hoisted(() => ({
   openExternal: vi.fn(),
 }));
 
-vi.mock("electron", () => ({
-  safeStorage: { isEncryptionAvailable: () => true },
-  shell: { openExternal },
+// What our API answers for the sign-in setup; undefined fails the request.
+let servedSetup: unknown;
+
+vi.mock("../workspace-config", () => ({
+  getWorkspaceConfig: () => ({
+    planSignIns: {
+      focusApp: vi.fn(),
+      openPage: ({ url }: { url: string }) => {
+        openExternal(url);
+        return Promise.resolve();
+      },
+      setup: () =>
+        servedSetup === undefined
+          ? Promise.reject(new Error("offline"))
+          : Promise.resolve(servedSetup),
+    },
+  }),
 }));
 
-vi.mock("@electron-toolkit/utils", () => ({ is: { dev: true } }));
-
-vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
-  workspaceKeysDir: () => "/user-data/machine/default/keys",
-}));
-
-vi.mock("@/electron-main/lib/electron-logger", () => {
-  const scoped = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
-  return { logger: { scope: () => scoped } };
-});
-
-vi.mock("@/electron-main/platform-api/headers", () => ({
-  getAnonymousPlatformApiHeaders: () => ({ "user-agent": "Instrument/test" }),
-}));
-
-vi.mock("@/electron-main/lib/notices", () => ({ noteSignedOut }));
-
-vi.mock("@/electron-main/rpc/publisher", () => ({
+vi.mock("../../rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
 }));
 
-vi.mock("@/electron-main/windows/foreground", () => ({
-  focusAppWindow: vi.fn(),
-}));
-
-vi.mock("electron-store", () => ({
-  default: class {
-    delete(key: string) {
-      delete stored[key];
-    }
-    get(key: string) {
-      return stored[key];
-    }
-    onDidAnyChange() {
-      // Nothing listens in these tests.
-    }
-    set(key: string, value: unknown) {
-      stored[key] = value;
-    }
+// The key file as main would seal it, read and written in place.
+vi.mock("./key-store", () => ({
+  keyStore: () => {
+    const listeners: (() => void)[] = [];
+    return {
+      get: (key: string) => stored[key],
+      load: () => {
+        for (const listener of listeners) {
+          listener();
+        }
+        return Promise.resolve();
+      },
+      onDidAnyChange: (listener: () => void) => {
+        listeners.push(listener);
+      },
+      set: (key: string, value: unknown) => {
+        stored[key] = value;
+      },
+    };
   },
 }));
 
@@ -61,8 +59,6 @@ const TOKEN_URL = "https://auth.x.ai/oauth2/token";
 const REVOKE_URL = "https://auth.x.ai/oauth2/revoke";
 const USER_URL = "https://cli-chat-proxy.grok.com/v1/user?include=subscription";
 const SETTINGS_URL = "https://cli-chat-proxy.grok.com/v1/settings";
-const API_BASE_URL = "https://api.test";
-const SETUP_URL = `${API_BASE_URL}/grok/sign-in-setup`;
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
@@ -89,8 +85,6 @@ let grok: typeof GrokAccountModule;
 let tokenAnswers: Response[];
 /** The subscription tier xAI names for the account asked about. */
 let tier: null | string;
-/** What our API serves for the sign-in setup; undefined fails the request. */
-let servedSetup: unknown;
 const requests: { body: URLSearchParams; url: string }[] = [];
 
 beforeEach(async () => {
@@ -110,11 +104,6 @@ beforeEach(async () => {
           ? init.body
           : new URLSearchParams();
       requests.push({ body, url });
-      if (url === SETUP_URL) {
-        return servedSetup === undefined
-          ? Promise.reject(new Error("offline"))
-          : Promise.resolve(json(servedSetup));
-      }
       if (url === DEVICE_URL || url.endsWith("/device/code")) {
         return Promise.resolve(
           json({
@@ -154,7 +143,6 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
 });
 
 async function signIn() {
@@ -201,7 +189,6 @@ describe("Grok sign-in", () => {
   });
 
   it("signs in to the client and issuer our API serves", async () => {
-    vi.stubEnv("MAIN_VITE_APP_API_BASE_URL", API_BASE_URL);
     servedSetup = {
       apiBaseURL: "https://api.x.ai/v1",
       clientId: "served-client",
@@ -220,7 +207,6 @@ describe("Grok sign-in", () => {
   });
 
   it("refuses a served setup that points away from xAI", async () => {
-    vi.stubEnv("MAIN_VITE_APP_API_BASE_URL", API_BASE_URL);
     servedSetup = {
       apiBaseURL: "https://api.x.ai/v1",
       clientId: "served-client",
@@ -396,9 +382,9 @@ describe("Grok account refresh", () => {
     expect(grok.grokAccountProviderConfigs()).toEqual([]);
   });
 
-  it("tells the notices about an account whose session ended", () => {
+  it("tells the notices about an account whose session ended", async () => {
     seed({ accessToken: undefined, refreshToken: undefined });
-    grok.grokAccountsStatus();
+    await grok.loadGrokAccounts({ keyFiles: undefined, noteSignedOut });
     expect(noteSignedOut).toHaveBeenLastCalledWith("grok-account", [
       { id: "account-1" },
     ]);

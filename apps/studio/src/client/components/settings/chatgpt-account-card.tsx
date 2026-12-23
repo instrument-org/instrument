@@ -15,11 +15,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
  */
 export function ChatGPTAccountCard() {
   const { data: status } = useQuery(
-    rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions(),
   );
   const openUsage = useOpenUsagePage("chatgpt");
   const signOut = useMutation(
-    rpcClient.chatgptAccount.signOut.mutationOptions(),
+    rpcClient.workspace.chatgptAccount.signOut.mutationOptions(),
   );
   const accounts = status?.accounts ?? [];
   const manageUsage = (

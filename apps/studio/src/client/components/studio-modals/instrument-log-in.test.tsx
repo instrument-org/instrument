@@ -47,12 +47,12 @@ vi.mock("@/client/rpc/client", async () => ({
         }),
       },
     },
-    chatgptAccount: {
-      live: { status: live("chatgpt", () => ({ accounts: [] })) },
-    },
     claudeAccount: { live: { status: live("claude", () => account.claude) } },
-    grokAccount: { live: { status: live("grok", () => ({ accounts: [] })) } },
     workspace: {
+      grokAccount: { live: { status: live("grok", () => ({ accounts: [] })) } },
+      chatgptAccount: {
+        live: { status: live("chatgpt", () => ({ accounts: [] })) },
+      },
       providerConfig: { live: { list: live("keys", () => account.keys) } },
     },
   }),

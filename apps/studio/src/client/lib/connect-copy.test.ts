@@ -1,7 +1,7 @@
 import {
   type ConnectOutcome,
   type ConnectProvider,
-} from "@/shared/connect-outcome";
+} from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 
 import {

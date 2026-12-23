@@ -10,6 +10,7 @@ import { instructions } from "./routes/instructions";
 import { memory } from "./routes/memory";
 import { message } from "./routes/message";
 import { imageModels, models, videoModels } from "./routes/models";
+import { chatgptAccount, grokAccount } from "./routes/plan-accounts";
 import { providerConfig } from "./routes/provider-config";
 import { permissions } from "./routes/permissions";
 import { printing } from "./routes/printing";
@@ -25,12 +26,14 @@ import { window } from "./routes/window";
 export const router = {
   activity,
   browser,
+  chatgptAccount,
   chats,
   computer,
   debug,
   decision,
   devices,
   dismissals,
+  grokAccount,
   instructions,
   memory,
   imageModels,

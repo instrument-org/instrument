@@ -4,6 +4,11 @@ import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
 import { type KeyFileRead, type WorkspaceConfig } from "../../types";
+import {
+  chatGPTAccountPeople,
+  chatGPTAccountProviderConfigs,
+} from "./chatgpt-account";
+import { grokAccountPeople, grokAccountProviderConfigs } from "./grok-account";
 
 type KeyFiles = NonNullable<WorkspaceConfig["keyFiles"]>;
 
@@ -160,9 +165,15 @@ export function setConnectionEnabled(
   });
 }
 
+/** The ChatGPT and Grok accounts with a session, each a connection, whether turned off or not. */
+export function accountConnections(): AIGatewayProviderConfig.Type[] {
+  return [...chatGPTAccountProviderConfigs(), ...grokAccountProviderConfigs()];
+}
+
 /**
- * Tells main the saved keys' connections, without their keys, and the
- * connections turned off: now, and after each change.
+ * Tells main the connections the host keeps, without their keys or tokens,
+ * the people the accounts name, and the connections turned off: now, and
+ * after each change.
  */
 export function tellMainConnections(
   note: WorkspaceConfig["noteConnections"],
@@ -172,8 +183,12 @@ export function tellMainConnections(
   }
   const tell = () => {
     note({
+      accounts: accountConnections().map(
+        ({ apiKey: _token, ...connection }) => connection,
+      ),
       disabled: current.disabled,
       keys: current.keys.map(({ apiKey: _key, ...connection }) => connection),
+      people: [...chatGPTAccountPeople(), ...grokAccountPeople()],
     });
   };
   tell();

@@ -15,14 +15,12 @@ import { browsingData } from "./browsing-data";
 import { captures } from "./captures";
 import { tabPictures } from "./tab-pictures";
 import { chatLocation } from "./chat-location";
-import { chatgptAccount } from "./chatgpt-account";
 import { claudeAccount } from "./claude-account";
 import { debug } from "./debug";
 import { dictation } from "./dictation";
 import { features } from "./features";
 import { files } from "./files";
 import { gateway } from "./gateway";
-import { grokAccount } from "./grok-account";
 import { history } from "./history";
 import { mac } from "./mac";
 import { network } from "./network";
@@ -59,14 +57,12 @@ export const router = {
   captures,
   tabPictures,
   chatLocation,
-  chatgptAccount,
   claudeAccount,
   debug,
   dictation,
   features,
   files,
   gateway,
-  grokAccount,
   history,
   mac,
   network,

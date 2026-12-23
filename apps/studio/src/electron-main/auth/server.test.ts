@@ -30,9 +30,20 @@ vi.mock("../lib/apps", () => ({
   appsReady: () => false,
   receiveAppCallback: mocks.app,
 }));
-vi.mock("../lib/chatgpt-account", () => ({
-  chatGPTSignInOpensIn: () => "external",
-  receiveChatGPTCallback: mocks.chatgpt,
+// The host finishes a ChatGPT sign-in; main's server hands it the redirect.
+vi.mock("../lib/workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: {
+      accounts: {
+        chatGPTCallback: async ({ query }: { query: string }) => {
+          const finished: Promise<unknown> | undefined = mocks.chatgpt(
+            new URLSearchParams(query),
+          );
+          return finished && { inApp: false, result: await finished };
+        },
+      },
+    },
+  }),
 }));
 vi.mock("../lib/openrouter-connect", () => ({
   receiveOpenRouterCallback: mocks.openrouter,

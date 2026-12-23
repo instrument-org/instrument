@@ -15,14 +15,14 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-109 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+114 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
-| `services.appCredentials.connections.get` | call | secret |
-| `services.appCredentials.connections.list` | call | secret |
-| `services.appCredentials.connections.remove` | call | secret |
-| `services.appCredentials.connections.set` | call | secret |
+| `services.appCredentials.connections.get` | call | main-store |
+| `services.appCredentials.connections.list` | call | main-store |
+| `services.appCredentials.connections.remove` | call | main-store |
+| `services.appCredentials.connections.set` | call | main-store |
 | `services.appCredentials.disconnect` | call | secret |
 | `services.appCredentials.getCredentials` | call | secret |
 | `services.appCredentials.oauth.store.clearClientInformation` | call | secret |
@@ -87,6 +87,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.layoutMarks.write` | call | main-store |
 | `services.logs.write` | notice | main-store |
 | `services.models.accountState.read` | call | secret |
+| `services.models.claudeAccount.status` | call | studio-code |
+| `services.models.claudeAccount.usage` | call | studio-code |
 | `services.models.forgetMediaModelsOf` | notice | main-store |
 | `services.models.getUser` | call | secret |
 | `services.models.imageModelCache.write` | notice | main-store |
@@ -97,9 +99,12 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.models.modelCache.write` | notice | main-store |
 | `services.models.modelRoutes.remember` | notice | main-store |
 | `services.models.noteConnections` | notice | main-store |
+| `services.models.noteSignedOut` | notice | main-store |
+| `services.models.planSignIns.chatGPTRedirectURI` | call | electron |
+| `services.models.planSignIns.focusApp` | notice | electron |
+| `services.models.planSignIns.openPage` | call | electron |
+| `services.models.planSignIns.setup` | call | studio-code |
 | `services.models.platformSearchRequest` | call | secret |
-| `services.models.refreshExpiredCredentials` | call | secret |
-| `services.models.replaceRefusedCredential` | call | secret |
 | `services.models.storedDefaultModel.save` | call | main-store |
 | `services.models.videoModelCache.write` | notice | main-store |
 | `services.models.videoModelURI` | call | main-store |
@@ -117,7 +122,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.shell.exited` | call | electron |
 | `services.shell.start` | call | electron |
 | `services.tabHost.answerTabAsk` | call | person |
-| `services.tabHost.guideStepOf` | call | electron |
+| `services.tabHost.guideStepOf` | call | main-store |
 | `services.tabHost.tablessPages.backToNoGroup` | notice | main-store |
 | `services.tabHost.tablessPages.keep` | notice | main-store |
 | `services.tabHost.windowCamera.capture` | call | electron |
@@ -169,6 +174,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `modelCache.read` | mirror |
 | `modelRoutes.read` | mirror |
 | `modelRoutes.unavailable` | mirror |
+| `refreshExpiredCredentials` | host |
+| `replaceRefusedCredential` | host |
 | `requestDownload` | host |
 | `resolveAlias` | host |
 | `storedDefaultModel.read` | mirror |
@@ -179,10 +186,14 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-126 procedures only main may call, and the 193 of the window port below.
+129 procedures only main may call, and the 202 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
+| `internal.accounts.chatGPTCallback` | call |
+| `internal.accounts.check` | call |
+| `internal.accounts.connect` | call |
+| `internal.accounts.woke` | call |
 | `internal.activity.activityCsv` | call |
 | `internal.activity.chatDir` | call |
 | `internal.activity.chatIds` | call |
@@ -304,7 +315,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.schedules.runs` | stream |
 | `internal.schedules.start` | call |
 | `internal.settings.allowProgramsWithoutSandbox` | call |
-| `internal.settings.checkAccount` | call |
 | `internal.settings.sandboxOff` | call |
 | `internal.settings.simulateSandboxOff` | call |
 | `internal.tray.computerName` | call |
@@ -336,7 +346,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-193 procedures, served to each window on a port of its own and to main on the host port.
+202 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -349,6 +359,10 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.browser.live.presence` | stream |
 | `workspace.browser.open` | call |
 | `workspace.browser.showPage` | call |
+| `workspace.chatgptAccount.cancelSignIn` | call |
+| `workspace.chatgptAccount.live.status` | stream |
+| `workspace.chatgptAccount.signIn` | call |
+| `workspace.chatgptAccount.signOut` | call |
 | `workspace.chats.agentStatus.aliveAgentCount` | call |
 | `workspace.chats.agentStatus.aliveChatCount` | call |
 | `workspace.chats.answerQuestion` | call |
@@ -433,6 +447,11 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.devices.running` | stream |
 | `workspace.dismissals.live.list` | stream |
 | `workspace.dismissals.set` | call |
+| `workspace.grokAccount.cancelSignIn` | call |
+| `workspace.grokAccount.checkSubscription` | call |
+| `workspace.grokAccount.live.status` | stream |
+| `workspace.grokAccount.signIn` | call |
+| `workspace.grokAccount.signOut` | call |
 | `workspace.imageModels.list` | call |
 | `workspace.imageModels.live.list` | stream |
 | `workspace.instructions.create` | call |

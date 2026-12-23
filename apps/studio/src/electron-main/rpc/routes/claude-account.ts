@@ -9,7 +9,7 @@ import {
   submitClaudeSignInCode,
   refreshClaudeAccountStatus,
 } from "@/electron-main/lib/claude-account";
-import { PlanSignInOpensInSchema } from "@/electron-main/lib/plan-sign-in-page";
+import { PlanSignInOpensInSchema } from "@instrument-org/shared";
 import { base } from "@/electron-main/rpc/base";
 import { forgetTurnedOff } from "@/electron-main/lib/turned-off-connections";
 import { z } from "zod";

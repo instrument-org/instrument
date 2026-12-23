@@ -1,38 +1,22 @@
-import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
-import {
-  type ConnectOutcome,
-  type ConnectProvider,
-} from "@/shared/connect-outcome";
 import {
   type AIGatewayModel,
   chatGPTAccountDefaultModel,
   fetchModelResultsForProviders,
 } from "@instrument-org/ai-gateway/electron";
-import { type AccountCheck } from "@instrument-org/workspace/workspace-host-protocol";
+import {
+  type CheckedProvider,
+  type ConnectOutcome,
+} from "@instrument-org/shared";
 
-import { captureFor } from "./capture-server-exception";
+import { type AccountCheck, checkAccountWithRequest } from "../check-account";
+import { getWorkspaceConfig } from "../workspace-config";
 import {
   chatGPTAccountPlan,
   chatGPTAccountsStatus,
   refreshExpiredTokens,
 } from "./chatgpt-account";
-import {
-  claudeAccountUsage,
-  refreshClaudeAccountStatus,
-} from "./claude-account";
-import { getAIProviderConfigs } from "./get-ai-provider-configs";
+import { isDefaultModelChosen, setAccountDefaultModel } from "./default-model";
 import { checkGrokSubscriptions, grokAccountsStatus } from "./grok-account";
-import { checkMainState } from "./main-state-sources";
-import { hostClientAfterInbox } from "./workspace-host-client";
-import {
-  isDefaultModelChosen,
-  setChatGPTAccountDefaultModel,
-  setClaudeAccountDefaultModel,
-  setGrokAccountDefaultModel,
-} from "./set-default-model";
-
-/** The providers whose plan the app checks itself; Instrument's comes from billing. */
-export type CheckedProvider = Exclude<ConnectProvider, "instrument">;
 
 /**
  * How long a check may take before it answers `timed-out`. Claude's starts
@@ -123,16 +107,16 @@ function chooseDefaultModel({
     case "chatgpt": {
       const id = accountId ?? firstChatGPTAccount()?.id;
       return id
-        ? setChatGPTAccountDefaultModel({ accountId: id })
+        ? setAccountDefaultModel({ accountId: id, provider })
         : Promise.resolve(undefined);
     }
     case "claude": {
-      return setClaudeAccountDefaultModel({ accountId });
+      return setAccountDefaultModel({ accountId, provider });
     }
     case "grok": {
       const id = accountId ?? firstGrokAccount()?.id;
       return id
-        ? setGrokAccountDefaultModel({ accountId: id })
+        ? setAccountDefaultModel({ accountId: id, provider })
         : Promise.resolve(undefined);
     }
   }
@@ -184,8 +168,12 @@ async function checkChatGPT({ accountId, signal }: Parameters<Check>[0]) {
  * takes the time the last full window resets.
  */
 async function checkClaude({ accountId, signal }: Parameters<Check>[0]) {
+  const claudeAccount = getWorkspaceConfig().claudeAccount;
+  if (!claudeAccount) {
+    return { kind: "signed-out" } as const;
+  }
   const status = await untilAborted(
-    refreshClaudeAccountStatus({ force: true }),
+    claudeAccount.status({ force: true }),
     signal,
   );
   const account =
@@ -203,9 +191,9 @@ async function checkClaude({ accountId, signal }: Parameters<Check>[0]) {
   if (account.kind === "not-a-plan") {
     return { kind: "no-plan" } as const;
   }
-  const config = getAIProviderConfigs().find(
-    (candidate) => candidate.id === account.id,
-  );
+  const config = getWorkspaceConfig()
+    .getAIProviderConfigs()
+    .find((candidate) => candidate.id === account.id);
   if (!config) {
     return { kind: "signed-out" } as const;
   }
@@ -222,7 +210,7 @@ async function checkClaude({ accountId, signal }: Parameters<Check>[0]) {
     return outcome;
   }
   const usage = await untilAborted(
-    claudeAccountUsage(account.id),
+    claudeAccount.usage(account.id),
     signal,
   ).catch(() => {
     signal.throwIfAborted();
@@ -278,16 +266,17 @@ async function checkWithModel(
   signal: AbortSignal,
   choose: (models: AIGatewayModel.Type[]) => AIGatewayModel.Type | undefined,
 ): Promise<ConnectOutcome> {
-  const config = getAIProviderConfigs().find(
-    (candidate) => candidate.id === configId,
-  );
+  const workspaceConfig = getWorkspaceConfig();
+  const config = workspaceConfig
+    .getAIProviderConfigs()
+    .find((candidate) => candidate.id === configId);
   if (!config) {
     return { kind: "signed-out" };
   }
   const [models] = await untilAborted(
     fetchModelResultsForProviders([config], {
-      captureException: captureFor("ai-gateway"),
-      modelCache: diskModelCache,
+      captureException: workspaceConfig.captureException,
+      modelCache: workspaceConfig.modelCache,
     }),
     signal,
   );
@@ -302,17 +291,12 @@ async function checkWithModel(
     // A plan that lists no models has none it may use here.
     return { kind: "no-plan" };
   }
-  // Asked of the host: the request goes through its model gateway, which
-  // takes only the host's own key. The connection main has now, a token
-  // just saved or refreshed included, is told first, and the host checks
-  // once it has applied it.
-  checkMainState();
-  const { client, inboxSeq } = await hostClientAfterInbox({ signal });
   return fromAccountCheck(
-    await client.internal.settings.checkAccount(
-      { atInboxSeq: inboxSeq, modelURI: model.uri },
-      { signal },
-    ),
+    await checkAccountWithRequest({
+      config: workspaceConfig,
+      modelURI: model.uri,
+      signal,
+    }),
   );
 }
 

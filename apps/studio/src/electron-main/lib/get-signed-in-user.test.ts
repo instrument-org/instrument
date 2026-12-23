@@ -16,19 +16,21 @@ const { claude, me, token } = vi.hoisted(() => ({
   token: { value: true },
 }));
 
-vi.mock("@/electron-main/lib/chatgpt-account", () => ({
-  chatGPTAccountPeople: () => [
+vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
+  hostAccountPeople: () => [
     {
       email: "sam@chatgpt.example",
       name: "Sam",
       providerConfigId: "chatgpt-account",
+      signedIn: false,
+      type: "chatgpt-account",
     },
-  ],
-  chatGPTAccountUser: () => undefined,
-}));
-vi.mock("@/electron-main/lib/grok-account", () => ({
-  grokAccountPeople: () => [
-    { email: "sam@grok.example", providerConfigId: "grok-account" },
+    {
+      email: "sam@grok.example",
+      providerConfigId: "grok-account",
+      signedIn: true,
+      type: "grok-account",
+    },
   ],
 }));
 vi.mock("@/electron-main/lib/claude-account", () => ({

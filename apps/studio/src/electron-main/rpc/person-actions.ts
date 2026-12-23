@@ -81,19 +81,6 @@ function setting<I extends z.ZodType>(
 }
 
 /** An account signed in to or out of, by the provider's name, as a call's output says it went. */
-function signIn(name: string): Mapper {
-  return mapper(
-    z.unknown(),
-    z.object({ outcome: z.string() }),
-    (_input, { outcome }) =>
-      outcome === "signed-in" || outcome === "on-web"
-        ? [{ did: "signed in", kind: "account", name }]
-        : outcome === "failed"
-          ? [{ did: "sign-in failed", kind: "account", name }]
-          : [],
-  );
-}
-
 function signOut(name: string): Mapper {
   return mapper(z.unknown(), z.unknown(), () => [
     { did: "signed out", kind: "account", name },
@@ -149,8 +136,6 @@ const ROUTES = {
       : [],
   ),
   "auth.signOut": signOut(APP_NAME),
-  "chatgptAccount.signIn": signIn("ChatGPT"),
-  "chatgptAccount.signOut": signOut("ChatGPT"),
   "claudeAccount.signOut": signOut("Claude"),
   "dictation.setLanguage": setting(
     "Dictation language",
@@ -209,8 +194,6 @@ const ROUTES = {
     z.object({ ok: z.literal(true) }),
     (input) => [{ kind: "edit", path: input.path }],
   ),
-  "grokAccount.signIn": signIn("Grok"),
-  "grokAccount.signOut": signOut("Grok"),
   "preferences.setAppIconBadge": setting(
     "Badge the app icon",
     Enabled,

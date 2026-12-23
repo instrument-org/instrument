@@ -1,5 +1,5 @@
 import { rpcClient } from "@/client/rpc/client";
-import { type ConnectProvider } from "@/shared/connect-outcome";
+import { type ConnectProvider } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
 
 export type PlanProvider = Exclude<ConnectProvider, "instrument">;
@@ -10,13 +10,13 @@ export type PlanProvider = Exclude<ConnectProvider, "instrument">;
  */
 export function useConnectedPlans(): Record<PlanProvider, boolean> | undefined {
   const { data: chatgpt } = useQuery(
-    rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions(),
   );
   const { data: claude } = useQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions(),
   );
   const { data: grok } = useQuery(
-    rpcClient.grokAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
   );
   if (!chatgpt || !claude || !grok) {
     return undefined;
@@ -37,7 +37,7 @@ export function usePlanStanding(
 ): "connected" | "neither" | "no-plan" | undefined {
   const plans = useConnectedPlans();
   const { data: grok } = useQuery(
-    rpcClient.grokAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
   );
   if (plans === undefined) {
     return undefined;

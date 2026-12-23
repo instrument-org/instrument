@@ -177,13 +177,13 @@ function joined(...parts: (string | false | undefined)[]) {
 /** The accounts of a plan on this computer, or undefined until they are read. */
 function usePlanAccounts(provider: PlanProvider): PlanAccount[] | undefined {
   const { data: chatgpt } = useQuery(
-    rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions(),
   );
   const { data: claude } = useQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions(),
   );
   const { data: grok } = useQuery(
-    rpcClient.grokAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
   );
   switch (provider) {
     case "chatgpt": {
@@ -252,13 +252,13 @@ function usePlan({
   );
   const [signingOut, setSigningOut] = useState<PlanAccount>();
   const signOutOfChatGPT = useMutation(
-    rpcClient.chatgptAccount.signOut.mutationOptions(),
+    rpcClient.workspace.chatgptAccount.signOut.mutationOptions(),
   );
   const signOutOfClaude = useMutation(
     rpcClient.claudeAccount.signOut.mutationOptions(),
   );
   const signOutOfGrok = useMutation(
-    rpcClient.grokAccount.signOut.mutationOptions(),
+    rpcClient.workspace.grokAccount.signOut.mutationOptions(),
   );
   const signOut = ({ id }: PlanAccount) => {
     const failed = {

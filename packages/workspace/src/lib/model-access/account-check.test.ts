@@ -14,64 +14,52 @@ const mocks = vi.hoisted(() => ({
   setChatGPT: vi.fn(),
   setClaude: vi.fn(),
   setGrok: vi.fn(),
-  told: [] as string[],
 }));
 
-vi.mock("@/electron-main/stores/machine/model-cache", () => ({
-  diskModelCache: {},
+vi.mock("../workspace-config", () => ({
+  getWorkspaceConfig: () => ({
+    captureException: vi.fn(),
+    claudeAccount: { status: mocks.claudeStatus, usage: mocks.claudeUsage },
+    getAIProviderConfigs: () => [
+      { id: "gpt-1", type: "chatgpt-account" },
+      { id: "claude", type: "claude-account" },
+      { id: "claude-2", type: "claude-account" },
+    ],
+    modelCache: {},
+  }),
 }));
-vi.mock("./capture-server-exception", () => ({ captureFor: () => vi.fn() }));
-vi.mock("./get-ai-provider-configs", () => ({
-  getAIProviderConfigs: () => [
-    { id: "gpt-1", type: "chatgpt-account" },
-    { id: "claude", type: "claude-account" },
-    { id: "claude-2", type: "claude-account" },
-  ],
+vi.mock("../check-account", () => ({
+  checkAccountWithRequest: mocks.checkAccountInHost,
 }));
 vi.mock("./chatgpt-account", () => ({
   chatGPTAccountPlan: () => "plus",
   chatGPTAccountsStatus: () => ({ accounts: mocks.chatGPTAccounts }),
   refreshExpiredTokens: () => Promise.resolve(),
 }));
-vi.mock("./claude-account", () => ({
-  claudeAccountUsage: mocks.claudeUsage,
-  refreshClaudeAccountStatus: mocks.claudeStatus,
-}));
 vi.mock("./grok-account", () => ({
   checkGrokSubscriptions: mocks.checkGrokSubscriptions,
   grokAccountsStatus: () => ({ accounts: mocks.grokAccounts }),
 }));
-vi.mock("./set-default-model", () => ({
+vi.mock("./default-model", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./default-model")>()),
   isDefaultModelChosen: () => Promise.resolve(mocks.defaultModel !== undefined),
-  setChatGPTAccountDefaultModel: mocks.setChatGPT,
-  setClaudeAccountDefaultModel: mocks.setClaude,
-  setGrokAccountDefaultModel: mocks.setGrok,
+  setAccountDefaultModel: (account: { provider: string }) => {
+    const set = {
+      chatgpt: mocks.setChatGPT,
+      claude: mocks.setClaude,
+      grok: mocks.setGrok,
+    }[account.provider as "chatgpt" | "claude" | "grok"];
+    return set(account);
+  },
 }));
 vi.mock("@instrument-org/ai-gateway/electron", () => ({
   chatGPTAccountDefaultModel: (models: { uri: string }[]) => models[0],
   fetchModelResultsForProviders: mocks.models,
 }));
-vi.mock("./workspace-host-client", () => ({
-  hostClientAfterInbox: () => {
-    mocks.told.push("asked");
-    return Promise.resolve({
-      client: {
-        internal: { settings: { checkAccount: mocks.checkAccountInHost } },
-      },
-      inboxSeq: 7,
-    });
-  },
-}));
-vi.mock("./main-state-sources", () => ({
-  checkMainState: () => {
-    mocks.told.push("state");
-  },
-}));
 
 const never = () => new Promise<never>(() => {});
 
 beforeEach(() => {
-  mocks.told = [];
   mocks.chatGPTAccounts = [{ id: "gpt-1", state: "signed-in" }];
   mocks.grokAccounts = [];
   mocks.defaultModel = undefined;
@@ -116,12 +104,13 @@ describe("checkAccount", () => {
     );
   });
 
-  it("asks the host process to check the plan's model once it has main's state as it is now", async () => {
+  it("checks the plan's model with one request", async () => {
     await checkAccount({ provider: "chatgpt" });
-    expect(mocks.told).toEqual(["state", "asked"]);
     expect(mocks.checkAccountInHost).toHaveBeenLastCalledWith(
-      { atInboxSeq: 7, modelURI: "gpt/model" },
-      { signal: expect.any(AbortSignal) },
+      expect.objectContaining({
+        modelURI: "gpt/model",
+        signal: expect.any(AbortSignal),
+      }),
     );
   });
 
@@ -248,7 +237,7 @@ describe("checkAccount", () => {
   it("answers timed-out at its deadline, and ends the request", async () => {
     let requestSignal: AbortSignal | undefined;
     mocks.checkAccountInHost.mockImplementation(
-      (_input: unknown, { signal }: { signal: AbortSignal }) => {
+      ({ signal }: { signal: AbortSignal }) => {
         requestSignal = signal;
         return never();
       },
@@ -309,7 +298,10 @@ describe("connectAccount", () => {
       expect(mocks.setChatGPT).not.toHaveBeenCalled();
       mocks.defaultModel = undefined;
       await connectAccount({ provider: "chatgpt" });
-      expect(mocks.setChatGPT).toHaveBeenCalledWith({ accountId: "gpt-1" });
+      expect(mocks.setChatGPT).toHaveBeenCalledWith({
+        accountId: "gpt-1",
+        provider: "chatgpt",
+      });
     },
   );
 });

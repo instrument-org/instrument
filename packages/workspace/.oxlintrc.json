@@ -178,6 +178,7 @@
             "src/lib/keyless-web-search.ts": 1,
             "src/lib/launch/upgrade-workspace.ts": 1,
             "src/lib/mac-apps/tool.ts": 2,
+            "src/lib/model-access/grok-account.ts": 1,
             "src/lib/native-sandbox/mxc-canary.ts": 1,
             "src/lib/native-sandbox/seatbelt.ts": 1,
             "src/lib/permissions/account-can-write.ts": 1,

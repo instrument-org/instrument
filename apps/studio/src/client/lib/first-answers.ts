@@ -43,13 +43,13 @@ export function firstAnswers(): Promise<void> {
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
   );
   void client.prefetchQuery(
-    rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions(),
   );
   void client.prefetchQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions(),
   );
   void client.prefetchQuery(
-    rpcClient.grokAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
   );
   // Read again only when main says they changed, as the window sets for them
   // too; set here so the Files section mounting on these does not ask again.

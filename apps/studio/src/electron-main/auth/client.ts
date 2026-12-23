@@ -1,4 +1,4 @@
-import { createLoopbackSignIn } from "@/electron-main/auth/loopback-sign-in";
+import { createLoopbackSignIn } from "@instrument-org/workspace/electron";
 import { getAuthServerPort } from "@/electron-main/auth/state";
 import {
   closeWebsiteWait,
@@ -25,8 +25,8 @@ import {
   readBearerTokensIn,
   setSessionToken,
 } from "@/electron-main/stores/workspace/session";
-import { type ClaimedInvite } from "@/shared/connect-outcome";
-import { type SignInOutcome } from "@/shared/sign-in-outcome";
+import { type ClaimedInvite } from "@instrument-org/shared";
+import { type SignInOutcome } from "@instrument-org/shared";
 import {
   type SignInPurpose,
   type WebsiteWaitPlace,

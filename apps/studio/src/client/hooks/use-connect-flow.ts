@@ -1,4 +1,4 @@
-import { type ConnectOutcome } from "@/shared/connect-outcome";
+import { type ConnectOutcome } from "@instrument-org/shared";
 import { type SignInPurpose } from "@/shared/website-wait";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 

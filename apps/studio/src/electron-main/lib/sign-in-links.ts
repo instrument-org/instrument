@@ -1,4 +1,4 @@
-import { type ConnectProvider } from "@/shared/connect-outcome";
+import { type ConnectProvider } from "@instrument-org/shared";
 import { clipboard } from "electron";
 import { z } from "zod";
 

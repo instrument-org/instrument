@@ -88,8 +88,8 @@ vi.mock("@/client/rpc/client", async () => ({
       },
       startWebSignIn: mutation(),
     },
-    grokAccount: { live: { status: query("grok", mocks.grok) } },
     workspace: {
+      grokAccount: { live: { status: query("grok", mocks.grok) } },
       providerConfig: {
         live: { disabled: query("disabled", mocks.disabled) },
         setEnabled: {

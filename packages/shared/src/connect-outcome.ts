@@ -13,6 +13,9 @@ export interface ClaimedInvite {
 /** The providers setup and the Add a provider sheet offer by signing in. */
 export type ConnectProvider = "chatgpt" | "claude" | "grok" | "instrument";
 
+/** The providers whose plan the app checks itself; Instrument's comes from billing. */
+export type CheckedProvider = Exclude<ConnectProvider, "instrument">;
+
 /**
  * How connecting a provider ended, sign-in and account check together, in
  * the one vocabulary every surface draws from: setup, the Add a provider

@@ -30,7 +30,7 @@ const { connections, signIn } = vi.hoisted(() => ({
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {
-      grokAccount: { signIn: { call: signIn } },
+      workspace: { grokAccount: { signIn: { call: signIn } } },
       planSignIn: {
         live: { page: { call: () => new Promise(() => undefined) } },
       },
@@ -41,7 +41,7 @@ vi.mock("@/client/rpc/client", async () => ({
           case "workspace.videoModels.live.list": {
             return { connections, errors: [], models: [] };
           }
-          case "grokAccount.live.status": {
+          case "workspace.grokAccount.live.status": {
             return { accounts: [] };
           }
           default: {

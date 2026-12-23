@@ -2,25 +2,27 @@ import {
   AIGatewayModel,
   AIGatewayModelURI,
   AIGatewayProviderConfig,
+  aiGatewayApp,
 } from "@instrument-org/ai-gateway";
+import { AI_GATEWAY_API_PATH } from "@instrument-org/shared";
 import { MessageChannel } from "node:worker_threads";
 import { call } from "@orpc/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { aiGatewayFetchOf } from "../../../logic/ai-gateway";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot, type Snapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
+import { loadChatGPTAccounts } from "../../model-access/chatgpt-account";
 import { loadProviderConnections } from "../../model-access/provider-connections";
-import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
-import { inbox } from "../internal/inbox";
-import { type LinkInterceptor, overPort, serveOnPort } from "../link";
-import { mainState, mainStateOf } from "../main-state";
+import { overPort, serveOnPort } from "../link";
+import { mainStateOf } from "../main-state";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
 import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
-import { type InboxBatch, type MainState } from "../protocol";
+import { type MainState } from "../protocol";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
@@ -70,7 +72,6 @@ function model(name: string): AIGatewayModel.Type {
 /** Main's model connections and caches, noting what reached them. */
 function makeConfig() {
   const told: unknown[] = [];
-  let apiKey = "expired-key";
   const listed = [model("claude-sonnet")];
   let storedDefault = { modelURI: listed[0]?.uri };
   const config: Partial<WorkspaceConfig> = {
@@ -83,7 +84,7 @@ function makeConfig() {
     captureException: (error: unknown) => {
       told.push({ captured: error });
     },
-    getAIProviderConfigs: () => [providerConfig(apiKey)],
+    getAIProviderConfigs: () => [providerConfig("expired-key")],
     getUser: () => Promise.resolve({ email: "sam@example.com", name: "Sam" }),
     hostedLimiter: {
       acquire: () => Promise.resolve({ lease: "lease-1" }),
@@ -105,13 +106,6 @@ function makeConfig() {
       },
       unavailable: () => new Set(["chatgpt-signed-out"]),
     },
-    refreshExpiredCredentials: (providerConfigId) => {
-      told.push({ refreshed: providerConfigId });
-      apiKey = "fresh-key";
-      return Promise.resolve(true);
-    },
-    replaceRefusedCredential: (_providerConfigId, refusedKey) =>
-      Promise.resolve(refusedKey === "expired-key"),
     storedDefaultModel: {
       read: () => storedDefault,
       save: (modelURI) => {
@@ -140,33 +134,19 @@ function makeConfig() {
 
 /**
  * The host's config from main over a node MessageChannel, read from `state`
- * (a copy of its own where not given), with main's answers through
- * `interceptors` on each side.
+ * (a copy of its own where not given).
  */
 function linked(
   config: WorkspaceConfig,
   {
-    hostInterceptors = [],
-    mainInterceptors = [],
     state = createSnapshot<MainState>("Main's state"),
   }: {
-    hostInterceptors?: LinkInterceptor[];
-    mainInterceptors?: LinkInterceptor[];
     state?: Snapshot<MainState>;
   } = {},
 ) {
   const toMain = channel();
-  serveOnPort(
-    serveMain(servicesOfConfig(config)),
-    toMain.port2,
-    {},
-    {
-      interceptors: mainInterceptors,
-    },
-  );
-  const { client } = overPort(toMain.port1, {
-    interceptors: hostInterceptors,
-  });
+  serveOnPort(serveMain(servicesOfConfig(config)), toMain.port2, {});
+  const { client } = overPort(toMain.port1);
   state.set(mainStateOf(config));
   return {
     host: configFromMain({
@@ -222,9 +202,6 @@ describe("the models service over a port", () => {
       email: "sam@example.com",
       name: "Sam",
     });
-    expect(
-      await host.replaceRefusedCredential?.("openrouter-home", "expired-key"),
-    ).toBe(true);
   });
 
   it("searches the web from the host, asking main only what the request is sent with", async () => {
@@ -366,16 +343,6 @@ describe("the host's own model cache and route writes", () => {
   });
 });
 
-/** The host's context for its inbox: only `captureException` is read, where a message fails. */
-const inboxContext: WorkspaceRPCContext = {
-  workspaceConfig: {
-    captureException: (error: unknown) => {
-      throw error;
-    },
-  } as unknown as WorkspaceRPCContext["workspaceConfig"],
-  workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
-};
-
 describe("a key saved in Settings", () => {
   it("is what the host's next model call reaches, before main has sealed it", async () => {
     const { config } = makeConfig();
@@ -428,53 +395,99 @@ describe("a key saved in Settings", () => {
   });
 });
 
-describe("a credential refreshed over a port", () => {
-  it("is in the host's provider configs once refreshExpiredCredentials answers", async () => {
-    const { config } = makeConfig();
-    const toHost = channel();
-    serveOnPort({ inbox }, toHost.port1, inboxContext);
-    const hostInbox = overPort<{
-      inbox: { post: (batch: InboxBatch) => Promise<void> };
-    }>(toHost.port2).client;
-
-    // As main does: the refresh changes what `getAIProviderConfigs` reads,
-    // and main numbers the batch that tells the host before it answers.
-    // The batch is posted only once the answer has reached the host.
-    let seq = 0;
-    let postPatch: () => void = () => undefined;
-    const posted: Promise<void>[] = [];
-    const refresh = config.refreshExpiredCredentials;
-    config.refreshExpiredCredentials = async (providerConfigId) => {
-      await refresh?.(providerConfigId);
-      seq += 1;
-      const batch: InboxBatch = {
-        messages: [
-          {
-            changed: { providerConfigs: config.getAIProviderConfigs() },
-            type: "mainStateChanged",
-          },
-        ],
-        seq,
-      };
-      postPatch = () => {
-        posted.push(hostInbox.inbox.post(batch));
-      };
-      return true;
+describe("a ChatGPT token the API refuses", () => {
+  it("is refreshed in the host and the request sent once more with the new one, main only sealing it", async () => {
+    const tokenURL = "https://auth.openai.com/api/accounts/oauth/token";
+    const sent: (null | string)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((input, init) => {
+        const request = new Request(input, init);
+        if (request.url === tokenURL) {
+          return Promise.resolve(
+            Response.json({
+              access_token: "access-new",
+              expires_in: 3600,
+              refresh_token: "refresh-new",
+            }),
+          );
+        }
+        const bearer = request.headers.get("authorization");
+        sent.push(bearer);
+        return Promise.resolve(
+          bearer === "Bearer access-new"
+            ? new Response("data: {}\n\n")
+            : new Response("{}", { status: 401 }),
+        );
+      }),
+    );
+    const { config, told } = makeConfig();
+    const sealed: string[] = [];
+    const keyFiles: WorkspaceConfig["keyFiles"] = {
+      canSave: () => Promise.resolve(true),
+      read: (name) =>
+        Promise.resolve(
+          name === "chatgpt-account"
+            ? {
+                json: JSON.stringify({
+                  registrations: {
+                    "chatgpt-home": {
+                      accessToken: "access-old",
+                      addedAt: 1,
+                      clientId: "client-1",
+                      email: "sam@example.com",
+                      // Far from expiring, so only the refusal refreshes it.
+                      expiresAt: Date.now() + 3_600_000,
+                      id: "chatgpt-home",
+                      refreshToken: "refresh-old",
+                      scopes: ["openid", "chatgpt.tokens.use.direct"],
+                      subject: "user-1",
+                    },
+                  },
+                }),
+                kind: "read",
+              }
+            : { kind: "none" },
+        ),
+      write: (name, json) => {
+        if (name === "chatgpt-account") {
+          sealed.push(json);
+        }
+        return Promise.resolve({ saved: true });
+      },
     };
-    const arrived: LinkInterceptor = async ({ next }) => {
-      const output = await next();
-      postPatch();
-      return output;
-    };
-    const { host } = linked(config, {
-      hostInterceptors: [awaitInboxSeq, arrived],
-      mainInterceptors: [stampInboxSeq(() => seq)],
-      state: mainState,
+    const { host } = linked({
+      ...config,
+      keyFiles,
+      noteSignedOut: () => undefined,
     });
+    await loadChatGPTAccounts(host);
+    try {
+      const gatewayFetch = aiGatewayFetchOf({
+        aiGatewayApp,
+        workspaceConfig: { ...host, appVersion: "1.0.0" },
+      });
 
-    await host.refreshExpiredCredentials?.("openrouter-home");
+      const response = await gatewayFetch(
+        `http://gateway${AI_GATEWAY_API_PATH}/providers/chatgpt-home/responses`,
+        {
+          body: JSON.stringify({ input: [], model: "m", stream: true }),
+          method: "POST",
+        },
+      );
 
-    expect(host.getAIProviderConfigs()).toEqual([providerConfig("fresh-key")]);
-    await Promise.all(posted);
+      expect(response.status).toBe(200);
+      expect(sent).toEqual(["Bearer access-old", "Bearer access-new"]);
+      expect(
+        vi.mocked(fetch).mock.calls.map(([input]) => String(input)),
+      ).toContain(tokenURL);
+      await vi.waitFor(() => {
+        expect(sealed.at(-1)).toContain("access-new");
+      });
+      expect(told).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+      await loadChatGPTAccounts({});
+    }
   });
 });

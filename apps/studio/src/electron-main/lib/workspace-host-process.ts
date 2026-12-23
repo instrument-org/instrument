@@ -14,7 +14,6 @@ import {
 } from "@instrument-org/workspace/electron";
 import { setFileChecksHere } from "@instrument-org/workspace/workspace-files";
 import {
-  type ServedCallInterceptor,
   overPort,
   serveOnPort,
 } from "@instrument-org/workspace/workspace-host-link";
@@ -87,9 +86,8 @@ function startFailure(run: number, error: unknown): Error {
 /**
  * Main's side of each run of the workspace's host process, a run at a time
  * as it answers `hello` (`linked`): main serves it the `services` made for
- * it over a port of its own, each answer stamped with the last inbox batch main posted the run after main's
- * state is checked again where the call may have changed it with no event
- * (`state.checkAfterAnswer`), so a change the call made is posted first;
+ * it over a port of its own, each answer stamped with the last inbox batch
+ * main posted the run, so a change the call made is posted first;
  * grants it that port and the one main's calls to the workspace go over;
  * links it with all of main's state (`bindHostRun`),
  * and from the first run on pushes each change to that state; then starts
@@ -123,8 +121,6 @@ export function serveHostRuns<P extends SupportedMessagePort>({
    */
   sleeps?: () => number;
   state: {
-    /** Pushes what changed of main's state with no event to say so (`checkMainStateAfterAnswer`). */
-    checkAfterAnswer: ServedCallInterceptor;
     /** Hands `push` each change to main's state; answers the stop (`pushMainStateChanges`). */
     changes: (push: (changed: Partial<MainState>) => void) => () => void;
     /** All of main's state the host reads synchronously (`fullMainState`). */
@@ -182,7 +178,6 @@ export function serveHostRuns<P extends SupportedMessagePort>({
             // `ORPCError` that carries it.
             stampInboxSeq(() => postedInboxSeq(run.run)),
             throwWireErrors,
-            state.checkAfterAnswer,
           ],
         },
       );

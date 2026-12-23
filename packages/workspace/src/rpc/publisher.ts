@@ -179,7 +179,11 @@ export const publisher = new EventPublisherWithDropAlarm<{
   "videoProvider.connected": {
     forSession: undefined | { chatId: ChatId; sessionId: StoreId.Session };
   };
-  /** The saved keys or the connections turned off changed in the host (`saveProviderConnections`). */
+  /** A ChatGPT account signed in, out, refreshed, or a sign-in started or ended. */
+  "chatgptAccount.changed": null;
+  /** A Grok account signed in, out, refreshed or checked, or a sign-in started or ended. */
+  "grokAccount.changed": null;
+  /** The saved keys, the accounts or the connections turned off changed in the host. */
   "connections.changed": null;
   /**
    * What a model list reads may have changed: the connections, the routes,

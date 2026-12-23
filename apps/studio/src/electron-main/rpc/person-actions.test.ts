@@ -106,13 +106,6 @@ describe("actionsOfCall", () => {
       [{ did: "signed in", kind: "account", name: "Instrument" }],
     ],
     [
-      "grokAccount.signIn",
-      {},
-      { error: "denied", outcome: "failed" },
-      [{ did: "sign-in failed", kind: "account", name: "Grok" }],
-    ],
-    ["chatgptAccount.signIn", {}, { outcome: "canceled" }, []],
-    [
       "utils.openAppLink",
       { answer: "always", url: "slack://channel?team=T1&id=C1" },
       { opened: true },

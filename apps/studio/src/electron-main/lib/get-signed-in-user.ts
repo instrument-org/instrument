@@ -1,12 +1,8 @@
 import {
-  chatGPTAccountPeople,
-  chatGPTAccountUser,
-} from "@/electron-main/lib/chatgpt-account";
-import {
   claudeAccountStatus,
   claudeAccountStatusKnown,
 } from "@/electron-main/lib/claude-account";
-import { grokAccountPeople } from "@/electron-main/lib/grok-account";
+import { hostAccountPeople } from "@/electron-main/lib/get-ai-provider-configs";
 import {
   platformApiQueryClient,
   platformApiRpcClient,
@@ -42,6 +38,17 @@ export async function getSignedInUser(): Promise<
 type Person = { email: string; name?: string };
 
 /**
+ * Who the first ChatGPT account with a session belongs to, as its ID token
+ * named them; undefined while none has one.
+ */
+function chatGPTAccountUser(): Person | undefined {
+  const person = hostAccountPeople().find(
+    (candidate) => candidate.type === "chatgpt-account" && candidate.signedIn,
+  );
+  return person && { email: person.email, name: person.name };
+}
+
+/**
  * How long a report waits to learn who is signed in before going with what
  * it already knows.
  */
@@ -60,8 +67,11 @@ export function knownSignedInPeople(): Person[] {
   const claude = claudeAccountStatus();
   return [
     ...(me ? [{ email: me.email, name: me.name }] : []),
-    ...chatGPTAccountPeople(),
-    ...grokAccountPeople(),
+    ...hostAccountPeople().map(({ email, name, providerConfigId }) => ({
+      email,
+      name,
+      providerConfigId,
+    })),
     ...claude.accounts.flatMap((account) =>
       account.kind === "signed-in" && account.email
         ? [{ email: account.email }]
@@ -79,8 +89,7 @@ export function subscriptionAddress(
   providerConfigId: string | undefined,
 ): string | undefined {
   const accounts = [
-    ...chatGPTAccountPeople(),
-    ...grokAccountPeople(),
+    ...hostAccountPeople(),
     ...claudeAccountStatus().accounts.flatMap((account) =>
       account.kind === "signed-in" && account.email
         ? [{ email: account.email, providerConfigId: account.id }]

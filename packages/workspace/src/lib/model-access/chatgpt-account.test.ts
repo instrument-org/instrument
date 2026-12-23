@@ -6,47 +6,40 @@ let stored: Record<string, unknown> = {};
 
 const { openExternal } = vi.hoisted(() => ({ openExternal: vi.fn() }));
 
-vi.mock("electron", () => ({
-  safeStorage: { isEncryptionAvailable: () => true },
-  shell: { openExternal },
+// What our API answers for the sign-in setup; undefined fails the request.
+let servedSetup: unknown;
+
+vi.mock("../workspace-config", () => ({
+  getWorkspaceConfig: () => ({
+    planSignIns: {
+      openPage: ({ url }: { url: string }) => {
+        openExternal(url);
+        return Promise.resolve();
+      },
+      setup: () =>
+        servedSetup === undefined
+          ? Promise.reject(new Error("offline"))
+          : Promise.resolve(servedSetup),
+    },
+  }),
 }));
 
-vi.mock("@electron-toolkit/utils", () => ({ is: { dev: true } }));
-
-vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
-  workspaceKeysDir: () => "/user-data/machine/default/keys",
-}));
-
-vi.mock("@/electron-main/lib/electron-logger", () => {
-  const scoped = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
-  return { logger: { scope: () => scoped } };
-});
-
-vi.mock("@/electron-main/lib/notices", () => ({ noteSignedOut: vi.fn() }));
-
-vi.mock("@/electron-main/platform-api/headers", () => ({
-  getAnonymousPlatformApiHeaders: () => ({ "user-agent": "Instrument/test" }),
-}));
-
-vi.mock("@/electron-main/rpc/publisher", () => ({
+vi.mock("../../rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
 }));
 
-vi.mock("electron-store", () => ({
-  default: class {
-    delete(key: string) {
-      delete stored[key];
-    }
-    get(key: string) {
-      return stored[key];
-    }
-    onDidAnyChange() {
+// The key file as main would seal it, read and written in place.
+vi.mock("./key-store", () => ({
+  keyStore: () => ({
+    get: (key: string) => stored[key],
+    load: () => Promise.resolve(),
+    onDidAnyChange: () => {
       // Nothing listens in these tests.
-    }
-    set(key: string, value: unknown) {
+    },
+    set: (key: string, value: unknown) => {
       stored[key] = value;
-    }
-  },
+    },
+  }),
 }));
 
 const SUBJECT = "user-1";
@@ -54,8 +47,6 @@ const TOKEN_URL = "https://auth.openai.com/api/accounts/oauth/token";
 const DISCOVERY_URL =
   "https://auth.openai.com/.well-known/openid-configuration";
 const REVOKE_URL = "https://auth.openai.com/oauth/revoke";
-const API_BASE_URL = "https://api.test";
-const SETUP_URL = `${API_BASE_URL}/chatgpt/sign-in-setup`;
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -102,9 +93,6 @@ function storedAccount(id = ACCOUNT_ID) {
 let plan: typeof ChatGPTAccountModule;
 let tokenResponse: ReturnType<typeof deferred<Response>>;
 const revoked: string[] = [];
-// What our API answers for the sign-in setup; undefined fails the request.
-let servedSetup: unknown;
-let setupRequest: RequestInit | undefined;
 
 beforeEach(async () => {
   vi.resetModules();
@@ -112,16 +100,9 @@ beforeEach(async () => {
   tokenResponse = deferred<Response>();
   revoked.length = 0;
   servedSetup = undefined;
-  setupRequest = undefined;
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
-      if (url === SETUP_URL) {
-        setupRequest = init;
-        return servedSetup === undefined
-          ? Promise.reject(new Error("offline"))
-          : Promise.resolve(json(servedSetup));
-      }
       if (url === TOKEN_URL) {
         return tokenResponse.promise;
       }
@@ -145,7 +126,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
 });
 
 /** Starts the refresh that reading a nearly expired token sets off. */
@@ -435,7 +415,9 @@ describe("how a ChatGPT sign-in ends", () => {
   /** Starts a sign-in and answers with the state its authorize URL carries. */
   async function start() {
     openExternal.mockClear();
-    const ended = plan.signInWithChatGPT({ callbackPort: 1455 });
+    const ended = plan.signInWithChatGPT({
+      redirectURI: "http://127.0.0.1:1455/auth/callback",
+    });
     await vi.waitFor(
       () => {
         expect(openExternal).toHaveBeenCalled();
@@ -465,7 +447,9 @@ describe("how a ChatGPT sign-in ends", () => {
   it("is canceled when a newer sign-in takes its place", async () => {
     stored = { registrations: {} };
     const { ended } = await start();
-    void plan.signInWithChatGPT({ callbackPort: 1455 });
+    void plan.signInWithChatGPT({
+      redirectURI: "http://127.0.0.1:1455/auth/callback",
+    });
     await expect(ended).resolves.toEqual({ outcome: "canceled" });
     plan.cancelChatGPTSignIn();
   });
@@ -548,7 +532,9 @@ describe("the sign-in setup our API serves", () => {
   /** Starts a sign-in and returns the authorize URL it opened. */
   async function authorizeURL() {
     openExternal.mockClear();
-    void plan.signInWithChatGPT({ callbackPort: 1455 });
+    void plan.signInWithChatGPT({
+      redirectURI: "http://127.0.0.1:1455/auth/callback",
+    });
     await vi.waitFor(
       () => {
         expect(openExternal).toHaveBeenCalled();
@@ -560,7 +546,6 @@ describe("the sign-in setup our API serves", () => {
   }
 
   beforeEach(() => {
-    vi.stubEnv("MAIN_VITE_APP_API_BASE_URL", API_BASE_URL);
     stored = { registrations: {} };
   });
 
@@ -577,12 +562,6 @@ describe("the sign-in setup our API serves", () => {
     expect(url.searchParams.get("scope")).toBe(
       "openid chatgpt.tokens.use.direct",
     );
-  });
-
-  it("asks without the account token", async () => {
-    servedSetup = servedWith({});
-    await authorizeURL();
-    expect(setupRequest?.headers).toEqual({ "user-agent": "Instrument/test" });
   });
 
   it("refuses a setup that points anywhere but OpenAI, and signs in with the built-in one", async () => {

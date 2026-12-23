@@ -1,57 +1,75 @@
-import { ChatIdSchema, StoreId } from "@instrument-org/workspace/electron";
-import { call, os } from "@orpc/server";
+import { AIProviderConfigIdSchema } from "@instrument-org/shared";
+import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type InitialRPCContext } from "../context";
-import { grokAccount } from "./grok-account";
+import { ChatIdSchema } from "../../schemas/chat-id";
+import { StoreId } from "../../schemas/store-id";
+import { type WorkspaceConfig } from "../../types";
+import { type WorkspaceRPCContext } from "../base";
+import { grokAccount } from "./plan-accounts";
 
 const mocks = vi.hoisted(() => ({
   appChanged: vi.fn(() => Promise.resolve()),
-  forgetImageModelOf: vi.fn(),
-  forgetVideoModelOf: vi.fn(),
+  forgetMediaModelsOf: vi.fn(),
   grokPlanSignedInHere: vi.fn(() => Promise.resolve(undefined)),
-  postToHost: vi.fn(),
+  recordAction: vi.fn(() => true),
   signInWithGrok: vi.fn(),
+  videoProviderConnected: vi.fn(),
   waitInChat: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock("@/electron-main/rpc/base", () => ({
-  base: os.errors({ API_ERROR: {}, NOT_FOUND: {}, UNAUTHORIZED: {} }),
-}));
-vi.mock("@/electron-main/lib/grok-account", () => ({
+vi.mock("../../lib/model-access/grok-account", () => ({
   cancelGrokSignIn: vi.fn(),
   checkGrokSubscriptions: vi.fn(),
   grokAccountsStatus: vi.fn(),
   signInWithGrok: mocks.signInWithGrok,
   signOutOfGrok: vi.fn(),
 }));
-vi.mock("@/electron-main/lib/turned-off-connections", () => ({
-  forgetTurnedOff: vi.fn(() => Promise.resolve()),
-}));
-vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
-  getAllAIProviderConfigs: () => [
-    { displayName: "sam@example.com", id: "g1", type: "grok-account" },
-  ],
-}));
-vi.mock("@/electron-main/lib/image-model", () => ({
-  forgetImageModelOf: mocks.forgetImageModelOf,
-}));
-vi.mock("@/electron-main/lib/video-model", () => ({
-  forgetVideoModelOf: mocks.forgetVideoModelOf,
-}));
-vi.mock("@/electron-main/lib/workspace-host-client", () => ({
-  hostClient: () => ({
-    internal: {
-      appConnections: { grokPlanSignedInHere: mocks.grokPlanSignedInHere },
-      appStore: { appChanged: mocks.appChanged },
-      chatInfo: { waitInChat: mocks.waitInChat },
-    },
+vi.mock(
+  import("../../lib/model-access/provider-connections"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    accountConnections: () => [
+      {
+        apiKey: "token",
+        cacheIdentifier: "grok-account-g1",
+        displayName: "sam@example.com",
+        id: AIProviderConfigIdSchema.parse("g1"),
+        type: "grok-account" as const,
+      },
+    ],
+    setConnectionEnabled: () => Promise.resolve(true),
   }),
-  postToHost: mocks.postToHost,
+);
+vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  recordAction: mocks.recordAction,
+}));
+vi.mock(import("../../lib/apps/x-app"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  grokPlanSignedInHere: mocks.grokPlanSignedInHere,
+}));
+vi.mock(import("../../lib/apps/changed"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  appChanged: mocks.appChanged,
+}));
+vi.mock(import("../../lib/chat/asks"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  waitInChat: mocks.waitInChat,
+}));
+vi.mock(import("../../lib/chat/sign-in-wake"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  videoProviderConnected: mocks.videoProviderConnected,
 }));
 
-// Nothing of the context is read on these paths.
-const options = { context: {} as unknown as InitialRPCContext };
+const options = {
+  context: {
+    workspaceConfig: {
+      captureException: vi.fn(),
+      forgetMediaModelsOf: mocks.forgetMediaModelsOf,
+    } as Partial<WorkspaceConfig> as WorkspaceConfig,
+  } as WorkspaceRPCContext,
+};
 
 const account = (state: "no-subscription" | "signed-in") => ({
   id: "g1",
@@ -94,9 +112,9 @@ describe("grokAccount.signIn", () => {
     await call(grokAccount.signIn, { forApp: "x", opensIn: "app" }, options);
 
     // The plan's, never the site's connection.
-    expect(mocks.appChanged).toHaveBeenCalledWith({
-      happened: { event: "declined", plan: "grok" },
-      slug: "x",
+    expect(mocks.appChanged).toHaveBeenCalledWith("x", {
+      event: "declined",
+      plan: "grok",
     });
   });
 
@@ -115,7 +133,24 @@ describe("grokAccount.signIn", () => {
     await call(grokAccount.signIn, { opensIn: "app" }, options);
 
     expect(mocks.waitInChat.mock.calls).toEqual([
-      [{ chatId: "2026-11-27-x", plan: "grok", slug: "x" }],
+      ["x", "2026-11-27-x", { plan: "grok" }],
+    ]);
+  });
+
+  it("keeps a signed-in account, and one that failed, in the action log", async () => {
+    mocks.signInWithGrok.mockResolvedValue({
+      account: account("signed-in"),
+      outcome: "signed-in",
+    });
+    await call(grokAccount.signIn, { opensIn: "app" }, options);
+    mocks.signInWithGrok.mockRejectedValue(new Error("denied"));
+    await call(grokAccount.signIn, { opensIn: "app" }, options);
+    mocks.signInWithGrok.mockResolvedValue({ outcome: "canceled" });
+    await call(grokAccount.signIn, { opensIn: "app" }, options);
+
+    expect(mocks.recordAction.mock.calls).toEqual([
+      [{ did: "signed in", kind: "account", name: "Grok" }],
+      [{ did: "sign-in failed", kind: "account", name: "Grok" }],
     ]);
   });
 
@@ -136,10 +171,7 @@ describe("grokAccount.signIn from a video's card", () => {
   };
 
   it.each([
-    {
-      state: "signed-in",
-      woken: [[{ forSession: forVideo, type: "videoProviderConnected" }]],
-    },
+    { state: "signed-in", woken: [[forVideo]] },
     // An account with no subscription makes no video.
     { state: "no-subscription", woken: [] },
   ] as const)(
@@ -150,7 +182,7 @@ describe("grokAccount.signIn from a video's card", () => {
         outcome: "signed-in",
       });
       await call(grokAccount.signIn, { forVideo, opensIn: "app" }, options);
-      expect(mocks.postToHost.mock.calls).toEqual(woken);
+      expect(mocks.videoProviderConnected.mock.calls).toEqual(woken);
     },
   );
 });
@@ -160,10 +192,8 @@ describe("grokAccount.signOut", () => {
   it("clears an image and a video model on the account", async () => {
     await call(grokAccount.signOut, { accountId: "g1" }, options);
 
-    for (const forget of [mocks.forgetImageModelOf, mocks.forgetVideoModelOf]) {
-      expect(forget).toHaveBeenCalledWith(
-        expect.objectContaining({ id: "g1" }),
-      );
-    }
+    expect(mocks.forgetMediaModelsOf).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "g1" }),
+    );
   });
 });

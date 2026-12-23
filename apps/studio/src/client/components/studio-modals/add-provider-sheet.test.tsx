@@ -148,21 +148,31 @@ vi.mock("@/client/rpc/client", async () => ({
         }),
       },
     },
-    chatgptAccount: {
-      live: {
-        status: live("chatgpt", {
-          accounts: [
-            {
-              email: "sam@example.com",
-              id: "a1",
-              label: "Sam",
-              state: "signed-in",
-            },
-          ],
-        }),
-      },
-    },
     workspace: {
+      grokAccount: {
+        live: {
+          status: {
+            experimental_liveOptions: () => ({
+              queryFn: () => Promise.resolve({ accounts: saved.grok }),
+              queryKey: ["grok"],
+            }),
+          },
+        },
+      },
+      chatgptAccount: {
+        live: {
+          status: live("chatgpt", {
+            accounts: [
+              {
+                email: "sam@example.com",
+                id: "a1",
+                label: "Sam",
+                state: "signed-in",
+              },
+            ],
+          }),
+        },
+      },
       providerConfig: {
         credits: { call: openRouter.credits },
         create: {
@@ -224,16 +234,6 @@ vi.mock("@/client/rpc/client", async () => ({
       setVideoModelURI: { call: gateway.setVideoModelURI },
     },
     claudeAccount: { live: { status: live("claude", { kind: "signed-out" }) } },
-    grokAccount: {
-      live: {
-        status: {
-          experimental_liveOptions: () => ({
-            queryFn: () => Promise.resolve({ accounts: saved.grok }),
-            queryKey: ["grok"],
-          }),
-        },
-      },
-    },
     providerConfig: {
       connectOpenRouter: {
         mutationOptions: () => ({ mutationFn: openRouter.connect }),

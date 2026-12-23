@@ -7,7 +7,7 @@ import { type AppUpdaterStatus } from "@/electron-main/lib/update-status";
 import { type AppWindowAsk } from "@/electron-main/windows/app-window-asks";
 import { type AppCommand } from "@/shared/app-command";
 import { type PopupEvent, type PopupState } from "@/shared/browser";
-import { type ConnectProvider } from "@/shared/connect-outcome";
+import { type ConnectProvider } from "@instrument-org/shared";
 import { type LinkMenuRowId } from "@/shared/link-menu";
 import { type PageKey } from "@/shared/page-key";
 import {

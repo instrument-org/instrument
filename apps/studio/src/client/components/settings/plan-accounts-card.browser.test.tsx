@@ -19,7 +19,7 @@ const claudeAccount = (id: string, email: string, plan = "Max") => ({
 
 /** What each query answers, by its path under `rpcClient`. */
 const ANSWERS: Record<string, unknown> = {
-  "chatgptAccount.live.status": {
+  "workspace.chatgptAccount.live.status": {
     accounts: [
       { id: "gpt-1", label: "sam@example.com", state: "signed-in" },
       { id: "gpt-2", label: "sam@work.example", state: "signed-out" },
@@ -42,7 +42,7 @@ const ANSWERS: Record<string, unknown> = {
     kind: "signed-in",
     signingIn: false,
   },
-  "grokAccount.live.status": {
+  "workspace.grokAccount.live.status": {
     accounts: [
       {
         id: "grok-1",

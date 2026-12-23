@@ -97,7 +97,7 @@ import { rpcClient } from "@/client/rpc/client";
 import {
   type ConnectOutcome,
   type ConnectProvider,
-} from "@/shared/connect-outcome";
+} from "@instrument-org/shared";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { KeyIcon } from "@phosphor-icons/react/Key";
@@ -923,13 +923,13 @@ function useConnectedAccounts(
   isOff: (id: string) => boolean,
 ): Record<PlanProvider, { line?: string; offId?: AIProviderConfigId }> {
   const { data: chatgpt } = useQuery(
-    rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions(),
   );
   const { data: claude } = useQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions(),
   );
   const { data: grok } = useQuery(
-    rpcClient.grokAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
   );
   const standing = (
     signedIn: { email?: string | null; id: string; label?: string }[],

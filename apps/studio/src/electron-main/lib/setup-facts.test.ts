@@ -19,7 +19,6 @@ const mocks = vi.hoisted(() => ({
   read: undefined as (() => SetupFacts) | undefined,
 }));
 
-vi.mock("@/electron-main/lib/account-check", () => ({ checkAccount: vi.fn() }));
 vi.mock("@/electron-main/lib/claude-account", () => ({
   claudeAccountStatusKnown: () => Promise.resolve(),
 }));

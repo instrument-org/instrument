@@ -1,6 +1,4 @@
-import { type ServedCallInterceptor } from "@instrument-org/workspace/workspace-host-link";
 import {
-  CHANGES_STATE_WITH_NO_EVENT,
   type MainState,
   type MainStateSource,
 } from "@instrument-org/workspace/workspace-host-protocol";
@@ -51,40 +49,3 @@ export function pushMainStateChanges(
     }
   };
 }
-
-/**
- * Reads again the parts of main's state whose sources may change with no
- * event to say so, and pushes what changed.
- */
-export function checkMainState(): void {
-  hostedState.check();
-  modelsState.check();
-}
-
-/**
- * Main's interceptor on each answer it gives a run of the host, inside
- * `stampInboxSeq`: once a call in `CHANGES_STATE_WITH_NO_EVENT` answers
- * that it changed something, or fails, checks main's state
- * (`checkMainState`), so what the call changed is pushed before the answer
- * or error is stamped, and the host reads it once that arrives. Every other
- * answer, and every notice batch, goes on unchecked.
- */
-export const checkMainStateAfterAnswer: ServedCallInterceptor = async ({
-  next,
-  path,
-}) => {
-  if (!CHANGES_STATE_WITH_NO_EVENT.includes(path.join("."))) {
-    return next();
-  }
-  let answer: unknown;
-  try {
-    answer = await next();
-  } catch (error) {
-    checkMainState();
-    throw error;
-  }
-  if (answer === true) {
-    checkMainState();
-  }
-  return answer;
-};

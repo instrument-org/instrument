@@ -4,14 +4,6 @@ import "@/electron-main/thread-pool"; // Before anything starts the pool
 import "@/electron-main/setup-environment"; // This must be imported next
 import { startAuthCallbackServer } from "@/electron-main/auth/server";
 import {
-  refreshAfterWake as refreshChatGPTAccountAfterWake,
-  scheduleRefresh as scheduleChatGPTAccountRefresh,
-} from "@/electron-main/lib/chatgpt-account";
-import {
-  refreshGrokAfterWake,
-  scheduleGrokRefresh,
-} from "@/electron-main/lib/grok-account";
-import {
   keepClaudeCodeCurrent,
   refreshClaudeAccountStatus,
 } from "@/electron-main/lib/claude-account";
@@ -156,7 +148,7 @@ import {
 } from "./lib/start-workspace";
 import { showWorkspaceRefusal } from "./lib/workspace-refusal-window";
 import { followHost } from "./lib/follow-host";
-import { hostClient } from "./lib/workspace-host-client";
+import { hostClient, isWorkspaceNotStarted } from "./lib/workspace-host-client";
 import { setupBinDirectory } from "./lib/setup-bin-directory";
 import {
   serveResolvedTheme,
@@ -622,11 +614,17 @@ async function bootstrapPrimaryInstance() {
   });
 
   timeBootStepSync("startAccounts", () => {
-    // A signed-in ChatGPT account's access token lasts an hour.
-    scheduleChatGPTAccountRefresh();
-    powerMonitor.on("resume", refreshChatGPTAccountAfterWake);
-    scheduleGrokRefresh();
-    powerMonitor.on("resume", refreshGrokAfterWake);
+    // The host keeps the ChatGPT and Grok tokens fresh, on timers that stop
+    // while the computer sleeps.
+    powerMonitor.on("resume", () => {
+      hostClient()
+        .internal.accounts.woke()
+        .catch((error: unknown) => {
+          if (!isWorkspaceNotStarted(error)) {
+            logger.warn("Couldn't tell the workspace the computer woke", error);
+          }
+        });
+    });
 
     // The Claude account is whatever the CLI says: someone installs it or signs
     // in from a terminal, then comes back to the app.

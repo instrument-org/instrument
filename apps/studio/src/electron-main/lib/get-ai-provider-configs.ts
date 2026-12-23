@@ -1,7 +1,5 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
-import { chatGPTAccountProviderConfigs } from "@/electron-main/lib/chatgpt-account";
 import { claudeAccountProviderConfigs } from "@/electron-main/lib/claude-account";
-import { grokAccountProviderConfigs } from "@/electron-main/lib/grok-account";
 import { getToken } from "@/electron-main/platform-api/utils";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getNoticesStore } from "@/electron-main/stores/machine/notices";
@@ -17,16 +15,38 @@ type HostConnections = Parameters<
 >[0];
 
 /**
- * The saved keys' connections, without their keys, and the connections
- * turned off, as the host last told them (`noteConnections`): the host
- * keeps both. None before it first does.
+ * The ChatGPT and Grok accounts and the saved keys, without their tokens
+ * and keys, the people the accounts name, and the connections turned off,
+ * as the host last told them (`noteConnections`): the host keeps them all.
+ * None before it first does.
  */
-let fromHost: HostConnections = { disabled: [], keys: [] };
+let fromHost: HostConnections = {
+  accounts: [],
+  disabled: [],
+  keys: [],
+  people: [],
+};
+
+let firstTold: () => void = () => undefined;
+const told = new Promise<void>((resolve) => {
+  firstTold = resolve;
+});
+
+/** Settles once the host has first told its connections. */
+export function hostConnectionsTold(): Promise<void> {
+  return told;
+}
 
 /** Takes in what the host told of its connections, for main's readers of them. */
 export function noteHostConnections(connections: HostConnections): void {
   fromHost = connections;
+  firstTold();
   publisher.publish("provider-config.updated", null);
+}
+
+/** The people the ChatGPT and Grok accounts kept here name, as the host last told them. */
+export function hostAccountPeople(): HostConnections["people"] {
+  return fromHost.people;
 }
 
 /** The connections turned off in Settings, as the host last told them. */
@@ -36,8 +56,9 @@ function getDisabledProviderConfigIds(): ReadonlySet<string> {
 
 /**
  * The connections every model path reaches, as main shows them: all of
- * them but the ones turned off in Settings, the saved keys as the host told
- * them, without their keys. Only for listing them; the host sends.
+ * them but the ones turned off in Settings, the accounts and saved keys as
+ * the host told them, without their tokens and keys. Only for listing
+ * them; the host sends.
  */
 export function getAIProviderConfigs(): AIGatewayProviderConfig.Type[] {
   const disabled = getDisabledProviderConfigIds();
@@ -51,10 +72,9 @@ export function signedOutProviderConfigIds(): ReadonlySet<string> {
 
 /**
  * The connections main signs in to: Instrument's while the person is
- * signed in, one for each ChatGPT account signed in with its plan, the
- * Claude account while the Claude Code CLI is signed in to one, and each
- * Grok account, whether turned off or not. The host has them in its copy
- * of main's state.
+ * signed in, and the Claude account while the Claude Code CLI is signed in
+ * to one, whether turned off or not. The host has them in its copy of
+ * main's state.
  */
 export function mainProviderConfigs(): AIGatewayProviderConfig.Type[] {
   const token = getToken();
@@ -68,17 +88,18 @@ export function mainProviderConfigs(): AIGatewayProviderConfig.Type[] {
           },
         ]
       : []),
-    ...chatGPTAccountProviderConfigs(),
     ...claudeAccountProviderConfigs(),
-    ...grokAccountProviderConfigs(),
   ];
 }
 
-/** Every connection, turned off or not: main's, then the saved keys as the host told them. */
+/**
+ * Every connection, turned off or not: main's, then the accounts and the
+ * saved keys as the host told them.
+ */
 export function getAllAIProviderConfigs(): AIGatewayProviderConfig.Type[] {
   return [
     ...mainProviderConfigs(),
-    ...fromHost.keys.map((connection) => ({
+    ...[...fromHost.accounts, ...fromHost.keys].map((connection) => ({
       ...connection,
       apiKey: AI_GATEWAY_API_KEY_NOT_NEEDED,
     })),

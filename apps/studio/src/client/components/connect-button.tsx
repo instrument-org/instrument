@@ -17,7 +17,7 @@ import {
 } from "@/client/hooks/use-connect-flow";
 import { CONNECT_NAMES, connectLine } from "@/client/lib/connect-copy";
 import { cn } from "@/client/lib/utils";
-import { type ConnectProvider } from "@/shared/connect-outcome";
+import { type ConnectProvider } from "@instrument-org/shared";
 import {
   type SignInPurpose,
   type WebsiteWaitPlace,

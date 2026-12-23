@@ -49,7 +49,7 @@ import {
   type ClaimedInvite,
   type ConnectOutcome,
   type ConnectProvider,
-} from "@/shared/connect-outcome";
+} from "@instrument-org/shared";
 import { type ClientAIProviderConfig } from "@/shared/schemas/provider";
 import {
   type AIProviderConfigId,

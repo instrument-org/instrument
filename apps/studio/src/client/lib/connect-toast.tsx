@@ -1,7 +1,7 @@
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { ConnectIcon } from "@/client/components/connect-button";
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
-import { type ConnectProvider } from "@/shared/connect-outcome";
+import { type ConnectProvider } from "@instrument-org/shared";
 import { OUR_MODELS } from "@instrument-org/shared";
 
 import { connectToast } from "./connect-copy";

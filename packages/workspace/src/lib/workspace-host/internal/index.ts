@@ -1,3 +1,4 @@
+import { accounts } from "./accounts";
 import { activity } from "./activity";
 import { appConnections } from "./app-connections";
 import { appSignIns } from "./app-sign-ins";
@@ -22,6 +23,7 @@ import { tray } from "./tray";
  * (`workspaceRouter`), which no window may reach: one group per file.
  */
 export const hostInternalRouter = {
+  accounts,
   activity,
   appConnections,
   appSignIns,

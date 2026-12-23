@@ -29,7 +29,7 @@ type App = RPCOutput["apps"]["list"]["apps"][number];
  */
 export function useGrokPlan({ enabled = true }: { enabled?: boolean } = {}) {
   const { data } = useQuery({
-    ...rpcClient.grokAccount.live.status.experimental_liveOptions(),
+    ...rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
     enabled,
   });
   const { data: off = [] } = useQuery({

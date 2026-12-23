@@ -31,18 +31,20 @@ const { held, rpc, toast } = vi.hoisted(() => {
         cancel: { call: vi.fn(() => Promise.resolve()) },
         connect: { call: vi.fn() },
       },
-      chatgptAccount: {
-        cancelSignIn: { call: vi.fn(() => Promise.resolve()) },
-        signIn: { call: vi.fn() },
+      workspace: {
+        grokAccount: {
+          cancelSignIn: { call: vi.fn(() => Promise.resolve()) },
+          live: { status: status("grok") },
+          signIn: { call: vi.fn() },
+        },
+        chatgptAccount: {
+          cancelSignIn: { call: vi.fn(() => Promise.resolve()) },
+          signIn: { call: vi.fn() },
+        },
       },
       claudeAccount: {
         cancelSignIn: { call: vi.fn(() => Promise.resolve()) },
         live: { status: status("claude") },
-        signIn: { call: vi.fn() },
-      },
-      grokAccount: {
-        cancelSignIn: { call: vi.fn(() => Promise.resolve()) },
-        live: { status: status("grok") },
         signIn: { call: vi.fn() },
       },
     },
@@ -80,9 +82,9 @@ const PROVIDERS = [
   {
     useSurface: () => useChatGPTConnect({ takesSignedIn: true }),
     provider: "chatgpt",
-    signIn: rpc.chatgptAccount.signIn.call,
+    signIn: rpc.workspace.chatgptAccount.signIn.call,
     signedIn: { account: { id: "acct" }, outcome: "signed-in" },
-    cancelSignIn: rpc.chatgptAccount.cancelSignIn.call,
+    cancelSignIn: rpc.workspace.chatgptAccount.cancelSignIn.call,
   },
   {
     useSurface: () => useClaudeConnect({ takesSignedIn: true }),
@@ -94,12 +96,12 @@ const PROVIDERS = [
   {
     useSurface: () => useGrokConnect({ takesSignedIn: true }),
     provider: "grok",
-    signIn: rpc.grokAccount.signIn.call,
+    signIn: rpc.workspace.grokAccount.signIn.call,
     signedIn: {
       account: { id: "acct", state: "signed-in" },
       outcome: "signed-in",
     },
-    cancelSignIn: rpc.grokAccount.cancelSignIn.call,
+    cancelSignIn: rpc.workspace.grokAccount.cancelSignIn.call,
   },
 ] as const;
 
@@ -255,7 +257,9 @@ describe("a declined sign-in", () => {
     expect(first.surface.result.current.outcome).toEqual({ kind: "declined" });
 
     press(chatgpt);
-    expect(rpc.chatgptAccount.signIn.call.mock.calls[1]?.[0]).toMatchObject({
+    expect(
+      rpc.workspace.chatgptAccount.signIn.call.mock.calls[1]?.[0],
+    ).toMatchObject({
       accountId: "acct-1",
     });
   });
@@ -264,7 +268,7 @@ describe("a declined sign-in", () => {
 describe("Sign in again from a chat", () => {
   it("toasts once while it is still up", async () => {
     const signIn = held();
-    rpc.chatgptAccount.signIn.call.mockReturnValue(signIn.promise);
+    rpc.workspace.chatgptAccount.signIn.call.mockReturnValue(signIn.promise);
     rpc.accountCheck.connect.call.mockResolvedValue({
       outcome: { kind: "ready" },
     });

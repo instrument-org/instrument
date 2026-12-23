@@ -1,7 +1,4 @@
-import {
-  openPlanSignInPage,
-  type PlanSignInOpensIn,
-} from "@/electron-main/lib/plan-sign-in-page";
+import { openPlanSignInPage } from "@/electron-main/lib/plan-sign-in-page";
 import {
   currentCopy,
   downloadClaudeCode,
@@ -26,6 +23,7 @@ import {
   AI_GATEWAY_API_KEY_NOT_NEEDED,
   AIProviderConfigIdSchema,
   CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+  type PlanSignInOpensIn,
   WORKSPACE_MACHINE_ENTRIES,
 } from "@instrument-org/shared";
 import { execFile } from "node:child_process";

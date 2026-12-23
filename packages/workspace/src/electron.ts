@@ -2,6 +2,7 @@
 // window is up, with what it loads before that (`./launch`).
 export * from "./launch";
 export { modelWords } from "./lib/actions/model-words";
+export { createLoopbackSignIn } from "./lib/model-access/loopback-sign-in";
 export { REPEAT_WINDOW_MS } from "./lib/actions/read";
 export {
   type Action,

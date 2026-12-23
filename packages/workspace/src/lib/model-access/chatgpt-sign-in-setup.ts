@@ -1,7 +1,6 @@
-import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
-import { logger } from "@/electron-main/lib/electron-logger";
-import { getAnonymousPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import { z } from "zod";
+
+import { getWorkspaceConfig } from "../workspace-config";
 
 /**
  * Where Sign in with ChatGPT goes and what it asks for, served by our API so a
@@ -11,10 +10,6 @@ import { z } from "zod";
  * servers. The values the app was built with stand in whenever the API cannot
  * be reached or answers with something unusable.
  */
-
-const log = logger.scope("chatgpt-sign-in-setup");
-
-const FETCH_TIMEOUT_MS = 3000;
 
 /**
  * Only OpenAI's own hosts, over https: a compromised or mistaken API must not
@@ -78,31 +73,24 @@ export const BUILT_IN_SIGN_IN_SETUP: SignInSetup = {
 
 /**
  * The setup our API serves now, or undefined when it cannot be reached in
- * time or answers with one that fails validation. Sent without the account
- * token, so a signed-in person's sign-in stays unlinked to their account.
+ * time or answers with one that fails validation. Main asks, without the
+ * account token, so a signed-in person's sign-in stays unlinked to their
+ * account.
  */
 export async function fetchSignInSetup(): Promise<SignInSetup | undefined> {
-  const base = platformApiBaseUrl();
-  if (!base) {
-    return undefined;
-  }
-  try {
-    const response = await fetch(`${base}/chatgpt/sign-in-setup`, {
-      headers: getAnonymousPlatformApiHeaders(),
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  const served = await getWorkspaceConfig()
+    .planSignIns?.setup("chatgpt")
+    .catch((error: unknown) => {
+      console.warn("ChatGPT sign-in setup could not be fetched", error);
+      return undefined;
     });
-    if (!response.ok) {
-      log.warn(`ChatGPT sign-in setup answered ${String(response.status)}`);
-      return undefined;
-    }
-    const parsed = SignInSetupSchema.safeParse(await response.json());
-    if (!parsed.success) {
-      log.warn("ChatGPT sign-in setup failed validation", parsed.error);
-      return undefined;
-    }
-    return parsed.data;
-  } catch (error) {
-    log.warn("ChatGPT sign-in setup could not be fetched", error);
+  if (served === undefined) {
     return undefined;
   }
+  const parsed = SignInSetupSchema.safeParse(served);
+  if (!parsed.success) {
+    console.warn("ChatGPT sign-in setup failed validation", parsed.error);
+    return undefined;
+  }
+  return parsed.data;
 }

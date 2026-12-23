@@ -1,6 +1,9 @@
-import { checkAccount } from "@/electron-main/lib/account-check";
 import { claudeAccountStatusKnown } from "@/electron-main/lib/claude-account";
-import { getAllAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
+import {
+  getAllAIProviderConfigs,
+  hostConnectionsTold,
+} from "@/electron-main/lib/get-ai-provider-configs";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import {
   getUserDataDir,
   workspaceInAppData,
@@ -25,7 +28,10 @@ import {
 import { platformApiRpcClient } from "@/electron-main/platform-api/client";
 import { getToken, hasToken } from "@/electron-main/platform-api/utils";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { type ConnectOutcome } from "@/shared/connect-outcome";
+import {
+  type CheckedProvider,
+  type ConnectOutcome,
+} from "@instrument-org/shared";
 import { type SetupFacts } from "@/shared/setup";
 import { OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { app } from "electron";
@@ -39,7 +45,9 @@ import { z } from "zod";
 const accountAnswers = createSetupAccountAnswers({
   check: (input) => {
     const pinned = devAccountCheck();
-    return pinned ? Promise.resolve(pinned) : checkAccount(input);
+    return pinned
+      ? Promise.resolve(pinned)
+      : hostClient().internal.accounts.check(input);
   },
   onChange: () => {
     refreshSetupFacts();
@@ -65,23 +73,25 @@ function devAccountCheck(): ConnectOutcome | undefined {
 export function noteAccountCheckForSetup(input: {
   accountId?: string;
   outcome: ConnectOutcome;
-  provider: Parameters<typeof checkAccount>[0]["provider"];
+  provider: CheckedProvider;
 }): void {
   accountAnswers.noteCheck({ ...input, configs: getAllAIProviderConfigs() });
 }
 
 /**
  * Checks the accounts already signed in at launch, while setup still asks
- * something, once Claude Code has said whether it is signed in. Never waited
- * on: each answer moves setup when it lands.
+ * something, once Claude Code has said whether it is signed in and the host
+ * has told its accounts. Never waited on: each answer moves setup when it
+ * lands.
  */
 function checkAccountsAtLaunch(): void {
   if (!setupStillAsks()) {
     return;
   }
-  void claudeAccountStatusKnown()
-    .catch(() => undefined)
-    .then(() => accountAnswers.checkAll(getAllAIProviderConfigs()));
+  void Promise.all([
+    claudeAccountStatusKnown().catch(() => undefined),
+    hostConnectionsTold(),
+  ]).then(() => accountAnswers.checkAll(getAllAIProviderConfigs()));
 }
 
 /**

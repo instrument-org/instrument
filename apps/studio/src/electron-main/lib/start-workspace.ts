@@ -20,6 +20,7 @@ import {
   startBrowserExtensions,
 } from "../browser-view/guest-session";
 import { askedDraftCarries } from "../drafts/asked-draft-carries";
+import { startReplyLinkTitles } from "../browser-view/link-titles";
 import { startFinishingAnsweredDrafts } from "../drafts/finish-answered-drafts";
 import { startSendingAskedDrafts } from "../drafts/send-asked-drafts";
 import { settleSentDraftsAtLaunch } from "../drafts/settle-sent-drafts";
@@ -210,6 +211,21 @@ export function startWorkspace(): Promise<void> {
         watch: watchDrafts,
       }),
     );
+    // Links to hosted pages in a reply read as the pages' titles, whichever
+    // computer ran the turn.
+    timeBootStepSync("startReplyLinkTitles", () => {
+      for (const ends of [turnEnds, turnEndsElsewhere]) {
+        startReplyLinkTitles({
+          messagesIn: (ended) =>
+            call(
+              workspaceRouter.message.list,
+              { id: ended.id, sessionId: ended.sessionId },
+              { context: { workspaceConfig, workspaceRef } },
+            ),
+          turnEnds: ends,
+        });
+      }
+    });
     timeBootStepSync("startAgentCompletionNotifications", () =>
       startAgentCompletionNotifications({
         // With no window, a notification's click opens one where the app stays

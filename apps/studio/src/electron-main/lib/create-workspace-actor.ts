@@ -29,7 +29,7 @@ import {
   pageDialogs,
 } from "@/electron-main/browser-view/page-dialogs";
 import { personHistory } from "@/electron-main/browser-view/person-history";
-import { lookUpSentLinkTitles } from "@/electron-main/browser-view/sent-link-titles";
+import { lookUpSentLinkTitles } from "@/electron-main/browser-view/link-titles";
 import { applyDraftOpsInMain } from "@/electron-main/drafts/serve-drafts";
 import { startAppSignInChecks } from "@/electron-main/lib/app-sign-in-check";
 import { guideStepOf } from "@/electron-main/browser-view/page-guides";

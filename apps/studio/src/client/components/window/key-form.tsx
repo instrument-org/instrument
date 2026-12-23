@@ -21,6 +21,8 @@ export function KeyForm({
   keys,
   name,
   origin,
+  primary = true,
+  size = "sm",
   slug,
 }: {
   /** One more control under the form: the app's page puts its way to ask the agent here. */
@@ -32,6 +34,10 @@ export function KeyForm({
   keys: AppKey[];
   name: string;
   origin: string | undefined;
+  /** Whether a `compact` form's Save is filled as the one to press next. */
+  primary?: boolean;
+  /** `compact` in a chat's box (`ChatBoxActions`). */
+  size?: "compact" | "sm";
   slug: string;
 }) {
   // By label; an app's one key has none.
@@ -80,7 +86,7 @@ export function KeyForm({
         aria-label={key.label ?? `${name} ${keyName}`}
         autoFocus={index === 0}
         className="flex-1 font-mono text-xs"
-        size="sm"
+        size={size === "compact" ? "xs" : "sm"}
         onChange={(event) => {
           const { value } = event.target;
           setValues((current) => ({ ...current, [id]: value }));
@@ -118,7 +124,14 @@ export function KeyForm({
     );
   };
   const saveButton = (
-    <Button disabled={!canSave} onClick={save} size="sm">
+    <Button
+      disabled={!canSave}
+      onClick={save}
+      size={size}
+      {...(size === "compact" && {
+        variant: primary ? "brand" : "secondary",
+      })}
+    >
       {setCredential.isPending ? "Checking…" : "Save"}
     </Button>
   );

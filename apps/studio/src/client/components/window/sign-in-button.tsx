@@ -128,13 +128,17 @@ export function SignInButton({
           onClick={onCancel}
           size={size}
           variant={
-            variant === "ghost" || variant === "secondary" ? variant : "outline"
+            variant === "ghost" || variant === "secondary"
+              ? variant
+              : size === "compact"
+                ? "secondary"
+                : "outline"
           }
         >
           Cancel
         </Button>
       ) : null}
-      <ButtonGroup>
+      <ButtonGroup className={cn(size === "compact" && "rounded-[7px]")}>
         <Button
           className={ink}
           disabled={off}

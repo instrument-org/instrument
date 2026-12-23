@@ -199,7 +199,6 @@ Measured against the last commit with the agent in main, in ABBA order. On the A
 ### Still to do
 
 - Find why a packaged build's menu bar menu kept showing a paused chat's next run time rather than "Paused". In a test the host's tray view sends the paused row as soon as the schedule is paused.
-- Keep main's thread free while the quit question is up with no window. It is a dialog with no parent, app-modal on macOS, so main's JavaScript waits until it is answered; scheduled chats make a quit with no window up common.
 - Flush main's log before the quit's `app.exit`: its writer is asynchronous, and one packaged quit in 14 lost its last teardown lines.
 - Make `studio-drive stop` quit the app on Windows, so the same-behavior check's quit mid-turn runs there: `taskkill /T` without `/F` never reaches the app's main process. And make `studio-drive boot` exit on Linux, where it keeps its CDP connection open.
 - Find the Intel Mac's slower first turn, and watch quit on a laptop under memory pressure.

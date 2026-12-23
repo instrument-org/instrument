@@ -14,7 +14,7 @@ So the order matters: claims, then code, then pictures. Never picture a claim yo
 Read the source once and list every claimed problem, lettered A, B, C. One line each, in the reporter's terms: what they saw, where, and what they expected. Keep their stills and timestamps beside each letter; they're the fallback picture.
 
 - Slack thread: `slack_read_thread`; a page linked there is read per the `instrument-page` skill's sharing reference.
-- Problem report: the reports CLI (`agent-reference get internal`, then `reports show <fingerprint>` / `reports files <id>`).
+- Problem report: the reports CLI (`agent-reference get internal --path`, then `reports show <fingerprint>` / `reports files <id>`).
 - A chat's records or a transcript: the `transcript-digest` skill first.
 
 ## 2. Check each claim in code

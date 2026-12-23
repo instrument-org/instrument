@@ -91,6 +91,30 @@ describe("prepareLocalServer", () => {
     expect(fs.readFileSync(path.join(buildConfig, "npmrc"), "utf8")).toBe("");
   });
 
+  // uv would otherwise take a release the minute it is published, and pip
+  // settings of the person's could send it to another index.
+  it("starts a python server on releases at least a week old, reading no pip settings", async () => {
+    const python = AppManifestSchema.parse({
+      auth: { kind: "none" },
+      package: "mcp-server-git",
+      runtime: "python",
+      type: "mcp-local",
+    });
+    if (python.type !== "mcp-local") {
+      throw new Error("Expected a local app's manifest");
+    }
+
+    const prepared = await prepareLocalServer({
+      manifest: python,
+      slug: "git",
+    });
+
+    const { env } = prepared._unsafeUnwrap();
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    expect(Date.parse(env.UV_EXCLUDE_NEWER ?? "")).toBeLessThanOrEqual(weekAgo);
+    expect(env.PIP_CONFIG_FILE).toBe(os.devNull);
+  });
+
   // A program inside another app runs outside every sandbox, so only one
   // the directory lists is ever started, whatever a setup names.
   it("starts no program inside an app that the directory does not list", async () => {

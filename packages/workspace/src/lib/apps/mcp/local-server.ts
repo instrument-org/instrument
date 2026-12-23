@@ -325,7 +325,8 @@ function message(error: unknown): string {
  * server belongs to the workspace rather than to whichever task calls it.
  * Its cache is the build folders' rather than the chats': the server runs
  * outside every chat's sandbox from the environment uv keeps there, so no
- * chat may write it.
+ * chat may write it. For the same reason it takes no release younger than a
+ * week and reads none of the person's pip settings, as every other install.
  */
 function uvEnv(): Record<string, string> {
   const { runtimeDir, uvBinPath } = getWorkspaceConfig();
@@ -338,7 +339,9 @@ function uvEnv(): Record<string, string> {
     ].join(path.delimiter),
     TERM: "dumb",
     ...pick(uvBuildEnvFor(runtimeDir), [
+      "PIP_CONFIG_FILE",
       "UV_CACHE_DIR",
+      "UV_EXCLUDE_NEWER",
       "UV_PYTHON_INSTALL_DIR",
       "UV_TOOL_DIR",
       "XDG_CACHE_HOME",

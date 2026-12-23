@@ -30,6 +30,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 
+import { evalResultsDir, printedPath } from "../lib/results-dir";
 import { c } from "../utils";
 import { type Asked } from "./client";
 import { DECISION_MODELS, findModel } from "./models";
@@ -77,7 +78,7 @@ for (const shape of shapes) {
 }
 printCostSummary();
 process.stdout.write(
-  `\n${c.dim}Results: ${path.relative(process.cwd(), outputPath)}${c.reset}\n`,
+  `\n${c.dim}Results: ${printedPath(outputPath)}${c.reset}\n`,
 );
 
 async function runAll() {
@@ -95,10 +96,8 @@ async function runAll() {
     shapes: selectedShapes.map((shape) => shape.name),
   };
   const concurrency = Number.parseInt(values.concurrency, 10);
-  const file = path.resolve(
-    import.meta.dirname,
-    "../..",
-    "eval-results.local",
+  const file = path.join(
+    evalResultsDir(),
     `decision-${new Date().toISOString().replaceAll(/[:.]/gu, "-")}.jsonl`,
   );
   await fs.mkdir(path.dirname(file), { recursive: true });

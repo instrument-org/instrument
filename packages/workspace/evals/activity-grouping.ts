@@ -29,6 +29,7 @@ import { AGENT_FILES_LANGUAGE } from "../src/constants";
 import { isToolPart } from "../src/lib/is-tool-part";
 import { type Session } from "../src/schemas/session";
 import { type Assertion, defineEval, runEvals, sessionsFor } from "./harness";
+import { evalResultsDir, printedPath } from "./lib/results-dir";
 import { generateReport } from "./report";
 import { c, modelURI } from "./utils";
 
@@ -431,10 +432,8 @@ const { runs, workspaceRootDir } = await runEvals(selectedCases, {
   models,
 });
 
-const outputDir = path.resolve(
-  import.meta.dirname,
-  "..",
-  "eval-results.local",
+const outputDir = path.join(
+  evalResultsDir(),
   `activity-grouping-${new Date().toISOString().replaceAll(/[:.]/gu, "-")}`,
 );
 
@@ -451,7 +450,7 @@ process.stdout.write(
     `${c.dim}Transcripts:${c.reset}`,
     ...rollup.results.map(
       (result) =>
-        `  ${c.cyan}${result.label}${c.reset}  ${path.relative(process.cwd(), path.join(outputDir, result.outputDir, "session.md"))}`,
+        `  ${c.cyan}${result.label}${c.reset}  ${printedPath(path.join(outputDir, result.outputDir, "session.md"))}`,
     ),
     "",
   ].join("\n"),

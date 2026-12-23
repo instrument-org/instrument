@@ -67,7 +67,7 @@ These read folders and need a change:
 
 What `trashChat` does before its move stays, in the host: refuse new messages, stop every session of the chat and its tasks, kill its background processes, close its agent-browser sessions and its tabs, keep its answers in the action log, forget its sessions. Then it writes the mark. A crash before the mark leaves a stopped chat that is still listed.
 
-Its permissions and work folder stay until the purge, so a chat put back runs as it did. A chat another computer deleted is stopped here the same way when the mark arrives, and a turn under way ends. A tab open on it shows Put Back in place of the reply box. Search names matching deleted chats at the end. A project deleted with its chats marks each.
+Its permissions and work folder stay until the purge, so a chat put back runs as it did. The files the agent made for it are often in the work folder and nowhere else. Only its `node_modules` goes at delete, since it can be installed again, and Delete now in Settings › Storage frees the rest sooner. A chat another computer deleted is stopped here the same way when the mark arrives, and a turn under way ends. A tab open on it shows Put Back in place of the reply box. Search names matching deleted chats at the end. A project deleted with its chats marks each.
 
 A new chat discarded with nothing sent in it (`unsent`) is purged at once and never listed.
 
@@ -157,7 +157,3 @@ Each lands alone. The seeded simulation of two whole computers (real records, re
 7. **Docs:** `chat-records.md`, `synced-stores.md`, `system-overview.md`, `background-processes.md`, `workspace-host.md` (host) and its generated wire list.
 
 Before step 4 is released, one session with two computers on a real cloud drive: delete, put back, reply on the other while offline, and Delete now.
-
-## Open
-
-- **When a deleted chat's work folder goes.** Recommended: at the purge, with the rest. Put Back is only worth offering if the chat still works, and the files the agent made for it are often there and nowhere else. The space is visible in Deleted chats beside Delete now, and only `node_modules` goes at delete, as it does today, since it can be installed again. The cost is up to 30 days of disk for a large folder.

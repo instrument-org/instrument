@@ -7,7 +7,7 @@ import {
 } from "../../types";
 import { captureClip, documentClip } from "./capture-clip";
 import { encodeJpeg } from "./jpeg";
-import { type Bitmap } from "./png";
+import { type Bitmap, pngIccProfile } from "./png";
 import { runPictureJob } from "./run-job";
 
 const ANSWERED = new Set(["Page.captureScreenshot", "Page.printToPDF"]);
@@ -18,17 +18,21 @@ export function isAnsweredCapture(method: string): boolean {
 }
 
 /**
- * A bitmap encoded as a capture asks: a JPEG for `jpeg`, else a PNG, a fast
- * one for `fast` (`encodePng`), each off this thread.
+ * A bitmap encoded as a capture asks: a JPEG for `jpeg`, with `iccProfile`
+ * in it where there is one, else a PNG, a fast one for `fast` (`encodePng`),
+ * each off this thread.
  */
 export async function encodeCapture(
   bitmap: Bitmap,
   format: Protocol.Page.CaptureScreenshotRequest["format"],
   quality: number | undefined,
-  { fast = false }: { fast?: boolean } = {},
+  {
+    fast = false,
+    iccProfile,
+  }: { fast?: boolean; iccProfile?: Uint8Array | undefined } = {},
 ): Promise<Uint8Array> {
   return format === "jpeg"
-    ? await encodeJpeg(bitmap, quality ?? 80)
+    ? await encodeJpeg(bitmap, quality ?? 80, { iccProfile })
     : await runPictureJob(
         "png",
         { ...bitmap, fast },
@@ -108,14 +112,21 @@ export async function answerCapture({
     const { pageZoom } = await capture.hold(targetId);
     try {
       return await captureClip({
-        join: async (pieces, format, quality) =>
-          format === "jpeg"
-            ? await encodeCapture(
-                await runPictureJob("join", pieces),
-                format,
-                quality,
-              )
-            : await runPictureJob("joinedPng", pieces),
+        join: async (pieces, format, quality) => {
+          if (format !== "jpeg") {
+            return await runPictureJob("joinedPng", pieces);
+          }
+          // On a display that is not sRGB the guest tags each piece with the
+          // display's profile, the same for every piece of one capture.
+          const first = pieces.pieces[0];
+          const iccProfile = first && pngIccProfile(first.png);
+          return await encodeCapture(
+            await runPictureJob("join", pieces),
+            format,
+            quality,
+            { iccProfile },
+          );
+        },
         pageZoom,
         request: { ...asked, clip },
         send: (request) => send("Page.captureScreenshot", request),

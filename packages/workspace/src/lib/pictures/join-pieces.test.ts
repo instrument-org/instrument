@@ -1,9 +1,9 @@
 import zlib from "node:zlib";
 import { describe, expect, it } from "vitest";
 
-import { rgbPng } from "../../test/helpers/rgb-png";
+import { rgbPng, withIccProfile } from "../../test/helpers/rgb-png";
 import { joinedPng, type PiecesToJoin } from "./join-pieces";
-import { decodePng, encodePng } from "./png";
+import { decodePng, encodePng, pngColorChunks, pngIccProfile } from "./png";
 
 /** A page three pixels wide whose every pixel is its own: [red, green, blue] by row. */
 const PAGE = Array.from({ length: 12 }, (_row, y) =>
@@ -95,6 +95,61 @@ describe("joinedPng", () => {
 
     expect(pageOf(png)).toEqual(PAGE.slice(0, 7));
   });
+
+  // Display-space pixels written untagged read as sRGB: a wide-gamut
+  // display's colors come out duller.
+  it.each([
+    {
+      height: 4,
+      layout: "stacked",
+      pieces: [
+        { left: 0, rows: [0, 2], skip: { x: 0, y: 0 }, top: 0, x: [0, 3] },
+        { left: 0, rows: [2, 4], skip: { x: 0, y: 0 }, top: 2, x: [0, 3] },
+      ],
+    },
+    {
+      height: 2,
+      layout: "side by side",
+      pieces: [
+        { left: 0, rows: [0, 2], skip: { x: 0, y: 0 }, top: 0, x: [0, 2] },
+        { left: 2, rows: [0, 2], skip: { x: 1, y: 0 }, top: 0, x: [1, 3] },
+      ],
+    },
+  ])(
+    "keeps the pieces' color profile when they are $layout",
+    async ({ height, pieces }) => {
+      const profile = Buffer.from("a display's ICC profile");
+
+      const png = await joinedPng({
+        height,
+        pieces: pieces.map(({ left, rows, skip, top, x }) => ({
+          left,
+          png: withIccProfile(
+            rgbPng(
+              PAGE.slice(rows[0], rows[1]).map((row) => ({
+                filter: 2,
+                pixels: row.slice(x[0], x[1]),
+              })),
+            ),
+            profile,
+          ),
+          skip,
+          top,
+        })),
+        width: 3,
+      });
+
+      expect({
+        chunks: pngColorChunks(png).length,
+        page: pageOf(png),
+        profile: pngIccProfile(png)?.toString(),
+      }).toEqual({
+        chunks: 1,
+        page: PAGE.slice(0, height),
+        profile: profile.toString(),
+      });
+    },
+  );
 
   it("draws pieces side by side into one image", async () => {
     const half = (from: number, to: number) => ({

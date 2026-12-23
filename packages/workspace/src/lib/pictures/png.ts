@@ -17,6 +17,12 @@ const SIGNATURE = Uint8Array.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
 
+/**
+ * The chunks that say what color space a PNG's pixels are in: a color
+ * profile, sRGB, a gamma and primaries, or coding points.
+ */
+const COLOR_CHUNKS = new Set(["cHRM", "cICP", "gAMA", "iCCP", "sRGB"]);
+
 /** PNG's color types this codec reads and writes: gray, RGB, gray with alpha, RGBA. */
 const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 4: 2, 6: 4 };
 
@@ -133,13 +139,18 @@ function filteredRows({ data, height, width }: Bitmap): FilteredRows {
   return { colorType: 6, rows };
 }
 
-/** A PNG of rows as a PNG keeps them, eight bits a channel, their zlib stream given. */
+/**
+ * A PNG of rows as a PNG keeps them, eight bits a channel, their zlib stream
+ * given, in the color space `colorChunks` say (`pngColorChunks`), or untagged.
+ */
 function pngOfRows({
+  colorChunks = [],
   colorType,
   compressed,
   height,
   width,
 }: {
+  colorChunks?: readonly Uint8Array[] | undefined;
   colorType: number;
   compressed: Uint8Array;
   height: number;
@@ -153,6 +164,7 @@ function pngOfRows({
   return Buffer.concat([
     SIGNATURE,
     chunk("IHDR", header),
+    ...colorChunks,
     chunk("IDAT", compressed),
     chunk("IEND", Buffer.alloc(0)),
   ]);
@@ -183,15 +195,17 @@ export function encodePng(
  * A PNG of rows as a PNG keeps them (`parts`, one after another), compressed
  * a band at a time on several of the process's threads at once
  * (`deflateInBands`), for a picture large enough that one thread's zlib is
- * most of the wait. `fast` is `encodePng`'s.
+ * most of the wait. `fast` is `encodePng`'s, `colorChunks` `pngOfRows`'s.
  */
 export async function pngInBands(
   {
+    colorChunks,
     colorType,
     height,
     parts,
     width,
   }: {
+    colorChunks?: readonly Uint8Array[] | undefined;
     colorType: number;
     height: number;
     parts: readonly Uint8Array[];
@@ -200,6 +214,7 @@ export async function pngInBands(
   { fast = false }: { fast?: boolean } = {},
 ): Promise<Buffer> {
   return pngOfRows({
+    colorChunks,
     colorType,
     compressed: await deflateInBands(
       parts,
@@ -210,14 +225,21 @@ export async function pngInBands(
   });
 }
 
-/** The PNG `encodePng` makes of a bitmap, compressed as `pngInBands` does. */
+/**
+ * The PNG `encodePng` makes of a bitmap, compressed as `pngInBands` does, in
+ * the color space `colorChunks` say.
+ */
 export async function encodePngInBands(
   bitmap: Bitmap,
-  options: { fast?: boolean } = {},
+  {
+    colorChunks,
+    ...options
+  }: { colorChunks?: readonly Uint8Array[] | undefined; fast?: boolean } = {},
 ): Promise<Buffer> {
   const { colorType, rows } = filteredRows(bitmap);
   return await pngInBands(
     {
+      colorChunks,
       colorType,
       height: bitmap.height,
       parts: [rows],
@@ -234,6 +256,51 @@ function chunk(type: string, body: Uint8Array): Buffer {
   const crc = Buffer.alloc(4);
   crc.writeUInt32BE(zlib.crc32(body, zlib.crc32(head.subarray(4))), 0);
   return Buffer.concat([head, body, crc]);
+}
+
+/** A PNG's chunks in order up to its end, each with its type, its body, and its bytes whole. */
+function chunksOf(
+  bytes: Buffer,
+): { body: Buffer; type: string; whole: Buffer }[] {
+  const found: { body: Buffer; type: string; whole: Buffer }[] = [];
+  for (let at = 8; at + 8 <= bytes.length;) {
+    const length = bytes.readUInt32BE(at);
+    const type = bytes.toString("latin1", at + 4, at + 8);
+    found.push({
+      body: bytes.subarray(at + 8, at + 8 + length),
+      type,
+      whole: bytes.subarray(at, at + 12 + length),
+    });
+    if (type === "IEND") {
+      break;
+    }
+    at += 12 + length;
+  }
+  return found;
+}
+
+/**
+ * The chunks of a PNG that say what color space its pixels are in, whole,
+ * as `pngOfRows` writes them into another PNG of the same pixels. A display
+ * that is not sRGB tags a page's capture with its own profile.
+ */
+export function pngColorChunks(png: Uint8Array): Buffer[] {
+  return chunksOf(Buffer.from(png.buffer, png.byteOffset, png.byteLength))
+    .filter(({ type }) => COLOR_CHUNKS.has(type))
+    .map(({ whole }) => whole);
+}
+
+/** The ICC profile a PNG's `iCCP` chunk holds, uncompressed; undefined for a PNG with none. */
+export function pngIccProfile(png: Uint8Array): Buffer | undefined {
+  const found = chunksOf(
+    Buffer.from(png.buffer, png.byteOffset, png.byteLength),
+  ).find(({ type }) => type === "iCCP");
+  // The profile's name, a zero, the compression method's byte, then the
+  // profile's zlib stream.
+  const named = found?.body.indexOf(0) ?? -1;
+  return found && named >= 0
+    ? zlib.inflateSync(found.body.subarray(named + 2))
+    : undefined;
 }
 
 /**

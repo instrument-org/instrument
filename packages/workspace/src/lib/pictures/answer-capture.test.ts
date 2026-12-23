@@ -2,6 +2,7 @@ import type { Protocol } from "devtools-protocol";
 
 import { describe, expect, it, vi } from "vitest";
 
+import { withIccProfile } from "../../test/helpers/rgb-png";
 import { type BrowserConfig, type BrowserTargetId } from "../../types";
 import { answerCapture, encodeCapture } from "./answer-capture";
 import { type Bitmap, decodePng, encodePng } from "./png";
@@ -141,6 +142,54 @@ describe("answerCapture", () => {
       released: capture.release.mock.calls.length,
       rows: rowValues(decodePng(Buffer.from(data, "base64"))),
     }).toEqual({ held: 1, released: 1, rows: [0, 1, 2, 3, 4] });
+  });
+
+  it("keeps the pieces' color profile in a JPEG of a page taller than the viewport", async () => {
+    // Larger than one JPEG segment has room for, so it is split in two.
+    const profile = Buffer.alloc(70_000, 7);
+    profile.write("a display's ICC profile");
+    const send = vi.fn((method: string, params: unknown) => {
+      if (method === "Page.getLayoutMetrics") {
+        return Promise.resolve({
+          cssContentSize: { height: 5, width: 2, x: 0, y: 0 },
+          cssLayoutViewport: { clientHeight: 2, clientWidth: 2 },
+        });
+      }
+      const { clip } = params as Protocol.Page.CaptureScreenshotRequest;
+      return Promise.resolve({
+        data: withIccProfile(
+          encodePng(
+            rowsFrom(clip?.width ?? 0, clip?.height ?? 0, clip?.y ?? 0),
+          ),
+          profile,
+        ).toString("base64"),
+      });
+    });
+
+    const { data } = (await asked(
+      captureOf(),
+      "Page.captureScreenshot",
+      { captureBeyondViewport: true, format: "jpeg" },
+      send,
+    )) as Protocol.Page.CaptureScreenshotResponse;
+
+    // Each segment up to the image's data: its marker, and an ICC
+    // profile's part where it is one.
+    const jpeg = Buffer.from(data, "base64");
+    const markers: string[] = [];
+    const parts: Buffer[] = [];
+    for (let at = 2; jpeg[at] === 0xff && jpeg[at + 1] !== 0xda;) {
+      const length = jpeg.readUInt16BE(at + 2);
+      markers.push((jpeg[at + 1] ?? 0).toString(16));
+      if (jpeg.toString("latin1", at + 4, at + 16) === "ICC_PROFILE\0") {
+        parts.push(jpeg.subarray(at + 18, at + 2 + length));
+      }
+      at += 2 + length;
+    }
+    expect({
+      first: markers.slice(0, 3),
+      profile: Buffer.concat(parts).equals(profile),
+    }).toEqual({ first: ["e2", "e2", "fe"], profile: true });
   });
 
   it("takes the pieces where the page's zoom draws them", async () => {

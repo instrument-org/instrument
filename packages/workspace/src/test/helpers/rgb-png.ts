@@ -52,3 +52,24 @@ export function rgbPng(rows: { filter: number; pixels: number[][] }[]) {
     chunk("IEND", new Uint8Array()),
   ]);
 }
+
+/**
+ * A PNG with an ICC profile, `iCCP`, after its header, as the guest tags a
+ * capture on a display that is not sRGB.
+ */
+export function withIccProfile(png: Uint8Array, profile: Uint8Array) {
+  const bytes = Buffer.from(png);
+  // The signature and the header, IHDR, which the profile has to follow.
+  const headed = 8 + 25;
+  return Buffer.concat([
+    bytes.subarray(0, headed),
+    chunk(
+      "iCCP",
+      Buffer.concat([
+        Buffer.from("Display P3\0\0", "latin1"),
+        zlib.deflateSync(profile),
+      ]),
+    ),
+    bytes.subarray(headed),
+  ]);
+}

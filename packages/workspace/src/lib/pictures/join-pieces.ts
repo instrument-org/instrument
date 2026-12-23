@@ -2,6 +2,7 @@ import {
   type Bitmap,
   decodePng,
   encodePngInBands,
+  pngColorChunks,
   pngInBands,
   pngRows,
   unfilterRow,
@@ -107,14 +108,13 @@ function unfilteredInPlace(
  * column, each as wide as the image and with the same color type: each
  * piece's filtered rows go in as they are, past what an earlier piece holds,
  * but for the first, whose filter can read the row above, which in the
- * image is another piece's (`unfilteredInPlace`). Undefined for pieces laid
- * out any other way.
+ * image is another piece's (`unfilteredInPlace`), in the color space
+ * `colorChunks` say. Undefined for pieces laid out any other way.
  */
-async function stackedPng({
-  height,
-  pieces,
-  width,
-}: PiecesToJoin): Promise<Buffer | undefined> {
+async function stackedPng(
+  { height, pieces, width }: PiecesToJoin,
+  colorChunks: readonly Uint8Array[] | undefined,
+): Promise<Buffer | undefined> {
   const read = pieces.map((piece) => ({ ...piece, ...pngRows(piece.png) }));
   const colorType = read[0]?.colorType;
   let top = 0;
@@ -155,16 +155,27 @@ async function stackedPng({
   if (colorType === undefined || lines === 0) {
     return undefined;
   }
-  return await pngInBands({ colorType, height: lines, parts, width });
+  return await pngInBands({
+    colorChunks,
+    colorType,
+    height: lines,
+    parts,
+    width,
+  });
 }
 
 /**
  * The image the pieces make (`PiecesToJoin`) as a PNG: stacked as they are
  * kept where they can be (`stackedPng`), as a full page's are, and drawn
- * into one image that is then encoded otherwise (`joinPieces`).
+ * into one image that is then encoded otherwise (`joinPieces`). Either is in
+ * the color space the first piece says its pixels are in, which every piece
+ * of one capture shares.
  */
 export async function joinedPng(pieces: PiecesToJoin): Promise<Buffer> {
+  const first = pieces.pieces[0];
+  const colorChunks = first && pngColorChunks(first.png);
   return (
-    (await stackedPng(pieces)) ?? (await encodePngInBands(joinPieces(pieces)))
+    (await stackedPng(pieces, colorChunks)) ??
+    (await encodePngInBands(joinPieces(pieces), { colorChunks }))
   );
 }

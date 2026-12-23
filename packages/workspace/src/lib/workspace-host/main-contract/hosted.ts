@@ -30,6 +30,8 @@ export function hostedFromMain(
       main.state.current().hosted.available[feature],
     isPlatformSearchForEveryModel: () =>
       main.state.current().hosted.searchForEveryModel,
-    noteHostedRefusal: rows.noteHostedRefusal,
+    noteHostedRefusal: (refusal) => {
+      void rows.noteHostedRefusal(refusal);
+    },
   };
 }

@@ -58,8 +58,8 @@ function cacheFromMain<Model>({
       }
       sentAt.set(cacheIdentifier, now);
       hold(
-        (lists) => {
-          const { [cacheIdentifier]: _written, ...others } = lists;
+        (held) => {
+          const { [cacheIdentifier]: _written, ...others } = held;
           // An empty list is a cold cache, which main reads as none.
           return models.length > 0
             ? { ...others, [cacheIdentifier]: models }

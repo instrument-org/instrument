@@ -204,24 +204,32 @@ describe("the quit, with the workspace in its host process", () => {
   it("stops the host while the copier makes its last send, once the records are disposed", async () => {
     const host = await freshQuit();
     const done: string[] = [];
+    const recordsSent = Promise.withResolvers<void>();
+    const hostStopped = Promise.withResolvers<void>();
     const stages = host.workspaceQuitStages({
       capture: vi.fn(),
       host: host.hostClientNow,
       sendRecords: async () => {
         done.push("sending records");
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await recordsSent.promise;
         done.push("records sent");
       },
       stopHostProcess: async () => {
         done.push("stopping host");
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        await hostStopped.promise;
         done.push("host stopped");
       },
       warn: () => undefined,
     });
 
     const stopped = stages.stopServices();
-    await vi.advanceTimersByTimeAsync(100);
+    // The send is still under way when the host is asked to stop.
+    await vi.waitFor(() => {
+      expect(done).toEqual(["sending records", "stopping host"]);
+    });
+    hostStopped.resolve();
+    recordsSent.resolve();
+    await stopped;
 
     expect(done).toEqual([
       "sending records",
@@ -229,7 +237,5 @@ describe("the quit, with the workspace in its host process", () => {
       "host stopped",
       "records sent",
     ]);
-    await vi.advanceTimersByTimeAsync(50);
-    await stopped;
   });
 });

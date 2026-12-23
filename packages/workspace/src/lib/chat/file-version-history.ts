@@ -24,7 +24,7 @@ import { sessionToolFs } from "../tool-fs";
 import { workDir, workFoldersRoot } from "../work-dir";
 import { reachedPath, shellPath } from "../workspace-fs-layout";
 import { thisDevice } from "./asks";
-import { keptOf, versionRecords } from "./version-records";
+import { keptOf, type VersionRecord, versionRecords } from "./version-records";
 import { VERSIONS_FOLDER, VERSIONS_FOLDERS } from "./versions-folder";
 
 const FileVersionSchema = z.object({
@@ -342,9 +342,9 @@ type UndoableReply = z.output<typeof UndoableReplySchema>;
  * kept before first changing it in the round, or else to the newest version
  * recorded before the round; it stays when there is neither on this
  * computer (a file the round made, one changed by a program no copy was kept
- * for), when the copy was edited since it was kept, or when the file already
- * holds those contents. A reply with nothing to put back is left out, so
- * nothing offers to undo it.
+ * for), when the copy was edited since it was kept, when the file was edited
+ * since the round (`editedSince`), or when it already holds those contents.
+ * A reply with nothing to put back is left out, so nothing offers to undo it.
  */
 export async function undoableReplies({
   chatId,
@@ -407,7 +407,12 @@ export async function undoableReplies({
       if (
         before?.copy !== undefined &&
         (await hashOf(before.copy)) === before.hash &&
-        (await hashOf(file)) !== before.hash
+        (await hashOf(file)) !== before.hash &&
+        !editedSince({
+          now: await hashOf(file),
+          records: records.filter((record) => record.file === file),
+          round,
+        })
       ) {
         back.push({ copy: before.copy, file });
       } else {
@@ -419,6 +424,38 @@ export async function undoableReplies({
     }
   }
   return undoable;
+}
+
+/**
+ * Whether a file was changed outside the chat's replies since `round` last
+ * handed it over, so putting back what it was before the round would take
+ * that change with it: it holds contents (`now`) the chat has no version of,
+ * or what a later turn or a restore found there was new to the chat. A
+ * change a turn made without handing the file over reads the same, and the
+ * file is left alone then too. `records` are the file's, oldest first; a
+ * file that is gone has nothing to lose.
+ */
+function editedSince({
+  now,
+  records,
+  round,
+}: {
+  now: string | undefined;
+  records: readonly VersionRecord[];
+  round: StoreId.Message;
+}): boolean {
+  if (now !== undefined && !records.some((record) => record.hash === now)) {
+    return true;
+  }
+  const handedOver = records.findLastIndex(
+    (record) => record.kind === "reply" && record.round === round,
+  );
+  return records.some(
+    (record, index) =>
+      index > handedOver &&
+      (record.kind === "original" || record.kind === "before-restore") &&
+      !records.slice(0, index).some((earlier) => earlier.hash === record.hash),
+  );
 }
 
 /**

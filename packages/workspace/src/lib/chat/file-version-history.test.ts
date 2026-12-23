@@ -265,6 +265,67 @@ describe("undoableReplies", () => {
     await fs.writeFile(first.copy ?? "", "edited");
     expect(await undoable()).toEqual([]);
   });
+
+  it("leaves a file edited since the reply as it is, and puts back the rest", async () => {
+    const notes = path.join(dir, "notes.md");
+    const plan = path.join(dir, "plan.md");
+    turn("s-chat", "m1", [[[await kept(notes, "A"), await kept(plan, "A")]]]);
+    turn("s-chat", "m2", [[[await kept(notes, "B"), await kept(plan, "B")]]]);
+    await fs.writeFile(notes, "B, and the person's line");
+    expect(await undoable()).toEqual([
+      { back: ["plan.md"], messageId: "m2", stay: ["notes.md"] },
+    ]);
+    await undoReplyFiles({ chatId: "c" as never, messageId: "m2" as never });
+    expect(await fs.readFile(notes, "utf8")).toBe("B, and the person's line");
+    expect(await fs.readFile(plan, "utf8")).toBe("A");
+  });
+
+  it("leaves a file edited between the reply and a later one to the later one's Undo", async () => {
+    const notes = path.join(dir, "notes.md");
+    turn("s-chat", "m1", [[[await kept(notes, "A")]]]);
+    turn("s-chat", "m2", [[[await kept(notes, "B")]]]);
+    const edited = await kept(notes, "B, and the person's line");
+    turn("s-chat", "m3", [
+      [[edited], "original"],
+      [[await kept(notes, "C, and the person's line")]],
+    ]);
+    expect(await undoable()).toEqual([
+      { back: ["notes.md"], messageId: "m3", stay: [] },
+    ]);
+    await undoReplyFiles({ chatId: "c" as never, messageId: "m3" as never });
+    expect(await fs.readFile(notes, "utf8")).toBe("B, and the person's line");
+    expect(await undoable()).toEqual([]);
+  });
+
+  it("leaves a file holding an edit the person restored from its versions", async () => {
+    const chatId = "c" as never;
+    const notes = path.join(dir, "notes.md");
+    const first = await kept(notes, "A");
+    turn("s-chat", "m1", [[[first]]]);
+    turn("s-chat", "m2", [[[await kept(notes, "B")]]]);
+    await fs.writeFile(notes, "B, and the person's line");
+    const { replaced } = await restoreFileVersion({
+      chatId,
+      copy: first.copy ?? "",
+      file: notes,
+    });
+    await restoreFileVersion({ chatId, copy: replaced ?? "", file: notes });
+    expect(await fs.readFile(notes, "utf8")).toBe("B, and the person's line");
+    expect(await undoable()).toEqual([]);
+  });
+
+  it("still takes a file back past a later reply when nobody edited it between them", async () => {
+    const notes = path.join(dir, "notes.md");
+    turn("s-chat", "m1", [[[await kept(notes, "A")]]]);
+    turn("s-chat", "m2", [[[await kept(notes, "B")]]]);
+    const original = await kept(notes, "B");
+    turn("s-chat", "m3", [
+      [[original], "original"],
+      [[await kept(notes, "C")]],
+    ]);
+    await undoReplyFiles({ chatId: "c" as never, messageId: "m2" as never });
+    expect(await fs.readFile(notes, "utf8")).toBe("A");
+  });
 });
 
 describe("fileVersionHistory", () => {

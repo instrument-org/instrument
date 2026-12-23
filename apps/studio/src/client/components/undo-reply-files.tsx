@@ -80,6 +80,22 @@ export function UndoReplyFiles({
     return null;
   }
   const { back, stay } = reply;
+  // Every file was edited, or put back, since the button last showed.
+  const sayChanged = () => {
+    toast.info(
+      back.length === 1
+        ? "That file has changed since this reply"
+        : "Those files have changed since this reply",
+    );
+  };
+  const ask = async () => {
+    const { data } = await undoable.refetch({ cancelRefetch: false });
+    if (data?.some((each) => each.messageId === messageId)) {
+      setOpen(true);
+    } else {
+      sayChanged();
+    }
+  };
   const undo = async () => {
     setUndoing(true);
     const done = await rpcClient.workspace.chats.undoReplyFiles
@@ -103,7 +119,7 @@ export function UndoReplyFiles({
     setOpen(false);
     const { restored } = done;
     if (restored.length === 0) {
-      toast.info("Those files already match how they were before this reply");
+      sayChanged();
       return;
     }
     toast(
@@ -124,8 +140,7 @@ export function UndoReplyFiles({
         )}
         aria-label="Undo changes"
         onClick={() => {
-          setOpen(true);
-          void undoable.refetch({ cancelRefetch: false });
+          void ask();
         }}
         type="button"
       >

@@ -35,7 +35,7 @@ const SITES = {
   notion: {
     title: "Pricing and packaging · Notion",
     host: "notion.so",
-    mark: (s) => brand("notion", s ? s.split(" ")[0] : "size-4"),
+    mark: (s) => brand("notion", `${s ? s.split(" ")[0] : "size-4"} rounded-[3px] bg-white`),
   },
 };
 
@@ -122,7 +122,7 @@ const pricing = (stage = 1) =>
           "The comparison is ready: at 10 agents our Team plan is 18% under Zendesk Suite Team and 8% under Freshdesk Pro. Intercom looks cheaper per seat, but its AI agent bills per resolution.",
         )
       : "",
-    stage >= 3 ? fileRow("comparison") + fileRow("prices") : "",
+    stage >= 3 ? fileCards(["comparison", "prices"]) : "",
   ]
     .filter(Boolean)
     .join("");

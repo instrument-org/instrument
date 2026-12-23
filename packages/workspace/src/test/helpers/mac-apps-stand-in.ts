@@ -546,7 +546,8 @@ function helperAnswer(args: string[]): string {
           link: `ical://ekevent/20261029T210000Z/${id}?method=show&options=more`,
           location: flag(args, "location") ?? null,
           notes: flag(args, "notes") ?? null,
-          repeats: false,
+          ...(flag(args, "repeat") && { repeat: flag(args, "repeat") }),
+          repeats: Boolean(flag(args, "repeat")),
           start: flag(args, "start") ?? null,
           title: flag(args, "title") ?? "",
           url: null,
@@ -584,6 +585,13 @@ function helperAnswer(args: string[]): string {
           const item = itemWithId(store[kind], flag(args, "id"));
           if (args[0] === "complete-reminder") {
             item.completed = !args.includes("--undo");
+          }
+          const rule = flag(args, "repeat");
+          if (args[0] === "update-event" && rule !== undefined) {
+            delete item.repeat;
+            Object.assign(item, rule && { repeat: rule }, {
+              repeats: rule !== "",
+            });
           }
           if (args[0] === "update-reminder") {
             setReminderDetails(item, args);

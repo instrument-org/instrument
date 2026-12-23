@@ -33,7 +33,7 @@ func eventLink(_ event: EKEvent) -> String {
 }
 
 func eventAnswer(_ event: EKEvent) -> [String: Any] {
-  [
+  var answer: [String: Any] = [
     "allDay": event.isAllDay,
     "attendees": (event.attendees ?? []).map { attendee -> [String: Any] in
       let address = attendee.url.absoluteString
@@ -48,6 +48,16 @@ func eventAnswer(_ event: EKEvent) -> [String: Any] {
     "notes": event.notes ?? NSNull(), "repeats": repeats(event), "start": iso(event.startDate),
     "title": event.title ?? "", "url": event.url?.absoluteString ?? NSNull(),
   ]
+  if let rule = event.recurrenceRules?.first { answer["repeat"] = ruleText(rule) }
+  return answer
+}
+
+/// `--repeat` as an event's rules, none when empty; nil when it was not given.
+func eventRulesGiven() -> [EKRecurrenceRule]? {
+  guard let text = given["repeat"] else { return nil }
+  if text.isEmpty { return [] }
+  if hourlyInterval(text) != nil { fail("An event repeats daily at most, not hourly.") }
+  return [recurrenceRule(text)]
 }
 
 func eventWithId(_ id: String) -> EKEvent {
@@ -111,6 +121,7 @@ func addEventAnswer() -> [String: Any] {
   event.calendar = calendar
   event.location = given["location"]
   event.notes = given["notes"]
+  if let rules = eventRulesGiven() { event.recurrenceRules = rules }
   do { try store.save(event, span: .thisEvent) } catch {
     fail("Could not add the event: \(error.localizedDescription)")
   }
@@ -146,8 +157,27 @@ func updateEventAnswer() -> [String: Any] {
   {
     event.calendar = calendar
   }
+  if let rules = eventRulesGiven() {
+    if repeats(event) && spanGiven() != .futureEvents {
+      fail(
+        "How an event repeats changes from this one on, never for one alone; pass --span future.")
+    }
+    event.recurrenceRules = rules
+  }
   do { try store.save(event, span: spanGiven(), commit: true) } catch {
     fail("Could not change the event: \(error.localizedDescription)")
+  }
+  // A COUNT given partway through a series is spent on the events before this
+  // one too. Saved, this event starts a series of its own, which counts right.
+  if let rules = eventRulesGiven(), let count = rules.first?.recurrenceEnd?.occurrenceCount,
+    count > 0, event.recurrenceRules?.first?.recurrenceEnd?.occurrenceCount != count
+  {
+    event.recurrenceRules = rules
+    do { try store.save(event, span: .futureEvents, commit: true) } catch {
+      fail(
+        "The event was changed, but it repeats fewer than \(count) times: \(error.localizedDescription)"
+      )
+    }
   }
   return eventAnswer(event)
 }

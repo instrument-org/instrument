@@ -30,6 +30,9 @@ const CalendarSchema = z.object({
   writable: z.boolean(),
 });
 
+const REPEAT_WORDS =
+  "FREQ=WEEKLY;BYDAY=MO,WE or FREQ=MONTHLY;BYDAY=-1FR, with INTERVAL, UNTIL or COUNT";
+
 const EventSchema = z.object({
   allDay: z.boolean(),
   attendees: z.array(
@@ -41,6 +44,7 @@ const EventSchema = z.object({
   link: z.string().nullable(),
   location: z.string().nullable(),
   notes: z.string().nullable(),
+  repeat: z.string().optional(),
   repeats: z.boolean(),
   start: z.string().nullable(),
   title: z.string(),
@@ -269,6 +273,13 @@ export const CALENDAR_APP: MacAppDefinition = {
         end: z.string().min(1).optional(),
         location: z.string().min(1).optional(),
         notes: z.string().min(1).optional(),
+        repeat: z
+          .string()
+          .min(1)
+          .optional()
+          .meta({
+            description: `An iCalendar rule, counted from the start: ${REPEAT_WORDS}.`,
+          }),
         start: z.string().min(1),
         title: z.string().min(1),
       },
@@ -299,6 +310,12 @@ export const CALENDAR_APP: MacAppDefinition = {
         id: Id("event"),
         location: Clearable,
         notes: Clearable,
+        repeat: z
+          .string()
+          .optional()
+          .meta({
+            description: `An iCalendar rule: ${REPEAT_WORDS}. Empty ends the repeat. An event that already repeats takes it with span future.`,
+          }),
         span: Span,
         start: z.string().min(1).optional(),
         title: z.string().min(1).optional(),
@@ -377,10 +394,12 @@ const ReminderDetails = {
   priority: z.enum(["none", "low", "medium", "high"]).optional().meta({
     description: "The exclamation marks by the title. It sets no alarm.",
   }),
-  repeat: z.string().optional().meta({
-    description:
-      "An iCalendar rule, counted from the due: FREQ=WEEKLY;BYDAY=MO,WE or FREQ=MONTHLY;BYDAY=-1FR, with INTERVAL, UNTIL or COUNT. FREQ=HOURLY takes only INTERVAL.",
-  }),
+  repeat: z
+    .string()
+    .optional()
+    .meta({
+      description: `An iCalendar rule, counted from the due: ${REPEAT_WORDS}. FREQ=HOURLY takes only INTERVAL.`,
+    }),
   section: z.string().optional().meta({
     description: "The list's section it goes in, made if there is none.",
   }),

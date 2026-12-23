@@ -20,9 +20,9 @@ import Foundation
 //   instrument-mac add-list --name <n> [--account <a>]
 //   instrument-mac rename-list --list <name> --name <n>
 //   instrument-mac delete-list --list <name>
-//   instrument-mac add-event --title <t> --start <date> [--end <date>] [--calendar <name>] [--location <l>] [--notes <n>]
+//   instrument-mac add-event --title <t> --start <date> [--end <date>] [--calendar <name>] [--location <l>] [--notes <n>] [--repeat <RRULE>]
 //   instrument-mac add-reminder --title <t> [--list <name>] [--due <date>] [--priority none|low|medium|high] [--notes <n>] [<detail>...]
-//   instrument-mac update-event --id <id> [--title <t>] [--start <date>] [--end <date>] [--all-day true|false] [--calendar <name>] [--location <l>] [--notes <n>] [--span this|future]
+//   instrument-mac update-event --id <id> [--title <t>] [--start <date>] [--end <date>] [--all-day true|false] [--calendar <name>] [--location <l>] [--notes <n>] [--repeat <RRULE>] [--span this|future]
 //   instrument-mac delete-event --id <id> [--span this|future]
 //   instrument-mac complete-reminder --id <id> [--undo]
 //   instrument-mac update-reminder --id <id> [--title <t>] [--list <name>] [--due <date>] [--priority none|low|medium|high] [--notes <n>] [--remove-images] [<detail>...]

@@ -130,6 +130,24 @@ describe("the helper apps' arguments", () => {
         "Q4 review",
       ],
     ],
+    [
+      "apple-calendar",
+      "add_event",
+      {
+        repeat: "FREQ=WEEKLY;BYDAY=TU",
+        start: "2026-11-10T09:00",
+        title: "Standup",
+      },
+      [
+        "add-event",
+        "--repeat",
+        "FREQ=WEEKLY;BYDAY=TU",
+        "--start",
+        "2026-11-10T09:00",
+        "--title",
+        "Standup",
+      ],
+    ],
     ["apple-reminders", "list_lists", {}, ["lists"]],
     [
       "apple-reminders",

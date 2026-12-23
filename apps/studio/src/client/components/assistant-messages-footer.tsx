@@ -178,7 +178,7 @@ export function AssistantMessagesFooter({
   return (
     <>
       <Collapsible
-        className="mt-2 flex flex-col gap-2"
+        className="flex flex-col gap-2"
         onOpenChange={(open) => {
           releaseAutoScroll();
           setIsExpanded(open);
@@ -228,7 +228,7 @@ export function AssistantMessagesFooter({
           </div>
           <div className="relative flex min-w-0 flex-1" ref={slotRef}>
             <div
-              className="flex w-max items-center gap-2.5 text-xs whitespace-nowrap text-muted-foreground"
+              className="flex w-max items-center gap-2.5 text-xs whitespace-nowrap text-faint-foreground"
               ref={detailsRef}
             >
               {[
@@ -274,7 +274,7 @@ export function AssistantMessagesFooter({
                       the mid-dots on either side sit as far from its text as
                       they do from the plain text beside them. */}
                       <Button
-                        className="-mx-2.5 font-normal"
+                        className="-mx-2.5 font-normal text-faint-foreground"
                         size="xs"
                         variant="ghost-muted"
                       >

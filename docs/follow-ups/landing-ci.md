@@ -1,27 +1,33 @@
-# Whether CI before landing keeps main green for what it costs a landing
+# Whether main stays green enough when CI runs after a landing
 
-**Status:** open · **Check after:** 2027-01-08, after three weeks of landings through it · **Last checked:** never
+**Status:** open · **Check after:** 2026-12-30, after a week of landings that don't wait for CI · **Last checked:** 2026-12-23
 
 ## What we're waiting to learn
 
-`scripts/land.sh` runs CI on a change merged onto main before the change queues (`scripts/land-checks.sh ci`), and the change lands only when that run fails nothing main's last few runs did not. Before it, a landing's checks ran on the development Mac alone with no browser tests, so Linux, Windows and browser breaks reached main and showed up only in CI after the push. From 2026-12-01 to 12-17, 364 of 536 finished CI runs on main failed (68%), main was red 239 of 390 hours, and only 115 of 1,077 failed-test occurrences were one-run flakes; the rest stayed red until someone fixed them, for up to six days. In return a landing waits for a CI run, 8 to 15 minutes, outside the queue.
+`scripts/land.sh` lands a change on the checks this computer runs, and CI (Linux, Windows, browser tests) runs after the push, with `scripts/land-checks.sh after-push` handing what it turned red to the session that landed it. `LAND_CI=1` runs CI first, and a release needs CI green on the commit it tags (the `monitored-release` skill). The bet is that breaks reaching main are few and short, and cost less than every landing waiting for CI. The Result below is what that wait cost and caught while every landing had it, from 1a2bbc8af (2026-12-18) on.
 
 ## The signal
 
-- Main's red share: `gh run list --workflow ci.yml --branch main --event push --limit 500 --json conclusion,createdAt` per day, against the 68% above. Landings are only part of what reaches main: commits made in the primary checkout and pushed by hand skip the gate.
-- What a landing waits: runs on `land/*` branches (`gh run list --workflow ci.yml --json headBranch,createdAt,updatedAt,conclusion` filtered to `land/`), their wall time and how many failed.
-- How often the rerun of failed jobs saved a landing: `land/*` runs with `run_attempt` 2 that ended green.
-- Whether a red main still traces to landings: for each run on main that turned a test red (`scripts/ci-state.ts main`), whether the commit came through `land.sh` (a `merge worktree-*` or branch entry in `git reflog main`) or a direct commit.
+- Main's red share: `gh run list --workflow ci.yml --branch main --event push --limit 500 --json conclusion,createdAt`, counting the hours from each finished run to the next as red when the first failed.
+- How long each break lasts: from the first failed run to the next green one.
+- What a landing takes: first `scripts/land.sh` to on main, in session transcripts.
+- Which landings ran with `LAND_CI=1`: runs on `land/*` branches.
 
 ## Where to look
 
-GitHub Actions for the repo, and `git reflog main` in the primary checkout on the development Mac.
+GitHub Actions for the repo, and session transcripts on the development Mac.
 
 ## What each answer means
 
-- **Main red far less, landings rarely stopped by flakes:** close it.
-- **Main still red, mostly from direct commits:** put direct pushes of main through the same CI step, accepting that one red run holds back every session's commits behind it.
-- **Main still red from landings:** look at what got through: a batch (branches CI checked one at a time), or main moving during the run.
-- **Many landings stopped by a flake even after the rerun:** fix or delete those tests, as AGENTS.md's Tests section asks.
+- **Main red under 15% of hours and no break over two hours:** close it.
+- **Main red more than that:** look at what broke it. Breaks from landings go back to waiting for CI by default (`ci_checks` in `scripts/land-checks.sh`); breaks from commits made in the primary checkout never had the wait, so it would not help them.
+- **A platform bug reached a release:** the release check failed at its job; fix that rather than the landing.
 
 ## Result
+
+Checked 2026-12-23, over the landings since 2026-12-18.
+
+- **Cost:** 132 landings spent 43 hours between their first CI run and reaching main: 13 in the last CI run, 9 in the queue and local checks after it, 22 in earlier tries and their fixes. First try to on main went from a median of 2.9 minutes (90th percentile 14) to 15.1 (45).
+- **Caught:** of 16 refusals from 2026-12-20 to 12-23, 5 were failures the landing did not cause, 5 were ones the local checks also cover, and 6 were ones only CI shows. Five of those 6 were faults in tests; one was a real bug, on Windows.
+- **Local refusals after a green run:** 15 of the 22 that could be read were packages main had gained and the worktree had not installed, each costing another CI run. agent-hooks 1.16 (27bd66497) installs them.
+- **Main's red share** fell from 266 of 427 hours to 2 of 69, but not because of the wait alone: main stayed red for two days after it began and cleared with f63c05a88, which passes a browser test that passes on a retry, and 244 of the 444 commits after that reached main from the primary checkout without the wait.

@@ -46,6 +46,17 @@ git worktree add --detach <scratch>/verify <sha>
 cd <scratch>/verify && pnpm check-and-test:ci --force
 ```
 
+That run covers this platform alone, and a landing reaches main before CI has run on it, so CI has to pass on the same sha before you tag: it runs the Linux, Windows and browser tests. Start it alongside the local run. When main's own run on that sha finished, read that one; otherwise give the sha a run of its own, which a later push to main cannot replace:
+
+```bash
+gh run list --workflow ci.yml --commit <sha> --json databaseId,headBranch,status,conclusion
+git push origin <sha>:refs/heads/land/release-<version>
+gh run watch <id> --exit-status
+git push origin --delete land/release-<version>
+```
+
+Run a failure once more with `gh run rerun <id> --failed`. One that fails again holds the tag until it is fixed, or until the person says to ship with it.
+
 **4. Know the baseline before calling anything broken.** `check:unused` (knip) has failed across several releases in a row. Check the previous tag out in the same worktree and run `pnpm knip` there before reporting a regression. `--output-logs errors-only` prints nothing for a passing task, so read the final `Tasks: N successful, M total` line rather than reading a quiet log as a full run.
 
 **5. Check what the agent is told about the app.** Start this while step 3 runs. It never holds the tag: what it finds goes in the release report, and only a finding that would have the agent tell people to do something harmful waits for a person. Take the range the notes use, from the last published release (`gh release list`) to HEAD.

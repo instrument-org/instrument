@@ -28,8 +28,8 @@ export type InstructionsChange =
 /** What a session was last told of its project and the workspace's instructions. */
 interface Picture {
   /**
-   * `null` for none. `unread`: its folder has never been on the computer
-   * that wrote to the chat, so what its instructions say is not known.
+   * `null` for none. `unread`: its instructions have never been read for the
+   * chat, so what they say is not known.
    */
   project?: (Project & { unread?: true }) | null;
   /** Empty for none. */
@@ -106,14 +106,14 @@ export function instructionsChanges(
 
 /**
  * The project a part names. One whose folder is not on the computer that
- * wrote the part has no instructions there to read, so it keeps the ones it
- * was last known by.
+ * wrote the part, or whose instructions could not be read there just then,
+ * keeps the instructions it was last known by.
  */
 function projectAsKnown(
   known: Picture["project"],
   { project }: SessionMessageDataPart.ProjectDataPart,
 ): Picture["project"] {
-  if (!project?.missing) {
+  if (!project?.missing && !project?.instructionsNotRead) {
     return project;
   }
   if (!known || !isSameProject(known, project)) {

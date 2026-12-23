@@ -893,11 +893,13 @@ async function createProjectPart({
  * Where a project's primary folder is, as a message names it: as the
  * shell spells it, and `missing` where it is not on this computer, by
  * having no folder recorded here or none on disk where it was; the file
- * its instructions came from where that is not `AGENTS.md`.
+ * its instructions came from where that is not `AGENTS.md`, and
+ * `instructionsNotRead` where that file could not be read just now.
  */
 async function primaryFolderFields(project: ListedProject): Promise<{
   folder?: string;
   instructionsFile?: string;
+  instructionsNotRead?: true;
   missing?: true;
 }> {
   const folder = AbsolutePathSchema.safeParse(project.folder);
@@ -909,6 +911,9 @@ async function primaryFolderFields(project: ListedProject): Promise<{
     ...(project.instructionsFile === undefined
       ? {}
       : { instructionsFile: project.instructionsFile }),
+    ...(onDisk && project.instructionsNotRead
+      ? { instructionsNotRead: true as const }
+      : {}),
     ...(onDisk ? {} : { missing: true as const }),
   };
 }

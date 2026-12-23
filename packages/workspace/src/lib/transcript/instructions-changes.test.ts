@@ -15,6 +15,7 @@ type Picture = {
     folders?: string[];
     id?: string;
     instructions?: string;
+    instructionsNotRead?: true;
     missing?: true;
     name: string;
   } | null;
@@ -206,6 +207,14 @@ describe("instructionsChanges", () => {
         { project: written, workspace: "Be brief" },
       ]),
     ).toEqual([[], [], []]);
+    const downloading = { ...gaming, instructionsNotRead: true as const };
+    expect(
+      changesOf([
+        { project: written },
+        { project: downloading },
+        { project: { ...gaming, instructions: "Raids" } },
+      ]).map((found) => found.length),
+    ).toEqual([0, 0, 1]);
     // Never read before, so what they said then is not known.
     expect(changesOf([{ project: elsewhere }, { project: written }])).toEqual([
       [],

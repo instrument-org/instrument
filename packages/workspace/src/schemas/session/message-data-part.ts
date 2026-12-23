@@ -1064,6 +1064,11 @@ export namespace SessionMessageDataPart {
     folder: z.string().optional(),
     /** The file its instructions were read from where that is not `AGENTS.md`. */
     instructionsFile: z.string().optional(),
+    /**
+     * Its instructions file was there and could not be read for the message,
+     * as one still downloading from the cloud.
+     */
+    instructionsNotRead: z.literal(true).optional(),
     /** Set where its primary folder was not on the computer that sent the message. */
     missing: z.literal(true).optional(),
   };

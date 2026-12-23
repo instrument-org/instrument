@@ -12,6 +12,7 @@ import { neutralizeTags, systemNote } from "./system-note";
 type ProjectPlace = {
   folder?: string;
   instructionsFile?: string;
+  instructionsNotRead?: true;
   missing?: true;
   name: string;
 };
@@ -43,7 +44,11 @@ export function projectModelNote({
       ? [
           `What every chat under "${project.name}" is told, from its ${file}:\n<project_instructions>\n${neutralizeTags(instructions, ["project_instructions"])}\n</project_instructions>`,
         ]
-      : []),
+      : project.instructionsNotRead
+        ? [
+            `${notReadText(project)} Keep following the previous instructions for "${project.name}", if any. If they could matter to this request, tell the user you couldn't read them yet.`,
+          ]
+        : []),
     ...(project.folders?.length
       ? [
           `Folders the work under "${project.name}" uses, attached to this chat: ${project.folders.map((folder) => `\`${folder}\``).join(", ")}.`,
@@ -68,6 +73,11 @@ function filedFolderText(project: ProjectPlace): string {
     return `Its folder, \`${PROJECTS_FOLDER_NAME}/${project.name}/\` in the user's ${APP_NAME} folder (\`$${FOLDER_VARIABLES.project}\`), has the project's finished work, and its ${PROJECT_FILE_NAME} is what every chat under it should know.`;
   }
   return `Its folder is \`${project.folder}/\` (\`$${FOLDER_VARIABLES.project}\`), and its ${instructionsFileName(project)} there is what every chat under it should know.`;
+}
+
+/** Says a project's instructions are there and were not read, never that it has none. */
+function notReadText(project: ProjectPlace): string {
+  return `Its instructions in \`${instructionsPath(project)}\` could not be read for this message; the file may still be downloading from the cloud.`;
 }
 
 /** The name of the file a project's instructions are in. */
@@ -111,6 +121,9 @@ export function projectMentionsModelNote({
     const said = `The user named the project ${mark}"${project.name}" (${mentionedFolder(project)}) in the message above.`;
     if (instructions) {
       return `${said} Follow its instructions for this message, from its ${instructionsFileName(project)}:\n<project_instructions>\n${neutralizeTags(instructions, ["project_instructions"])}\n</project_instructions>`;
+    }
+    if (project.instructionsNotRead) {
+      return `${said} ${notReadText(project)} If they could matter to this request, tell the user you couldn't read them yet.`;
     }
     return project.missing
       ? said

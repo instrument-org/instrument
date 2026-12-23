@@ -2004,11 +2004,12 @@ export function createAgentBrowserCommand({
     // after a command that changed or read the page, whether it asks for a
     // check only the user can complete, whether the app zoomed it out to
     // the desktop width, whether the app has a guide to its site, and whether
-    // the site is an app's that needs the user to sign in.
+    // the site is an app's that needs the user to sign in. Each is told once,
+    // so a stopped call, whose output nobody reads, leaves them for the next.
     const notes = [
       screenshotNote,
       ...(heldRead?.notes() ?? []),
-      ...(drivesChatTabs
+      ...(drivesChatTabs && !ctx.signal?.aborted
         ? [
             pageOpenedTabsNote({ sessionId }),
             pageDownloadsNote({ sessionId }),

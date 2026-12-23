@@ -2,12 +2,19 @@ import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { appTabsAtom } from "@/client/components/window/app-tabs";
 import { matchScreen } from "@/shared/window/window-href";
 import { zoomAtom } from "@/client/atoms/zoom";
-import { type Capture, type CaptureContext } from "@/shared/captures";
+import {
+  type Capture,
+  type CaptureContext,
+  captureUrl,
+} from "@/shared/captures";
+import { runTimeWords } from "@/shared/run-time-words";
+import { PictureLead } from "@/client/components/toast-leads";
 import { toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { atom, getDefaultStore, useAtomValue } from "jotai";
+import { createElement } from "react";
 
 /** The newest capture, shown in the corner until it is put away. */
 export const captureThumbnailAtom = atom<Capture | null>(null);
@@ -45,13 +52,27 @@ export function useCaptures() {
     : data.filter((capture) => !gone.has(capture.name));
 }
 
+/** A capture's own picture, as a toast about it leads with it. */
+export function captureLead(capture: Pick<Capture, "name" | "stamp">) {
+  return createElement(PictureLead, {
+    isWide: true,
+    src: captureUrl(capture, { small: true }),
+  });
+}
+
 /** The text a capture puts on the clipboard: a note for a coding agent, or its path. */
-export async function copyCaptureText(name: string, kind: "agent" | "path") {
+export async function copyCaptureText(
+  capture: Pick<Capture, "name" | "stamp">,
+  kind: "agent" | "path",
+) {
   try {
-    const { note, path } = await rpcClient.captures.agentNote.call({ name });
+    const { note, path } = await rpcClient.captures.agentNote.call({
+      name: capture.name,
+    });
     await navigator.clipboard.writeText(kind === "agent" ? note : path);
     toast.success(
       kind === "agent" ? "Copied the capture for an agent" : "Copied the path",
+      { lead: captureLead(capture) },
     );
   } catch (error) {
     toast.error("Couldn’t copy the capture", { cause: error });
@@ -76,7 +97,8 @@ export function openCaptureEditor(capture: Capture) {
  * Undo on a toast. It waits aside until the toast goes, and only then goes to
  * the system Trash, which gives nothing back.
  */
-export async function trashCapture(name: string) {
+export async function trashCapture(capture: Capture) {
+  const { meta, name } = capture;
   const store = getDefaultStore();
   const setGone = (on: boolean) => {
     const next = new Set(store.get(trashedAtom));
@@ -110,7 +132,9 @@ export async function trashCapture(name: string) {
       void rpcClient.captures.finishTrash.call({ name });
     }
   };
-  toast(`Moved the capture to the ${osConventions().trash}`, {
+  toast(`Moved to ${osConventions().trash}`, {
+    lead: captureLead(capture),
+    line: meta && runTimeWords(meta.takenAt, Date.now()),
     action: {
       label: UNDO_LABEL,
       onClick: () => {

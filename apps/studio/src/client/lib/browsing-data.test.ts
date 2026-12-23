@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   allTimeNote,
   cacheDetail,
-  clearedMessage,
+  clearedWords,
   cookiesDetail,
   historyDetail,
   sinceOf,
@@ -113,13 +113,13 @@ describe("browsing data", () => {
           { cache: true, history: false, range: "all", siteData: true },
           { cache: true, history: true, range: "all", siteData: false },
         ] as const
-      ).map(clearedMessage),
+      ).map(clearedWords),
     ).toMatchInlineSnapshot(`
       [
-        "Cleared your browsing history from the last hour.",
-        "Cleared your browsing history from the last 7 days, cookies, site data, and cached files.",
-        "Cleared cookies, site data, and cached files.",
-        "Cleared your browsing history and cached files.",
+        "History from the last hour",
+        "History from the last 7 days, cookies, site data and cached files",
+        "Cookies, site data and cached files",
+        "History and cached files",
       ]
     `);
   });

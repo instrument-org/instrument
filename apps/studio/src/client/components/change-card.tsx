@@ -13,8 +13,8 @@ export const SHOWN_ROWS = 5;
 
 /**
  * A card's Undo: whether it is undone (here, or already, on this device or
- * another), whether one is running, and the click. `said` is the toast for
- * everything put back and for all but what the person changed since.
+ * another), whether one is running, and the click. `said` is the toast after
+ * it: `title`, over `kept` where what changed since was left as it is.
  */
 export function useChangeCardUndo({
   call,
@@ -22,7 +22,7 @@ export function useChangeCardUndo({
   undoneBefore,
 }: {
   call: () => Promise<{ skipped: number; undone: number }>;
-  said: { all: string; some: string };
+  said: { kept: string; title: string };
   undoneBefore: boolean;
 }) {
   const [undoing, setUndoing] = useState(false);
@@ -32,11 +32,13 @@ export function useChangeCardUndo({
     return call()
       .then(({ skipped, undone: count }) => {
         if (count === 0) {
-          toast.info("There was nothing left to undo.");
+          toast.info("There was nothing left to undo");
           return;
         }
         setUndone(true);
-        toast.success(skipped === 0 ? said.all : said.some);
+        toast.success(said.title, {
+          description: skipped === 0 ? undefined : said.kept,
+        });
       })
       .catch((error: unknown) => {
         toast.error("Couldn’t undo that", { cause: error });

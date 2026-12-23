@@ -233,7 +233,7 @@ function AnySourceRow({ onStart }: { onStart: (entry: string) => void }) {
         if (!trimmed) {
           // Pressable with nothing in it, and answered: a button greyed out
           // says the feature is off rather than that a field is empty.
-          toast("Name a tool, or paste its website");
+          toast.info("Name a tool, or paste its website");
           return;
         }
         onStart(trimmed);
@@ -352,7 +352,7 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
   const trimmed = answer.trim();
   const start = () => {
     if (!trimmed) {
-      toast("Paste the answer first");
+      toast.info("Paste the answer first");
       return;
     }
     onStart(trimmed);
@@ -360,7 +360,7 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
 
   const copy = async () => {
     await navigator.clipboard.writeText(EXPORT_PROMPT);
-    toast("Copied the question");
+    toast.success("Copied the question");
   };
 
   return (

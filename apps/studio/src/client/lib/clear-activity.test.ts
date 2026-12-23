@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activityClearedMessage, thingsDetail } from "./clear-activity";
+import { activityClearedWords, thingsDetail } from "./clear-activity";
 
 describe("clearing the history of what was done", () => {
   it.each([
@@ -13,28 +13,30 @@ describe("clearing the history of what was done", () => {
 
   it("toasts what was cleared, and from when short of all time", () => {
     expect([
-      activityClearedMessage({
+      activityClearedWords({
         changes: false,
         opened: true,
         range: "hour",
         requests: false,
       }),
-      activityClearedMessage({
+      activityClearedWords({
         changes: true,
         opened: true,
         range: "week",
         requests: true,
       }),
-      activityClearedMessage({
+      activityClearedWords({
         changes: false,
         opened: false,
         range: "all",
         requests: true,
       }),
-    ]).toEqual([
-      "Cleared files and chats you opened from the last hour.",
-      "Cleared files and chats you opened, changes you made, and AI usage from the last 7 days.",
-      "Cleared AI usage.",
-    ]);
+    ]).toMatchInlineSnapshot(`
+      [
+        "Files and chats you opened from the last hour",
+        "Files and chats you opened, changes you made and AI usage from the last 7 days",
+        "AI usage",
+      ]
+    `);
   });
 });

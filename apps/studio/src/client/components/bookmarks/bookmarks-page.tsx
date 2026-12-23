@@ -74,7 +74,7 @@ import { InRow } from "@/client/components/window/row-slots";
 import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import {
   bookmarkName,
-  deletedTitle,
+  removedWords,
 } from "@/client/components/window/bookmark-edits";
 import { matchScreen } from "@/shared/window/window-href";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
@@ -195,7 +195,9 @@ export function BookmarksPage({
       ),
     );
     setSelection(NOTHING_SELECTED);
-    toast(deletedTitle(removed), {
+    const { about, title } = removedWords(removed);
+    toast(title, {
+      ...about,
       action: {
         label: UNDO_LABEL,
         onClick: () => {
@@ -582,7 +584,7 @@ export function BookmarksPage({
           }}
           onSort={() => {
             void apply(sortByNameOps(store.get(bookmarksStateAtom)));
-            toast("Sorted by name");
+            toast.success("Sorted by name");
           }}
         />
       </InRow>

@@ -54,8 +54,8 @@ export function ProjectChangesCard({
         })),
       }),
     said: {
-      all: "Your projects are back the way they were.",
-      some: "Your projects are back the way they were, except what you changed since.",
+      kept: "What you changed since was left as it is.",
+      title: "Your projects are back the way they were",
     },
     undoneBefore,
   });

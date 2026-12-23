@@ -55,8 +55,8 @@ export function SettingChangesNote({
         device,
       }),
     said: {
-      all: "Your settings are back the way they were.",
-      some: "Your settings are back the way they were, except any that changed since.",
+      kept: "Any that changed since were left as they are.",
+      title: "Your settings are back the way they were",
     },
     undoneBefore,
   });

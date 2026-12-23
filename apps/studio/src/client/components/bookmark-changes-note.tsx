@@ -63,8 +63,8 @@ export function BookmarkChangesNote({
       return { skipped, undone: count };
     },
     said: {
-      all: "Your bookmarks are back the way they were.",
-      some: "Your bookmarks are back the way they were, except any that changed since.",
+      kept: "Any that changed since were left as they are.",
+      title: "Your bookmarks are back the way they were",
     },
     undoneBefore,
   });

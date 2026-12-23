@@ -1,4 +1,5 @@
-import { deletedTitle } from "@/client/components/window/bookmark-edits";
+import { removedWords } from "@/client/components/window/bookmark-edits";
+import { lineText } from "@/client/lib/toast-list";
 import { expect, it } from "vitest";
 
 const bookmark = (title: string) => ({
@@ -9,7 +10,7 @@ const bookmark = (title: string) => ({
 });
 const folder = (title: string) => ({ id: title, order: 0, title });
 
-it("names one removed thing and counts several by kind", () => {
+it("names what was removed and counts several by kind", () => {
   expect(
     [
       { bookmarks: [bookmark("Wikipedia")], folders: [] },
@@ -21,15 +22,18 @@ it("names one removed thing and counts several by kind", () => {
         bookmarks: [bookmark("Wikipedia"), bookmark("News")],
         folders: [folder("A"), folder("B")],
       },
-    ].map(deletedTitle),
+    ].map((removed) => {
+      const { about, title } = removedWords(removed);
+      return `${title}: ${about.line === undefined ? "" : lineText(about.line)}`;
+    }),
   ).toMatchInlineSnapshot(`
     [
-      "Removed “Wikipedia” from Bookmarks",
-      "Removed “example.com” from Bookmarks",
-      "Removed “Recipes” from Bookmarks",
-      "Removed 2 bookmarks",
-      "Removed a folder and a bookmark",
-      "Removed 2 folders and 2 bookmarks",
+      "Removed from Bookmarks: Wikipedia",
+      "Removed from Bookmarks: example.com",
+      "Removed from Bookmarks: Recipes",
+      "Removed 2 bookmarks: Wikipedia and 1 more",
+      "Removed a folder and a bookmark: Recipes and 1 more",
+      "Removed 2 folders and 2 bookmarks: A and 3 more",
     ]
   `);
 });

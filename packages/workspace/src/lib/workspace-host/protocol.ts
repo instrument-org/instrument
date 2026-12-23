@@ -930,8 +930,9 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   an ask in a window, or a permission the system asks on the app's
  *   behalf.
  * - `main-store`: it reads or writes a store main writes and its windows
- *   read: the preferences, the drafts, the history, the model caches, the
- *   workspace's layout marks, main's log.
+ *   read: the preferences, the drafts, the history, the workspace's state
+ *   (the model routes the host keeps there among it), the workspace's
+ *   layout marks, main's log.
  * - `shared-limit`: it is one thing the whole app keeps across runs of the
  *   host: the hosted limiter's leases, the records copier, which is this
  *   device's one sender, and the process trees main ends when a run does.
@@ -940,8 +941,9 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   bundled with main, Windows' drive names by the PowerShell lookup main's
  *   Open With shares, and the installed Mac apps by the Mac bridge's
  *   Launch Services lookup, the address and anonymous headers our API's
- *   sign-in setup is asked with, and Claude Code's sign-ins and usage,
- *   read by running the copy of Claude Code main downloads. Nothing else
+ *   sign-in setup is asked with, and Claude Code's sign-ins, whether main
+ *   has read them yet this launch, and their usage, read by running the
+ *   copy of Claude Code main downloads. Nothing else
  *   holds it in main, and each is asked rarely: a window's first open, a
  *   listing of the drives, a setup guide's check, a sign-in, an account
  *   check. A host without the app goes without them.

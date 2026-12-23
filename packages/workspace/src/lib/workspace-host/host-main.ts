@@ -93,7 +93,7 @@ setPictureWorkerFactory(createPictureWorker);
 installWatcherWorker();
 
 // A held thread told to main and its stack taken from a worker before
-// main's heartbeat kills the host.
+// main's heartbeat kills the host, and a stalled one's for its stall line.
 const watchdog = startHostWatchdog(createWatchdogWorker);
 
 runHost<HostPort>({
@@ -106,6 +106,6 @@ runHost<HostPort>({
     });
   },
   loadedAt,
-  onTick: watchdog.beat,
   start,
+  watchdog,
 });

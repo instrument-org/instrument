@@ -5,11 +5,7 @@ import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  createHostWatch,
-  framesOfStack,
-  type HostWatchdogData,
-} from "./host-thread-watch";
+import { createHostWatch, type HostWatchdogData } from "./host-thread-watch";
 import { type HostWatchdogNote } from "./protocol";
 
 const TIMES = { checkEveryMs: 1_000, noteAfterMs: 5_000, stackAfterMs: 20_000 };
@@ -99,25 +95,6 @@ describe("createHostWatch", () => {
   });
 });
 
-describe("framesOfStack", () => {
-  it("names each frame by its file alone", () => {
-    expect(
-      framesOfStack(
-        [
-          "Error",
-          "    at hold (/Applications/Instrument.app/Contents/Resources/app.asar/out/main/workspace-host.js:12:3)",
-          "    at async run (/Users/someone/app/node_modules/@orpc/server/dist/index.mjs:4:5)",
-          "    at node:internal/timers:5:7",
-        ].join("\n"),
-      ),
-    ).toEqual([
-      "hold (workspace-host.js:12:3)",
-      "run (@orpc/server/dist/index.mjs:4:5)",
-      "node:internal/timers:5:7",
-    ]);
-  });
-});
-
 describe("runHostWatchdog", () => {
   const folders: string[] = [];
   const workers: Worker[] = [];
@@ -135,6 +112,7 @@ describe("runHostWatchdog", () => {
     const notesPath = path.join(folder, "stderr");
     const beats = new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMENT);
     const data: HostWatchdogData = {
+      beatAt: new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT),
       beats,
       checkEveryMs: 50,
       fd: fs.openSync(notesPath, "a"),

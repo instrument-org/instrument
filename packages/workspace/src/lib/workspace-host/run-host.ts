@@ -1,3 +1,4 @@
+import { type ThreadStack } from "@instrument-org/shared/thread-stacks";
 import { type SupportedMessagePort } from "@orpc/client/message-port";
 
 import { setAppExecPath } from "../app-exec-path";
@@ -21,7 +22,8 @@ import { bundledBuild, HostPortGrantSchema, type HostStart } from "./protocol";
  *
  * `grants` calls its listener with each grant as it arrives, and
  * `asHostPort` gives the control port as `serveHostPort` reads it.
- * `onTick` is called on each tick of the stall monitor, for a watchdog.
+ * `watchdog`'s beat is called on each tick of the stall monitor, and its
+ * stacks go on the stall lines.
  */
 export function runHost<Port extends SupportedMessagePort>({
   asHostPort,
@@ -29,8 +31,8 @@ export function runHost<Port extends SupportedMessagePort>({
   exit,
   grants,
   loadedAt,
-  onTick,
   start,
+  watchdog,
 }: {
   asHostPort: (port: Port) => HostPort;
   /** Ends the host where its client is gone, saying `why`. */
@@ -40,7 +42,11 @@ export function runHost<Port extends SupportedMessagePort>({
   grants: (listener: (data: unknown, port: Port | undefined) => void) => void;
   /** When the entry's script began, which `hello` answers. */
   loadedAt: number;
-  onTick?: () => void;
+  /** The host's watchdog, which a host on a plain Node worker thread runs without. */
+  watchdog?: {
+    beat: () => number;
+    stackOf: (beats: number) => ThreadStack | undefined;
+  };
   start: HostStart;
 }): void {
   // First, so that no error nothing catches ends the host, in the migrations
@@ -58,7 +64,10 @@ export function runHost<Port extends SupportedMessagePort>({
 
   // The host's own thread watched as main watches its: stalls logged with
   // the calls that ran.
-  watchHostStalls({ onTick: onTick ?? (() => undefined) });
+  watchHostStalls({
+    onTick: watchdog?.beat ?? (() => undefined),
+    stackOf: watchdog?.stackOf,
+  });
   logPayloadTotals((line) => {
     console.info(line);
   });

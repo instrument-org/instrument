@@ -17,7 +17,7 @@ The workspace runs in its own process ([the plan](../plans/workspace-in-its-host
 
 - Main's log, `(Load)` lines: `hostDelayMaxMs=` (the longest the host's event loop was held since the line before) and `hostHeapMB=`, beside the windows' counts. A `hostDelayMaxMs` over 1000 is a hold a person feels in every chat of that workspace.
 - Main's log, `Main thread stalled for <n>ms` lines, and the `in flight:` calls each names.
-- Main's log, `Host thread stalled for <n>ms during <calls>` lines, the host's own: the calls its ports served during the stall, its CPU share, and the garbage collection and memory across it (`gc=`, `rss=`, `grew=`). They say during what the host was held, which `hostDelayMaxMs` cannot.
+- Main's log, `Host thread stalled for <n>ms during <calls>` lines, the host's own: the calls its ports served during the stall, its CPU share, the garbage collection and memory across it (`gc=`, `rss=`, `grew=`), and, after the last `; `, the stack of the code that was running, in main's stall line's words ([what a stall line says](../architecture/crashes-and-freezes.md#what-a-stall-line-says)). They say during what the host was held, which `hostDelayMaxMs` cannot, and whether one chat's work held the others.
 - Main's log, `Host thread held for <n> s` lines from the host's watchdog, written while the host is held 5 s or more, and the one with a `stack:` taken before a kill.
 - Main's log at quit: `Quit teardown: started` to `Quit teardown: exiting`, and `Workspace process <pid> shut down in <n>` or `did not shut down in <n>; killing it`.
 - Problem reports titled `Instrument stopped responding` or `Instrument ran into a problem (<reason>)`, and hang reports.

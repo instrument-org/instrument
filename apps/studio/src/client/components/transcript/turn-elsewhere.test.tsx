@@ -61,7 +61,7 @@ function buttons(
 }
 
 it("offers Choose model only where that computer lists a model to choose", () => {
-  expect(buttons(refused("no-model"))).toEqual(["Choose model", "Run here"]);
+  expect(buttons(refused("no-model"))).toEqual(["Run here", "Choose model"]);
   cleanup();
   expect(buttons(refused("no-model"), { canChooseModel: false })).toEqual([
     "Run here",
@@ -84,7 +84,7 @@ it("offers another computer awake beside this one while a message waits on one a
 });
 
 it("offers to run a moved message its first computer finished on the new one too", () => {
-  expect(buttons(refused("finished"))).toEqual(["Run on MacBook Air too", ""]);
+  expect(buttons(refused("finished"))).toEqual(["", "Run on MacBook Air too"]);
   screen.getByText("Studio Mac finished before it could stop");
 });
 

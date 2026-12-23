@@ -18,6 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 
+import { ChatBox, ChatBoxHead } from "./chat-box";
 import { ComposerDock } from "./composer-dock";
 import { useAsks } from "./permission-asks";
 import { Button } from "./ui/button";
@@ -110,32 +111,34 @@ export function NotificationsOffer({
       }
     >
       {({ id }) => (
-        <div
-          className="mb-2 flex items-center gap-3 rounded-2xl border border-border bg-card py-2 pr-2 pl-3.5 text-[13px]"
-          role="status"
-        >
-          <BellSimpleIcon className="size-4.25 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1">
-            Get a notification when this is done?
-          </span>
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              className="px-2 text-[13px] font-normal"
-              onClick={turnDown}
-              size="sm"
-              variant="ghost-muted"
-            >
-              Not now
-            </Button>
-            <Button
-              data-card-home
-              disabled={isRequesting}
-              onClick={id === "not-asked" ? request : openSettings}
-              size="sm"
-            >
-              {id === "not-asked" ? "Allow" : OPEN_NOTIFICATION_SETTINGS}
-            </Button>
-          </div>
+        <div className="pb-2">
+          <ChatBox isWide role="status">
+            <ChatBoxHead
+              className="items-center"
+              end={
+                <>
+                  <Button
+                    onClick={turnDown}
+                    size="compact"
+                    variant="ghost-muted"
+                  >
+                    Not now
+                  </Button>
+                  <Button
+                    data-card-home
+                    disabled={isRequesting}
+                    onClick={id === "not-asked" ? request : openSettings}
+                    size="compact"
+                    variant="secondary"
+                  >
+                    {id === "not-asked" ? "Allow" : OPEN_NOTIFICATION_SETTINGS}
+                  </Button>
+                </>
+              }
+              icon={<BellSimpleIcon />}
+              title="Get a notification when this is done?"
+            />
+          </ChatBox>
         </div>
       )}
     </ComposerDock>

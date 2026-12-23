@@ -491,7 +491,7 @@ export function useChatNote({
         <ReplyNote
           action={
             <ReplyNoteButton
-              emphasis
+              kind="filled"
               onClick={() => {
                 setDismissed(key);
                 onContinue?.();
@@ -507,9 +507,7 @@ export function useChatNote({
           }}
           tone="neutral"
         >
-          <span className="font-medium">
-            {name ? `Ready to continue on ${name}` : "Ready to continue"}
-          </span>
+          {name ? `Ready to continue on ${name}` : "Ready to continue"}
         </ReplyNote>
       ),
     };
@@ -545,7 +543,7 @@ export function useChatNote({
           }}
           tone="neutral"
         >
-          <span className="font-medium">{title}</span>
+          {title}
         </ReplyNote>
       ),
     };
@@ -581,7 +579,7 @@ export function useChatNote({
           }}
           tone="neutral"
         >
-          <span className="font-medium">{title}</span>
+          {title}
         </ReplyNote>
       ),
       showsInNewChat: true,
@@ -631,9 +629,10 @@ export function useChatNote({
 
 /**
  * A note about Instrument's account: what `nextStep` says and the way
- * forward it offers, and Change model beside it where another model could do
- * the job, or Add a provider where none could. A ready one is neutral; the
- * rest are a warning.
+ * forward it offers, filled, and Change model beside it where another model
+ * could do the job, or Add a provider where none could, filled where the
+ * account has no way forward of its own. A ready one is neutral; the rest are
+ * a warning.
  */
 function BillingNote({
   addsProvider = false,
@@ -662,12 +661,28 @@ function BillingNote({
   step: NextStep;
 }) {
   const { action } = step;
+  // Writing to the team is the last resort, so a way on by oneself leads it.
+  const isActionLeading =
+    action !== undefined &&
+    (action.kind !== "contact" || !(step.changeModel || addsProvider));
+  const actionButton = action && (
+    <ReplyNoteButton
+      kind={isActionLeading ? "filled" : "outlined"}
+      onClick={() => {
+        onAct(action);
+      }}
+    >
+      {action.label}
+    </ReplyNoteButton>
+  );
   return (
     <ReplyNote
       action={
         <>
+          {!isActionLeading && actionButton}
           {step.changeModel && (
             <ReplyNoteButton
+              kind={isActionLeading ? "outlined" : "filled"}
               onClick={() => {
                 context.openModelPicker(onModelPicked);
               }}
@@ -677,6 +692,7 @@ function BillingNote({
           )}
           {addsProvider && (
             <ReplyNoteButton
+              kind={isActionLeading ? "outlined" : "filled"}
               onClick={() => {
                 openLogin({ forStoppedChat: true }, (picked) => {
                   if (
@@ -694,23 +710,7 @@ function BillingNote({
               Add a provider
             </ReplyNoteButton>
           )}
-          {action && (
-            <ReplyNoteButton
-              emphasis={
-                action.kind === "continue" ||
-                action.kind === "choose-plan" ||
-                action.kind === "start-trial" ||
-                action.kind === "update-card" ||
-                action.kind === "upgrade" ||
-                action.kind === "website"
-              }
-              onClick={() => {
-                onAct(action);
-              }}
-            >
-              {action.label}
-            </ReplyNoteButton>
-          )}
+          {isActionLeading && actionButton}
         </>
       }
       data-billing-notice={name}
@@ -720,17 +720,18 @@ function BillingNote({
       onDismiss={onDismiss}
       tone={isReady ? "neutral" : "warn"}
     >
-      <span className="font-medium">{step.title}</span>
+      {step.title}
     </ReplyNote>
   );
 }
 
 /**
  * A stop the person's own ChatGPT, Claude or Grok plan made: when its usage
- * comes back, with Change model and where to see its usage beside it
- * (ChatGPT's own page, or the plan's row in Settings), or Add credits on
- * Claude's page when it needs usage credits, and Try again, since
- * usage bought on the provider's site comes back before any reset it named.
+ * comes back, with Change model leading, since it is what gets the chat going
+ * now, and where to see its usage beside it (ChatGPT's own page, or the
+ * plan's row in Settings), or Add credits on Claude's page when it needs
+ * usage credits. Try again is the quiet one: usage bought on the provider's
+ * site comes back before any reset it named, and otherwise it stops again.
  * Continue once the reset has passed or the connection has answered since.
  * A limit with no reset time, once stale, says only that it stopped the chat,
  * and can be set aside.
@@ -773,7 +774,7 @@ function PlanAccountNote({
               Change model
             </ReplyNoteButton>
             <ReplyNoteButton
-              emphasis
+              kind="filled"
               onClick={() => {
                 onContinue();
               }}
@@ -787,7 +788,7 @@ function PlanAccountNote({
         onDismiss={onDismiss}
         tone="neutral"
       >
-        <span className="font-medium">{title}</span>
+        {title}
       </ReplyNote>
     );
   }
@@ -796,7 +797,7 @@ function PlanAccountNote({
       <ReplyNote
         action={
           <ReplyNoteButton
-            emphasis
+            kind="filled"
             onClick={() => {
               onContinue();
             }}
@@ -809,7 +810,7 @@ function PlanAccountNote({
         onDismiss={onDismiss}
         tone="neutral"
       >
-        <span className="font-medium">{title}</span>
+        {title}
       </ReplyNote>
     );
   }
@@ -817,13 +818,16 @@ function PlanAccountNote({
     <ReplyNote
       action={
         <>
-          <ReplyNoteButton
-            onClick={() => {
-              context.openModelPicker(onContinue);
-            }}
-          >
-            Change model
-          </ReplyNoteButton>
+          {stop.kind !== "not-eligible" && (
+            <ReplyNoteButton
+              kind="quiet"
+              onClick={() => {
+                onContinue();
+              }}
+            >
+              Try again
+            </ReplyNoteButton>
+          )}
           {stop.kind === "credits-required" ? (
             // Claude's own page, where usage credits are bought.
             <ReplyNoteButton
@@ -867,16 +871,14 @@ function PlanAccountNote({
               See usage
             </ReplyNoteButton>
           )}
-          {stop.kind !== "not-eligible" && (
-            <ReplyNoteButton
-              emphasis
-              onClick={() => {
-                onContinue();
-              }}
-            >
-              Try again
-            </ReplyNoteButton>
-          )}
+          <ReplyNoteButton
+            kind="filled"
+            onClick={() => {
+              context.openModelPicker(onContinue);
+            }}
+          >
+            Change model
+          </ReplyNoteButton>
         </>
       }
       data-plan-account-note={stop.kind}
@@ -885,7 +887,7 @@ function PlanAccountNote({
       nudge={context.nudge}
       tone="warn"
     >
-      <span className="font-medium">{title}</span>
+      {title}
     </ReplyNote>
   );
 }

@@ -1,4 +1,6 @@
+import { ChatBox, ChatBoxHead } from "@/client/components/chat-box";
 import { ProjectLead } from "@/client/components/toast-leads";
+import { Button } from "@/client/components/ui/button";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { BAR_MOTION } from "@/client/lib/motion";
@@ -14,9 +16,7 @@ import { useEffect, useRef } from "react";
 import { chatListOptions } from "./chat-list-query";
 import { type Project } from "./chats";
 import { useGroupTab } from "./group-tab";
-import { projectColor } from "./project-colors";
 import { ProjectMark } from "./project-mark";
-import { projectTint } from "./project-tint";
 import { projectReadAs } from "./project-wells";
 import { useSetChatProject } from "./use-set-chat-project";
 import { useWindowTabs } from "./window-tabs";
@@ -84,7 +84,7 @@ export function useProjectOffer(chatId: ChatId) {
 }
 
 /**
- * A slim row over a chat's box offering to file the chat under the project
+ * A one-row box over a chat's box offering to file the chat under the project
  * whose well its group sits in (`offeredProject`): Add for a chat with no
  * project, Move for one filed elsewhere. It goes when the person answers,
  * presses ×, or sends, which leaves the chat where it is, folding away
@@ -145,37 +145,43 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
       {project !== undefined && chat !== undefined && (
         <motion.div
           animate={{ height: "auto", opacity: 1 }}
-          className="mx-3 -mb-px overflow-hidden"
+          className="overflow-hidden"
           exit={{ height: 0, opacity: 0 }}
           initial={{ height: 0, opacity: 0 }}
           key={project.id}
           transition={isReduced ? { duration: 0 } : BAR_MOTION}
         >
-          <div
-            className="flex h-9 items-center gap-2 rounded-t-xl border border-b-0 border-(--project-tint-edge) bg-(--project-tint-surface)/50 pr-1.5 pl-3 text-[13px] project-tint"
-            role="group"
-            aria-label={`${verb} to ${project.name}`}
-            style={projectTint(projectColor(project))}
-          >
-            <ProjectMark project={project} />
-            <span className="min-w-0 flex-1 truncate text-foreground/80">
-              {verb} this chat to {project.name}?
-            </span>
-            <button
-              className="rounded-md bg-background px-2 py-0.5 text-[12.5px] font-medium text-(--project-tint-ink) shadow-xs ring-1 ring-black/[0.06] hover:bg-background/80"
-              onClick={accept}
-              type="button"
+          <div className="pb-2">
+            <ChatBox
+              aria-label={`${verb} to ${project.name}`}
+              isWide
+              role="group"
             >
-              {verb}
-            </button>
-            <button
-              aria-label="Dismiss"
-              className="grid size-6 place-items-center rounded-md text-foreground/45 hover:bg-foreground/5 hover:text-foreground/70"
-              onClick={decline}
-              type="button"
-            >
-              <XIcon className="size-3" />
-            </button>
+              <ChatBoxHead
+                className="items-center"
+                end={
+                  <>
+                    <Button onClick={accept} size="compact" variant="secondary">
+                      {verb}
+                    </Button>
+                    <button
+                      aria-label="Dismiss"
+                      className="-mr-1.5 grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/6 hover:text-foreground"
+                      onClick={decline}
+                      type="button"
+                    >
+                      <XIcon className="size-3.5" />
+                    </button>
+                  </>
+                }
+                icon={<ProjectMark project={project} />}
+                title={
+                  <span className="block truncate">
+                    {verb} this chat to {project.name}?
+                  </span>
+                }
+              />
+            </ChatBox>
           </div>
         </motion.div>
       )}

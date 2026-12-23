@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { packageName } from "./manifest";
+import { readBodyCapped } from "./request";
 
 /**
  * What can be learned about a way in before the user is asked to use it, so
@@ -164,6 +165,12 @@ async function authorizationServerMetadata(
   return undefined;
 }
 
+/**
+ * The most of an answer that is read. A registry sends every release a package
+ * ever had, and whoever publishes it decides how much that is.
+ */
+const MAX_JSON_BYTES = 10 * 1024 * 1024;
+
 async function getJson(
   url: string,
 ): Promise<Record<string, unknown> | undefined> {
@@ -176,7 +183,14 @@ async function getJson(
       await response.body?.cancel().catch(() => undefined);
       return undefined;
     }
-    const body: unknown = await response.json();
+    const { bodyText, truncated } = await readBodyCapped(
+      response,
+      MAX_JSON_BYTES,
+    );
+    if (truncated) {
+      return undefined;
+    }
+    const body: unknown = JSON.parse(bodyText);
     return isRecord(body) ? body : undefined;
   } catch {
     return undefined;

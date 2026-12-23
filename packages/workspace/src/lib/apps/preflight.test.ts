@@ -64,6 +64,24 @@ describe("a package's registry", () => {
     );
   });
 
+  it("stops reading an answer that goes on and on", async () => {
+    let sent = 0;
+    const chunk = new Uint8Array(1024 * 1024).fill(32);
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 1;
+        if (sent > 40) {
+          controller.close();
+        } else {
+          controller.enqueue(chunk);
+        }
+      },
+    });
+    vi.mocked(fetch).mockResolvedValue(new Response(body));
+    expect(await packageFirstPublished("notes-mcp", "node")).toBeUndefined();
+    expect(sent).toBeLessThan(20);
+  });
+
   it("gives no date where the registry gives none", async () => {
     answers({ releases: { "0.0.1": [] } });
     expect(await packageFirstPublished("notes-mcp", "python")).toBeUndefined();

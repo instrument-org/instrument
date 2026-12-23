@@ -370,7 +370,11 @@ function displayUrl(url: URL, queryParams: string[]): string {
   return copy.toString();
 }
 
-async function readBodyCapped(response: Response): Promise<{
+/** A response's text up to a size, reading no more of it than that. */
+export async function readBodyCapped(
+  response: Response,
+  maxBytes = MAX_RESPONSE_BYTES,
+): Promise<{
   bodyText: string;
   truncated: boolean;
 }> {
@@ -387,10 +391,8 @@ async function readBodyCapped(response: Response): Promise<{
       break;
     }
     total += value.byteLength;
-    if (total > MAX_RESPONSE_BYTES) {
-      chunks.push(
-        value.slice(0, value.byteLength - (total - MAX_RESPONSE_BYTES)),
-      );
+    if (total > maxBytes) {
+      chunks.push(value.slice(0, value.byteLength - (total - maxBytes)));
       truncated = true;
       await reader.cancel();
       break;

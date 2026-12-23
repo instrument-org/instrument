@@ -5,18 +5,27 @@
 import { serveOnPort } from "@instrument-org/workspace/workspace-host-link";
 import { os } from "@orpc/server";
 
+/** What this process uses of a `MessagePortMain` its parent sends. */
+type GrantedPort = Parameters<typeof serveOnPort>[1] & {
+  on(event: "close", listener: () => void): void;
+  start(): void;
+};
+
 /** What this process uses of Electron's `process.parentPort`. */
 type ParentPort = {
-  once(
+  on(
     event: "message",
-    listener: (event: { ports: Parameters<typeof serveOnPort>[1][] }) => void,
+    listener: (event: { data: unknown; ports: GrantedPort[] }) => void,
   ): void;
 };
 
 let aborted: string[] = [];
+/** How many ports this process only watches have closed (`watch`). */
+let watchedClosed = 0;
 
 const router = {
   aborted: os.handler(() => aborted),
+  watchedClosed: os.handler(() => watchedClosed),
   blob: os.handler(async ({ input }) => ({
     arrivedAsBlob: input instanceof Blob,
     blob: new Blob([`${await (input as Blob).text()} back`]),
@@ -45,8 +54,20 @@ export type FarSideRouter = typeof router;
 // which a utility process's script does not see.
 const parentPort = (process as unknown as { parentPort: ParentPort })
   .parentPort;
-parentPort.once("message", ({ ports: [port] }) => {
-  if (port) {
+// The first port is served; one sent as `watch`, a window's end of which
+// is elsewhere, is only watched for its close.
+let served = false;
+parentPort.on("message", ({ data, ports: [port] }) => {
+  if (!port) {
+    return;
+  }
+  if (data === "watch") {
+    port.on("close", () => {
+      watchedClosed++;
+    });
+    port.start();
+  } else if (!served) {
+    served = true;
     serveOnPort(router, port, {});
   }
 });

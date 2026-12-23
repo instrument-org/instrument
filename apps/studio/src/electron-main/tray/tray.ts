@@ -2,6 +2,7 @@ import { logger } from "@/electron-main/lib/electron-logger";
 import { isQuitApproved, requestQuitByPerson } from "@/electron-main/lib/quit";
 import { followHost } from "@/electron-main/lib/follow-host";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import { onHostStoppedForGood } from "@/electron-main/lib/workspace-host-runs";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { countScheduledHere } from "@/electron-main/schedules/scheduled-here";
 import { getMachineState } from "@/electron-main/stores/machine/state";
@@ -99,7 +100,7 @@ const computerNames = new Map<DeviceId, string>();
 /** Windows Quit put away to keep running, which Open Instrument brings back as they were. */
 const hiddenByQuit = new Set<BrowserWindow>();
 
-/** The still-running notice, kept reachable until it goes so its events stay alive. */
+/** The notices put up here, each kept reachable until it goes so its events stay alive. */
 const liveNotices = new Set<Notification>();
 
 /**
@@ -512,6 +513,35 @@ function noteStillRunning() {
 }
 
 /**
+ * Says, once the workspace's host process stops for good with no window
+ * up, that this computer's scheduled chats can't run until the app
+ * restarts: the notice that offers the restart is in the windows.
+ */
+function noteChatsStopped() {
+  if (scheduledHere() === 0 || anyWindowUp() || !Notification.isSupported()) {
+    return;
+  }
+  // Its sibling notice's title (`chatsStoppedNotice`).
+  const title = `${APP_NAME} needs to restart`;
+  const body = `${APP_NAME} ran into a problem and can’t run your scheduled chats until it restarts.`;
+  if (keepsOffScreen()) {
+    log.info(`Notice held off screen: ${title}. ${body}`);
+    return;
+  }
+  const notice = new Notification({ body, title });
+  liveNotices.add(notice);
+  const forget = () => {
+    liveNotices.delete(notice);
+  };
+  notice.on("click", () => {
+    forget();
+    openInstrument();
+  });
+  notice.on("close", forget);
+  notice.show();
+}
+
+/**
  * Puts back what the person left on screen before bringing the app back:
  * the Dock icon, windows waiting off screen since a launch from login, and
  * the windows Quit put away, the one in front last. Whether any came back.
@@ -663,5 +693,6 @@ export function startTray({
   app.on("browser-window-created", (_event, window) => {
     watchWindow(window);
   });
+  onHostStoppedForGood(noteChatsStopped);
   applyKeepsRunning();
 }

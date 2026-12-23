@@ -15,6 +15,11 @@ const state = vi.hoisted(() => ({
   backgroundChanged: [] as (() => void)[],
   icons: [] as { destroyed: boolean }[],
   keepsRunning: true,
+  /** The notifications put up, as the system was handed them. */
+  notices: [] as { body: string; title: string }[],
+  /** How many chats this computer runs on a schedule. */
+  scheduled: 0,
+  stoppedForGood: [] as (() => void)[],
   windows: [] as FakeWindow[],
 }));
 
@@ -72,7 +77,14 @@ vi.mock("electron", () => {
     Menu: { buildFromTemplate: () => ({ on: () => {}, popup: () => {} }) },
     nativeImage: { createFromPath: () => image },
     nativeTheme: { on: () => {}, shouldUseDarkColors: false },
-    Notification: { isSupported: () => false },
+    Notification: class {
+      static isSupported = () => true;
+      constructor(readonly options: { body: string; title: string }) {}
+      on() {}
+      show() {
+        state.notices.push(this.options);
+      }
+    },
     Tray,
   };
 });
@@ -111,11 +123,16 @@ vi.mock("@/electron-main/lib/follow-host", () => ({ followHost: () => {} }));
 vi.mock("@/electron-main/lib/workspace-host-client", () => ({
   hostClient: () => ({}),
 }));
+vi.mock("@/electron-main/lib/workspace-host-runs", () => ({
+  onHostStoppedForGood: (listener: () => void) => {
+    state.stoppedForGood.push(listener);
+  },
+}));
 vi.mock("@/electron-main/stores/machine/preferences", () => ({
   getMachinePreferences: () => ({ onDidChange: () => {} }),
 }));
 vi.mock("@/electron-main/schedules/scheduled-here", () => ({
-  countScheduledHere: () => 0,
+  countScheduledHere: () => state.scheduled,
 }));
 vi.mock("@/electron-main/stores/machine/state", () => ({
   getMachineState: () => ({ get: () => true, set: () => {} }),
@@ -189,5 +206,36 @@ describe("the menu bar icon", () => {
     closed.shown = true;
     closed.emit("show");
     expect(icon?.destroyed).toBe(true);
+  });
+
+  it("says the scheduled chats can't run once the workspace's process stops for good with no window up", () => {
+    const window = fakeWindow(true);
+    state.windows = [window];
+    state.scheduled = 1;
+    startTray({
+      deviceId: DeviceIdSchema.parse("dev_00000001"),
+      revealChat: () => {},
+    });
+    // This start's own listener: the test before started the icon too.
+    const stopForGood = () => {
+      state.stoppedForGood.at(-1)?.();
+    };
+
+    stopForGood();
+    expect(state.notices).toEqual([]);
+
+    window.shown = false;
+    state.scheduled = 0;
+    stopForGood();
+    expect(state.notices).toEqual([]);
+
+    state.scheduled = 1;
+    stopForGood();
+    expect(state.notices).toEqual([
+      {
+        body: "Instrument ran into a problem and can’t run your scheduled chats until it restarts.",
+        title: "Instrument needs to restart",
+      },
+    ]);
   });
 });

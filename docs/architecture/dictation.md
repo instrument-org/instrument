@@ -39,7 +39,7 @@ The model now and then gives no words for a long stretch of clear speech ([the f
 - **Started** by the first recording and ended after five minutes without one, which gives back the model's memory.
 - **A crash** costs nothing said: main keeps a take's audio until its words are out and gives it to the next process from the first sample. A second failure under the same take turns the graphics chip off for this version of the app on this computer (`dictationEngine` in the machine state).
 - **Stopped** by asking. The process finishes the step in hand first: one killed while the graphics chip worked for it was left stuck in macOS's kernel, and the restart after that ended in a panic. Quit waits up to five seconds.
-- **Offered** only where the engine loads. Before the first offer, main starts the process once without a model. An older Windows without a recent enough Visual C++ runtime fails that, and dictation stays with the account.
+- **Offered** only where the engine loads. Before the first offer, main starts the process once without a model. An older Windows without a recent enough Visual C++ runtime fails that, and dictation stays with the account. The app doesn't ship that runtime, because [its installed versions would refuse the update](../findings/a-microsoft-signed-library-stops-every-windows-update.md).
 
 ## Packaging
 

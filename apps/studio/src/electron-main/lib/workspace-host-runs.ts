@@ -19,6 +19,12 @@ export interface HostRun {
 
 /** How one run of the host process ended. */
 export interface HostRunEnd {
+  /**
+   * Set where the run ended by a fault of its own (`FAULTS`: a crash,
+   * running out of memory, the heartbeat's kill of a host that stopped
+   * answering) rather than by the quit or on purpose.
+   */
+  fault?: true;
   pid: number;
   /** Why it ended, as the supervisor tells it (`HostEnd`'s reason, or `unresponsive`). */
   reason: string;

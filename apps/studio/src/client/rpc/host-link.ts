@@ -19,12 +19,16 @@ export class LinkClosedError extends Error {
 /**
  * What a call to the workspace meets once main said no run of its host
  * process follows (`HostLink.stop`): it fails at once, and nothing gains
- * from making it again.
+ * from making it again until a fresh host's port arrives, as after setup's
+ * retried start, which settles `portArrives`.
  */
 export class WorkspaceStoppedError extends Error {
-  constructor() {
+  readonly portArrives: Promise<void>;
+
+  constructor(portArrives: Promise<void>) {
     super("No run of the workspace’s process follows");
     this.name = "WorkspaceStoppedError";
+    this.portArrives = portArrives;
   }
 }
 
@@ -71,8 +75,8 @@ export class HostLink implements ClientLink<ClientContext> {
   readonly #interceptors: HostLinkInterceptor[];
   /** Who hears of each port that arrives (`onPort`). */
   readonly #portListeners = new Set<() => void>();
-  /** Whether main said no run follows, and no port has arrived since. */
-  #stopped = false;
+  /** Set once main said no run follows, and settled by the port that arrives after. */
+  #stopped: { portArrives: Promise<void>; settle: () => void } | undefined;
   /** Who waits for a port, or for word that none follows. */
   readonly #waiters = new Set<() => void>();
 
@@ -90,7 +94,8 @@ export class HostLink implements ClientLink<ClientContext> {
     });
     const before = this.#current;
     this.#current = { closed, link: new RPCLink({ port }), port };
-    this.#stopped = false;
+    this.#stopped?.settle();
+    this.#stopped = undefined;
     port.start();
     if (before) {
       // Aborted here as well as on its `close` event: Chromium fires that
@@ -114,7 +119,13 @@ export class HostLink implements ClientLink<ClientContext> {
 
   /** Main said no run of the host process follows: every call waiting for a port, and each one after, fails. */
   stop(): void {
-    this.#stopped = true;
+    if (!this.#stopped) {
+      let settle: () => void = () => undefined;
+      const portArrives = new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+      this.#stopped = { portArrives, settle };
+    }
     this.#wakeWaiters();
   }
 
@@ -163,7 +174,7 @@ export class HostLink implements ClientLink<ClientContext> {
       }
       signal?.throwIfAborted();
       if (this.#stopped) {
-        throw new WorkspaceStoppedError();
+        throw new WorkspaceStoppedError(this.#stopped.portArrives);
       }
       await new Promise<void>((resolve) => {
         const settle = () => {

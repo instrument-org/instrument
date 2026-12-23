@@ -97,7 +97,40 @@ describe("the layout upgrade", () => {
     ]);
     expect(answer).toEqual({
       failed: expect.objectContaining({ value: "The sweep stopped" }),
+      moved: [],
     });
+    closeMain();
+  });
+
+  it("answers the moves it made, for the stores only main registers", async () => {
+    const base = tempDir();
+    const rootDir = path.join(base, "root");
+    // The chats folder where a build before kept it, at the top level.
+    fs.mkdirSync(path.join(rootDir, "chats", "c1"), { recursive: true });
+    const closeMain = setMainServicesOverPort(
+      { layoutMarks: { write: () => Promise.resolve() } },
+      (error) => {
+        throw error;
+      },
+    );
+    vi.mocked(migrateLegacyTasks).mockRejectedValue(
+      new Error("The sweep stopped"),
+    );
+
+    const answer = await control().bootMigrations.migrateWorkspaceLayout({
+      filesDir: path.join(base, "Files"),
+      machineDir: base,
+      marks: {},
+      rootDir,
+      workFoldersDir: path.join(base, "work"),
+    });
+
+    expect(answer.moved).toEqual([
+      {
+        from: path.join(rootDir, "chats"),
+        to: path.join(rootDir, ".instrument", "chats"),
+      },
+    ]);
     closeMain();
   });
 });

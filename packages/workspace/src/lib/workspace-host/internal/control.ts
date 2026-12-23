@@ -35,6 +35,7 @@ import {
   moveProjectsToFolder,
 } from "../../projects-move";
 import { ensurePythonBase } from "../../python-base";
+import { type PathMove, registerStoredPaths } from "../../rewrite-stored-paths";
 import { withholdChats } from "../../record-folders";
 import { convertChatSettingsFiles } from "../../records/convert/convert-chat-settings";
 import { chatRecords } from "../../records/chat-records";
@@ -80,7 +81,10 @@ const bootMigrations = {
    * brought the workspace (`marks`), read before it runs, each mark kept
    * through main's `layoutMarks.write` in the workspace at `rootDir` as its
    * step finishes. Answers whether it finished or `failed`, the error as it
-   * crosses (`toWireError`).
+   * crosses (`toWireError`), and either way the moves its steps wrote the
+   * stored paths of (`moved`), for main to write into the stores it keeps,
+   * which are registered with `registerStoredPaths` in main's process and
+   * not this one.
    */
   migrateWorkspaceLayout: base
     .input(
@@ -96,9 +100,16 @@ const bootMigrations = {
       async ({
         input: { marks: read, ...input },
       }): Promise<
-        { failed: WireError } | { migration: WorkspaceLayoutMigration }
+        ({ failed: WireError } | { migration: WorkspaceLayoutMigration }) & {
+          moved: PathMove[];
+        }
       > => {
         const written: LayoutMarks = {};
+        const moved: PathMove[] = [];
+        const stopNoting = registerStoredPaths("main's stores", ({ moves }) => {
+          moved.push(...moves);
+          return [];
+        });
         try {
           const migration = await migrateWorkspaceLayout({
             ...input,
@@ -110,9 +121,11 @@ const bootMigrations = {
               },
             },
           });
-          return { migration };
+          return { migration, moved };
         } catch (error) {
-          return { failed: toWireError(error) };
+          return { failed: toWireError(error), moved };
+        } finally {
+          stopNoting();
         }
       },
     ),

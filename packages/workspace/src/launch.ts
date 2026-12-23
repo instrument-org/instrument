@@ -44,6 +44,9 @@ export {
 } from "./lib/move-entry";
 export { placePaths, startupPaths } from "./lib/permissions/places";
 export {
+  type PathMove,
   registerStoredPaths,
+  rewriteStores,
   rewriteStoredPaths,
+  type StoredPathRewrite,
 } from "./lib/rewrite-stored-paths";

@@ -229,13 +229,32 @@ function rewriteAll({
   for (const entry of readDraftsSync(rootDir)) {
     rewriteDraftContext({ done, entry, where });
   }
-  for (const [name, rewrite] of registered) {
+  done.push(...rewriteStores(registered, { machineDir, moves }));
+}
+
+/**
+ * Each of `stores` written where `moves` took its paths, as
+ * `rewriteStoredPaths` writes the registered ones: for a process whose
+ * stores a migration in another process moved the paths of, handed the
+ * moves that migration answered.
+ */
+export function rewriteStores(
+  stores: ReadonlyMap<string, StoredPathRewrite>,
+  { machineDir, moves }: { machineDir: string; moves: readonly PathMove[] },
+): string[] {
+  const done: string[] = [];
+  if (moves.length === 0) {
+    return done;
+  }
+  const where = (hostPath: string) => movedTo(hostPath, moves);
+  for (const [name, rewrite] of stores) {
     try {
       done.push(...rewrite({ machineDir, moves, where }));
     } catch (error) {
       done.push(`left the app's ${name} store as it is (${String(error)})`);
     }
   }
+  return done;
 }
 
 /** Settings › Permissions, every path it holds where that path is now. */

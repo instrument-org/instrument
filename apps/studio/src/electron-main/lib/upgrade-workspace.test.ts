@@ -200,6 +200,40 @@ it("keeps the marks of how far the layout upgrade brought the workspace", async 
   });
 });
 
+it("writes the Files tabs a window is left on where the layout upgrade moved their folder", async () => {
+  // A chat's folder where a build before kept the chats, at the top level,
+  // and a window left on it. Nothing in this process registered Studio's
+  // stores, as nothing in the host's does.
+  const legacy = path.join(rootDir, "chats", "quiet-dishwashers");
+  fs.mkdirSync(legacy, { recursive: true });
+  const windowDir = path.join(workspaceMachineDir(), "window");
+  fs.mkdirSync(windowDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(windowDir, "layout.json"),
+    JSON.stringify({
+      "window-tabs.v9": {
+        tabs: [{ href: `/files?path=&root=${encodeURIComponent(legacy)}` }],
+      },
+    }),
+  );
+  const { layoutVersion: _, ...identity } = readWorkspaceIdentity(rootDir);
+  writeWorkspaceIdentity(rootDir, identity);
+
+  await upgrade();
+
+  expect(
+    JSON.parse(fs.readFileSync(path.join(windowDir, "layout.json"), "utf8")),
+  ).toEqual({
+    "window-tabs.v9": {
+      tabs: [
+        {
+          href: `/files?path=&root=${encodeURIComponent(path.join(workspaceLayout(rootDir).chatsDir, "quiet-dishwashers"))}`,
+        },
+      ],
+    },
+  });
+});
+
 it("reads no chat's folder for them on a launch after", async () => {
   const settings = path.join(chatDir, "settings.json");
   fs.writeFileSync(settings, JSON.stringify({ modelURI: "openai/gpt" }));

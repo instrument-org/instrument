@@ -18,6 +18,7 @@ import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { app } from "electron";
 import path from "node:path";
 
+import { rewriteAppStoredPaths } from "./app-stored-paths";
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
 import { convertChatRecords } from "./convert-chat-records";
@@ -757,8 +758,9 @@ async function upgradeAppDataLayout(
     const migrationStartedAt = performance.now();
     // Each mark it writes is kept as its step finishes, through main's
     // `layoutMarks` service.
+    const machineDir = workspaceMachineDir();
     const migrated = await hostControl().bootMigrations.migrateWorkspaceLayout({
-      machineDir: workspaceMachineDir(),
+      machineDir,
       filesDir: path.join(
         unchosenOutputFolder(getUserDataDir()),
         FILES_FOLDER_NAME,
@@ -767,6 +769,12 @@ async function upgradeAppDataLayout(
       rootDir,
       workFoldersDir: workspaceWorkFoldersDir(),
     });
+    for (const step of rewriteAppStoredPaths({
+      machineDir,
+      moves: migrated.moved,
+    })) {
+      logger.info(`App folders: ${step}`);
+    }
     if ("failed" in migrated) {
       throw fromWireError(migrated.failed);
     }

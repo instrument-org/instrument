@@ -482,6 +482,7 @@ async function computerNoteParts({
 }): Promise<SessionMessagePart.Type[]> {
   const parts: SessionMessagePart.Type[] = [];
   const backgroundProcessesPart = await createBackgroundProcessesPart({
+    chatId,
     createdAt,
     history,
     messageId,

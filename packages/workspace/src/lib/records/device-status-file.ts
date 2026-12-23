@@ -139,6 +139,7 @@ export type DeviceState = {
   power?: DeviceStatus["power"];
   since: Date;
   state: DeviceStatus["state"];
+  stopsTurns: boolean;
   takesTasks: boolean;
   takesTurns: boolean;
 };
@@ -169,6 +170,7 @@ export async function readDeviceState({
     power,
     since,
     state,
+    stopsTurns,
     takesTasks,
     takesTurns,
     writtenAt,
@@ -194,6 +196,7 @@ export async function readDeviceState({
     ...(power === "battery" || power === "plugged-in" ? { power } : {}),
     since: new Date(stale ? writtenTime : sinceAt),
     state: stale ? "asleep" : state,
+    stopsTurns: stopsTurns === true,
     takesTasks: takesTasks === true,
     takesTurns: takesTurns === true,
   };

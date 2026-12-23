@@ -13,6 +13,9 @@ import { type ChatId } from "../schemas/chat-id";
 import { TOOLS_FOR_MODEL_OUTPUT } from "../tools/all";
 import { addCacheControlToMessages } from "./add-cache-control";
 import { ChatReads } from "./chat-reads";
+import { listComputers } from "./computers";
+import { isToolPart } from "./is-tool-part";
+import { chatRecords } from "./records/chat-records";
 import { chatAttachmentsDir } from "./chat-dir-utils";
 import { sessionRole } from "./chat/children";
 import {
@@ -787,6 +790,7 @@ export async function prepareModelMessages({
       attachmentsDir: shellPath(chatAttachmentsDir(chatDir(chatId))),
       chatsCopy: shellChatsCopy(),
       ...(onNote && { onNote }),
+      onOtherComputer: await callsLeftElsewhere(chatId, nonContextMessages),
       shellPath,
       workspaceRoot: getWorkspaceConfig().rootDir,
     },
@@ -1008,4 +1012,41 @@ export async function prepareModelMessages({
   }
 
   return ok(preparedMessages);
+}
+
+/**
+ * The computer each message with a call left unanswered was written on, by
+ * its name, for those another computer wrote.
+ */
+async function callsLeftElsewhere(
+  chatId: ChatId,
+  messages: readonly SessionMessage.WithParts[],
+): Promise<ReadonlyMap<StoreId.Message, string>> {
+  const left = messages.filter((message) =>
+    message.parts.some(
+      (part) =>
+        isToolPart(part) &&
+        (part.state === "input-available" || part.state === "input-streaming"),
+    ),
+  );
+  if (left.length === 0) {
+    return new Map();
+  }
+  const writers = await ChatReads.writers({ chatId });
+  const here = chatRecords().device;
+  const elsewhere = left.flatMap(({ id }) => {
+    const device = writers.isOk() ? writers.value.get(id) : undefined;
+    return device === undefined || device === here ? [] : [{ device, id }];
+  });
+  if (elsewhere.length === 0) {
+    return new Map();
+  }
+  const computers = await listComputers();
+  return new Map(
+    elsewhere.map(({ device, id }) => [
+      id,
+      computers.find((each) => each.device === device)?.name ??
+        "another computer",
+    ]),
+  );
 }

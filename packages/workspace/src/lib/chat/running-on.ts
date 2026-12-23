@@ -9,11 +9,8 @@ import { ChatReads } from "../chat-reads";
 import { chatTitle } from "../chat-info";
 import { chatIds, chatLoggedSince, sessionOfChat } from "../record-folders";
 import { getCurrentDate } from "../get-current-date";
-import {
-  deviceAskStates,
-  turnEndedAt,
-  workingElsewhere,
-} from "./tasks-elsewhere";
+import { deviceAskStates, workingElsewhere } from "./tasks-elsewhere";
+import { turnEndedAt } from "./turn-ended-at";
 
 /**
  * A task or a chat's turn another computer of the workspace was asked to

@@ -1,4 +1,3 @@
-import { featuresAtom } from "@/client/atoms/features";
 import { type ChatNote } from "@/client/components/billing/chat-note";
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { type WorkspaceDevice } from "@/client/components/settings/computers-section";
@@ -23,7 +22,6 @@ import { LaptopIcon } from "@phosphor-icons/react/Laptop";
 import { MoonIcon } from "@phosphor-icons/react/Moon";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useAtomValue } from "jotai";
 import { type ReactNode } from "react";
 
 import { ArrivingWords } from "../arriving-words";
@@ -46,17 +44,16 @@ export type TurnElsewhere = NonNullable<
 const ASLEEP_OFFER_MS = 2 * 60 * 1000;
 
 /**
- * The newest turn this computer asked another one to run in a chat, while it
- * has something to say; read only with the Other Computers flag, which is
- * the only way this computer asks one.
+ * The chat's turn on another computer, while it has something to say:
+ * whether or not this computer offers to run chats on others, since one
+ * begun there is the chat's all the same.
  */
 export function useTurnElsewhere(
   chatId: ChatId | undefined,
 ): TurnElsewhere | undefined {
-  const isOn = useAtomValue(featuresAtom).other_computers === true;
   const { data } = useQuery(
     rpcClient.workspace.chats.live.turnElsewhere.experimental_liveOptions({
-      input: isOn && chatId !== undefined ? { id: chatId } : skipToken,
+      input: chatId === undefined ? skipToken : { id: chatId },
     }),
   );
   return data ?? undefined;

@@ -45,9 +45,12 @@ import {
 import { withDraftFolder } from "../../lib/drafts/send-from-folder";
 import { newMessage } from "../../lib/new-message";
 import {
+  askBegunTurnsToStop,
   askTurnElsewhere,
-  turnElsewhere,
+  computerOnTurn,
 } from "../../lib/chat/turns-elsewhere";
+import { listedOn } from "../../lib/chat/listed-on";
+import { cutOffElsewhereNote } from "../../model-text/notes/cut-off-elsewhere-model-text";
 import { type ListedModelRef } from "../../lib/chat/tasks-elsewhere";
 import { pathIsWithin } from "../../lib/path-is-within";
 import { attendChatArrivals } from "../../lib/records/take-arrivals";
@@ -206,20 +209,18 @@ const create = base
 
         // One turn at a time: while the chat's own turn waits for or runs
         // on another computer, a message goes only to that computer, which
-        // takes it after the turn it runs.
-        if (sessionId === undefined || sessionId === sessionOfChat(chatId)) {
-          const open = await turnElsewhere(chatId);
-          if (
-            open &&
-            (open.status === "waiting" ||
-              open.status === "running" ||
-              open.status === "stopping") &&
-            open.device !== runOn?.device
-          ) {
-            throw errors.INVALID_INPUT({
-              message: "The chat’s turn runs on another computer",
-            });
-          }
+        // reads it as one sent there: in the turn it runs, or after it.
+        const toChat =
+          sessionId === undefined || sessionId === sessionOfChat(chatId);
+        const onTurn = toChat ? await computerOnTurn(chatId) : undefined;
+        if (
+          onTurn !== undefined &&
+          (edits !== undefined ||
+            (runOn !== undefined && runOn.device !== onTurn))
+        ) {
+          throw errors.INVALID_INPUT({
+            message: "The chat’s turn runs on another computer",
+          });
         }
 
         /**
@@ -328,6 +329,14 @@ const create = base
         if (runOn) {
           return await sendElsewhere(runOn);
         }
+        if (onTurn !== undefined) {
+          const model = await listedOn(onTurn, modelURI);
+          return await sendElsewhere({
+            ...(model && modelChoice ? { choice: modelChoice } : {}),
+            device: onTurn,
+            model,
+          });
+        }
 
         const modelResult = await fetchModel({
           captureException: context.workspaceConfig.captureException,
@@ -383,6 +392,15 @@ const create = base
         }
         const isFirstMessageInSession =
           messageIdsBeforeResult.value.length === 0;
+
+        // A computer asleep partway through the chat's turn would go on with
+        // it as it wakes, beside the one this message starts here.
+        const cutOff = toChat
+          ? await askBegunTurnsToStop(chatId, {
+              by: "person",
+              only: ({ computer }) => computer.state.kind === "asleep",
+            })
+          : [];
 
         /**
          * Makes the message and writes it, with everything its send does
@@ -442,10 +460,26 @@ const create = base
           const made = edit
             ? asNewVersion(messageResult.value, edit)
             : messageResult.value;
-          const message =
-            sentWith === undefined
-              ? made
-              : { ...made, metadata: { ...made.metadata, sentWith } };
+          const message: SessionMessage.UserWithParts = {
+            ...made,
+            metadata: {
+              ...made.metadata,
+              ...(sentWith === undefined ? {} : { sentWith }),
+            },
+            parts: [
+              ...made.parts,
+              ...cutOff.map(({ computer }) => ({
+                data: { text: cutOffElsewhereNote(computer.name) },
+                metadata: {
+                  createdAt: made.metadata.createdAt,
+                  id: StoreId.newPartId(),
+                  messageId: made.id,
+                  sessionId: made.metadata.sessionId,
+                },
+                type: "data-intent" as const,
+              })),
+            ],
+          };
 
           if (isFirstMessageInSession) {
             // Titling is deliberately non-blocking, so the agent's turn never

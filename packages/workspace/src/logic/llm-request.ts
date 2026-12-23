@@ -128,7 +128,7 @@ export const llmRequestLogic = fromPromise<
     SessionMessage.AbortReasonSchema.catch("unknown").parse(
       stop?.aborted ? stop.reason : undefined,
     );
-  await heldAfterWake(input.chatId, signal);
+  await heldAfterWake(signal);
 
   // The first write that failed for lack of disk space. Once set, every later
   // write would fail the same way, so part saves stop, the stream loop ends

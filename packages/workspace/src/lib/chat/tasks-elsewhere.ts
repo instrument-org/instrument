@@ -10,6 +10,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
+import { type DeviceId } from "../../schemas/device-id";
 import { type Stopper } from "../../schemas/stop-notice";
 import {
   askOfKind,
@@ -35,12 +36,14 @@ import {
 } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { getWorkspaceConfig } from "../workspace-config";
-import { ownMessages } from "./activity";
+import { isWorking, ownMessages } from "./activity";
 import { addChildTask, type ChatTask } from "./children";
 import { openOwnFileToRead, ownFolder } from "../own-file";
 import { openAsksOf } from "./open-asks";
+import { type OpenTurn, openTurnsElsewhere } from "./open-elsewhere";
 import { movedOnTo, moveStep, runRecords } from "./moved-turn";
 import { startsTurn } from "./starts-turn";
+import { turnEndedAt } from "./turn-ended-at";
 import { saveFailedTurn } from "./wake-queue";
 
 /**
@@ -109,6 +112,33 @@ export async function runsElsewhere(
 }
 
 /**
+ * The turn of a task of the chat that another computer started by itself,
+ * as its own chat's agent does, and has under way. None once it ended: the
+ * task is then any computer's to go on with.
+ */
+export async function begunElsewhere(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<OpenTurn | undefined> {
+  const [turn] = await openTurnsElsewhere(chatId, sessionId);
+  return turn && !isWorking(chatId, sessionId) ? turn : undefined;
+}
+
+/**
+ * The computer a task of the chat runs on when it is not this one: the one
+ * asked to run it, or one that has a turn of it under way.
+ */
+export async function taskComputerElsewhere(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<DeviceId | undefined> {
+  return (
+    (await runsElsewhere(chatId, sessionId))?.device ??
+    (await begunElsewhere(chatId, sessionId))?.computer.device
+  );
+}
+
+/**
  * The ask, when a task of the chat runs here because another computer
  * asked: that computer reports it to the chat, so this one does not.
  */
@@ -121,44 +151,12 @@ export async function askedFromElsewhere(
 }
 
 /**
- * When a session's latest turn ended, as its records say: its last message
- * is the agent's, finished on anything but a tool call, or a stop came after
- * the turn's message. None while the turn runs or before one started. The
- * session's baseline (`session-context`) is neither: a chat's first turn
- * writes it after its reply's id was taken, so it sorts after the reply.
- */
-export function turnEndedAt(
-  messages: readonly SessionMessage.WithParts[],
-  stopped: { at: Date } | undefined,
-): Date | undefined {
-  const last = messages.findLast(({ role }) => role !== "session-context");
-  if (!last) {
-    return undefined;
-  }
-  const turnStart = messages.findLast((message) => message.role === "user");
-  if (
-    stopped &&
-    (turnStart === undefined || stopped.at >= turnStart.metadata.createdAt)
-  ) {
-    return stopped.at;
-  }
-  if (
-    last.role === "assistant" &&
-    last.metadata.finishedAt !== undefined &&
-    (last.metadata.finishReason !== "tool-calls" ||
-      last.metadata.error !== undefined)
-  ) {
-    return last.metadata.finishedAt;
-  }
-  return undefined;
-}
-
-/**
- * Whether the chat's turn that read a message is over, so a turn running now
- * is a later one: it was stopped after the message, or its reply ended
- * before the person's next message, or ended with none after it. A message
- * the person adds while the turn runs is read by that same turn. A message
- * the chat does not have reads as over.
+ * Whether the turn of this computer that read a message is over, so one
+ * running now is a later one: it was stopped after the message, or its
+ * reply ended before the next message here, or ended with none after it. A
+ * message the person adds while the turn runs is read by that same turn.
+ * What other computers wrote since says nothing of it. A message the chat
+ * does not have reads as over.
  */
 async function turnOfMessageEnded(
   chatId: ChatId,
@@ -167,18 +165,19 @@ async function turnOfMessageEnded(
 ): Promise<boolean> {
   const ref = { chatId, sessionId };
   const history = await ChatReads.history(ref);
-  // The newest stop, which a session reads as gone once a later turn starts.
-  const stopped = await ChatReads.stopped(ref);
-  if (history.isErr() || stopped.isErr()) {
+  const stops = await ChatReads.stops(ref);
+  const writers = await ChatReads.writers({ chatId });
+  if (history.isErr() || stops.isErr() || writers.isErr()) {
     return true;
   }
-  const messages = history.value.messages;
+  const here = chatRecords().device;
+  const stopped = stops.value.findLast(({ device }) => device === here);
+  const messages = history.value.messages.filter(
+    ({ id }) => id === messageId || (writers.value.get(id) ?? here) === here,
+  );
   const at = messages.findIndex(({ id }) => id === messageId);
   const message = messages[at];
-  if (
-    !message ||
-    (stopped.value && stopped.value.at >= message.metadata.createdAt)
-  ) {
+  if (!message || (stopped && stopped.at >= message.metadata.createdAt)) {
     return true;
   }
   const since = messages.slice(at);
@@ -1156,21 +1155,14 @@ export async function answerAsksHere(
         await refuse("expired");
         continue;
       }
-      if (
-        stop.stop.message !== undefined &&
-        stop.stop.ask === undefined &&
-        stop.stop.session === chatSessionId
-      ) {
+      if (stop.stop.message !== undefined && stop.stop.ask === undefined) {
+        const { session } = stop.stop;
         if (
-          !(await turnOfMessageEnded(
-            chatId,
-            chatSessionId,
-            stop.stop.message,
-          )) &&
-          (await actions.stoppable(chatId, chatSessionId))
+          !(await turnOfMessageEnded(chatId, session, stop.stop.message)) &&
+          (await actions.stoppable(chatId, session))
         ) {
           await answer({ result: "taken" });
-          await actions.stop(chatId, chatSessionId, stop.stop.by, {
+          await actions.stop(chatId, session, stop.stop.by, {
             tasks: stop.stop.tasks === true,
           });
         } else {
@@ -1265,14 +1257,17 @@ export type StopAsked =
   /** Its ask had no answer yet: taken back, and a stop asked in case it was taken meanwhile. */
   | { device: string; kind: "withdrawn" }
   /** A stop asked of the computer that took it; `unstarted` when it has not started there yet. */
-  | { device: string; kind: "asked"; unstarted: boolean };
+  | { device: string; kind: "asked"; unstarted: boolean }
+  /** A stop asked of the computer that started it by itself, whose log alone says when it has. */
+  | { device: string; kind: "askedOfStarter" };
 
 /**
  * Asks the computer a task of the chat runs on to stop it: a `deviceAsk`
  * of kind `stop`, naming the task's ask, which that computer answers by
  * ending the turn (or taking the task off its cards) and writing the stop
  * as `by`, or, for a task it took and has not started, by never starting
- * it. An ask not answered yet is taken back as well.
+ * it. An ask not answered yet is taken back as well. One a computer started
+ * by itself is stopped by the message its turn began from.
  */
 export async function askStopElsewhere(
   chatId: ChatId,
@@ -1281,6 +1276,24 @@ export async function askStopElsewhere(
 ): Promise<StopAsked> {
   const chatSessionId = sessionOfChat(chatId);
   const task = await runsElsewhere(chatId, sessionId);
+  const begun = task ? undefined : await begunElsewhere(chatId, sessionId);
+  if (chatSessionId !== undefined && begun) {
+    const { device } = begun.computer;
+    if (!begun.stopAsked) {
+      const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
+        at: getCurrentDate(),
+        device,
+        from: getWorkspaceConfig().deviceId,
+        id: ulid(),
+        kind: "stop",
+        stop: { by, message: begun.message, session: sessionId },
+      });
+      if (written.isErr()) {
+        throw written.error;
+      }
+    }
+    return { device, kind: "askedOfStarter" };
+  }
   if (
     chatSessionId === undefined ||
     !task ||
@@ -1403,7 +1416,7 @@ export async function workingElsewhere(
   sessionId: StoreId.Session,
 ): Promise<boolean> {
   if (!(await runsElsewhere(chatId, sessionId))) {
-    return false;
+    return (await begunElsewhere(chatId, sessionId)) !== undefined;
   }
   const ref = { chatId, sessionId };
   const session = await ChatReads.session(ref);

@@ -100,4 +100,20 @@ A message asked of one computer, or begun by it, can be moved to another (`moveT
 - **Each computer's run is kept apart** (`run-order.ts`). What the first writes after the second began has ids among or after the second's, and is read above the notes the second's turn begins with, so the session's end, its history and its transcript are the newest run's. The feed sends the order with a message that does not go by its id.
 - **The second's turn is told of the first** (`movedFrom` on its computer notes): that it stopped partway, may still be at work, or finished.
 
-A computer that slept holds the next step of a turn another device asked of it for `WAKE_HOLD_MS` (`wake-hold.ts`), so a stop or a move made meanwhile has a chance to arrive before it goes on. It never waits longer, so a computer that is offline goes on. A command already running, or a request the provider already took, is not held.
+Where another device uses the workspace, a computer that slept holds the next step of any turn for `WAKE_HOLD_MS` (`wake-hold.ts`), so a stop, a move or a message made meanwhile has a chance to arrive before it goes on. It never waits longer, so a computer that is offline goes on. A command already running, or a request the provider already took, is not held.
+
+### A turn another computer began by itself
+
+Most turns are asked of nobody: a person types on one computer and that computer runs it. Another computer with the chat open reads such a turn from what the first alone wrote (`openTurnsElsewhere` in `lib/chat/open-elsewhere.ts`): the last message there that starts a turn, with no end written after it, on a computer whose `status.json` says it is awake or has been asleep less than a day. A quit writes the turn's end, so a closed computer has none open. None of this depends on the `other_computers` flag, which decides only whether a person is offered another computer for the next message.
+
+| That computer is | A message sent here | Stop here | A wake here (a task's end, a process's end) |
+| --- | --- | --- | --- |
+| awake | is asked of that computer, which reads it in the turn it runs or after it. An edit, or a send for a third computer, is refused | asks that computer to stop the turn, by its message, and takes back a message still waiting behind it | waits for the turn to end |
+| asleep less than a day | runs here at once. That computer is asked to stop as it wakes, and the model is told the work above was cut off there | the same ask, read as it wakes | goes on |
+| asleep longer, closed, or on a build that takes no asks (`takesTurns`, `stopsTurns`) | runs here | stops only what runs here | goes on |
+
+A task is read the same way (`begunElsewhere` in `tasks-elsewhere.ts`), so a task a computer started itself lists as running there. `task send` to it is refused while it runs, naming the computer, and `task stop` asks that computer.
+
+The chat's end line and its reply box follow the same reading (`liveTurnElsewhere`), looked at again every few seconds while they name such a computer, since its falling asleep writes nothing in the chat.
+
+A turn is seen only once its records have synced here. Two people, or one quick to change computers, can still start two turns of one chat within that window.

@@ -328,11 +328,20 @@ export function ChatConversation({
   // from the store as it runs, so the handlers, and every part of the chat
   // they are handed to, stay the same as the editor comes and goes.
   const promptEditor = useAtomValue(promptEditorAtom);
-  // The chat's own turn asked of another computer, while it has something
-  // to say at the chat's end or over the box.
+  // The chat's own turn on another computer, while it has something to say
+  // at the chat's end or over the box.
   const turnElsewhere = useTurnElsewhere(
     draftKey.scope === "chat" ? draftKey.chatId : undefined,
   );
+  // A message moved while its first computer may be on it, or waiting for a
+  // computer still on an earlier turn, stops as one running there does.
+  const isRunningElsewhere =
+    turnElsewhere?.status === "running" ||
+    turnElsewhere?.status === "stopping" ||
+    turnElsewhere?.status === "switching" ||
+    (turnElsewhere?.status === "waiting" &&
+      (turnElsewhere.movedFrom !== undefined ||
+        turnElsewhere.onEarlierTurn === true));
   // A pick is the chat's computer from then on, here and on every other
   // computer that opens the chat. This computer is kept as none, which is
   // whichever computer the chat is open on.
@@ -348,6 +357,7 @@ export function ChatConversation({
   // kept, the one its turn was asked of; and stays on nothing else while
   // that turn waits or runs there.
   const computerChoice = useComputerChoice(draftKey, {
+    isElsewhere: turnElsewhere !== undefined,
     ...(keptComputer !== undefined && { kept: keptComputer }),
     onPick: (computer) => {
       if (draftKey.scope === "chat") {
@@ -772,7 +782,10 @@ export function ChatConversation({
   );
   const isOwnSession = draftKey.scope === "chat";
   const messageEditing: MessageEditing | undefined =
-    isOwnSession && !isArchived
+    isOwnSession &&
+    !isArchived &&
+    !isRunningElsewhere &&
+    turnElsewhere?.status !== "waiting"
       ? {
           editing: editingMessage,
           isSending: isSendingEdit,
@@ -950,14 +963,6 @@ export function ChatConversation({
     draftKey.scope === "chat"
       ? replyInBox(drafts, boxes, draftKey.chatId)
       : undefined;
-  // A message moved while its first computer may be on it stops as one
-  // running there does.
-  const isRunningElsewhere =
-    turnElsewhere?.status === "running" ||
-    turnElsewhere?.status === "stopping" ||
-    turnElsewhere?.status === "switching" ||
-    (turnElsewhere?.status === "waiting" &&
-      turnElsewhere.movedFrom !== undefined);
   // A message left for another computer while this one runs the chat would
   // start a second turn there, so it runs here until the chat is at rest.
   const sendsOn = isChatRunning ? undefined : computerChoice.sendsOn;
@@ -1037,7 +1042,7 @@ export function ChatConversation({
         },
       })) ||
     (turnElsewhere &&
-      turnElsewhere.askId !== dismissedAsk &&
+      (dismissedAsk === undefined || turnElsewhere.askId !== dismissedAsk) &&
       turnElsewhereNote({
         asleep: isElsewhereAsleep,
         // The picker over the box lists that computer's models.
@@ -2144,7 +2149,8 @@ export function ChatConversation({
                                           ),
                                           ...(turnElsewhere.status ===
                                             "waiting" &&
-                                            !isRunningElsewhere && {
+                                            turnElsewhere.movedFrom ===
+                                              undefined && {
                                               waiting: turnElsewhere.message,
                                             }),
                                         }

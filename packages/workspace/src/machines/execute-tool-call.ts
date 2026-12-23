@@ -100,7 +100,7 @@ const executeToolLogic = fromPromise<
     chatId: ChatId;
   }
 >(async ({ input: { model, part, sessionId, chatId }, signal }) => {
-  await heldAfterWake(chatId, signal);
+  await heldAfterWake(signal);
   signal.throwIfAborted();
   return runToolCall({
     model,

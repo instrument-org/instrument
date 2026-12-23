@@ -1,6 +1,7 @@
 import { type DeviceId } from "./records/device-id";
 import { localRecordsLayout } from "./local-records/local-layout";
 import { workspaceHasOtherDevice } from "./records/device-file";
+import { type ListedModel } from "./records/device-models-file";
 import { listWorkspaceDevices } from "./records/workspace-devices";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
 
@@ -16,9 +17,15 @@ export interface Computer {
   /** `process.platform` of the computer. */
   platform: string;
   form?: "desktop" | "laptop";
+  /** The models it lists, where it lists any this build reads. */
+  models?: ListedModel[];
   state: ComputerState;
   /** Whether it starts tasks other computers ask of it. */
   takesTasks: boolean;
+  /** Whether it answers messages other devices ask of it. */
+  takesTurns: boolean;
+  /** Whether it stops a chat's turn by the message it answers, whoever began it. */
+  stopsTurns: boolean;
   /** This computer. */
   here: boolean;
 }
@@ -51,6 +58,7 @@ export async function listComputers({
     (device): Computer => ({
       device: device.device,
       ...(device.form && { form: device.form }),
+      ...(device.models && { models: device.models }),
       here: device.thisDevice,
       name: device.name,
       platform: device.platform,
@@ -61,7 +69,9 @@ export async function listComputers({
             ? { kind: "awake" }
             : { kind: device.state.state, since: device.state.since }
           : { kind: "unknown" },
+      stopsTurns: device.state?.stopsTurns === true,
       takesTasks: device.state?.takesTasks === true,
+      takesTurns: device.state?.takesTurns === true,
     }),
   );
 }

@@ -45,7 +45,7 @@ Every finding marked *test* was reproduced by a test that was run again by a sec
 
 ### F. One message is carried out by two computers, and Stop reaches one of them
 
-- Status: open
+- Status: fixed
 - Impact: catastrophic
 - Where: [message.ts:205](/packages/workspace/src/rpc/routes/message.ts#L205), [turns-elsewhere.ts:230](/packages/workspace/src/lib/chat/turns-elsewhere.ts#L230), [chats.ts:1040](/packages/workspace/src/lib/chat/chats.ts#L1040), [stopped-tool-call-model-text.ts:64](/packages/workspace/src/model-text/notes/stopped-tool-call-model-text.ts#L64)
 - What: the guard for one turn at a time asks `turnElsewhere`, which knows only turns this computer asked for. While computer A works on a chat on its own account, a message typed on B starts a turn on B, and A's running turn takes the same message up at its next step. B's model reads A's running call as one that "never ran, or was interrupted", and Stop on B asks nothing of A. No flag is involved. *Test*, in three parts; not driven with two live apps.
@@ -54,7 +54,7 @@ Every finding marked *test* was reproduced by a test that was run again by a sec
 
 ### G. A task running on another computer reads as stopped, and sending to it runs it a second time
 
-- Status: open
+- Status: fixed
 - Impact: catastrophic
 - Where: [tasks-elsewhere.ts:1401](/packages/workspace/src/lib/chat/tasks-elsewhere.ts#L1401), [children.ts:52](/packages/workspace/src/lib/capabilities/task/children.ts#L52), [list.ts:136](/packages/workspace/src/lib/capabilities/task/list.ts#L136)
 - What: only a task another computer was asked for counts as running elsewhere. One it started itself reads "Stopped while sending the invites", and `task send` starts it here beside the other. *Test.*
@@ -100,7 +100,7 @@ Every finding marked *test* was reproduced by a test that was run again by a sec
 
 ### M. A process running on one computer is called ended on another
 
-- Status: open
+- Status: fixed
 - Impact: serious
 - Where: [create-background-processes-part.ts](/packages/workspace/src/lib/create-background-processes-part.ts)
 - What: the second computer compares the first one's note with its own empty list, and says "Start it again if the work needs it". *Test.*

@@ -467,6 +467,8 @@ export namespace SessionMessage {
      * the model read of a part. Changes nothing about the messages.
      */
     onNote?: (note: ModelNote) => void;
+    /** The name of the computer that wrote each message another one wrote. */
+    onOtherComputer?: ReadonlyMap<StoreId.Message, string>;
     /**
      * How a host path is spelled where the agent's shell will read it,
      * which is the same path on macOS and Linux and `/c/Users/...` for
@@ -553,6 +555,7 @@ export namespace SessionMessage {
       attachmentsDir,
       chatsCopy,
       onNote,
+      onOtherComputer,
       shellPath,
       workspaceRoot,
     }: ModelNoteOptions = {},
@@ -698,7 +701,9 @@ export namespace SessionMessage {
       }
 
       const filteredParts = message.parts
-        .map(withUnansweredToolCallResult)
+        .map((part) =>
+          withUnansweredToolCallResult(part, onOtherComputer?.get(message.id)),
+        )
         .filter(
           (part) =>
             // A call still in input-* (one the provider ran and never

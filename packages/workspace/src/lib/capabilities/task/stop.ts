@@ -7,7 +7,7 @@ import {
 import { isWorking, leftRunning } from "../../chat/activity";
 import {
   askStopElsewhere,
-  runsElsewhere,
+  taskComputerElsewhere,
   taskAsks,
 } from "../../chat/tasks-elsewhere";
 import { type ChatTask, listChildTasks } from "../../chat/children";
@@ -149,7 +149,7 @@ async function stopOne(
   task: ChatTask,
   { all, context }: { all: boolean; context: CapabilityContext },
 ) {
-  if (await runsElsewhere(task.chatId, task.id)) {
+  if (await taskComputerElsewhere(task.chatId, task.id)) {
     return await stopElsewhere(task);
   }
   const turn = isWorking(task.chatId, task.id)
@@ -180,6 +180,9 @@ async function stopElsewhere(task: ChatTask) {
   const name =
     (await listComputers()).find(({ device }) => device === asked.device)
       ?.name ?? "the other computer";
+  if (asked.kind === "askedOfStarter") {
+    return `Asked ${name}, which started ${task.handle}, to stop it. \`${TASK_COMMAND.name} list\` shows it working until it has.\n`;
+  }
   if (asked.kind === "withdrawn") {
     return `${task.handle} had not started on ${name}, and the ask is taken back, so it will not start there.\n`;
   }

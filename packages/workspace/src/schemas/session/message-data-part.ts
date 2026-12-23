@@ -435,6 +435,20 @@ export namespace SessionMessageDataPart {
    * exists rather than the part simply going absent.
    */
   const BackgroundProcessesDataPartSchema = z.object({
+    /**
+     * Ones another of the person's computers said it had running, which this
+     * one can neither read nor stop.
+     */
+    elsewhere: z
+      .array(
+        z.object({
+          command: z.string(),
+          computer: z.string(),
+          device: z.string(),
+          id: z.string(),
+        }),
+      )
+      .optional(),
     /** Ids the session was told about that are no longer there. */
     ended: z.array(z.object({ command: z.string(), id: z.string() })),
     running: z.array(

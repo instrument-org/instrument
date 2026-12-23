@@ -60,7 +60,7 @@ const pickedModelsAtom = atom<
 export interface ComputerChoice {
   /** This computer first, then each other one that takes turns; empty while none does. */
   computers: WorkspaceDevice[];
-  /** This computer's device id, read once the flag is on. */
+  /** This computer's device id, read once there is a choice. */
   here: string | undefined;
   /**
    * The model the next message runs on there, given this composer's own by
@@ -90,17 +90,21 @@ export interface ComputerChoice {
 /**
  * What a composer offers of the person's computers, behind the
  * `other_computers` flag: this computer and each other one that takes turns
- * (`takesTurns` in its `status.json`). With the flag off, or no other
- * computer taking turns, it offers nothing and every message runs here.
+ * (`takesTurns` in its `status.json`). With the flag off it offers them only
+ * while the chat's turn is on another computer (`isElsewhere`), and otherwise,
+ * or with no other computer taking turns, nothing: every message runs here.
  */
 export function useComputerChoice(
   key: PromptDraftKey,
   {
-    kept,
+    isElsewhere = false,
+    kept: keptComputer,
     onPick,
-    preferred,
+    preferred: preferredComputer,
     runsOn,
   }: {
+    /** The chat has a turn on another computer, or one that computer refused. */
+    isElsewhere?: boolean;
     /** The computer kept for the chat, by device id: `null` for this one, absent before one was kept. */
     kept?: string | null;
     /** Hears the person pick a computer, after it is the composer's. */
@@ -111,7 +115,12 @@ export function useComputerChoice(
     runsOn?: string | undefined;
   } = {},
 ): ComputerChoice {
-  const isOn = useAtomValue(featuresAtom).other_computers === true;
+  const isOffered = useAtomValue(featuresAtom).other_computers === true;
+  const isOn = isOffered || isElsewhere;
+  // With the flag off, the next message goes elsewhere only while the turn
+  // is there.
+  const kept = isOffered ? keptComputer : undefined;
+  const preferred = isOffered ? preferredComputer : undefined;
   const { data: devices } = useQuery(
     rpcClient.workspace.devices.live.experimental_liveOptions({
       input: isOn ? undefined : skipToken,

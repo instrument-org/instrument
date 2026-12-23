@@ -86,6 +86,8 @@ export function EditMessageBox({
   });
   return (
     <div
+      // The words at the size the message shows them, not the reply box's.
+      className="[--prompt-editor-line:1.375rem] [&_.prompt-editor]:text-[15px] [&_.prompt-editor]:leading-5.5 [&_.message-code]:text-[12.6px]!"
       data-slot="edit-message-box"
       onKeyDown={(event) => {
         if (

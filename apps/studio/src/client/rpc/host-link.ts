@@ -339,15 +339,17 @@ export function refetchCutOffQueries(
     }
   });
   const stopCache = queryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== "updated" || event.action.type !== "error") {
+      return;
+    }
+    const query = queryClient.getQueryCache().get(event.query.queryHash);
     if (
-      event.type === "updated" &&
-      event.action.type === "error" &&
-      event.query.isActive() &&
-      isWorkspaceRead(event.query.queryKey) &&
-      followed.get(event.query) !== event.action.error &&
-      link.hasOpenPortAfter(event.action.error)
+      query?.isActive() &&
+      isWorkspaceRead(query.queryKey) &&
+      followed.get(query) !== query.state.error &&
+      link.hasOpenPortAfter(query.state.error)
     ) {
-      refetch(event.query);
+      refetch(query);
     }
   });
   return () => {

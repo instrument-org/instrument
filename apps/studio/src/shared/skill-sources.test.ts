@@ -56,6 +56,8 @@ describe("offerOfAddress", () => {
     "https://github.com/anthropics/skills/blob/main/README.md",
     "https://github.com/settings/profile",
     "file:///tmp/SKILL.md",
+    "https://skills.sh/site/tools.example.com/pdf",
+    "https://skills.sh/tools.example.com/pdf",
   ])("makes no offer at %s", (address) => {
     expect(offerOfAddress(address)).toBeUndefined();
   });

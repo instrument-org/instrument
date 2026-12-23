@@ -66,6 +66,9 @@ const GITHUB_PAGES = new Set([
   "trending",
 ]);
 
+/** The first segments of skills.sh's own pages, which name no repository. */
+const SKILLS_SH_PAGES = new Set(["agent", "docs", "package", "site", "topic"]);
+
 /** The folder a path names, `""` for the top. */
 function folderOf(path: string): string {
   const at = path.lastIndexOf("/");
@@ -189,8 +192,17 @@ export function offerOfAddress(address: string): SkillOffer | undefined {
   }
   const host = url.hostname.replace(/^www\./, "");
   if (host === "skills.sh") {
-    // skills.sh/<owner>/<repo>, or /<skill> after it for one of its skills.
+    // skills.sh/<owner>/<repo>, or /<skill> after it for one of its skills. A
+    // skill published by a website has the site's host in the owner's place
+    // or after `site/`; no GitHub owner has a dot in its name.
     const [owner, repo, skill] = url.pathname.split("/").filter(Boolean);
+    if (
+      owner === undefined ||
+      owner.includes(".") ||
+      SKILLS_SH_PAGES.has(owner)
+    ) {
+      return undefined;
+    }
     const folder = githubFolder(owner, repo);
     return folder && repositoryOffer(folder, skill);
   }

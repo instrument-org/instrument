@@ -40,6 +40,27 @@ export function ranWithoutSignIn(
   }
 }
 
+/** Said beside git's own error, where github.com wanted a sign-in: `git` uses this command's, and has none for this reason. */
+export function gitWithoutSignIn(
+  { command, signIn, slug }: CommandSignIn,
+  why: "declined" | "not-connected" | "refused" | "signed-out",
+): string {
+  switch (why) {
+    case "declined": {
+      return `git has no sign-in for github.com: it uses the user's \`${command}\` sign-in, which they chose not to connect. Ask to connect it again only if they bring it up.`;
+    }
+    case "not-connected": {
+      return `git uses the user's \`${command}\` sign-in for github.com, and \`${command}\` is not connected yet. Ask with ${TOOL_NAMES.connectApp} for "${slug}", with no \`${APP_COMMAND.name} new\` first: you are woken once it is connected, and git then works as it is.`;
+    }
+    case "refused": {
+      return `git gave github.com the user's \`${command}\` sign-in, and GitHub turned it down: it has expired or was revoked. No other way of passing it will work. Ask the user to run \`${signIn}\` in their own terminal, then try again.`;
+    }
+    case "signed-out": {
+      return `git uses the user's \`${command}\` sign-in for github.com, and \`${command}\` is connected but no longer signed in on this computer. Ask the user to run \`${signIn}\` in their own terminal.`;
+    }
+  }
+}
+
 /**
  * Why the command can't be asked for as it stands on this computer;
  * undefined where it can. The first line alone is shown to the person.

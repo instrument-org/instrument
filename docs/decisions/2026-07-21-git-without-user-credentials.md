@@ -1,5 +1,7 @@
 # Git without the user's credentials
 
+Superseded for github.com by [Git uses the gh sign-in](2026-12-23-git-uses-the-gh-sign-in.md). What it says about the person's own credentials still holds.
+
 ## Context
 
 The agent needs git for the work users ask for: pull down a repository, read its history, branch, commit. dugite has stayed a dependency since the `run_git_commands` tool was removed for exactly this reason, so the binary was already available.

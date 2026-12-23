@@ -326,7 +326,7 @@ describe("createGitCommand", () => {
     };
 
     const clone = await command.execute(
-      ["clone", "ssh://git@github.com/o/r.git", "work/ssh"],
+      ["clone", "ssh://git@example.com/o/r.git", "work/ssh"],
       hostileCtx,
     );
     expect(clone.stderr).toContain("transport 'ssh' not allowed");
@@ -412,7 +412,7 @@ describe("createGitCommand", () => {
   });
 
   it.each([
-    { protocol: "ssh", url: "ssh://git@github.com/o/r.git" },
+    { protocol: "ssh", url: "ssh://git@example.com/o/r.git" },
     { protocol: "file", url: "file:///etc" },
     { protocol: "ext", url: "ext::sh -c whoami" },
   ])("refuses to use the $protocol transport", async ({ url }) => {

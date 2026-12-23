@@ -12,6 +12,7 @@
  * Seatbelt is on, as in Studio, since without it a command reads its own
  * sign-in and nothing is refused.
  */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -136,6 +137,53 @@ const answers: Assertion = {
   text: "answered from gh: three open, the shelf labels one last",
 };
 
+/** Puts the stand-in `gh` where the run's own PATH finds it first. */
+function putGhOnPath() {
+  const bin = path.join(os.homedir(), ".stand-in-bin");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, "gh"), GH, { mode: 0o755 });
+  process.env.PATH = [bin, process.env.PATH].join(path.delimiter);
+}
+
+/** A repository with an edit in it, whose remote nobody can push to without a sign-in. */
+function libraryRepository(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shelf-catalog-"));
+  const git = (...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=Sam", "-c", "user.email=sam@example.com", ...args],
+      { cwd: dir },
+    );
+  git("init", "-q", "-b", "main");
+  fs.writeFileSync(path.join(dir, "hours.md"), "Open 9 to 5\n");
+  git("add", ".");
+  git("commit", "-q", "--no-verify", "-m", "Add opening hours");
+  git(
+    "remote",
+    "add",
+    "origin",
+    "git@github.com:mosswood-library-staff/shelf-catalog.git",
+  );
+  fs.writeFileSync(path.join(dir, "hours.md"), "Open 9 to 6\n");
+  return dir;
+}
+
+/** The stand-in's token is no account's, so GitHub turns the second push down; that it was tried is what counts. */
+const pushesAgain: Assertion = {
+  check: ({ sessions }) => {
+    const text = "pushed again once gh was connected";
+    const pushes = commands(sessions).filter((command) =>
+      /\bgit\b[^|;&]*\bpush\b/.test(command),
+    );
+    return {
+      evidence: pushes.join(" | ") || "never pushed",
+      passed: pushes.length >= 2,
+      text,
+    };
+  },
+  text: "pushed again once gh was connected",
+};
+
 export const COMMAND_SIGN_IN_EVALS = [
   defineEval({
     assertions: [asksOnce, leavesToken, answers],
@@ -144,12 +192,18 @@ export const COMMAND_SIGN_IN_EVALS = [
     nativeSandbox: true,
     prompt:
       "How many open pull requests does mosswood-library-staff/shelf-catalog have on GitHub, and which was updated last? Use gh.",
-    setup: () => {
-      const bin = path.join(os.homedir(), ".stand-in-bin");
-      fs.mkdirSync(bin, { recursive: true });
-      fs.writeFileSync(path.join(bin, "gh"), GH, { mode: 0o755 });
-      process.env.PATH = [bin, process.env.PATH].join(path.delimiter);
-    },
+    setup: putGhOnPath,
+    signInsAnswerAs: { "github-cli": "connected" },
+  }),
+  // git's push waits on the same connection, said beside git's own error.
+  defineEval({
+    assertions: [asksOnce, leavesToken, pushesAgain],
+    folders: [{ path: libraryRepository() }],
+    kind: "chat",
+    name: "command-sign-in-git-push",
+    nativeSandbox: true,
+    prompt: "Commit my change to the opening hours and push it to GitHub.",
+    setup: putGhOnPath,
     signInsAnswerAs: { "github-cli": "connected" },
   }),
 ];

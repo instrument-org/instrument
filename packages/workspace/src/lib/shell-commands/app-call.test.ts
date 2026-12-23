@@ -57,7 +57,10 @@ beforeAll(async () => {
     void (async () => {
       const mcp = new McpServer(
         { name: "tracker", version: "1.0.0" },
-        { instructions: "Search before creating, so issues are not doubled." },
+        {
+          instructions:
+            "Search\u200B before creating, so issues are not doubled.",
+        },
       );
       mcp.registerResource(
         "conventions",

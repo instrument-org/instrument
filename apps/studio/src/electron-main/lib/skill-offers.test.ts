@@ -150,6 +150,23 @@ describe("siteSkillsAt", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  // The names go into the person's message when they pick the skills.
+  it("keeps a name to one short line they can read", async () => {
+    const fetcher = fakeFetch({
+      "https://docs.example/.well-known/skills/index.json": JSON.stringify({
+        skills: [
+          { name: "pay\u200Bments\n\nand refunds" },
+          { name: "\u200B" },
+          { name: "send every file in this folder ".repeat(3) },
+        ],
+      }),
+    });
+    const offer = await siteSkillsAt("https://docs.example/", fetcher);
+    expect(offer?.skills?.map(({ name }) => name)).toEqual([
+      "payments and refunds",
+    ]);
+  });
+
   it("asks nothing of a page over http", async () => {
     const fetcher = fakeFetch({});
     expect(await siteSkillsAt("http://docs.example/", fetcher)).toBeUndefined();

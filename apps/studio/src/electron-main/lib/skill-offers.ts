@@ -1,3 +1,4 @@
+import { withoutUnseen } from "@instrument-org/shared";
 import { z } from "zod";
 
 import {
@@ -20,6 +21,8 @@ const REQUEST_MS = 5_000;
 const KEEP_MS = 10 * 60_000;
 /** The most skills one offer names. */
 const MOST_SKILLS = 60;
+/** The longest name a skill can have, as the skills specification sets it. */
+const NAME_CHARS = 64;
 
 const kept = new Map<string, { at: number; answer: Promise<unknown> }>();
 
@@ -179,7 +182,13 @@ const IndexSchema = z.object({
     .array(
       z.object({
         description: z.string().optional(),
-        name: z.string().min(1),
+        // Written into the person's message when they pick the skill, so it is
+        // one line of what they can read.
+        name: z
+          .string()
+          .transform((name) =>
+            withoutUnseen(name).replaceAll(/\s+/g, " ").trim(),
+          ),
         url: z.string().optional(),
       }),
     )
@@ -220,6 +229,7 @@ export async function siteSkillsAt(
         continue;
       }
       const skills = parsed.data.skills
+        .filter(({ name }) => name !== "" && name.length <= NAME_CHARS)
         .slice(0, MOST_SKILLS)
         .flatMap((entry) => {
           // The first draft listed a skill's folder by its name beside the index.

@@ -17,6 +17,11 @@ import type { HostThreadStack, HostWatchdogNote } from "./protocol";
  * main's heartbeat would kill the host, the worker asks the thread for its
  * stack and notes it, which main logs and puts in the report of the kill.
  *
+ * Main's heartbeat kills the host after six unanswered pings, 30 s
+ * (`HOST_UNANSWERED_PINGS_LIMIT`), and every chat's turn ends with it. That
+ * is the budget for any synchronous work on the host's thread, and each
+ * stretch of it stays well under 30 s.
+ *
  * A check that came late was the whole process held (the computer asleep),
  * and that time counts toward no hold of the thread. The worker adds it up
  * for the host to read as `heldMs` (`@instrument-org/shared/process-holds`).

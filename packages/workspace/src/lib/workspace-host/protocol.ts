@@ -238,6 +238,10 @@ export const HOST_PING_EVERY_MS = 5_000;
  * and never less after the host's thread was last free. Counted by the
  * pings' timer rather than the clock, so a computer that slept, or a main
  * thread that was held, adds one late tick and not the whole time away.
+ *
+ * That is the budget for any synchronous work on the host's thread: a hold
+ * past 30 s ends every chat's turn, so each one stays well under it, behind
+ * a worker's time limit or a cap on what it walks where it can grow.
  */
 export const HOST_UNANSWERED_PINGS_LIMIT = 6;
 

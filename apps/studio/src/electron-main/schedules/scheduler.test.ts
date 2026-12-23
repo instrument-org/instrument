@@ -43,9 +43,11 @@ const iso = (time: number) => new Date(time).toISOString();
 function harness({
   chats = [{ chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") }],
   lastRunDue,
+  syncWaitMs = 0,
 }: {
   chats?: ScheduledChat[];
   lastRunDue?: number;
+  syncWaitMs?: number | undefined;
 } = {}) {
   const started: { chatId: ChatId; part: ScheduledRunPart }[] = [];
   const state = {
@@ -81,6 +83,7 @@ function harness({
       started.push({ chatId, part });
       return Promise.resolve();
     },
+    syncWaitMs,
     verdict: () => Promise.resolve(state.verdict),
   };
   const scheduler = createScheduler(deps);
@@ -354,6 +357,78 @@ describe("the scheduler", () => {
     state.memoryLow = false;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(runs()).toEqual([]);
+  });
+
+  describe.each(["sleep", "quit"] as const)(
+    "a run time missed over a %s",
+    (missedOver) => {
+      const SYNC_WAIT_MS = 30_000;
+      /** This computer back at 8:20, with the 8:00 run owed. */
+      const back = async (chats: ScheduledChat[]) => {
+        const made = harness({
+          chats,
+          lastRunDue: at("07:00:00"),
+          syncWaitMs: SYNC_WAIT_MS,
+        });
+        if (missedOver === "sleep") {
+          vi.setSystemTime(at("07:30:00"));
+          await made.scheduler.start();
+          await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+          vi.setSystemTime(at("08:20:00"));
+          // The queue's own timer can come before the wake does.
+          await vi.advanceTimersByTimeAsync(0);
+          await made.scheduler.woke();
+        } else {
+          vi.setSystemTime(at("08:20:00"));
+          await made.scheduler.start();
+        }
+        return made;
+      };
+
+      it("isn't run once a pause made on another computer meanwhile arrives", async () => {
+        const chats = [
+          { chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") },
+        ];
+        const { runs, scheduler } = await back(chats);
+        await vi.advanceTimersByTimeAsync(SYNC_WAIT_MS - 1000);
+        chats[0] = {
+          chatId: NEWS,
+          schedule: { ...HOURLY, paused: true },
+          setAt: at("07:45:00"),
+        };
+        await scheduler.scheduleChanged(NEWS);
+        await vi.advanceTimersByTimeAsync(ms("5 minutes"));
+        expect(runs()).toEqual([]);
+      });
+
+      it("is run once the wait is over with nothing changed", async () => {
+        const { runs } = await back([
+          { chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") },
+        ]);
+        await vi.advanceTimersByTimeAsync(SYNC_WAIT_MS);
+        expect(runs()).toEqual([
+          expect.objectContaining({ due: "2026-12-07T13:00:00.000Z" }),
+        ]);
+      });
+    },
+  );
+
+  it("waits for changes to arrive after a sleep that came while a start waited its turn", async () => {
+    vi.setSystemTime(at("07:58:00"));
+    const { runs, scheduler, state } = harness({
+      lastRunDue: at("07:00:00"),
+      syncWaitMs: 30_000,
+    });
+    state.memoryLow = true;
+    await scheduler.start();
+    await vi.advanceTimersByTimeAsync(ms("3 minutes"));
+    state.memoryLow = false;
+    vi.setSystemTime(at("08:40:00"));
+    // Past the queue's next look, which comes before the scheduler's own.
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(runs()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(runs()).toHaveLength(1);
   });
 
   it("ends a run the person stopped without nudging it", async () => {

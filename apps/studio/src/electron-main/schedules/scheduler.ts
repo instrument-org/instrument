@@ -24,6 +24,13 @@ const START_GAP_MS = ms("60 seconds");
 /** How long the start queue waits before reading memory, or a dark wake, again. */
 const RECHECK_MS = ms("30 seconds");
 
+/**
+ * How long nothing starts after a launch or a sleep: the person may have
+ * paused, stopped or changed a schedule on another computer or the phone
+ * meanwhile, which reaches this one only as its sync engine catches up.
+ */
+const SYNC_WAIT_MS = ms("1 minute");
+
 /** How long a run's turn may write nothing before it is interrupted. */
 export const HUNG_MS = ms("15 minutes");
 
@@ -90,6 +97,8 @@ export interface SchedulerDeps {
   readSchedule: (chatId: ChatId) => Promise<ScheduledChat | undefined>;
   /** Starts the run's turn in the chat; settles once the turn is under way. */
   startRun: (chatId: ChatId, part: ScheduledRunPart) => Promise<void>;
+  /** {@link SYNC_WAIT_MS} unless given. */
+  syncWaitMs?: number;
   /** How the run that just settled ended, when that can be told. */
   verdict: (chatId: ChatId) => Promise<RunVerdict | undefined>;
 }
@@ -124,11 +133,12 @@ interface Start {
  * Runs chats' schedules on this computer: works out each run time from the
  * stored rule, catches up the latest one missed within {@link CATCH_UP_MS},
  * and starts runs one at a time through a queue that waits out low memory
- * and a dark wake and keeps {@link START_GAP_MS} between starts. A run time
- * that comes while the chat works is skipped and named by its next run.
+ * and a dark wake, waits {@link SYNC_WAIT_MS} after a launch or a sleep and
+ * keeps {@link START_GAP_MS} between starts. A run time that comes while the chat works is skipped and named by its next run.
  * Owns nothing but timing: a run is an ordinary turn `startRun` starts.
  */
 export function createScheduler(deps: SchedulerDeps) {
+  const { syncWaitMs = SYNC_WAIT_MS } = deps;
   const chats = new Map<ChatId, Timed>();
   const running = new Map<ChatId, Running>();
   const queue: Start[] = [];
@@ -139,6 +149,10 @@ export function createScheduler(deps: SchedulerDeps) {
   let leftUnread = false;
   /** On the monotonic clock, so a clock set back doesn't hold the queue. */
   let lastStartAt = Number.NEGATIVE_INFINITY;
+  /** Nothing starts before this, on the monotonic clock. */
+  let startsAfter = Number.NEGATIVE_INFINITY;
+  /** When a look, or the queue, last read the wall clock. */
+  let lastSeen: number | undefined;
   let lastTick: { mono: number; wall: number } | undefined;
   let ticking: Promise<void> = Promise.resolve();
 
@@ -180,6 +194,26 @@ export function createScheduler(deps: SchedulerDeps) {
     chat.skipped = [...chat.skipped, ...times].slice(-SKIPPED_NAMED);
   }
 
+  /**
+   * Holds the queue after a sleep. A look and the queue each come at least
+   * every MAX_TIMER_MS while there is a run to start or one under way, so a
+   * longer gap is a sleep, whichever of them notices it first. A run could
+   * write nothing in it either, so its silence starts over.
+   */
+  function noticeSleep() {
+    const now = Date.now();
+    if (
+      lastSeen !== undefined &&
+      now - lastSeen > MAX_TIMER_MS + CLOCK_SLACK_MS
+    ) {
+      startsAfter = performance.now() + syncWaitMs;
+      for (const run of running.values()) {
+        run.lastWriteAt = now;
+      }
+    }
+    lastSeen = now;
+  }
+
   /** Deals with each chat's latest run time that has come, then sets the timer. */
   async function look() {
     const wall = Date.now();
@@ -190,17 +224,11 @@ export function createScheduler(deps: SchedulerDeps) {
     ) {
       deps.log("The clock moved or the computer slept; looking again");
     }
-    // A run under way ticks at least every MAX_TIMER_MS, so a longer gap is a
-    // sleep, which a run could write nothing in: its silence starts over.
-    const slept =
-      lastTick !== undefined &&
-      wall - lastTick.wall > MAX_TIMER_MS + CLOCK_SLACK_MS;
+    noticeSleep();
     lastTick = { mono, wall };
     leftUnread = false;
     for (const [chatId, run] of running) {
-      if (slept) {
-        run.lastWriteAt = wall;
-      } else if (wall - run.lastWriteAt > HUNG_MS) {
+      if (wall - run.lastWriteAt > HUNG_MS) {
         deps.log(`Interrupting ${chatId}: nothing written for too long`);
         finish(chatId);
         deps.interrupt(chatId);
@@ -316,6 +344,12 @@ export function createScheduler(deps: SchedulerDeps) {
     draining = true;
     try {
       while (queue.length > 0 && !stopped) {
+        noticeSleep();
+        const held = startsAfter - performance.now();
+        if (held > 0) {
+          await wait(held);
+          continue;
+        }
         if (await deps.memoryLow()) {
           await wait(RECHECK_MS);
           continue;
@@ -416,6 +450,7 @@ export function createScheduler(deps: SchedulerDeps) {
   return {
     /** Starts timing every schedule there is. */
     async start() {
+      startsAfter = performance.now() + syncWaitMs;
       for (const chat of await deps.listSchedules()) {
         chats.set(chat.chatId, { ...chat, skipped: [] });
       }

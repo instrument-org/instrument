@@ -14,10 +14,22 @@ import { StoreId } from "../../schemas/store-id";
 /** The computer beside the one a test runs as, by its name. */
 export const STUDIO = "Studio";
 
-/** Says how the other computer stands, `since` so many ms, as its files here do. */
+/**
+ * Says how the other computer stands, `since` so many ms, as its files here
+ * do; `launchedAt` is an hour ago unless given, and none for a build that
+ * doesn't write it.
+ */
 export async function studioIs(
   state: "asleep" | "awake" | "closed",
-  { models = [], sinceMs = 0 }: { models?: object[]; sinceMs?: number } = {},
+  {
+    launchedAt = new Date(Date.now() - 60 * 60 * 1000),
+    models = [],
+    sinceMs = 0,
+  }: {
+    launchedAt?: Date | "unsaid";
+    models?: object[];
+    sinceMs?: number;
+  } = {},
 ): Promise<void> {
   const { devicesDir } = localRecordsLayout(
     getWorkspaceConfig().workspaceMachineDir,
@@ -38,6 +50,9 @@ export async function studioIs(
       app: "test",
       busy: 0,
       format: 1,
+      ...(launchedAt === "unsaid"
+        ? {}
+        : { launchedAt: launchedAt.toISOString() }),
       locked: false,
       power: "plugged-in",
       since: new Date(Date.now() - sinceMs).toISOString(),

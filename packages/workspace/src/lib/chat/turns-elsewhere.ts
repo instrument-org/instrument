@@ -45,7 +45,11 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { isWorking } from "./activity";
 import { nameChat } from "./chat-name";
 import { chatTurnElsewhere } from "./chats";
-import { type OpenTurn, openTurnsElsewhere } from "./open-elsewhere";
+import {
+  isCutOffByLaunch,
+  type OpenTurn,
+  openTurnsElsewhere,
+} from "./open-elsewhere";
 import { earlierRun, moveStep, runRecords } from "./moved-turn";
 import { startsTurn } from "./starts-turn";
 import { type TakenBack } from "./take-back";
@@ -411,6 +415,20 @@ async function askedTurnElsewhere(
       writtenBy,
     );
     if (turnEndedAt(after, stopped) !== undefined) {
+      return undefined;
+    }
+    const wrote = after.filter(({ id }) => writtenBy.get(id) === ask.device);
+    const notes = wrote.findIndex(
+      (each) => each.role === "user" && each.metadata.turnAsk === ask.id,
+    );
+    const launchedAt = (await listComputers()).find(
+      ({ device }) => device === ask.device,
+    )?.launchedAt;
+    if (
+      notes !== -1 &&
+      launchedAt &&
+      isCutOffByLaunch(wrote.slice(notes), launchedAt)
+    ) {
       return undefined;
     }
     const stopsAsked = (await deviceAskStates(chatId, chatSessionId)).filter(

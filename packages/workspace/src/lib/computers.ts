@@ -20,6 +20,8 @@ export interface Computer {
   /** The models it lists, where it lists any this build reads. */
   models?: ListedModel[];
   state: ComputerState;
+  /** When its app was launched, where it says; never of this computer. */
+  launchedAt?: Date;
   /** Whether it starts tasks other computers ask of it. */
   takesTasks: boolean;
   /** Whether it answers messages other devices ask of it. */
@@ -60,6 +62,8 @@ export async function listComputers({
       ...(device.form && { form: device.form }),
       ...(device.models && { models: device.models }),
       here: device.thisDevice,
+      ...(!device.thisDevice &&
+        device.state?.launchedAt && { launchedAt: device.state.launchedAt }),
       name: device.name,
       platform: device.platform,
       state: device.thisDevice

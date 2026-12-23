@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { askOfKind } from "../../schemas/device-ask";
+import { type SessionMessage } from "../../schemas/session/message";
 import { type StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { type Computer, listComputers } from "../computers";
@@ -40,7 +41,9 @@ const ASLEEP_HELD_MS = ms("1 day");
  * what that computer alone wrote, so another's messages in between say
  * nothing of it. Only a computer that is awake, or asleep and still due to
  * go on, has one: a quit ends its turns, and one that says nothing of how
- * it stands can't be told from one long gone.
+ * it stands can't be told from one long gone. One whose build doesn't say
+ * when it launched has none either: a turn it is on can't be told from one
+ * a crash cut off.
  */
 export async function openTurnsElsewhere(
   chatId: ChatId,
@@ -117,6 +120,7 @@ export async function openTurnsElsewhere(
         stopAsked: stopsAsked.some(
           ({ status }) => status === "pending" || status === "taken",
         ),
+        wrote: wrote.slice(at),
       },
     ];
   });
@@ -125,10 +129,33 @@ export async function openTurnsElsewhere(
   }
   const now = new Date();
   const computers = await listComputers({ now });
-  return open.flatMap(({ device, ...turn }) => {
+  return open.flatMap(({ device, wrote, ...turn }) => {
     const computer = computers.find((each) => each.device === device);
-    return computer && mayGoOn(computer, now) ? [{ ...turn, computer }] : [];
+    return computer?.launchedAt &&
+      mayGoOn(computer, now) &&
+      !isCutOffByLaunch(wrote, computer.launchedAt)
+      ? [{ ...turn, computer }]
+      : [];
   });
+}
+
+/**
+ * Whether a turn with no end written was cut off as its computer's app went
+ * without quitting (a crash, the power going), from what it wrote of the
+ * turn, its opening message on: a launch takes up none it finds, so one
+ * that wrote nothing since is over. The exception is a turn it was asked
+ * for that has its notes and no reply yet, which a launch starts again.
+ */
+export function isCutOffByLaunch(
+  wrote: readonly SessionMessage.WithParts[],
+  launchedAt: Date,
+): boolean {
+  const last = wrote.at(-1);
+  return (
+    last !== undefined &&
+    last.metadata.createdAt < launchedAt &&
+    !(last.role === "user" && last.metadata.turnAsk !== undefined)
+  );
 }
 
 /** Whether a computer is awake, or asleep no longer than it may wake to go on with its turns. */

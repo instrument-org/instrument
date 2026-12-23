@@ -62,6 +62,7 @@ vi.mock(import("../computers"), async (importOriginal) => ({
         return {
           device,
           here: false,
+          launchedAt: new Date(0),
           name: device,
           platform: "darwin",
           state: kind === "awake" ? { kind } : { kind, since: new Date() },

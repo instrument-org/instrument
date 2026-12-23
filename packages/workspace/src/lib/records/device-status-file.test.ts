@@ -55,6 +55,7 @@ describe("deviceStatusFile", () => {
         "darkWake": false,
         "format": 1,
         "inUse": undefined,
+        "launchedAt": undefined,
         "locked": false,
         "power": "plugged-in",
         "since": "2026-11-12T17:40:00.000Z",
@@ -197,6 +198,7 @@ describe("readDeviceState", () => {
       status: {
         ...awake,
         inUse: true,
+        launchedAt: awake.since,
         stopsTurns: true,
         takesTasks: true,
         takesTurns: true,
@@ -204,6 +206,7 @@ describe("readDeviceState", () => {
       writtenAt,
     });
     expect(await readAt(writtenAt.getTime() + minute)).toEqual({
+      launchedAt: awake.since,
       app: "2.4.0",
       busy: 1,
       power: "plugged-in",
@@ -272,6 +275,7 @@ describe("isSameDeviceStatus", () => {
     ["a dark wake", { ...awake, darkWake: true }, false],
     ["an unknown dark wake", { ...awake, darkWake: undefined }, false],
     ["a new since", { ...awake, since: writtenAt }, false],
+    ["another launch", { ...awake, launchedAt: writtenAt }, false],
     ["taking tasks", { ...awake, takesTasks: true }, false],
     ["stopping turns", { ...awake, stopsTurns: true }, false],
     ["not taking tasks said outright", { ...awake, takesTasks: false }, true],

@@ -263,6 +263,108 @@ describe("a message sent here", () => {
   });
 });
 
+describe("a turn that computer's app crashed in", () => {
+  /** Has the app of the other computer launched since all it wrote. */
+  const studioLaunchedSince = () =>
+    studioIs("awake", { launchedAt: new Date(Date.now() + 1000) });
+  /** A message of the other computer's that starts a turn there, for an ask where one is given. */
+  const studioOpens = (turnAsk?: string) =>
+    asStudio(chatId, (records) =>
+      records.appendMessage(chatId, {
+        id: StoreId.newMessageId(),
+        metadata: {
+          createdAt: new Date(),
+          sessionId,
+          ...(turnAsk ? { turnAsk } : {}),
+        },
+        role: "user",
+      }),
+    );
+
+  it.each([
+    [
+      "during a call",
+      () => studioBegins(chatId, sessionId, "order-shelves").then(() => {}),
+    ],
+    ["before any reply", () => studioOpens()],
+  ])("is over once the app is open again, %s", async (_, crashed) => {
+    await crashed();
+    await studioIs("awake");
+    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
+
+    await studioLaunchedSince();
+    expect(await turnElsewhere(chatId)).toBeUndefined();
+    await sends();
+
+    expect(startedHere()).toHaveLength(1);
+    expect(await asksMade()).toEqual([]);
+  });
+
+  it("holds no wake here", async () => {
+    await studioBegins(chatId, sessionId, "order-shelves");
+    await studioLaunchedSince();
+
+    await enqueueWake({
+      chatId,
+      part: { data: { text: "bg_1 finished" }, type: "data-intent" } as never,
+      workspaceRef,
+    });
+
+    expect(startedHere()).toHaveLength(1);
+  });
+
+  it("can't be told from one under way on a build that doesn't say when it launched, so neither holds the chat", async () => {
+    await studioBegins(chatId, sessionId, "order-shelves");
+    await studioIs("awake", { launchedAt: "unsaid" });
+
+    await sends();
+
+    expect(startedHere()).toHaveLength(1);
+    expect(await asksMade()).toEqual([]);
+  });
+
+  it("is over when it was asked for from here, but one with no reply yet starts again there", async () => {
+    await studioIs("awake");
+    await studioOpens();
+    await sends();
+    const ask = (await ChatReads.deviceAsks({ chatId, sessionId }))
+      ._unsafeUnwrap()
+      .at(0)?.ask.id;
+    if (ask === undefined) {
+      throw new Error("The message was not asked of the other computer");
+    }
+    await asStudio(chatId, (records) =>
+      records.deviceAnswer(chatId, sessionId, { ask, result: "taken" }),
+    );
+    await studioOpens(ask);
+
+    await studioLaunchedSince();
+    expect(await turnElsewhere(chatId)).toMatchObject({
+      askId: ask,
+      status: "running",
+    });
+
+    await asStudio(chatId, (records) =>
+      records.appendMessage(chatId, {
+        id: StoreId.newMessageId(),
+        metadata: {
+          createdAt: new Date(),
+          finishReason: "tool-calls",
+          finishedAt: new Date(),
+          modelId: "m",
+          providerId: "p",
+          sessionId,
+        },
+        role: "assistant",
+      }),
+    );
+    await studioIs("awake");
+    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
+    await studioLaunchedSince();
+    expect(await turnElsewhere(chatId)).toBeUndefined();
+  });
+});
+
 describe("the line at the chat's end", () => {
   afterEach(() => {
     vi.useRealTimers();

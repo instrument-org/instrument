@@ -174,9 +174,9 @@ function runnerThread(): Worker {
  * Runs a program to its end from a thread of its own and says what it came
  * to, never rejecting. Starting a program holds the thread that starts it:
  * on Windows the first start of a newly installed binary waits on its scan
- * for over a second, which on the main thread is a frozen window. So work
- * the app starts itself (installing Python, checking the sandbox) starts
- * its programs here.
+ * for over a second, which on main's thread is a frozen window and on the
+ * workspace host's every chat held. So work the app starts itself
+ * (installing Python, checking the sandbox) starts its programs here.
  */
 export function runProgram(run: ProgramRun): Promise<ProgramResult> {
   const thread = runnerThread();

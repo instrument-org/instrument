@@ -969,11 +969,11 @@ function folderVariables(
 }
 
 /**
- * Commands that act on state only the main thread holds: the background
+ * Commands that act on state only the host's thread holds: the background
  * process registry, the task store and its events, the browser, and app
- * credentials. When the interpreter runs in the bash worker, these are
- * stand-ins that send the call back to the main thread; every other command
- * runs where the interpreter does.
+ * credentials. When the interpreter runs in the shell's process, these are
+ * stand-ins that send the call back to the host's thread; every other
+ * command runs where the interpreter does.
  */
 const MAIN_THREAD_COMMANDS: ReadonlySet<string> = new Set([
   AGENT_BROWSER_COMMAND.name,

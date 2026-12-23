@@ -1,9 +1,10 @@
 /**
  * The bash worker: runs the just-bash interpreter, its filesystem and every
- * command that only does host work, off the thread that paints the window. In
- * the app it is an Electron utility process, so running out of memory here ends
- * this process and not the app; tests and scripts run it as a worker thread.
- * See `client.ts` for the main-thread half.
+ * command that only does host work, off the workspace host's thread, which
+ * every chat's turn shares. In the app it is an Electron utility process, so
+ * running out of memory here ends this process and not the host; tests and
+ * scripts run it as a worker thread. See `client.ts` for the half on the
+ * host's thread.
  */
 import { type CaptureContext } from "@instrument-org/shared";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";

@@ -29,8 +29,8 @@ import { SubprocessTreeTerminationError } from "../subprocess-tree";
 
 /**
  * The part of the workspace config the worker gets: paths and plain values.
- * Everything else is a function or a live object on the main thread, and the
- * commands that need one run there (`MAIN_THREAD_COMMANDS`).
+ * Everything else is a function or a live object on the host's thread, and
+ * the commands that need one run there (`MAIN_THREAD_COMMANDS`).
  */
 export const WORKER_CONFIG_KEYS = [
   "appVersion",
@@ -70,7 +70,7 @@ export type FromWorker =
       env: Record<string, string>;
       id: number;
       name: string;
-      /** Latin1, one char per byte, as main passes it on with `stdinKind: "bytes"`. */
+      /** Latin1, one char per byte, as the host passes it on with `stdinKind: "bytes"`. */
       stdin: string;
       type: "call";
     }
@@ -83,7 +83,7 @@ export type FromWorker =
     }
   | { id: number; touch: SetupTouch; type: "setup-touch" }
   /**
-   * A command's look into `root` that waits, which the main thread watches
+   * A command's look into `root` that waits, which the host's thread watches
    * for macOS's prompt about it until the matching unwatch.
    */
   | {
@@ -118,13 +118,13 @@ export type FromWorker =
   | { id: number; rows: CommandRun[]; type: "ran" }
   | { id: number; seq: number; text: string; type: "chunk" }
   | {
-      /** The exec that started it, whose run on main is told its pid. */
+      /** The exec that started it, whose run on the host is told its pid. */
       id: number | undefined;
       pid: number;
       state: "settled" | "started";
       type: "tree";
     }
-  /** What a script's `instrument` asks, answered on main where app credentials are. */
+  /** What a script's `instrument` asks, answered on the host's thread, where app credentials are. */
   | {
       callId: number;
       /** The shell of the command that started the script. */
@@ -134,49 +134,49 @@ export type FromWorker =
       type: "capability";
     }
   | { chatId: ChatId; requestId: number; type: "venv"; venv: AbsolutePath }
-  /** Whether a program is the command line of an app not yet connected, which main's apps say. */
+  /** Whether a program is the command line of an app not yet connected, which the host's apps say. */
   | { name: string; requestId: number; type: "app-command" }
-  /** A skill's Python environment, built on main, which builds each one once. */
+  /** A skill's Python environment, built on the host, which builds each one once. */
   | {
       chatId: ChatId;
       requestId: number;
       skillDir: AbsolutePath;
       type: "python-environment";
     }
-  /** A due check of the base Python packages, which main runs. */
+  /** A due check of the base Python packages, which the host runs. */
   | { type: "python-base-refresh" }
-  /** The system proxy's route to an origin, which only main can ask Electron for. */
+  /** The system proxy's route to an origin, which only Electron's main process can ask Electron for. */
   | { origin: string; requestId: number; type: "proxy-route" }
   /**
-   * What a file held before a write first replaces it, kept on main, which
-   * records the turn; the write waits for `keep-original-done`.
+   * What a file held before a write first replaces it, kept on the host,
+   * which records the turn; the write waits for `keep-original-done`.
    */
   | { original: Original; requestId: number; type: "keep-original" };
 
 export type ToWorker =
   | {
-      /** The shell to build, less `remainingYieldMs`, which only `fg` reads, on main. */
+      /** The shell to build, less `remainingYieldMs`, which only `fg` reads, on the host. */
       bashEnv: Omit<BashEnvOptions, "remainingYieldMs">;
       command: string;
       config: WorkerConfig;
       execOptions: Omit<ExecOptions, "signal">;
       id: number;
       /**
-       * The chat the shell runs in, resolved on main, which keeps the
-       * folder index: the worker answers for this chat alone and never
+       * The chat the shell runs in, resolved on the host's thread, which
+       * keeps the folder index: the worker answers for this chat alone and never
        * reads the index itself.
        */
       chat: { dir: ChatDir; id: ChatId } | undefined;
-      /** Main's PATH as the command starts, which the login shell's read may have changed since the worker started. */
+      /** The host's PATH as the command starts, which the login shell's read may have changed since the worker started. */
       path: string | undefined;
-      /** The projects as main read them, for the worker has no projects store. */
+      /** The projects as the host read them, for the worker has no projects store. */
       projects: ShellProjects;
       /**
        * The file to write the output to where it is too large to send whole
        * (`spillLargeOutput`).
        */
       spillTo?: string;
-      /** Whether main has a background run's sink to stream native output into. */
+      /** Whether the host has a background run's sink to stream native output into. */
       stream: boolean;
       type: "exec";
     }

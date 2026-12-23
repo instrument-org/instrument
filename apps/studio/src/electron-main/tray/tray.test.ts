@@ -69,7 +69,7 @@ vi.mock("electron", () => {
       on: () => {},
     },
     BrowserWindow: { getAllWindows: () => state.windows },
-    Menu: { buildFromTemplate: () => ({ popup: () => {} }) },
+    Menu: { buildFromTemplate: () => ({ on: () => {}, popup: () => {} }) },
     nativeImage: { createFromPath: () => image },
     nativeTheme: { on: () => {}, shouldUseDarkColors: false },
     Notification: { isSupported: () => false },

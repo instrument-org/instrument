@@ -21,8 +21,13 @@ import { render } from "vitest-browser-react";
  * Motion and the transcript's reveals stand still, so what renders is what an
  * action set off and never how many frames an animation got: the counts come
  * out the same on every run, on any machine.
+ *
+ * `opened: false` leaves the window's own answer (`workspace.window.ensure`)
+ * unanswered too, as a window drawn before main answers it is.
  */
-export async function renderAppWindow() {
+export async function renderAppWindow({
+  opened = true,
+}: { opened?: boolean } = {}) {
   if (!isCounting()) {
     throw new Error(
       "React loaded before the render counter: import @/tests/render-count first in the test file, ahead of anything that loads react-dom.",
@@ -39,9 +44,12 @@ export async function renderAppWindow() {
   stage.setRate(0);
   // The cache outlives a test: start from only what this one puts there.
   sharedQueryClient.clear();
-  sharedQueryClient.setQueryData(rpcClient.workspace.window.ensure.queryKey(), {
-    folders: {},
-  });
+  if (opened) {
+    sharedQueryClient.setQueryData(
+      rpcClient.workspace.window.ensure.queryKey(),
+      { folders: {} },
+    );
+  }
   initStudioDrive();
   const screen = await render(<AppWindow />);
   await settled();

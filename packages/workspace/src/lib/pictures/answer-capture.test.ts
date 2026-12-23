@@ -3,7 +3,7 @@ import type { Protocol } from "devtools-protocol";
 import { describe, expect, it, vi } from "vitest";
 
 import { type BrowserConfig, type BrowserTargetId } from "../../types";
-import { answerCapture } from "./answer-capture";
+import { answerCapture, encodeCapture } from "./answer-capture";
 import { type Bitmap, decodePng, encodePng } from "./png";
 
 const TARGET = "target-1" as BrowserTargetId;
@@ -207,5 +207,33 @@ describe("answerCapture", () => {
       ),
     ).rejects.toThrow("not drawn");
     expect(capture.release.mock.calls).toEqual([[TARGET]]);
+  });
+});
+
+describe("encodeCapture", () => {
+  it("encodes a fast PNG where asked, as a screencast frame is, which reads back as it was", async () => {
+    // Rows of a flat page with a run of text-like marks, and a row of noise.
+    const width = 64;
+    const data = Uint8Array.from(
+      Array.from({ length: width * 6 }, (_pixel, at) =>
+        at >= width * 5
+          ? [(at * 97) % 256, (at * 31) % 256, (at * 7) % 256, 255]
+          : at % 9 < 2
+            ? [30, 30, 30, 255]
+            : [255, 255, 255, 255],
+      ).flat(),
+    );
+    const bitmap = { data, height: 6, width };
+
+    const png = await encodeCapture(
+      { ...bitmap, data: data.slice() },
+      "png",
+      undefined,
+      { fast: true },
+    );
+
+    expect(Buffer.from(png)).toEqual(encodePng(bitmap, { fast: true }));
+    expect(Buffer.from(png)).not.toEqual(encodePng(bitmap));
+    expect([...decodePng(png).data]).toEqual([...data]);
   });
 });

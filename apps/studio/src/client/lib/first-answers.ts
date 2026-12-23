@@ -18,8 +18,8 @@ const FIRST_ANSWERS_WAIT_MS = 120;
  * anything to ask from, and settles once what its layout stands on is in
  * the cache, or after `FIRST_ANSWERS_WAIT_MS`. Asked as the render begins,
  * those land just after it, and the window draws a frame without them first:
- * its loading frame, whose card stands where no card of the window stands,
- * and the sidebar without its projects, which then push the rows below them
+ * its shape with no window frame over it (`WindowFrame`'s `isOpening`), and
+ * the sidebar without its projects, which then push the rows below them
  * down. The projects start as the window last had them, where it kept them,
  * and are read again over that. Meanwhile the window shows its shape (`shared/launch-shape.ts`).
  *

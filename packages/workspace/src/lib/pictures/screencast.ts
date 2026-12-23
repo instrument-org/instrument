@@ -64,8 +64,12 @@ export function startScreencast({
   };
 
   const encodeAndSend = async (bitmap: Bitmap, timestamp: number) => {
+    // Fast, since how many frames a recording gets is how fast they are
+    // encoded here.
     const data = base64Of(
-      await encodeCapture(bitmap, asked.format ?? "jpeg", asked.quality ?? 80),
+      await encodeCapture(bitmap, asked.format ?? "jpeg", asked.quality ?? 80, {
+        fast: true,
+      }),
     );
     if (stopped) {
       return;

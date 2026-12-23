@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { session } from "../../rpc/routes/session";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -20,6 +19,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { MID_TURN_NOTE } from "./mid-turn";
 import { chatById } from "./chats";
 import { unansweredMessages } from "./unanswered-messages";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 /** The sessions whose turn is at work, until a stop reaches them. */
 const working = new Set<StoreId.Session>();
@@ -33,14 +33,13 @@ vi.mock(import("./activity"), async (importOriginal) => ({
     id === undefined ? working.size > 0 : working.has(id),
 }));
 
-const workspaceRef = {
-  getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-  send: (event: { type: string }) => {
+const workspaceRef = recordingWorkspace({
+  onCall: (event) => {
     if (event.type === "stopSessions") {
       working.clear();
     }
   },
-} as unknown as WorkspaceActorRef;
+});
 const context = () => ({
   workspaceConfig: getWorkspaceConfig(),
   workspaceRef,

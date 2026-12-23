@@ -20,7 +20,7 @@ import {
   noteJobsHandedTo,
 } from "../../background-processes";
 import { newMessage } from "../../new-message";
-import { getWorkspaceActorRef } from "../../workspace-actor-ref";
+import { getWorkspaceRef } from "../../workspace-ref";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { normalizeId } from "../../shell-commands/background-jobs";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
@@ -373,14 +373,11 @@ async function startFork({
     throw message.error;
   }
   onSession?.(sessionId);
-  getWorkspaceActorRef().send({
-    type: "createSession",
-    value: {
-      id: chatId,
-      message: message.value,
-      model,
-      sessionId,
-    },
+  getWorkspaceRef().createSession({
+    id: chatId,
+    message: message.value,
+    model,
+    sessionId,
   });
   return task;
 }

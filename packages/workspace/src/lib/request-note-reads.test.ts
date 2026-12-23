@@ -31,16 +31,13 @@ import { SESSION_CONTEXT_VERSION } from "./session-baseline";
 import { transcriptMessage } from "./transcript/transcript-message";
 import { turnsOf } from "./transcript/turns-of";
 import { cutOffAtOutputLimit, turnNoteFor } from "./turn-note";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
 
 // No session is alive in a test, which the chat's row reads from the machine.
-vi.mock(import("./workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      getSnapshot: () => ({
-        context: { sessionRefsByChatId: { get: () => [] } },
-      }),
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
+vi.mock(import("./workspace-ref"), () => ({
+  getWorkspaceRef: () =>
+    recordingWorkspace({ state: { sessionRefsByChatId: { get: () => [] } } }),
+  setWorkspaceRef: vi.fn(),
 }));
 
 const model = createMockAIGatewayModel({ author: "anthropic" });

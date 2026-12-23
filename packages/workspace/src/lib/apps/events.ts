@@ -1,4 +1,4 @@
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { publisher } from "../../rpc/publisher";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { thisDevice } from "../chat/asks";
@@ -26,7 +26,7 @@ type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
  * wakes nobody, and neither does a disconnect or a removal, which each
  * chat hears of on the next message the person writes there.
  */
-export function startAppEvents(workspaceRef: WorkspaceActorRef): void {
+export function startAppEvents(workspaceRef: Workspace): void {
   void (async () => {
     for await (const event of publisher.subscribe("app.event")) {
       if (event.event === "disconnected" || event.event === "removed") {
@@ -44,7 +44,7 @@ export function startAppEvents(workspaceRef: WorkspaceActorRef): void {
 /** Brings every card of this computer's with the event's app on a row up to date with it. */
 async function settleSignIns(
   event: AppEventLine,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<void> {
   for (const chatId of listChatIds()) {
     const cards = (await chatAskStatesOf(chatId)).filter(

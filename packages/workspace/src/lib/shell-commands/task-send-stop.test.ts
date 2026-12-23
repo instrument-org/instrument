@@ -33,6 +33,7 @@ import { writeMessage } from "../../test/helpers/told-history";
 import { publisher } from "../../rpc/publisher";
 import { taskEventModelNote } from "../../model-text/notes/task-event-model-text";
 import { type WakePart } from "../chat/wake-queue";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const runSend = capabilityRunner("task", "send");
 const runStop = capabilityRunner("task", "stop");
@@ -65,14 +66,14 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
   isWorking: () => working.value(),
 }));
 
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      send: (event: unknown) => {
+vi.mock(import("../workspace-ref"), () => ({
+  getWorkspaceRef: () =>
+    recordingWorkspace({
+      onCall: (event) => {
         sent.events.push(event);
       },
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
+    }),
+  setWorkspaceRef: vi.fn(),
 }));
 
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({

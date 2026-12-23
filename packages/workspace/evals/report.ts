@@ -269,9 +269,9 @@ export async function generateReport({
   const absoluteWorkspaceDir = path.resolve(workspaceRootDir);
   const workspaceConfig = buildReportWorkspaceConfig(absoluteWorkspaceDir);
   // `chatDir()` and friends read the config from its module singleton, which the
-  // `run` flow populates when the workspace machine boots. Reporting on a past
-  // workspace dir never boots one, so seed it here -- but only when it is absent,
-  // so a report generated at the end of a run keeps the machine's own config.
+  // `run` flow populates when the workspace starts. Reporting on a past
+  // workspace dir never starts one, so seed it here -- but only when it is absent,
+  // so a report generated at the end of a run keeps the workspace's own config.
   if (!hasWorkspaceConfig()) {
     setWorkspaceConfig(workspaceConfig);
     installReporter(workspaceConfig.captureException);

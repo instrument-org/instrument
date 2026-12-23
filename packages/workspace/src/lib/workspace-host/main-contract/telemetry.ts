@@ -7,7 +7,7 @@ import {
   SerializedErrorSchema,
 } from "@instrument-org/shared/exceptions";
 
-import { type WorkspaceInput } from "../../../machines/workspace";
+import { type WorkspaceInput } from "../../workspace";
 import { isRecord } from "../../is-record";
 import { fromCrossingWireError, toCrossingWireError } from "../wire-error";
 import { type FromMain } from "./from-main";

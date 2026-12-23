@@ -7,7 +7,7 @@ import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { type TypedError } from "../errors";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { isWorking } from "./activity";
 import { unansweredMessages } from "./unanswered-messages";
 
@@ -170,10 +170,9 @@ export async function takeBackQueued({
 }: {
   chatId: ChatId;
   messageId: StoreId.Message;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): Promise<TakenBack | "sent" | undefined> {
-  const sessions =
-    workspaceRef.getSnapshot().context.sessionRefsByChatId.get(chatId) ?? [];
+  const sessions = workspaceRef.sessionRefsByChatId.get(chatId) ?? [];
   const queuedIn = (ref: (typeof sessions)[number]) =>
     ref
       .getSnapshot()

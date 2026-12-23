@@ -16,19 +16,14 @@ import { chatRecords } from "../records/chat-records";
 import { DEVICE_A, DEVICE_B } from "../records/test-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { stopChat } from "./stop-chat";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 // A workspace with no session of any chat running in this process.
-const workspaceRef = vi.hoisted(
-  () =>
-    ({
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-      send: () => {},
-    }) as never,
-);
+const workspaceRef = recordingWorkspace();
 
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () => workspaceRef,
-  setWorkspaceActorRef: vi.fn(),
+vi.mock(import("../workspace-ref"), () => ({
+  getWorkspaceRef: () => workspaceRef,
+  setWorkspaceRef: vi.fn(),
 }));
 
 describe("stopChat of a chat with tasks asked of other computers", () => {

@@ -1,7 +1,7 @@
 import { stopRunningProcesses } from "../background-processes";
 import { sessionOfChat } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
 import { type WorkspaceConfig } from "../../types";
@@ -62,7 +62,7 @@ export async function stopChat(
     onlyHere?: boolean;
     sessionId?: StoreId.Session;
     takeBack?: boolean;
-    workspaceRef: WorkspaceActorRef;
+    workspaceRef: Workspace;
   },
 ): Promise<{ takenBack?: TakenBack }> {
   // When the user pressed Stop, on the clock a message is dated by, and
@@ -167,17 +167,14 @@ export async function stopChat(
   // the chat as a note that starts no turn, so its agent does not wait on a
   // task nobody is running; the chat's own session tells it nothing, since
   // only a task reports to its chat.
-  workspaceRef.send({
-    type: "stopSessions",
-    value: {
-      id: chatId,
-      notice: {
-        by: "person",
-        ...(takeBack ? { takesBack: true } : {}),
-        wakesChat: true,
-      },
-      ...(sessionId ? { sessionId } : {}),
+  workspaceRef.stopSessions({
+    id: chatId,
+    notice: {
+      by: "person",
+      ...(takeBack ? { takesBack: true } : {}),
+      wakesChat: true,
     },
+    ...(sessionId ? { sessionId } : {}),
   });
   // What the stopped sessions were waiting on the person to allow goes
   // with them, unanswered, so it neither keeps the chat waiting nor

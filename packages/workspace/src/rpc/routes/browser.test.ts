@@ -4,7 +4,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { noteBrowserAgentActivity } from "../../lib/browser-agent-activity";
 import { noteTabCommand } from "../../lib/tab-activity";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../../lib/workspace";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { browserTargetOf } from "../../types";
@@ -24,7 +24,7 @@ vi.mock("../../lib/chat/activity", () => ({
 const context = {
   workspaceConfig: getWorkspaceConfig(),
   // The handler sends the workspace nothing.
-  workspaceRef: {} as WorkspaceActorRef,
+  workspaceRef: {} as Workspace,
 };
 
 describe("browser.live.agentActivity", () => {

@@ -10,18 +10,13 @@ import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { forgetChatFolders } from "../record-folders";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { stopChat } from "./stop-chat";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
-const workspaceRef = vi.hoisted(
-  () =>
-    ({
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-      send: () => {},
-    }) as never,
-);
+const workspaceRef = recordingWorkspace();
 
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () => workspaceRef,
-  setWorkspaceActorRef: vi.fn(),
+vi.mock(import("../workspace-ref"), () => ({
+  getWorkspaceRef: () => workspaceRef,
+  setWorkspaceRef: vi.fn(),
 }));
 
 vi.mock(import("./tasks-elsewhere"), async (importOriginal) => ({

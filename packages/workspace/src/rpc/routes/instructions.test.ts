@@ -19,7 +19,7 @@ function servedFor(rootDir: string): { context: WorkspaceRPCContext } {
         ...getWorkspaceConfig(),
         rootDir: WorkspaceDirSchema.parse(rootDir),
       },
-      // These routes never read the actor.
+      // These routes never read the workspace.
       workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
     },
   };

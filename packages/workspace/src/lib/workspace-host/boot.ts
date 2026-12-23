@@ -2,7 +2,7 @@ import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import { type SupportedMessagePort } from "@orpc/client/message-port";
 import ms from "ms";
 
-import { workspaceConfigOf } from "../../machines/workspace";
+import { workspaceConfigOf } from "../workspace";
 import { warmBashWorker } from "../bash-worker/client";
 import { installReporter } from "../reporter";
 import { type Snapshot } from "../snapshot";
@@ -30,7 +30,7 @@ import { setUpHostProcess } from "./process-setup";
 import { type HostPortGrant } from "./protocol";
 import { reportTreesToMain } from "./report-trees";
 import { acceptShellPort, setShellsFromMain } from "./shell-from-main";
-import { startWorkspaceActor } from "./start-workspace-actor";
+import { startWorkspace } from "./start-workspace";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { serveWindowPort } from "./window-ports";
 
@@ -155,7 +155,7 @@ export async function startInHost(): Promise<void> {
   const fromMain = configFromMain({ main, start, state: mainState });
   installReporter(withCallBreadcrumbs(fromMain.captureException));
   setHostContext(
-    await startWorkspaceActor({
+    await startWorkspace({
       aiGatewayApp,
       config: workspaceConfigOf({ ...fromMain, ...values }),
       launchedAt: start.launchedAt,

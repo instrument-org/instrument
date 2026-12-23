@@ -52,7 +52,7 @@ import { transcriptMessage } from "../transcript/transcript-message";
 import { turnsOf } from "../transcript/turns-of";
 import { shellPath } from "../shell-path";
 import { formatAge } from "../shell-commands/task-list-output";
-import { getWorkspaceActorRef } from "../workspace-actor-ref";
+import { getWorkspaceRef } from "../workspace-ref";
 import { report } from "../reporter";
 import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { defineCapability } from "./define";
@@ -856,7 +856,7 @@ export const chatsStop = defineCapability({
       }
       await stopChat(chat.id, {
         captureException: report,
-        workspaceRef: getWorkspaceActorRef(),
+        workspaceRef: getWorkspaceRef(),
       });
       stopped.push(chat.id);
       return `Stopped ${chat.id}: ${chat.title}`;

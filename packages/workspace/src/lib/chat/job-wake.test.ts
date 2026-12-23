@@ -5,7 +5,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -26,6 +25,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { isWorking } from "./activity";
 import { startJobWake } from "./job-wake";
 import { hasWakeOnItsWay } from "./wake-queue";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 // Whether a session has a turn running is the workspace machine's to say,
 // which a test has none of; a case says.
@@ -49,11 +49,11 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 }));
 
 const sent: unknown[] = [];
-const workspaceRef = {
-  send: (event: unknown) => {
+const workspaceRef = recordingWorkspace({
+  onCall: (event) => {
     sent.push(event);
   },
-} as unknown as WorkspaceActorRef;
+});
 
 const sessions: StoreId.Session[] = [];
 

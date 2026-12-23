@@ -21,6 +21,7 @@ import {
 } from "./workspace-host/link";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { type InboxBatch } from "./workspace-host/protocol";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
 
 const targetId = browserTargetOf(
   VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMF"),
@@ -159,14 +160,6 @@ describe("sendTabGuest", () => {
 
 /** The host's context, over the workspace config this test set: what the host's part registers goes to `registered`. */
 function hostContext(registered: BrowserTargetId[]): WorkspaceRPCContext {
-  const sent = (event: {
-    type: string;
-    value: { targetId: BrowserTargetId };
-  }) => {
-    if (event.type === "registerBrowserTarget") {
-      registered.push(event.value.targetId);
-    }
-  };
   return {
     workspaceConfig: {
       ...getWorkspaceConfig(),
@@ -174,10 +167,15 @@ function hostContext(registered: BrowserTargetId[]): WorkspaceRPCContext {
         throw error;
       },
     },
-    // Only `send` is used, by the host's part of opening the guest.
-    workspaceRef: {
-      send: sent,
-    } as unknown as WorkspaceRPCContext["workspaceRef"],
+    // Only `registerBrowserTarget` is asked, by the host's part of opening
+    // the guest.
+    workspaceRef: recordingWorkspace({
+      onCall: (event) => {
+        if (event.type === "registerBrowserTarget") {
+          registered.push(event.value);
+        }
+      },
+    }),
   };
 }
 

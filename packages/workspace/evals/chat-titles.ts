@@ -66,8 +66,8 @@ import { parseArgs } from "node:util";
 import { list } from "radashi";
 import { ulid } from "ulid";
 
-import { startWorkspaceActor } from "../src/lib/workspace-host/start-workspace-actor";
-import { workspaceConfigOf } from "../src/machines/workspace";
+import { startWorkspace } from "../src/lib/workspace-host/start-workspace";
+import { workspaceConfigOf } from "../src/lib/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { ensureChat } from "../src/lib/chat/chat-records";
 import { renameChat } from "../src/lib/chat/chats";
@@ -784,7 +784,7 @@ async function bootWorkspace(rootDir: string): Promise<WorkspaceConfig> {
     workspaceMachineDir: machineDir,
   });
   installReporter(report);
-  const { workspaceConfig } = await startWorkspaceActor({
+  const { workspaceConfig } = await startWorkspace({
     aiGatewayApp,
     config,
   });

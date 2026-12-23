@@ -5,7 +5,6 @@ import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { RESTARTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -34,6 +33,7 @@ import {
   wakeChatWithTaskEvent,
 } from "./wake";
 import { hasWakeOnItsWay } from "./wake-queue";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 // A wake waits out the app's debounce for more news; here a shorter one.
 vi.mock(import("./wake-queue"), async (importOriginal) => {
@@ -74,11 +74,11 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 }));
 
 const sent: unknown[] = [];
-const workspaceRef = {
-  send: (event: unknown) => {
+const workspaceRef = recordingWorkspace({
+  onCall: (event) => {
     sent.push(event);
   },
-} as unknown as WorkspaceActorRef;
+});
 
 beforeAll(() => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "wake-"));

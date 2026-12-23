@@ -20,7 +20,7 @@ import {
 } from "../../chat/wake";
 import { closeAsksOf } from "../../chat/asks";
 import { openAsksOf } from "../../chat/open-asks";
-import { getWorkspaceActorRef } from "../../workspace-actor-ref";
+import { getWorkspaceRef } from "../../workspace-ref";
 import { listComputers } from "../../computers";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
 import { type CapabilityContext, defineCapability } from "../define";
@@ -240,26 +240,18 @@ async function stopBackground(task: ChatTask, wanted?: string) {
  */
 async function stopWaiting(task: ChatTask) {
   await closeAsksOf(task.chatId, task.id);
-  await noteTaskStoppedOnCard(
-    task.chatId,
-    task.id,
-    getWorkspaceActorRef(),
-    "agent",
-  );
+  await noteTaskStoppedOnCard(task.chatId, task.id, getWorkspaceRef(), "agent");
   return `Stopped ${task.handle}, which was waiting on the person's answer to a card; an answer no longer wakes it. \`instrument task send\` gives it the next thing to do.\n`;
 }
 
 /** Ends a working task's turn, and says whether it went idle in time. */
 async function stopTurn(task: ChatTask, context: CapabilityContext) {
   // The wake would report the turn this ends as a finish; it is not news.
-  getWorkspaceActorRef().send({
-    type: "stopSessions",
-    value: {
-      id: task.chatId,
-      notice: { by: "agent", wakesChat: false },
-      reason: "chat",
-      sessionId: task.id,
-    },
+  getWorkspaceRef().stopSessions({
+    id: task.chatId,
+    notice: { by: "agent", wakesChat: false },
+    reason: "chat",
+    sessionId: task.id,
   });
   // A card it raised on the way would otherwise wake it once answered.
   await closeAsksOf(task.chatId, task.id);
@@ -269,7 +261,7 @@ async function stopTurn(task: ChatTask, context: CapabilityContext) {
   );
   const stopped = await waitForIdle(task, timeoutMs);
   if (!stopped) {
-    wakeChatOnceStopped(task, getWorkspaceActorRef());
+    wakeChatOnceStopped(task, getWorkspaceRef());
   }
   const head = stopped
     ? `Stopped ${task.handle}. Its turn ended where it was; \`instrument task send\` gives it the next thing to do.\n`

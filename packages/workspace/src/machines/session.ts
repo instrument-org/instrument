@@ -53,7 +53,10 @@ export type SessionMachineParentEvent = {
   };
 };
 
-type ParentActorRef = ActorRef<AnyMachineSnapshot, SessionMachineParentEvent>;
+type ParentActorRef = Pick<
+  ActorRef<AnyMachineSnapshot, SessionMachineParentEvent>,
+  "send"
+>;
 
 type SessionMachineEvent =
   | AgentParentEvent

@@ -22,20 +22,17 @@ import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { type WorkspaceRPCContext } from "../base";
 import { storage } from "./storage";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 // The chat list asks the machine what is running; none runs in a test.
 vi.mock(import("../../lib/chat/activity"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatActivity: () => Promise.resolve({ running: [] }),
 }));
-vi.mock(import("../../lib/workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      getSnapshot: () => ({
-        context: { sessionRefsByChatId: { get: () => [] } },
-      }),
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
+vi.mock(import("../../lib/workspace-ref"), () => ({
+  getWorkspaceRef: () =>
+    recordingWorkspace({ state: { sessionRefsByChatId: { get: () => [] } } }),
+  setWorkspaceRef: vi.fn(),
 }));
 
 let root: string;
@@ -66,8 +63,8 @@ afterEach(async () => {
 function createContext(): WorkspaceRPCContext {
   return {
     workspaceConfig: getWorkspaceConfig(),
-    // The storage routes never read the actor ref, so the cast spares the
-    // test booting a workspace machine it would not use.
+    // The storage routes never read the workspace, so the cast spares the
+    // test starting a workspace it would not use.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }

@@ -1,6 +1,6 @@
 import { type AnyRouter, os, type } from "@orpc/server";
 
-import { type WorkspaceInput } from "../../../machines/workspace";
+import { type WorkspaceInput } from "../../workspace";
 import { platformWebSearch } from "../../platform-web-search";
 import { type Snapshot } from "../../snapshot";
 import { browserReads } from "../main-state/browser";

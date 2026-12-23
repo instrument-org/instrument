@@ -1,6 +1,6 @@
 import { EventPublisher } from "@orpc/server";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { type ChatId } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
 import { chatIsWorking, listChats } from "../chat/chats";
@@ -47,7 +47,7 @@ export function startScheduler({
 }: {
   cutOff: readonly ChatId[];
   deviceId: DeviceId;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): void {
   if (scheduler) {
     return;
@@ -74,14 +74,13 @@ export function startScheduler({
       };
     },
     interrupt: (chatId) => {
-      workspaceRef.send({
-        type: "stopSessions",
-        value: { id: chatId, notice: { by: "app", wakesChat: false } },
+      workspaceRef.stopSessions({
+        id: chatId,
+        notice: { by: "app", wakesChat: false },
       });
     },
     isDarkWake: async () => (await readDarkWake()) === true,
-    isTrashed: (chatId) =>
-      workspaceRef.getSnapshot().context.chatsBeingTrashed.includes(chatId),
+    isTrashed: (chatId) => workspaceRef.chatsBeingTrashed.includes(chatId),
     isWorking: chatIsWorking,
     lastRunDue: lastScheduledRunDue,
     lastRunPart: lastScheduledRunPart,

@@ -32,7 +32,7 @@ const MB = 1024 * 1024;
 
 /**
  * What main's startup leaves out: packages it loads with `import()` where
- * first used, and the workspace's actor, machines, routers and host, which
+ * first used, and the workspace itself, its machines, routers and host, which
  * run in the host process alone. Module patterns match paths from the repo
  * root. `startup-imports.test.ts` checks main's source against both, so a
  * break shows without a build.
@@ -40,8 +40,9 @@ const MB = 1024 * 1024;
 export const MAIN_STARTUP_BANS = {
   modules: [
     /^packages\/workspace\/src\/machines\//,
+    /^packages\/workspace\/src\/lib\/workspace\.ts$/,
     /^packages\/workspace\/src\/rpc\/(index\.ts|routes\/)/,
-    /^packages\/workspace\/src\/lib\/workspace-host\/(boot|copier-from-main|host(-[a-z-]+)?|shell-from-main|start-workspace-actor)\.ts$/,
+    /^packages\/workspace\/src\/lib\/workspace-host\/(boot|copier-from-main|host(-[a-z-]+)?|shell-from-main|start-workspace)\.ts$/,
     /^packages\/workspace\/src\/lib\/workspace-host\/internal\//,
   ],
   packages: [

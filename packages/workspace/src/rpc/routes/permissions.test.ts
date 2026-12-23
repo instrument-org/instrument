@@ -47,9 +47,7 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../../lib/workspace-config";
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
-import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
@@ -58,6 +56,10 @@ import { readActions } from "../../lib/actions/read";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { message } from "./message";
 import { permissions } from "./permissions";
+import {
+  recordingWorkspace,
+  type WorkspaceCall,
+} from "../../test/helpers/recording-workspace";
 
 // What macOS answers a look inside a folder, which a test sets.
 const macos = vi.hoisted(() => ({
@@ -118,8 +120,8 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 function createContext(): WorkspaceRPCContext {
   return {
     workspaceConfig: getWorkspaceConfig(),
-    // These routes never read the actor ref, so the cast spares the test
-    // booting a workspace machine it would not use.
+    // These routes never read the workspace, so the cast spares the test
+    // starting a workspace it would not use.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }
@@ -264,19 +266,15 @@ it("says the rules are untouched until one differs from a new install's", async 
 });
 
 describe("permissions.answer", () => {
-  const sent: {
-    type: string;
-    value: { message?: SessionMessage.UserWithParts; sessionId?: string };
-  }[] = [];
+  const sent: WorkspaceCall[] = [];
   const context = () => ({
     workspaceConfig: getWorkspaceConfig(),
-    // A wake reads only `send`, which hands a session its note, so the cast
-    // spares the test a workspace machine.
-    workspaceRef: {
-      send: (event: (typeof sent)[number]) => {
+    // A wake asks only `addMessage`, which hands a session its note.
+    workspaceRef: recordingWorkspace({
+      onCall: (event) => {
         sent.push(event);
       },
-    } as unknown as WorkspaceActorRef,
+    }),
   });
 
   /** Each session woken since the `before`th event, with the answer it got. */

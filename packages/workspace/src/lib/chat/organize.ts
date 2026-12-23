@@ -15,7 +15,7 @@ import {
   setChatStarred,
   unarchiveChat,
 } from "./chats";
-import { getWorkspaceActorRef } from "../workspace-actor-ref";
+import { getWorkspaceRef } from "../workspace-ref";
 import { report } from "../reporter";
 import { stopChat, whatStopEnds } from "./stop-chat";
 import { closeChatTabs } from "./tab-cap";
@@ -44,7 +44,7 @@ export async function archiveChatAndTabs(
   if (ends.working || ends.asks > 0) {
     await stopChat(chatId, {
       captureException: report,
-      workspaceRef: getWorkspaceActorRef(),
+      workspaceRef: getWorkspaceRef(),
     });
   }
   const archived = await archiveChat(chatId);

@@ -1,7 +1,7 @@
 import { type MediaModelCache } from "@instrument-org/ai-gateway";
 import { isEqual } from "radashi";
 
-import { type WorkspaceInput } from "../../../machines/workspace";
+import { type WorkspaceInput } from "../../workspace";
 import { type CachedModels } from "../main-state/models";
 import { type FromMain } from "./from-main";
 

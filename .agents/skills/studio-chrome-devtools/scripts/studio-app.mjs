@@ -1363,7 +1363,7 @@ export async function snapshotTree(cdp, { depth = 12, selector } = {}) {
  * state of the session machine is.
  *
  * Completion is the *absence* of a live agent, not an `agent.done` tag. The
- * workspace machine drops a session's ref when it finishes, so a turn that is
+ * workspace drops a session's ref when it finishes, so a turn that is
  * over reports not working -- which is also what one that has not started
  * reports. Hence `settleMs`: until it has been seen busy, idle has to hold
  * rather than count immediately, so a wait issued in the same breath as

@@ -1,4 +1,4 @@
-// Mode H of the same-behavior check: the real actor in this process, built
+// Mode H of the same-behavior check: the real workspace in this process, built
 // as the evals build it (`buildEvalWorkspace`), with a scripted model on
 // loopback and main's records copier, driven through the host client main
 // reaches the workspace with.
@@ -53,7 +53,7 @@ import {
   throwWireErrors,
 } from "../../src/lib/workspace-host/wire-error";
 import { workspaceLayout } from "../../src/lib/workspace-layout";
-import { type WorkspaceInput } from "../../src/machines/workspace";
+import { type WorkspaceInput } from "../../src/lib/workspace";
 import { type WorkspaceRPCContext } from "../../src/rpc/base";
 import { configThroughMain } from "../../src/test/helpers/config-through-main";
 import { buildEvalWorkspace, type EvalWorkspace } from "../harness";
@@ -188,10 +188,10 @@ const START_VALUE_NAMES = Object.keys({
 /**
  * The input the harness built, with main's records copier started over its
  * workspace, as the app starts one, and the chat index read from the local
- * copy the actor then keeps its chats in. The workspace's copier is the
+ * copy the workspace then keeps its chats in. The workspace's copier is the
  * host's, reaching main's client through main: the input is served as main
  * serves its config, with the copier among main's services, and handed
- * back as the host would have it, the copier installed before the actor
+ * back as the host would have it, the copier installed before the workspace
  * opens anything. What a stop closes goes in `closing`, and each batch of
  * notices that fails to post while its link is open goes in
  * `noticeFailures`.
@@ -347,14 +347,14 @@ export async function runHeadless({
   const clientOf = (workspace: EvalWorkspace): CheckClient =>
     routerClientOf(
       {
-        workspaceConfig: workspace.actor.getSnapshot().context.config,
-        workspaceRef: workspace.actor,
+        workspaceConfig: workspace.workspaceRef.config,
+        workspaceRef: workspace.workspaceRef,
       },
       closing,
     );
 
   let workspace = await start();
-  const deviceId = workspace.actor.getSnapshot().context.config.deviceId;
+  const deviceId = workspace.workspaceRef.config.deviceId;
   const places: RunPlaces = {
     chatsDirs: [
       workspaceLayout(workspaceRootDir).chatsDir,
@@ -438,7 +438,7 @@ export async function runHeadless({
     report.stores = stores.broken;
     writeJSON(path.join(out, "stores.json"), stores.logs);
 
-    // Records read back: a fresh actor over the same folders reads every
+    // Records read back: a fresh workspace over the same folders reads every
     // chat as the one that wrote it did.
     workspace.stop();
     await workspace.closeBrowsers();

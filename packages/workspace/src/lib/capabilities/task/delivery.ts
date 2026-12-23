@@ -2,7 +2,7 @@ import { ChatWrites } from "../../chat-writes";
 import { isWorking } from "../../chat/activity";
 import { type ChatTask } from "../../chat/children";
 import { newMessage } from "../../new-message";
-import { getWorkspaceActorRef } from "../../workspace-actor-ref";
+import { getWorkspaceRef } from "../../workspace-ref";
 import { type ChatId } from "../../../schemas/chat-id";
 import { type SessionMessageDataPart } from "../../../schemas/session/message-data-part";
 import { chatModel } from "./model-choice";
@@ -49,16 +49,13 @@ export async function deliver({
   if (written.isErr()) {
     throw written.error;
   }
-  getWorkspaceActorRef().send({
-    type: "addMessage",
-    value: {
-      id: task.chatId,
-      interrupt,
-      message: message.value,
-      model,
-      saved: true,
-      sessionId,
-    },
+  getWorkspaceRef().addMessage({
+    id: task.chatId,
+    interrupt,
+    message: message.value,
+    model,
+    saved: true,
+    sessionId,
   });
   return { message: message.value, running };
 }

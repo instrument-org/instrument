@@ -1,7 +1,7 @@
 import { okAsync } from "neverthrow";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { newDeviceId } from "../records/device-id";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -80,7 +80,7 @@ beforeAll(() => {
       new Map([...histories.values()].flat().map(({ id }) => [id, writtenOn])),
     ),
   );
-  startSignInWake({} as WorkspaceActorRef);
+  startSignInWake({} as Workspace);
 });
 
 beforeEach(() => {

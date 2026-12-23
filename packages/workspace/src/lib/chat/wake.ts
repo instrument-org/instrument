@@ -1,7 +1,7 @@
 import ms from "ms";
 
 import { INTERRUPTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { publisher } from "../../rpc/publisher";
 import { ChatWrites } from "../chat-writes";
 import { type Ask } from "../../schemas/chat-state";
@@ -104,7 +104,7 @@ const stalls = stallWatch();
 export function wakeChatWithTaskEvent(
   chatId: ChatId,
   event: TaskEvent,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ) {
   schedule(chatId, event, workspaceRef);
 }
@@ -127,7 +127,7 @@ export function answerAsksSoon(chatId: ChatId): void {
  * current one if it is not, the same as anything the user types.
  */
 export function startChatWake(
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
   {
     askActions,
     callWaitMs,
@@ -270,7 +270,7 @@ export function startChatWake(
  */
 export async function wakeChatForApp(
   events: SessionMessageDataPart.AppEventDataPart["events"],
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
   asked: ChatId,
   {
     ask,
@@ -328,7 +328,7 @@ export async function wakeAskers(
     WakePart,
     { type: "data-permissionAnswer" | "data-questionAnswer" }
   >,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
   chatId: ChatId,
   askingSessionIds: StoreId.Session[],
 ): Promise<void> {
@@ -518,7 +518,7 @@ async function reportedHere(tasks: ChatTask[]): Promise<ChatTask[]> {
  */
 async function tellOfAsks(
   chatId: ChatId,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<void> {
   for (const news of await newsOfAsks(chatId)) {
     if (news.kind === "ended") {
@@ -547,7 +547,7 @@ async function tellOfAsks(
 }
 
 async function checkStalls(
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
   callWaitMs: CallWaitMs | undefined,
 ) {
   const now = Date.now();
@@ -611,7 +611,7 @@ async function onSessionDone(
     notice?: StopNotice;
     sessionId: StoreId.Session;
   },
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ) {
   // Only a chat is woken, by a task of its own.
   const chatId = resolveChat(id);
@@ -793,7 +793,7 @@ export function cardNamed(card: Ask): string {
 export async function noteTaskStoppedOnCard(
   chatId: ChatId,
   sessionId: StoreId.Session,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
   by: Extract<Stopper, "agent" | "person">,
 ): Promise<void> {
   await onSessionDone(
@@ -809,7 +809,7 @@ export async function noteTaskStoppedOnCard(
  */
 export function wakeChatOnceStopped(
   task: ChatTask,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): void {
   const tell = () =>
     schedule(
@@ -836,11 +836,7 @@ export function wakeChatOnceStopped(
   });
 }
 
-function schedule(
-  chatId: ChatId,
-  event: TaskEvent,
-  workspaceRef: WorkspaceActorRef,
-) {
+function schedule(chatId: ChatId, event: TaskEvent, workspaceRef: Workspace) {
   void enqueueWake({
     chatId,
     debounceMs: WAKE_DEBOUNCE_MS,

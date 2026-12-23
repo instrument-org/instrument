@@ -18,7 +18,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { type Stopper } from "../../schemas/stop-notice";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import {
@@ -675,7 +675,7 @@ export async function runTurnForMessage({
   notes?: SessionMessage.UserWithParts | undefined;
   /** The turn ask it runs for, which its notes name. */
   turnAsk?: string;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): Promise<void> {
   const sessionId = message.metadata.sessionId;
   StoreId.noteMessageRead(message.id);
@@ -704,9 +704,12 @@ export async function runTurnForMessage({
       throw saved.error;
     }
   }
-  workspaceRef.send({
-    type: "addMessage",
-    value: { id: chatId, message: notes, model, saved: true, sessionId },
+  workspaceRef.addMessage({
+    id: chatId,
+    message: notes,
+    model,
+    saved: true,
+    sessionId,
   });
   const session = await ChatReads.session({ chatId, sessionId });
   if (session.isOk() && isUntitledChatSessionTitle(session.value.title)) {
@@ -811,7 +814,7 @@ export async function runAskedTurnHere({
   workspaceRef,
 }: {
   chatId: ChatId;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): Promise<boolean> {
   return await runsHereInOrder(chatId, () =>
     runAskedTurnHereNow({ chatId, workspaceRef }),
@@ -823,7 +826,7 @@ async function runAskedTurnHereNow({
   workspaceRef,
 }: {
   chatId: ChatId;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): Promise<boolean> {
   const chatSessionId = sessionOfChat(chatId);
   const newest = await newestTurnAskFromHere(chatId);

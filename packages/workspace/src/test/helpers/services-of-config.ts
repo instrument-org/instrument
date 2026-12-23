@@ -5,7 +5,7 @@ import {
   type MainServices,
   type StartValues,
 } from "../../lib/workspace-host/protocol";
-import { type WorkspaceInput } from "../../machines/workspace";
+import { type WorkspaceInput } from "../../lib/workspace";
 
 /**
  * A workspace config of what main answers, as a test stands in for main

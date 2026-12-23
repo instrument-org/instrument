@@ -32,10 +32,7 @@ export const tabHostInbox = {
         browser,
         captureException: report,
         register: (target) => {
-          workspaceRef.send({
-            type: "registerBrowserTarget",
-            value: { targetId: target },
-          });
+          workspaceRef.registerBrowserTarget(target);
         },
       },
     ).catch(report);
@@ -52,7 +49,7 @@ export const tabHostInbox = {
     { workspaceRef },
   ) => {
     for (const targetId of targetIds) {
-      workspaceRef.send({ type: "registerBrowserTarget", value: { targetId } });
+      workspaceRef.registerBrowserTarget(targetId);
     }
   },
 } satisfies InboxHandlers;

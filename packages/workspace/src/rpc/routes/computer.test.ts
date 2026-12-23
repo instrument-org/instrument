@@ -29,8 +29,8 @@ afterAll(async () => {
 function createContext(): WorkspaceRPCContext {
   return {
     workspaceConfig: getWorkspaceConfig(),
-    // The listing never reads the actor ref, so the cast spares the test
-    // booting a workspace machine it would not use.
+    // The listing never reads the workspace, so the cast spares the test
+    // starting a workspace it would not use.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }

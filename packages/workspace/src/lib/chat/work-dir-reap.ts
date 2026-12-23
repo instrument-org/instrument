@@ -1,7 +1,7 @@
 import { readdirSync, rmdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { listChatBackgroundProcesses } from "../background-processes";
@@ -28,7 +28,7 @@ const SYSTEM_LITTER = new Set([".DS_Store"]);
  * turn left behind when the app quit or crashed before it ended are reaped
  * when the workspace starts.
  */
-export function startWorkDirReap(workspaceRef: WorkspaceActorRef): void {
+export function startWorkDirReap(workspaceRef: Workspace): void {
   try {
     reapWorkDirs(workspaceRef);
   } catch (error) {
@@ -49,7 +49,7 @@ export function startWorkDirReap(workspaceRef: WorkspaceActorRef): void {
  * Removes every chat's work folder that `reapWorkDir` would: each one
  * empty, of a chat that is still there, with nothing of the chat's at work.
  */
-export function reapWorkDirs(workspaceRef: WorkspaceActorRef): void {
+export function reapWorkDirs(workspaceRef: Workspace): void {
   let names: string[];
   try {
     names = readdirSync(getWorkspaceConfig().workFoldersDir);
@@ -74,18 +74,14 @@ export function reapWorkDirs(workspaceRef: WorkspaceActorRef): void {
  * between: a new session's first command makes the folder only after this
  * has run.
  */
-export function reapWorkDir(
-  chatId: ChatId,
-  workspaceRef: WorkspaceActorRef,
-): boolean {
+export function reapWorkDir(chatId: ChatId, workspaceRef: Workspace): boolean {
   if (resolveChat(chatId) === undefined) {
     return false;
   }
-  const { context } = workspaceRef.getSnapshot();
-  if (context.chatsBeingTrashed.includes(chatId)) {
+  if (workspaceRef.chatsBeingTrashed.includes(chatId)) {
     return false;
   }
-  const running = (context.sessionRefsByChatId.get(chatId) ?? []).some(
+  const running = (workspaceRef.sessionRefsByChatId.get(chatId) ?? []).some(
     (ref) => ref.getSnapshot().status === "active",
   );
   if (running) {

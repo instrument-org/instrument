@@ -102,14 +102,11 @@ const run = base
       }
     }
 
-    context.workspaceRef.send({
-      type: "runTurn",
-      value: {
-        id,
-        ifIdle,
-        model: modelResult.value,
-        sessionId,
-      },
+    context.workspaceRef.runTurn({
+      id,
+      ifIdle,
+      model: modelResult.value,
+      sessionId,
     });
   });
 
@@ -233,9 +230,7 @@ const sendWhenDoneNow = base
   .output(type<{ sent?: true }>())
   .handler(async ({ context, input }) => {
     const sessions =
-      context.workspaceRef
-        .getSnapshot()
-        .context.sessionRefsByChatId.get(input.id) ?? [];
+      context.workspaceRef.sessionRefsByChatId.get(input.id) ?? [];
     const holder = sessions.find((ref) =>
       ref
         .getSnapshot()
@@ -250,15 +245,12 @@ const sendWhenDoneNow = base
       return { sent: true };
     }
     const message = await taken.write({ prompt: taken.prompt });
-    context.workspaceRef.send({
-      type: "addMessage",
-      value: {
-        id: input.id,
-        message,
-        model: taken.model,
-        saved: true,
-        sessionId: holder.getSnapshot().context.sessionId,
-      },
+    context.workspaceRef.addMessage({
+      id: input.id,
+      message,
+      model: taken.model,
+      saved: true,
+      sessionId: holder.getSnapshot().context.sessionId,
     });
     return {};
   });

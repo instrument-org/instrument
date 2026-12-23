@@ -1,6 +1,6 @@
 import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
 
-import { type WorkspaceActorRef } from "../../src/machines/workspace";
+import { type Workspace } from "../../src/lib/workspace";
 import { ensureChat } from "../../src/lib/chat/chat-records";
 import { addChildTask } from "../../src/lib/chat/children";
 import { grantFolder } from "../../src/lib/chat/grants";
@@ -80,7 +80,7 @@ export async function startRun(
   {
     workspaceConfig,
     workspaceRef,
-  }: { workspaceConfig: WorkspaceConfig; workspaceRef: WorkspaceActorRef },
+  }: { workspaceConfig: WorkspaceConfig; workspaceRef: Workspace },
 ): Promise<{ id: ChatId; sessionId: StoreId.Session }> {
   const uri = AIGatewayModelURI.Schema.parse(modelURI);
   const modelResult = await fetchModel({
@@ -154,14 +154,11 @@ export async function startRun(
     return { id: chatId, sessionId };
   }
 
-  workspaceRef.send({
-    type: "createSession",
-    value: {
-      id: chatId,
-      message,
-      model,
-      sessionId,
-    },
+  workspaceRef.createSession({
+    id: chatId,
+    message,
+    model,
+    sessionId,
   });
   return { id: chatId, sessionId };
 }

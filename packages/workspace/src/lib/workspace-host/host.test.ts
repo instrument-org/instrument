@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type HostPort, serveHostPort, watchParent } from "./host";
+import { type HostPort, serveHostPort } from "./host";
+import { watchParent } from "./watch-parent";
 import {
   HOST_ERROR,
   HOST_PROTOCOL_VERSION,

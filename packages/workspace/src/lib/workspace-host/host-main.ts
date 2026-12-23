@@ -6,7 +6,7 @@ import { setPictureWorkerFactory } from "../pictures/run-job";
 import createPictureWorker from "../pictures/worker?nodeWorker";
 import { installWatcherWorker } from "../watcher-worker/install";
 import { endAtOnce } from "./end-at-once";
-import { type HostPort, watchParent } from "./host";
+import { type HostPort } from "./host";
 import { startHostWatchdog } from "./host-watchdog";
 import createWatchdogWorker from "./host-watchdog-worker?nodeWorker";
 import {
@@ -15,6 +15,7 @@ import {
   HostStartSchema,
 } from "./protocol";
 import { runHost } from "./run-host";
+import { watchParent } from "./watch-parent";
 
 /**
  * The workspace's host process: an Electron utility process the main
@@ -94,7 +95,7 @@ installWatcherWorker();
 
 // A held thread told to main and its stack taken from a worker before
 // main's heartbeat kills the host, and a stalled one's for its stall line.
-const watchdog = startHostWatchdog(createWatchdogWorker);
+const watchdog = startHostWatchdog(createWatchdogWorker, start.parentPid);
 
 runHost<HostPort>({
   asHostPort: (port) => port,

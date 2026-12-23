@@ -27,6 +27,13 @@ const NOTE_AFTER_MS = 5_000;
 const STACK_AFTER_MS =
   HOST_PING_EVERY_MS * HOST_UNANSWERED_PINGS_LIMIT - 10_000;
 
+/**
+ * How long after main is gone the watchdog ends the host where the host's
+ * thread has not: its own check, every second, ends it first wherever it
+ * still gets back to its event loop.
+ */
+const PARENT_GONE_GRACE_MS = 2_000;
+
 /** How many stacks wait for the stall monitor to ask for them. */
 const STACKS_KEPT = 8;
 
@@ -35,16 +42,18 @@ const STACKS_KEPT = 8;
  * its own, `host-watchdog-worker.ts` as `createWatchdogWorker` starts it,
  * which tells main of a held thread on stderr and takes its stack before
  * main's heartbeat kills it, takes a stalled thread's stack for the stall
- * line (`@instrument-org/shared/thread-stacks`), and has the time the whole
- * process was held read as `heldMs` from then on. Gives back the beat for
- * the host thread's timer to call, which gives back the count before it,
- * what the counter stood at through any stall the beat ends, and `stackOf`
- * the stack the worker took while it stood there. The worker is unref'd, so
- * it never keeps the host from exiting; one that does not start is logged
- * and leaves the host without a watchdog.
+ * line (`@instrument-org/shared/thread-stacks`), ends the host where main,
+ * `parentPid`, is gone and the host's thread has not ended it, and has the
+ * time the whole process was held read as `heldMs` from then on. Gives
+ * back the beat for the host thread's timer to call, which gives back the
+ * count before it, what the counter stood at through any stall the beat
+ * ends, and `stackOf` the stack the worker took while it stood there. The
+ * worker is unref'd, so it never keeps the host from exiting; one that does
+ * not start is logged and leaves the host without a watchdog.
  */
 export function startHostWatchdog(
   createWatchdogWorker: (options: WorkerOptions) => Worker,
+  parentPid: number,
 ): {
   beat: () => number;
   stackOf: (beats: number) => ThreadStack | undefined;
@@ -70,6 +79,8 @@ export function startHostWatchdog(
         held,
         noteAfterMs: NOTE_AFTER_MS,
         notePrefix: HOST_WATCHDOG_NOTE,
+        parentGoneGraceMs: PARENT_GONE_GRACE_MS,
+        parentPid,
         stackAfterMs: STACK_AFTER_MS,
       } satisfies HostWatchdogData,
     });

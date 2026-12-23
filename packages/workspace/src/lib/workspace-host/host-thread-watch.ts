@@ -5,6 +5,7 @@ import {
 import fs from "node:fs";
 
 import type { HostWatchdogNote } from "./protocol";
+import { watchParent } from "./watch-parent.ts";
 
 /**
  * The host's watchdog, which runs in a worker thread of the host process
@@ -37,8 +38,16 @@ import type { HostWatchdogNote } from "./protocol";
  * The same worker takes the stack of each shorter stall for the host's stall
  * line (`runStackSampler`, which `host-watchdog-worker.ts` starts beside this).
  *
+ * It also ends the host once main is gone and the host's thread has not
+ * ended it within `parentGoneGraceMs`. The host's thread watches for that
+ * itself (`watchParent` in `host-main.ts`), its exit handlers run, but a
+ * thread held in a loop never gets to it, and on Windows nothing else ends
+ * the process: Chromium ends a child whose channel to the browser closed
+ * from its IO thread on macOS and Linux only. A host left running would
+ * still have `workspace.db` and the chats open when the app is opened again.
+ *
  * Runs in the worker as plain Node, so it imports nothing but Node, the
- * shared stack sampler and the protocol's types.
+ * shared stack sampler, `watch-parent.ts` and the protocol's types.
  */
 
 /** What the host's thread hands the worker. The buffers are shared, the rest copied. */
@@ -60,6 +69,10 @@ export type HostWatchdogData = {
   noteAfterMs: number;
   /** What opens each note's line (`HOST_WATCHDOG_NOTE`). */
   notePrefix: string;
+  /** How long after main is gone the worker ends the host, where the host's thread has not. */
+  parentGoneGraceMs: number;
+  /** The main process, whose end the worker watches for (`watchParent`). */
+  parentPid: number;
   /** How long the thread is held before its stack is taken. */
   stackAfterMs: number;
 };
@@ -143,7 +156,7 @@ export function createHostWatch({
 type Inspector = typeof import("node:inspector");
 
 /**
- * The worker's loop: checks the host thread's counter every
+ * The worker's loop: checks the host thread's counter and main's pid every
  * `checkEveryMs`, keeps the held total, and writes each note on its own
  * line to `fd`. Runs until the process ends.
  */
@@ -158,6 +171,15 @@ export function runHostWatchdog(data: HostWatchdogData): void {
       // Nowhere to say so: the host's thread is held.
     }
   };
+  watchParent({
+    exit: () => {
+      setTimeout(() => {
+        process.kill(process.pid, "SIGKILL");
+      }, data.parentGoneGraceMs);
+    },
+    intervalMs: data.checkEveryMs,
+    parentPid: data.parentPid,
+  });
   let inspector: Inspector | undefined;
   let noInspector = "";
   try {

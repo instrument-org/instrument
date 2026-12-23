@@ -46,7 +46,7 @@ Ordered by what to fix first.
 ### F. With no keyring, four key stores write an empty string over the encrypted file
 
 - Status: fixed `46429f9e3`
-- Where: [key-file.ts:44](/apps/studio/src/electron-main/lib/key-file.ts#L44), [session.ts:139](/apps/studio/src/electron-main/stores/workspace/session.ts#L139), [provider-configs.ts:71](/apps/studio/src/electron-main/stores/workspace/provider-configs.ts#L71)
+- Where: [key-file.ts:44](/apps/studio/src/electron-main/lib/key-file.ts#L44), [session.ts:139](/apps/studio/src/electron-main/stores/workspace/session.ts#L139), [provider-configs.ts:71](/packages/workspace/src/lib/model-access/provider-connections.ts#L71)
 - What: when encryption is unavailable the serializers return `""`, which the store writes. On a Linux launch with no reachable keyring the sign-ins read as gone, and the next write (signing in again, turning a provider off) replaces the real file. `chatgpt-account.ts` and `grok-account.ts` do the same; `app-oauth.ts` and `app-credentials.ts` throw, which is the safe answer. Checked for the session and provider stores.
 
 ### G. A failed plan read at launch counts as no plan and is not read again

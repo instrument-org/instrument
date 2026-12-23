@@ -249,7 +249,7 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 - Status: fixed `6f2c5a97f`
 - Impact: medium-high (re-signed-in ChatGPT/Grok account silently signs out and revokes its fresh refresh token on the next refresh)
 - Fix size: tiny
-- Where: [chatgpt-grant.ts:106-159](/apps/studio/src/electron-main/lib/chatgpt-grant.ts#L106-L159), [chatgpt-account.ts:570-581](/apps/studio/src/electron-main/lib/chatgpt-account.ts#L570-L581)
+- Where: [chatgpt-grant.ts:106-159](/packages/workspace/src/lib/model-access/chatgpt-grant.ts#L106-L159), [chatgpt-account.ts:570-581](/packages/workspace/src/lib/model-access/chatgpt-account.ts#L570-L581)
 - What: signing out during `active.refreshing` sets `signOutAsked: true` (and `postToken` has no fetch timeout). Signing back into the same account before that refresh settles re-enters `active` with `assign({ failures: 0 })` without resetting `signOutAsked: false`. On the next scheduled refresh, `onDone`/`onError` checks `signOutAsked` first and transitions to `revoking`, deleting the account and revoking the new token.
 - Fix: set `signOutAsked: false` in `active.on.signedIn` and add `AbortSignal.timeout(...)` to `postToken`.
 - Verification: traced statically.

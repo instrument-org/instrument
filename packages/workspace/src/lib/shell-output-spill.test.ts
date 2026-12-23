@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { spillLargeOutput } from "./shell-output-spill";
 
 const result = {
+  env: {},
   exitCode: 1,
   stderr: "e".repeat(2000),
   stdout: "o\n".repeat(20_000),

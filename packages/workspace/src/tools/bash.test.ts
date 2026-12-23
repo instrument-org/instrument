@@ -147,7 +147,7 @@ describe("BashTool toModelOutput", () => {
   it("shows output the shell spilled as it shows the same output sent whole", async () => {
     const spillFilePath = RelativePathSchema.parse(".tool-output/part-123.log");
     const sent = await spillLargeOutput(
-      { exitCode: 0, stderr: "a warning", stdout: LONG_OUTPUT },
+      { env: {}, exitCode: 0, stderr: "a warning", stdout: LONG_OUTPUT },
       () => Promise.resolve(),
       { overBytes: 0 },
     );

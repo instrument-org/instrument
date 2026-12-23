@@ -103,7 +103,7 @@ export function viewportPiecesOf(
  * agent-browser asks for of an element in view, which fires no `resize` on
  * the page. Undefined for a clip that does not.
  */
-export function visiblePieceOf(
+function visiblePieceOf(
   clip: Clip,
   viewport: Pick<
     Protocol.Page.VisualViewport,

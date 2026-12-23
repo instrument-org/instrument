@@ -9,11 +9,12 @@ import {
   type SessionMessagePart,
   QUESTION_SKIP,
 } from "@instrument-org/workspace/client";
-import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/ArrowsOutSimple";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
+import { QuestionIcon } from "@phosphor-icons/react/Question";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -32,6 +33,14 @@ import { toast } from "@/client/lib/toast";
 import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
 
 import { cn } from "../../lib/utils";
+import {
+  ChatBox,
+  ChatBoxActions,
+  ChatBoxBody,
+  ChatBoxHead,
+  ChatBoxLine,
+} from "../chat-box";
+import { ChatLine } from "../chat-line";
 import { Button } from "../ui/button";
 import {
   DictationControls,
@@ -46,7 +55,7 @@ import { Markdown } from "../markdown";
 import { lookAtAtom } from "../window/look-at";
 import { LookedAtContent } from "../window/looked-at-content";
 import { SessionMarkdown } from "../session-markdown";
-import { ToolCard, ToolCardEmpty } from "./tool-card";
+import { ToolCardEmpty } from "./tool-card";
 
 /** The answer to a card: a reply to each of its questions, and a note. */
 export type ChooseOutput = SessionMessageDataPart.QuestionCardAnswer;
@@ -117,8 +126,8 @@ function isSettled(draft: Draft) {
  * forward, and a close that skips every question not answered yet. A click
  * on a choice of a question of one answer is that answer: the card moves on
  * to the next question still waiting, or sends once none is. A question of
- * several answers counts its picks and moves on with its arrow. Every
- * question has a row for the person's own words, Skip, and the arrow, which
+ * several answers counts its picks and moves on with its button. Every
+ * question has a row for the person's own words, Skip, and the button, which
  * waits until the question has an answer and then takes the place of Skip:
  * Next while another question still waits, Send once none does. A question whose
  * choices carry `detail` shows it beside the choices, or under them in a
@@ -137,12 +146,16 @@ function isSettled(draft: Draft) {
  * `onShown` hears which question is on show, so a reply typed in the chat
  * ("2") can be read against it.
  *
+ * It runs as wide as the reply box it is docked over (`isWide`), and stops
+ * where a chat's other boxes do in the transcript.
+ *
  * Each choice carries its number as a label, so a reply typed in the chat
  * can name it.
  */
 export function QuestionCard({
   askId,
   inReply = false,
+  isWide = false,
   onAnswer,
   onShown,
   output,
@@ -153,6 +166,7 @@ export function QuestionCard({
 }: {
   askId?: string;
   inReply?: boolean;
+  isWide?: boolean;
   onAnswer: (output: ChooseOutput) => void;
   onShown?: (at: number) => void;
   output?: ChooseOutput;
@@ -252,6 +266,7 @@ export function QuestionCard({
         answer={output ?? sending}
         ended={status === "ended"}
         inReply={inReply && (output ?? sending) === undefined}
+        isWide={isWide}
         questions={questions}
       />
     );
@@ -336,37 +351,16 @@ export function QuestionCard({
   );
 
   return (
-    <ToolCard>
-      <div
-        className="@container/question flex flex-col gap-2 px-3 pt-3 pb-2 short:gap-1 short:pt-2 short:pb-1.5"
-        ref={cardRef}
-      >
-        <div className="flex items-start gap-3 px-1">
-          {isSeveral ? (
-            // Every question's words laid out in the one cell, so the header
-            // keeps the height of the longest as the person moves between them.
-            <div className="grid min-w-0 flex-1 pt-0.5">
-              {questions.map((each, index) => (
-                <p
-                  aria-hidden={index !== step}
-                  className={cn(
-                    "col-start-1 row-start-1 text-sm font-medium text-pretty",
-                    index !== step && "invisible",
-                  )}
-                  key={index}
-                >
-                  {each.question}
-                </p>
-              ))}
-            </div>
-          ) : (
-            <p className="min-w-0 flex-1 pt-0.5 text-sm font-medium text-pretty">
-              {question?.question}
-            </p>
-          )}
-          <span className="flex shrink-0 items-center gap-1">
+    <ChatBox
+      className="@container/question short:py-2"
+      isWide={isWide}
+      ref={cardRef}
+    >
+      <ChatBoxHead
+        end={
+          <>
             {isSeveral ? (
-              <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
+              <span className="-my-0.5 flex items-center gap-0.5">
                 <Button
                   aria-label="Previous question"
                   className="size-6"
@@ -379,7 +373,7 @@ export function QuestionCard({
                 >
                   <CaretLeftIcon className="size-3.5" />
                 </Button>
-                <span className="tabular-nums">
+                <span>
                   {`${String(step + 1)} of ${String(questions.length)}`}
                 </span>
                 <Button
@@ -398,7 +392,7 @@ export function QuestionCard({
             ) : null}
             <Button
               aria-label="Close"
-              className="size-6"
+              className="-my-0.5 -mr-1.5 size-6"
               disabled={isHolding}
               onClick={close}
               size="icon"
@@ -406,9 +400,34 @@ export function QuestionCard({
             >
               <XIcon className="size-3.5" />
             </Button>
-          </span>
-        </div>
+          </>
+        }
+        icon={<QuestionIcon />}
+        title={
+          isSeveral ? (
+            // Every question's words laid out in the one cell, so the header
+            // keeps the height of the longest as the person moves between them.
+            <div className="grid">
+              {questions.map((each, index) => (
+                <p
+                  aria-hidden={index !== step}
+                  className={cn(
+                    "col-start-1 row-start-1",
+                    index !== step && "invisible",
+                  )}
+                  key={index}
+                >
+                  {each.question}
+                </p>
+              ))}
+            </div>
+          ) : (
+            <p>{question?.question}</p>
+          )
+        }
+      />
 
+      <ChatBoxBody className="mt-2.5 short:mt-1">
         {isSeveral ? (
           // Every step is laid out in the one cell and all but the current
           // one hidden, so the card keeps the height of its tallest step
@@ -448,39 +467,40 @@ export function QuestionCard({
             question={question}
           />
         ) : null}
+      </ChatBoxBody>
 
-        <div className="flex items-center gap-2 border-t border-border px-1 pt-2 short:pt-1.5">
-          <span className="min-w-0 flex-1 text-xs text-muted-foreground tabular-nums">
+      <ChatBoxActions
+        className="short:mt-1"
+        start={
+          <span className="text-xs text-faint-foreground tabular-nums">
             {question?.multiSelect
               ? `${String(pickedCount)} picked`
               : (place ?? "")}
           </span>
-          {/* Kept in the layout once answered, so the arrow stays put. */}
-          <Button
-            aria-hidden={isAnswered}
-            className={cn(isAnswered && "invisible")}
-            disabled={isHolding}
-            onClick={skip}
-            size="xs"
-            variant="ghost-muted"
-          >
-            {QUESTION_SKIP}
-          </Button>
-          <Button
-            aria-label={sends ? "Send" : "Next"}
-            className="size-7 rounded-full"
-            disabled={isHolding || !isAnswered}
-            onClick={() => {
-              settle(current);
-            }}
-            size="icon"
-            variant="brand"
-          >
-            <ArrowRightIcon className="size-3.5" weight="bold" />
-          </Button>
-        </div>
-      </div>
-    </ToolCard>
+        }
+      >
+        <Button
+          aria-hidden={isAnswered}
+          className={cn(isAnswered && "invisible")}
+          disabled={isHolding}
+          onClick={skip}
+          size="compact"
+          variant="ghost-muted"
+        >
+          {QUESTION_SKIP}
+        </Button>
+        <Button
+          disabled={isHolding || !isAnswered}
+          onClick={() => {
+            settle(current);
+          }}
+          size="compact"
+          variant="brand"
+        >
+          {sends ? "Send" : "Next"}
+        </Button>
+      </ChatBoxActions>
+    </ChatBox>
   );
 }
 
@@ -555,17 +575,16 @@ function QuestionStep({
             type="button"
           >
             {/* A label a reply typed in the chat can name it by. */}
-            <ChoiceNumber isMulti={isMulti} isSelected={isSelected}>
-              {index + 1}
-            </ChoiceNumber>
-            <span className="flex min-w-0 flex-1 flex-col pt-0.5">
+            <NumberKey isPicked={isSelected}>{index + 1}</NumberKey>
+            <span className="flex min-w-0 flex-1 flex-col">
               <span>{choice.label}</span>
               {choice.description ? (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-faint-foreground">
                   {choice.description}
                 </span>
               ) : null}
             </span>
+            {isMulti ? <PickMark isPicked={isSelected} /> : null}
           </button>
         );
       })}
@@ -575,26 +594,17 @@ function QuestionStep({
       <div
         className={cn(
           rowClassName(hasOwn),
-          !hasOwn && "focus-within:bg-foreground/5",
+          !hasOwn && "focus-within:bg-foreground/3",
         )}
       >
-        <span
-          aria-hidden
-          className={cn(
-            "grid size-6 shrink-0 place-items-center self-start border text-muted-foreground",
-            isMulti ? "rounded-md" : "rounded-full",
-            hasOwn
-              ? "border-brand-600 bg-brand-600 text-brand-foreground"
-              : "border-dashed border-foreground/25",
-          )}
-        >
+        <NumberKey isPicked={hasOwn}>
           <PencilSimpleIcon className="size-3" />
-        </span>
+        </NumberKey>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-start gap-2">
             <textarea
               aria-label="Your own answer"
-              className="field-sizing-content max-h-32 min-w-0 flex-1 resize-none bg-transparent py-0.5 outline-none placeholder:text-muted-foreground"
+              className="field-sizing-content max-h-32 min-w-0 flex-1 resize-none bg-transparent text-foreground outline-none placeholder:text-faint-foreground"
               onChange={(event) => {
                 onOwn(event.target.value);
               }}
@@ -637,7 +647,7 @@ function QuestionStep({
   return (
     // Wide enough, the detail sits beside the choices at their height;
     // narrower, it sits under them at a fixed height.
-    <div className="flex flex-col gap-3 @2xl/question:flex-row @2xl/question:items-stretch">
+    <div className="flex flex-col gap-3 @2xl/question:flex-row @2xl/question:items-stretch @2xl/question:gap-5">
       <div className="min-w-0 @2xl/question:w-[46%] @2xl/question:shrink-0">
         {choices}
       </div>
@@ -670,7 +680,7 @@ function DetailArea({
   const setLookAt = useSetAtom(lookAtAtom);
   return (
     <div
-      className="group/detail relative min-w-0 rounded-xl bg-background ring-1 ring-border/70 @2xl/question:min-h-40 @2xl/question:flex-1"
+      className="group/detail relative min-w-0 rounded-lg ring-1 ring-foreground/10 ring-inset @2xl/question:min-h-40 @2xl/question:flex-1"
       data-detail=""
     >
       {/* Narrow, every choice's detail laid out unseen in one cell gives the
@@ -775,33 +785,26 @@ function ChoiceList({
     };
   }, []);
   return (
-    <div className="relative -mx-2">
-      {/* Positioned, so each row's offsetTop is measured from the list. */}
-      <div
-        className="relative flex max-h-[calc(var(--conversation-height)*0.4)] flex-col gap-0.5 overflow-y-auto scroll-fade-none *:shrink-0"
-        onFocus={(event) => {
-          revealTypedRow(event.currentTarget);
-        }}
-        onScroll={(event) => {
-          setMore(moreOf(event.currentTarget));
-        }}
-        ref={listRef}
-        role={role}
-      >
-        {children}
-      </div>
-      {more.above ? (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-linear-to-b from-card to-transparent"
-        />
-      ) : null}
-      {more.below ? (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-card to-transparent"
-        />
-      ) : null}
+    // Positioned, so each row's offsetTop is measured from the list. The
+    // fade is a mask, so it comes out to whatever the box is drawn on.
+    <div
+      className={cn(
+        "relative -mx-2 flex max-h-[calc(var(--conversation-height)*0.4)] flex-col gap-0.5 overflow-y-auto scroll-fade-none *:shrink-0",
+        more.above && "mask-t-from-[calc(100%-2.5rem)]",
+        more.below && "mask-b-from-[calc(100%-2.5rem)]",
+      )}
+      data-more-above={more.above || undefined}
+      data-more-below={more.below || undefined}
+      onFocus={(event) => {
+        revealTypedRow(event.currentTarget);
+      }}
+      onScroll={(event) => {
+        setMore(moreOf(event.currentTarget));
+      }}
+      ref={listRef}
+      role={role}
+    >
+      {children}
     </div>
   );
 }
@@ -844,21 +847,22 @@ function AnsweredCard({
   answer,
   ended,
   inReply,
+  isWide,
   questions,
 }: {
   answer: ChooseOutput | undefined;
   ended: boolean;
   inReply: boolean;
+  isWide: boolean;
   questions: ChooseQuestion[];
 }) {
   return (
-    <div className="my-2 flex max-w-xl min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-3">
+    <ChatBox className="flex flex-col gap-3" isWide={isWide}>
       {questions.map((question, index) => {
         const reply = answer?.replies[index];
         const picked = reply && "picked" in reply ? reply.picked : [];
         const labels = new Set(question.choices.map((choice) => choice.label));
         const own = picked.filter((each) => !labels.has(each));
-        const isMulti = question.multiSelect === true;
         const status = inReply
           ? undefined
           : reply && "skipped" in reply
@@ -868,40 +872,30 @@ function AnsweredCard({
               : undefined;
         return (
           <div
-            className={cn(
-              "flex flex-col gap-1.5",
-              index > 0 && "border-t border-border pt-3",
-            )}
+            className={cn(index > 0 && "border-t border-border pt-3")}
             key={index}
           >
-            <div className="flex items-start gap-3 px-1">
-              <p className="min-w-0 flex-1 pt-0.5 text-sm font-medium text-pretty">
-                {question.question || question.header}
-              </p>
-              {status ? (
-                <p className="shrink-0 rounded-md bg-foreground/5 px-1.5 py-0.5 text-xs text-muted-foreground">
-                  {status}
-                </p>
-              ) : null}
-            </div>
-            <ul className="flex flex-col">
+            <ChatBoxHead
+              {...(status !== undefined && { end: status })}
+              icon={<QuestionIcon />}
+              title={question.question || question.header}
+            />
+            <ul className="mt-1 ml-7.5 flex flex-col">
               {question.choices.map((choice, at) => {
                 const isPicked = picked.includes(choice.label);
                 return (
                   <li className={answeredRowClassName} key={at}>
                     {isPicked ? (
-                      <ChoiceNumber isMulti={isMulti} isSelected>
-                        {at + 1}
-                      </ChoiceNumber>
+                      <NumberKey isPicked>{at + 1}</NumberKey>
                     ) : (
                       <span
                         aria-hidden
-                        className="grid size-6 shrink-0 place-items-center text-xs text-muted-foreground/60 tabular-nums"
+                        className="mt-px grid size-4.5 shrink-0 place-items-center text-[11px] leading-none text-faint-foreground tabular-nums"
                       >
                         {at + 1}
                       </span>
                     )}
-                    <span className="flex min-w-0 flex-1 flex-col pt-0.5">
+                    <span className="flex min-w-0 flex-1 flex-col">
                       <span
                         className={cn(
                           "text-pretty",
@@ -914,7 +908,7 @@ function AnsweredCard({
                         {choice.label}
                       </span>
                       {isPicked && choice.description ? (
-                        <span className="text-xs text-pretty text-muted-foreground">
+                        <span className="text-xs text-pretty text-faint-foreground">
                           {choice.description}
                         </span>
                       ) : null}
@@ -924,16 +918,10 @@ function AnsweredCard({
               })}
               {own.map((words, at) => (
                 <li className={answeredRowClassName} key={`own-${String(at)}`}>
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "grid size-6 shrink-0 place-items-center border border-brand-600 bg-brand-600 text-brand-foreground",
-                      isMulti ? "rounded-md" : "rounded-full",
-                    )}
-                  >
+                  <NumberKey isPicked>
                     <PencilSimpleIcon className="size-3" />
-                  </span>
-                  <span className="min-w-0 flex-1 pt-0.5 text-pretty whitespace-pre-wrap">
+                  </NumberKey>
+                  <span className="min-w-0 flex-1 text-pretty whitespace-pre-wrap">
                     <span className="sr-only">Your own answer: </span>
                     {words}
                   </span>
@@ -944,21 +932,22 @@ function AnsweredCard({
         );
       })}
       {inReply ? (
-        <p className="px-1 text-sm text-muted-foreground">
+        <ChatBoxLine className="mt-0 ml-7.5">
           Answered in your reply
-        </p>
+        </ChatBoxLine>
       ) : null}
       {answer?.note ? (
-        <p className="mx-1 border-l-2 pl-2.5 text-xs whitespace-pre-wrap text-muted-foreground">
+        <ChatBoxLine className="mt-0 ml-7.5 border-l-2 pl-2.5 whitespace-pre-wrap">
           {answer.note}
-        </p>
+        </ChatBoxLine>
       ) : null}
-    </div>
+    </ChatBox>
   );
 }
 
 /** A row of an answered card, spaced as the open card's rows are. */
-const answeredRowClassName = "flex items-start gap-3 px-2 py-1.5 text-sm";
+const answeredRowClassName =
+  "flex items-start gap-2.5 py-1 text-[13px] leading-5";
 
 export function ToolChoose({
   part,
@@ -1034,10 +1023,10 @@ export function ToolChoose({
     sending === undefined
   ) {
     return ask.held ? null : (
-      <p className="mt-2 px-1 text-[13px] text-muted-foreground">
+      <ChatLine icon={<QuestionIcon />}>
         {`${ask.question} `}
-        <span className="text-muted-foreground/70">You can answer below.</span>
-      </p>
+        <span className="text-faint-foreground">You can answer below.</span>
+      </ChatLine>
     );
   }
   const line =
@@ -1095,34 +1084,45 @@ export function ToolChoose({
 }
 
 /**
- * A choice's number in the mark beside it, so it reads as one thing to pick
- * among several and as the label a reply can name it by: a circle for a
- * question of one answer, a rounded square for one of several, filled once
- * picked.
+ * A choice's number on a small key, so it reads as the label a reply can name
+ * it by, filled once picked. The row for the person's own words has a pencil
+ * on it.
  */
-function ChoiceNumber({
+function NumberKey({
   children,
-  isMulti,
-  isSelected,
+  isPicked,
 }: {
   children: ReactNode;
-  isMulti: boolean;
-  isSelected: boolean;
+  isPicked: boolean;
 }) {
   return (
-    // Hollow rather than filled with the page's background, which in dark
-    // mode is darker than the card and drew every mark as a black dot.
     <span
       aria-hidden
       className={cn(
-        "grid size-6 shrink-0 place-items-center self-start border text-xs font-medium tabular-nums",
-        isMulti ? "rounded-md" : "rounded-full",
-        isSelected
-          ? "border-brand-600 bg-brand-600 text-brand-foreground"
-          : "border-foreground/20 text-muted-foreground group-hover/choice:border-foreground/45",
+        "mt-px grid size-4.5 shrink-0 place-items-center rounded-[5px] text-[11px] leading-none font-medium tabular-nums",
+        isPicked
+          ? "bg-brand-600 text-brand-foreground"
+          : "bg-foreground/5 text-muted-foreground inset-ring inset-ring-foreground/10",
       )}
     >
       {children}
+    </span>
+  );
+}
+
+/** The checkbox at the end of a choice that is one of several to pick, which tells it from one that answers at a press. */
+function PickMark({ isPicked }: { isPicked: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "mt-0.75 grid size-3.5 shrink-0 place-items-center rounded-sm",
+        isPicked
+          ? "bg-brand-600 text-brand-foreground"
+          : "bg-foreground/5 inset-ring inset-ring-foreground/25",
+      )}
+    >
+      {isPicked ? <CheckIcon className="size-2.5" weight="bold" /> : null}
     </span>
   );
 }
@@ -1133,9 +1133,9 @@ function rowClassName(isSelected: boolean) {
   // The ring sits inside the row: the list scrolls, and clips anything
   // drawn past its sides.
   return cn(
-    "flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/60 short:py-1",
+    "flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] leading-5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/60 short:py-1",
     isSelected
-      ? "bg-brand-500/10 text-foreground"
-      : "group/choice text-foreground hover:bg-foreground/5 focus-visible:bg-foreground/5",
+      ? "bg-foreground/6 text-foreground"
+      : "text-muted-foreground hover:bg-foreground/3 hover:text-foreground focus-visible:bg-foreground/3 focus-visible:text-foreground",
   );
 }

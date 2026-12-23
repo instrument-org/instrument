@@ -8,6 +8,7 @@ import { app } from "electron";
 import ms from "ms";
 import path from "node:path";
 
+import { threadPoolEnv } from "@/electron-main/thread-pool";
 import { logger } from "./electron-logger";
 import { workspaceMachineDir } from "./get-workspace-folder";
 import { recordsCopierLauncherPath } from "./mac-native";
@@ -42,7 +43,7 @@ export function startRecordsCopier({
       spawnCopier({
         args: launcher ? ["run", process.execPath, script] : [script],
         command: launcher ?? process.execPath,
-        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        env: { ...threadPoolEnv("copier"), ELECTRON_RUN_AS_NODE: "1" },
         start: {
           device: deviceId,
           ...(launcher && { downloader: launcher }),

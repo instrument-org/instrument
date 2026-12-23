@@ -1,6 +1,6 @@
 # sandboxd deadlocks at 64 approvals in flight, and the app could send 64
 
-**Status:** contained: Node's file thread pool is 16 (`apps/studio/src/electron-main/thread-pool.ts`) and reads of workspace files are capped at 8 open at once (`packages/workspace/src/lib/workspace-files.ts`). Which reads made up the burst that set it off is not known. Seen on macOS 26.6 with 2.0.0-beta.120, 2026-11-01.
+**Status:** contained: Node's file thread pools add up to 36 over the app's processes (`apps/studio/src/electron-main/thread-pool.ts`) and reads of workspace files are capped at 8 open at once (`packages/workspace/src/lib/workspace-files.ts`). Which reads made up the burst that set it off is not known. Seen on macOS 26.6 with 2.0.0-beta.120, 2026-11-01.
 
 ## What happened
 
@@ -31,4 +31,4 @@ The app sent exactly 64 such requests within about 10 ms. Node's thread pool was
 
 ## What keeps it away
 
-Stay well under 64 requests in flight, from every source together: the thread pool is 16, and `workspace-files.ts` lets 8 reads of workspace files be open at once. A new fan-out over workspace files goes through that module, and the pool does not go back up without a cap in front of every read that can reach a synced folder.
+Stay well under 64 requests in flight, from every source together. Each process has a pool of its own, so the limit is on their sum: the workspace's host has 16, main and the shell 8 each, and the records copier 4, each handed its size where main starts it (`thread-pool.ts`). `workspace-files.ts` lets 8 reads of workspace files be open at once in each process that reads them. A new fan-out over workspace files goes through that module, a new process main starts is given a size of its own, and no pool goes back up without a cap in front of every read that can reach a synced folder.

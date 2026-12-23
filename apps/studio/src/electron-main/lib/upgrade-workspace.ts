@@ -247,10 +247,9 @@ export async function leaveUpgradesToNextLaunch({
   deviceId: DeviceId;
   rootDir: string;
 }): Promise<void> {
-  const folders = await chatsOnDatabaseAlone(
-    workspaceLayout(rootDir).chatsDir,
-    deviceId,
-  );
+  const folders = (
+    await chatsOnDatabaseAlone(workspaceLayout(rootDir).chatsDir, deviceId)
+  ).map((dir) => path.basename(dir));
   withholdChatsFromNextRuns(folders);
   noteChatsLeftBehind(folders.length);
 }

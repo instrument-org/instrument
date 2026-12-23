@@ -396,7 +396,7 @@ it("withholds from the runs after the chats still on their databases where two r
     ).rejects.toThrow();
     await leaveUpgradesToNextLaunch({ deviceId: DEVICE, rootDir });
 
-    expect(withheldChats()).toEqual([onDatabase]);
+    expect(withheldChats()).toEqual(["chat_ONDATABASE"]);
     expect(noteChatsLeftBehind).toHaveBeenLastCalledWith(1);
   } finally {
     for (const host of runs) {

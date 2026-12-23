@@ -37,8 +37,16 @@ export function watchPlacement(
  * what floating-ui measures and `placeFloat` moves, in on-screen px, and what
  * is in it zooms itself, with `--content-zoom` to divide a window length by.
  * Taking the box off the body takes the float with it.
+ *
+ * On the body, the float would outlast the editor it belongs to, so `close`
+ * is what `closeFloatsOf` runs as the editor leaves the screen. A float opened
+ * from another float leaves it out, since the first closes both.
  */
-export function mountFloat(float: HTMLElement, beside: Element): HTMLElement {
+export function mountFloat(
+  float: HTMLElement,
+  beside: Element,
+  close?: () => void,
+): HTMLElement {
   const zoom = String(cssZoomOf(beside));
   float.style.setProperty("zoom", zoom);
   float.style.setProperty("--content-zoom", zoom);
@@ -46,7 +54,27 @@ export function mountFloat(float: HTMLElement, beside: Element): HTMLElement {
   box.className = "md-float";
   box.append(float);
   document.body.append(box);
+  for (const mounted of floats.keys()) {
+    if (!mounted.isConnected) {
+      floats.delete(mounted);
+    }
+  }
+  if (close) {
+    floats.set(box, { beside, close });
+  }
   return box;
+}
+
+/** The floats on the body, by their boxes; one taken off is dropped as the next goes up. */
+const floats = new Map<HTMLElement, { beside: Element; close: () => void }>();
+
+/** Closes what stands on the body for an editor in `root`. */
+export function closeFloatsOf(root: Element) {
+  for (const [box, { beside, close }] of floats) {
+    if (box.isConnected && root.contains(beside)) {
+      close();
+    }
+  }
 }
 
 /** Moves a float's box to where floating-ui says it goes. */

@@ -60,6 +60,8 @@ import { FrontMatter } from "../front-matter";
 import { splitFences } from "./front-matter";
 import { FrontMatterCard } from "./front-matter-card";
 import { openSourcePopover } from "./html-render";
+import { closeFloatsOf } from "./placement";
+import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { scrollParentOf } from "./toolbar-fit";
 
 /** The headings that are the document's, not the editor's own menus. */
@@ -310,6 +312,16 @@ function LiveDocument({
     gesturesRef.current = gesturesFor;
   });
 
+  const isShown = useIsActiveTab();
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root || !isShown) {
+      return;
+    }
+    return () => {
+      closeFloatsOf(root);
+    };
+  }, [isShown]);
   const modifiedAt = usePullOnDiskChange(hostPath, session);
 
   /** Which way a change the agent made lies, when it is out of view. */

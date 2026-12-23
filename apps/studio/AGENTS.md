@@ -71,6 +71,8 @@ Each app window is a single web contents (see Windows), so modals are plain `<Di
 
 Quote a name the user chose — a folder, project, skill, or their own search text — in curly quotes: `Remove “${name}”?`. Straight quotes are syntax: SQL identifiers, CSS selectors, `throw`s, prompt text for the model.
 
+A toast's title says what happened, and its `line` names what it happened to, without quotes, beside a picture of it: `toast("Moved to Trash", aboutFile({ path }))`. The pictures and lines are in `components/toast-leads.tsx`; an error takes only the line (`fileLine`) and keeps its red mark. A sentence goes in `description`.
+
 A word or key that belongs to one OS (Finder, File Explorer, Recycle Bin, System Settings, This Mac, ⌘) is read from `shared/os-conventions.ts` for the system the app runs on, and added there when it is new. `studio/no-os-words` fails on one written anywhere else; text only ever shown on one system keeps it under `// oxlint-disable-next-line studio/no-os-words -- <where it shows>`.
 
 ## UI zoom

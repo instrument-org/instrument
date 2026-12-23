@@ -58,6 +58,7 @@ import {
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { AppIcon } from "@/client/components/window/app-icon";
+import { FilePicture } from "@/client/components/window/file-picture";
 import { AllTabsMenu } from "@/client/components/window/command-menu-all-tabs";
 import {
   type AppsBySlug,
@@ -1708,7 +1709,7 @@ export function useCommandMenuRows({
   ): Item {
     return {
       detail: folderNameOf(file.path),
-      icon: <FileTypeIcon fileName={file.name} />,
+      icon: <FilePicture hostPath={file.path} name={file.name} />,
       id: `file:${file.path}`,
       isBookmarked: keptPaths.has(file.path),
       isFileName: true,

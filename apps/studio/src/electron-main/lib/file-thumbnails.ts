@@ -9,6 +9,7 @@ import { getFileType } from "@/shared/get-file-type";
 import { createScopedLogger } from "./electron-logger";
 import { isDataless } from "./dataless";
 import { fileIcon } from "./mac-native";
+import { pictureSize } from "./picture-size";
 import { isInMacosAppContainer } from "@/shared/macos-guarded-folders";
 import { renderedKindOf } from "@/shared/rendered-kinds";
 
@@ -47,7 +48,7 @@ const log = createScopedLogger("FileThumbnails");
  * than a frame, and says nothing of it. A frame is opaque and the icon is
  * not, so a video whose picture shows through gets a frame from the bundled
  * ffmpeg instead. It does the same with some large JPEGs, which are scaled
- * here instead.
+ * here instead, and with a broken picture, which has none.
  */
 
 /** The sizes asked for, in px along the longer side: a row's, a tile's and a preview pane's. */
@@ -113,12 +114,17 @@ let running = 0;
 const waiting: (() => void)[] = [];
 let written = 0;
 
-/** The file's thumbnail, or null where there is no picture of it. */
+/**
+ * The file's thumbnail, or null where there is no picture of it. With
+ * `keptOnly`, only one already kept (at this size or scaled from a larger
+ * one) or being drawn: the file itself is `stat`-ed and never read.
+ */
 export async function fileThumbnail(
   hostPath: string,
   size: ThumbnailSize,
   deps: Deps,
   theme: ThumbnailTheme = "light",
+  { keptOnly = false }: { keptOnly?: boolean } = {},
 ): Promise<null | Thumbnail> {
   // A picture is not worth macOS's dialog about other apps' data, which the
   // system's thumbnailer raises there and any other read of the file may.
@@ -138,11 +144,16 @@ export async function fileThumbnail(
     return null;
   }
   const isRendered = !isFolder && renderedKindOf(hostPath) !== undefined;
-  const key = createHash("sha256")
-    .update(
-      `${hostPath}\0${stats.mtimeMs}\0${size}\0${DRAWING}${isRendered ? `\0${theme}` : ""}`,
-    )
-    .digest("hex");
+  const keyAt = (at: ThumbnailSize) =>
+    createHash("sha256")
+      .update(
+        `${hostPath}\0${stats.mtimeMs}\0${at}\0${DRAWING}${isRendered ? `\0${theme}` : ""}`,
+      )
+      .digest("hex");
+  if (keptOnly) {
+    return keptThumbnail(size, keyAt, deps);
+  }
+  const key = keyAt(size);
   const pending = inFlight.get(key);
   if (pending) {
     return pending;
@@ -214,6 +225,38 @@ export async function fileThumbnail(
   });
   inFlight.set(key, request);
   return request;
+}
+
+/** A picture kept, or being drawn, at `size` or larger, at `size`; one scaled down is kept in turn. */
+async function keptThumbnail(
+  size: ThumbnailSize,
+  keyAt: (size: ThumbnailSize) => string,
+  deps: Deps,
+): Promise<null | Thumbnail> {
+  for (const at of THUMBNAIL_SIZES) {
+    if (at < size) {
+      continue;
+    }
+    const key = keyAt(at);
+    const kept =
+      (await inFlight.get(key)?.catch(() => null)) ??
+      (await readKept(deps.dir, key));
+    if (!kept) {
+      continue;
+    }
+    if (at === size) {
+      return { complete: true, ...kept };
+    }
+    const scaled = encode(
+      scaledTo(size, nativeImage.createFromBuffer(kept.bytes)),
+    );
+    await fs.writeFile(
+      path.join(deps.dir, `${keyAt(size)}.${scaled.format}`),
+      scaled.bytes,
+    );
+    return { complete: true, ...scaled };
+  }
+  return null;
 }
 
 /**
@@ -299,6 +342,15 @@ async function draw(
           deps.ffmpeg,
         );
         return frame ?? drawn;
+      }
+      // These can show through, so the stock icon is told by a file with no
+      // picture's size in its head: broken, or no picture at all. Its type's
+      // icon is drawn by the window instead.
+      if (
+        /\.(?:gif|png|webp)$/i.test(hostPath) &&
+        (await pictureSize(hostPath)) === null
+      ) {
+        return null;
       }
       // A JPEG shows nothing through, so this is the system's stock icon for
       // one it drew no picture of (a large one, at the largest size); it is
@@ -536,20 +588,20 @@ async function renderedAt(
   if (!drawn || drawn.image.isEmpty()) {
     return null;
   }
-  const { complete, image: full } = drawn;
-  const { height, width } = full.getSize();
+  return { complete: drawn.complete, image: scaledTo(size, drawn.image) };
+}
+
+/** The picture no longer than `size` along its longer side. */
+function scaledTo(size: ThumbnailSize, image: NativeImage): NativeImage {
+  const { height, width } = image.getSize();
   const longer = Math.max(height, width);
-  if (longer <= size) {
-    return drawn;
-  }
-  return {
-    complete,
-    image: full.resize({
-      height: Math.max(1, Math.round((height * size) / longer)),
-      quality: "good",
-      width: Math.max(1, Math.round((width * size) / longer)),
-    }),
-  };
+  return longer <= size
+    ? image
+    : image.resize({
+        height: Math.max(1, Math.round((height * size) / longer)),
+        quality: "good",
+        width: Math.max(1, Math.round((width * size) / longer)),
+      });
 }
 
 async function withTurn<T>(work: () => Promise<T>): Promise<T> {

@@ -66,6 +66,9 @@ export function infoItemOf(item: FileSystemItem): FileInfoItem[] {
       ...(item.previewImageUrl && !item.previewIsIcon
         ? { previewImageUrl: item.previewImageUrl }
         : {}),
+      ...(item.previewImageUrl && item.previewIsIcon
+        ? { iconImageUrl: item.previewImageUrl }
+        : {}),
       ...(item.size === undefined ? {} : { size: item.size }),
     },
   ];

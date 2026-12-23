@@ -579,6 +579,22 @@ describe("FileSystem", () => {
       expect(trashed()).toEqual(["b.txt", "d.txt"]);
     });
 
+    it("puts what was picked in the order its rows are listed", () => {
+      const handle = React.createRef<FileSystemHandle>();
+      renderWithProviders(
+        <FileSystem
+          sort={{ direction: "desc", key: "name" }}
+          defaultView="list"
+          items={FILES}
+          ref={handle}
+        />,
+      );
+
+      expect(
+        handle.current?.inRowOrder(["b.txt", "gone.txt", "d.txt", "c.txt"]),
+      ).toEqual(["d.txt", "c.txt", "b.txt", "gone.txt"]);
+    });
+
     it("names the row after what is trashed, for the page to select", () => {
       const handle = React.createRef<FileSystemHandle>();
       renderWithProviders(

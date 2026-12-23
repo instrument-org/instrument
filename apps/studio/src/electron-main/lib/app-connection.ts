@@ -81,6 +81,8 @@ export async function settleConnection(
   switch (outcome.status) {
     case "connected": {
       await recordConnection(slug, {
+        // The person may have signed in as someone else this time.
+        account: undefined,
         connectedAt: Date.now(),
         error: undefined,
         manifestHash: outcome.manifestHash,

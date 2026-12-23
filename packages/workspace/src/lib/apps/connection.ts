@@ -69,7 +69,11 @@ const SiteSeenSchema = z.object({
 export type SiteSeen = z.output<typeof SiteSeenSchema>;
 
 export const AppConnectionSchema = z.object({
-  /** Whom the service says the connection belongs to, when it tells us. */
+  /**
+   * Whom this computer's sign-in or key belongs to: named by the service, a
+   * chat or the user, and dropped by the next sign-in or key, which may be
+   * another account's (`accountHere`).
+   */
   account: z.string().optional(),
   /**
    * The manifest the user allowed to run on this machine, for a local app.
@@ -147,6 +151,7 @@ export function describeConnection(
   connection: AppConnection | undefined,
   manifestHash: string,
   {
+    account,
     direct = false,
     nextSteps = true,
     noSignInAt,
@@ -154,6 +159,8 @@ export function describeConnection(
     site,
     web = false,
   }: {
+    /** Whom it is signed in as here (`accountHere`). */
+    account?: string;
     direct?: boolean;
     nextSteps?: boolean;
     /** A web app's address, where the browser keeps nothing for its sites (`webSignInStanding`). */
@@ -181,7 +188,7 @@ export function describeConnection(
   }
   switch (connection.status) {
     case "connected": {
-      const who = connection.account ? ` as ${connection.account}` : "";
+      const who = account === undefined ? "" : ` as ${account}`;
       const tools =
         connection.toolCount === undefined
           ? ""
@@ -251,8 +258,9 @@ export function isConnected(
 }
 
 /**
- * Names the account an app is signed in as, or clears the name
- * (`setAppAccount`). Naming one can move a web app to the directory's
+ * Names the account an app is signed in as, or clears the name, in the
+ * workspace's setup (`setAppAccount`) and in this computer's connection,
+ * which is what says whom it is signed in as here. Naming one can move a web app to the directory's
  * address for that account, which changes the manifest's hash, so a
  * connection pinned to the manifest before the move is pinned to it after:
  * the directory chose the address, not the agent.
@@ -277,7 +285,31 @@ export async function nameAppAccount(
       status: "connected",
     });
   }
+  await recordAccount(slug, account);
   return manifest;
+}
+
+/**
+ * Drops the account this computer's connection was named with, for a key
+ * just given, which may be another account's. A sign-in drops it with the
+ * connection it records.
+ */
+export async function forgetAccount(slug: AppSlug): Promise<void> {
+  await recordAccount(slug, undefined);
+}
+
+async function recordAccount(
+  slug: AppSlug,
+  account: string | undefined,
+): Promise<void> {
+  const { connections } = getWorkspaceConfig().apps;
+  const current = await connections.get(slug);
+  if (current === undefined || current.account === account) {
+    return;
+  }
+  const next = { ...current, account, updatedAt: Date.now() };
+  await connections.set(slug, next);
+  await publishStanding(slug, next);
 }
 
 export async function readConnection(
@@ -288,7 +320,7 @@ export async function readConnection(
 
 /**
  * Write a connection's standing, keeping what the patch does not name (the
- * account a sign-in learned survives a later failed test), and tell the host
+ * account it was named with survives a later failed test), and tell the host
  * app so every list of apps re-reads. The sites a sign-in left cookies on are
  * the exception: they are only the write that names them, so any other
  * write, connected or not, leaves none.
@@ -387,8 +419,11 @@ export async function recordSiteSeen(
 ): Promise<AppConnection> {
   const site = { at: Date.now(), by, state };
   if (manifest.type === "web") {
+    const was = await readConnection(slug);
     return state === "signed-in"
       ? recordConnection(slug, {
+          // Signed in again since, perhaps as someone else.
+          ...(was?.status === "connected" ? {} : { account: undefined }),
           connectedAt: Date.now(),
           manifestHash,
           ...(by === "chat" ? { seenSignedIn: true } : {}),

@@ -3,7 +3,12 @@ import { DEVICE_IN_USE_MS, readDeviceFile } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { getWorkspaceConfig } from "../workspace-config";
-import { type AppInfo, type PublishedSignIn, signInsElsewhere } from "./store";
+import {
+  type AppInfo,
+  type PublishedSignIn,
+  listApps,
+  signInsElsewhere,
+} from "./store";
 
 /** A computer of the workspace's other ones an app is connected on. */
 export interface ConnectedOn {
@@ -87,6 +92,25 @@ export function connectedElsewhereClauses(
     clauses.set(slug, `connected on ${where.join(" and on ")}`);
   }
   return clauses;
+}
+
+/**
+ * Every account an app of the workspace is named with, in its setup or by any
+ * computer's sign-in: all a chat's records can say of them.
+ */
+export async function namedAppAccounts(): Promise<string[]> {
+  const config = getWorkspaceConfig();
+  const [{ apps }, connections, elsewhere] = await Promise.all([
+    listApps(),
+    config.apps.connections.list(),
+    signInsElsewhere(config.deviceId),
+  ]);
+  const accounts = [
+    ...apps.map(({ manifest }) => manifest.account),
+    ...Object.values(connections).map(({ account }) => account),
+    ...[...elsewhere.values()].flat().map(({ account }) => account),
+  ];
+  return [...new Set(accounts.filter((account) => account !== undefined))];
 }
 
 /** Where each app is connected on the workspace's other computers, as clauses (`connectedElsewhereClauses`). */

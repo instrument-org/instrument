@@ -49,6 +49,7 @@
     "VisitIdSchema",
     "WORKSPACE_LAYOUT_VERSION",
     "WebSearchResponseSchema",
+    "accountLabel",
     "addressOnThisComputer",
     "appBundleId",
     "appHomeFor",
@@ -278,6 +279,7 @@
     "enqueueWake": ["schedules/start-schedules.ts"],
     "ensurePythonBase": ["lib/create-workspace-actor.ts"],
     "findAppIcon": ["lib/apps.ts", "rpc/routes/apps.ts"],
+    "forgetAccount": ["rpc/routes/apps.ts"],
     "getBrowserSessionDir": [
       "browser-view/browser-sites.ts",
       "browser-view/browsing-data.ts",
@@ -304,7 +306,6 @@
     "linkOfficeIfInstalled": ["lib/create-workspace-actor.ts"],
     "listApps": [
       "browser-view/browser-sites.ts",
-      "lib/problem-reports.ts",
       "rpc/routes/apps.ts",
       "rpc/routes/browsing-data.ts"
     ],
@@ -334,6 +335,7 @@
     "moveProjectsToFolder": ["lib/upgrade-workspace.ts"],
     "moveSkillsToFolder": ["lib/upgrade-workspace.ts"],
     "nameAppAccount": ["rpc/routes/apps.ts"],
+    "namedAppAccounts": ["lib/problem-reports.ts"],
     "nativeSandboxOff": ["lib/notices.ts"],
     "nextMessageSettingChanged": ["lib/create-workspace-actor.ts"],
     "noteConnection": ["lib/network-status.ts"],

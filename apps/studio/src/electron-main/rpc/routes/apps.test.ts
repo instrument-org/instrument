@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   oauthState: undefined as string | undefined,
   pending: new Map<string, string>(),
   updates: new Set<string>(),
+  forgetAccount: vi.fn(),
   recordConnection: vi.fn(),
   recordSiteSeen: vi.fn(),
   requireAppKeys: vi.fn(() => Promise.resolve([])),
@@ -138,6 +139,7 @@ vi.mock(
           status === undefined ? undefined : { status, updatedAt: 1 },
         );
       },
+      forgetAccount: mocks.forgetAccount,
       recordConnection: mocks.recordConnection,
       recordSiteSeen: mocks.recordSiteSeen,
       requireAppKeys: mocks.requireAppKeys,
@@ -229,6 +231,8 @@ describe("setCredential", () => {
         value: "k3y",
       },
     ]);
+    // It may be another account's than the last key.
+    expect(mocks.forgetAccount).toHaveBeenCalledWith("keyed");
   });
 
   it("refuses the key when the manifest points elsewhere than the card showed", async () => {
@@ -338,6 +342,7 @@ describe("replaceCredential", () => {
       expect.objectContaining({ trying: [{ value: "n3w" }] }),
     );
     expect(mocks.setAppCredentials).toHaveBeenCalledOnce();
+    expect(mocks.forgetAccount).toHaveBeenCalledWith("keyed");
   });
 });
 

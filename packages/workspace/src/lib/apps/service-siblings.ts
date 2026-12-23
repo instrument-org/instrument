@@ -1,4 +1,5 @@
 import { getWorkspaceConfig } from "../workspace-config";
+import { accountHere } from "./account";
 import { catalogEntryForApp } from "./catalog";
 import { type AppManifest } from "./manifest";
 import { type AppInfo, listApps } from "./store";
@@ -40,17 +41,14 @@ export async function unnamedToAsk(apps: AppInfo[]): Promise<string[]> {
   const { connections } = getWorkspaceConfig().apps;
   const askable = await Promise.all(
     apps.map(async (app) => {
-      if (
-        !serviceNamesAccount(app.manifest) ||
-        app.manifest.account !== undefined
-      ) {
+      if (!serviceNamesAccount(app.manifest)) {
         return false;
       }
       const connection = await connections.get(app.slug);
       return (
-        connection?.account === undefined &&
         connection?.status === "connected" &&
-        connection.manifestHash === app.manifestHash
+        connection.manifestHash === app.manifestHash &&
+        accountHere(app, connection) === undefined
       );
     }),
   );

@@ -9,6 +9,7 @@ import ms from "ms";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
 
+import { accountHere, accountLabel } from "../apps/account";
 import { appChanged } from "../apps/changed";
 import { isXApp } from "../apps/x-site";
 import { recordSetupTouch } from "../setup-changes";
@@ -31,7 +32,11 @@ import {
   isAppServerCommand,
   isServedByApp,
 } from "../apps/catalog";
-import { nameAppAccount, recordSiteSeen } from "../apps/connection";
+import {
+  nameAppAccount,
+  readConnection,
+  recordSiteSeen,
+} from "../apps/connection";
 import {
   otherAppsOfService,
   serviceNamesAccount,
@@ -541,10 +546,13 @@ async function runAccount(
     return ok(`${app.slug} no longer names an account.\n`);
   }
   if (named === "") {
+    const connection = await readConnection(app.slug);
+    const here = accountHere(app, connection);
+    const last = accountLabel(app, connection);
     return ok(
-      app.manifest.account
-        ? `${app.slug} is signed in as ${app.manifest.account}.\n`
-        : `${app.slug} names no account yet. Name it with \`${APP_COMMAND.name} account ${app.slug} '<account>'\` once you have seen which one it is.\n`,
+      here !== undefined
+        ? `${app.slug} is signed in as ${here}.\n`
+        : `${last === undefined ? `${app.slug} names no account yet.` : `${app.slug} was last named ${last}, which ${connection?.status === "connected" ? "may not be who it is signed in as on this computer" : "is not signed in on this computer"}.`} Name it with \`${APP_COMMAND.name} account ${app.slug} '<account>'\` once you have seen which one it is.\n`,
     );
   }
   const manifest = await nameAppAccount(app.slug, named).catch(
@@ -587,11 +595,12 @@ async function nameUnnamedToo(
   before: string,
 ): Promise<string> {
   const askable = await unnamedToAsk(siblings);
+  const connections = await getWorkspaceConfig().apps.connections.list();
   const later = siblings
     .filter(
       (app) =>
         hasOwnAccount(app.manifest) &&
-        app.manifest.account === undefined &&
+        accountLabel(app, connections[app.slug]) === undefined &&
         !askable.includes(app.slug),
     )
     .map((app) => app.slug);
@@ -1051,8 +1060,13 @@ async function runNew(input: z.output<typeof NewInput>) {
           : ""
       }give it one with \`${APP_COMMAND.name} icon ${slug} <file>\`, the service's own icon or a square SVG of its initial in its colors.`
     : "";
+  const recorded = await getWorkspaceConfig().apps.connections.list();
+  const beside = siblings.map((app) => {
+    const label = accountLabel(app, recorded[app.slug]);
+    return label === undefined ? app.slug : `${app.slug} (${label})`;
+  });
   const another = isAnotherAccount
-    ? ` It is another ${name} account beside ${siblings.map((app) => (app.manifest.account ? `${app.slug} (${app.manifest.account})` : app.slug)).join(", ")}, so it keeps the name ${name}${givenName === name ? "" : ` rather than "${givenName}"`}: its account is what tells them apart, named when the user has signed in.`
+    ? ` It is another ${name} account beside ${beside.join(", ")}, so it keeps the name ${name}${givenName === name ? "" : ` rather than "${givenName}"`}: its account is what tells them apart, named when the user has signed in.`
     : "";
   const unnamed =
     siblings.length > 0

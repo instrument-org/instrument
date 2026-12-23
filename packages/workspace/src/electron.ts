@@ -81,6 +81,7 @@ export {
   type AppConnection,
   AppConnectionSchema,
   type AppConnectionStore,
+  forgetAccount,
   isConnected,
   nameAppAccount,
   readConnection,
@@ -89,6 +90,7 @@ export {
   type SignInEnd,
   type SignInOpensIn,
 } from "./lib/apps/connection";
+export { accountLabel } from "./lib/apps/account";
 export { isWebAppAddress } from "./lib/apps/app-address";
 export {
   commandSignInFor,
@@ -140,6 +142,7 @@ export { checkAppSignIns } from "./lib/apps/sign-in-lost";
 export {
   computersConnectedOn,
   connectedElsewhereClauses,
+  namedAppAccounts,
   signInsOn,
 } from "./lib/apps/elsewhere";
 export { publishAppSignIns } from "./lib/apps/connection";

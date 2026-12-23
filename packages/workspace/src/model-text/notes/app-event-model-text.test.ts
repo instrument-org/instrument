@@ -237,6 +237,12 @@ describe("the note an app event wakes the chat with", () => {
     expect(
       appEventModelNote({
         apps: {
+          gmail: {
+            account: "sam@example.com",
+            connected: true,
+            fingerprint: "c",
+            name: "Gmail",
+          },
           linear: { connected: true, fingerprint: "a", name: "Linear" },
           slack: { connected: false, fingerprint: "b", name: "Slack" },
         },
@@ -248,7 +254,7 @@ describe("the note an app event wakes the chat with", () => {
       "
       <instrument-system-note>
       You were last told about apps on another computer. Each computer has its own sign-ins and keys; on this one:
-      - Connected: Linear (linear).
+      - Connected: Gmail (gmail) as sam@example.com, Linear (linear). One with no account here is not named on this computer: any account you were told for it is the other computer's.
       - Not connected here: Slack (slack).
       It is only so you know: answer what the user wrote.
       </instrument-system-note>"

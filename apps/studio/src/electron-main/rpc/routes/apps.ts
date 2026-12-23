@@ -79,6 +79,8 @@ import {
   listServicesToSetUp,
   loadApp,
   nameAppAccount,
+  forgetAccount,
+  accountLabel,
   pendingMcpOAuthSlug,
   removeApp,
   removeLocalServer,
@@ -456,8 +458,9 @@ const list = base.output(AppListSchema).handler(async () => {
         status === "connected" ? undefined : elsewhere.get(app.slug);
       const entry = catalogEntryForApp(app.slug, app.manifest);
       const signIn = commandSignInFor(app.manifest);
+      const account = accountLabel(app, connection);
       const listed = {
-        ...(app.manifest.account ? { account: app.manifest.account } : {}),
+        ...(account ? { account } : {}),
         connection,
         credentialOrigin: credentialOrigin(app.manifest),
         ...(elsewhereClause === undefined
@@ -1512,6 +1515,7 @@ const setCredential = base
       await waitInChat(input.slug, input.chatId);
     }
     setAppCredentials(input.slug, keptKeys(input.keys, input.origin));
+    await forgetAccount(input.slug);
     const report = await runAppTest({
       signal: signal ?? AbortSignal.timeout(60_000),
       slug: input.slug,
@@ -1572,6 +1576,7 @@ const replaceCredential = base
       return { outcome: "failed" } as const;
     }
     setAppCredentials(slug, keptKeys([key], origin));
+    await forgetAccount(slug);
     await appChanged(slug);
     return { outcome: "replaced" } as const;
   });

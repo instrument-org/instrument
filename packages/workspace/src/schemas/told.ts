@@ -18,6 +18,12 @@ import { DeviceIdSchema } from "./device-id";
 export const ToldAppsSchema = z.record(
   z.string(),
   z.object({
+    /**
+     * Whom it is signed in as on `device`, when that is named. An entry with
+     * none is one not named or written before this was recorded, so nothing is
+     * concluded from it.
+     */
+    account: z.string().optional(),
     connected: z.boolean(),
     /**
      * The device `connected` was read on. Another device's, or none (an entry

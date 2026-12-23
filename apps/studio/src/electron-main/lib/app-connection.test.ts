@@ -94,6 +94,7 @@ describe("settleConnection", () => {
             "recordConnection",
             "linear",
             {
+              "account": undefined,
               "connectedAt": 1000,
               "error": undefined,
               "manifestHash": "now",
@@ -214,6 +215,7 @@ describe("settleConnection", () => {
         "recordConnection",
         "grok",
         {
+          "account": undefined,
           "connectedAt": 1000,
           "error": undefined,
           "manifestHash": "now",

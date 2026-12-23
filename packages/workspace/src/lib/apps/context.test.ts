@@ -9,6 +9,8 @@ import {
   READ_THE_GUIDE_FIRST,
   WEB_APPS_UNCHECKED,
 } from "../../model-text/commands/app-command";
+import { nameAppAccount } from "./connection";
+import { AppSlugSchema } from "./manifest";
 import { buildAppsContextText } from "./context";
 import { createMemoryAppsConfig } from "./memory-config";
 import { registerInstalledApps } from "./step-probes";
@@ -338,11 +340,22 @@ describe("the apps a session starts with", () => {
       A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`instrument app account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it."
     `);
 
+    // A name another computer gave says nothing of the sign-in here.
     await seed("sam@example.com");
+    expect((await list())?.split("\n").slice(1, 3)).toMatchInlineSnapshot(`
+      [
+        "- etsy (etsy, web at https://www.etsy.com, account not named on this computer, last named sam@example.com): connected",
+        "- shopify (shopify, web at https://admin.shopify.com, account not named on this computer, last named sam@example.com): connected",
+      ]
+    `);
+
+    for (const slug of Object.keys(sites)) {
+      await nameAppAccount(AppSlugSchema.parse(slug), "sam@example.com");
+    }
     expect(await list()).toMatchInlineSnapshot(`
       "Apps in this workspace, by the id the \`instrument app\` command names each by (\`instrument app list\` for the current standing):
-      - etsy (etsy, signed in as sam@example.com, web at https://www.etsy.com): connected
-      - shopify (shopify, signed in as sam@example.com, web at https://admin.shopify.com): connected
+      - etsy (etsy, web at https://www.etsy.com): connected as sam@example.com
+      - shopify (shopify, web at https://admin.shopify.com): connected as sam@example.com
       Before first using an app, read its guide: \`instrument app guide <app>\`, printed whole. It says how the app is worked and what earlier chats found out. A web app's guide comes before opening its site."
     `);
   });
@@ -379,8 +392,8 @@ describe("the apps a session starts with", () => {
     );
     expect(await list()).toMatchInlineSnapshot(`
       "Apps in this workspace, by the id the \`instrument app\` command names each by (\`instrument app list\` for the current standing):
-      - gmail (gmail, signed in as sam@example.com, web at https://mail.google.com/mail/?authuser=sam%40example.com): connected
-      - gmail-work (gmail-work, signed in as sam@acme.example, web at https://mail.google.com/mail/?authuser=sam%40acme.example): connected
+      - gmail (gmail, web at https://mail.google.com/mail/?authuser=sam%40example.com): connected as sam@example.com
+      - gmail-work (gmail-work, web at https://mail.google.com/mail/?authuser=sam%40acme.example): connected as sam@acme.example
       - youtube-music (youtube-music, web at https://music.youtube.com, account not named, any Google account here, its address picks no account): connected
       Before first using an app, read its guide: \`instrument app guide <app>\`, printed whole. It says how the app is worked and what earlier chats found out. A web app's guide comes before opening its site.
       A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`instrument app account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it.

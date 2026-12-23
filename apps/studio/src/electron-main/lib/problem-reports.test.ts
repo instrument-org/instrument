@@ -81,12 +81,9 @@ vi.mock("@instrument-org/workspace/electron", () => ({
   chatIds: () => chats.ids,
   chatSessions: () => Promise.resolve([]),
   chatStartedWithApp: () => Promise.resolve(undefined),
-  listApps: () =>
-    Promise.resolve({
-      apps: appAccounts.map((account) => ({ manifest: { account } })),
-    }),
   listMemories: () => Promise.resolve([]),
   memoryDir: () => "/no-memory",
+  namedAppAccounts: () => Promise.resolve([...appAccounts]),
 }));
 
 // `now` is who is known without asking, `later` who asking adds.

@@ -22,8 +22,11 @@ afterEach(() => {
   }
 });
 
-/** Main's hosted limiter, admitting one request at a time, with its leases. */
-function makeConfig() {
+/**
+ * Main's hosted limiter, admitting one request at a time, with its leases;
+ * `granted` runs as main grants each one, before its answer is sent.
+ */
+function makeConfig({ granted }: { granted?: () => void } = {}) {
   const limiter = createHostedLimiter({
     limits: { maxInFlight: 1, perMinute: 100 },
   });
@@ -37,8 +40,9 @@ function makeConfig() {
         signal: options?.signal,
       });
       leases += 1;
-      const lease = `lease-${leases}`;
+      const lease = request.lease ?? `lease-${leases}`;
       releases.set(lease, release);
+      granted?.();
       return { lease };
     },
     release: (ended) => {
@@ -120,6 +124,28 @@ describe("the hosted limiter over a port", () => {
     await vi.waitFor(() => {
       expect(limiter.snapshot()).toMatchObject({ inFlight: 1, queued: 0 });
     });
+  });
+
+  it("frees a slot main granted to a request whose signal aborted before the host read the grant", async () => {
+    const controller = new AbortController();
+    const { config, limiter, released } = makeConfig({
+      granted: () => {
+        controller.abort(new Error("stopped"));
+      },
+    });
+    const { host } = linked(config);
+
+    await expect(
+      host.hostedLimiter!.acquire(
+        { key: "session-1" },
+        { signal: controller.signal },
+      ),
+    ).rejects.toThrow("stopped");
+
+    await vi.waitFor(() => {
+      expect(limiter.snapshot()).toMatchObject({ inFlight: 0 });
+    });
+    expect(released).toHaveLength(1);
   });
 
   it("takes a request out of main's queue once the link closes", async () => {

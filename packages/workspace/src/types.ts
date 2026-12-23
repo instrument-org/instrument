@@ -468,7 +468,7 @@ export interface HostedLeases {
   /**
    * Resolves once the request may go out, with the lease it holds. Rejects
    * with the signal's reason if `signal` aborts first, which takes it out of
-   * the queue.
+   * the queue, as releasing its lease does.
    */
   acquire(
     request: {
@@ -476,6 +476,11 @@ export interface HostedLeases {
       key: string;
       /** `agent` (the default) is paced under the per-minute limit. */
       lane?: HostedLane;
+      /**
+       * The lease it holds once granted, named by the caller so it can
+       * release a grant it never read; one is picked when this is left out.
+       */
+      lease?: string;
     },
     options?: { signal?: AbortSignal },
   ): Promise<{ lease: string }>;

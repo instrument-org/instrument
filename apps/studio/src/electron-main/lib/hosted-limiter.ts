@@ -25,7 +25,8 @@ export function recordHostedLimits(limits: HostedLimits | undefined) {
 
 /**
  * `limiter` as the workspace reaches it: each slot it acquires is named by a
- * lease, which its release names. Given `closed`, the signal of the link
+ * lease, which its release names; a lease released while its acquire still
+ * waits takes it out of the queue. Given `closed`, the signal of the link
  * the workspace reaches it over, every lease still held when it fires is
  * released, and every request still waiting gives up its place, since a
  * host process that went away releases nothing.
@@ -35,6 +36,8 @@ export function hostedLeases(
   { closed }: { closed?: AbortSignal } = {},
 ): NonNullable<WorkspaceConfig["hostedLimiter"]> {
   const releases = new Map<string, HostedRelease>();
+  /** Each acquire still waiting, by its lease, aborted by that lease's release. */
+  const waiting = new Map<string, AbortController>();
   closed?.addEventListener(
     "abort",
     () => {
@@ -46,21 +49,31 @@ export function hostedLeases(
     { once: true },
   );
   return {
-    acquire: async (request, options) => {
-      const signal =
-        closed && options?.signal
-          ? AbortSignal.any([options.signal, closed])
-          : (closed ?? options?.signal);
-      const release = await limiter.acquire({ ...request, signal });
+    acquire: async ({ lease = randomUUID(), ...request }, options) => {
+      const released = new AbortController();
+      waiting.set(lease, released);
+      const signal = AbortSignal.any(
+        [released.signal, closed, options?.signal].filter(
+          (one) => one !== undefined,
+        ),
+      );
+      let release: HostedRelease;
+      try {
+        release = await limiter.acquire({ ...request, signal });
+      } finally {
+        waiting.delete(lease);
+      }
       if (closed?.aborted) {
         release();
         closed.throwIfAborted();
       }
-      const lease = randomUUID();
       releases.set(lease, release);
       return { lease };
     },
     release: ({ lease, refusal }) => {
+      waiting
+        .get(lease)
+        ?.abort(new Error("The lease was released while it waited"));
       const release = releases.get(lease);
       releases.delete(lease);
       release?.({ refusal });

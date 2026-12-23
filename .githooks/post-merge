@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# After a merge or a pull, fetches the bundled tools it brought new pins for
+# (scripts/fetch-bundled-tools.sh).
+script="$(git rev-parse --show-toplevel)/scripts/fetch-bundled-tools.sh"
+# A checkout of a branch from before this script has none to run.
+[[ -x "$script" ]] || exit 0
+exec "$script"

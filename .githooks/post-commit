@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Moves the shared index to the text pre-commit formatted, where `git commit --
-# <path>` wrote it unformatted (scripts/format-staged.sh).
-script="$(git rev-parse --show-toplevel)/scripts/format-staged.sh"
-# A checkout of a branch from before this script has none to run.
-[[ -x "$script" ]] || exit 0
-exec "$script" --after
+# <path>` wrote it unformatted (scripts/format-staged.sh). A commit that
+# finishes a merge, which runs no post-merge hook, then fetches the bundled
+# tools it brought new pins for (scripts/fetch-bundled-tools.sh).
+scripts="$(git rev-parse --show-toplevel)/scripts"
+# A checkout of a branch from before one of these scripts has none to run.
+if [[ -x "$scripts/format-staged.sh" ]]; then
+  "$scripts/format-staged.sh" --after
+fi
+if git rev-parse --verify --quiet HEAD^2 > /dev/null && [[ -x "$scripts/fetch-bundled-tools.sh" ]]; then
+  "$scripts/fetch-bundled-tools.sh"
+fi

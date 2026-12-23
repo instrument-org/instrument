@@ -1,4 +1,5 @@
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
+import { ProviderLead } from "@/client/components/toast-brand-leads";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -316,7 +317,9 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
         open={confirmingSignOut !== null}
       >
         <AlertDialogContent>
-          <AlertDialogHeader>
+          <AlertDialogHeader
+            lead={<ProviderLead type={`${provider}-account`} />}
+          >
             <AlertDialogTitle>
               Sign out of {confirmingSignOut?.label}?
             </AlertDialogTitle>

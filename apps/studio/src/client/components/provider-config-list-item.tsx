@@ -30,6 +30,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { AIProviderIcon } from "./ai-provider-icon";
+import { ProviderLead } from "./toast-brand-leads";
 
 const formatCredits = (credits: number) => {
   return credits.toFixed(2);
@@ -155,6 +156,7 @@ export function ProviderConfigListItem({
         label={label}
         onOpenChange={setConfirmingRemove}
         open={confirmingRemove}
+        type={config.type}
       />
     </>
   );
@@ -167,18 +169,20 @@ export function ConfirmRemoveProvider({
   onOpenChange,
   onRemoved,
   open,
+  type,
 }: {
   id: ClientAIProviderConfig["id"];
   label: string;
   onOpenChange: (open: boolean) => void;
   onRemoved?: () => void;
   open: boolean;
+  type: ClientAIProviderConfig["type"];
 }) {
   const remove = useMutation(rpcClient.providerConfig.remove.mutationOptions());
   return (
     <AlertDialog onOpenChange={onOpenChange} open={open}>
       <AlertDialogContent>
-        <AlertDialogHeader>
+        <AlertDialogHeader lead={<ProviderLead type={type} />}>
           <AlertDialogTitle>Remove {label}?</AlertDialogTitle>
           <AlertDialogDescription>
             {APP_NAME} forgets its key, and chats on its models will need a

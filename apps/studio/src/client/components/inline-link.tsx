@@ -439,6 +439,7 @@ function OtherAppLink({
     <OpenAppLinkDialog
       address={href}
       appName={target?.name ?? ""}
+      iconUrl={target?.iconUrl ?? undefined}
       onOpen={(always) => {
         void open(always ? "always" : "once");
       }}

@@ -216,17 +216,16 @@ function useAppMenu({
       },
     }),
   );
+  const picture = (
+    <AppLead
+      icon={app.icon ?? entry?.icon}
+      name={name}
+      site={app.site ?? (entry && `https://${entry.domain}`)}
+    />
+  );
   const test = useAppTest(name, {
     onPassed: () => {
-      toast.success(`${name} is connected`, {
-        lead: (
-          <AppLead
-            icon={app.icon ?? entry?.icon}
-            name={name}
-            site={app.site ?? (entry && `https://${entry.domain}`)}
-          />
-        ),
-      });
+      toast.success(`${name} is connected`, { lead: picture });
     },
   });
   const disconnect = useMutation(
@@ -357,7 +356,7 @@ function useAppMenu({
       />
       <AlertDialog onOpenChange={setConfirmingRemove} open={isConfirmingRemove}>
         <AlertDialogContent>
-          <AlertDialogHeader>
+          <AlertDialogHeader lead={picture}>
             <AlertDialogTitle>{`Remove ${name}?`}</AlertDialogTitle>
             <AlertDialogDescription>
               {app.hasCredential || isConnected

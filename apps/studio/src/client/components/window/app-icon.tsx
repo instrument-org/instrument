@@ -1,4 +1,5 @@
 import { Favicon, FaviconFallback } from "@/client/components/favicon";
+import { type LeadGround } from "@/client/components/lead-ground";
 import {
   siteMarkUrl,
   useFaviconUrl,
@@ -63,12 +64,18 @@ export function SignInBadge({ className }: { className?: string }) {
  * rounds it, with the hairline over its edge; and a square with corners of
  * its own (a Mac app's squircle) fills the box unclipped, since rounding
  * those corners again leaves a sliver of them and its shadow cut off.
+ *
+ * On a toast or a dialog a plate is the ground's own soft tint in place of
+ * white or gray. A mark that would sink into a dark dialog is drawn in one
+ * color there, white, and one that would sink into dark glass gets the white
+ * plate. An icon of its own that doesn't load gives way to the site's, or to
+ * the initial.
  */
 export function AppIcon({
   className,
   fallback,
   ground = "page",
-  icon,
+  icon: ownIcon,
   name,
   plate = false,
   site,
@@ -77,8 +84,8 @@ export function AppIcon({
   className?: string;
   /** What to draw, in the icon's box, until its look is in and where it has no picture; an empty box and then an initial otherwise. */
   fallback?: ReactNode;
-  /** What a plate sits on: the page, or a toast, whose glass is the other theme's shade. */
-  ground?: "page" | "toast";
+  /** What a plate sits on: the page, a dialog, or a toast, whose glass is the other theme's shade. */
+  ground?: "page" | LeadGround;
   /** The app's own icon, its installed Mac app's, or the directory's mark for the service, drawn in place of the site's. */
   icon?: string | undefined;
   /** What the app is called, which its initial comes from when it has no site. */
@@ -88,6 +95,8 @@ export function AppIcon({
   site?: string | undefined;
   size?: "lg" | "md" | "sm" | "xl";
 }) {
+  const [iconMissing, setIconMissing] = useState<string>();
+  const icon = ownIcon === iconMissing ? undefined : ownIcon;
   // Corners rounded a little at every size, never a circle: most services'
   // icons are square, and a square inside a circle reads as a mistake. The
   // inset grows with the box, so the mark keeps the same share of it. No
@@ -108,12 +117,8 @@ export function AppIcon({
       : "rounded-[22%]";
   // A plate is in the theme of what it sits on, and its icon is drawn for it.
   const pageTheme = useScreenTheme();
-  const isOnToast = ground === "toast";
-  const screenTheme = !isOnToast
-    ? pageTheme
-    : pageTheme === "dark"
-      ? "light"
-      : "dark";
+  const screenTheme =
+    ground !== "toast" ? pageTheme : pageTheme === "dark" ? "light" : "dark";
   const theme = plate ? screenTheme : undefined;
   const faviconUrl = useFaviconUrl(site ?? "", theme);
   // On a dark plate a site's mark comes first, cut out of its tile by the
@@ -122,7 +127,6 @@ export function AppIcon({
   const markUrl =
     !icon && site && theme === "dark" ? siteMarkUrl(site, "dark") : undefined;
   const mark = markUrl === markMissing ? undefined : markUrl;
-  const [failedIcon, setFailedIcon] = useState<string>();
   const look = useIconLook(icon ?? mark ?? (site ? faviconUrl : undefined));
   // An SVG drawn in the dark scheme can carry another half for it.
   const ink =
@@ -167,15 +171,27 @@ export function AppIcon({
     ink !== undefined &&
     !readsOnDark(ink);
   const onPlate = plate || backed;
-  // Whether what is under the icon is a toast's glass rather than a plate.
-  const isTinted =
-    isOnToast && !(plateKind === "white" && screenTheme === "dark");
+  // Whether the mark, on the ground's own tint, would sink into a dark ground.
+  const isSinking = plateKind === "white" && screenTheme === "dark";
+  // What is under the icon where it is its ground's own tint rather than a plate.
+  const tint =
+    ground === "dialog"
+      ? "bg-foreground/6"
+      : ground === "toast" && !isSinking
+        ? "bg-(--toast-plate)"
+        : undefined;
+  // A circle with something light in it reads by that, and would be a blank
+  // disc in one color.
+  const oneColor =
+    ground === "dialog" && isSinking && (shape === "glyph" || ink?.light === 0)
+      ? "brightness-0 invert"
+      : undefined;
   const initial = name ? (
     <span
       aria-label={name}
       className={cn(
         "grid size-full place-items-center rounded-[inherit] font-semibold",
-        plate && !isOnToast
+        plate && ground === "page"
           ? "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300"
           : "bg-foreground/10 text-foreground/60",
         size === "xl"
@@ -205,17 +221,13 @@ export function AppIcon({
         plate && "relative rounded-[22.37%] p-0",
         // An initial's tile is its plate: a white ground under it would show
         // at its antialiased corners.
-        // On a toast, a mark made for its shade of glass sits on the glass's
-        // own tint, and only one that would sink into dark glass gets white.
-        (plateKind === "white" || backed) &&
-          (isTinted ? "bg-(--toast-plate)" : "bg-white"),
-        plateKind === "dark" &&
-          (isTinted ? "bg-(--toast-plate)" : "bg-gray-800"),
+        (plateKind === "white" || backed) && (tint ?? "bg-white"),
+        plateKind === "dark" && (tint ?? "bg-gray-800"),
         plateKind === "own" && "overflow-visible",
         className,
       )}
       style={
-        isTinted
+        tint
           ? undefined
           : plateKind === "white" || plateKind === "initial" || backed
             ? PLATE_EDGE
@@ -224,8 +236,7 @@ export function AppIcon({
               : undefined
       }
     >
-      {fallback !== undefined &&
-      (look === undefined || (icon !== undefined && failedIcon === icon)) ? (
+      {fallback !== undefined && look === undefined ? (
         fallback
       ) : cutout ? (
         <img
@@ -244,6 +255,7 @@ export function AppIcon({
             // An SVG mark carrying a half for each theme draws the plate's.
             theme === "light" && "scheme-light",
             theme === "dark" && "scheme-dark",
+            oneColor,
             hidden,
           )}
           draggable={false}
@@ -252,7 +264,7 @@ export function AppIcon({
           // scroll nears them rather than all arriving on open.
           loading="lazy"
           onError={() => {
-            setFailedIcon(icon);
+            setIconMissing(icon);
           }}
           src={icon}
           style={fitStyle(ink, onPlate)}
@@ -273,7 +285,12 @@ export function AppIcon({
         <Favicon
           // A mark that brought a square background of its own is softened
           // at the corners.
-          className={cn("size-full border-0", corners, plate && "ring-0")}
+          className={cn(
+            "size-full border-0",
+            corners,
+            plate && "ring-0",
+            oneColor,
+          )}
           fallback={
             fallback ?? (
               <FaviconFallback

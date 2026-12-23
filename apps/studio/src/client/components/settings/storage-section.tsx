@@ -1,4 +1,8 @@
-import { aboutFile, fileLine } from "@/client/components/toast-leads";
+import {
+  aboutFile,
+  fileLine,
+  FolderLead,
+} from "@/client/components/toast-leads";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { copyFolderPath, FolderRow } from "@/client/components/folder-row";
 import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
@@ -288,7 +292,7 @@ function UnrecognizedFolders() {
         open={folderToTrash !== null}
       >
         <AlertDialogContent>
-          <AlertDialogHeader>
+          <AlertDialogHeader lead={<FolderLead />}>
             <AlertDialogTitle>
               {folderToTrash
                 ? `Move “${folderToTrash.name}” to the ${osConventions().trash}?`

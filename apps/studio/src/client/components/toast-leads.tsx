@@ -3,6 +3,7 @@ import {
   FileSystemFolderGlyph,
   FileTypeIcon,
 } from "@/client/components/extend/file-system-icons";
+import { LeadGroundContext } from "@/client/components/lead-ground";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
   ProjectMark,
@@ -18,11 +19,12 @@ import { getFileType } from "@/shared/get-file-type";
 import { nameOf } from "@/shared/window/host-path";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import type { ComponentType, ReactNode } from "react";
-import { useState } from "react";
+import { use, useState } from "react";
 
 // What a toast is about, as the picture that leads it and the line that names
 // it. `about…` gives both, for a toast's options; `…Line` gives the line
-// alone, for a trouble, which keeps its red mark.
+// alone, for a trouble, which keeps its red mark. A dialog asking about one
+// thing leads with the same picture (`AlertDialogHeader`'s `lead`).
 
 type About = Pick<ToastOptions, "lead" | "line">;
 
@@ -161,10 +163,14 @@ export function LeadTile({
   children: ReactNode;
   className?: string;
 }) {
+  const isInDialog = use(LeadGroundContext) === "dialog";
   return (
     <span
       className={cn(
-        "grid size-9 place-items-center overflow-hidden rounded-lg bg-(--toast-tile)",
+        "grid place-items-center overflow-hidden",
+        isInDialog
+          ? "size-12 rounded-xl bg-foreground/6"
+          : "size-9 rounded-lg bg-(--toast-tile)",
         className,
       )}
     >
@@ -188,6 +194,11 @@ function useOwnPicture({ isFolder, isThere, path, version }: FileSubject) {
         ? getComputerThumbnailUrl({ hostPath: path, size: 512, theme, version })
         : "",
   };
+}
+
+/** A folder on a dialog, with no tile under it, as large as Files draws one: it is a shape of its own. */
+export function FolderLead() {
+  return <FileSystemFolderGlyph className="h-10 w-auto" />;
 }
 
 /** A file's own picture where it is an image on this computer, else its type's icon. */
@@ -268,9 +279,10 @@ export function GlyphLead({
 }: {
   icon: ComponentType<{ className?: string }>;
 }) {
+  const isInDialog = use(LeadGroundContext) === "dialog";
   return (
-    <LeadTile className="text-(--toast-muted)">
-      <Icon className="size-5" />
+    <LeadTile className="text-muted-foreground">
+      <Icon className={isInDialog ? "size-6.5" : "size-5"} />
     </LeadTile>
   );
 }
@@ -301,8 +313,14 @@ export function PictureLead({
 
 /** A project's own mark. */
 export function ProjectLead({ project }: { project: ProjectMarkSpec }) {
+  const isInDialog = use(LeadGroundContext) === "dialog";
   return (
-    <ProjectMark className="size-9 rounded-lg text-lg" project={project} />
+    <ProjectMark
+      className={
+        isInDialog ? "size-12 rounded-xl text-2xl" : "size-9 rounded-lg text-lg"
+      }
+      project={project}
+    />
   );
 }
 
@@ -316,7 +334,17 @@ export function AppLead({
   name: string;
   site?: string | undefined;
 }) {
-  return <AppIcon ground="toast" icon={icon} name={name} plate site={site} />;
+  const ground = use(LeadGroundContext);
+  return (
+    <AppIcon
+      ground={ground}
+      icon={icon}
+      name={name}
+      plate
+      site={site}
+      size={ground === "dialog" ? "lg" : "md"}
+    />
+  );
 }
 
 function PageLead({ url }: { url: string }) {

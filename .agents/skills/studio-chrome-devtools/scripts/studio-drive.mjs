@@ -2215,7 +2215,7 @@ async function cmdStop() {
     }
     return false;
   };
-  endTree(session.pid);
+  endTree(session.pid, { port: session.port });
   if (session.standIn?.pid) {
     try {
       process.kill(session.standIn.pid, "SIGTERM");

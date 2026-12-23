@@ -19,18 +19,23 @@ export function treeAlive(pid) {
  *
  * On macOS and Linux that is SIGTERM to the group, which the app takes as a
  * quit, or SIGKILL. Windows has no signal another process can send that a
- * process can handle, so there it is `taskkill /T` on the tree. Without
- * `/F` it asks the tree's windows to close, but it refuses console processes
- * and every process whose children still run, the app's main process and
- * the dev server leading it among them, so the app does not quit and only
- * the forced end, which ends every process in the tree, takes it.
+ * process can handle. There the ask is a plain `taskkill` on the app's main
+ * Electron process, the one listening on the instance's debug `port`, which
+ * quits the app the way closing its last window does; the dev server leading
+ * the tree exits after it. `taskkill /T` without `/F` would not do: it refuses
+ * every process whose children still run, the app's main process and the dev
+ * server among them. The forced end is `taskkill /T /F`, which ends every
+ * process in the tree.
  */
-export function endTree(pid, { force = false } = {}) {
+export function endTree(pid, { force = false, port } = {}) {
   if (process.platform === "win32") {
-    spawnSync("taskkill", ["/T", ...(force ? ["/F"] : []), "/PID", String(pid)], {
-      stdio: "ignore",
-      windowsHide: true,
-    });
+    const target = force ? pid : port && listeningPid(netstat(), port);
+    if (target) {
+      spawnSync("taskkill", [...(force ? ["/T", "/F"] : []), "/PID", String(target)], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
+    }
     return;
   }
   try {
@@ -38,4 +43,30 @@ export function endTree(pid, { force = false } = {}) {
   } catch {
     // Already gone.
   }
+}
+
+function netstat() {
+  return spawnSync("netstat", ["-ano"], { encoding: "utf8", windowsHide: true }).stdout ?? "";
+}
+
+/**
+ * The pid listening on TCP `port`, from Windows' `netstat -ano` output. A
+ * listening row is told by its foreign address, which is all zeros, rather
+ * than by its state, whose name the system's language translates.
+ */
+export function listeningPid(netstatOutput, port) {
+  for (const line of netstatOutput.split(/\r?\n/)) {
+    const [protocol, local, foreign, ...rest] = line.trim().split(/\s+/);
+    if (
+      protocol === "TCP" &&
+      local.endsWith(`:${port}`) &&
+      /^(?:0\.0\.0\.0|\[::\]):0$/.test(foreign)
+    ) {
+      const pid = Number(rest.at(-1));
+      if (pid > 0) {
+        return pid;
+      }
+    }
+  }
+  return undefined;
 }

@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "node:test";
 
-import { endTree, treeAlive } from "./process-tree.mjs";
+import { endTree, listeningPid, treeAlive } from "./process-tree.mjs";
 
 function isRunning(pid) {
   try {
@@ -57,4 +57,24 @@ test("a forced end takes the whole tree it started, the process under the leader
       }
     }
   }
+});
+
+// `netstat -ano` on a German Windows: an app's main process listening on its
+// debug port, and a connection to that port held by a process under it.
+const NETSTAT = `
+Aktive Verbindungen
+
+  Proto  Lokale Adresse         Remoteadresse          Status           PID
+  TCP    0.0.0.0:135            0.0.0.0:0              ABHÖREN          1016
+  TCP    127.0.0.1:48255        127.0.0.1:50311        HERGESTELLT      7244
+  TCP    127.0.0.1:48255        0.0.0.0:0              ABHÖREN          5120
+  TCP    127.0.0.1:50311        127.0.0.1:48255        HERGESTELLT      3388
+  TCP    [::]:445               [::]:0                 ABHÖREN          4
+  UDP    0.0.0.0:5353           *:*                                     2260
+`;
+
+test("the process listening on a port is read from netstat, not one connected to it", () => {
+  assert.equal(listeningPid(NETSTAT, 48255), 5120);
+  assert.equal(listeningPid(NETSTAT, 445), 4);
+  assert.equal(listeningPid(NETSTAT, 8255), undefined);
 });

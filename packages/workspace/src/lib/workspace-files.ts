@@ -33,6 +33,8 @@ const OPEN_AT_ONCE = 8;
 
 let open = 0;
 const waiting: (() => void)[] = [];
+/** How many reads have ended, by which a reader waiting its turn tells a slow queue from a stuck one. */
+let ended = 0;
 
 async function turn(): Promise<void> {
   if (open < OPEN_AT_ONCE) {
@@ -46,6 +48,7 @@ async function turn(): Promise<void> {
 }
 
 function done(): void {
+  ended += 1;
   const next = waiting.shift();
   if (next) {
     next();
@@ -320,7 +323,10 @@ export class FileNotAtHand extends Error {
  * agent is waiting on needs: refused with {@link FileNotAtHand} without a
  * read when its contents are only in the cloud ({@link filePresence}), after
  * asking the service for them (`requestDownload`), and refused once
- * `withinMs` pass otherwise. A read that outlasted its reader goes on,
+ * `withinMs` pass otherwise, counted from the read's own turn, so a file is
+ * never late for the reads ahead of it while those keep ending. Outside a
+ * folder a cloud service syncs nothing is being brought down, and a slow read
+ * is only a slow disk, so it is given {@link OWN_DISK_READ_MS}. A read that outlasted its reader goes on,
  * holding its thread, and until it ends the file is refused at once rather
  * than waited on again. A file with nothing at its path fails as a read of
  * it would (ENOENT); {@link filePresence} tells whether it may still arrive.
@@ -330,30 +336,56 @@ export async function readPromptly(
   withinMs: number,
   checks?: CloudFileChecks,
 ): Promise<Buffer> {
+  const isSynced =
+    (checks ?? cloudFileChecksHere()).cloudServiceOf(file) !== undefined;
+  const limit = isSynced ? withinMs : Math.max(withinMs, OWN_DISK_READ_MS);
   const late = () =>
-    new FileNotAtHand(`${file} did not read within ${withinMs} ms`, "late");
+    new FileNotAtHand(`${file} did not read within ${limit} ms`, "late");
   if (lateReads.has(file)) {
     throw late();
   }
-  const started = Date.now();
-  const presence = await readWithin(filePresence(file, checks), withinMs, late);
+  const presence = await readWithin(filePresence(file, checks), limit, late);
   if (presence.kind === "in-cloud") {
     askForDownload(file);
     throw new FileNotAtHand(`${file} is kept in the cloud only`, "in-cloud");
   }
-  const reading = withHandle(file, {}, (handle) => handle.readFile());
+  let timer: NodeJS.Timeout | undefined;
+  let hasTurn = false;
+  let refuse: (error: Error) => void = () => undefined;
+  const tooLate = new Promise<never>((_resolve, reject) => {
+    refuse = reject;
+  });
+  const watch = () => {
+    const endedBefore = ended;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!hasTurn && ended !== endedBefore) {
+        watch();
+      } else {
+        refuse(late());
+      }
+    }, limit);
+  };
+  watch();
+  const reading = withHandle(
+    file,
+    {},
+    (handle) => handle.readFile(),
+    () => {
+      hasTurn = true;
+      watch();
+    },
+  );
   try {
-    return await readWithin(
-      reading,
-      Math.max(0, withinMs - (Date.now() - started)),
-      late,
-    );
+    return await Promise.race([reading, tooLate]);
   } catch (error) {
     if (error instanceof FileNotAtHand) {
       lateReads.add(file);
       void reading.catch(() => undefined).finally(() => lateReads.delete(file));
     }
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -365,6 +397,9 @@ export async function readTextPromptly(
 ): Promise<string> {
   return (await readPromptly(file, withinMs, checks)).toString("utf8");
 }
+
+/** The least a read outside a synced folder is given: past any slow disk, and short of waiting forever on a network drive that has gone. */
+const OWN_DISK_READ_MS = 15_000;
 
 /** Files whose read outlasted `readTextPromptly`'s reader and has not ended. */
 const lateReads = new Set<string>();
@@ -529,8 +564,10 @@ async function withHandle<T>(
   file: string,
   { ownFolder }: ReadOptions,
   read: (handle: fs.promises.FileHandle) => Promise<T>,
+  onTurn?: () => void,
 ): Promise<T> {
   await turn();
+  onTurn?.();
   try {
     const handle =
       ownFolder === undefined

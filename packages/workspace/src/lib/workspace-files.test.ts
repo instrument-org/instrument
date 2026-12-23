@@ -298,6 +298,62 @@ describe("readPromptly", () => {
     ).rejects.toMatchObject({ code: "ENOENT" });
   });
 
+  it("counts a read's time from its own turn, and gives one outside a synced folder longer", async () => {
+    const file = await write("mine.md", "words");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const reads: (() => void)[] = [];
+      // `as`: a handle with only what the read uses.
+      vi.spyOn(fsSync.promises, "open").mockImplementation(() =>
+        Promise.resolve({
+          close: () => Promise.resolve(),
+          readFile: () =>
+            new Promise<Buffer>((resolve) => {
+              reads.push(() => resolve(Buffer.from("words")));
+            }),
+        } as unknown as fs.FileHandle),
+      );
+      const started = (count: number) =>
+        vi.waitFor(() => {
+          expect(reads).toHaveLength(count);
+        });
+      // Every turn taken and a ninth waiting, so the tenth waits for two.
+      const ahead = Array.from({ length: 9 }, (_, n) =>
+        readText(path.join(dir.path, `ahead-${n}.md`)),
+      );
+      await started(8);
+      const synced = readPromptly(file, 500, checksOf("icloud-drive"));
+      const settled = vi.fn();
+      void synced.then(settled, settled);
+      // Past the look at where the file is, which is real disk work.
+      await new Promise((resolve) => setImmediate(resolve));
+      await fs.stat(file);
+      await vi.advanceTimersByTimeAsync(300);
+      reads[0]?.();
+      await started(9);
+      await vi.advanceTimersByTimeAsync(300);
+      reads[1]?.();
+      await started(10);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(settled).not.toHaveBeenCalled();
+      reads[9]?.();
+      expect((await synced).toString()).toBe("words");
+
+      const own = readPromptly(file, 500, checksOf(undefined));
+      await started(11);
+      await vi.advanceTimersByTimeAsync(5000);
+      reads[10]?.();
+      expect((await own).toString()).toBe("words");
+
+      for (const finish of reads) {
+        finish();
+      }
+      await Promise.all(ahead);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("refuses a read that outlasts its time, and the file at once until it ends", async () => {
     const file = await write("slow.md", "words");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

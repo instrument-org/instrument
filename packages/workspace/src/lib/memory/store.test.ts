@@ -428,6 +428,8 @@ describe("listMemoriesAtHand", () => {
           return this.name === "pacific-time.md" || isFile.call(this);
         },
       );
+      const config = getWorkspaceConfig();
+      setWorkspaceConfig({ ...config, cloudServiceOf: () => "icloud-drive" });
       try {
         const listed = await listMemoriesAtHand(dir, { withinMs: 50 });
         expect(listed.memories.map((memory) => memory.name)).toEqual([
@@ -441,6 +443,7 @@ describe("listMemoriesAtHand", () => {
         );
         expect(Date.now() - started).toBeLessThan(50);
       } finally {
+        setWorkspaceConfig(config);
         vi.restoreAllMocks();
         await stuck.releaseRead();
       }

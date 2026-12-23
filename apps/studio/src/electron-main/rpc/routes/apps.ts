@@ -1578,15 +1578,33 @@ const replaceCredential = base
 
 /**
  * The user lets a local app's server run on this machine, from the card or
- * its page. The approval is pinned to the manifest they saw, and the test
- * that follows installs the package and starts the server for the first time.
+ * its page. The approval is pinned to the manifest they saw, so one that has
+ * come to run something else since the words were shown is refused, and the
+ * card shows what it runs now. The test that follows installs the package and
+ * starts the server for the first time.
  */
 const allow = base
-  .input(AnsweredOnCardSchema)
+  .input(
+    AnsweredOnCardSchema.extend({
+      /** What the card said would run (the list's `runs`), for a server it named. */
+      allowedToRun: z.string().optional(),
+    }),
+  )
   .handler(async ({ errors, input, signal }) => {
     const loaded = await loadApp(input.slug);
     if (loaded.isErr()) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
+    }
+    const { manifest, name } = loaded.value;
+    if (
+      manifest.type === "mcp-local" &&
+      manifest.runtime !== "bundled" &&
+      input.allowedToRun !== describeLocalLaunch(manifest, name)
+    ) {
+      await appChanged(input.slug);
+      throw errors.API_ERROR({
+        message: `${name} now runs ${describeLocalLaunch(manifest, name)}. Check that before you allow it.`,
+      });
     }
     if (input.chatId !== undefined) {
       await waitInChat(input.slug, input.chatId);

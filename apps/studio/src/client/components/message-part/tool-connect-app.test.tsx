@@ -360,7 +360,10 @@ describe("the card for a local server that reads a key", () => {
 });
 
 describe("the card for a server whose package anyone could have published", () => {
-  const card = (inDirectory: boolean) => {
+  const card = (
+    inDirectory: boolean,
+    asked = "the npm package service-mcp",
+  ) => {
     mocks.apps.mockResolvedValue({
       apps: [
         {
@@ -384,11 +387,28 @@ describe("the card for a server whose package anyone could have published", () =
     renderCard(undefined, {
       kind: "run",
       name: "Local",
-      runs: "the npm package service-mcp",
+      runs: asked,
       slug: "outlook",
       state: "asked",
     });
   };
+
+  it("names what runs since the setup changed, and allows that", async () => {
+    card(true, "the npm package other-mcp");
+    expect(
+      await screen.findByText(
+        /^The setup for Local has changed\. Instrument will install and run the npm package service-mcp on/,
+      ),
+    ).toBeTruthy();
+    mocks.allow.mockResolvedValue({ checks: [], passed: true });
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    await vi.waitFor(() => {
+      expect(mocks.allow.mock.calls.at(-1)?.[0]).toMatchObject({
+        allowedToRun: "the npm package service-mcp",
+        slug: "outlook",
+      });
+    });
+  });
 
   it("says it is not in the directory at once, then when it was first published", async () => {
     let answer: (at: number) => void = () => undefined;

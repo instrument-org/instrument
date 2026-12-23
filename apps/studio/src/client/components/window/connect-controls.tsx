@@ -302,7 +302,12 @@ export function ConnectControls({
             <Button
               disabled={busy}
               onClick={() => {
-                allow.mutate({ ...inChat, slug });
+                allow.mutate({
+                  ...inChat,
+                  ...(listed?.type === "mcp-local" &&
+                    !listed.bundled && { allowedToRun: listed.runs }),
+                  slug,
+                });
               }}
               size="sm"
               {...(!primary && {

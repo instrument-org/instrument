@@ -627,12 +627,18 @@ function ConnectRow({
     row.slug,
     actionable && kind === "run",
   );
+  // What it runs at this moment, which is what Allow agrees to: the setup can
+  // have been written over since the card was asked.
+  const runs = app?.type === "mcp-local" ? app.runs : row.runs;
   const runsLine =
-    actionable && kind === "run" && row.runs !== undefined
+    actionable && kind === "run" && runs !== undefined
       ? [
+          ...(row.runs === undefined || runs === row.runs
+            ? []
+            : [`The setup for ${row.name} has changed.`]),
           localServerLine({
             inApp: app?.type === "mcp-local" && app.inApp,
-            runs: row.runs,
+            runs,
           }),
           ...(unlistedLine === undefined ? [] : [unlistedLine]),
         ].join(" ")

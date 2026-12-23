@@ -57,4 +57,4 @@ State grows one field, flag or map per fix until its pieces stop agreeing, and t
 
 ## Review bots on a pull request
 
-Copilot reviews only when requested (`gh api -X POST repos/instrument-org/instrument/pulls/<n>/requested_reviewers -f 'reviewers[]=copilot-pull-request-reviewer[bot]'`) and can answer with a quota notice that reads as a review, so read its body. CodeRabbit reviews automatically but is rate limited; after a "Review limit reached" comment, comment `@coderabbitai review`. Check every bot finding against the source. A PR's CI also runs the Windows shards, which a branch never sees until it has a PR.
+Copilot reviews only when requested (`gh api -X POST repos/instrument-org/instrument/pulls/<n>/requested_reviewers -f 'reviewers[]=copilot-pull-request-reviewer[bot]'`) and can answer with a quota notice that reads as a review, so read its body. CodeRabbit reviews automatically but is rate limited; after a "Review limit reached" comment, comment `@coderabbitai review`. Check every bot finding against the source. CI also runs the workspace package's tests on Windows; for a branch with no PR, start it with `gh workflow run ci.yml --ref <branch>`.

@@ -129,6 +129,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The full gate flakes on a busy machine, one different test each time](the-full-gate-flakes-on-a-busy-machine.md): open, and not worth a fix in the suites.
 - [The Mac traffic lights flicker on a theme switch](the-mac-traffic-lights-flicker-on-a-theme-switch.md): accepted as is, Electron's doing;
 - [The Mac window's corner shows two curves](the-mac-window-corner-shows-two-curves.md): open, working as Electron draws it;
+- [The speech model gives no words for whole stretches of clear speech](the-speech-model-skips-whole-stretches.md): worked around in `apps/studio/src/dictation-engine/take.ts`.
 - [The WASM Python aborts at exit on some install paths](the-wasm-python-aborts-at-exit-on-some-install-paths.md): moot.
 - [Token cost per task: where it goes and what would move it](token-cost-per-task-baseline.md): record of one baseline, measured 2026-09-24 over one developer's local task history.
 - [Tool errors that invite repair loops](tool-errors-that-invite-repair-loops.md): fixed, checked 2026-10-02.

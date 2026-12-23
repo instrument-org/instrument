@@ -26,7 +26,11 @@ describe("deflateInBands", () => {
         header: [...stream.subarray(0, 2)],
         readsBack: zlib.inflateSync(stream).equals(Buffer.concat(parts)),
       }).toEqual({
-        header: [...zlib.deflateSync(parts[0] ?? [], options).subarray(0, 2)],
+        header: [
+          ...zlib
+            .deflateSync(parts[0] ?? new Uint8Array(), options)
+            .subarray(0, 2),
+        ],
         readsBack: true,
       });
     }

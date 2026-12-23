@@ -107,9 +107,12 @@ const BREAK_AFTER = /(?<=[-_.\s])/;
  * middle folding into ···, and pointing at a folder shows its whole name. `wrap`
  * shows the whole of it instead, onto as many lines as it takes, for a place
  * whose point is to say where something is (Info, Activity's details).
+ * `endsAtParent` leaves out the folder itself where its name stands beside
+ * the trail, save one with nothing above it.
  */
 export function FolderTrail({
   className,
+  endsAtParent = false,
   lastHasMenu = true,
   muteParents = false,
   onOpenFolder,
@@ -117,6 +120,7 @@ export function FolderTrail({
   wrap = false,
 }: {
   className?: string;
+  endsAtParent?: boolean;
   /** Whether the last folder has a menu of its own; off where what it sits in already offers one for that folder. */
   lastHasMenu?: boolean;
   muteParents?: boolean;
@@ -224,7 +228,9 @@ export function FolderTrail({
       <FoldingTrail
         className="flex-1"
         foldsUnmarked
-        labels={labels}
+        labels={
+          endsAtParent && labels.length > 1 ? labels.slice(0, -1) : labels
+        }
         mark={() => null}
         onShortChange={setIsShort}
         part={(at, content) => {

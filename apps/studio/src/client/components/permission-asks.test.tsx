@@ -11,6 +11,7 @@ import { renderWithProviders } from "../../tests/render";
 import { installWindowStubs } from "../../tests/window-stubs";
 import { type WindowTab } from "@/shared/window/window-tab";
 
+import { focusDockedCard } from "./composer-dock";
 import { PermissionAnswerNote, PermissionAsksFoot } from "./permission-asks";
 import { selectedTabIn } from "@/shared/window/tab-model";
 import { seedWindowTabsAtom, windowTabsAtom } from "./window/window-tabs";
@@ -128,6 +129,34 @@ describe("PermissionAsksFoot", () => {
     },
   );
 
+  // Return presses it in a card that takes another's place, so Allow has it
+  // only where the card asks for one thing, named in full.
+  it.each([
+    ["a folder", [{ target: "/Users/sam/Desktop" }], "Show in Finder: Desktop"],
+    ["an app", [{ kind: "app", target: "Calendar" }], "Allow"],
+    [
+      "an app macOS refused",
+      [{ kind: "app", status: "macos-refused", target: "Reminders" }],
+      "Open System Settings",
+    ],
+    [
+      "one of several",
+      [{ kind: "app", target: "Calendar" }, { target: "/Users/sam/Desktop" }],
+      "Don’t allow any",
+    ],
+  ] satisfies [string, Parameters<typeof showAsks>[0], string][])(
+    "puts the keyboard, on a card for %s that takes another's place, on the right button",
+    async (_, asks, name) => {
+      showAsks(asks);
+      await screen.findAllByText(/Instrument/);
+      focusDockedCard(document.body);
+      const focused = document.activeElement;
+      expect(focused?.getAttribute("aria-label") ?? focused?.textContent).toBe(
+        name,
+      );
+    },
+  );
+
   it("draws the oldest of several asks, with how many are waiting", async () => {
     showAsks([
       { target: "/Users/sam/Desktop" },
@@ -193,9 +222,9 @@ describe("PermissionAsksFoot", () => {
     ).toMatchInlineSnapshot(`
       [
         "Show in Finder: Desktop",
-        "Allow",
-        "Open System Settings",
         "Don’t allow",
+        "Open System Settings",
+        "Allow",
       ]
     `);
   });
@@ -216,7 +245,7 @@ describe("PermissionAsksFoot", () => {
         "Turn on Instrument in System Settings › Privacy & Security › Reminders.",
       ),
     ).toBeDefined();
-    expect(buttons()).toEqual(["Open System Settings", "Don’t allow"]);
+    expect(buttons()).toEqual(["Don’t allow", "Open System Settings"]);
   });
 
   it("says controlling an app is what macOS refused, for Automation", async () => {
@@ -237,7 +266,7 @@ describe("PermissionAsksFoot", () => {
         "Turn on Photos under Instrument in System Settings › Privacy & Security › Automation.",
       ),
     ).toBeDefined();
-    expect(buttons()).toEqual(["Open System Settings", "Don’t allow"]);
+    expect(buttons()).toEqual(["Don’t allow", "Open System Settings"]);
   });
 
   it("points at macOS's own window while it asks, with nothing to answer here", async () => {
@@ -342,7 +371,7 @@ describe("PermissionAsksFoot", () => {
         ),
       ).toBeDefined();
       // The folder is on the computer that asked, so nothing here shows it.
-      expect(buttons()).toEqual(["Allow", "Don’t allow"]);
+      expect(buttons()).toEqual(["Don’t allow", "Allow"]);
     });
 
     it.each([
@@ -516,7 +545,7 @@ describe("the page wait card, clicked", () => {
       openedAt: 1,
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Show Page" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show page" }));
 
     expect(
       queryClient

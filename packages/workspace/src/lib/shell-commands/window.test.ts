@@ -2252,7 +2252,7 @@ describe("window group, move, history and restore", () => {
     expect(raised).toHaveLength(1);
     // The exact words the model reads, so review shows a change to them.
     expect(result.stdout.replaceAll(fileTab, "<file>")).toMatchInlineSnapshot(`
-      "Left tab <file> ("Report") behind the tab the user is working in, with a card above the reply box titled "Log in", your reason, Show Page, Done and Skip. Tab <file>: hidden on the right side, beside you, behind zendesk.com/pricing, since the user is working on that side. Your turn ends here; their answer wakes you.
+      "Left tab <file> ("Report") behind the tab the user is working in, with a card above the reply box titled "Log in", your reason, Show page, Done and Skip. Tab <file>: hidden on the right side, beside you, behind zendesk.com/pricing, since the user is working on that side. Your turn ends here; their answer wakes you.
       "
     `);
   });

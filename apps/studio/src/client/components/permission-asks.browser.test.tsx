@@ -16,8 +16,8 @@ import { seedWindowTabsAtom } from "./window/window-tabs";
 const chatId = ChatIdSchema.parse("test-chat");
 const REASON = "The record page asks you to show you are a person first.";
 
-/** The wait card in a column `width` wide, with the page beside the chat or, `isAway`, behind it. */
-async function showPageWait(width: number, { isAway = false } = {}) {
+/** The wait card in a column `width` wide, with the page behind the chat. */
+async function showPageWait(width: number) {
   const { queryClient, store } = await renderInBrowser(
     <div style={{ width }}>
       <PermissionAsksFoot chatId={chatId} />
@@ -30,7 +30,7 @@ async function showPageWait(width: number, { isAway = false } = {}) {
     tabs: [{ id: windowTab, pathname: groupHref("g") }],
   });
   store.set(seedWindowTabsAtom, {
-    activeByGroup: { g: isAway ? "chat" : "tab_1" },
+    activeByGroup: { g: "chat" },
     groups: {},
     tabs: [
       { group: "g", href: "/chat/test-chat", id: "chat", kind: "screen" },
@@ -64,36 +64,17 @@ async function showPageWait(width: number, { isAway = false } = {}) {
       },
     ],
   );
-  const button = await vi.waitFor(() => {
-    const found = document.querySelector<HTMLElement>("[data-page-wait]");
-    if (!found) {
+  await vi.waitFor(() => {
+    if (!document.querySelector("[data-page-wait]")) {
       throw new Error("the card has not drawn yet");
     }
-    return found;
   });
-  const reason = [...button.querySelectorAll("span")].find(
-    (span) => span.textContent === REASON,
-  );
-  return {
-    button: button.getBoundingClientRect(),
-    reason: reason?.getBoundingClientRect(),
-  };
 }
 
 describe("the page wait card", () => {
-  it("runs its reason under the icon when the card is narrow", async () => {
-    const { button, reason } = await showPageWait(340);
-    expect(reason?.left).toBe(button.left);
-  });
-
-  it("keeps its reason beside the icon when there is room", async () => {
-    const { button, reason } = await showPageWait(600);
-    expect(reason?.left).toBeGreaterThan(button.left + 36);
-  });
-
-  it("keeps Skip, Done and Show Page in one row with the page away, however narrow", async () => {
-    await showPageWait(340, { isAway: true });
-    const tops = ["Skip", "Done", "Show Page"].map(
+  it("keeps Skip, Done and Show page in one row with the page away, however narrow", async () => {
+    await showPageWait(340);
+    const tops = ["Skip", "Done", "Show page"].map(
       (name) => button(name).getBoundingClientRect().top,
     );
     expect(new Set(tops).size).toBe(1);

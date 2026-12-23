@@ -38,7 +38,9 @@ import { ArrowBendUpRightIcon } from "@phosphor-icons/react/ArrowBendUpRight";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { FilesIcon } from "@phosphor-icons/react/Files";
+import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { MapPinIcon } from "@phosphor-icons/react/MapPin";
+import { ProhibitIcon } from "@phosphor-icons/react/Prohibit";
 import { QuestionIcon } from "@phosphor-icons/react/Question";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
@@ -46,6 +48,16 @@ import { ShieldSlashIcon } from "@phosphor-icons/react/ShieldSlash";
 import { ShieldWarningIcon } from "@phosphor-icons/react/ShieldWarning";
 
 import { ButtonRow } from "./button-row";
+import {
+  ChatBox,
+  ChatBoxActions,
+  ChatBoxBody,
+  ChatBoxHead,
+  ChatBoxLine,
+} from "./chat-box";
+import { ChatLine, ChatLineIcon } from "./chat-line";
+import { FolderMark } from "./window/folder-mark";
+import { WarningMark } from "./warning-mark";
 import { PrintAskCard } from "./print-ask-card";
 import { BashCommandPreview } from "./message-part/bash-command-section";
 import { ComposerDock } from "./composer-dock";
@@ -55,6 +67,14 @@ import { Checkbox } from "./ui/checkbox";
 import { Delayed } from "./ui/delayed";
 import { Spinner } from "./ui/spinner";
 import { withoutWww } from "@instrument-org/shared";
+
+/** How a card comes up: it rises in the way a message arrives in the chat above it. */
+const CARD_ENTRY =
+  "relative animate-in duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none";
+
+/** An app's or a place's name, on the row a folder's stands on (`FolderRow`'s `outlined`). */
+const NAME_ROW =
+  "flex h-9 min-w-0 items-center rounded-lg border border-border px-2.5 text-[13px] font-medium";
 
 type Decision =
   | "allowed"
@@ -197,10 +217,10 @@ export function PermissionAsksFoot({
             )}
           >
             {waiting > 1 ? (
-              <div className="absolute inset-x-6 bottom-0 h-6 rounded-b-2xl border border-border bg-card/70" />
+              <div className="absolute inset-x-6 bottom-0 h-6 chat-box opacity-70" />
             ) : null}
             {waiting > 0 ? (
-              <div className="absolute inset-x-3 bottom-1 h-6 rounded-b-2xl border border-border bg-card shadow-xs" />
+              <div className="absolute inset-x-3 bottom-1 h-6 chat-box" />
             ) : null}
             {first.kind === "print" ? (
               <PrintAskCard
@@ -346,6 +366,10 @@ function PermissionAskCard({
     },
     pending: pending?.decision === "declined",
   };
+  // Where the keyboard lands as this card takes another's place: its leading
+  // answer, save where a control ahead of the answers takes it.
+  const isLeadHome = stack.length < 2 && !(isFolder && ask.here);
+  const isStuck = refused || isPrivate || blocked;
   // Copies of a few files from the folder, which stays closed, sent to the
   // chat's own conversation, so only for its card.
   const offersFiles =
@@ -409,158 +433,190 @@ function PermissionAskCard({
   }
 
   return (
-    <div
-      className={cn(
-        // Rises in the way a message arrives in the chat above it.
-        "relative animate-in rounded-2xl border bg-card p-3 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none",
-        refused || isPrivate || blocked
-          ? "border-warning-300 dark:border-warning-700"
-          : "border-border",
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-medium">{cardTitle(ask, name)}</p>
-        {stackControls}
-      </div>
+    <ChatBox className={CARD_ENTRY} isWide>
+      <ChatBoxHead
+        end={stackControls}
+        icon={isStuck ? <WarningMark className="size-4.5" /> : askIcon(ask)}
+        title={cardTitle(ask, name)}
+      >
+        {elsewhere ? (
+          <ChatBoxLine>{elsewhere}</ChatBoxLine>
+        ) : asking || isPrivate || blocked ? (
+          <ChatBoxLine>
+            {asking
+              ? // oxlint-disable-next-line studio/no-os-words -- macOS alone asks this way
+                "Choose Allow in the window your Mac opened."
+              : blocked
+                ? "Ransomware protection only lets programs it trusts change this folder."
+                : "Only the app it belongs to can open it, so Instrument can’t read it."}
+          </ChatBoxLine>
+        ) : reason || refused ? (
+          <ChatBoxLine>
+            {reason ??
+              (ask.automation
+                ? // oxlint-disable-next-line studio/no-os-words -- macOS alone refuses this way
+                  `Turn on ${name} under Instrument in System Settings › Privacy & Security › Automation.`
+                : isFolder
+                  ? `Instrument needs access to ${name} to finish your task.`
+                  : `${macAppPermission(name).turnOn}.`)}
+          </ChatBoxLine>
+        ) : null}
+      </ChatBoxHead>
+      <ChatBoxBody>
+        {isFolder ? (
+          <FolderRow
+            // The folder is on the computer that asked.
+            actions={ask.here}
+            end={
+              offersFiles && !elsewhere ? (
+                <Button
+                  aria-label={`Choose files from ${name}…`}
+                  disabled={busy}
+                  onClick={() => {
+                    chooseFiles.choose({
+                      of: "files",
+                      picked: { ask: ask.id, card: "folder", of: "files" },
+                      startingAt: ask.target,
+                      title: `Choose files from ${name}`,
+                    });
+                  }}
+                  size="xs"
+                  variant="secondary"
+                >
+                  Choose files…
+                </Button>
+              ) : undefined
+            }
+            path={ask.target}
+            variant="outlined"
+          />
+        ) : ask.kind === "location" ? (
+          <LocationPlaceRow here={ask.here} />
+        ) : (
+          <div className={NAME_ROW}>
+            <span className="truncate">{ask.target}</span>
+          </div>
+        )}
+        {holds ? <AskWarning>{holds}</AskWarning> : null}
+        {ask.failed && !ask.answered ? (
+          <AskWarning title={ask.failed.message}>
+            {`Error applying your answer on ${ask.computer}. Please try again.`}
+          </AskWarning>
+        ) : null}
+        {ask.away && !ask.answered ? (
+          <ChatBoxLine className="mt-2">
+            {`${ask.here ? "This computer" : ask.computer} wasn’t available when you answered on ${ask.away.by}. Please answer again.`}
+          </ChatBoxLine>
+        ) : null}
+        {!ask.here && ask.answerable ? (
+          <ChatBoxLine className="mt-2">
+            {`Your answer goes to ${ask.computer}, which asked for this.`}
+          </ChatBoxLine>
+        ) : null}
+      </ChatBoxBody>
       {elsewhere ? (
-        <p className="mt-0.5 text-[13px] text-muted-foreground">{elsewhere}</p>
-      ) : asking || isPrivate || blocked ? (
-        <p className="mt-0.5 text-[13px] text-muted-foreground">
-          {asking
-            ? // oxlint-disable-next-line studio/no-os-words -- macOS alone asks this way
-              "Choose Allow in the window your Mac opened."
-            : blocked
-              ? "Ransomware protection only lets programs it trusts change this folder."
-              : "Only the app it belongs to can open it, so Instrument can’t read it."}
-        </p>
-      ) : reason || refused ? (
-        <p className="mt-0.5 text-[13px] text-muted-foreground">
-          {reason ??
-            (ask.automation
-              ? // oxlint-disable-next-line studio/no-os-words -- macOS alone refuses this way
-                `Turn on ${name} under Instrument in System Settings › Privacy & Security › Automation.`
-              : isFolder
-                ? `Instrument needs access to ${name} to finish your task.`
-                : `${macAppPermission(name).turnOn}.`)}
-        </p>
-      ) : null}
-      {isFolder ? (
-        <FolderRow
-          // The folder is on the computer that asked.
-          actions={ask.here}
-          className="mt-2.5 rounded-xl bg-muted/50 px-3 py-2"
-          {...(ask.file && {
-            mark: <FileTypeIcon className="size-6" fileName={ask.target} />,
-          })}
-          end={
-            offersFiles && !elsewhere ? (
-              <Button
-                aria-label={`Choose files from ${name}…`}
-                className="text-muted-foreground"
-                disabled={busy}
-                onClick={() => {
-                  chooseFiles.choose({
-                    of: "files",
-                    picked: { ask: ask.id, card: "folder", of: "files" },
-                    startingAt: ask.target,
-                    title: `Choose files from ${name}`,
-                  });
-                }}
-                size="sm"
-                variant="ghost"
-              >
-                Choose files…
-              </Button>
-            ) : undefined
-          }
-          path={ask.target}
-        />
-      ) : ask.kind === "location" ? (
-        <LocationPlaceRow here={ask.here} />
-      ) : (
-        <div className="mt-2.5 flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2">
-          <span className="grid size-8 shrink-0 place-items-center">
-            <MacAppIcon app={ask.target} />
-          </span>
-          <span className="min-w-0 flex-1 truncate text-sm">{ask.target}</span>
-        </div>
-      )}
-      {holds ? (
-        <p className="mt-2 flex items-start gap-1.5 text-[13px] text-warning-700 dark:text-warning-300">
-          <ShieldWarningIcon className="mt-0.5 size-3.5 shrink-0" />
-          <span>{holds}</span>
-        </p>
-      ) : null}
-      {ask.failed && !ask.answered ? (
-        <p
-          className="mt-2 flex items-start gap-1.5 text-[13px] text-warning-700 dark:text-warning-300"
-          title={ask.failed.message}
-        >
-          <ShieldWarningIcon className="mt-0.5 size-3.5 shrink-0" />
-          <span>{`Error applying your answer on ${ask.computer}. Please try again.`}</span>
-        </p>
-      ) : null}
-      {ask.away && !ask.answered ? (
-        <p className="mt-2 text-[13px] text-muted-foreground">
-          {`${ask.here ? "This computer" : ask.computer} wasn’t available when you answered on ${ask.away.by}. Please answer again.`}
-        </p>
-      ) : null}
-      {!ask.here && ask.answerable ? (
-        <p className="mt-2 text-[13px] text-muted-foreground">
-          {`Your answer goes to ${ask.computer}, which asked for this.`}
-        </p>
-      ) : null}
-      {elsewhere ? (
-        <div className="mt-3 flex justify-end">
-          <AnswerButton
-            {...letGo}
-            className="text-muted-foreground"
-            variant="ghost"
-          >
+        <ChatBoxActions>
+          <AnswerButton {...letGo} variant="ghost-muted">
             Dismiss
           </AnswerButton>
-        </div>
-      ) : (
-        <ButtonRow className="mt-3">
-          {refused ? (
-            <MacFixes ask={ask} busy={busy} chatId={chatId} />
-          ) : blocked ? (
-            <WindowsFixes ask={ask} busy={busy} chatId={chatId} />
-          ) : asking || isPrivate ? null : (
-            <AnswerButton {...allow}>Allow</AnswerButton>
-          )}
+        </ChatBoxActions>
+      ) : refused || blocked ? (
+        <ChatBoxActions>
           <AnswerButton
             {...decline}
-            className={cn(
-              "text-muted-foreground",
-              (refused || blocked || asking || isPrivate) && "ml-auto",
-            )}
-            variant="ghost"
+            // The least of three, where the ways past take two.
+            variant={isFolder ? "ghost-muted" : "secondary"}
           >
+            Don’t allow
+          </AnswerButton>
+          {refused ? (
+            <MacFixes
+              ask={ask}
+              busy={busy}
+              chatId={chatId}
+              isHome={isLeadHome}
+            />
+          ) : (
+            <WindowsFixes ask={ask} busy={busy} chatId={chatId} />
+          )}
+        </ChatBoxActions>
+      ) : asking || isPrivate ? (
+        <ChatBoxActions>
+          <AnswerButton {...decline} variant="secondary">
             {isPrivate ? "OK" : "Don’t allow"}
           </AnswerButton>
-          {box && !(refused || blocked || asking || isPrivate) ? (
-            <span className="ml-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[13px]">
-              {ask.otherChatsAllowed ? (
-                <span className="whitespace-nowrap text-muted-foreground">
-                  {`Allowed in ${ask.otherChatsAllowed} other ${ask.otherChatsAllowed === 1 ? "chat" : "chats"}`}
-                </span>
-              ) : null}
-              <label className="flex items-center gap-2 whitespace-nowrap">
-                <Checkbox
-                  checked={boxChecked}
-                  disabled={busy}
-                  onCheckedChange={(checked) => {
-                    setBoxChecked(checked === true);
-                  }}
-                />
-                {box}
-              </label>
-            </span>
-          ) : null}
-        </ButtonRow>
+        </ChatBoxActions>
+      ) : (
+        <ChatBoxActions
+          start={
+            box ? (
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5">
+                <label className="flex items-center gap-2 whitespace-nowrap">
+                  <Checkbox
+                    checked={boxChecked}
+                    disabled={busy}
+                    onCheckedChange={(checked) => {
+                      setBoxChecked(checked === true);
+                    }}
+                  />
+                  {box}
+                </label>
+                {ask.otherChatsAllowed ? (
+                  <span className="whitespace-nowrap text-muted-foreground">
+                    {`Allowed in ${ask.otherChatsAllowed} other ${ask.otherChatsAllowed === 1 ? "chat" : "chats"}`}
+                  </span>
+                ) : null}
+              </span>
+            ) : undefined
+          }
+        >
+          <AnswerButton {...decline} variant="secondary">
+            Don’t allow
+          </AnswerButton>
+          <AnswerButton {...allow} isHome={isLeadHome}>
+            Allow
+          </AnswerButton>
+        </ChatBoxActions>
       )}
-    </div>
+    </ChatBox>
+  );
+}
+
+/** What a card asks for, as its box's icon. */
+function askIcon(ask: Ask): ReactNode {
+  if (ask.kind === "folder") {
+    return ask.file ? (
+      <FileTypeIcon className="size-4.5" fileName={ask.target} />
+    ) : (
+      <FolderMark path={ask.target} size="large" />
+    );
+  }
+  return ask.kind === "location" ? (
+    <MapPinIcon />
+  ) : (
+    <BoxAppIcon app={ask.target} />
+  );
+}
+
+/** A Mac app's own icon at the size of a box's. */
+function BoxAppIcon({ app }: { app: string }) {
+  return (
+    <span className="grid place-items-center [&>*]:size-5">
+      <MacAppIcon app={app} />
+    </span>
+  );
+}
+
+/** What a yes to a card would hand over, or an answer that didn't take: a line that can't be missed. */
+function AskWarning({ children, title }: { children: string; title?: string }) {
+  return (
+    <p
+      className="mt-2 flex items-start gap-1.5 text-[13px] leading-5 text-warning-700 dark:text-warning-300"
+      title={title}
+    >
+      <ShieldWarningIcon className="mt-0.75 size-3.5 shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }
 
@@ -578,22 +634,19 @@ function LocationPlaceRow({ here }: { here: boolean }) {
   });
   const place = placeLine(found ?? undefined);
   return (
-    <div className="mt-2.5 flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2">
-      <span className="grid size-8 shrink-0 place-items-center text-muted-foreground">
-        <MapPinIcon className="size-5" />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        {here && !isPending ? (
-          <span className="truncate text-sm">
+    <>
+      {here && !isPending ? (
+        <div className={cn(NAME_ROW, "mb-1.5")}>
+          <span className="truncate">
             {place ? `Near ${place}` : "Couldn’t find a location"}
           </span>
-        ) : null}
-        <span className="text-[13px] text-muted-foreground">
-          Estimated from your internet address. Nothing is saved on Instrument’s
-          servers.
-        </span>
-      </span>
-    </div>
+        </div>
+      ) : null}
+      <ChatBoxLine className="mt-0">
+        Estimated from your internet address. Nothing is saved on Instrument’s
+        servers.
+      </ChatBoxLine>
+    </>
   );
 }
 
@@ -616,18 +669,18 @@ function StackControls({
     return null;
   }
   return (
-    <div className="-mt-1 -mr-1 flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+    <>
       {`1 of ${stack.length}`}
       <Button
-        className="-my-1.5"
+        className="-my-1 -mr-1.5"
         disabled={busy}
         onClick={onDeclineAll}
-        size="sm"
+        size="compact"
         variant="ghost-muted"
       >
         {children}
       </Button>
-    </div>
+    </>
   );
 }
 
@@ -728,72 +781,60 @@ function PickAskCard({
     declineAll.isPending || dismiss.isPending || chooseFiles.isPending;
   const title = `Choose ${ask.what}`;
   return (
-    <div
-      className="relative animate-in rounded-2xl border border-border bg-card p-3 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none"
-      data-pick-ask={ask.id}
-    >
-      <div className="flex items-start gap-3">
-        <span className="grid size-8 shrink-0 place-items-center">
-          {ask.of === "photos" ? (
-            <MacAppIcon app="Photos" />
-          ) : (
-            <FilesIcon className="size-6 text-muted-foreground" />
-          )}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex min-h-8 items-center justify-between gap-3">
-            <p className="text-sm font-medium">{title}</p>
-            <StackControls
-              busy={busy}
-              onDeclineAll={() => {
-                declineAll.mutate({ id: chatId });
-              }}
-              stack={stack}
-            >
-              Skip all
-            </StackControls>
-          </div>
-          {ask.why && (
-            <p className="text-[13px] text-muted-foreground">{ask.why}</p>
-          )}
-          {ask.here ? null : (
-            <p className="text-[13px] text-muted-foreground">
-              {`You can choose ${ask.of} on ${ask.computer}.`}
-            </p>
-          )}
-          <div className="mt-2 flex items-center gap-2">
-            {ask.here && chooseFiles.isAvailable ? (
-              <AnswerButton
-                disabled={false}
-                held={busy}
-                onClick={() => {
-                  chooseFiles.choose({
-                    of: ask.of,
-                    picked: { ask: ask.id, card: "pick", of: ask.of },
-                    title,
-                  });
-                }}
-                pending={chooseFiles.isPending}
-              >
-                {ask.of === "photos" ? "Choose photos…" : "Choose files…"}
-              </AnswerButton>
-            ) : null}
-            <AnswerButton
-              className="text-muted-foreground"
-              disabled={false}
-              held={busy}
-              onClick={() => {
-                dismiss.mutate({ askId: ask.id, id: chatId });
-              }}
-              pending={dismiss.isPending}
-              variant="ghost"
-            >
-              Skip
-            </AnswerButton>
-          </div>
-        </div>
-      </div>
-    </div>
+    <ChatBox className={CARD_ENTRY} data-pick-ask={ask.id} isWide>
+      <ChatBoxHead
+        end={
+          <StackControls
+            busy={busy}
+            onDeclineAll={() => {
+              declineAll.mutate({ id: chatId });
+            }}
+            stack={stack}
+          >
+            Skip all
+          </StackControls>
+        }
+        icon={ask.of === "photos" ? <BoxAppIcon app="Photos" /> : <FilesIcon />}
+        title={title}
+      >
+        {ask.why && <ChatBoxLine>{ask.why}</ChatBoxLine>}
+        {ask.here ? null : (
+          <ChatBoxLine>
+            {`You can choose ${ask.of} on ${ask.computer}.`}
+          </ChatBoxLine>
+        )}
+      </ChatBoxHead>
+      <ChatBoxActions>
+        <AnswerButton
+          disabled={false}
+          held={busy}
+          onClick={() => {
+            dismiss.mutate({ askId: ask.id, id: chatId });
+          }}
+          pending={dismiss.isPending}
+          variant="ghost-muted"
+        >
+          Skip
+        </AnswerButton>
+        {ask.here && chooseFiles.isAvailable ? (
+          <AnswerButton
+            disabled={false}
+            held={busy}
+            isHome={stack.length < 2}
+            onClick={() => {
+              chooseFiles.choose({
+                of: ask.of,
+                picked: { ask: ask.id, card: "pick", of: ask.of },
+                title,
+              });
+            }}
+            pending={chooseFiles.isPending}
+          >
+            {ask.of === "photos" ? "Choose photos…" : "Choose files…"}
+          </AnswerButton>
+        ) : null}
+      </ChatBoxActions>
+    </ChatBox>
   );
 }
 
@@ -834,145 +875,138 @@ function AdminAskCard({
   const handCommand = commandByHand(ask.target);
   const shown = runningByHand ? handCommand : ask.target;
   return (
-    <div
-      className="relative animate-in rounded-2xl border border-border bg-card p-3 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none"
-      data-admin-ask={ask.id}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className="flex items-center gap-2 text-sm font-medium">
-          <ShieldCheckIcon className="size-4 shrink-0 text-muted-foreground" />
-          {ask.here
+    <ChatBox className={CARD_ENTRY} data-admin-ask={ask.id} isWide>
+      <ChatBoxHead
+        end={stackControls}
+        icon={<ShieldCheckIcon />}
+        title={
+          ask.here
             ? "Run as administrator?"
-            : `Run as administrator on ${ask.computer}?`}
-        </p>
-        {stackControls}
-      </div>
-      {reason ? (
-        <p className="mt-0.5 pl-6 text-[13px] text-muted-foreground">
-          {reason}
-        </p>
-      ) : null}
-      <div className="group/command relative mt-2.5 rounded-xl bg-muted/50">
-        <div
-          className="max-h-40 overflow-auto scroll-fade-y py-2 pr-10 pl-3"
-          data-admin-command=""
-        >
-          <BashCommandPreview
-            className="text-[13px] leading-5 [&_pre]:break-all [&_pre]:whitespace-pre-wrap"
-            command={shown}
+            : `Run as administrator on ${ask.computer}?`
+        }
+      >
+        {reason ? <ChatBoxLine>{reason}</ChatBoxLine> : null}
+      </ChatBoxHead>
+      <ChatBoxBody>
+        <div className="group/command relative rounded-lg border border-border">
+          <div
+            className="max-h-40 overflow-auto scroll-fade-y py-2 pr-10 pl-2.5"
+            data-admin-command=""
+          >
+            <BashCommandPreview
+              className="text-[13px] leading-5 [&_pre]:break-all [&_pre]:whitespace-pre-wrap"
+              command={shown}
+            />
+          </div>
+          <CopyButton
+            className="absolute top-1 right-1 grid size-7 place-items-center rounded-md bg-card text-muted-foreground opacity-0 shadow-xs ring-1 ring-border group-hover/command:opacity-100 hover:text-foreground focus-visible:opacity-100"
+            iconSize={16}
+            label="Copy command"
+            onCopy={async () => {
+              await navigator.clipboard.writeText(shown);
+            }}
+            tooltip="Copy command"
           />
         </div>
-        <CopyButton
-          className="absolute top-1 right-1 grid size-7 place-items-center rounded-md bg-card text-muted-foreground opacity-0 shadow-xs ring-1 ring-border group-hover/command:opacity-100 hover:text-foreground focus-visible:opacity-100"
-          iconSize={16}
-          label="Copy command"
-          onCopy={async () => {
-            await navigator.clipboard.writeText(shown);
-          }}
-          tooltip="Copy command"
-        />
-      </div>
-      {runningByHand ? (
-        <p className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-          <CheckIcon className="size-3.5 shrink-0" />
-          {osConventions().adminPasteLine}
-        </p>
-      ) : null}
-      {waiting ? (
-        <p className="mt-3 flex min-h-8 items-center gap-2 text-[13px] text-muted-foreground">
-          <Spinner className="size-3.5" delay={0} />
-          {ask.here
-            ? osConventions().adminPromptWait
-            : `Waiting on ${ask.computer}`}
-        </p>
-      ) : ask.here ? (
-        <ButtonRow className="mt-3">
-          {runningByHand ? (
-            <>
-              <AnswerButton {...ranByHand}>Done</AnswerButton>
-              <AnswerButton
-                className="ml-auto text-muted-foreground"
-                disabled={false}
-                held={ranByHand.held}
-                onClick={() => {
-                  setByHand(false);
-                }}
-                pending={false}
-                variant="ghost"
-              >
-                Back
-              </AnswerButton>
-            </>
-          ) : (
-            <>
-              <AnswerButton {...allow}>Run as administrator</AnswerButton>
-              <AnswerButton
-                {...decline}
-                className="ml-auto text-muted-foreground"
-                variant="ghost"
-              >
-                Don’t allow
-              </AnswerButton>
-            </>
-          )}
-        </ButtonRow>
-      ) : (
-        <div className="mt-3 flex items-center gap-2">
-          <p className="mr-auto text-[13px] text-muted-foreground">
-            {`Open this chat on ${ask.computer} to run it.`}
+        {runningByHand ? (
+          <p className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <CheckIcon className="size-3.5 shrink-0" />
+            {osConventions().adminPasteLine}
           </p>
+        ) : null}
+        {waiting ? (
+          <p className="mt-3 flex min-h-7 items-center gap-2 text-[13px] text-muted-foreground">
+            <Spinner className="size-3.5" delay={0} />
+            {ask.here
+              ? osConventions().adminPromptWait
+              : `Waiting on ${ask.computer}`}
+          </p>
+        ) : null}
+      </ChatBoxBody>
+      {waiting ? null : runningByHand ? (
+        <ChatBoxActions>
           <AnswerButton
-            {...decline}
-            className="text-muted-foreground"
-            variant="ghost"
+            disabled={false}
+            held={ranByHand.held}
+            onClick={() => {
+              setByHand(false);
+            }}
+            pending={false}
+            variant="secondary"
           >
+            Back
+          </AnswerButton>
+          <AnswerButton {...ranByHand}>Done</AnswerButton>
+        </ChatBoxActions>
+      ) : ask.here ? (
+        // Both answers fit on one line in the narrowest chat.
+        <ChatBoxActions className="ml-0">
+          <AnswerButton {...decline} variant="secondary">
             Don’t allow
           </AnswerButton>
-        </div>
+          <AnswerButton {...allow}>Run as administrator</AnswerButton>
+        </ChatBoxActions>
+      ) : (
+        <ChatBoxActions
+          start={
+            <p className="text-[13px] text-muted-foreground">
+              {`Open this chat on ${ask.computer} to run it.`}
+            </p>
+          }
+        >
+          <AnswerButton {...decline} variant="secondary">
+            Don’t allow
+          </AnswerButton>
+        </ChatBoxActions>
       )}
       {waiting || runningByHand ? null : (
-        <ButtonRow
-          align="start"
-          className="mt-2.5 gap-1 border-t border-border pt-2 data-stacked:gap-0.5"
-        >
-          {sendMessage ? (
-            <ChoiceLink
-              icon={QuestionIcon}
-              onClick={() => {
-                sendMessage("What does this do?");
-              }}
-            >
-              What does this do?
-            </ChoiceLink>
-          ) : null}
-          <ChoiceLink
-            held={withoutAdmin.held}
-            icon={ArrowBendUpRightIcon}
-            onClick={withoutAdmin.onClick}
-            pending={withoutAdmin.pending}
+        <ChatBoxBody className="border-t border-border pt-2">
+          <ButtonRow
+            align="start"
+            // Their words, not their edges, start where the box's do.
+            className="-ml-2 gap-1 data-stacked:gap-0.5"
           >
-            Try without administrator
-          </ChoiceLink>
-          {ask.here ? (
+            {sendMessage ? (
+              <ChoiceLink
+                icon={QuestionIcon}
+                onClick={() => {
+                  sendMessage("What does this do?");
+                }}
+              >
+                What does this do?
+              </ChoiceLink>
+            ) : null}
             <ChoiceLink
-              icon={TerminalWindowIcon}
-              onClick={() => {
-                navigator.clipboard.writeText(handCommand).then(
-                  () => {
-                    setByHand(true);
-                  },
-                  (error: unknown) => {
-                    toast.error("Couldn’t copy the command", { cause: error });
-                  },
-                );
-              }}
+              held={withoutAdmin.held}
+              icon={ArrowBendUpRightIcon}
+              onClick={withoutAdmin.onClick}
+              pending={withoutAdmin.pending}
             >
-              I’ll run it myself
+              Try without administrator
             </ChoiceLink>
-          ) : null}
-        </ButtonRow>
+            {ask.here ? (
+              <ChoiceLink
+                icon={TerminalWindowIcon}
+                onClick={() => {
+                  navigator.clipboard.writeText(handCommand).then(
+                    () => {
+                      setByHand(true);
+                    },
+                    (error: unknown) => {
+                      toast.error("Couldn’t copy the command", {
+                        cause: error,
+                      });
+                    },
+                  );
+                }}
+              >
+                I’ll run it myself
+              </ChoiceLink>
+            ) : null}
+          </ButtonRow>
+        </ChatBoxBody>
       )}
-    </div>
+    </ChatBox>
   );
 }
 
@@ -1025,8 +1059,8 @@ function ChoiceLink({
 /**
  * A page of the chat's the agent handed the person (`instrument window
  * wait`): what the agent asks them to do and why, then Skip and Done. Beside
- * the page itself it has the page's mark in a tile; with the page out of
- * sight, a picture of it, and Show Page as its main button. Pressing the mark,
+ * the page itself its icon is the site's; with the page out of sight it has a
+ * picture of it, and Show page as its main button. Pressing the mark,
  * the picture or the words brings that tab up in its group too.
  */
 function PageWaitCard({
@@ -1082,7 +1116,13 @@ function PageWaitCard({
       </span>
     );
     return (
-      <div className="relative grid animate-in grid-cols-[auto_minmax(0,1fr)] grid-rows-[1fr_auto] gap-x-3.5 gap-y-2 rounded-2xl border border-border bg-card p-3 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none">
+      <ChatBox
+        className={cn(
+          CARD_ENTRY,
+          "grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[1fr_auto] gap-x-3.5 gap-y-2",
+        )}
+        isWide
+      >
         {/* The words beside it are the same press, named. */}
         <button
           aria-hidden
@@ -1099,7 +1139,7 @@ function PageWaitCard({
           )}
         </button>
         <button
-          className="flex flex-col gap-y-0.5 self-start rounded-lg text-left"
+          className="flex flex-col gap-y-0.5 self-start rounded-lg text-left leading-5"
           data-page-wait={ask.target}
           onClick={showPage}
           type="button"
@@ -1111,17 +1151,13 @@ function PageWaitCard({
             </span>
           ) : null}
         </button>
-        <div className="flex flex-wrap items-center justify-end gap-2 @max-sm/asks:col-span-2">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 @max-sm/asks:col-span-2">
           {elsewhere ? (
             <>
               <p className="mr-auto text-[13px] text-muted-foreground">
                 {elsewhere}
               </p>
-              <AnswerButton
-                {...dismiss}
-                className="text-muted-foreground"
-                variant="ghost"
-              >
+              <AnswerButton {...dismiss} variant="ghost-muted">
                 Dismiss
               </AnswerButton>
             </>
@@ -1129,66 +1165,57 @@ function PageWaitCard({
             <>
               <AnswerButton
                 {...skip}
-                className="mr-auto -ml-2 text-muted-foreground @max-sm/asks:ml-0"
-                variant="ghost"
+                className="mr-auto -ml-2.5 @max-sm/asks:ml-0"
+                variant="ghost-muted"
               >
                 {WAIT_CARD_WORDS.skip}
               </AnswerButton>
               {/* With the tab closed there is no page to go to first. */}
-              <AnswerButton {...done} variant={tab ? "outline" : "brand"}>
+              <AnswerButton {...done} variant={tab ? "secondary" : "brand"}>
                 {WAIT_CARD_WORDS.done}
               </AnswerButton>
               <AnswerButton
                 disabled={false}
                 onClick={showPage}
                 pending={false}
-                variant={tab ? "brand" : "outline"}
+                variant={tab ? "brand" : "secondary"}
               >
                 {WAIT_CARD_WORDS.show}
               </AnswerButton>
             </>
           )}
         </div>
-      </div>
+      </ChatBox>
     );
   }
   return (
-    <div className="relative animate-in rounded-2xl border border-border bg-card p-3 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none">
-      {/* Narrow, the reason runs under the icon rather than beside it, so
-          the words get the card's whole width. */}
+    <ChatBox className={CARD_ENTRY} isWide>
       <button
-        className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 rounded-lg text-left"
+        className="block w-full rounded-lg text-left"
         data-page-wait={ask.target}
         onClick={showPage}
         type="button"
       >
-        <span className="row-span-2 grid size-9 place-items-center rounded-lg border border-border bg-background @max-sm/asks:row-span-1">
-          <PageFavicon
-            className="size-5"
-            hasTooltip={false}
-            url={ask.page?.url}
-          />
-        </span>
-        <span className="text-sm font-medium @max-sm/asks:self-center">
-          {title}
-        </span>
-        {asker?.reason ? (
-          <span className="text-[13px] text-muted-foreground @max-sm/asks:col-span-2 @max-sm/asks:mt-1.5">
-            {asker.reason}
-          </span>
-        ) : null}
-      </button>
-      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 pl-12 @max-sm/asks:pl-0">
-        <AnswerButton
-          {...skip}
-          className="text-muted-foreground"
-          variant="ghost"
+        <ChatBoxHead
+          icon={
+            <PageFavicon
+              className="size-4.5"
+              hasTooltip={false}
+              url={ask.page?.url}
+            />
+          }
+          title={title}
         >
+          {asker?.reason ? <ChatBoxLine>{asker.reason}</ChatBoxLine> : null}
+        </ChatBoxHead>
+      </button>
+      <ChatBoxActions>
+        <AnswerButton {...skip} variant="ghost-muted">
           {WAIT_CARD_WORDS.skip}
         </AnswerButton>
         <AnswerButton {...done}>{WAIT_CARD_WORDS.done}</AnswerButton>
-      </div>
-    </div>
+      </ChatBoxActions>
+    </ChatBox>
   );
 }
 
@@ -1290,10 +1317,13 @@ function MacFixes({
   ask,
   busy,
   chatId,
+  isHome,
 }: {
   ask: Ask;
   busy: boolean;
   chatId: ChatId;
+  /** Whether the keyboard lands on System Settings where that leads. */
+  isHome: boolean;
 }) {
   const [inSettings, setInSettings] = useState(false);
   const retry = useMutation(
@@ -1328,19 +1358,9 @@ function MacFixes({
   const isFolder = ask.kind === "folder";
   return (
     <>
-      {isFolder ? (
-        <AnswerButton
-          disabled={busy || retry.isPending || inSettings}
-          onClick={() => {
-            void choose();
-          }}
-          pending={retry.isPending && !inSettings}
-        >
-          Allow
-        </AnswerButton>
-      ) : null}
       <Button
         className="relative"
+        data-card-home={isHome && !isFolder ? "" : undefined}
         disabled={busy}
         onClick={() => {
           if (inSettings) {
@@ -1350,8 +1370,8 @@ function MacFixes({
           systemSettings.mutate({ pane: privacyPane(ask) });
           setInSettings(true);
         }}
-        size="sm"
-        variant={isFolder ? "outline" : "default"}
+        size="compact"
+        variant={isFolder ? "secondary" : "brand"}
       >
         {/* The label stays in place, unseen, under the waiting state, so
         the button keeps its width and nothing beside it moves. */}
@@ -1365,6 +1385,17 @@ function MacFixes({
           </span>
         ) : null}
       </Button>
+      {isFolder ? (
+        <AnswerButton
+          disabled={busy || retry.isPending || inSettings}
+          onClick={() => {
+            void choose();
+          }}
+          pending={retry.isPending && !inSettings}
+        >
+          Allow
+        </AnswerButton>
+      ) : null}
     </>
   );
 }
@@ -1407,15 +1438,6 @@ function WindowsFixes({
   const working = busy || allow.isPending || retry.isPending;
   return (
     <>
-      <AnswerButton
-        disabled={working}
-        onClick={() => {
-          allow.mutate({ askId: ask.id, id: chatId });
-        }}
-        pending={allow.isPending}
-      >
-        Allow
-      </AnswerButton>
       {inSecurity ? (
         <AnswerButton
           disabled={working}
@@ -1423,7 +1445,7 @@ function WindowsFixes({
             retry.mutate({ askId: ask.id, id: chatId });
           }}
           pending={retry.isPending}
-          variant="outline"
+          variant="secondary"
         >
           Try again
         </AnswerButton>
@@ -1435,11 +1457,20 @@ function WindowsFixes({
             setInSecurity(true);
           }}
           pending={false}
-          variant="outline"
+          variant="secondary"
         >
           Open Windows Security
         </AnswerButton>
       )}
+      <AnswerButton
+        disabled={working}
+        onClick={() => {
+          allow.mutate({ askId: ask.id, id: chatId });
+        }}
+        pending={allow.isPending}
+      >
+        Allow
+      </AnswerButton>
     </>
   );
 }
@@ -1456,6 +1487,7 @@ function AnswerButton({
   className,
   disabled,
   held = false,
+  isHome = false,
   onClick,
   pending,
   variant = "brand",
@@ -1464,17 +1496,20 @@ function AnswerButton({
   className?: string;
   disabled: boolean;
   held?: boolean;
+  /** Where the keyboard lands as the card takes another's place (`focusDockedCard`). */
+  isHome?: boolean;
   onClick: () => void;
   pending: boolean;
-  variant?: "brand" | "ghost" | "outline";
+  variant?: "brand" | "ghost-muted" | "secondary";
 }) {
   return (
     <Button
       aria-disabled={held || undefined}
       className={cn("relative", className)}
+      data-card-home={isHome ? "" : undefined}
       disabled={disabled}
       onClick={held ? undefined : onClick}
-      size="sm"
+      size="compact"
       variant={variant}
     >
       {children}
@@ -1488,14 +1523,6 @@ function AnswerButton({
     </Button>
   );
 }
-
-/**
- * The answer sits among the turn's step rows on their metrics (`RowLine`): a
- * 28px line, its icon centered in the 20px mark column, the label's size.
- */
-const NOTE_ROW =
-  "flex min-h-7 min-w-0 items-center gap-2 text-sm text-muted-foreground";
-const NOTE_MARK = "flex size-5 shrink-0 items-center justify-center";
 
 /** The line that marks why the chat woke: what the user answered to an ask. */
 export function PermissionAnswerNote({
@@ -1511,53 +1538,53 @@ export function PermissionAnswerNote({
   if (data.kind === "page") {
     const site = hostOf(data.page?.url) || "the page";
     return (
-      <p className={NOTE_ROW}>
-        <span className={NOTE_MARK}>
+      <ChatLine
+        icon={
           <PageFavicon
-            className="size-3.5"
+            className="size-4"
             hasTooltip={false}
             url={data.page?.url}
           />
-        </span>
-        <span>
-          {data.answer === "declined"
-            ? `You skipped this on ${site}.`
-            : `You finished on ${site}.`}
-        </span>
-      </p>
+        }
+      >
+        {data.answer === "declined"
+          ? `You skipped this on ${site}.`
+          : `You finished on ${site}.`}
+      </ChatLine>
     );
   }
   return (
-    <p className={NOTE_ROW}>
-      <span className={NOTE_MARK}>
-        {data.kind === "location" ? (
-          <MapPinIcon className="size-3.5" />
+    <ChatLine
+      icon={
+        data.kind === "location" ? (
+          <MapPinIcon />
         ) : data.answer === "declined" ? (
-          <ShieldSlashIcon className="size-3.5" />
+          <ProhibitIcon />
+        ) : data.kind === "folder" && !data.file ? (
+          <FolderIcon />
         ) : (
-          <ShieldCheckIcon className="size-3.5" />
-        )}
-      </span>
-      <span>
-        {data.answer !== "declined" && data.through === "windows-protection"
-          ? `Windows now lets Instrument change ${shown}.`
-          : data.answer !== "declined" && data.through === "macos"
-            ? `Instrument can now use ${shown}.`
-            : data.answer === "allowed" && data.home
-              ? "You allowed your home folder in this chat."
-              : data.answer === "allowed"
-                ? `You allowed ${shown} in this chat.`
-                : data.answer === "always"
-                  ? `You allowed ${shown} for every chat.`
-                  : data.macosPrivate
-                    ? // oxlint-disable-next-line studio/no-os-words -- only a macOS-private folder's answer
-                      `Your Mac keeps ${shown} private.`
-                    : `You didn’t allow ${shown} in this chat.`}
-      </span>
+          <ShieldCheckIcon />
+        )
+      }
+    >
+      {data.answer !== "declined" && data.through === "windows-protection"
+        ? `Windows now lets Instrument change ${shown}.`
+        : data.answer !== "declined" && data.through === "macos"
+          ? `Instrument can now use ${shown}.`
+          : data.answer === "allowed" && data.home
+            ? "You allowed your home folder in this chat."
+            : data.answer === "allowed"
+              ? `You allowed ${shown} in this chat.`
+              : data.answer === "always"
+                ? `You allowed ${shown} for every chat.`
+                : data.macosPrivate
+                  ? // oxlint-disable-next-line studio/no-os-words -- only a macOS-private folder's answer
+                    `Your Mac keeps ${shown} private.`
+                  : `You didn’t allow ${shown} in this chat.`}
       {data.answer === "always" ? (
         // Where an answer for every chat is taken back.
         <button
-          className="font-medium text-foreground/80 underline decoration-border underline-offset-2 hover:decoration-foreground/50"
+          className="ml-2 font-medium text-foreground/80 underline decoration-border underline-offset-2 hover:decoration-foreground/50"
           onClick={() => {
             openSettings({ tab: "Permissions" });
           }}
@@ -1566,7 +1593,7 @@ export function PermissionAnswerNote({
           Settings
         </button>
       ) : null}
-    </p>
+    </ChatLine>
   );
 }
 
@@ -1600,16 +1627,16 @@ function AdminAnswerNote({
     <div className="min-w-0">
       <button
         aria-expanded={open}
-        className={cn(NOTE_ROW, "w-full rounded-md text-left")}
+        className="flex min-h-7 w-full min-w-0 items-center gap-2 rounded-md text-left text-sm text-muted-foreground"
         data-admin-note={data.ask}
         onClick={() => {
           setOpen((was) => !was);
         }}
         type="button"
       >
-        <span className={NOTE_MARK}>
-          <Icon className="size-3.5" />
-        </span>
+        <ChatLineIcon>
+          <Icon />
+        </ChatLineIcon>
         <span className="min-w-0 truncate">
           {`${lead}: `}
           <span className="font-mono text-[13px]">{data.target}</span>
@@ -1622,7 +1649,7 @@ function AdminAnswerNote({
         />
       </button>
       {open ? (
-        <div className="mt-1 mb-2 ml-7 rounded-xl bg-muted/50 px-3 py-2">
+        <div className="mt-1 mb-2 ml-6 rounded-xl bg-muted/50 px-3 py-2">
           <BashCommandPreview command={data.target} />
           {outcome.is === "ran" && outcome.output !== "" ? (
             <pre className="mt-2 max-h-60 overflow-auto scroll-fade-y font-mono text-[12.5px] leading-5 break-all whitespace-pre-wrap text-foreground/80">

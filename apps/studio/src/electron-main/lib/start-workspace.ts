@@ -295,9 +295,9 @@ export function startWorkspace(): Promise<void> {
               { each, signal, what },
             );
           },
-          messagesIn: (ended) =>
-            hostClient().workspace.message.list({
-              id: ended.id,
+          repliesIn: (ended) =>
+            hostClient().internal.chats.latestTurnReplies({
+              chatId: ended.id,
               sessionId: ended.sessionId,
             }),
         });

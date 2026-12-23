@@ -59,12 +59,6 @@ export function lookUpReplyLinkTitles(texts: readonly string[]) {
   );
 }
 
-/** What a turn wrote, as `startReplyLinkTitles` reads it. */
-interface TurnMessage {
-  parts: readonly { text?: unknown; type: string }[];
-  role: string;
-}
-
 /**
  * Titles the hosted pages in each turn's replies as the turn ends, until the
  * answer is called.
@@ -72,7 +66,7 @@ interface TurnMessage {
 export function startReplyLinkTitles({
   followTurnEnds,
   lookUp = lookUpReplyLinkTitles,
-  messagesIn,
+  repliesIn,
 }: {
   /** Hands `each` every turn that ends, one at a time, until `signal` aborts. */
   followTurnEnds: (
@@ -80,16 +74,17 @@ export function startReplyLinkTitles({
     signal: AbortSignal,
   ) => void;
   lookUp?: (texts: readonly string[]) => void;
-  messagesIn: (ended: {
+  /** The text of the replies of the turn that ended, and of no other. */
+  repliesIn: (ended: {
     id: ChatId;
     sessionId: StoreId.Session;
-  }) => Promise<readonly TurnMessage[]>;
+  }) => Promise<readonly string[]>;
 }): () => void {
   const log = logger.scope("link-titles");
   const stop = new AbortController();
   followTurnEnds(async (ended) => {
     try {
-      lookUp(replyTexts(await messagesIn(ended)));
+      lookUp(await repliesIn(ended));
     } catch (error) {
       log.warn(`Could not read the replies of ${ended.id}`, error);
     }
@@ -97,21 +92,6 @@ export function startReplyLinkTitles({
   return () => {
     stop.abort();
   };
-}
-
-/** The words of the replies since the last message that started a turn. */
-function replyTexts(messages: readonly TurnMessage[]): string[] {
-  const start = messages.findLastIndex((message) => message.role === "user");
-  return messages
-    .slice(start + 1)
-    .filter((message) => message.role === "assistant")
-    .flatMap((message) =>
-      message.parts.flatMap((part) =>
-        part.type === "text" && typeof part.text === "string"
-          ? [part.text]
-          : [],
-      ),
-    );
 }
 
 function bareLinksIn(text: string): string[] {

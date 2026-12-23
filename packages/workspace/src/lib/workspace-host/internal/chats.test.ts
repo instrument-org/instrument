@@ -115,3 +115,26 @@ it("hands main a session's last words as a notification reads them", async () =>
     "Yes, it is done.",
   );
 });
+
+it("hands main only the replies of the session's last turn, for their links", async () => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  (await createSession({ chatId, sessionId }))._unsafeUnwrap();
+  const page =
+    "https://abcdefghijkl.instrument.page/abcdefghijklmnop-spring-market-plan/";
+  for (const message of [
+    said(sessionId, "user", "Draft the plan."),
+    said(sessionId, "assistant", "Here is a draft: https://example.com/draft"),
+    said(sessionId, "user", "Share it."),
+    said(sessionId, "assistant", "Publishing it."),
+    said(sessionId, "assistant", `Here it is: ${page}`),
+  ]) {
+    const saved = await ChatWrites.saveMessageWithParts(message, chatId);
+    expect(saved.isOk() ? undefined : saved.error).toBeUndefined();
+  }
+
+  expect(await chats().latestTurnReplies({ chatId, sessionId })).toEqual([
+    "Publishing it.",
+    `Here it is: ${page}`,
+  ]);
+});

@@ -47,25 +47,32 @@ export function finalReplyText(texts: string[]): string | undefined {
 }
 
 /**
+ * The text parts of the assistant messages since the last thing that woke
+ * the chat, in order: what its last turn wrote, one message per step.
+ */
+export function latestTurnReplies(
+  messages: readonly SessionMessage.WithParts[],
+): string[] {
+  const turnStart = messages.findLastIndex(
+    (message) => message.role === "user",
+  );
+  return messages
+    .slice(turnStart + 1)
+    .filter((message) => message.role === "assistant")
+    .flatMap((message) =>
+      message.parts.flatMap((part) =>
+        part.type === "text" ? [part.text] : [],
+      ),
+    );
+}
+
+/**
  * What a chat's turn ended on, as a notification reads it: the last words
- * among the assistant messages since the last thing that woke it, since a
- * turn is one message per step and its last step may only act. Nothing when
- * the turn only acted.
+ * of its replies (`latestTurnReplies`), since its last step may only act.
+ * Nothing when the turn only acted.
  */
 export function latestTurnText(
   messages: readonly SessionMessage.WithParts[],
 ): string | undefined {
-  const turnStart = messages.findLastIndex(
-    (message) => message.role === "user",
-  );
-  return finalReplyText(
-    messages
-      .slice(turnStart + 1)
-      .filter((message) => message.role === "assistant")
-      .flatMap((message) =>
-        message.parts.flatMap((part) =>
-          part.type === "text" ? [part.text] : [],
-        ),
-      ),
-  );
+  return finalReplyText(latestTurnReplies(messages));
 }

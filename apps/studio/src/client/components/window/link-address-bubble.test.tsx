@@ -43,7 +43,8 @@ vi.mock("@/client/hooks/use-browser-targets", () => ({
   useGuestShown,
 }));
 vi.mock("@/client/lib/browser-pool", () => ({
-  getGuestElement: () => document.createElement("div"),
+  overPageOf: () => document.body,
+  subscribeAttachedTargets: () => () => {},
   pagePointInWindow: (_targetId: string, point: { x: number; y: number }) =>
     point,
 }));

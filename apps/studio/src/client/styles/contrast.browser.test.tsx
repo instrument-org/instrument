@@ -1,3 +1,9 @@
+import {
+  aboutChat,
+  aboutFile,
+  copiedFile,
+} from "@/client/components/toast-leads";
+import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { ContactErrorAlert } from "@/client/components/contact-error-alert";
 import { SelectionBar } from "@/client/components/selection-bar";
 import { SessionMarkdown } from "@/client/components/session-markdown";
@@ -128,11 +134,30 @@ describe("text on colored fills", () => {
       [() => toast.dev("Developer mode is off"), []],
       [
         () =>
-          toast.message("Merged the agent’s edit with yours", {
-            description: "You and the agent changed the same lines.",
+          toast("Kept both edits", {
+            ...aboutFile({ path: "/pricing-page-faq.md" }),
+            description: "You and Instrument changed the same lines.",
           }),
         [],
       ],
+      [
+        () =>
+          toast.loading("Downloading version 3.1.15", {
+            action: { label: "Hide", onClick: () => {} },
+            line: "About 1 minute left",
+            progress: 38,
+          }),
+        [],
+      ],
+      [
+        () =>
+          toast("Moved to Trash", {
+            ...aboutChat("Quiet dishwashers under $900", 3),
+            action: { label: UNDO_LABEL, onClick: () => {} },
+          }),
+        [],
+      ],
+      [() => toast.success("Copied", copiedFile("/pricing-page-faq.md")), []],
     ];
     for (const [show, known] of toasts) {
       show();

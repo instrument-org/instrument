@@ -3,7 +3,13 @@ import { EyeIcon } from "@phosphor-icons/react/Eye";
 import type { ReactNode } from "react";
 import { recordWindowAction } from "./actions";
 import { logger } from "./logger";
-import { type ToastOptions, type ToastText, toastList } from "./toast-list";
+import {
+  lineText,
+  type ToastLine,
+  type ToastOptions,
+  type ToastText,
+  toastList,
+} from "./toast-list";
 
 // Every toast in the app goes through here, so how a toast behaves is decided
 // in one place rather than by each call site.
@@ -16,9 +22,10 @@ import { type ToastOptions, type ToastText, toastList } from "./toast-list";
 // pointer is over a toast or pressing on one, while the keyboard is on one, or
 // while the window is hidden.
 //
-// An error with a plain-text title and no `id` of its own takes the title as
-// its id, so the same failure again replaces the one showing rather than
-// stacking a copy.
+// An error with a plain-text title and no `id` of its own takes the title and
+// its line as its id, so the same failure again replaces the one showing
+// rather than stacking a copy, and the same failure of another file is its own
+// toast.
 //
 // What an error says is for the person reading it. The title says what didn't
 // happen, as "Couldn't …"; a second line is there only when it tells them
@@ -26,7 +33,12 @@ import { type ToastOptions, type ToastText, toastList } from "./toast-list";
 // `cause`: it is logged, and it is shown only in developer mode, marked as such.
 //
 // An error or a warning goes in the action log in the words the person read:
-// the title, and a second line that is plain text.
+// the title, the line that names what it is about, and a sentence that is
+// plain text.
+//
+// What a toast is about is its `lead` and its `line`, which call sites take
+// together from `components/toast-leads.tsx`. A trouble keeps its kind's mark
+// and names the thing on its line.
 //
 // `toast.dev` is for code only developers reach. It shows nothing outside
 // developer mode and is marked when it does show, so nobody mistakes it for
@@ -72,7 +84,7 @@ function withDuration(
   const duration =
     isError || Boolean(data?.action)
       ? ACTIONABLE_MS
-      : data?.description
+      : (data?.description ?? data?.line)
         ? DESCRIBED_MS
         : BRIEF_MS;
   return { ...data, duration };
@@ -130,17 +142,24 @@ export function CauseDetail({ detail }: { detail: string }) {
 /** An error or a warning a toast showed, as the person read it, when its title is text. */
 function recordShown(
   message: Message,
-  description: ToastOptions["description"],
+  { description, line }: Pick<ToastOptions, "description" | "line"> = {},
 ) {
   if (typeof message !== "string" || message === "") {
     return;
   }
-  const line = typeof description === "string" ? description : "";
-  const title = /[.!?…]$/.test(message) ? message : `${message}.`;
+  const said = saidOf(message, line);
   recordWindowAction({
     kind: "error",
-    message: line === "" ? message : `${title} ${line}`,
+    message:
+      typeof description !== "string" || description === ""
+        ? said
+        : `${/[.!?…]$/.test(said) ? said : `${said}.`} ${description}`,
   });
+}
+
+/** A title and the line under it, as one phrase. */
+function saidOf(message: string, line: ToastLine | undefined) {
+  return line === undefined ? message : `${message}: ${lineText(line)}`;
 }
 
 function showError(message: Message, data?: ErrorToast) {
@@ -148,13 +167,13 @@ function showError(message: Message, data?: ErrorToast) {
   if (cause !== undefined) {
     logger.error(typeof message === "string" ? message : "Toast", cause);
   }
-  recordShown(message, rest.description);
+  recordShown(message, rest);
   return toastList.show(
     "error",
     message,
     withDuration(
       {
-        ...(typeof message === "string" && { id: message }),
+        ...(typeof message === "string" && { id: saidOf(message, rest.line) }),
         ...rest,
         description: errorDescription(rest.description, cause),
       },
@@ -244,7 +263,7 @@ export const toast = Object.assign(
     success: (message: Message, data?: ToastOptions) =>
       toastList.show("success", message, withDuration(data)),
     warning: (message: Message, data?: ToastOptions) => {
-      recordShown(message, data?.description);
+      recordShown(message, data);
       return toastList.show("warning", message, withDuration(data));
     },
     work: showWork,

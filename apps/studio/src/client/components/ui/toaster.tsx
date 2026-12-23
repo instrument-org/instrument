@@ -8,7 +8,6 @@ import {
   type CSSProperties,
   type MouseEvent,
   type PointerEvent,
-  type ReactNode,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -17,6 +16,7 @@ import {
 } from "react";
 
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
+import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { setToastDeveloperMode } from "@/client/lib/toast";
 import {
@@ -24,10 +24,12 @@ import {
   type Toast,
   type ToastButton,
   type ToastKind,
+  type ToastLine,
   type ToastText,
   TOAST_EXIT_MS,
   toastList,
 } from "@/client/lib/toast-list";
+import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { cn } from "@/client/lib/utils";
 
 import { buttonVariants } from "./button";
@@ -54,53 +56,74 @@ const SWIPE_SPEED = 0.11;
 /** How far the pointer moves before a swipe picks its axis, so a wobble at the start of a throw doesn't pick the wrong one. */
 const SWIPE_AXIS_LOCK = 6;
 
-const ICONS: Record<Exclude<ToastKind, "default">, ReactNode> = {
-  error: (
-    <WarningCircleIcon className="size-5 text-(--toast-error)" weight="fill" />
-  ),
-  info: <InfoIcon className="size-5 text-(--toast-muted)" weight="fill" />,
-  loading: <Spinner delay={0} />,
-  success: (
-    <CheckCircleIcon className="size-5 text-(--toast-success)" weight="fill" />
-  ),
-  warning: (
-    <WarningIcon className="size-5 text-(--toast-muted)" weight="fill" />
-  ),
-};
+/** A kind's mark, at the size a one-row toast draws it unless said. */
+function KindMark({
+  className = "size-4.5",
+  kind,
+}: {
+  className?: string;
+  kind: Exclude<ToastKind, "default">;
+}) {
+  switch (kind) {
+    case "error": {
+      return (
+        <WarningCircleIcon
+          className={cn("text-(--toast-error)", className)}
+          weight="fill"
+        />
+      );
+    }
+    case "info": {
+      return (
+        <InfoIcon
+          className={cn("text-(--toast-muted)", className)}
+          weight="fill"
+        />
+      );
+    }
+    case "loading": {
+      return <Spinner delay={0} />;
+    }
+    case "success": {
+      return (
+        <CheckCircleIcon
+          className={cn("text-(--toast-success)", className)}
+          weight="fill"
+        />
+      );
+    }
+    case "warning": {
+      return (
+        <WarningIcon
+          className={cn("text-(--toast-muted)", className)}
+          weight="fill"
+        />
+      );
+    }
+  }
+}
 
-// A toast with only a title is a row as wide as its words; one with a
-// description or a button is a card at the toaster's full width, the close in
-// its top right corner and its buttons on a row under the words, starting
-// where the words start, so a long title wraps beside nothing. A card lays out
-// on a grid (icon, words, close; then action and cancel under the words),
-// placed by the classes that start `in-[…]`.
+// A toast is one of two shapes. A title alone, or with a word or two beside
+// it (`isRow`), is one row as wide as its words. Everything else is a card: at
+// its left a picture of what it is about or its kind's mark, in one 36px slot
+// so words line up down a stack; its title over its line and its sentence; and
+// its buttons at the right, on the row with the words. Buttons stand under the
+// words where a sentence needs the width, except Undo, which is short and
+// always in the same place. A card is as wide as its words where nothing
+// stands at its right.
 
-const HUD_TOAST =
-  "toast-hud flex w-fit max-w-(--width) items-center gap-3 py-2 pr-2 pl-4 text-[13px] has-[[data-description],[data-button]]:grid has-[[data-description],[data-button]]:w-(--width) has-[[data-description],[data-button]]:grid-cols-[auto_auto_auto_minmax(0,1fr)_auto] has-[[data-description],[data-button]]:items-start has-[[data-description],[data-button]]:gap-0 has-[[data-description],[data-button]]:py-3.5 has-[[data-description],[data-button]]:pr-3 has-[[data-description],[data-button]]:pl-4";
+const HUD_TOAST = "toast-hud flex text-[13px]";
 
 const PARTS = {
-  // The action is a Button at its xs size on a tint of the toast's own color
-  // and the cancel a ghost one after it.
-  action: buttonVariants({
-    className:
-      "bg-(--toast-fill) text-(--toast-fg) hover:bg-(--toast-fill-hover) hover:text-(--toast-fg) in-[[data-toast]:has([data-description],[data-button])]:col-start-2 in-[[data-toast]:has([data-description],[data-button])]:row-start-2 in-[[data-toast]:has([data-description],[data-button])]:mt-2.5 in-[[data-toast]:has([data-description],[data-button])]:mr-1.5",
-    size: "xs",
-    variant: "ghost",
-  }),
-  cancel: buttonVariants({
-    className:
-      "text-(--toast-muted) hover:bg-(--toast-fill) hover:text-(--toast-fg) in-[[data-toast]:has([data-description],[data-button])]:col-start-3 in-[[data-toast]:has([data-description],[data-button])]:row-start-2 in-[[data-toast]:has([data-description],[data-button])]:mt-2.5",
-    size: "xs",
-    variant: "ghost",
-  }),
+  action:
+    "bg-(--toast-fill) text-(--toast-fg) hover:bg-(--toast-fill-hover) hover:text-(--toast-fg)",
+  cancel:
+    "text-(--toast-muted) hover:bg-(--toast-fill) hover:text-(--toast-fg)",
   close:
-    "order-last grid size-6 shrink-0 place-items-center rounded-md text-(--toast-muted) hover:bg-(--toast-fill) hover:text-(--toast-fg) in-[[data-toast]:has([data-description],[data-button])]:col-start-5 in-[[data-toast]:has([data-description],[data-button])]:row-start-1 in-[[data-toast]:has([data-description],[data-button])]:-mt-0.5 in-[[data-toast]:has([data-description],[data-button])]:ml-3 in-[[data-toast]:has([data-description],[data-button])]:self-start",
-  content:
-    "min-w-0 flex-1 in-[[data-toast]:has([data-description],[data-button])]:col-start-2 in-[[data-toast]:has([data-description],[data-button])]:col-end-5 in-[[data-toast]:has([data-description],[data-button])]:row-start-1",
-  description:
-    "mt-1 line-clamp-3 text-[13px] leading-5 text-(--toast-muted) select-text",
-  icon: "flex min-h-5 min-w-5 shrink-0 items-center justify-center in-[[data-toast]:has([data-description],[data-button])]:col-start-1 in-[[data-toast]:has([data-description],[data-button])]:row-start-1 in-[[data-toast]:has([data-description],[data-button])]:mt-0 in-[[data-toast]:has([data-description],[data-button])]:mr-3 in-[[data-toast]:has([data-description],[data-button])]:self-start",
-  title: "leading-5 font-medium text-(--toast-fg) select-text",
+    "order-last grid size-6 shrink-0 place-items-center rounded-md text-(--toast-muted) hover:bg-(--toast-fill) hover:text-(--toast-fg)",
+  description: "leading-4.5 text-(--toast-muted) select-text",
+  line: "flex min-w-0 items-center text-(--toast-muted) select-text",
+  title: "font-medium text-(--toast-fg) select-text",
 };
 
 function subscribeToVisibility(onChange: () => void) {
@@ -482,9 +505,29 @@ function ToastItem({
     setPlace({ index, offset });
   }
 
-  const icon =
-    toast.icon ?? (toast.kind === "default" ? undefined : ICONS[toast.kind]);
-  const { action, cancel } = toast;
+  const { action, cancel, description, lead, line, progress } = toast;
+  const hasButtons = Boolean(action) || Boolean(cancel);
+  const hasMark = toast.icon !== undefined || toast.kind !== "default";
+  const isRow =
+    toast.isRow ??
+    (!lead &&
+      line === undefined &&
+      description === undefined &&
+      progress === undefined &&
+      !(hasButtons && hasMark));
+  const isUndo = isToastButton(action) && action.label === UNDO_LABEL;
+  const areButtonsUnder =
+    !isRow && hasButtons && description !== undefined && !isUndo;
+  const isFullWidth =
+    !isRow &&
+    (areButtonsUnder ||
+      progress !== undefined ||
+      (hasButtons && (line !== undefined || description !== undefined)));
+  const mark =
+    toast.icon ??
+    (toast.kind === "default" ? undefined : (
+      <KindMark className={isRow ? undefined : "size-5.5"} kind={toast.kind} />
+    ));
   // A toast going with the focus in it hands the focus to its list, which
   // would otherwise drop it to the page once the toast is inert.
   const keepFocus = () => {
@@ -506,6 +549,40 @@ function ToastItem({
     }
   };
 
+  const buttons = hasButtons && (
+    <>
+      {isToastButton(action) ? (
+        <ToastActionButton
+          button={action}
+          className={PARTS.action}
+          data-action=""
+          isRow={isRow}
+          onPress={(event) => {
+            pressButton(action, event, { mayStay: true });
+          }}
+        />
+      ) : (
+        action
+      )}
+      {isToastButton(cancel) ? (
+        <ToastActionButton
+          button={cancel}
+          className={PARTS.cancel}
+          data-cancel=""
+          isRow={isRow}
+          onPress={(event) => {
+            pressButton(cancel, event, { mayStay: false });
+          }}
+        />
+      ) : (
+        cancel
+      )}
+    </>
+  );
+  const lineText = line !== undefined && (
+    <ToastLineText isRow={isRow} line={line} />
+  );
+
   return (
     // Not Radix's `Toast.Root`, which is a dismissable layer: Escape would
     // close the newest toast, and while one was up an open dialog would never
@@ -513,7 +590,23 @@ function ToastItem({
     <li
       aria-atomic
       aria-live="off"
-      className={cn(HUD_TOAST, toast.classNames?.toast)}
+      className={cn(
+        HUD_TOAST,
+        isFullWidth ? "w-(--width)" : "w-fit max-w-(--width)",
+        isRow
+          ? cn(
+              "items-center gap-2.5 py-2 pl-3",
+              mark === undefined && "pl-4",
+              toast.kind === "loading" ? "pr-4" : "pr-2",
+            )
+          : cn(
+              "gap-3 p-2.5",
+              areButtonsUnder ? "items-start py-3" : "items-center",
+              !lead && mark === undefined && "pl-4",
+              toast.kind === "loading" && !hasButtons && "pr-3.5",
+            ),
+        toast.classNames?.toast,
+      )}
       data-front={index === 0}
       data-kind={toast.kind}
       data-removed={toast.leaving !== undefined}
@@ -541,7 +634,10 @@ function ToastItem({
         {toast.kind !== "loading" && (
           <button
             aria-label="Close toast"
-            className={PARTS.close}
+            className={cn(
+              PARTS.close,
+              !isRow && (areButtonsUnder ? "-mt-0.5" : "-ml-1"),
+            )}
             data-close-button=""
             onClick={() => {
               keepFocus();
@@ -552,47 +648,101 @@ function ToastItem({
             <XIcon className="size-3" />
           </button>
         )}
-        {icon !== undefined && icon !== null && (
-          <div className={PARTS.icon} data-icon="">
-            {icon}
+        {!isRow && lead ? (
+          <div className="shrink-0" data-icon="">
+            {lead}
           </div>
+        ) : (
+          mark !== undefined && (
+            <div
+              className={cn(
+                "grid shrink-0 place-items-center",
+                !isRow && "min-h-4.5 w-9",
+                areButtonsUnder && "-mt-0.5",
+              )}
+              data-icon=""
+            >
+              {mark}
+            </div>
+          )
         )}
-        <div className={PARTS.content} data-content="">
-          <div className={PARTS.title} data-title="">
+        <div
+          className={cn(
+            "min-w-0 flex-1",
+            isRow && "flex items-center gap-1.5",
+            !isRow && !isFullWidth && "pr-1",
+          )}
+          data-content=""
+        >
+          <div
+            className={cn(
+              PARTS.title,
+              isRow ? "leading-5" : "leading-4.5",
+              isRow && line !== undefined && "shrink-0",
+            )}
+            data-title=""
+          >
             {textOf(toast.title)}
           </div>
-          {toast.description !== undefined && (
-            <div className={PARTS.description} data-description="">
-              {textOf(toast.description)}
+          {lineText}
+          {description !== undefined && (
+            <div
+              className={cn(
+                PARTS.description,
+                line === undefined ? "mt-px" : "mt-1",
+              )}
+              data-description=""
+            >
+              {textOf(description)}
             </div>
           )}
+          {progress !== undefined && <ProgressBar percent={progress} />}
+          {areButtonsUnder && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">{buttons}</div>
+          )}
         </div>
-        {isToastButton(cancel) ? (
-          <ToastActionButton
-            button={cancel}
-            className={PARTS.cancel}
-            data-cancel=""
-            onPress={(event) => {
-              pressButton(cancel, event, { mayStay: false });
-            }}
-          />
-        ) : (
-          cancel
-        )}
-        {isToastButton(action) ? (
-          <ToastActionButton
-            button={action}
-            className={PARTS.action}
-            data-action=""
-            onPress={(event) => {
-              pressButton(action, event, { mayStay: true });
-            }}
-          />
-        ) : (
-          action
-        )}
+        {!areButtonsUnder && buttons}
       </>
     </li>
+  );
+}
+
+/** The line under a title, or beside it on one row: its name cut in the middle, what follows the name whole. */
+function ToastLineText({ isRow, line }: { isRow: boolean; line: ToastLine }) {
+  const { after, icon, isFile, text }: Exclude<ToastLine, string> =
+    typeof line === "string" ? { text: line } : line;
+  return (
+    <div
+      className={cn(PARTS.line, isRow ? "leading-5" : "mt-px leading-4.5")}
+      data-line=""
+    >
+      {icon !== undefined && (
+        <span className="mr-1.5 grid shrink-0 place-items-center">{icon}</span>
+      )}
+      <MiddleTruncate extension={isFile} text={text} />
+      {after !== undefined && (
+        <span className="shrink-0 whitespace-pre"> {after}</span>
+      )}
+    </div>
+  );
+}
+
+/** How far along a toast's work is. */
+function ProgressBar({ percent }: { percent: number }) {
+  return (
+    <div
+      aria-label="Progress"
+      aria-valuemax={100}
+      aria-valuemin={0}
+      aria-valuenow={Math.round(percent)}
+      className="mt-2 mb-0.5 h-1 overflow-hidden rounded-full bg-(--toast-fill-hover)"
+      role="progressbar"
+    >
+      <div
+        className="h-full rounded-full bg-(--toast-fg) opacity-85 transition-[width] duration-300 motion-reduce:transition-none"
+        style={{ width: `${Math.min(Math.max(percent, 0), 100)}%` }}
+      />
+    </div>
   );
 }
 
@@ -600,6 +750,7 @@ function ToastItem({
 function ToastActionButton({
   button,
   className,
+  isRow,
   onPress,
   ...data
 }: {
@@ -607,12 +758,17 @@ function ToastActionButton({
   className: string;
   "data-action"?: string;
   "data-cancel"?: string;
+  isRow: boolean;
   onPress: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <button
       {...data}
-      className={className}
+      className={buttonVariants({
+        className: cn(className, !isRow && "h-7"),
+        size: "xs",
+        variant: "ghost",
+      })}
       data-button=""
       onClick={onPress}
       type="button"
@@ -628,13 +784,17 @@ const ANNOUNCE_MS = 1000;
 /**
  * Says each toast as it comes up, and again when it is shown again, through
  * one live region that is always there: words put into a region as it mounts
- * are often not read.
+ * are often not read. One showing how far along its work is, is said again
+ * only when its title changes, not at each step.
  */
 function ToastAnnouncer({ toasts }: { toasts: readonly Toast[] }) {
   const [words, setWords] = useState("");
   const newest = toasts[0];
   const key = newest?.key;
-  const showings = newest?.showings;
+  const showing =
+    newest?.progress !== undefined && typeof newest.title === "string"
+      ? newest.title
+      : newest?.showings;
   useEffect(() => {
     if (key === undefined) {
       return;
@@ -648,7 +808,7 @@ function ToastAnnouncer({ toasts }: { toasts: readonly Toast[] }) {
     return () => {
       clearTimeout(clear);
     };
-  }, [key, showings]);
+  }, [key, showing]);
   return (
     <div aria-atomic aria-live="assertive" className="sr-only" role="status">
       {words}

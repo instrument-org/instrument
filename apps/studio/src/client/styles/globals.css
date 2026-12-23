@@ -3008,6 +3008,10 @@ code[data-stream-frame=""] {
   /* Dark mode's `--destructive`. */
   --toast-error: #ef6b82;
   --toast-warning: var(--warning-300);
+  /* Under what leads a toast: a file's or a chat's icon, and a logo, whose
+     own color may be as dark as the glass, so it sits on a darker ground. */
+  --toast-tile: rgb(255 255 255 / 0.1);
+  --toast-plate: rgb(0 0 0 / 0.38);
   /* Developer mode's blue, which a page of the other shade draws: light mode
      reaches for 700, so on this dark glass 700 is the light blue. */
   --dev-700: var(--dev-200);
@@ -3023,6 +3027,7 @@ code[data-stream-frame=""] {
   --border: var(--toast-edge);
   --input: var(--toast-edge);
   --ring: var(--toast-muted);
+  color-scheme: dark;
 
   border-radius: 12px;
   background: var(--toast-bg);
@@ -3048,9 +3053,12 @@ code[data-stream-frame=""] {
   --toast-error: var(--error-500);
   /* Amber that still reads yellow on the light glass. */
   --toast-warning: #d19a00;
+  --toast-tile: rgb(0 0 0 / 0.05);
+  --toast-plate: rgb(0 0 0 / 0.05);
   /* Dark mode reaches for developer 300, so on this light glass 300 is the
      dark blue. */
   --dev-300: var(--dev-800);
+  color-scheme: light;
 }
 
 /* Where a toast stands and how it moves (`components/ui/toaster.tsx`). The

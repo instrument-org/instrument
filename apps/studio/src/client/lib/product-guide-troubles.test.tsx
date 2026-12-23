@@ -192,7 +192,6 @@ function card(
   return (
     <MessageError
       chatId={CHAT_ID}
-      compact
       draws={draws}
       isAgentRunning={false}
       isLastMessage
@@ -258,9 +257,10 @@ async function seen(
     fireEvent.click(opener);
     await act(() => Promise.resolve());
   }
-  const title = [...root.querySelectorAll("span.font-medium")].find(
-    (span) => !span.closest("button") && !span.closest("p"),
-  );
+  // A box's title (`ChatBoxHead`), or a line's or toast's own.
+  const title = [
+    ...root.querySelectorAll("div.font-medium, span.font-medium"),
+  ].find((each) => !each.closest("button") && !each.closest("p"));
   const words = [...root.querySelectorAll("p")]
     .filter((p) => !p.classList.contains("font-mono"))
     .map((p) => plain(p.textContent));

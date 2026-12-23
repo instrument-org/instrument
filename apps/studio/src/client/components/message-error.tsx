@@ -16,7 +16,6 @@ import {
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PauseCircleIcon } from "@phosphor-icons/react/PauseCircle";
-import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { WifiSlashIcon } from "@phosphor-icons/react/WifiSlash";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -47,6 +46,14 @@ import { feedbackReport } from "../lib/problem-reports";
 import { planAccountStop, planAccountStopLine } from "../lib/plan-account-stop";
 import { cn } from "../lib/utils";
 import { rpcClient } from "../rpc/client";
+import {
+  ChatBox,
+  ChatBoxActions,
+  ChatBoxBody,
+  ChatBoxHead,
+  ChatBoxLine,
+} from "./chat-box";
+import { ChatLineIcon } from "./chat-line";
 import { CopyButton } from "./copy-button";
 import { chatListOptions } from "./window/chat-list-query";
 import { Button } from "./ui/button";
@@ -66,11 +73,6 @@ type MessageErrorData = NonNullable<
 interface MessageErrorProps {
   /** The chat a report about the error sends along. */
   chatId: ChatId;
-  /**
-   * One quiet line in the reply's column, for the bubbles: what happened and
-   * the actions, with our sentence and the provider's account under Details.
-   */
-  compact?: boolean;
   /** What `errorOutcomeOf` decided it draws; a card when nothing says otherwise. */
   draws?: "card" | "cut-off" | "nothing" | "online-retry";
   isAgentRunning: boolean;
@@ -88,8 +90,6 @@ interface MessageErrorProps {
 
 /** Runs the turn again; with `ifIdle`, only if nothing is running in its session. */
 export type RunAgain = (options?: { ifIdle: boolean }) => void;
-
-/** A failure's mark, in the box every row of a turn draws its mark in. */
 
 /** The action the sign-in's own button stands for. */
 const SIGN_IN = "sign-in";
@@ -117,7 +117,6 @@ const PLAN_OF = {
  */
 export function MessageError({
   chatId,
-  compact = false,
   draws = "card",
   isAgentRunning,
   isLastMessage,
@@ -306,7 +305,7 @@ export function MessageError({
   const signsIn = showActions && actions.includes(SIGN_IN);
   const waitingIn =
     plan === undefined || !signsIn ? undefined : planConnect.waitingIn(plan);
-  const signInButton = (size: "sm" | "xs") =>
+  const signInButton =
     plan === undefined ? null : (
       <SignInButton
         canSignInHere={planConnect.canSignInHere}
@@ -325,8 +324,8 @@ export function MessageError({
             where,
           });
         }}
-        size={size}
-        variant={size === "xs" ? "ghost" : "default"}
+        size="compact"
+        variant="brand"
         waiting={waitingIn !== undefined}
       />
     );
@@ -358,30 +357,23 @@ export function MessageError({
       }),
     );
   };
-  const reportButton = (size: "sm" | "xs") =>
-    reportSent ? (
-      <span
-        className={cn(
-          "inline-flex items-center gap-1 px-2 text-muted-foreground",
-          size === "sm" ? "h-8" : "-my-1 h-6",
-        )}
-      >
-        <CheckIcon className="size-3.5 text-brand-600" />
-        Report sent
-      </span>
-    ) : (
-      <Button
-        className={cn(size === "xs" && "-my-1")}
-        onClick={sendReport}
-        size={size}
-        variant="ghost-muted"
-      >
-        Send a report
-      </Button>
-    );
+  const reportButton = reportSent ? (
+    <span className="inline-flex h-7 items-center gap-1.5 text-[13px] text-muted-foreground">
+      <CheckIcon className="size-3.5 text-brand-600" />
+      Report sent
+    </span>
+  ) : (
+    <Button
+      className="-ml-2.5"
+      onClick={sendReport}
+      size="compact"
+      variant="ghost-muted"
+    >
+      Send a report
+    </Button>
+  );
 
-  const past = !isLastMessage;
-  if (past && !expandedPast && compact) {
+  if (!isLastMessage && !expandedPast) {
     return (
       <button
         className="group/row flex h-7 max-w-full min-w-0 items-center gap-2 rounded-lg text-left text-sm"
@@ -394,190 +386,72 @@ export function MessageError({
         <span className="min-w-0 truncate text-muted-foreground group-hover/row:text-foreground">
           {title}
         </span>
-        <CaretRightIcon className="size-3 shrink-0 text-muted-foreground" />
+        <CaretRightIcon className="size-3 shrink-0 text-faint-foreground" />
       </button>
-    );
-  }
-  if (past && !expandedPast) {
-    return (
-      <button
-        className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs text-muted-foreground hover:bg-black/3 dark:hover:bg-white/3"
-        onClick={() => {
-          setExpandedPast(true);
-        }}
-        type="button"
-      >
-        <WarningIcon className="size-3.5 shrink-0 text-warning-700 dark:text-warning-300" />
-        <span className="truncate">{title}</span>
-      </button>
-    );
-  }
-
-  if (compact) {
-    const hasDetails = canReadProviderText;
-    const fixes = signsIn ? [] : offered;
-    return (
-      <div className="flex flex-col gap-1" role="alert">
-        <div className="flex min-h-7 items-center gap-2">
-          <WarningMark />
-          <span className="min-w-0 text-sm font-medium text-foreground">
-            {title}
-          </span>
-        </div>
-        {/* Everything under the title starts at its words, so nothing wraps back under the mark. */}
-        <div className="flex flex-col gap-2.5 pl-7">
-          <div className="flex flex-col gap-0.5 text-sm text-muted-foreground">
-            <p className="text-pretty">
-              {waitingIn === undefined ? (
-                body
-              ) : (
-                <SignInWaitingLine where={waitingIn} />
-              )}
-            </p>
-            {providerLine && (
-              <p className="text-pretty text-muted-foreground/80">
-                {providerLine}
-              </p>
-            )}
-          </div>
-          {(signsIn || fixes.length > 0 || hasDetails || reportable) && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {signsIn && signInButton("sm")}
-              {signsIn &&
-                offered.map((action) => (
-                  <Button
-                    key={action.label}
-                    onClick={action.onClick}
-                    size="sm"
-                    variant="outline"
-                  >
-                    {action.label}
-                  </Button>
-                ))}
-              {fixes.map((action, index) => (
-                <Button
-                  key={action.label}
-                  onClick={action.onClick}
-                  size="sm"
-                  variant={index === 0 ? "default" : "outline"}
-                >
-                  {action.label}
-                </Button>
-              ))}
-              {hasDetails ? (
-                <Button
-                  aria-expanded={showDetails}
-                  onClick={() => {
-                    setShowDetails(!showDetails);
-                  }}
-                  size="sm"
-                  variant="ghost-muted"
-                >
-                  <CaretRightIcon
-                    className={cn(
-                      "transition-transform",
-                      showDetails && "rotate-90",
-                    )}
-                  />
-                  Details
-                </Button>
-              ) : (
-                reportable && reportButton("sm")
-              )}
-            </div>
-          )}
-          {hasDetails && showDetails && (
-            <div className="flex flex-col gap-2">
-              <ErrorDetails error={error} message={message} />
-              {reportable && <div>{reportButton("sm")}</div>}
-            </div>
-          )}
-        </div>
-      </div>
     );
   }
 
   return (
-    <div
-      className="w-full rounded-xl border border-black/8 bg-card px-4 py-3.5 text-sm dark:border-white/8"
-      role="alert"
-    >
-      <div className="flex items-start gap-3">
-        <WarningIcon className="mt-0.5 size-4 shrink-0 text-warning-700 dark:text-warning-300" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="font-medium text-foreground">{title}</span>
-          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-            <p className="min-w-48 flex-1 text-muted-foreground">
-              {waitingIn === undefined ? (
-                body
-              ) : (
-                <SignInWaitingLine where={waitingIn} />
-              )}
-            </p>
-            {signsIn && (
-              <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5">
-                {offered.map((action) => (
-                  <Button
-                    className="text-foreground"
-                    key={action.label}
-                    onClick={action.onClick}
-                    size="sm"
-                    variant="outline"
-                  >
-                    {action.label}
-                  </Button>
-                ))}
-                {signInButton("sm")}
-              </div>
-            )}
-          </div>
-          {providerLine && (
-            <p className="text-muted-foreground/80">{providerLine}</p>
+    <ChatBox role="alert">
+      <ChatBoxHead icon={<WarningMark className="size-4.5" />} title={title}>
+        <ChatBoxLine>
+          {waitingIn === undefined ? (
+            body
+          ) : (
+            <SignInWaitingLine where={waitingIn} />
           )}
-
-          {(!signsIn && offered.length > 0) ||
-          canReadProviderText ||
-          reportable ? (
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              {!signsIn &&
-                offered.map((action, index) => (
-                  <Button
-                    key={action.label}
-                    onClick={action.onClick}
-                    size="sm"
-                    variant={index === 0 ? "default" : "outline"}
-                  >
-                    {action.label}
-                  </Button>
-                ))}
-              {canReadProviderText && (
-                <Button
-                  aria-expanded={showDetails}
-                  onClick={() => {
-                    setShowDetails(!showDetails);
-                  }}
-                  size="sm"
-                  variant="ghost-muted"
-                >
-                  <CaretRightIcon
-                    className={cn(
-                      "transition-transform",
-                      showDetails && "rotate-90",
-                    )}
-                  />
-                  Details
-                </Button>
-              )}
-              {reportable && reportButton("sm")}
-            </div>
-          ) : null}
-
-          {canReadProviderText && showDetails && (
-            <ErrorDetails error={error} message={message} />
-          )}
-        </div>
-      </div>
-    </div>
+        </ChatBoxLine>
+        {providerLine && <ChatBoxLine>{providerLine}</ChatBoxLine>}
+      </ChatBoxHead>
+      {(signsIn || offered.length > 0 || canReadProviderText || reportable) && (
+        <ChatBoxActions
+          start={
+            canReadProviderText ? (
+              <Button
+                aria-expanded={showDetails}
+                className="-ml-2.5"
+                onClick={() => {
+                  setShowDetails(!showDetails);
+                }}
+                size="compact"
+                variant="ghost-muted"
+              >
+                <CaretRightIcon
+                  className={cn(
+                    "transition-transform",
+                    showDetails && "rotate-90",
+                  )}
+                />
+                Details
+              </Button>
+            ) : reportable ? (
+              reportButton
+            ) : undefined
+          }
+        >
+          {/* The first way forward is the filled one, at the right edge. */}
+          {offered.toReversed().map((action) => (
+            <Button
+              key={action.label}
+              onClick={action.onClick}
+              size="compact"
+              variant={
+                !signsIn && action === offered[0] ? "brand" : "secondary"
+              }
+            >
+              {action.label}
+            </Button>
+          ))}
+          {signsIn && signInButton}
+        </ChatBoxActions>
+      )}
+      {canReadProviderText && showDetails && (
+        <ChatBoxBody>
+          <ErrorDetails error={error} message={message} />
+          {reportable && <div className="mt-2">{reportButton}</div>}
+        </ChatBoxBody>
+      )}
+    </ChatBox>
   );
 }
 
@@ -847,7 +721,7 @@ function ErrorDetails({
   const body = detailBody(error);
 
   return (
-    <div className="relative mt-2 flex flex-col gap-3 rounded-lg bg-black/3 p-3 pr-10 text-xs dark:bg-white/3">
+    <div className="relative flex flex-col gap-3 rounded-lg bg-black/3 p-3 pr-10 text-xs dark:bg-white/3">
       <CopyButton
         className="absolute top-2 right-2 size-6 rounded-sm p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
         iconSize={14}
@@ -936,7 +810,7 @@ function AppClosedLine({
   onContinue: (() => void) | undefined;
 }) {
   return (
-    <StopRow mark={<PauseCircleIcon className="size-3 text-foreground/70" />}>
+    <StopRow mark={<PauseCircleIcon />}>
       {APP_NAME} closed before this reply finished.
       {onContinue && (
         <Button
@@ -954,7 +828,7 @@ function AppClosedLine({
 
 /**
  * A line a turn stopped on, drawn as the transcript's other rows are: the
- * mark in their 20px box and words at their size, so it lines up with the
+ * mark in their 16px place and words at their size, so it lines up with the
  * steps above it. Whatever follows the words wraps under them, not the mark.
  */
 function StopRow({
@@ -967,9 +841,7 @@ function StopRow({
 } & React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div className="flex min-h-7 items-start gap-2 text-sm" {...rest}>
-      <span className="mt-1 flex size-5 shrink-0 items-center justify-center rounded-lg bg-black/5 dark:bg-white/5">
-        {mark}
-      </span>
+      <ChatLineIcon className="mt-1.5">{mark}</ChatLineIcon>
       <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-1 text-muted-foreground">
         {children}
       </div>
@@ -980,10 +852,7 @@ function StopRow({
 /** How a turn our platform turned away for the plan ends: one plain line. */
 function BillingStopLine({ text }: { text: string }) {
   return (
-    <StopRow
-      data-billing-stop-line
-      mark={<PauseCircleIcon className="size-3 text-foreground/70" />}
-    >
+    <StopRow data-billing-stop-line mark={<PauseCircleIcon />}>
       {text}
     </StopRow>
   );
@@ -1001,35 +870,27 @@ function OnlineRetryNotice({
     return (
       <StopRow
         data-online-retry={retry}
-        mark={<Spinner className="size-3 text-foreground/70" delay={0} />}
+        mark={<Spinner className="size-3.5" delay={0} />}
       >
         You’re back online. Trying again.
       </StopRow>
     );
   }
   return (
-    <div className="flex flex-col gap-1" data-online-retry={retry}>
-      <div className="flex min-h-7 items-center gap-2">
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-lg bg-black/5 dark:bg-white/5">
-          <WifiSlashIcon className="size-3 text-foreground/70" />
-        </span>
-        <span className="min-w-0 text-sm font-medium text-foreground">
-          Couldn’t connect
-        </span>
-      </div>
-      <div className="flex flex-col gap-2.5 pl-7">
-        <p className="text-sm text-pretty text-muted-foreground">
+    <ChatBox data-online-retry={retry}>
+      <ChatBoxHead icon={<WifiSlashIcon />} title="Couldn’t connect">
+        <ChatBoxLine>
           {`You’re offline. ${APP_NAME} will try again when you’re back online.`}
-        </p>
-        {onTryNow && (
-          <div>
-            <Button onClick={onTryNow} size="sm">
-              Try now
-            </Button>
-          </div>
-        )}
-      </div>
-    </div>
+        </ChatBoxLine>
+      </ChatBoxHead>
+      {onTryNow && (
+        <ChatBoxActions>
+          <Button onClick={onTryNow} size="compact" variant="brand">
+            Try now
+          </Button>
+        </ChatBoxActions>
+      )}
+    </ChatBox>
   );
 }
 
@@ -1040,10 +901,12 @@ function OnlineRetryNotice({
 function WaitingForCapacityLine() {
   return (
     <div
-      className="flex items-center gap-2 px-1 text-xs"
+      className="flex min-h-7 items-center gap-2 text-sm"
       data-billing-waiting-line
     >
-      <Spinner className="size-3.5 text-muted-foreground" delay={0} />
+      <ChatLineIcon>
+        <Spinner className="size-3.5" delay={0} />
+      </ChatLineIcon>
       <span className="brand-shiny-text">
         Waiting for one of your other tasks to finish
         <ShimmerSweep text="Waiting for one of your other tasks to finish" />

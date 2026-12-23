@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AbsolutePathSchema } from "../schemas/paths";
 import { ensureBinPrograms, NPM_PACKAGE } from "./bin-programs";
+import { dlxPlan } from "./dlx-outside";
+import { mxcState } from "./native-sandbox/mxc";
 import { pythonBaseDir } from "./python-base";
 import { runtimeLayout } from "./runtime-dir";
 import { runNative } from "./shell-commands/pipe-stage";
@@ -17,6 +19,11 @@ vi.mock(import("./python-base"), async (importOriginal) => ({
   ...(await importOriginal()),
   pythonBaseDir: vi.fn(),
 }));
+
+vi.mock(import("./native-sandbox/mxc"), async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, mxcState: vi.fn(original.mxcState) };
+});
 
 /** A pnpm that prints what it was run with. */
 const FAKE_PNPM = `console.log(JSON.stringify({
@@ -39,6 +46,76 @@ if [ "$1" = venv ]; then
   : > "$venv/bin/python"
 fi
 `;
+
+/** A program that prints the name it was written with and what it was run with. */
+const printsItself = (name: string) =>
+  `console.log([${JSON.stringify(name)}, ...process.argv.slice(2)].join(" "));\n`;
+
+// The script itself rather than its launcher, so it runs on every platform.
+describe("npm in bin/ where the sandbox refuses dlx's links", () => {
+  const config = getWorkspaceConfig();
+  let root: string;
+  let personsNode: string;
+
+  const npm = (...args: string[]) => {
+    const { bin } = runtimeLayout(getWorkspaceConfig().runtimeDir);
+    return spawnSync(
+      process.execPath,
+      [path.join(bin, ".programs.mjs"), "npm", ...args],
+      {
+        encoding: "utf8",
+        env: { PATH: [bin, personsNode].join(path.delimiter) },
+      },
+    );
+  };
+
+  const installNpm = (folder: string, name: string) => {
+    const cli = path.join(folder, "node_modules", "npm", "bin", "npm-cli.js");
+    fs.mkdirSync(path.dirname(cli), { recursive: true });
+    fs.writeFileSync(cli, printsItself(name));
+  };
+
+  beforeEach(async () => {
+    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "bin-npm-")));
+    personsNode = path.join(root, "persons-node");
+    fs.writeFileSync(path.join(root, "pnpm.mjs"), printsItself("pnpm"));
+    setWorkspaceConfig({
+      ...config,
+      pnpmBinPath: AbsolutePathSchema.parse(path.join(root, "pnpm.mjs")),
+      runtimeDir: AbsolutePathSchema.parse(path.join(root, "runtime")),
+    });
+    vi.mocked(mxcState).mockReturnValue("works");
+    await ensureBinPrograms();
+  });
+
+  afterEach(() => {
+    vi.mocked(mxcState).mockReset();
+    setWorkspaceConfig(config);
+    fs.rmSync(root, { force: true, recursive: true });
+  });
+
+  it("runs the npm the shell installed, before the person's", () => {
+    const { dir } = dlxPlan([NPM_PACKAGE])!;
+    installNpm(dir, "installed");
+    installNpm(personsNode, "persons");
+
+    expect(npm("test", "--", "a b").stdout).toBe("installed test -- a b\n");
+  });
+
+  it("runs the person's where the shell has installed none", () => {
+    installNpm(personsNode, "persons");
+
+    expect(npm("test").stdout).toBe("persons test\n");
+  });
+
+  it("says how to get one where there is neither, without trying dlx", () => {
+    expect(npm("test")).toMatchObject({
+      status: 1,
+      stderr: expect.stringContaining("Run `npm --version` once"),
+      stdout: "",
+    });
+  });
+});
 
 describe.skipIf(process.platform === "win32")("the programs in bin/", () => {
   const config = getWorkspaceConfig();

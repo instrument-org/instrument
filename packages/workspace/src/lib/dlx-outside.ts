@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -8,9 +7,8 @@ import {
 } from "node:fs";
 import path from "node:path";
 
+import { dlxFolder } from "./dlx-folder";
 import { isRegistrySpec, outsidePlan } from "./pnpm-outside";
-import { runtimeLayout } from "./runtime-dir";
-import { getWorkspaceConfig } from "./workspace-config";
 import { type WorkspaceFsLayout } from "./workspace-fs-layout";
 
 /**
@@ -64,18 +62,10 @@ export function dlxPlan(args: readonly string[]): DlxPlan | undefined {
   if (!wanted.every(isRegistrySpec)) {
     return undefined;
   }
-  const key = createHash("sha256")
-    .update(wanted.toSorted().join("\n"))
-    .digest("hex")
-    .slice(0, 16);
   return {
     args: args.slice(index + 1),
     command: packages.length > 0 ? command : unscoped(nameOf(command)),
-    dir: path.join(
-      runtimeLayout(getWorkspaceConfig().runtimeDir).caches,
-      "dlx",
-      key,
-    ),
+    dir: dlxFolder(wanted),
     packages: wanted,
   };
 }

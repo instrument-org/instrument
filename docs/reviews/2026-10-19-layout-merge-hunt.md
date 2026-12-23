@@ -51,6 +51,7 @@ A retroactive review of the workspace-layout merge and what landed around it, re
 - Where: [message.ts:181](/packages/workspace/src/rpc/routes/message.ts#L181), [fold.ts:39](/packages/workspace/src/lib/records/fold.ts#L39)
 - What: nothing tells one computer that the other is mid-turn, so a follow-up starts a second turn, and the transcript and later model requests interleave by each computer's clock. The fold computes a forked flag nothing reads. The review's argument for acting before 2.0: older builds skip record kinds they do not know, so a turn record added later is ignored by every build already installed.
 - Declined because: two turns only overlap when a person sends a message on each computer while the other is mid-turn (nothing sends on its own), and multi-computer use is supported only as format compatibility, with no cross-computer experience; the chat-records plan chose no lease between devices in v1. Revisit when cross-computer use is built and tested, keeping in mind the record-kind argument above.
+- Note: open again as finding F of [2026-12-23-false-picture-audit.md](2026-12-23-false-picture-audit.md), now that a chat can be used from more than one computer.
 
 ### H. Renaming a chat's folder while the app runs splits its work into two folders
 

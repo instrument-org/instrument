@@ -1,6 +1,6 @@
 # Run the workspace in its host process
 
-Status: open. Stages A to F are built: main always runs the workspace in its host process, with no flag, and Scheduled Chats has no flag either. Left before it is done: the checks and measurements under [Still to do](#still-to-do). This is step 5 of [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), the step that moves the workspace actor into the utility process step 3 built, plus what steps 6 and 7 need from it. That plan owns the direction and the survey; this one owns the build: what crosses the boundary, in what order, what happens to the protections main has grown, and how the move is measured before it becomes the default.
+Status: open. Stages A to F are built: main always runs the workspace in its host process, with no flag, and Scheduled Chats has no flag either. Left before it is done: [the workspace config after the split](#the-workspace-config-after-the-split), and what real use answers in [the follow-up](../follow-ups/workspace-host-in-real-use.md). This is step 5 of [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), the step that moves the workspace actor into the utility process step 3 built, plus what steps 6 and 7 need from it. That plan owns the direction and the survey; this one owns the build: what crosses the boundary, in what order, what happens to the protections main has grown, and how the move is measured before it becomes the default.
 
 ## Why
 
@@ -213,9 +213,7 @@ On Windows, `studio-drive stop` quit an idle instance with the whole teardown an
 
 ### Still to do
 
-- Watch quit on a laptop under memory pressure.
-- Measure a packaged build's code signing, run the stack sampler with the inspect fuse off, and run the Windows checks with Defender scanning the host.
-- Read the host's event-loop delay under load, the seven-chat case, and input from the system's event queue during a hold, which the measurement sent through CDP; build the seven-chat fixtures only once a number asks for them.
+What the checks before the beta could not answer (quit under memory pressure on a laptop, the host's event loop and memory with many chats working, Windows with Defender scanning, code signing, input from the system's event queue during a hold) is read from real use in [the follow-up](../follow-ups/workspace-host-in-real-use.md). What is left to build is [the workspace config after the split](#the-workspace-config-after-the-split).
 
 ## The protections main has grown
 

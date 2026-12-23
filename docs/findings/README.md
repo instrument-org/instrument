@@ -88,6 +88,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [What the in-app browser reports about itself](in-app-browser-self-report.md): current, except that the identity the guest presents has changed since.
 - [Leaking z-index stacks in the renderer](leaking-z-index-stacks.md): resolved for the surfaces listed below;
 - [The Linux keyring check always said yes](linux-keyring-check-always-says-yes.md): fixed, checked on Ubuntu 26.04 GNOME 50 (Wayland) and Kubuntu-style Plasma 5.27 (X11) on aarch64.
+- [Local models on common hardware cannot run the product](local-models-on-common-hardware-cannot-run-the-product.md): closed, measured 2026-12-22 and 2026-12-23 on seven of the product's own evals, three runs each.
 - [Local transcription: engine choice](local-transcription-engine.md): the engine comparison is deliberately left unresolved, because the measurement that would settle it has not been run.
 - [The loopback block stops curl, not native interpreters](loopback-block-is-curl-only.md): resolved by lifting the block rather than enforcing it: `curl` and `web_fetch` reach the whole local network and refuse only Instrument's own workspace serve...
 - [Loading a Python skill popped the macOS Command Line Tools installer](macos-command-line-tools-dialog.md): resolved by the native sandbox closing the installer service, with `DEVELOPER_DIR` kept only for local MCP servers;

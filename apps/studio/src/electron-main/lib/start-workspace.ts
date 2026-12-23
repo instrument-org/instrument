@@ -57,6 +57,31 @@ import { startTray } from "../tray/tray";
 
 let starting: Promise<void> | undefined;
 
+/** The device this app run writes as, once chosen. */
+let deviceIdOfRun: DeviceId | undefined;
+
+/** Main's starters of the workspace that finished this app run, by name (`startOnce`). */
+const startersDone = new Set<string>();
+
+/**
+ * Runs `start`, one of main's starters of the workspace, once for the app's
+ * run: a start that failed and is asked for again skips each starter that
+ * finished before it failed, whose listeners and timers are up already,
+ * and runs the one that threw again.
+ */
+function startOnce(starter: string, start: () => unknown): void {
+  if (startersDone.has(starter)) {
+    return;
+  }
+  start();
+  startersDone.add(starter);
+}
+
+/** `startOnce` for a starter timed as the boot step `step`. */
+function startStepOnce(step: string, start: () => unknown): void {
+  startOnce(step, () => timeBootStepSync(step, start));
+}
+
 let markActorStarted: () => void = () => undefined;
 const actorStarted = new Promise<void>((resolve) => {
   markActorStarted = resolve;
@@ -98,47 +123,61 @@ export function startBrowserSession(): Promise<void> {
  * main's side is up, without waiting for the host's workspace to start
  * (`whenWorkspaceActorStarted`). At launch for a workspace that has a
  * folder, while the windows come up, and from setup's folder step once it
- * has placed one. A start that fails can be asked for again.
+ * has placed one. A start that fails can be asked for again, which keeps
+ * the device it chose and runs only the starters that had not finished
+ * (`startOnce`); the host's own start is `createWorkspaceActor`'s to retry.
  */
 export function startWorkspace(): Promise<void> {
   starting ??= (async () => {
     await startBrowserSession();
     // Chosen before the workspace starts, which writes every chat record
     // under it.
-    const deviceId = await timeBootStep("chooseDeviceId", chooseLaunchDeviceId);
-    void logWorkspacePlace();
+    deviceIdOfRun ??= await timeBootStep(
+      "chooseDeviceId",
+      chooseLaunchDeviceId,
+    );
+    const deviceId = deviceIdOfRun;
+    startOnce("logWorkspacePlace", logWorkspacePlace);
     const { recordsCopier, started } = await timeBootStep(
       "createWorkspaceActor",
       () => createWorkspaceActor(deviceId),
     );
     // Written in the local copy, which the copier's start set up.
-    void describeLaunchDevice(deviceId);
+    startOnce("describeLaunchDevice", () => describeLaunchDevice(deviceId));
     void started.then(markActorStarted);
     // Not waited for: a window that loads before they are read starts with
     // none and is sent them once they are, and a change it makes meanwhile
     // waits for them. On a synced folder after a restart, reading them has
     // taken most of a minute.
-    void timeBootStep("serveBookmarks", () => openBookmarks(deviceId));
-    writeGuidesAs(deviceId);
+    startOnce("serveBookmarks", () =>
+      timeBootStep("serveBookmarks", () => openBookmarks(deviceId)),
+    );
+    startOnce("writeGuidesAs", () => {
+      writeGuidesAs(deviceId);
+    });
     // Lists this computer's open tab groups in the workspace, for its other
     // computers to open a copy of from History.
-    timeBootStepSync("startTabGroupsFile", () => {
+    startStepOnce("startTabGroupsFile", () => {
       startTabGroupsFile(deviceId);
     });
     await timeBootStep("adoptFinderView", adoptFinderViewOnce);
-    timeBootStepSync("openDrafts", () => {
+    startStepOnce("openDrafts", () => {
       openDrafts(deviceId);
     });
-    void settleLaunchSends(deviceId, recordsCopier);
+    startOnce("settleLaunchSends", () =>
+      settleLaunchSends(deviceId, recordsCopier),
+    );
     // A turn that ended while no run of the workspace's host process was up
     // was heard by nothing, so each later run settles the drafts again as a
     // launch does.
-    settleSentDraftsOnLaterRuns((updatedBefore) =>
-      settleLaunchSends(deviceId, recordsCopier, updatedBefore),
-    );
+    startOnce("settleSentDraftsOnLaterRuns", () => {
+      settleSentDraftsOnLaterRuns((updatedBefore) =>
+        settleLaunchSends(deviceId, recordsCopier, updatedBefore),
+      );
+    });
     // Says in the workspace whether this computer is awake to answer, for a
     // phone choosing which computer sends its draft.
-    timeBootStepSync("startDeviceStatus", () =>
+    startStepOnce("startDeviceStatus", () =>
       startDeviceStatus({
         countBusy: async () =>
           (await hostClient().workspace.chats.agentStatus.aliveAgentCount())
@@ -148,7 +187,7 @@ export function startWorkspace(): Promise<void> {
     );
     // A draft a phone asked this computer to send, which it sends on the
     // chat's own model, or a new chat's on the default, as a window would.
-    timeBootStepSync("startSendingAskedDrafts", () =>
+    startStepOnce("startSendingAskedDrafts", () =>
       startSendingAskedDrafts({
         apply: applyDraftOpsInMain,
         carries: (draft) =>
@@ -196,7 +235,7 @@ export function startWorkspace(): Promise<void> {
     );
     // A draft this computer sent is kept until the turn its message started
     // ends, whichever window sent it.
-    timeBootStepSync("startFinishingAnsweredDrafts", () =>
+    startStepOnce("startFinishingAnsweredDrafts", () =>
       startFinishingAnsweredDrafts({
         apply: applyDraftOpsInMain,
         deviceId,
@@ -216,7 +255,7 @@ export function startWorkspace(): Promise<void> {
       }),
     );
     // A message sent to another computer settles when its turn there ends.
-    timeBootStepSync("startFinishingDraftsAnsweredElsewhere", () =>
+    startStepOnce("startFinishingDraftsAnsweredElsewhere", () =>
       startFinishingAnsweredDrafts({
         apply: applyDraftOpsInMain,
         deviceId,
@@ -237,7 +276,7 @@ export function startWorkspace(): Promise<void> {
         watch: watchDrafts,
       }),
     );
-    timeBootStepSync("startAgentCompletionNotifications", () =>
+    startStepOnce("startAgentCompletionNotifications", () =>
       startAgentCompletionNotifications({
         // With no window, a notification's click opens one where the app stays
         // running; elsewhere no window means the app is quitting.
@@ -247,17 +286,17 @@ export function startWorkspace(): Promise<void> {
         whenPhone: whenPhoneUsesWorkspace,
       }),
     );
-    timeBootStepSync("startAppIconAttention", () => {
+    startStepOnce("startAppIconAttention", () => {
       startAppIconAttention({ appWindow: getAppWindow });
     });
     // Chats this computer runs on a schedule, each run a turn of its own.
-    timeBootStepSync("startSchedules", () => {
+    startStepOnce("startSchedules", () => {
       startSchedules({ deviceId, revealChat });
     });
-    timeBootStepSync("startTray", () => {
+    startStepOnce("startTray", () => {
       startTray({ deviceId, revealChat });
     });
-    timeBootStepSync("startRun", () => {
+    startStepOnce("startRun", () => {
       startRun();
     });
   })().catch((error: unknown) => {
@@ -266,6 +305,29 @@ export function startWorkspace(): Promise<void> {
   });
   noteStarting(starting);
   return starting;
+}
+
+/**
+ * The end of a launch: its windows put up while the workspace starts
+ * (`started`), then main's routes served (`serveRoutes`) once that start is
+ * done, the launch's upgrades among it, so nothing a window asks of main
+ * reads the workspace before them. A start that fails fails the launch,
+ * which ends it (`handleBootFailure`), with main's routes never served.
+ */
+export async function openWindowsWhileStarting({
+  openWindows,
+  serveRoutes,
+  started,
+}: {
+  openWindows: () => void;
+  serveRoutes: () => Promise<void>;
+  started: Promise<void> | undefined;
+}): Promise<void> {
+  openWindows();
+  if (started) {
+    await started;
+  }
+  await serveRoutes();
 }
 
 /** The messages in a chat that name the draft they came from, by draft id. */

@@ -251,6 +251,32 @@ describe("the workspace's host process", () => {
     supervisor.kill();
   });
 
+  it("starts a host that stopped for good afresh, once its process has ended, and takes Help's notice back", async () => {
+    const {
+      startWorkspaceHost,
+      startWorkspaceHostAfresh,
+      workspaceProcessStoppedAt,
+    } = await load();
+    const supervisor = startWorkspaceHost();
+    lastHost().answerHello();
+    // While it runs, asking again starts no other.
+    startWorkspaceHostAfresh();
+    expect(children).toHaveLength(1);
+
+    supervisor.giveUp("link-failed", "could not be linked");
+    lastHost().crash("killed");
+    lastHost().child.stderr.end();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(workspaceProcessStoppedAt()).toBeDefined();
+
+    startWorkspaceHostAfresh();
+    expect(children).toHaveLength(2);
+    expect(lastHost().start.run).toBe(2);
+    expect(workspaceProcessStoppedAt()).toBeUndefined();
+    expect(published).toEqual(["notices.updated", "notices.updated"]);
+    supervisor.kill();
+  });
+
   it("puts a host that never started in Help, as it does a crash", async () => {
     const { HOST_ERROR } =
       await import("@instrument-org/workspace/workspace-host-protocol");

@@ -471,6 +471,23 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   }
 
   /**
+   * Starts the host as the next run after the supervisor stopped starting
+   * it (`HOST_RESTART_LIMIT`, an end in `NEVER_RETRIED`, `giveUp`), with
+   * none of its ends so far counted: a start of the workspace asked for
+   * again. Nothing while a host runs, which would be a second writer of
+   * this device's records, or once the quit has begun.
+   */
+  startAfresh(): void {
+    if (this.#stopped || this.#connection) {
+      return;
+    }
+    this.#gaveUp = undefined;
+    this.#endedAt = [];
+    clearTimeout(this.#restartTimer);
+    this.start();
+  }
+
+  /**
    * The quit's end of the host: asks it to shut down, gives it `waitMs` to
    * exit, then kills it. Starts no other.
    */

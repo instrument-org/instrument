@@ -133,9 +133,20 @@ const client = {
   },
 };
 
+/** Whether a run of the host process has started, as `hostClientNow` reads it. */
+const hostRun = vi.hoisted(() => ({ started: true }));
+class WorkspaceNotStartedError extends Error {}
+
 vi.mock("../lib/workspace-host-client", () => ({
   hostClient: () => client,
-  isWorkspaceNotStarted: () => false,
+  hostClientNow: () => {
+    if (!hostRun.started) {
+      throw new WorkspaceNotStartedError();
+    }
+    return client;
+  },
+  isWorkspaceNotStarted: (error: unknown) =>
+    error instanceof WorkspaceNotStartedError,
   postToHost: vi.fn(),
   whenHostReady: () => Promise.resolve(client),
 }));
@@ -157,6 +168,7 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 
 beforeEach(() => {
   vi.useFakeTimers();
+  hostRun.started = true;
 });
 
 afterEach(() => {
@@ -215,6 +227,18 @@ describe("main's side of the scheduled runs", () => {
     expect(count).toBe(undefined);
 
     deadline.abort();
+    await settle();
+    expect(count).toBe(0);
+  });
+  it("counts none at once while no run of the host process has started, a quit while it starts holding on nothing", async () => {
+    startSchedules({ deviceId: HERE, revealChat: vi.fn() });
+    hostRun.started = false;
+    let count: number | undefined;
+    void scheduledChatsQuitStops(new AbortController().signal).then(
+      (answer) => {
+        count = answer;
+      },
+    );
     await settle();
     expect(count).toBe(0);
   });

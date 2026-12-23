@@ -143,9 +143,11 @@ export function serveHostRuns<P extends SupportedMessagePort>({
   let pushing = false;
   let linkWatch: AwakeTimeout | undefined;
   let settleFirstStart: (started: boolean) => void = () => undefined;
-  const firstStart = new Promise<boolean>((resolve) => {
-    settleFirstStart = resolve;
-  });
+  const waitForFirstStart = () =>
+    new Promise<boolean>((resolve) => {
+      settleFirstStart = resolve;
+    });
+  let firstStart = waitForFirstStart();
 
   const watchForLink = () => {
     linkWatch?.clear();
@@ -285,7 +287,7 @@ export function serveHostRuns<P extends SupportedMessagePort>({
     /**
      * Lets the first run start, once the launch's upgrades are done.
      * Settles with true once a run has started, or with false once the host
-     * stopped for good before one did.
+     * stopped for good before one did (since `expectRuns`, where called).
      */
     startRuns(): Promise<boolean> {
       mayStart = true;
@@ -299,6 +301,16 @@ export function serveHostRuns<P extends SupportedMessagePort>({
     stoppedForGood(): void {
       linkWatch?.clear();
       settleFirstStart(false);
+    },
+    /**
+     * The host is started afresh after it stopped for good: its next run
+     * is waited for again and starts as a launch's first does, once
+     * `startRuns` lets it after the upgrades are made in it.
+     */
+    expectRuns(): void {
+      mayStart = false;
+      firstStart = waitForFirstStart();
+      watchForLink();
     },
   };
 }

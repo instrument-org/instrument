@@ -402,6 +402,36 @@ describe("main's side of each run of the host process", () => {
     expect(await started).toBe(false);
   });
 
+  it("waits for the first run of a host started afresh after it stopped for good, and starts it once the upgrades are done again", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const main = await freshMain();
+    const { HOST_LINK_WAIT_MS } = await import("./workspace-host-process");
+    const { gaveUp, runs } = serveRuns(main);
+    const first = hostRun(1);
+    void runs.linked(first.served);
+    void runs.startRuns();
+    await settle();
+    runs.ended(1);
+    runs.stoppedForGood();
+
+    runs.expectRuns();
+    const second = hostRun(2);
+    void runs.linked(second.served);
+    await settle();
+    expect(second.told).toEqual([firstBatch]);
+    const started = runs.startRuns();
+    await settle();
+    expect(second.told).toEqual([firstBatch, "start"]);
+    second.answerStart();
+    expect(await started).toBe(true);
+
+    runs.ended(2);
+    runs.stoppedForGood();
+    runs.expectRuns();
+    vi.advanceTimersByTime(HOST_LINK_WAIT_MS);
+    expect(gaveUp).toEqual(["link-timeout"]);
+  });
+
   it("refuses the chats' records and the workspace's stores in main", async () => {
     const main = await freshMain();
 

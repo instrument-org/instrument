@@ -4,7 +4,12 @@ import { powerMonitor, powerSaveBlocker } from "electron";
 import { notifyRunStalled } from "../lib/agent-completion-notifications";
 import { createScopedLogger } from "../lib/electron-logger";
 import { followHost } from "../lib/follow-host";
-import { hostClient, postToHost } from "../lib/workspace-host-client";
+import {
+  hostClient,
+  hostClientNow,
+  isWorkspaceNotStarted,
+  postToHost,
+} from "../lib/workspace-host-client";
 import { onHostEnd } from "../lib/workspace-host-runs";
 import { noteScheduledChats } from "../tray/keeps-running";
 import { listChatFromPhone } from "../windows/app-window";
@@ -17,8 +22,10 @@ let here: DeviceId | undefined;
 
 /**
  * How many scheduled chats a quit stops: this computer's with a run still
- * to come. None before they start, and none when the chats can't be read
- * before `signal` aborts, so a count never holds up a quit.
+ * to come. None before they start, none while no run of the host process
+ * has started (a quit while the host starts, or between its runs), which
+ * is not waited for, and none when the chats can't be read before `signal`
+ * aborts, so a count never holds up a quit.
  */
 export async function scheduledChatsQuitStops(
   signal: AbortSignal,
@@ -28,12 +35,16 @@ export async function scheduledChatsQuitStops(
   }
   try {
     return countScheduledHere(
-      await hostClient().internal.schedules.listChats(undefined, { signal }),
+      await hostClientNow().internal.schedules.listChats(undefined, {
+        signal,
+      }),
       here,
       Date.now(),
     );
   } catch (error) {
-    log.warn("Could not count the scheduled chats a quit stops", error);
+    if (!isWorkspaceNotStarted(error)) {
+      log.warn("Could not count the scheduled chats a quit stops", error);
+    }
     return 0;
   }
 }

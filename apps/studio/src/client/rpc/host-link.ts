@@ -6,6 +6,7 @@ import {
   DynamicLink,
 } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
+import type { QueryClient } from "@tanstack/react-query";
 
 /** What a call in flight on a port to the host meets when the port closes, as when the host's run ends. */
 export class LinkClosedError extends Error {
@@ -68,6 +69,8 @@ function isStream(value: unknown): value is AsyncIterator<unknown, unknown> {
 export class HostLink implements ClientLink<ClientContext> {
   #current: Connection | undefined;
   readonly #interceptors: HostLinkInterceptor[];
+  /** Who hears of each port that arrives (`onPort`). */
+  readonly #portListeners = new Set<() => void>();
   /** Whether main said no run follows, and no port has arrived since. */
   #stopped = false;
   /** Who waits for a port, or for word that none follows. */
@@ -96,6 +99,17 @@ export class HostLink implements ClientLink<ClientContext> {
       before.port.close();
     }
     this.#wakeWaiters();
+    for (const listener of this.#portListeners) {
+      listener();
+    }
+  }
+
+  /** Calls `listener` each time a port arrives, once calls go over it; returns what stops that. */
+  onPort(listener: () => void): () => void {
+    this.#portListeners.add(listener);
+    return () => {
+      this.#portListeners.delete(listener);
+    };
   }
 
   /** Main said no run of the host process follows: every call waiting for a port, and each one after, fails. */
@@ -256,6 +270,30 @@ export class HostLink implements ClientLink<ClientContext> {
       }
     }
   }
+}
+
+/**
+ * Fetches again, each time a port to the host arrives, every workspace query
+ * on screen whose last read failed because a run of the host ended under it
+ * (`LinkClosedError`) or none followed (`WorkspaceStoppedError`): the
+ * query's call was never made again, and a one-shot read would otherwise
+ * stay failed until its next mount. Returns what stops that.
+ */
+export function refetchCutOffQueries(
+  link: HostLink,
+  queryClient: QueryClient,
+): () => void {
+  return link.onPort(() => {
+    void queryClient.refetchQueries({
+      predicate: ({ queryKey: [path], state }) =>
+        Array.isArray(path) &&
+        path[0] === "workspace" &&
+        state.status === "error" &&
+        (state.error instanceof LinkClosedError ||
+          state.error instanceof WorkspaceStoppedError),
+      type: "active",
+    });
+  });
 }
 
 /**

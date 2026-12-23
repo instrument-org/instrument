@@ -16,7 +16,14 @@ import {
 } from "@orpc/server";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 
-import { HostLink, hostPortOf, routeWorkspaceToHost } from "./host-link";
+import { type QueryClient } from "@tanstack/react-query";
+
+import {
+  HostLink,
+  hostPortOf,
+  refetchCutOffQueries,
+  routeWorkspaceToHost,
+} from "./host-link";
 
 const { port1: clientPort, port2: serverPort } = new MessageChannel();
 
@@ -54,6 +61,21 @@ clientPort.addEventListener("close", () => {
   location.reload();
 });
 
+// Absent outside Electron, where everything goes to main.
+const nonce = "api" in window ? window.api.workspacePortNonce : undefined;
+const hostLink =
+  nonce === undefined ? undefined : new HostLink({ interceptors: [countCall] });
+
+/**
+ * Fetches `queryClient`'s workspace queries that a run of the host ended
+ * under again once the next run's port arrives (`refetchCutOffQueries`).
+ */
+export function refetchQueriesCutOffByHost(queryClient: QueryClient): void {
+  if (hostLink) {
+    refetchCutOffQueries(hostLink, queryClient);
+  }
+}
+
 /**
  * `workspace.*` goes to the workspace's host process over a port of its
  * own, which the preload hands this page for each run of the host, and the
@@ -62,22 +84,19 @@ clientPort.addEventListener("close", () => {
  * calls waiting for one.
  */
 function pageLink(main: ClientLink<ClientContext>): ClientLink<ClientContext> {
-  // Absent outside Electron, where everything goes to `main`.
-  const nonce = "api" in window ? window.api.workspacePortNonce : undefined;
-  if (nonce === undefined) {
+  if (hostLink === undefined || nonce === undefined) {
     return main;
   }
-  const host = new HostLink({ interceptors: [countCall] });
   window.addEventListener("message", (event) => {
     const port = hostPortOf(event, { nonce, window });
     if (port === "stopped") {
-      host.stop();
+      hostLink.stop();
     } else if (port) {
-      host.usePort(port);
+      hostLink.usePort(port);
     }
   });
   window.postMessage(WORKSPACE_PORT_WANTED, "*");
-  return routeWorkspaceToHost({ host, main });
+  return routeWorkspaceToHost({ host: hostLink, main });
 }
 
 const baseClient: RouterClient<WindowRouter> = createORPCClient(pageLink(link));

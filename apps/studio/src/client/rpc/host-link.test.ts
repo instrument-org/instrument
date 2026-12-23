@@ -1,12 +1,16 @@
+import { LOCAL_RPC_DEFAULTS } from "@/client/lib/local-rpc-defaults";
 import { createORPCClient } from "@orpc/client";
 import { os, type RouterClient } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/message-port";
-import { afterEach, describe, expect, it } from "vitest";
+import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   HostLink,
   hostPortOf,
   LinkClosedError,
+  refetchCutOffQueries,
   routeWorkspaceToHost,
   WorkspaceStoppedError,
 } from "./host-link";
@@ -31,6 +35,18 @@ const router = {
         });
       });
     }),
+    /** Never answers on the first run, and answers which run it reached on any after. */
+    places: base.handler(({ context: { run }, signal }) => {
+      run.calls.push("places");
+      if (run.number > 1) {
+        return { run: run.number };
+      }
+      return new Promise<{ run: number }>((_, reject) => {
+        signal?.addEventListener("abort", () => {
+          reject(signal.reason as Error);
+        });
+      });
+    }),
     /** A subscription: the run it reached, whole, then nothing more until it is stopped. */
     live: base.handler(async function* ({ context: { run }, signal }) {
       run.calls.push("live");
@@ -43,7 +59,11 @@ const router = {
 };
 
 const channels: MessageChannel[] = [];
+const stops: (() => void)[] = [];
 afterEach(() => {
+  for (const stop of stops.splice(0)) {
+    stop();
+  }
   for (const { port1, port2 } of channels.splice(0)) {
     port1.close();
     port2.close();
@@ -209,6 +229,36 @@ describe("HostLink", () => {
     await expect(client.workspace.echo("now")).resolves.toEqual({
       input: "now",
       run: 2,
+    });
+  });
+});
+
+describe("refetchCutOffQueries", () => {
+  it("fetches a query again that failed as a run ended, once the next run's port arrives", async () => {
+    const link = new HostLink();
+    const queryClient = new QueryClient({ defaultOptions: LOCAL_RPC_DEFAULTS });
+    stops.push(refetchCutOffQueries(link, queryClient), () => {
+      queryClient.clear();
+    });
+    const utils = createTanstackQueryUtils(clientOver(link));
+    const sidebar = new QueryObserver(
+      queryClient,
+      utils.workspace.places.queryOptions(),
+    );
+    stops.push(sidebar.subscribe(() => undefined));
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    await expect.poll(() => first.run.calls).toEqual(["places"]);
+
+    first.end();
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().error).toBeInstanceOf(LinkClosedError);
+    });
+    const second = hostRun(2);
+    link.usePort(second.pagePort);
+
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().data).toEqual({ run: 2 });
     });
   });
 });

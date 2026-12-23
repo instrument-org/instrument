@@ -23,6 +23,9 @@ import { initDebugRpcBridge } from "./lib/debug-rpc-bridge";
 import { initStudioDrive } from "./lib/studio-drive";
 import { initSystemContextMenuOnShift } from "./lib/system-context-menu-on-shift";
 import { watchOpenOverlays } from "./lib/window-drag-overlays";
+import { sharedQueryClient } from "./lib/tab-router";
+import { queryClient } from "./router";
+import { refetchQueriesCutOffByHost } from "./rpc/client";
 
 declare global {
   var __studioRoot: Root | undefined;
@@ -36,6 +39,11 @@ watchOpenOverlays();
 watchScrollFades();
 installFocusRing();
 initSystemContextMenuOnShift();
+// The app window's tabs share one query client; every other window has the
+// single router's.
+refetchQueriesCutOffByHost(
+  window.api.windowType === "app" ? sharedQueryClient : queryClient,
+);
 
 function start() {
   const rootElement = document.querySelector("#root");

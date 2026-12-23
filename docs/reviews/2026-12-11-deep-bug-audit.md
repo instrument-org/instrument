@@ -218,13 +218,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### Z. `ChatRecords.catchUp()` refold overwrites `chat.fold` without coordinating with in-flight own writes
 
-- Status: open
+- Status: fixed `2c75e68484`
 - Impact: medium-high (just-committed messages/parts vanish from UI and model history; new task sessions throw `Chat <id> has no session <id>`)
 - Fix size: small
 - Where: [chat-records.ts:469-511](/packages/workspace/src/lib/records/chat-records.ts#L469-L511)
 - What: when another device's file shrinks, `catchUp` reads all files asynchronously and assigns `chat.fold = fold` without serializing against `chat.writes` or catching up open `chat.logs`/`chat.settings`. Own writes or new sessions committed during the `fs.readFile` loop are reverted in memory once `unhold()` runs.
 - Fix: before/after swapping `chat.fold = fold`, catch up every open `FileState` in `chat.logs` and `chat.settings` against `fold`.
-- Verification: traced statically.
+- Verification: reproduced by a test.
+- Note: a fold made again takes in what the one it replaces was handed meanwhile before it takes its place.
 
 ### AA. `RecordsCopy` multi-process race in `rewriteOwnFile` vs `#send` resurrects cleared activity, and `grownInto` misses equal/larger remote file replacements
 

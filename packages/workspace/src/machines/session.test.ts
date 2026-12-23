@@ -1891,6 +1891,89 @@ describe("sessionMachine", () => {
         );
       });
 
+      // The next request reads it from the store beside the first one, so
+      // the reply answers both.
+      it.fails("is answered once when it arrives as the one before it joins the turn", async () => {
+        answersAsChat();
+        const result = await startTurn([
+          writeFileChunks,
+          finishChunks,
+          replying("Done a second time."),
+        ]);
+        const send = async (message: SessionMessage.UserWithParts) => {
+          await ChatWrites.saveMessageWithParts(message, result.chatId);
+          result.actor.send({
+            model: createMockAIGatewayModel(),
+            saved: true,
+            type: "addMessage",
+            value: message,
+          });
+        };
+        const first = userMessage("Make it about a submarine captain");
+        await send(first);
+        const save = ChatWrites.saveMessageWithParts.bind(ChatWrites);
+        let isSent = false;
+        vi.spyOn(ChatWrites, "saveMessageWithParts").mockImplementation(
+          (message, chatId) =>
+            ResultAsync.fromSafePromise(
+              (async () => {
+                if (!isSent && message.id === first.id) {
+                  isSent = true;
+                  await send(userMessage("Buy the ground one"));
+                }
+              })(),
+            ).andThen(() => save(message, chatId)),
+        );
+
+        const shorthand = sessionToShorthand(await runTestMachine(result));
+        expect(isSent).toBe(true);
+        expect(shorthand).toContain("I'm done.");
+        expect(shorthand).toContain("Buy the ground one");
+        expect(shorthand).not.toContain("Done a second time.");
+      });
+
+      // The turn before has ended, so there is no reply for the message to
+      // supersede.
+      it.fails("is answered when it is sent on another model as the next turn starts", async () => {
+        answersAsChat();
+        const result = await startTurn([
+          writeFileChunks,
+          finishChunks,
+          replying("Answered the first."),
+          replying("Answered the second."),
+        ]);
+        const agentRef = result.actor.getSnapshot().context.agentRef;
+        const queued = userMessage("Make it about a submarine captain");
+        const queue = agentRef?.subscribe((state) => {
+          if (state.matches("Finishing")) {
+            queue?.unsubscribe();
+            result.actor.send({
+              model: createMockAIGatewayModel(),
+              type: "addMessage",
+              value: queued,
+            });
+          }
+        });
+        let isSent = false;
+        result.actor.subscribe((state) => {
+          if (!isSent && state.matches("SavingMessageAndSpawningAgent")) {
+            isSent = true;
+            result.actor.send({
+              model: createMockAIGatewayModel({
+                canonicalId: "switched-model-id",
+              }),
+              type: "addMessage",
+              value: userMessage("Buy the ground one"),
+            });
+          }
+        });
+
+        const shorthand = sessionToShorthand(await runTestMachine(result));
+        expect(isSent).toBe(true);
+        expect(shorthand).toContain("Buy the ground one");
+        expect(shorthand).toContain("Answered the first.");
+      });
+
       // Stop before the next step: the agent never read it, so it is stored
       // as sent, for Stop to take back, not as a message that joined the turn.
       it.each(["person", "agent"] as const)(
@@ -2126,6 +2209,39 @@ describe("sessionMachine", () => {
             ],
           ]
         `);
+    });
+
+    // A stop as the turn starts calls the turn off; what is sent after the
+    // stop runs as usual.
+    it.fails("answers a message sent after a stop that called the turn off as it started", async () => {
+      const result = await createActorAndTask({
+        chunkSets: [finishChunks],
+        queuedMessages: [],
+        runRequested: true,
+      });
+      await ChatWrites.saveMessageWithParts(
+        defaultQueuedMessage,
+        result.chatId,
+      );
+      let isSent = false;
+      result.actor.subscribe((state) => {
+        if (!isSent && state.matches("SpawningAgentOverStoredMessages")) {
+          isSent = true;
+          result.actor.send({
+            notice: { by: "person", wakesChat: false },
+            type: "stop",
+          });
+          result.actor.send({
+            model: createMockAIGatewayModel(),
+            type: "addMessage",
+            value: userMessage("Buy the ground one"),
+          });
+        }
+      });
+
+      const shorthand = sessionToShorthand(await runTestMachine(result));
+      expect(isSent).toBe(true);
+      expect(shorthand).toContain("I'm done.");
     });
 
     it("finishes without a turn when the session is empty", async () => {

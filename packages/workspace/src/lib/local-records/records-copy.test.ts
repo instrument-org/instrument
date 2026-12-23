@@ -781,6 +781,29 @@ describe("seeding", () => {
     expect(read(local(OWN)).split("\n")[1]).toContain('"seq":1');
   });
 
+  it.fails("sends a whole file written here while the folder's is copied in", async () => {
+    const file = `${DEVICE_A}/tab-groups.json`;
+    write(folder(file), "from the folder");
+    let isWritten = false;
+    const { copy } = computer({
+      kinds: DEVICES_KINDS,
+      onWrote: ({ why }) => {
+        if (!isWritten && why === "copied") {
+          isWritten = true;
+          write(local(file), "written here");
+          copy.wrote(file);
+        }
+      },
+    });
+
+    await copy.takeIn(DEVICES_KINDS);
+    await copy.settled();
+
+    expect(isWritten).toBe(true);
+    expect(read(local(file))).toBe("written here");
+    expect(read(folder(file))).toBe("written here");
+  });
+
   it("refuses to open over this device's file while it is kept by name only, and opens once it is here", async () => {
     write(folder(OWN), line(DEVICE_A, 0, "mine"));
     const evicted = new Set([folder(OWN)]);

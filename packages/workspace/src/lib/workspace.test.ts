@@ -19,6 +19,12 @@ import { newDeviceId } from "./records/device-id";
 import { Workspace, workspaceConfigOf } from "./workspace";
 import { getWorkspaceConfig } from "./workspace-config";
 
+type StandInSession = {
+  chatId: ChatId;
+  parentRef: { send: (event: SessionMachineParentEvent) => void };
+  sessionId: StoreId.Session;
+};
+
 /** What each stand-in session was sent, and what it sees as it is stopped. */
 const sessions = vi.hoisted(() => ({
   onStop: undefined as undefined | ((chatId: ChatId) => void),
@@ -29,31 +35,33 @@ const sessions = vi.hoisted(() => ({
 // done, as a session does, when it is sent `finish`. A stop reaches
 // `sessions.onStop`.
 vi.mock(import("../machines/session"), async (importOriginal) => {
-  const { fromCallback } = await import("xstate");
+  const { setup } = await import("xstate");
   return {
     ...(await importOriginal()),
-    sessionMachine: fromCallback<
-      AnyEventObject,
-      {
-        chatId: ChatId;
-        parentRef: { send: (event: SessionMachineParentEvent) => void };
-      }
-    >(({ input, receive, self }) => {
-      const done = () => {
-        input.parentRef.send({
-          type: "session.done",
-          value: { actorId: self.id, chatId: input.chatId },
-        });
-      };
-      receive((event) => {
-        sessions.received.push(event);
-        if (event.type === "stop") {
-          sessions.onStop?.(input.chatId);
-        }
-        if (event.type === "finish") {
-          done();
-        }
-      });
+    sessionMachine: setup({
+      types: {} as {
+        context: StandInSession;
+        events: AnyEventObject;
+        input: StandInSession;
+      },
+    }).createMachine({
+      context: ({ input }) => input,
+      on: {
+        "*": {
+          actions: ({ context, event, self }) => {
+            sessions.received.push(event);
+            if (event.type === "stop") {
+              sessions.onStop?.(context.chatId);
+            }
+            if (event.type === "finish") {
+              context.parentRef.send({
+                type: "session.done",
+                value: { actorId: self.id, chatId: context.chatId },
+              });
+            }
+          },
+        },
+      },
     }) as never,
   };
 });
@@ -204,6 +212,28 @@ describe("Workspace task trashing", () => {
     createSession(workspace, newId);
 
     expect(workspace.sessionRefsByChatId.has(newId)).toBe(true);
+  });
+});
+
+describe("Workspace turns", () => {
+  it.fails("tells a session still winding down which model a turn was asked for on", () => {
+    const id = ChatIdSchema.parse("2026-10-13-groceries");
+    const workspace = startedWorkspace();
+    const message = buildUserMessage();
+    const { sessionId } = message.metadata;
+    workspace.createSession({
+      id,
+      message,
+      model: createMockAIGatewayModel(),
+      sessionId,
+    });
+    const model = createMockAIGatewayModel({
+      canonicalId: "switched-model-id",
+    });
+
+    workspace.runTurn({ id, model, sessionId });
+
+    expect(sessions.received).toEqual([expect.objectContaining({ model })]);
   });
 });
 

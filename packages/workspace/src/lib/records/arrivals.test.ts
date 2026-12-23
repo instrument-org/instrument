@@ -155,6 +155,52 @@ describe("another device's records reaching a running app", () => {
     },
   );
 
+  // The chat is read again from its folder file by file, and a write can
+  // land in a file already read.
+  it("keeps a message written here while another device's replaced log is folded again", async () => {
+    await otherDeviceStarted();
+    const theirs = path.join(recordsDir(), logFileName(SESSION, DEVICE_B));
+    await fs.appendFile(
+      theirs,
+      lines(messageRecord(2, assistantMessage(SESSION, messageId(3), at(3)))),
+    );
+    await reader.catchUp(CHAT);
+    await reader.appendMessage(CHAT, userMessage(SESSION, messageId(2), at(2)));
+    await fs.writeFile(
+      theirs,
+      lines(
+        header(0, { device: DEVICE_B, id: SESSION }),
+        messageRecord(1, userMessage(SESSION, messageId(1), at(1))),
+      ),
+    );
+    const read = fs.readFile.bind(fs);
+    let isWritten = false;
+    vi.spyOn(fs, "readFile").mockImplementation(async (file, options) => {
+      const bytes = await read(file, options);
+      if (
+        !isWritten &&
+        typeof file === "string" &&
+        path.basename(file) === logFileName(SESSION, DEVICE_A)
+      ) {
+        isWritten = true;
+        await reader.appendMessage(
+          CHAT,
+          userMessage(SESSION, messageId(4), at(4)),
+        );
+      }
+      return bytes;
+    });
+
+    await reader.catchUp(CHAT);
+
+    expect(isWritten).toBe(true);
+    expect(await messageIds(reader)).toEqual([
+      messageId(1),
+      messageId(2),
+      messageId(4),
+    ]);
+  });
+
   it("folds a log of this device's that the copier took into a chat already here, and only once it says so", async () => {
     await otherDeviceStarted();
     await reader.read(CHAT);

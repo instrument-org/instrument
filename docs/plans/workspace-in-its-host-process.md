@@ -198,7 +198,6 @@ Measured against the last commit with the agent in main, in ABBA order. On the A
 
 ### Still to do
 
-- Find why a packaged build's menu bar menu kept showing a paused chat's next run time rather than "Paused". In a test the host's tray view sends the paused row as soon as the schedule is paused.
 - Make `studio-drive stop` quit the app on Windows, so the same-behavior check's quit mid-turn runs there: `taskkill /T` without `/F` never reaches the app's main process. And make `studio-drive boot` exit on Linux, where it keeps its CDP connection open.
 - Find the Intel Mac's slower first turn, and watch quit on a laptop under memory pressure.
 - Stop main's full startup from loading the AI SDK and the MCP SDK through the workspace barrel, and extend the startup check to it.

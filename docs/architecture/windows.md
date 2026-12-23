@@ -118,7 +118,7 @@ No window opens before a launch restores them but the one it brings back in fron
 
 Closing a window quits the app only where it is the last one on Windows or Linux with the icon below off (`quitsWithLastWindow`), and asks about running work only then. While setup is up, only the window it draws over is open; the rest come back as it goes down, and New Window does nothing until then.
 
-What a window puts off (a deletion while its toast offers Undo, typing not yet written into its draft) is a job in `client/lib/before-leaving.ts`, run on its own time or when the window goes, whichever is first. A reload or a closed window runs them on `beforeunload`. A quit ends in `app.exit`, which unloads no page, so its teardown starts by asking every app window to run them and waits for each to answer, up to two seconds (`windows/finish-before-leaving.ts`), before anything closes.
+What a window puts off (a deletion while its toast offers Undo, typing not yet written into its draft) is a job in `client/lib/before-leaving.ts`, run on its own time or when the window goes, whichever is first. A reload or a closed window runs them on `beforeunload`. A quit ends in `app.exit`, which unloads no page, so its teardown starts by asking every app window to run them and waits for each to answer, up to two seconds (`windows/finish-before-leaving.ts`), before anything closes. Its last step gives main's log up to half a second to reach its file (`flushLog` in `lib/electron-logger.ts`), since the log is written on main's event loop, which `app.exit` ends.
 
 ## Running with no window
 

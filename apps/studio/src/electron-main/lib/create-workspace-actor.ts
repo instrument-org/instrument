@@ -48,7 +48,7 @@ import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
 import { followHost } from "./follow-host";
 import { isDictationInProgress } from "./dictation-in-progress";
-import { logger } from "./electron-logger";
+import { flushLog, logger } from "./electron-logger";
 import { installPythonBaseInEachRun } from "./install-python-base";
 import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
@@ -110,6 +110,12 @@ import { trashInput } from "./workspace-input/trash";
 
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
+
+/**
+ * The longest `app.exit` waits for the log's last lines to reach the file,
+ * well inside the watchdog's slack.
+ */
+const QUIT_LOG_FLUSH_MS = ms("500 ms");
 
 /**
  * The workspace's host process, forked once for the app's run: a start
@@ -418,7 +424,11 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           writeTabGroupsFileNow();
           writeSessionCookiesNow();
           writeDeviceStatusClosed();
-          app.exit(quitExitCode());
+          // The log's last lines, this stage's among them, go out on main's
+          // event loop, which `app.exit` ends: they get a moment to land.
+          void flushLog(QUIT_LOG_FLUSH_MS).finally(() => {
+            app.exit(quitExitCode());
+          });
         },
         reportAgentsStopTimeout: () => {
           captureServerException(new Error("Agents still at work on quit"));

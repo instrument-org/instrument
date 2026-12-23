@@ -9,6 +9,7 @@ import { createActor } from "xstate";
 import { workspaceServerLogic } from "../../../logic/server";
 import { type WorkspaceServerParentRef } from "../../../logic/server/types";
 import { createMockAIGatewayModel } from "../../../test/helpers/mock-ai-gateway-model";
+import { mainState, mainStateOf } from "../main-state";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { publisher } from "../../../rpc/publisher";
 import { ChatIdSchema } from "../../../schemas/chat-id";
@@ -84,7 +85,7 @@ it("wakes the sessions waiting on a video provider when main says one connected"
   await connected.return(undefined);
 });
 
-it("checks an account through the model gateway this process serves", async () => {
+it("checks an account through the model gateway this process serves, once it has the connection main told before asking", async () => {
   // A provider that answers every chat request, as a plan with usage left.
   let chatRequests = 0;
   const provider = http.createServer((request, response) => {
@@ -126,9 +127,19 @@ it("checks an account through the model gateway this process serves", async () =
     providerConfigId,
     providerId: "plan-model",
   });
+  // The connections as the host reads them, from its copy of main's state,
+  // which has none yet.
+  await internal().inbox.post(
+    nextInboxBatch([
+      {
+        state: { ...mainStateOf(config), providerConfigs: [] },
+        type: "mainState",
+      },
+    ]),
+  );
   const running = {
     ...config,
-    getAIProviderConfigs: () => [providerConfig],
+    getAIProviderConfigs: () => mainState.current().providerConfigs,
     modelCache: { read: () => [model], write: () => undefined },
   };
   setWorkspaceConfig(running);
@@ -155,9 +166,20 @@ it("checks an account through the model gateway this process serves", async () =
   server.start();
   try {
     await listening;
-    await expect(
-      internal().settings.checkAccount({ modelURI: model.uri }),
-    ).resolves.toEqual({ state: "ready" });
+    // Main saved the connection and told it just before asking, in a batch
+    // that reaches the host's inbox after the check does.
+    const saved = nextInboxBatch([
+      {
+        changed: { providerConfigs: [providerConfig] },
+        type: "mainStateChanged",
+      },
+    ]);
+    const check = internal().settings.checkAccount({
+      atInboxSeq: saved.seq,
+      modelURI: model.uri,
+    });
+    await internal().inbox.post(saved);
+    await expect(check).resolves.toEqual({ state: "ready" });
     expect(chatRequests).toBe(1);
   } finally {
     server.stop();

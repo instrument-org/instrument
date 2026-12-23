@@ -56,7 +56,7 @@ export function pushMainStateChanges(
  * Reads again the parts of main's state whose sources may change with no
  * event to say so, and pushes what changed.
  */
-function checkMainState(): void {
+export function checkMainState(): void {
   hostedState.check();
   modelsState.check();
 }

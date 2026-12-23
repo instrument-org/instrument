@@ -440,6 +440,30 @@ export function hostClient(): HostClient {
 }
 
 /**
+ * The started run's own client, as `hostClient()` reaches it, with the
+ * number of the last inbox batch main has told that run (`inboxSeq`),
+ * counting the batch told this tick and not yet posted: for a call the host
+ * answers once its inbox has applied that batch (`whenInboxApplied`), so it
+ * reads what main told before the call. The client fails once that run
+ * ends.
+ */
+export async function hostClientAfterInbox({
+  signal,
+}: { signal?: AbortSignal } = {}): Promise<{
+  client: HostClient;
+  inboxSeq: number;
+}> {
+  if (!hostStartedOnce && !hostExpected) {
+    throw new WorkspaceNotStartedError();
+  }
+  const run = await whenRun("started", {
+    signal,
+    waitMs: hostStartedOnce ? HOST_RUN_WAIT_MS : undefined,
+  });
+  return { client: run.client, inboxSeq: run.seq };
+}
+
+/**
  * The workspace running now, for a call that is not worth waiting for the
  * next run: as `hostClient()`, but it throws `WorkspaceNotStartedError`
  * between runs, and a call in flight on a run that ends fails with

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   setChatGPT: vi.fn(),
   setClaude: vi.fn(),
   setGrok: vi.fn(),
+  told: [] as string[],
 }));
 
 vi.mock("@/electron-main/stores/machine/model-cache", () => ({
@@ -51,14 +52,26 @@ vi.mock("@instrument-org/ai-gateway/electron", () => ({
   fetchModelResultsForProviders: mocks.models,
 }));
 vi.mock("./workspace-host-client", () => ({
-  hostClient: () => ({
-    internal: { settings: { checkAccount: mocks.checkAccountInHost } },
-  }),
+  hostClientAfterInbox: () => {
+    mocks.told.push("asked");
+    return Promise.resolve({
+      client: {
+        internal: { settings: { checkAccount: mocks.checkAccountInHost } },
+      },
+      inboxSeq: 7,
+    });
+  },
+}));
+vi.mock("./main-state-sources", () => ({
+  checkMainState: () => {
+    mocks.told.push("state");
+  },
 }));
 
 const never = () => new Promise<never>(() => {});
 
 beforeEach(() => {
+  mocks.told = [];
   mocks.chatGPTAccounts = [{ id: "gpt-1", state: "signed-in" }];
   mocks.grokAccounts = [];
   mocks.defaultModel = undefined;
@@ -103,10 +116,11 @@ describe("checkAccount", () => {
     );
   });
 
-  it("asks the host process to check the plan's model, where its gateway runs", async () => {
+  it("asks the host process to check the plan's model once it has main's state as it is now", async () => {
     await checkAccount({ provider: "chatgpt" });
+    expect(mocks.told).toEqual(["state", "asked"]);
     expect(mocks.checkAccountInHost).toHaveBeenLastCalledWith(
-      { modelURI: "gpt/model" },
+      { atInboxSeq: 7, modelURI: "gpt/model" },
       { signal: expect.any(AbortSignal) },
     );
   });

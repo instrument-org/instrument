@@ -497,6 +497,25 @@ describe("main's link to each run of the host process", () => {
     ]);
   });
 
+  it("hands a call the started run's client and the batch told this tick, before that batch is posted", async () => {
+    const host = await freshClient();
+    host.expectHostRuns();
+    const after = host.hostClientAfterInbox();
+    const first = hostRun(1);
+    void host.bindHostRun(first.bind);
+    await settle();
+    host.noteHostStarted(1);
+    const { inboxSeq: atStart } = await after;
+    expect(atStart).toBe(1);
+
+    host.postToHost({ changed: {}, type: "mainStateChanged" });
+    const { client, inboxSeq } = await host.hostClientAfterInbox();
+    expect(inboxSeq).toBe(2);
+    expect(first.batches.map(({ seq }) => seq)).toEqual([1]);
+    expect(await client.internal.chats.listProjects()).toBe("run 1");
+    expect(first.batches.map(({ seq }) => seq)).toEqual([1, 2]);
+  });
+
   it("posts a batch's number again with nothing in it where posting it failed", async () => {
     const host = await freshClient();
     const first = hostRun(1);

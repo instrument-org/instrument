@@ -22,7 +22,8 @@ import {
 } from "./claude-account";
 import { getAIProviderConfigs } from "./get-ai-provider-configs";
 import { checkGrokSubscriptions, grokAccountsStatus } from "./grok-account";
-import { hostClient } from "./workspace-host-client";
+import { checkMainState } from "./main-state-sources";
+import { hostClientAfterInbox } from "./workspace-host-client";
 import {
   isDefaultModelChosen,
   setChatGPTAccountDefaultModel,
@@ -302,10 +303,14 @@ async function checkWithModel(
     return { kind: "no-plan" };
   }
   // Asked of the host: the request goes through its model gateway, which
-  // takes only the host's own key.
+  // takes only the host's own key. The connection main has now, a token
+  // just saved or refreshed included, is told first, and the host checks
+  // once it has applied it.
+  checkMainState();
+  const { client, inboxSeq } = await hostClientAfterInbox({ signal });
   return fromAccountCheck(
-    await hostClient().internal.settings.checkAccount(
-      { modelURI: model.uri },
+    await client.internal.settings.checkAccount(
+      { atInboxSeq: inboxSeq, modelURI: model.uri },
       { signal },
     ),
   );

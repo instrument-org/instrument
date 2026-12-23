@@ -27,7 +27,7 @@ import { sessionOfChat } from "../record-folders";
 const settledStatus = indexedByRecords<TaskStatus>("task_statuses");
 
 /**
- * How a turn ended when it ended without words: whether a model error ended
+ * How a turn that did not finish ended: whether a model error ended
  * it, whether sending the task on picks it up again, and the line that says
  * so. A stop names what it ended in `stoppedWhile`, so the note can say who
  * stopped it in its own words.
@@ -81,6 +81,18 @@ type TaskStatusKind = z.output<typeof TaskStatusKindSchema>;
  */
 export async function endedWithoutWords(ref: SessionRef): Promise<TaskEnding> {
   return endingIn(await ownMessages(ref));
+}
+
+/**
+ * How a turn ended that was cut short, whatever words it had written by
+ * then, or undefined for one that ended on its own or on a stop. The words
+ * of a reply an error cut off say what the task was about to do, not what
+ * it did, so they are never read as its report.
+ */
+export async function cutShort(
+  ref: SessionRef,
+): Promise<TaskEnding | undefined> {
+  return cutShortIn(await ownMessages(ref));
 }
 
 /**
@@ -141,10 +153,9 @@ export async function taskStatus({
   return settled;
 }
 
-/** The same ending, read from a transcript already in hand. */
-async function endingIn(
+function cutShortIn(
   messages: SessionMessage.WithParts[],
-): Promise<TaskEnding> {
+): TaskEnding | undefined {
   const last = messages.findLast((message) => message.role === "assistant");
   if (last?.metadata.finishReason === "max-steps") {
     for (const part of last.parts) {
@@ -185,17 +196,27 @@ async function endingIn(
       resumable: true,
     };
   }
-  const step = latestStepIn(messages);
   // A request let go for going quiet past its timeout ended the turn the way
   // a model error does: nobody decided it, and sending the task on picks it
   // up again.
   if (error?.reason === "timeout") {
+    const step = latestStepIn(messages);
     return {
       failed: true,
       line: step ? `Timed out while ${asClause(step)}` : "Timed out",
       resumable: true,
     };
   }
+  return undefined;
+}
+
+/** How a turn without words ended, read from a transcript already in hand. */
+function endingIn(messages: SessionMessage.WithParts[]): TaskEnding {
+  const cut = cutShortIn(messages);
+  if (cut) {
+    return cut;
+  }
+  const step = latestStepIn(messages);
   return {
     failed: false,
     line: step ? `Stopped while ${asClause(step)}` : "Stopped",
@@ -231,7 +252,8 @@ async function statusAtRest(ref: SessionRef): Promise<Derived<TaskStatus>> {
   // Read whole and cut after: the line is chosen from the reply's shape, and a
   // fence cut off mid-way is a fence the excerpt cannot read.
   const said = lastAssistantTextIn(transcript);
-  if (said) {
+  const cut = cutShortIn(transcript);
+  if (said && !cut) {
     const summary = transcript
       .findLast((message) => message.role === "assistant")
       ?.parts.find((part) => part.type === "data-workSummary")?.data.words;
@@ -243,7 +265,7 @@ async function statusAtRest(ref: SessionRef): Promise<Derived<TaskStatus>> {
       ...(summary !== undefined && { summary }),
     });
   }
-  const ending = await endingIn(transcript);
+  const ending = cut ?? endingIn(transcript);
   return settle({ kind: ending.failed ? "failed" : "done", line: ending.line });
 }
 

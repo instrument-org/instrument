@@ -73,7 +73,7 @@ export function taskEventModelNote(
         ? steps
           ? ""
           : ` Its latest step: "${event.summary}"`
-        : ` It said:\n${indent(event.summary, "      ")}`
+        : ` ${event.status === "error" ? "It had written, before that" : "It said"}:\n${indent(event.summary, "      ")}`
       : event.ended ||
           event.status === "overdue" ||
           event.status === "unstarted"

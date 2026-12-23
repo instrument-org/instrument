@@ -448,6 +448,36 @@ describe("taskStatus", () => {
     expect(status).toEqual({ kind: "failed", line: "Reply was cut off" });
   });
 
+  it("says a reply an error cut off failed, whatever it had written", async () => {
+    const chatId = freshChat();
+    const sessionId = await withSession(chatId);
+    await ChatWrites.saveMessageWithParts(
+      assistant(
+        sessionId,
+        [
+          (ids) => ({
+            metadata: partMetadata(ids),
+            text: "The form is filled in. Pressing Send now",
+            type: "text",
+          }),
+        ],
+        {
+          error: {
+            classification: "transient",
+            kind: "unknown",
+            message: STREAM_ENDED_EARLY_MESSAGE,
+          },
+          finishReason: "error",
+        },
+      ),
+      chatId,
+    );
+
+    const status = await taskStatus({ chatId, isRunning: false, sessionId });
+
+    expect(status).toEqual({ kind: "failed", line: "Reply was cut off" });
+  });
+
   it("names the step limit a task ran into", async () => {
     const chatId = freshChat();
     const sessionId = await withSession(chatId);

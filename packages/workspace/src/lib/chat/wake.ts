@@ -44,7 +44,7 @@ import {
 } from "./children";
 import { stepInFlight } from "./in-flight";
 import { cutForNote, lastAssistantText } from "./latest-session";
-import { appClosedLine, endedWithoutWords } from "./task-status";
+import { appClosedLine, cutShort, endedWithoutWords } from "./task-status";
 import { trajectorySince } from "./steps";
 import { type CallWaitMs, lastProgressAt, stallWatch } from "./stall";
 import { replacesPendingEvent } from "./wake-event";
@@ -615,10 +615,11 @@ async function onSessionDone(
   const running = leftRunning(sessionId);
   // What the task's agent said, never what the chat said before it.
   const said = await lastAssistantText(ref);
-  // A turn with no words ended on a stop, the step limit, or a model error,
-  // and the note has to say which: the chat continues one of those
+  // A turn cut short, or with no words, ended on a stop, a limit, or a model
+  // error, and the note has to say which: the chat continues one of those
   // with `instrument task send`, and leaves one the user stopped alone.
-  const ending = said === undefined ? await endedWithoutWords(ref) : undefined;
+  const ending =
+    said === undefined ? await endedWithoutWords(ref) : await cutShort(ref);
   // What the task cannot go on without, read the same way and listed apart
   // from its words, so a turn that ended blocked reads as waiting rather than
   // finished and the fence is not said twice. A card it ran into that is still

@@ -14,7 +14,8 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
+import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
 import { type MainState } from "../protocol";
 
 const channels: MessageChannel[] = [];
@@ -134,7 +135,7 @@ function linked(
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveConfigAsMain(config),
+    serveMain(servicesOfConfig(config)),
     channel.port2,
     {},
     {
@@ -148,7 +149,7 @@ function linked(
   state.set(mainStateOf(config));
   return {
     host: configFromMain({
-      main: mainLinkOver(client, () => undefined),
+      main: mainClientOver(mainLinkOver(client, () => undefined)),
       start,
       state,
     }),

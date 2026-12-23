@@ -48,7 +48,7 @@ describe("main's state the host reads", () => {
         told.push("answered");
         return Promise.resolve(true);
       },
-      path: ["config", "refreshExpiredCredentials"],
+      path: ["services", "models", "refreshExpiredCredentials"],
     });
     told.push(`passed on ${String(answer)}`);
 
@@ -62,10 +62,14 @@ describe("main's state the host reads", () => {
 
   it.each([
     ["a notice batch", ["notices", "post"], undefined],
-    ["any other call", ["config", "hostedLimiter", "acquire"], true],
+    [
+      "any other call",
+      ["services", "hosted", "hostedLimiter", "acquire"],
+      true,
+    ],
     [
       "a refresh that found nothing expired",
-      ["config", "refreshExpiredCredentials"],
+      ["services", "models", "refreshExpiredCredentials"],
       false,
     ],
   ])("is not checked after %s", async (_label, path, answer) => {
@@ -85,7 +89,7 @@ describe("main's state the host reads", () => {
         told.push("failed");
         return Promise.reject(new Error("the error"));
       },
-      path: ["config", "refreshExpiredCredentials"],
+      path: ["services", "models", "refreshExpiredCredentials"],
     });
 
     await expect(failed).rejects.toThrow("the error");

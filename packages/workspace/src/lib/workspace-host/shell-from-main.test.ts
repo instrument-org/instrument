@@ -23,7 +23,6 @@ import { workDir } from "../work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
 import { type MainClient } from "./main-contract";
-import { notServedYetGroup } from "./not-served-yet";
 import { acceptShellPort, shellsFromMain } from "./shell-from-main";
 
 // The shell compiles from source under tsx, which takes seconds the first
@@ -50,12 +49,7 @@ let chatId: ChatId;
  * the shell's entry in a thread, grants it one end of a channel, and grants
  * the host the other, as main does with a process and Electron's ports.
  */
-const main: MainClient = {
-  copier: notServedYetGroup("copier"),
-  hostSetup: notServedYetGroup("hostSetup"),
-  layoutMarks: notServedYetGroup("layoutMarks"),
-  logs: notServedYetGroup("logs"),
-  processes: notServedYetGroup("processes"),
+const main: Pick<MainClient, "shell"> = {
   shell: {
     exited: ({ pid }) => {
       const shell = shells.find(({ worker }) => worker.threadId === pid);

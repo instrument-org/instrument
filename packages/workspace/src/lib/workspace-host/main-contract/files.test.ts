@@ -13,7 +13,8 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
+import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
 import { datalessCheck } from "./files";
 import { type FromMain } from "./from-main";
 import { type MainState } from "../protocol";
@@ -42,7 +43,7 @@ function hostConfigOf(
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveConfigAsMain(config),
+    serveMain(servicesOfConfig(config)),
     channel.port2,
     {},
     {
@@ -55,7 +56,7 @@ function hostConfigOf(
   const state = createSnapshot<MainState>("Main's state");
   state.set(mainStateOf(config));
   const host = configFromMain({
-    main: mainLinkOver(client, () => undefined),
+    main: mainClientOver(mainLinkOver(client, () => undefined)),
     start: {
       canAnswerTabAsks: false,
       hasCamera: false,

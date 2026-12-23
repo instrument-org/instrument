@@ -7,7 +7,8 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { notServedYet, notServedYetGroup } from "../not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { mainClientOver, mainLinkOver, serveConfigAsMain } from ".";
+import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import { mainClientOver, mainLinkOver, serveMain } from ".";
 import { type MainServices } from "../protocol";
 
 const channels: MessageChannel[] = [];
@@ -22,7 +23,7 @@ afterEach(() => {
 function makeServices() {
   const marks: { change: LayoutMarks; rootDir: string }[] = [];
   const trees: number[] = [];
-  const services: MainServices = {
+  const services: Partial<MainServices> = {
     copier: notServedYetGroup("copier"),
     hostSetup: {
       installedApps: notServedYet("hostSetup.installedApps"),
@@ -66,11 +67,11 @@ function makeConfig() {
 }
 
 /** What main serves the host over a node MessageChannel, and the host's link to it. */
-function linked(config: WorkspaceConfig, services: MainServices) {
+function linked(config: WorkspaceConfig, services: Partial<MainServices>) {
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveConfigAsMain(config, services),
+    serveMain(servicesOfConfig(config, services)),
     channel.port2,
     {},
     {
@@ -90,9 +91,9 @@ describe("main's contract with the host", () => {
     const main = mainClientOver(linked(config, services));
 
     await main.layoutMarks.write("/workspace", { layoutVersion: 9 });
-    main.processes.treeStarted({ pid: 7, run: 1 });
-    main.processes.treeStarted({ pid: -1, run: 1 });
-    main.processes.treeStarted({ pid: 8, run: 1 });
+    void main.processes.treeStarted({ pid: 7, run: 1 });
+    void main.processes.treeStarted({ pid: -1, run: 1 });
+    void main.processes.treeStarted({ pid: 8, run: 1 });
 
     expect(marks).toEqual([
       { change: { layoutVersion: 9 }, rootDir: "/workspace" },

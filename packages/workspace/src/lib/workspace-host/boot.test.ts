@@ -16,6 +16,10 @@ import { localRecordsLayout } from "../local-records/local-layout";
 import { newDeviceId } from "../records/device-id";
 import { workspaceLayout } from "../workspace-layout";
 import { WorkspaceNotStartedError } from "../workspace-not-started-error";
+import {
+  type MainAsConfig,
+  servicesOfConfig,
+} from "../../test/helpers/services-of-config";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { StoreId } from "../../schemas/store-id";
@@ -24,7 +28,7 @@ import { type WorkspaceConfig } from "../../types";
 import { type HostClient } from "./host-router";
 import { stampInboxSeq } from "./inbox-barrier";
 import { overPort, serveOnPort } from "./link";
-import { type ConfigFromMain, serveConfigAsMain } from "./main-contract";
+import { serveMain } from "./main-contract";
 import { mainStateOf } from "./main-state";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
 import {
@@ -37,9 +41,10 @@ import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 /**
  * What the boot reaches that other work serves, stood in for here: the
  * process's own setup, which this test only notes; its logs, its process
- * trees and its shells, which it leaves alone; the records copier, which installs main's copier client as
- * it is rather than relaying to it; and the config rows, the workspace's
- * config answered whole for `configFromMain`.
+ * trees and its shells, which it leaves alone; the records copier, which
+ * installs main's copier client as it is rather than relaying to it; and
+ * the config the host builds of main's services, answered whole for
+ * `configFromMain`.
  */
 const standIn = vi.hoisted(() => ({
   config: undefined as unknown,
@@ -75,7 +80,7 @@ vi.mock(import("./main-contract"), async (importOriginal) => ({
   ...(await importOriginal()),
   // The config this test made, as `standIn` holds it.
   configFromMain: () => ({
-    ...(standIn.config as ConfigFromMain),
+    ...(standIn.config as MainAsConfig),
     webSearch: unavailableWebSearchClient,
   }),
 }));
@@ -163,14 +168,14 @@ function makeMain() {
     getAIProviderConfigs: () => [],
     modelCache: noopModelCache,
     trashItem: () => Promise.resolve(),
-  } satisfies ConfigFromMain;
+  } satisfies MainAsConfig;
   standIn.config = fromMain;
   // Main's own config holds its paths parsed; none of these rows reads them.
   const config = { ...fromMain, ...values } as unknown as WorkspaceConfig;
 
   // Only the start values are reached; every other service answers as
   // not served.
-  const services: MainServices = {
+  const services: Partial<MainServices> = {
     copier: notServedYetGroup("services.copier"),
     hostSetup: {
       installedApps: notServedYet("services.hostSetup.installedApps"),
@@ -233,7 +238,7 @@ async function bootHost(
 
   const toMain = new MessageChannel();
   serveOnPort(
-    serveConfigAsMain(main.config, main.services),
+    serveMain(servicesOfConfig(main.config, main.services)),
     toMain.port2,
     {},
     {

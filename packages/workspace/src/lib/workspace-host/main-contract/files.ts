@@ -5,14 +5,11 @@ import { promisify } from "node:util";
 import { z } from "zod";
 
 import { type WorkspaceInput } from "../../../machines/workspace";
-import { type WorkspaceConfig } from "../../../types";
 import { type FinderEntry, FinderEntrySchema } from "../../chat/finder-entries";
 import { isRefusedFile } from "../../refused-files";
 import { keptByNameOnly } from "../../workspace-files";
 import { cloudServiceFrom } from "../main-state/files";
 import { type FromMain } from "./from-main";
-import { rowsFromMain } from "../crossing";
-import { filesRows } from "../protocol";
 
 /**
  * What of the Mac's own module (`instrument-mac.node`) the host calls: the
@@ -157,7 +154,7 @@ function downloadRequest(
 
 /**
  * The computer's files as main sees them, as the host reaches them through
- * main: the calls over the link, each where main has it, and the rest
+ * main: the calls through main's service, each where main has it, and the rest
  * answered in the host, each where main has it too: `cloudServiceOf` from
  * the host's copy of main's state; `isDataless`, `finderEntries`,
  * `macosPromptOnScreen` and `resolveAlias` from the Mac's module, which the
@@ -180,11 +177,7 @@ export function filesFromMain(
   | "requestDownload"
   | "resolveAlias"
 > {
-  const rows = rowsFromMain<WorkspaceConfig, typeof filesRows>(
-    filesRows,
-    main.config,
-    main.say,
-  );
+  const rows = main.client.files;
   const { cloud, has } = main.state.current().files;
   const { downloader, nativeModulePath, viewRule } = main.start;
   return {

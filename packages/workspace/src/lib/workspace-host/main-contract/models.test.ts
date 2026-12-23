@@ -16,7 +16,8 @@ import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
 import { inbox } from "../internal/inbox";
 import { type LinkInterceptor, overPort, serveOnPort } from "../link";
 import { mainState, mainStateOf } from "../main-state";
-import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
+import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
 import { type InboxBatch, type MainState } from "../protocol";
 
 const channels: MessageChannel[] = [];
@@ -142,7 +143,7 @@ function linked(
 ) {
   const toMain = channel();
   serveOnPort(
-    serveConfigAsMain(config),
+    serveMain(servicesOfConfig(config)),
     toMain.port2,
     {},
     {
@@ -155,7 +156,7 @@ function linked(
   state.set(mainStateOf(config));
   return {
     host: configFromMain({
-      main: mainLinkOver(client, () => undefined),
+      main: mainClientOver(mainLinkOver(client, () => undefined)),
       start: {
         canAnswerTabAsks: true,
         hasCamera: true,

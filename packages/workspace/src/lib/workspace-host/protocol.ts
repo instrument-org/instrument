@@ -1,5 +1,10 @@
 import type { WorkspaceInput } from "../../machines/workspace";
-import type { BrowserTargetId, WorkspaceConfig } from "../../types";
+import type {
+  BrowserConfig,
+  BrowserTargetId,
+  WorkspaceAppsConfig,
+  WorkspaceConfig,
+} from "../../types";
 import type { PagePicker } from "../chat/page-pickers";
 import type { notePageDownload } from "../chat/page-downloads";
 import type { MediaSession } from "../chat/sign-in-wake";
@@ -8,7 +13,7 @@ import type { CopyStatus } from "../local-records/copier-protocol";
 import type { TakenIn } from "../local-records/records-copy";
 import type { ViewRule } from "../refused-files";
 import type { ProxyRoute } from "../system-proxy";
-import type { BrowserState } from "./main-state/browser";
+import type { BrowserReadName, BrowserState } from "./main-state/browser";
 import type { CredentialsState } from "./main-state/credentials";
 import type { FilesState } from "./main-state/files";
 import type { HostedState } from "./main-state/hosted";
@@ -20,9 +25,10 @@ import { z } from "zod";
 /**
  * What crosses between the workspace's host process (`host-main.ts`) and
  * the processes that talk to it, in one place: how a connection opens, what
- * main keeps that the host reads, every function main serves the host and
- * why it lives in main, how the host has each function of the workspace
- * config, what main tells the host one way, and the errors that cross.
+ * main keeps that the host reads, every service main serves the host and
+ * why each of its functions lives in main, how the host has each function
+ * of the workspace config, what main tells the host one way, and the errors
+ * that cross.
  * `crossing.ts` holds how they cross, and
  * `docs/architecture/workspace-host-wire.md` lists every procedure on every
  * port, generated from this file and the routers.
@@ -56,7 +62,6 @@ export type {
 } from "../../types";
 export type { MapChanges } from "./map-changes";
 export type { HostClient } from "./host-router";
-export type { ConfigFromMain } from "./main-contract";
 export type { MainStateSource } from "./main-state";
 export type {
   BrowserState,
@@ -69,7 +74,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 2;
+export const HOST_PROTOCOL_VERSION = 3;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -84,7 +89,7 @@ export const HostStartSchema = z.object({
    * name in its rules (`appExecPath`).
    */
   execPath: z.string(),
-  /** Whether main answers the config's `answerTabAsk`. */
+  /** Whether main's tab host answers `answerTabAsk`. */
   canAnswerTabAsks: z.boolean(),
   /**
    * The launcher that asks the service syncing a folder to download a file
@@ -93,11 +98,14 @@ export const HostStartSchema = z.object({
    * a build without it.
    */
   downloader: z.string().optional(),
-  /** Whether main answers the config's `windowCamera`. */
+  /** Whether main's tab host answers `windowCamera`. */
   hasCamera: z.boolean(),
-  /** Whether main answers the config's `readPersonHistory`. */
+  /** Whether main's person data answers `readPersonHistory`. */
   hasPersonHistory: z.boolean(),
-  /** Whether main answers the config's `windowForChat`: whether there are windows. */
+  /**
+   * Whether main has windows: what the config's `windowForChat` reads, and
+   * whether main's browser has a window behind it.
+   */
   hasWindow: z.boolean(),
   /**
    * When main's process started, in epoch ms: what this device's records
@@ -366,10 +374,9 @@ export type MainState = BrowserState &
   TabHostState;
 
 /*
- * The rows: each function main serves the host, by its place in the
- * workspace config (`WorkspaceConfig`) or in one of main's services
- * (`MainServices`), with how it crosses. `crossing.ts` serves them and
- * hands the host its stand-ins.
+ * The rows: each function main serves the host, by its place in one of
+ * main's services (`MainServices`), with how it crosses. `crossing.ts`
+ * serves them and hands the host its stand-ins.
  */
 
 /**
@@ -433,84 +440,153 @@ type RowAt<R, P extends string> = P extends `${infer Group}.${infer Rest}`
     ? R[P]
     : never;
 
-/** The apps' connections, keys and sign-ins. */
-export const appCredentialsRows = {
-  apps: {
-    connections: { get: "call", list: "call", remove: "call", set: "call" },
-    disconnect: "call",
-    getCredentials: "call",
-    oauth: {
-      store: {
-        clearClientInformation: "call",
-        clearTokens: "call",
-        clearTransient: "call",
-        getClientInformation: "call",
-        getCodeVerifier: "call",
-        getState: "call",
-        getTokens: "call",
-        saveClientInformation: "call",
-        saveCodeVerifier: "call",
-        saveState: "call",
-        saveTokens: "call",
-      },
-    },
-  },
-} as const satisfies RowTable<WorkspaceConfig>;
+/*
+ * Main's services: what the host asks of main, each with its rows. The
+ * twelve the workspace config is built of take the config's own names for
+ * their functions.
+ */
 
-/** The in-app browser. */
-export const browserRows = {
-  browser: {
-    capture: {
-      frame: "call",
-      hold: "call",
-      printToPDF: "call",
-      release: "notice",
-      screencastFrame: "call",
+/**
+ * The apps' connections, keys and sign-ins, which main keeps encrypted.
+ * The addresses a sign-in with OAuth comes back to the host reads from its
+ * copy of main's state (`CredentialsState`).
+ */
+export type AppCredentialsService = Pick<
+  WorkspaceAppsConfig,
+  "connections" | "disconnect" | "getCredentials"
+> & {
+  /** Where main keeps the apps' sign-ins with OAuth; absent where it keeps none. */
+  oauth?: Pick<NonNullable<WorkspaceAppsConfig["oauth"]>, "store">;
+};
+
+const appCredentialsRows = {
+  connections: { get: "call", list: "call", remove: "call", set: "call" },
+  disconnect: "call",
+  getCredentials: "call",
+  oauth: {
+    store: {
+      clearClientInformation: "call",
+      clearTokens: "call",
+      clearTransient: "call",
+      getClientInformation: "call",
+      getCodeVerifier: "call",
+      getState: "call",
+      getTokens: "call",
+      saveClientInformation: "call",
+      saveCodeVerifier: "call",
+      saveState: "call",
+      saveTokens: "call",
     },
-    closeTarget: "call",
-    contentBlocking: "call",
-    createTarget: "call",
-    discardTarget: "call",
-    events: "stream",
-    getLoadedDocumentUrl: "call",
-    humanCheck: "call",
-    listTargets: "call",
-    loadPage: "call",
-    memoryLevel: "call",
-    noteRestore: "notice",
-    pageLayout: "call",
-    sendCommand: "json",
-    setAgentFileRoots: "call",
-    sleepGuest: "notice",
-    stopScreencast: "notice",
-    tabSound: "call",
-    takeTabSoundNews: "call",
-    whenTargetDestroyed: "call",
-    zoomOutForAgent: "call",
   },
-} as const satisfies RowTable<WorkspaceConfig>;
+} as const satisfies RowTable<AppCredentialsService>;
+
+/**
+ * The in-app browser: all of `BrowserConfig` but its synchronous reads,
+ * which the host answers from its copy of main's state (`BrowserState`),
+ * and whether it has a window, which the host's start says
+ * (`HostStart.hasWindow`).
+ */
+export type BrowserService = Omit<
+  BrowserConfig,
+  BrowserReadName | "hasNoWindow"
+>;
+
+const browserRows = {
+  capture: {
+    frame: "call",
+    hold: "call",
+    printToPDF: "call",
+    release: "notice",
+    screencastFrame: "call",
+  },
+  closeTarget: "call",
+  contentBlocking: "call",
+  createTarget: "call",
+  discardTarget: "call",
+  events: "stream",
+  getLoadedDocumentUrl: "call",
+  humanCheck: "call",
+  listTargets: "call",
+  loadPage: "call",
+  memoryLevel: "call",
+  noteRestore: "notice",
+  pageLayout: "call",
+  sendCommand: "json",
+  setAgentFileRoots: "call",
+  sleepGuest: "notice",
+  stopScreencast: "notice",
+  tabSound: "call",
+  takeTabSoundNews: "call",
+  whenTargetDestroyed: "call",
+  zoomOutForAgent: "call",
+} as const satisfies RowTable<BrowserService>;
 
 /** The drafts, which main writes. */
-export const draftsRows = {
+export type DraftsService = Pick<
+  WorkspaceConfig,
+  "draftReleased" | "draftSent"
+>;
+
+const draftsRows = {
   draftReleased: "notice",
   draftSent: "notice",
-} as const satisfies RowTable<WorkspaceConfig>;
+} as const satisfies RowTable<DraftsService>;
 
-/** What the system says of the person's files and drives, and the Mac bridge to their apps. */
-export const filesRows = {
+/**
+ * What the system says of the person's files and drives, and the Mac bridge
+ * to their apps. The rest of what main has of the files the host answers
+ * itself (`FilesState`).
+ */
+export type FilesService = Pick<
+  WorkspaceConfig,
+  "driveNames" | "ensureOutputFolderIcon" | "macAppAccess"
+>;
+
+const filesRows = {
   driveNames: "call",
   ensureOutputFolderIcon: "call",
   macAppAccess: "call",
-} as const satisfies RowTable<WorkspaceConfig>;
+} as const satisfies RowTable<FilesService>;
 
 /** The hosted limiter, and the platform's refusals of a search for the account's plan. */
-export const hostedRows = {
+export type HostedService = Pick<
+  WorkspaceConfig,
+  "hostedLimiter" | "noteHostedRefusal"
+>;
+
+const hostedRows = {
   hostedLimiter: { acquire: "call", release: "notice" },
   noteHostedRefusal: "notice",
-} as const satisfies RowTable<WorkspaceConfig>;
+} as const satisfies RowTable<HostedService>;
 
-/** The models, their caches and routes, the account and what a web search is sent with. */
-export const modelsRows = {
+/**
+ * The models, the writes to their caches and routes, the account and what a
+ * web search is sent with. The connections, caches and routes the host
+ * reads from its copy of main's state (`ModelsState`).
+ */
+export type ModelsService = Pick<
+  WorkspaceConfig,
+  | "defaultModelURI"
+  | "getUser"
+  | "imageModelURI"
+  | "platformSearchRequest"
+  | "refreshExpiredCredentials"
+  | "replaceRefusedCredential"
+  | "videoModelURI"
+> & {
+  imageModelCache?: Pick<
+    NonNullable<WorkspaceConfig["imageModelCache"]>,
+    "write"
+  >;
+  modelCache: Pick<WorkspaceConfig["modelCache"], "write">;
+  modelRoutes?: Pick<NonNullable<WorkspaceConfig["modelRoutes"]>, "remember">;
+  videoModelCache?: Pick<
+    NonNullable<WorkspaceConfig["videoModelCache"]>,
+    "write"
+  >;
+};
+
+const modelsRows = {
   defaultModelURI: "call",
   getUser: "call",
   imageModelCache: { write: "notice" },
@@ -522,52 +598,88 @@ export const modelsRows = {
   replaceRefusedCredential: "call",
   videoModelCache: { write: "notice" },
   videoModelURI: "call",
-} as const satisfies RowTable<WorkspaceConfig>;
+} as const satisfies RowTable<ModelsService>;
 
 /** What the app knows of the person: their history, sites and location. */
-export const personDataRows = {
+export type PersonDataService = Pick<
+  WorkspaceConfig,
+  | "approximateLocation"
+  | "browserHasSiteData"
+  | "lookUpSentLinkTitles"
+  | "readBrowserSites"
+  | "readPersonHistory"
+>;
+
+const personDataRows = {
   approximateLocation: "call",
   browserHasSiteData: "call",
   lookUpSentLinkTitles: "notice",
   readBrowserSites: "call",
   readPersonHistory: "call",
-} as const satisfies RowTable<WorkspaceConfig>;
+} as const satisfies RowTable<PersonDataService>;
 
-/** The agent's settings. */
-export const preferencesRows = {
+/**
+ * The agent's settings. The person's other settings and the Developer
+ * flags the host reads from its copy of main's state (`PreferencesState`).
+ */
+export type PreferencesService = Pick<WorkspaceConfig, "appSettings">;
+
+const preferencesRows = {
   appSettings: { list: "call", set: "call" },
-} as const satisfies RowTable<WorkspaceConfig>;
+} as const satisfies RowTable<PreferencesService>;
 
 /** Printing. */
-export const printingRows = {
-  printing: { pdfOfPage: "call", printSilently: "call" },
-} as const satisfies RowTable<WorkspaceConfig>;
+export type PrintingService = NonNullable<WorkspaceConfig["printing"]>;
 
-/** The windows and tabs main keeps. */
-export const tabHostRows = {
+const printingRows = {
+  pdfOfPage: "call",
+  printSilently: "call",
+} as const satisfies RowTable<PrintingService>;
+
+/**
+ * The windows and tabs main keeps. Which window and tab each chat works in,
+ * and the pages with no tab, the host reads from its copy of main's state
+ * (`TabHostState`).
+ */
+export type TabHostService = Pick<
+  WorkspaceConfig,
+  "answerTabAsk" | "guideStepOf" | "windowCamera"
+> & {
+  tablessPages?: Pick<
+    NonNullable<WorkspaceConfig["tablessPages"]>,
+    "backToNoGroup" | "keep"
+  >;
+};
+
+const tabHostRows = {
   answerTabAsk: "call",
   guideStepOf: "call",
   tablessPages: { backToNoGroup: "notice", keep: "notice" },
   windowCamera: { capture: "call", frame: "call", pageShows: "call" },
-} as const satisfies RowTable<WorkspaceConfig>;
+} as const satisfies RowTable<TabHostService>;
 
 /** Where the workspace reports its errors and the platform's refusals. */
-export const telemetryRows = {
+export type TelemetryService = Pick<
+  WorkspaceConfig,
+  "captureException" | "reportPlatformRefusal"
+>;
+
+const telemetryRows = {
   captureException: "notice",
   reportPlatformRefusal: "notice",
-} as const satisfies RowTable<WorkspaceConfig>;
+} as const satisfies RowTable<TelemetryService>;
 
 /** Moving things to the Trash, and putting them back. */
-export const trashRows = {
+export type TrashService = Pick<
+  WorkspaceConfig,
+  "putBackFromTrash" | "trashItem" | "trashItemUndoably"
+>;
+
+const trashRows = {
   putBackFromTrash: "call",
   trashItem: "call",
   trashItemUndoably: "call",
-} as const satisfies RowTable<WorkspaceConfig>;
-
-/*
- * Main's services: what the host asks of main beyond the workspace config,
- * each with its rows.
- */
+} as const satisfies RowTable<TrashService>;
 
 /**
  * Main's records copier as the host reaches it: main relays its one copier
@@ -717,36 +829,36 @@ export interface ShellService {
   start(shell: { run: number }): Promise<{ pid: number }>;
 }
 
-/** What the host asks of main beyond the workspace config, one service each. */
+/** What the host asks of main, one service each. */
 export interface MainServices {
+  appCredentials: AppCredentialsService;
+  browser: BrowserService;
   copier: CopierService;
+  drafts: DraftsService;
+  files: FilesService;
+  hosted: HostedService;
   hostSetup: HostSetupService;
   layoutMarks: LayoutMarksService;
   logs: LogsService;
+  models: ModelsService;
+  personData: PersonDataService;
+  preferences: PreferencesService;
+  printing: PrintingService;
   processes: ProcessesService;
   shell: ShellService;
+  tabHost: TabHostService;
+  telemetry: TelemetryService;
+  trash: TrashService;
 }
 
 /**
- * Every row main serves the host over the link's `main` port: the
- * workspace config's (`config`), and its services' (`services`).
+ * Every row main serves the host over the link's `main` port, by service
+ * (`services`).
  */
 export const MAIN_ROWS = {
-  config: {
-    ...appCredentialsRows,
-    ...browserRows,
-    ...draftsRows,
-    ...filesRows,
-    ...hostedRows,
-    ...modelsRows,
-    ...personDataRows,
-    ...preferencesRows,
-    ...printingRows,
-    ...tabHostRows,
-    ...telemetryRows,
-    ...trashRows,
-  },
   services: {
+    appCredentials: appCredentialsRows,
+    browser: browserRows,
     copier: {
       changes: "stream",
       chatPutBack: "call",
@@ -761,6 +873,9 @@ export const MAIN_ROWS = {
       takeIn: "call",
       takeInOwn: "call",
     },
+    drafts: draftsRows,
+    files: filesRows,
+    hosted: hostedRows,
     hostSetup: {
       installedApps: "call",
       proxyRoute: "call",
@@ -768,15 +883,19 @@ export const MAIN_ROWS = {
     },
     layoutMarks: { write: "call" },
     logs: { write: "notice" },
+    models: modelsRows,
+    personData: personDataRows,
+    preferences: preferencesRows,
+    printing: printingRows,
     processes: { treeSettled: "notice", treeStarted: "notice" },
     shell: { exited: "call", start: "call" },
+    tabHost: tabHostRows,
+    telemetry: telemetryRows,
+    trash: trashRows,
   },
-} as const satisfies RowTable<{
-  config: WorkspaceConfig;
-  services: MainServices;
-}>;
+} as const satisfies RowTable<{ services: MainServices }>;
 
-/** A row main serves the host, by its dotted path (`config.browser.events`). */
+/** A row main serves the host, by its dotted path (`services.browser.events`). */
 export type MainRowPath = RowPath<typeof MAIN_ROWS>;
 
 /**
@@ -816,88 +935,48 @@ export type WhyInMain =
 
 /** Why each row main serves the host lives in main (`WhyInMain`). */
 export const WHY_IN_MAIN = {
-  "config.answerTabAsk": "person",
-  "config.appSettings.list": "main-store",
-  "config.appSettings.set": "main-store",
-  "config.approximateLocation": "secret",
-  "config.apps.connections.get": "secret",
-  "config.apps.connections.list": "secret",
-  "config.apps.connections.remove": "secret",
-  "config.apps.connections.set": "secret",
-  "config.apps.disconnect": "secret",
-  "config.apps.getCredentials": "secret",
-  "config.apps.oauth.store.clearClientInformation": "secret",
-  "config.apps.oauth.store.clearTokens": "secret",
-  "config.apps.oauth.store.clearTransient": "secret",
-  "config.apps.oauth.store.getClientInformation": "secret",
-  "config.apps.oauth.store.getCodeVerifier": "secret",
-  "config.apps.oauth.store.getState": "secret",
-  "config.apps.oauth.store.getTokens": "secret",
-  "config.apps.oauth.store.saveClientInformation": "secret",
-  "config.apps.oauth.store.saveCodeVerifier": "secret",
-  "config.apps.oauth.store.saveState": "secret",
-  "config.apps.oauth.store.saveTokens": "secret",
-  "config.browser.capture.frame": "electron",
-  "config.browser.capture.hold": "electron",
-  "config.browser.capture.printToPDF": "electron",
-  "config.browser.capture.release": "electron",
-  "config.browser.capture.screencastFrame": "electron",
-  "config.browser.closeTarget": "electron",
-  "config.browser.contentBlocking": "electron",
-  "config.browser.createTarget": "electron",
-  "config.browser.discardTarget": "electron",
-  "config.browser.events": "electron",
-  "config.browser.getLoadedDocumentUrl": "electron",
-  "config.browser.humanCheck": "electron",
-  "config.browser.listTargets": "electron",
-  "config.browser.loadPage": "electron",
-  "config.browser.memoryLevel": "electron",
-  "config.browser.noteRestore": "electron",
-  "config.browser.pageLayout": "electron",
-  "config.browser.sendCommand": "electron",
-  "config.browser.setAgentFileRoots": "electron",
-  "config.browser.sleepGuest": "electron",
-  "config.browser.stopScreencast": "electron",
-  "config.browser.tabSound": "electron",
-  "config.browser.takeTabSoundNews": "electron",
-  "config.browser.whenTargetDestroyed": "electron",
-  "config.browser.zoomOutForAgent": "electron",
-  "config.browserHasSiteData": "electron",
-  "config.captureException": "electron",
-  "config.defaultModelURI": "main-store",
-  "config.draftReleased": "main-store",
-  "config.draftSent": "main-store",
-  "config.driveNames": "studio-code",
-  "config.ensureOutputFolderIcon": "studio-code",
-  "config.getUser": "secret",
-  "config.guideStepOf": "electron",
-  "config.hostedLimiter.acquire": "shared-limit",
-  "config.hostedLimiter.release": "shared-limit",
-  "config.imageModelCache.write": "main-store",
-  "config.imageModelURI": "main-store",
-  "config.lookUpSentLinkTitles": "main-store",
-  "config.macAppAccess": "person",
-  "config.modelCache.write": "main-store",
-  "config.modelRoutes.remember": "main-store",
-  "config.noteHostedRefusal": "secret",
-  "config.platformSearchRequest": "secret",
-  "config.printing.pdfOfPage": "electron",
-  "config.printing.printSilently": "electron",
-  "config.putBackFromTrash": "electron",
-  "config.readBrowserSites": "electron",
-  "config.readPersonHistory": "main-store",
-  "config.refreshExpiredCredentials": "secret",
-  "config.replaceRefusedCredential": "secret",
-  "config.reportPlatformRefusal": "secret",
-  "config.tablessPages.backToNoGroup": "main-store",
-  "config.tablessPages.keep": "main-store",
-  "config.trashItem": "electron",
-  "config.trashItemUndoably": "electron",
-  "config.videoModelCache.write": "main-store",
-  "config.videoModelURI": "main-store",
-  "config.windowCamera.capture": "electron",
-  "config.windowCamera.frame": "electron",
-  "config.windowCamera.pageShows": "electron",
+  "services.appCredentials.connections.get": "secret",
+  "services.appCredentials.connections.list": "secret",
+  "services.appCredentials.connections.remove": "secret",
+  "services.appCredentials.connections.set": "secret",
+  "services.appCredentials.disconnect": "secret",
+  "services.appCredentials.getCredentials": "secret",
+  "services.appCredentials.oauth.store.clearClientInformation": "secret",
+  "services.appCredentials.oauth.store.clearTokens": "secret",
+  "services.appCredentials.oauth.store.clearTransient": "secret",
+  "services.appCredentials.oauth.store.getClientInformation": "secret",
+  "services.appCredentials.oauth.store.getCodeVerifier": "secret",
+  "services.appCredentials.oauth.store.getState": "secret",
+  "services.appCredentials.oauth.store.getTokens": "secret",
+  "services.appCredentials.oauth.store.saveClientInformation": "secret",
+  "services.appCredentials.oauth.store.saveCodeVerifier": "secret",
+  "services.appCredentials.oauth.store.saveState": "secret",
+  "services.appCredentials.oauth.store.saveTokens": "secret",
+  "services.browser.capture.frame": "electron",
+  "services.browser.capture.hold": "electron",
+  "services.browser.capture.printToPDF": "electron",
+  "services.browser.capture.release": "electron",
+  "services.browser.capture.screencastFrame": "electron",
+  "services.browser.closeTarget": "electron",
+  "services.browser.contentBlocking": "electron",
+  "services.browser.createTarget": "electron",
+  "services.browser.discardTarget": "electron",
+  "services.browser.events": "electron",
+  "services.browser.getLoadedDocumentUrl": "electron",
+  "services.browser.humanCheck": "electron",
+  "services.browser.listTargets": "electron",
+  "services.browser.loadPage": "electron",
+  "services.browser.memoryLevel": "electron",
+  "services.browser.noteRestore": "electron",
+  "services.browser.pageLayout": "electron",
+  "services.browser.sendCommand": "electron",
+  "services.browser.setAgentFileRoots": "electron",
+  "services.browser.sleepGuest": "electron",
+  "services.browser.stopScreencast": "electron",
+  "services.browser.tabSound": "electron",
+  "services.browser.takeTabSoundNews": "electron",
+  "services.browser.whenTargetDestroyed": "electron",
+  "services.browser.zoomOutForAgent": "electron",
   "services.copier.changes": "shared-limit",
   "services.copier.chatPutBack": "shared-limit",
   "services.copier.chatTrashed": "shared-limit",
@@ -910,23 +989,82 @@ export const WHY_IN_MAIN = {
   "services.copier.statuses": "shared-limit",
   "services.copier.takeIn": "shared-limit",
   "services.copier.takeInOwn": "shared-limit",
+  "services.drafts.draftReleased": "main-store",
+  "services.drafts.draftSent": "main-store",
+  "services.files.driveNames": "studio-code",
+  "services.files.ensureOutputFolderIcon": "studio-code",
+  "services.files.macAppAccess": "person",
   "services.hostSetup.installedApps": "studio-code",
   "services.hostSetup.proxyRoute": "electron",
   "services.hostSetup.startValues": "electron",
+  "services.hosted.hostedLimiter.acquire": "shared-limit",
+  "services.hosted.hostedLimiter.release": "shared-limit",
+  "services.hosted.noteHostedRefusal": "secret",
   "services.layoutMarks.write": "main-store",
   "services.logs.write": "main-store",
+  "services.models.defaultModelURI": "main-store",
+  "services.models.getUser": "secret",
+  "services.models.imageModelCache.write": "main-store",
+  "services.models.imageModelURI": "main-store",
+  "services.models.modelCache.write": "main-store",
+  "services.models.modelRoutes.remember": "main-store",
+  "services.models.platformSearchRequest": "secret",
+  "services.models.refreshExpiredCredentials": "secret",
+  "services.models.replaceRefusedCredential": "secret",
+  "services.models.videoModelCache.write": "main-store",
+  "services.models.videoModelURI": "main-store",
+  "services.personData.approximateLocation": "secret",
+  "services.personData.browserHasSiteData": "electron",
+  "services.personData.lookUpSentLinkTitles": "main-store",
+  "services.personData.readBrowserSites": "electron",
+  "services.personData.readPersonHistory": "main-store",
+  "services.preferences.appSettings.list": "main-store",
+  "services.preferences.appSettings.set": "main-store",
+  "services.printing.pdfOfPage": "electron",
+  "services.printing.printSilently": "electron",
   "services.processes.treeSettled": "shared-limit",
   "services.processes.treeStarted": "shared-limit",
   "services.shell.exited": "electron",
   "services.shell.start": "electron",
+  "services.tabHost.answerTabAsk": "person",
+  "services.tabHost.guideStepOf": "electron",
+  "services.tabHost.tablessPages.backToNoGroup": "main-store",
+  "services.tabHost.tablessPages.keep": "main-store",
+  "services.tabHost.windowCamera.capture": "electron",
+  "services.tabHost.windowCamera.frame": "electron",
+  "services.tabHost.windowCamera.pageShows": "electron",
+  "services.telemetry.captureException": "electron",
+  "services.telemetry.reportPlatformRefusal": "secret",
+  "services.trash.putBackFromTrash": "electron",
+  "services.trash.trashItem": "electron",
+  "services.trash.trashItemUndoably": "electron",
 } as const satisfies Record<MainRowPath, WhyInMain>;
 
 /*
- * Every function of the workspace config, sorted once: the rows main
- * serves (`call`, `stream`, `notice`), and the functions the host answers
- * itself, from its copy of main's state (`mirror`) or from what it holds
- * (`host`).
+ * Every function of the workspace config the host builds of main's
+ * services (`configFromMain`), sorted once: the rows main serves (`call`,
+ * `stream`, `notice`), and the functions the host answers itself, from its
+ * copy of main's state (`mirror`) or from what it holds (`host`).
  */
+
+/**
+ * Where the rows of the twelve services the workspace config is built of
+ * sit in that config, by the config's own names.
+ */
+export const ROWS_IN_CONFIG = {
+  ...draftsRows,
+  ...filesRows,
+  ...hostedRows,
+  ...modelsRows,
+  ...personDataRows,
+  ...preferencesRows,
+  ...tabHostRows,
+  ...telemetryRows,
+  ...trashRows,
+  apps: appCredentialsRows,
+  browser: browserRows,
+  printing: printingRows,
+} as const satisfies RowTable<WorkspaceConfig>;
 
 /**
  * The functions of the workspace config main serves no row for:
@@ -978,10 +1116,10 @@ export const ANSWERED_IN_HOST = {
 /** How one function of the workspace config reaches the host. */
 export type Crossing = RowKind | "host" | "mirror";
 
-/** The config rows main serves, by their dotted path in the config, each with its kind. */
+/** The rows main serves, by their dotted path in the config, each with its kind. */
 type ConfigRows = {
-  readonly [P in RowPath<typeof MAIN_ROWS.config>]: RowAt<
-    typeof MAIN_ROWS.config,
+  readonly [P in RowPath<typeof ROWS_IN_CONFIG>]: RowAt<
+    typeof ROWS_IN_CONFIG,
     P
   >;
 };
@@ -1002,12 +1140,12 @@ export function rowsByPath(
 
 /**
  * Every function of the workspace config by its dotted path, with how it
- * reaches the host: its row's kind, read from `MAIN_ROWS`, or how the host
- * answers it (`ANSWERED_IN_HOST`).
+ * reaches the host: its row's kind, read from `ROWS_IN_CONFIG`, or how the
+ * host answers it (`ANSWERED_IN_HOST`).
  */
 export const CROSSINGS = {
-  // Each row's kind as `MAIN_ROWS.config` has it, which `ConfigRows` reads.
-  ...(rowsByPath(MAIN_ROWS.config) as ConfigRows),
+  // Each row's kind as `ROWS_IN_CONFIG` has it, which `ConfigRows` reads.
+  ...(rowsByPath(ROWS_IN_CONFIG) as ConfigRows),
   ...ANSWERED_IN_HOST,
 } satisfies Record<string, Crossing>;
 
@@ -1163,8 +1301,8 @@ export interface InboxBatch {
 
 /**
  * One thing the host tells main one way (`noticeLane`): the row it stands
- * for, by its dotted path (`browser.sleepGuest`, `captureException`), and
- * the arguments it was told with.
+ * for, by its dotted path (`services.browser.sleepGuest`), and the
+ * arguments it was told with.
  */
 export interface Notice {
   args: unknown[];
@@ -1192,7 +1330,7 @@ export const HOST_STREAMS = [
 
 /**
  * The errors that arrive as their own class across a link: each one a
- * config row or a host procedure throws and a caller on the other side
+ * row main serves or a host procedure throws and a caller on the other side
  * tells apart with `instanceof` (`CROSSING_ERRORS` in `wire-error.ts`).
  * Any other error arrives as an `Error` with its name, message, own
  * properties and cause chain.
@@ -1230,8 +1368,8 @@ export const WORKSPACE_ERROR = "WORKSPACE_ERROR";
  * stores' reads alone. Each is the call's path in what main serves.
  */
 export const CHANGES_STATE_WITH_NO_EVENT: readonly string[] = [
-  "config.refreshExpiredCredentials",
-  "config.replaceRefusedCredential",
+  "services.models.refreshExpiredCredentials",
+  "services.models.replaceRefusedCredential",
 ] satisfies MainRowPath[];
 
 /**

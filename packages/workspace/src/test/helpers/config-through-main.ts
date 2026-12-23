@@ -4,11 +4,10 @@ import { MessageChannel } from "node:worker_threads";
 import { overPort, serveOnPort } from "../../lib/workspace-host/link";
 import {
   configFromMain,
-  type ConfigFromMain,
   type MainClient,
   mainClientOver,
   mainLinkOver,
-  serveConfigAsMain,
+  serveMain,
 } from "../../lib/workspace-host/main-contract";
 import { type FromMain } from "../../lib/workspace-host/main-contract/from-main";
 import { mainStateOf } from "../../lib/workspace-host/main-state";
@@ -23,9 +22,10 @@ import {
   type MainServices,
   type MainState,
 } from "../../lib/workspace-host/protocol";
+import { type MainAsConfig, servicesOfConfig } from "./services-of-config";
 
 /** What main has beyond what every main has, read from the config it serves, as main's own leaves out what it lacks. */
-function startOf(config: ConfigFromMain): FromMain["start"] {
+function startOf(config: MainAsConfig): FromMain["start"] {
   return {
     canAnswerTabAsks: config.answerTabAsk !== undefined,
     hasCamera: config.windowCamera !== undefined,
@@ -76,8 +76,9 @@ function leaveOutWhatMainLacks<T extends object>(
 
 /**
  * `config` as the workspace's host has it from a main serving it, in this
- * process over a node MessageChannel: served with `serveConfigAsMain`, and
- * `services` with it where given, then read back through `configFromMain`.
+ * process over a node MessageChannel: served as main's services
+ * (`servicesOfConfig`), with `services` where given, then read back through
+ * `configFromMain`.
  * The host's copy of main's state is read from `config`'s own functions, the
  * browser's for each target it was asked to create, and read again after
  * each call and notice main answers, as main pushes a change to it before
@@ -88,14 +89,14 @@ function leaveOutWhatMainLacks<T extends object>(
  * notices that fails to post goes to `failed`.
  */
 export function configThroughMain(
-  config: ConfigFromMain,
+  config: MainAsConfig,
   {
     failed,
     services,
     start = startOf(config),
   }: {
     failed: (error: unknown) => void;
-    services?: MainServices;
+    services?: Partial<MainServices>;
     start?: FromMain["start"];
   },
 ): {
@@ -104,7 +105,7 @@ export function configThroughMain(
   main: MainClient;
 } {
   const targets = new Set<BrowserTargetId>();
-  const served: ConfigFromMain = {
+  const served: MainAsConfig = {
     ...config,
     browser: {
       ...config.browser,
@@ -126,7 +127,7 @@ export function configThroughMain(
   channel.port1.unref();
   channel.port2.unref();
   serveOnPort(
-    serveConfigAsMain(served, services),
+    serveMain(servicesOfConfig(served, services)),
     channel.port2,
     {},
     {
@@ -146,7 +147,7 @@ export function configThroughMain(
   const { client } = overPort(channel.port1, {
     interceptors: [rethrowWireErrors],
   });
-  const main = mainLinkOver(client, failed);
+  const main = mainClientOver(mainLinkOver(client, failed));
   return {
     close: () => {
       channel.port1.close();
@@ -156,6 +157,6 @@ export function configThroughMain(
       configFromMain({ main, start, state }),
       config,
     ),
-    main: mainClientOver(main),
+    main,
   };
 }

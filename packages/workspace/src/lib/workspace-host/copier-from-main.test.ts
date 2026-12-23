@@ -3,6 +3,7 @@ import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { servicesOfConfig } from "../../test/helpers/services-of-config";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type Copier, runCopier } from "../local-records/copier";
 import {
@@ -26,11 +27,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
 import { installCopierFromMain } from "./copier-from-main";
 import { overPort, serveOnPort } from "./link";
-import {
-  mainClientOver,
-  mainLinkOver,
-  serveConfigAsMain,
-} from "./main-contract";
+import { mainClientOver, mainLinkOver, serveMain } from "./main-contract";
 import { copierServiceOf } from "./main-contract/copier";
 import { notServedYetGroup } from "./not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
@@ -105,7 +102,7 @@ function hostCopierOverMain() {
   });
   client.start();
 
-  const services: MainServices = {
+  const services: Partial<MainServices> = {
     copier: copierServiceOf(() => client),
     hostSetup: notServedYetGroup("services.hostSetup"),
     layoutMarks: notServedYetGroup("services.layoutMarks"),
@@ -115,7 +112,7 @@ function hostCopierOverMain() {
   };
   const channel = new MessageChannel();
   serveOnPort(
-    serveConfigAsMain(getWorkspaceConfig(), services),
+    serveMain(servicesOfConfig(getWorkspaceConfig(), services)),
     channel.port2,
     {},
     { interceptors: [throwWireErrors] },

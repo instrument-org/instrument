@@ -27,7 +27,8 @@ import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { browserStateOf } from "../main-state/browser";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
+import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
 import { type MainState } from "../protocol";
 
 const channels: MessageChannel[] = [];
@@ -167,7 +168,7 @@ function linked(config: WorkspaceConfig, { hasWindow = true } = {}) {
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveConfigAsMain(config),
+    serveMain(servicesOfConfig(config)),
     channel.port2,
     {},
     {
@@ -183,7 +184,7 @@ function linked(config: WorkspaceConfig, { hasWindow = true } = {}) {
     ...browserStateOf(config, [targetId, otherTarget]),
   });
   const host = configFromMain({
-    main: mainLinkOver(client, () => undefined),
+    main: mainClientOver(mainLinkOver(client, () => undefined)),
     start: {
       canAnswerTabAsks: hasWindow,
       hasCamera: hasWindow,

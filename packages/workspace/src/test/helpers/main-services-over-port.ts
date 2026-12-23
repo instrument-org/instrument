@@ -3,23 +3,22 @@ import { MessageChannel } from "node:worker_threads";
 import { overPort, serveOnPort } from "../../lib/workspace-host/link";
 import { setMainClient } from "../../lib/workspace-host/main-client";
 import {
-  type ConfigFromMain,
   mainClientOver,
   mainLinkOver,
-  serveConfigAsMain,
+  serveMain,
 } from "../../lib/workspace-host/main-contract";
-import { notServedYetGroup } from "../../lib/workspace-host/not-served-yet";
 import {
   rethrowWireErrors,
   throwWireErrors,
 } from "../../lib/workspace-host/wire-error";
 import { type MainServices } from "../../lib/workspace-host/protocol";
+import { type MainAsConfig, servicesOfConfig } from "./services-of-config";
 
 /**
  * Has the workspace in this process reach `services` as the host reaches
- * main's (`setMainClient`): served with `serveConfigAsMain` over a node
+ * main's (`setMainClient`): served with `serveMain` over a node
  * MessageChannel, each service not given answering that main does not serve
- * it (`notServedYetGroup`). A notice that fails, or a batch of them that
+ * it (`servicesOfConfig`). A notice that fails, or a batch of them that
  * fails to post, goes to `failed`. Answers `close`, which closes the
  * channel.
  */
@@ -32,19 +31,13 @@ export function setMainServicesOverPort(
   channel.port1.unref();
   channel.port2.unref();
   serveOnPort(
-    serveConfigAsMain(
-      // `as`: only `captureException` is read of a config none of whose rows
-      // is called.
-      { captureException: failed } as ConfigFromMain,
-      {
-        copier: notServedYetGroup("services.copier"),
-        hostSetup: notServedYetGroup("services.hostSetup"),
-        layoutMarks: notServedYetGroup("services.layoutMarks"),
-        logs: notServedYetGroup("services.logs"),
-        processes: notServedYetGroup("services.processes"),
-        shell: notServedYetGroup("services.shell"),
-        ...services,
-      },
+    serveMain(
+      servicesOfConfig(
+        // `as`: only `captureException` is read of a config none of whose
+        // functions is called.
+        { captureException: failed } as MainAsConfig,
+        services,
+      ),
     ),
     channel.port2,
     {},

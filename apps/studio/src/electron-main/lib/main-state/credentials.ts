@@ -1,5 +1,5 @@
 import { onAuthServerPort } from "@/electron-main/auth/state";
-import { appCredentialsInput } from "@/electron-main/lib/workspace-input/app-credentials";
+import { createAppsConfig } from "@/electron-main/lib/apps";
 import { credentialsStateOf } from "@instrument-org/workspace/electron";
 import {
   type CredentialsState,
@@ -7,9 +7,9 @@ import {
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { isEqual } from "radashi";
 
-/** The apps' sign-in addresses as main's own config builds them now. */
+/** The apps' sign-in addresses as main builds them now. */
 function credentialsNow(): CredentialsState["credentials"] {
-  return credentialsStateOf(appCredentialsInput()).credentials;
+  return credentialsStateOf({ apps: createAppsConfig() }).credentials;
 }
 
 /**

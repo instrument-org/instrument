@@ -20,11 +20,8 @@ import { type ProxyRoute } from "../system-proxy";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { hostSetupInbox } from "./internal/inbox/host-setup";
 import { overPort, serveOnPort } from "./link";
-import {
-  mainClientOver,
-  mainLinkOver,
-  serveConfigAsMain,
-} from "./main-contract";
+import { servicesOfConfig } from "../../test/helpers/services-of-config";
+import { mainClientOver, mainLinkOver, serveMain } from "./main-contract";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
 import { reportProcessErrors, setUpHostProcess } from "./process-setup";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
@@ -63,7 +60,7 @@ async function settledNow(promise: Promise<unknown>): Promise<boolean> {
 }
 
 /** Main's services as a stand-in main answers them: only its setup's. */
-function hostSetupMain(): MainServices {
+function hostSetupMain(): Partial<MainServices> {
   return {
     copier: notServedYetGroup("copier"),
     hostSetup: {
@@ -120,8 +117,8 @@ beforeAll(async () => {
   proxyUri = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
 
   serveOnPort(
-    // Only the services are reached: no config row is asked for here.
-    serveConfigAsMain({} as WorkspaceConfig, hostSetupMain()),
+    // Only the services beyond the config are reached here.
+    serveMain(servicesOfConfig({} as WorkspaceConfig, hostSetupMain())),
     channel.port2,
     {},
     { interceptors: [throwWireErrors] },

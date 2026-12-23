@@ -1,5 +1,11 @@
-import { preferencesInput } from "@/electron-main/lib/workspace-input/preferences";
+import { agentSettings } from "@/electron-main/lib/agent-settings";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
+import {
+  getWorkspaceFeatures,
+  getWorkspacePreferences,
+  keepsHistory,
+} from "@/electron-main/stores/workspace/preferences";
 import { preferencesStateOf } from "@instrument-org/workspace/electron";
 import {
   type MainStateSource,
@@ -7,9 +13,21 @@ import {
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { isEqual } from "radashi";
 
-/** The person's settings and the Developer flags as main's own config answers them now. */
+/** The person's settings and the Developer flags as main answers them now. */
 function preferencesNow(): PreferencesState["preferences"] {
-  return preferencesStateOf(preferencesInput()).preferences;
+  return preferencesStateOf({
+    appSettings: agentSettings,
+    programsWithoutSandbox: getMachinePreferences().get(
+      "runProgramsWithoutSandbox",
+    ),
+    isFeatureOn: (feature) => getWorkspaceFeatures()[feature] === true,
+    mayOfferFeedback: () => getMachinePreferences().get("offerFeedback"),
+    mayShareActions: () =>
+      getWorkspacePreferences().get("shareActionsWithChats"),
+    mayKeepHistory: keepsHistory,
+    maySuggestNextMessage: () =>
+      getWorkspacePreferences().get("suggestNextMessage"),
+  }).preferences;
 }
 
 /**

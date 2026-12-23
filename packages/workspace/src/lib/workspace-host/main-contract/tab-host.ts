@@ -1,13 +1,8 @@
 import { type WorkspaceInput } from "../../../machines/workspace";
-import {
-  browserTargetOf,
-  type TablessPage,
-  type WorkspaceConfig,
-} from "../../../types";
+import { browserTargetOf, type TablessPage } from "../../../types";
 import { tabHostReads } from "../main-state/tab-host";
 import { type FromMain } from "./from-main";
-import { rowsFromMain } from "../crossing";
-import { tabHostRows, type MainState } from "../protocol";
+import { type MainState } from "../protocol";
 
 /** How many pages that left the list of pages with no tab the host remembers, for `backToNoGroup`. */
 const LEFT_KEPT = 16;
@@ -25,12 +20,12 @@ function withTablessPage(
 
 /**
  * The windows and tabs main keeps, as the host reaches them through main:
- * the calls and notices over the link, and the reads from the host's copy
- * of main's state (`tabHostReads`). A page with no tab the host keeps, or
- * takes back to no group, is listed at once, held over main's pushes until
- * main has applied the notice (`FromMain.hold`). What main has no windows,
+ * the calls and notices through main's service, and the reads from the
+ * host's copy of main's state (`tabHostReads`). A page with no tab the host
+ * keeps, or takes back to no group, is listed at once, held over main's
+ * pushes until main has applied the notice (`FromMain.hold`). What main has no windows,
  * camera or tab asks for (`FromMain.start`) is left out, as main leaves it
- * out of its own config.
+ * out of its own service.
  */
 export function tabHostFromMain(
   main: FromMain,
@@ -43,11 +38,7 @@ export function tabHostFromMain(
   | "windowCamera"
   | "windowForChat"
 > {
-  const rows = rowsFromMain<WorkspaceConfig, typeof tabHostRows>(
-    tabHostRows,
-    main.config,
-    main.say,
-  );
+  const rows = main.client.tabHost;
   const reads = tabHostReads(main.state);
   /** The pages with no tab listed last. */
   let listed: readonly TablessPage[] = [];

@@ -6,8 +6,8 @@ import {
   type ANSWERED_IN_HOST,
   type CROSSINGS,
   type HOST_STREAMS,
-  type MAIN_ROWS,
   type MainRowPath,
+  type ROWS_IN_CONFIG,
   type RowPath,
   type WHY_IN_MAIN,
 } from "./protocol";
@@ -72,7 +72,7 @@ type UnderLiveOrEvents =
   | `${string}.live`
   | `${string}.live.${string}`;
 
-type ConfigRowPath = RowPath<typeof MAIN_ROWS.config>;
+type ConfigRowPath = RowPath<typeof ROWS_IN_CONFIG>;
 
 describe("what crosses between main and the host", () => {
   it("sorts every function of the workspace config once", () => {

@@ -4,11 +4,8 @@ import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { type WorkspaceConfig } from "../../types";
 import { forwardHostLogs } from "./host-logs";
 import { overPort, serveOnPort } from "./link";
-import {
-  mainClientOver,
-  mainLinkOver,
-  serveConfigAsMain,
-} from "./main-contract";
+import { servicesOfConfig } from "../../test/helpers/services-of-config";
+import { mainClientOver, mainLinkOver, serveMain } from "./main-contract";
 import { notServedYetGroup } from "./not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { type HostLogLine, type MainServices } from "./protocol";
@@ -25,7 +22,7 @@ afterEach(() => {
 function mainWithALog() {
   const logged: HostLogLine[] = [];
   const captured: unknown[] = [];
-  const services: MainServices = {
+  const services: Partial<MainServices> = {
     copier: notServedYetGroup("copier"),
     hostSetup: notServedYetGroup("hostSetup"),
     layoutMarks: notServedYetGroup("layoutMarks"),
@@ -46,7 +43,7 @@ function mainWithALog() {
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveConfigAsMain(config, services),
+    serveMain(servicesOfConfig(config, services)),
     channel.port2,
     {},
     { interceptors: [throwWireErrors] },

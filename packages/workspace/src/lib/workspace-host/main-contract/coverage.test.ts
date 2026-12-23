@@ -14,7 +14,8 @@ import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { CROSSINGS, type MainState, type StartValues } from "../protocol";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
+import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
 
 type AnyFunction = (...args: never[]) => unknown;
 
@@ -200,7 +201,7 @@ function hostConfigOverPort(reached: Set<string>) {
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveConfigAsMain(served),
+    serveMain(servicesOfConfig(served)),
     channel.port2,
     {},
     {
@@ -214,7 +215,7 @@ function hostConfigOverPort(reached: Set<string>) {
   state.set(mainStateOf(mainConfig));
   const failures: unknown[] = [];
   const host = configFromMain({
-    main: mainLinkOver(client, (error) => failures.push(error)),
+    main: mainClientOver(mainLinkOver(client, (error) => failures.push(error))),
     start: {
       canAnswerTabAsks: true,
       hasCamera: true,

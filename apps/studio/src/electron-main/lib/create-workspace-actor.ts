@@ -25,15 +25,15 @@ import {
   type DeviceId,
   fromWireError,
   STOP_AGENTS_FOR_QUIT_MS,
-  type WorkspaceInput,
 } from "@instrument-org/workspace/electron";
-import { type MainServices } from "@instrument-org/workspace/workspace-host-protocol";
+import { type StartValues } from "@instrument-org/workspace/workspace-host-protocol";
 import { app, BrowserWindow, dialog, MessageChannelMain } from "electron";
 import ms from "ms";
 import { fromPromise } from "xstate";
 
 import { getBrowserViewManager } from "../browser-view/manager";
-import { hostedLeases, hostedLimiter } from "./hosted-limiter";
+import { CLOUD_FILE_CHECKS } from "./dataless";
+import { requestDownload } from "./mac-native";
 import {
   checkMainStateAfterAnswer,
   fullMainState,
@@ -68,6 +68,7 @@ import { runningDownloadNames } from "@/electron-main/browser-view/download-list
 import { armQuitWatchdog } from "./quit-watchdog";
 import { setMainPlace } from "./main-place";
 import { mainServices } from "./main-services";
+import { workspaceStartValues } from "./main-services/start-values";
 import { startRecordsCopier } from "./records-copier";
 import {
   computerSleeps,
@@ -96,18 +97,6 @@ import {
   postToHost,
   stopHost,
 } from "./workspace-host-client";
-import { appCredentialsInput } from "./workspace-input/app-credentials";
-import { browserInput } from "./workspace-input/browser";
-import { draftsInput } from "./workspace-input/drafts";
-import { filesInput } from "./workspace-input/files";
-import { modelsInput } from "./workspace-input/models";
-import { personDataInput } from "./workspace-input/person-data";
-import { preferencesInput } from "./workspace-input/preferences";
-import { printingInput } from "./workspace-input/printing";
-import { startValuesInput } from "./workspace-input/start-values";
-import { tabHostInput } from "./workspace-input/tab-host";
-import { telemetryInput } from "./workspace-input/telemetry";
-import { trashInput } from "./workspace-input/trash";
 
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
@@ -170,28 +159,13 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // (`upgradeWorkspace`), which is also the only one that ever held 1.x
   // tasks.
   const inAppData = workspaceInAppData();
-  const services = mainServices({
-    startValues: () => startValuesInput({ deviceId, inAppData, rootDir }),
-  });
-  const buildInput = () => ({
-    ...startValuesInput({ deviceId, inAppData, rootDir }),
-    ...browserInput(getBrowserViewManager()),
-    ...tabHostInput(),
-    ...appCredentialsInput(),
-    ...modelsInput(),
-    ...preferencesInput(),
-    ...filesInput(),
-    ...trashInput(),
-    ...personDataInput(),
-    ...draftsInput(),
-    ...printingInput(),
-    ...telemetryInput(),
-  });
+  const startValues = () =>
+    workspaceStartValues({ deviceId, inAppData, rootDir });
   // The workspace's own process, forked before the launch's upgrades, whose
   // boot migrations run in it.
   const startedAfresh =
     hostProcess !== undefined && workspaceProcessStoppedAt() !== undefined;
-  hostProcess ??= startHostProcess({ buildInput, services });
+  hostProcess ??= startHostProcess({ startValues });
   if (startedAfresh) {
     startHostProcessAfresh(hostProcess);
     upgraded = false;
@@ -532,35 +506,28 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
 /**
  * Has main reach the workspace in its host process
  * (`prepareMainForHostProcess`), then forks it and serves each of its runs
- * (`serveHostRuns`): the config `buildInput` makes, with the browser and
- * the hosted services' slots as one run's link reaches them, which let go
- * of what it left once the link closes; main's `services`; and main's
+ * (`serveHostRuns`): main's services, made for each run's link, which let
+ * go of what the run left on the browser's pages and the hosted limiter
+ * once the link closes, with the workspace's `startValues`; and main's
  * state. Main follows the host's private chats through each run, and the
  * windows' ports to it.
  */
-function startHostProcess({
-  buildInput,
-  services,
-}: {
-  buildInput: () => Omit<WorkspaceInput, "webSearch">;
-  services: MainServices;
-}) {
-  prepareMainForHostProcess(buildInput());
+function startHostProcess({ startValues }: { startValues: () => StartValues }) {
+  prepareMainForHostProcess({
+    ...CLOUD_FILE_CHECKS,
+    outputDir: startValues().outputDir,
+    requestDownload,
+  });
   expectHostRuns();
   followPrivateChats();
   let supervisor: ReturnType<typeof startWorkspaceHost> | undefined;
   const runs = serveHostRuns({
     capture: captureServerException,
-    config: (closed) => ({
-      ...buildInput(),
-      browser: getBrowserViewManager().browserOverLink(closed),
-      hostedLimiter: hostedLeases(hostedLimiter, { closed }),
-    }),
     giveUp: (reason, why) => {
       supervisor?.giveUp(reason, why);
     },
     makeChannel: () => new MessageChannelMain(),
-    services,
+    services: (closed) => mainServices({ closed, startValues }),
     sleeps: computerSleeps,
     state: {
       changes: pushMainStateChanges,

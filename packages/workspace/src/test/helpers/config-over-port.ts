@@ -16,9 +16,9 @@ const EVERY_CAPABILITY: FromMain["start"] = {
 };
 
 /**
- * `config` as the host has it from main: served by `serveConfigAsMain` over
- * a node MessageChannel, closed when the test ends, and read back through
- * `configFromMain`. `config` needs only the members the test reaches, and
+ * `config` as the host has it from main: served as main's services over a
+ * node MessageChannel (`configThroughMain`), closed when the test ends, and
+ * read back through `configFromMain`. `config` needs only the members the test reaches, and
  * `captureException`, which main's side of the notice lane reports to; apps
  * are kept in memory and the browser is the test setup's where the test
  * gives none.

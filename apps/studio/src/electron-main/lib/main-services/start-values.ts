@@ -1,8 +1,6 @@
 import { PACKAGED_RESOURCES } from "@instrument-org/shared";
-import {
-  type DeviceId,
-  type WorkspaceInput,
-} from "@instrument-org/workspace/electron";
+import { type DeviceId } from "@instrument-org/workspace/electron";
+import { type StartValues } from "@instrument-org/workspace/workspace-host-protocol";
 import { app } from "electron";
 import path from "node:path";
 
@@ -38,7 +36,7 @@ const UNPACKAGED_SYSTEM_SKILLS_DIR = path.resolve(
  * The plain values the workspace starts with: which app and device it runs
  * as, its folders, and the programs it runs.
  */
-export function startValuesInput({
+export function workspaceStartValues({
   deviceId,
   inAppData,
   rootDir,
@@ -47,32 +45,7 @@ export function startValuesInput({
   /** Whether the workspace is kept in the app's own data (`workspaceInAppData`). */
   inAppData: boolean;
   rootDir: string;
-}): Pick<
-  WorkspaceInput,
-  | "appVersion"
-  | "deviceId"
-  | "knownFolders"
-  | "legacyTasks"
-  | "macAppsServer"
-  | "macHelperBinPath"
-  | "mxcExecPath"
-  | "nativeSandbox"
-  | "nodeExecEnv"
-  | "outputDir"
-  | "pnpmBinPath"
-  | "registryDir"
-  | "rootDir"
-  | "runtimeDir"
-  | "seatbeltHelperPath"
-  | "systemSkillsDir"
-  | "userDataDir"
-  | "uutilsDir"
-  | "uutilsOutsideSandbox"
-  | "uvBinPath"
-  | "workFoldersDir"
-  | "workspaceDbFile"
-  | "workspaceMachineDir"
-> {
+}): StartValues {
   return {
     appVersion: app.getVersion(),
     deviceId,

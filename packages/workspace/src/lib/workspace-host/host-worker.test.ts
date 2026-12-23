@@ -17,8 +17,8 @@ import { workspaceLayout } from "../workspace-layout";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { startHostWorker } from "../../test/helpers/host-worker-from-source";
+import { type MainAsConfig } from "../../test/helpers/services-of-config";
 import { StoreId } from "../../schemas/store-id";
-import { type ConfigFromMain } from "./main-contract";
 import { copierServiceOf } from "./main-contract/copier";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
 import { type HostStart, type StartValues } from "./protocol";
@@ -110,7 +110,7 @@ describe("the host in a worker thread", () => {
       refreshExpiredCredentials: () => Promise.resolve(false),
       trashItem: () => Promise.resolve(),
       videoModelURI: () => Promise.resolve(undefined),
-    } satisfies ConfigFromMain;
+    } satisfies MainAsConfig;
     const start = {
       build: "0.0.0-test",
       canAnswerTabAsks: false,

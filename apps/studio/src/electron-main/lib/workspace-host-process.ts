@@ -6,7 +6,7 @@ import {
   refuseHeldStoresHere,
   refuseWorkspaceConfigHere,
   rethrowWireErrors,
-  serveConfigAsMain,
+  serveMain,
   setOutputFolderHere,
   stampInboxSeq,
   throwWireErrors,
@@ -20,7 +20,6 @@ import {
 } from "@instrument-org/workspace/workspace-host-link";
 import {
   type HostPortGrant,
-  type ConfigFromMain,
   type HostClient,
   type MainServices,
   type MainState,
@@ -87,9 +86,8 @@ function startFailure(run: number, error: unknown): Error {
 
 /**
  * Main's side of each run of the workspace's host process, a run at a time
- * as it answers `hello` (`linked`): main serves it the workspace config
- * `config` makes for it and main's `services` over a port of its own, each
- * answer stamped with the last inbox batch main posted the run after main's
+ * as it answers `hello` (`linked`): main serves it the `services` made for
+ * it over a port of its own, each answer stamped with the last inbox batch main posted the run after main's
  * state is checked again where the call may have changed it with no event
  * (`state.checkAfterAnswer`), so a change the call made is posted first;
  * grants it that port and the one main's calls to the workspace go over;
@@ -97,8 +95,8 @@ function startFailure(run: number, error: unknown): Error {
  * and from the first run on pushes each change to that state; then starts
  * it, the first run once the launch's upgrades are done (`startRuns`), a
  * later one at once, told first the chats main keeps out of the list, and
- * notes it started (`noteHostStarted`). What a run's link held, `config`'s
- * `closed`, ends with the run or either port.
+ * notes it started (`noteHostStarted`). What a run's link held, the
+ * services' `closed`, ends with the run or either port.
  *
  * Where no run links within `HOST_LINK_WAIT_MS` of the fork or of a run's
  * end, or a run cannot be linked, main gives up on the host (`giveUp`), so
@@ -107,7 +105,6 @@ function startFailure(run: number, error: unknown): Error {
  */
 export function serveHostRuns<P extends SupportedMessagePort>({
   capture,
-  config,
   giveUp,
   makeChannel,
   services,
@@ -115,12 +112,11 @@ export function serveHostRuns<P extends SupportedMessagePort>({
   state,
 }: {
   capture: (error: unknown) => void;
-  /** Main's workspace config as one run is served it, for the link `closed` ends. */
-  config: (closed: AbortSignal) => ConfigFromMain;
   /** Ends the host and starts no other for the rest of the app's run (`HostSupervisor.giveUp`). */
   giveUp: (reason: string, why: string) => void;
   makeChannel: () => { port1: P; port2: P };
-  services: MainServices;
+  /** Main's services as one run is served them, for the link `closed` ends. */
+  services: (closed: AbortSignal) => MainServices;
   /**
    * How many times the computer has gone to sleep so far: a wait for a run
    * to link that it slept through waits again (`awakeTimeout`).
@@ -169,7 +165,7 @@ export function serveHostRuns<P extends SupportedMessagePort>({
     try {
       const toMain = makeChannel();
       const served = serveOnPort(
-        serveConfigAsMain(config(closing.signal), services),
+        serveMain(services(closing.signal)),
         toMain.port1,
         {},
         {

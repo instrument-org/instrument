@@ -16,10 +16,12 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
 import { inbox } from "../internal/inbox";
 import { overPort, serveOnPort } from "../link";
+import { servicesOfConfig } from "../../../test/helpers/services-of-config";
 import {
   configFromMain,
+  mainClientOver,
   mainLinkOver,
-  serveConfigAsMain,
+  serveMain,
 } from "../main-contract";
 import { mainState, mainStateOf } from ".";
 import { browserReads, browserStateOf } from "./browser";
@@ -166,7 +168,7 @@ describe("the host's copy of main's browser views", () => {
 
     const toMain = channel();
     serveOnPort(
-      serveConfigAsMain(config),
+      serveMain(servicesOfConfig(config)),
       toMain.port1,
       {},
       {
@@ -177,7 +179,7 @@ describe("the host's copy of main's browser views", () => {
       interceptors: [awaitInboxSeq],
     });
     const host = configFromMain({
-      main: mainLinkOver(client, () => undefined),
+      main: mainClientOver(mainLinkOver(client, () => undefined)),
       start: {
         canAnswerTabAsks: true,
         hasCamera: true,

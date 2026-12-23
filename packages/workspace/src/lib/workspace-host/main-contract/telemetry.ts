@@ -8,12 +8,9 @@ import {
 } from "@instrument-org/shared/exceptions";
 
 import { type WorkspaceInput } from "../../../machines/workspace";
-import { type WorkspaceConfig } from "../../../types";
 import { isRecord } from "../../is-record";
 import { fromCrossingWireError, toCrossingWireError } from "../wire-error";
 import { type FromMain } from "./from-main";
-import { rowsFromMain } from "../crossing";
-import { telemetryRows } from "../protocol";
 
 /**
  * `context` as it crosses: its `data` copied as the exception's event keeps
@@ -33,17 +30,12 @@ function contextAsItCrosses(context: CaptureContext): CaptureContext {
  * own properties and cause chain reach main (`captureFromHost`).
  */
 export function telemetryFromMain({
-  config,
-  say,
+  client,
 }: FromMain): Pick<
   WorkspaceInput,
   "captureException" | "reportPlatformRefusal"
 > {
-  const rows = rowsFromMain<WorkspaceConfig, typeof telemetryRows>(
-    telemetryRows,
-    config,
-    say,
-  );
+  const rows = client.telemetry;
   return {
     captureException: (error, context) => {
       void rows.captureException(

@@ -132,7 +132,7 @@ function whenSentWhole<T extends object>(
  * Starts the workspace in this process, on control `start`: the process
  * set up, then, with main's start values and once main's state has arrived
  * whole (`MAIN_STATE_WAIT_MS`), the records copier over main and the
- * workspace's actor on the one config the host builds from what main serves
+ * workspace's actor on the one config the host builds of main's services
  * and its start values, each exception it captures carrying the host's
  * last calls as breadcrumbs, then the agent's shell ahead of its first
  * command. Calls on the ports this host serves reach that workspace from
@@ -151,7 +151,7 @@ export async function startInHost(): Promise<void> {
   const { values } = await main.hostSetup.startValues();
   await whenSentWhole(mainState, MAIN_STATE_WAIT_MS);
   installCopierFromMain(main, values);
-  const fromMain = configFromMain({ main: mainLink, start, state: mainState });
+  const fromMain = configFromMain({ main, start, state: mainState });
   setHostContext(
     await startWorkspaceActor({
       aiGatewayApp,

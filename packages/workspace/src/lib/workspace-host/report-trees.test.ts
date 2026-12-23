@@ -6,7 +6,6 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { runProgram } from "../program-runner";
 import { setHostStart } from "./host-start";
 import { type MainClient } from "./main-contract";
-import { notServedYetGroup } from "./not-served-yet";
 import { reportTreesToMain } from "./report-trees";
 import { type HostTree } from "./protocol";
 
@@ -18,17 +17,13 @@ it("tells main of each child this host starts and of its exit, naming the run", 
     (what: string) =>
     ({ pid, run }: HostTree) => {
       told.push(`${what} ${pid} run ${run}`);
+      return Promise.resolve();
     };
-  const main: MainClient = {
-    copier: notServedYetGroup("copier"),
-    hostSetup: notServedYetGroup("hostSetup"),
-    layoutMarks: notServedYetGroup("layoutMarks"),
-    logs: notServedYetGroup("logs"),
+  const main: Pick<MainClient, "processes"> = {
     processes: {
       treeSettled: tell("settled"),
       treeStarted: tell("started"),
     },
-    shell: notServedYetGroup("shell"),
   };
   setHostStart({
     build: "0.0.0-test",

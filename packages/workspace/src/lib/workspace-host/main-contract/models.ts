@@ -2,11 +2,8 @@ import { type MediaModelCache } from "@instrument-org/ai-gateway";
 import { isEqual } from "radashi";
 
 import { type WorkspaceInput } from "../../../machines/workspace";
-import { type WorkspaceConfig } from "../../../types";
 import { type CachedModels } from "../main-state/models";
 import { type FromMain } from "./from-main";
-import { rowsFromMain } from "../crossing";
-import { modelsRows } from "../protocol";
 
 /**
  * How long a list equal to the one the host has goes unsent: main dates the
@@ -73,10 +70,10 @@ function cacheFromMain<Model>({
 
 /**
  * The model connections, credentials and caches, and what a web search is
- * sent with, as the host reaches them
- * through main: the calls and the cache and route writes over the link,
- * and the reads from the host's copy of main's state, which has each write
- * at once, held until main has applied it (`FromMain.hold`).
+ * sent with, as the host reaches them through main: the calls and the cache
+ * and route writes through main's service, and the reads from the host's
+ * copy of main's state, which has each write at once, held until main has
+ * applied it (`FromMain.hold`).
  */
 export function modelsFromMain(
   main: FromMain,
@@ -95,11 +92,7 @@ export function modelsFromMain(
   | "videoModelCache"
   | "videoModelURI"
 > {
-  const rows = rowsFromMain<WorkspaceConfig, typeof modelsRows>(
-    modelsRows,
-    main.config,
-    main.say,
-  );
+  const rows = main.client.models;
   return {
     defaultModelURI: rows.defaultModelURI,
     getAIProviderConfigs: () => main.state.current().providerConfigs,

@@ -196,11 +196,6 @@ function serveRuns(
     capture: (error) => {
       captured.push(error);
     },
-    config: (closed) => {
-      closings.push(closed);
-      // No call here reaches the config's rows.
-      return { captureException: () => undefined } as never;
-    },
     giveUp: (reason) => {
       gaveUp.push(reason);
     },
@@ -209,10 +204,15 @@ function serveRuns(
       ports.push(channel.port1, channel.port2);
       return channel;
     },
-    // The one service a call here reaches.
-    services: {
-      hostSetup: { startValues: () => Promise.resolve("start values") },
-    } as never,
+    services: (closed) => {
+      closings.push(closed);
+      // The one service a call here reaches, and where a notice main fails
+      // to apply is captured.
+      return {
+        hostSetup: { startValues: () => Promise.resolve("start values") },
+        telemetry: { captureException: () => undefined },
+      } as never;
+    },
     sleeps: () => sleeps,
     state: {
       changes: (pushChange) => {

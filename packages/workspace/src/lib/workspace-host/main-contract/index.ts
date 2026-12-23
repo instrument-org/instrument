@@ -8,7 +8,7 @@ import { appCredentialsFromMain } from "./app-credentials";
 import { browserFromMain } from "./browser";
 import { draftsFromMain } from "./drafts";
 import { filesFromMain } from "./files";
-import { type FromMain } from "./from-main";
+import { type FromMain, type MainClient } from "./from-main";
 import { heldWrites } from "./held-writes";
 import { hostedFromMain } from "./hosted";
 import { modelsFromMain } from "./models";
@@ -33,66 +33,44 @@ import { tabHostFromMain } from "./tab-host";
 import { captureFromHost, telemetryFromMain } from "./telemetry";
 import { trashFromMain } from "./trash";
 
-/** Main's services as the workspace reaches them (`mainClient()`). */
-export type MainClient = MainServices;
+export type { MainClient } from "./from-main";
 
 /**
  * The router main serves the host over the link's `main` port: the rows of
- * `config` and of `services`, and the notice lane for both, which applies
- * each notice in order and hands one that fails to `capture`.
+ * each of `services`, and the notice lane, which applies each notice in
+ * order and hands one that fails to the telemetry service's
+ * `captureException`. An exception the host captured is rebuilt from how it
+ * crossed before main captures it (`captureFromHost`).
  */
-function serveMain({
-  capture,
-  config,
-  services,
-}: {
-  capture: (error: unknown, notice: Notice) => void;
-  config?: ConfigFromMain;
-  services?: MainServices;
-}): AnyRouter {
-  const implementation = { config, services };
-  const handlers = noticeHandlers(MAIN_ROWS, implementation);
+export function serveMain(services: MainServices): AnyRouter {
+  const { captureException } = services.telemetry;
+  const served = {
+    ...services,
+    telemetry: {
+      ...services.telemetry,
+      captureException: captureFromHost(captureException),
+    },
+  };
+  const handlers = noticeHandlers(MAIN_ROWS, { services: served });
   return {
-    config: serveRows(MAIN_ROWS.config, config, ["config"]),
     notices: {
       post: os.input(type<Notice[]>()).handler(({ input }) => {
-        applyNotices(input, handlers, capture);
+        applyNotices(input, handlers, (error, notice) => {
+          captureException(error, {
+            area: "notice",
+            data: { row: notice.row },
+          });
+        });
       }),
     },
-    services: serveRows(MAIN_ROWS.services, services, ["services"]),
+    services: serveRows(MAIN_ROWS.services, served, ["services"]),
   };
 }
 
 /**
- * What main serves the host for the workspace config it built, or the
- * input it builds it from, and for its services where given: each config
- * row calls `config`'s own function, but for an exception the host
- * captured, which is rebuilt from how it crossed (`captureFromHost`). A
- * notice that fails is captured through `config.captureException`.
- */
-export function serveConfigAsMain(
-  config: ConfigFromMain,
-  services?: MainServices,
-): AnyRouter {
-  return serveMain({
-    capture: (error, notice) => {
-      config.captureException(error, {
-        area: "notice",
-        data: { row: notice.row },
-      });
-    },
-    config: {
-      ...config,
-      captureException: captureFromHost(config.captureException),
-    },
-    ...(services && { services }),
-  });
-}
-
-/**
  * The host's link to main: oRPC's client of what main serves
- * (`serveConfigAsMain`), and the link's one notice lane, so notices from
- * the config and from the services keep the order they were said in.
+ * (`serveMain`), and the link's one notice lane, so notices keep the order
+ * they were said in.
  */
 export interface MainLink {
   client: unknown;
@@ -115,57 +93,39 @@ export function mainLinkOver(
   };
 }
 
-/** A notice teller for the rows under `group`, which names them from there. */
-function sayUnder(
-  main: MainLink,
-  group: string,
-): (notice: Notice) => Promise<void> {
-  return (notice) => main.say({ ...notice, row: `${group}.${notice.row}` });
-}
-
 /** Main's services as the host reaches them over `main`. */
 export function mainClientOver(main: MainLink): MainClient {
   return rowsFromMain<MainServices, typeof MAIN_ROWS.services>(
     MAIN_ROWS.services,
     Reflect.get(main.client as object, "services"),
-    sayUnder(main, "services"),
+    (notice) => main.say({ ...notice, row: `services.${notice.row}` }),
   );
 }
 
 /**
- * The workspace config as the host has it from main: everything but the
- * start values (`hostSetup.startValues`) and the web search, which the host
- * makes itself of what main hands it for each search (`platformWebSearch`).
- */
-export type ConfigFromMain = Omit<
-  WorkspaceInput,
-  keyof StartValues | "webSearch"
->;
-
-/**
- * The workspace config the host runs on, each function reaching main over
- * `main`: calls and streams through main's rows, notices through the link's
- * notice lane, and the synchronous reads answered from `state`, the host's
- * copy of main's state, with the host's own writes to it held over it until
- * main has applied them (`heldWrites`), and a web search made here of what
- * main hands it for each (`platformWebSearch`). `start` says what main has
- * beyond what every main has; what it lacks is left out, as main leaves it
- * out of its own config.
+ * The workspace config the host runs on, built of main's services as the
+ * host reaches them (`main`): calls, streams and notices through each
+ * service, and the synchronous reads answered from `state`, the host's copy
+ * of main's state, with the host's own writes to it held over it until main
+ * has applied them (`heldWrites`), and a web search made here of what main
+ * hands it for each (`platformWebSearch`). Everything but the start values
+ * (`hostSetup.startValues`). `start` says what main has beyond what every
+ * main has; what it lacks is left out, as main leaves it out of its own
+ * services.
  */
 export function configFromMain({
   main,
   start,
   state,
 }: {
-  main: MainLink;
+  main: MainClient;
   start: FromMain["start"];
   state: Snapshot<MainState>;
 }): Omit<WorkspaceInput, keyof StartValues> {
   const held = heldWrites(state);
   const parts: FromMain = {
-    config: Reflect.get(main.client as object, "config"),
+    client: main,
     hold: held.hold,
-    say: sayUnder(main, "config"),
     start,
     state: held.state,
   };

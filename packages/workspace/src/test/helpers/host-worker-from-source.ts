@@ -3,10 +3,7 @@ import { MessageChannel, type MessagePort } from "node:worker_threads";
 
 import { type HostClient } from "../../lib/workspace-host/host-router";
 import { overPort, serveOnPort } from "../../lib/workspace-host/link";
-import {
-  type ConfigFromMain,
-  serveConfigAsMain,
-} from "../../lib/workspace-host/main-contract";
+import { serveMain } from "../../lib/workspace-host/main-contract";
 import { mainStateOf } from "../../lib/workspace-host/main-state";
 import {
   HOST_PROTOCOL_VERSION,
@@ -19,6 +16,7 @@ import {
   rethrowWireErrors,
   throwWireErrors,
 } from "../../lib/workspace-host/wire-error";
+import { type MainAsConfig, servicesOfConfig } from "./services-of-config";
 import { createTsxWorker } from "./tsx-bash-worker";
 
 const HOST_WORKER = new URL(
@@ -63,8 +61,8 @@ function controlClientOf(port: MessagePort) {
 /**
  * The workspace's host started from source as a worker thread of this
  * process (`host-worker.ts`), with no Electron, and this process as its
- * main: `config`'s rows and `services` served on the `main` port as main
- * serves its own (`serveConfigAsMain`), `hello` said on the control port,
+ * main: `config`'s functions and `services` served on the `main` port as
+ * main serves its services (`servicesOfConfig`, `serveMain`), `hello` said on the control port,
  * and main's state read from `config` and posted whole as the first inbox
  * batch, as main posts it before the start. Answers main's client of the
  * host port; `start`, which asks for the start; and `stop`, which asks the
@@ -75,8 +73,8 @@ export async function startHostWorker({
   services,
   start,
 }: {
-  config: ConfigFromMain;
-  services: MainServices;
+  config: MainAsConfig;
+  services: Partial<MainServices>;
   start: HostStart;
 }) {
   const worker = createTsxWorker(HOST_WORKER, { workerData: start });
@@ -105,7 +103,7 @@ export async function startHostWorker({
   const control = controlClientOf(channels.control.port1);
 
   serveOnPort(
-    serveConfigAsMain(config, services),
+    serveMain(servicesOfConfig(config, services)),
     channels.main.port1,
     {},
     {

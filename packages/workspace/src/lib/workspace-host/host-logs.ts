@@ -33,7 +33,7 @@ export function forwardHostLogs(main: MainClient): () => void {
   const kept = new Map(METHODS.map((method) => [method, console[method]]));
   for (const method of METHODS) {
     console[method] = (...args: unknown[]) => {
-      main.logs.write([
+      void main.logs.write([
         { level: LEVELS[method], line: formatWithOptions(FORMAT, ...args) },
       ]);
     };

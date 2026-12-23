@@ -217,8 +217,7 @@ function functionOf(
 
 /**
  * The router main serves the host for the rows of `table`, each calling
- * the function of `implementation` it names (main's own config, or a
- * service). A row whose function `implementation` does not have throws,
+ * the function of `implementation` it names (one of main's services). A row whose function `implementation` does not have throws,
  * naming it. Notices are served by the notice lane (`noticeHandlers`).
  */
 export function serveRows(

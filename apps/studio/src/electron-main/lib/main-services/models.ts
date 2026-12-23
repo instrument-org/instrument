@@ -1,27 +1,14 @@
-import { type WorkspaceInput } from "@instrument-org/workspace/electron";
+import { type ModelsService } from "@instrument-org/workspace/workspace-host-protocol";
 
 import {
   refreshExpiredTokens,
   replaceRefusedToken,
 } from "@/electron-main/lib/chatgpt-account";
-import {
-  getAIProviderConfigs,
-  unavailableProviderConfigIds,
-} from "@/electron-main/lib/get-ai-provider-configs";
 import { getSignedInUser } from "@/electron-main/lib/get-signed-in-user";
 import {
   refreshExpiredGrokTokens,
   replaceRefusedGrokToken,
 } from "@/electron-main/lib/grok-account";
-import {
-  isHostedFeatureAvailable,
-  isPlatformSearchForEveryModel,
-  noteHostedRefusal,
-} from "@/electron-main/lib/hosted-features";
-import {
-  hostedLeases,
-  hostedLimiter,
-} from "@/electron-main/lib/hosted-limiter";
 import { imageModelURIForUse } from "@/electron-main/lib/image-model";
 import { effectiveDefaultModelURI } from "@/electron-main/lib/set-default-model";
 import { videoModelURIForUse } from "@/electron-main/lib/video-model";
@@ -32,30 +19,12 @@ import { diskVideoModelCache } from "@/electron-main/stores/machine/video-model-
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 
 /**
- * The model connections, what is known of their models, the platform's
- * hosted services, and what a web search through it is sent with.
+ * The default models, what is known of each connection's models, the routes
+ * this computer settled on, the account and its tokens, and what a web
+ * search through the platform is sent with.
  */
-export function modelsInput(): Pick<
-  WorkspaceInput,
-  | "defaultModelURI"
-  | "getAIProviderConfigs"
-  | "getUser"
-  | "hostedLimiter"
-  | "imageModelCache"
-  | "imageModelURI"
-  | "isHostedFeatureAvailable"
-  | "isPlatformSearchForEveryModel"
-  | "modelCache"
-  | "modelRoutes"
-  | "noteHostedRefusal"
-  | "platformSearchRequest"
-  | "refreshExpiredCredentials"
-  | "replaceRefusedCredential"
-  | "videoModelCache"
-  | "videoModelURI"
-> {
+export function modelsService(): ModelsService {
   return {
-    getAIProviderConfigs,
     defaultModelURI: effectiveDefaultModelURI,
     imageModelCache: diskImageModelCache,
     imageModelURI: imageModelURIForUse,
@@ -63,16 +32,7 @@ export function modelsInput(): Pick<
     videoModelURI: videoModelURIForUse,
     getUser: getSignedInUser,
     modelCache: diskModelCache,
-    modelRoutes: {
-      ...workspaceModelRoutes,
-      unavailable: unavailableProviderConfigIds,
-    },
-    hostedLimiter: hostedLeases(hostedLimiter),
-    isHostedFeatureAvailable,
-    isPlatformSearchForEveryModel,
-    noteHostedRefusal: (refusal) => {
-      noteHostedRefusal(refusal);
-    },
+    modelRoutes: workspaceModelRoutes,
     platformSearchRequest,
     refreshExpiredCredentials: async (providerConfigId) => {
       const refreshed = await Promise.all([

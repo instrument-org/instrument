@@ -11,7 +11,8 @@ import { createSnapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
-import { configFromMain, mainLinkOver, serveConfigAsMain } from ".";
+import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
 import { type MainState } from "../protocol";
 
 const channels: MessageChannel[] = [];
@@ -63,14 +64,14 @@ function makeConfig() {
 function linked(config: WorkspaceConfig) {
   const channel = new MessageChannel();
   channels.push(channel);
-  serveOnPort(serveConfigAsMain(config), channel.port2, {});
+  serveOnPort(serveMain(servicesOfConfig(config)), channel.port2, {});
   const { client } = overPort(channel.port1);
   const state = createSnapshot<MainState>("Main's state");
   state.set(mainStateOf(config));
   return {
     channel,
     host: configFromMain({
-      main: mainLinkOver(client, () => undefined),
+      main: mainClientOver(mainLinkOver(client, () => undefined)),
       start: {
         canAnswerTabAsks: true,
         hasCamera: true,

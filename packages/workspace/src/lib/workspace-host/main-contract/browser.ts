@@ -1,10 +1,8 @@
 import { noop } from "radashi";
 
-import { type BrowserConfig, type WorkspaceConfig } from "../../../types";
+import { type BrowserConfig } from "../../../types";
 import { type BrowserReadName } from "../main-state/browser";
 import { type FromMain } from "./from-main";
-import { rowsFromMain } from "../crossing";
-import { browserRows } from "../protocol";
 
 /** `items` until `signal` aborts, then nothing more: a stream ended by its own signal ends, as one in process does, rather than failing. */
 async function* untilAborted<T>(
@@ -25,16 +23,12 @@ async function* untilAborted<T>(
  * main. Its synchronous reads answer from the host's copy of main's state
  * (`browserReads`). What a browser with a window has beyond every browser
  * (`FromMain.start`) is left out without one, as main leaves it out of its
- * own config.
+ * own service.
  */
 export function browserFromMain(
   main: FromMain,
 ): Omit<BrowserConfig, BrowserReadName> {
-  const { browser } = rowsFromMain<WorkspaceConfig, typeof browserRows>(
-    browserRows,
-    main.config,
-    main.say,
-  );
+  const { browser } = main.client;
   return {
     capture: {
       frame: browser.capture.frame,

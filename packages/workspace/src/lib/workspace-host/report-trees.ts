@@ -15,17 +15,17 @@ import { type MainClient } from "./main-contract";
  * such as uv, its observer tells of. A child counts from its spawn to its
  * exit; one that fails to spawn never counts.
  */
-export function reportTreesToMain(main: MainClient): void {
+export function reportTreesToMain(main: Pick<MainClient, "processes">): void {
   const run = hostStart()?.run;
   if (run === undefined) {
     throw new Error("Process trees are reported to main only from a host run");
   }
   setProgramRunnerObserver({
     settled: (pid) => {
-      main.processes.treeSettled({ pid, run });
+      void main.processes.treeSettled({ pid, run });
     },
     started: (pid) => {
-      main.processes.treeStarted({ pid, run });
+      void main.processes.treeStarted({ pid, run });
     },
   });
   subscribe("child_process", (message) => {
@@ -36,9 +36,9 @@ export function reportTreesToMain(main: MainClient): void {
       if (pid === undefined) {
         return;
       }
-      main.processes.treeStarted({ pid, run });
+      void main.processes.treeStarted({ pid, run });
       child.once("exit", () => {
-        main.processes.treeSettled({ pid, run });
+        void main.processes.treeSettled({ pid, run });
       });
     });
   });

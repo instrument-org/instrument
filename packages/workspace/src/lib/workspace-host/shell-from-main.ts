@@ -38,7 +38,7 @@ export function acceptShellPort(port: SupportedMessagePort): void {
 }
 
 /** Runs the workspace's shell in processes main starts for this run of the host (`ShellService`). */
-export function setShellsFromMain(main: MainClient): void {
+export function setShellsFromMain(main: Pick<MainClient, "shell">): void {
   const run = hostStart()?.run;
   if (run === undefined) {
     throw new Error("The shell's processes are started only for a host run");
@@ -52,13 +52,16 @@ export function setShellsFromMain(main: MainClient): void {
  * the port to it, and reports the process's exit as main says it.
  */
 export function shellsFromMain(
-  main: MainClient,
+  main: Pick<MainClient, "shell">,
   run: number,
 ): BashWorkerFactory {
   return () => shellFromMain(main, run);
 }
 
-function shellFromMain(main: MainClient, run: number): BashWorker {
+function shellFromMain(
+  main: Pick<MainClient, "shell">,
+  run: number,
+): BashWorker {
   const events = new EventEmitter();
   const held: ToWorker[] = [];
   let port: SupportedMessagePort | undefined;
@@ -129,7 +132,7 @@ function shellFromMain(main: MainClient, run: number): BashWorker {
  * nothing for a start that fails.
  */
 function startShell(
-  main: MainClient,
+  main: Pick<MainClient, "shell">,
   run: number,
 ): Promise<{ pid: number; port: SupportedMessagePort }> {
   const started = lastStart.then(async () => {

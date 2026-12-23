@@ -1,4 +1,4 @@
-import { type WorkspaceInput } from "@instrument-org/workspace/electron";
+import { type PersonDataService } from "@instrument-org/workspace/workspace-host-protocol";
 
 import {
   browserHasSiteData,
@@ -9,14 +9,7 @@ import { lookUpSentLinkTitles } from "@/electron-main/browser-view/sent-link-tit
 import { approximateLocation } from "@/electron-main/platform-api/location";
 
 /** What the app knows of the person: their history, sites, and location. */
-export function personDataInput(): Pick<
-  WorkspaceInput,
-  | "approximateLocation"
-  | "browserHasSiteData"
-  | "lookUpSentLinkTitles"
-  | "readBrowserSites"
-  | "readPersonHistory"
-> {
+export function personDataService(): PersonDataService {
   return {
     lookUpSentLinkTitles,
     approximateLocation,

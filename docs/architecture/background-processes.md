@@ -42,7 +42,7 @@ The other trigger is a message for the session arriving mid-call: the person typ
 
 Management is **commands, not tools**, which buys two things a tool could not:
 
-- **Composition.** `fg bg_1 | rg error` filters before the output is paid for in context. `fg bg_1 && pnpm test` works because `fg` exits with the process's own code.
+- **Composition.** `fg bg_1 | rg error` filters before the output is paid for in context. `fg bg_1 && pnpm test` works because `fg` exits with the process's own code, and with 124 while the process is still running, since its wait can run out or be ended by a message first.
 - **No replay lie.** A tool result is re-rendered by `toModelOutput` every turn, so a tool that said "bg_1 running 5s" would keep saying it forever. Command stdout is captured once, so a `jobs` listing is frozen at the moment it ran.
 
 ## Lifecycle

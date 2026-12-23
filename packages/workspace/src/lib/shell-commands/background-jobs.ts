@@ -41,6 +41,12 @@ import { sleptLine } from "../../model-text/notes/slept-line";
  */
 const YIELD_MARGIN_MS = 500;
 
+/**
+ * What `fg` exits with for a process still running, as `timeout` does for a
+ * wait that ran out, so a script can tell it from the process failing.
+ */
+const STILL_RUNNING_EXIT_CODE = 124;
+
 /** What the job commands need from the `bash` call they are running inside. */
 export interface SessionCommandContext {
   /** What is left of the enclosing call's yield window, read when a wait starts. */
@@ -100,8 +106,9 @@ export function createFgCommand({
 
     const sections: string[] = [];
     let failed = false;
-    // The exit code is the last one foregrounded, which is what a shell's `fg`
-    // reports and what makes `fg bg_1 && ...` mean what it looks like.
+    // Zero only when every process foregrounded finished with it, else the last
+    // one that did not, which is what makes `fg bg_1 bg_2 && ...` mean what it
+    // looks like.
     let exitCode = 0;
     // A message for this session ends the wait: it is heard at the next step,
     // and a step spent waiting would hold it for the whole window.
@@ -136,7 +143,7 @@ export function createFgCommand({
           continue;
         }
         sections.push(formatRead(read));
-        exitCode = foregroundExitCode(read.info);
+        exitCode = foregroundExitCode(read.info) || exitCode;
         if (interrupt.signal.aborted) {
           break;
         }
@@ -522,16 +529,14 @@ function fail(command: string, message: string) {
 /**
  * What `fg` exits with, which is what decides whether `fg bg_1 && ...` runs.
  *
- * Still running is not a failure: it is the answer a snapshot asked for, and
- * reporting it as one would color an ordinary poll as an error. Ending without
- * an exit code is, though. A process that was killed, that hit the age cap, or
- * that never confirmed it stopped never ran to completion, so reporting success
- * would run the chained command against work that was cut short -- and the text
- * printed directly above it says so in words.
+ * Success is only a process that finished with it. One still running, whether
+ * the wait ran out or a message ended it, has not done the work a chained
+ * command depends on, and neither has one that ended without an exit code: it
+ * was killed, hit the age cap, or never confirmed it stopped.
  */
 function foregroundExitCode(info: BackgroundProcessInfo): number {
   if (info.status === "running") {
-    return 0;
+    return STILL_RUNNING_EXIT_CODE;
   }
   return info.exitCode ?? 1;
 }

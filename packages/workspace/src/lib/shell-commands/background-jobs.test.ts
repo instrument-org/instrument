@@ -144,7 +144,7 @@ describe(
       const waited = await bash(`fg ${processId}`, 1000);
       expect(waited.processId).toBeUndefined();
       expect(waited.output).toContain(`${processId} is still running`);
-      expect(waited.exitCode).toBe(0);
+      expect(waited.exitCode).toBe(124);
     }, 30_000);
 
     it("lowers an explicit timeout to what the call has left", async ({
@@ -342,6 +342,23 @@ describe(
       expect(chained.output).not.toContain("reached");
     }, 30_000);
 
+    it("holds back a command chained to a process still running, whichever of several it is", async ({
+      env: { bash, startTicker },
+    }) => {
+      const running = await startTicker();
+      const waited = await bash(`fg ${running} && echo reached`, 1000);
+      expect(waited.output).toContain(`${running} is still running`);
+      expect(waited.output).not.toContain("reached");
+
+      const finished = (await bash("node -e 'setTimeout(() => {}, 400)'", 100))
+        .processId;
+      const both = await bash(
+        `fg ${finished}; fg ${running} ${finished} --timeout 0 && echo reached`,
+      );
+      expect(both.output).toContain(`${finished} finished`);
+      expect(both.output).not.toContain("reached");
+    }, 30_000);
+
     // The interpreter leaves exit 124 behind when a run is aborted, and "finished
     // with exit code 124" read as the command failing on its own. Who asked for
     // the stop is what the agent needs, since the user's stop button is a
@@ -396,7 +413,7 @@ describe(
         expect(waited.processId).toBeUndefined();
         expect(waited.output).toContain(`${processId} is still running`);
         expect(waited.output).toContain("A message arrived for you");
-        expect(waited.exitCode).toBe(0);
+        expect(waited.exitCode).toBe(124);
       }, 30_000);
     }
   },

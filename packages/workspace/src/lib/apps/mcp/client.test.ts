@@ -1,3 +1,6 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import http from "node:http";
@@ -7,13 +10,19 @@ import {
   InvalidGrantError,
   ServerError,
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
-import { McpError } from "@modelcontextprotocol/sdk/types.js";
+import {
+  CallToolRequestSchema,
+  type CallToolResult,
+  ListToolsRequestSchema,
+  McpError,
+} from "@modelcontextprotocol/sdk/types.js";
 import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { isPlainObject } from "radashi";
 import { z } from "zod";
 
 import {
   callMcpTool,
+  callUnanswered,
   describeMcpFailure,
   listMcpTools,
   withLocalMcpClient,
@@ -107,6 +116,70 @@ afterEach(async () => {
         resolve();
       }
     });
+  });
+});
+
+describe("callMcpTool", () => {
+  /** A client on a server whose one tool lists an output schema and answers as given. */
+  async function clientOf(answer: () => CallToolResult | Promise<never>) {
+    const mailer = new Server(
+      { name: "mailer", version: "1.0.0" },
+      { capabilities: { tools: {} } },
+    );
+    mailer.setRequestHandler(ListToolsRequestSchema, () => ({
+      tools: [
+        {
+          inputSchema: { type: "object" as const },
+          name: "send",
+          outputSchema: {
+            properties: { id: { type: "string" } },
+            required: ["id"],
+            type: "object" as const,
+          },
+        },
+      ],
+    }));
+    mailer.setRequestHandler(CallToolRequestSchema, answer);
+    const [ours, theirs] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await Promise.all([mailer.connect(theirs), client.connect(ours)]);
+    // The listing is where the SDK learns the schema it would check against.
+    await client.listTools();
+    return client;
+  }
+
+  it.each<{ answer: CallToolResult; name: string; text: string }>([
+    {
+      answer: {
+        content: [{ text: "Sent m1", type: "text" }],
+        structuredContent: { id: null },
+      },
+      name: "data that does not fit it",
+      text: "Sent m1",
+    },
+    {
+      answer: { content: [{ text: "Sent m1", type: "text" }] },
+      name: "words alone",
+      text: "Sent m1",
+    },
+  ])(
+    "gives the answer of a tool that ran and answered its output schema with $name",
+    async ({ answer, text }) => {
+      const client = await clientOf(() => answer);
+      expect(
+        await callMcpTool(client, { args: {}, name: "send" }),
+      ).toMatchObject({ isError: false, text });
+    },
+  );
+
+  it("counts a call that timed out as one the server may have done", async () => {
+    const client = await clientOf(() => new Promise<never>(() => undefined));
+    const error: unknown = await callMcpTool(client, {
+      args: {},
+      name: "send",
+      timeoutMs: 5,
+    }).catch((each: unknown) => each);
+    expect(callUnanswered(error)).toBe(true);
   });
 });
 

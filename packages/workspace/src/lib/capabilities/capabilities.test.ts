@@ -34,6 +34,7 @@ import {
   ensureInstrumentStub,
   INSTRUMENT_STUB_MESSAGE,
 } from "./stub";
+import { openStepFacts, recordAppCall } from "../transcript/step-facts";
 import { getWorkspaceConfig } from "../workspace-config";
 
 const scope: CapabilityScope = {
@@ -403,6 +404,37 @@ describe("dispatch", () => {
         message: expect.stringMatching(/^Not sent: .* run the script again\./),
       },
     });
+  });
+
+  // The exact words the model reads, kept so review shows a change to them.
+  it("says what a script had already sent when a later call stops for a guide", async () => {
+    const partId = StoreId.newPartId();
+    openStepFacts({
+      chatId: scope.chatId,
+      label: undefined,
+      messageId: StoreId.newMessageId(),
+      sessionId: scope.sessionId,
+      step: partId,
+    });
+    for (const [tool, failed] of [
+      ["POST", false],
+      ["POST", false],
+      ["GET", false],
+      ["DELETE", true],
+    ] as const) {
+      recordAppCall(partId, { app: "mail", failed, ms: 1, tool });
+    }
+    const answer = await dispatch(
+      "test.echo",
+      { app: "guided" },
+      capabilityContexts({ ...scope, partId }, "script")(),
+      REGISTRY,
+    );
+    expect(
+      "error" in answer && answer.error.message.split("\n")[0],
+    ).toMatchInlineSnapshot(
+      `"Not sent: before the first request to "guided", its guide. Read it, then run only the rest of the script: what it did before this went through (mail POST ×2), and running it whole does that again. A guide counts as read only where its output is shown: this one, or \`instrument app guide <slug>\` printed whole. One sent to /dev/null or cut with head does not count, and the next request stops here again."`,
+    );
   });
 
   it("hands every guide in the error over in one, each recorded", async () => {

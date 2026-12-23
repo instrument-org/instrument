@@ -5,6 +5,7 @@ import { recordAppGuideHandOff } from "../apps/guide-hand-off";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
 import {
   appCallOf,
+  appChangesMade,
   imagesMadeOf,
   recordAppCall,
   recordImagesMade,
@@ -89,18 +90,29 @@ function issueText(issue: z.core.$ZodIssue): string {
 
 /**
  * What a call that sent nothing says: the guides to read before it is made
- * again, and that a guide counts only where its output is shown.
+ * again, what the script had already done through its apps by then, and that
+ * a guide counts only where its output is shown.
  */
 function guidesMessage(
   guides: readonly { app: string; guide: string }[],
-  surface: CapabilityContext["surface"],
+  { asker, surface }: Pick<CapabilityContext, "asker" | "surface">,
 ): string {
   const next =
     surface === "cli"
       ? "Not sent (exit 3): before the first request to"
       : "Not sent: before the first request to";
+  const made =
+    surface === "script" && asker.partId !== undefined
+      ? appChangesMade(asker.partId)
+      : [];
   const then =
-    surface === "cli" ? "repeat the request" : "run the script again";
+    surface === "cli"
+      ? "repeat the request"
+      : made.length === 0
+        ? "run the script again"
+        : `run only the rest of the script: what it did before this went through (${made
+            .map(({ app, calls, tool }) => `${app} ${tool} ×${calls}`)
+            .join(", ")}), and running it whole does that again`;
   const shown =
     "A guide counts as read only where its output is shown: this one, or `instrument app guide <slug>` printed whole. One sent to /dev/null or cut with head does not count, and the next request stops here again.";
   const [only] = guides;
@@ -132,7 +144,7 @@ function gateError(
       recordRaisedAsk(gate.askId);
       return { kind: "card", message: gate.message };
     case "read-first": {
-      const message = guidesMessage(gate.guides, ctx.surface);
+      const message = guidesMessage(gate.guides, ctx);
       // A hand-off counts once the model is shown it whole in the bash
       // call's output, which is where an uncaught exception prints it.
       for (const { app, guide } of gate.guides) {

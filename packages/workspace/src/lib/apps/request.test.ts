@@ -285,6 +285,60 @@ describe("performAppRequest", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    {
+      failure: Object.assign(new Error("other side closed"), {
+        code: "UND_ERR_SOCKET",
+      }),
+      mayHaveGone: true,
+      method: "POST",
+      name: "a POST whose connection dropped",
+    },
+    {
+      failure: Object.assign(new Error("connect ECONNREFUSED"), {
+        code: "ECONNREFUSED",
+      }),
+      mayHaveGone: false,
+      method: "POST",
+      name: "a POST that never connected",
+    },
+    {
+      failure: Object.assign(new Error("other side closed"), {
+        code: "UND_ERR_SOCKET",
+      }),
+      mayHaveGone: false,
+      method: "GET",
+      name: "a GET whose connection dropped",
+    },
+  ])(
+    "says whether $name may have gone through: $mayHaveGone",
+    async ({ failure, mayHaveGone, method }) => {
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockRejectedValue(new TypeError("fetch failed", { cause: failure })),
+      );
+      const result = await performAppRequest({
+        body: undefined,
+        keys: [],
+        manifest: {
+          auth: { kind: "none" },
+          test: { path: "/ok" },
+          type: "api",
+          url: "https://api.example.com",
+        },
+        method,
+        params: {},
+        path: "/messages",
+        signal: AbortSignal.timeout(1000),
+      });
+      expect(
+        result._unsafeUnwrapErr().message.includes("may have gone through"),
+      ).toBe(mayHaveGone);
+    },
+  );
+
   it("returns a network error when the response stream fails", async () => {
     const body = new ReadableStream({
       start(controller) {

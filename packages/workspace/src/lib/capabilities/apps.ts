@@ -30,6 +30,7 @@ import {
 } from "../apps/guide-hand-off";
 import {
   callMcpTool,
+  callUnanswered,
   clientRefused,
   listMcpResources,
   listMcpTools,
@@ -76,9 +77,16 @@ import { scriptSurfaceOpen } from "./script-surface";
 import {
   knowsReadOnlyTools,
   noteReadOnlyTools,
+  onlyReads,
 } from "../transcript/step-facts";
 
 const REQUEST_TIMEOUT_MS = ms("2 minutes");
+
+/**
+ * How long a call to a Mac app's own server may take. Past the hour its
+ * backend stops a run at, so the stop the agent reads about is that one.
+ */
+const MAC_APP_TIMEOUT_MS = ms("65 minutes");
 
 const METHODS = ["DELETE", "GET", "PATCH", "POST", "PUT"] as const;
 
@@ -670,7 +678,8 @@ export const appsCall = defineCapability({
       : args;
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);
-    const signal = withTimeout(ctx.signal, REQUEST_TIMEOUT_MS);
+    const timeoutMs = macApp ? MAC_APP_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+    const signal = withTimeout(ctx.signal, timeoutMs);
     const result = await withAppMcpClient({
       keys,
       manifest,
@@ -691,6 +700,7 @@ export const appsCall = defineCapability({
           args: withSlackPageCards(manifest, name, sent),
           name,
           signal,
+          timeoutMs,
         });
         // A Mac app's files were checked under the name given, so only that
         // name is called.
@@ -704,6 +714,7 @@ export const appsCall = defineCapability({
             args: withSlackPageCards(manifest, name, sent),
             name,
             signal,
+            timeoutMs,
           });
         }
         // macOS saying no has nothing to do with the arguments, and its card
@@ -742,11 +753,15 @@ export const appsCall = defineCapability({
       const hint =
         undone !== undefined
           ? ` ${stepUndoneHint(undone)}`
-          : result.error.cause instanceof SignInAgainError
-            ? ""
-            : clientRefused(result.error.cause)
-              ? ` The server refuses ${APP_NAME}'s sign-in client, so signing in again meets the same refusal. Sign in on the web instead: ${web}.`
-              : (next[result.error.reason] ?? "");
+          : result.error.reason === "protocol" &&
+              callUnanswered(result.error.cause) &&
+              !onlyReads({ app: app.slug, tool })
+            ? `\nNo answer came back, so ${tool} may have gone through all the same. Check in ${app.name} whether it did before calling it again.`
+            : result.error.cause instanceof SignInAgainError
+              ? ""
+              : clientRefused(result.error.cause)
+                ? ` The server refuses ${APP_NAME}'s sign-in client, so signing in again meets the same refusal. Sign in on the web instead: ${web}.`
+                : (next[result.error.reason] ?? "");
       throw new CapabilityFailure(`${redact(result.error.message)}${hint}`);
     }
     const { argumentProblem, isError, meta, name, structured, text } =

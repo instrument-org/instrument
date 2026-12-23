@@ -12,6 +12,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { isPlainObject } from "radashi";
 import { z } from "zod";
 
 import { StoreId } from "../../schemas/store-id";
@@ -49,6 +50,8 @@ const chatId = ChatIdSchema.parse("app-call-task");
 const slug = "tracker";
 let server: http.Server;
 let fs = new InMemoryFs();
+/** Whether the server drops the connection on a tool call, as one that did the work and went away. */
+let hangsUp = false;
 
 // A real MCP server on loopback, so a call goes through the same client and
 // transport it does for a connected app.
@@ -126,13 +129,17 @@ beforeAll(async () => {
       for await (const chunk of req) {
         chunks.push(chunk as Buffer);
       }
-      await transport.handleRequest(
-        req,
-        res,
+      const body: unknown =
         chunks.length > 0
           ? JSON.parse(Buffer.concat(chunks).toString("utf8"))
-          : undefined,
-      );
+          : undefined;
+      if (hangsUp && isPlainObject(body) && "method" in body) {
+        if (body.method === "tools/call") {
+          req.socket.destroy();
+          return;
+        }
+      }
+      await transport.handleRequest(req, res, body);
     })();
   });
   await new Promise<void>((resolve) => {
@@ -173,6 +180,7 @@ afterAll(async () => {
 beforeEach(async () => {
   guide.handedOver = true;
   steps.undone = undefined;
+  hangsUp = false;
   knowChat(chatId);
   fs = new InMemoryFs();
   await fs.mkdir("/Users/sam/chat", { recursive: true });
@@ -303,6 +311,25 @@ describe("app call refusals", () => {
       The tool refused the call. If the arguments were the problem, \`instrument app tool tracker trash\` shows the JSON it takes.
       "
     `);
+  });
+
+  // The exact words the model reads, kept so review shows a change to them.
+  it("says a call whose answer was lost may have gone through", async () => {
+    hangsUp = true;
+    const result = await app("call", slug, "trash", '{"page_ids":["a"]}');
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "instrument app: fetch failed
+      No answer came back, so trash may have gone through all the same. Check in Tracker whether it did before calling it again.
+      "
+    `);
+  });
+
+  it("leaves that out for a tool the server says only reads", async () => {
+    hangsUp = true;
+    const result = await app("call", slug, "issues", "{}");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).not.toContain("may have gone through");
   });
 
   // The exact words the model reads, kept so review shows a change to them.

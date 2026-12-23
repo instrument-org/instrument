@@ -11,8 +11,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { showAgentCommand } from "./agent-pointer";
 import { createEntry } from "./entry";
 
-vi.mock("@instrument-org/workspace/electron", async (original) => ({
-  ...(await original()),
+vi.mock("./workspace-browser", () => ({
   isDrivenByWorkingAgent: () => Promise.resolve(true),
 }));
 

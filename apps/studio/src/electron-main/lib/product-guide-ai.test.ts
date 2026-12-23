@@ -23,7 +23,7 @@ import {
 import { type AIProviderType, OUR_MODELS } from "@instrument-org/shared";
 
 import { settingsTargetOf } from "@/client/components/settings/settings-index";
-import { DICTATION_LANGUAGES } from "@/shared/dictation";
+import { DICTATION_LANGUAGES, DICTATION_MODEL_MB } from "@/shared/dictation";
 
 const GUIDE_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -191,7 +191,7 @@ function thinkingSection(sources: ProviderMetadata[]): string[] {
 
 function dictationSection(): string[] {
   return [
-    `Dictation needs the person signed in to Instrument; their own subscriptions and keys don't provide it. Set the language in ${settingLink("Dictation language", "dictation-language")}; Auto-detect, the default, works out the language as the person speaks, and Several languages is for more than one language in the same recording. The languages it offers: ${DICTATION_LANGUAGES.map(({ name }) => name).join(", ")}.`,
+    `English can be dictated on this computer, without an account or a connection and without using a plan. It takes a ${DICTATION_MODEL_MB} MB download, which the person starts from the mic or in ${settingLink("Dictation on this computer", "dictation-here")}, and the recordings stay on the computer. On a Mac with Apple silicon the words show while they talk; on other computers they arrive at Stop. Remove, in the same row, deletes the download. Every other language and Auto-detect need the person signed in to Instrument; their own subscriptions and keys don't provide it. Set the language in ${settingLink("Dictation language", "dictation-language")}; Auto-detect, the default, works out the language as the person speaks, and Several languages is for more than one language in the same recording. The languages it offers: ${DICTATION_LANGUAGES.map(({ name }) => name).join(", ")}.`,
   ];
 }
 

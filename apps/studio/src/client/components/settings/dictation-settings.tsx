@@ -1,4 +1,11 @@
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import {
+  DOWNLOAD_LABEL,
+  stoppedWords,
+  useDictationDownload,
+  useDictationModel,
+} from "@/client/components/dictation-download";
+import { Progress } from "@/client/components/ui/progress";
 import { Button } from "@/client/components/ui/button";
 import {
   SettingsCard,
@@ -10,7 +17,10 @@ import { Label } from "@/client/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
 } from "@/client/components/ui/select";
 import { Switch } from "@/client/components/ui/switch";
@@ -27,7 +37,9 @@ import { type RPCOutput } from "@/client/rpc/client";
 import { rpcClient } from "@/client/rpc/client";
 import {
   DICTATION_LANGUAGES,
+  DICTATION_MODEL_MB,
   DictationLanguageSchema,
+  dictationPlace,
 } from "@/shared/dictation";
 import { APP_NAME } from "@instrument-org/shared";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
@@ -150,12 +162,16 @@ function DictationChoices() {
       microphoneName(chosen.label)
     : "System default";
   const language = preferences?.dictationLanguage;
+  const model = useDictationModel()?.kind;
+  const isReady = model === "ready";
+  const place = dictationPlace({ language, model });
   const languageLabel =
     DICTATION_LANGUAGES.find((option) => option.code === language)?.name ??
     "Auto-detect";
 
   return (
     <SettingsCard>
+      <DictationHereRow />
       <SettingsRow
         description={
           resolved.missing && chosen
@@ -197,7 +213,9 @@ function DictationChoices() {
       </SettingsRow>
 
       <SettingsRow
-        description="Auto-detect works out the language as you speak."
+        description={
+          place === "account" ? `Uses your ${APP_NAME} account.` : undefined
+        }
         title={<Label htmlFor="dictation-language">Language</Label>}
         {...settingAnchor("dictation-language")}
       >
@@ -215,12 +233,29 @@ function DictationChoices() {
             {languageLabel}
           </SelectTrigger>
           <SelectContent align="end" position="popper">
-            <SelectItem value={AUTO_DETECT}>Auto-detect</SelectItem>
-            {DICTATION_LANGUAGES.map((option) => (
-              <SelectItem key={option.code} value={option.code}>
-                {option.name}
-              </SelectItem>
-            ))}
+            {/* Only English is ever dictated on this computer. */}
+            {isReady && (
+              <>
+                <SelectGroup>
+                  <SelectLabel>On this computer</SelectLabel>
+                  <SelectItem value="en">English</SelectItem>
+                </SelectGroup>
+                <SelectSeparator />
+              </>
+            )}
+            <SelectGroup>
+              {isReady && (
+                <SelectLabel>With your {APP_NAME} account</SelectLabel>
+              )}
+              <SelectItem value={AUTO_DETECT}>Auto-detect</SelectItem>
+              {DICTATION_LANGUAGES.filter(
+                ({ code }) => !(isReady && code === "en"),
+              ).map((option) => (
+                <SelectItem key={option.code} value={option.code}>
+                  {option.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
       </SettingsRow>
@@ -238,6 +273,100 @@ function DictationChoices() {
         />
       </SettingsSwitchRow>
     </SettingsCard>
+  );
+}
+
+/** The download that dictates in English on this computer: getting it, how far along it is, and removing it. */
+function DictationHereRow() {
+  const status = useDictationModel();
+  const { data: runs } = useQuery(
+    rpcClient.dictation.here.runs.queryOptions({
+      staleTime: Number.POSITIVE_INFINITY,
+    }),
+  );
+  const { cancel, download } = useDictationDownload();
+  const remove = useMutation(
+    rpcClient.dictation.here.remove.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t remove dictation", { cause: error });
+      },
+    }),
+  );
+  if (status === undefined || (runs !== true && status.kind !== "ready")) {
+    return null;
+  }
+  const cancelButton = (
+    <Button onClick={cancel} size="sm" variant="outline">
+      Cancel
+    </Button>
+  );
+  const { control, description } = (() => {
+    switch (status.kind) {
+      case "absent": {
+        return {
+          control: (
+            <Button onClick={download} size="sm" variant="outline">
+              {DOWNLOAD_LABEL}
+            </Button>
+          ),
+          description: "Dictate in English without an account or a connection.",
+        };
+      }
+      case "downloading": {
+        return {
+          control: (
+            <>
+              <Progress
+                aria-label="Downloading dictation"
+                className="h-1.5 w-30"
+                value={(status.receivedMb / DICTATION_MODEL_MB) * 100}
+              />
+              {cancelButton}
+            </>
+          ),
+          description: `Downloading ${status.receivedMb} of ${DICTATION_MODEL_MB} MB`,
+        };
+      }
+      case "ready": {
+        return {
+          control: (
+            <Button
+              onClick={() => {
+                remove.mutate(undefined);
+              }}
+              size="sm"
+              variant="outline"
+            >
+              Remove
+            </Button>
+          ),
+          description: `${DICTATION_MODEL_MB} MB · Your recordings stay on this computer.`,
+        };
+      }
+      case "stopped": {
+        const { line, title } = stoppedWords(status);
+        return {
+          control: (
+            <>
+              {cancelButton}
+              <Button onClick={download} size="sm" variant="outline">
+                Try again
+              </Button>
+            </>
+          ),
+          description: `${title}. ${line}`,
+        };
+      }
+    }
+  })();
+  return (
+    <SettingsRow
+      description={<span className="tabular-nums">{description}</span>}
+      title="Dictation on this computer"
+      {...settingAnchor("dictation-here")}
+    >
+      {control}
+    </SettingsRow>
   );
 }
 

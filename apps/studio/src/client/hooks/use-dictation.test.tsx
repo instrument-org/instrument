@@ -7,7 +7,11 @@ import {
 import { type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type DictationStreamEvent } from "@/shared/dictation";
+import {
+  type DictationHereEvent,
+  type DictationPress,
+  type DictationStreamEvent,
+} from "@/shared/dictation";
 
 import {
   type DictationPhase,
@@ -24,12 +28,16 @@ const mocks = vi.hoisted(() => ({
   listen: vi.fn(),
   recording: vi.fn(),
   hasToken: true,
+  here: { feed: vi.fn(), finish: vi.fn(), listen: vi.fn(), open: vi.fn() },
+  dismissals: {} as Record<string, unknown> | undefined,
+  dismiss: vi.fn(),
   offer: {} as Record<string, unknown>,
   open: vi.fn(),
   openLink: vi.fn(),
   openLogin: vi.fn(),
   openPlans: vi.fn(),
   playCue: vi.fn(),
+  press: {} as DictationPress,
   preferences: {} as Record<string, unknown>,
   toast: { dismiss: vi.fn(), error: vi.fn(), info: vi.fn() },
   transcribe: vi.fn(),
@@ -70,6 +78,13 @@ vi.mock(import("@/client/rpc/client"), async () => ({
       },
       feed: { call: mocks.feed },
       finish: { call: mocks.finish },
+      here: {
+        feed: { call: mocks.here.feed },
+        finish: { call: mocks.here.finish },
+        listen: { call: mocks.here.listen },
+        runs: { call: () => Promise.resolve(true) },
+      },
+      press: { call: () => Promise.resolve(mocks.press) },
       listen: { call: mocks.listen },
       recording: { call: mocks.recording },
       transcribe: { call: mocks.transcribe },
@@ -86,6 +101,11 @@ vi.mock(import("@/client/rpc/client"), async () => ({
       },
     },
   }),
+}));
+vi.mock(import("@/client/lib/dismissals"), () => ({
+  // `as`: the hook only asks whether a key is there.
+  useDismissals: () =>
+    ({ dismiss: mocks.dismiss, dismissals: mocks.dismissals }) as never,
 }));
 vi.mock(import("@/client/lib/toast"), () => ({
   // `as`: only the calls the hook makes.
@@ -106,6 +126,7 @@ vi.mock(import("@/client/hooks/use-open-external-link"), () => ({
 }));
 vi.mock(import("@/client/lib/dictation-capture"), () => ({
   MicCapture: { open: mocks.open } as never,
+  SampleCapture: { open: mocks.here.open } as never,
   // `as`: the hook only checks `instanceof`.
   MicrophoneError: class extends Error {} as never,
 }));
@@ -284,6 +305,10 @@ beforeEach(() => {
   mocks.billingStatus = {};
   mocks.offer = {};
   mocks.hasToken = true;
+  mocks.dismissals = { "dictation-download": { at: 1 } };
+  mocks.press = { canOfferModel: false, model: "absent", place: "account" };
+  mocks.here.feed.mockResolvedValue(undefined);
+  mocks.here.finish.mockResolvedValue(undefined);
   mocks.preferences = {};
   // No live stream unless a test opens one, so the take is uploaded at Stop.
   mocks.listen.mockImplementation(async function* () {
@@ -758,9 +783,11 @@ describe("useDictation", () => {
     act(() => {
       result.current.start();
     });
-    expect(mocks.openLogin).toHaveBeenCalledWith({
-      instrumentOnly: true,
-      reason: "dictation",
+    await waitFor(() => {
+      expect(mocks.openLogin).toHaveBeenCalledWith({
+        instrumentOnly: true,
+        reason: "dictation",
+      });
     });
     expect(mocks.open).not.toHaveBeenCalled();
   });
@@ -1070,5 +1097,135 @@ describe("sendDuringDictation", () => {
     [{ kind: "transcribing" }, "wait"],
   ])("Enter or Send while %j does %s", (phase, action) => {
     expect(sendDuringDictation(phase)).toBe(action);
+  });
+});
+
+/**
+ * Dictation on this computer: a microphone whose samples the test says, and
+ * an engine that answers each take's Stop with the next of `answers`.
+ */
+function hereMocks(answers: DictationHereEvent[]) {
+  let say: (samples: Float32Array) => void = () => undefined;
+  mocks.press = { canOfferModel: false, model: "ready", place: "here" };
+  mocks.here.open.mockImplementation(
+    (_device: string | undefined, onSamples: typeof say) => {
+      say = onSamples;
+      const { onChunk: _, ...capture } = fakeCapture();
+      return Promise.resolve(capture);
+    },
+  );
+  let takes = 0;
+  const stops = new Map<string, () => void>();
+  mocks.here.finish.mockImplementation(({ id }: { id: string }) => {
+    stops.get(id)?.();
+    return Promise.resolve();
+  });
+  mocks.here.listen.mockImplementation(async () => {
+    const id = `take-${(takes += 1)}`;
+    const stopped = new Promise<void>((resolve) => {
+      stops.set(id, resolve);
+    });
+    return (async function* (): AsyncGenerator<DictationHereEvent> {
+      yield { id, type: "open" };
+      await stopped;
+      yield answers.shift() ?? { type: "failed" };
+    })();
+  });
+  return { say: (samples: Float32Array) => say(samples) };
+}
+
+describe("dictation on this computer", () => {
+  /** What the engine was given for `id`, in order. */
+  const heardBy = async (id: string) =>
+    Promise.all(
+      mocks.here.feed.mock.calls
+        .map(([input]) => input as { id: string; samples: Blob })
+        .filter((input) => input.id === id)
+        .map(async ({ samples }) => [
+          ...new Float32Array(await samples.arrayBuffer()),
+        ]),
+    );
+
+  it("lands the words signed out, without the account or an upload", async () => {
+    mocks.hasToken = false;
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    const { onText, result } = setup();
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1, 2]));
+      say(new Float32Array([3]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(onText).toHaveBeenCalledWith("Hello there.");
+    });
+    expect(await heardBy("take-1")).toEqual([[1, 2], [3]]);
+    expect(mocks.openLogin).not.toHaveBeenCalled();
+    expect(mocks.listen).not.toHaveBeenCalled();
+    expect(mocks.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("keeps a recording that failed and reads it again here, never by uploading it", async () => {
+    const { say } = hereMocks([
+      { type: "failed" },
+      { text: "Second time lucky.", type: "text" },
+    ]);
+    const { onText, result } = setup();
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1, 2]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(mocks.toast.error).toHaveBeenCalled();
+    });
+    act(() => {
+      toastOptions(mocks.toast.error.mock.calls[0]).action.onClick();
+    });
+    await waitFor(() => {
+      expect(onText).toHaveBeenCalledWith("Second time lucky.");
+    });
+    expect(await heardBy("take-2")).toEqual([[1, 2]]);
+    expect(mocks.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("offers the download on every press signed out", async () => {
+    mocks.hasToken = false;
+    mocks.press = { canOfferModel: true, model: "absent", place: "account" };
+    const { result } = setup();
+    await waitFor(() => {
+      expect(queries?.isFetching()).toBe(0);
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    expect(mocks.openLogin).not.toHaveBeenCalled();
+    expect(result.current.phase.kind).toBe("idle");
+  });
+
+  it("offers it once signed in, and Not now records online", async () => {
+    mocks.dismissals = {};
+    mocks.press = { canOfferModel: true, model: "absent", place: "account" };
+    mocks.open.mockResolvedValue(fakeCapture());
+    const { result } = setup();
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    expect(mocks.open).not.toHaveBeenCalled();
+    act(() => {
+      result.current.download.notNow();
+    });
+    await waitFor(() => {
+      expect(result.current.phase.kind).toBe("recording");
+    });
+    expect(mocks.dismiss).toHaveBeenCalledWith("dictation-download");
+    expect(result.current.download.isOpen).toBe(false);
   });
 });

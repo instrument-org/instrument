@@ -3,7 +3,7 @@ import {
   type SerializedError,
   serializeError,
 } from "@instrument-org/shared/exceptions";
-import { type BashExecResult, type ExecOptions } from "just-bash";
+import { type ExecOptions } from "just-bash";
 import { type MessagePort } from "node:worker_threads";
 
 import { type AbsolutePath, type ChatDir } from "../../schemas/paths";
@@ -20,6 +20,7 @@ import { type ShellProjects } from "../chat/folder-reach";
 import { type Asker } from "../chat/asks";
 import { type SetupTouch } from "../setup-changes";
 import { type CommandRun } from "../shell-commands/command-runs";
+import { type ShellExecResult } from "../shell-output-spill";
 import { type ProxyRoute } from "../system-proxy";
 import { type VenvError } from "../venv";
 import { type Original } from "../chat/turn-originals";
@@ -170,6 +171,11 @@ export type ToWorker =
       path: string | undefined;
       /** The projects as main read them, for the worker has no projects store. */
       projects: ShellProjects;
+      /**
+       * The file to write the output to where it is too large to send whole
+       * (`spillLargeOutput`).
+       */
+      spillTo?: string;
       /** Whether main has a background run's sink to stream native output into. */
       stream: boolean;
       type: "exec";
@@ -226,8 +232,14 @@ export type WireError = SerializedError;
 
 /** A command's result as it crosses to or from the worker, internal fields dropped. */
 export type WireResult = Pick<
-  BashExecResult,
-  "env" | "exitCode" | "metadata" | "stderr" | "stdout" | "stdoutKind"
+  ShellExecResult,
+  | "env"
+  | "exitCode"
+  | "metadata"
+  | "spilled"
+  | "stderr"
+  | "stdout"
+  | "stdoutKind"
 >;
 
 export type WorkerConfig = Pick<
@@ -267,11 +279,12 @@ export function toWireError(error: unknown): WireError {
   return serializeError(error);
 }
 
-export function toWireResult(result: BashExecResult): WireResult {
+export function toWireResult(result: ShellExecResult): WireResult {
   return {
     env: result.env,
     exitCode: result.exitCode,
     metadata: result.metadata,
+    ...(result.spilled && { spilled: result.spilled }),
     stderr: result.stderr,
     stdout: result.stdout,
     stdoutKind: result.stdoutKind,

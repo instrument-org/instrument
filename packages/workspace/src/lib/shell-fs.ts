@@ -10,7 +10,9 @@ import { buildBashFs, type WorkspaceFsLayout } from "./workspace-fs-layout";
  * (`maxOutputSize`); maxHeredocSize unchanged (64 MiB). Pipelines buffer
  * rather than stream, so a file passes through `cat big.csv | wc -l` whole, and
  * an output bound below the read bound fails a file the agent may read. The
- * shell runs off the app's thread, so carrying it costs the window nothing.
+ * shell runs in a process of its own, and a bash call's output over
+ * `SHELL_SPILL_OVER_BYTES` is written to its spill file there, so only its
+ * head and tail reach the workspace's host.
  */
 export const SANDBOX_MAX_BYTES = 256 * 1024 * 1024;
 

@@ -19,6 +19,7 @@ import { getCurrentDate } from "./get-current-date";
 import { openOwnFile } from "./own-file";
 import { type JobPrograms } from "./own-processes";
 import { MAX_RUNNING_AGE_MS } from "./shell-commands/background-job-commands";
+import { type SpilledOutput } from "./shell-output-spill";
 import {
   type ShellOutputSink,
   withShellOutputSink,
@@ -185,7 +186,7 @@ type BackgroundProcessStatus =
 
 type BackgroundRunOutcome =
   | { errorMessage: string; terminationConfirmed: boolean }
-  | { exitCode: number; output: string };
+  | { exitCode: number; output: string; spilled?: SpilledOutput };
 
 /**
  * Why a stop happened, kept apart because the agent reads the two differently.
@@ -793,6 +794,8 @@ export function startBackgroundRun({
   run: (options: { signal: AbortSignal }) => Promise<{
     exitCode: number;
     output: string;
+    /** Where `output` is only the head and tail of one the shell spilled. */
+    spilled?: SpilledOutput;
   }>;
 }): BackgroundRunHandle {
   const buffer = new BackgroundOutputBuffer({

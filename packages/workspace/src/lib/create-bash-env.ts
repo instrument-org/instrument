@@ -6,6 +6,7 @@ import {
   type CommandName,
   type CommandNode,
   defineCommand,
+  type ExecOptions,
   getCommandNames,
   getNetworkCommandNames,
   type ScriptNode,
@@ -191,6 +192,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { type WalkBudget } from "./walk-budget";
 import { roleLayout } from "./session-layout";
 import { SANDBOX_MAX_BYTES, shellFs } from "./shell-fs";
+import { type ShellExecResult } from "./shell-output-spill";
 import { keepOriginal } from "./chat/turn-originals";
 import { type KeepOriginal } from "./original-keeping-fs";
 import { appExecPath } from "./app-exec-path";
@@ -802,8 +804,17 @@ export interface BashEnvOptions {
   model?: string;
 }
 
-/** What callers of `createBashEnv` get, wherever the interpreter runs. */
-export type BashRunner = Pick<Bash, "exec">;
+/**
+ * What callers of `createBashEnv` get, wherever the interpreter runs. A
+ * shell in a process of its own writes output too large to send whole to
+ * `spillTo` (`spillLargeOutput`); one on the calling thread ignores it.
+ */
+export interface BashRunner {
+  exec(
+    command: string,
+    options?: ExecOptions & { spillTo?: string },
+  ): Promise<ShellExecResult>;
+}
 
 /**
  * The chat's own commands, listed in every shell's description: it is the

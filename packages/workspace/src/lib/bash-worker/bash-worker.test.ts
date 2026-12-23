@@ -175,6 +175,15 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     expect(result.metadata?.commands).toEqual(["cd", "echo", "cat", "pwd"]);
   });
 
+  it("writes output too large to send to the spill file and sends its head and tail", async () => {
+    const spillTo = path.join(workDir(chatId), "tool-output", "large.log");
+    const result = await remoteBash().exec("seq 1 300000", { spillTo });
+    const written = await fs.readFile(spillTo, "utf8");
+    expect(written.trimEnd().split("\n").at(-1)).toBe("300000");
+    expect(result.spilled?.totalBytes).toBe(Buffer.byteLength(written));
+    expect(result.stdout.length).toBeLessThan(21 * 1024);
+  });
+
   // The worker has no projects store: main reads the projects for it.
   it("names the folder of the project the chat is filed under", async () => {
     const made = await chatFor();

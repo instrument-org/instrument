@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { spillLargeOutput } from "../lib/shell-output-spill";
 import { RelativePathSchema } from "../schemas/paths";
 import { BashTool } from "./bash";
 
@@ -141,6 +142,18 @@ describe("BashTool toModelOutput", () => {
       Output saved to: .tool-output/part-123.log]"
     `);
     expect(value).toContain("[... ");
+  });
+
+  it("shows output the shell spilled as it shows the same output sent whole", async () => {
+    const spillFilePath = RelativePathSchema.parse(".tool-output/part-123.log");
+    const sent = await spillLargeOutput(
+      { exitCode: 0, stderr: "a warning", stdout: LONG_OUTPUT },
+      () => Promise.resolve(),
+      { overBytes: 0 },
+    );
+    expect(
+      render({ output: sent.stdout, spillFilePath, spilled: sent.spilled }),
+    ).toEqual(render({ output: `${LONG_OUTPUT}\na warning`, spillFilePath }));
   });
 
   it("shows the start and end of one line over the byte cap", () => {

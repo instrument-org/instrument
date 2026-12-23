@@ -209,9 +209,10 @@ Measured on the Apple silicon Mac, development builds: the eleven same-behavior 
 
 A packaged arm64 build on a macOS virtual machine, signed in and pressed by hand: the menu bar icon's Quit with every window put away and a chat mid-tool brought a window back with the question as a sheet on it 0.34 s after the press; Cancel kept the window and the turn, and Stop and Quit ran the whole teardown and left nothing running 0.88 s after the press. Relaunched, the cut-off tool call read as interrupted when the app closed. Cmd+Q with Keep running off asked the same and exited in 0.62 s; with it on and nothing running, the windows went away and the app stayed behind the icon.
 
+On Windows, `studio-drive stop` quit an idle instance with the whole teardown and no forced end in 6 of 6 runs, its process tree gone 0.77 to 1.9 s after the stop; the same-behavior scenarios 1, 9 and 10 read equal across two rounds, the quit mid-turn ending in 1.16 and 1.12 s with its background job gone, against 10.5 s forced before.
+
 ### Still to do
 
-- Check on Windows that `studio-drive stop` quits the app with a plain `taskkill` on its main process, so the same-behavior check's quit mid-turn runs there.
 - Watch quit on a laptop under memory pressure.
 - Measure a packaged build's code signing, run the stack sampler with the inspect fuse off, and run the Windows checks with Defender scanning the host.
 - Read the host's event-loop delay under load, the seven-chat case, and input from the system's event queue during a hold, which the measurement sent through CDP; build the seven-chat fixtures only once a number asks for them.

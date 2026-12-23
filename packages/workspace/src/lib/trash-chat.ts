@@ -15,11 +15,7 @@ import { forgetChatPermissions } from "./permissions/rules";
 import { chatGone } from "./chat-gone";
 import { recordChanged } from "./record-changes";
 import { installedRecordsCopier } from "./local-records/held-copies";
-import {
-  finishPutBackAsides,
-  mergePutBackAside,
-  putBackAsideDir,
-} from "./local-records/chat-files";
+import { putBackRecords, trashRecords } from "./local-records/chat-trash";
 import { chatDir, resolveChat, sessionOfChat } from "./record-folders";
 import { closeAgentBrowserSessionsForSessions } from "./agent-browser-cleanup";
 import { writingChatRecords } from "./records/chat-records";
@@ -164,15 +160,11 @@ export async function trashChat({
         // folder that would not follow is only files left behind. The
         // copier takes them out of the workspace folder once the local
         // copy is gone, and leaves them there while it is not.
-        const copier = installedRecordsCopier();
-        copier?.chatTrashing(chatId);
-        const recordsBack = await toTrash(workspaceConfig, records).catch(
-          (error: unknown) => {
-            copier?.chatPutBack(chatId);
-            throw error;
-          },
+        const recordsBack = await trashRecords(
+          chatId,
+          installedRecordsCopier(),
+          () => toTrash(workspaceConfig, records),
         );
-        copier?.chatTrashed(chatId);
         // What it was allowed and refused goes with it: its grants would
         // only pile up in the file, and a chat put back asks again.
         await forgetChatPermissions(chatId).catch((error: unknown) => {
@@ -235,37 +227,13 @@ export async function putBackChat({
     throw new Error("That chat can't be put back.");
   }
   // Sent whole to the workspace folder once its local copy is back.
-  const copier = installedRecordsCopier();
-  const here = absolutePathJoin(workspaceConfig.chatsDir, id);
-  // One an earlier put back of the chat left when the app ended.
-  await finishPutBackAsides(workspaceConfig.chatsDir, id);
-  // A folder of the chat made while it was in the Trash (another device
-  // wrote in it, and the copier took that in) is moved out of the way
-  // under a temporary name the copier passes over, and merged into what
-  // comes back. The copier leaves the chat alone meanwhile.
-  let cameBack: string | undefined;
-  if (await pathExists(here)) {
-    copier?.chatTrashing(id);
-    cameBack = putBackAsideDir(workspaceConfig.chatsDir, id);
-    await fs.rename(here, cameBack);
-  } else {
-    copier?.chatPutBack(id);
-  }
-  try {
-    await putBackFromTrash(records);
-  } catch (error) {
-    if (cameBack !== undefined) {
-      await fs.rename(cameBack, here).catch((cause: unknown) => {
-        workspaceConfig.captureException(cause);
-      });
-      copier?.chatPutBack(id);
-    }
-    throw error;
-  }
-  if (cameBack !== undefined) {
-    await mergePutBackAside(workspaceConfig.chatsDir, id, cameBack);
-  }
-  copier?.chatPutBack(id);
+  await putBackRecords({
+    chat: id,
+    chatsDir: workspaceConfig.chatsDir,
+    copier: installedRecordsCopier(),
+    moveBack: () => putBackFromTrash(records),
+    onError: workspaceConfig.captureException,
+  });
   for (const each of rest) {
     await putBackFromTrash(each).catch((error: unknown) => {
       workspaceConfig.captureException(error);

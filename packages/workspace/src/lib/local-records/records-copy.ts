@@ -1069,7 +1069,8 @@ export class RecordsCopy implements DevicesCopy {
   async settled(): Promise<void> {
     await this.sendChanged({ atOnce: true });
     for (;;) {
-      if (this.#sendTimer !== undefined) {
+      // What a group put back in the local copy waits with no timer.
+      if (this.#sendTimer !== undefined || this.#toSend.size > 0) {
         realClearTimeout(this.#sendTimer);
         this.#sendTimer = undefined;
         void this.#enqueue(() => this.#sendWaiting());

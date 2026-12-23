@@ -890,6 +890,9 @@ export function NewChatView({
   const projectButton = projectPage === undefined && (
     <NewChatProjectButton
       isOpen={isProjectListOpen}
+      onNew={(name) => {
+        shell.onNewChatProject({ draftId: draft?.id, tabId }, name);
+      }}
       onOpenChange={setProjectListOpen}
       onPick={fileUnder}
       onReturnFocus={() => {

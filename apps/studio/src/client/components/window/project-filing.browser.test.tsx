@@ -92,3 +92,24 @@ it("files no chat for New from the keyboard, which lists its group loose", async
   expect(upGroupProject()).toBeUndefined();
   expect((await typed("train times"))?.projectId).toBeUndefined();
 });
+
+it("offers a new project from a new chat's Project button when none is found, on Return", async () => {
+  await renderAppWindow();
+  await settled();
+  runWindowCommand("newChat");
+  await settled();
+  await userEvent.click(
+    page.getByRole("button", { exact: true, name: "Project" }),
+  );
+  await expect
+    .element(page.getByRole("option", { name: "New Project…" }))
+    .toBeVisible();
+  await userEvent.keyboard("garden{Enter}");
+  const name = page.getByPlaceholder("Project name");
+  await expect.element(name).toHaveValue("garden");
+  // The list gives the caret back to the prompt as it goes, but not from under
+  // the dialog, whose name is selected to type over.
+  await settled();
+  await userEvent.keyboard("roses");
+  await expect.element(name).toHaveValue("roses");
+});

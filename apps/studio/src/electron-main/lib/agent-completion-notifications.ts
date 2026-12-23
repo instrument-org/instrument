@@ -8,8 +8,8 @@ import {
   type Ask,
   type StoreId,
   type ChatId,
+  type ChatAtWork,
   type DeviceId,
-  type TrayChat,
   askTargetName,
   isInPasswordsPlace,
   notificationLine,
@@ -256,25 +256,24 @@ export function needsYouNotice({
 const CUT_OFF_BODY = `Interrupted when ${APP_NAME} ran into a problem`;
 
 /**
- * The chats at work as the menu bar's list last said them
- * (`internal.tray.view`), for the turns a run of the workspace's host
- * process cut off by ending in a fault: that run can no longer be asked,
- * and the next one reads those turns as interrupted with no settle to say
- * so.
+ * The chats at work as the host last said them (`internal.chats.atWork`),
+ * for the turns a run of the workspace's host process cut off by ending in
+ * a fault: that run can no longer be asked, and the next one reads those
+ * turns as interrupted with no settle to say so.
  */
 export function createChatsAtWork() {
-  let atWork: TrayChat[] = [];
+  let atWork: readonly ChatAtWork[] = [];
   return {
-    /** Notes the chats as the list says them now. */
-    note(chats: readonly TrayChat[]) {
-      atWork = chats.filter((chat) => chat.status === "working");
+    /** Notes the chats at work as the host says them now. */
+    note(chats: readonly ChatAtWork[]) {
+      atWork = chats;
     },
     /**
      * The chats whose turns a run's end cut off: those at work, where it
      * ended by a fault, and none otherwise. None are at work after it until
      * the next run's list says so.
      */
-    ended(end: Pick<HostRunEnd, "fault">): TrayChat[] {
+    ended(end: Pick<HostRunEnd, "fault">): readonly ChatAtWork[] {
       const cutOff = end.fault ? atWork : [];
       atWork = [];
       return cutOff;
@@ -295,7 +294,7 @@ export async function notifyTurnsCutOff({
   revealChat,
 }: {
   canRevealChat: () => boolean;
-  chats: readonly Pick<TrayChat, "id" | "title">[];
+  chats: readonly ChatAtWork[];
   revealChat: (id: ChatId) => void;
 }) {
   const shown = chats.flatMap(({ id, title }) =>
@@ -689,12 +688,15 @@ export function startAgentCompletionNotifications({
     },
   );
   const atWork = createChatsAtWork();
-  followHost((host, signal) => host.internal.tray.view(undefined, { signal }), {
-    each: (chats) => {
-      atWork.note(chats);
+  followHost(
+    (host, signal) => host.internal.chats.atWork(undefined, { signal }),
+    {
+      each: (chats) => {
+        atWork.note(chats);
+      },
+      what: "the chats at work, for the turns a crash cuts off",
     },
-    what: "the chats at work, for the turns a crash cuts off",
-  });
+  );
   // Heard before the scheduler forgets the runs the end cut off
   // (`startSchedules` starts after this).
   onHostEnd((end) => {

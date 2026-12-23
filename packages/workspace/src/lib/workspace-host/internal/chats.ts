@@ -5,6 +5,7 @@ import { type StoreId } from "../../../schemas/store-id";
 import { base } from "../../../rpc/base";
 import { chatPlaces } from "../../chat/chat-for-agent";
 import { chatAskStatesOf } from "../../chat/chats";
+import { liveChatsAtWork } from "../../chat/live-chats-at-work";
 import { openAsks } from "../../chat/open-asks";
 import { listProjects } from "../../chat/projects";
 import {
@@ -48,6 +49,11 @@ async function promptTranscript(input: {
 
 /** The chats, sessions, asks and drafts main reads, and the turns it starts. */
 export const chats = {
+  /**
+   * The chats at work, whole again each time that changes
+   * (`liveChatsAtWork`).
+   */
+  atWork: base.handler(({ signal }) => liveChatsAtWork(signal)),
   /**
    * For each chat named, its open asks raised at or after `since`
    * (`asksRaisedSince`), in one call however many chats a batch of

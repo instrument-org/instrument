@@ -1188,6 +1188,7 @@ export interface Notice {
  */
 export const HOST_STREAMS = [
   "internal.apps.appListChanges",
+  "internal.chats.atWork",
   "internal.control.start.startRecordArrivals",
   "internal.schedules.liveHasScheduledChats",
   "internal.schedules.runs",

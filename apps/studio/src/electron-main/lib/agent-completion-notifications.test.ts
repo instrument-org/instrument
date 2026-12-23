@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   type Ask,
+  type Chat,
+  type ChatAtWork,
   ChatIdSchema,
-  type TrayChat,
+  chatsAtWorkOf,
 } from "@instrument-org/workspace/electron";
 
 import { answerRunsUnderWay } from "../schedules/runs-under-way";
@@ -426,14 +428,18 @@ describe("phoneNotice", () => {
   });
 });
 
-/** A chat as the menu bar's list has it, with only what a crash's notification reads. */
-function trayChat(title: string, status: TrayChat["status"]): TrayChat {
-  return {
-    id: ChatIdSchema.parse(`2026-12-23-${title.toLowerCase()}`),
-    lastUserMessageAt: 0,
-    status,
-    title,
-  };
+/** A chat at work as the host says it. */
+function chatAtWork(title: string): ChatAtWork {
+  return { id: ChatIdSchema.parse(`2026-12-23-${title.toLowerCase()}`), title };
+}
+
+/** A chat in the host's list, with only what `chatsAtWorkOf` reads set. */
+function listed(
+  title: string,
+  { status, working }: Pick<Chat, "status" | "working">,
+): Chat {
+  // A test double: the fields left out are filler `chatsAtWorkOf` never reads.
+  return { ...chatAtWork(title), status, working } as Chat;
 }
 
 describe("the turns a crash of the host cuts off", () => {
@@ -459,11 +465,7 @@ describe("the turns a crash of the host cuts off", () => {
 
   it("tells of each chat at work once, for the run it cut off", async () => {
     const atWork = createChatsAtWork();
-    atWork.note([
-      trayChat("Flights", "working"),
-      trayChat("Garden", "idle"),
-      trayChat("Recipes", "working"),
-    ]);
+    atWork.note([chatAtWork("Flights"), chatAtWork("Recipes")]);
 
     expect(await notifiedAfter(atWork, { fault: true })).toEqual([
       "Flights: Interrupted when Instrument ran into a problem",
@@ -473,25 +475,33 @@ describe("the turns a crash of the host cuts off", () => {
     expect(await notifiedAfter(atWork, { fault: true })).toHaveLength(2);
   });
 
-  it.each([
-    { chats: [trayChat("Flights", "working")], end: {}, what: "the quit" },
-    {
-      chats: [trayChat("Flights", "stopped")],
-      end: { fault: true } as const,
-      what: "a crash after the person stopped the turn",
-    },
-  ])("tells of nothing after $what", async ({ chats, end }) => {
+  it("tells of nothing after the quit", async () => {
     const atWork = createChatsAtWork();
-    atWork.note(chats);
+    atWork.note([chatAtWork("Flights")]);
 
-    expect(await notifiedAfter(atWork, end)).toEqual([]);
+    expect(await notifiedAfter(atWork, {})).toEqual([]);
+  });
+
+  it("tells of a chat waiting on a question while a task of its works, and of no other waiting chat", async () => {
+    const atWork = createChatsAtWork();
+    atWork.note(
+      chatsAtWorkOf([
+        listed("Flights", { status: "waiting", working: true }),
+        listed("Garden", { status: "waiting", working: false }),
+        listed("Recipes", { status: "stopped", working: false }),
+      ]),
+    );
+
+    expect(await notifiedAfter(atWork, { fault: true })).toEqual([
+      "Flights: Interrupted when Instrument ran into a problem",
+    ]);
   });
 
   it("tells of nothing with the app in front, but a scheduled run", async () => {
     electron.inFront = true;
     const atWork = createChatsAtWork();
-    const daily = trayChat("Daily", "working");
-    atWork.note([trayChat("Flights", "working"), daily]);
+    const daily = chatAtWork("Daily");
+    atWork.note([chatAtWork("Flights"), daily]);
     answerRunsUnderWay((id) => id === daily.id);
 
     expect(await notifiedAfter(atWork, { fault: true })).toEqual([

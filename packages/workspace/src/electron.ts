@@ -246,6 +246,7 @@ export { type BrowserSite } from "./schemas/browser-site";
 export { type Chat } from "./lib/chat/chats";
 export { settleIsNews } from "./lib/chat/settle-is-news";
 export { type TrayChat, trayChatsOf } from "./lib/chat/tray-chats";
+export { type ChatAtWork, chatsAtWorkOf } from "./lib/chat/chats-at-work";
 export { notificationLine } from "./lib/chat/notification-text";
 
 export { setOutputFolderHere } from "./lib/chat/output-folder";

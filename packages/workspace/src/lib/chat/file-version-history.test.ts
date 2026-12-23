@@ -11,7 +11,16 @@ import {
   undoableReplies,
   undoReplyFiles,
 } from "./file-version-history";
-import { withVersionNumbers } from "./version-records";
+import {
+  beginTurnFileVersions,
+  keepOriginal,
+  takeOriginals,
+} from "./turn-originals";
+import {
+  holdFilesChangedBeforeTurn,
+  keepHeldOfChanged,
+} from "./turn-start-files";
+import { keptReader, withVersionNumbers } from "./version-records";
 
 /** Each session's messages, as the chat's records would read them. */
 const sessions = new Map<string, unknown[]>();
@@ -329,6 +338,82 @@ describe("undoableReplies", () => {
 });
 
 describe("fileVersionHistory", () => {
+  it("goes back to what the person saved before a program the turn ran changed the file", async () => {
+    const chatId = "c" as never;
+    const sessionId = "s-chat" as never;
+    const sheet = path.join(dir, "budget.csv");
+    const list = path.join(dir, "list.csv");
+    const same = path.join(dir, "same.csv");
+    turn(
+      "s-chat",
+      "m1",
+      [
+        [
+          [
+            await kept(sheet, "v1", "ask-1"),
+            await kept(list, "v1", "ask-1"),
+            await kept(same, "v1", "ask-1"),
+          ],
+        ],
+      ],
+      "ask-1",
+    );
+    await fs.writeFile(sheet, "v1 + their rows");
+    await fs.writeFile(list, "v1 + theirs, left alone by the turn");
+
+    beginTurnFileVersions(sessionId, keptReader(chatId));
+    await holdFilesChangedBeforeTurn({ chatId, sessionId });
+    // As a program does it: no tool sees the write, and an edit tool that
+    // changes the file after it finds the program's output there.
+    await fs.writeFile(sheet, "v1 + their rows + total");
+    await keepOriginal({
+      bytes: await fs.readFile(sheet),
+      chatId,
+      hostPath: sheet,
+      isNew: false,
+      sessionId,
+    });
+    await fs.writeFile(same, "v2");
+    await keepHeldOfChanged({ chatId, sessionId });
+    const originals = takeOriginals(sessionId).files;
+    expect(originals.map((file) => file.path)).toEqual(["budget.csv"]);
+
+    turn(
+      "s-chat",
+      "m2",
+      [
+        [originals as never, "original"],
+        [
+          [
+            await kept(sheet, "v1 + their rows + total", "ask-2"),
+            await kept(same, "v2", "ask-2"),
+          ],
+        ],
+      ],
+      "ask-2",
+    );
+    await undoReplyFiles({ chatId, messageId: "m2" as never });
+    expect(await fs.readFile(sheet, "utf8")).toBe("v1 + their rows");
+    expect(await fs.readFile(same, "utf8")).toBe("v1");
+  });
+
+  it("goes back to it with no tool touching the file after the program", async () => {
+    const chatId = "c" as never;
+    const sessionId = "s-chat" as never;
+    const sheet = path.join(dir, "budget.csv");
+    turn("s-chat", "m1", [[[await kept(sheet, "v1", "ask-1")]]], "ask-1");
+    await fs.writeFile(sheet, "v1 + their rows");
+
+    beginTurnFileVersions(sessionId, keptReader(chatId));
+    await holdFilesChangedBeforeTurn({ chatId, sessionId });
+    await fs.writeFile(sheet, "v1 + their rows + total");
+    await keepHeldOfChanged({ chatId, sessionId });
+    const [original] = takeOriginals(sessionId).files;
+    expect(await fs.readFile(original?.copy ?? "", "utf8")).toBe(
+      "v1 + their rows",
+    );
+  });
+
   it("names the file a copy was kept of, not a namesake", async () => {
     const a = path.join(dir, "a", "index.html");
     const b = path.join(dir, "b", "index.html");

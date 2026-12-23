@@ -18,6 +18,7 @@ import { isTypedByUser } from "../typed-by-user";
 import { shellPath } from "../workspace-fs-layout";
 import { thisDevice } from "./asks";
 import { takeOriginals } from "./turn-originals";
+import { keepHeldOfChanged } from "./turn-start-files";
 import { keptOf, versionRecords } from "./version-records";
 import { VERSIONS_FOLDER, VERSIONS_FOLDERS } from "./versions-folder";
 
@@ -50,6 +51,7 @@ export async function keepTurnFileVersions({
   const start = messages.findLastIndex((message) => message.role === "user");
   const turn = messages.slice(start + 1);
   const reply = turn.findLast((message) => message.role === "assistant");
+  await keepHeldOfChanged({ chatId, sessionId });
   const { files: originals, made } = takeOriginals(sessionId);
   if (
     reply === undefined ||

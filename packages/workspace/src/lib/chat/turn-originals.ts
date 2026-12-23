@@ -47,6 +47,8 @@ const pending = new Map<
     made: AbsolutePath[];
     readKept: ReadKept;
     seen: Set<string>;
+    /** What files changed since the chat last recorded them held when the turn began, by where each is. */
+    start: ReadonlyMap<string, Uint8Array>;
   }
 >();
 
@@ -77,7 +79,9 @@ export function setOriginalForwarder(
  * (`originalKeepingFs`), whichever tool or command makes it. Contents the
  * chat already kept reuse that copy. A path that was not a file yet is
  * marked seen and kept nothing for, so the turn's own later writes to it
- * never pass for the person's; so is one in the chat's own work folder.
+ * never pass for the person's; so is one in the chat's own work folder. A
+ * file held as the turn began is kept as it was then, since a program the
+ * turn ran may have written over it before the first write seen here.
  * Past `MOST_ORIGINALS` files or `MOST_ORIGINAL_BYTES` a turn keeps no more.
  * Keeps nothing outside a turn (`beginTurnFileVersions`). A file the write
  * makes outside the work folder is recorded as the chat's (`made`), so a
@@ -90,7 +94,7 @@ export async function keepOriginal(original: Original): Promise<KeptAnswer> {
   if (forwardOriginal) {
     return forwardOriginal(original);
   }
-  const { bytes, chatId, hostPath, isNew, sessionId } = original;
+  const { chatId, hostPath, isNew, sessionId } = original;
   const turn = pending.get(sessionId);
   if (turn === undefined) {
     return { more: false };
@@ -107,6 +111,7 @@ export async function keepOriginal(original: Original): Promise<KeptAnswer> {
   if (isNew && turn.made.length < MOST_MADE) {
     turn.made.push(AbsolutePathSchema.parse(hostPath));
   }
+  const bytes = turn.start.get(hostPath) ?? original.bytes;
   if (
     bytes === undefined ||
     !more() ||
@@ -162,7 +167,31 @@ export function beginTurnFileVersions(
     made: [],
     readKept,
     seen: new Set(),
+    start: new Map(),
   });
+}
+
+/** Holds what files changed before the session's turn contained as it began. */
+export function setStartContents(
+  sessionId: StoreId.Session,
+  start: ReadonlyMap<string, Uint8Array>,
+): void {
+  const turn = pending.get(sessionId);
+  if (turn) {
+    turn.start = start;
+  }
+}
+
+/** What the session's turn held of files as it began, by where each is; lets go of it. */
+export function takeStartContents(
+  sessionId: StoreId.Session,
+): ReadonlyMap<string, Uint8Array> {
+  const turn = pending.get(sessionId);
+  const start = turn?.start ?? new Map<string, Uint8Array>();
+  if (turn) {
+    turn.start = new Map();
+  }
+  return start;
 }
 
 /**

@@ -255,7 +255,9 @@ const WINDOW_TAB = TabIdSchema.parse("window");
 function reads(): string[] {
   return [
     ...screen
-      .getAllByText(/./, { selector: "p, span.truncate, span.text-xs" })
+      .getAllByText(/./, {
+        selector: "p, div.font-medium, span.truncate, span.text-xs",
+      })
       .map((line) => line.textContent ?? ""),
     ...screen
       .getAllByRole("button")
@@ -624,7 +626,7 @@ describe("the card for an app that takes several keys", () => {
 });
 
 describe("the card for one app", () => {
-  it("is the same card with one row, leading with the person's own browser", async () => {
+  it("is one box titled with the app, leading with the person's own browser", async () => {
     mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }));
     renderCard();
 
@@ -636,7 +638,6 @@ describe("the card for one app", () => {
       [
         "Connect Outlook",
         "So I can read your mail.",
-        "Outlook",
         "[Not now]",
         "[Sign in]",
         "[]",
@@ -687,16 +688,15 @@ describe("the card for one app", () => {
       [
         "Connect Outlook",
         "So I can read your mail.",
-        "Outlook",
         "1",
         "Create a token on Outlook.",
         "Generate the token and copy it.",
         "2",
         "Copy it and paste it here.",
         "Sent only to graph.microsoft.com.",
-        "[Not now]",
         "[Create token]",
         "[Save]",
+        "[Not now]",
       ]
     `);
     fireEvent.click(screen.getByRole("button", { name: "Create token" }));
@@ -801,7 +801,6 @@ describe("a web app's row", () => {
       [
         "Connect Outlook",
         "So I can read your mail.",
-        "Outlook",
         "[Not now]",
         "[Sign in]",
       ]
@@ -813,7 +812,6 @@ describe("a web app's row", () => {
       [
         "Connect Outlook",
         "So I can read your mail.",
-        "Outlook",
         "Waiting for you",
         "[Not now]",
         "[Done signing in]",
@@ -876,7 +874,6 @@ describe("a web app's row while the chat waits on it", () => {
     expect(reads()).toEqual([
       "Connect Outlook",
       "So I can read your mail.",
-      "Outlook",
       "[Not now]",
       "[Sign in]",
     ]);
@@ -928,7 +925,7 @@ describe("a web app's row while the chat waits on it", () => {
 
 describe("how a sign-in ended", () => {
   const START = ["[Not now]", "[Sign in]", "[]"];
-  const HEAD = ["Connect Outlook", "So I can read your mail.", "Outlook"];
+  const HEAD = ["Connect Outlook", "So I can read your mail."];
   it.each([
     ["stopped, back to the start", { status: "needs-sign-in" }, [], START],
     [
@@ -1150,7 +1147,6 @@ describe("the card asking for several apps", () => {
         "Signed in as you@example.com",
         "Google Docs",
         "Gmail",
-        "[Skip the rest]",
         "[Open]",
         "[Skip]",
         "[Sign in]",
@@ -1158,6 +1154,7 @@ describe("the card asking for several apps", () => {
         "[Skip]",
         "[Sign in]",
         "[]",
+        "[Skip the rest]",
       ]
     `);
   });
@@ -1172,7 +1169,7 @@ describe("the card asking for several apps", () => {
       screen
         .getAllByRole("button", { name: "Sign in" })
         .map((button) => button.getAttribute("data-variant")),
-    ).toEqual(["brand", "outline", "outline"]);
+    ).toEqual(["brand", "secondary", "secondary"]);
     expect(screen.getAllByRole("button", { name: "Skip" })).toHaveLength(3);
   });
 

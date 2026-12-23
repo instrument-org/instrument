@@ -168,7 +168,7 @@ describe.each([720, 380])("a web app's row in a %spx chat", (width) => {
 
 describe.each([720, 380])("a sign-in's row in a %spx chat", (width) => {
   it.each(["Sign in with Safari", "Sign in here"])(
-    "keeps the button where it was, off, with Cancel before it, after %s",
+    "keeps the button last, off, with Cancel before it and never under a second press, after %s",
     async (way) => {
       await showCard(width, ["mail"]);
       await expect.element(button("Sign in")).toBeVisible();
@@ -177,7 +177,9 @@ describe.each([720, 380])("a sign-in's row in a %spx chat", (width) => {
       await button("Other ways to sign in").click();
       await page.getByRole("menuitem", { name: way }).click();
       await expect.element(button("Cancel")).toBeVisible();
-      expect(boxOf("Sign in")).toEqual(at);
+      // The line saying where to finish can move the buttons down.
+      expect(boxOf("Sign in").right).toBe(at.right);
+      expect([undefined, "Sign in"]).toContain(pressedAt(at)?.textContent);
       expect(button("Sign in").element()).toBeDisabled();
       expect(boxOf("Cancel").right).toBeLessThan(at.left);
     },

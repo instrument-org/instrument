@@ -1,14 +1,17 @@
 import type { WindowBox } from "../../schemas/window-look";
 
-import { joinedPng, joinPieces, type PiecesToJoin } from "./join-pieces.ts";
+import { joinedBitmap, joinedPng, type PiecesToJoin } from "./join-pieces.ts";
 import { maskedWindow, type WindowPixels } from "./masked-window.ts";
 import { type PagePicture, pagePictures } from "./page-pictures.ts";
 import { type Bitmap, encodePngInBands } from "./png.ts";
 
 /** The work on pictures the picture worker does, each kind with what it takes and what it answers. */
 export interface PictureJobs {
-  /** The pieces of a capture taken in several, joined into one image (`joinPieces`). */
-  join: { input: PiecesToJoin; output: Bitmap };
+  /** The pieces of a capture taken in several, joined into one image (`joinedBitmap`). */
+  join: {
+    input: PiecesToJoin;
+    output: Bitmap & { iccProfile?: Uint8Array };
+  };
   /** The pieces of a capture taken in several, as one PNG (`joinedPng`). */
   joinedPng: { input: PiecesToJoin; output: Uint8Array };
   /** Each page of a PDF as a picture (`pagePictures`). */
@@ -43,7 +46,7 @@ export async function doPictureJob<K extends PictureJobKind>(
       input: PictureJobs[Kind]["input"],
     ) => PictureJobs[Kind]["output"] | Promise<PictureJobs[Kind]["output"]>;
   } = {
-    join: joinPieces,
+    join: joinedBitmap,
     joinedPng,
     pages: pagePictures,
     png: (picture) => encodePngInBands(picture, { fast: picture.fast }),

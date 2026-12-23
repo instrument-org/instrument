@@ -7,7 +7,7 @@ import {
 } from "../../types";
 import { captureClip, documentClip } from "./capture-clip";
 import { encodeJpeg } from "./jpeg";
-import { type Bitmap, pngIccProfile } from "./png";
+import { type Bitmap } from "./png";
 import { runPictureJob } from "./run-job";
 
 const ANSWERED = new Set(["Page.captureScreenshot", "Page.printToPDF"]);
@@ -116,16 +116,10 @@ export async function answerCapture({
           if (format !== "jpeg") {
             return await runPictureJob("joinedPng", pieces);
           }
-          // On a display that is not sRGB the guest tags each piece with the
-          // display's profile, the same for every piece of one capture.
-          const first = pieces.pieces[0];
-          const iccProfile = first && pngIccProfile(first.png);
-          return await encodeCapture(
-            await runPictureJob("join", pieces),
-            format,
-            quality,
-            { iccProfile },
-          );
+          const joined = await runPictureJob("join", pieces);
+          return await encodeCapture(joined, format, quality, {
+            iccProfile: joined.iccProfile,
+          });
         },
         pageZoom,
         request: { ...asked, clip },

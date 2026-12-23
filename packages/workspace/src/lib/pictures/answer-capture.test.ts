@@ -1,8 +1,11 @@
 import type { Protocol } from "devtools-protocol";
 
+import { execa } from "execa";
 import { describe, expect, it, vi } from "vitest";
 
+import { displayP3Profile } from "../../test/helpers/display-p3-profile";
 import { withIccProfile } from "../../test/helpers/rgb-png";
+import { FFMPEG_PATH } from "../ffmpeg";
 import { type BrowserConfig, type BrowserTargetId } from "../../types";
 import { answerCapture, encodeCapture } from "./answer-capture";
 import { type Bitmap, decodePng, encodePng } from "./png";
@@ -226,6 +229,70 @@ describe("answerCapture", () => {
       first: markers.slice(0, 3),
       profile: Buffer.concat(parts).equals(profile),
     }).toEqual({ first: ["e2", "e2", "fe"], profile: true });
+  });
+
+  it("converts a page taller than the viewport from Display P3 to an sRGB JPEG", async () => {
+    // Every pixel P3's teal, as the guest captures a page's rgb(0, 128, 128).
+    const send = vi.fn((method: string, params: unknown) => {
+      if (method === "Page.getLayoutMetrics") {
+        return Promise.resolve({
+          cssContentSize: { height: 40, width: 16, x: 0, y: 0 },
+          cssVisualViewport: {
+            clientHeight: 16,
+            clientWidth: 16,
+            pageX: 0,
+            pageY: 0,
+          },
+        });
+      }
+      const { clip } = params as Protocol.Page.CaptureScreenshotRequest;
+      const width = clip?.width ?? 0;
+      const height = clip?.height ?? 0;
+      return Promise.resolve({
+        data: withIccProfile(
+          encodePng({
+            data: Uint8Array.from(
+              Array.from({ length: width * height }, () => [
+                127, 126, 55, 255,
+              ]).flat(),
+            ),
+            height,
+            width,
+          }),
+          displayP3Profile(),
+        ).toString("base64"),
+      });
+    });
+
+    const { data } = (await asked(
+      captureOf(),
+      "Page.captureScreenshot",
+      { captureBeyondViewport: true, format: "jpeg", quality: 100 },
+      send,
+    )) as Protocol.Page.CaptureScreenshotResponse;
+
+    const jpeg = Buffer.from(data, "base64");
+    const { stdout } = await execa(
+      FFMPEG_PATH,
+      [
+        "-loglevel",
+        "error",
+        "-i",
+        "pipe:0",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "pipe:1",
+      ],
+      { encoding: "buffer", input: jpeg },
+    );
+    expect({
+      middle: [
+        ...stdout.subarray(20 * 16 * 3 + 8 * 3, 20 * 16 * 3 + 9 * 3),
+      ].map((value) => Math.round(value / 4) * 4),
+      profile: jpeg.includes("ICC_PROFILE\0", 0, "latin1"),
+    }).toEqual({ middle: [0, 128, 128], profile: false });
   });
 
   it("takes the pieces where the page's zoom draws them", async () => {

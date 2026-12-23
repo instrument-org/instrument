@@ -1,6 +1,7 @@
 import zlib from "node:zlib";
 import { describe, expect, it } from "vitest";
 
+import { displayP3Profile } from "../../test/helpers/display-p3-profile";
 import { rgbPng, withIccProfile } from "../../test/helpers/rgb-png";
 import { joinedPng, type PiecesToJoin } from "./join-pieces";
 import { decodePng, encodePng, pngColorChunks, pngIccProfile } from "./png";
@@ -96,9 +97,8 @@ describe("joinedPng", () => {
     expect(pageOf(png)).toEqual(PAGE.slice(0, 7));
   });
 
-  // Display-space pixels written untagged read as sRGB: a wide-gamut
-  // display's colors come out duller.
-  it.each([
+  // Two layouts, as `joinedPng` reads the rows of one and draws the other.
+  const LAYOUTS = [
     {
       height: 4,
       layout: "stacked",
@@ -115,8 +115,64 @@ describe("joinedPng", () => {
         { left: 2, rows: [0, 2], skip: { x: 1, y: 0 }, top: 0, x: [1, 3] },
       ],
     },
-  ])(
-    "keeps the pieces' color profile when they are $layout",
+  ];
+
+  // A model reads an image's pixels as sRGB's whatever profile it carries,
+  // so display-space pixels would read duller than the page drew them.
+  it.each(LAYOUTS)(
+    "converts Display P3 pieces to untagged sRGB when they are $layout",
+    async ({ height, pieces }) => {
+      // Rows of P3's teal and red, as the guest captures a page's
+      // rgb(0, 128, 128) and red.
+      const p3 = [
+        [55, 126, 127],
+        [234, 51, 35],
+        [55, 126, 127],
+        [234, 51, 35],
+      ];
+      const png = await joinedPng({
+        height,
+        pieces: pieces.map(({ left, rows, skip, top, x }) => ({
+          left,
+          png: withIccProfile(
+            rgbPng(
+              p3.slice(rows[0], rows[1]).map((color) => ({
+                filter: 2,
+                pixels: Array.from(
+                  { length: (x[1] ?? 0) - (x[0] ?? 0) },
+                  () => color,
+                ),
+              })),
+            ),
+            displayP3Profile(),
+          ),
+          skip,
+          top,
+        })),
+        width: 3,
+      });
+
+      expect({
+        chunks: pngColorChunks(png).length,
+        page: pageOf(png),
+      }).toEqual({
+        chunks: 0,
+        page: [
+          [0, 128, 128],
+          [255, 0, 0],
+          [0, 128, 128],
+          [255, 0, 0],
+        ]
+          .slice(0, height)
+          .map((color) => [color, color, color]),
+      });
+    },
+  );
+
+  // Display-space pixels written untagged read as sRGB: a wide-gamut
+  // display's colors come out duller.
+  it.each(LAYOUTS)(
+    "keeps a color profile it can't convert when the pieces are $layout",
     async ({ height, pieces }) => {
       const profile = Buffer.from("a display's ICC profile");
 

@@ -398,22 +398,34 @@ export function unfilterRow(
 ): void {
   const filter = row[0];
   const stride = line.length;
+  // A loop for each filter: one row is thousands of bytes, and a joined
+  // capture tens of thousands of rows.
+  if (filter === 2) {
+    for (let at = 0; at < stride; at += 1) {
+      line[at] = ((row[1 + at] ?? 0) + (previous[at] ?? 0)) & 0xff;
+    }
+    return;
+  }
+  if (filter === 1) {
+    for (let at = 0; at < stride; at += 1) {
+      line[at] =
+        ((row[1 + at] ?? 0) +
+          (at >= channels ? (line[at - channels] ?? 0) : 0)) &
+        0xff;
+    }
+    return;
+  }
+  if (filter !== 3 && filter !== 4) {
+    line.set(row.subarray(1, 1 + stride));
+    return;
+  }
   for (let at = 0; at < stride; at += 1) {
     const raw = row[1 + at] ?? 0;
     const left = at >= channels ? (line[at - channels] ?? 0) : 0;
     const up = previous[at] ?? 0;
     const upLeft = at >= channels ? (previous[at - channels] ?? 0) : 0;
     line[at] =
-      (raw +
-        (filter === 1
-          ? left
-          : filter === 2
-            ? up
-            : filter === 3
-              ? (left + up) >> 1
-              : filter === 4
-                ? paeth(left, up, upLeft)
-                : 0)) &
+      (raw + (filter === 3 ? (left + up) >> 1 : paeth(left, up, upLeft))) &
       0xff;
   }
 }

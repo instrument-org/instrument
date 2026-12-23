@@ -70,6 +70,15 @@ describe("opensWhenDropped", () => {
   });
 });
 
+it.fails("reads a Windows file the same from the app's address as from its file: address", () => {
+  expect(
+    sameAddress(
+      "instrument://file/C:/Users/windows-user/a.md",
+      "file:///C:/Users/windows-user/a.md",
+    ),
+  ).toBe(true);
+});
+
 describe("targetOfAddress", () => {
   it.each([
     ["https://example.com/", { kind: "page", url: "https://example.com/" }],

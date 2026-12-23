@@ -1041,6 +1041,23 @@ describe("installing while the app is not in use", () => {
     expect(confirm).toHaveBeenCalledWith(NEWER);
   });
 
+  it.fails("installs for a click made while its own check is still on its way", async () => {
+    const confirmQuit = vi.fn().mockResolvedValue(true);
+    const h = createHarness({ confirmQuit });
+    h.stage(STAGED);
+    h.respondWith(STAGED);
+
+    // The click puts the app in use, so the last look refuses.
+    const automaticInstall = h.updater.quitAndInstall(
+      automatic(() => Promise.resolve(false)),
+    );
+    const clicked = h.updater.quitAndInstall();
+    await automaticInstall;
+
+    await expect(clicked).resolves.toEqual({ type: "installing" });
+    expect(confirmQuit).toHaveBeenCalledOnce();
+  });
+
   it("says nothing to the person when the staged build turns out stale", async () => {
     const h = createHarness({ currentVersion: STAGED });
     h.stage(STAGED);

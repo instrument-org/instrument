@@ -339,6 +339,34 @@ describe("workspaces.remove", () => {
     );
     expect(ids()).toEqual(["default"]);
   });
+
+  it.fails("takes a workspace whose .instrument folder is gone off the list", async () => {
+    expect(
+      await place({
+        create: true,
+        path: path.join(home, "Documents", "Instrument"),
+      }),
+    ).toEqual({ kind: "placed" });
+    const other = path.join(home, "Other");
+    writeWorkspaceIdentity(other, {
+      ...readWorkspaceIdentity(other),
+      formatVersion: WORKSPACE_FORMAT_VERSION,
+      id: "01OTHER",
+      settingsVersion: 2,
+    });
+    await call(route.workspaces.open, { path: other }, { context });
+    fs.rmSync(path.join(other, ".instrument"), { recursive: true });
+    // As the Trash does, which refuses a path that is not there.
+    mocks.trashAndLocate.mockImplementation((at) =>
+      fs.promises.rm(at, { recursive: true }),
+    );
+
+    await call(route.workspaces.remove, { path: other }, { context });
+
+    expect(
+      readRegistry(mocks.userDataDir).workspaces.map(({ id }) => id),
+    ).toEqual(["default"]);
+  });
 });
 
 describe("workspaces.checkPick", () => {

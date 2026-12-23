@@ -26,6 +26,12 @@ describe("isPublicPage", () => {
   });
 });
 
+/** Names the test's server stands behind, and one that stands for a private address. */
+const ADDRESSES: Record<string, string[]> = {
+  "nas.example.com": ["192.168.1.20"],
+  "pages.example.com": ["93.184.215.14"],
+};
+
 describe("fetchPageTitle", () => {
   let server: http.Server;
   let origin: string;
@@ -39,8 +45,8 @@ describe("fetchPageTitle", () => {
         return;
       }
       if (request.url === "/elsewhere") {
-        // On to this computer, which a sent link's title never asks.
-        response.writeHead(302, { location: "/page" });
+        // On to a name for this network, which is never asked.
+        response.writeHead(302, { location: "http://nas.example.com/page" });
         response.end();
         return;
       }
@@ -63,14 +69,23 @@ describe("fetchPageTitle", () => {
     server.close();
   });
 
+  const title = (url: string) =>
+    fetchPageTitle(url, "test", {
+      fetch: (input, init) =>
+        fetch(`${origin}${new URL(input as string).pathname}`, init),
+      resolve: (host) => Promise.resolve(ADDRESSES[host] ?? []),
+    });
+
   it("reads the title without waiting for the rest of the page", async () => {
-    expect(await fetchPageTitle(`${origin}/page`, "test")).toBe("A page");
+    expect(await title("http://pages.example.com/page")).toBe("A page");
   });
 
-  it.each(["/data", "/missing", "/elsewhere"])(
-    "finds no title at %s",
-    async (path) => {
-      expect(await fetchPageTitle(`${origin}${path}`, "test")).toBeUndefined();
-    },
-  );
+  it.each([
+    "http://pages.example.com/data",
+    "http://pages.example.com/missing",
+    "http://pages.example.com/elsewhere",
+    "http://nas.example.com/page",
+  ])("finds no title at %s", async (url) => {
+    expect(await title(url)).toBeUndefined();
+  });
 });

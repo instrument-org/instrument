@@ -24,15 +24,10 @@ export function InstructionsChangesNote({
     rpcClient.workspace.projects.list.queryOptions(),
   );
   const editInstructions = useEditWorkspaceInstructions();
-  const count = changes.length;
   return (
     <div className="flex flex-col items-end">
       <ChangeCard
-        heading={
-          count === 1
-            ? "Changed instructions"
-            : `Changed ${count.toString()} instructions`
-        }
+        heading={headingOf(changes)}
         icon={FileTextIcon}
         slot="instructions-changes"
       >
@@ -89,6 +84,25 @@ export function InstructionsChangesNote({
       </ChangeCard>
     </div>
   );
+}
+
+/**
+ * Names what changed: a chat moved between projects, or a project's folders,
+ * is a change to the project and not to anyone's instructions.
+ */
+function headingOf(changes: readonly InstructionsChange[]): string {
+  const instructions = changes.filter(
+    (change) => "instructions" in change,
+  ).length;
+  if (instructions === 0) {
+    return "Changed project";
+  }
+  if (instructions < changes.length) {
+    return "Changed instructions and project";
+  }
+  return instructions === 1
+    ? "Changed instructions"
+    : `Changed ${instructions.toString()} instructions`;
 }
 
 /** What changed for one project, a line each: "Instructions updated", "1 folder added". */

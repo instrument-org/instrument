@@ -38,6 +38,7 @@ export async function readInstructionsFile(
 > {
   for (const name of [PROJECT_FILE_NAME, CLAUDE_FILE_NAME]) {
     const file = path.join(folder, name);
+    const started = Date.now();
     try {
       const real = await readWithin(
         realFileInside(folder, file),
@@ -51,7 +52,8 @@ export async function readInstructionsFile(
       if (real === undefined) {
         continue;
       }
-      return { file, text: await readTextPromptly(real, withinMs) };
+      const left = Math.max(0, withinMs - (Date.now() - started));
+      return { file, text: await readTextPromptly(real, left) };
     } catch (error) {
       if (error instanceof FileNotAtHand) {
         return { file, notAtHand: true };

@@ -54,11 +54,15 @@ function useIdentities(urls: readonly string[]): string[] {
   const known = useSyncExternalStore(subscribe, () =>
     urls.map((url) => identityOf(faviconUrlNow(url)) ?? "").join("\n"),
   );
+  // The theme is in the address, so a site is asked for again in another.
+  const addresses = useSyncExternalStore(subscribe, () =>
+    urls.map((url) => faviconUrlNow(url)).join("\n"),
+  );
   useEffect(() => {
-    for (const url of urls) {
-      askIconLook(faviconUrlNow(url));
+    for (const address of addresses === "" ? [] : addresses.split("\n")) {
+      askIconLook(address);
     }
-  }, [urls]);
+  }, [addresses]);
   return known.split("\n");
 }
 

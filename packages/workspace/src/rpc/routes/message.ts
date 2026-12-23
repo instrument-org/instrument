@@ -33,7 +33,9 @@ import {
   transcriptMessage,
   type WrittenOn,
 } from "../../lib/transcript/transcript-message";
+import { instructionsChanges } from "../../lib/transcript/instructions-changes";
 import {
+  type InstructionsChangesByMessage,
   lastTurnsOf,
   type TranscriptFeed,
   type TranscriptFeedEvent,
@@ -598,6 +600,24 @@ async function writtenOnFor(
 }
 
 /**
+ * What each message of a session brought of changed instructions, by the
+ * whole of its history. Nothing when that cannot be read, since the card
+ * only adds to the chat.
+ */
+async function instructionsIn({
+  id,
+  sessionId,
+}: {
+  id: ChatId;
+  sessionId: StoreId.Session;
+}): Promise<InstructionsChangesByMessage | undefined> {
+  const history = await ChatReads.history({ chatId: id, sessionId });
+  return history.isOk()
+    ? instructionsChanges(history.value.messages)
+    : undefined;
+}
+
+/**
  * What the transcript draws of a session (`transcript/feed.ts`), as it changes:
  * the end of the session, then only what moved. A reader that scrolls up asks
  * `older` for the turns before.
@@ -657,13 +677,19 @@ const liveFeed = base
               sessionId: input.sessionId,
             })
           : undefined;
+        const removed = [
+          ...batch.removed,
+          ...[...batch.updated].filter((id) => !found.has(id)),
+        ];
         const event = projection.update({
           changed: messages,
           ...(ids?.isOk() ? { ids: ids.value } : {}),
-          removed: [
-            ...batch.removed,
-            ...[...batch.updated].filter((id) => !found.has(id)),
-          ],
+          instructions:
+            removed.length > 0 ||
+            messages.some((message) => message.role === "user")
+              ? await instructionsIn(input)
+              : undefined,
+          removed,
           writtenOn: await writtenOnFor(input.id, messages),
         });
         if (event) {
@@ -724,8 +750,19 @@ const version = base
     if (messages.isErr()) {
       throw toORPCError(messages.error, errors);
     }
+    // Those messages are the version's end, and a change is read from its start.
+    const history = await ChatReads.versionHistory({
+      chatId: input.id,
+      edited: input.edited,
+      sessionId: input.sessionId,
+    });
+    const instructions = history.isOk()
+      ? instructionsChanges(history.value)
+      : undefined;
     return messages.value.flatMap((message) => {
-      const light = transcriptMessage(message);
+      const light = transcriptMessage(message, {
+        instructionsChanges: instructions?.get(message.id),
+      });
       return light ? [light] : [];
     });
   });

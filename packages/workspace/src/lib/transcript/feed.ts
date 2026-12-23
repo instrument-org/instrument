@@ -3,6 +3,10 @@ import { isEqual } from "radashi";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type StoreId } from "../../schemas/store-id";
 import { type ChatId } from "../../schemas/chat-id";
+import {
+  type InstructionsChange,
+  instructionsChanges,
+} from "./instructions-changes";
 import { type PersonFiles, PersonFilesReader } from "./person-files";
 import {
   type TranscriptMessage,
@@ -62,6 +66,12 @@ export type TranscriptFeedEvent =
 /** The computer each message the person sent was sent on, by message. */
 export type WrittenOnByMessage = ReadonlyMap<StoreId.Message, WrittenOn>;
 
+/** What each message brought of changed instructions, by message (`instructionsChanges`). */
+export type InstructionsChangesByMessage = ReadonlyMap<
+  StoreId.Message,
+  InstructionsChange[]
+>;
+
 /**
  * How many turns a reader is given at a time. A page is drawn and laid out in
  * one frame, so its length is how long the window freezes as a chat opens and
@@ -70,7 +80,7 @@ export type WrittenOnByMessage = ReadonlyMap<StoreId.Message, WrittenOn>;
 const TURNS_PER_PAGE = 8;
 
 /**
- * The messages of the last `turns` turns of `messages` (a session, oldest
+ * The messages of the last `turns` turns of `messages` (a whole session, oldest
  * first), up to `before` when it is given, and how many are left above them.
  */
 export function lastTurnsOf(
@@ -111,10 +121,14 @@ export function lastTurnsOf(
       olderTurns++;
     }
   }
+  const changes = instructionsChanges(messages);
   return {
     hasOlder: start > 0,
     messages: messages.slice(start, upTo).flatMap((message) => {
-      const light = transcriptMessage(message, writtenOn?.get(message.id));
+      const light = transcriptMessage(message, {
+        instructionsChanges: changes.get(message.id),
+        writtenOn: writtenOn?.get(message.id),
+      });
       return light ? [light] : [];
     }),
     olderTurns,
@@ -201,16 +215,22 @@ export class TranscriptProjection {
   /**
    * What moved, given what `touched` holds now (`changed`) and which are gone.
    * Nothing when none of it shows. `ids` is the session's order, for
-   * messages not sent yet (`isNew`).
+   * messages not sent yet (`isNew`). `instructions` is what each message of
+   * the whole session brought of changed instructions, given when one the
+   * person or the app sent came, moved or went. It can change what an earlier
+   * message says, whose turn's notes come after it. Without it, each message
+   * keeps what it had.
    */
   update({
     changed,
     ids = [],
+    instructions,
     removed,
     writtenOn,
   }: {
     changed: readonly SessionMessage.WithParts[];
     ids?: readonly StoreId.Message[];
+    instructions?: InstructionsChangesByMessage | undefined;
     removed: readonly StoreId.Message[];
     writtenOn?: WrittenOnByMessage;
   }): TranscriptFeedEvent | undefined {
@@ -220,7 +240,12 @@ export class TranscriptProjection {
       changed.map(({ id }) => id).filter((id) => this.isNew(id)),
     );
     for (const message of changed) {
-      const next = transcriptMessage(message, writtenOn?.get(message.id));
+      const next = transcriptMessage(message, {
+        instructionsChanges: instructions
+          ? instructions.get(message.id)
+          : instructionsChangesOf(this.sent.get(message.id)),
+        writtenOn: writtenOn?.get(message.id),
+      });
       if (!next) {
         continue;
       }
@@ -234,6 +259,23 @@ export class TranscriptProjection {
     }
     for (const id of removed) {
       this.sent.delete(id);
+    }
+    if (instructions) {
+      for (const [id, message] of this.sent) {
+        const found = instructions.get(id);
+        if (
+          message.role === "user" &&
+          !isEqual(message.instructionsChanges, found)
+        ) {
+          const { instructionsChanges: _was, ...rest } = message;
+          const next = {
+            ...rest,
+            ...(found && { instructionsChanges: found }),
+          };
+          upserted.push(next);
+          this.sent.set(id, next);
+        }
+      }
     }
     const personFiles = this.personFiles?.read(changed)
       ? this.personFiles.current
@@ -282,7 +324,8 @@ function whatMoved(
     !previous ||
     previous.parts.length > next.parts.length ||
     !isEqual(previous.metadata, next.metadata) ||
-    !isEqual(writtenOnOf(previous), writtenOnOf(next))
+    !isEqual(writtenOnOf(previous), writtenOnOf(next)) ||
+    !isEqual(instructionsChangesOf(previous), instructionsChangesOf(next))
   ) {
     return "whole";
   }
@@ -321,6 +364,12 @@ function whatMoved(
 
 function writtenOnOf(message: TranscriptMessage): WrittenOn | undefined {
   return message.role === "user" ? message.writtenOn : undefined;
+}
+
+function instructionsChangesOf(
+  message: TranscriptMessage | undefined,
+): InstructionsChange[] | undefined {
+  return message?.role === "user" ? message.instructionsChanges : undefined;
 }
 
 /**

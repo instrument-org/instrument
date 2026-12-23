@@ -16,6 +16,7 @@ import { isToolPart } from "../is-tool-part";
 import { isUnmadeImage } from "../unmade-image";
 import { isUnmadeVideo } from "../unmade-video";
 import { imageModelOf } from "./image-models";
+import { type InstructionsChange } from "./instructions-changes";
 
 /** Where a tool call has got to. */
 export type StepStatus = "done" | "failed" | "queued" | "running" | "writing";
@@ -154,6 +155,11 @@ export interface WrittenOn {
 export type TranscriptMessage =
   | (SessionMessage.Assistant & { parts: TranscriptPart[] })
   | (SessionMessage.User & {
+      /**
+       * What it brought of changes to the project's and the workspace's
+       * instructions (`instructionsChanges`), whose texts stay behind.
+       */
+      instructionsChanges?: InstructionsChange[];
       parts: TranscriptPart[];
       /**
        * Where the person sent it, once its records are read: a chat picked up
@@ -197,11 +203,18 @@ const THOUGHT_CHARS = 200;
 
 /**
  * A stored message as the transcript draws it, or nothing for one it does not
- * draw. `writtenOn` says which computer the person sent a message on.
+ * draw. What the person sent has beside it what the rest of the records say of
+ * it: the computer it was sent on, and the changed instructions it brought.
  */
 export function transcriptMessage(
   message: SessionMessage.WithParts,
-  writtenOn?: WrittenOn,
+  {
+    instructionsChanges,
+    writtenOn,
+  }: {
+    instructionsChanges?: InstructionsChange[] | undefined;
+    writtenOn?: undefined | WrittenOn;
+  } = {},
 ): TranscriptMessage | undefined {
   if (message.role !== "assistant" && message.role !== "user") {
     return undefined;
@@ -209,8 +222,13 @@ export function transcriptMessage(
   const parts = message.parts.flatMap((part) =>
     transcriptParts(part, message.parts),
   );
-  return message.role === "user" && writtenOn !== undefined
-    ? { ...message, parts, writtenOn }
+  return message.role === "user"
+    ? {
+        ...message,
+        ...(instructionsChanges && { instructionsChanges }),
+        parts,
+        ...(writtenOn && { writtenOn }),
+      }
     : { ...message, parts };
 }
 

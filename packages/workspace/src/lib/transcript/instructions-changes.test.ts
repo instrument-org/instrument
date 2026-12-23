@@ -1,21 +1,26 @@
-import {
-  type SessionMessage,
-  type SessionMessagePart,
-  StoreId,
-} from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
+import { type SessionMessage } from "../../schemas/session/message";
+import { type SessionMessagePart } from "../../schemas/session/message-part";
+import { StoreId } from "../../schemas/store-id";
 import { instructionsChanges } from "./instructions-changes";
 
 const sessionId = StoreId.newSessionId();
 
 type Picture = {
+  /** The computer the message says the chat has moved to. */
+  computer?: string;
+  notAtHand?: true;
   project?: {
     folders?: string[];
     id?: string;
     instructions?: string;
+    missing?: true;
     name: string;
   } | null;
+  sentWith?: StoreId.Message;
+  /** No words of its own: what the app writes after a message. */
+  wordless?: true;
   workspace?: string;
 };
 
@@ -28,7 +33,18 @@ const sent = (picture: Picture = {}): SessionMessage.WithParts => {
     sessionId,
   });
   const parts: SessionMessagePart.Type[] = [
-    { metadata: metadata(), text: "hi", type: "text" },
+    ...(picture.wordless
+      ? []
+      : [{ metadata: metadata(), text: "hi", type: "text" as const }]),
+    ...(picture.computer === undefined
+      ? []
+      : [
+          {
+            data: { computer: picture.computer },
+            metadata: metadata(),
+            type: "data-environmentChange" as const,
+          },
+        ]),
     ...(picture.project === undefined
       ? []
       : [
@@ -38,12 +54,13 @@ const sent = (picture: Picture = {}): SessionMessage.WithParts => {
             type: "data-project" as const,
           },
         ]),
-    ...("workspace" in picture
+    ...("workspace" in picture || picture.notAtHand
       ? [
           {
             data: {
               file: "AGENTS.md",
               ...(picture.workspace && { instructions: picture.workspace }),
+              ...(picture.notAtHand && { notAtHand: true as const }),
             },
             metadata: metadata(),
             type: "data-workspaceInstructions" as const,
@@ -53,7 +70,11 @@ const sent = (picture: Picture = {}): SessionMessage.WithParts => {
   ];
   return {
     id,
-    metadata: { createdAt: new Date("2026-11-08T12:00:00Z"), sessionId },
+    metadata: {
+      createdAt: new Date("2026-11-08T12:00:00Z"),
+      ...(picture.sentWith && { sentWith: picture.sentWith }),
+      sessionId,
+    },
     parts,
     role: "user",
   };
@@ -95,7 +116,6 @@ describe("instructionsChanges", () => {
             "kind": "project",
             "project": {
               "id": "p1",
-              "instructions": "WoW",
               "name": "Gaming",
             },
           },
@@ -129,11 +149,6 @@ describe("instructionsChanges", () => {
           "foldersRemoved": 1,
           "kind": "project",
           "project": {
-            "folders": [
-              "/b",
-              "/c",
-              "/d",
-            ],
             "id": "p1",
             "name": "Gaming",
           },
@@ -179,5 +194,43 @@ describe("instructionsChanges", () => {
       [{ instructions: "updated", kind: "workspace" }],
       [{ instructions: "cleared", kind: "workspace" }],
     ]);
+  });
+
+  it("takes instructions that could not be read for the ones before them", () => {
+    const written = { ...gaming, instructions: "WoW" };
+    const elsewhere = { ...gaming, missing: true as const };
+    expect(
+      changesOf([
+        { project: written, workspace: "Be brief" },
+        { notAtHand: true, project: elsewhere },
+        { project: written, workspace: "Be brief" },
+      ]),
+    ).toEqual([[], [], []]);
+    // Never read before, so what they said then is not known.
+    expect(changesOf([{ project: elsewhere }, { project: written }])).toEqual([
+      [],
+      [],
+    ]);
+  });
+
+  it("compares no folders where the chat moved to another computer", () => {
+    const at = (folder: string) => ({ ...gaming, folders: [folder] });
+    expect(
+      changesOf([
+        { project: at("/Users/a/raids") },
+        { computer: "Laptop", project: at("/home/a/raids") },
+      ]),
+    ).toEqual([[], []]);
+  });
+
+  it("gives a message what the app and the messages sent with it brought", () => {
+    const first = sent({ workspace: "Be brief" });
+    const second = sent();
+    const notes = sent({ wordless: true, workspace: "Be kind" });
+    const third = sent({ workspace: "Be brief" });
+    const withThird = sent({ sentWith: third.id, workspace: "Be quick" });
+    expect([
+      ...instructionsChanges([first, second, notes, third, withThird]).keys(),
+    ]).toEqual([second.id, third.id]);
   });
 });

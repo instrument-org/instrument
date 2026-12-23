@@ -228,3 +228,74 @@ it("hands a reader a reply's words as they arrive, and settles them in the same 
   expect(appended).toEqual(["at the ", "list ", "now."]);
   reply.stopReading();
 });
+
+it("says which message brought changed instructions as it is sent", async () => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = createMockChatConfigForDir(path.join(dir, "chat"));
+  await ChatWrites.startSession(chatId, {
+    createdAt: new Date(),
+    id: sessionId,
+  });
+  const send = async (words: string, instructions: string) => {
+    const id = StoreId.newMessageId();
+    const metadata = () => ({
+      createdAt: new Date(),
+      id: StoreId.newPartId(),
+      messageId: id,
+      sessionId,
+    });
+    const saved = await ChatWrites.saveMessageWithParts(
+      {
+        id,
+        metadata: { createdAt: new Date(), sessionId },
+        parts: [
+          { metadata: metadata(), text: words, type: "text" },
+          {
+            data: { file: "AGENTS.md", instructions },
+            metadata: metadata(),
+            type: "data-workspaceInstructions",
+          },
+        ],
+        role: "user",
+      },
+      chatId,
+    );
+    expect(saved.isOk()).toBe(true);
+  };
+  await send("One", "Be brief");
+
+  const reading = new AbortController();
+  const events = await call(
+    message.live.feed,
+    { id: chatId, sessionId },
+    {
+      context: {
+        workspaceConfig: getWorkspaceConfig(),
+        workspaceRef: { send: () => undefined } as unknown as WorkspaceActorRef,
+      },
+      signal: reading.signal,
+    },
+  );
+  let feed: TranscriptFeed | undefined;
+  void (async () => {
+    for await (const event of events) {
+      feed = applyFeedEvent(feed, event);
+    }
+  })().catch(() => undefined);
+  const brought = () =>
+    feed?.messages.map((each) =>
+      each.role === "user" ? each.instructionsChanges : undefined,
+    );
+  await vi.waitFor(() => {
+    expect(brought()).toEqual([undefined]);
+  });
+
+  await send("Two", "Be kind");
+  await vi.waitFor(() => {
+    expect(brought()).toEqual([
+      undefined,
+      [{ instructions: "updated", kind: "workspace" }],
+    ]);
+  });
+  reading.abort();
+});

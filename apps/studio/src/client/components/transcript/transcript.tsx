@@ -3,10 +3,6 @@ import {
   type ChatSeparator,
   chatSeparators,
 } from "@/client/lib/chat-separators";
-import {
-  type InstructionsChange,
-  instructionsChanges,
-} from "@/client/lib/instructions-changes";
 import { isEqual } from "radashi";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import {
@@ -177,7 +173,6 @@ export function Transcript({
   // What each turn is drawn with keeps its object while it is equal, so a
   // token streaming into the last reply leaves every other turn's memo whole.
   const [kept] = useState<KeptPerTurn>(() => ({
-    changes: new Map(),
     editSources: new Map(),
     imageCards: new Map(),
     videoCards: new Map(),
@@ -188,10 +183,6 @@ export function Transcript({
   }));
   const separators = useMemo(
     () => keepEqual(kept.separators, chatSeparators(messages)),
-    [kept, messages],
-  );
-  const changes = useMemo(
-    () => keepEqual(kept.changes, instructionsChanges(messages)),
     [kept, messages],
   );
   const fileVersions = useMemo(() => cardFileVersions(messages), [messages]);
@@ -277,7 +268,6 @@ export function Transcript({
         <LinkedTabsContext value={turnLinkedTabs(turn)}>
           <TurnView
             chatId={chatId}
-            changes={turn.opener && changes.get(turn.opener.message.id)}
             hasCard={turn.id === cardTurn}
             imageCard={imageCards.get(turn.id)}
             videoCard={videoCards.get(turn.id)}
@@ -663,10 +653,9 @@ type TurnVersions = ReadonlyMap<string, CardFileVersion>;
 /**
  * The last values handed to each turn, by message or turn id. Compared with
  * radashi's `isEqual`, which holds any two Maps or Sets equal: a separator
- * or change holds none, and a turn's file map is compared entry by entry.
+ * holds none, and a turn's file map is compared entry by entry.
  */
 interface KeptPerTurn {
-  changes: Map<StoreId.Message, InstructionsChange[]>;
   editSources: Map<StoreId.Message, readonly EditSource[]>;
   imageCards: Map<StoreId.Message, ImageCard>;
   videoCards: Map<StoreId.Message, VideoCard>;

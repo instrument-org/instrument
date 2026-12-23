@@ -1,0 +1,209 @@
+import { type SessionMessage } from "../../schemas/session/message";
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { type StoreId } from "../../schemas/store-id";
+import { opensTurn } from "./turns-of";
+
+type Project = NonNullable<SessionMessageDataPart.ProjectDataPart["project"]>;
+
+/** A project as a change names it, without its instructions. */
+type NamedProject = Pick<Project, "emoji" | "id" | "name">;
+
+/** One change to the standing instructions the agent reads, as a message brought it. */
+export type InstructionsChange =
+  /** The chat was filed under a project, or moved from one to another. */
+  | { kind: "filed"; project: NamedProject }
+  /** The chat was taken out of its project. */
+  | { kind: "unfiled"; project: NamedProject }
+  /** The project it stays under changed its instructions or folders. */
+  | {
+      foldersAdded: number;
+      foldersRemoved: number;
+      instructions?: "cleared" | "updated";
+      kind: "project";
+      project: NamedProject;
+    }
+  /** The workspace's own `AGENTS.md` changed. */
+  | { instructions: "cleared" | "updated"; kind: "workspace" };
+
+/** What a session was last told of its project and the workspace's instructions. */
+interface Picture {
+  /**
+   * `null` for none. `unread`: its folder has never been on the computer
+   * that wrote to the chat, so what its instructions say is not known.
+   */
+  project?: (Project & { unread?: true }) | null;
+  /** Empty for none. */
+  workspace?: string;
+}
+
+/**
+ * What changed in the project and workspace instructions with each message
+ * that opens a turn, keyed by that message. `messages` is the whole session
+ * from its start: a change is read against the picture before it, however
+ * far back that is.
+ *
+ * Both parts are a whole picture on every message (`state` cadence), an empty
+ * one left off until the session has had something in it (`goesUnsaid`). The
+ * first message's picture is the baseline and says nothing, since the chat's
+ * head names its project. After it, no picture yet means there was nothing.
+ *
+ * What the app writes after a message, before its turn (the notes of the
+ * computer that runs it), and messages sent with it as one turn (`sentWith`)
+ * count as that message's.
+ */
+export function instructionsChanges(
+  messages: readonly SessionMessage.WithParts[],
+): Map<StoreId.Message, InstructionsChange[]> {
+  const changes = new Map<StoreId.Message, InstructionsChange[]>();
+  let opener: StoreId.Message | undefined;
+  let before: Picture = {};
+  let now: Picture = {};
+  let movedComputer = false;
+  const settle = () => {
+    const found = changesBetween(before, now, { movedComputer });
+    if (opener !== undefined && found.length > 0) {
+      changes.set(opener, found);
+    }
+  };
+
+  for (const message of messages) {
+    if (message.role !== "user") {
+      continue;
+    }
+    if (
+      opensTurn(message) &&
+      (opener === undefined || message.metadata.sentWith !== opener)
+    ) {
+      settle();
+      before =
+        opener === undefined
+          ? {}
+          : { project: now.project ?? null, workspace: now.workspace ?? "" };
+      now = before;
+      movedComputer = false;
+      opener = message.id;
+    }
+    for (const part of message.parts) {
+      if (part.type === "data-project") {
+        now = { ...now, project: projectAsKnown(now.project, part.data) };
+      } else if (
+        part.type === "data-workspaceInstructions" &&
+        // Still coming down from the cloud, which says nothing of a change.
+        !part.data.notAtHand
+      ) {
+        now = { ...now, workspace: part.data.instructions ?? "" };
+      } else if (
+        part.type === "data-environmentChange" &&
+        part.data.computer !== undefined
+      ) {
+        movedComputer = true;
+      }
+    }
+  }
+  settle();
+  return changes;
+}
+
+/**
+ * The project a part names. One whose folder is not on the computer that
+ * wrote the part has no instructions there to read, so it keeps the ones it
+ * was last known by.
+ */
+function projectAsKnown(
+  known: Picture["project"],
+  { project }: SessionMessageDataPart.ProjectDataPart,
+): Picture["project"] {
+  if (!project?.missing) {
+    return project;
+  }
+  if (!known || !isSameProject(known, project)) {
+    return { ...project, unread: true };
+  }
+  const { instructions: _none, ...rest } = project;
+  return {
+    ...rest,
+    ...(known.instructions && { instructions: known.instructions }),
+    ...(known.unread && { unread: true }),
+  };
+}
+
+function changesBetween(
+  before: Picture,
+  now: Picture,
+  { movedComputer }: { movedComputer: boolean },
+): InstructionsChange[] {
+  return [
+    // The order the agent is told them in.
+    ...(before.workspace === undefined || before.workspace === now.workspace
+      ? []
+      : [
+          {
+            instructions: now.workspace
+              ? ("updated" as const)
+              : ("cleared" as const),
+            kind: "workspace" as const,
+          },
+        ]),
+    ...(before.project === undefined || now.project === undefined
+      ? []
+      : projectChanges(before.project, now.project, { movedComputer })),
+  ];
+}
+
+function projectChanges(
+  before: NonNullable<Picture["project"]> | null,
+  after: NonNullable<Picture["project"]> | null,
+  {
+    movedComputer,
+  }: {
+    /** A project's folders are each computer's own, so a move compares none. */
+    movedComputer: boolean;
+  },
+): InstructionsChange[] {
+  if (after === null) {
+    return before ? [{ kind: "unfiled", project: named(before) }] : [];
+  }
+  if (before === null || !isSameProject(before, after)) {
+    return [{ kind: "filed", project: named(after) }];
+  }
+  const was = new Set(movedComputer ? [] : before.folders);
+  const is = new Set(movedComputer ? [] : after.folders);
+  const foldersAdded = [...is].filter((folder) => !was.has(folder)).length;
+  const foldersRemoved = [...was].filter((folder) => !is.has(folder)).length;
+  const instructionsChanged =
+    !before.unread &&
+    !after.unread &&
+    (before.instructions ?? "") !== (after.instructions ?? "");
+  if (!instructionsChanged && foldersAdded === 0 && foldersRemoved === 0) {
+    return [];
+  }
+  return [
+    {
+      foldersAdded,
+      foldersRemoved,
+      ...(instructionsChanged && {
+        instructions: after.instructions ? "updated" : "cleared",
+      }),
+      kind: "project",
+      project: named(after),
+    },
+  ];
+}
+
+function named({ emoji, id, name }: Project): NamedProject {
+  return {
+    ...(emoji !== undefined && { emoji }),
+    ...(id !== undefined && { id }),
+    name,
+  };
+}
+
+/**
+ * By id, which a rename keeps; by name for a part stored before the id was,
+ * where a rename reads as a move.
+ */
+function isSameProject(before: Project, after: Project): boolean {
+  return before.id !== undefined && after.id !== undefined
+    ? before.id === after.id
+    : before.name === after.name;
+}

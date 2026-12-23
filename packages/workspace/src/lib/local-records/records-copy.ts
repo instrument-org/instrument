@@ -2292,12 +2292,17 @@ export class RecordsCopy implements DevicesCopy {
     }
 
     if (!stats) {
-      if (mine.length > 0) {
-        await this.#inFolder(to, () =>
-          replaceFile(to, mine, this.#makeFolderDir),
-        );
-        this.#wroteFile(file, "copied", mine.length);
+      if (mine.length === 0) {
+        // Its writer has made it and not yet written a line. Nothing was
+        // sent, and saying it was would have the group, not in the folder
+        // yet, read as one another device removed.
+        this.#positions.delete(file);
+        return;
       }
+      await this.#inFolder(to, () =>
+        replaceFile(to, mine, this.#makeFolderDir),
+      );
+      this.#wroteFile(file, "copied", mine.length);
       this.#keep(file, mine);
       return;
     }

@@ -1181,6 +1181,21 @@ describe("the copier, through main's client", () => {
     expect(fs.existsSync(chatHere)).toBe(false);
   });
 
+  it("keeps a new chat it looked at before its log had a line", async () => {
+    const log = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    const here = path.join(local().chatsDir, CHAT, log);
+    fs.mkdirSync(dataDir("chats"), { recursive: true });
+    write(here, "");
+    const { client } = copierAndClient();
+    await client.settled();
+
+    write(here, logLine(0));
+    await client.settled();
+
+    expect(read(here)).toBe(logLine(0));
+    expect(read(dataDir("chats", CHAT, log))).toBe(logLine(0));
+  });
+
   it("sends at a quit what this device wrote a moment before", async () => {
     const log = `${sessionId(1)}.${DEVICE_A}.jsonl`;
     write(path.join(local().chatsDir, CHAT, log), logLine(0));

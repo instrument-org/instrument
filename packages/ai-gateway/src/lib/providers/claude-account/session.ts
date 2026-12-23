@@ -578,7 +578,13 @@ export class ClaudeCodeSession implements MessageSource {
       tools: tools.map((tool) => ({
         // Always in the prompt, as with every other provider, rather than
         // deferred behind Claude Code's tool search, which we leave off.
-        _meta: { "anthropic/alwaysLoad": true },
+        // Claude Code also swaps a result over 50,000 characters for a file
+        // path and a short preview, and our tools cap their own output at
+        // about that. 500,000 is the most it lets a tool raise the limit to.
+        _meta: {
+          "anthropic/alwaysLoad": true,
+          "anthropic/maxResultSizeChars": 500_000,
+        },
         description: tool.description,
         inputSchema: { ...tool.inputSchema, type: "object" as const },
         name: tool.name,

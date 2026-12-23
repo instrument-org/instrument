@@ -12,25 +12,31 @@ import { recordChanges } from "../record-changes";
 import { getWorkspaceConfig } from "../workspace-config";
 import { lastScheduledRunDue, lastScheduledRunPart } from "./last-run";
 import { scheduledRunVerdict } from "./run-verdict";
-import { createScheduler, type Scheduler } from "./scheduler";
+import { createScheduler, type RunUnderWay, type Scheduler } from "./scheduler";
 
 /**
- * What main hears of the scheduled runs (`scheduledRunEvents`): the chats
- * with a run under way (`underWay`), whole each time they change, for main
- * to hold the computer awake while there are any; and each run that ended
+ * What main hears of the scheduled runs (`scheduledRunEvents`): the runs
+ * under way (`underWay`), whole each time they change, for main to hold the
+ * computer awake while there are any and to name the ones a run of the host
+ * process that ended cut off; and each run that ended
  * on the person, `stalled` after every nudge, for main to notify of, or
  * `waiting` on them, for main to list its chat in the sidebar.
  */
 export type ScheduledRunEvent =
-  | { chatIds: ChatId[]; type: "underWay" }
+  | { runs: RunUnderWay[]; type: "underWay" }
   | { chatId: ChatId; type: "stalled" | "waiting" };
 
 let scheduler: Scheduler | undefined;
-const underWay = new Set<ChatId>();
+/** The run time each chat's run under way is for, by its chat. */
+const underWay = new Map<ChatId, number | undefined>();
 const runEvents = new EventPublisher<{ event: ScheduledRunEvent }>();
 
+function runsUnderWay(): RunUnderWay[] {
+  return [...underWay].map(([chatId, due]) => ({ chatId, due }));
+}
+
 function tellUnderWay(): void {
-  runEvents.publish("event", { chatIds: [...underWay], type: "underWay" });
+  runEvents.publish("event", { runs: runsUnderWay(), type: "underWay" });
 }
 
 /**
@@ -45,7 +51,7 @@ export function startScheduler({
   deviceId,
   workspaceRef,
 }: {
-  cutOff: readonly ChatId[];
+  cutOff: readonly RunUnderWay[];
   deviceId: DeviceId;
   workspaceRef: WorkspaceActorRef;
 }): void {
@@ -65,8 +71,8 @@ export function startScheduler({
   };
   const started = createScheduler({
     deviceId,
-    holdAwake: (chatId) => {
-      underWay.add(chatId);
+    holdAwake: ({ chatId, due }) => {
+      underWay.set(chatId, due);
       tellUnderWay();
       return () => {
         underWay.delete(chatId);
@@ -165,14 +171,14 @@ export async function runScheduledChatNow(chatId: ChatId): Promise<boolean> {
 
 /**
  * The scheduled runs as main hears of them (`ScheduledRunEvent`): the
- * chats with a run under way as they are now, then each change and each
+ * runs under way as they are now, then each change and each
  * run that ended on the person, until `signal` aborts. Heard from the call
  * on, so nothing told after it is missed.
  */
 export function scheduledRunEvents(
   signal: AbortSignal | undefined,
 ): AsyncGenerator<ScheduledRunEvent> {
-  const now: ScheduledRunEvent = { chatIds: [...underWay], type: "underWay" };
+  const now: ScheduledRunEvent = { runs: runsUnderWay(), type: "underWay" };
   const heard = runEvents.subscribe("event", { signal });
   return (async function* () {
     yield now;

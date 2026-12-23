@@ -1,4 +1,8 @@
-import { type ChatId, type DeviceId } from "@instrument-org/workspace/electron";
+import {
+  type ChatId,
+  type DeviceId,
+  type RunUnderWay,
+} from "@instrument-org/workspace/electron";
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   overPort,
@@ -51,7 +55,7 @@ vi.mock("../tray/keeps-running", () => ({
 vi.mock("../windows/app-window", () => ({ listChatFromPhone: vi.fn() }));
 
 type Told =
-  | { chatIds: ChatId[]; type: "underWay" }
+  | { runs: RunUnderWay[]; type: "underWay" }
   | { chatId: ChatId; type: "stalled" | "waiting" }
   /** The stream ends, as its run of the host process did. */
   | { type: "end" };
@@ -64,7 +68,7 @@ const scheduled: boolean[] = [];
 let wakeScheduled: (() => void) | undefined;
 const startedAs: DeviceId[] = [];
 /** The runs each start was told to take up. */
-const tookUp: ChatId[][] = [];
+const tookUp: RunUnderWay[][] = [];
 
 /** A run of the host process over a node port, its thread held: it answers nothing. */
 const hostPorts = new MessageChannel();
@@ -122,7 +126,7 @@ const client = {
         cutOff,
         deviceId,
       }: {
-        cutOff: ChatId[];
+        cutOff: RunUnderWay[];
         deviceId: DeviceId;
       }) => {
         startedAs.push(deviceId);
@@ -158,6 +162,8 @@ const { scheduledChatsQuitStops, startSchedules } =
 
 const HERE = "dev_7Q2M4K9X" as DeviceId;
 const NEWS = "2026-12-01-morning-news" as ChatId;
+/** 8 AM on Dec 7 in New York, a run time of NEWS's. */
+const EIGHT_AM = Date.parse("2026-12-07T08:00:00-05:00");
 
 function tell(next: Told) {
   told.push(next);
@@ -185,15 +191,15 @@ describe("main's side of the scheduled runs", () => {
     await settle();
     expect(startedAs).toEqual([HERE]);
 
-    tell({ chatIds: [NEWS], type: "underWay" });
+    tell({ runs: [{ chatId: NEWS }], type: "underWay" });
     await settle();
     expect([held.size, isScheduledRunUnderWay(NEWS)]).toEqual([1, true]);
 
-    tell({ chatIds: [], type: "underWay" });
+    tell({ runs: [], type: "underWay" });
     await settle();
     expect([held.size, isScheduledRunUnderWay(NEWS)]).toEqual([0, false]);
 
-    tell({ chatIds: [NEWS], type: "underWay" });
+    tell({ runs: [{ chatId: NEWS, due: EIGHT_AM }], type: "underWay" });
     await settle();
     expect(held.size).toBe(1);
     emitHostEnd({ pid: 4242, reason: "crashed", run: 1 });
@@ -203,7 +209,7 @@ describe("main's side of the scheduled runs", () => {
     // The next run's stream opens, and its scheduler starts.
     tell({ type: "end" });
     await vi.advanceTimersByTimeAsync(1000);
-    expect(tookUp).toEqual([[], [NEWS]]);
+    expect(tookUp).toEqual([[], [{ chatId: NEWS, due: EIGHT_AM }]]);
   });
 
   it("notes whether anything is scheduled each time the workspace says", async () => {

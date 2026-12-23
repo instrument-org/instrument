@@ -288,7 +288,7 @@ describe("the scheduler", () => {
       nudge: 1,
       timeZone: "America/New_York",
     };
-    await scheduler.start([NEWS]);
+    await scheduler.start([{ chatId: NEWS, due: at("08:00:00") }]);
     await vi.advanceTimersByTimeAsync(0);
     expect(runs()).toEqual([
       {
@@ -314,12 +314,37 @@ describe("the scheduler", () => {
       name: "Every hour",
       timeZone: "America/New_York",
     };
-    await scheduler.start([NEWS]);
+    await scheduler.start([{ chatId: NEWS, due: at("08:00:00") }]);
     await vi.advanceTimersByTimeAsync(0);
     expect([runs(), awake.held, scheduler.isRunning(NEWS)]).toEqual([
       [],
       0,
       false,
+    ]);
+  });
+
+  it("catches up a run a host process that ended cut off before its turn began", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { runs, scheduler, state } = harness({
+      lastRunDue: at("07:00:00"),
+    });
+    state.verdict = "stalled";
+    state.lastRunPart = {
+      by: "schedule",
+      due: at("07:00:00"),
+      name: "Every hour",
+      timeZone: "America/New_York",
+    };
+    await scheduler.start([{ chatId: NEWS, due: at("08:00:00") }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(runs()).toEqual([
+      {
+        by: "schedule",
+        chatId: NEWS,
+        due: "2026-12-07T13:00:00.000Z",
+        name: "Every hour",
+        timeZone: "America/New_York",
+      },
     ]);
   });
 
@@ -335,7 +360,7 @@ describe("the scheduler", () => {
       name: "Every hour",
       timeZone: "America/New_York",
     };
-    await scheduler.start([NEWS]);
+    await scheduler.start([{ chatId: NEWS, due: at("08:00:00") }]);
     await vi.advanceTimersByTimeAsync(0);
     await scheduler.settled(NEWS);
     expect(checks).toEqual([true, false]);

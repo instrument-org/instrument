@@ -41,6 +41,12 @@ export interface ScheduledChat {
   setAt: number;
 }
 
+/** A run under way, by its chat and the run time it is for (none for Run Now). */
+export interface RunUnderWay {
+  chatId: ChatId;
+  due?: number;
+}
+
 /** What a run's turn starts with (the `scheduledRun` part's data). */
 export interface ScheduledRunPart {
   by: "person" | "schedule";
@@ -54,7 +60,7 @@ export interface ScheduledRunPart {
 export interface SchedulerDeps {
   deviceId: DeviceId;
   /** Holds the computer awake while the chat's run works, until the returned release. */
-  holdAwake: (chatId: ChatId) => () => void;
+  holdAwake: (run: RunUnderWay) => () => void;
   /**
    * Stops a run's turn that has written nothing for {@link HUNG_MS}, as the
    * app: its chat's settling is never published, so the run ends here.
@@ -290,7 +296,7 @@ export function createScheduler(deps: SchedulerDeps) {
     if (running.has(chatId)) {
       return false;
     }
-    const release = deps.holdAwake(chatId);
+    const release = deps.holdAwake({ chatId, due: part.due });
     running.set(chatId, {
       checks: 0,
       lastWriteAt: Date.now(),
@@ -425,18 +431,19 @@ export function createScheduler(deps: SchedulerDeps) {
   return {
     /**
      * Starts timing every schedule there is, and takes up the runs of
-     * `cutOff`, the chats whose run was under way in a run of the
-     * workspace's host process that ended: each as a run whose chat just
-     * settled, its check told it was cut off, so one that stopped short is
-     * nudged on, its nudges counted from where it was, and one that
-     * finished is let go.
+     * `cutOff`, the runs under way in a run of the workspace's host process
+     * that ended: each whose chat's latest run is for the same run time, as
+     * a run whose chat just settled, its check told it was cut off, so one
+     * that stopped short is nudged on, its nudges counted from where it
+     * was, and one that finished is let go. One whose turn never began is
+     * owed, and caught up as any run time no run started for.
      */
-    async start(cutOff: readonly ChatId[] = []) {
+    async start(cutOff: readonly RunUnderWay[] = []) {
       for (const chat of await deps.listSchedules()) {
         chats.set(chat.chatId, { ...chat, skipped: [] });
       }
       const takenUp = await Promise.all(
-        cutOff.map(async (chatId) => {
+        cutOff.map(async ({ chatId, due }) => {
           const chat = chats.get(chatId);
           const part =
             chat?.schedule.runsOn === deps.deviceId
@@ -445,7 +452,7 @@ export function createScheduler(deps: SchedulerDeps) {
                   return undefined;
                 })
               : undefined;
-          if (!part || running.has(chatId)) {
+          if (!part || part.due !== due || running.has(chatId)) {
             return undefined;
           }
           running.set(chatId, {
@@ -453,7 +460,7 @@ export function createScheduler(deps: SchedulerDeps) {
             lastWriteAt: Date.now(),
             nudges: part.nudge ?? 0,
             part,
-            release: deps.holdAwake(chatId),
+            release: deps.holdAwake({ chatId, due }),
           });
           return chatId;
         }),

@@ -161,6 +161,7 @@ export {
 } from "./lib/records/convert/convert-chat";
 export { convertChatSettingsFiles } from "./lib/records/convert/convert-chat-settings";
 export { nextRunTimes } from "./lib/schedule/run-times";
+export { type RunUnderWay } from "./lib/schedule/scheduler";
 export { type Schedule } from "./schemas/schedule";
 export { settleDrafts } from "./lib/drafts/boot";
 export {

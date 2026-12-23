@@ -204,7 +204,7 @@ function LiveTaskCard({
       nameArrives={title !== undefined && seenAs?.hasTitle === false}
       mark={
         facts?.failed ? (
-          <WarningIcon className="text-warning-600 size-3.5 shrink-0" />
+          <WarningIcon className="size-3.5 shrink-0 text-warning-700 dark:text-warning-300" />
         ) : facts?.waiting ? (
           <PauseCircleIcon className="size-3.5 shrink-0 text-muted-foreground" />
         ) : facts?.handedOn || facts?.stopped || facts?.gone ? null : (

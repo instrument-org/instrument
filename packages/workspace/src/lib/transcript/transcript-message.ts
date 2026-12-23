@@ -315,12 +315,12 @@ function couldntOf(part: SessionMessagePart.ToolPart): string | undefined {
   }
   if (part.type === "tool-ask_permission" && blockedOf(part)) {
     return part.input.kind === "app"
-      ? `Couldn't use ${part.input.target}`
-      : `Couldn't open ${nameOf(part.input.target)}`;
+      ? `Couldn’t use ${part.input.target}`
+      : `Couldn’t open ${nameOf(part.input.target)}`;
   }
   return part.type === "tool-read_file" &&
     part.output.state === "does-not-exist"
-    ? `Couldn't find ${nameOf(part.output.filePath)}`
+    ? `Couldn’t find ${nameOf(part.output.filePath)}`
     : undefined;
 }
 

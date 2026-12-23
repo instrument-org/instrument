@@ -242,7 +242,7 @@ describe("ActivityRowView", () => {
       ...(inSettings && { inSettings: true }),
       why: "Taxes is set to Not allowed in Settings.",
     },
-    couldnt: "Couldn't open Taxes",
+    couldnt: "Couldn’t open Taxes",
     status: "failed",
     tool: "tool-ask_permission",
   });
@@ -261,14 +261,14 @@ describe("ActivityRowView", () => {
         }}
       />,
     );
-    expect(screen.getByText("Couldn't open Taxes")).toBeTruthy();
+    expect(screen.getByText("Couldn’t open Taxes")).toBeTruthy();
     expect(
       screen.getByText("Taxes is set to Not allowed in Settings."),
     ).toBeTruthy();
     expect(screen.getByText("Open Permissions")).toBeTruthy();
 
     fireEvent.click(screen.getByText("Finding the receipts"));
-    expect(screen.queryByText("Couldn't open Taxes")).toBeNull();
+    expect(screen.queryByText("Couldn’t open Taxes")).toBeNull();
   });
 
   it("stays closed when the work went on, and offers no setting that isn't the reason", () => {
@@ -279,10 +279,10 @@ describe("ActivityRowView", () => {
         row={activity([blocked(false)], "Finding the receipts")}
       />,
     );
-    expect(screen.queryByText("Couldn't open Taxes")).toBeNull();
+    expect(screen.queryByText("Couldn’t open Taxes")).toBeNull();
 
     fireEvent.click(screen.getByText("Finding the receipts"));
-    fireEvent.click(screen.getByText("Couldn't open Taxes"));
+    fireEvent.click(screen.getByText("Couldn’t open Taxes"));
     expect(
       screen.getByText("Taxes is set to Not allowed in Settings."),
     ).toBeTruthy();

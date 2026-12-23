@@ -578,7 +578,7 @@ describe("turnsOf", () => {
       0,
       {
         blocked: { inSettings: true, why: "Can't." },
-        couldnt: "Couldn't open Mobile Documents",
+        couldnt: "Couldn’t open Mobile Documents",
         status: "failed",
       },
     ],

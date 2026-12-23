@@ -2,10 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { CLAUDE_FILE_NAME, PROJECT_FILE_NAME } from "../constants";
+import { hostPathWithin } from "./host-path";
 import {
   filePresence,
   FileNotAtHand,
   readTextPromptly,
+  readWithin,
 } from "./workspace-files";
 
 /**
@@ -22,6 +24,11 @@ const INSTRUCTIONS_READ_MS = 2000;
  * cloud, or not read within `withinMs`) is `notAtHand`, by its path. Any
  * other error is thrown, so a file that cannot be read just now is never
  * taken for one that is gone.
+ *
+ * One whose links lead outside the folder is passed over as if it were not
+ * there. The app reads it outside every sandbox and gives it to chats, and a
+ * chat may write in the folder, so a link it leaves would read a file its
+ * rules close.
  */
 export async function readInstructionsFile(
   folder: string,
@@ -32,7 +39,19 @@ export async function readInstructionsFile(
   for (const name of [PROJECT_FILE_NAME, CLAUDE_FILE_NAME]) {
     const file = path.join(folder, name);
     try {
-      return { file, text: await readTextPromptly(file, withinMs) };
+      const real = await readWithin(
+        realFileInside(folder, file),
+        withinMs,
+        () =>
+          new FileNotAtHand(
+            `${file} was not found within ${withinMs} ms`,
+            "late",
+          ),
+      );
+      if (real === undefined) {
+        continue;
+      }
+      return { file, text: await readTextPromptly(real, withinMs) };
     } catch (error) {
       if (error instanceof FileNotAtHand) {
         return { file, notAtHand: true };
@@ -85,6 +104,28 @@ export async function createInstructionsFile(folder: string): Promise<string> {
       }
     });
   return file;
+}
+
+/**
+ * Where a file in `folder` really is, links followed, or nothing where that
+ * is outside the folder. A file with nothing at its path is answered as it
+ * is spelled: one a cloud service keeps by name only is told by its reader.
+ */
+async function realFileInside(
+  folder: string,
+  file: string,
+): Promise<string | undefined> {
+  let real: string;
+  try {
+    real = await fs.promises.realpath(file);
+  } catch (error) {
+    if (isMissing(error)) {
+      return file;
+    }
+    throw error;
+  }
+  const within = hostPathWithin(await fs.promises.realpath(folder), real);
+  return within === null ? undefined : real;
 }
 
 function isMissing(error: unknown): boolean {

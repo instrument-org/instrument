@@ -105,6 +105,8 @@ The app itself runs outside every sandbox, so code that reads or writes a path a
 - **A session's own reads and writes: `ToolFs`** (`src/lib/tool-fs.ts`), the shell's filesystem under the session's rules, above.
 - **The app's own files in a folder the agent can change: `own-file.ts`**, through `writeOwnWorkFile`, `emptyOwnWorkFolder`, `openOwnWorkFileToWrite` and `readOwnWorkFile` in `src/lib/work-dir.ts` for the work folder: nothing from the folder down may be a link, and the file's own name is opened without following one.
 
+A folder's instructions file, its `AGENTS.md` or `CLAUDE.md`, is read by the app and given to every chat it applies to, so no one chat's rules can judge it: `readInstructionsFile` passes over one whose links lead outside the folder.
+
 The package's oxlint config forbids `node:fs` in `src/tools/`, `src/lib/apps/`, `src/lib/capabilities/`, `src/lib/chat/`, `src/lib/memory/`, `src/lib/printing/`, `src/lib/shell-commands/` and `src/lib/skills.ts`, the code that acts for a chat. The files there that may import it are listed in the override after it, grouped by reason (the app's own files, the person's own places the app looks in, the person's own folders for the person, a look at whether a path is there, and the ways in themselves); the list only shrinks. A race with another program acting between the check and the use is outside the threat model, and Node has no `openat` to close one.
 
 ## Soft layer

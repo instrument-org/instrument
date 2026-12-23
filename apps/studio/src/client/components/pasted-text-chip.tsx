@@ -11,20 +11,16 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import { displayLocale } from "@/client/lib/display-locale";
+import {
+  COUNT_SEPARATOR,
+  pastedTextLabel,
+} from "@/client/lib/pasted-text-label";
 import { cn } from "@/client/lib/utils";
 import { lineCount } from "@instrument-org/shared/pasted-text";
 import { ClipboardTextIcon } from "@phosphor-icons/react/ClipboardText";
 
 /** Lines the preview draws, however long the paste: it scrolls past a dozen. */
 const PREVIEW_LINES = 40;
-
-/** What a paste's token says: its lines, or its characters when it is one line. */
-function pastedTextLabel(text: string) {
-  const lines = lineCount(text);
-  return lines > 1
-    ? `Pasted text · ${lines.toLocaleString(displayLocale)} lines`
-    : `Pasted text · ${text.length.toLocaleString(displayLocale)} characters`;
-}
 
 /**
  * A long paste as one token in a sentence, in the composer and in the sent
@@ -43,19 +39,56 @@ export function PastedTextChip({
 }) {
   const lines = text.split("\n");
   const shown = lines.slice(0, PREVIEW_LINES).join("\n");
+  const { count, words } = pastedTextLabel(text);
+  const plainLabel = `Pasted text${COUNT_SEPARATOR}${count}`;
+  const icon = (
+    <span className={INLINE_CHIP_ICON_SLOT_CLASS_NAME}>
+      <ClipboardTextIcon className={INLINE_CHIP_ICON_CLASS_NAME} />
+    </span>
+  );
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
-          className={cn(INLINE_CHIP_CLASS_NAME, "whitespace-nowrap")}
+          aria-label={
+            words && `Pasted text: “${words}”${COUNT_SEPARATOR}${count}`
+          }
+          className={cn(INLINE_CHIP_CLASS_NAME, "max-w-full whitespace-pre")}
           // The composer's own controls stay the tab order.
           tabIndex={onInsert ? -1 : undefined}
           type="button"
         >
-          <span className={INLINE_CHIP_ICON_SLOT_CLASS_NAME}>
-            <ClipboardTextIcon className={INLINE_CHIP_ICON_CLASS_NAME} />
-          </span>
-          {pastedTextLabel(text)}
+          {words ? (
+            <>
+              {/* What a selection across the chip copies. The parts drawn below
+                  would each copy as a line of their own. */}
+              <span className="sr-only">{plainLabel}</span>
+              <span className="inline-flex max-w-full items-baseline select-none">
+                <span className="shrink-0">{icon}</span>
+                <span>“</span>
+                {/* As long as it is in letters, and no wider in a script twice
+                    their width. Clipped across only, since an emoji stands
+                    taller than the line. */}
+                <span
+                  className="max-w-72 min-w-0 overflow-x-clip text-ellipsis"
+                  dir="auto"
+                >
+                  {words}
+                </span>
+                <span>
+                  ”
+                  <span className="font-normal text-foreground/75">
+                    {`${COUNT_SEPARATOR}${count}`}
+                  </span>
+                </span>
+              </span>
+            </>
+          ) : (
+            <>
+              {icon}
+              {plainLabel}
+            </>
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent

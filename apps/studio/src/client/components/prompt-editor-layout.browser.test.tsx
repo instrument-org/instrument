@@ -101,6 +101,7 @@ function textRuns(box: HTMLElement) {
     if (
       !parent ||
       !node.textContent?.trim() ||
+      parent.closest(".sr-only") ||
       Number.parseFloat(getComputedStyle(parent).fontSize) === 0
     ) {
       continue;

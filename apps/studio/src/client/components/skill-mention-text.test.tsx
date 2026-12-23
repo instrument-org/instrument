@@ -18,11 +18,15 @@ it("shows a quoted path as its chip, without the quotes", () => {
 
 it("shows a long paste as its token where it was pasted", () => {
   const paste = Array.from({ length: 30 }, (_, i) => `row ${i}`).join("\n");
-  const { container } = renderWithProviders(
+  renderWithProviders(
     <SkillMentionText text={`Why ${pastedTextToken(paste)} again?`} />,
   );
 
-  expect(container.textContent).toBe("Why Pasted text · 30 lines again?");
+  const token = screen.getByRole("button", {
+    name: "Pasted text: “row 0 row 1 row 2 row 3 row 4 row…” · 30 lines",
+  });
+  expect(token.previousSibling?.textContent).toBe("Why ");
+  expect(token.nextSibling?.textContent).toBe(" again?");
 });
 
 it("keeps quotes around words that are no path", () => {

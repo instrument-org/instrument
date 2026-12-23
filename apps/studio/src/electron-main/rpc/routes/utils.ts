@@ -457,7 +457,10 @@ const readDiagnosticLog = base
 const saveDiagnosticLog = base
   .input(z.void())
   .output(
-    z.object({ status: z.enum(["canceled", "failed", "no-log", "saved"]) }),
+    z.discriminatedUnion("status", [
+      z.object({ status: z.enum(["canceled", "failed", "no-log"]) }),
+      z.object({ path: z.string(), status: z.literal("saved") }),
+    ]),
   )
   .handler(({ context }) =>
     saveLogCopy(getCallingWindow(context.webContentsId) ?? undefined),

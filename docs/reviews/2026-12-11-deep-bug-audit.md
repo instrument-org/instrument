@@ -143,6 +143,8 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 - Fix: resolve the current host window dynamically in the disposer with `try/finally` around `popup.close()`, destroy popup entries on host close, move/close `popupOverlays` in `movePopup`, guard `view.webContents?.isDestroyed()`, and treat bound popup entries as tab guests in focus and permission policies.
 - Verification: traced statically.
 - Note: `4efc6ad4f` (`closePagesOfWindow`) mitigates normal window-close popup leaks when the page closes within `PAGE_CLOSE_MS`; the stale `window` closure in `adoptPopup`'s disposer, `host.once("destroyed")`, `movePopup` overlays, `placePopup` optional chaining, and popup focus/permissions are still open as of `732bd9318`.
+- Decision (2026-12-23): refusing popup tabs was an oversight, not a policy to keep. A popup shown as a tab gets the microphone, camera, screen sharing, full screen and links to other apps under the rules any tab has: shown, in the focused window, just used by the person. One left a window of its own stays refused. The policy tests that refuse every popup (`media-capture-policy.test.ts`, `full-screen-policy.test.ts`) and `docs/architecture/in-app-browser.md` change with it.
+- What the permission fix needs: checking `role` is half of it. `guest-session.ts`, `page-capture.ts` and `external-app-prompt.ts` find the window through `hostWebContents`, which a popup lacks, so the window has to come from its entry. Check full screen in the running app, since the view has to fill the window and go back to its slot after.
 
 ### S. `streamOpenRouterImage` never cancels its `ReadableStream` reader on early return, leaking `HostedLimiter` concurrency slots
 

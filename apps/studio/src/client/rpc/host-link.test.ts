@@ -3,7 +3,11 @@ import { createORPCClient } from "@orpc/client";
 import { os, type RouterClient } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/message-port";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import {
+  MutationObserver,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -260,6 +264,63 @@ describe("refetchCutOffQueries", () => {
     await vi.waitFor(() => {
       expect(sidebar.getCurrentResult().data).toEqual({ run: 2 });
     });
+  });
+
+  /** A query client following `link`, and a places read on screen over it. */
+  function placesOnScreen(link: HostLink) {
+    const queryClient = new QueryClient({ defaultOptions: LOCAL_RPC_DEFAULTS });
+    stops.push(refetchCutOffQueries(link, queryClient), () => {
+      queryClient.clear();
+    });
+    const utils = createTanstackQueryUtils(clientOver(link));
+    const sidebar = new QueryObserver(
+      queryClient,
+      utils.workspace.places.queryOptions(),
+    );
+    stops.push(sidebar.subscribe(() => undefined));
+    return { queryClient, sidebar, utils };
+  }
+
+  it("fetches a query again whose run's port closed just before the next run's port arrived", async () => {
+    const link = new HostLink();
+    const { sidebar } = placesOnScreen(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    await expect.poll(() => first.run.calls).toEqual(["places"]);
+    const second = hostRun(2);
+    // Heard after the link's own listener, so the next port arrives before
+    // the read's failure reaches the cache.
+    first.pagePort.addEventListener("close", () => {
+      link.usePort(second.pagePort);
+    });
+
+    first.end();
+
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().data).toEqual({ run: 2 });
+    });
+  });
+
+  it("fetches a query again, and no mutation, cut off by a port that takes the place of one still open", async () => {
+    const link = new HostLink();
+    const { queryClient, sidebar, utils } = placesOnScreen(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    const write = new MutationObserver(
+      queryClient,
+      utils.workspace.hang.mutationOptions(),
+    );
+    const written = write.mutate(undefined);
+    await expect.poll(() => first.run.calls).toEqual(["places", "hang"]);
+    const second = hostRun(2);
+
+    link.usePort(second.pagePort);
+
+    await expect(written).rejects.toBeInstanceOf(LinkClosedError);
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().data).toEqual({ run: 2 });
+    });
+    expect(second.run.calls).toEqual(["places"]);
   });
 });
 

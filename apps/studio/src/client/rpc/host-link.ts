@@ -6,7 +6,7 @@ import {
   DynamicLink,
 } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
-import type { QueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 
 /** What a call in flight on a port to the host meets when the port closes, as when the host's run ends. */
 export class LinkClosedError extends Error {
@@ -115,6 +115,20 @@ export class HostLink implements ClientLink<ClientContext> {
     return () => {
       this.#portListeners.delete(listener);
     };
+  }
+
+  /**
+   * Whether `error` is what a call met as its port closed or none followed
+   * (`LinkClosedError`, `WorkspaceStoppedError`), and a port that arrived
+   * since is open, so the call made again goes over that one.
+   */
+  hasOpenPortAfter(error: unknown): boolean {
+    return (
+      (error instanceof LinkClosedError ||
+        error instanceof WorkspaceStoppedError) &&
+      this.#current !== undefined &&
+      !this.#current.closed.signal.aborted
+    );
   }
 
   /** Main said no run of the host process follows: every call waiting for a port, and each one after, fails. */
@@ -284,27 +298,62 @@ export class HostLink implements ClientLink<ClientContext> {
 }
 
 /**
- * Fetches again, each time a port to the host arrives, every workspace query
- * on screen whose last read failed because a run of the host ended under it
- * (`LinkClosedError`) or none followed (`WorkspaceStoppedError`): the
- * query's call was never made again, and a one-shot read would otherwise
- * stay failed until its next mount. Returns what stops that.
+ * Fetches again every workspace query on screen whose last read failed
+ * because a run of the host ended under it (`LinkClosedError`) or none
+ * followed (`WorkspaceStoppedError`), once a port to a later run is open:
+ * the query's call was never made again, and a one-shot read would
+ * otherwise stay failed until its next mount. That is each time a port
+ * arrives, for the reads that failed before it, and each time a read's
+ * failure is recorded after one did, as when the port that took the place
+ * of an open one cut off a read whose error reaches the cache later. A
+ * failure is followed once per query, and a mutation never again. Returns
+ * what stops that.
  */
 export function refetchCutOffQueries(
   link: HostLink,
   queryClient: QueryClient,
 ): () => void {
-  return link.onPort(() => {
+  const isWorkspaceRead = (queryKey: QueryKey) => {
+    const [path] = queryKey;
+    return Array.isArray(path) && path[0] === "workspace";
+  };
+  /** The failure each query was last fetched again after. */
+  const followed = new WeakMap<Query, unknown>();
+  const refetch = (query: Query) => {
+    followed.set(query, query.state.error);
     void queryClient.refetchQueries({
-      predicate: ({ queryKey: [path], state }) =>
-        Array.isArray(path) &&
-        path[0] === "workspace" &&
-        state.status === "error" &&
-        (state.error instanceof LinkClosedError ||
-          state.error instanceof WorkspaceStoppedError),
+      exact: true,
+      queryKey: query.queryKey,
       type: "active",
     });
+  };
+  const stopPorts = link.onPort(() => {
+    for (const query of queryClient.getQueryCache().findAll({
+      predicate: ({ queryKey, state }) =>
+        isWorkspaceRead(queryKey) &&
+        state.status === "error" &&
+        link.hasOpenPortAfter(state.error),
+      type: "active",
+    })) {
+      refetch(query);
+    }
   });
+  const stopCache = queryClient.getQueryCache().subscribe((event) => {
+    if (
+      event.type === "updated" &&
+      event.action.type === "error" &&
+      event.query.isActive() &&
+      isWorkspaceRead(event.query.queryKey) &&
+      followed.get(event.query) !== event.action.error &&
+      link.hasOpenPortAfter(event.action.error)
+    ) {
+      refetch(event.query);
+    }
+  });
+  return () => {
+    stopPorts();
+    stopCache();
+  };
 }
 
 /**

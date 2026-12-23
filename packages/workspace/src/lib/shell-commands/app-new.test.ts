@@ -1437,4 +1437,31 @@ describe("app new for a service already here", () => {
       );
     },
   );
+
+  it("asks for the account of the service's signed-in app, never of one with none", async () => {
+    await app(
+      "new",
+      "linear",
+      "--name",
+      "Linear",
+      "--web",
+      "https://linear.app",
+    );
+    const desktop = await app(
+      "new",
+      "linear-desktop",
+      "--name",
+      "Linear desktop app",
+      "--mcp",
+      "http://127.0.0.1:3846/mcp",
+      "--auth",
+      "none",
+      "--service",
+      "linear",
+    );
+    expect(desktop.stdout).toContain("linear names no account yet");
+    const named = await app("account", "linear", "Acme");
+    expect(named.stdout).toContain("linear is");
+    expect(named.stdout).not.toContain("names no account yet");
+  });
 });

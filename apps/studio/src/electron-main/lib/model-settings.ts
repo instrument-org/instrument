@@ -10,6 +10,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { createScopedLogger } from "./electron-logger";
+import { postToHost } from "./workspace-host-client";
 
 /**
  * What our API says each model's thinking levels and fast mode are, for the
@@ -71,7 +72,7 @@ async function fetchModelSettings(): Promise<void> {
       throw new Error(`The model settings answered ${response.status}`);
     }
     const document: unknown = await response.json();
-    if (!applyServedModelSettings(document)) {
+    if (!takeServedModelSettings(document)) {
       log.warn("Kept the model settings as they were: could not read the new");
       return;
     }
@@ -87,12 +88,23 @@ async function fetchModelSettings(): Promise<void> {
 }
 
 /**
+ * Uses `document` in main's copy of the served settings and tells the
+ * workspace to use it in its copy too. Answers whether the settings parsed;
+ * the model details in it are used either way (`applyServedModelSettings`).
+ */
+function takeServedModelSettings(document: unknown): boolean {
+  const used = applyServedModelSettings(document);
+  postToHost({ document, type: "applyServedModelSettings" });
+  return used;
+}
+
+/**
  * Uses the copy kept from the last launch, then asks for a newer one now,
  * every few hours, and when the window comes back after that long.
  */
 export function startModelSettings() {
   const { document } = readState();
-  if (document !== undefined && !applyServedModelSettings(document)) {
+  if (document !== undefined && !takeServedModelSettings(document)) {
     // Asked for whole, as its ETag would answer that nothing changed.
     writeState({ fetchedAt: 0 });
   }

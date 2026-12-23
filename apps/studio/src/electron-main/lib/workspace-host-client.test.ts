@@ -111,6 +111,7 @@ const page = BrowserTargetIdSchema.parse("tab_01ARZ3NDEKTSV4RRFFQ69G5FAV");
 const ONE_OF_EACH = {
   accountSignedIn: { type: "accountSignedIn" },
   applyServedAppCatalog: { document: {}, type: "applyServedAppCatalog" },
+  applyServedModelSettings: { document: {}, type: "applyServedModelSettings" },
   lookAgainAtBundledMacApps: { type: "lookAgainAtBundledMacApps" },
   mainState: { state: fullState, type: "mainState" },
   mainStateChanged: { changed: {}, type: "mainStateChanged" },
@@ -151,6 +152,10 @@ describe("main's link to each run of the host process", () => {
     host.postToHost({ at: 20, connected: true, type: "noteConnection" });
     host.postToHost({ front: true, type: "setWorkspaceInFront" });
     host.postToHost({ document: { apps: 1 }, type: "applyServedAppCatalog" });
+    host.postToHost({
+      document: { connections: {} },
+      type: "applyServedModelSettings",
+    });
     // The full state at the run's link has these.
     host.postToHost({ changed: {}, type: "mainStateChanged" });
     // Published to no one before the start, so not sent at all.
@@ -166,6 +171,7 @@ describe("main's link to each run of the host process", () => {
       { at: 10, connected: false, type: "noteConnection" },
       { at: 20, connected: true, type: "noteConnection" },
       { document: { apps: 1 }, type: "applyServedAppCatalog" },
+      { document: { connections: {} }, type: "applyServedModelSettings" },
     ];
     expect(first.batches).toEqual([
       {

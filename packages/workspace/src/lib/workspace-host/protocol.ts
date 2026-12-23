@@ -1031,6 +1031,11 @@ export type InboxMessage =
    * (`applyServedAppCatalog`): the host uses it in its copy too.
    */
   | { document: unknown; type: "applyServedAppCatalog" }
+  /**
+   * The model settings the API served, which main used in its own copy
+   * (`applyServedModelSettings`): the host uses them in its copy too.
+   */
+  | { document: unknown; type: "applyServedModelSettings" }
   /** Look again where macOS stands on the bundled Mac apps. */
   | { type: "lookAgainAtBundledMacApps" }
   /** All of main's state the host reads synchronously, as main has it now. */
@@ -1133,6 +1138,7 @@ export interface InboxRule {
  * | `registerTabGuests`         | drop         | Main tells each run once it has started                             |
  * | `scheduledChatsResume`      | drop         | No schedule runs before the start, so there is nothing to wake      |
  * | `applyServedAppCatalog`     | wait         | The served directory was used whether the workspace had started     |
+ * | `applyServedModelSettings`  | wait         | The served settings were used whether the workspace had started     |
  * | `mainState`                 | wait         | Main's state the host reads, which it has none of until this        |
  * | `mainStateChanged`          | wait         | Changes to `mainState`, which apply only after it                   |
  *
@@ -1142,6 +1148,7 @@ export interface InboxRule {
 export const INBOX = {
   accountSignedIn: { beforeStart: "drop", eachRun: "once" },
   applyServedAppCatalog: { beforeStart: "wait", eachRun: "again" },
+  applyServedModelSettings: { beforeStart: "wait", eachRun: "again" },
   lookAgainAtBundledMacApps: { beforeStart: "drop", eachRun: "once" },
   mainState: { beforeStart: "wait", eachRun: "first" },
   mainStateChanged: { beforeStart: "wait", eachRun: "covered" },

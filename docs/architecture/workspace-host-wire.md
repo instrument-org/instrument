@@ -303,6 +303,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | --- | --- | --- |
 | `accountSignedIn` | drop | once |
 | `applyServedAppCatalog` | wait | again |
+| `applyServedModelSettings` | wait | again |
 | `lookAgainAtBundledMacApps` | drop | once |
 | `mainState` | wait | first |
 | `mainStateChanged` | wait | covered |

@@ -331,8 +331,12 @@ export async function receiveAppCallback(
     return { outcome: "expired" };
   }
   const result = await appConnections.completeMcpOAuth({ code, state });
+  // No flow was waiting for this state: an old tab, or a second visit that
+  // read the sign-in still waiting before the first took it.
+  if ("expired" in result) {
+    return { outcome: "expired" };
+  }
   if (result.error !== undefined) {
-    // No flow was waiting for this state: an old tab or a second visit.
     if (slug === undefined) {
       return { outcome: "expired" };
     }

@@ -42,7 +42,7 @@ describe("the app connections main records through the host", () => {
     ).toMatchObject({ error: "refused", status: "needs-sign-in" });
   });
 
-  it("answers a sign-in nobody waits on with why, as what crosses a port", async () => {
+  it("answers that a sign-in nobody waits on expired", async () => {
     const { internal } = hostClientInProcess(context());
 
     expect(
@@ -50,13 +50,7 @@ describe("the app connections main records through the host", () => {
         code: "code",
         state: "unknown",
       }),
-    ).toEqual({
-      error: {
-        message:
-          "No pending sign-in matches this callback (it may have expired or been superseded).",
-        reason: "unauthorized",
-      },
-    });
+    ).toEqual({ expired: true });
   });
 });
 

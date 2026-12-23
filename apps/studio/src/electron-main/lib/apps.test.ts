@@ -366,6 +366,35 @@ describe("receiveAppCallback when the browser comes back twice", () => {
   });
 });
 
+describe("receiveAppCallback when the browser brings back one sign-in twice at once", () => {
+  it("connects the app once and answers the other callback that its sign-in expired", async () => {
+    const query = "state=waiting&code=code";
+    // As the host answers: the first to finish the sign-in takes it, and
+    // the other finds no sign-in waiting.
+    mocks.complete
+      .mockResolvedValueOnce({ connected: { opensIn: "app", slug: "linear" } })
+      .mockResolvedValueOnce({ expired: true });
+    let second: Awaited<ReturnType<typeof receiveAppCallback>> | undefined;
+    // The second callback arrives while the first one's read of the sign-in
+    // is on its way back, and reads it still waiting too.
+    mocks.whileAnswering = async () => {
+      second = await receiveAppCallback(new URLSearchParams(query));
+    };
+
+    const first = await receiveAppCallback(new URLSearchParams(query));
+
+    expect([second, first]).toEqual([
+      { opensIn: "app", outcome: "connected", slug: "linear" },
+      { outcome: "expired" },
+    ]);
+    expect(
+      mocks.calls.filter(
+        (made) => (made as unknown[])[0] === "settleConnection",
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("signInRefusalOf", () => {
   it.each([
     ["access_denied", undefined, "declined"],

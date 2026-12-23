@@ -1,7 +1,10 @@
 import { type } from "@orpc/server";
 
 import { publishAppSignIns, recordConnection } from "../../apps/connection";
-import { completeMcpOAuth } from "../../apps/mcp/oauth-flow";
+import {
+  completeMcpOAuth,
+  pendingMcpOAuthSlug,
+} from "../../apps/mcp/oauth-flow";
 import { checkAppSignIns } from "../../apps/sign-in-lost";
 import { grokPlanSignedInHere, grokPlanSwitchedOnHere } from "../../apps/x-app";
 import { base } from "../../../rpc/base";
@@ -12,11 +15,18 @@ export const appConnections = {
   checkAppSignIns: base.handler(() => checkAppSignIns()),
   /**
    * Finishes the parked sign-in `state` names with the code the provider
-   * sent back: the app signed in, or why it could not be.
+   * sent back: the app signed in, or why it could not be, or `expired` where
+   * no sign-in waits on `state` (an old tab, or a second callback for one
+   * another callback already took).
    */
   completeMcpOAuth: base
     .input(type<{ code: string; state: string }>())
     .handler(async ({ input }) => {
+      // Read and taken in the same tick: the first of two callbacks at once
+      // takes the sign-in, and the other finds none.
+      if (pendingMcpOAuthSlug(input.state) === undefined) {
+        return { expired: true as const };
+      }
       const result = await completeMcpOAuth(input);
       if (result.isOk()) {
         return { connected: result.value };

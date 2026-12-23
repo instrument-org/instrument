@@ -1995,12 +1995,6 @@ const AppStepSchema = z.object({
   text: z.string(),
 });
 
-/**
- * The steps of the way an app was set up on, each as it stands on this
- * computer now, or none for an app with no steps. Reading them is what
- * connects an app whose steps are all done (`appSteps`), so the card asks
- * again when the window comes back to the front and on Check again.
- */
 /** When the package an app's server is installed from was first published, or null where its registry does not say. */
 const packagePublished = base
   .input(z.object({ slug: AppSlugSchema }))
@@ -2023,6 +2017,12 @@ const packagePublished = base
     );
   });
 
+/**
+ * The steps of the way an app was set up on, each as it stands on this
+ * computer now, or none for an app with no steps. Reading them is what
+ * connects an app whose steps are all done (`appSteps`), so the card asks
+ * again when the window comes back to the front and on Check again.
+ */
 const steps = base
   .input(
     z.object({

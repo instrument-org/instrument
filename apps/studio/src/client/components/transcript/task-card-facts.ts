@@ -24,8 +24,15 @@ export function taskCardFacts(
     ranMs: slice.endedAt.getTime() - slice.startedAt.getTime(),
     startedAt: slice.startedAt,
   };
+  const reached = {
+    ...(slice?.apps && { apps: slice.apps }),
+    ...(slice?.files && { files: slice.files }),
+    ...(slice?.moreSites && { moreSites: slice.moreSites }),
+    ...(slice?.sites && { sites: slice.sites }),
+  };
   if (span && index < task.slices.length - 1) {
     return {
+      ...reached,
       ...(slice.line !== undefined && { ended: slice.line }),
       failed: slice.failed === true,
       ...(slice.handedOn && { handedOn: true }),
@@ -46,6 +53,7 @@ export function taskCardFacts(
     };
   }
   return {
+    ...reached,
     ended: task.status.summary ?? task.status.line,
     failed: task.status.kind === "failed",
     ...(task.status.kind === "waiting" && { waiting: true }),

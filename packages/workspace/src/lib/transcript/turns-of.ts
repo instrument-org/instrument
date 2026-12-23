@@ -408,6 +408,29 @@ export function turnsOf(
   });
 }
 
+/**
+ * The apps, sites and person's files `steps` reached, in the order they first
+ * did, as one row of them all shows them. `body` holds what was measured
+ * about each.
+ */
+export function placesReached(
+  steps: readonly StepPart[],
+  body: readonly TranscriptMessage[],
+  personFiles: PersonFiles | undefined,
+): Pick<ActivityRow, "apps" | "files" | "sites"> {
+  const facts = factsByStep(body);
+  const fileOf = personFileOf(personFiles);
+  const [first] = steps;
+  if (!first) {
+    return { apps: [], files: [], sites: [] };
+  }
+  const row = newActivity(first);
+  for (const step of steps) {
+    addStep(row, step, facts.get(step.metadata.id), fileOf);
+  }
+  return { apps: row.apps, files: row.files, sites: row.sites };
+}
+
 /** The person's files the messages' calls named or changed. */
 function personFilesIn(
   slice: readonly TranscriptMessage[],

@@ -108,6 +108,46 @@ function step(
   };
 }
 
+/** A page read from `minute` to `until`, or still going without one, in the message `by`. */
+function fetched(
+  url: string,
+  minute: number,
+  until: number | undefined,
+  by = StoreId.newMessageId(),
+): SessionMessagePart.Type {
+  return SessionMessagePart.coerce({
+    input: { explanation: "Reading a page", url },
+    metadata: {
+      ...meta(by, minute),
+      startedAt: at(minute),
+      ...(until !== undefined && { endedAt: at(until) }),
+    },
+    ...(until === undefined
+      ? { state: "input-available" }
+      : {
+          output: {
+            contentType: "text/html",
+            format: "markdown",
+            state: "success",
+            text: "",
+            truncated: false,
+            url,
+          },
+          state: "output-available",
+        }),
+    toolCallId: StoreId.ToolCallSchema.parse(StoreId.newPartId()),
+    type: "tool-web_fetch",
+  });
+}
+
+const withParts = (
+  message: SessionMessage.WithParts,
+  ...parts: SessionMessagePart.Type[]
+): SessionMessage.WithParts => ({
+  ...message,
+  parts: [...message.parts, ...parts],
+});
+
 const firstRun = [
   fromChat("assignment", "Compare the three pricing pages.", 0),
   step(0, 2, { activity: "Reading pricing pages" }),
@@ -274,5 +314,68 @@ describe("taskSlices", () => {
           },
         ]
       `);
+  });
+
+  it("gives each slice the sites of its whole stretch, a turn the task woke for included", () => {
+    const slices = taskSlices([
+      fromChat("assignment", "Compare the pricing pages.", 0),
+      withParts(
+        step(0, 1, { activity: "Reading pricing pages", said: "Read it." }),
+        fetched("https://www.zendesk.com/pricing", 0, 1),
+      ),
+      // A command it left running ended, which starts it on another turn.
+      {
+        ...fromChat("assignment", "", 5),
+        parts: [],
+      },
+      withParts(
+        step(5, 6, { activity: "Reading another" }),
+        fetched("https://front.com/pricing", 5, 6),
+        fetched("https://zendesk.com/suite", 5, 6),
+      ),
+      fromChat("message", "Check G2 too.", 40),
+      withParts(
+        step(40, 41, { activity: "Reading reviews" }),
+        fetched("https://www.g2.com/zendesk", 40, 41),
+      ),
+      fromChat("message", "Thanks, that is all.", 50),
+    ]);
+    expect(slices.map(({ sites }) => sites)).toStrictEqual([
+      ["zendesk.com", "front.com"],
+      ["g2.com"],
+      undefined,
+    ]);
+  });
+
+  it("counts a call still running at a send in both slices, and one it made after the send in the later", () => {
+    const reading = step(0, 1, { activity: "Reading pricing pages" });
+    const slices = taskSlices([
+      fromChat("assignment", "Compare the pricing pages.", 0),
+      withParts(
+        reading,
+        fetched("https://zendesk.com", 0, 1),
+        fetched("https://front.com", 1, 5),
+        fetched("https://g2.com", 1, undefined),
+        fetched("https://zoho.com", 5, 6),
+      ),
+      fromChat("message", "Include add-ons.", 2),
+    ]);
+    expect(slices.map(({ sites }) => sites)).toStrictEqual([
+      ["zendesk.com", "front.com", "g2.com"],
+      ["front.com", "g2.com", "zoho.com"],
+    ]);
+  });
+
+  it("names the first sites of a long search and counts the rest", () => {
+    const [slice] = taskSlices([
+      fromChat("assignment", "Read every review.", 0),
+      withParts(
+        step(0, 1, { activity: "Reading reviews" }),
+        ...Array.from({ length: 30 }, (_, index) =>
+          fetched(`https://reviews-${index}.com`, 0, 1),
+        ),
+      ),
+    ]);
+    expect([slice?.sites?.length, slice?.moreSites]).toStrictEqual([24, 6]);
   });
 });

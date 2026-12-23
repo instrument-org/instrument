@@ -53,6 +53,8 @@ import {
 interface DebugTask {
   /** The line its card ends on. */
   ended: string;
+  /** How it ended, where it did not finish. */
+  endedAs?: "failed" | "stopped" | "waiting";
   script: Act[];
   title: string;
 }
@@ -185,6 +187,77 @@ const assignment = (text: string): Act =>
     data: { kind: "assignment", text },
     type: "data-fromChat",
   });
+
+/** A task's work: a page read on each site, then the project's price list. */
+const pricesFrom = (sites: string[], { list = false } = {}): Act[] => [
+  assignment("Look up what they charge by the year."),
+  activity("Reading their plans"),
+  ...sites.map((site) =>
+    fetched({
+      explanation: `Reading ${site}`,
+      text: "# Pricing",
+      url: `https://www.${site}/pricing`,
+    }),
+  ),
+  ...(list
+    ? [
+        read({
+          explanation: "Reading the price list",
+          filePath: `${HARBOR}/price-list-2027.csv`,
+        }),
+      ]
+    : []),
+  pause(),
+];
+
+const HELP_DESKS = [
+  "zendesk.com",
+  "intercom.com",
+  "freshworks.com",
+  "front.com",
+  "hubspot.com",
+  "g2.com",
+  "zoho.com",
+  "gorgias.com",
+  "helpscout.com",
+];
+
+/** Tasks that ended each way one can, by session. */
+const ENDED_TASKS: Record<string, DebugTask> = {
+  ses_01M0000000000000000000PRCA: {
+    ended: "Filled in the price list",
+    script: pricesFrom(HELP_DESKS.slice(0, 3), { list: true }),
+    title: "Update the price list",
+  },
+  ses_01M0000000000000000000PRCB: {
+    ended: "Timed out while reading reviews",
+    endedAs: "failed",
+    script: pricesFrom(["g2.com"]),
+    title: "Read the reviews",
+  },
+  ses_01M0000000000000000000PRCC: {
+    ended: "Stopped while reading HubSpot’s plans",
+    endedAs: "stopped",
+    script: pricesFrom(["hubspot.com"]),
+    title: "HubSpot’s plans",
+  },
+  ses_01M0000000000000000000PRCD: {
+    ended: "Waiting for you on front.com",
+    endedAs: "waiting",
+    script: pricesFrom(["front.com"]),
+    title: "Front’s plans",
+  },
+  ses_01M0000000000000000000PRCE: {
+    ended: "Compared yearly prices across nine help desks and updated the list",
+    script: pricesFrom(HELP_DESKS, { list: true }),
+    title: "Compare every help desk",
+  },
+  ses_01M0000000000000000000PRCF: {
+    ended: "Worked out the yearly totals",
+    script: pricesFrom([]),
+    title: "Add up the yearly prices",
+  },
+};
 
 /** The work the Shopify task does while the chat waits. */
 const shopifyWork: Act[] = [
@@ -937,6 +1010,22 @@ export const scenarios: DebugScenario[] = [
         title: "Check last year’s orders",
       },
     },
+  },
+  {
+    id: "ended-tasks",
+    name: "Tasks that ended each way, with what they used",
+    script: [
+      user("Get everyone’s yearly prices and fill in our list.", {
+        data: { project: { folder: HARBOR, id: "harbor", name: "Harbor" } },
+        type: "data-project",
+      }),
+      activity("Starting the look-ups"),
+      ...Object.entries(ENDED_TASKS).map(([id, { title }]) =>
+        startsTask(id, title),
+      ),
+      prose("I’ve started a task for each of them."),
+    ],
+    tasks: ENDED_TASKS,
   },
   {
     id: "rating-card",

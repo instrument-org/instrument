@@ -87,6 +87,23 @@ describe("Badges", () => {
     ).toEqual(["oven.jpg, counter.png", "menu.pdf"]);
     expect(container.textContent).toBe("2");
   });
+
+  it("counts the sites it has no names for, once those it has are read", () => {
+    const { container, rerender } = renderWithProviders(
+      <Badges
+        apps={[]}
+        files={["menu.pdf"]}
+        moreSites={76}
+        sites={["zendesk.com"]}
+      />,
+    );
+    expect(container.textContent).toBe("");
+    rerender(
+      <Badges apps={[]} files={["menu.pdf"]} moreSites={76} sites={[]} />,
+    );
+    // Once for a wide chat and once for a narrow one, which CSS picks between.
+    expect(container.textContent).toBe("+76+76");
+  });
 });
 
 const chatId = ChatIdSchema.parse("2026-11-10-help-desk-pricing");

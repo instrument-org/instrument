@@ -3,9 +3,13 @@ import { type ComponentType, createContext } from "react";
 
 /** What a task's card says of it, wherever that comes from. */
 export interface TaskCardFacts {
+  /** The apps its card's stretch of the task reached. */
+  apps?: string[];
   /** The line it finished on. */
   ended?: string;
   failed: boolean;
+  /** The names of the person's files that stretch read or changed. */
+  files?: string[];
   /**
    * The chat has no such task: a branch's copy of a card whose task stayed
    * with the chat it came from. Its card is at rest, wears no mark, and opens
@@ -17,8 +21,12 @@ export interface TaskCardFacts {
    * running, so it stopped there without finishing.
    */
   handedOn?: boolean;
+  /** How many sites that stretch reached past those `sites` names. */
+  moreSites?: number;
   /** How long its card's stretch of the task took, once that has ended. */
   ranMs?: number;
+  /** The sites that stretch reached. */
+  sites?: string[];
   /** When its card's stretch of the task began, once the task's log says. */
   startedAt?: Date;
   /** What it is doing now. */

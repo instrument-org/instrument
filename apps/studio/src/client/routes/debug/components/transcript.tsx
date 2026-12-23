@@ -37,6 +37,7 @@ import {
   type DeveloperNote,
   type DeveloperNoteBody,
   latestStepIn,
+  type PersonFiles,
   PersonFilesReader,
   type SessionMessagePart,
   type StoreId,
@@ -262,7 +263,9 @@ function noop() {
 /** A scenario's tasks, by session, each with its frames. */
 type DebugTasks = Map<
   string,
-  { frames: Frame[]; ended: string; title: string }
+  Omit<NonNullable<DebugScenario["tasks"]>[string], "script"> & {
+    frames: Frame[];
+  }
 >;
 
 /** Where each task the chat started begins: the frame, and when its call made it. */
@@ -329,6 +332,7 @@ function taskRecordsAt({
   frameIndex,
   lastFrameIndex,
   parts,
+  personFiles,
   taskStarts,
   tasks,
 }: {
@@ -336,6 +340,7 @@ function taskRecordsAt({
   frameIndex: number;
   lastFrameIndex: number;
   parts: readonly SessionMessagePart.Type[];
+  personFiles: PersonFiles;
   taskStarts: TaskStarts;
   tasks: DebugTasks;
 }): Pick<TranscriptRecords, "taskMessages" | "tasks"> {
@@ -362,12 +367,18 @@ function taskRecordsAt({
       records.push({
         ...known,
         createdAt,
-        slices: taskSlices(messages),
+        slices: taskSlices(messages, personFiles),
         status: working
           ? { kind: "running", line: step ?? "Working" }
-          : { kind: "done", line: task.ended, summary: task.ended },
+          : {
+              kind:
+                task.endedAs === "stopped" ? "done" : (task.endedAs ?? "done"),
+              line: task.ended,
+              summary: task.ended,
+            },
         ...(step !== undefined && { step }),
-        stoppable: working,
+        stoppable: working || task.endedAs === "waiting",
+        ...(task.endedAs === "stopped" && { stoppedBy: "person" as const }),
         title: task.title,
         updatedAt: messages.at(-1)?.metadata.createdAt ?? createdAt,
         working,
@@ -1301,7 +1312,6 @@ function FrameTranscript({
       developerNotes: noteRead,
       hostPathOf: standInHostPath,
       parts,
-      personFiles,
       videos: (videos ?? [])
         .filter(({ id }) => isBeingMade(id, parts))
         .map((video) => ({ ...video, startedAt: new Date(startedAgo) })),
@@ -1310,6 +1320,7 @@ function FrameTranscript({
         frameIndex,
         lastFrameIndex: frames.length - 1,
         parts,
+        personFiles,
         taskStarts: new Map(
           [...taskStarts].map(([id, start]) => [
             id,

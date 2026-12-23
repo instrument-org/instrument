@@ -19,10 +19,11 @@ export function treeAlive(pid) {
  *
  * On macOS and Linux that is SIGTERM to the group, which the app takes as a
  * quit, or SIGKILL. Windows has no signal another process can send that a
- * process can handle, so there it is `taskkill /T` on the tree: without
- * `/F` it asks each window in the tree to close, which quits the app the way
- * closing its last window does, and console processes are left to end with
- * it; with `/F` it ends every process in the tree.
+ * process can handle, so there it is `taskkill /T` on the tree. Without
+ * `/F` it asks the tree's windows to close, but it refuses console processes
+ * and every process whose children still run, the app's main process and
+ * the dev server leading it among them, so the app does not quit and only
+ * the forced end, which ends every process in the tree, takes it.
  */
 export function endTree(pid, { force = false } = {}) {
   if (process.platform === "win32") {

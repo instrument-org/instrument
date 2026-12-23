@@ -198,6 +198,9 @@ async function raceYield<T>(
         onInterrupt = () => {
           resolve("interrupted");
         };
+        if (interrupt?.aborted) {
+          onInterrupt();
+        }
         interrupt?.addEventListener("abort", onInterrupt, { once: true });
       }),
     ]);
@@ -501,6 +504,12 @@ const bashCapability = defineCapability({
             output: AMPERSAND_REFUSAL,
           });
         }
+        // A message for the session is heard at the agent's next step, which a
+        // foreground command would hold back for the rest of its window. It never
+        // ends the command: the command moves to the background and keeps
+        // running, and the call returns so the message is heard now. Listened for
+        // from here, so one that comes while the command is being set up counts.
+        using interrupt = interruptibleWait(sessionId);
         const folders = await folderReach(chatId);
         const yieldMs = clampYieldMs(input.yieldMs);
         const watch = await watchChatFolders(chatId, sessionId, input.command);
@@ -660,21 +669,11 @@ const bashCapability = defineCapability({
           }
         }
 
-        // A message for the session is heard at the agent's next step, which a
-        // foreground command would hold back for the rest of its window. It never
-        // ends the command: the command moves to the background and keeps
-        // running, and the call returns so the message is heard now.
-        const interrupt = interruptibleWait(sessionId);
-        let outcome;
-        try {
-          outcome = await raceYield(
-            handle.completion,
-            yieldMs,
-            interrupt.signal,
-          );
-        } finally {
-          interrupt.release();
-        }
+        let outcome = await raceYield(
+          handle.completion,
+          yieldMs,
+          interrupt.signal,
+        );
         if (outcome === "interrupted") {
           outcome = await raceYield(handle.completion, MESSAGE_GRACE_MS);
           if (outcome === "still-running") {

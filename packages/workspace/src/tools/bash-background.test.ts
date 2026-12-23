@@ -473,46 +473,55 @@ describe(
     // A message for the session is heard at the agent's next step. It never ends
     // the command that step is running: the command moves to the background
     // and runs to its end, which wakes the session if the turn is over by then.
-    it("moves a foreground command to the background when a message arrives, and lets it finish", async ({
-      env: { bash, chatId, read, sessionId },
-    }) => {
-      const published = vi.spyOn(publisher, "publish");
-      const running = bash("sleep 2; echo slept", 60_000);
-      setTimeout(() => {
-        interruptWaits(sessionId, { from: "user" });
-      }, 300);
-      const moved = await running;
+    for (const [when, arrivesMs] of [
+      ["while it is being set up", 0],
+      ["while it runs", 300],
+    ] as const) {
+      it(`moves a foreground command to the background when a message arrives ${when}, and lets it finish`, async ({
+        env: { bash, chatId, chatRoot, read, sessionId },
+      }) => {
+        const published = vi.spyOn(publisher, "publish");
+        const running = bash(
+          "until [ -e work/go ]; do sleep 0.05; done; echo went",
+          60_000,
+        );
+        setTimeout(() => {
+          interruptWaits(sessionId, { from: "user" });
+        }, arrivesMs);
+        const moved = await running;
 
-      // No exit code: the call returned before the command ended.
-      expect(moved.exitCode).toBeUndefined();
-      expect(moved.processId).toBeDefined();
-      expect(moved.movedForMessageFrom).toBe("user");
-      const processId = moved.processId ?? "";
-      expect(
-        listChatBackgroundProcesses(chatId).find(
-          (process) => process.id === processId,
-        )?.status,
-      ).toBe("running");
+        // No exit code: the call returned before the command ended.
+        expect(moved.exitCode).toBeUndefined();
+        expect(moved.processId).toBeDefined();
+        expect(moved.movedForMessageFrom).toBe("user");
+        const processId = moved.processId ?? "";
+        expect(
+          listChatBackgroundProcesses(chatId).find(
+            (process) => process.id === processId,
+          )?.status,
+        ).toBe("running");
 
-      await vi.waitFor(
-        () => {
-          expect(
-            listChatBackgroundProcesses(chatId).find(
-              (process) => process.id === processId,
-            )?.status,
-          ).toBe("exited");
-        },
-        { timeout: 10_000 },
-      );
-      // Ended on its own, so the session's wake hears of it.
-      expect(published).toHaveBeenCalledWith("backgroundProcess.settled", {
-        id: chatId,
-        sessionId,
-      });
-      const readOutput = await read(processId, 0);
-      expect(readOutput.output).toContain("finished with exit code 0");
-      expect(readOutput.output).toContain("slept");
-    }, 30_000);
+        await fs.writeFile(path.join(chatRoot, "work", "go"), "", "utf8");
+        // Ended on its own, so the session's wake hears of it.
+        await vi.waitFor(
+          () => {
+            expect(published).toHaveBeenCalledWith(
+              "backgroundProcess.settled",
+              { id: chatId, sessionId },
+            );
+          },
+          { timeout: 10_000 },
+        );
+        expect(
+          listChatBackgroundProcesses(chatId).find(
+            (process) => process.id === processId,
+          )?.status,
+        ).toBe("exited");
+        const readOutput = await read(processId, 0);
+        expect(readOutput.output).toContain("finished with exit code 0");
+        expect(readOutput.output).toContain("went");
+      }, 30_000);
+    }
 
     it("leaves a command that ends within the grace to answer for itself", async ({
       env: { bash, sessionId },

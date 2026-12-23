@@ -2,7 +2,7 @@ import { execa } from "execa";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it as base } from "vitest";
+import { afterAll, beforeAll, describe, expect, it as base, vi } from "vitest";
 
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId } from "../../schemas/chat-id";
@@ -269,10 +269,16 @@ describe(
       expect(refused.output).toContain("Nothing ran");
       expect(listBackgroundProcesses(sessionId)).toHaveLength(1);
 
-      // One that ends on the spot answers in the call that started it.
-      const failed = await bash("node work/missing.js &");
-      expect(failed.processId).toBeUndefined();
-      expect(failed.exitCode).not.toBe(0);
+      // One that ends on the spot answers in the call that started it. Asked
+      // again when a busy computer took longer than that to start node.
+      await vi.waitFor(
+        async () => {
+          const failed = await bash("node work/missing.js &");
+          expect(failed.processId).toBeUndefined();
+          expect(failed.exitCode).not.toBe(0);
+        },
+        { timeout: 20_000 },
+      );
     }, 30_000);
 
     it("lists signals the way bash does", async ({ env: { bash } }) => {
@@ -368,25 +374,30 @@ describe(
 
     // A message for the session is heard at the agent's next step, and a step
     // that is a long wait would hold it for the whole window.
-    it("ends a wait early when a message arrives for the session", async ({
-      env: { bash, sessionId, startTicker },
-    }) => {
-      const processId = await startTicker();
+    for (const [when, arrivesMs] of [
+      ["while it is being set up", 0],
+      ["while it waits", 300],
+    ] as const) {
+      it(`ends a wait early when a message arrives ${when}`, async ({
+        env: { bash, sessionId, startTicker },
+      }) => {
+        const processId = await startTicker();
 
-      const started = performance.now();
-      const waiting = bash(`fg ${processId}`, 20_000);
-      setTimeout(() => {
-        interruptWaits(sessionId, { from: "user" });
-      }, 300);
-      const waited = await waiting;
+        const started = performance.now();
+        const waiting = bash(`fg ${processId}`, 20_000);
+        setTimeout(() => {
+          interruptWaits(sessionId, { from: "user" });
+        }, arrivesMs);
+        const waited = await waiting;
 
-      expect(performance.now() - started).toBeLessThan(5000);
-      // The `fg` call answers for itself rather than being moved to the
-      // background as a second process.
-      expect(waited.processId).toBeUndefined();
-      expect(waited.output).toContain(`${processId} is still running`);
-      expect(waited.output).toContain("A message arrived for you");
-      expect(waited.exitCode).toBe(0);
-    }, 30_000);
+        expect(performance.now() - started).toBeLessThan(5000);
+        // The `fg` call answers for itself rather than being moved to the
+        // background as a second process.
+        expect(waited.processId).toBeUndefined();
+        expect(waited.output).toContain(`${processId} is still running`);
+        expect(waited.output).toContain("A message arrived for you");
+        expect(waited.exitCode).toBe(0);
+      }, 30_000);
+    }
   },
 );

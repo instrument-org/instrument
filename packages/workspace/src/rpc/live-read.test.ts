@@ -89,6 +89,33 @@ describe("liveRead", () => {
   });
 });
 
+describe("liveRead whose read fails", () => {
+  // The request's signal stays unaborted after an answer that failed, so
+  // nothing else ends the subscription.
+  it.fails("stops listening for changes", async () => {
+    const { publisher, signal } = setup();
+    let isFailing = false;
+    const answers = liveRead({
+      changes: [publisher.subscribe("changed", { signal })],
+      read: () => {
+        if (isFailing) {
+          throw new Error("unreadable");
+        }
+        return "read";
+      },
+    });
+    await answers.next();
+    isFailing = true;
+    publisher.publish("changed", { id: "a" });
+    await expect(answers.next()).rejects.toThrow("unreadable");
+    // The change that lets go of a source still waiting on one.
+    publisher.publish("changed", { id: "a" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(publisher.size).toBe(0);
+  });
+});
+
 describe("atMoment", () => {
   /** Whether `fires` yields within `ms`. */
   async function firesWithin(fires: AsyncGenerator<void>, ms: number) {

@@ -269,6 +269,15 @@ describe("onlyFileOfFilesLink", () => {
   });
 });
 
+it.fails("reads ~ from home in a files link whose value is a file address", () => {
+  expect(
+    onlyFileOfFilesLink(
+      "instrument://files?path=instrument%3A%2F%2Ffile%2F~%2Fx.html%3Fframe%3D2",
+      "/Users/sam",
+    ),
+  ).toEqual({ path: "/Users/sam/x.html", place: "?frame=2" });
+});
+
 describe("onlyPathOfFilesLink", () => {
   it.each([
     ["instrument://files?path=~%2FSpecs%2F&group=Specs", "/Users/sam/Specs/"],

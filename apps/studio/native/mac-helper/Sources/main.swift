@@ -16,13 +16,16 @@ import Foundation
 //   instrument-mac calendars
 //   instrument-mac lists
 //   instrument-mac events [--from <date>] [--to <date>] [--calendar <name>] [--search <words>] [--limit <n>]
-//   instrument-mac reminders [--list <name>] [--due-before <date>] [--due-after <date>] [--all] [--search <words>] [--limit <n>]
+//   instrument-mac reminders [--list <name>] [--due-before <date>] [--due-after <date>] [--all] [--search <words>] [--tag <name>] [--urgent] [--flagged] [--limit <n>]
+//   instrument-mac add-list --name <n> [--account <a>]
+//   instrument-mac rename-list --list <name> --name <n>
+//   instrument-mac delete-list --list <name>
 //   instrument-mac add-event --title <t> --start <date> [--end <date>] [--calendar <name>] [--location <l>] [--notes <n>]
-//   instrument-mac add-reminder --title <t> [--list <name>] [--due <date>] [--notes <n>]
+//   instrument-mac add-reminder --title <t> [--list <name>] [--due <date>] [--priority none|low|medium|high] [--notes <n>] [<detail>...]
 //   instrument-mac update-event --id <id> [--title <t>] [--start <date>] [--end <date>] [--all-day true|false] [--calendar <name>] [--location <l>] [--notes <n>] [--span this|future]
 //   instrument-mac delete-event --id <id> [--span this|future]
 //   instrument-mac complete-reminder --id <id> [--undo]
-//   instrument-mac update-reminder --id <id> [--title <t>] [--list <name>] [--due <date>] [--priority none|low|medium|high] [--notes <n>]
+//   instrument-mac update-reminder --id <id> [--title <t>] [--list <name>] [--due <date>] [--priority none|low|medium|high] [--notes <n>] [--remove-images] [<detail>...]
 //   instrument-mac delete-reminder --id <id>
 //   instrument-mac albums
 //   instrument-mac photos [--from <date>] [--to <date>] [--album <id or name>] [--favorites] [--kind photo|video] [--ids <id,id>] [--words <words>] [--oldest] [--limit <n>]
@@ -37,6 +40,11 @@ import Foundation
 //   instrument-mac finder-favorites
 //   instrument-mac pick-photos --to <folder> [--title <t>]
 //   instrument-mac print --file <pdf or picture> [--title <t>] [--fit]
+//
+// A reminder's <detail>s are --urgent true|false, --flagged true|false,
+// --tags <one per line>, --url <link>, --images <path, one per line>,
+// --early <15m|2h|1d|1w|1mo>, --repeat <RRULE>, --location <json {address,
+// when: arriving|leaving, radius}>, --parent <id> and --section <name>.
 //
 // A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30
 // (local time), with an optional Z or offset. A calendar or list is named
@@ -239,16 +247,34 @@ let given = command == "access" ? [:] : options(args.dropFirst())
 switch command {
 // Calendars and reminder lists are listed apart, so a question about one
 // asks macOS only for that one.
-case "calendars", "lists":
-  let entity: EKEntityType = command == "calendars" ? .event : .reminder
-  await requireAccess(to: entity)
+case "calendars":
+  await requireAccess(to: .event)
+  emit(store.calendars(for: .event).map(listAnswer))
+
+case "lists":
+  await requireAccess(to: .reminder)
   emit(
-    store.calendars(for: entity).map {
-      [
-        "account": $0.source.title, "id": $0.calendarIdentifier, "name": $0.title,
-        "writable": $0.allowsContentModifications,
-      ]
+    store.calendars(for: .reminder).map { list in
+      var answer = listAnswer(list)
+      if let sections = try? reminderKit?.sections(ofList: list.calendarIdentifier),
+        !sections.isEmpty
+      {
+        answer["sections"] = sections
+      }
+      return answer
     })
+
+case "add-list":
+  await requireAccess(to: .reminder)
+  emit(addListAnswer())
+
+case "rename-list":
+  await requireAccess(to: .reminder)
+  emit(renameListAnswer())
+
+case "delete-list":
+  await requireAccess(to: .reminder)
+  emit(await deleteListAnswer())
 
 case "events":
   await requireAccess(to: .event)
@@ -310,7 +336,23 @@ case "reminders":
       return (one.title ?? "").localizedStandardCompare(other.title ?? "") == .orderedAscending
     }
   }
-  emit(limited(sorted).map(reminderAnswer))
+  // Filtering by what only ReminderKit knows reads it for every reminder
+  // found; otherwise it is read for the ones answered.
+  let tag = given["tag"].map { $0.hasPrefix("#") ? String($0.dropFirst()) : $0 }
+  let filtered = tag != nil || given["urgent"] != nil || given["flagged"] != nil
+  let kit = kitDetails(filtered ? sorted : limited(sorted))
+  if filtered && kit == nil {
+    fail("Could not read which reminders are urgent, flagged or tagged; list them without that.")
+  }
+  let chosen = sorted.filter { reminder in
+    guard filtered else { return true }
+    let details = kit?[reminder.calendarItemIdentifier] ?? [:]
+    let tags = details["tags"] as? [String] ?? []
+    return (tag.map { name in tags.contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
+      ?? true) && (given["urgent"] == nil || details["urgent"] != nil)
+      && (given["flagged"] == nil || details["flagged"] != nil)
+  }
+  emit(limited(chosen).map { reminderAnswer($0, kit?[$0.calendarItemIdentifier]) })
 
 case "add-event":
   await requireAccess(to: .event)
@@ -326,7 +368,7 @@ case "delete-event":
 
 case "add-reminder":
   await requireAccess(to: .reminder)
-  emit(addReminderAnswer())
+  emit(await addReminderAnswer())
 
 case "complete-reminder":
   await requireAccess(to: .reminder)
@@ -334,7 +376,7 @@ case "complete-reminder":
 
 case "update-reminder":
   await requireAccess(to: .reminder)
-  emit(updateReminderAnswer())
+  emit(await updateReminderAnswer())
 
 case "delete-reminder":
   await requireAccess(to: .reminder)
@@ -539,6 +581,6 @@ case "print":
 
 default:
   fail(
-    "\(command) is not a command: calendars, lists, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, export, icloud-folders, finder-favorites, pick-photos, print, or access."
+    "\(command) is not a command: calendars, lists, add-list, rename-list, delete-list, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, export, icloud-folders, finder-favorites, pick-photos, print, or access."
   )
 }

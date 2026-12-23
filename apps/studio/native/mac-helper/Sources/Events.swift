@@ -171,8 +171,8 @@ func priorityName(_ priority: Int) -> Any {
   }
 }
 
-func reminderAnswer(_ reminder: EKReminder) -> [String: Any] {
-  [
+func reminderAnswer(_ reminder: EKReminder, _ kit: [String: Any]?) -> [String: Any] {
+  let answer: [String: Any] = [
     "completed": reminder.isCompleted, "created": iso(reminder.creationDate),
     "due": dueText(reminder.dueDateComponents),
     "id": reminder.calendarItemIdentifier,
@@ -180,6 +180,19 @@ func reminderAnswer(_ reminder: EKReminder) -> [String: Any] {
     "list": reminder.calendar?.title ?? "", "notes": reminder.notes ?? NSNull(),
     "priority": priorityName(reminder.priority), "title": reminder.title ?? "",
   ]
+  return answer.merging(detailAnswer(reminder, kit)) { answered, _ in answered }
+}
+
+/// The reminder as it stands once saved: completing one that repeats, say,
+/// leaves it due next time and not done.
+func savedReminderAnswer(_ reminder: EKReminder) -> [String: Any] {
+  let id = reminder.calendarItemIdentifier
+  // A reminder reads from its store, which has to outlive it.
+  let fresh = EKEventStore()
+  return withExtendedLifetime(fresh) {
+    let saved = fresh.calendarItem(withIdentifier: id) as? EKReminder ?? reminder
+    return reminderAnswer(saved, kitDetails([saved])?[id])
+  }
 }
 
 func reminderWithId(_ id: String) -> EKReminder {
@@ -233,21 +246,46 @@ func saveReminder(_ reminder: EKReminder, _ what: String) {
   }
 }
 
-func addReminderAnswer() -> [String: Any] {
+func setPriority(_ reminder: EKReminder) {
+  switch given["priority"] {
+  case nil: break
+  case "none": reminder.priority = 0
+  case "high": reminder.priority = 1
+  case "medium": reminder.priority = 5
+  case "low": reminder.priority = 9
+  case let other?: fail("--priority takes none, low, medium or high, not \(other).")
+  }
+}
+
+@MainActor func addReminderAnswer() async -> [String: Any] {
   guard let title = given["title"] else { fail("add-reminder needs --title.") }
   let reminder = EKReminder(eventStore: store)
   reminder.title = title
   guard
     let list = calendarNamed(
       given["list"], account: given["account"], for: .reminder, writing: true)
+      ?? given["parent"].flatMap({ $0.isEmpty ? nil : reminderWithId($0).calendar })
       ?? store.defaultCalendarForNewReminders()
   else { fail("There is no reminder list to add to; name one with --list.") }
   reminder.calendar = list
   if let due = given["due"] { reminder.dueDateComponents = dueComponents(due) }
   addDueAlarm(reminder)
   reminder.notes = given["notes"]
+  setPriority(reminder)
+  setRepeat(reminder)
+  let changes = kitChanges(list: list, due: reminder.dueDateComponents)
+  await setPlace(reminder)
   saveReminder(reminder, "add the reminder")
-  return reminderAnswer(reminder)
+  if !changes.isEmpty {
+    do { try saveKitChanges(reminder, changes) } catch {
+      // A reminder short of what was asked for would pass for the whole one.
+      let kept = (try? store.remove(reminder, commit: true)) == nil
+      fail(
+        "Could not add the reminder: \(error.localizedDescription) \(kept ? "It was left in \(list.title) without its \(changes.keys.sorted().joined(separator: ", "))." : "Nothing was added.")"
+      )
+    }
+  }
+  return savedReminderAnswer(reminder)
 }
 
 func completeReminderAnswer() -> [String: Any] {
@@ -255,10 +293,10 @@ func completeReminderAnswer() -> [String: Any] {
   let reminder = reminderWithId(id)
   reminder.isCompleted = given["undo"] == nil
   saveReminder(reminder, "change the reminder")
-  return reminderAnswer(reminder)
+  return savedReminderAnswer(reminder)
 }
 
-func updateReminderAnswer() -> [String: Any] {
+@MainActor func updateReminderAnswer() async -> [String: Any] {
   guard let id = given["id"] else { fail("update-reminder needs --id.") }
   let reminder = reminderWithId(id)
   if let title = given["title"] { reminder.title = title }
@@ -276,14 +314,8 @@ func updateReminderAnswer() -> [String: Any] {
     atOld.forEach(reminder.removeAlarm)
     if old == nil || !atOld.isEmpty { addDueAlarm(reminder) }
   }
-  switch given["priority"] {
-  case nil: break
-  case "none": reminder.priority = 0
-  case "high": reminder.priority = 1
-  case "medium": reminder.priority = 5
-  case "low": reminder.priority = 9
-  case let other?: fail("--priority takes none, low, medium or high, not \(other).")
-  }
+  setPriority(reminder)
+  setRepeat(reminder)
   let from = reminder.calendar
   if let list = calendarNamed(
     given["list"], account: given["account"], for: .reminder, writing: true)
@@ -291,6 +323,15 @@ func updateReminderAnswer() -> [String: Any] {
     reminder.calendar = list
   }
   let to = reminder.calendar
+  var changes = to.map { kitChanges(list: $0, due: reminder.dueDateComponents) } ?? [:]
+  // The switch stays on when the time goes, and would then ring at nothing.
+  if given["due"] != nil && dueMoment(reminder.dueDateComponents) == nil
+    && kitDetails([reminder])?[id]?["urgent"] != nil
+  {
+    changes["urgent"] = false
+  }
+  await setPlace(reminder)
+  let edited = reminder.hasChanges
   do { try store.save(reminder, commit: true) } catch {
     let failure = error as NSError
     // Reminders refuses some moves through EventKit with this code alone;
@@ -303,7 +344,15 @@ func updateReminderAnswer() -> [String: Any] {
     }
     fail("Could not change the reminder: \(error.localizedDescription)")
   }
-  return reminderAnswer(reminder)
+  if !changes.isEmpty {
+    do { try saveKitChanges(reminder, changes) } catch {
+      let names = changes.keys.sorted().joined(separator: ", ")
+      fail(
+        "Could not change the reminder's \(names): \(error.localizedDescription) \(edited ? "The other changes were saved." : "Nothing was changed.")"
+      )
+    }
+  }
+  return savedReminderAnswer(reminder)
 }
 
 func deleteReminderAnswer() -> [String: Any] {

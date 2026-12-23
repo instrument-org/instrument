@@ -23,7 +23,7 @@ Eight readers took one area each of the `workspace-host` branch, which moves the
 - Status: fixed `a67c9c92e`
 - Where: [join-pieces.ts](/packages/workspace/src/lib/pictures/join-pieces.ts)
 - What: display-space pixels were written untagged, so a wide-gamut display's colors read as sRGB.
-- Note: the image keeps the display's pixels with their profile. A model that ignores the profile still reads them as sRGB; converting to sRGB is being worked on with the rest of full-page capture.
+- Note: `5786f2093` converts the joined image to sRGB in the picture worker, so a model that ignores the profile reads the same colors.
 
 ### D. A crash during the launch's upgrades is not retried
 

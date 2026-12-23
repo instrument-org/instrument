@@ -1,6 +1,11 @@
 import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 import { heldMs } from "@instrument-org/shared/process-holds";
-import { constants, PerformanceObserver } from "node:perf_hooks";
+import {
+  type Collected,
+  describeMemory,
+  describeStall,
+  watchGarbageCollection,
+} from "@instrument-org/shared/thread-stalls";
 
 import {
   describeStack,
@@ -16,9 +21,6 @@ const log = createScopedLogger("mainThread");
  * which checks every second, has counted a hold the tick spans.
  */
 const HOLD_SETTLED_MS = 1_500;
-
-/** How far back garbage collections are remembered for a stall to be read against. */
-const COLLECTIONS_KEPT_MS = 60_000;
 
 /** How many times main's thread was late since launch, how long in all, and the longest once. */
 export type StallTally = { count: number; longestMs: number; totalMs: number };
@@ -175,71 +177,6 @@ export function watchMainThreadStalls({
 }
 
 /**
- * Names what ran during a stall apart from what was only in flight across
- * it, since a call awaiting a reply holds no thread.
- */
-export function describeStall(ran: Set<string>, inFlight: Iterable<string>) {
-  const waiting = [...new Set(inFlight)].filter((path) => !ran.has(path));
-  const during = ran.size > 0 ? `during ${[...ran].join(", ")}` : "outside RPC";
-  return waiting.length > 0
-    ? `${during} (in flight: ${waiting.join(", ")})`
-    : during;
-}
-
-/** A garbage collection's time on the main thread, on `performance.now()`'s clock. */
-type Collection = { end: number; major: boolean; start: number };
-
-/**
- * Remembers the main thread's recent garbage collections, and gives back a
- * way to ask how much of a stretch they took. The observer runs only when a
- * collection has happened.
- */
-function watchGarbageCollection() {
-  let recent: Collection[] = [];
-  new PerformanceObserver((list) => {
-    for (const entry of list.getEntries()) {
-      const detail: unknown = "detail" in entry ? entry.detail : undefined;
-      recent.push({
-        end: entry.startTime + entry.duration,
-        major:
-          typeof detail === "object" &&
-          detail !== null &&
-          "kind" in detail &&
-          detail.kind === constants.NODE_PERFORMANCE_GC_MAJOR,
-        start: entry.startTime,
-      });
-    }
-    const oldest = performance.now() - COLLECTIONS_KEPT_MS;
-    if (recent[0] && recent[0].end < oldest) {
-      recent = recent.filter((collection) => collection.end >= oldest);
-    }
-  }).observe({ entryTypes: ["gc"] });
-  return (from: number, to: number) => collectedBetween(recent, from, to);
-}
-
-/** How long the collections ran between `from` and `to`, and how much of that was major ones. */
-export function collectedBetween(
-  collections: readonly Collection[],
-  from: number,
-  to: number,
-) {
-  let ms = 0;
-  let majorMs = 0;
-  for (const collection of collections) {
-    const within =
-      Math.min(collection.end, to) - Math.max(collection.start, from);
-    if (within <= 0) {
-      continue;
-    }
-    ms += within;
-    if (collection.major) {
-      majorMs += within;
-    }
-  }
-  return { majorMs, ms };
-}
-
-/**
  * What was measured across a stall, as `key=value` words: the main thread's
  * CPU time as a share of the time the process could run (`ranMs`), garbage
  * collection inside the stall, the process's resident memory after it and how
@@ -247,7 +184,7 @@ export function collectedBetween(
  * away from it when the stall ended.
  */
 export function describeMeasures(stall: {
-  collected: { majorMs: number; ms: number };
+  collected: Collected;
   cpuMs: number;
   front: Front;
   grew: number;
@@ -259,10 +196,6 @@ export function describeMeasures(stall: {
     stall.ranMs > 0
       ? Math.min(100, Math.round((100 * stall.cpuMs) / stall.ranMs))
       : 0;
-  const major =
-    stall.collected.majorMs >= 1
-      ? ` gcMajor=${Math.round(stall.collected.majorMs)}ms`
-      : "";
   const length = shortDuration(Math.max(0, stall.now - stall.front.since));
   const wasBack =
     stall.front.wasBackMs === undefined
@@ -271,11 +204,7 @@ export function describeMeasures(stall: {
   const place = stall.front.isFront
     ? `front=${length}${wasBack}`
     : `back=${length}`;
-  return `cpu=${cpu}% gc=${Math.round(stall.collected.ms)}ms${major} rss=${megabytes(stall.rss)}MB grew=${megabytes(stall.grew)}MB ${place}`;
-}
-
-function megabytes(bytes: number) {
-  return Math.round(bytes / (1024 * 1024));
+  return `cpu=${cpu}% ${describeMemory(stall)} ${place}`;
 }
 
 /** A length of time in its largest fitting unit: `340ms`, `12s`, `7m`, `3h5m`. */

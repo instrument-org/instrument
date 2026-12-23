@@ -1,4 +1,9 @@
 import { heldMs } from "@instrument-org/shared/process-holds";
+import {
+  describeMemory,
+  describeStall,
+  watchGarbageCollection,
+} from "@instrument-org/shared/thread-stalls";
 
 import { callsSinceTick } from "./host-rpc-interceptors";
 
@@ -16,21 +21,10 @@ const STALL_MS = 250;
 const HOLD_SETTLED_MS = 1_500;
 
 /**
- * Names what ran during a stall apart from what was only in flight across
- * it, since a call awaiting a reply holds no thread.
- */
-export function describeStall(ran: Set<string>, inFlight: Iterable<string>) {
-  const waiting = [...new Set(inFlight)].filter((path) => !ran.has(path));
-  const during = ran.size > 0 ? `during ${[...ran].join(", ")}` : "outside RPC";
-  return waiting.length > 0
-    ? `${during} (in flight: ${waiting.join(", ")})`
-    : during;
-}
-
-/**
  * Logs a warning whenever the host's thread goes `stallMs` or more without
  * getting to its timers, naming the calls its ports served meanwhile
- * (`trackCallsForStalls`) and the thread's CPU time as a share of the stall.
+ * (`trackCallsForStalls`), the thread's CPU time as a share of the stall,
+ * and the garbage collection and memory across it (`describeMemory`).
  * The host's own lines go to main's log (`forwardHostLogs`), once the
  * thread is free to send them. A sleeping computer is not a stall: the time
  * the whole process was held (`heldMs`, which the host's watchdog measures)
@@ -54,6 +48,8 @@ export function watchHostStalls({
 }): () => void {
   let last = performance.now();
   let lastCpu = process.threadCpuUsage();
+  let lastRss = process.memoryUsage.rss();
+  const collectedWithin = watchGarbageCollection();
   /** Held time already taken out of a late tick, so each hold is taken once. */
   let claimed = heldMs();
   const judging = new Set<NodeJS.Timeout>();
@@ -61,12 +57,16 @@ export function watchHostStalls({
     onTick();
     const now = performance.now();
     const cpu = process.threadCpuUsage();
+    const rss = process.memoryUsage.rss();
+    const from = last;
+    const grew = rss - lastRss;
     const cpuMs =
       (cpu.user + cpu.system - lastCpu.user - lastCpu.system) / 1_000;
     const late = now - last - tickMs;
     const spanMs = now - last;
     last = now;
     lastCpu = cpu;
+    lastRss = rss;
     const { inFlight, ran } = callsSinceTick();
     if (late < stallMs) {
       return;
@@ -83,8 +83,13 @@ export function watchHostStalls({
       const ranMs = spanMs - held;
       const share =
         ranMs > 0 ? Math.min(100, Math.round((100 * cpuMs) / ranMs)) : 0;
+      const memory = describeMemory({
+        collected: collectedWithin(from, now),
+        grew,
+        rss,
+      });
       log(
-        `Host thread stalled for ${Math.round(stalled)}ms ${during}; cpu=${share}%`,
+        `Host thread stalled for ${Math.round(stalled)}ms ${during}; cpu=${share}% ${memory}`,
       );
     }, settleMs);
     judge.unref();

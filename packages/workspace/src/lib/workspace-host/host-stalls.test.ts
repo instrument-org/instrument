@@ -4,7 +4,7 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { trackCallsForStalls } from "./host-rpc-interceptors";
-import { describeStall, watchHostStalls } from "./host-stalls";
+import { watchHostStalls } from "./host-stalls";
 import { overPort, serveOnPort } from "./link";
 
 /** Holds the thread `ms` without yielding, as a loop that never ends would. */
@@ -73,7 +73,7 @@ describe("watchHostStalls", () => {
     await vi.waitFor(() => {
       expect(lines).toContainEqual(
         expect.stringMatching(
-          /^Host thread stalled for \d+ms during debug\.hold; cpu=\d+%$/,
+          /^Host thread stalled for \d+ms during debug\.hold; cpu=\d+% gc=\d+ms( gcMajor=\d+ms)? rss=\d+MB grew=-?\d+MB$/,
         ),
       );
     });
@@ -96,14 +96,5 @@ describe("watchHostStalls", () => {
     });
 
     expect(lines).toEqual([]);
-  });
-});
-
-describe("describeStall", () => {
-  it("names what ran apart from what was only in flight", () => {
-    expect(
-      describeStall(new Set(["chats.send"]), ["chats.send", "chats.live.list"]),
-    ).toBe("during chats.send (in flight: chats.live.list)");
-    expect(describeStall(new Set(), [])).toBe("outside RPC");
   });
 });

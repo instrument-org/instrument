@@ -1495,6 +1495,31 @@ describe("window list", () => {
     `);
   });
 
+  it("names the chat's pages while the chat has no tab in any group, and fails only with none", async () => {
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...config,
+      answerTabAsk: () => Promise.resolve({ windows: [{ groups: [] }] }),
+    });
+    const none = await run({}, "list");
+    tabless.tablessPages.keep({
+      chatId,
+      tabId: StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1H"),
+      url: "about:blank",
+    });
+
+    const result = await run({}, "list");
+    setWorkspaceConfig(config);
+
+    expect(none.exitCode).toBe(1);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "This chat has no tab in any group. \`instrument window list --all\` lists every group. Its open pages:
+        tab_01M8FKN7EM04DCR24XDM65DP1H  no tab   about:blank
+      "
+    `);
+  });
+
   it("tells a task the tab it is working in is its own", async () => {
     const session = StoreId.newSessionId();
     holders.set(pageTab, { id: "t2", session, title: "Checkout details" });

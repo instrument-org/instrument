@@ -313,22 +313,64 @@ export function startWorkspace(): Promise<void> {
  * done, the launch's upgrades among it, so nothing a window asks of main
  * reads the workspace before them. A start that fails fails the launch,
  * which ends it (`handleBootFailure`), with main's routes never served.
+ *
+ * A quit asked while the windows are up and the start is not done waits for
+ * the start and is asked again once main's routes are served, so it goes
+ * through the workspace's own quit (`quits.isHandled`): its question,
+ * Keep running and teardown, none of which is set up before the start ends.
  */
 export async function openWindowsWhileStarting({
   openWindows,
+  quits,
   serveRoutes,
   started,
 }: {
   openWindows: () => void;
+  quits: QuitsWhileStarting;
   serveRoutes: () => Promise<void>;
   started: Promise<void> | undefined;
 }): Promise<void> {
-  openWindows();
+  const held = { quit: false };
+  const holdQuit = (event: { preventDefault: () => void }) => {
+    if (quits.isHandled()) {
+      return;
+    }
+    event.preventDefault();
+    held.quit = true;
+  };
   if (started) {
-    await started;
+    quits.app.on("before-quit", holdQuit);
   }
-  await serveRoutes();
+  try {
+    openWindows();
+    if (started) {
+      await started;
+    }
+    await serveRoutes();
+  } finally {
+    quits.app.off("before-quit", holdQuit);
+  }
+  if (held.quit) {
+    quits.app.quit();
+  }
 }
+
+/** The app's quits, as `openWindowsWhileStarting` holds one asked while the workspace starts. */
+type QuitsWhileStarting = {
+  app: {
+    off: (
+      event: "before-quit",
+      listener: (event: { preventDefault: () => void }) => void,
+    ) => void;
+    on: (
+      event: "before-quit",
+      listener: (event: { preventDefault: () => void }) => void,
+    ) => void;
+    quit: () => void;
+  };
+  /** Whether a quit now goes through the workspace's own quit (`workspaceQuitIsHandled`). */
+  isHandled: () => boolean;
+};
 
 /** The messages in a chat that name the draft they came from, by draft id. */
 function draftMessagesInChat(chatId: ChatId) {

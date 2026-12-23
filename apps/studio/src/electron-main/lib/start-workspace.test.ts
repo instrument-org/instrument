@@ -207,6 +207,7 @@ describe("the workspace's start in main", () => {
     const order: string[] = [];
     const launched = openWindowsWhileStarting({
       openWindows: () => order.push("windows"),
+      quits: quitsAt(),
       serveRoutes: () => {
         order.push("routes");
         return Promise.resolve();
@@ -236,10 +237,101 @@ describe("the workspace's start in main", () => {
     await expect(
       openWindowsWhileStarting({
         openWindows: () => undefined,
+        quits: quitsAt(),
         serveRoutes,
         started: startWorkspace(),
       }),
     ).rejects.toThrow("upgrades failed");
     expect(serveRoutes).not.toHaveBeenCalled();
   });
+
+  it("holds a quit asked while the workspace starts and asks it again once main's routes are served", async () => {
+    const { openWindowsWhileStarting, startWorkspace } = await load();
+    let upgraded: (opened: unknown) => void = () => undefined;
+    workspaceActor.next = new Promise((resolve) => {
+      upgraded = resolve;
+    });
+    const quits = quitsAt();
+    const order: string[] = [];
+    quits.app.quit.mockImplementation(() => order.push("quit"));
+    const launched = openWindowsWhileStarting({
+      openWindows: () => undefined,
+      quits,
+      serveRoutes: () => {
+        order.push("routes");
+        return Promise.resolve();
+      },
+      started: startWorkspace(),
+    });
+    await vi.waitFor(() => {
+      expect(calls).toContain("createWorkspaceActor");
+    });
+
+    expect(quits.ask()).toBe(true);
+    expect(order).toEqual([]);
+
+    upgraded({
+      recordsCopier: { lookedOnce: () => Promise.resolve() },
+      started: Promise.resolve(true),
+    });
+    await launched;
+    expect(order).toEqual(["routes", "quit"]);
+    expect(quits.ask()).toBe(false);
+  });
+
+  it("leaves a quit to the workspace's own quit once that is set up", async () => {
+    const { openWindowsWhileStarting } = await load();
+    const quits = quitsAt();
+    quits.handled = true;
+    let started: () => void = () => undefined;
+    const launched = openWindowsWhileStarting({
+      openWindows: () => undefined,
+      quits,
+      serveRoutes: () => Promise.resolve(),
+      started: new Promise((resolve) => {
+        started = resolve;
+      }),
+    });
+
+    expect(quits.ask()).toBe(false);
+    started();
+    await launched;
+    expect(quits.app.quit).not.toHaveBeenCalled();
+  });
 });
+
+/** The app's quits as a launch sees them: `ask` sends a quit through every listener and answers whether one held it. */
+function quitsAt() {
+  const listeners = new Set<(event: { preventDefault: () => void }) => void>();
+  const quits = {
+    app: {
+      off: (
+        _: "before-quit",
+        listener: (event: { preventDefault: () => void }) => void,
+      ) => {
+        listeners.delete(listener);
+      },
+      on: (
+        _: "before-quit",
+        listener: (event: { preventDefault: () => void }) => void,
+      ) => {
+        listeners.add(listener);
+      },
+      quit: vi.fn(),
+    },
+    ask: () => {
+      let held = false;
+      for (const listener of listeners) {
+        listener({
+          preventDefault: () => {
+            held = true;
+          },
+        });
+      }
+      return held;
+    },
+    handled: false,
+    isHandled: () => quits.handled,
+  };
+  return quits;
+}

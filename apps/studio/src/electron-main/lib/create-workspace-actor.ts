@@ -136,6 +136,14 @@ let backgroundStarted = false;
  */
 let upgraded = false;
 
+/** Whether the workspace's quit handling (its `before-quit`) is set up, which the start does once for the app's run. */
+let quitHandled = false;
+
+/** Whether a quit now goes through the workspace's own quit: its question, Keep running and teardown. */
+export function workspaceQuitIsHandled(): boolean {
+  return quitHandled;
+}
+
 /** What the workspace's start set up in main once the upgrades were done, once for the app's run. */
 let opened:
   | {
@@ -515,6 +523,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     }
     requestQuit();
   });
+  quitHandled = true;
 
   opened = { recordsCopier, started };
   return opened;

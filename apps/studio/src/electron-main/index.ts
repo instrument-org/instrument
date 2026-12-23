@@ -143,6 +143,7 @@ import { startModelSettings } from "./lib/model-settings";
 import { startNotices } from "./lib/notices";
 import { sendPendingAutomatically } from "./lib/problem-reports";
 import { requestQuitApproval, withdrawQuitApproval } from "./lib/quit";
+import { workspaceQuitIsHandled } from "./lib/create-workspace-actor";
 import { keepTrapFatal } from "./lib/take-signal";
 import { registerUnattendedQuit } from "./lib/unattended-quit";
 import { getWorkspaceRefusal } from "./lib/workspace-refusal";
@@ -610,6 +611,7 @@ async function bootstrapPrimaryInstance() {
       launch.openWindows();
       logBootMark("restoreAppWindows");
     },
+    quits: { app, isHandled: workspaceQuitIsHandled },
     serveRoutes: () =>
       timeBootStep("initializeRPC", () => {
         initializeRPC({ appUpdater: updater });

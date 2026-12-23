@@ -199,7 +199,7 @@ export async function restoreFileVersion({
   await refuseUnwritable(file);
   const folder = path.join(workDir(chatId), VERSIONS_FOLDER);
   const { kept, taken } = keptOf(records, file, folder);
-  const agentFs = await sessionToolFs({ chatId });
+  const agentFs = await sessionToolFs({ chatId, signal: undefined });
   const before = await keepVersion({
     file,
     folder,

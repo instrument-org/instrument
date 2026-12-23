@@ -131,11 +131,8 @@ const connectAppCapability = defineCapability({
             ? [{ reason: result.message, slug: result.slug }]
             : [],
         );
-        // A call stopped by now has already told the model it failed, so a
-        // card put up after it would be one the model never waits on.
-        signal.throwIfAborted();
         await recordSignIn(
-          { chatId, messageId, partId, sessionId },
+          { chatId, messageId, partId, sessionId, signal },
           askedOnCard({ apps }).map(({ name, plan, slug }) => ({
             name,
             ...(plan && { plan }),

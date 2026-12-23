@@ -42,7 +42,14 @@ const pickFilesCapability = defineCapability({
   surfaces: {
     tool: {
       description: `Put a card in the chat asking the user to choose files or photos themselves, several at once if they like. What they choose is copied to the chat and reaches you later as their message with the files attached. Your turn ends on this call. A last resort, rare: first look yourself (the folders you can reach, Spotlight, the Photos app when it is set up), and when the file is likely in a folder you can't open, ask for that folder with ${TOOL_NAMES.askPermission}. Put this card up only when the user said not now on that folder's card, when nothing you can reach has it and no folder is the one to ask for, or when they say they would rather choose it themselves. In those cases call this, after telling the user in your message why: a reply asking them to attach or choose the file gives them nothing to click. Never for a folder.`,
-      execute: async ({ chatId, input, messageId, partId, sessionId }) => {
+      execute: async ({
+        chatId,
+        input,
+        messageId,
+        partId,
+        sessionId,
+        signal,
+      }) => {
         if (input.of === "photos" && process.platform !== "darwin") {
           return ok({
             message:
@@ -50,7 +57,10 @@ const pickFilesCapability = defineCapability({
             state: "refused" as const,
           });
         }
-        await recordPick({ chatId, messageId, partId, sessionId }, input);
+        await recordPick(
+          { chatId, messageId, partId, sessionId, signal },
+          input,
+        );
         return ok({ state: "asked" as const });
       },
       name: TOOL_NAMES.pickFiles,

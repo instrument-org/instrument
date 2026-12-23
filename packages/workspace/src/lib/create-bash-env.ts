@@ -1329,7 +1329,16 @@ export async function createLocalBashEnv({
       );
       const blocks = await awaitOurBlocks({ ran, since: startedAt });
       if (blocks.length > 0) {
-        refusals.add(await reportBlocks(blocks, layout.rules.asker, shellPath));
+        refusals.add(
+          await reportBlocks(
+            blocks,
+            layout.rules.asker && {
+              ...layout.rules.asker,
+              signal: execArgs[1]?.signal,
+            },
+            shellPath,
+          ),
+        );
       }
     }
     if (refusals.size === 0 && changedNotes.size === 0) {

@@ -104,7 +104,7 @@ describe("the print card", () => {
     // In the chat's work folder, which its rules let it read on every OS.
     const file = path.join(workDir(chatId), "labels.pdf");
     const askId = await recordPrint(
-      { chatId, sessionId: own },
+      { chatId, sessionId: own, signal: undefined },
       {
         file,
         pageCount: 3,

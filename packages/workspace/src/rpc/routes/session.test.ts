@@ -212,7 +212,11 @@ function statusOf(chatId: ChatId, sessionId: StoreId.Session) {
 describe("a task waiting on a card", () => {
   it("is woken by the answer, and then finishes like any other turn", async () => {
     const { chatId, task } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: task }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     await said(chatId, task, "I need the Pantry folder to go on.");
     expect(await statusOf(chatId, task)).toEqual({
       kind: "waiting",
@@ -248,8 +252,16 @@ describe("a task waiting on a card", () => {
 
   it("leaves its part of the card when the person stops it, and reads as stopped", async () => {
     const { chatId, own, task } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: task }, "folder", "/Users/me/Pantry");
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     await said(chatId, task, "I need the Pantry folder to go on.");
     const sentBefore = sent.length;
 
@@ -285,7 +297,11 @@ describe("a task waiting on a card", () => {
   });
   it("is said to have stopped when the person stops the whole chat", async () => {
     const { chatId, task } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: task }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     await said(chatId, task, "I need the Pantry folder to go on.");
     const sentBefore = sent.length;
 
@@ -404,8 +420,16 @@ describe("session.stop", () => {
   // own rather than folded into the one that went.
   it("closes the cards a stopped task raised, waking nothing", async () => {
     const { chatId, own, task } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: task }, "folder", "/Users/me/Pantry");
-    await recordAsk({ chatId, sessionId: own }, "app", "Notes");
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "app",
+      "Notes",
+    );
     const sentBefore = sent.length;
 
     await call(
@@ -413,7 +437,11 @@ describe("session.stop", () => {
       { id: chatId, sessionId: task },
       { context: context() },
     );
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
 
     expect(
       (await openAsks(chatId)).map((ask) => ({
@@ -455,8 +483,16 @@ describe("session.stop", () => {
   // answer reaches the chat alone rather than starting the stopped task.
   it("keeps a card the chat also asked on when the task is stopped, and its answer wakes only the chat", async () => {
     const { chatId, own, task } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: task }, "folder", "/Users/me/Pantry");
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
 
     await call(
       session.stop,
@@ -480,8 +516,16 @@ describe("session.stop", () => {
 
   it("closes a card once the last session that asked on it is stopped, waking nothing", async () => {
     const { chatId, own, task } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: task }, "folder", "/Users/me/Pantry");
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     const sentBefore = sent.length;
 
     await call(

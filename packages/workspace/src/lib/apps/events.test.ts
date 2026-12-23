@@ -213,7 +213,7 @@ async function chatWithCard({
   ]);
   // What the call's own run records.
   await recordSignIn(
-    { chatId, messageId, partId, sessionId },
+    { chatId, messageId, partId, sessionId, signal: undefined },
     apps.map(([slug, name]) => ({ name, slug })),
     notAsked.length === 0
       ? undefined
@@ -643,6 +643,7 @@ describe("a card's row asking for X's Grok plan", () => {
         messageId: StoreId.newMessageId(),
         partId: StoreId.newPartId(),
         sessionId,
+        signal: undefined,
       },
       [{ name: "X", plan: "grok", slug: "x" }],
       undefined,

@@ -307,7 +307,7 @@ async function* imageFrames({
   sessionId: StoreId.Session;
   signal: AbortSignal;
 }) {
-  const files = await sessionToolFs({ chatId, partId, sessionId });
+  const files = await sessionToolFs({ chatId, partId, sessionId, signal });
   const typed = files.resolve(input.filePath);
   if (typed.isErr()) {
     yield err(typed.error);

@@ -221,7 +221,7 @@ async function keepNamedFiles({
   const records = await versionRecords(chatId);
   // Read as the agent reads, so a listed symlink cannot copy out what the
   // rules keep it from.
-  const agentFs = await sessionToolFs({ chatId, sessionId });
+  const agentFs = await sessionToolFs({ chatId, sessionId, signal: undefined });
   const folder = path.join(workDir(chatId), VERSIONS_FOLDER);
   const versionsFolders = VERSIONS_FOLDERS.map((name) =>
     path.join(workDir(chatId), name),

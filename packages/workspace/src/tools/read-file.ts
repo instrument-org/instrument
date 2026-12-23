@@ -594,6 +594,7 @@ const readFileCapability = defineCapability({
           maxFileReadSize: WHOLE_READ_BYTES,
           partId,
           sessionId,
+          signal,
         });
         const typed = files.resolve(input.filePath);
         if (typed.isErr()) {

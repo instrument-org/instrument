@@ -1,7 +1,7 @@
 import { APP_NAME } from "@instrument-org/shared";
 
 import { publisher } from "../../rpc/publisher";
-import { type Asker } from "../chat/asks";
+import { type AskingCall } from "../chat/asks";
 import { macAppNamed, macAppWithBundleId } from "../mac-apps/bundled-apps";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { type MacAppDefinition } from "../mac-apps/tool";
@@ -146,7 +146,7 @@ export async function macosRefusalCard({
   meta,
 }: {
   app: MacAppDefinition;
-  asker: Asker;
+  asker: AskingCall;
   isError: boolean;
   meta: unknown;
 }): Promise<{ askId: string; message: string } | undefined> {

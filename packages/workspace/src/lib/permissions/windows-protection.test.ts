@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import { ChatIdSchema } from "../../schemas/chat-id";
+import { StoreId } from "../../schemas/store-id";
 
 import {
   expandEventPath,
@@ -6,9 +9,11 @@ import {
   isOurProgram,
   parseBlockEvents,
   pathsTouch,
+  raiseProtectionCard,
   regDword,
   blockEventPollMs,
   confirmedBlock,
+  setProtectionForwarder,
 } from "./windows-protection";
 
 const HOME = String.raw`C:\Users\windows-user`;
@@ -156,5 +161,29 @@ describe.runIf(process.platform !== "win32")("confirmedBlock", () => {
     expect(await confirmedBlock("/Users/me/Documents", new Date())).toBe(
       undefined,
     );
+  });
+});
+
+// Once set, the forwarder stays for the rest of the file.
+describe("in the bash worker", () => {
+  it("sends the main thread a running command's block without its signal, and a stopped one's never", async () => {
+    // A message to the main thread cannot carry a signal.
+    const forward = vi.fn();
+    setProtectionForwarder(forward);
+    const from = {
+      chatId: ChatIdSchema.parse("test-chat"),
+      sessionId: StoreId.newSessionId(),
+    };
+    const stopped = new AbortController();
+    const asker = { ...from, signal: stopped.signal };
+    const folder = `${HOME}\\Documents`;
+
+    await raiseProtectionCard(asker, folder, ["git.exe"]);
+    stopped.abort();
+    await expect(
+      raiseProtectionCard(asker, folder, ["git.exe"]),
+    ).rejects.toThrow();
+
+    expect(forward.mock.calls).toEqual([[from, folder, ["git.exe"]]]);
   });
 });

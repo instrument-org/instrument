@@ -424,7 +424,7 @@ describe("a task whose turn ended on a card", () => {
   it("wakes the chat with the card it waits on, and reads as waiting rather than done", async () => {
     const { chatId, taskSession } = await chatWithTask();
     await recordAsk(
-      { chatId, sessionId: taskSession },
+      { chatId, sessionId: taskSession, signal: undefined },
       "folder",
       "/Users/me/Pantry",
     );

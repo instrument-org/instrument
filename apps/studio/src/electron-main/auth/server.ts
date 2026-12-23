@@ -11,7 +11,6 @@ import {
   APP_OPEN_PATH,
   AUTH_CALLBACK_PATHS,
 } from "@/electron-main/auth/routes";
-import { markShapeOf } from "@/electron-main/auth/mark-shape";
 import { setAuthServerPort } from "@/electron-main/auth/state";
 import {
   focusWaitingWindow,
@@ -21,10 +20,10 @@ import {
   appMark,
   appName,
   appsReady,
+  directoryMark,
   receiveAppCallback,
 } from "@/electron-main/lib/apps";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
-import { directoryIconDataUri } from "@/electron-main/lib/directory-icons";
 import {
   chatGPTSignInOpensIn,
   receiveChatGPTCallback,
@@ -250,11 +249,7 @@ export function createAuthCallbackApp() {
     const readable = appsReady();
     const name = readable ? await appName(result.slug) : result.slug;
     const mark = readable ? await appMark(result.slug) : undefined;
-    const service = {
-      mark,
-      markShape: mark === undefined ? undefined : markShapeOf(mark),
-      name,
-    };
+    const service = { mark, name };
     switch (result.outcome) {
       case "connected": {
         // Either way the tab gets a page that says what happened. The window
@@ -402,12 +397,12 @@ export function createAuthCallbackApp() {
     ),
   );
   get("/test/:index", async (c) => {
-    const tileMark = await directoryIconDataUri("mercury");
-    const previews = previewOutcomes(await directoryIconDataUri("linear"), {
-      mark: tileMark,
-      markShape: tileMark === undefined ? undefined : markShapeOf(tileMark),
-      name: "Mercury",
-    });
+    const [glyph, art, tile] = await Promise.all([
+      directoryMark("linear"),
+      directoryMark("mercury"),
+      directoryMark("dropbox"),
+    ]);
+    const previews = previewOutcomes({ art, glyph, tile });
     const preview = previews[Number(c.req.param("index"))];
     return preview ? c.html(renderAuthPage(preview.outcome)) : c.notFound();
   });

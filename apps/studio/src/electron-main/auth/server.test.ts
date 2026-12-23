@@ -26,6 +26,7 @@ vi.mock("./page", () => ({
 }));
 vi.mock("../lib/apps", () => ({
   appMark: vi.fn(),
+  directoryMark: vi.fn(),
   appName: vi.fn(),
   appsReady: () => false,
   receiveAppCallback: mocks.app,
@@ -40,7 +41,6 @@ vi.mock("../lib/openrouter-connect", () => ({
 vi.mock("../lib/capture-server-exception", () => ({
   captureServerException: mocks.capture,
 }));
-vi.mock("../lib/directory-icons", () => ({ directoryIconDataUri: vi.fn() }));
 vi.mock("../windows/foreground", () => ({ focusAppWindow: vi.fn() }));
 
 import { createAuthCallbackApp } from "./server";

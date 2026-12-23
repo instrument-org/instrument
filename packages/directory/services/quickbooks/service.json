@@ -25,7 +25,7 @@
   "home": "https://app.qbo.intuit.com",
   "category": "money",
   "aliases": ["intuit"],
-  "tier": "hidden",
+  "tier": "listed",
   "rank": 45,
   "examples": [
     "Which invoices are overdue?",

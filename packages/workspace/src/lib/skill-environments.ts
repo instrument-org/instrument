@@ -40,6 +40,18 @@ const SHIPPED_ENVIRONMENT_PREFIX = "shipped-";
 /** Long enough for a cold cache to fetch a skill's wheels on a slow connection. */
 const BUILD_TIMEOUT_MS = 10 * 60 * 1000;
 
+/** What the managed Python a first Python environment waits for is allowed: a download on a slow connection. */
+const PYTHON_INSTALL_ALLOWANCE_MS = 10 * 60 * 1000;
+
+/**
+ * The longest a skill's setup takes: its Node environment, then the managed
+ * Python and its Python environment. Whoever waits on a setup waits this
+ * long, so a build fails with its own reason rather than being given up on
+ * while it still runs.
+ */
+export const SKILL_SETUP_LIMIT_MS =
+  2 * BUILD_TIMEOUT_MS + PYTHON_INSTALL_ALLOWANCE_MS;
+
 const PYTHON_PROJECT_FILE = "pyproject.toml";
 const PYTHON_LOCKFILE = "uv.lock";
 const NODE_MODULES = "node_modules";

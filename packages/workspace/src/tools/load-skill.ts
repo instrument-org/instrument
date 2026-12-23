@@ -19,6 +19,7 @@ import { renderSkillCatalog } from "../lib/skill-catalog";
 import {
   ensureNodeEnvironment,
   ensurePythonEnvironment,
+  SKILL_SETUP_LIMIT_MS,
 } from "../lib/skill-environments";
 import {
   getSkillProvenance,
@@ -164,7 +165,7 @@ const loadSkillCapability = defineCapability({
       // A deadline, not a delay: dependency-free skills still return immediately.
       // Keeping the maximum removes a second, synchronous skill resolver that can
       // drift from execution and under-budget an alias or stable ID.
-      timeoutMs: () => ms("7 minutes") + ms("10 seconds"),
+      timeoutMs: () => SKILL_SETUP_LIMIT_MS + ms("10 seconds"),
       toModelOutput: ({ output }) => {
         if (output.state === "not-found") {
           const listing =

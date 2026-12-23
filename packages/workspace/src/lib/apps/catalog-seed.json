@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-22T23:14:00.000Z",
-  "entriesHash": "60375a5251a5ae81",
+  "revision": "2026-12-23T16:22:22.000Z",
+  "entriesHash": "b9fdbbf24c275951",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -8760,7 +8760,7 @@
       "name": "Figma",
       "tagline": "Design files, components, and variables.",
       "benefit": "find your design files and comments",
-      "description": "Figma is worked on its site in Instrument's browser: the user signs in at figma.com there, which works on every plan, free Starter included. Figma's hosted MCP server (mcp.figma.com) takes only clients on Figma's own MCP catalog and refuses to register any other (a bare 403 at its registration endpoint), so it is not a way in from here. The Figma desktop app also runs an MCP server at http://127.0.0.1:3845/mcp with no sign-in, but only for a Dev or Full seat on a paid plan (Professional, Organization, Enterprise, Education or Government); a free Starter account, or a View or Collab seat, cannot turn it on, so offer it only when the user says they have such a seat. To turn it on: open a Design file in the up-to-date desktop app, select nothing, switch to Dev Mode (the toolbar toggle, or Shift D), and click Enable desktop MCP server in the MCP server section of the right sidebar. Then `instrument app new figma-desktop --name 'Figma desktop' --mcp http://127.0.0.1:3845/mcp --auth none`; it answers only while the desktop app is open with a Design file.",
+      "description": "Figma is worked on its site in Instrument's browser: the user signs in at figma.com there, which works on every plan, free Starter included. Figma's hosted MCP server (mcp.figma.com) takes only clients on Figma's own MCP catalog and refuses to register any other (a bare 403 at its registration endpoint), so it is not a way in from here. The Figma desktop app also runs an MCP server at http://127.0.0.1:3845/mcp with no sign-in, but only for a Dev or Full seat on a paid plan (Professional, Organization, Enterprise, Education or Government); a free Starter account, or a View or Collab seat, cannot turn it on, so offer it only when the user says they have such a seat. To turn it on: open a Design file in the up-to-date desktop app, open Quick Actions (⌘/ on a Mac), search for Enable desktop MCP server, and run it; Dev Mode's sidebar no longer has a button for it. Then `instrument app new figma-desktop --name 'Figma desktop app' --mcp http://127.0.0.1:3845/mcp --auth none`; it answers only while the desktop app is open with a Design file.",
       "domain": "figma.com",
       "authMethods": [
         {
@@ -8799,21 +8799,21 @@
               "label": "Get Figma"
             },
             {
-              "text": "Open a design file in Figma, switch to Dev Mode (Shift D), and click Enable desktop MCP server in the right sidebar.",
+              "text": "Open a design file in Figma, open Quick Actions, and run Enable desktop MCP server.",
               "inApp": [
                 {
                   "text": "Open a design file"
                 },
                 {
-                  "text": "Switch to Dev Mode",
+                  "text": "Open Quick Actions",
                   "keys": [
-                    "⇧",
-                    "D"
+                    "⌘",
+                    "/"
                   ]
                 },
                 {
-                  "text": "Click Enable desktop MCP server",
-                  "detail": "It’s in the MCP server section of the right sidebar."
+                  "text": "Run Enable desktop MCP server",
+                  "detail": "Search for it by name."
                 }
               ],
               "check": {
@@ -19097,7 +19097,7 @@
       "aliases": [
         "intuit"
       ],
-      "tier": "hidden",
+      "tier": "listed",
       "rank": 45,
       "examples": [
         "Which invoices are overdue?",

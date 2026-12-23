@@ -311,6 +311,16 @@ describe("ToolOfferFeedback", () => {
       />,
     );
     expect(screen.getByText("Sent to the Instrument team")).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(document.querySelector(".chat-box")).toBeNull();
+  });
+
+  it("draws nothing once it was turned down", () => {
+    const { container } = renderWithDefaultStore(
+      <ToolOfferFeedback
+        chatId={chatId}
+        part={part({ offered: true, outcome: "dismissed" })}
+      />,
+    );
+    expect(container.innerHTML).toBe("");
   });
 });

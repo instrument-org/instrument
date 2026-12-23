@@ -5,6 +5,7 @@ import {
   ChatBoxHead,
   ChatBoxLine,
 } from "@/client/components/chat-box";
+import { ChatLine } from "@/client/components/chat-line";
 import { Button } from "@/client/components/ui/button";
 import { captureException } from "@/client/lib/capture-exception";
 import { feedbackReport } from "@/client/lib/problem-reports";
@@ -105,98 +106,91 @@ export function ToolOfferFeedback({
     );
   }
 
+  if (outcome === "dismissed") {
+    return null;
+  }
+  if (outcome === "sent") {
+    return <SentLine>Sent to the {APP_NAME} team</SentLine>;
+  }
   return (
     <ChatBox>
       <ChatBoxHead
         icon={<ChatTeardropTextIcon />}
         title={asked ? `Send this answer to the ${APP_NAME} team` : title}
       >
-        {outcome === "sent" ? (
-          <SentLine>Sent to the {APP_NAME} team</SentLine>
-        ) : (
-          <ChatBoxLine>
-            {outcome === "dismissed"
-              ? "Not sent"
-              : asked
-                ? "You can read everything before it’s sent."
-                : `${reason} Want to send the ${APP_NAME} team what happened?`}
-          </ChatBoxLine>
-        )}
+        <ChatBoxLine>
+          {asked
+            ? "You can read everything before it’s sent."
+            : `${reason} Want to send the ${APP_NAME} team what happened?`}
+        </ChatBoxLine>
       </ChatBoxHead>
-      {outcome === undefined && (
-        <ChatBoxActions
-          {...(!asked && {
-            start: (
-              <Button
-                // Its words start at the edge the box's other words do.
-                className="-ml-2.5"
-                disabled={settle.isPending || turnOff.isPending}
-                onClick={() => {
-                  turnOff.mutate({ enabled: false });
-                  settleAs("dismissed");
-                }}
-                size="compact"
-                variant="ghost-muted"
-              >
-                Don’t offer again
-              </Button>
-            ),
-          })}
+      <ChatBoxActions
+        {...(!asked && {
+          start: (
+            <Button
+              // Its words start at the edge the box's other words do.
+              className="-ml-2.5"
+              disabled={settle.isPending || turnOff.isPending}
+              onClick={() => {
+                turnOff.mutate({ enabled: false });
+                settleAs("dismissed");
+              }}
+              size="compact"
+              variant="ghost-muted"
+            >
+              Don’t offer again
+            </Button>
+          ),
+        })}
+      >
+        <Button
+          disabled={settle.isPending}
+          onClick={() => {
+            settleAs("dismissed");
+          }}
+          size="compact"
+          variant="ghost-muted"
         >
-          <Button
-            disabled={settle.isPending}
-            onClick={() => {
-              settleAs("dismissed");
-            }}
-            size="compact"
-            variant="ghost-muted"
-          >
-            Not now
-          </Button>
-          <Button
-            onClick={() => {
-              void (picture ? readPicture() : Promise.resolve(null)).then(
-                (read) => {
-                  openReportDialog(
-                    feedbackReport({
-                      answerTo: report,
-                      chatId,
-                      onSent: () => {
-                        settleAs("sent");
-                      },
-                      ...(read ? { pictures: [pictureFile(read)] } : {}),
-                      surface: "agent-offer",
-                      tag: tag ?? (asked ? undefined : "bug"),
-                      writeup: {
-                        text: report
-                          ? `${writeup}\n\nFor report ${report}.`
-                          : writeup,
-                        title,
-                      },
-                    }),
-                  );
-                },
-              );
-            }}
-            size="compact"
-            variant="secondary"
-          >
-            Review and send
-          </Button>
-        </ChatBoxActions>
-      )}
+          Not now
+        </Button>
+        <Button
+          onClick={() => {
+            void (picture ? readPicture() : Promise.resolve(null)).then(
+              (read) => {
+                openReportDialog(
+                  feedbackReport({
+                    answerTo: report,
+                    chatId,
+                    onSent: () => {
+                      settleAs("sent");
+                    },
+                    ...(read ? { pictures: [pictureFile(read)] } : {}),
+                    surface: "agent-offer",
+                    tag: tag ?? (asked ? undefined : "bug"),
+                    writeup: {
+                      text: report
+                        ? `${writeup}\n\nFor report ${report}.`
+                        : writeup,
+                      title,
+                    },
+                  }),
+                );
+              },
+            );
+          }}
+          size="compact"
+          variant="secondary"
+        >
+          Review and send
+        </Button>
+      </ChatBoxActions>
     </ChatBox>
   );
 }
 
-/** The line of an offer the person took up. */
+/** What is left of a card once the person has sent what it asked for. */
 export function SentLine({ children }: { children: ReactNode }) {
-  return (
-    <ChatBoxLine className="flex items-center gap-1.5">
-      <CheckIcon className="size-3.5 shrink-0 text-brand-600 dark:text-brand-400" />
-      <span>{children}</span>
-    </ChatBoxLine>
-  );
+  return <ChatLine icon={<CheckIcon />}>{children}</ChatLine>;
 }
 
 /**
@@ -225,65 +219,56 @@ function SuggestApp({
   }
   const title =
     outcome === "sent" ? (
-      <span className="font-normal text-muted-foreground">
-        Thanks for suggesting {name}.
-      </span>
+      <>Thanks for suggesting {name}.</>
     ) : (
       <>
         {/* copy: jeremy */}
         Should we add {name} to the {APP_NAME} app directory?
       </>
     );
+  if (outcome === "sent") {
+    return <SentLine>{title}</SentLine>;
+  }
   return (
     <ChatBox>
       <ChatBoxHead
         end={
-          outcome === "sent" ? undefined : (
-            <Button
-              aria-label="Close"
-              className="-my-0.5 -mr-1.5 size-6"
-              disabled={isSettling}
-              onClick={onDismiss}
-              size="icon"
-              variant="ghost-muted"
-            >
-              <XIcon className="size-3.5" />
-            </Button>
-          )
+          <Button
+            aria-label="Close"
+            className="-my-0.5 -mr-1.5 size-6"
+            disabled={isSettling}
+            onClick={onDismiss}
+            size="icon"
+            variant="ghost-muted"
+          >
+            <XIcon className="size-3.5" />
+          </Button>
         }
-        icon={
-          outcome === "sent" ? (
-            <CheckIcon className="text-brand-600 dark:text-brand-400" />
-          ) : (
-            <ChatTeardropTextIcon />
-          )
-        }
+        icon={<ChatTeardropTextIcon />}
         title={title}
       />
-      {outcome !== "sent" && (
-        <ChatBoxActions>
-          <Button
-            onClick={() => {
-              openReportDialog(
-                feedbackReport({
-                  onSent,
-                  suggestedApp: name,
-                  surface: "suggest-app",
-                  tag: "idea",
-                  writeup: {
-                    text: writeup,
-                    title: `Add ${name} to the app directory`,
-                  },
-                }),
-              );
-            }}
-            size="compact"
-            variant="secondary"
-          >
-            <span className="max-w-60 truncate">Suggest {name}</span>
-          </Button>
-        </ChatBoxActions>
-      )}
+      <ChatBoxActions>
+        <Button
+          onClick={() => {
+            openReportDialog(
+              feedbackReport({
+                onSent,
+                suggestedApp: name,
+                surface: "suggest-app",
+                tag: "idea",
+                writeup: {
+                  text: writeup,
+                  title: `Add ${name} to the app directory`,
+                },
+              }),
+            );
+          }}
+          size="compact"
+          variant="secondary"
+        >
+          <span className="max-w-60 truncate">Suggest {name}</span>
+        </Button>
+      </ChatBoxActions>
     </ChatBox>
   );
 }

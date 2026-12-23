@@ -815,13 +815,13 @@ function TurnBody({
     ...(replyEnd?.askedOffers ?? []).flatMap((part) =>
       still(
         part.toolCallId,
-        "box",
+        part.output.offered && part.output.outcome === "sent" ? "line" : "box",
         !isHolding && <ToolOfferFeedback chatId={chatId} part={part} />,
       ),
     ),
     ...still(
       "rating-card",
-      "box",
+      replyEnd?.ratingCard?.data.outcome === "sent" ? "line" : "box",
       replyEnd?.ratingCard && !isHolding && (
         <RatingCard chatId={chatId} part={replyEnd.ratingCard} />
       ),

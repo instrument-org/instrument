@@ -8,7 +8,12 @@ import { promisify } from "node:util";
 import { Worker, type WorkerOptions } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setWatcherWorkerFactory, watch } from "./client";
+import {
+  MOST_WATCHER_WORKER_RESTARTS,
+  setWatcherWorkerFactory,
+  watch,
+  type WatcherWorkerFactory,
+} from "./client";
 
 /** The worker as Studio starts it, from its source, which Node runs as it is. */
 const startWorker = (options: WorkerOptions) =>
@@ -80,9 +85,18 @@ describe("watch with a watcher worker", () => {
     expect(watchers.opened).toBe(0);
   });
 
-  it("throws for a folder that is not there, as fs.watch does", () => {
+  it("ends a watch of a folder that is not there with ENOENT, and throws it at the folder's next open", async () => {
     setWatcherWorkerFactory(startWorker);
-    expect(() => watch(path.join(dir, "missing"), () => undefined)).toThrow(
+    const missing = path.join(dir, "missing");
+    const errors: Error[] = [];
+    // Nothing looks at the folder on this thread, so nothing throws here.
+    watch(missing, () => undefined).on("error", (error) => {
+      errors.push(error);
+    });
+    await vi.waitFor(() => {
+      expect(errors).toEqual([expect.objectContaining({ code: "ENOENT" })]);
+    }, WAIT);
+    expect(() => watch(missing, () => undefined)).toThrow(
       expect.objectContaining({ code: "ENOENT" }),
     );
   });
@@ -156,14 +170,18 @@ describe("watch with a watcher worker", () => {
     }, WAIT);
   });
 
-  it("ends open watches when the worker stops on its own, and opens later ones on this thread", async () => {
-    setWatcherWorkerFactory(
-      (options) =>
-        new Worker(
-          `require("node:worker_threads").parentPort.once("message", () => process.exit(1));`,
-          { ...options, eval: true },
-        ),
-    );
+  it("ends open watches when the worker stops on its own, and starts another for the next watch", async () => {
+    let started = 0;
+    setWatcherWorkerFactory((options) => {
+      started += 1;
+      // The first worker ends at its first message; the next one is real.
+      return started === 1
+        ? new Worker(
+            `require("node:worker_threads").parentPort.once("message", () => process.exit(1));`,
+            { ...options, eval: true },
+          )
+        : startWorker(options);
+    });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const errors: Error[] = [];
     watch(dir, () => undefined).on("error", (error) => {
@@ -175,12 +193,75 @@ describe("watch with a watcher worker", () => {
       ]);
     }, WAIT);
     const watchers = countThisThreadsWatchers();
-    watch(dir, () => undefined).close();
+    const heard: (null | string)[] = [];
+    const next = watch(dir, (_event, filename) => {
+      heard.push(filename);
+    });
+    await vi.waitFor(() => {
+      fs.writeFileSync(path.join(dir, "notes.txt"), String(Date.now()));
+      expect(heard).toContain("notes.txt");
+    }, WAIT);
+    next.close();
     watchers.stop();
-    expect(watchers.opened).toBe(1);
+    expect(started).toBe(2);
+    expect(watchers.opened).toBe(0);
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
   });
+
+  it.each<[string, WatcherWorkerFactory]>([
+    [
+      "stops on its own",
+      (options) =>
+        new Worker(
+          `require("node:worker_threads").parentPort.once("message", () => process.exit(1));`,
+          { ...options, eval: true },
+        ),
+    ],
+    [
+      "cannot start",
+      () => {
+        throw new Error("no worker here");
+      },
+    ],
+  ])(
+    "throws at every watch once the worker %s too often, opening none on this thread",
+    async (_name, start) => {
+      let started = 0;
+      setWatcherWorkerFactory((options) => {
+        started += 1;
+        return start(options);
+      });
+      const warn = vi
+        .spyOn(console, "warn")
+        .mockImplementation(() => undefined);
+      const watchers = countThisThreadsWatchers();
+      // Each watch either throws or ends with an error, as a stopped worker's do.
+      const opens = async () => {
+        try {
+          const watcher = watch(dir, () => undefined);
+          await new Promise<void>((resolve) => {
+            watcher.on("error", () => {
+              resolve();
+            });
+          });
+        } catch {
+          // Could not start.
+        }
+      };
+      for (let open = 0; open <= MOST_WATCHER_WORKER_RESTARTS; open += 1) {
+        await opens();
+      }
+      expect(() => watch(dir, () => undefined)).toThrow(
+        `Folder watches are off: the watcher worker stopped ${MOST_WATCHER_WORKER_RESTARTS + 1} times`,
+      );
+      watchers.stop();
+      expect(started).toBe(MOST_WATCHER_WORKER_RESTARTS + 1);
+      expect(watchers.opened).toBe(0);
+      expect(warn).toHaveBeenCalledTimes(MOST_WATCHER_WORKER_RESTARTS + 1);
+      warn.mockRestore();
+    },
+  );
 
   it("lets the process end while its only watch is not persistent", async () => {
     const client = pathToFileURL(path.join(import.meta.dirname, "client.ts"));

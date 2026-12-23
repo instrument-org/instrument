@@ -53,10 +53,6 @@ export {
   undoLeftOnPage,
 } from "./logic/server/routes/cdp-page-commands";
 export {
-  type AccountCheck,
-  checkAccountWithRequest,
-} from "./lib/check-account";
-export {
   type AppConnection,
   AppConnectionSchema,
   type AppConnectionStore,

@@ -1,10 +1,10 @@
 import {
-  type AIGatewayProviderConfig,
   decisionModelFor,
   DecisionRequestError,
   requestDecision,
   selectDecisionConfigs,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
+import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/schemas";
 import { OUR_MODELS } from "@instrument-org/shared";
 import ms from "ms";
 import { z } from "zod";

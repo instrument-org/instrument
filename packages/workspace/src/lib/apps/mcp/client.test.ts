@@ -1,3 +1,4 @@
+import { type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import http from "node:http";
@@ -19,6 +20,7 @@ import {
   withLocalMcpClient,
   withMcpClient,
 } from "./client";
+import { SignInAgainError } from "./sign-in-again-error";
 
 let server: http.Server;
 let baseUrl: string;
@@ -144,6 +146,30 @@ describe("withMcpClient", () => {
         "reason": "unauthorized",
       }
     `);
+  });
+
+  it("reports unauthorized when the app's sign-in is gone", async () => {
+    const goneSignIn: OAuthClientProvider = {
+      clientInformation: () => undefined,
+      clientMetadata: { redirect_uris: [] },
+      codeVerifier: () => "",
+      redirectToAuthorization: () => undefined,
+      redirectUrl: undefined,
+      saveCodeVerifier: () => undefined,
+      saveTokens: () => undefined,
+      tokens: () => {
+        throw new SignInAgainError("Sign in again");
+      },
+    };
+    const result = await withMcpClient({
+      authProvider: goneSignIn,
+      config: { headers: {}, url: baseUrl },
+      run: (client) => listMcpTools(client),
+    });
+
+    const { cause, reason } = result._unsafeUnwrapErr();
+    expect(reason).toBe("unauthorized");
+    expect(cause).toBeInstanceOf(SignInAgainError);
   });
 
   // A missing permission: signing in again would change nothing.

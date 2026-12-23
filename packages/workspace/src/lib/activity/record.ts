@@ -1,10 +1,7 @@
-import {
-  type AIGatewayProviderConfig,
-  namesSameModel,
-} from "@instrument-org/ai-gateway";
+import { namesSameModel } from "@instrument-org/ai-gateway/electron";
+import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/schemas";
 import {
   type LanguageModelUsage,
-  registerTelemetry,
   type Telemetry,
   type TelemetryOptions,
 } from "ai";
@@ -116,7 +113,7 @@ function usageColumns(usage: LanguageModelUsage | undefined) {
  * a generation is its own request. It reads timing, usage and ids, and never
  * the prompt or the output.
  */
-function activityRecorder(call: ActivityCall): Telemetry {
+export function activityRecorder(call: ActivityCall): Telemetry {
   const pending = new Map<string, { modelId: string; startedAt: number }>();
   const settle = (
     callId: string,
@@ -177,19 +174,4 @@ export function activityTelemetry(call: ActivityCall): TelemetryOptions {
     // the recorder reads neither the prompt nor the output anyway.
     integrations: [activityRecorder(call)],
   };
-}
-
-let registered = false;
-
-/**
- * Records every AI SDK call that passes no telemetry of its own, as Other.
- * A call that passes {@link activityTelemetry} replaces this one, so nothing
- * is counted twice.
- */
-export function registerActivityTelemetry() {
-  if (registered) {
-    return;
-  }
-  registered = true;
-  registerTelemetry(activityRecorder({ purpose: "other" }));
 }

@@ -22,7 +22,8 @@ import { DeviceIdSchema } from "../records/device-id";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { closeWorkspaceDb } from "../workspace-db";
 import { lineOf, rowOf } from "./log-file";
-import { activityTelemetry, registerActivityTelemetry } from "./record";
+import { activityTelemetry } from "./record";
+import { registerActivityTelemetry } from "./register-activity-telemetry";
 import { type ActivityEntry } from "./schema";
 import {
   activityCsv,

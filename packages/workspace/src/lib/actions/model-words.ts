@@ -1,7 +1,5 @@
-import {
-  AIGatewayModelURI,
-  getProviderMetadata,
-} from "@instrument-org/ai-gateway";
+import { getProviderMetadata } from "@instrument-org/ai-gateway/electron";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 
 /**
  * A model as the action log names it: its name and the provider it runs

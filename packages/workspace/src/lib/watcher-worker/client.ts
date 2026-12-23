@@ -1,4 +1,4 @@
-import { statSync, watch as fsWatch } from "node:fs";
+import { watch as fsWatch } from "node:fs";
 import { type Worker, type WorkerOptions } from "node:worker_threads";
 
 import type { ToWatcherWorker, WatcherError, WatcherNote } from "./protocol";
@@ -32,8 +32,19 @@ let factory: WatcherWorkerFactory | undefined;
 let running:
   | { watchers: Map<number, WorkerWatcher>; worker: Worker }
   | undefined;
-/** The worker ended on its own: watches open on the calling thread from then on. */
-let gaveUp = false;
+/**
+ * How many times the worker is started again after it stopped on its own (or
+ * could not start) in one run of the process. Past it, every watch throws
+ * (`workerGone`), as `fs.watch` does where the system refuses a watch, so
+ * each caller does what it does for a folder it cannot watch, and no watch
+ * opens on the calling thread.
+ */
+export const MOST_WATCHER_WORKER_RESTARTS = 3;
+
+/** How many times the worker stopped on its own or could not start. */
+let stops = 0;
+/** What the watch throws once the worker has stopped too often. */
+let workerGone: Error | undefined;
 let nextId = 1;
 /**
  * The paths whose last open in the worker `fs.watch` threw at, with what it
@@ -54,7 +65,8 @@ export function setWatcherWorkerFactory(
   next: WatcherWorkerFactory | undefined,
 ): void {
   factory = next;
-  gaveUp = false;
+  stops = 0;
+  workerGone = undefined;
   refusedOpens.clear();
   const stopping = running;
   running = undefined;
@@ -68,16 +80,19 @@ export function setWatcherWorkerFactory(
  * `fs.watch`, with the watcher in the process's watcher worker once one is
  * set (`setWatcherWorkerFactory`), so neither opening nor closing it holds
  * the calling thread: on macOS a `close` waits for the system's file events
- * service, seconds at a time while files change fast. Without a worker
- * (tests, scripts), or once the worker ended on its own, it is `fs.watch`
- * on this thread.
+ * service, seconds at a time while files change fast, and a look at a folder
+ * a synced drive has evicted can wait on the network. Without a worker
+ * (tests, scripts), it is `fs.watch` on this thread.
  *
- * A path that is not there throws here, as `fs.watch` does; any other
- * failure to open, and every later one, is the watch's `error`, after which
- * it is closed, and a failure to open is thrown here at the path's next open
- * too (`refusedOpens`). The watch opens in the worker just after this returns, so a
- * change in between may go unreported, as one does while a macOS watcher's
- * stream starts.
+ * A failure to open (a path that is not there included) and every later one
+ * is the watch's `error`, after which it is closed, and a failure to open is
+ * thrown here at the path's next open too (`refusedOpens`). The watch opens
+ * in the worker just after this returns, so a change in between may go
+ * unreported, as one does while a macOS watcher's stream starts.
+ *
+ * A worker that stops on its own ends its watches with an `error`, and the
+ * next watch starts another, up to {@link MOST_WATCHER_WORKER_RESTARTS}
+ * times; past that, and where a worker could not start, this throws.
  */
 export function watch(path: string, listener: WatchListener): Watcher;
 export function watch(
@@ -98,14 +113,13 @@ export function watch(
     throw new TypeError("A watch needs a listener");
   }
   const { persistent = true, recursive = false } = options;
-  const worker = factory && !gaveUp ? runningWorker(factory) : undefined;
-  if (!worker) {
+  if (!factory) {
     // As the caller asked, so a test's stand-in for `fs.watch` sees its call.
     return typeof optionsOrListener === "function"
       ? fsWatch(path, listener)
       : fsWatch(path, optionsOrListener, listener);
   }
-  statSync(path);
+  const worker = runningWorker(factory);
   const refused = refusedOpens.get(path);
   if (refused) {
     refusedOpens.delete(path);
@@ -201,19 +215,25 @@ class WorkerWatcher implements Watcher {
   }
 }
 
-/** The worker, started now where none runs; nothing where it could not start. */
+/**
+ * The worker, started now where none runs. Throws where it could not start,
+ * and once it has stopped more often than it is started again.
+ */
 function runningWorker(
   start: WatcherWorkerFactory,
-): typeof running | undefined {
+): NonNullable<typeof running> {
   if (running) {
     return running;
+  }
+  if (workerGone) {
+    throw workerGone;
   }
   let worker: Worker;
   try {
     worker = start({ name: "watcher" });
   } catch (error) {
-    giveUp(error);
-    return undefined;
+    stopped(error);
+    throw new Error("The watcher worker could not start", { cause: error });
   }
   const started = { watchers: new Map<number, WorkerWatcher>(), worker };
   running = started;
@@ -235,31 +255,38 @@ function runningWorker(
       keepAliveAsNeeded(started);
     }
   });
-  // Ends it too: `exit` follows.
+  // What it threw, for the log; `exit` follows.
+  let threw: unknown;
   worker.on("error", (error) => {
-    giveUp(error);
+    threw = error;
   });
-  worker.on("exit", () => {
+  worker.on("exit", (code) => {
     if (running !== started) {
       return;
     }
     running = undefined;
-    giveUp(new Error("The watcher worker stopped"));
+    stopped(threw ?? new Error(`The watcher worker exited with code ${code}`));
     endAll(started.watchers, "The watcher worker stopped");
   });
   return started;
 }
 
-function giveUp(error: unknown): void {
-  if (gaveUp) {
+/** Counts a worker that stopped or could not start, and says so in the log. */
+function stopped(cause: unknown): void {
+  stops += 1;
+  if (stops <= MOST_WATCHER_WORKER_RESTARTS) {
+    console.warn(
+      new Error("The watcher worker stopped; the next watch starts it again", {
+        cause,
+      }),
+    );
     return;
   }
-  gaveUp = true;
-  console.warn(
-    new Error("Folder watches open on the calling thread from now on", {
-      cause: error,
-    }),
+  workerGone = new Error(
+    `Folder watches are off: the watcher worker stopped ${stops} times`,
+    { cause },
   );
+  console.warn(workerGone);
 }
 
 function endAll(watchers: Map<number, WorkerWatcher>, message: string): void {

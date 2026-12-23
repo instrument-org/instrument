@@ -88,8 +88,10 @@ vi.mock("@instrument-org/ai-gateway/electron", async (importOriginal) => ({
       })),
     ),
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
+vi.mock("@instrument-org/workspace/check-account", () => ({
   checkAccountWithRequest: () => Promise.resolve({ state: "ready" }),
+}));
+vi.mock("@instrument-org/workspace/electron", () => ({
   newestActionIn: (_dir: string, which: (action: LoggedAction) => boolean) =>
     Promise.resolve(
       // `as`: the log above holds actions without their times, which nothing here reads.

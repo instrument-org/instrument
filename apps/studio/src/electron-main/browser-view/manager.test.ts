@@ -49,8 +49,20 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
 import { openTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 
+/** The window of each host that has one, by the host's id. */
+const windowsOfHosts = vi.hoisted(() => new Map<number, unknown>());
 vi.mock("electron", () => ({
-  BrowserWindow: { fromWebContents: () => null },
+  BrowserWindow: {
+    fromWebContents: ({ id }: { id: number }) => windowsOfHosts.get(id) ?? null,
+  },
+  WebContentsView: class {
+    readonly webContents: unknown;
+    constructor({ webContents }: { webContents: unknown }) {
+      this.webContents = webContents;
+    }
+    setBounds() {}
+    setVisible() {}
+  },
 }));
 vi.mock("./page-dialogs", () => ({
   answerAgentDialog: () => ({}),
@@ -904,6 +916,90 @@ describe("getBrowserViewManager", () => {
       expect(opensInFront()).toBe(false);
       guest.emit("before-mouse-event", {}, { type: "mouseDown" });
       expect(opensInFront()).toBe(true);
+    });
+
+    it.fails("closes a popup's hung page with its tab, after the window it opened in has gone", async () => {
+      const windowOf = (hostId: number) => {
+        const state = { isDestroyed: false };
+        const useView = () => {
+          if (state.isDestroyed) {
+            throw new Error("Object has been destroyed");
+          }
+        };
+        const host = Object.assign(hostWith(hostId), {
+          isDestroyed: () => state.isDestroyed,
+          isFocused: () => false,
+        });
+        windowsOfHosts.set(hostId, {
+          contentView: { addChildView: useView, removeChildView: useView },
+          getContentBounds: () => ({ height: 768, width: 1024 }),
+          isFocused: () => false,
+          on: vi.fn(),
+        });
+        return {
+          close: () => {
+            state.isDestroyed = true;
+            host.emit("destroyed");
+          },
+          host,
+        };
+      };
+      const opening = windowOf(1261);
+      windowOf(1262);
+      const manager = getBrowserViewManager();
+      const openerId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(openerId, partition, { webContentsId: 1261 })
+        .catch(() => undefined);
+      const { guest: opener } = attachGuest(opening.host, openerId, 12610);
+      guests.track(opener as unknown as WebContents, "webview");
+      const close = vi.fn();
+      const popup = new Proxy(
+        Object.assign(new EventEmitter(), {
+          close,
+          debugger: {
+            isAttached: () => true,
+            sendCommand: () => Promise.resolve(answersAnything()),
+          },
+          id: 12611,
+          isCrashed: () => false,
+          isDestroyed: () => false,
+          navigationHistory: {
+            canGoBack: () => false,
+            canGoForward: () => false,
+            getActiveIndex: () => 0,
+            getAllEntries: () => [],
+            length: () => 0,
+          },
+        }),
+        {
+          get: (target, key, receiver): unknown =>
+            key in target
+              ? Reflect.get(target, key, receiver)
+              : answersAnything(),
+        },
+      );
+      const [openFromPage] = opener.setWindowOpenHandler.mock.calls[0] ?? [];
+      const answer = openFromPage({
+        disposition: "new-window",
+        features: "popup,width=400",
+        frameName: "",
+        url: "https://accounts.example.com/authorize",
+      });
+      answer.createWindow({ webContents: popup });
+      const popupId = idsIn(1261).find((id) => id !== openerId);
+      expect(popupId).toBeDefined();
+
+      manager.handOffGuestsOf(1261, 1262, []);
+      expect(idsIn(1262)).toContain(popupId);
+      opening.close();
+      const closed = manager.browser.closeTarget(popupId as BrowserTargetId);
+      expect(close).toHaveBeenLastCalledWith({ waitForBeforeUnload: true });
+      // The page never answers that, so what is left is the close that does not ask.
+      await vi.advanceTimersByTimeAsync(60_000);
+      await closed;
+
+      expect(close).toHaveBeenLastCalledWith();
     });
 
     it("tells the workspace once of a burst of the person's scrolling in a page, and again once it opens anew", () => {

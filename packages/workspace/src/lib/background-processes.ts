@@ -1052,7 +1052,9 @@ function allocateId(chatId: ChatId): string {
  *
  * A final output the shell spilled (`spillFile`) arrives as its head and tail
  * only, so it is compared by its file, and where it is appended, the line
- * after it names the file the whole of it is in.
+ * after it names the file the whole of it is in. One that matches what
+ * streamed is still named when the log lacks part of the stream: bytes
+ * dropped before promotion, past the log's size limit, or after a failed write.
  */
 function appendFinalOutput({
   outcome: { output, spillFile, spillMatchesStream },
@@ -1080,6 +1082,16 @@ function appendFinalOutput({
       ? spillMatchesStream === true
       : record.handle.matchesStreamedOutput(output)
   ) {
+    if (
+      spillFile &&
+      (record.prePromotionOmittedBytes > 0 ||
+        record.logWriter.omittedBytes > 0 ||
+        record.logWriter.errorMessage)
+    ) {
+      record.spillFilePath = spillFile.path;
+      record.buffer.write(whole);
+      void record.logWriter.write(whole);
+    }
     return;
   }
   if (spillFile) {

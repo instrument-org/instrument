@@ -76,21 +76,26 @@ export function useTaskBackgroundProcesses(
   );
 
   // A revision counter, not the list: the popover is usually closed, and what
-  // changes is whether anything is running at all.
+  // changes is whether anything is running at all. Each event is read as its
+  // own object, not by its revision: the stream called again on the host's
+  // next run, whose processes all ended with the last, opens at revision 0,
+  // which can be the revision it was at.
   const { data: changed } = useQuery(
     rpcClient.workspace.chats.backgroundProcesses.events.changed.experimental_liveOptions(
-      { input: chatId === undefined ? skipToken : { id: chatId } },
+      {
+        input: chatId === undefined ? skipToken : { id: chatId },
+        structuralSharing: false,
+      },
     ),
   );
-  const revision = changed?.revision;
   useEffect(() => {
-    if (revision === undefined) {
+    if (changed === undefined) {
       return;
     }
     void queryClient.invalidateQueries({
       queryKey: rpcClient.workspace.chats.backgroundProcesses.list.key(),
     });
-  }, [revision, queryClient]);
+  }, [changed, queryClient]);
 
   return processes ?? [];
 }

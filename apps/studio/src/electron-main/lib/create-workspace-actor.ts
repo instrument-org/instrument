@@ -120,6 +120,13 @@ let hostProcess: ReturnType<typeof startHostProcess> | undefined;
 /** Whether a run of the host has started the workspace's background work (`startBackgroundWork`). */
 let backgroundStarted = false;
 
+/**
+ * Whether the launch's upgrades were made in the host process running now,
+ * whose runs may then start (`startRuns`): not yet for a host started
+ * afresh.
+ */
+let upgraded = false;
+
 /** What the workspace's start set up in main once the upgrades were done, once for the app's run. */
 let opened:
   | {
@@ -170,9 +177,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   hostProcess ??= startHostProcess({ buildInput, services });
   if (startedAfresh) {
     startHostProcessAfresh(hostProcess);
+    upgraded = false;
   }
   const { runs, supervisor: workspaceHost } = hostProcess;
-  if (opened && !startedAfresh) {
+  if (opened && upgraded) {
     return opened;
   }
   try {
@@ -192,6 +200,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       error,
     );
   }
+  upgraded = true;
   if (opened) {
     // Main's side is up already, so the fresh host's first run starts at once.
     const started = timeBootStep("startHostRuns", () => runs.startRuns());

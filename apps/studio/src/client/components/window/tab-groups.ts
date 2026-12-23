@@ -32,7 +32,7 @@ import {
   returnAfterArrival,
 } from "./group-return";
 import { chatListOptions } from "./chat-list-query";
-import { type Chat, draftTitle } from "./chats";
+import { type Chat, draftName } from "./chats";
 import { isGroupScreenHref } from "./group-screen";
 import { sidebarRowOrderAtom, sidebarWellGroupsAtom } from "./held-chord-hints";
 import { useTabGroupsElsewhere, windowTabGroupsAtom } from "./open-groups";
@@ -78,7 +78,7 @@ import {
  * One tab group as the sidebar lists it. Its row is titled by the tab up on
  * its side with the keyboard; `kind` says what else it shows: a chat up on
  * either side (the side with the keyboard first), whose latest line and
- * state its row shows, a new chat with words in it up with the keyboard, or
+ * state its row shows, a new chat its draft names up with the keyboard, or
  * tabs alone. A chat's state is the chat's own, so every row with a tab up
  * on one chat shows it. A group is `pinned` by its own pin, and listed in
  * its `project`, whatever its chats are filed under.
@@ -130,11 +130,6 @@ export function isPinnedGroup(entry: TabGroup): boolean {
   return entry.pinned;
 }
 
-/** What a new chat is called by its words alone: "New Tab" until it has some. */
-function draftWordsTitle(draft: Draft): string {
-  return draft.words.trim() === "" ? "New Tab" : draftTitle(draft.words);
-}
-
 /**
  * Whether a draft is worth keeping: a new chat's, not on its way, with
  * words or files in it.
@@ -174,11 +169,10 @@ function openEntry(
   const draft =
     draftId === undefined
       ? undefined
-      : drafts.find(
-          (entry) => entry.id === draftId && entry.words.trim() !== "",
-        );
-  if (draft) {
-    return { ...own, draft, kind: "draft", title: draftWordsTitle(draft) };
+      : drafts.find((entry) => entry.id === draftId);
+  const title = draft && draftName(draft);
+  if (draft && title !== undefined) {
+    return { ...own, draft, kind: "draft", title };
   }
   return { ...own, kind: "tabs", title: "New Tab" };
 }

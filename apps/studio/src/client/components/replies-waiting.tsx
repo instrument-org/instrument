@@ -13,6 +13,7 @@ import { CircleDashedIcon } from "@phosphor-icons/react/CircleDashed";
 import { useAtomValue } from "jotai";
 
 import { RelativeTime } from "./relative-time";
+import { draftName } from "./window/chats";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -72,8 +73,9 @@ export function RepliesWaiting({
               onSwapIn(draft.id);
             }}
           >
-            <span className="line-clamp-2 w-full">
-              {firstWords(draft.words) || "Nothing written yet"}
+            <span className="line-clamp-2 w-full wrap-break-word">
+              {firstWords(draft.words) ||
+                (draftName(draft) ?? "Nothing written yet")}
             </span>
             <span
               className="text-xs text-muted-foreground"

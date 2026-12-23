@@ -111,7 +111,7 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import { osConventions } from "@/client/lib/utils";
 import { draftsAtom } from "@/client/drafts/store";
 import { appTabsAtom } from "./app-tabs";
-import { draftTitle } from "./chats";
+import { draftName } from "./chats";
 import { type ScreenNames } from "./screen-presentation";
 import { closedText } from "./closed-groups";
 import { draftOfTab } from "@/shared/window/tab-model";
@@ -1305,9 +1305,10 @@ export function useOpeners({
     const unsentIn = (group: string): Record<string, string> =>
       Object.fromEntries(
         windowTabs.allTabs.flatMap((tab) => {
-          const draft = tab.group === group ? draftOfTab(tab) : undefined;
-          const words = drafts.find((each) => each.id === draft)?.words ?? "";
-          return words.trim() === "" ? [] : [[tab.id, draftTitle(words)]];
+          const id = tab.group === group ? draftOfTab(tab) : undefined;
+          const draft = drafts.find((each) => each.id === id);
+          const name = draft && draftName(draft);
+          return name === undefined ? [] : [[tab.id, name]];
         }),
       );
     const heldIn = (group: string) => windowTabs.groupOwn[group]?.lead;

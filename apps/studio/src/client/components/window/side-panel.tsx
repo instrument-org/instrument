@@ -145,7 +145,7 @@ import {
   type Chat,
   type ChatFilters,
   type ChatPlace,
-  draftTitle,
+  draftName,
   emptyLineFor,
   searchPlaceholderFor,
   hasWords,
@@ -1808,7 +1808,7 @@ export function AllChats({
   const drafts = isDrafts
     ? listedDrafts.filter((draft) =>
         hasWords(filters.search, [
-          draftTitle(draft.words),
+          draftName(draft) ?? "New chat",
           draft.words,
           projectNames.get(draft.projectId ?? "") ?? "",
         ]),

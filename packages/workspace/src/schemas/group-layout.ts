@@ -82,7 +82,7 @@ export type PageMark = z.output<typeof PageMarkSchema>;
  * written to a chat's log, which keeps the layout alone.
  */
 export const ListedGroupSchema = LayoutSnapshotSchema.extend({
-  /** The words typed and not sent in a new chat's tab, by the tab's id. */
+  /** What a new chat's tab has not sent, by the tab's id: the words typed, or with none the names of the files it holds. */
   drafts: z.record(z.string(), z.string()).optional(),
   /** What a page's tab is marked with, by the tab's id. */
   marks: z.record(z.string(), PageMarkSchema).optional(),

@@ -103,8 +103,34 @@ export class CopierClient implements DevicesCopy {
     this.#restartDelaysMs = options.restartDelaysMs ?? RESTART_DELAYS_MS;
   }
 
-  /** Starts the copier. */
+  /** Starts the copier, as the app launches. */
   start(): void {
+    this.#dropUnfinishedTrashNotes();
+    this.#startCopier();
+  }
+
+  /**
+   * Drops the note of each chat still in the local copy: the app ended in
+   * the middle of its trash, before it moved, or of its put back, and as
+   * the app launches neither is under way. With its note the copier would
+   * leave the chat alone, sending and taking in nothing of it.
+   */
+  #dropUnfinishedTrashNotes(): void {
+    const { chatsDir, trashedDir } = this.#layout;
+    try {
+      fs.mkdirSync(trashedDir, { recursive: true });
+      // oxlint-disable-next-line studio/no-sync-content-read -- the notes are in the local copy, on this computer's disk, and have to go before the copier starts
+      for (const chat of fs.readdirSync(trashedDir)) {
+        if (fs.existsSync(path.join(chatsDir, chat))) {
+          fs.rmSync(path.join(trashedDir, chat), { force: true });
+        }
+      }
+    } catch (error) {
+      this.#onError(error);
+    }
+  }
+
+  #startCopier(): void {
     if (this.#stopped || this.#connection) {
       return;
     }
@@ -414,7 +440,7 @@ export class CopierClient implements DevicesCopy {
     const delay = delays[Math.min(this.#ends - 1, delays.length - 1)] ?? 0;
     this.#restartTimer = setTimeout(() => {
       this.#restartTimer = undefined;
-      this.start();
+      this.#startCopier();
     }, delay);
     this.#restartTimer.unref();
   }

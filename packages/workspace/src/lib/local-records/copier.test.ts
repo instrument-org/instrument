@@ -584,46 +584,71 @@ describe("the copier, through main's client", () => {
     expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0));
   });
 
-  it("takes a chat trashed here out of the folder once a folder an earlier build made again for it holds only what the folder has", async () => {
+  it("copies a chat again once the app launches after ending before its trash moved it", async () => {
     const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
-    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
-    const theirLine = recordLine(
-      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
+    const before = copierAndClient();
+    await before.client.settled();
+    before.client.chatTrashing(CHAT);
+    before.client.stop();
+
+    const { client } = copierAndClient();
+    fs.appendFileSync(path.join(local().chatsDir, CHAT, mine), logLine(1));
+    await client.settled();
+
+    expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0) + logLine(1));
+  });
+
+  it("keeps the note of a chat on its way to the Trash as the copier restarts", async () => {
+    write(
+      path.join(local().chatsDir, CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),
+      logLine(0),
     );
-    write(dataDir("chats", CHAT, mine), logLine(0));
-    write(dataDir("chats", CHAT, theirs), theirLine);
+    const { client, connects, crash } = copierAndClient();
+    await client.settled();
+    client.chatTrashing(CHAT);
+
+    crash();
+    await vi.waitFor(() => {
+      expect(connects()).toBe(2);
+    });
+    await client.settled();
+
+    expect(fs.existsSync(path.join(local().trashedDir, CHAT))).toBe(true);
+  });
+
+  it("copies a chat again an hour after a trash that never moved it", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
     const { client } = copierAndClient();
     await client.settled();
-    const chatHere = path.join(local().chatsDir, CHAT);
     client.chatTrashing(CHAT);
-    const trash = path.join(dir.path, "Trash");
-    fs.mkdirSync(trash);
-    fs.renameSync(chatHere, path.join(trash, CHAT));
-    // The earlier build's look made the chat's folder again, and a line
-    // was written in it that the folder lacks.
-    write(path.join(chatHere, theirs), theirLine);
-    write(path.join(chatHere, mine), logLine(0) + logLine(1));
-    client.chatTrashed(CHAT);
     await client.settled();
-    // Its trash may still be under way.
-    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(true);
-
     const note = path.join(local().trashedDir, CHAT);
+    expect(fs.existsSync(note)).toBe(true);
+
     const hoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
     fs.utimesSync(note, hoursAgo, hoursAgo);
     await client.settled();
-    // The line only the local copy has keeps it where it is.
-    expect(read(path.join(chatHere, mine))).toBe(logLine(0) + logLine(1));
-    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(true);
 
-    write(path.join(chatHere, mine), logLine(0));
-    await client.settled();
-    expect(fs.existsSync(chatHere)).toBe(false);
-    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
     expect(fs.existsSync(note)).toBe(false);
-    expect(read(path.join(local().trashedFromFolderDir, CHAT, theirs))).toBe(
-      theirLine,
+    expect(read(path.join(local().chatsDir, CHAT, mine))).toBe(logLine(0));
+    expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0));
+  });
+
+  it("copies a chat again once the copier starts after a put back ended before the chat left the Trash", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    // The folder made meanwhile, moved out of the way, and nothing back yet.
+    write(
+      path.join(local().chatsDir, `.${CHAT}.1a2b3c4d.tmp`, mine),
+      logLine(0),
     );
+    write(path.join(local().trashedDir, CHAT), "");
+    const { client } = copierAndClient();
+    await client.settled();
+
+    expect(fs.existsSync(path.join(local().trashedDir, CHAT))).toBe(false);
+    expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0));
   });
 
   it("puts back from the Trash the lines another device wrote that were never taken in here", async () => {

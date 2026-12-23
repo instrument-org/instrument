@@ -274,8 +274,10 @@ function githubRepositoryOf(address: string): string | undefined {
   ) {
     return undefined;
   }
-  const [owner = "", named = ""] = url.pathname.split("/").filter(Boolean);
-  const [repo = ""] = named.split("@");
+  const [owner = "", repoAtSkill = ""] = url.pathname
+    .split("/")
+    .filter(Boolean);
+  const [repo = ""] = repoAtSkill.split("@");
   // No GitHub account has a dot in its name; a website's host does, which is
   // what skills.sh has in the owner's place for a skill a site publishes.
   return /^[\w-]+$/.test(owner) && /^[\w.-]+$/.test(repo)

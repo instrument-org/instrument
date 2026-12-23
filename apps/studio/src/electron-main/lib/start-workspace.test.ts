@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Each of main's starters of the workspace, counted as it runs. */
 const { calls, startTray, workspaceActor } = vi.hoisted(() => {
-  const calls: string[] = [];
+  const started: string[] = [];
   return {
-    calls,
+    calls: started,
     startTray: { fails: false },
     workspaceActor: {
       next: undefined as undefined | Promise<unknown>,

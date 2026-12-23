@@ -43,7 +43,7 @@ export async function doPictureJob<K extends PictureJobKind>(
   } = {
     join: joinPieces,
     pages: pagePictures,
-    png: (input) => encodePng(input, { fast: input.fast }),
+    png: (picture) => encodePng(picture, { fast: picture.fast }),
     window: maskedWindow,
   };
   return await jobs[kind](input);

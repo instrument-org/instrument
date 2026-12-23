@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vitest";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { Worker } from "node:worker_threads";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   createStackWatch,
   describeStack,
   framesOfStack,
-} from "./main-thread-stacks";
+  type StackTaken,
+} from "./thread-stacks";
 
 describe("createStackWatch", () => {
   it("sleeps until main would be late while main keeps time", () => {
@@ -117,5 +121,73 @@ describe("describeStack", () => {
     expect(describeStack({ beats: 1, frames, waitedMs: 0 })).toBe(
       "stack: f0 < f1 < f2 < f3 < f4 < f5 < f6 < f7 < … < f27 < f28 < f29",
     );
+  });
+});
+
+describe("runStackSampler", () => {
+  const workers: Worker[] = [];
+  const timers: NodeJS.Timeout[] = [];
+  afterEach(async () => {
+    for (const timer of timers.splice(0)) {
+      clearInterval(timer);
+    }
+    await Promise.all(workers.splice(0).map((worker) => worker.terminate()));
+  });
+
+  /** The sampler in a worker of this process, watching this thread beat on a stall monitor's timer, and what it sends. */
+  function startSampler() {
+    const beats = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
+    const beatAt = new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT);
+    const counts = new Int32Array(beats);
+    const times = new BigInt64Array(beatAt);
+    const beat = () => {
+      Atomics.store(times, 0, process.hrtime.bigint());
+      Atomics.add(counts, 0, 1);
+    };
+    beat();
+    timers.push(setInterval(beat, 100));
+    // As plain Node, as it runs in a watchdog's worker: the module imports
+    // nothing else.
+    const moduleUrl = pathToFileURL(
+      path.join(import.meta.dirname, "thread-stacks.ts"),
+    ).href;
+    const worker = new Worker(
+      `const { parentPort, workerData } = require("node:worker_threads");
+      import(${JSON.stringify(moduleUrl)}).then(({ runStackSampler }) =>
+        runStackSampler(workerData, (message) => parentPort.postMessage(message)));`,
+      { eval: true, workerData: { beatAt, beats } },
+    );
+    workers.push(worker);
+    const taken: StackTaken[] = [];
+    worker.on("message", (message: StackTaken) => taken.push(message));
+    return { taken, worker };
+  }
+
+  /** Holds this thread `ms` without yielding, as a loop that never ends would. */
+  function spinForTheSampler(ms: number) {
+    const until = performance.now() + ms;
+    while (performance.now() < until) {
+      // Spin without yielding.
+    }
+  }
+
+  it("takes the stack of a stall, naming the code that holds the thread", async () => {
+    const { taken, worker } = startSampler();
+    await new Promise((resolve) => worker.once("online", resolve));
+    // Long enough for the worker to load the module and start looking.
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    // A stall of this thread before now has a stack of its own.
+    const before = taken.length;
+
+    spinForTheSampler(800);
+    await vi.waitFor(() => {
+      expect(taken.length).toBeGreaterThan(before);
+    });
+
+    expect(taken[before]?.stack).toMatchObject({
+      frames: expect.arrayContaining([
+        expect.stringMatching(/^spinForTheSampler \(thread-stacks\.test\.ts:/),
+      ]),
+    });
   });
 });

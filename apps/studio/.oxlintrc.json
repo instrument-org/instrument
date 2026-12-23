@@ -117,7 +117,6 @@
             "src/electron-main/lib/extract-archive.ts": 1,
             "src/electron-main/lib/file-open-target/resolve-linux.ts": 1,
             "src/electron-main/lib/grok-account.ts": 1,
-            "src/electron-main/lib/main-thread-stacks.ts": 1,
             "src/electron-main/lib/output-folder-icon-linux.ts": 1,
             "src/electron-main/lib/output-folder-icon.ts": 2,
             "src/electron-main/lib/report-redaction.ts": 1,

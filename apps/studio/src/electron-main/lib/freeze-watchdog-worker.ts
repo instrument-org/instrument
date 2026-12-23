@@ -1,3 +1,7 @@
+import {
+  runStackSampler,
+  type StackTaken,
+} from "@instrument-org/shared/thread-stacks";
 import { parentPort, workerData } from "node:worker_threads";
 
 import {
@@ -5,7 +9,6 @@ import {
   type FreezeWatchdogData,
   runFreezeWatchdog,
 } from "./main-thread-freezes";
-import { runStackSampler, type StackTaken } from "./main-thread-stacks";
 
 // The worker `startFreezeWatchdog` starts. `workerData` is what that call
 // built, typed there.

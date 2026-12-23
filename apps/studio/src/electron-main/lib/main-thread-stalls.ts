@@ -6,13 +6,12 @@ import {
   describeStall,
   watchGarbageCollection,
 } from "@instrument-org/shared/thread-stalls";
-
 import {
   describeStack,
-  type MainStack,
   STALL_MS,
+  type ThreadStack,
   TICK_MS,
-} from "./main-thread-stacks";
+} from "@instrument-org/shared/thread-stacks";
 
 const log = createScopedLogger("mainThread");
 
@@ -122,7 +121,7 @@ export function watchMainThreadStalls({
 }: {
   onStall: () => void;
   onTick: () => number;
-  stackOf: (beats: number) => MainStack | undefined;
+  stackOf: (beats: number) => ThreadStack | undefined;
 }) {
   let last = performance.now();
   let lastCpu = process.threadCpuUsage();

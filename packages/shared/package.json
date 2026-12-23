@@ -34,6 +34,7 @@
     "./secrets": "./src/secrets.ts",
     "./skill-mention": "./src/skill-mention.ts",
     "./strip-markdown": "./src/strip-markdown.ts",
+    "./thread-stacks": "./src/thread-stacks.ts",
     "./thread-stalls": "./src/thread-stalls.ts",
     "./windows-version": "./src/windows-version.ts"
   },

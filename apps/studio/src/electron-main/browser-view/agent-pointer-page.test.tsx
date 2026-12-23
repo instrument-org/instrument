@@ -53,6 +53,8 @@ function drawPointer() {
     partitionDir: "/tmp/partition" as AbsolutePath,
     targetId: browserTargetOf(StoreId.newTabId()) as BrowserTargetId,
   });
+  // The press waits for the page to draw it only in a tab a slot shows.
+  entry.shown = true;
   // Cast: only the members the pointer touches are faked.
   entry.webContents = {
     executeJavaScriptInIsolatedWorld: (

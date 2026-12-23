@@ -97,14 +97,50 @@ describe("answerCapture", () => {
     ]);
   });
 
-  it("sends a clip within the viewport on as asked", async () => {
-    const send = vi.fn(() => Promise.resolve({ data: "sent" }));
-    const params = { clip: { height: 1, scale: 1, width: 1, x: 0, y: 0 } };
+  it("takes a clip in view out of the visible viewport at the page's zoom, without reaching beyond it", async () => {
+    const capture = captureOf();
+    capture.hold.mockResolvedValue({ pageZoom: 0.5 });
+    // A guest that draws a tenth of a pixel to a unit, each row of the
+    // capture its own gray.
+    const send = vi.fn((method: string) =>
+      Promise.resolve(
+        method === "Page.getLayoutMetrics"
+          ? {
+              cssVisualViewport: {
+                clientHeight: 1600,
+                clientWidth: 2560,
+                pageX: 200,
+                pageY: 400,
+              },
+            }
+          : { data: encodePng(rowsFrom(128, 80, 0)).toString("base64") },
+      ),
+    );
 
-    await expect(
-      asked(captureOf(), "Page.captureScreenshot", params, send),
-    ).resolves.toEqual({ data: "sent" });
-    expect(send.mock.calls).toEqual([["Page.captureScreenshot", params]]);
+    const { data } = (await asked(
+      capture,
+      "Page.captureScreenshot",
+      { clip: { height: 100, scale: 1, width: 200, x: 300, y: 500 } },
+      send,
+    )) as Protocol.Page.CaptureScreenshotResponse;
+
+    const image = decodePng(Buffer.from(data, "base64"));
+    expect({
+      sent: send.mock.calls[1],
+      size: [image.width, image.height],
+      rows: rowValues(image),
+    }).toEqual({
+      sent: [
+        "Page.captureScreenshot",
+        {
+          captureBeyondViewport: false,
+          clip: { height: 800, scale: 1, width: 1280, x: 100, y: 200 },
+          format: "png",
+        },
+      ],
+      size: [10, 5],
+      rows: [5, 6, 7, 8, 9],
+    });
   });
 
   it("refuses a capture or print sent to a frame", async () => {
@@ -198,7 +234,14 @@ describe("answerCapture", () => {
     const send = vi.fn((method: string) =>
       Promise.resolve(
         method === "Page.getLayoutMetrics"
-          ? { cssVisualViewport: { clientHeight: 1600, clientWidth: 2560 } }
+          ? {
+              cssVisualViewport: {
+                clientHeight: 1600,
+                clientWidth: 2560,
+                pageX: 0,
+                pageY: 0,
+              },
+            }
           : { data: encodePng(rowsFrom(250, 150, 0)).toString("base64") },
       ),
     );

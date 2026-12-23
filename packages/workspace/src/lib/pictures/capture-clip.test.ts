@@ -11,7 +11,7 @@ import {
 import { drawPiece, joinPieces, type PiecesToJoin } from "./join-pieces";
 import { type Bitmap, encodePng } from "./png";
 
-const VIEWPORT = { clientHeight: 800, clientWidth: 1280 };
+const VIEWPORT = { clientHeight: 800, clientWidth: 1280, pageX: 0, pageY: 0 };
 
 /** A bitmap of one value per pixel, so a joined image reads as a grid of names. */
 function filled(width: number, height: number, value: number): Bitmap {
@@ -340,7 +340,7 @@ describe("captureClip", () => {
           format: "png",
         },
         send,
-        viewport: { clientHeight: 1600, clientWidth: 2560 },
+        viewport: { clientHeight: 1600, clientWidth: 2560, pageX: 0, pageY: 0 },
       }),
     );
 
@@ -380,6 +380,8 @@ describe("captureClip", () => {
       viewport: {
         clientHeight: 727.272_705_078_125,
         clientWidth: 1163.636_352_539_062_5,
+        pageX: 0,
+        pageY: 0,
       },
     });
 
@@ -392,6 +394,40 @@ describe("captureClip", () => {
       [1280, 800],
       [1280, 800],
     ]);
+  });
+
+  it("sizes a zoomed clip by the whole pixels it comes out as", async () => {
+    const asJoined = vi.fn((_pieces: PiecesToJoin) =>
+      Promise.resolve(new Uint8Array()),
+    );
+    // Two pixels to a unit.
+    const send = vi.fn((request: Protocol.Page.CaptureScreenshotRequest) =>
+      Promise.resolve({
+        data: encodePng(
+          filled(
+            Math.round((request.clip?.width ?? 0) * 2),
+            Math.round((request.clip?.height ?? 0) * 2),
+            0,
+          ),
+        ).toString("base64"),
+      }),
+    );
+
+    // 200 by 120 at 110% is 220.00000000000003 by 132.00000000000003.
+    await captureClip({
+      join: asJoined,
+      pageZoom: 1.1,
+      request: {
+        captureBeyondViewport: true,
+        clip: { height: 120, scale: 1, width: 200, x: 0, y: 2000 },
+        format: "png",
+      },
+      send,
+      viewport: { ...VIEWPORT, clientHeight: 727.27, clientWidth: 1163.64 },
+    });
+
+    const joined = asJoined.mock.calls[0]?.[0];
+    expect([joined?.width, joined?.height]).toEqual([440, 264]);
   });
 
   it("cuts a capture that would come out larger than the cap to the cap exactly", async () => {

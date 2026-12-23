@@ -49,10 +49,8 @@ export const base64Of = (bytes: Uint8Array) =>
  * Answers a page capture or print the way the guest's debugger would, with
  * main giving only what it alone can (`BrowserConfig.capture`): the
  * viewport's pixels, the printed PDF's bytes, and a hold on the page while
- * a capture beyond the viewport is taken a piece at a time through `send`.
- * Encoding, joining the pieces and the base64 of the answer are done here.
- * A capture with a clip inside the viewport is the debugger's, sent on as
- * asked.
+ * a capture of a clip is taken a piece at a time through `send`. Encoding,
+ * joining the pieces and the base64 of the answer are done here.
  */
 export async function answerCapture({
   capture,
@@ -87,12 +85,12 @@ export async function answerCapture({
   // agent-browser's params, typed by the protocol rather than checked.
   const asked = (params ?? {}) as Protocol.Page.CaptureScreenshotRequest;
   // agent-browser asks for an element (a selector or a ref) and for the
-  // whole page (`--full`) the same way: beyond the viewport, with a clip in
-  // document coordinates. Either is taken a viewport's worth at a time,
-  // since the `<webview>` guest's compositor surface is pinned to the
-  // viewport and Chromium fills a larger clip by repeating the first
-  // viewport's worth.
-  if (asked.captureBeyondViewport === true) {
+  // whole page (`--full`) the same way: with a clip in document
+  // coordinates, beyond the viewport unless the clip is in view. Either is
+  // taken a viewport's worth at a time, since the `<webview>` guest's
+  // compositor surface is pinned to the viewport and Chromium fills a
+  // larger clip by repeating the first viewport's worth.
+  if (asked.captureBeyondViewport === true || asked.clip) {
     // The debugger's answer, typed by the protocol rather than checked.
     const metrics = (await send(
       "Page.getLayoutMetrics",
@@ -137,9 +135,6 @@ export async function answerCapture({
     } finally {
       capture.release(targetId);
     }
-  }
-  if (asked.clip) {
-    return await send(method, params);
   }
   // The viewport: the shape agent-browser's `screenshot` and its recorder
   // ask for.

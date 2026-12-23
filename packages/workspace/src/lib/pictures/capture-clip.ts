@@ -98,6 +98,40 @@ export function viewportPiecesOf(
 }
 
 /**
+ * The piece that is the visible viewport, for a clip that lies inside it,
+ * which is then taken without reaching beyond the viewport: the capture
+ * agent-browser asks for of an element in view, which fires no `resize` on
+ * the page. Undefined for a clip that does not.
+ */
+export function visiblePieceOf(
+  clip: Clip,
+  viewport: Pick<
+    Protocol.Page.VisualViewport,
+    "clientHeight" | "clientWidth" | "pageX" | "pageY"
+  >,
+): Piece | undefined {
+  const width = Math.max(1, Math.floor(viewport.clientWidth / clip.scale));
+  const height = Math.max(1, Math.floor(viewport.clientHeight / clip.scale));
+  const inside =
+    clip.x >= viewport.pageX &&
+    clip.y >= viewport.pageY &&
+    clip.x + clip.width <= viewport.pageX + width &&
+    clip.y + clip.height <= viewport.pageY + height;
+  return inside
+    ? {
+        clip: {
+          height,
+          scale: clip.scale,
+          width,
+          x: viewport.pageX,
+          y: viewport.pageY,
+        },
+        skip: { x: clip.x - viewport.pageX, y: clip.y - viewport.pageY },
+      }
+    : undefined;
+}
+
+/**
  * Captures a clip that lies anywhere in the document, an element or the
  * whole page, without scrolling it. A `<webview>` guest draws a clip beyond
  * the viewport correctly only up to the viewport's own size, and past that
@@ -133,7 +167,11 @@ export async function captureClip({
   request: Protocol.Page.CaptureScreenshotRequest & { clip: Clip };
   /** Sends one capture to the guest's debugger. */
   send: (request: Protocol.Page.CaptureScreenshotRequest) => Promise<unknown>;
-  viewport: Pick<Protocol.Page.LayoutViewport, "clientHeight" | "clientWidth">;
+  /** The visible viewport, where it lies in the document and its size. */
+  viewport: Pick<
+    Protocol.Page.VisualViewport,
+    "clientHeight" | "clientWidth" | "pageX" | "pageY"
+  >;
 }): Promise<unknown> {
   const request = { ...asked, clip: clipAtZoom(asked.clip, pageZoom) };
   // In the guest's units the viewport is whole pixels, which the zoomed
@@ -141,8 +179,12 @@ export async function captureClip({
   const viewport = {
     clientHeight: Math.round(laidOut.clientHeight * pageZoom),
     clientWidth: Math.round(laidOut.clientWidth * pageZoom),
+    pageX: laidOut.pageX * pageZoom,
+    pageY: laidOut.pageY * pageZoom,
   };
-  const firstClip = viewportPiecesOf(request.clip, viewport)[0]?.[0]?.clip;
+  const visible = visiblePieceOf(request.clip, viewport);
+  const firstClip =
+    visible?.clip ?? viewportPiecesOf(request.clip, viewport)[0]?.[0]?.clip;
   if (!firstClip) {
     return await send(request);
   }
@@ -151,6 +193,7 @@ export async function captureClip({
     // The debugger's answer, typed by the protocol rather than checked.
     const { data } = (await send({
       ...rest,
+      captureBeyondViewport: !visible,
       clip,
       format: "png",
     })) as Protocol.Page.CaptureScreenshotResponse;
@@ -169,7 +212,7 @@ export async function captureClip({
     y: first.height / firstClip.height,
   };
   const capped = cappedClip(request.clip, pixelsPerUnit, maxPixels);
-  const rows = viewportPiecesOf(capped, viewport);
+  const rows = visible ? [[visible]] : viewportPiecesOf(capped, viewport);
   const pieces: PiecesToJoin["pieces"] = [];
   let width: number | undefined;
   let top = 0;
@@ -197,18 +240,22 @@ export async function captureClip({
     top += rowHeight;
   }
   // As large as the clip comes out, rounded up, where the pieces reach
-  // past it, and no larger than what they hold.
+  // past it, and no larger than what they hold. A zoomed clip's size is a
+  // product a hair over a whole number of pixels (220.00000000000003 is
+  // 200 at 110%), which is that number.
+  const pixelsOf = (units: number, perUnit: number) =>
+    Math.ceil(units * perUnit - 1e-6);
   const joined = await join(
     {
       height: Math.min(
         maxPixels,
-        Math.ceil(capped.height * pixelsPerUnit.y),
+        pixelsOf(capped.height, pixelsPerUnit.y),
         top,
       ),
       pieces,
       width: Math.min(
         maxPixels,
-        Math.ceil(capped.width * pixelsPerUnit.x),
+        pixelsOf(capped.width, pixelsPerUnit.x),
         width ?? 0,
       ),
     },
